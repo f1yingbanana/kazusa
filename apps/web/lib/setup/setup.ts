@@ -18,6 +18,7 @@ import {
   type ProviderEntry,
 } from "@kazusa/client";
 import { z } from "zod";
+import { mergeWorldPlugins } from "./world-plugins";
 import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   runScript,
@@ -154,9 +155,18 @@ const BaseSchema = z.object({
   config: z.looseObject({
     agents: z.looseObject({ defaults: z.record(z.string(), z.unknown()) }),
     plugins: z.looseObject({
-      entries: z.looseObject({
-        kazusa: z.looseObject({ config: z.record(z.string(), z.unknown()) }),
-      }),
+      allow: z.array(z.string()).optional(),
+      load: z.looseObject({ paths: z.array(z.string()).optional() }).optional(),
+      entries: z
+        .object({
+          kazusa: z.looseObject({ config: z.record(z.string(), z.unknown()) }),
+        })
+        .catchall(
+          z.looseObject({
+            enabled: z.boolean().optional(),
+            config: z.record(z.string(), z.unknown()).optional(),
+          }),
+        ),
     }),
   }),
 });
@@ -760,7 +770,11 @@ export function createSetup(
       identity: { name },
       cwd: liveDir,
     };
-    const kazusa = base.config.plugins.entries.kazusa.config;
+    const plugins = mergeWorldPlugins(base.config.plugins, world.plugins);
+    const kazusa = {
+      ...base.config.plugins.entries.kazusa.config,
+      ...world.plugins?.entries?.kazusa?.config,
+    };
     const memory = {
       ...(kazusa.memory as object),
       ...(world.config.memory as object | undefined),
@@ -801,11 +815,11 @@ export function createSetup(
         entries,
       },
       plugins: {
-        ...base.config.plugins,
+        ...plugins,
         entries: {
-          ...base.config.plugins.entries,
+          ...plugins.entries,
           kazusa: {
-            ...base.config.plugins.entries.kazusa,
+            ...plugins.entries?.kazusa,
             config: {
               ...kazusa,
               ...world.config,

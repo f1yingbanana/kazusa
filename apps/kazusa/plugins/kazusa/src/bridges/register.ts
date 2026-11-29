@@ -6,6 +6,7 @@ import {
   type BridgeLinkEntry,
   type BridgesResponse,
 } from "@kazusa/client";
+import { createPluginCommandRuntime } from "openclaw/plugin-sdk/plugin-command-runtime";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { currentConfig } from "../current-config.ts";
@@ -104,7 +105,10 @@ export function registerBridges(
   const transport =
     deps.transport ??
     ((token: string) =>
-      discordTransport(token, (message) => api.logger.warn(message)));
+      discordTransport(token, (message) => api.logger.warn(message), {
+        commands: createPluginCommandRuntime(),
+        config: () => currentConfig(api),
+      }));
   const store =
     deps.store ??
     api.runtime.state.openKeyedStore<BridgeLink>({

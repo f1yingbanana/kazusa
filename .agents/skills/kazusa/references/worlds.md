@@ -78,6 +78,49 @@ Rules:
 - **No runtime state.** The manifest describes the world as authored. Clock,
   positions, memories and sessions live in stores and `.state/`.
 
+### World-local OpenClaw plugins
+
+A template can carry OpenClaw plugin code under `shared/`. Declare the native
+loading configuration in the world's `package.json`:
+
+```json
+{
+  "kazusa": {
+    "systemAgent": "arona",
+    "plugins": {
+      "load": { "paths": ["./shared/schale"] },
+      "entries": {
+        "schale-duty": {
+          "enabled": true,
+          "config": { "daysAhead": 3 }
+        }
+      }
+    }
+  }
+}
+```
+
+`WorldPackageSchema` defines this contract. Setup merges these load paths and
+entries into `openclaw.json`. It deduplicates paths and extends an existing
+allow list with the declared ids, retains host slots and unrelated plugin
+entries, and merges each entry's settings with the template taking precedence.
+Settings merge by top-level key; nested values supplied by the world replace
+that setting. `kazusa.config` still supplies Kazusa's own settings and the setup
+choices still determine the played character, cast and initial clock.
+
+The plugin directory needs its own `package.json` OpenClaw extension entry,
+`openclaw.plugin.json` manifest and implementation. A service that must start
+with the Gateway declares `activation.onStartup: true` in its plugin manifest.
+Use the native service scheduler for recurring work and shutdown ownership.
+Plugin code may be loaded from a captured temporary directory, so resolve
+mutable world files from the Gateway's world cwd rather than the module path.
+
+The merge happens at initial setup. An existing world's effective settings are
+in `openclaw.json`; changing template defaults or taking a world update does not
+overwrite them. World updates copy plugin files under `shared/` through the
+normal file update mechanism. Runtime state and provider credentials do not
+belong in the template declaration.
+
 ## 2. Lifecycle today
 
 What's built today: §4.5–§4.7 is the design it follows (a world is a git clone;
@@ -107,9 +150,10 @@ them that way: a plain Node script can't import a package's TypeScript.
   cloned beside as `world.cloning`, then its `.git`, `package.json`, `shared/`
   and `workspaces/` moved in, replacing another pick that wasn't set up and
   keeping anything else there, such as `.state/`). The cast is read from the
-  clone. `apply` then writes `openclaw.json` (merging `kazusa.config`): the
-  world is set up once that exists. Kazusa's guides reach the system agent as a
-  copy in `workspaces/<agent>/.agents`, rewritten before every Gateway start
+  clone. `apply` then writes `openclaw.json` (merging `kazusa.config` and the
+  native plugin declarations in `kazusa.plugins`): the world is set up once that
+  exists. Kazusa's guides reach the system agent as a copy in
+  `workspaces/<agent>/.agents`, rewritten before every Gateway start
   (`scripts/system-agent.mjs`), never a link: a link broke when the folder
   moved, and FAT32/exFAT drives can't hold one. Git's progress comes back as
   JSON lines (`runScript`'s `onProgress`) and is kept in memory for the guide's

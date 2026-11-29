@@ -1,3 +1,5 @@
+import type { OpenClawConfig } from "openclaw/plugin-sdk/core";
+import type { PluginCommandRuntime } from "openclaw/plugin-sdk/plugin-command-runtime";
 import {
   ApplicationCommandOptionType,
   ChannelType,
@@ -105,6 +107,10 @@ export function readable(
 export function discordTransport(
   token: string,
   warn: (message: string) => void = () => {},
+  extensions?: {
+    readonly commands: PluginCommandRuntime;
+    readonly config: () => OpenClawConfig;
+  },
 ): BridgeTransport {
   const rest = new REST({ version: "10" }).setToken(token);
   const gateway = new WebSocketManager({ token, intents: INTENTS, rest });
@@ -160,14 +166,101 @@ export function discordTransport(
     async start(handlers: TransportHandlers) {
       // A bad token fails here, before any connection is made.
       const me = await client.api.users.getCurrent();
-      applicationId = (await client.api.applications.getCurrent()).id;
-      // Made or brought up to date; a refusal leaves direct messages working.
+      const appId = (await client.api.applications.getCurrent()).id;
+      applicationId = appId;
+      // The bridge owns this bot's command catalog. Replacing it also retires
+      // commands removed from the world on reconnect/reload. /link is reserved.
+      const commands = new Map(
+        (extensions?.commands.listNativeCandidates("discord") ?? [])
+          .filter(
+            (command) =>
+              !command.requireAuth && command.name !== LINK_COMMAND.name,
+          )
+          .map((command) => [command.name, command]),
+      );
       await client.api.applicationCommands
-        .createGlobalCommand(applicationId, LINK_COMMAND)
-        .catch((error: unknown) => {
-          warn(`Bridge: couldn't make the /link command: ${String(error)}`);
-        });
+        .bulkOverwriteGlobalCommands(appId, [
+          LINK_COMMAND,
+          ...[...commands.values()].map(
+            (command): RESTPostAPIChatInputApplicationCommandsJSONBody => ({
+              name: command.name,
+              description: command.description,
+              ...(command.acceptsArgs
+                ? {
+                    options: [
+                      {
+                        type: ApplicationCommandOptionType.String,
+                        name: "args",
+                        description: "Command arguments",
+                        required: false,
+                      },
+                    ],
+                  }
+                : {}),
+            }),
+          ),
+        ])
+        .catch((error: unknown) =>
+          warn(`Bridge: couldn't register bot commands: ${String(error)}`),
+        );
       client.on(GatewayDispatchEvents.InteractionCreate, ({ data }) => {
+        if (
+          data.type === InteractionType.ApplicationCommand &&
+          data.data.name !== LINK_COMMAND.name
+        ) {
+          const command = commands.get(data.data.name);
+          if (!command || !extensions) return;
+          const option =
+            "options" in data.data
+              ? data.data.options?.find((given) => given.name === "args")
+              : undefined;
+          const args = option && "value" in option ? String(option.value) : "";
+          const user = data.member?.user ?? data.user;
+          if (!user) return;
+          const dispatch = command.prepareDispatch(args);
+          if (dispatch.kind !== "plugin") return;
+          void (async () => {
+            await client.api.interactions.defer(data.id, data.token);
+            try {
+              const result = await dispatch.execute({
+                senderId: user.id,
+                channel: "discord",
+                isAuthorizedSender: false,
+                commandBody: `/${command.name}${args ? ` ${args}` : ""}`,
+                config: extensions.config(),
+                from: user.id,
+                to: data.channel_id,
+              });
+              const text = result.text || "Done.";
+              for (let offset = 0; offset < text.length; offset += 2000) {
+                const body = {
+                  content: text.slice(offset, offset + 2000),
+                  allowed_mentions: { parse: [] },
+                };
+                if (offset === 0)
+                  await client.api.interactions.editReply(
+                    appId,
+                    data.token,
+                    body,
+                  );
+                else
+                  await client.api.interactions.followUp(
+                    appId,
+                    data.token,
+                    body,
+                  );
+              }
+            } catch (error) {
+              warn(`Bridge: /${command.name} failed: ${String(error)}`);
+              await client.api.interactions.editReply(appId, data.token, {
+                content: "The command could not be completed.",
+              });
+            }
+          })().catch((error: unknown) =>
+            warn(`Bridge: couldn't answer /${command.name}: ${String(error)}`),
+          );
+          return;
+        }
         if (
           data.type !== InteractionType.ApplicationCommand ||
           data.data.name !== LINK_COMMAND.name

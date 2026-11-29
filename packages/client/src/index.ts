@@ -491,6 +491,20 @@ export type WorldMeta = z.infer<typeof WorldMetaSchema>;
  * but the plugin and the setup guide both read it, so it is defined once,
  * here.
  */
+export const WorldPluginsSchema = z.object({
+  allow: z.array(z.string().trim().min(1)).optional(),
+  load: z.object({ paths: z.array(z.string().trim().min(1)) }).optional(),
+  entries: z
+    .record(
+      z.string().trim().min(1),
+      z.looseObject({
+        enabled: z.boolean().optional(),
+        config: z.record(z.string(), z.unknown()).optional(),
+      }),
+    )
+    .optional(),
+});
+
 export const WorldPackageSchema = z.looseObject({
   /** Npm's name: a lowercase slug, and the world's lasting identity. */
   name: z.string().trim().min(1),
@@ -536,6 +550,8 @@ export const WorldPackageSchema = z.looseObject({
     defaultUserCharacter: z.string().optional(),
     /** Place ids the creator renamed, `{ "old_id": "new_id" }`, for updates. */
     renames: z.record(z.string(), z.string()).optional(),
+    /** Native plugin entries and world-relative load paths, merged at setup. */
+    plugins: WorldPluginsSchema.optional(),
     /** Merged into the plugin's config when the world is set up. */
     config: z.record(z.string(), z.unknown()).default({}),
   }),

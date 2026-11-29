@@ -1,6 +1,10 @@
+import type { PluginCommandRuntime } from "openclaw/plugin-sdk/plugin-command-runtime";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 interface Fake {
+  catalog: { name: string; options?: unknown[] }[];
+  interaction: (data: unknown) => void;
+  replies: { kind: string; content?: string; allowed_mentions?: unknown }[];
   /** How the fake gateway behaves on `connect()`. */
   connect: "ready" | "refused";
   executed: { id: string; username: string }[];
@@ -13,6 +17,9 @@ interface Fake {
 
 /** How the fake gateway behaves, and what the fake API did. */
 const fake = vi.hoisted((): Fake => ({
+  catalog: [],
+  interaction: () => {},
+  replies: [],
   connect: "ready",
   executed: [],
   executeFailures: 0,
@@ -54,13 +61,45 @@ vi.mock("@discordjs/core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@discordjs/core")>();
   const { EventEmitter } = await import("node:events");
   class FakeClient extends EventEmitter {
+    constructor() {
+      super();
+      fake.interaction = (data) =>
+        this.emit(actual.GatewayDispatchEvents.InteractionCreate, { data });
+    }
     api = {
       users: {
         getCurrent: async () => ({ username: "office", global_name: null }),
       },
       applications: { getCurrent: async () => ({ id: "app" }) },
       guilds: { get: async () => ({ name: "MomoChat" }) },
-      applicationCommands: { createGlobalCommand: async () => ({}) },
+      applicationCommands: {
+        bulkOverwriteGlobalCommands: async (
+          _id: string,
+          catalog: Fake["catalog"],
+        ) => {
+          fake.catalog = catalog;
+          return [];
+        },
+      },
+      interactions: {
+        defer: async () => {
+          fake.replies.push({ kind: "defer" });
+        },
+        editReply: async (
+          _id: string,
+          _token: string,
+          body: { content: string; allowed_mentions?: unknown },
+        ) => {
+          fake.replies.push({ kind: "edit", ...body });
+        },
+        followUp: async (
+          _id: string,
+          _token: string,
+          body: { content: string; allowed_mentions?: unknown },
+        ) => {
+          fake.replies.push({ kind: "followUp", ...body });
+        },
+      },
       channels: {
         get: async () => ({ type: 0, name: "office", guild_id: "g" }),
         // Slow enough that a second lookup can overlap the first.
@@ -102,9 +141,15 @@ vi.mock("@discordjs/core", async (importOriginal) => {
 const { discordTransport, LINK_CODE, readable, webhookName } =
   await import("./discord.ts");
 
-const handlers = { line: () => {}, link: async () => "", lost: () => {} };
+const handlers = {
+  line: () => {},
+  link: async () => "",
+  lost: () => {},
+};
 
 beforeEach(() => {
+  fake.catalog = [];
+  fake.replies = [];
   fake.connect = "ready";
   fake.executed = [];
   fake.executeFailures = 0;
@@ -213,5 +258,120 @@ describe("LINK_CODE", () => {
     expect(LINK_CODE.exec("  AB12CD ")?.[1]).toBe("AB12CD");
     expect(LINK_CODE.exec("link AB12CD")).toBeNull();
     expect(LINK_CODE.exec("AB12CDE")).toBeNull();
+  });
+});
+
+// Stub the native opaque dispatch token at the SDK boundary, not a second registry.
+function commandRuntime(
+  execute: (args: string, context: unknown) => Promise<{ text: string }>,
+): PluginCommandRuntime {
+  return {
+    listNativeCandidates: () => [
+      {
+        name: "agenda",
+        description: "Read the agenda",
+        acceptsArgs: true,
+        requireAuth: false,
+        prepareDispatch: (args: string) => ({
+          kind: "plugin",
+          execute: (context: unknown) => execute(args, context),
+        }),
+      },
+      { name: "private", description: "Protected", requireAuth: true },
+      { name: "link", description: "Cannot replace link", requireAuth: false },
+    ],
+  } as unknown as PluginCommandRuntime;
+}
+
+function invokeAgenda(): void {
+  fake.interaction({
+    type: 2,
+    id: "interaction",
+    token: "reply-token",
+    channel_id: "channel",
+    user: { id: "reader", username: "Reader" },
+    data: {
+      name: "agenda",
+      options: [{ name: "args", type: 3, value: "tomorrow" }],
+    },
+  });
+}
+
+describe("native plugin commands", () => {
+  it("publishes public commands, preserves link, and retires removed commands on reconnect", async () => {
+    const transport = discordTransport("token", undefined, {
+      commands: commandRuntime(vi.fn(async () => ({ text: "ok" }))),
+      config: () => ({}),
+    });
+    await transport.start(handlers);
+    expect(fake.catalog.map((command) => command.name)).toEqual([
+      "link",
+      "agenda",
+    ]);
+    expect(fake.catalog[1]?.options).toEqual([
+      {
+        name: "args",
+        type: 3,
+        description: "Command arguments",
+        required: false,
+      },
+    ]);
+    await transport.stop();
+    await discordTransport("token").start(handlers);
+    expect(fake.catalog.map((command) => command.name)).toEqual(["link"]);
+  });
+
+  it("defers before dispatch, passes arguments and identity, and delivers all text without mentions", async () => {
+    const text = "x".repeat(2100);
+    const execute = vi.fn(async () => {
+      expect(fake.replies).toEqual([{ kind: "defer" }]);
+      return { text };
+    });
+    await discordTransport("token", undefined, {
+      commands: commandRuntime(execute),
+      config: () => ({}),
+    }).start(handlers);
+    invokeAgenda();
+    await vi.waitFor(() => expect(fake.replies).toHaveLength(3));
+    expect(execute).toHaveBeenCalledWith(
+      "tomorrow",
+      expect.objectContaining({
+        senderId: "reader",
+        channel: "discord",
+        isAuthorizedSender: false,
+        commandBody: "/agenda tomorrow",
+      }),
+    );
+    expect(
+      fake.replies
+        .slice(1)
+        .map((reply) => reply.content)
+        .join(""),
+    ).toBe(text);
+    expect(
+      fake.replies
+        .slice(1)
+        .every(
+          (reply) => JSON.stringify(reply.allowed_mentions) === '{"parse":[]}',
+        ),
+    ).toBe(true);
+  });
+
+  it("completes the deferred reply when a handler fails", async () => {
+    const warn = vi.fn();
+    await discordTransport("token", warn, {
+      commands: commandRuntime(
+        vi.fn(async () => {
+          throw new Error("unavailable");
+        }),
+      ),
+      config: () => ({}),
+    }).start(handlers);
+    invokeAgenda();
+    await vi.waitFor(() => expect(fake.replies).toHaveLength(2));
+    expect(fake.replies[1]?.content).toBe(
+      "The command could not be completed.",
+    );
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("unavailable"));
   });
 });

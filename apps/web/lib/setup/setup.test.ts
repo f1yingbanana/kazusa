@@ -403,6 +403,51 @@ describe("setup", () => {
     expect((await setup.status()).configured).toBe(true);
   });
 
+  it("merges a template's plugins into the generated native config", async () => {
+    const source = path.join(app, "worlds/cast-world/package.json");
+    const manifest = JSON.parse(readFileSync(source, "utf8"));
+    manifest.kazusa.plugins = {
+      load: { paths: ["./shared/duty", "./shared/duty"] },
+      entries: { duty: { enabled: true, config: { daysAhead: 2 } } },
+    };
+    write(source, JSON.stringify(manifest));
+    const basePath = path.join(app, "base.json");
+    const base = JSON.parse(readFileSync(basePath, "utf8"));
+    base.config.plugins.allow = ["kazusa", "provider"];
+    base.config.plugins.load = { paths: ["../plugins/kazusa"], watch: false };
+    base.config.plugins.slots = { contextEngine: "kazusa" };
+    base.config.plugins.entries.provider = {
+      enabled: true,
+      config: { keep: true },
+    };
+    write(basePath, JSON.stringify(base));
+    await createSetupHere(app, folderCatalog(app)).apply({
+      world: "cast-world",
+      cast: ["ann"],
+    });
+    const made = config();
+    expect(made.plugins.allow).toEqual(["kazusa", "provider", "duty"]);
+    expect(made.plugins.load).toEqual({
+      paths: ["../plugins/kazusa", "./shared/duty"],
+      watch: false,
+    });
+    expect(made.plugins.slots).toEqual({ contextEngine: "kazusa" });
+    expect(made.plugins.entries.duty).toEqual({
+      enabled: true,
+      config: { daysAhead: 2 },
+    });
+    expect(made.plugins.entries.provider).toEqual(
+      base.config.plugins.entries.provider,
+    );
+    expect(made.plugins.entries.kazusa.config.stage.cast).toEqual([
+      "admin",
+      "ann",
+    ]);
+    expect(made.agents.defaults.model).toEqual(
+      base.config.agents.defaults.model,
+    );
+  });
+
   it("puts whoever is picked to play onstage, played from the first start", async () => {
     await createSetupHere(app, folderCatalog(app)).apply({
       world: "cast-world",
