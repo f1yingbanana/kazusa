@@ -109,6 +109,25 @@ interface TurnCaches {
   readonly windows: Map<string, number>;
 }
 
+async function readOptionalWorkspaceFile(
+  workspaceDir: string,
+  filename: string,
+): Promise<string> {
+  try {
+    return await fs.readFile(path.join(workspaceDir, filename), "utf8");
+  } catch (error: unknown) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "ENOENT"
+    ) {
+      return "";
+    }
+    throw error;
+  }
+}
+
 /**
  * Wire host lifecycle and session I/O; selection and skill expansion stay in
  * the engine.
@@ -316,29 +335,20 @@ function createContextEngine(
             },
           )
         : undefined;
-    const card = systemAgent
-      ? undefined
-      : readCharacterCard(worldWikiDir(api), brainAgentId);
-    const authoredMemory = card
-      ? await fs
-          .readFile(path.join(workspaceDir, "MEMORY.md"), "utf8")
-          .catch((error: unknown) => {
-            if (
-              error &&
-              typeof error === "object" &&
-              "code" in error &&
-              error.code === "ENOENT"
-            )
-              return "";
-            throw error;
-          })
-      : undefined;
+    const card = readCharacterCard(worldWikiDir(api), brainAgentId);
+    const [authoredMemory, authoredGuidance] = await Promise.all([
+      card ? readOptionalWorkspaceFile(workspaceDir, "MEMORY.md") : undefined,
+      card && systemAgent
+        ? readOptionalWorkspaceFile(workspaceDir, "SOUL.md")
+        : undefined,
+    ]);
     const compose = await prepareContext({
       run: params,
       ...(card
         ? {
             characterPage: card.text,
             authoredMemory: authoredMemory ?? "",
+            ...(authoredGuidance ? { authoredGuidance } : {}),
             pageName,
           }
         : {}),
@@ -387,9 +397,9 @@ function createContextEngine(
     getSystemPromptPolicy({ sessionKey }) {
       const owner = parseAgentSessionKey(sessionKey ?? "");
       if (owner?.rest !== "brain") return undefined;
-      const owns =
-        owner.agentId !== systemAgentOf(getConfig()) &&
-        existsSync(characterPagePath(worldWikiDir(api), owner.agentId));
+      const owns = existsSync(
+        characterPagePath(worldWikiDir(api), owner.agentId),
+      );
       return owns
         ? { mode: "owned", suppressWallClock: true }
         : { suppressWallClock: true };

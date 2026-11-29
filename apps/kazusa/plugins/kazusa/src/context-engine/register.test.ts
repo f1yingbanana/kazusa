@@ -150,13 +150,21 @@ async function setup(
 }
 
 describe("Native context-engine registration", () => {
-  it("selects owned composition only for card-backed world brains", async () => {
+  it("uses the authored roleplay prompt for every card-backed brain", async () => {
     const workspace = await fs.mkdtemp(path.join(tmpdir(), "kazusa-policy-"));
     workspaces.push(workspace);
     const cards = path.join(workspace, "world-wiki", "characters");
     await fs.mkdir(cards, { recursive: true });
     await fs.writeFile(path.join(cards, "alice.md"), "# Alice");
     await fs.writeFile(path.join(cards, "admin.md"), "# Admin");
+    await fs.writeFile(
+      path.join(workspace, "SOUL.md"),
+      "Authored operator guidance",
+    );
+    await fs.writeFile(
+      path.join(workspace, "MEMORY.md"),
+      "Authored lasting memory",
+    );
     const { engine } = await setup({}, undefined, workspace, {}, "admin");
     const policy = (sessionKey: string) =>
       engine.getSystemPromptPolicy?.({ sessionId: "brain", sessionKey });
@@ -166,20 +174,31 @@ describe("Native context-engine registration", () => {
       suppressWallClock: true,
     });
     expect(policy("agent:bob:brain")).toEqual({ suppressWallClock: true });
-    expect(policy("agent:admin:brain")).toEqual({ suppressWallClock: true });
+    expect(policy("agent:admin:brain")).toEqual({
+      mode: "owned",
+      suppressWallClock: true,
+    });
     expect(policy("agent:alice:chat:direct:bob")).toBeUndefined();
     const admin = await engine.assemble({
       sessionId: "admin-brain",
       sessionKey: "agent:admin:brain",
       messages: [],
     });
-    expect(admin.systemPrompt).toBeUndefined();
-    expect(admin.systemPromptAddition).toBe(
-      "Use memory_search for older memories.",
-    );
-    expect(JSON.stringify(admin.messages)).not.toContain(
-      "Kazusa Character Perspective",
-    );
+    expect(admin.systemPrompt).toContain("Kazusa Character Perspective");
+    expect(admin.systemPrompt).toContain("# Admin");
+    expect(admin.systemPrompt).toContain("Authored operator guidance");
+    expect(admin.systemPrompt).not.toContain("Authored lasting memory");
+    expect(admin.systemPromptAddition).toBeUndefined();
+    expect(admin.messages[0]).toMatchObject({
+      role: "user",
+      content: expect.stringContaining("Authored lasting memory"),
+    });
+    const alice = await engine.assemble({
+      sessionId: "alice-brain",
+      sessionKey: "agent:alice:brain",
+      messages: [],
+    });
+    expect(alice.systemPrompt).not.toContain("Authored operator guidance");
   });
   it.each(["preflight_required", "manual", "context_overflow"])(
     "owns context management and skips %s compaction without accessing ledgers",

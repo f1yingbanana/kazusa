@@ -61,6 +61,7 @@ export async function prepareContext(params: {
    */
   readonly run: Parameters<ContextEngine["assemble"]>[0];
   readonly characterPage?: string;
+  readonly authoredGuidance?: string;
   readonly authoredMemory?: string;
   readonly pageName?: (id: string) => string | undefined;
   readonly agentId: string;
@@ -122,6 +123,8 @@ export async function prepareContext(params: {
             resolutionContext,
           ),
           renderAuthoredPage(params.characterPage, nameOf),
+          params.authoredGuidance &&
+            renderAuthoredPage(params.authoredGuidance, nameOf),
         ]
           .filter(Boolean)
           .join("\n\n");

@@ -20,15 +20,17 @@ World-character brain turns with a wiki card return a complete
 preserves it at the native model boundary: no host system boilerplate, late
 model identity, generic inbound metadata or automatic timezone stamps. The old
 `host-prompt.ts` regex handler is removed. The per-run prompt policy keeps native
-composition and fallback for system-agent and cardless brain turns, with the
-host clock suppressed for both. Card-backed characters require owned assembly.
+composition and fallback for cardless brain turns, with the host clock
+suppressed. Card-backed characters, including the system agent, require owned
+assembly.
 The host leaves space for the replacement system text, and Kazusa charges it
 once when packing the prompt.
 
 The system text contains the stable `roleplay-conventions` skill and the full
-authored character wiki page. The first context message contains the full
-authored `MEMORY.md`, including its dated plans. Only wiki-link markup is
-replaced with resolved page names. Frontmatter, private sections, and custom
+authored character wiki page. For the system agent it also includes authored
+operator guidance from the workspace `SOUL.md`. The first context message
+contains the full authored `MEMORY.md`, including its dated plans. Only
+wiki-link markup is replaced with resolved page names. Frontmatter, private sections, and custom
 authored text stay in place. Character/world skill overrides still take
 precedence over base defaults.
 
@@ -361,7 +363,7 @@ settings fall back to: under `plugins.entries.kazusa.config`, `contextEngine`
 ## State-selected skill resolution (SkillLoader)
 
 `roleplay-conventions` belongs to the owned prompt for characters with a wiki
-card. Admins use their native instructions. Brain turns select a task skill
+card, including the system agent. Brain turns select a task skill
 from the current activity: missing or due means `task-lifecycle`, and ongoing
 means `task-interrupt`. Selection does not depend on whether the host
 supplies `run.prompt`, and incoming chat content never chooses system

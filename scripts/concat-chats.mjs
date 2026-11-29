@@ -24,7 +24,7 @@ const SKILL_INJECTION_NOTES = {
     target: "Main character brain (`agent:<id>:brain`) — System Prompt",
     resolution: "Whole file (`skillLoader.loadSkill`)",
     whenAndHow:
-      "Opening guidance in the owned system prompt for world characters with a wiki card. Admin runs use native prompt composition.",
+      "Opening guidance in the owned system prompt for characters with a wiki card, including the system agent.",
   },
   "task-lifecycle": {
     target: "Main character brain (`agent:<id>:brain`) — `guidance` user message",
