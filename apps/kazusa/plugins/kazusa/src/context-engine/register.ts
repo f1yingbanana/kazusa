@@ -13,12 +13,12 @@ import {
   type OpenClawConfig,
 } from "openclaw/plugin-sdk/core";
 import { parseAgentSessionKey } from "openclaw/plugin-sdk/routing";
-import type { BrainTurn, ContextSettings } from "@kazusa/client";
+import type { BrainTurn } from "@kazusa/client";
 import type { Clock } from "../clock/clock.ts";
 import { CONTEXT_ENGINE_CONFIG, type ContextEngineConfig } from "./config.ts";
 import { contextSettings, contextSettingsBase } from "./settings.ts";
 import {
-  assembleContext,
+  prepareContext,
   ledgerCutoff,
   readSessionStreams,
   type ContextEngine,
@@ -85,27 +85,14 @@ interface ContextEngineDeps {
   readonly player?: Pick<Player, "operator" | "playing">;
 }
 
-/**
- * What one brain turn reads once and every later build of it reuses: none of it
- * changes within a turn. OpenClaw assembles before every model call of a turn
- * (its tool loop), so a turn of four model calls built everything five times,
- * measured at 3.4 s a build with 16 characters thinking.
- */
-interface TurnInputs {
+interface TurnSnapshot {
+  readonly compose: Awaited<ReturnType<typeof prepareContext>>;
+  recordsFrom?: number;
+}
+
+interface CachedTurn {
   readonly runId: string;
-  /** The world's and the character's context settings. */
-  readonly chosen: ContextSettings;
-  /** What memory brought to mind, for this prompt. */
-  readonly prompt: string;
-  readonly recollection:
-    Pick<MemoryPrefetch, "onYourMind" | "roster" | "ids"> | undefined;
-  /** Past turns for the past-tool-call note; the current one is left out. */
-  readonly brainTurns: readonly BrainTurn[];
-  /**
-   * History stays at turn admission: current sends already live in the host
-   * tool chain.
-   */
-  readonly sessionsContext: Awaited<ReturnType<typeof readSessionStreams>>;
+  readonly snapshot: Promise<TurnSnapshot>;
 }
 
 /**
@@ -115,7 +102,7 @@ interface TurnInputs {
  */
 interface TurnCaches {
   /** Each character's current turn. */
-  readonly turns: Map<string, TurnInputs>;
+  readonly turns: Map<string, CachedTurn>;
   /** A model's window per character and model: it changes only with the model. */
   readonly windows: Map<string, number>;
 }
@@ -196,6 +183,188 @@ function createContextEngine(
   const recordsStarts = api.runtime.state.openKeyedStore<{
     readonly from: number;
   }>({ namespace: "records", retention: "retained" });
+  async function prepareTurn(
+    params: Parameters<ContextEngine["assemble"]>[0],
+    brainAgentId: string,
+    runId: string | undefined,
+  ): Promise<TurnSnapshot> {
+    const prompt = params.prompt ?? "";
+    await clock.init();
+    const now = clock.time();
+    // The world's and this character's choices in Settings, over the config.
+    const chosen = await settings
+      .resolve(contextSettingsBase(api.pluginConfig), brainAgentId)
+      .then(({ effective }) => effective)
+      .catch((error: unknown) => {
+        api.logger.warn(
+          `Context engine: can't read ${brainAgentId}'s context settings: ${String(error)}`,
+        );
+        return contextSettingsBase(api.pluginConfig);
+      });
+    const turnConfig: ContextEngineConfig = {
+      ...config,
+      shortTermHours: chosen.shortTermHours,
+      ledgerMaxTokens: chosen.ledgerMaxTokens,
+      maxContextTokens: chosen.maxContextTokens,
+      ledgerGridHours: chosen.ledgerGridHours,
+      ledgerTrimTo: chosen.ledgerTrimTo,
+      toolHistoryMaxTokens: chosen.toolHistoryTokens,
+    };
+    const cutoff = ledgerCutoff(
+      now,
+      turnConfig.shortTermHours,
+      turnConfig.ledgerGridHours,
+    );
+    // Past turns, read while the rest is: only the first build waits.
+    const pastTurns: Promise<readonly BrainTurn[]> = readBrainTurns({
+      agentId: brainAgentId,
+      sessionId: params.sessionId,
+    }).catch((error: unknown) => {
+      api.logger.warn(
+        `Context engine: can't read past tool calls of ${brainAgentId}: ${String(error)}`,
+      );
+      return [];
+    });
+    const { storePath, streams } = await ownLedgers(
+      api,
+      getConfig,
+      brainAgentId,
+    );
+    const workspaceDir = api.runtime.agent.resolveAgentWorkspaceDir(
+      getConfig(),
+      brainAgentId,
+    );
+    const [
+      sessionsContext,
+      activeTask,
+      here,
+      awaiting,
+      feeling,
+      company,
+      recordsStart,
+    ] = await Promise.all([
+      readSessionStreams({
+        agentId: brainAgentId,
+        streams,
+        storePath,
+        pluginId: api.id,
+        now,
+        cutoff,
+      }),
+      tasks.lookup(brainAgentId),
+      presence?.(brainAgentId, now) ?? [],
+      awaitingReplies?.(brainAgentId, cutoff) ?? [],
+      feelings?.(brainAgentId, now),
+      inCompany?.(brainAgentId, now) ?? false,
+      recordsStarts.lookup(brainAgentId).catch((error: unknown) => {
+        api.logger.warn(
+          `Context engine: can't read where ${brainAgentId}'s records start: ${String(error)}`,
+        );
+        return undefined;
+      }),
+    ]);
+    // One memory search a turn: what comes to mind is about what arrived.
+    const recollection = await memory?.(
+      brainRequest({
+        agentId: brainAgentId,
+        prompt,
+        ...(activeTask ? { task: activeTask.description } : {}),
+        here,
+        awaiting: awaiting.map((chat) => chat.sender),
+        now,
+      }),
+      {
+        maxTokens: chosen.onYourMindTokens,
+        rosterLimit: chosen.peopleLimit,
+        // Who is in front of them is in With you already.
+        exclude: here,
+      },
+    );
+    // After memory: Places you know leaves out what On your mind shows.
+    const place = await whereabouts?.(brainAgentId, now, prompt, {
+      listLimit: chosen.placesLimit,
+      exclude: recollection?.ids ?? [],
+    });
+    const state = await states?.(brainAgentId, here, prompt);
+    const brainTurns = await pastTurns;
+    const systemAgent = systemAgentOf(getConfig()) === brainAgentId;
+    // She talks with the person, never with who they play; she needs to know
+    // who that is to do what they ask for themselves in the world.
+    const operator =
+      systemAgent && player
+        ? await player.playing().then(
+            (playing) =>
+              text(
+                playing
+                  ? "kazusa-deliveries#operator-playing"
+                  : "kazusa-deliveries#operator-watching",
+                {
+                  operator: player.operator.name,
+                  ...(playing
+                    ? { character: personLabel(playing.name, playing.id) }
+                    : {}),
+                },
+                { agentId: brainAgentId },
+              ),
+            (error: unknown) => {
+              api.logger.warn(
+                `Context engine: can't read who is being played: ${String(error)}`,
+              );
+              return undefined;
+            },
+          )
+        : undefined;
+    const card = systemAgent
+      ? undefined
+      : readCharacterCard(worldWikiDir(api), brainAgentId);
+    const authoredMemory = card
+      ? await fs
+          .readFile(path.join(workspaceDir, "MEMORY.md"), "utf8")
+          .catch((error: unknown) => {
+            if (
+              error &&
+              typeof error === "object" &&
+              "code" in error &&
+              error.code === "ENOENT"
+            )
+              return "";
+            throw error;
+          })
+      : undefined;
+    const compose = await prepareContext({
+      run: params,
+      ...(card
+        ? {
+            characterPage: card.text,
+            authoredMemory: authoredMemory ?? "",
+            pageName,
+          }
+        : {}),
+      agentId: brainAgentId,
+      workspaceDir,
+      sessionsContext,
+      activeTask: activeTask ?? null,
+      onYourMind: recollection?.onYourMind,
+      roster: recollection?.roster,
+      awaitingReplies: awaiting,
+      feelings: feeling,
+      states: state,
+      whereabouts: place,
+      inCompany: company,
+      ...(operator ? { operator } : {}),
+      simTime: now,
+      config: turnConfig,
+      skillLoader,
+      toolHistoryMaxTokens: systemAgent
+        ? config.systemAgentToolHistoryMaxTokens
+        : turnConfig.toolHistoryMaxTokens,
+      runId,
+      ...(recordsStart ? { recordsFrom: recordsStart.from } : {}),
+      brainTurns,
+    });
+    return { compose, recordsFrom: recordsStart?.from };
+  }
+
   return {
     info: {
       id: "kazusa",
@@ -255,52 +424,15 @@ function createContextEngine(
         };
       }
       const brainAgentId = owner.agentId;
-      // Later builds of the same turn reuse what can't have changed.
+      // Reuse the scene as it was when the run started.
       const runId = params.runId ?? runOf(brainAgentId);
       const cached = turns.get(brainAgentId);
       const turn =
         runId !== undefined && cached?.runId === runId ? cached : undefined;
-      const prompt = params.prompt ?? turn?.prompt ?? "";
-      await clock.init();
-      const now = clock.time();
-      // The world's and this character's choices in Settings, over the config.
-      const chosen =
-        turn?.chosen ??
-        (await settings
-          .resolve(contextSettingsBase(api.pluginConfig), brainAgentId)
-          .then(({ effective }) => effective)
-          .catch((error: unknown) => {
-            api.logger.warn(
-              `Context engine: can't read ${brainAgentId}'s context settings: ${String(error)}`,
-            );
-            return contextSettingsBase(api.pluginConfig);
-          }));
-      const turnConfig: ContextEngineConfig = {
-        ...config,
-        shortTermHours: chosen.shortTermHours,
-        ledgerMaxTokens: chosen.ledgerMaxTokens,
-        maxContextTokens: chosen.maxContextTokens,
-        ledgerGridHours: chosen.ledgerGridHours,
-        ledgerTrimTo: chosen.ledgerTrimTo,
-        toolHistoryMaxTokens: chosen.toolHistoryTokens,
-      };
-      const cutoff = ledgerCutoff(
-        now,
-        turnConfig.shortTermHours,
-        turnConfig.ledgerGridHours,
-      );
-      // Past turns, read while the rest is: only the first build waits.
-      const pastTurns: Promise<readonly BrainTurn[]> = turn
-        ? Promise.resolve(turn.brainTurns)
-        : readBrainTurns({
-            agentId: brainAgentId,
-            sessionId: params.sessionId,
-          }).catch((error: unknown) => {
-            api.logger.warn(
-              `Context engine: can't read past tool calls of ${brainAgentId}: ${String(error)}`,
-            );
-            return [];
-          });
+      const snapshot =
+        turn?.snapshot ?? prepareTurn(params, brainAgentId, runId);
+      if (runId !== undefined && !turn)
+        turns.set(brainAgentId, { runId, snapshot });
       // The model's window, which the host budgets: read once per model. Its
       // session entry waited in OpenClaw's transcript worker (1.9 s of each
       // build with 16 characters thinking).
@@ -318,170 +450,28 @@ function createContextEngine(
               return session?.contextTokens;
             })
             .catch(() => undefined);
-      const { storePath, streams } = await ownLedgers(
-        api,
-        getConfig,
-        brainAgentId,
-      );
-      const workspaceDir = api.runtime.agent.resolveAgentWorkspaceDir(
-        getConfig(),
-        brainAgentId,
-      );
-      // What a tool call can change: read again for every build.
-      const [
-        sessionsContext,
-        activeTask,
-        here,
-        awaiting,
-        feeling,
-        company,
-        recordsStart,
-        window,
-      ] = await Promise.all([
-        turn?.sessionsContext ??
-          readSessionStreams({
-            agentId: brainAgentId,
-            streams,
-            storePath,
-            pluginId: api.id,
-            now,
-            cutoff,
-          }),
-        tasks.lookup(brainAgentId),
-        presence?.(brainAgentId, now) ?? [],
-        awaitingReplies?.(brainAgentId, cutoff) ?? [],
-        feelings?.(brainAgentId, now),
-        inCompany?.(brainAgentId, now) ?? false,
-        recordsStarts.lookup(brainAgentId).catch((error: unknown) => {
-          api.logger.warn(
-            `Context engine: can't read where ${brainAgentId}'s records start: ${String(error)}`,
-          );
-          return undefined;
-        }),
-        contextWindow,
-      ]);
-      // One memory search a turn: what comes to mind is about what arrived.
-      const recollection =
-        turn && turn.prompt === prompt
-          ? turn.recollection
-          : await memory?.(
-              brainRequest({
-                agentId: brainAgentId,
-                prompt,
-                ...(activeTask ? { task: activeTask.description } : {}),
-                here,
-                awaiting: awaiting.map((chat) => chat.sender),
-                now,
-              }),
-              {
-                maxTokens: chosen.onYourMindTokens,
-                rosterLimit: chosen.peopleLimit,
-                // Who is in front of them is in With you already.
-                exclude: here,
-              },
-            );
-      // After memory: Places you know leaves out what On your mind shows.
-      const place = await whereabouts?.(brainAgentId, now, prompt, {
-        listLimit: chosen.placesLimit,
-        exclude: recollection?.ids ?? [],
-      });
-      const state = await states?.(brainAgentId, here, prompt);
-      const brainTurns = await pastTurns;
-      const systemAgent = systemAgentOf(getConfig()) === brainAgentId;
-      // She talks with the person, never with who they play; she needs to know
-      // who that is to do what they ask for themselves in the world.
-      const operator =
-        systemAgent && player
-          ? await player.playing().then(
-              (playing) =>
-                text(
-                  playing
-                    ? "kazusa-deliveries#operator-playing"
-                    : "kazusa-deliveries#operator-watching",
-                  {
-                    operator: player.operator.name,
-                    ...(playing
-                      ? { character: personLabel(playing.name, playing.id) }
-                      : {}),
-                  },
-                  { agentId: brainAgentId },
-                ),
-              (error: unknown) => {
-                api.logger.warn(
-                  `Context engine: can't read who is being played: ${String(error)}`,
-                );
-                return undefined;
-              },
-            )
-          : undefined;
-      // Every build assembles afresh, for its own token budget: each model
-      // call leaves less, as the turn's own messages grow.
-      const card = systemAgent
-        ? undefined
-        : readCharacterCard(worldWikiDir(api), brainAgentId);
-      const authoredMemory = card
-        ? await fs
-            .readFile(path.join(workspaceDir, "MEMORY.md"), "utf8")
-            .catch((error: unknown) => {
-              if (
-                error &&
-                typeof error === "object" &&
-                "code" in error &&
-                error.code === "ENOENT"
-              )
-                return "";
-              throw error;
-            })
-        : undefined;
-      const assembled = await assembleContext({
-        run: params,
-        ...(card
-          ? {
-              characterPage: card.text,
-              authoredMemory: authoredMemory ?? "",
-              pageName,
-            }
-          : {}),
-        agentId: brainAgentId,
-        workspaceDir,
-        sessionsContext,
-        activeTask: activeTask ?? null,
-        onYourMind: recollection?.onYourMind,
-        roster: recollection?.roster,
-        awaitingReplies: awaiting,
-        feelings: feeling,
-        states: state,
-        whereabouts: place,
-        inCompany: company,
-        ...(operator ? { operator } : {}),
-        simTime: now,
-        config: turnConfig,
-        ...(window ? { contextWindow: window } : {}),
-        skillLoader,
-        toolHistoryMaxTokens: systemAgent
-          ? config.systemAgentToolHistoryMaxTokens
-          : turnConfig.toolHistoryMaxTokens,
-        runId,
-        ...(recordsStart ? { recordsFrom: recordsStart.from } : {}),
-        brainTurns,
-      });
-      if (runId !== undefined)
-        turns.set(brainAgentId, {
-          runId,
-          chosen,
-          prompt,
-          recollection,
-          brainTurns,
-          sessionsContext,
-        });
+      let prepared: TurnSnapshot;
+      let window: number | undefined;
+      try {
+        [prepared, window] = await Promise.all([snapshot, contextWindow]);
+      } catch (error) {
+        if (turns.get(brainAgentId)?.snapshot === snapshot)
+          turns.delete(brainAgentId);
+        throw error;
+      }
+      const assembled = prepared.compose(params, window);
       try {
         if (
           assembled.recordsFrom !== undefined &&
-          assembled.recordsFrom !== recordsStart?.from
-        )
+          assembled.recordsFrom !== prepared.recordsFrom &&
+          (runId === undefined ||
+            turns.get(brainAgentId)?.snapshot === snapshot)
+        ) {
           await recordsStarts.register(brainAgentId, {
             from: assembled.recordsFrom,
           });
+          prepared.recordsFrom = assembled.recordsFrom;
+        }
       } catch (error: unknown) {
         api.logger.warn(
           `Context engine: could not keep where records start: ${String(error)}`,

@@ -4,7 +4,7 @@ import type { SessionCatalogTranscriptItem } from "openclaw/plugin-sdk/session-c
 import { describe, expect, it, vi } from "vitest";
 import { CONTEXT_ENGINE_CONFIG } from "./config.ts";
 import {
-  assembleContext,
+  prepareContext,
   ledgerCutoff,
   renderLedgerRecords,
   type ContextEngine,
@@ -65,14 +65,15 @@ const testSkillLoader: SkillLoader = {
   getCandidateRoots: vi.fn(() => [sharedDir("skills")]),
 };
 
-function assemble(
-  overrides: Partial<Parameters<typeof assembleContext>[0]> & {
+async function assemble(
+  overrides: Partial<Parameters<typeof prepareContext>[0]> & {
     messages?: Message[];
     tokenBudget?: number;
     prompt?: string;
+    contextWindow?: number;
   } = {},
-): ReturnType<typeof assembleContext> {
-  return assembleContext({
+) {
+  const params = {
     agentId: "alice",
     run: {
       sessionId: "brain",
@@ -86,7 +87,8 @@ function assemble(
     config: CONTEXT_ENGINE_CONFIG.parse({}),
     skillLoader: testSkillLoader,
     ...overrides,
-  });
+  };
+  return (await prepareContext(params))(params.run, overrides.contextWindow);
 }
 
 const assistantBase = {

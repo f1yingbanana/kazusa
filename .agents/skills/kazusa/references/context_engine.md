@@ -37,11 +37,13 @@ native assistant/tool-result exchange. Idle, deadline, chat, sighting, sleep
 review, look-back, and steer inputs remain native brain-channel deliveries.
 The channel allows `NO_REPLY`. Human CLI requests follow their own reply policy.
 
-Kazusa already cached wiki recall and past brain turns by run ID. The cache now
-includes the historical ledger read so a new send is represented by its native
-receipt during the run and appears in history on the next run. Live activity,
-presence, and states can still refresh, and each assembly can fit the historical
-records to its available budget.
+Kazusa freezes the whole scene at the first assembly of a run. This includes
+the card, `MEMORY.md`, simulation time, activity, location, presence, desires,
+states, inbox, recall, historical ledgers, and the selected skill text. The
+opening context remains a record of what the character saw when the turn began.
+Current actions and new stimuli arrive through native tool receipts and adopted
+steers. A new run reads the resulting world state. A smaller continuation
+budget may trim older records and past-tool summaries from the frozen source.
 
 NakedClaw 0.2.3 supplies `assemble.runId` at turn start and omits it on the
 tool-result continuation path. That later assembly uses the ID of the run
@@ -561,23 +563,23 @@ source ledgers.
 
 ### A turn's builds
 
-OpenClaw calls `assemble()` before every model call of a turn: once before the
-prompt, then from its tool loop each time the turn's messages grow. A turn of
-three model calls builds four times. Kazusa's turns run as deferred turns, so
-the loop never calls `ingest`, and `assemble` always receives the history from
-before the turn; only the token budget shrinks as the turn's own messages grow.
+OpenClaw assembles before submitting the stimulus and can assemble again when
+the tool exchange grows. For Kazusa's admitted turns it appends the pending
+stimulus, tool calls, tool results, and adopted steers after the assembled
+context. Kazusa keeps one prepared snapshot per character and reuses it when
+the run ID matches. The model window is cached separately per character and
+model. Continuations pack the snapshot against their own remaining budget.
 
-So a turn reads once what can't change within it, and every later build reuses
-it (`TurnInputs` in `register.ts`, keyed by character and `currentBrainRun`):
-the context settings, the memory search for this prompt (one embedding a turn),
-and past turns for the tool-call note. The model's window is remembered per
-character and model, across turns. What a tool call can change is read again for
-every build, since each costs tens of milliseconds: the ledgers, the current
-task, presence, company, chats awaiting a reply, feelings and where you are.
-Assembly itself runs afresh each time, for that call's exact budget. Measured on
-2026-11-10 with 16 characters thinking: a build was 3.4 s, two or more a turn;
-the window alone waited 1.9 s in OpenClaw's transcript worker. Recent contexts
-record a situation only when it differs from the turn's last one.
+Task and in-person guidance are selected once. A missing or due activity picks
+`task-lifecycle`, an ongoing activity picks `task-interrupt`, and company adds
+`in-person`. A task started or delayed by a tool, a deadline passing, or someone
+arriving or leaving can change the choice on the next run. Within this run,
+tool results and new stimuli carry those developments.
+
+If a future evaluation shows that a steer needs extra context, send the relevant
+changed items as a delta with the steer bundle. Keep the original snapshot in
+place so the model can tell which facts came from the opening scene and which
+arrived later.
 
 ## Skill expansion and future scope
 

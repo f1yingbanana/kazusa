@@ -1,4 +1,6 @@
 import fs from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import {
   readSessionTranscriptCatalogPage,
@@ -87,7 +89,10 @@ async function setup(
   const api = {
     id: "kazusa",
     config: {},
-    pluginConfig: { contextEngine },
+    pluginConfig: {
+      contextEngine,
+      memory: { wikiDir: path.join(workspace, "world-wiki") },
+    },
     registerContextEngine: register,
     on,
     runtime: {
@@ -126,6 +131,7 @@ async function setup(
   const engine = await register.mock.calls[0][1]({});
   return {
     engine,
+    clock,
     service,
     register,
     readHistory,
@@ -590,7 +596,7 @@ describe("A turn's builds", () => {
     }));
   const pastTurns = vi.mocked(readVisibleSessionTranscriptMessageEntries);
 
-  it("pins memory and ledgers per turn while refreshing live activity", async () => {
+  it("reads the snapshot once per run and keeps the model window across runs", async () => {
     let run = "run-1";
     const memory = recollect();
     const { engine, lookupTask, readHistory, sessionEntry } = await setup(
@@ -606,10 +612,8 @@ describe("A turn's builds", () => {
     expect(memory).toHaveBeenCalledTimes(1);
     expect(pastTurns).toHaveBeenCalledTimes(1);
     expect(sessionEntry).toHaveBeenCalledTimes(1);
-    // What a tool call can change is read for every build: the task from
-    // memory once loaded, since Taskman writes it through the same cache.
     expect(lookupTask).toHaveBeenCalledTimes(1);
-    expect(readHistory.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(readHistory).toHaveBeenCalledTimes(3);
     expect(second).toEqual(first);
 
     // A new turn searches memory and reads past turns again; the model's
@@ -664,41 +668,110 @@ describe("A turn's builds", () => {
     ).toContain("CURRENT_SEND_ALREADY_CONFIRMED_IN_TOOL_CHAIN");
   });
 
-  it("gives a later build what a fresh build would, for its own budget", async () => {
+  it("freezes authored text, state and guidance until the next run", async () => {
+    const workspace = await fs.mkdtemp(path.join(tmpdir(), "kazusa-snapshot-"));
+    workspaces.push(workspace);
+    const card = path.join(workspace, "world-wiki", "characters", "alice.md");
+    const memoryFile = path.join(workspace, "MEMORY.md");
+    await fs.mkdir(path.dirname(card), { recursive: true });
+    await fs.writeFile(card, "# Alice\nOriginal character card.");
+    await fs.writeFile(memoryFile, "Original plans.");
+
+    let run = "run-1";
+    let changed = false;
+    const memory = recollect();
+    const feelings = vi.fn(async () => (changed ? "Rested" : "Tired"));
+    const states = vi.fn(async () => (changed ? "New outfit" : "Old outfit"));
+    const whereabouts = vi.fn(async () => (changed ? "Library" : "At home"));
+    const { engine, clock } = await setup({}, undefined, workspace, {
+      runOf: () => run,
+      memory,
+      feelings,
+      states,
+      whereabouts,
+      inCompany: async () => changed,
+    });
+    const first = await engine.assemble(brain());
+    expect(first.systemPrompt).toContain("Original character card.");
+    expect(JSON.stringify(first.messages)).toContain("Original plans.");
+    expect(JSON.stringify(first.messages)).toContain("# Kazusa Task Lifecycle");
+
+    await fs.writeFile(card, "# Alice\nRevised character card.");
+    await fs.writeFile(memoryFile, "Revised plans.");
+    changed = true;
+    await clock.advance(5);
     const task: ActiveTask = {
       id: "alice:task-1",
       type: "studying",
       description: "Reading",
-      startedAt: "2026-10-23T07:30:00.000Z",
+      startedAt: "2026-10-23T08:00:00.000Z",
       endAt: "2026-10-23T09:00:00.000Z",
-      duration: 90,
+      duration: 60,
     };
-    let current: ActiveTask | undefined = undefined;
-    const reused = await setup({}, undefined, "/test/workspace", {
-      memory: recollect(),
-      runOf: () => "run-1",
-    });
-    reused.lookupTask.mockImplementation(async () => current);
-    await reused.engine.assemble({ ...brain(), tokenBudget: 995_000 });
-    // A tool call starts an activity, through Taskman's store; the next build
-    // has less room.
-    current = task;
     await cachedStore<ActiveTask>("tasks", {
-      lookup: async () => current,
+      lookup: async () => task,
       register: async () => {},
       entries: async () => [],
     }).register("alice", task);
-    const later = await reused.engine.assemble({
-      ...brain(),
-      tokenBudget: 990_000,
-    });
-    const fresh = await setup({}, task, "/test/workspace", {
-      memory: recollect(),
-    });
-    expect(later).toEqual(
-      await fresh.engine.assemble({ ...brain(), tokenBudget: 990_000 }),
+
+    expect(await engine.assemble(brain("Later stimulus"))).toEqual(first);
+    expect(memory).toHaveBeenCalledTimes(1);
+    expect(feelings).toHaveBeenCalledTimes(1);
+    expect(states).toHaveBeenCalledTimes(1);
+    expect(whereabouts).toHaveBeenCalledTimes(1);
+
+    run = "run-2";
+    const next = await engine.assemble(brain());
+    expect(next.systemPrompt).toContain("Revised character card.");
+    const context = JSON.stringify(next.messages);
+    for (const text of [
+      "Revised plans.",
+      "Reading",
+      "08:05",
+      "Rested",
+      "New outfit",
+      "Library",
+      "# Kazusa Task Interrupt",
+      "# Kazusa In Person",
+    ])
+      expect(context).toContain(text);
+  });
+
+  it("repacks frozen ledger history for a smaller continuation budget", async () => {
+    const { engine, readHistory } = await setup(
+      { maxContextTokens: "unlimited" },
+      undefined,
+      "/test/workspace",
+      { runOf: () => "run-1" },
     );
-    expect(JSON.stringify(later.messages)).toContain("Reading");
+    readHistory.mockImplementation(async ({ sessionKey }) => ({
+      items:
+        sessionKey === "agent:alice:chat:direct:bob"
+          ? [
+              {
+                type: "userMessage",
+                timestamp: new Date(SIM_TIME - 120_000).toISOString(),
+                text: `Older history ${"some older conversation ".repeat(120)}`,
+              },
+              {
+                type: "userMessage",
+                timestamp: new Date(SIM_TIME - 60_000).toISOString(),
+                text: "Newest history.",
+              },
+            ]
+          : [],
+    }));
+    const first = await engine.assemble(brain());
+    expect(JSON.stringify(first.messages)).toContain("Older history");
+    const continuation = await engine.assemble({
+      ...brain(),
+      tokenBudget: first.estimatedTokens - 100,
+    });
+    expect(JSON.stringify(continuation.messages)).not.toContain(
+      "Older history",
+    );
+    expect(JSON.stringify(continuation.messages)).toContain("Newest history.");
+    expect(readHistory).toHaveBeenCalledTimes(3);
   });
 
   it("builds fully every time when no turn is under way", async () => {
