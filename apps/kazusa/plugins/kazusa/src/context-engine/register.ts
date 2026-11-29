@@ -459,7 +459,7 @@ function createContextEngine(
           turns.delete(brainAgentId);
         throw error;
       }
-      const assembled = prepared.compose(params, window);
+      const assembled = prepared.compose(params, window, prepared.recordsFrom);
       try {
         if (
           assembled.recordsFrom !== undefined &&

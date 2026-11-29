@@ -11,11 +11,14 @@ export function renderAuthoredPage(
   return text.replace(
     /\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/gu,
     (_match: string, reference: string, label?: string) => {
-      const [id, anchor] = reference.trim().split("#", 2);
+      const target = reference.trim();
+      const separator = target.indexOf("#");
+      const id = separator === -1 ? target : target.slice(0, separator);
+      const anchor = separator === -1 ? "" : target.slice(separator + 1);
       const name = nameOf(id);
       return name
         ? `${name}${anchor ? ` — ${anchor}` : ""}`
-        : label?.trim() || reference.trim();
+        : label?.trim() || target;
     },
   );
 }

@@ -71,6 +71,7 @@ async function assemble(
     tokenBudget?: number;
     prompt?: string;
     contextWindow?: number;
+    recordsFrom?: number;
   } = {},
 ) {
   const params = {
@@ -88,7 +89,11 @@ async function assemble(
     skillLoader: testSkillLoader,
     ...overrides,
   };
-  return (await prepareContext(params))(params.run, overrides.contextWindow);
+  return (await prepareContext(params))(
+    params.run,
+    overrides.contextWindow,
+    overrides.recordsFrom,
+  );
 }
 
 const assistantBase = {
@@ -844,13 +849,20 @@ describe("roleplay-owned character context", () => {
       ...context,
       characterPage: authored,
       pageName: (id: string) => (id === "club" ? "Music Club" : undefined),
+      skillLoader: {
+        ...testSkillLoader,
+        loadSkill: async (name: string) =>
+          name === "roleplay-conventions"
+            ? "Use your own voice."
+            : "Stay in character.",
+      },
     };
     const result = await assemble({
       ...owned,
       authoredMemory: "My [[club]] plans.",
     });
     expect(result.systemPrompt).toBe(
-      `Stay in character.\n\n${authored.replace("[[club]]", "Music Club")}`,
+      `Use your own voice.\n\n${authored.replace("[[club]]", "Music Club")}`,
     );
     expect(result.systemPromptAddition).toBeUndefined();
     expect(result.messages[0]).toMatchObject({

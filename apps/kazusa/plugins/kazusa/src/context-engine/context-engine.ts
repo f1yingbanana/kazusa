@@ -25,6 +25,7 @@ type AssemblyRequest = Parameters<ContextEngine["assemble"]>[0];
 type PreparedContext = (
   request: AssemblyRequest,
   contextWindow?: number,
+  recordsFrom?: number,
 ) => Awaited<ReturnType<ContextEngine["assemble"]>> & {
   readonly recordsFrom?: number;
 };
@@ -101,8 +102,6 @@ export async function prepareContext(params: {
   readonly brainTurns?: readonly BrainTurn[];
   /** The brain run under way, left out of them. */
   readonly runId?: string;
-  /** Where last turn's records started (`recordsFrom`), to keep it cached. */
-  readonly recordsFrom?: number;
 }): Promise<PreparedContext> {
   const { config, run, skillLoader } = params;
   const resolutionContext = {
@@ -245,7 +244,7 @@ export async function prepareContext(params: {
   };
   const situationTokens = estimateTokens(situation);
   const summaries = brainHistory(run.messages, run.prompt).summaries;
-  return (request, contextWindow) => {
+  return (request, contextWindow, recordsFrom) => {
     // The host leaves less space as its current exchange grows.
     const hostBudget = request.tokenBudget ?? Number.POSITIVE_INFINITY;
     const maximum = config.maxContextTokens;
@@ -311,9 +310,7 @@ export async function prepareContext(params: {
           ? remaining
           : Math.min(remaining, config.ledgerMaxTokens),
       trimTo: config.ledgerTrimTo,
-      ...(params.recordsFrom === undefined
-        ? {}
-        : { keepFrom: params.recordsFrom }),
+      ...(recordsFrom === undefined ? {} : { keepFrom: recordsFrom }),
       text: deliveries,
     });
 

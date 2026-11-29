@@ -18,9 +18,10 @@ describe("authored character pages", () => {
   });
   it("keeps an unresolved authored label and section reference readable", () => {
     expect(
-      renderAuthoredPage("[[unknown|my nickname]] [[club#Evenings]]", (id) =>
-        id === "club" ? "Music Club" : undefined,
+      renderAuthoredPage(
+        "[[unknown|my nickname]] [[club#Evenings]] [[club#C# practice]]",
+        (id) => (id === "club" ? "Music Club" : undefined),
       ),
-    ).toBe("my nickname Music Club — Evenings");
+    ).toBe("my nickname Music Club — Evenings Music Club — C# practice");
   });
 });
