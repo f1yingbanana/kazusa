@@ -20,7 +20,7 @@ You chose your activity moments ago, so this did not run. Wait a couple of minut
 
 ## out-of-time
 
-Out of time to change activities on this beat. You can still speak.
+This call did not run. You can still speak or choose your next activity.
 
 ## hard-limit
 
@@ -165,7 +165,7 @@ Extended: {minutes} more min, until {until}. Reason: {reason}{notes}
 
 ## task-no-estimate
 
-Please pass `minutesLeft` to estimate how many more minutes from now this will take.
+Activity unchanged. Pass `minutesLeft` with your estimate from now.
 
 ## where-which
 

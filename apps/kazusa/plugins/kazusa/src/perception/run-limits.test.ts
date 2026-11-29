@@ -180,7 +180,9 @@ describe("brain run hard budgets", () => {
     h.tool("a");
     h.tool("b");
     expect(h.tool("c")).toMatchObject({
-      blockReason: expect.stringContaining("You can still speak."),
+      blockReason: expect.stringContaining(
+        "You can still speak or choose your next activity.",
+      ),
     });
     expect(h.tool("d", "send_message")).toBeUndefined();
     // Speaking needs an address, so opening a conversation still runs too.

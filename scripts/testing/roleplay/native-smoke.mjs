@@ -251,13 +251,33 @@ try {
     .replace("[[cafe|old label]]", "Corner Cafe")
     .replace("[[bob]]", "Bob Chen");
   assert.ok(
-    text.includes(expectedCard),
+    text.includes(expectedCard.trimEnd()),
     "Full authored wiki page must survive",
   );
-  assert.ok(
-    text.includes(memory.replace("[[bob]]", "Bob Chen").trimEnd()),
-    "Full authored memory must survive",
+  const expectedMemory = memory.replace("[[bob]]", "Bob Chen").trimEnd();
+  const firstContext = first.messages.find(
+    (message) => message.role === "user",
   );
+  assert.ok(
+    !text.includes("USER_MEMORY_KEPT"),
+    "Mutable memory entered system text",
+  );
+  assert.ok(
+    firstContext?.content.includes(expectedMemory),
+    "Full authored memory must be the first context message",
+  );
+  for (const capture of captures.slice(1, actions.length + 1)) {
+    assert.deepEqual(
+      capture.messages.slice(0, first.messages.length),
+      first.messages,
+      "Opening context changed during the tool loop",
+    );
+    assert.deepEqual(
+      capture.tools,
+      first.tools,
+      "Unchanged tool schemas drifted",
+    );
+  }
   assert.ok(
     !/Current model identity|Tooling|Workspace Files|OpenClaw|SCHALE Office Duty/u.test(
       text,

@@ -16,4 +16,5 @@ summarizing where you left off. You can leave a conversation even when someone
 asks another question. Mid-trip, continue from **Where you are**.
 
 If speech was interrupted, read what was actually said and heard; continue only
-what still fits. Finish with `NO_REPLY`.
+what still fits. If a promise changes your plans, keep it with `remember`.
+Finish with `NO_REPLY`.

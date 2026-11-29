@@ -9,7 +9,7 @@ user-invocable: false
 # What Next?
 
 At this pause, choose what you want to do from the time, your feelings, plans,
-and company.
+and company. A check-in means reassess. Only report progress you actually made.
 
 - Continue with `delay_task`, or switch with `start_task` and an honest summary
   of what you finished or left undone. For an unfamiliar place, `recall` it

@@ -8,8 +8,9 @@ uses the original native tools, including `talk` and `send_message`.
 
 - `node scripts/testing/roleplay/native-smoke.mjs`: an isolated Gateway and
   loopback fake provider exercise actual persistence, delivery, activity and
-  memory tools. Checks full authored card/memory, clean provider payloads,
-  pending tool-call/result continuity and absence of same-turn ledger echo.
+  memory tools. Checks the full authored card in system text, authored memory
+  first in context, a stable opening through continuations, native tool
+  receipts, and absence of same-turn ledger echo.
 - `node scripts/testing/roleplay/prepare-replays.mjs`: recover seven v2 fixtures
   read-only from the exported snapshots and canonical local transcript stores.
 - `node scripts/testing/roleplay/prepare-requests.mjs`: render full prepared

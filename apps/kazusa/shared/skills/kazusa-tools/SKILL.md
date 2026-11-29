@@ -51,8 +51,8 @@ heading.
 
 ## start_task.afterwards
 
-Only the desires this activity shifts, each as current->afterwards, e.g.
-sleeping: { "energy": "low->full" }. Desires: {data}
+Only the desires this activity shifts, each as current→afterwards, e.g.
+sleeping: { "energy": "low→full" }. Desires: {data}
 
 ## start_task.changes
 
@@ -93,7 +93,7 @@ voice, as plain text.
 ## delay_task.afterwards
 
 Same as start_task: only the desires shifted by extending the activity, written
-as current->afterwards.
+as current→afterwards.
 
 ## send_message
 
@@ -227,8 +227,8 @@ Your honest guess at what they think of you and how sure you are.
 
 ## reflect.goals
 
-With `me`: what you actually want to do, get, or avoid over the coming days
-(replaces the old list).
+With `me`: what you want to do, get, or avoid in the long run. Replaces your
+entire long-term goals list.
 
 ## reflect.dream
 
@@ -267,8 +267,7 @@ How you know: `seen it`, `told by <id>`, `overheard <id>`, `read it`, or
 
 ## remember.certainty
 
-How sure you are (defaults to `sure`; use `unsure` or `guessing` when
-speculating).
+How sure you are: `sure` (the default), `think so`, `suspect`, or `doubt it`.
 
 ## remember.on
 

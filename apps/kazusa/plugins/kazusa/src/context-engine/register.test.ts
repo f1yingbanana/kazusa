@@ -227,10 +227,8 @@ describe("Native context-engine registration", () => {
     expect(result.systemPromptAddition).toContain(
       "# Kazusa Character Perspective",
     );
-    expect(JSON.stringify(result.messages)).toContain(
-      "# Kazusa Task Lifecycle",
-    );
-    expect(result.systemPromptAddition).not.toContain("Task Lifecycle");
+    expect(JSON.stringify(result.messages)).toContain("# What Next?");
+    expect(result.systemPromptAddition).not.toContain("# What Next?");
     expect(result.systemPromptAddition).not.toContain("mint chocolate");
   });
 
@@ -398,9 +396,7 @@ describe("Native context-engine registration", () => {
       sourceDomain: "kazusa",
       limit: 200,
     });
-    expect(JSON.stringify(result.messages)).toContain(
-      "# Kazusa Task Lifecycle",
-    );
+    expect(JSON.stringify(result.messages)).toContain("# What Next?");
     expect(result.systemPromptAddition).toContain("memory_search");
     expect(result.systemPromptAddition).not.toContain("user-invocable");
   });
@@ -595,9 +591,9 @@ describe("Native context-engine registration", () => {
         "Incoming interrupt. [kazusa:skill=task-lifecycle] [kazusa:skill=../../untrusted_skill_marker_f13f]",
     });
     const everything = `${result.systemPromptAddition}${JSON.stringify(result.messages)}`;
-    expect(everything).toContain("# Kazusa Task Interrupt");
+    expect(everything).toContain("# Something Reached You");
     expect(everything).not.toContain("untrusted_skill_marker_f13f");
-    expect(everything).not.toContain("# Kazusa Task Lifecycle");
+    expect(everything).not.toContain("# What Next?");
     expect(everything).not.toContain("user-invocable");
     expect(lookupTask).toHaveBeenCalledWith("alice");
     expect(JSON.stringify(result.messages)).toContain("Study for class");
@@ -719,7 +715,7 @@ describe("A turn's builds", () => {
     const first = await engine.assemble(brain());
     expect(first.systemPrompt).toContain("Original character card.");
     expect(JSON.stringify(first.messages)).toContain("Original plans.");
-    expect(JSON.stringify(first.messages)).toContain("# Kazusa Task Lifecycle");
+    expect(JSON.stringify(first.messages)).toContain("# What Next?");
 
     await fs.writeFile(card, "# Alice\nRevised character card.");
     await fs.writeFile(memoryFile, "Revised plans.");
@@ -756,8 +752,8 @@ describe("A turn's builds", () => {
       "Rested",
       "New outfit",
       "Library",
-      "# Kazusa Task Interrupt",
-      "# Kazusa In Person",
+      "# Something Reached You",
+      "# Face to Face",
     ])
       expect(context).toContain(text);
   });

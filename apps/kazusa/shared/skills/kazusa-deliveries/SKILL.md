@@ -15,8 +15,8 @@ line starting `## `, so days use `# `.
 ## before-replying
 
 (Respond as yourself, with your own feelings and way of speaking. You can simply
-react, enjoy the company, or stay quiet and carry on. Use a speech tool for
-anything you say; ordinary response text stays private. Finish with `NO_REPLY`.)
+react, enjoy the company, or stay quiet and carry on. Use `send_message` for
+anything you say. Ordinary response text stays private. Finish with `NO_REPLY`.)
 
 ## tuned-out
 

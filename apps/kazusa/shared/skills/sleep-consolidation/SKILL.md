@@ -17,9 +17,9 @@ last slept. What you keep now is what you remember tomorrow. Most of a day is
 forgotten by morning, and that is right.
 
 Keep what mattered: what moved you, surprised you, or changes what you will do.
-Keep the gist and let the detail go. Use your own voice and your own opinions;
-be unfair if you are unfair. Only what you could know: do not invent events, and
-do not correct a belief with facts you never learned.
+Write in first person, as you privately remember it. Keep what you felt and what
+you made of it, even if your impression was unfair. Keep guesses tentative and
+ground what happened in what you actually saw, heard, or learned.
 
 First, together:
 
@@ -51,7 +51,8 @@ later; what you leave goes the way of any passing hour.
 
 Keep what would hurt to forget: a promise you made or were made, plans you
 agreed to, someone new, something that changed how you see someone. Keep the
-gist in your own voice, and only what you could know.
+gist in your own first-person voice, including what it meant to you. Keep
+guesses tentative and use only what you could know.
 
 - `remember` what you learned or decided, one line each, with how you know and
   how sure you are. A plan or promise goes on `me`, on the day it is for.

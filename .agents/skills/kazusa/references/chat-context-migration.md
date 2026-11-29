@@ -20,15 +20,19 @@ before attributing any change in character voice to retrieval.
 ## 2. Cut verbatim history
 
 - [ ] Keep the full authored character card and stable RP guidance in the system
-      text. Keep native schemas in the provider's tools field. Measure stable
-      wire order under the existing tool policy. Aim for two or three calls for
-      an ordinary reaction without changing the run budget.
+      text. Keep native schemas in the provider's tools field. `kazusa-tools`
+      supplies descriptions and field help. Preserve deterministic order and
+      stable schemas when capabilities stay the same. The provider controls
+      how tool definitions are placed in its cacheable prefix. Measure cache
+      reads without changing the run budget. Aim for two or three tool calls
+      for an ordinary reaction.
 - [ ] Start the turn snapshot with full authored `MEMORY.md` and its dated
       plans. Order the remaining sections from slower to faster changing:
       relevant wiki recall, optional earlier episodes, recent activity outcomes
       from the last 24h, other-chat previews, current place/presence, activity,
-      desire and states, then the active chat tail. Log how much tokens these take.
-      Finally, the host message is appended to the end, like the "react to the following new stimuli" input message. OpenClaw should append the subsequent tool exchange.
+      desire and states, then the active chat tail. Log tokens by section.
+      NakedClaw appends the incoming stimulus as a user message after Kazusa's
+      context, followed by the native tool exchange and any adopted steers.
 - [ ] Active chat tail: use up to the last hour of the triggered chat, capped at the character
       card's estimated token size. Keep a contiguous newest tail. Count the
       incoming text against the same budget and share it across chats when
