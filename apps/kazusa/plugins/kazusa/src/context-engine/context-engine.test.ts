@@ -824,3 +824,29 @@ describe("Context assembly", () => {
     expect(guidanceOf(result)).toContain("Skill content for my-lifecycle");
   });
 });
+
+describe("roleplay-owned character context", () => {
+  it("keeps the full authored page, expands links, and omits procedural/system additions", async () => {
+    const authored =
+      "---\nname: Alice\ncustom: keep\n---\n# Alice\nKnown by: alice\nA full biography with [[club]].\n## User section\nAll the user wrote.";
+    const result = await assemble({
+      characterPage: authored,
+      authoredMemory: "My [[club]] plans.",
+      pageName: (id) => (id === "club" ? "Music Club" : undefined),
+      whereabouts: "Music Room `room_music`",
+      feelings: "energy: fine",
+      onYourMind: "Mira offered to help.",
+    });
+    expect(result.systemPrompt).toContain(
+      authored.replace("[[club]]", "Music Club"),
+    );
+    expect(result.systemPrompt).toContain("My Music Club plans.");
+    expect(result.systemPromptAddition).toBeUndefined();
+    expect(result.messages).toHaveLength(1);
+    expect(JSON.stringify(result.messages)).toContain("Mira offered to help.");
+    expect(JSON.stringify(result.messages)).not.toContain(
+      "Kazusa Task Lifecycle",
+    );
+    expect(JSON.stringify(result.messages)).toContain("room_music");
+  });
+});

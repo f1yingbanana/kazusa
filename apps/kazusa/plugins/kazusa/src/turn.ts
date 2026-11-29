@@ -81,3 +81,12 @@ export function chooseActivity(
   choices().set(agentId, { ...now, callId });
   return true;
 }
+
+/** A rejected choice changed nothing; let this exact call be corrected. */
+export function rejectActivityChoice(
+  agentId: string,
+  callId: string | undefined,
+): void {
+  if (callId && choices().get(agentId)?.callId === callId)
+    choices().delete(agentId);
+}

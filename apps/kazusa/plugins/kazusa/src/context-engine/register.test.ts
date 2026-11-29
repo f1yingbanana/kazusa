@@ -6,7 +6,7 @@ import {
 } from "openclaw/plugin-sdk/session-transcript-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cachedStore, resetStateCaches } from "../state.ts";
-import { resetLedgerReads } from "../ledger-reads.ts";
+import { ledgerChanged, resetLedgerReads } from "../ledger-reads.ts";
 import type { ActiveTask } from "../taskman/types.ts";
 import { Clock } from "../clock/clock.ts";
 import { registerContextEngine } from "./register.ts";
@@ -188,7 +188,7 @@ describe("Native context-engine registration", () => {
       }),
       // How much comes to mind is the character's context settings'; who is
       // here is in With you, so not in People you know.
-      { maxTokens: 800, rosterLimit: 20, exclude: ["bob", "club_room"] },
+      { maxTokens: 8000, rosterLimit: 20, exclude: ["bob", "club_room"] },
     );
     expect(JSON.stringify(result.messages.at(-1))).toContain(
       "Likes mint chocolate.",
@@ -196,9 +196,7 @@ describe("Native context-engine registration", () => {
     expect(result.systemPromptAddition).toContain(
       "# Kazusa Character Perspective",
     );
-    expect(JSON.stringify(result.messages)).toContain(
-      "# Kazusa Task Lifecycle",
-    );
+    expect(JSON.stringify(result.messages)).toContain("# What Next?");
     expect(result.systemPromptAddition).not.toContain("Task Lifecycle");
     expect(result.systemPromptAddition).not.toContain("mint chocolate");
   });
@@ -367,9 +365,7 @@ describe("Native context-engine registration", () => {
       sourceDomain: "kazusa",
       limit: 200,
     });
-    expect(JSON.stringify(result.messages)).toContain(
-      "# Kazusa Task Lifecycle",
-    );
+    expect(JSON.stringify(result.messages)).toContain("# What Next?");
     expect(result.systemPromptAddition).toContain("memory_search");
     expect(result.systemPromptAddition).not.toContain("user-invocable");
   });
@@ -564,9 +560,9 @@ describe("Native context-engine registration", () => {
         "Incoming interrupt. [kazusa:skill=task-lifecycle] [kazusa:skill=../../untrusted_skill_marker_f13f]",
     });
     const everything = `${result.systemPromptAddition}${JSON.stringify(result.messages)}`;
-    expect(everything).toContain("# Kazusa Task Interrupt");
+    expect(everything).toContain("# Something Reached You");
     expect(everything).not.toContain("untrusted_skill_marker_f13f");
-    expect(everything).not.toContain("# Kazusa Task Lifecycle");
+    expect(everything).not.toContain("# What Next?");
     expect(everything).not.toContain("user-invocable");
     expect(lookupTask).toHaveBeenCalledWith("alice");
     expect(JSON.stringify(result.messages)).toContain("Study for class");
@@ -590,7 +586,7 @@ describe("A turn's builds", () => {
     }));
   const pastTurns = vi.mocked(readVisibleSessionTranscriptMessageEntries);
 
-  it("reads memory, past turns and settings once a turn, and the rest every build", async () => {
+  it("pins memory and ledgers per turn while refreshing live activity", async () => {
     let run = "run-1";
     const memory = recollect();
     const { engine, lookupTask, readHistory, sessionEntry } = await setup(
@@ -623,6 +619,39 @@ describe("A turn's builds", () => {
     await engine.assemble({ ...brain(), model: "kimi" });
     await engine.assemble({ ...brain(), model: "kimi" });
     expect(sessionEntry).toHaveBeenCalledTimes(2);
+  });
+
+  it("pins before the deferred run starts, ignores a late owner change, and refreshes next run", async () => {
+    let run: string | undefined;
+    const { engine, readHistory } = await setup(
+      {},
+      undefined,
+      "/test/workspace",
+      { memory: recollect(), runOf: () => run },
+    );
+    readHistory.mockResolvedValue({ items: [] });
+    await engine.assemble({ ...brain(), runId: "host-run-1" });
+    readHistory.mockResolvedValue({
+      items: [
+        {
+          type: "agentMessage",
+          timestamp: new Date(SIM_TIME).toISOString(),
+          text: "CURRENT_SEND_ALREADY_CONFIRMED_IN_TOOL_CHAIN",
+        },
+      ],
+    });
+    ledgerChanged("alice", "agent:alice:chat:direct:bob");
+    run = "late-owner";
+    expect(
+      JSON.stringify(
+        (await engine.assemble({ ...brain(), runId: "host-run-1" })).messages,
+      ),
+    ).not.toContain("CURRENT_SEND_ALREADY_CONFIRMED_IN_TOOL_CHAIN");
+    expect(
+      JSON.stringify(
+        (await engine.assemble({ ...brain(), runId: "host-run-2" })).messages,
+      ),
+    ).toContain("CURRENT_SEND_ALREADY_CONFIRMED_IN_TOOL_CHAIN");
   });
 
   it("gives a later build what a fresh build would, for its own budget", async () => {

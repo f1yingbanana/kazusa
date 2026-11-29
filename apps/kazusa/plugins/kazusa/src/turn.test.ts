@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVITY_GAP_MS, beginTurn, chooseActivity, turnOf } from "./turn.ts";
+import {
+  ACTIVITY_GAP_MS,
+  beginTurn,
+  chooseActivity,
+  rejectActivityChoice,
+  turnOf,
+} from "./turn.ts";
 
 describe("a turn", () => {
   it("starts each run fresh", () => {
@@ -33,5 +39,14 @@ describe("choosing an activity", () => {
     expect(chooseActivity("twice", now, "a")).toBe(true);
     expect(chooseActivity("twice", now, "a")).toBe(true);
     expect(chooseActivity("twice", now, "b")).toBe(false);
+  });
+
+  it("allows correction after a rejection without clearing another choice", () => {
+    const now = { wall: 0, sim: 0 };
+    expect(chooseActivity("rejected", now, "first")).toBe(true);
+    rejectActivityChoice("rejected", "first");
+    expect(chooseActivity("rejected", now, "corrected")).toBe(true);
+    rejectActivityChoice("rejected", "first");
+    expect(chooseActivity("rejected", now, "third")).toBe(false);
   });
 });

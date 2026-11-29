@@ -213,6 +213,8 @@ export async function queryVectorFor(
 }
 
 export interface MemoryService {
+  /** Public display name for a wiki link; never returns page contents. */
+  readonly pageName: (reference: string) => string | undefined;
   /**
    * Starts the embedding `prefetch` will want for this request, without
    * waiting: Perception calls it as it hands a brain its messages, so the
@@ -580,6 +582,11 @@ export function registerMemory(
           new Set([...ids, ...(options?.exclude ?? [])]),
         ),
       };
+    },
+    pageName: (reference) => {
+      const world = index.world();
+      const id = world.resolve(reference);
+      return id ? world.pages.get(id)?.name : undefined;
     },
     use: familiarity.use,
     familiarity: familiarTo,

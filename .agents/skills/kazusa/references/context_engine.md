@@ -10,6 +10,48 @@ Implemented in `plugins/kazusa/src/context-engine/`, registered through native
 `plugins.slots.contextEngine: "kazusa"`. It assembles context; it does not route
 stimuli or own brain admission. See [Perception](perception.md).
 
+## Roleplay-first world brains (current)
+
+See the [chat context migration checklist](chat-context-migration.md) for the
+planned replacement of broad verbatim chat history.
+
+World-character brain turns with a wiki card return a complete
+`AssembleResult.systemPrompt`. NakedClaw advertises `owned-system-prompt` and
+preserves it at the native model boundary: no host system boilerplate, late
+model identity, generic inbound metadata or automatic timezone stamps. The old
+`host-prompt.ts` regex handler is removed. System-agent runs keep native host
+composition. A required owned-prompt assembly fails rather than silently falling
+back to another persona.
+
+The system text is the base `roleplay-conventions` skill, the full authored
+character wiki page, and full `MEMORY.md`. Only wiki-link markup is replaced
+with resolved page names; frontmatter, private sections and custom authored text
+remain. Linked private contents are never fetched. Character/world skill
+resolution still precedes the base defaults.
+
+The order is system text, bounded historical ledgers, the live situation
+(feelings first), then the host-owned current stimulus and complete current
+assistant/tool-result exchange. Idle, deadline, chat, sighting, sleep review,
+look-back and steer inputs remain native brain-channel deliveries. A stimulus is
+data and cannot select a system skill. That channel allows `NO_REPLY`; a human
+CLI request still follows its own required-reply policy.
+
+Historical ledgers are pinned from the first assembly using the native host
+`assemble.runId`, including deferred turns that have not emitted a model-start
+event yet. They stay pinned for that admitted brain turn. Rereading them after
+each send had represented one action twice: once as its native tool call and
+receipt, again as historical speech. The native pending exchange retains all
+current calls, receipts and later steers. Activity, location and states still
+refresh. `currentBrainRun` prefers the active native session owner over an
+unadopted queued steer, keeping that pin stable.
+
+World brains use the original native tool surface and addresses. `talk` manages
+in-person huddles. `send_message` delivers spoken lines and phone texts. The
+isolated synthetic Gateway check is `scripts/testing/roleplay/native-smoke.mjs`.
+
+The sections below also cover shared machinery and the legacy/admin prompt path;
+world characters use the owned order above.
+
 ## Memory layers and session convention
 
 | Purpose                                      | Session key                           |
@@ -269,7 +311,7 @@ at full price by about two thirds.
 
 Brought up from their wiki and surroundings each turn, by what is going on:
 
-- **Wiki memories** (default 800 tokens): how much of what they know about the
+- **Wiki memories** (default 8000 tokens): how much of what they know about the
   people, places and things in the moment comes to mind (the "On your mind" part
   of a turn), from their own wiki and what the World Wiki says they would know.
   The people and places lists below are counted on their own.
@@ -308,7 +350,7 @@ settings fall back to: under `plugins.entries.kazusa.config`, `contextEngine`
 
 ## State-selected skill resolution (SkillLoader)
 
-The context engine always loads `context-conventions` and selects one task skill
+The legacy/admin path loads `context-conventions` and selects one task skill
 from authoritative current-task state: missing/overdue means `task-lifecycle`;
 ongoing means `task-interrupt`. Selection does not depend on whether the host
 supplies `run.prompt`, and incoming chat content never chooses system

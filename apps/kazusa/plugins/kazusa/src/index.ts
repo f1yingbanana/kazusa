@@ -1,6 +1,5 @@
 import { createHandBack } from "./stage/hand-back.ts";
 import { inBackground, rememberRegistration } from "./background.ts";
-import { registerHostPromptEdits } from "./host-prompt.ts";
 import { currentConfig } from "./current-config.ts";
 import { readdirSync } from "node:fs";
 import path from "node:path";
@@ -112,10 +111,6 @@ export default definePluginEntry({
       keyConfigured: jev.keyConfigured,
       config: modelsConfig(api.pluginConfig),
     });
-    registerHostPromptEdits(
-      api,
-      currentConfig(api).agents?.defaults?.systemAgent?.agentId,
-    );
     const getConfig = () => currentConfig(api);
     const broadcaster = sharedBroadcaster();
     const clock = registerClock(api);
@@ -216,6 +211,7 @@ export default definePluginEntry({
     const messagingRef: { current?: ReturnType<typeof registerMessaging> } = {};
     registerContextEngine(api, {
       clock,
+      pageName: memory.pageName,
       feelings: desires.feelings,
       states: stats.situation,
       whereabouts: location.whereabouts,

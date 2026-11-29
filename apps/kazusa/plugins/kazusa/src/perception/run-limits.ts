@@ -7,7 +7,13 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import type { Clock } from "../clock/clock.ts";
 import { currentConfig } from "../current-config.ts";
 import { pluginSkillText } from "../skill-text.ts";
-import { chooseActivity, LOOKUP_NAMES, MAX_LOOKUPS, turnOf } from "../turn.ts";
+import {
+  chooseActivity,
+  LOOKUP_NAMES,
+  MAX_LOOKUPS,
+  rejectActivityChoice,
+  turnOf,
+} from "../turn.ts";
 import { PERCEPTION_CONFIG } from "./types.ts";
 
 /**
@@ -212,6 +218,8 @@ export function stopBrainRuns(agentId: string, reason: string): void {
 
 /** The id of a character's brain run under way, from before it starts. */
 export function currentBrainRun(agentId: string): string | undefined {
+  const owner = sessionOwners().get(`agent:${agentId}:brain`);
+  if (owner && activeRuns().has(owner)) return owner;
   return [...activeRuns()].findLast(([, run]) => run.agentId === agentId)?.[0];
 }
 
@@ -283,7 +291,7 @@ export function registerBrainRunLimits(
           return refuse("lookup-limit", ctx.agentId);
         turn.lookups++;
       }
-      if (event.toolName === "start_task" || event.toolName === "delay_task") {
+      if (ACTIVITY_TOOLS.has(event.toolName)) {
         const now = { wall: Date.now(), sim: clock.time() };
         const callId = ctx.toolCallId ?? event.toolCallId;
         if (!chooseActivity(ctx.agentId, now, callId))
@@ -312,6 +320,15 @@ export function registerBrainRunLimits(
     )
       return refuse("out-of-time", ctx.agentId);
     state.tools.add(key ?? `uncorrelated:${state.tools.size}`);
+  });
+  api.on("after_tool_call", (event, ctx) => {
+    // Only an explicit native rejection proves no activity was chosen. An
+    // exception can follow a committed change, so it must retain the gap.
+    if (!ctx.agentId || !ACTIVITY_TOOLS.has(event.toolName)) return;
+    const result = event.result as
+      { readonly details?: { readonly success?: boolean } } | undefined;
+    if (result?.details?.success === false)
+      rejectActivityChoice(ctx.agentId, ctx.toolCallId ?? event.toolCallId);
   });
   // The outer lifecycle owns cleanup, so provider fallback attempts cannot
   // reset a run's budget via their per-attempt agent_end hooks.

@@ -68,7 +68,7 @@ const BUILT_IN = {
   maxContextTokens: 64_000,
   ledgerGridHours: 4,
   ledgerTrimTo: 0.75,
-  onYourMindTokens: 800,
+  onYourMindTokens: 8000,
   peopleLimit: 20,
   placesLimit: 16,
   toolHistoryTokens: 600,

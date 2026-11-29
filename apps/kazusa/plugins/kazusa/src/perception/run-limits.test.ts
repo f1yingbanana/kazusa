@@ -2,6 +2,7 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   beginBrainRun,
+  currentBrainRun,
   brainRunLimits,
   registerBrainRunLimits,
   roomForSleep,
@@ -45,6 +46,7 @@ function setup(
     on: (name: string, hook: Hook) => hooks.set(name, hook),
     lifecycle: { onDispose: (dispose: () => void) => disposers.push(dispose) },
     runtime: {
+      agent: { resolveAgentWorkspaceDir: () => "/tmp/kazusa-run-limits-test" },
       config: {
         current: () => ({
           agents: { defaults: { systemAgent: { agentId: "arona" } } },
@@ -87,6 +89,32 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 describe("brain run hard budgets", () => {
+  it("releases only a natively rejected activity so its arguments can be corrected", () => {
+    const h = setup();
+    Object.assign(h.ctx, { agentId: "rejected-activity" });
+    expect(h.tool("first", "start_task")).toBeUndefined();
+    expect(h.tool("blocked", "start_task")).toMatchObject({ block: true });
+    h.call("after_tool_call", {
+      toolName: "start_task",
+      toolCallId: "blocked",
+      result: { details: { status: "blocked" } },
+    });
+    expect(h.tool("still-blocked", "start_task")).toMatchObject({
+      block: true,
+    });
+    h.call("after_tool_call", {
+      toolName: "start_task",
+      toolCallId: "first",
+      result: { details: { success: false } },
+    });
+    expect(h.tool("corrected", "start_task")).toBeUndefined();
+    h.call("after_tool_call", {
+      toolName: "start_task",
+      toolCallId: "corrected",
+      result: { details: { success: true } },
+    });
+    expect(h.tool("too-soon", "start_task")).toMatchObject({ block: true });
+  });
   it("cancels OpenClaw's run of a turn handed over just before a takeover that starts after it", () => {
     const h = setup(
       { maxModelCalls: 5, maxToolCalls: 2, maxThinkingSeconds: 5 },
@@ -179,6 +207,21 @@ describe("brain run hard budgets", () => {
     expect(h.tool("b")).toMatchObject({ block: true });
     expect(h.tool("c", "send_message")).toBeUndefined();
     expect(native.abort).not.toHaveBeenCalled();
+  });
+  it("keeps the active native run as context owner when a steer is awaiting adoption", () => {
+    const h = setup();
+    h.start("m1");
+    const queued = beginBrainRun(
+      h.api,
+      "alice",
+      "queued-steer",
+      new AbortController().signal,
+    );
+    try {
+      expect(currentBrainRun("alice")).toBe("run-1");
+    } finally {
+      queued.dispose();
+    }
   });
   it("still lets a run that is out of time choose what comes next", () => {
     const h = setup();

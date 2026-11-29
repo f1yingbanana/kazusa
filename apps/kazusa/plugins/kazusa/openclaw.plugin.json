@@ -349,6 +349,10 @@
               "interrupt": {
                 "type": "string",
                 "default": "task-interrupt"
+              },
+              "roleplay": {
+                "type": "string",
+                "default": "roleplay-conventions"
               }
             }
           }

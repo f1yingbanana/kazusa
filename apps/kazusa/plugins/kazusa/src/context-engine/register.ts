@@ -1,4 +1,10 @@
-import { systemAgentOf } from "../characters/card.ts";
+import fs from "node:fs/promises";
+import path from "node:path";
+import {
+  readCharacterCard,
+  worldWikiDir,
+  systemAgentOf,
+} from "../characters/card.ts";
 import { currentConfig } from "../current-config.ts";
 import { estimateTokens } from "openclaw/plugin-sdk/agent-core";
 import {
@@ -29,6 +35,7 @@ import type { Player } from "../player.ts";
 import { pluginSkillText } from "../skill-text.ts";
 
 interface ContextEngineDeps {
+  readonly pageName?: (id: string) => string | undefined;
   readonly clock: Clock;
   /** Canonical "glance at the phone" view; absent until Messaging exists. */
   readonly awaitingReplies?: (
@@ -94,6 +101,11 @@ interface TurnInputs {
     Pick<MemoryPrefetch, "onYourMind" | "roster" | "ids"> | undefined;
   /** Past turns for the past-tool-call note; the current one is left out. */
   readonly brainTurns: readonly BrainTurn[];
+  /**
+   * History stays at turn admission: current sends already live in the host
+   * tool chain.
+   */
+  readonly sessionsContext: Awaited<ReturnType<typeof readSessionStreams>>;
 }
 
 /**
@@ -158,6 +170,7 @@ function createContextEngine(
   api: OpenClawPluginApi,
   {
     clock,
+    pageName,
     awaitingReplies,
     feelings,
     states,
@@ -189,7 +202,12 @@ function createContextEngine(
       name: "Kazusa character context",
       ownsCompaction: true,
       hostRequirements: {
-        "agent-run": { requiredCapabilities: ["assemble-before-prompt"] },
+        "agent-run": {
+          requiredCapabilities: [
+            "assemble-before-prompt",
+            "owned-system-prompt",
+          ],
+        },
       },
       transcriptSemantics: {
         currentTurnFence: "before-current-turn-entry-v1",
@@ -238,11 +256,11 @@ function createContextEngine(
       }
       const brainAgentId = owner.agentId;
       // Later builds of the same turn reuse what can't have changed.
-      const runId = runOf(brainAgentId);
-      const prompt = params.prompt ?? "";
+      const runId = params.runId ?? runOf(brainAgentId);
       const cached = turns.get(brainAgentId);
       const turn =
         runId !== undefined && cached?.runId === runId ? cached : undefined;
+      const prompt = params.prompt ?? turn?.prompt ?? "";
       await clock.init();
       const now = clock.time();
       // The world's and this character's choices in Settings, over the config.
@@ -320,14 +338,15 @@ function createContextEngine(
         recordsStart,
         window,
       ] = await Promise.all([
-        readSessionStreams({
-          agentId: brainAgentId,
-          streams,
-          storePath,
-          pluginId: api.id,
-          now,
-          cutoff,
-        }),
+        turn?.sessionsContext ??
+          readSessionStreams({
+            agentId: brainAgentId,
+            streams,
+            storePath,
+            pluginId: api.id,
+            now,
+            cutoff,
+          }),
         tasks.lookup(brainAgentId),
         presence?.(brainAgentId, now) ?? [],
         awaitingReplies?.(brainAgentId, cutoff) ?? [],
@@ -397,8 +416,32 @@ function createContextEngine(
           : undefined;
       // Every build assembles afresh, for its own token budget: each model
       // call leaves less, as the turn's own messages grow.
+      const card = systemAgent
+        ? undefined
+        : readCharacterCard(worldWikiDir(api), brainAgentId);
+      const authoredMemory = card
+        ? await fs
+            .readFile(path.join(workspaceDir, "MEMORY.md"), "utf8")
+            .catch((error: unknown) => {
+              if (
+                error &&
+                typeof error === "object" &&
+                "code" in error &&
+                error.code === "ENOENT"
+              )
+                return "";
+              throw error;
+            })
+        : undefined;
       const assembled = await assembleContext({
         run: params,
+        ...(card
+          ? {
+              characterPage: card.text,
+              authoredMemory: authoredMemory ?? "",
+              pageName,
+            }
+          : {}),
         agentId: brainAgentId,
         workspaceDir,
         sessionsContext,
@@ -429,6 +472,7 @@ function createContextEngine(
           prompt,
           recollection,
           brainTurns,
+          sessionsContext,
         });
       try {
         if (

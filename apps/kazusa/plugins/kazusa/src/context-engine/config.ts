@@ -67,12 +67,14 @@ export const CONTEXT_ENGINE_CONFIG = z.strictObject({
   skills: z
     .object({
       conventions: z.string().default("context-conventions"),
+      roleplay: z.string().default("roleplay-conventions"),
       lifecycle: z.string().default("task-lifecycle"),
       interrupt: z.string().default("task-interrupt"),
       inPerson: z.string().default("in-person"),
     })
     .default({
       conventions: "context-conventions",
+      roleplay: "roleplay-conventions",
       lifecycle: "task-lifecycle",
       interrupt: "task-interrupt",
       inPerson: "in-person",
