@@ -19,9 +19,11 @@ World-character brain turns with a wiki card return a complete
 `AssembleResult.systemPrompt`. NakedClaw advertises `owned-system-prompt` and
 preserves it at the native model boundary: no host system boilerplate, late
 model identity, generic inbound metadata or automatic timezone stamps. The old
-`host-prompt.ts` regex handler is removed. System-agent runs keep native host
-composition. A required owned-prompt assembly fails rather than silently falling
-back to another persona.
+`host-prompt.ts` regex handler is removed. The per-run prompt policy keeps native
+composition and fallback for system-agent and cardless brain turns, with the
+host clock suppressed for both. Card-backed characters require owned assembly.
+The host leaves space for the replacement system text, and Kazusa charges it
+once when packing the prompt.
 
 The system text contains the stable `roleplay-conventions` skill and the full
 authored character wiki page. The first context message contains the full
@@ -44,8 +46,9 @@ opening context remains a record of what the character saw when the turn began.
 Current actions and new stimuli arrive through native tool receipts and adopted
 steers. A new run reads the resulting world state. A smaller continuation
 budget may trim older records and past-tool summaries from the frozen source.
+Each continuation keeps the most recent ledger start while those records fit.
 
-NakedClaw 0.2.3 supplies `assemble.runId` at turn start and omits it on the
+NakedClaw supplies `assemble.runId` at turn start and omits it on the
 tool-result continuation path. That later assembly uses the ID of the run
 executing in the brain session, recorded by `model_call_started`. A steer can
 register a separate delivery ID while it waits for the host to adopt it into

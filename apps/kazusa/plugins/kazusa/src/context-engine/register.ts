@@ -1,6 +1,8 @@
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
+  characterPagePath,
   readCharacterCard,
   worldWikiDir,
   systemAgentOf,
@@ -359,7 +361,6 @@ function createContextEngine(
         ? config.systemAgentToolHistoryMaxTokens
         : turnConfig.toolHistoryMaxTokens,
       runId,
-      ...(recordsStart ? { recordsFrom: recordsStart.from } : {}),
       brainTurns,
     });
     return { compose, recordsFrom: recordsStart?.from };
@@ -382,6 +383,16 @@ function createContextEngine(
         currentTurnFence: "before-current-turn-entry-v1",
         turnAdvancementIdempotency: "atomic-idempotent-v1",
       },
+    },
+    getSystemPromptPolicy({ sessionKey }) {
+      const owner = parseAgentSessionKey(sessionKey ?? "");
+      if (owner?.rest !== "brain") return undefined;
+      const owns =
+        owner.agentId !== systemAgentOf(getConfig()) &&
+        existsSync(characterPagePath(worldWikiDir(api), owner.agentId));
+      return owns
+        ? { mode: "owned", suppressWallClock: true }
+        : { suppressWallClock: true };
     },
     // OpenClaw already persists the canonical transcript. With no secondary
     // store to advance, ingestion/commit are side-effect-free and replay safe.

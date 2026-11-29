@@ -45,6 +45,7 @@ async function setup(
   activeTask?: ActiveTask,
   workspace = "/test/workspace",
   deps: Partial<Parameters<typeof registerContextEngine>[1]> = {},
+  systemAgent?: string,
 ) {
   const lookupTask = vi.fn(async () => activeTask);
   // Every store but tasks, by namespace.
@@ -88,7 +89,9 @@ async function setup(
   // The assertion is confined to tests; production uses the actual SDK types.
   const api = {
     id: "kazusa",
-    config: {},
+    config: systemAgent
+      ? { agents: { defaults: { systemAgent: { agentId: systemAgent } } } }
+      : {},
     pluginConfig: {
       contextEngine,
       memory: { wikiDir: path.join(workspace, "world-wiki") },
@@ -144,6 +147,25 @@ async function setup(
 }
 
 describe("Native context-engine registration", () => {
+  it("selects owned composition only for card-backed world brains", async () => {
+    const workspace = await fs.mkdtemp(path.join(tmpdir(), "kazusa-policy-"));
+    workspaces.push(workspace);
+    const cards = path.join(workspace, "world-wiki", "characters");
+    await fs.mkdir(cards, { recursive: true });
+    await fs.writeFile(path.join(cards, "alice.md"), "# Alice");
+    await fs.writeFile(path.join(cards, "admin.md"), "# Admin");
+    const { engine } = await setup({}, undefined, workspace, {}, "admin");
+    const policy = (sessionKey: string) =>
+      engine.getSystemPromptPolicy?.({ sessionId: "brain", sessionKey });
+
+    expect(policy("agent:alice:brain")).toEqual({
+      mode: "owned",
+      suppressWallClock: true,
+    });
+    expect(policy("agent:bob:brain")).toEqual({ suppressWallClock: true });
+    expect(policy("agent:admin:brain")).toEqual({ suppressWallClock: true });
+    expect(policy("agent:alice:chat:direct:bob")).toBeUndefined();
+  });
   it.each(["preflight_required", "manual", "context_overflow"])(
     "owns context management and skips %s compaction without accessing ledgers",
     async (forceReason) => {
