@@ -106,7 +106,7 @@ export function chunksOf(page: Page): Array<{
             text: `${section.title}: ${part}`,
           })),
       ),
-    ...page.openThreads.map((thread) => open("L1", thread)),
+    ...page.openThreads.map((thread) => open("L2", thread)),
     ...(page.theyThinkOfMe ? [open("L1", page.theyThinkOfMe)] : []),
     ...page.notes.map((note) => open("L2", note.text)),
     ...page.history.map((line) => ({

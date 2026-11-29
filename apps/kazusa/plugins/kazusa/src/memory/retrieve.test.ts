@@ -333,6 +333,27 @@ describe("render", () => {
   const entities = (stimulus: string, seeds: string[] = []) =>
     retrieve(index, { agentId: "kazusa", stimulus, seeds, now: NOW });
 
+  it("matches and renders shared open threads at intimate depth only", () => {
+    write(
+      "world/concepts/cafe.md",
+      "---\nknown: { everyone: knows, sweets: close }\n---\n# Corner Café\n\nA small coffee shop.\n\n## Open threads\n\n- Find who left the blue umbrella behind the counter.\n",
+    );
+    const stimulus = "Did anyone claim the blue umbrella behind the counter?";
+
+    expect(ids(stimulus, [], "mine")).not.toContain("cafe");
+    const familiar = retrieve(index, {
+      agentId: "mine",
+      stimulus: "Corner Café",
+      now: NOW,
+    });
+    const familiarText = renderOnYourMind(familiar, options).text;
+    expect(familiarText).toContain("A small coffee shop.");
+    expect(familiarText).not.toContain("blue umbrella");
+    expect(renderOnYourMind(entities(stimulus), options).text).toContain(
+      "Find who left the blue umbrella behind the counter.",
+    );
+  });
+
   it("shows view, guess, threads and the newest notes", () => {
     const { text } = renderOnYourMind(entities("", ["natsu"]), options);
     expect(text).toContain(

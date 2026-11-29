@@ -128,6 +128,13 @@ detail in the prompt:
 | L1    | the lead: text between the H1 and first `##`  | familiar       |
 | L2    | `##` sections                                 | intimate       |
 
+**Open threads.** A shared World Wiki `## Open threads` bullet is L2 and
+requires `intimate` depth both to match in search and to appear in the prompt.
+Characters can search their own Personal Wiki threads at any world knowledge
+depth. Those threads appear as `Unfinished` when the page is surfaced. A future
+design may add familiar-depth world developments, such as ongoing construction,
+with their own retrieval and rendering filters.
+
 **Two folders, components, links (2026-11-20).** A wiki has two folders:
 `characters/` (the cast, each tied to an agent workspace) and `concepts/`
 (everything else). What a concept is comes from its components, its fields, not
@@ -485,7 +492,7 @@ without semantic query vectors.
 3. **Associations:** follow accessible links one hop from seeded and mentioned
    pages. A page linked from several distinct current cues ranks above one
    linked from a single cue. No four-neighbor cutoff or world-specific duty
-   detector. Open threads, unanswered peers, recent notes/news and familiarity
+   detector. Personal open threads, unanswered peers, recent notes/news and familiarity
    supply the remaining signals; weighted reciprocal-rank fusion pins seeds.
 4. **Entity:** merge the world page and the character's page by id. Render the
    world summary at heard-of depth; summary and opening at knows/familiar; add
