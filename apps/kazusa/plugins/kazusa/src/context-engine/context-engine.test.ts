@@ -826,27 +826,43 @@ describe("Context assembly", () => {
 });
 
 describe("roleplay-owned character context", () => {
-  it("keeps the full authored page, expands links, and omits procedural/system additions", async () => {
+  it("keeps the card in the system prompt and puts mutable memory ahead of existing context", async () => {
     const authored =
       "---\nname: Alice\ncustom: keep\n---\n# Alice\nKnown by: alice\nA full biography with [[club]].\n## User section\nAll the user wrote.";
-    const result = await assemble({
-      characterPage: authored,
-      authoredMemory: "My [[club]] plans.",
-      pageName: (id) => (id === "club" ? "Music Club" : undefined),
+    const context = {
       whereabouts: "Music Room `room_music`",
       feelings: "energy: fine",
       onYourMind: "Mira offered to help.",
+      inCompany: true,
+      sessionsContext: {
+        "agent:alice:chat:direct:bob": [incoming("Hello Alice", "bob")],
+      },
+    };
+    const owned = {
+      ...context,
+      characterPage: authored,
+      pageName: (id: string) => (id === "club" ? "Music Club" : undefined),
+    };
+    const result = await assemble({
+      ...owned,
+      authoredMemory: "My [[club]] plans.",
     });
-    expect(result.systemPrompt).toContain(
-      authored.replace("[[club]]", "Music Club"),
+    expect(result.systemPrompt).toBe(
+      `Stay in character.\n\n${authored.replace("[[club]]", "Music Club")}`,
     );
-    expect(result.systemPrompt).toContain("My Music Club plans.");
     expect(result.systemPromptAddition).toBeUndefined();
-    expect(result.messages).toHaveLength(1);
-    expect(JSON.stringify(result.messages)).toContain("Mira offered to help.");
-    expect(JSON.stringify(result.messages)).not.toContain(
-      "Kazusa Task Lifecycle",
+    expect(result.messages[0]).toMatchObject({
+      role: "user",
+      content: "Your lasting memories and plans\n\nMy Music Club plans.",
+    });
+    expect(result.messages.slice(1)).toEqual(
+      (await assemble(context)).messages,
     );
-    expect(JSON.stringify(result.messages)).toContain("room_music");
+
+    const changed = await assemble({ ...owned, authoredMemory: "New plans." });
+    expect(changed.systemPrompt).toBe(result.systemPrompt);
+    expect(changed.messages[0]).toMatchObject({
+      content: "Your lasting memories and plans\n\nNew plans.",
+    });
   });
 });

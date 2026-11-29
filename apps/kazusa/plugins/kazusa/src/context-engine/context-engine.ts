@@ -129,109 +129,26 @@ export async function assembleContext(params: {
   const lifecycleSkill = config.skills.lifecycle;
   const interruptSkill = config.skills.interrupt;
 
+  const ownsSystemPrompt = params.characterPage !== undefined;
   const baseConventions = await skillLoader.loadSkill(
-    params.characterPage === undefined
-      ? conventionsSkill
-      : config.skills.roleplay,
+    ownsSystemPrompt ? config.skills.roleplay : conventionsSkill,
     resolutionContext,
   );
-  if (params.characterPage !== undefined) {
-    const nameOf = params.pageName ?? (() => undefined);
-    const systemPrompt = [
-      baseConventions,
-      renderAuthoredPage(params.characterPage, nameOf),
-      params.authoredMemory
-        ? `Your lasting memories and plans\n\n${renderAuthoredPage(params.authoredMemory, nameOf)}`
-        : "",
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-    const task = params.activeTask;
-    const situation = {
-      role: "user" as const,
-      timestamp: params.simTime,
-      content: [
-        `[${formatSimTime(params.simTime)}]`,
-        params.feelings ? `How you feel: ${params.feelings}` : "",
-        params.states ?? "",
-        params.whereabouts ?? "",
-        task
-          ? `You have been ${task.description}. Started ${formatSimTime(Date.parse(task.startedAt))}; ${Date.parse(task.endAt) <= params.simTime ? "your planned check-in has arrived" : `next check-in ${formatSimTime(Date.parse(task.endAt))}`}.`
-          : "You have no activity chosen. Decide what you want to do.",
-        params.onYourMind ? `On your mind\n${params.onYourMind}` : "",
-        params.roster ? `People you know\n${params.roster}` : "",
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
-    };
-    const brain = brainHistory(run.messages, run.prompt);
-    const history = [...brain.summaries, ...brain.turn];
-    const fixed =
-      estimateTokens({
-        role: "user",
-        content: systemPrompt,
-        timestamp: params.simTime,
-      }) +
-      estimateTokens(situation) +
-      history.reduce((sum, message) => sum + estimateTokens(message), 0);
-    if (fixed > budget)
-      throw new Error(
-        "The full authored character page, memory and current turn exceed the context budget.",
-      );
-    const records = renderLedgerRecords({
-      sessionsContext: params.sessionsContext,
-      simTime: params.simTime,
-      cutoff: ledgerCutoff(
-        params.simTime,
-        config.shortTermHours,
-        config.ledgerGridHours,
-      ),
-      tokenBudget:
-        config.ledgerMaxTokens === "unlimited"
-          ? budget - fixed
-          : Math.min(budget - fixed, config.ledgerMaxTokens),
-      trimTo: config.ledgerTrimTo,
-      ...(params.recordsFrom === undefined
-        ? {}
-        : { keepFrom: params.recordsFrom }),
-      text: (section) =>
-        ({
-          "records-day": "# {date}",
-          "records-chat": "### {chat}",
-          record: "[{who} {time}] {text}",
-          "record-same-minute": "[{who}] {text}",
-          "record-seen": "[{time}] {text}",
-          "record-you": "You",
-          "record-unknown": "unknown",
-        })[section] ?? section,
-    });
-    const messages: Message[] = [
-      ...(records.text
-        ? [
-            {
-              role: "user" as const,
-              content: `What you remember\n\n${records.text}`,
-              timestamp: params.simTime,
-            },
-          ]
-        : []),
-      ...brain.summaries,
-      situation,
-      ...brain.turn,
-    ];
-    return {
-      systemPrompt,
-      messages,
-      estimatedTokens:
-        estimateTokens({
+  const nameOf = params.pageName ?? (() => undefined);
+  const systemPrompt =
+    params.characterPage === undefined
+      ? undefined
+      : [baseConventions, renderAuthoredPage(params.characterPage, nameOf)]
+          .filter(Boolean)
+          .join("\n\n");
+  const memory: Message | undefined =
+    ownsSystemPrompt && params.authoredMemory
+      ? {
           role: "user",
-          content: systemPrompt,
+          content: `Your lasting memories and plans\n\n${renderAuthoredPage(params.authoredMemory, nameOf)}`,
           timestamp: params.simTime,
-        }) +
-        messages.reduce((sum, message) => sum + estimateTokens(message), 0),
-      ...(records.from === undefined ? {} : { recordsFrom: records.from }),
-    };
-  }
+        }
+      : undefined;
   const task = params.activeTask;
   const needsActivity = !task || Date.parse(task.endAt) <= params.simTime;
   const behavior = await skillLoader.loadSkill(
@@ -250,17 +167,19 @@ export async function assembleContext(params: {
   // Only what is the same every turn, so the provider reuses the whole system
   // prompt and the records after it. The clock lives in the situation message,
   // never here.
-  const systemPromptAddition = [
-    baseConventions,
-    buildMemorySystemPromptAddition({
-      availableTools: run.availableTools ?? new Set(),
-      citationsMode: run.citationsMode,
-      agentId: params.agentId,
-      agentSessionKey: run.sessionKey,
-    }),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  const systemPromptAddition = ownsSystemPrompt
+    ? undefined
+    : [
+        baseConventions,
+        buildMemorySystemPromptAddition({
+          availableTools: run.availableTools ?? new Set(),
+          citationsMode: run.citationsMode,
+          agentId: params.agentId,
+          agentSessionKey: run.sessionKey,
+        }),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
   // The skills chosen by state change between turns, so they come after the
   // records, which grow every turn and are never reused past their end anyway.
   const guidance: Message = {
@@ -270,10 +189,13 @@ export async function assembleContext(params: {
   };
   const systemPromptTokens = estimateTokens({
     role: "user",
-    content: systemPromptAddition,
+    content: systemPrompt ?? systemPromptAddition ?? "",
     timestamp: params.simTime,
   });
-  const skillTokens = systemPromptTokens + estimateTokens(guidance);
+  const skillTokens =
+    systemPromptTokens +
+    estimateTokens(guidance) +
+    (memory ? estimateTokens(memory) : 0);
   if (skillTokens > budget) {
     throw new Error(
       "Kazusa context budget cannot fit its system prompt additions.",
@@ -396,6 +318,7 @@ export async function assembleContext(params: {
   // The situation comes before the turn under way: last, it reads as a new
   // prompt after every tool result, and the model answers all over again.
   const messages = [
+    ...(memory ? [memory] : []),
     ...context,
     guidance,
     ...toolHistoryMessages,
@@ -408,7 +331,9 @@ export async function assembleContext(params: {
     estimatedTokens:
       messages.reduce((sum, message) => sum + estimateTokens(message), 0) +
       systemPromptTokens,
-    systemPromptAddition,
+    ...(systemPrompt === undefined
+      ? { systemPromptAddition }
+      : { systemPrompt }),
     ...(records.from === undefined ? {} : { recordsFrom: records.from }),
   };
 }

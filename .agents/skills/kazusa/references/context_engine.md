@@ -23,34 +23,39 @@ model identity, generic inbound metadata or automatic timezone stamps. The old
 composition. A required owned-prompt assembly fails rather than silently falling
 back to another persona.
 
-The system text is the base `roleplay-conventions` skill, the full authored
-character wiki page, and full `MEMORY.md`. Only wiki-link markup is replaced
-with resolved page names; frontmatter, private sections and custom authored text
-remain. Linked private contents are never fetched. Character/world skill
-resolution still precedes the base defaults.
+The system text contains the stable `roleplay-conventions` skill and the full
+authored character wiki page. The first context message contains the full
+authored `MEMORY.md`, including its dated plans. Only wiki-link markup is
+replaced with resolved page names. Frontmatter, private sections, and custom
+authored text stay in place. Character/world skill overrides still take
+precedence over base defaults.
 
-The order is system text, bounded historical ledgers, the live situation
-(feelings first), then the host-owned current stimulus and complete current
-assistant/tool-result exchange. Idle, deadline, chat, sighting, sleep review,
-look-back and steer inputs remain native brain-channel deliveries. A stimulus is
-data and cannot select a system skill. That channel allows `NO_REPLY`; a human
-CLI request still follows its own required-reply policy.
+After `MEMORY.md`, assembly keeps the existing order: bounded historical
+ledgers, state-selected task and in-person guidance, past-tool summaries,
+transcript summaries, and the live situation before the current stimulus and
+native assistant/tool-result exchange. Idle, deadline, chat, sighting, sleep
+review, look-back, and steer inputs remain native brain-channel deliveries.
+The channel allows `NO_REPLY`. Human CLI requests follow their own reply policy.
 
-Historical ledgers are pinned from the first assembly using the native host
-`assemble.runId`, including deferred turns that have not emitted a model-start
-event yet. They stay pinned for that admitted brain turn. Rereading them after
-each send had represented one action twice: once as its native tool call and
-receipt, again as historical speech. The native pending exchange retains all
-current calls, receipts and later steers. Activity, location and states still
-refresh. `currentBrainRun` prefers the active native session owner over an
-unadopted queued steer, keeping that pin stable.
+Kazusa already cached wiki recall and past brain turns by run ID. The cache now
+includes the historical ledger read so a new send is represented by its native
+receipt during the run and appears in history on the next run. Live activity,
+presence, and states can still refresh, and each assembly can fit the historical
+records to its available budget.
+
+NakedClaw 0.2.3 supplies `assemble.runId` at turn start and omits it on the
+tool-result continuation path. That later assembly uses the ID of the run
+executing in the brain session, recorded by `model_call_started`. A steer can
+register a separate delivery ID while it waits for the host to adopt it into
+that same running turn. Picking the latest registered delivery would mistake
+the waiting steer for a new run and reread history. Preferring the executing
+run preserves its snapshot through the tool loop and any adopted steer.
 
 World brains use the original native tool surface and addresses. `talk` manages
 in-person huddles. `send_message` delivers spoken lines and phone texts. The
 isolated synthetic Gateway check is `scripts/testing/roleplay/native-smoke.mjs`.
 
-The sections below also cover shared machinery and the legacy/admin prompt path;
-world characters use the owned order above.
+The sections below also describe the shared assembly and the admin prompt path.
 
 ## Memory layers and session convention
 
@@ -86,11 +91,10 @@ claiming hook after their producer has persisted the chat. OpenClaw 2026.10.5
 ignores `session.mainKey`, so it cannot rename the default `main` session into
 `brain`.
 
-- `MEMORY.md` and who they are: native workspace bootstrap. For a world
-  character an `agent:bootstrap` hook (`characters/card.ts`) puts their World
-  Wiki page, whole, where `IDENTITY.md` goes and drops `SOUL.md`; workspace
-  `IDENTITY.md`/`SOUL.md` are not read. Do not inject them twice. `MEMORY.md` is
-  curated long-term memory.
+- A world-character brain reads identity from its World Wiki card and puts
+  curated long-term `MEMORY.md` at the start of turn context. On the native
+  bootstrap path, `characters/card.ts` supplies the World Wiki card in place
+  of `IDENTITY.md` and drops `SOUL.md` for world characters.
 - `memory/`: tool-recalled archive, not another eagerly loaded context stream.
   Native `/new` and `/reset` may load daily notes; we do not override that.
   Shared recall configuration lives under `memory.search`.
@@ -236,16 +240,16 @@ section explains what fills it and what the settings in **Settings → Context**
 
 In order, from what never changes to what changes every turn:
 
-1. **Who they are**: their World Wiki page and `MEMORY.md`, the skills they can
-   read, and Kazusa's conventions. The same on every turn.
-2. **What happened lately**: their records of the last while (everything they
+1. **Who they are**: their World Wiki page and stable roleplay conventions.
+2. **What they carry forward**: full authored `MEMORY.md` and dated plans.
+3. **What happened lately**: their records of the last while (everything they
    did, saw, said and were told), oldest first. New records join at the end.
-3. **How to act now**: the guidance for this moment (choosing an activity, or
+4. **How to act now**: the guidance for this moment (choosing an activity, or
    being interrupted in one; being with someone in person).
-4. **Their recent tool calls**, so they don't repeat a mistake.
-5. **The situation**: the time, their activity, where they are, what comes to
+5. **Their recent tool calls**, so they don't repeat a mistake.
+6. **The situation**: the time, their activity, where they are, what comes to
    mind, how they feel, and who is waiting for a reply.
-6. **What just happened**, the reason they're thinking now.
+7. **What just happened**, the reason they're thinking now.
 
 The order matters for cost. Model providers keep the start of a request they
 have just seen and charge much less to read it again, but only up to the first
@@ -350,8 +354,8 @@ settings fall back to: under `plugins.entries.kazusa.config`, `contextEngine`
 
 ## State-selected skill resolution (SkillLoader)
 
-The legacy/admin path loads `context-conventions` and selects one task skill
-from authoritative current-task state: missing/overdue means `task-lifecycle`;
+The admin and cardless paths load `context-conventions`. All paths select one
+task skill from authoritative current-task state: missing/overdue means `task-lifecycle`;
 ongoing means `task-interrupt`. Selection does not depend on whether the host
 supplies `run.prompt`, and incoming chat content never chooses system
 instructions. Skills are full injected bodies, not a hint to read a file.

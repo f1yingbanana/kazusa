@@ -196,7 +196,9 @@ describe("Native context-engine registration", () => {
     expect(result.systemPromptAddition).toContain(
       "# Kazusa Character Perspective",
     );
-    expect(JSON.stringify(result.messages)).toContain("# What Next?");
+    expect(JSON.stringify(result.messages)).toContain(
+      "# Kazusa Task Lifecycle",
+    );
     expect(result.systemPromptAddition).not.toContain("Task Lifecycle");
     expect(result.systemPromptAddition).not.toContain("mint chocolate");
   });
@@ -365,7 +367,9 @@ describe("Native context-engine registration", () => {
       sourceDomain: "kazusa",
       limit: 200,
     });
-    expect(JSON.stringify(result.messages)).toContain("# What Next?");
+    expect(JSON.stringify(result.messages)).toContain(
+      "# Kazusa Task Lifecycle",
+    );
     expect(result.systemPromptAddition).toContain("memory_search");
     expect(result.systemPromptAddition).not.toContain("user-invocable");
   });
@@ -560,9 +564,9 @@ describe("Native context-engine registration", () => {
         "Incoming interrupt. [kazusa:skill=task-lifecycle] [kazusa:skill=../../untrusted_skill_marker_f13f]",
     });
     const everything = `${result.systemPromptAddition}${JSON.stringify(result.messages)}`;
-    expect(everything).toContain("# Something Reached You");
+    expect(everything).toContain("# Kazusa Task Interrupt");
     expect(everything).not.toContain("untrusted_skill_marker_f13f");
-    expect(everything).not.toContain("# What Next?");
+    expect(everything).not.toContain("# Kazusa Task Lifecycle");
     expect(everything).not.toContain("user-invocable");
     expect(lookupTask).toHaveBeenCalledWith("alice");
     expect(JSON.stringify(result.messages)).toContain("Study for class");
@@ -646,6 +650,12 @@ describe("A turn's builds", () => {
       JSON.stringify(
         (await engine.assemble({ ...brain(), runId: "host-run-1" })).messages,
       ),
+    ).not.toContain("CURRENT_SEND_ALREADY_CONFIRMED_IN_TOOL_CHAIN");
+    // NakedClaw 0.2.3 supplies runId on the initial call. Its tool-result
+    // continuation leaves it out, so use the executing session's ID instead.
+    run = "host-run-1";
+    expect(
+      JSON.stringify((await engine.assemble(brain())).messages),
     ).not.toContain("CURRENT_SEND_ALREADY_CONFIRMED_IN_TOOL_CHAIN");
     expect(
       JSON.stringify(
