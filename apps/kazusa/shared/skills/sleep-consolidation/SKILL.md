@@ -8,7 +8,7 @@ description:
 user-invocable: false
 ---
 
-# Sleep
+# Sorting Through Your Day
 
 ## night
 
@@ -45,7 +45,7 @@ nothing to anyone, and do nothing else: you are falling asleep.
 
 ## looking-back
 
-Before you go on, look back over the last hours: everything in your records
+Look back over the last hours: everything in your records
 since you last went over things. What you keep now is what you will remember
 later; what you leave goes the way of any passing hour.
 
@@ -67,21 +67,20 @@ carry on: choose what you do next.
 
 ## played
 
-What you said and did in that time, oldest first, as it reaches back further
-than your records:
+What you said, saw, and did during that stretch (oldest first):
 
 {lines}
 
 ## pages
 
-What you remember of the people, places and things of the day:
+Your existing memory entries for the people, places, and subjects from today:
 
 {pages}
 
 ## fading
 
-These old notes are about to be gone. Fold what still matters into your `view`
-of each:
+Older notes about to age out (fold anything that still matters into that entry's
+updated view, and let routine clutter go):
 
 {notes}
 

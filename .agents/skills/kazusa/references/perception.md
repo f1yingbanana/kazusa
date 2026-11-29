@@ -954,14 +954,18 @@ the steer only after that send (1-11 minutes). A send that begins while a steer
 waits in host custody calls `speaking(agentId)`, which takes the steer back so
 it rides on that send.
 
-Two arrivals skip or soften the judgment while a send is under way:
+When a send is under way, incoming lines in that same chat still go through
+Jev with `currentSpeech` (`medium: "typing" | "speaking"`,
+`state: "composing" | "waiting_for_floor"`, `said`, `unsaid`):
 
-- A text in the chat being typed into (`currentSpeech.sessionKey`, not a huddle)
-  is on screen: `STEER`, `source: "automatic"`, coalesced like face-to-face
-  lines. The send stops; nothing more is sent unless the turn sends it again.
-- A huddle line judged `QUEUE_NEXT` in the conversation being spoken in becomes
-  a steer `atPause`: the line under way is finished, then the send stops and the
-  turn hears it. `STEER` still stops the line mid-way.
+- A text in the chat being typed into (`onScreen`) coalesces over a 2.5 s
+  phone-reading window (5 s while the peer's typing indicator is active) instead
+  of 10 s, then Jev decides (`IGNORE` / `QUEUE_NEXT` / `DEFER` / `STEER`).
+- In a huddle, `QUEUE_NEXT` stays queued until `send_message` finishes (letting
+  `Floors` and `queuedReview` handle turn-taking cleanly); only `STEER`
+  interrupts `send_message`. `atPause` remains available on
+  `SpeechSource.interrupt` for callers that explicitly request yielding after
+  the spoken line.
 
 Interrupted bubbles were never committed, so no ledger or human ever saw them.
 The tool result lists what was said and unsaid, then the interrupting text.

@@ -1,8 +1,7 @@
 # Authentication and permissions
 
-Agreed 2026-11-06. Track implementation and evidence separately in
-`apps/kazusa/docs/auth-implementation.md`; a decision here is not proof that it
-has shipped.
+Agreed 2026-11-06. The recorded implementation status and acceptance evidence
+are below; design decisions do not establish current deployment or validation.
 
 ## Ownership boundary
 
@@ -40,8 +39,10 @@ collaborator accounts.
   still refuses non-loopback `Host` names (`localhost`, `*.localhost`,
   `127.0.0.1`, `[::1]`) on the page, proxy and host routes, so a DNS-rebound
   name cannot borrow the owner's proxy; that check only rejects, never grants.
-- `public`: every browser is a visitor. Operators manage the demo through a
-  private path. No chat sends, typing, movement, or other mutations are allowed.
+- `public`: browsers default to visitor, with no sends, typing, movement or
+  mutations. A read-only demo uses a private operator path. The optional
+  desktop/tunnel owner-sign-in flow below grants owner through a signed cookie;
+  it is not enabled by public mode alone.
 
 A viewer without `play` only watches (`watchesOnly(role)` in `http/helpers.ts`):
 they are an observer, whoever the operator plays. Who "you" are is the
@@ -139,3 +140,72 @@ plugin and web typechecks and relevant tests. Before calling the demo ready,
 exercise both local owner and public visitor in a browser against the backend:
 disabled controls produce no writes, manual writes fail, and reads remain live.
 Record local tests separately from native Gateway and browser evidence.
+
+## Deployment details
+
+`npm run public` builds and serves Next with `KAZUSA_AUTH_MODE=public` and
+`KAZUSA_OWNER_SIGN_IN=1`, keeping the Gateway local on loopback. Visitors stay
+read-only. An owner can sign in under Settings → Connection with the Gateway
+token: `POST /owner` compares it in constant time and issues `kazusa_owner`, an
+issue timestamp signed with token-keyed HMAC-SHA256, HttpOnly, SameSite=Strict,
+Secure under HTTPS, valid 30 days. The token itself is not stored in the cookie.
+Token rotation signs out every device; `DELETE /owner` signs out that browser.
+This optional desktop/tunnel flow is separate from a read-only public demo.
+
+The signed-in desktop owner may maintain setup/start-over and app/world updates
+(`requireMaintainer`, `canMaintain`); setup/start-over refuse an existing world.
+`/reveal` stays loopback-local only. Cloud deployments do not gain desktop
+maintenance from an owner role. Desktop update polling requires local mode.
+
+For a trusted wrapper, run both Next and Gateway in `trusted-proxy` mode.
+Require a unique `KAZUSA_TRUSTED_PROXY_SECRET` per world and authenticated
+`x-kazusa-proxy-secret`; the wrapper strips client identity headers and supplies
+`x-kazusa-role` (owner or visitor). Missing roles are 401. Optional
+`KAZUSA_WORLD_ID` must match `x-kazusa-world-id`. Set `KAZUSA_PUBLIC_ORIGIN` for
+CSRF checks through an internal Host; never trust forwarded host headers as
+identity. The wrapper terminates SSE on revocation. Unknown modes fail closed
+with 503. Server-only Gateway credentials are still required in every mode.
+
+## Implementation status and acceptance
+
+Recorded tracker from 2026-11-06 onward, consolidated 2026-11-28. These are
+historical checks, not a fresh assertion that a deployment is ready. Each PR
+must work with its predecessors; demo publication depends on the server and UI
+acceptance milestones.
+
+| Work                             | Recorded status               | Required behavior                                                                                                                                                                                          |
+| -------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR 1, `codex/auth-server-access` | Implemented; ready for review | Shared role/route policy; guards before side effects; local/public resolution; protected setup, diagnostics and SSE.                                                                                       |
+| PR 2, `codex/auth-readonly-ui`   | Implemented; ready for review | Permission-based registries and disabled mutation controls; observer features remain available; real Gateway/browser acceptance.                                                                           |
+| PR 3, trusted-proxy adapter      | Implemented; ready for review | Authenticated wrapper identity, per-world boundary, HTTP/SSE, CSRF and local-host isolation; no OSS Supabase implementation.                                                                               |
+| PR 4, collaborator identities    | Pending                       | Stable subject-to-player binding; request-specific messaging/movement/profile/SSE; sender spoofing and audience isolation tests; no admin-agent access. Define private-chat visibility before enabling it. |
+| PR 5, visitor scaling            | Deferred                      | Measure reads/connections first; cloud caching, upstream SSE fan-out, recovery and load limits remain separate work.                                                                                       |
+
+### Recorded evidence and review fixes
+
+- PR 1: 19 focused files / 92 tests, plugin/web/client typechecks and targeted
+  lint/format passed. Real Next 16.4.3 HTTP checks returned uncached visitor
+  access and 403 on seven POST routes plus updater GET despite forged owner
+  identity. That check found and fixed a `.js`/`.ts` bundling failure. The full
+  suite recorded 1148 passing and seven failures reproduced on unchanged HEAD:
+  two world-map fixtures, four watcher timeouts and deleted-place trip
+  settlement. Native Gateway/browser acceptance was not claimed by PR 1 alone.
+- Review fixes: removed the side-effecting `memory/preview` and
+  `knowledge/explain` HTTP wrappers while keeping native diagnostic tools;
+  protected the system-agent trace with manage; rejected DNS-rebound local Host
+  names; avoided setup machinery on hosted pages; removed direct browser Gateway
+  transport, token URLs, client credentials and plugin CORS.
+- PR 2: `useAccess` loading/first-error fail-closed and later-error preservation
+  tested (7); registry permission gates tested (4). Composers, typing, groups,
+  movement, clock, Stop, cast, wiki/map editing and administrative settings
+  respect permissions; observation, preferences, search and screenshots remain.
+  Hooks avoid unauthorized background fetches and direct-link bypasses.
+- PR 3: trusted-proxy integration tests (8), proxy tests (12), Gateway registrar
+  tests (10), including a live TCP reverse proxy, SSE cancellation, world-id
+  mismatch, missing roles, bypass denial and public-Origin/internal-Host CSRF.
+  The tracker recorded all 116 test files passing at that stage.
+
+Before declaring acceptance current, rerun the affected checks and actual
+Gateway/Next/browser paths. Unit tests, source inspection and historical test
+counts are distinct evidence. Keep cloud account/membership, invitations,
+billing and scaling in the wrapper.

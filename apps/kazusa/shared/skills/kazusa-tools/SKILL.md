@@ -13,7 +13,7 @@ field, such as the list of desires.
 
 ## start_task
 
-Start an activity, or conclude the current one and begin the next.
+Start a new activity, or wrap up your current one and switch to the next.
 
 ## start_task.type
 
@@ -21,19 +21,23 @@ Category of the activity.
 
 ## start_task.description
 
-What you are doing, in your own words.
+What you are doing, phrased naturally in your own everyday style (e.g. "grabbing
+iced coffee at the corner cafe", "napping on a sunny bench", "practicing riffs
+with headphones on").
 
 ## start_task.duration
 
-Planned duration in minutes, at least {minDuration}.
+Planned duration in simulated minutes, at least {minDuration}.
 
 ## start_task.summary
 
-What happened in the activity being replaced, if there was one.
+Brief factual summary of how the previous activity went (including unfinished
+parts), if there was one.
 
 ## start_task.monologue
 
-Optional: one or two sentences of inner monologue in your voice, as plain text.
+Optional: one or two candid sentences of private inner thoughts in your own
+voice, as plain text.
 
 ## start_task.metadata
 
@@ -41,94 +45,94 @@ Optional activity-specific metadata.
 
 ## start_task.where
 
-Where this activity happens: a place from Where you are (id or name), or your
-own words for a spot where you are. With {data}, it is where you are going.
+Where this activity happens: a place from Where you are (ID or name), or your
+own words for a spot right where you are. With {data}, it is where you are
+heading.
 
 ## start_task.afterwards
 
-Only the desires this activity changes, each as current→afterwards state, e.g. a
-night's sleep: { "energy": "low→full" }. Desires: {data}
+Only the desires this activity shifts, each as current->afterwards, e.g.
+sleeping: { "energy": "low->full" }. Desires: {data}
 
 ## start_task.changes
 
-What starting this activity changes about you, each given the way it says, e.g.
-getting changed for bed: { "outfit": "pajamas" }. {} when it changes none. What
-you can change: {data}
+Tracked state changed by starting this activity, e.g. getting changed for bed: {
+"outfit": "pajamas" }. {} when it changes none. Options: {data}
 
 ## change_state
 
-Change something about yourself in the middle of an activity, without starting a
-new one: what you are wearing, or another state this world keeps about you. Only
-when it really changes, by something you do or that happens to you.
+Update what you are wearing or another self-changeable tracked state
+mid-activity when something genuinely changes it.
 
 ## change_state.name
 
-Which one. {data}
+Which state to change. {data}
 
 ## change_state.value
 
-Its new value, given the way the state says.
+New value in the format that state expects.
 
 ## delay_task
 
-Keep at your current activity for longer: estimate when you will be done.
+Stay with your current activity longer by estimating how much time remains from
+now.
 
 ## delay_task.minutesLeft
 
-How many more minutes from now until you expect to finish.
+Simulated minutes from now until you expect to finish or check in again.
 
 ## delay_task.reason
 
-Optional reason.
+Optional brief reason.
 
 ## delay_task.monologue
 
-Optional: one or two sentences of inner monologue in your voice, as plain text.
+Optional: one or two candid sentences of private inner monologue in your own
+voice, as plain text.
 
 ## delay_task.afterwards
 
-As in start_task: only the desires the extended activity changes, as
-current→afterwards state.
+Same as start_task: only the desires shifted by extending the activity, written
+as current->afterwards.
 
 ## send_message
 
-Say something in a chat, in person or by text: its address alone says which.
-Bubbles in messages are said one at a time, and a turn is usually just one.
-Delivery retries automatically. Returns `delivered`, or `pending` while delivery
-retries; if you were cut off, how many bubbles were `said` `of` them, what was
-`heard` of a line cut short, and then what stopped you.
+Speak aloud in person or send messages by phone (`sessionKey` determines which).
+Bubbles deliver one at a time, and most turns only need one or two. Returns
+`delivered` (or `pending`), or if cut off mid-send, how many bubbles were `said`
+`of` them, what was `heard`, and what interrupted you.
 
 ## send_message.sessionKey
 
-The chat's address, e.g. chat:direct:bob or chat:huddle:k3x9p2m0qa.
+The chat's reply address, e.g. chat:direct:bob or chat:huddle:k3x9p2m0qa.
 
 ## send_message.messages
 
-Your bubbles, in order, each plain text. By text, each is a short message: a few
-words or one sentence. Aloud, each is a line you say: a sentence or two.
-Something you do is always an item of its own, written `*like this*` and nothing
-else: never in the same item as words you say. {data}
+Your ordered text bubbles in your voice. By text: short phone bubbles of a few
+words or a sentence (`["wait really??", "running 5 min late, save me a seat"]`).
+Aloud: natural spoken lines of a sentence or two. Any visible action MUST sit
+alone in its own array item wrapped in asterisks
+(`["*drops onto the couch*", "My feet are killing me."]`,
+`["Over here!", "*waves from across the room*"]`). {data}
 
 ## send_message.faces
 
-Face to face, begin a line with `[face=<mood>]` to show that expression as you
-say or do it. It stays until you show another: write one on your first line in a
-conversation and when your expression changes. Your moods, in what you are
-wearing: {faces}.
+Face to face only, begin your first spoken line in a huddle (and any line where
+your mood shifts) with `[face=<mood>]`. Available moods in what you are wearing:
+{faces}.
 
 ## send_message.stickers
 
-By text, an item that is only `[sticker=<name>]` sends a sticker of yourself, to
-show how you feel. A sticker is always an item of its own: never in the same
-item as words. Most messages need none: send one when your mood shifts, and not
-the same mood twice in a row unless the feeling is strong. Your stickers, in
-what you are wearing: {stickers}.
+By text only, send a standalone item `[sticker=<name>]` (never combined with
+words in the same item, e.g. `["Wait, seriously?!", "[sticker=surprised]"]`)
+when a reaction fits or your mood shifts. Skip repeating the same mood
+back-to-back unless the feeling is strong. Available stickers in what you are
+wearing: {stickers}.
 
 ## create_group
 
-Start a text group chat with others and get its address to send_message to. It
-stays quiet until you say something in it. For one person, text their direct
-chat instead (chat:direct:<id>).
+Start a phone group chat with two or more people and get its address (for one
+person, message `chat:direct:<id>` directly).
 
 ## create_group.members
 
@@ -136,137 +140,141 @@ Other agent or human IDs; you are included automatically.
 
 ## create_group.title
 
-Optional name for the group.
+Optional group name.
 
 ## talk
 
-Turn to people where you are, to talk with them aloud. Someone in another
-conversation: you walk over to it. Some of your own: you start a side
-conversation with just them. People talking with nobody: they join yours, or one
-starts. Returns its address to send_message to. They must be here, and in no
-more than one conversation.
+Turn to specific people in your current location to talk aloud. Walks over to
+join their huddle if they are in one, splits off a side huddle if they are a
+subset of yours, or starts a new huddle if they are talking with nobody. Returns
+the huddle address.
 
 ## talk.members
 
-Who you turn to: agent or human IDs of people here.
+IDs of people physically present here whom you are turning to.
 
 ## list_chats
 
-Find your current direct and group chats by optional title, member ID or session
-key. Returns each reply address, title and members, without anyone's history.
+Find your current direct and group chats by optional title, member ID, or
+session key.
 
 ## list_chats.query
 
-Title, member ID or session key; omit to list all your chats.
+Optional search filter; omit to list all your chats.
 
 ## manage_chat
 
-Rename a group chat, add or remove members, or leave it; or join an open group
-you aren't in. Use title for rename, members for add_members or remove_members,
-neither for leave or join. Direct chats have fixed membership; a conversation in
-person can only be left, which steps back from it without leaving the place.
-Changes affect only later messages; joining grants no earlier history.
+Rename a group chat, add or remove group members, join an open group, or `leave`
+a group chat or in-person huddle (leaving a huddle steps back while staying in
+the same place).
 
 ## manage_chat.sessionKey
 
-The address of your group chat, of an open group to join, or of your
-conversation in person to leave it.
+Address of the group chat or in-person huddle.
 
 ## recall
 
-Try to remember something on the tip of your tongue: searches what you remember
-and what you would know.
+Search your memories when a name, place, old promise, or past detail is on the
+tip of your tongue and missing above.
 
 ## recall.query
 
-What you are trying to remember, in your own words.
+What you are trying to remember, in plain words.
 
 ## look_up
 
-Check a public source for something you don't know. Finds only what is publicly
-known.
+Check a public source for common-knowledge facts you don't know.
 
 ## look_up.topic
 
-What to look up.
+Topic to look up.
 
 ## reflect
 
-Only once you have been told to go over the day (going to sleep, or looking back
-on the last hours), never before or alongside it: go over one person, place or
-thing the day changed your mind about, yourself (`me`), or the day itself
-(`today`). Give only what changed.
+Used only when prompted to review your day (going to sleep or looking back on
+recent hours): update your personal view of a person, place, or topic, yourself
+(`me`), or `today`. Focus on people, feelings, and takeaways rather than
+temporary room objects.
 
 ## reflect.about
 
-Who or what, by name or id; `me` for yourself; `today` for the day.
+Who or what by name or ID, `me` for yourself, or `today` for the day.
 
 ## reflect.view
 
-How you see them now, in the first person. It replaces your old view whole. With
-`me`: who you are these days. With `today`: how the day was, in a few sentences.
+How you see them now, written candidly in your everyday first-person voice.
+Because it replaces your old view, keep your core history and dynamic intact
+while folding in what changed. With `me`: how you feel lately. With `today`: how
+the day went in a few natural sentences.
 
 ## reflect.summary
 
-Them in one line. With `today`: the day in one line.
+One-line personal takeaway on them (or on `today`).
 
 ## reflect.relation
 
-What they are to you, in a few words: close friend, rival, stranger.
+What they are to you in a few words (e.g. "best friend", "annoying rival",
+"coworker I barely know").
 
 ## reflect.openThreads
 
-What is unfinished between you. Replaces the old list.
+Unfinished personal business, promises, or tensions between you (replaces the
+old list; drop settled trivia).
 
 ## reflect.theyThinkOfMe
 
-Your guess at what they think of you, and how sure you are.
+Your honest guess at what they think of you and how sure you are.
 
 ## reflect.goals
 
-With `me`: what you want in the long run. Replaces the old list.
+With `me`: what you actually want to do, get, or avoid over the coming days
+(replaces the old list).
 
 ## reflect.dream
 
-With `today`: one or two strange sentences recombining the day.
+With `today`: one or two strange or playful dream sentences remixing moments
+from the day.
 
 ## reflect.states
 
-Only states you were shown as you went to sleep, and only those the day moved,
-by name, each given the way it says: toward this person, or your own with `me`.
+Only states shown in the sleep prompt that genuinely shifted today for a
+memorable reason, formatted as instructed.
 
 ## reflect.new
 
-True only after you were shown the pages you already have and it is none of
-them: this is something you have no page on yet.
+Set `true` only after checking the closest memory entries shown to you and
+confirming you have no existing entry for this subject yet.
 
 ## remember
 
-Keep something past today: a plan or promise, someone new, or what changes how
-you see someone.
+Save one lasting note past today: a concrete `[HARD_BLOCK]` or `[SOFT_GOAL]`
+plan/promise, meeting someone new, or something surprising that shifts how you
+see someone. Skip routine small talk and minor props.
 
 ## remember.about
 
-Who or what it is about, by name or id; `me` for your own plans and promises.
+Who or what it concerns by name or ID, or `me` for your own plans and promises.
 
 ## remember.note
 
-What to remember, in one line. Today's date is added for you.
+What to remember in one natural sentence in your own voice (today's date is
+added automatically).
 
 ## remember.source
 
-How you know: `seen it`, `told by <id>`, `overheard <id>`, `read it` or
-`my guess`. Defaults to `seen it`.
+How you know: `seen it`, `told by <id>`, `overheard <id>`, `read it`, or
+`my guess` (defaults to `seen it`).
 
 ## remember.certainty
 
-How sure you are. Defaults to `sure`.
+How sure you are (defaults to `sure`; use `unsure` or `guessing` when
+speculating).
 
 ## remember.on
 
-With `about: me`: the day a plan happens, YYYY-MM-DD. Defaults to today.
+With `about: "me"`: the date a plan happens as YYYY-MM-DD (defaults to today).
 
 ## remember.new
 
-True only after you were shown the pages you already have and it is none of
-them: this is someone or something you have no page on yet.
+Set `true` only after checking the closest memory entries shown to you and
+confirming none of them match.

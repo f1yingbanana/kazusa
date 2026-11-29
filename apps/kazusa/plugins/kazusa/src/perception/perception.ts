@@ -82,6 +82,13 @@ export interface PendingItem extends Stimulus {
 
 /** A sender's messages this close together in sim time are one thing to read. */
 const BURST_WINDOW_MS = 60_000;
+/**
+ * Phone reading windows when someone texts into the chat currently open in
+ * `send_message`: brief enough to stay responsive, long enough to bundle
+ * multi-bubble bursts (especially while the peer is still typing).
+ */
+const ON_SCREEN_COALESCE_MS = 2_500;
+const ON_SCREEN_TYPING_COALESCE_MS = 5_000;
 
 const keysOf = (item: PendingItem): string[] => [
   stimulusKey(item),
@@ -174,7 +181,7 @@ function worthKeeping(
 }
 
 /** `shared/skills/perception/SKILL.md` `metadata.rubricVersion`. */
-const RUBRIC_VERSION = "16";
+const RUBRIC_VERSION = "19";
 
 const PACE_ANCHORS = z.array(z.looseObject({ pace: z.number().positive() }));
 
@@ -565,16 +572,23 @@ export class Perception {
       return;
     }
 
-    // In-person exchanges keep only a short burst window, as does a text in the
-    // chat they are typing into, which is on their screen as it arrives. An
-    // arriving one can bring an existing remote-message timer forward, never
-    // push it back.
+    // In-person exchanges keep only a short burst window. A text in the chat
+    // they are typing into waits a couple seconds (longer while the peer is
+    // still typing) so multi-bubble bursts are judged together rather than
+    // steering on the first line.
+    const onScreen = this.onScreen(agentId, [stimulus]).length > 0;
     const inPerson =
-      this.onScreen(agentId, [stimulus]).length > 0 ||
-      (await this.deps.realtime?.(agentId, stimulus));
+      !onScreen && Boolean(await this.deps.realtime?.(agentId, stimulus));
     const windowMs = inPerson
       ? Math.min(this.config.coalesceWindowMs, 250)
-      : this.config.coalesceWindowMs;
+      : onScreen
+        ? Math.min(
+            this.config.coalesceWindowMs,
+            this.speech?.peerTyping?.(agentId, stimulus.sessionKey)
+              ? ON_SCREEN_TYPING_COALESCE_MS
+              : ON_SCREEN_COALESCE_MS,
+          )
+        : this.config.coalesceWindowMs;
     if (windowMs > 0) {
       const existing = this.debounceTimers.get(agentId);
       const readyAt = Date.now() + windowMs;
@@ -874,8 +888,8 @@ export class Perception {
   }
 
   /**
-   * Text lines in the chat they are typing into: it is open in front of them,
-   * so each is seen as it arrives.
+   * Text lines in the chat they are typing into: shorter coalesce window so
+   * multi-bubble bursts reach Jev promptly once the peer finishes.
    */
   private onScreen(agentId: string, items: PendingItem[]): PendingItem[] {
     const typing = this.speech?.current(agentId)?.sessionKey;
@@ -888,13 +902,6 @@ export class Perception {
         !isHuddle(item) &&
         formatSessionHeader(item.sessionKey) === chat,
     );
-  }
-
-  /** The conversation in person they are saying something in, if any. */
-  private speakingIn(agentId: string): string | undefined {
-    const speech = this.speech?.current(agentId)?.sessionKey;
-    const conversation = speech && formatSessionHeader(speech);
-    return conversation?.startsWith("chat:huddle:") ? conversation : undefined;
   }
 
   /** Let attention take someone out of a conversation they stopped following. */
@@ -1347,30 +1354,6 @@ export class Perception {
         }
         return this.reserve(agentId, state, waiting, "followup");
       }
-      // A text in the chat they are typing into is seen as it arrives: no
-      // judgment of whether they look. They stop typing to read it, and their
-      // turn decides whether to send the rest.
-      const shown = queuedReview ? [] : this.onScreen(agentId, fresh);
-      if (shown.length) {
-        for (const item of shown) {
-          item.action = "STEER";
-          delete item.reviewAfterRun;
-        }
-        await this.recordDecision(
-          agentId,
-          {
-            action: "STEER",
-            delayMs: 0,
-            source: "automatic",
-            note: "in the chat being typed",
-          },
-          shown,
-          busy,
-          task,
-        );
-        await this.save(agentId, state);
-        continue;
-      }
       const decision: AttentionDecision & DecisionTrace =
         systemAgent ||
         (!busy && fresh.every((item) => item.deadline || item.idle))
@@ -1469,21 +1452,7 @@ export class Perception {
         return this.reserve(agentId, state, admitted, "followup");
       }
       const ignored = new Set<string>();
-      // Said in the conversation they are speaking in: heard at once. Queued
-      // means they finish the line they are on, then take it in.
-      const speakingIn = busy ? this.speakingIn(agentId) : undefined;
       for (const item of current) {
-        if (
-          action === "QUEUE_NEXT" &&
-          speakingIn !== undefined &&
-          isHuddle(item) &&
-          formatSessionHeader(item.sessionKey) === speakingIn
-        ) {
-          item.action = "STEER";
-          item.atPause = true;
-          delete item.reviewAfterRun;
-          continue;
-        }
         if (
           busy &&
           item.sessionKey.includes(":chat:") &&

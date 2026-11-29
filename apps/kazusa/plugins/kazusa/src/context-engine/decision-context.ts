@@ -172,6 +172,12 @@ export function assembleDecisionContext(
           chat: params.currentSpeech.sessionKey
             ? formatSessionHeader(params.currentSpeech.sessionKey)
             : null,
+          ...(params.currentSpeech.medium
+            ? { medium: params.currentSpeech.medium }
+            : {}),
+          ...(params.currentSpeech.state
+            ? { state: params.currentSpeech.state }
+            : {}),
           said: params.currentSpeech.said.map((text) =>
             truncateText(text, 256),
           ),

@@ -16,6 +16,7 @@ import {
   latencyMs,
   type PerceptionConfig,
   type PerceptionDecisionRecord,
+  type SpeechSource,
   type Stimulus,
 } from "./types.ts";
 import {
@@ -2405,9 +2406,7 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
         "- [`bob` Sat 2026-10-24 12:00] (chat:direct:bob): Can you help me?",
       );
       // The closing reminder is the skill's, as written there.
-      expect(h.deliveries[0].message).toMatch(
-        /\n\n\(Speak only if it adds something new/,
-      );
+      expect(h.deliveries[0].message).toMatch(/\n\n\(Respond as yourself/);
       // No raw JSON stringification
       expect(h.deliveries[0].message).not.toContain("[kazusa\\u003a");
       expect(h.deliveries[0].message).not.toContain('{"id":');
@@ -2733,7 +2732,7 @@ describe("Human reply timing and task boundaries", () => {
 
   /** A send under way in `sessionKey`, which takes whatever stops it. */
   const speaking = (sessionKey: string) => ({
-    current: vi.fn(() => ({
+    current: vi.fn<SpeechSource["current"]>(() => ({
       sessionKey,
       said: ["Wait..."],
       unsaid: ["I told you not to go!"],
@@ -2758,7 +2757,7 @@ describe("Human reply timing and task boundaries", () => {
     h.evaluateDecision.mockResolvedValueOnce(answer("QUEUE_NEXT"));
     await h.router.receive("alice", stimulus("uh huh"));
     expect(speech.interrupt).not.toHaveBeenCalled();
-    expect(requests.at(-1)?.currentSpeech).toEqual(speech.current());
+    expect(requests.at(-1)?.currentSpeech).toEqual(speech.current("alice"));
     h.evaluateDecision.mockResolvedValueOnce(answer("STEER"));
     await h.router.receive("alice", stimulus("I didn't actually go!"));
     // Live, a steer sent to the host after the cut-off missed the next model
@@ -2803,40 +2802,119 @@ describe("Human reply timing and task boundaries", () => {
     });
   });
 
-  it("shows a text in the chat being typed into at once, unjudged", async () => {
-    const h = setup({ assembleDecisionContext, coalesceWindowMs: 10_000 });
-    const speech = speaking("agent:alice:chat:direct:bob");
+  it("judges a text in the chat being typed into with currentSpeech instead of auto-steering", async () => {
+    const h = setup({ assembleDecisionContext });
+    const speech = {
+      ...speaking("agent:alice:chat:direct:bob"),
+      current: vi.fn<SpeechSource["current"]>(() => ({
+        sessionKey: "agent:alice:chat:direct:bob",
+        medium: "typing",
+        state: "composing",
+        said: ["Wait..."],
+        unsaid: ["I'll be there in ten!"],
+      })),
+    };
     h.router.attachSpeech(speech);
     await h.router.started("alice", "busy");
-    await h.router.receive("alice", stimulus("not at schale!"));
-    await vi.waitFor(() =>
-      expect(speech.interrupt).toHaveBeenCalledExactlyOnceWith("alice", {
-        message: expect.stringContaining("not at schale!"),
-        atPause: false,
-      }),
-    );
-    expect(h.evaluateDecision).not.toHaveBeenCalled();
-    expect(h.judged).toEqual([
-      expect.objectContaining({ action: "STEER", source: "automatic" }),
-    ]);
-    expect(h.decisions.size).toBe(0);
+
+    // Empty acknowledgments or non-conflicting follow-ups let the character finish typing.
+    h.evaluateDecision.mockResolvedValueOnce(answer("IGNORE"));
+    await h.router.receive("alice", stimulus("lol"));
+    expect(speech.interrupt).not.toHaveBeenCalled();
+
+    h.evaluateDecision.mockResolvedValueOnce(answer("QUEUE_NEXT"));
+    await h.router.receive("alice", stimulus("bring snacks?"));
+    expect(speech.interrupt).not.toHaveBeenCalled();
+    expect(requests.at(-1)?.currentSpeech).toEqual(speech.current("alice"));
+
+    // Direct contradiction/urgency still steers and aborts the draft.
+    h.evaluateDecision.mockResolvedValueOnce(answer("STEER"));
+    await h.router.receive("alice", stimulus("never mind, meeting cancelled"));
+    expect(speech.interrupt).toHaveBeenCalledExactlyOnceWith("alice", {
+      message: expect.stringContaining("never mind, meeting cancelled"),
+      atPause: false,
+    });
   });
 
-  it("finishes the line being said before taking in one said over it", async () => {
+  it("coalesces bursts in the chat being typed into (longer while the peer is typing)", async () => {
+    vi.useFakeTimers();
+    try {
+      const h = setup({ assembleDecisionContext, coalesceWindowMs: 10_000 });
+      const peerTyping = vi.fn(() => true);
+      const speech = {
+        ...speaking("agent:alice:chat:direct:bob"),
+        peerTyping,
+      };
+      h.router.attachSpeech(speech);
+      await h.router.started("alice", "busy");
+      h.evaluateDecision.mockResolvedValue(answer("QUEUE_NEXT"));
+
+      await h.router.receive("alice", stimulus("wait"));
+      await vi.advanceTimersByTimeAsync(2_600);
+      // Still waiting for the rest of the peer's burst while peerTyping is true.
+      expect(h.evaluateDecision).not.toHaveBeenCalled();
+
+      await h.router.receive("alice", stimulus("actually cancel that"));
+      await vi.advanceTimersByTimeAsync(2_400);
+      expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
+      expect(requests[0]?.incomingBundle.map((item) => item.id)).toEqual([
+        "wait",
+        "actually cancel that",
+      ]);
+
+      // When peer is not typing, uses the 2.5s phone reading window (not 250ms or 10s).
+      peerTyping.mockReturnValue(false);
+      await h.router.receive("alice", stimulus("ok"));
+      await vi.advanceTimersByTimeAsync(300);
+      expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(2_200);
+      expect(h.evaluateDecision).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps huddle QUEUE_NEXT queued until the send finishes, only interrupting on STEER", async () => {
     const h = setup({ assembleDecisionContext });
-    const speech = speaking("agent:alice:chat:huddle:k3x9p2m0qa");
+    const current = vi.fn<SpeechSource["current"]>(() => ({
+      sessionKey: "agent:alice:chat:huddle:k3x9p2m0qa",
+      medium: "speaking",
+      state: "waiting_for_floor",
+      said: ["Wait..."],
+      unsaid: ["I told you not to go!"],
+    }));
+    const speech: SpeechSource = {
+      ...speaking("agent:alice:chat:huddle:k3x9p2m0qa"),
+      current,
+    };
     h.router.attachSpeech(speech);
     await h.router.started("alice", "busy");
+
     h.evaluateDecision.mockResolvedValueOnce(answer("QUEUE_NEXT"));
     await h.router.receive("alice", huddle("hang on"));
-    expect(speech.interrupt).toHaveBeenCalledExactlyOnceWith("alice", {
-      message: expect.stringContaining("hang on"),
-      atPause: true,
+    expect(speech.interrupt).not.toHaveBeenCalled();
+    expect(requests.at(-1)?.currentSpeech).toEqual(speech.current("alice"));
+
+    // After the send & turn finish, reviewAfterRun checks it once before waking.
+    current.mockReturnValue(undefined);
+    h.evaluateDecision.mockResolvedValueOnce(answer("IGNORE"));
+    await h.router.ended("alice", "busy", false);
+    expect(h.evaluateDecision).toHaveBeenCalledTimes(2);
+    expect(requests.at(-1)?.queuedReview).toBe(true);
+    expect(h.deliver).not.toHaveBeenCalled();
+
+    // A genuine STEER still stops send_message immediately.
+    current.mockReturnValue({
+      sessionKey: "agent:alice:chat:huddle:k3x9p2m0qa",
+      medium: "speaking",
+      state: "composing",
+      said: ["Wait..."],
+      unsaid: ["I told you not to go!"],
     });
-    // Cutting in stops them mid-line.
+    await h.router.started("alice", "busy-2");
     h.evaluateDecision.mockResolvedValueOnce(answer("STEER"));
     await h.router.receive("alice", huddle("STOP"));
-    expect(speech.interrupt).toHaveBeenLastCalledWith("alice", {
+    expect(speech.interrupt).toHaveBeenCalledExactlyOnceWith("alice", {
       message: expect.stringContaining("STOP"),
       atPause: false,
     });

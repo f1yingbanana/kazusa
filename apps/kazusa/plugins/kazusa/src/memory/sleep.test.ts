@@ -363,7 +363,7 @@ describe("a night gone over", () => {
       view: "It is a weight between us.",
       new: true,
     });
-    expect(asked).toContain("You have no page called February rent.");
+    expect(asked).toContain("Nothing kept under February rent yet.");
     expect(asked).toContain("(`tobin-vell`)");
     expect(existsSync(file("wiki/concepts/february_rent.md"))).toBe(false);
     // The same while awake.
@@ -571,7 +571,7 @@ describe("looking back, handed back by a person who played them", () => {
     await memory.use(AGENT, ["tobin-vell"], NOON - HOUR);
     await memory.sleep.lookBack(AGENT, "- [12:00] to Tobin: See you at six.");
     expect(turns).toHaveLength(1);
-    expect(turns[0]).toContain("look back over the last hours");
+    expect(turns[0]).toContain("Look back over the last hours");
     expect(turns[0]).toContain("See you at six.");
     expect(turns[0]).toContain("### tobin-vell");
     expect(turns[0]).not.toContain("Before sleep takes you");

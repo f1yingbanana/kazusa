@@ -111,6 +111,8 @@ export interface PerceptionDecisionRecord {
 /** What the character is in the middle of saying through send_message. */
 export interface CurrentSpeech {
   readonly sessionKey?: string;
+  readonly medium?: "typing" | "speaking";
+  readonly state?: "composing" | "waiting_for_floor";
   readonly said: readonly string[];
   readonly unsaid: readonly string[];
 }
@@ -130,6 +132,8 @@ export interface SpeechHandoff {
 export interface SpeechSource {
   readonly current: (agentId: string) => CurrentSpeech | undefined;
   readonly interrupt: (agentId: string, handoff?: SpeechHandoff) => boolean;
+  /** Whether another participant currently has an active typing indicator here. */
+  readonly peerTyping?: (agentId: string, sessionKey: string) => boolean;
 }
 
 /** Conversations attention can take someone out of. */

@@ -8,26 +8,23 @@ user-invocable: false
 disable-model-invocation: true
 ---
 
-Facts only: what to do about them is the other skills' to say. `{placeholders}`
-are filled by code. `{until}` is a sim time; `{notes}` is what Location adds
-(where it happens, the way there), each starting with a space.
+Plain factual notices filled by code. `{placeholders}` are interpolated at runtime (`{until}` is a sim time; `{notes}` adds location/travel details).
 
 ## lookup-limit
 
-That's all you can find right now.
+That is all you can find right now.
 
 ## second-activity
 
-You chose your activity moments ago, so this did not run. You can change it in a
-couple of minutes.
+You chose your activity moments ago, so this did not run. Wait a couple of minutes before switching again.
 
 ## out-of-time
 
-You are out of time for this reaction, so this did not run. You can still speak.
+Out of time to change activities on this beat. You can still speak.
 
 ## hard-limit
 
-This reaction is over, so this did not run.
+This reaction turn is over, so this call did not run.
 
 ## aloud-on-the-way
 
@@ -47,20 +44,19 @@ You aren't there, so nobody in it can hear you.
 
 ## aloud-self
 
-You are already in your own conversation, so this did not run.
+You are already in your own conversation.
 
 ## conversation-over
 
-That conversation is over, so this did not run.
+That conversation is over. Use `talk` if you want to start a new one here.
 
 ## conversation-leave-only
 
-A conversation in person can only be left, so this did not run.
+An in-person conversation can only be left, so this did not run.
 
 ## guest-unreachable
 
-{who} is someone who writes in from outside, only in the chats they write
-into, so this did not run.
+{who} writes in from outside and can only be reached inside the chats they message into.
 
 ## chat-not-joinable
 
@@ -72,7 +68,7 @@ That chat isn't open to join, so this did not run.
 
 ## secret-file
 
-{path} holds secrets, so this did not run.
+{path} holds protected data, so this did not run.
 
 ## task-started
 
@@ -84,11 +80,11 @@ Your {name} is now {value}.
 
 ## state-unchanged
 
-Your {name} already is {value}.
+Your {name} is already {value}.
 
 ## state-not-yours
 
-{name} is not something you can change yourself.
+{name} cannot be changed directly by you.
 
 ## night-dreamt
 
@@ -108,11 +104,11 @@ You only go over things like this as you fall asleep for the night.
 
 ## reflect-unread
 
-Nothing changed yet. This is how you see {name} now:
+Nothing updated yet. Here is how you currently see {name}:
 
 {view}
 
-A new view replaces it whole.
+A new `view` replaces this entry whole, so keep the core history and traits that still hold.
 
 ## reflect-kept
 
@@ -132,7 +128,7 @@ Left as they were: {states}.
 
 ## reflect-no-day
 
-The day needs a `view`: how it was, in a few sentences.
+Reflecting on `today` needs a `view` of how the day felt in a few natural sentences.
 
 ## reflect-day
 
@@ -140,13 +136,12 @@ The day is kept.
 
 ## page-unknown
 
-Nothing kept yet. You have no page called {name}. These are the closest you
-have:
+Nothing kept under {name} yet. Closest matches:
 
 {pages}
 
-If it is one of them, say it again about that one, by the id in backticks. If it
-is none of them, say it again with `new`: true.
+If it's one of those, call again with the id in backticks. Otherwise call again
+with `new`: true.
 
 ## task-finished
 
@@ -170,7 +165,7 @@ Extended: {minutes} more min, until {until}. Reason: {reason}{notes}
 
 ## task-no-estimate
 
-Not extended: it needs `minutesLeft`, how many more minutes from now.
+Please pass `minutesLeft` to estimate how many more minutes from now this will take.
 
 ## where-which
 

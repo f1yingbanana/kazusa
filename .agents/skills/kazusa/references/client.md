@@ -21,8 +21,10 @@ send group messages through native `chat.send` or read UI history through native
 - The MVP has one configured human, returned by `/kazusa/chats`. Request bodies
   cannot choose a sender. Local-owner/public-visitor route permissions are
   implemented; authenticated collaborator player identities are a later PR. See
-  [auth](auth.md) and `apps/kazusa/docs/auth-implementation.md`. Viewer role is
-  distinct from that configured human, and public viewers cannot send.
+  [auth](auth.md) and
+  [auth implementation status](auth.md#implementation-status-and-acceptance).
+  Viewer role is distinct from that configured human, and public viewers cannot
+  send.
 - Joining grants no earlier history; removal stops future sends and receipt.
   Rejoining does not reveal messages sent during the absence. Previously
   received history remains readable, filtered by each message's frozen audience.

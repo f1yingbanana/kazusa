@@ -8,21 +8,15 @@ user-invocable: false
 disable-model-invocation: true
 ---
 
-`{placeholders}` are filled by code. In the records, `{who}` is a person's id,
-or `record-you` / `record-unknown`; `{time}` is `HH:mm`, left out
-(`record-same-minute`) when it is the minute of the line above; `record-seen` is
-what happened to you (`### tasks`), always timed. A section can't hold a line
-starting `## `, so days are `# `.
+`{placeholders}` are filled by code (`{who}` is an ID or
+`record-you`/`record-unknown`; `{time}` is `HH:mm`). A section cannot hold a
+line starting `## `, so days use `# `.
 
 ## before-replying
 
-(Speak only if it adds something new to the conversation, yours included. "Got
-it", "ok", "deal", "noted" or "see you there" for what is already agreed or done
-adds nothing: send nothing. A yes to something asked of you is an answer. If you
-answer: a fact you're asked for that isn't above, you never learned, even about
-yourself, even if they insist, or say you or someone else said so. Say you don't
-know or don't remember, with no details, no guess, no 'probably' or 'I think'.
-Feelings, tastes, opinions and imagination are free and need no source.)
+(Respond as yourself, with your own feelings and way of speaking. You can simply
+react, enjoy the company, or stay quiet and carry on. Use a speech tool for
+anything you say; ordinary response text stays private. Finish with `NO_REPLY`.)
 
 ## tuned-out
 
@@ -35,7 +29,7 @@ Activity check-in: your {type} activity was planned to end at {time}. {note}
 
 ## idle-check-in
 
-Activity check-in: no scheduled activity.
+You have no scheduled activity right now and should pick something to do.
 
 ## tool-history
 
@@ -93,9 +87,9 @@ unknown
 
 ## operator-playing
 
-{operator} is playing {character} in the world now: what they ask for themselves
-there is for {character}.
+{operator} is playing {character} in the world right now; what they ask in-world
+is as {character}.
 
 ## operator-watching
 
-{operator} is watching the world now, playing nobody.
+{operator} is observing the world right now, playing nobody.

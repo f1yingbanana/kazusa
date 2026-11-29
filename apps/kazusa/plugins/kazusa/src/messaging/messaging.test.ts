@@ -1494,6 +1494,8 @@ describe("paced speech", () => {
     await vi.waitFor(() =>
       expect(h.messaging.currentSpeech("alice")).toEqual({
         sessionKey: "agent:alice:chat:direct:bob",
+        medium: "typing",
+        state: "composing",
         said: ["Wait..."],
         unsaid: ["I told you not to go!", "What were you thinking?"],
       }),
@@ -2742,9 +2744,23 @@ describe("the floor", () => {
       medium: "speaking",
       floor: { speaking: ["alice"], turn: "alice", waiting: 0 },
     });
+    expect(h.messaging.currentSpeech("alice")).toMatchObject({
+      medium: "speaking",
+      state: "composing",
+    });
+    await vi.waitFor(() =>
+      expect(h.messaging.currentSpeech("bob")).toMatchObject({
+        medium: "speaking",
+        state: "waiting_for_floor",
+      }),
+    );
     h.setNow(NOW + 2_000);
     await alice;
     await speaking("bob");
+    expect(h.messaging.currentSpeech("bob")).toMatchObject({
+      medium: "speaking",
+      state: "composing",
+    });
     expect(lines()).toEqual(["alice: Hi", "alice: one two three four five"]);
     h.setNow(NOW + 2_800);
     await bob;
@@ -2918,8 +2934,17 @@ describe("the floor", () => {
     await vi.waitFor(() => expect(emitted.length).toBeGreaterThan(0));
     expect(emitted[0]).toMatchObject({ mode: "typing", isTyping: true });
     expect(emitted[0]).not.toHaveProperty("speech");
+    expect(
+      h.messaging.isPeerTyping("bob", "agent:bob:chat:direct:alice"),
+    ).toBe(true);
+    expect(
+      h.messaging.isPeerTyping("alice", "agent:alice:chat:direct:bob"),
+    ).toBe(false);
     await h.finishBubble();
     await result;
+    expect(
+      h.messaging.isPeerTyping("bob", "agent:bob:chat:direct:alice"),
+    ).toBe(false);
   });
 
   it("says a line at the speaker's judged pace", async () => {

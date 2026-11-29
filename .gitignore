@@ -29,3 +29,6 @@ apps/web/playwright-report/
 # System
 .DS_Store
 *.pem
+
+# Exported simulation transcripts & analysis outputs
+/exports/

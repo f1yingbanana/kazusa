@@ -359,6 +359,8 @@ export function registerMessaging(
   deps.perception.attachSpeech?.({
     current: (agentId) => messaging.currentSpeech(agentId),
     interrupt: (agentId, handoff) => messaging.interrupt(agentId, handoff),
+    peerTyping: (agentId, sessionKey) =>
+      messaging.isPeerTyping(agentId, sessionKey),
   });
   // Attention decides someone stopped following a conversation in person: out
   // of it, and a note in their own records so their next turn knows.

@@ -182,7 +182,7 @@ describe("remember", () => {
       note: "Up again.",
       new: true,
     });
-    expect(first).toContain("You have no page called Oil Prices!");
+    expect(first).toContain("Nothing kept under Oil Prices! yet.");
     expect(first).toMatch(/\(`[a-z_-]+`\)/);
     expect(existsSync(file)).toBe(false);
     await call("remember", "mara-vell", {

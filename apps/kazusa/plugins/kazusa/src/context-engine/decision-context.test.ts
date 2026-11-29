@@ -175,6 +175,8 @@ describe("Bounded decision evidence", () => {
         brainStatus: "busy_thinking",
         currentSpeech: {
           sessionKey: "agent:alice:chat:direct:bob",
+          medium: "typing",
+          state: "composing",
           said: ["Wait..."],
           unsaid: ["I told you not to go there!"],
         },
@@ -182,6 +184,8 @@ describe("Bounded decision evidence", () => {
     ).toMatchObject({
       currentSpeech: {
         chat: "chat:direct:bob",
+        medium: "typing",
+        state: "composing",
         said: ["Wait..."],
         unsaid: ["I told you not to go there!"],
       },

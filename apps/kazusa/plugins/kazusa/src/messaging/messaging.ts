@@ -184,6 +184,10 @@ interface Speech {
   readonly hurry: AbortController;
   /** How the bubble under way is being composed, while it is. */
   composing?: Medium;
+  /** Medium of this send once known (`"typing"` or `"speaking"`). */
+  medium?: Medium;
+  /** Whether the speaker is currently paused waiting for the huddle floor. */
+  waitingForFloor?: boolean;
   /** Finish the line being said, then stop: something was said over it. */
   yielding?: boolean;
   /** What stopped it, handed back with its result so the turn sees it at once. */
@@ -1765,6 +1769,7 @@ export class Messaging {
       params,
       planned: bubbles.map(readAs),
       said: [],
+      medium: inPlace ? "speaking" : "typing",
       // Known before the first line is said: attention reads it while they
       // wait for the floor ("someone just said what I was about to").
       ...(target.sessionKey
@@ -1880,6 +1885,7 @@ export class Messaging {
               },
             );
           const medium = chat.kind === "huddle" ? "speaking" : "typing";
+          speech.medium = medium;
           const floor =
             medium === "speaking"
               ? this.floors.contested(chat.id, sender, plan.id)
@@ -1900,18 +1906,24 @@ export class Messaging {
           if (medium === "speaking") {
             if (choice === "CUT_IN" && turns.size === 0)
               this.floors.cutIn(chat.id, sender, plan.id);
-            else
-              await this.floors.take(
-                chat.id,
-                {
-                  agentId: sender,
-                  planId: plan.id,
-                  // A cut-in is only the first line; after it, the next pause.
-                  choice: choice === "CUT_IN" ? "NEXT" : choice,
-                },
-                signal,
-                released,
-              );
+            else {
+              speech.waitingForFloor = true;
+              try {
+                await this.floors.take(
+                  chat.id,
+                  {
+                    agentId: sender,
+                    planId: plan.id,
+                    // A cut-in is only the first line; after it, the next pause.
+                    choice: choice === "CUT_IN" ? "NEXT" : choice,
+                  },
+                  signal,
+                  released,
+                );
+              } finally {
+                delete speech.waitingForFloor;
+              }
+            }
             turns.add(chat.id);
           }
           const ms = composingMs(
@@ -2157,9 +2169,34 @@ export class Messaging {
     if (!speech) return undefined;
     return {
       ...(speech.sessionKey ? { sessionKey: speech.sessionKey } : {}),
+      ...(speech.medium ? { medium: speech.medium } : {}),
+      state: speech.waitingForFloor ? "waiting_for_floor" : "composing",
       said: [...speech.said],
       unsaid: speech.planned.slice(speech.said.length),
     };
+  }
+
+  /** Whether another participant currently has an active typing indicator here. */
+  isPeerTyping(agentId: string, sessionKey: string): boolean {
+    let chatId: string;
+    try {
+      chatId = conversationId(agentId, sessionKey);
+    } catch {
+      return false;
+    }
+    const now = Date.now();
+    for (const event of this.typing.values()) {
+      if (
+        event.chatId === chatId &&
+        event.senderId !== agentId &&
+        event.isTyping &&
+        event.mode === "typing" &&
+        (!event.expiresAt || event.expiresAt > now)
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

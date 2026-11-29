@@ -36,7 +36,7 @@ Write one record to each participant's private view of the conversation:
   it; moving to another huddle posts `*moves to another conversation*`. A huddle
   with fewer than two left dissolves. Same frozen-audience rule; `manage_chat`
   only `leave`s a huddle: `*steps back from the conversation*`, still at the
-  place. See `apps/kazusa/docs/location.md` §4.6.
+  place. See [location](location.md) §4.6.
 
 Authorship is the `senderIdentity`, never the role. The same rule applies to
 direct and group chats:
@@ -292,6 +292,25 @@ channel shows the bot typing, again every 8 s while anyone still is. Discord
 can't show a webhook's name typing nor stop it early, so it lapses up to ten
 seconds after the line is posted; naming the bot after the place ("SCHALE
 Office") reads best.
+
+**World plugin commands.** The Discord bridge uses OpenClaw's native
+`createPluginCommandRuntime()` when constructing a transport. At connection it
+publishes `listNativeCandidates("discord")`, restricted to public commands
+(`requireAuth: false`), alongside its reserved `/link`. World plugins register
+with
+`api.registerCommand({ name, description, channels: ["discord"], requireAuth: false, handler })`.
+Keep world data, formatting and operations in the world plugin, not the bridge.
+The simple adapter supports text replies and one optional free-text `args`
+option (`acceptsArgs: true`); richer reply media and protected commands are
+outside this adapter's contract. It defers Discord interactions before execution
+and delivers long text in chunks with mentions disabled. Native
+`prepareDispatch`/`execute` own command routing; Discord users are passed as
+unauthorised senders, without equating account linking with owner authority.
+Each connection replaces this bot's global command catalog, removing commands no
+longer installed. Use a bot dedicated to this world. Restart the Gateway after
+adding/removing plugin commands to rebuild the native runtime and catalog;
+reconnect also republishes the catalog. There is no second plugin registry or
+setting-specific command in Kazusa.
 
 **A person's own account.** Anyone who plays links their Discord account in
 Settings → Chat apps: Kazusa makes a code (`POST /kazusa/bridges/account/code`,
@@ -574,9 +593,11 @@ audiences, ledger copies and notifications are unchanged per bubble.
   steer landed only after the next send (live, 1-11 minutes of typing blind).
   With `atPause`, a line being said aloud is finished first (`yielding`), then
   the send stops.
-- **On screen.** A text arriving in the chat a send is typing into is seen as it
-  arrives: Perception steers it without asking Jev, so the send stops and the
-  turn decides whether to send the rest. Nothing is sent by default.
+- **On screen.** A text arriving in the chat a send is typing into uses a
+  shorter burst window (2.5 s, or 5 s while the peer is still typing) and is
+  judged by Jev with `currentSpeech` (`medium`, `state`, `said`, `unsaid`). Only
+  `STEER` aborts typing; `QUEUE_NEXT` lets the send finish before `queuedReview`
+  checks again.
 - **A send begins** (`speaking` dependency): Perception takes back a steer still
   waiting for the host, and it rides on this send instead, before a word is
   typed.
@@ -710,3 +731,10 @@ identity, lifecycle, and tool-context APIs. `http.ts` serves the configured
 human through the shared client contract. `set_typing` explicitly signals
 composition; native lifecycle events only clear it, never infer it from
 thinking.
+
+## Roleplay context and delivery receipts
+
+Confirmed sends stay in the host-owned current tool exchange. Historical ledgers
+are pinned for the turn so the same send is not also presented as prior speech
+before the turn ends. Repeated representation is not repeated delivery: verify
+canonical message IDs before diagnosing duplicate sends.

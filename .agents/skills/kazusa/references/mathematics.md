@@ -142,8 +142,8 @@ whether each is passing through, and the observer's card on the other. It
 answers with a likelihood word
 (`certain · likely · even · unlikely · no chance`), which `location.likelihood`
 maps to a probability, and a seeded roll decides, so runs replay. Each observer
-is judged on their own, so noticing can be one-way. See
-`apps/kazusa/docs/location.md` §4.4 and §4.5.
+is judged on their own, so noticing can be one-way. See [location](location.md)
+§4.4 and §4.5.
 
 The earlier closed-form gate (familiarity^1.5 × place modifier × focus shields)
 was dropped: it needed an `encounter_modifier` on every place and a numeric
