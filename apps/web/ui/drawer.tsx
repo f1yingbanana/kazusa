@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Drawer as Root,
   DrawerBackdrop,
   DrawerClose,
   DrawerContent,
@@ -8,15 +9,20 @@ import {
   DrawerTitle,
 } from "@ui-sdk/react/drawer";
 import { XIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cx } from "./cx";
 import { BACKDROP } from "./overlay";
 
-export { Drawer, DrawerTrigger } from "@ui-sdk/react/drawer";
+export { DrawerTrigger } from "@ui-sdk/react/drawer";
+
+// Native scroll-snap sheets can snap closed when focus returns from a menu.
+export function Drawer(props: ComponentProps<typeof Root>) {
+  return <Root driver="pointer" {...props} />;
+}
 
 const WIDTH = {
-  md: "data-[side=right]:w-[min(24rem,calc(100vw-1.5rem))]",
-  lg: "data-[side=right]:w-[min(32rem,calc(100vw-1.5rem))]",
+  md: "data-[side=right]:w-[min(24rem,100vw)]",
+  lg: "data-[side=right]:w-[min(32rem,100vw)]",
 } as const;
 
 /**
@@ -44,7 +50,7 @@ export function DrawerPanel({
       <DrawerBackdrop className={BACKDROP} />
       <DrawerContent
         className={cx(
-          "relative z-55 flex flex-col bg-ui-surface text-ui-ink shadow-ui outline-none data-[side=bottom]:mx-auto data-[side=bottom]:h-[calc(100dvh-3rem)] data-[side=bottom]:w-full data-[side=bottom]:max-w-lg data-[side=bottom]:rounded-t-[1.5rem] data-[side=bottom]:pb-[env(safe-area-inset-bottom)] data-[side=bottom]:ui-sheet-tail data-[side=right]:my-3 data-[side=right]:me-3 data-[side=right]:h-[calc(100dvh-1.5rem)] data-[side=right]:rounded-[1.5rem]",
+          "relative z-55 flex flex-col bg-ui-surface text-ui-ink shadow-ui outline-none data-[side=bottom]:mx-auto data-[side=bottom]:h-[calc(100dvh-3rem)] data-[side=bottom]:w-full data-[side=bottom]:max-w-lg data-[side=bottom]:rounded-t-[1.5rem] data-[side=bottom]:pb-[env(safe-area-inset-bottom)] data-[side=bottom]:ui-sheet-tail data-[side=right]:h-dvh data-[side=right]:rounded-none data-[side=right]:pt-[env(safe-area-inset-top)] data-[side=right]:pb-[env(safe-area-inset-bottom)]",
           WIDTH[size],
           fit &&
             "data-[side=bottom]:h-auto data-[side=bottom]:max-h-[calc(100dvh-3rem)] data-[side=bottom]:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
@@ -71,7 +77,10 @@ export function DrawerPanel({
         ) : (
           <DrawerTitle className="sr-only">{title}</DrawerTitle>
         )}
-        <div className="flex min-h-0 flex-1 flex-col *:min-h-0 *:flex-1">
+        <div
+          data-drawer-no-drag={handle ? undefined : ""}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden *:min-h-0 *:flex-1"
+        >
           {children}
         </div>
       </DrawerContent>

@@ -35,3 +35,9 @@ chat history, and offline/reconnect behavior. It edits a wiki draft locally and
 cancels it; it does not send messages or save backend changes. Browser runtime
 errors fail the tests. Failure screenshots and traces are written to
 `apps/web/test-results/`.
+
+To test an already-running preview on a different port, set
+`PLAYWRIGHT_BASE_URL=http://127.0.0.1:3001`. This skips automatic server
+startup. The mobile regressions are in `mobile.spec.ts`; they read the
+configured world and keep screenshot selection and navigation changes in the
+browser.

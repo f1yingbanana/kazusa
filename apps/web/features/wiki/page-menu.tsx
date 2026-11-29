@@ -3,6 +3,7 @@
 import type { WikiKind } from "@kazusa/client";
 import {
   CopyIcon,
+  PanelRightIcon,
   PencilIcon,
   StarIcon,
   EllipsisIcon,
@@ -61,6 +62,7 @@ export function PageMenu({
   place = false,
   onNewInside,
   onEdit,
+  onDetails,
   favorite,
   onDeleted,
 }: {
@@ -74,6 +76,7 @@ export function PageMenu({
   onNewInside?: (() => void) | undefined;
   /** Edit, folded in here where the header has no room for its button. */
   onEdit?: (() => void) | undefined;
+  onDetails?: () => void;
   /** A character's page: star them, here where the header has no room. */
   favorite?: { readonly on: boolean; readonly toggle: () => void } | undefined;
   onDeleted: () => void;
@@ -91,6 +94,11 @@ export function PageMenu({
           <EllipsisIcon aria-hidden />
         </MenuTrigger>
         <MenuContent align="end">
+          {onDetails ? (
+            <MenuItem icon={<PanelRightIcon aria-hidden />} onClick={onDetails}>
+              Details
+            </MenuItem>
+          ) : null}
           {favorite ? (
             <MenuItem
               icon={

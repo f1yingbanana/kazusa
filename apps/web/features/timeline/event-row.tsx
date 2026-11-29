@@ -140,25 +140,14 @@ function AttentionSummary({
 
   const senders = [...new Set(lines.map((line) => line.sender))];
   const chats = new Set(lines.map((line) => line.chatId));
-  const spoken = lines.filter((line) => line.chatId.startsWith("huddle:"));
-  const inPerson = spoken.length === lines.length;
   const group = chats.size === 1 && lines[0]?.chatId.startsWith("group:");
   const count = lines.reduce((sum, line) => sum + (line.count ?? 1), 0);
-  const what =
-    count === 1
-      ? inPerson
-        ? "words"
-        : "text"
-      : `${count} ${inPerson ? "lines" : spoken.length ? "messages" : "texts"}`;
+  const what = count === 1 ? "message" : `${count} messages`;
 
   const passed =
     outcome && lines.length > 0 ? (
       <>
-        {outcome === "ignored"
-          ? inPerson
-            ? "didn't catch "
-            : "left "
-          : "set "}
+        {outcome === "ignored" ? "ignored " : "set "}
         {senders.length <= 2 ? (
           <>
             <WhoseList senders={senders} />{" "}
@@ -171,13 +160,7 @@ function AttentionSummary({
             <ChatChip id={lines[0].chatId} />
           </>
         ) : null}
-        {outcome === "ignored" ? (
-          inPerson ? (
-            ""
-          ) : (
-            " unread"
-          )
-        ) : activity ? (
+        {outcome === "ignored" ? null : activity ? (
           <>
             {" aside until "}
             <TaskChip type={activity.type} actor={actor} />

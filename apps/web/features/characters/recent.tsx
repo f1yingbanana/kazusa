@@ -1,9 +1,10 @@
 "use client";
 
-import type { JournalEvent, JournalKind } from "@kazusa/client";
 import { parseAsString, useQueryStates } from "nuqs";
+import { useCharacters } from "@/hooks/use-characters";
+import { usePlaces } from "@/hooks/use-location";
 import { useRecentEvents } from "@/hooks/use-timeline";
-import { DEFAULT_TIMELINE_KINDS, KIND_LABEL } from "@/lib/timeline/chronicle";
+import { RECENT_KINDS, recentEventText } from "@/lib/timeline/recent";
 import type { EntityRef } from "@/lib/state/entity-ref";
 import { formatSimTime } from "@/lib/time/sim";
 import { Button } from "@/ui/button";
@@ -11,29 +12,29 @@ import { ClampText } from "@/ui/clamp-text";
 import { Note } from "@/ui/note";
 import { timelineParsers, timelinePatch } from "../timeline/search-params";
 
-/** What they did: no messages (Chats has them) and no nights' sleep. */
-const RECENT_KINDS: readonly JournalKind[] = DEFAULT_TIMELINE_KINDS.filter(
-  (kind) => kind !== "memory.consolidated",
-);
-
 const SHOWN = 3;
 
-/** The words that say what happened, where the event has some of its own. */
-function whatOf(event: JournalEvent): string | undefined {
-  switch (event.kind) {
-    case "task.started":
-    case "task.stopped":
-      return event.payload.description;
-    case "task.delayed":
-      return event.payload.reason;
-    default:
-      return undefined;
-  }
+function useRecentActivity(id: string) {
+  const { events, isLoading } = useRecentEvents(id, SHOWN, RECENT_KINDS);
+  const { byId } = useCharacters();
+  const places = usePlaces();
+  const names = {
+    characterName: (id: string) => byId.get(id)?.name ?? id,
+    placeName: (id: string) => places?.byId.get(id)?.name ?? id,
+  };
+  return {
+    isLoading,
+    events: events.map((event) => ({
+      seq: event.seq,
+      simTime: event.simTime,
+      ...recentEventText(event, names),
+    })),
+  };
 }
 
 /** Their last few events, the Timeline's own rows, and the way into it. */
 export function CharacterRecentSection({ entity }: { entity: EntityRef }) {
-  const { events, isLoading } = useRecentEvents(entity.id, SHOWN, RECENT_KINDS);
+  const { events, isLoading } = useRecentActivity(entity.id);
   const [, setParams] = useQueryStates({
     view: parseAsString,
     "tl.actors": timelineParsers["tl.actors"],
@@ -58,10 +59,13 @@ export function CharacterRecentSection({ entity }: { entity: EntityRef }) {
                 {formatSimTime(event.simTime)}
               </time>
               <div className="flex min-w-0 flex-col">
-                <span className="font-bold">{KIND_LABEL[event.kind]}</span>
-                {whatOf(event) ? (
-                  <ClampText lines={2} className="text-ui-soft">
-                    {whatOf(event)}
+                <span className="font-bold">{event.title}</span>
+                {event.detail ? (
+                  <ClampText
+                    lines={2}
+                    className="whitespace-pre-line text-ui-soft"
+                  >
+                    {event.detail}
                   </ClampText>
                 ) : null}
               </div>
@@ -83,10 +87,8 @@ export function CharacterRecentSection({ entity }: { entity: EntityRef }) {
 
 /** Folded: what they did last, and when. Shares the section's request. */
 export function CharacterRecentSummary({ entity }: { entity: EntityRef }) {
-  const { events } = useRecentEvents(entity.id, SHOWN, RECENT_KINDS);
+  const { events } = useRecentActivity(entity.id);
   const latest = events[0];
   if (!latest) return null;
-  return (
-    <>{`${KIND_LABEL[latest.kind]} at ${formatSimTime(latest.simTime)}`}</>
-  );
+  return <>{`${latest.title} at ${formatSimTime(latest.simTime)}`}</>;
 }

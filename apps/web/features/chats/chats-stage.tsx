@@ -16,6 +16,7 @@ import { useSources } from "@/lib/source/provider";
 import { setDraftChat, useDraftChat } from "@/lib/state/chat-draft";
 import { serializeEntityRef } from "@/lib/state/entity-ref";
 import { keepsLinkedSelection, markQuietSelection } from "@/lib/state/ui-store";
+import { Note } from "@/ui/note";
 import { chatsParsers } from "./search-params";
 import { Conversation, ObservedConversation } from "./conversation";
 import { conversationParsers } from "./open";
@@ -35,7 +36,7 @@ export function ChatsStage() {
     playing.current = player.id;
   }, [player.id]);
   const { canPlay, isLoading: accessLoading } = useAccess();
-  const { chats, isLoading: chatsLoading } = useChats();
+  const { chats, isLoading: chatsLoading, error: chatsError } = useChats();
   const { byId } = useCharacters();
   const { createChat } = useChatActions();
   const [params, setParams] = useQueryStates({
@@ -156,6 +157,23 @@ export function ChatsStage() {
   ]);
 
   const everyone = useObservedChats();
+  useEffect(() => {
+    if (docked || !chatId || open || dmTarget || talkTarget) return;
+    if (chatsLoading || chatsError || everyone.isLoading || everyone.error)
+      return;
+    void setParams({ "chats.id": null }, { history: "replace" });
+  }, [
+    docked,
+    chatId,
+    open,
+    dmTarget,
+    talkTarget,
+    chatsLoading,
+    chatsError,
+    everyone.isLoading,
+    everyone.error,
+    setParams,
+  ]);
   const member = params["chats.member"];
   const arrived = useRef(false);
   useEffect(() => {
@@ -217,6 +235,15 @@ export function ChatsStage() {
   }
   if (observed && !huddle)
     return <ObservedConversation key={observed.id} chat={observed} />;
+
+  if (!docked)
+    return (
+      <Note inset="panel">
+        {chatsError || everyone.error
+          ? "Couldn't load conversations."
+          : "Loading…"}
+      </Note>
+    );
 
   return (
     <section

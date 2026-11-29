@@ -53,6 +53,8 @@ function Frame() {
   const [selection, select] = useSelection();
   const { player } = useSources();
   const [chatId] = useQueryState("chats.id", chatsParsers["chats.id"]);
+  const [chatDm] = useQueryState("chats.dm", chatsParsers["chats.dm"]);
+  const [chatTalk] = useQueryState("chats.talk", chatsParsers["chats.talk"]);
   const [wikiPage] = useQueryState("wiki.page", wikiParsers["wiki.page"]);
   const [wikiTab] = useQueryState("wiki.tab", wikiParsers["wiki.tab"]);
   const [settingsTab] = useQueryState("settings.tab");
@@ -79,7 +81,8 @@ function Frame() {
   // stays on the index); a different one (a link to a page) opens the stage.
   const opened =
     active.id === "chats"
-      ? (chatId ?? "")
+      ? (chatId ??
+        (chatDm ? `dm:${chatDm}` : chatTalk ? `talk:${chatTalk}` : ""))
       : active.id === "wiki"
         ? `${wikiPage ?? ""}|${wikiTab ?? ""}`
         : active.id === "settings"
@@ -87,7 +90,7 @@ function Frame() {
           : "";
   // Nothing open in it yet, a section starts on its list.
   const fresh =
-    (active.id === "chats" && !chatId) ||
+    (active.id === "chats" && !chatId && !chatDm && !chatTalk) ||
     (active.id === "wiki" && !wikiPage && !wikiTab) ||
     (active.id === "settings" && !settingsTab);
   const [pane, setPane] = useState<Pane>(fresh ? "list" : "stage");
@@ -96,7 +99,10 @@ function Frame() {
   >({});
   const [prevSection, setPrevSection] = useState(active.id);
   const [prevOpened, setPrevOpened] = useState(opened);
-  if (prevSection === active.id && prevOpened !== opened) setPrevOpened(opened);
+  if (prevSection === active.id && prevOpened !== opened) {
+    setPrevOpened(opened);
+    if (fresh) setPane("list");
+  }
   if (prevSection !== active.id) {
     setLeft((was) => ({ ...was, [prevSection]: { pane, opened: prevOpened } }));
     setPrevSection(active.id);
@@ -129,7 +135,9 @@ function Frame() {
   const shownPane: Pane =
     narrow === "sheet" || (active.id === "world" && Boolean(talk))
       ? "stage"
-      : pane;
+      : fresh && active.narrow === "pane"
+        ? "list"
+        : pane;
   const showList = Boolean(Sidebar) && (docked || shownPane === "list");
   const showStage = !split || shownPane === "stage";
   const [listLabel, stageLabel] = active.panes ?? ["List", active.label];
@@ -162,6 +170,7 @@ function Frame() {
 
   return (
     <div
+      data-shell=""
       className="grid h-dvh grid-cols-[4.5rem_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] bg-ui-ground text-ui-ink max-md:grid-cols-[minmax(0,1fr)]"
       onContextMenu={(event) => {
         if (event.defaultPrevented) return;

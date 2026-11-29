@@ -3,7 +3,6 @@
 import {
   ActivityIcon,
   CircleAlertIcon,
-  CircleArrowUpIcon,
   CircleXIcon,
   EyeIcon,
   MenuIcon,
@@ -36,7 +35,6 @@ import { ActivityList, useActivity } from "./status/activity";
 import { CONNECTION, ConnectionDot } from "./status/connection";
 import { FailureList, useFailures } from "./status/failures";
 import { useProblems } from "./status/problems";
-import { useKazusaUpdate } from "./status/update";
 import { STATUS_LINK } from "./status/look";
 import { useYouAre } from "./status/you-are";
 import { useStatusAccess } from "./status-bar";
@@ -68,16 +66,12 @@ export function MoreMenu({
   const activity = useActivity();
   const { failing } = useFailures();
   const problems = useProblems();
-  const update = useKazusaUpdate();
   const saves = useSaves();
   const openSettings = useOpenSettings();
   const status = useRealtimeStore((state) => state.status);
   const install = useInstall();
   const [iosSteps, setIosSteps] = useState(false);
-  const attention =
-    (show.failures && failing.length > 0) ||
-    (show.update && Boolean(update.version)) ||
-    status === "error";
+  const attention = (show.failures && failing.length > 0) || status === "error";
   const then = (act: () => void) => () => {
     setOpen(false);
     act();
@@ -113,8 +107,8 @@ export function MoreMenu({
                 {show.activity ? (
                   <Fold
                     value="busy"
-                    title="Who's busy"
-                    summary={activity.summary}
+                    title="Activities"
+                    summary={String(activity.total)}
                     icon={<ActivityIcon />}
                   >
                     <ActivityList onPicked={() => setOpen(false)} />
@@ -138,19 +132,6 @@ export function MoreMenu({
 
             <div className="border-t border-ui-line pt-2">
               <ListRows>
-                {show.update && update.version ? (
-                  <li>
-                    <ListRow
-                      leading={
-                        <Icon>
-                          <CircleArrowUpIcon aria-hidden />
-                        </Icon>
-                      }
-                      title={`Update to ${update.version}`}
-                      onClick={then(update.open)}
-                    />
-                  </li>
-                ) : null}
                 {show.problems && problems.errors + problems.warnings > 0 ? (
                   <li>
                     <ListRow

@@ -24,6 +24,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { clearInspectorRequest, useUiStore } from "@/lib/state/ui-store";
 import { buildPlaceIndex } from "@/lib/location/places";
 import { createAgent } from "@/ui/agent";
 import { PageDetails, PageFacts } from "./page-facts";
@@ -36,6 +37,8 @@ declare global {
 }
 
 const mocks = vi.hoisted(() => ({
+  phone: false,
+  select: vi.fn(),
   setParams: vi.fn(),
   params: {
     view: "wiki",
@@ -88,7 +91,7 @@ vi.mock("@/hooks/use-characters", () => ({
 }));
 
 vi.mock("@/hooks/use-selection", () => ({
-  useSelection: () => [null, vi.fn()],
+  useSelection: () => [null, mocks.select],
 }));
 
 vi.mock("@/hooks/use-wiki", () => ({
@@ -359,13 +362,16 @@ beforeAll(() => {
   };
   window.matchMedia = () =>
     ({
-      matches: true,
+      matches: !mocks.phone,
       addEventListener: () => {},
       removeEventListener: () => {},
     }) as unknown as MediaQueryList;
 });
 
 beforeEach(() => {
+  mocks.phone = false;
+  mocks.select.mockClear();
+  clearInspectorRequest();
   mocks.pageData = undefined;
   mocks.reachData = undefined;
   mocks.lintFindings = [];
@@ -776,5 +782,52 @@ describe("WorldPage tabs", () => {
     const infobox = screen.getByLabelText("About Hina");
     expect(infobox.className).toContain("order-1");
     expect(infobox.className).toContain("@min-[34rem]:order-2");
+  });
+});
+
+describe("mobile character details", () => {
+  it("lets an agent open the details sheet from the character page's More menu", async () => {
+    mocks.phone = true;
+    mocks.characters = [
+      { id: "hina", name: "Hina", kind: "agent", aliases: [] },
+    ];
+    mocks.pageData = {
+      id: "hina",
+      kind: "person",
+      name: "Hina",
+      aliases: [],
+      summary: "Chairwoman.",
+      lead: "Leads the Prefect Team.",
+      sections: [],
+      notes: [],
+      history: [],
+      openThreads: [],
+    };
+    const agent = createAgent();
+    render(createElement(WorldPage, { id: "hina" }));
+    const result = await agent.act({
+      steps: [
+        {
+          ref:
+            agent
+              .snapshot()
+              .find(
+                (entry) =>
+                  !entry.offPage &&
+                  entry.component === "menu" &&
+                  entry.label === "More for Hina",
+              )?.ref ?? "",
+          action: "press",
+          args: ["Details"],
+        },
+      ],
+    });
+    expect(result.error?.message).toBeUndefined();
+    expect(result.ok).toBe(true);
+    expect(mocks.select).toHaveBeenLastCalledWith({
+      kind: "character",
+      id: "hina",
+    });
+    expect(useUiStore.getState().inspectorRequested).toBe(true);
   });
 });

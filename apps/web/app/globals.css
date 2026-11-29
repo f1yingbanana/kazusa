@@ -2,3 +2,26 @@
 
 @import "tailwindcss";
 @import "../ui/tailwind.css";
+
+/* iOS zooms focused text controls below 16px. Keep pinch zoom available. */
+@media (max-width: 767px), (pointer: coarse) {
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: max(1rem, 16px);
+  }
+}
+
+/* Pane transitions contain fixed descendants, including full screen. */
+[data-shell] :has([data-fullscreen="window"]) {
+  animation: none;
+  translate: none;
+  clip-path: none;
+  view-transition-name: none;
+}
+
+[data-shell]:has([data-fullscreen="window"])
+  > :is(header, [data-nav-rail], footer) {
+  visibility: hidden;
+}

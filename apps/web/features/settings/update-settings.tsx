@@ -22,6 +22,7 @@ import type { WorldDownload } from "@/lib/run-script";
 import { useSources } from "@/lib/source/provider";
 import { openUpdateSaveDialog } from "@/lib/state/ui-store";
 import type { UpdateChannel, UpdateTarget } from "@/lib/update/update";
+import { skipUpdate, useSkippedUpdateVersion } from "@/lib/update/skipped";
 import { Button } from "@/ui/button";
 import { Note } from "@/ui/note";
 import { ProgressBar } from "@/ui/progress";
@@ -403,6 +404,7 @@ function KazusaVersion() {
     }
   }
 
+  const skipped = useSkippedUpdateVersion();
   const development = status?.development;
   const release = status?.release;
   const newChanges =
@@ -465,15 +467,32 @@ function KazusaVersion() {
                     </>
                   ) : null
                 }
-                note={releaseNote(release)}
+                note={
+                  release?.version === skipped
+                    ? "You skipped this update. You can still install it here."
+                    : releaseNote(release)
+                }
                 action={
                   release ? (
-                    <TargetAction
-                      target={release}
-                      primary
-                      disabled={busy}
-                      onUpdate={() => void handleUpdate("release")}
-                    />
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {release.status === "newer" &&
+                      release.version !== skipped ? (
+                        <Button
+                          tone="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => skipUpdate(release.version)}
+                        >
+                          Skip this update
+                        </Button>
+                      ) : null}
+                      <TargetAction
+                        target={release}
+                        primary
+                        disabled={busy}
+                        onUpdate={() => void handleUpdate("release")}
+                      />
+                    </div>
                   ) : null
                 }
               />

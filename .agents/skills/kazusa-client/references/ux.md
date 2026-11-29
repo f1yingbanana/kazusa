@@ -100,8 +100,11 @@ Each column narrows the one before it: **rail** (where) → **section sidebar**
 - **Rail** (`md` and up): one icon per registered `StageView`, a tooltip with
   its label, an accent bar on the current section, and an optional count badge
   (Chats unread). The ⌘K search icon and the Settings gear sit at the bottom.
-  Below `md` the same entries render as a bottom tab bar, Settings last.
-- **Settings** is a section like any other: its sidebar lists categories
+  Settings is a separate button outside the tab list; opening it deselects
+  the main tabs. On mobile the main sections form a bottom tab bar and
+  Settings opens from More.
+- **Settings** has its own navigation button and page: its sidebar lists
+  categories
   (Connection, Models), the stage shows one page of titled blocks, and below
   `lg` the category list is the first screen. World defaults live here;
   per-character overrides live in the inspector, and each side links to the
@@ -362,6 +365,10 @@ per-character swimlanes**.
 
 ### 7.2 Behavior
 
+- **Presets:** Activity is the default: all events except clock changes,
+  encounters and interrupted activities. It includes ignored/deferred messages
+  so a missing reply can be understood without changing filters. Highlights
+  shows activity starts, delays and sleep/dreams. Everything includes every kind.
 - **Data:** `useSWRInfinite` over `GET /kazusa/timeline?before=` (scrolling
   back), plus live `journal` events appended at the tail. Filters map 1:1 to
   query params (`actors`, `kinds`, `chats`). The server filters; the client
@@ -432,8 +439,9 @@ open or folded choice carries over to every character.
    the closed-form record; no numbers are shown (they are in the meter's ARIA
    value).
 4. **Recent** (folded; "Task started at 23:15"): the last 3 journal events for
-   this actor (`RECENT_KINDS`: the Timeline's defaults minus the `mind` facet,
-   so neither messages nor attention bookkeeping), plus "Open in Timeline".
+   this actor (`RECENT_KINDS`: activity starts/delays, chat changes, encounters
+   and ignored/deferred messages; independent of Timeline presets), plus "Open
+   in Timeline".
 5. There is no About section: the header's description and the Wiki page (in
    More) cover who they are.
 6. **Model** (live agents only; folded; the model's name, "(world)" when it
@@ -468,7 +476,11 @@ Each item links to the tab that holds the detail:
 | end   | Problems   | `⊗ 43 ⚠ 1` for every wiki, the characters' own included (managers; hidden at 0): Problems            |
 | end   | Failures   | `2 failed`: whose latest turn failed, each opening that character                                    |
 | end   | You        | "You are <name> at <place>" or "an observer": Play as, and the place                                 |
-| end   | Status     | `0 thinking · 1 composing · 5 waiting`, always: Characters by Status (an Offstage filter is dropped) |
+| end   | Activities | One total of people thinking, writing or waiting; opens the grouped list, including at zero |
+
+Mobile keeps Activities in More and omits app-update alert rows and dots. A
+release can be skipped in Updates; a version-specific cookie hides its alerts
+until a later release.
 
 Reserved for later: storyteller ticker (salient journal kinds), next scheduled
 wakes, token/cost meter (Observer debug), notifications and mentions.

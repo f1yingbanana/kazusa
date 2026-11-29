@@ -16,7 +16,7 @@ import { useSelection } from "@/hooks/use-selection";
 import { useWikiReach } from "@/hooks/use-wiki-editor";
 import { usePageLookup, useWikiList, useWikiPage } from "@/hooks/use-wiki";
 import { serializeEntityRef } from "@/lib/state/entity-ref";
-import { markQuietSelection } from "@/lib/state/ui-store";
+import { markQuietSelection, requestInspector } from "@/lib/state/ui-store";
 import { isOwnSection } from "@/lib/wiki/layers";
 import { Button, IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
@@ -215,6 +215,14 @@ export function WorldPage({
       {canEdit && !editInMenu ? editButton : null}
       {page ? (
         <PageMenu
+          onDetails={
+            phone && subject
+              ? () => {
+                  void select({ kind: subject, id });
+                  requestInspector();
+                }
+              : undefined
+          }
           onEdit={canEdit && editInMenu ? () => edit(true) : undefined}
           favorite={editInMenu ? favorite : undefined}
           id={id}

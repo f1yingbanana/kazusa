@@ -16,6 +16,8 @@ import {
   it,
   vi,
 } from "vitest";
+import { createAgent } from "./agent";
+import { IconButton } from "./button";
 import { NavRail, NavRailItem } from "./nav-rail";
 
 declare global {
@@ -125,5 +127,45 @@ describe("NavRail tooltips", () => {
       vi.advanceTimersByTime(600);
     });
     expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+});
+
+describe("standalone rail tools", () => {
+  it("deselects all route tabs when Settings is active and keeps the tool outside the tab list", async () => {
+    const onSettings = vi.fn();
+    const agent = createAgent();
+    render(
+      createElement(NavRail, {
+        label: "Sections",
+        vertical: true,
+        current: "settings",
+        currentOffBar: true,
+        footer: createElement(IconButton, {
+          label: "Settings",
+          onClick: onSettings,
+        }),
+        children: createElement(NavRailItem, {
+          value: "world",
+          label: "World",
+          href: "/world",
+          icon: "W",
+          onClick: () => {},
+        }),
+      }),
+    );
+    expect(
+      screen.getByRole("tab", { name: "World" }).getAttribute("aria-selected"),
+    ).toBe("false");
+    expect(
+      screen
+        .getByRole("button", { name: "Settings" })
+        .closest('[role="tablist"]'),
+    ).toBeNull();
+    const result = await agent.act({
+      steps: [{ ref: "Settings", action: "press" }],
+    });
+    expect(result.error?.message).toBeUndefined();
+    expect(result.ok).toBe(true);
+    expect(onSettings).toHaveBeenCalledOnce();
   });
 });

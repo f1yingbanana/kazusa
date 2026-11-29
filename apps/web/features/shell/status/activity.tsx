@@ -21,19 +21,16 @@ import { STATUS_LINK } from "./look";
 const GROUPS = [
   {
     key: "thinking",
-    word: "thinking",
     heading: "Thinking",
     about: "Deciding what to do or say.",
   },
   {
     key: "composing",
-    word: "writing",
     heading: "Writing",
     about: "Typing a message, or saying something aloud.",
   },
   {
     key: "waiting",
-    word: "waiting",
     heading: "Waiting their turn",
     about:
       "Something to notice or answer, like a text or someone coming in. They take it in on their next turn.",
@@ -66,11 +63,7 @@ export function useActivity() {
     }));
     return {
       groups: counts.filter((group) => group.rows.length > 0),
-      summary:
-        counts
-          .filter((group) => group.rows.length > 0)
-          .map((group) => `${group.rows.length} ${group.word}`)
-          .join(" · ") || "All quiet",
+      total: counts.reduce((total, group) => total + group.rows.length, 0),
     };
   }, [cast, statuses]);
 }
@@ -141,18 +134,21 @@ export function ActivityList({ onPicked }: { onPicked?: () => void }) {
   );
 }
 
-/** "2 thinking · 1 writing": opens who they are. */
 export function ActivityItem() {
-  const { summary, groups } = useActivity();
+  const { total } = useActivity();
   const [open, setOpen] = useState(false);
-  if (groups.length === 0) return <span>{summary}</span>;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className={STATUS_LINK}
-        aria-label={`Who's busy: ${summary}`}
+        aria-label={`Activities: ${total}`}
       >
-        <span className="tabular-nums">{summary}</span>
+        <span>
+          Activities{" "}
+          <span className="inline-block min-w-[3ch] text-end tabular-nums">
+            {total}
+          </span>
+        </span>
         <ChevronUpIcon aria-hidden />
       </PopoverTrigger>
       <PopoverContent
@@ -160,7 +156,7 @@ export function ActivityItem() {
         align="end"
         className="max-h-[min(32rem,70dvh)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto"
       >
-        <PopoverTitle>Who's busy</PopoverTitle>
+        <PopoverTitle>Activities</PopoverTitle>
         <ActivityList onPicked={() => setOpen(false)} />
       </PopoverContent>
     </Popover>

@@ -2,6 +2,7 @@
 
 import { parseAsString, useQueryState } from "nuqs";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { IconButton } from "@/ui/button";
 import { NavRail, NavRailItem } from "@/ui/nav-rail";
 import { useActiveSection, useSections } from "./sections";
 
@@ -16,21 +17,36 @@ export function SectionNav({ className }: { className?: string }) {
       label="Sections"
       vertical={side}
       current={active.id}
-      currentOffBar={!side && Boolean(active.end)}
+      currentOffBar={Boolean(active.end)}
+      footer={sections
+        .filter((section) => section.end)
+        .map((section) => (
+          <IconButton
+            key={section.id}
+            label={section.label}
+            tooltipSide="right"
+            aria-pressed={active.id === section.id}
+            className="size-12 rounded-[0.875rem] aria-pressed:bg-ui-tint aria-pressed:text-ui-primary"
+            onClick={() => void setView(section.id)}
+          >
+            <section.icon aria-hidden />
+          </IconButton>
+        ))}
       className={className}
     >
-      {sections.map((section) => (
-        <NavRailItem
-          key={section.id}
-          value={section.id}
-          icon={<section.icon aria-hidden />}
-          label={section.label}
-          badge={section.Badge ? <section.Badge /> : undefined}
-          end={section.end}
-          href={`?view=${section.id}`}
-          onClick={() => void setView(section.id)}
-        />
-      ))}
+      {sections
+        .filter((section) => !section.end)
+        .map((section) => (
+          <NavRailItem
+            key={section.id}
+            value={section.id}
+            icon={<section.icon aria-hidden />}
+            label={section.label}
+            badge={section.Badge ? <section.Badge /> : undefined}
+            href={`?view=${section.id}`}
+            onClick={() => void setView(section.id)}
+          />
+        ))}
     </NavRail>
   );
 }

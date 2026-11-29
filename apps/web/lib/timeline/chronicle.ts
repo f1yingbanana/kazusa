@@ -75,19 +75,16 @@ export const KIND_FACET: Record<JournalKind, TimelineFacetId> = {
   "clock.changed": "world",
 };
 
-/** Signal-focused story beats: encounters, new talks, group changes, and dreams. */
 export const HIGHLIGHT_KINDS: readonly JournalKind[] = [
-  "location.noticed",
-  "chat.created",
-  "chat.members_changed",
+  "task.started",
+  "task.delayed",
   "memory.consolidated",
 ];
 
 const NOISE_IN_DEFAULT = new Set<JournalKind>([
-  "message.sent",
   "clock.changed",
+  "location.noticed",
   "task.stopped",
-  "attention.decided",
 ]);
 
 export const DEFAULT_TIMELINE_KINDS: readonly JournalKind[] =

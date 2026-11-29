@@ -33,20 +33,23 @@ export function NavRail({
   currentOffBar = false,
   className,
   children,
+  footer,
 }: {
   label: string;
   /** Down the side; otherwise along the bottom. */
   vertical: boolean;
   current: string;
-  /** The current item is one the phone's bar leaves off (an `end` item). */
+  /** The current section is a standalone tool outside the route tabs. */
   currentOffBar?: boolean;
   className?: string;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <Orientation.Provider value={vertical}>
       <Tabs
-        value={current}
+        data-nav-rail=""
+        value={currentOffBar ? null : current}
         orientation={vertical ? "vertical" : "horizontal"}
         className={cx(
           "flex flex-col pt-2 pb-4",
@@ -58,30 +61,31 @@ export function NavRail({
           aria-label={label}
           className="relative flex flex-1 flex-col items-center gap-2 max-md:flex-row max-md:justify-around max-md:gap-0"
         >
-          {/* Off the bar, its item has no box: the pill would fall to a corner.
-              Back on it, a fresh pill is placed there without springing. */}
           <TabsIndicator
             key={currentOffBar ? "off" : "on"}
-            className={cx(PILL, currentOffBar && "max-md:hidden")}
+            className={cx(PILL, currentOffBar && "hidden")}
           />
           {children}
         </TabsList>
+        {footer ? (
+          <div className="mt-auto flex justify-center pt-4 max-md:hidden">
+            {footer}
+          </div>
+        ) : null}
       </Tabs>
     </Orientation.Provider>
   );
 }
 
 /**
- * `end` items sit at the bottom of the rail and are left off the phone's tab
- * bar. A plain press goes there in place; a modified one (a new tab) follows
- * `href` as a link does.
+ * A plain press goes there in place; a modified one (a new tab) follows `href`
+ * as a link does.
  */
 export function NavRailItem({
   value,
   icon,
   label,
   badge,
-  end,
   href,
   onClick,
 }: {
@@ -89,7 +93,6 @@ export function NavRailItem({
   icon: ReactNode;
   label: string;
   badge?: ReactNode;
-  end?: boolean;
   href: string;
   onClick: () => void;
 }) {
@@ -118,8 +121,7 @@ export function NavRailItem({
       <TabsTab
         value={value}
         render={<a href={href} onClick={press} />}
-        data-end={end ? "" : undefined}
-        className="group/item relative flex w-14 flex-col items-center rounded-[1rem] py-1 text-ui-soft hover:not-data-selected:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-end:mt-auto max-md:w-auto max-md:flex-1 max-md:data-end:hidden data-selected:text-ui-on-primary [&[data-end]~[data-end]]:mt-0"
+        className="group/item relative flex w-14 flex-col items-center rounded-[1rem] py-1 text-ui-soft hover:not-data-selected:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary max-md:w-auto max-md:flex-1 data-selected:text-ui-on-primary"
       >
         <span className="relative grid h-10 w-12 place-items-center rounded-[0.875rem] transition-colors duration-200 group-hover/item:not-group-data-selected/item:bg-ui-tint max-md:h-9 max-md:w-13 max-md:rounded-full [&>svg]:size-5">
           {icon}

@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import type { CharacterSummary, JournalEvent, Place } from "@kazusa/client";
+import type {
+  CharacterSummary,
+  JournalEvent,
+  JournalKind,
+  Place,
+} from "@kazusa/client";
 import {
   cleanup,
   fireEvent,
@@ -23,6 +28,10 @@ import {
   vi,
 } from "vitest";
 import { createAgent } from "@/ui/agent";
+import {
+  CharacterRecentSection,
+  CharacterRecentSummary,
+} from "../characters/recent";
 import { TimelineSidebar } from "./timeline-sidebar";
 import { TimelineStage } from "./timeline-stage";
 
@@ -34,6 +43,8 @@ const loadMore = vi.fn();
 let mockWatchlist = ["airi"];
 let mockTimelineEvents: JournalEvent[] = [];
 const lastTimelineFilters = vi.fn();
+let mockRecentEvents: JournalEvent[] = [];
+const lastRecentKinds = vi.fn();
 
 const airi: CharacterSummary = {
   id: "airi",
@@ -152,6 +163,14 @@ const sampleEvents: JournalEvent[] = [
 ];
 
 vi.mock("@/hooks/use-timeline", () => ({
+  useRecentEvents: (
+    _id: string,
+    _limit: number,
+    kinds: readonly JournalKind[],
+  ) => {
+    lastRecentKinds(kinds);
+    return { events: mockRecentEvents, isLoading: false };
+  },
   useTimeline: (filters: { enabled?: boolean }) => {
     lastTimelineFilters(filters);
     const events = filters.enabled === false ? [] : mockTimelineEvents;
@@ -308,6 +327,47 @@ function TimelineHarness({
 }
 
 describe("Timeline feature", () => {
+  it("defaults to Activity and switches Highlights to starts, delays, and sleep", async () => {
+    render(createElement(TimelineHarness));
+
+    const activityKinds = [
+      "task.started",
+      "task.delayed",
+      "message.sent",
+      "chat.created",
+      "chat.renamed",
+      "chat.members_changed",
+      "attention.decided",
+      "memory.consolidated",
+    ];
+    expect(lastTimelineFilters).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kinds: activityKinds }),
+    );
+
+    const result = await agent.act({
+      steps: [
+        { ref: "Detail level", action: "setValue", args: ["Highlights"] },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    await waitFor(() => {
+      expect(lastTimelineFilters).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          kinds: ["task.started", "task.delayed", "memory.consolidated"],
+        }),
+      );
+    });
+
+    await agent.act({
+      steps: [{ ref: "Detail level", action: "setValue", args: ["Activity"] }],
+    });
+    await waitFor(() => {
+      expect(lastTimelineFilters).toHaveBeenLastCalledWith(
+        expect.objectContaining({ kinds: activityKinds }),
+      );
+    });
+  });
+
   it("exposes named stage and sidebar controls to an agent and collapses routine bursts", async () => {
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
     render(createElement(TimelineHarness, { onUrlUpdate }));
@@ -525,5 +585,93 @@ describe("Timeline feature", () => {
     await waitFor(() => {
       expect(screen.getByText("Fresh event after filter switch")).toBeDefined();
     });
+  });
+});
+
+describe("character recent activities", () => {
+  const ignored: JournalEvent = {
+    seq: 80,
+    simTime: DAY_1 + 14 * 60 * 60_000,
+    kind: "attention.decided",
+    actors: ["airi"],
+    payload: {
+      outcome: "ignored",
+      lines: [
+        {
+          messageId: "m1",
+          chatId: "direct:test",
+          sender: "natsu",
+          excerpt: "Meet me at the cafe?",
+        },
+      ],
+    },
+  };
+
+  it("requests actual attention decisions and shows the action, sender and excerpt", async () => {
+    mockRecentEvents = [ignored];
+    const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
+    const Wrapper = withNuqsTestingAdapter({ onUrlUpdate, hasMemory: true });
+    render(
+      createElement(
+        Wrapper,
+        null,
+        createElement(CharacterRecentSection, {
+          entity: { kind: "character", id: "airi" },
+        }),
+      ),
+    );
+    expect(lastRecentKinds).toHaveBeenLastCalledWith(
+      expect.arrayContaining(["attention.decided"]),
+    );
+    expect(screen.getByText("Ignored a message")).toBeDefined();
+    expect(
+      screen.getByText("Natsu Yutori: “Meet me at the cafe?”"),
+    ).toBeDefined();
+    const result = await agent.act({
+      steps: [{ ref: "Open in Timeline", action: "press" }],
+    });
+    expect(result.error?.message).toBeUndefined();
+    expect(
+      onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("tl.actors"),
+    ).toBe("airi");
+  });
+
+  it("uses the meaningful action in the folded summary too", () => {
+    mockRecentEvents = [ignored];
+    render(
+      createElement(CharacterRecentSummary, {
+        entity: { kind: "character", id: "airi" },
+      }),
+    );
+    expect(screen.getByText("Ignored a message at 14:00")).toBeDefined();
+  });
+
+  it("shows who was encountered and where, instead of a bare Noticed", () => {
+    mockRecentEvents = [sampleEvents[0]];
+    const Wrapper = withNuqsTestingAdapter();
+    render(
+      createElement(
+        Wrapper,
+        null,
+        createElement(CharacterRecentSection, {
+          entity: { kind: "character", id: "airi" },
+        }),
+      ),
+    );
+    expect(screen.queryByText("Noticed", { exact: true })).toBeNull();
+    expect(screen.getByText("Walked in on Natsu Yutori")).toBeDefined();
+    expect(screen.getByText("At Sweet Cafe")).toBeDefined();
+  });
+
+  it("says ignored in the full Timeline rather than left unread", () => {
+    mockTimelineEvents = [ignored];
+    const { container } = render(
+      createElement(TimelineHarness, {
+        searchParams: "?view=timeline&tl.kinds=attention.decided",
+      }),
+    );
+    expect(container.textContent).toContain("ignored");
+    expect(container.textContent).toContain("message");
+    expect(container.textContent).not.toContain("unread");
   });
 });

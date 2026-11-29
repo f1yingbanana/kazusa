@@ -155,7 +155,7 @@ describe("the status bar", () => {
       .map((entry) => entry.label);
     expect(labels).toContain("Sensei");
     expect(labels).toContain("Schale Office");
-    expect(labels).toContain("Who's busy: 1 thinking · 1 waiting");
+    expect(labels).toContain("Activities: 2");
     // "You are" and "at" only report.
     expect(
       within(footer).queryByRole("button", { name: /You are/ }),
@@ -164,9 +164,25 @@ describe("the status bar", () => {
       expect(button.className).toMatch(/text-ui-(primary|danger)/);
   });
 
-  it("says all is quiet when nobody is busy", () => {
+  it("keeps the same total while someone moves between thinking, writing and waiting", () => {
+    mocks.statuses = new Map([["hina", busy({ brain: "thinking" })]]);
+    const view = render(wrap(createElement(StatusBar)));
+    const activities = screen.getByRole("button", { name: "Activities: 1" });
+    for (const status of [
+      busy({ composingIn: ["chat"] }),
+      busy({ queued: 2 }),
+    ]) {
+      mocks.statuses = new Map([["hina", status]]);
+      view.rerender(wrap(createElement(StatusBar)));
+      expect(screen.getByRole("button", { name: "Activities: 1" })).toBe(
+        activities,
+      );
+    }
+  });
+
+  it("keeps Activities available with a zero total when nobody is busy", () => {
     render(wrap(createElement(StatusBar)));
-    expect(screen.getByText("All quiet").closest("button")).toBeNull();
+    expect(screen.getByRole("button", { name: "Activities: 0" })).toBeDefined();
   });
 
   it("lets a visitor reopen what they were told on arriving", async () => {

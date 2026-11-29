@@ -49,6 +49,7 @@ declare global {
 }
 
 const mocks = vi.hoisted(() => ({
+  releaseStatus: "current",
   saveProfile: vi.fn(),
   saveContext: vi.fn(),
   saveCatalog: vi.fn(),
@@ -394,7 +395,7 @@ vi.mock("@/hooks/use-update", () => ({
         version: "0.9.0",
         date: "2026-11-20T00:00:00Z",
         url: null,
-        status: "current",
+        status: mocks.releaseStatus,
         installable: true,
       },
       development: {
@@ -460,6 +461,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  document.cookie = "kazusa-skipped-update=; Path=/; Max-Age=0";
+  mocks.releaseStatus = "current";
   window.localStorage.clear();
   resetPreferences();
   mocks.modelsError = undefined;
@@ -919,5 +922,43 @@ describe("UpdateSaveDialog", () => {
     expect(result.error).toBeUndefined();
     expect(mocks.askAdmin).toHaveBeenCalledOnce();
     expect(mocks.saveBeforeUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("skipping a release", () => {
+  it("lets an agent skip a release, remembers it in a cookie, and keeps Update available", async () => {
+    mocks.releaseStatus = "newer";
+    const view = render(wrapSWR(createElement(UpdateSettings)));
+    expect(assertEveryControlNamed()).toContain("Skip this update");
+    const result = await agent.act({
+      steps: [
+        {
+          ref:
+            agent
+              .snapshot()
+              .find(
+                (entry) =>
+                  !entry.offPage &&
+                  entry.component === "button" &&
+                  entry.label === "Skip this update",
+              )?.ref ?? "",
+          action: "press",
+        },
+      ],
+    });
+    expect(result.error?.message).toBeUndefined();
+    expect(result.ok).toBe(true);
+    expect(document.cookie).toContain("kazusa-skipped-update=0.9.0");
+    expect(
+      screen.queryByRole("button", { name: "Skip this update" }),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: /^Update$/ })).toBeDefined();
+    view.unmount();
+    render(wrapSWR(createElement(UpdateSettings)));
+    expect(
+      screen.getByText(
+        "You skipped this update. You can still install it here.",
+      ),
+    ).toBeDefined();
   });
 });

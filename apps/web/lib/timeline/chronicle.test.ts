@@ -147,10 +147,16 @@ describe("chronicle helpers", () => {
 
   it("maps presets and defaults cleanly for tl.kinds", () => {
     expect(effectiveTimelineKinds([])).toEqual(DEFAULT_TIMELINE_KINDS);
-    expect(DEFAULT_TIMELINE_KINDS).not.toContain("message.sent");
+    expect(DEFAULT_TIMELINE_KINDS).toContain("message.sent");
+    expect(DEFAULT_TIMELINE_KINDS).toContain("attention.decided");
     expect(DEFAULT_TIMELINE_KINDS).not.toContain("clock.changed");
+    expect(DEFAULT_TIMELINE_KINDS).not.toContain("location.noticed");
     expect(DEFAULT_TIMELINE_KINDS).not.toContain("task.stopped");
-    expect(DEFAULT_TIMELINE_KINDS).not.toContain("attention.decided");
+    expect(kindsForPreset("highlights")).toEqual([
+      "task.started",
+      "task.delayed",
+      "memory.consolidated",
+    ]);
     expect(timelineKindsParam(DEFAULT_TIMELINE_KINDS)).toBeNull();
     expect(presetOfKinds(HIGHLIGHT_KINDS)).toBe("highlights");
     expect(presetOfKinds(DEFAULT_TIMELINE_KINDS)).toBe("activity");

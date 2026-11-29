@@ -3,6 +3,8 @@
 import { TextButton } from "@/ui/button";
 import { CircleArrowUpIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { useSkippedUpdateVersion } from "@/lib/update/skipped";
 import { useAnnouncedRelease } from "@/hooks/use-update";
 import {
   dismissUpdate,
@@ -20,8 +22,10 @@ import { STATUS_LINK } from "./look";
 export function useKazusaUpdate() {
   const release = useAnnouncedRelease();
   const dismissed = useDismissedUpdateVersion();
+  const skipped = useSkippedUpdateVersion();
+  const desktop = useMediaQuery("(min-width: 768px)");
   const openSettings = useOpenSettings();
-  const version = release?.version;
+  const version = release?.version === skipped ? undefined : release?.version;
   const shown = useRef<string | null>(null);
   const open = () => openSettings("updates");
   const openRef = useRef(open);
@@ -34,7 +38,11 @@ export function useKazusaUpdate() {
       toast.dismiss(shown.current);
       shown.current = null;
     }
-    if (!version || !id || dismissed === version) return;
+    if (!desktop || !version || !id || dismissed === version) {
+      if (shown.current) toast.dismiss(shown.current);
+      shown.current = null;
+      return;
+    }
     shown.current = id;
     toast.info(`Kazusa ${version} is available`, {
       id,
@@ -49,7 +57,7 @@ export function useKazusaUpdate() {
       },
       onDismiss: () => dismissUpdate(version),
     });
-  }, [version, dismissed]);
+  }, [version, dismissed, desktop]);
 
   return { version, open };
 }
