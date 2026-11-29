@@ -425,13 +425,19 @@ describe("setup", () => {
     pkg.kazusa.config = {
       ...pkg.kazusa.config,
       user: { id: "user:me", name: "Me", defaultCharacter: "bo" },
+      clock: { speed: 2, startAt: "2027-01-01T06:30:00.000Z" },
     };
     writeFileSync(template, JSON.stringify(pkg));
     await createSetupHere(app, folderCatalog(app)).apply({
       world: "cast-world",
       cast: ["ann"],
     });
-    expect(config().plugins.entries.kazusa.config.user).toEqual({
+    const kazusa = config().plugins.entries.kazusa.config;
+    expect(kazusa.clock).toEqual({
+      speed: 0,
+      startAt: "2027-01-01T06:30:00.000Z",
+    });
+    expect(kazusa.user).toEqual({
       id: "user:me",
       name: "Me",
     });

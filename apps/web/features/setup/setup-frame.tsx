@@ -14,14 +14,34 @@ export function SetupFrame({
   wide = false,
   uniform = false,
   headerEnd,
+  back,
+  story = false,
+  dark = false,
   children,
 }: {
   wide?: boolean;
   uniform?: boolean;
   headerEnd?: ReactNode;
+  back?: ReactNode;
+  story?: boolean;
+  dark?: boolean;
   children: ReactNode;
 }) {
   useAppearance();
+
+  if (story) {
+    return (
+      <main className={cx("story-setup", dark && "story-dark")}>
+        {headerEnd}
+        {back && (
+          <nav className="story-back" aria-label="Setup navigation">
+            {back}
+          </nav>
+        )}
+        <section className="story-content">{children}</section>
+      </main>
+    );
+  }
 
   return (
     <main

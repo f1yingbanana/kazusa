@@ -617,7 +617,19 @@ export function createSetup(
   ): Promise<WorldOption | undefined> {
     if ("error" in listed) {
       console.warn(`Couldn't list the ${listed.id} world: ${listed.error}`);
-      return undefined;
+      return {
+        id: listed.id,
+        downloaded: false,
+        title: listed.id
+          .split("-")
+          .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+          .join(" "),
+        description: "",
+        systemAgent: "",
+        characters: [],
+        groups: [],
+        defaultCast: [],
+      };
     }
     if (listed.downloaded && !listed.bundled) return worldOption(listed.id);
     const world = WorldPackageSchema.safeParse(listed.package).data;
@@ -783,6 +795,8 @@ export function createSetup(
               ],
             },
             clock: {
+              ...(kazusa.clock as object | undefined),
+              ...(world.config.clock as object | undefined),
               speed: 0,
               ...(request.startAt
                 ? { startAt: `${request.startAt}:00.000Z` }
