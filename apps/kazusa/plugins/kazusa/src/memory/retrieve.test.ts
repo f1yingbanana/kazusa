@@ -93,6 +93,86 @@ afterEach(() => {
 });
 
 describe("retrieve", () => {
+  it("keeps plans and activity searchable alongside a distracting stimulus", () => {
+    const request = {
+      agentId: "kazusa",
+      stimulus: "You see Mine here.",
+      background: "Homework in the library",
+      plans: ["Meet Natsu for crepes"],
+      now: NOW,
+    };
+    expect(searchText(request)).toContain("Homework in the library");
+    expect(searchText(request)).toContain("Meet Natsu");
+    const found = retrieve(index, request).map(({ id }) => id);
+    expect(found).toContain("mine");
+    expect(found).toContain("natsu");
+  });
+
+  it("renders linked procedures fully and ranks shared associations first", () => {
+    for (const [id, links] of [
+      ["office", "[[duty]] [[other]]"],
+      ["assignment", "[[duty]]"],
+      ["duty", "Join the office group before starting work."],
+      ["other", "Other information."],
+    ]) {
+      write(
+        `world/concepts/${id}.md`,
+        `---\nknown: { everyone: knows }\n---\n# ${id}\n\n${links}\n`,
+      );
+    }
+    const entities = retrieve(index, {
+      agentId: "kazusa",
+      stimulus: "hello",
+      seeds: ["office", "assignment"],
+      now: NOW,
+    });
+    const duty = entities.findIndex(({ id }) => id === "duty");
+    expect(duty).toBeLessThan(entities.findIndex(({ id }) => id === "other"));
+    expect(
+      renderOnYourMind(entities, {
+        maxTokens: 8000,
+        estimate: (text) => Math.ceil(text.length / 4),
+        nameOf: () => undefined,
+      }).text,
+    ).toContain("Join the office group before starting work.");
+  });
+
+  it("renders world sections only at close knowledge and includes all personal notes", () => {
+    for (const [id, level] of [
+      ["close_page", "close"],
+      ["known_page", "knows"],
+      ["heard_page", "heard of"],
+    ]) {
+      write(
+        `world/concepts/${id}.md`,
+        `---\nknown: { everyone: ${level} }\nsummary: Public summary.\n---\n# ${id}\n\nPublic opening.\n\n## Detail\n\nDetailed procedure.\n\n## Secret\n\nKnown by: someone_else\n\nHidden thoughts.\n`,
+      );
+    }
+    write(
+      "agents/kazusa/wiki/concepts/close_page.md",
+      "# My view\n\nMy own impression.\n\n## Experience\n\nMy personal experience.\n",
+    );
+    const render = (id: string): string =>
+      renderOnYourMind(
+        retrieve(index, {
+          agentId: "kazusa",
+          stimulus: "",
+          seeds: [id],
+          now: NOW,
+        }),
+        {
+          maxTokens: 8000,
+          estimate: (text) => Math.ceil(text.length / 4),
+          nameOf: () => undefined,
+        },
+      ).text;
+    expect(render("close_page")).toContain("Detailed procedure.");
+    expect(render("close_page")).toContain("My personal experience.");
+    expect(render("close_page")).not.toContain("Hidden thoughts.");
+    expect(render("known_page")).toContain("Public opening.");
+    expect(render("known_page")).not.toContain("Detailed procedure.");
+    expect(render("heard_page")).not.toContain("Public opening.");
+  });
   it("recognizes a name, and by first name alone", () => {
     expect(ids("have you seen Natsu?")[0]).toBe("natsu");
   });
@@ -262,7 +342,7 @@ describe("render", () => {
       "· Oct 24, Natsu Yutori told you: Angel 24 might drop strawberry milk. (suspect)",
     );
     expect(text).toContain("Old note");
-    expect(text).not.toContain("Older note");
+    expect(text).toContain("Older note");
   });
 
   it("gives only a line for what they've merely heard of", () => {
@@ -291,7 +371,7 @@ describe("render", () => {
     );
     // Gehenna and its prefects she has only heard of.
     expect(
-      renderOnYourMind(entities("", ["iroha"]), options).text,
+      renderOnYourMind(entities("", ["iroha"]), options).text.split("\n")[0],
     ).not.toContain("In:");
   });
 

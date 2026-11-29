@@ -118,10 +118,9 @@ export const CASES: readonly RetrievalCase[] = [
     from: ["Tobin Vell", "tobin-vell"],
     shows: ["rent for February"],
   }),
-  salt("recognition", "newest notes show, older do not", MARA, "hello", {
+  salt("recognition", "all personal notes remain available", MARA, "hello", {
     from: ["Tobin Vell", "tobin-vell"],
-    shows: ["Oswin shouted", "ten coppers"],
-    hides: ["name day"],
+    shows: ["Oswin shouted", "ten coppers", "name day"],
   }),
   north("recognition", "person present, silent", PRIYA, "the build is red", {
     here: ["dan-okafor"],
@@ -709,8 +708,7 @@ export const CASES: readonly RetrievalCase[] = [
     first: "alex",
     maxFull: 2,
   }),
-  salt("traps", "a greeting brings no lore", MARA, "good morning!", {
-    maxFull: 1,
+  salt("traps", "a greeting brings no unrelated lore", MARA, "good morning!", {
     forbid: ["founding_of_saltmere", "saltmere"],
   }),
   salt(

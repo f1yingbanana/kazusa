@@ -6,6 +6,7 @@ import { parsePage } from "./page.ts";
 import {
   applyOperation,
   newPage,
+  withField,
   withNote,
   withNoteCap,
   plansOn,
@@ -106,5 +107,94 @@ describe("applyOperation", () => {
     const file = path.join(root, "deep", "er", "page.md");
     applyOperation(file, (current) => current ?? "new");
     expect(readFileSync(file, "utf8")).toBe("new");
+  });
+});
+
+describe("withField", () => {
+  it("replaces a multi-line wrapped field cleanly without leaving trailing lines", () => {
+    const raw = [
+      "---",
+      'name: "Neru Mikamo"',
+      'aliases: ["Neru", "President"]',
+      "summary:",
+      '  "Our president is a dear, so long as someone keeps her game controller out of',
+      '  reach."',
+      'relation: "club president"',
+      "learned: always known",
+      "---",
+      "",
+      "# Neru Mikamo",
+      "",
+      "Body.",
+      "",
+    ].join("\n");
+    const next = withField(raw, "summary", JSON.stringify("Updated summary."));
+    const page = parsePage(next, "characters/neru-mikamo.md");
+    expect(page.problems).toEqual([]);
+    expect(page.summary).toBe("Updated summary.");
+    expect(page.relation).toBe("club president");
+    expect(next).not.toContain("game controller");
+    expect(next).toContain("# Neru Mikamo\n\nBody.\n");
+  });
+
+  it("replaces a block scalar containing blank lines while keeping blank lines between keys", () => {
+    const raw = [
+      "---",
+      "name: Tea",
+      "summary: |",
+      "  First paragraph.",
+      "",
+      "  Second paragraph.",
+      "",
+      "relation: staple",
+      "---",
+      "",
+      "# Tea",
+      "",
+    ].join("\n");
+    const next = withField(raw, "summary", JSON.stringify("Simple tea."));
+    const page = parsePage(next, "concepts/tea.md");
+    expect(page.problems).toEqual([]);
+    expect(page.summary).toBe("Simple tea.");
+    expect(page.relation).toBe("staple");
+    expect(next).toContain('summary: "Simple tea."\n\nrelation: staple');
+  });
+
+  it("preserves literal dollar signs in values", () => {
+    const raw = "---\nname: Shop\nsummary: Old.\n---\n\n# Shop\n";
+    const next = withField(raw, "summary", JSON.stringify("Costs $100 or $$2."));
+    const page = parsePage(next, "concepts/shop.md");
+    expect(page.problems).toEqual([]);
+    expect(page.summary).toBe("Costs $100 or $$2.");
+  });
+
+  it("heals front matter that already has orphaned continuation lines", () => {
+    const broken = [
+      "---",
+      'name: "Neru Mikamo"',
+      'summary: "Broken earlier."',
+      '  "Old line 1',
+      '  old line 2."',
+      'relation: "club president"',
+      "---",
+      "",
+      "# Neru Mikamo",
+      "",
+    ].join("\n");
+    const next = withField(broken, "summary", JSON.stringify("Healed."));
+    const page = parsePage(next, "characters/neru-mikamo.md");
+    expect(page.problems).toEqual([]);
+    expect(page.summary).toBe("Healed.");
+    expect(page.relation).toBe("club president");
+  });
+
+  it("handles empty front matter and missing front matter", () => {
+    const empty = "---\n---\n\n# Empty\n";
+    expect(withField(empty, "seen", "2026-11-27")).toBe(
+      "---\nseen: 2026-11-27\n---\n\n# Empty\n",
+    );
+    expect(withField("# Bare\n", "seen", "2026-11-27")).toBe(
+      "---\nseen: 2026-11-27\n---\n\n# Bare\n",
+    );
   });
 });

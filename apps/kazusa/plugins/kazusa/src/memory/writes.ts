@@ -97,18 +97,38 @@ export function newPage(name: string, learned: string): string {
   return `---\nname: ${JSON.stringify(name)}\nlearned: ${JSON.stringify(learned)}\n---\n\n# ${name}\n`;
 }
 
-const OPENING = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+const OPENING = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;
+
+const escapeRegExp = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Sets one simple front matter field, leaving the rest as it was written. */
 export function withField(raw: string, field: string, value: string): string {
   const opening = raw.match(OPENING);
   const line = `${field}: ${value}`;
   if (!opening) return `---\n${line}\n---\n\n${raw}`;
-  const pattern = new RegExp(`^${field}:.*$`, "m");
-  const head = pattern.test(opening[1])
-    ? opening[1].replace(pattern, line)
-    : `${opening[1]}\n${line}`;
-  return `---\n${head}\n---\n${raw.slice(opening[0].length)}`;
+  const newline = opening[0].includes("\r\n") ? "\r\n" : "\n";
+  const lines = opening[1] !== undefined ? opening[1].split(/\r?\n/) : [];
+  const key = new RegExp(`^${escapeRegExp(field)}:(?:\\s|$)`);
+  const start = lines.findIndex((entry) => key.test(entry));
+  if (start === -1) {
+    lines.push(line);
+  } else {
+    // A YAML value can continue on indented lines (or unindented sequence items),
+    // with blank lines inside a block scalar before another indented line.
+    let end = start + 1;
+    for (let probe = start + 1; probe < lines.length; probe++) {
+      const entry = lines[probe];
+      if (/^\s*$/.test(entry)) continue;
+      if (/^(?:\s+\S|-(?:\s|$))/.test(entry)) {
+        end = probe + 1;
+        continue;
+      }
+      break;
+    }
+    lines.splice(start, end - start, line);
+  }
+  return `---${newline}${lines.join(newline)}${newline}---${newline}${raw.slice(opening[0].length)}`;
 }
 
 /** Replaces a page's lead, the text between the H1 and the first section. */

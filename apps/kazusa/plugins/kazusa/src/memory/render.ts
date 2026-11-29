@@ -1,5 +1,5 @@
 import { DEPTHS } from "./knowledge.ts";
-import type { Entity, Signal } from "./retrieve.ts";
+import type { Entity } from "./retrieve.ts";
 import { plainLinks, type Note, type Page } from "./page.ts";
 
 export interface RenderOptions {
@@ -11,21 +11,6 @@ export interface RenderOptions {
 }
 
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-const NOTES_SHOWN = 2;
-const MATCHED_CHARS = 280;
-const MAX_FULL = 5;
-const MAX_ALSO = 6;
-/** A word in common is weak evidence: a couple in full, the rest in passing. */
-const MAX_KEYWORD_ONLY = 2;
-/** Things only a recent signal surfaced stay one line. */
-const FULL_SIGNALS: ReadonlySet<Signal> = new Set([
-  "seed",
-  "mention",
-  "keyword",
-  "semantic",
-  "news",
-]);
-
 const flatten = (text: string): string => text.replace(/\s+/g, " ").trim();
 
 const shortDate = (date: string): string => {
@@ -71,11 +56,12 @@ export function renderEntity(
   const familiar =
     DEPTHS.indexOf(entity.knowledge.depth) >= DEPTHS.indexOf("familiar");
   // The world's page as deep as they know it, then their own page on top.
-  const world = canon
-    ? familiar && canon.lead
-      ? flat(canon.lead)
-      : flat(canon.summary)
-    : "";
+  const summary = canon ? flat(canon.summary) : "";
+  const lead = canon && familiar ? flat(canon.lead) : "";
+  const world =
+    lead && lead.includes(summary)
+      ? lead
+      : [summary, lead].filter(Boolean).join(" ");
   const mine = own ? flat(own.lead || own.summary) : "";
   const view = world || mine;
   // Known only through a group: who they are, not them.
@@ -100,28 +86,28 @@ export function renderEntity(
     lines[0] += ` Unfinished: ${own.openThreads.map(flat).join("; ")}`;
   if (own) {
     const notes = [...own.notes].sort((a, b) => b.date.localeCompare(a.date));
-    for (const note of notes.slice(0, NOTES_SHOWN))
+    for (const note of notes)
       lines.push(noteLine({ ...note, text: flat(note.text) }, nameOf));
   }
-  for (const line of entity.history.slice(0, NOTES_SHOWN))
+  for (const line of entity.history)
     lines.push(
       `  · ${shortDate(line.date)}${line.news ? ", the news" : ""}: ${flat(line.text)}`,
     );
-  if (entity.matched && !lines.join("\n").includes(flat(entity.matched))) {
-    const excerpt = flat(entity.matched);
-    lines.push(
-      `  · ${excerpt.length > MATCHED_CHARS ? `${excerpt.slice(0, MATCHED_CHARS)}…` : excerpt}`,
-    );
+  if (entity.knowledge.depth === "intimate" && canon) {
+    for (const section of canon.sections.filter(
+      (section) => !section.knownBy.length,
+    ))
+      lines.push(`${section.title}: ${flat(section.text)}`);
+    for (const note of canon.notes)
+      lines.push(noteLine({ ...note, text: flat(note.text) }, nameOf));
+    if (canon.openThreads.length)
+      lines.push(canon.openThreads.map(flat).join("; "));
+  }
+  if (own) {
+    for (const section of own.sections)
+      lines.push(`${section.title}: ${flat(section.text)}`);
   }
   return lines.join("\n");
-}
-
-function oneLine(entity: Entity, nameOf: RenderOptions["nameOf"]): string {
-  const page = (entity.personal ?? entity.world)!;
-  const about =
-    entity.personal?.relation ??
-    flatten(plainLinks(page.summary, (id) => nameOf(id) ?? id));
-  return `${label(entity)}${about ? ` (${about})` : ""}`;
 }
 
 /** `On your mind`, whole entities only, most relevant first. */
@@ -132,50 +118,15 @@ export function renderOnYourMind(
   const parts: string[] = [];
   const ids: string[] = [];
   let remaining = options.maxTokens;
-  const also: Entity[] = [];
-  let full = 0;
-  let keywordOnly = 0;
   for (const entity of entities) {
-    const onlyKeyword = !entity.signals.some(
-      (signal) => signal === "seed" || signal === "mention",
-    );
-    const worthAFullEntry =
-      full < MAX_FULL &&
-      !(onlyKeyword && keywordOnly >= MAX_KEYWORD_ONLY) &&
-      entity.signals.some((signal) => FULL_SIGNALS.has(signal)) &&
-      // The current place is already in Where you are; only a personal view adds.
-      !(
-        entity.world?.place === true &&
-        !entity.personal?.lead &&
-        entity.signals.every((signal) => signal === "seed")
-      );
-    if (!worthAFullEntry) {
-      also.push(entity);
-      continue;
-    }
     const text = renderEntity(entity, options.nameOf);
-    const tokens = options.estimate(text);
-    if (tokens > remaining) {
-      also.push(entity);
-      continue;
-    }
+    const tokens =
+      options.estimate(text) + (parts.length ? options.estimate("\n") : 0);
+    if (tokens > remaining) continue;
     parts.push(text);
     ids.push(entity.id);
     remaining -= tokens;
-    full++;
-    if (onlyKeyword) keywordOnly++;
   }
-  const line: string[] = [];
-  for (const entity of also) {
-    if (line.length >= MAX_ALSO) break;
-    const text = oneLine(entity, options.nameOf);
-    const tokens = options.estimate(text);
-    if (tokens > remaining) continue;
-    line.push(text);
-    ids.push(entity.id);
-    remaining -= tokens;
-  }
-  if (line.length) parts.push(`Also: ${line.join(" · ")}`);
   return { text: parts.join("\n"), ids };
 }
 

@@ -4,7 +4,7 @@ import { z } from "zod";
 export const MEMORY_CONFIG = z.strictObject({
   wikiDir: z.string().min(1).optional(),
   /** `On your mind`, the recollections each turn brings up. */
-  maxTokens: z.number().int().min(0).max(32_000).default(800),
+  maxTokens: z.number().int().min(0).max(32_000).default(8000),
   /** `People you know`. */
   rosterLimit: z.number().int().min(0).max(200).default(20),
   /**

@@ -7,7 +7,7 @@ export interface RetrievalRequest {
   readonly agentId: string;
   /** What is happening to them now: the stimulus. */
   readonly stimulus: string;
-  /** Lower-weight text to recognize names in: task, recent records. */
+  /** An ongoing concern, searched alongside the incoming stimulus. */
   readonly background?: string;
   /** Ids in front of them: people here, senders, the current place. */
   readonly seeds?: readonly string[];
@@ -18,15 +18,14 @@ export interface RetrievalRequest {
    * unknown place, whatever their depth.
    */
   readonly contact?: readonly string[];
-  /**
-   * Their plans for today. With nothing perceived (a check-in), these and the
-   * activity are what they think of: what was that, and what's next.
-   */
+  /** Their plans for today, searched even when something else is perceived. */
   readonly plans?: readonly string[];
   /** How familiar each page is to them (`familiarity.ts`), by page id. */
   readonly familiarity?: ReadonlyMap<string, number>;
-  /** The stimulus as a vector; absent means keywords only. */
+  /** One query vector, for callers with a single concern. */
   readonly queryVector?: Float32Array;
+  /** One vector for each independently searched concern. */
+  readonly queryVectors?: readonly Float32Array[];
   /** Sim time, for what counts as recent. */
   readonly now: number;
 }
@@ -83,7 +82,6 @@ const PERSONAL_BOOST = 1.5;
 /** Below this cosine, text-embedding-3-small is mostly finding shared register. */
 const SEMANTIC_FLOOR = 0.38;
 const MAX_SEMANTIC_PAGES = 6;
-const MAX_GRAPH_PER_SOURCE = 4;
 const RECENT_MS = 3 * 86_400_000;
 const MAX_NEWS_PAGES = 2;
 
@@ -207,18 +205,23 @@ export function spokenText(stimulus: string): string {
     : stimulus;
 }
 
-/**
- * What they think about this turn: what was said or seen, or with nothing
- * perceived (a check-in), the activity and today's plans. Never Kazusa's own
- * wording, which no character perceived.
- */
+/** Distinct concurrent concerns: perceived events, ongoing activity and plans. */
+export function searchTexts(request: RetrievalRequest): string[] {
+  return [
+    ...new Set(
+      [
+        spokenText(request.stimulus),
+        request.background ?? "",
+        (request.plans ?? []).join("\n"),
+      ]
+        .map((text) => text.trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
 export function searchText(request: RetrievalRequest): string {
-  const said = spokenText(request.stimulus);
-  return said.trim()
-    ? said
-    : [request.background ?? "", ...(request.plans ?? [])]
-        .filter(Boolean)
-        .join("\n");
+  return searchTexts(request).join("\n");
 }
 
 /** Who sent the lines of a delivery, from `- [Name \`id` time] …`. */
@@ -339,41 +342,78 @@ export function retrieve(
     return DEPTHS.indexOf(depth) >= DEPTHS.indexOf(needed);
   };
   // Their own mind answers before common knowledge does.
-  const hits = index
-    .search(agentId, searched)
-    .filter(visible)
-    .map((hit) =>
-      hit.scope === scope ? { ...hit, score: hit.score * PERSONAL_BOOST } : hit,
-    )
-    .sort((a, b) => b.score - a.score);
-  const best = hits[0]?.score ?? 0;
-  const keywords: string[] = [];
-  for (const hit of hits) {
-    if (hit.score < best * KEYWORD_FLOOR) break;
-    if (!keywords.includes(hit.pageId)) {
-      if (keywords.length >= MAX_KEYWORD_PAGES) continue;
-      keywords.push(hit.pageId);
-    }
-    // A page's name matching should not hide the detail that matched too.
-    if (hit.layer !== "L0" && !matched.has(hit.pageId))
-      matched.set(hit.pageId, hit.text);
-  }
-  lists.set("keyword", keywords);
-
-  if (request.queryVector) {
-    const semantic: string[] = [];
-    for (const hit of index
-      .nearest(agentId, request.queryVector)
-      .filter(visible)) {
-      if (hit.score < SEMANTIC_FLOOR) break;
-      if (semantic.includes(hit.pageId)) continue;
-      semantic.push(hit.pageId);
-      if (!matched.has(hit.pageId) && hit.layer !== "L0")
+  const interleave = (lists: readonly string[][]): string[] => [
+    ...new Set(
+      Array.from(
+        { length: Math.max(0, ...lists.map((list) => list.length)) },
+        (_, rank) =>
+          lists.flatMap((list) =>
+            list[rank] === undefined ? [] : [list[rank]],
+          ),
+      ).flat(),
+    ),
+  ];
+  const keywordLists = searchTexts(request).map((query) => {
+    const hits = index
+      .search(agentId, query)
+      .filter(visible)
+      .map((hit) =>
+        hit.scope === scope
+          ? { ...hit, score: hit.score * PERSONAL_BOOST }
+          : hit,
+      )
+      .sort((a, b) => b.score - a.score);
+    const best = hits[0]?.score ?? 0;
+    const ids = [
+      ...new Set(
+        hits
+          .filter((hit) => hit.score >= best * KEYWORD_FLOOR)
+          .map((hit) => hit.pageId),
+      ),
+    ];
+    const words = index.wordsMatched(agentId, query, ids);
+    const asked = searchWords(query).length;
+    const kept = ids
+      .filter(
+        (id) =>
+          personal.has(id) ||
+          (lists.get("seed") ?? []).includes(id) ||
+          (lists.get("mention") ?? []).includes(id) ||
+          (words.get(id) ?? 0) >=
+            (knowledgeOf(id).depth === "heard of"
+              ? Math.max(MIN_KEYWORD_WORDS, asked * HEARD_OF_SHARE)
+              : MIN_KEYWORD_WORDS),
+      )
+      .slice(0, MAX_KEYWORD_PAGES);
+    for (const hit of hits)
+      if (
+        kept.includes(hit.pageId) &&
+        hit.layer !== "L0" &&
+        !matched.has(hit.pageId)
+      )
         matched.set(hit.pageId, hit.text);
-      if (semantic.length >= MAX_SEMANTIC_PAGES) break;
-    }
-    lists.set("semantic", semantic);
-  }
+    return kept;
+  });
+  lists.set("keyword", interleave(keywordLists));
+  const vectors =
+    request.queryVectors ?? (request.queryVector ? [request.queryVector] : []);
+  lists.set(
+    "semantic",
+    interleave(
+      vectors.map((vector) => {
+        const ids: string[] = [];
+        for (const hit of index.nearest(agentId, vector).filter(visible)) {
+          if (hit.score < SEMANTIC_FLOOR) break;
+          if (ids.includes(hit.pageId)) continue;
+          ids.push(hit.pageId);
+          if (!matched.has(hit.pageId) && hit.layer !== "L0")
+            matched.set(hit.pageId, hit.text);
+          if (ids.length >= MAX_SEMANTIC_PAGES) break;
+        }
+        return ids;
+      }),
+    ),
+  );
 
   // Graph: one hop from what is already in front of them: their own links
   // first, then the links in the parts of the world page they can see, and a
@@ -382,7 +422,7 @@ export function retrieve(
     ...(lists.get("seed") ?? []),
     ...(lists.get("mention") ?? []),
   ];
-  const graph: string[] = [];
+  const graph = new Map<string, number>();
   for (const source of new Set(sources)) {
     const own = personal.get(source);
     const canon = world.pages.get(source);
@@ -400,9 +440,13 @@ export function retrieve(
     ]
       .map((reference) => world.resolve(reference) ?? reference)
       .filter((id) => id !== source && pageOf(id) && eligible(id));
-    graph.push(...[...new Set(neighbors)].slice(0, MAX_GRAPH_PER_SOURCE));
+    for (const id of new Set(neighbors))
+      graph.set(id, (graph.get(id) ?? 0) + 1);
   }
-  lists.set("graph", [...new Set(graph)]);
+  lists.set(
+    "graph",
+    [...graph].sort((a, b) => b[1] - a[1]).map(([id]) => id),
+  );
 
   // Salience: what is unfinished or recent in their own mind.
   const recentSince = new Date(request.now - RECENT_MS)
@@ -447,24 +491,6 @@ export function retrieve(
       .filter((id, at, ids) => ids.indexOf(id) === at)
       .slice(0, MAX_NEWS_PAGES),
   );
-
-  // A page only a word or two of chance brought up is not what this is about,
-  // and something merely heard of needs the talk to be about it.
-  const cued = (id: string): boolean =>
-    [...lists].some(
-      ([signal, ids]) => signal !== "keyword" && ids.includes(id),
-    );
-  const keywordOnly = keywords.filter((id) => !personal.has(id) && !cued(id));
-  const shared = index.wordsMatched(agentId, searched, keywordOnly);
-  const asked = searchWords(searched).length;
-  const enough = (id: string): boolean => {
-    const words = shared.get(id);
-    if (words === undefined) return true;
-    return knowledgeOf(id).depth === "heard of"
-      ? words >= Math.max(MIN_KEYWORD_WORDS, asked * HEARD_OF_SHARE)
-      : words >= MIN_KEYWORD_WORDS;
-  };
-  lists.set("keyword", keywords.filter(enough));
 
   // Of what this moment brings up, what they know best comes easiest: never
   // something on its own, which is `People you know`'s job.

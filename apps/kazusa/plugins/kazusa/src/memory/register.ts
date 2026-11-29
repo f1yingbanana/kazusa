@@ -78,7 +78,7 @@ import { renderEntity, renderOnYourMind, renderRoster } from "./render.ts";
 import {
   mentionsIn,
   retrieve,
-  searchText,
+  searchTexts,
   type RetrievalRequest,
 } from "./retrieve.ts";
 import {
@@ -397,12 +397,18 @@ export function registerMemory(
     warming = false,
   ): Promise<RetrievalRequest> => {
     const embedder = await currentEmbedder();
-    const queryVector =
-      embedder &&
-      (await queryVectorFor(embedder, searchText(request), warming, (text) =>
-        embedQuery(embedder, text, warn),
-      ));
-    return queryVector ? { ...request, queryVector } : request;
+    const queryVectors = embedder
+      ? (
+          await Promise.all(
+            searchTexts(request).map((query) =>
+              queryVectorFor(embedder, query, warming, (text) =>
+                embedQuery(embedder, text, warn),
+              ),
+            ),
+          )
+        ).filter((vector): vector is Float32Array => Boolean(vector))
+      : [];
+    return queryVectors.length ? { ...request, queryVectors } : request;
   };
 
   const changesSince = (

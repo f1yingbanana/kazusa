@@ -1,3 +1,4 @@
+import { MEMORY_CONFIG } from "./config.ts";
 import type { Page } from "./page.ts";
 import type { MemoryIndex } from "./index.ts";
 import { renderOnYourMind } from "./render.ts";
@@ -40,7 +41,7 @@ export function runCase(
   const nameOf = (id: string): string | undefined =>
     index.world().pages.get(id)?.name;
   const { text, ids } = renderOnYourMind(entities, {
-    maxTokens: 800,
+    maxTokens: MEMORY_CONFIG.parse({}).maxTokens,
     estimate,
     nameOf,
   });

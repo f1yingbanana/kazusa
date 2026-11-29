@@ -147,7 +147,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 32000,
-            "default": 800
+            "default": 8000
           },
           "rosterLimit": {
             "type": "integer",

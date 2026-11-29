@@ -407,7 +407,8 @@ Natsu `natsu-yutori` (close friend): philosophical troublemaker who calls you
 needling you. Still need to stop her saying it in front of the club.
   · Oct 22, she told you Angel 24 might drop strawberry milk (you suspect so).
 Angel 24 `angel_24_trinity`: your go-to for strawberry milk after club.
-Also: Sweets Club room `sweets_club_room` · Airi `airi-kurimura` (clubmate, calm)
+Sweets Club room `sweets_club_room`: The club room, with tea and a place to rest.
+Airi `airi-kurimura` (clubmate): Friendly and fond of ice cream.
 
 ### People you know
 Airi `airi-kurimura` (clubmate) · Natsu `natsu-yutori` (close friend) · …
@@ -466,54 +467,71 @@ so tool results stay last and the model doesn't answer its own prompt twice.
 
 ### 7.2 Retrieval (prefetch)
 
-Runs in `assemble()` for the brain and, without the semantic signal, in the
-decision context for Perception.
+Brain assembly retrieves from up to three distinct concurrent concerns:
+perceived events/speech, the ongoing activity, and today's dated plans. The
+stimulus never displaces the other two. `searchTexts` deduplicates these
+queries; all today's plans share one query. Generic check-in wording is not
+perceived content (`brainRequest`). Perception also uses this retrieval path,
+without semantic query vectors.
 
-1. **Eligible set**: the character's personal pages, plus world pages at depth
-   heard of or above (never a part `Known by:` its own character; `## History`
-   lines only if seen, told or `news`).
-2. **Signals**, each producing a ranked list:
+1. **Eligibility:** own personal pages plus world pages at least heard of.
+   Search hits respect depth and exclude restricted world sections; dated
+   history requires the existing seen/news eligibility.
+2. **Candidate signals:** current people/place and senders are seeds; mentions
+   come from the concurrent concerns. Each concern independently contributes
+   BM25 hits and, when enabled, cosine-nearest embedding hits. Per-concern
+   floors and caps prevent weak word matches; lists are interleaved before
+   fusion so a long conversation cannot consume all candidate slots.
+3. **Associations:** follow accessible links one hop from seeded and mentioned
+   pages. A page linked from several distinct current cues ranks above one
+   linked from a single cue. No four-neighbor cutoff or world-specific duty
+   detector. Open threads, unanswered peers, recent notes/news and familiarity
+   supply the remaining signals; weighted reciprocal-rank fusion pins seeds.
+4. **Entity:** merge the world page and the character's page by id. Render the
+   world summary at heard-of depth; summary and opening at knows/familiar; add
+   public sections at close/intimate. Include the character's own view,
+   sections, all retained notes, unfinished threads and second-order guesses,
+   plus eligible history. Restricted world sections remain excluded.
+5. **Budget:** `memory.maxTokens` (inherited `onYourMindTokens`) defaults to
+   **8000**. Explicit world/character overrides retain precedence. Ranked whole
+   entries fit under this allowance; skip an entry that cannot fit, rather than
+   truncate its knowledge or substitute an `Also` summary. There is no
+   five-entry limit, keyword-only full-entry quota, graph-only presentation
+   restriction or two-note cap. Overall assembly still obeys the context budget.
+6. **Cost and lifecycle:** semantic retrieval can make up to three cached query
+   embeddings rather than one. Reuse the query cache across warming and builds;
+   page chunks embed in the background. Track provider cost/latency and inspect
+   the exact captured prompt before attributing a behavioral miss to the model.
 
-   | Signal      | Input                                                                                                                                   |
-   | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-   | Seeds       | current place and trip destination, people noticed or in the huddle, stimulus senders, chats awaiting reply, the current task's `where` |
-   | Mentions    | alias matches in the stimulus, the last ledger records, the task description                                                            |
-   | Keywords    | BM25 over what they think about (below); a page only keywords found must share two query words (half of them if merely heard of)        |
-   | Semantic    | embedding of what they think about (one provider call per brain turn: later builds reuse it)                                            |
-   | Graph       | one hop from seeds and mentions: their own links first, then what it is part of (`parent`), a person's groups, its links, its parts     |
-   | News        | `· news` from the last 3 sim days on pages they could know (2 at most)                                                                  |
-   | Salience    | open threads, recent `seen`/notes (sim time), today's day page                                                                          |
-   | Familiarity | what the other signals found, by familiarity (`familiarity.ts`); a prior that never adds a page                                         |
+**People you know** remains a separate familiarity-ranked roster, excluding
+people already recalled or in front of the character (`memory.rosterLimit`,
+default 20). **Places you know** remains Location's mental map: home, places
+named in the turn/plans, then familiar personal place cards. Current location
+summaries are always visible; the opening appears automatically on a first
+visit, not every return. Knowing a concept permits retrieval; it does not force
+the full page into every prompt.
 
-   **What they think about** (`searchText`) is what they perceived: the
-   `- [...]` lines of the delivery, never Kazusa's wording around them. With
-   nothing perceived (a check-in), it is the activity that ended and today's
-   plans in `MEMORY.md` (`plansOn`): what was that, and what's next. A page that
-   keywords alone found needs `MIN_KEYWORD_WORDS` (2) query words, by FTS's
-   stemming (`wordsMatched`), or half of them when it is merely heard of; their
-   own pages need one. Tuned on the 104-case set (`fixtures/cases.ts`): every
-   wanted keyword-only hit kept, about 70% of the unwanted dropped.
+#### Budget evidence (2026-11-28)
 
-3. **Fuse** by weighted reciprocal rank; seeds are pinned.
-4. **Group by id**: a personal page and the world page with the same id are one
-   entity, rendered as the world page at the character's depth (its opening if
-   familiar, else its summary), its groups, then "Your view:" with the personal
-   lead (2026-11-19: the personal page used to replace the world text).
-5. **Render by tier** under `memory.maxTokens` (replaces
-   `personalWikiMaxTokens`/`Articles`): top entities at L1 with open threads and
-   the newest notes, the next ones as L0 in an "Also:" line. **People you know**
-   is the roster: personal people pages ranked by familiarity (`familiarity.ts`:
-   ACT-R activation over what they did with each person, falling back to the
-   page's last date), about 8 tokens each, `memory.rosterLimit` (default 20),
-   leaving out who On your mind shows and who is in front of them.
-6. **Log** the rendered ids per turn (for sleep input and the context read
-   model).
+Using text characters / 4, the same approximation used by memory rendering, the
+pre-reset world's last 16 simulation hours across 146 characters held:
 
-Location's **Places you know** is working knowledge, not recollection: home,
-places named this turn or in `MEMORY.md` (the retriever restricted to their own
-place pages, plus literal names), then their cards by the same familiarity. The
-mental-map rule (known places are exactly the cards) is unchanged. A place On
-your mind shows is not listed again.
+| Ledger source | Median | 90th percentile | Maximum |
+| ------------- | -----: | --------------: | ------: |
+| Chat text     |   1695 |            5760 |   12553 |
+| Task text     |   1920 |            2969 |    5563 |
+| Combined      |   3676 |            8124 |   14931 |
+
+These are source-text estimates, not provider token counts or exact assembled
+prompts: ledger headers add text, grid-aligned windows may include older rows,
+and final assembly can omit records to fit its budget. Captured diagnostic
+prompts redact some history, so redacted blocks were not counted as zero-sized
+history. After the reset, median available ledger text was much smaller.
+
+A keyword/link replay of Miyo's captured arrival inputs retrieves her duty
+procedure with the new selection and a 4000/8000-token allowance. This uses
+current wiki files and no historical query embeddings or familiarity scores; it
+is focused local evidence, not proof of a new live brain's behavior.
 
 ### 7.3 Contact
 
@@ -675,21 +693,19 @@ having a personal page makes it at least familiar. Public figures and a player
 the whole cast knows get `everyone: heard of` or `everyone: knows` in the
 `known` on their world page.
 
-**What comes to mind** is retrieved from what they perceived (§7.2): the lines
-of the delivery, never Kazusa's wording around them. A check-in perceives
-nothing, so it searches the activity that just ended and today's plans: the bell
-rings, and what comes to mind is the promise to meet in the club room, not the
-word "activity". A page found only by keywords must share two query words with
-what was said, or half of them if merely heard of; their own pages need one,
-since a single cue brings back what you wrote yourself.
+**What comes to mind** uses concurrent perceived events, ongoing activity and
+plans; §7.2 is the selection and rendering contract. Compare input concerns,
+candidate signals, knowledge depth and rendered output separately when a
+character misses a responsibility. Increasing budget alone cannot fix a missing
+query or an ineligible candidate.
 
 **Writing it down** happens twice. During the day, `remember` notes a plan or
 promise, someone new, or something that changes how they see someone; a person
 it doesn't know yet gets a page. At night, sleep (§7.5) rewrites views, guesses
 and threads from the day's records, and once a page passes
 `memory.sleep.notesPerPage` folds the oldest notes into the view. So when a page
-comes to mind, they see one blended impression plus the newest notes with their
-sources.
+comes to mind, they see their impression and all retained notes with their
+sources, within the whole-entry budget.
 
 **Checking it**: the 104 cases in `fixtures/cases.ts` run with the unit tests
 (keywords) and need real embeddings for the `semantic` ones. A change to
