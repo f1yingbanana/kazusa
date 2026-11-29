@@ -478,10 +478,10 @@ function createContextEngine(
           (runId === undefined ||
             turns.get(brainAgentId)?.snapshot === snapshot)
         ) {
+          prepared.recordsFrom = assembled.recordsFrom;
           await recordsStarts.register(brainAgentId, {
             from: assembled.recordsFrom,
           });
-          prepared.recordsFrom = assembled.recordsFrom;
         }
       } catch (error: unknown) {
         api.logger.warn(

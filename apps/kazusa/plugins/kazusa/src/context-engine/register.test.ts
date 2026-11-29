@@ -63,6 +63,7 @@ async function setup(
   };
   const register = vi.fn<OpenClawPluginApi["registerContextEngine"]>();
   const on = vi.fn();
+  const warn = vi.fn();
   const readHistory = vi.mocked(readSessionTranscriptCatalogPage);
   readHistory.mockReset();
   readHistory.mockImplementation(async ({ sessionKey }) => ({
@@ -97,6 +98,7 @@ async function setup(
       memory: { wikiDir: path.join(workspace, "world-wiki") },
     },
     registerContextEngine: register,
+    logger: { warn },
     on,
     runtime: {
       state: {
@@ -143,6 +145,7 @@ async function setup(
     lookupTask,
     stores,
     sessionEntry,
+    warn,
   };
 }
 
@@ -796,44 +799,62 @@ describe("A turn's builds", () => {
     expect(readHistory).toHaveBeenCalledTimes(3);
   });
 
-  it("keeps the opening ledger start when its records fit the continuation", async () => {
-    const { engine, readHistory, stores } = await setup({
-      maxContextTokens: "unlimited",
-    });
-    readHistory.mockResolvedValue({ items: [] });
-    const baseline = await engine.assemble({ ...brain(), runId: "baseline" });
-    const sessionKey = "agent:alice:chat:direct:bob";
-    const previousStart = SIM_TIME - 180_000;
-    stores.get("records")?.set("alice", { from: previousStart });
-    readHistory.mockImplementation(async (request) => ({
-      items:
-        request.sessionKey === sessionKey
-          ? [
-              `Oldest record ${"a long message ".repeat(105)}`,
-              `Middle record ${"some recent conversation ".repeat(32)}`,
-              `Newest record ${"some recent conversation ".repeat(32)}`,
-            ].map((text, index) => ({
-              type: "userMessage",
-              timestamp: new Date(previousStart + index * 60_000).toISOString(),
-              text,
-            }))
-          : [],
-    }));
-    ledgerChanged("alice", sessionKey);
-    const opening = await engine.assemble({
-      ...brain(),
-      runId: "opening",
-      tokenBudget: baseline.estimatedTokens + 740,
-    });
-    expect(JSON.stringify(opening.messages)).toContain("Middle record");
-    expect(JSON.stringify(opening.messages)).not.toContain("Oldest record");
-    const continuation = await engine.assemble({
-      ...brain(),
-      runId: "opening",
-      tokenBudget: opening.estimatedTokens + 8,
-    });
-    expect(continuation).toEqual(opening);
-  });
+  it.each(["saved", "write failed"])(
+    "keeps the opening ledger start when its records fit the continuation (%s)",
+    async (write) => {
+      const { engine, readHistory, stores, warn } = await setup({
+        maxContextTokens: "unlimited",
+      });
+      readHistory.mockResolvedValue({ items: [] });
+      const baseline = await engine.assemble({ ...brain(), runId: "baseline" });
+      const sessionKey = "agent:alice:chat:direct:bob";
+      const previousStart = SIM_TIME - 180_000;
+      const records = stores.get("records");
+      if (!records) throw new Error("No ledger cursor store");
+      records.set("alice", { from: previousStart });
+      if (write === "write failed") {
+        vi.spyOn(records, "set").mockImplementationOnce(() => {
+          throw new Error("cursor save failed");
+        });
+      }
+      readHistory.mockImplementation(async (request) => ({
+        items:
+          request.sessionKey === sessionKey
+            ? [
+                `Oldest record ${"a long message ".repeat(105)}`,
+                `Middle record ${"some recent conversation ".repeat(32)}`,
+                `Newest record ${"some recent conversation ".repeat(32)}`,
+              ].map((text, index) => ({
+                type: "userMessage",
+                timestamp: new Date(
+                  previousStart + index * 60_000,
+                ).toISOString(),
+                text,
+              }))
+            : [],
+      }));
+      ledgerChanged("alice", sessionKey);
+      const opening = await engine.assemble({
+        ...brain(),
+        runId: "opening",
+        tokenBudget: baseline.estimatedTokens + 740,
+      });
+      expect(JSON.stringify(opening.messages)).toContain("Middle record");
+      expect(JSON.stringify(opening.messages)).not.toContain("Oldest record");
+      const continuation = await engine.assemble({
+        ...brain(),
+        runId: "opening",
+        tokenBudget: opening.estimatedTokens + 8,
+      });
+      expect(continuation).toEqual(opening);
+      if (write === "write failed") {
+        expect(records.get("alice")).toEqual({ from: previousStart });
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining("cursor save failed"),
+        );
+      }
+    },
+  );
 
   it("builds fully every time when no turn is under way", async () => {
     const memory = recollect();
