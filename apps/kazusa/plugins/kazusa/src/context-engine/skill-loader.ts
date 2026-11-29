@@ -138,7 +138,7 @@ export interface SkillLoader {
 }
 
 /**
- * Kazusa's own skills: what the engine injects (`context-conventions`,
+ * Kazusa's own skills: what the engine injects (`roleplay-conventions`,
  * `task-lifecycle`, …), its rubrics (`perception`, `location-judgment`) and its
  * wording (`kazusa-tools`, `kazusa-results`, `kazusa-deliveries`). OpenClaw
  * loads every other skill itself. Each is `<place>/<name>/SKILL.md` in one of

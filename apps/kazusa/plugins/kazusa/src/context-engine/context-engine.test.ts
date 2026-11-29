@@ -140,12 +140,12 @@ describe("Context assembly", () => {
         prompt: "[kazusa:skill=../../secret] [kazusa:skill=task-interrupt]",
       },
     });
-    expect(loader.loadSkill).toHaveBeenCalledTimes(2);
+    expect(loader.loadSkill).toHaveBeenCalledTimes(1);
     expect(guidanceOf(result)).toContain("task-lifecycle instructions");
     expect(guidanceOf(result)).not.toMatch(/secret|task-interrupt/);
   });
 
-  it.each(["context-conventions", "task-lifecycle"])(
+  it.each(["roleplay-conventions", "task-lifecycle"])(
     "reports missing required %s guidance",
     async (missing) => {
       const loader: SkillLoader = {
@@ -155,9 +155,9 @@ describe("Context assembly", () => {
           return "Required guidance";
         }),
       };
-      await expect(assemble({ skillLoader: loader })).rejects.toThrow(
-        `Missing ${missing}`,
-      );
+      await expect(
+        assemble({ skillLoader: loader, characterPage: "# Alice" }),
+      ).rejects.toThrow(`Missing ${missing}`);
     },
   );
 
@@ -805,7 +805,7 @@ describe("Context assembly", () => {
     };
     const config = CONTEXT_ENGINE_CONFIG.parse({
       skills: {
-        conventions: "my-conventions",
+        roleplay: "my-roleplay",
         lifecycle: "my-lifecycle",
         interrupt: "my-interrupt",
       },
@@ -813,21 +813,20 @@ describe("Context assembly", () => {
 
     const result = await assemble({
       activeTask: null,
+      characterPage: "# Alice",
       skillLoader: loader,
       config,
     });
 
     expect(loader.loadSkill).toHaveBeenCalledWith(
-      "my-conventions",
+      "my-roleplay",
       expect.anything(),
     );
     expect(loader.loadSkill).toHaveBeenCalledWith(
       "my-lifecycle",
       expect.anything(),
     );
-    expect(result.systemPromptAddition).toContain(
-      "Skill content for my-conventions",
-    );
+    expect(result.systemPrompt).toContain("Skill content for my-roleplay");
     expect(guidanceOf(result)).toContain("Skill content for my-lifecycle");
   });
 });

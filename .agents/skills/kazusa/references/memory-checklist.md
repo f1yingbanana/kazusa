@@ -105,7 +105,7 @@ Review fixes (2026-10-30): sleep watermark no longer loses a backlog;
 
 - Invented facts: replayed against real prompts with 207 unknowable questions
   (routes, numbers, family, false claims, pressure, held-out cases). About 1 in
-  4 replies invented an answer before. With the rule in `context-conventions`
+  4 replies invented an answer before. With the rule in the former conventions skill
   and the reminder closing each delivery, about 2% still do, mostly hedged
   guesses ("I think it might be..."), which the author accepted; one reply
   stated invented details outright. It can overcorrect: Natsu said she didn't

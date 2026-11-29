@@ -82,7 +82,7 @@ describe("refresh_skills", () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "kazusa-refresh-skills-"));
     worldDir = path.join(root, "shared", "skills");
     workspaces = path.join(root, "workspaces");
-    await skill(worldDir, "context-conventions");
+    await skill(worldDir, "roleplay-conventions");
     await skill(worldDir, "fishing");
   });
 
@@ -98,7 +98,7 @@ describe("refresh_skills", () => {
       own: {},
       changed: ["fishing"],
     });
-    expect(entries(world.config())["context-conventions"]).toEqual({
+    expect(entries(world.config())["roleplay-conventions"]).toEqual({
       enabled: false,
     });
     expect(entries(world.config())["kazusa-results"]).toEqual({

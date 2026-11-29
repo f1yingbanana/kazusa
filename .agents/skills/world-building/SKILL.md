@@ -472,7 +472,7 @@ The steps or rules, written for someone in this world.
   joined by `-`, and the folder has the same name.
 - Characters see only the `description` until they open the skill, so make it
   say when it applies.
-- `context-conventions`, `task-lifecycle`, `task-interrupt`, `in-person`,
+- `roleplay-conventions`, `task-lifecycle`, `task-interrupt`, `in-person`,
   `perception`, `location-judgment` and `sleep-consolidation` are how the world
   runs, and the engine gives them to characters itself. Read the original in
   `../shared/skills/<name>/SKILL.md` before replacing one with a copy here.

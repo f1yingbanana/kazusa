@@ -168,6 +168,18 @@ describe("Native context-engine registration", () => {
     expect(policy("agent:bob:brain")).toEqual({ suppressWallClock: true });
     expect(policy("agent:admin:brain")).toEqual({ suppressWallClock: true });
     expect(policy("agent:alice:chat:direct:bob")).toBeUndefined();
+    const admin = await engine.assemble({
+      sessionId: "admin-brain",
+      sessionKey: "agent:admin:brain",
+      messages: [],
+    });
+    expect(admin.systemPrompt).toBeUndefined();
+    expect(admin.systemPromptAddition).toBe(
+      "Use memory_search for older memories.",
+    );
+    expect(JSON.stringify(admin.messages)).not.toContain(
+      "Kazusa Character Perspective",
+    );
   });
   it.each(["preflight_required", "manual", "context_overflow"])(
     "owns context management and skips %s compaction without accessing ledgers",
@@ -224,8 +236,8 @@ describe("Native context-engine registration", () => {
     expect(JSON.stringify(result.messages.at(-1))).toContain(
       "Likes mint chocolate.",
     );
-    expect(result.systemPromptAddition).toContain(
-      "# Kazusa Character Perspective",
+    expect(result.systemPromptAddition).toBe(
+      "Use memory_search for older memories.",
     );
     expect(JSON.stringify(result.messages)).toContain("# What Next?");
     expect(result.systemPromptAddition).not.toContain("# What Next?");
@@ -305,7 +317,9 @@ describe("Native context-engine registration", () => {
     expect(readHistory).toHaveBeenCalledWith(
       expect.objectContaining({ agentId: "alice" }),
     );
-    expect(result.systemPromptAddition).toContain("send_message");
+    expect(result.systemPromptAddition).toBe(
+      "Use memory_search for older memories.",
+    );
   });
 
   it("reads past tool calls from this brain session's transcript", async () => {

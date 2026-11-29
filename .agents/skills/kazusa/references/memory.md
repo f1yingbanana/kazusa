@@ -286,11 +286,8 @@ so)
   (revised from the day's evidence), and the author. `remember` can add a note
   about it in the moment ("she flinched when I raised my voice").
 - **Where it shows**: one clause after the person's line in **On your mind**
-  ("…you think she finds you cold"). The `context-conventions` and `in-person`
-  skills say, in about 40 tokens: how someone treats you follows from what
-  _they_ think of you, which you can only guess; don't assume it matches how you
-  feel; read their intentions from what they say and do, act on your guess, and
-  change it when they surprise you.
+  ("…you think she finds you cold"). This is the character's guess.
+  `roleplay-conventions` tells them to keep their guesses tentative.
 
 ## 4. Content creator: doing things
 
@@ -432,13 +429,9 @@ when you were last here.").
 | `look_up(topic)`                                  | Searches world pages `everyone` has heard of, up to L1. Recorded in `:tasks` so sleep can keep it as `read it`.                            |
 | `remember(about, note, source?, certainty?, on?)` | Appends one dated note now. `about` is a name or id (someone new starts a page) or `me` (`MEMORY.md`, under `## Plans recorded for <on>`). |
 
-**Conventions** (`context-conventions`, about 120 tokens): people and things you
-know come to mind here; when something is on the tip of your tongue, `recall`
-it; speak from memory, never as someone reading notes; in the same turn,
-`remember` what is worth keeping past today (a plan or promise, someone new,
-something that changes how you see someone or how they see you); small talk is
-left to sleep. Plus the second-order belief paragraph from §3.5, also in
-`in-person`.
+**Guidance.** `kazusa-tools` describes when to use `recall`, `look_up`, and
+`remember`. The character uses `remember` for what is worth keeping past
+today, such as a plan, promise, or something that changes how they see someone.
 
 **A turn is one moment** (`src/turn.ts`): at most one activity per 2 minutes,
 blocked in code, and a character may still talk or look things up after it. At

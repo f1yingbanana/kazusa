@@ -720,9 +720,9 @@ message of its own, so it adds no stimulus and no attention decision
   `speech.face`, so a figure changes face as the line starts.
 
 See [context assembly](context_engine.md) for the shared simulated-time window
-and [Perception](perception.md) for attention admission. The always-loaded
-`context-conventions` agent skill teaches discovery, both send forms, group
-management, and retry behavior.
+and [Perception](perception.md) for attention admission. `kazusa-tools`
+describes chat discovery, both send forms, and group management. The native
+receipt reports what was delivered.
 
 `conversations.ts` defines tool schemas and conversation addressing;
 `messaging.ts` owns membership and the retained delivery state machine;

@@ -20,11 +20,11 @@ import path from "node:path";
  * Kept in code so every generated bundle documents exact runtime mechanics.
  */
 const SKILL_INJECTION_NOTES = {
-  "context-conventions": {
+  "roleplay-conventions": {
     target: "Main character brain (`agent:<id>:brain`) — System Prompt",
     resolution: "Whole file (`skillLoader.loadSkill`)",
     whenAndHow:
-      "Injected into `systemPromptAddition` on **every brain turn** by `assembleContext()` (`src/context-engine/context-engine.ts`) before `buildMemorySystemPromptAddition()`. Because it sits at the stable start of the prompt (with no sim-time clock), providers cache it across turns.",
+      "Opening guidance in the owned system prompt for world characters with a wiki card. Admin runs use native prompt composition.",
   },
   "task-lifecycle": {
     target: "Main character brain (`agent:<id>:brain`) — `guidance` user message",
@@ -149,7 +149,7 @@ function collectSharedSkills(baseSkillsDir, worldSkillsDir) {
     }
   }
   const preferredOrder = [
-    "context-conventions",
+    "roleplay-conventions",
     "task-lifecycle",
     "task-interrupt",
     "in-person",
@@ -357,8 +357,9 @@ Kazusa runs autonomous role-play characters on top of OpenClaw using a single-th
 1. **Single-Threaded Brain (\`agent:<id>:brain\`) & Stream Ledgers**: Each character thinks in one OpenClaw session (\`agent:<id>:brain\`). Their task log (\`agent:<id>:tasks\`) and chat transcripts (\`agent:<id>:chat:*\`) are append-only ledgers fed back into context, never separate competing brains.
 2. **Variable-Horizon Task Leases (No Fixed Polling)**: A character is always in some activity (\`start_task\` with a category, description, duration, location, and desire/state effects; extended via \`delay_task\`). Code schedules a wake-up at \`startedAt + duration\` on a deterministic virtual clock unless an interrupt arrives sooner.
 3. **System-1 Perception Gate (Jev Decision Model)**: Incoming stimuli (DMs, group chats, face-to-face huddles, physical sightings) coalesce briefly and are evaluated in-process by a fast non-generative classifier (\`kazusa/jev\`) against the character's card, current task, and recent chat context. It decides \`WAKE\` (with simulated reply \`response_latency\`), \`STEER\` (interrupt ongoing turn/speech), \`QUEUE_NEXT\`, \`DEFER\` (until current activity ends), or \`IGNORE\`. Approved waiting stimuli drain in one consolidated brain turn.
-4. **Brain Turn Context Assembly (\`assembleContext\`)**: Before each model call, Kazusa's context engine assembles:
-   - **Stable prefix (cached)**: Character card (\`shared/wiki/characters/<id>.md\` injected via \`agent:bootstrap\` in place of \`IDENTITY.md\`/\`SOUL.md\`), \`MEMORY.md\`, \`context-conventions\`, memory instructions, and tool JSON schemas (\`kazusa-tools\`).
+4. **Brain Turn Context Assembly**: Kazusa prepares an opening snapshot and reuses it during the run.
+   - **System text**: Card-backed characters get \`roleplay-conventions\` and their full authored wiki card. Native tool schemas are sent in the tools field.
+   - **First context message**: Full authored \`MEMORY.md\` for card-backed characters.
    - **Short-term ledger records**: Recent dialogue/task lines within \`shortTermHours\` (formatted via \`kazusa-deliveries\`).
    - **Dynamic per-turn guidance**: \`task-lifecycle\` (if no task or deadline reached) OR \`task-interrupt\` (if mid-task), plus \`in-person\` if \`inCompany === true\`.
    - **Past tool history & Current situation**: \`toolHistory\`, sim clock, current activity, whereabouts, recalled Personal Wiki notes (\`workspaces/<id>/wiki/\`), known roster, desire feelings, tracked states, and chats awaiting reply, followed by the queued stimuli.

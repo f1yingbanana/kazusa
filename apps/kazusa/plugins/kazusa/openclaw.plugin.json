@@ -338,10 +338,6 @@
           "skills": {
             "type": "object",
             "properties": {
-              "conventions": {
-                "type": "string",
-                "default": "context-conventions"
-              },
               "lifecycle": {
                 "type": "string",
                 "default": "task-lifecycle"

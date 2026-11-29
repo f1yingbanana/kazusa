@@ -539,9 +539,9 @@ connect these modules in process.
   reduction. Windowing never deletes ledger history.
 - Chat keys distinguish `agent:<id>:chat:direct:<peer-id>` from
   `agent:<id>:chat:group:<group-id>`. Read only the owner's streams.
-- **State-selected character skills**: Always inject the full body of
-  `context-conventions` in the system prompt, and in a message after the records
-  (so a change costs no cached prefix) `task-lifecycle` when the current task is
+- **State-selected character skills**: A card-backed character's owned system
+  prompt includes `roleplay-conventions`. In a context message after the
+  records, include `task-lifecycle` when the current task is
   absent or overdue, otherwise `task-interrupt`, plus `in-person` while someone
   else is where the character is (Location's `inCompany`); it offers speaking
   aloud and texting alike and leaves the choice to the character. Load them
@@ -1012,8 +1012,8 @@ connect these modules in process.
   (`location.likelihood`) and a seeded roll; `location.fallbackLikelihood` per
   question (`notice: unlikely`). The only question is `notice`. **Getting in is
   not judged**: arriving puts the character at the door, and whether it opens is
-  theirs to play out from the place (`context-conventions` says so in two
-  sentences), which saves a decision call per trip. So the rules a character
+  theirs to play out from the place's description, which saves a decision call
+  per trip. So the rules a character
   needs at the door (opening hours, locks) belong in a place's `summary`, which
   is all a known place shows. Judged by the model, entry came back `likely` for
   half of all public places (a fifth of moves failed, Airi was shut out of her

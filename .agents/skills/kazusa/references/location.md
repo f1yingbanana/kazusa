@@ -107,9 +107,8 @@ deferred (§5).
   notice …", "Kazusa `kazusa-kyouyama` leaves, heading toward School."
 - **Arrival check-ins** carry "You've arrived at …. You came here for "…",
   planning about 45 min. Carry on with it, or change your mind."
-- **Skills.** `context-conventions` explains Where you are, With you, Seen
-  around you and that every activity happens somewhere. `task-lifecycle` and
-  `task-interrupt` say where to set `where` and how stopping mid-trip works. The
+- **Skills.** `kazusa-tools` describes the `where` field. `task-lifecycle` and
+  `task-interrupt` explain travel duration and how stopping mid-trip works. The
   `in-person` skill, added last only when the character is in a huddle or has
   noticed someone here, explains huddles, offers speaking aloud and texting as
   equal choices (a convention hall is a fine place to text "where are you?"),

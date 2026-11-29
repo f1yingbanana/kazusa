@@ -98,11 +98,11 @@ name: "unterminated string
 
   it("loads Kazusa's own skills by default", async () => {
     const loader = createSkillLoader({ worldDir: world });
-    const doc = await loader.loadSkillDocument("context-conventions");
-    expect(doc.frontmatter?.name).toBe("context-conventions");
+    const doc = await loader.loadSkillDocument("roleplay-conventions");
+    expect(doc.frontmatter?.name).toBe("roleplay-conventions");
     expect(doc.frontmatter?.["user-invocable"]).toBe(false);
     expect(doc.body).toContain("# Kazusa Character Perspective");
-    expect(await loader.loadSkill("context-conventions")).not.toContain("---");
+    expect(await loader.loadSkill("roleplay-conventions")).not.toContain("---");
   });
 
   it("finds Kazusa's skills beside the plugin it was loaded from", () => {
