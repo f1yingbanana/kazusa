@@ -363,7 +363,12 @@ number.
       precision 0.54, the tail averaging about 780 tokens and recall about 500;
       the episode read takes 12 ms at the median (p95 25). The engineered set
       finds 81 of 86 needed lines (94%): what it misses is the alias and
-      inference cases §5 and the knowledge in the wiki are for.
+      inference cases §5 and the knowledge in the wiki are for. Live on the lab
+      clone, Koyuki texted Yuuka that Noa wanted the written note by tonight:
+      Yuuka's tail held the text exchange from noon to her last message across
+      its silences (450 tokens), recall brought 3 episodes led by her Noa
+      thread, no line twice, the prefetch 683 ms, and she answered "sent at
+      17:13 and 17:14, before you even asked".
 
 ## 5. Episode–wiki links
 
