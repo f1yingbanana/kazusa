@@ -978,6 +978,41 @@ describe("episode links (§5)", () => {
     );
   });
 
+  it("ranks a chunk by name only for a name in the lines they read", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      ...filler(pair, 8),
+      said("bob", "direct:ab", pair, -300, "the Cape Ise keeper retired"),
+      // Near the page by vector, and named, but in a line Alice hasn't read.
+      said("bob", "huddle:b", pair, -100, "two hundred steps up"),
+      said("bob", "huddle:b", pair, -99, "at Cape Ise, that is", ["alice"]),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    embedBy(store, (text) =>
+      text.includes("steps")
+        ? [1, 0]
+        : text.includes("keeper")
+          ? [0.3, 1]
+          : [0, 1],
+    );
+    const found = lineTexts(
+      findEpisodes(store, "alice", {
+        texts: ["the old lighthouse door"],
+        pages: [
+          {
+            ...lighthouse,
+            mentions: (text: string) => text.includes("Cape Ise"),
+            vectors: [Float32Array.from([1, 0])],
+          },
+        ],
+        vectors: { model: MODEL, byText: [Float32Array.from([1, 0])] },
+        units: { lines: false, chunkWords: false, chunkVectors: false },
+        limits: { linksPerPage: 1 },
+      }),
+    );
+    expect(found).toEqual(["the Cape Ise keeper retired"]);
+  });
+
   it("links nothing for a page in too much of what they heard", async () => {
     const pair = ["alice", "bob"];
     const store = await storeOf(
@@ -1008,6 +1043,21 @@ describe("episode links (§5)", () => {
     };
     // Six of the six chunks they heard: a hub.
     expect(findEpisodes(store, "alice", query)).toEqual([]);
+    // Six of the forty they heard, embedded or not: no hub.
+    const busier = await storeOf([
+      ...filler(pair, 34),
+      ...Array.from({ length: 6 }, (_, i) =>
+        said(
+          "bob",
+          `huddle:lunch-b${i}`,
+          pair,
+          -9 * HOUR + i * 30,
+          `lunch at the cafeteria, day ${i}`,
+        ),
+      ),
+    ]);
+    busier.closeQuiet(T0 + 2 * HOUR);
+    expect(findEpisodes(busier, "alice", query)).toHaveLength(2);
     expect(
       findEpisodes(store, "alice", { ...query, limits: { hubShare: 1 } }),
     ).toHaveLength(2);

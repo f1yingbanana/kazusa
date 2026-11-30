@@ -290,6 +290,11 @@ export interface MessageStore {
     vectors: readonly Float32Array[],
     within: ChunkWithin,
   ): FoundChunk[][];
+  /**
+   * How many closed chunks `participant` took in (half the lines, as
+   * `findChunks`) from `since` on, embedded or not.
+   */
+  chunksHeard(participant: string, within: Pick<ChunkWithin, "since">): number;
   /** What `participant` took in of a chunk, oldest first. */
   chunkLines(participant: string, chunk: Chunk): MessageDelivery[];
   /** The next closed chunks to embed with `model`, after its checkpoint. */
@@ -896,6 +901,11 @@ function createStore({
        JOIN chunk_vectors v ON v.hash = k.hash AND v.model = :model
      WHERE a.participant = :who AND k.last_at >= :since AND ${HALF}`,
   );
+  const countHeard = db.prepare(
+    `SELECT count(*) AS n FROM chunk_audience a JOIN chunks k ON k.n = a.chunk
+     WHERE a.participant = :who AND k.closed IS NOT NULL
+       AND k.last_at >= :since AND ${HALF}`,
+  );
   const linesOfChunk = db.prepare(
     `SELECT ${MESSAGE} FROM ${FROM} ${READ}
        AND m.chat = :chat AND m.sequence BETWEEN :first AND :last
@@ -1427,6 +1437,13 @@ function createStore({
           .slice(0, limit),
       );
     },
+    chunksHeard: (participant, { since }) =>
+      (
+        countHeard.get({
+          who: participant,
+          since: since ?? Number.MIN_SAFE_INTEGER,
+        }) as { n: number }
+      ).n,
     chunkLines: (participant, chunk) => {
       const chat = numberOf(chunk.chatId);
       if (chat === undefined) return [];

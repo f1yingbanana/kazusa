@@ -506,9 +506,10 @@ export function findEpisodes(
   // bring their most relevant chunks first.
   if (pages.length) {
     let at = vectors.length;
+    // Of every chunk they took in in the window, embedded or not.
     const hub = Math.max(
       HUB_FLOOR,
-      heard.size * (limits.hubShare ?? HUB_SHARE),
+      store.chunksHeard(agentId, within) * (limits.hubShare ?? HUB_SHARE),
     );
     const linked = pages.map((page, p) => {
       const lists = all.slice(at, (at += pageVectors[p].length));
@@ -539,8 +540,9 @@ export function findEpisodes(
         : [];
       for (const { chunk } of named) {
         if (chunks.size > hub) break;
+        // Confirmed on the lines they read, a vector link included: the
+        // index holds the whole chunk, unread lines and all.
         if (
-          chunks.has(chunk.n) ||
           !page.mentions ||
           page.mentions(
             store
@@ -553,7 +555,6 @@ export function findEpisodes(
           byName.add(chunk.n);
         }
       }
-      // Without vectors, how much they heard is unknown: the floor alone.
       if (chunks.size > hub) return [];
       return [...chunks.values()]
         .sort(
