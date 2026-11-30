@@ -489,18 +489,16 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   are interleaved by rank, as the wiki interleaves its lists. Only a query of
   nothing but names finds lines by name alone: mentions, then what they said,
   newest first.
-- **Episodes.** Each ranked line not already in an episode grows into the
-  stretch of its chat around it, a line at a time on each side in turn, up to
-  about 350 tokens as rendered. A side stops at a silence, at a line heard by a
-  different set of people, or at a line the turn already shows. A silence is 15
-  sim minutes face to face (a new conversation) and 12 sim hours in a text chat,
-  where Perception often holds a text until the reader's activity ends, so a
-  request and its answer stay one episode. Windows of a chat that overlap merge.
-  Episodes come best first until about 1,500 tokens in all, however many that
-  is; the keyword floor is the relevance limit until a tuned threshold (§4).
-  Each is laid out like the chat tail (`ledgerRenderer`: the reader's address
-  for the chat, day lines, `[id HH:mm] text`, `you` for their own lines).
-  Wording is `kazusa-results#recall-*` and `kazusa-deliveries`.
+- **Episodes.** An episode is the chunk a hit is in (below), the lines of it the
+  reader took in, never one the turn shows or another episode already holds. A
+  hit isn't grown into a window or merged with its neighbours: that made
+  episodes of 1,000–1,700 tokens and did no better on the labelled sample
+  (migration §4). Episodes come best first until about 1,500 tokens in all
+  (1,000 for passive recall), skipping one that doesn't fit for the next that
+  does; the keyword and cosine floors stand in for a tuned threshold. Each is
+  laid out like the chat tail (`ledgerRenderer`: the reader's address for the
+  chat, day lines, `[id HH:mm] text`, `you` for their own lines). Wording is
+  `kazusa-results#recall-*` and `kazusa-deliveries`.
 - **Chunks** ([migration](chat-context-migration.md) §4, `message-database.ts`,
   `chunks.ts`). Each chat is also cut as it is said into saved chunks, the unit
   chunk keywords and vectors score: about 350 tokens, closed by a silence (the
@@ -525,22 +523,20 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   a restart resumes where it was. Vectors are kept by text hash and model
   (`chunk_vectors`), so a rebuilt table or a model switched back costs nothing
   to embed again. No model: words only.
-- **Chunk ranking.** `findEpisodes` ranks closed chunks by BM25 over their text
-  (each query's own 30% floor), which scores words spread over a conversation
-  where one line holds one of them, and by cosine to the turn's query vectors
-  (the same per-concern vectors the wiki search makes, `queryVectorFor`), floor
-  0.38 and at most 6 a vector. With words to search, a closed chunk ranks for
-  its lines: a line hit counts only where no closed chunk holds it yet (another
-  chat's open conversation), since ranking both let the line lists crowd the
-  chunks out (migration §4: 86% of needed lines found against 65% for lines
-  alone). A query of nothing but names still ranks lines. A chunk counts for a
-  reader only if they took in (received and read) at least half its lines: one
-  who joined late or left early would be ranked by words they never heard. A
-  chunk hit brings up the lines of it the reader took in, as one window; windows
-  merge and fill the budget as line windows do. Per-line vectors are not kept:
-  short lines embed poorly, at about ten times the vectors. A missing query
-  vector, chunk vector or provider leaves words only (80% of needed lines on the
-  same sample).
+- **Chunk ranking** (tuned on a labelled pool, migration §4). A closed chunk
+  ranks by cosine to the turn's query vectors (the same per-concern vectors the
+  wiki search makes, `queryVectorFor`), floor 0.45 and at most 6 a vector. Only
+  when no chunk of theirs has a vector with the model (no provider, or not
+  embedded yet) do closed chunks rank by BM25 over their words instead (each
+  query's own 30% floor; speaker names kept out of that index, so a name doesn't
+  match every chunk its owner speaks in). With vectors, chunk keywords only
+  added noise. Line hits (keywords, names, the people here, as above) only bring
+  up conversations no closed chunk holds yet: another chat's open chunk. Chunks
+  weigh 1 against a line keyword's 1.5. A chunk counts for a reader only if they
+  took in (received and read) at least half its lines: one who joined late or
+  left early would be ranked by words they never heard, and slivers of such
+  chunks cost more room than they found. Per-line vectors are not kept: short
+  lines embed poorly, at about ten times the vectors.
 - **What the turn shows is left out.** The stimuli that woke the turn and the
   chat tail's lines, for `recall` and passive recall alike, so each line appears
   at most once. The context engine records the tail's ids when it builds the

@@ -250,18 +250,21 @@ number.
       home, the tail stays under one chunk, and a silence starts the next
       conversation with an empty tail. This replaces `uncovered`, which depended
       on what one turn's search returned. Both recalls leave out the tail's
-      lines (`turnChats.shown`). The size-cap case, decided on the labelled
-      sample below: when the last chunk was closed by the cap (44 of 50
-      moments), passive recall brought back that chat's last hour in 41 and 90%
-      of its needed lines, with the tail at 2.8 lines on average, so the capped
-      chunk stays out of the tail (`DIALOGUE.tailKeepsCappedChunk` false).
+      lines (`turnChats.shown`). The size-cap case is still open: the cap closed
+      the last chunk in 44 of 50 sample moments (84% of chunks close at the cap;
+      huddles run long), leaving a tail of 2.8 lines on average. Kept out for
+      now (`DIALOGUE.tailKeepsCappedChunk` false). In the line-level pass,
+      keeping it in the tail raised needed lines found from 77% to 86% for about
+      250 more tokens a turn, and after tuning the needed chunks recall still
+      misses are mostly these.
 - [x] Score keywords per chunk as well as per line, as an FTS table over chunk
       text. Per-line vectors are skipped (short lines embed poorly, at about ten
-      times the vectors). Every unit feeds the same windowing and budget. With
-      words to search, a closed chunk ranks for its lines: a line hit counts
-      only where no closed chunk holds it yet (another chat's open
-      conversation). Ranking lines and chunks side by side let the three line
-      lists crowd the chunks out (below).
+      times the vectors). Tuned on the labelled pool below: a closed chunk ranks
+      by vector when its vectors are there and by its words only until then
+      (with vectors, chunk keywords only added noise), and line hits only bring
+      up conversations no closed chunk holds yet (another chat's open one). An
+      episode is the chunk a hit is in: growing a window around each hit and
+      merging neighbours made 1,000–1,700-token episodes for no gain.
 - [x] A huddle member who joined or left mid-chunk would be ranked by lines they
       never took in, though shown only their own. They get a chunk hit only when
       they took in (received and read) at least half its lines, checked in the
@@ -278,32 +281,44 @@ number.
       provider is missing.
 - [ ] Limit episodes by relevance, not count: with vectors (and §5's links), set
       a retrieval threshold, for `recall` and passive recall alike. Until then
-      the keyword floor, a cosine floor of 0.38 (the wiki's) and a token budget
-      stand in. Every method still fills its 1,000 tokens on the sample, so a
-      threshold is where precision can grow next.
-- [x] **Accept** (2026-11-30). A labelled sample: 50 moments replayed in order
-      from the lab world's 16,806 messages (a character reading a line from
-      someone else, 12+ sim hours in, one per reader and chat, at most two per
-      reader). At each, passive recall ran as the brain would (what was said
-      since their last line, the sender as seed, 72 h window, 24 h half-life,
-      1,000 tokens, the tail and stimulus hidden) with each method. Blind Sonnet
-      judges labelled every returned line needed, related or irrelevant (2,160
-      lines, 231 needed). Precision is needed-or-related over returned; needed
-      found is over the needed lines any method returned.
+      the keyword floor, a cosine floor of 0.45 (tuned below, up from the wiki's
+      0.38) and a token budget stand in. Ranking still fills most of its 1,000
+      tokens, so a threshold is where precision can grow next.
+- [x] **Accept** (2026-11-30). Fifty moments replayed in order from the lab
+      world's 16,806 messages: a character reading a line from someone else, 12+
+      sim hours in, one per reader and chat, at most two per reader. At each,
+      passive recall ran as the brain would: what was said since their last
+      line, the sender as seed, 72 h window, 24 h half-life, 1,000 tokens, the
+      tail and stimulus hidden.
 
-      | Method                      | Precision | Needed found | Moments | Tokens | ms p50 |
-      | --------------------------- | --------: | -----------: | ------: | -----: | -----: |
-      | Line BM25 (§3)              |      0.42 |          65% |   35/45 |    757 |   10.6 |
-      | Chunk BM25                  |      0.50 |          75% |   40/45 |    757 |    3.0 |
-      | Chunk vectors               |      0.48 |          80% |   41/45 |    835 |    1.3 |
-      | All side by side            |      0.45 |          70% |   36/45 |    804 |    8.2 |
-      | Chunks only (BM25+vectors)  |      0.51 |          84% |   44/45 |    809 |    2.3 |
-      | **Shipped**: chunks rank, lines outside them |      0.51 |          86% |   43/45 |    812 |    6.3 |
-      | Shipped without vectors     |      0.51 |          80% |   41/45 |    784 |    5.1 |
+      A first pass labelled only the lines some method returned, and
+      overstated recall: every larger budget surfaced needed lines no run had
+      returned (231 needed became 270). Without a budget, 230 of the first
+      231 ranked, usually in the top episode, but a top episode was then a
+      merged chain of 700–1,700 tokens. So the sample was relabelled as a
+      pool: every chunk a plausible ranking reaches (top 15 by BM25 and by
+      vector, top 8 by the newest line's vector, the 4 chunks before the
+      tail, open chunks of the top line hits), 890 chunks judged whole by
+      blind Sonnet judges, 84 needed. Weights were searched offline over that
+      pool with two folds (odd and even moments), then the code was run end
+      to end. A needed chunk is found when half its lines come back;
+      precision is needed-or-related over returned episodes.
 
-      "Moments" counts those with a needed line where the method found at
-      least one. Side by side, the three line lists crowded the chunks out,
-      so a chunk now ranks for the lines it holds.
+      | Ranking, 1,000 tokens                          | Needed found | Precision | Tokens |
+      | ---------------------------------------------- | -----------: | --------: | -----: |
+      | Line BM25 (§3)                                 |          68% |      0.69 |    790 |
+      | First cut: lines and chunks fused, windows     |          73% |      0.77 |    744 |
+      | Chunk vectors only                             |          82% |      0.75 |    834 |
+      | **Shipped**: chunk vectors, open-chunk lines   |      **79%** |  **0.80** |    827 |
+      | Shipped, no vectors (chunk BM25)               |          77% |      0.76 |    814 |
+
+      Offline the shipped weights reached 87%; the end-to-end gap is mostly
+      the same chat's last minutes (cap-closed chunks just before the tail)
+      losing room to other matches. Raising the budget to 1,500 tokens found
+      one more needed chunk at precision 0.63, so 1,000 stays. Neither
+      closeness to the tail nor the sender having spoken in a chunk helped as
+      a signal. The offline harness and labels are kept outside the repo
+      (`semantic-episodes-eval`).
 
       Index lag under load: the 145-character demo world's busiest real hour
       (8,991 messages) replayed at 4× (10 messages/s) onto its earlier 34,307,
@@ -313,16 +328,16 @@ number.
       took 0.6 ms (p99 15 ms). The cold backlog (3,562 chunks) embedded in
       44 s.
 
-      Prefetch latency: the episode read takes 6.3 ms at the median (p95 8.9)
-      on the lab world and 11.6 ms (p95 17.2) on the demo world, against §3's
-      10.6 ms and 22 ms. On a live lab clone (2026-11-30) the whole memory
-      prefetch, wiki and query embeddings included, took 106–452 ms over four
-      turns. There Koyuki texted Yuuka, five hours on, that the audit file
-      still had her under review for a receipt Yuuka had cleared at noon.
-      Yuuka's tail held one line of another chat; passive recall brought back
-      her noon verdict, told to Chihiro, and she wrote to Noa what she had
-      checked ("cleared at 12:06 … soda line, signed breakfast note") and
-      copied Koyuki. No line appeared twice.
+      Prefetch latency: the episode read takes about 10 ms at the median on
+      the lab world and 12 ms (p95 17) on the demo world, against §3's 14 ms
+      and 22 ms. On a live lab clone (2026-11-30) the whole memory prefetch,
+      wiki and query embeddings included, took 106–452 ms over four turns.
+      There Koyuki texted Yuuka, five hours on, that the audit file still had
+      her under review for a receipt Yuuka had cleared at noon. Yuuka's tail
+      held one line of another chat; passive recall brought back her noon
+      verdict, told to Chihiro, and she wrote to Noa what she had checked
+      ("cleared at 12:06 … soda line, signed breakfast note") and copied
+      Koyuki. No line appeared twice. (That run predates the tuning.)
 
 ## 5. Episode–wiki links
 
