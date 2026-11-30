@@ -590,6 +590,8 @@ export interface MessageDatabaseOptions {
   readonly path: string;
   /** Real time, for when a message was first saved. */
   readonly now?: () => number;
+  /** The silences that close a chunk (`EPISODE_SILENCE_MS` by default). */
+  readonly silence?: { readonly inPerson: number; readonly text: number };
 }
 
 /**
@@ -625,6 +627,7 @@ export function openMessageDatabase(
 function createStore({
   path: file,
   now = Date.now,
+  silence: silences = EPISODE_SILENCE_MS,
 }: MessageDatabaseOptions): MessageStore {
   const db = new DatabaseSync(file);
   db.exec(
@@ -976,9 +979,7 @@ function createStore({
     const open = openChunk.get(chat) as ChunkRow | undefined;
     if (!open) return startChunk(chat, [delivery], place);
     const silence =
-      open.medium === "in person"
-        ? EPISODE_SILENCE_MS.inPerson
-        : EPISODE_SILENCE_MS.text;
+      open.medium === "in person" ? silences.inPerson : silences.text;
     if (delivery.timestamp - open.last_at > silence) {
       close(open.n, open.words, "silence");
       return startChunk(chat, [delivery], place);
@@ -1017,8 +1018,8 @@ function createStore({
   function closeQuiet(at: number): number {
     const quiet = quietChunks.all({
       now: at,
-      inPerson: EPISODE_SILENCE_MS.inPerson,
-      text: EPISODE_SILENCE_MS.text,
+      inPerson: silences.inPerson,
+      text: silences.text,
     }) as Array<{ n: number; words: string }>;
     if (quiet.length)
       transaction(() => {

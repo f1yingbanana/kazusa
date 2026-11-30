@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { lineCost, tailStart } from "../chunks.ts";
+import { EPISODE_SILENCE_MS, lineCost, tailStart } from "../chunks.ts";
+import { heardAs } from "../conversations.ts";
 import { findEpisodes, type EpisodeQuery } from "../episodes.ts";
 import { openMessageDatabase, type MessageStore } from "../message-database.ts";
 import type { MessageDelivery } from "../messaging.ts";
@@ -27,12 +28,6 @@ const FIXTURE = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "vectors.json",
 );
-/** `Name: words` lines as just the words. */
-const unnamed = (text: string): string =>
-  text
-    .split("\n")
-    .map((line) => line.slice(line.indexOf(": ") + 2))
-    .join("\n");
 const T0 = Date.parse("2026-11-20T12:00:00Z");
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -44,10 +39,10 @@ export interface BenchConfig {
   readonly budget: number;
   /** Overrides `findEpisodes`'s cosine floor and episode count. */
   readonly limits?: EpisodeQuery["limits"];
+  /** Sim minutes of quiet that close a text chat's chunk (default 12 h). */
+  readonly textSilenceMinutes?: number;
   /** Use vectors (default true). */
   readonly vectors?: boolean;
-  /** Embed what was said without who said it (chunks and query). */
-  readonly stripNames?: boolean;
   /** Line hits rank too (default true). */
   readonly lineHits?: boolean;
 }
@@ -105,43 +100,43 @@ function messagesOf(scenario: Scenario): MessageDelivery[] {
     i: -1,
   });
   lines.sort((a, b) => a.line[0] - b.line[0]);
-  return lines.map(({ chat, line: [minute, sender, text], i }, sequence) => {
-    const at = T0 + minute * MINUTE;
-    const audience = audienceAt(chat, minute);
-    return {
-      id: i < 0 ? `${scenario.id}:stimulus` : `${chat.id}:${i}`,
-      sequence: sequence + 1,
-      sender,
-      senderName: NAMES[sender] ?? sender,
-      chatId: chat.id,
-      audience,
-      params: { requestId: `${chat.id}:${i}`, text },
-      timestamp: at,
-      copies: audience.map((agentId) => ({
-        agentId,
-        sessionKey: `agent:${agentId}:chat:${chat.id}`,
-        role: agentId === sender ? ("assistant" as const) : ("user" as const),
-        messageId: `x:${chat.id}:${i}:${agentId}`,
-        published: true,
-        notified: true,
-        ...(agentId === sender ? {} : { readAt: at + 1 }),
-      })),
-    };
-  });
+  return lines.map(
+    ({ chat, line: [minute, sender, text, extra], i }, sequence) => {
+      const at = T0 + minute * MINUTE;
+      const audience = audienceAt(chat, minute);
+      return {
+        id: i < 0 ? `${scenario.id}:stimulus` : `${chat.id}:${i}`,
+        sequence: sequence + 1,
+        sender,
+        senderName: NAMES[sender] ?? sender,
+        chatId: chat.id,
+        audience,
+        params: { requestId: `${chat.id}:${i}`, text, ...extra },
+        timestamp: at,
+        copies: audience.map((agentId) => ({
+          agentId,
+          sessionKey: `agent:${agentId}:chat:${chat.id}`,
+          role: agentId === sender ? ("assistant" as const) : ("user" as const),
+          messageId: `x:${chat.id}:${i}:${agentId}`,
+          published: true,
+          notified: true,
+          ...(agentId === sender ? {} : { readAt: at + 1 }),
+        })),
+      };
+    },
+  );
 }
 
-/** What was said since the reader last spoke there, newest first. */
+/**
+ * What the turn searches with: the stimulus as its delivery reads, since every
+ * earlier line was read before.
+ */
 function saidTo(
   messages: readonly MessageDelivery[],
   scenario: Scenario,
 ): string {
-  const chat = messages.filter((m) => m.chatId === scenario.stimulus.chat);
-  const lastOwn = chat.findLastIndex((m) => m.sender === scenario.reader);
-  return chat
-    .slice(lastOwn + 1)
-    .reverse()
-    .map((m) => `${m.senderName}: ${m.params.text}`)
-    .join("\n");
+  const stimulus = messages.find((m) => m.id === `${scenario.id}:stimulus`)!;
+  return `${stimulus.senderName}: ${heardAs(stimulus.params)}`;
 }
 
 interface Prepared {
@@ -155,23 +150,31 @@ interface Prepared {
 async function prepare(
   scenario: Scenario,
   fixture: Fixture,
-  strip = false,
+  textSilenceMinutes?: number,
 ): Promise<Prepared> {
-  const store = openMessageDatabase({ path: ":memory:" });
+  const store = openMessageDatabase({
+    path: ":memory:",
+    ...(textSilenceMinutes === undefined
+      ? {}
+      : {
+          silence: {
+            inPerson: EPISODE_SILENCE_MS.inPerson,
+            text: textSilenceMinutes * MINUTE,
+          },
+        }),
+  });
   const messages = messagesOf(scenario);
   for (const message of messages) await store.register(message.id, message);
   store.closeQuiet(T0);
   const { texts, through } = store.pendingChunks(MODEL, 10_000);
   const missing: string[] = [];
-  const vectors = texts.flatMap(({ hash: key, text: raw }) => {
-    const text = strip ? unnamed(raw) : raw;
+  const vectors = texts.flatMap(({ hash: key, text }) => {
     const vector = vectorOf(fixture, text);
     if (!vector) missing.push(text);
     return vector ? [{ hash: key, vector }] : [];
   });
   store.addChunkVectors(MODEL, vectors, through);
-  const said = saidTo(messages, scenario);
-  const query = strip ? unnamed(said) : said;
+  const query = saidTo(messages, scenario);
   if (!vectorOf(fixture, query)) missing.push(query);
   return { store, messages, query, missing };
 }
@@ -185,7 +188,7 @@ export async function runScenario(
   const { store, messages, query } = await prepare(
     scenario,
     fixture,
-    config.stripNames,
+    config.textSilenceMinutes,
   );
   const { reader, stimulus } = scenario;
   const byId = new Map(messages.map((m) => [m.id, m]));
@@ -340,8 +343,8 @@ async function main(command: string | undefined): Promise<void> {
     const fixture = loadFixture();
     const missing = new Set<string>();
     for (const scenario of SCENARIOS)
-      for (const strip of [false, true])
-        for (const text of (await prepare(scenario, fixture, strip)).missing)
+      for (const silence of [undefined, 60])
+        for (const text of (await prepare(scenario, fixture, silence)).missing)
           missing.add(text);
     const texts = [...missing];
     for (let i = 0; i < texts.length; i += 64) {
@@ -362,53 +365,11 @@ async function main(command: string | undefined): Promise<void> {
     );
     return;
   }
-  if (command === "sweep") {
-    const row = (label: string, s: KindScore) =>
-      console.log(
-        label.padEnd(58),
-        `found ${s.found}/${s.needed} (${Math.round((s.found / s.needed) * 100)}%)`.padEnd(
-          16,
-        ),
-        `precision ${(s.relevantRecalled / Math.max(1, s.recalled)).toFixed(2)}`,
-        `tokens ${Math.round(s.tailTokens / s.scenarios)}+${Math.round(s.recalledTokens / s.scenarios)}`,
-        s.leaks ? `LEAKS ${s.leaks}` : "",
-      );
-    for (const stripNames of [false, true])
-      for (const tailChunks of [0, 2])
-        for (const [floorName, limits] of [
-          ["abs 0.3", { cosFloor: 0.3 }],
-          ["abs 0.45", { cosFloor: 0.45 }],
-          ["abs 0.55", { cosFloor: 0.55 }],
-          ["rel 0.8", { cosFloor: 0.2, relativeFloor: 0.8 }],
-          ["rel 0.9", { cosFloor: 0.2, relativeFloor: 0.9 }],
-        ] as const)
-          for (const maxEpisodes of [3, undefined])
-            row(
-              `names ${stripNames ? "out" : "in "} | tail ${tailChunks} | ${floorName} | ${maxEpisodes ? "≤3 chunks" : "1000 tokens"}`,
-              (
-                await runBench({
-                  tailChunks,
-                  budget: 1000,
-                  stripNames,
-                  limits: {
-                    ...limits,
-                    ...(maxEpisodes ? { maxEpisodes } : {}),
-                  },
-                })
-              ).all,
-            );
-    return;
-  }
   if (command === "explain") {
     const fixture = loadFixture();
     for (const id of process.argv.slice(3)) {
       const scenario = SCENARIOS.find((s) => s.id === id)!;
-      const strip = process.env.STRIP === "1";
-      const { store, messages, query } = await prepare(
-        scenario,
-        fixture,
-        strip,
-      );
+      const { store, messages, query } = await prepare(scenario, fixture);
       const needed = new Set(
         messages
           .filter((m) => scenario.needed.includes(String(m.params.text)))
