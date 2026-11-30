@@ -10,18 +10,15 @@ const PLAYED_CHARS = 8_000;
 export interface HandBackDeps {
   readonly messageLog: (window: LogWindow) => Promise<MessageDelivery[]>;
   readonly nameOf: (id: string) => Promise<string>;
-  readonly time: () => number;
   /** Whether they went anywhere since. */
   readonly movedSince: (id: string, since: number) => Promise<boolean>;
   readonly idleWake: (id: string) => Promise<void>;
-  /** The by-hand night that goes over it, with `lines` when they are needed. */
-  readonly lookBack: (id: string, lines?: string) => Promise<void>;
   /**
-   * How far back a character's records surely reach, in ms: their records
-   * window less one step of its grid. Played longer, a look back is shown what
-   * was said as them.
+   * The by-hand night that goes over it, with `lines` when something was said
+   * as them: a turn shows only its own chat's last hour, so what was said in
+   * the person's hands is shown here.
    */
-  readonly recordsReachMs: number;
+  readonly lookBack: (id: string, lines?: string) => Promise<void>;
 }
 
 /**
@@ -74,8 +71,7 @@ export function createHandBack(
       await deps.idleWake(id);
       return;
     }
-    const long = deps.time() - since > deps.recordsReachMs;
-    const shown = long && said.length ? await lines(id, said) : "";
+    const shown = said.length ? await lines(id, said) : "";
     await deps.lookBack(id, shown || undefined);
   };
 }

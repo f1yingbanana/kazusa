@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, watch } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  watch,
+  type FSWatcher,
+} from "node:fs";
 import path from "node:path";
 import { charactersDir, hasPlace, placeDirs } from "../wiki-layout.ts";
 import { z, ZodError } from "zod";
@@ -173,6 +179,8 @@ interface WorldCell {
  * temp-file rename), and a burst can be briefly inconsistent.
  */
 const SETTLE_MS = 200;
+/** How often a folder still to come is looked for, besides watching for it. */
+const AWAIT_FOLDER_POLL_MS = 2_000;
 const WORLD_CELLS = Symbol.for("kazusa.location.world-cells");
 
 function worldCells(): Map<string, WorldCell> {
@@ -270,26 +278,38 @@ function watchWiki(cell: WorldCell, wikiDir: string): void {
       cell.handlers.warn(`Location: can't watch the ${what}: ${String(error)}`);
     }
   };
-  /** Calls `then` once when `dir` appears in its parent, if the parent is there. */
+  /**
+   * Calls `then` once when `dir` appears in its parent, if the parent is there.
+   * Any event in the parent re-checks, whatever name it reports, and a slow
+   * poll backs the watch up: the folder appears once, and a missed event (the
+   * OS drops some, more under load) would leave it unwatched until restart.
+   */
   const awaitFolder = (dir: string, what: string, then: () => void): void => {
     const parent = path.dirname(dir);
     if (!existsSync(parent)) return;
+    let done = false;
+    let watcher: FSWatcher | undefined;
+    const poll = setInterval(() => {
+      check();
+    }, AWAIT_FOLDER_POLL_MS).unref();
+    function check(): void {
+      if (done || !existsSync(dir)) return;
+      done = true;
+      clearInterval(poll);
+      watcher?.close();
+      then();
+    }
     try {
-      const watcher = watch(parent, { persistent: false }, (_event, file) => {
-        if (file !== path.basename(dir) || !existsSync(dir)) return;
-        watcher.close();
-        then();
-      }).on("error", () => watcher.close());
-      // Made between the check above and the watch: no event will come.
-      if (existsSync(dir)) {
-        watcher.close();
-        then();
-      }
+      watcher = watch(parent, { persistent: false }, check).on("error", () =>
+        watcher?.close(),
+      );
     } catch (error: unknown) {
       cell.handlers.warn(
         `Location: can't wait for the ${what} folder: ${String(error)}`,
       );
     }
+    // Made between the check above and the watch: no event will come.
+    check();
   };
   follow(wikiDir, "map", isMapFile);
   follow(backdropsBeside(wikiDir), "backdrops", () => true);

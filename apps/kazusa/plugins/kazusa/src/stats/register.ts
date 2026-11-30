@@ -36,7 +36,6 @@ import {
 import {
   WORLD_KEY,
   changesParameter,
-  describeStat,
   entry,
   ownChanges,
   ownChoices,
@@ -563,11 +562,9 @@ export function registerStats(
           parameters: {
             type: "object",
             properties: {
-              name: {
-                type: "string",
-                enum: own.map(({ name }) => name),
-                description: own.map(describeStat).join("\n"),
-              },
+              // Their values are described under start_task's `changes`,
+              // offered whenever this is: said once.
+              name: { type: "string", enum: own.map(({ name }) => name) },
               value: { type: ["string", "number"] },
             },
             required: ["name", "value"],

@@ -9,6 +9,7 @@ import {
   denyImpliedTools,
   IMPLIED_TOOLS,
   loadNewPlugins,
+  MEDIA_GENERATION_TOOLS,
   raiseDecisionLimits,
   skipUnusedStartupWork,
   startProviderPlugins,
@@ -221,7 +222,7 @@ describe("denyImpliedTools", () => {
       },
     });
     expect(denyImpliedTools(root)).toEqual([
-      "2 characters now deny shell, file and media-generation tools, which they never had.",
+      "2 characters now deny tools they never use: shell, files, media generation and image viewing.",
     ]);
     const world = read();
     const deny = { deny: CHARACTER_DENIED_TOOLS };
@@ -238,7 +239,7 @@ describe("denyImpliedTools", () => {
         tools: { alsoAllow: ["read"] },
       },
     });
-    // The sections stay: workspaceOnly still bounds view_image.
+    // The sections stay: workspaceOnly would still bound a file tool.
     expect(world.tools.fs).toEqual({ workspaceOnly: true });
     expect(denyImpliedTools(root)).toEqual([]);
   });
@@ -258,11 +259,15 @@ describe("denyImpliedTools", () => {
     );
   });
 
-  it("brings a deny written before the media tools up to date, and nothing else", () => {
+  it("brings a deny this script wrote before up to date, and nothing else", () => {
     const { root, read } = repo({
       agents: {
         entries: {
           hina: { tools: { deny: [...IMPLIED_TOOLS] } },
+          // Written once the media tools joined, before view_image did.
+          iroha: {
+            tools: { deny: [...IMPLIED_TOOLS, ...MEDIA_GENERATION_TOOLS] },
+          },
           // A narrower deny of the world's own making stays as it is.
           ui: { tools: { deny: ["exec"], alsoAllow: ["read"] } },
           mari: { tools: { deny: ["exec"] } },
@@ -272,11 +277,15 @@ describe("denyImpliedTools", () => {
       },
     });
     expect(denyImpliedTools(root)).toEqual([
-      "1 characters now deny shell, file and media-generation tools, which they never had.",
+      "2 characters now deny tools they never use: shell, files, media generation and image viewing.",
     ]);
     expect(read().agents.entries.hina.tools.deny).toEqual(
       CHARACTER_DENIED_TOOLS,
     );
+    expect(read().agents.entries.iroha.tools.deny).toEqual(
+      CHARACTER_DENIED_TOOLS,
+    );
+    expect(CHARACTER_DENIED_TOOLS).toContain("view_image");
     expect(read().agents.entries.ui.tools).toEqual({
       deny: ["exec"],
       alsoAllow: ["read"],

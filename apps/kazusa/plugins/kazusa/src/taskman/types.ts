@@ -23,7 +23,6 @@ export interface ActiveTask {
   readonly startedAt: string;
   readonly endAt: string;
   readonly duration: number;
-  readonly metadata?: Record<string, unknown>;
 }
 
 /** The keyed-store operations Taskman uses. */
@@ -126,7 +125,6 @@ export interface StartTaskParams {
   readonly summary?: string;
   /** One or two sentences in the character's voice, as plain text. */
   readonly monologue?: string;
-  readonly metadata?: Record<string, unknown>;
 }
 
 export interface DelayTaskParams {

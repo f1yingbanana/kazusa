@@ -63,25 +63,20 @@ function setup(contextEngine: Record<string, unknown> = {}) {
 }
 
 const BUILT_IN = {
-  shortTermHours: 16,
-  ledgerMaxTokens: "unlimited",
   maxContextTokens: 64_000,
-  ledgerGridHours: 4,
-  ledgerTrimTo: 0.75,
   onYourMindTokens: 8000,
   peopleLimit: 20,
   placesLimit: 16,
-  toolHistoryTokens: 600,
 };
 
 describe("context settings routes", () => {
   it("reports the world's settings over the plugin config", async () => {
-    const { call } = setup({ shortTermHours: 48 });
+    const { call } = setup({ maxContextTokens: 32_000 });
     const { body } = await call("/kazusa/context/settings");
     expect(ContextSettingsResponseSchema.parse(body)).toEqual({
-      inherited: { ...BUILT_IN, shortTermHours: 48 },
+      inherited: { ...BUILT_IN, maxContextTokens: 32_000 },
       overrides: {},
-      effective: { ...BUILT_IN, shortTermHours: 48 },
+      effective: { ...BUILT_IN, maxContextTokens: 32_000 },
     });
   });
 
@@ -92,17 +87,17 @@ describe("context settings routes", () => {
     });
     await call("/kazusa/context/settings/save", {
       agentId: "alice",
-      overrides: { ledgerMaxTokens: 20_000 },
+      overrides: { onYourMindTokens: 2_000 },
     });
     const { body } = await call("/kazusa/context/settings?agentId=alice");
     expect(ContextSettingsResponseSchema.parse(body)).toEqual({
       agentId: "alice",
       inherited: { ...BUILT_IN, maxContextTokens: 128_000 },
-      overrides: { ledgerMaxTokens: 20_000 },
+      overrides: { onYourMindTokens: 2_000 },
       effective: {
         ...BUILT_IN,
         maxContextTokens: 128_000,
-        ledgerMaxTokens: 20_000,
+        onYourMindTokens: 2_000,
       },
       modelContextTokens: 1_048_576,
     });
@@ -114,14 +109,25 @@ describe("context settings routes", () => {
   it("replaces a scope's overrides, so a field left out inherits again", async () => {
     const { call } = setup();
     await call("/kazusa/context/settings/save", {
-      overrides: { shortTermHours: 72, ledgerGridHours: 2 },
+      overrides: { peopleLimit: 30, placesLimit: 4 },
     });
     const { body } = await call("/kazusa/context/settings/save", {
-      overrides: { shortTermHours: 72 },
+      overrides: { peopleLimit: 30 },
     });
     expect(ContextSettingsResponseSchema.parse(body).effective).toEqual({
       ...BUILT_IN,
-      shortTermHours: 72,
+      peopleLimit: 30,
+    });
+  });
+
+  it("ignores a setting that no longer exists", async () => {
+    const { call } = setup();
+    const { status, body } = await call("/kazusa/context/settings/save", {
+      overrides: { shortTermHours: 72, peopleLimit: 30 },
+    });
+    expect(status).toBe(200);
+    expect(ContextSettingsResponseSchema.parse(body).overrides).toEqual({
+      peopleLimit: 30,
     });
   });
 
@@ -133,7 +139,7 @@ describe("context settings routes", () => {
     expect(
       (
         await call("/kazusa/context/settings/save", {
-          overrides: { shortTermHours: 0.5 },
+          overrides: { maxContextTokens: 1_000 },
         })
       ).status,
     ).toBe(400);

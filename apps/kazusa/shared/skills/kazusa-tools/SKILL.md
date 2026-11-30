@@ -39,10 +39,6 @@ parts), if there was one.
 Optional: one or two candid sentences of private inner thoughts in your own
 voice, as plain text.
 
-## start_task.metadata
-
-Optional activity-specific metadata.
-
 ## start_task.where
 
 Where this activity happens: a place from Where you are (ID or name), or your
@@ -66,7 +62,7 @@ mid-activity when something genuinely changes it.
 
 ## change_state.name
 
-Which state to change. {data}
+Which state to change; its values are as `start_task`'s `changes` describes.
 
 ## change_state.value
 
@@ -128,6 +124,10 @@ words in the same item, e.g. `["Wait, seriously?!", "[sticker=surprised]"]`)
 when a reaction fits or your mood shifts. Skip repeating the same mood
 back-to-back unless the feeling is strong. Available stickers in what you are
 wearing: {stickers}.
+
+## send_message.stickers-as-moods
+
+the same names as the moods
 
 ## create_group
 

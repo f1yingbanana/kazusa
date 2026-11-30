@@ -259,7 +259,6 @@ export function registerTaskman(
             duration: { type: "number" },
             summary: { type: "string" },
             monologue: { type: "string" },
-            metadata: { type: "object" },
             ...parametersOf("startTaskParameters", toolContext?.agentId),
           },
           required: [

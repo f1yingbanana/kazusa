@@ -64,15 +64,10 @@ beforeEach(() => {
     options: [],
   });
   const settings = {
-    shortTermHours: 24,
-    ledgerMaxTokens: 1000,
     maxContextTokens: 16000,
-    ledgerGridHours: 1,
-    ledgerTrimTo: 0.8,
     onYourMindTokens: 100,
     peopleLimit: 10,
     placesLimit: 10,
-    toolHistoryTokens: 100,
   };
   vi.mocked(fetchContextSettings).mockResolvedValue({
     inherited: settings,

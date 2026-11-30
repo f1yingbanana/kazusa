@@ -3,15 +3,14 @@ import { estimateTokens } from "openclaw/plugin-sdk/agent-core";
 import { buildMemorySystemPromptAddition } from "openclaw/plugin-sdk/core";
 import type { SessionCatalogTranscriptItem } from "openclaw/plugin-sdk/session-catalog";
 import { readLedgerRows } from "../ledger-reads.ts";
-import type { ContextEngineConfig } from "./config.ts";
+import { DIALOGUE, type ContextEngineConfig } from "./config.ts";
 import type { SkillLoader } from "./skill-loader.ts";
 import type { ActiveTask } from "../taskman/types.ts";
+import type { ChatLine, InboxRow } from "../messaging/messaging.ts";
 import { personLabel } from "../person-label.ts";
 import { isGuest } from "../identity.ts";
 import { createSkillText } from "../skill-text.ts";
-import { renderToolHistory } from "./tool-history.ts";
 
-import type { BrainTurn } from "@kazusa/client";
 export type { HarnessContextEngine as ContextEngine } from "openclaw/plugin-sdk/agent-harness-runtime";
 import type { HarnessContextEngine as ContextEngine } from "openclaw/plugin-sdk/agent-harness-runtime";
 import {
@@ -22,12 +21,17 @@ import {
 type Message = Parameters<ContextEngine["assemble"]>[0]["messages"][number];
 
 type AssemblyRequest = Parameters<ContextEngine["assemble"]>[0];
+
+/** Estimated tokens of each part of a turn, for the log. */
+export type SectionTokens = Readonly<Record<string, number>>;
+
 type PreparedContext = (
   request: AssemblyRequest,
   contextWindow?: number,
   recordsFrom?: number,
 ) => Awaited<ReturnType<ContextEngine["assemble"]>> & {
   readonly recordsFrom?: number;
+  readonly sections: SectionTokens;
 };
 
 /**
@@ -49,10 +53,32 @@ function brainHistory(
   return { summaries, turn: start < 0 ? [] : messages.slice(start) };
 }
 
+const tokensOf = (content: string): number =>
+  estimateTokens({ role: "user", content, timestamp: 0 });
+
+/** One line, cut to about `tokens`, whitespace folded. */
+function clip(text: string, tokens: number): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  if (tokensOf(line) <= tokens) return line;
+  let low = 0;
+  let high = line.length;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (tokensOf(`${line.slice(0, middle)}…`) <= tokens) low = middle;
+    else high = middle - 1;
+  }
+  return `${line.slice(0, low).trimEnd()}…`;
+}
+
 /**
- * Assemble character behavior, current activity, recollections and whole brain
- * turns. Transport markers and message content never select system
- * instructions.
+ * Assemble who a character is, what they carry forward, what they did lately,
+ * where their chats stand, the conversation this turn is about, and the
+ * situation. Guidance for the moment comes with the stimulus, from Perception;
+ * nothing here reads the prompt to choose instructions.
+ *
+ * In order, slower to faster changing, so the provider's cache holds as far as
+ * possible: `MEMORY.md`, recent activities, other chats, the active chat's
+ * tail, the situation, and what comes to mind (chat-context-migration.md §1).
  */
 export async function prepareContext(params: {
   /**
@@ -66,7 +92,8 @@ export async function prepareContext(params: {
   readonly pageName?: (id: string) => string | undefined;
   readonly agentId: string;
   readonly workspaceDir?: string;
-  readonly sessionsContext: Readonly<
+  /** Their task ledger from the activities' start on (`ledgerCutoff`). */
+  readonly activities: Readonly<
     Record<string, readonly SessionCatalogTranscriptItem[]>
   >;
   readonly simTime: number;
@@ -75,21 +102,18 @@ export async function prepareContext(params: {
   readonly onYourMind?: string;
   /** The people they know, rendered verbatim. */
   readonly roster?: string;
-  /** Chats whose latest visible message came from someone else. */
-  readonly awaitingReplies?: readonly {
-    readonly sessionKey: string;
-    readonly sender: string;
-    readonly senderName?: string;
-    readonly timestamp: number;
-  }[];
+  /** Their chats at a glance (`Messaging.inbox`), newest first. */
+  readonly inbox?: readonly InboxRow[];
+  /** The chats this turn is about: listed in the tail, not the inbox. */
+  readonly tailChats?: readonly string[];
+  /** What they took in of those chats lately, oldest first. */
+  readonly tail?: readonly ChatLine[];
   /** One line of desire states, rendered verbatim. */
   readonly feelings?: string;
   /** The world's states as this character reads them, already rendered. */
   readonly states?: string;
   /** Position and travel times, rendered verbatim. */
   readonly whereabouts?: string;
-  /** Someone else is here, so the in-person skill applies. */
-  readonly inCompany?: boolean;
   /**
    * For the system agent: who the person she talks with plays now, already
    * worded. Nobody in the world reads it.
@@ -97,32 +121,28 @@ export async function prepareContext(params: {
   readonly operator?: string;
   readonly config: ContextEngineConfig;
   readonly skillLoader: SkillLoader;
-  /** Past turns' tool calls in a turn: the system agent gets more. */
-  readonly toolHistoryMaxTokens?: number;
-  /** This brain session's turns, oldest first (`readBrainTurns`). */
-  readonly brainTurns?: readonly BrainTurn[];
-  /** The brain run under way, left out of them. */
-  readonly runId?: string;
 }): Promise<PreparedContext> {
   const { config, run, skillLoader } = params;
   const resolutionContext = {
     agentId: params.agentId,
     workspaceDir: params.workspaceDir,
   };
-  const lifecycleSkill = config.skills.lifecycle;
-  const interruptSkill = config.skills.interrupt;
 
   const ownsSystemPrompt = params.characterPage !== undefined;
   const nameOf = params.pageName ?? (() => undefined);
-  const systemPrompt =
+  const card =
     params.characterPage === undefined
+      ? undefined
+      : renderAuthoredPage(params.characterPage, nameOf);
+  const systemPrompt =
+    card === undefined
       ? undefined
       : [
           await skillLoader.loadSkill(
             config.skills.roleplay,
             resolutionContext,
           ),
-          renderAuthoredPage(params.characterPage, nameOf),
+          card,
           params.authoredGuidance &&
             renderAuthoredPage(params.authoredGuidance, nameOf),
         ]
@@ -133,27 +153,23 @@ export async function prepareContext(params: {
       ? {
           role: "user",
           content: `Your lasting memories and plans\n\n${renderAuthoredPage(params.authoredMemory, nameOf)}`,
-          timestamp: params.simTime,
+          // The day, not now: nothing about the first message may change from
+          // turn to turn, or the provider's cache ends there.
+          timestamp: Math.floor(params.simTime / DAY_MS) * DAY_MS,
         }
       : undefined;
   const task = params.activeTask;
   const needsActivity = !task || Date.parse(task.endAt) <= params.simTime;
-  const behavior = await skillLoader.loadSkill(
-    needsActivity ? lifecycleSkill : interruptSkill,
-    resolutionContext,
-  );
-  const inPerson = params.inCompany
-    ? await skillLoader.loadSkill(config.skills.inPerson, resolutionContext)
-    : undefined;
   const text = createSkillText(skillLoader);
   const templates = new Map(
     [
-      "tool-history",
-      "tool-call",
-      "tool-ok",
-      "tool-error",
-      "tool-no-result",
-      "records",
+      "activities",
+      "chat-tail",
+      "inbox",
+      "inbox-row",
+      "inbox-unread",
+      "inbox-title",
+      "inbox-awaiting",
       "records-day",
       "records-chat",
       "record",
@@ -177,8 +193,7 @@ export async function prepareContext(params: {
   };
 
   // Only what is the same every turn, so the provider reuses the whole system
-  // prompt and the records after it. The clock lives in the situation message,
-  // never here.
+  // prompt and what follows it. The clock lives in the situation message.
   const systemPromptAddition = ownsSystemPrompt
     ? undefined
     : buildMemorySystemPromptAddition({
@@ -187,22 +202,49 @@ export async function prepareContext(params: {
         agentId: params.agentId,
         agentSessionKey: run.sessionKey,
       });
-  // The skills chosen by state change between turns, so they come after the
-  // records, which grow every turn and are never reused past their end anyway.
-  const guidance: Message = {
-    role: "user",
-    content: `[${formatSimTime(params.simTime)}]\n\n${[behavior, inPerson].filter(Boolean).join("\n\n")}`,
-    timestamp: params.simTime,
-  };
-  const systemPromptTokens = estimateTokens({
-    role: "user",
-    content: systemPrompt ?? systemPromptAddition ?? "",
-    timestamp: params.simTime,
-  });
-  const skillTokens =
-    systemPromptTokens +
-    estimateTokens(guidance) +
-    (memory ? estimateTokens(memory) : 0);
+  const systemPromptTokens = tokensOf(
+    systemPrompt ?? systemPromptAddition ?? "",
+  );
+
+  // People are their ids: names collide, ids don't. A guest has no page anyone
+  // could look their id up in, so their name comes with it.
+  const who = (id: string, name?: string): string =>
+    id === params.agentId
+      ? deliveries("record-you")
+      : isGuest(id)
+        ? personLabel(name, id)
+        : id;
+  const tailChats = new Set(params.tailChats ?? []);
+  const rows = (params.inbox ?? [])
+    .filter((row) => !tailChats.has(row.sessionKey))
+    .slice(0, DIALOGUE.inboxRows)
+    .map((row) => {
+      const values = {
+        chat: formatSessionHeader(row.sessionKey),
+        title: row.title
+          ? ` ${deliveries("inbox-title", { title: row.title })}`
+          : "",
+        members: row.others.map((id) => who(id)).join(", "),
+        who: who(row.last.sender, row.last.senderName),
+        time: formatSimTime(row.last.timestamp),
+        count: String(row.unread),
+        awaiting: row.awaiting ? ` ${deliveries("inbox-awaiting")}` : "",
+      };
+      return row.last.text === undefined
+        ? deliveries("inbox-unread", values)
+        : deliveries("inbox-row", {
+            ...values,
+            text: clip(row.last.text, DIALOGUE.inboxLineTokens),
+          });
+    });
+  const inbox: Message | undefined = rows.length
+    ? {
+        role: "user",
+        content: deliveries("inbox", { rows: rows.join("\n") }),
+        timestamp: params.simTime,
+      }
+    : undefined;
+
   const situation: Message = {
     role: "user",
     content: [
@@ -224,25 +266,38 @@ export async function prepareContext(params: {
       ...(params.whereabouts
         ? ["", "### Where you are", params.whereabouts]
         : []),
-      ...(params.onYourMind ? ["", "### On your mind", params.onYourMind] : []),
-      ...(params.roster ? ["", "### People you know", params.roster] : []),
       ...(params.feelings ? ["", "### How you feel", params.feelings] : []),
       ...(params.states ? ["", "### Your state", params.states] : []),
-      ...(params.awaitingReplies?.length
-        ? [
-            "",
-            "### Chats awaiting your reply",
-            ...params.awaitingReplies.map(
-              (chat) =>
-                `- ${formatSessionHeader(chat.sessionKey)}: ${personLabel(chat.senderName, chat.sender)} at ${formatSimTime(chat.timestamp)}`,
-            ),
-          ]
-        : []),
     ].join("\n"),
     timestamp: params.simTime,
   };
+  const mindText = [
+    ...(params.onYourMind ? ["### On your mind", params.onYourMind] : []),
+    ...(params.roster ? ["### People you know", params.roster] : []),
+  ];
+  const mind: Message | undefined = mindText.length
+    ? {
+        role: "user",
+        content: mindText.join("\n\n"),
+        timestamp: params.simTime,
+      }
+    : undefined;
+
+  const memoryTokens = memory ? estimateTokens(memory) : 0;
+  const inboxTokens = inbox ? estimateTokens(inbox) : 0;
   const situationTokens = estimateTokens(situation);
+  const mindTokens = mind ? estimateTokens(mind) : 0;
   const summaries = brainHistory(run.messages, run.prompt).summaries;
+
+  // The conversation gets about as much room as who they are: the card's size,
+  // the incoming stimulus counted in it. An oversized stimulus still arrives
+  // whole; older lines go first.
+  const render = ledgerRenderer(deliveries);
+  const tailLines: readonly RecordLine[] = params.tail ?? [];
+  const tailRoom =
+    Math.max(card ? tokensOf(card) : 0, DIALOGUE.tailMinTokens) -
+    (run.prompt ? tokensOf(run.prompt) : 0);
+
   return (request, contextWindow, recordsFrom) => {
     // The host leaves less space as its current exchange grows.
     const hostBudget = request.tokenBudget ?? Number.POSITIVE_INFINITY;
@@ -255,92 +310,76 @@ export async function prepareContext(params: {
           ? Math.min(hostBudget, maximum)
           : hostBudget - Math.max(0, contextWindow - maximum),
     );
-    if (skillTokens > budget) {
+    if (systemPromptTokens + memoryTokens > budget) {
       throw new Error(
         "Kazusa context budget cannot fit its system prompt additions.",
       );
     }
-    if (skillTokens + situationTokens > budget) {
+    if (systemPromptTokens + memoryTokens + situationTokens > budget) {
       throw new Error("Kazusa context budget cannot fit current activity.");
     }
     const { turn } = brainHistory(request.messages, request.prompt);
-    let remaining = budget - skillTokens - situationTokens;
-    remaining -= [...summaries, ...turn].reduce(
+    const turnTokens = [...summaries, ...turn].reduce(
       (sum, message) => sum + estimateTokens(message),
       0,
     );
+    let remaining =
+      budget -
+      systemPromptTokens -
+      memoryTokens -
+      situationTokens -
+      inboxTokens -
+      mindTokens -
+      turnTokens;
 
-    // How past turns called tools, so the same mistake isn't made twice. The run
-    // under way is the model's already.
-    const toolHistory = renderToolHistory(
-      (params.brainTurns ?? []).filter((turn) => turn.id !== params.runId),
-      Math.min(
-        Math.max(0, remaining),
-        params.toolHistoryMaxTokens ?? config.toolHistoryMaxTokens,
-      ),
-      deliveries,
+    const tailText = newestWithin(
+      tailLines,
+      Math.min(tailRoom, remaining),
+      render,
     );
-    const toolHistoryMessages: Message[] = toolHistory
-      ? [
-          {
-            role: "user",
-            content: `[${formatSimTime(params.simTime)}] ${toolHistory}`,
-            timestamp: params.simTime,
-          },
-        ]
-      : [];
-    remaining -= toolHistoryMessages.reduce(
-      (sum, message) => sum + estimateTokens(message),
-      0,
-    );
+    const tail: Message | undefined = tailText
+      ? {
+          role: "user",
+          content: deliveries("chat-tail", { records: tailText }),
+          timestamp: params.simTime,
+        }
+      : undefined;
+    const tailTokens = tail ? estimateTokens(tail) : 0;
+    remaining -= tailTokens;
 
-    // No source quotas or additional clipping beyond the native catalog's display
-    // projection. Skip records that cannot fit rather than cutting their text.
+    // Whole records only; skip what cannot fit rather than cut its text.
     const records = renderLedgerRecords({
-      sessionsContext: params.sessionsContext,
+      sessionsContext: params.activities,
       simTime: params.simTime,
-      cutoff: ledgerCutoff(
-        params.simTime,
-        config.shortTermHours,
-        config.ledgerGridHours,
-      ),
-      tokenBudget:
-        config.ledgerMaxTokens === "unlimited"
-          ? remaining
-          : Math.min(remaining, config.ledgerMaxTokens),
-      trimTo: config.ledgerTrimTo,
+      tokenBudget: Math.max(0, remaining),
+      trimTo: DIALOGUE.activityTrimTo,
       ...(recordsFrom === undefined ? {} : { keepFrom: recordsFrom }),
       text: deliveries,
     });
-
-    // Leads with our own sim-time stamp: the host stamps any message without one,
-    // in its own format.
-    // Stamped with the day it starts, not now: an unchanging first line keeps the
-    // whole block in the provider's cache, and any stamp stops the host's own.
+    // Stamped with the day it starts, not now: an unchanging first line keeps
+    // the whole block in the provider's cache.
     const stamp =
       records.from === undefined
         ? params.simTime
         : Math.floor(records.from / DAY_MS) * DAY_MS;
-    const context: Message[] = records.text
-      ? [
-          {
-            role: "user",
-            content: `[${formatSimTime(stamp)}] ${deliveries("records", { records: records.text })}`,
-            timestamp: stamp,
-          },
-        ]
-      : [];
-    // The host appends the pending turn after this history. Never replay ledger
-    // records as assistant/tool messages or persist these synthetic context views.
-    // The situation comes before the turn under way: last, it reads as a new
-    // prompt after every tool result, and the model answers all over again.
+    const activities: Message | undefined = records.text
+      ? {
+          role: "user",
+          content: `[${formatSimTime(stamp)}] ${deliveries("activities", { records: records.text })}`,
+          timestamp: stamp,
+        }
+      : undefined;
+
+    // The host appends the pending turn after this history. Never replay
+    // records as assistant/tool messages or persist these synthetic views.
     const messages = [
       ...(memory ? [memory] : []),
-      ...context,
-      guidance,
-      ...toolHistoryMessages,
-      ...summaries,
+      ...(activities ? [activities] : []),
+      ...(inbox ? [inbox] : []),
+      ...(tail ? [tail] : []),
       situation,
+      ...(mind ? [mind] : []),
+      ...summaries,
       ...turn,
     ];
     return {
@@ -352,6 +391,16 @@ export async function prepareContext(params: {
         ? { systemPromptAddition }
         : { systemPrompt }),
       ...(records.from === undefined ? {} : { recordsFrom: records.from }),
+      sections: {
+        system: systemPromptTokens,
+        memory: memoryTokens,
+        activities: activities ? estimateTokens(activities) : 0,
+        inbox: inboxTokens,
+        tail: tailTokens,
+        situation: situationTokens,
+        mind: mindTokens,
+        turn: turnTokens,
+      },
     };
   };
 }
@@ -447,10 +496,14 @@ type LedgerStreams = Readonly<
   Record<string, readonly SessionCatalogTranscriptItem[]>
 >;
 
-interface LedgerRecord {
+/** One record as a character reads it: from a ledger, or a chat's line. */
+interface RecordLine {
   readonly sessionKey: string;
-  readonly message: SessionCatalogTranscriptItem;
   readonly timestamp: number;
+  readonly text: string;
+  /** Who said it, by id; none in the task ledger, or when unknown. */
+  readonly sender?: string;
+  readonly senderName?: string;
 }
 
 /** Readable records from `from` to `to`, oldest first, in the order shown. */
@@ -458,18 +511,33 @@ function ledgerRecords(
   sessionsContext: LedgerStreams,
   from: number,
   to: number,
-): LedgerRecord[] {
+): RecordLine[] {
   return Object.entries(sessionsContext)
     .flatMap(([sessionKey, messages]) =>
-      messages.flatMap((message) => {
+      messages.flatMap((message): RecordLine[] => {
         const timestamp = Date.parse(message.timestamp ?? "");
+        const text = message.text?.trim();
+        // The catalog projects __openclaw.senderIdentity into
+        // sender.identity. Roles, dialogue, display names and peer keys are
+        // never author evidence.
+        const sender = message.sender?.identity.id;
         return (message.type === "userMessage" ||
           message.type === "agentMessage") &&
-          message.text?.trim() &&
+          text &&
           Number.isFinite(timestamp) &&
           timestamp >= from &&
           timestamp <= to
-          ? [{ sessionKey, message, timestamp }]
+          ? [
+              {
+                sessionKey,
+                timestamp,
+                text,
+                ...(sender ? { sender } : {}),
+                ...(message.sender?.label
+                  ? { senderName: message.sender.label }
+                  : {}),
+              },
+            ]
           : [];
       }),
     )
@@ -487,14 +555,12 @@ function ledgerRecords(
  * Grouped by where they happened, each chat (and `tasks`) whole and in order,
  * the one with the latest record last: interleaved by time, a conversation's
  * lines lay scattered through a day of every other chat, and characters said
- * again what they had said there minutes before. The chat being talked in is
- * usually the latest, so it sits last, by the delivery naming it, and stays
- * last turn after turn: everything above it is unchanged, which keeps the
- * provider's cache. Each group dates its first line and every new day.
+ * again what they had said there minutes before. Each group dates its first
+ * line and every new day.
  */
 function ledgerRenderer(
   text: (section: string) => string,
-): (records: readonly LedgerRecord[]) => string {
+): (records: readonly RecordLine[]) => string {
   const format = {
     day: text("records-day"),
     chat: text("records-chat"),
@@ -506,7 +572,7 @@ function ledgerRenderer(
   };
   return (records) => {
     // Records come oldest first, so a group's place is its last record's.
-    const streams = new Map<string, LedgerRecord[]>();
+    const streams = new Map<string, RecordLine[]>();
     for (const record of records) {
       const stream = streams.get(record.sessionKey) ?? [];
       stream.push(record);
@@ -520,7 +586,7 @@ function ledgerRenderer(
       lines.push(fill(format.chat, { chat: header }));
       let day = "";
       let minute = "";
-      for (const { message, timestamp } of stream) {
+      for (const { text: words, timestamp, sender, senderName } of stream) {
         const at = formatSimTime(timestamp);
         const date = at.slice(0, 14);
         const time = at.slice(15);
@@ -528,14 +594,9 @@ function ledgerRenderer(
           lines.push(fill(format.day, { date }));
           day = date;
         }
-        const words = message.text?.trim() ?? "";
         if (header === "tasks")
           lines.push(fill(format.seen, { time, text: words }));
         else {
-          // The catalog projects __openclaw.senderIdentity into
-          // sender.identity. Roles, dialogue, display names and peer keys are
-          // never author evidence.
-          const sender = message.sender?.identity.id;
           // A guest has no page anyone could look their id up in, so their
           // name comes with it, as Discord gave it.
           const who = !sender
@@ -543,7 +604,7 @@ function ledgerRenderer(
             : sender === sessionKey.split(":")[1]
               ? format.you
               : isGuest(sender)
-                ? personLabel(message.sender?.label, sender)
+                ? personLabel(senderName, sender)
                 : sender;
           lines.push(
             fill(at === minute ? format.sameMinute : format.record, {
@@ -561,6 +622,30 @@ function ledgerRenderer(
 }
 
 /**
+ * The newest records that fit `tokenBudget` as rendered, contiguous: the first
+ * older line that doesn't fit ends them, so nothing in between is missing.
+ */
+function newestWithin(
+  records: readonly RecordLine[],
+  tokenBudget: number,
+  render: (records: readonly RecordLine[]) => string,
+): string {
+  if (!records.length || tokenBudget <= 0) return "";
+  const fits = (start: number): boolean =>
+    tokensOf(render(records.slice(start))) <= tokenBudget;
+  // Dropping older records only shrinks the rendering: a binary search finds
+  // the oldest start that fits.
+  let low = 0;
+  let high = records.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (fits(middle)) high = middle;
+    else low = middle + 1;
+  }
+  return low < records.length ? render(records.slice(low)) : "";
+}
+
+/**
  * Their records, oldest first, so new ones only ever append and the provider's
  * prompt cache survives. Everything since `cutoff` when it fits; otherwise last
  * turn's start (`keepFrom`) while it still fits, else cut back to `trimTo` of
@@ -571,7 +656,8 @@ function ledgerRenderer(
 export function renderLedgerRecords(params: {
   readonly sessionsContext: LedgerStreams;
   readonly simTime: number;
-  readonly cutoff: number;
+  /** The earliest record shown; the reader has usually cut there already. */
+  readonly cutoff?: number;
   readonly tokenBudget: number;
   /** Share of the budget to cut back to when the records outgrow it. */
   readonly trimTo: number;
@@ -581,10 +667,14 @@ export function renderLedgerRecords(params: {
   readonly text: (section: string) => string;
 }): { readonly text: string; readonly from?: number } {
   const { simTime, tokenBudget } = params;
-  const records = ledgerRecords(params.sessionsContext, params.cutoff, simTime);
+  const records = ledgerRecords(
+    params.sessionsContext,
+    params.cutoff ?? Number.NEGATIVE_INFINITY,
+    simTime,
+  );
   if (records.length === 0) return { text: "" };
   const render = ledgerRenderer(params.text);
-  const tokens = (from: readonly LedgerRecord[]): number =>
+  const tokens = (from: readonly RecordLine[]): number =>
     estimateTokens({ role: "user", content: render(from), timestamp: simTime });
   // A record that could never fit is skipped, not cut, and hides nothing older.
   const fits = records.filter((record) => tokens([record]) <= tokenBudget);

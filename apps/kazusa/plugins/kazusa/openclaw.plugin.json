@@ -228,42 +228,16 @@
       "contextEngine": {
         "type": "object",
         "properties": {
-          "ledgerMaxTokens": {
-            "oneOf": [
-              { "type": "integer", "minimum": 0 },
-              { "const": "unlimited" }
-            ]
-          },
           "maxContextTokens": {
             "oneOf": [
               { "type": "integer", "minimum": 16000 },
               { "const": "unlimited" }
             ]
           },
-          "ledgerGridHours": {
-            "type": "number",
-            "exclusiveMinimum": 0,
-            "maximum": 24
-          },
-          "ledgerTrimTo": {
-            "type": "number",
-            "exclusiveMinimum": 0,
-            "maximum": 1
-          },
-          "toolHistoryMaxTokens": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 32000
-          },
-          "systemAgentToolHistoryMaxTokens": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 32000
-          },
           "shortTermHours": {
-            "default": 16,
             "type": "number",
-            "minimum": 1
+            "minimum": 1,
+            "description": "How far back records reach, in sim hours. deprecated: a turn shows its chat's last hour and the last day's activities; read and ignored"
           },
           "decisionMaxTokens": {
             "default": 8000,
@@ -338,14 +312,6 @@
           "skills": {
             "type": "object",
             "properties": {
-              "lifecycle": {
-                "type": "string",
-                "default": "task-lifecycle"
-              },
-              "interrupt": {
-                "type": "string",
-                "default": "task-interrupt"
-              },
               "roleplay": {
                 "type": "string",
                 "default": "roleplay-conventions"

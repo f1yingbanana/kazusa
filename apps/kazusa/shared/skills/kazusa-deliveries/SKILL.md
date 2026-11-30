@@ -9,8 +9,10 @@ disable-model-invocation: true
 ---
 
 `{placeholders}` are filled by code (`{who}` is an ID or
-`record-you`/`record-unknown`; `{time}` is `HH:mm`). A section cannot hold a
-line starting `## `, so days use `# `.
+`record-you`/`record-unknown`; `{time}` is `HH:mm` in records and a full date
+and time in the inbox; `{title}` and `{awaiting}` are `inbox-title` and
+`inbox-awaiting` after a space, or nothing). A section cannot hold a line
+starting `## `, so days use `# `.
 
 ## before-replying
 
@@ -31,31 +33,39 @@ Activity check-in: your {type} activity was planned to end at {time}. {note}
 
 You have no scheduled activity right now and should pick something to do.
 
-## tool-history
+## activities
 
-Your recent tool calls, already done: how you called each and what came back.
-
-## tool-call
-
-- {name} {args} → {outcome}
-
-## tool-ok
-
-ok
-
-## tool-error
-
-error: {error}
-
-## tool-no-result
-
-no result
-
-## records
-
-What you remember of the last while
+What you did lately
 
 {records}
+
+## chat-tail
+
+The conversation so far
+
+{records}
+
+## inbox
+
+Your other chats
+
+{rows}
+
+## inbox-row
+
+- {chat}{title} ({members}): {who} at {time}: {text}{awaiting}
+
+## inbox-unread
+
+- {chat}{title} ({members}): {who} at {time}: {count} unread{awaiting}
+
+## inbox-title
+
+"{title}"
+
+## inbox-awaiting
+
+(awaiting your reply)
 
 ## records-day
 

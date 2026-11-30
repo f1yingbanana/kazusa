@@ -434,23 +434,15 @@ connect these modules in process.
 - Replays no past brain turns (`brainHistory`): only the turn under way, which
   the host appends itself when it passes `prompt`. Past turns live in the
   ledgers. Replaying them cost 50-80k tokens a call and taught the model to copy
-  its own tool calls. What past turns did with tools comes back as a digest
-  instead (`tool-history.ts`, from the brain trace's `readBrainTurns`, a user
-  message after the records, worded by `kazusa-deliveries` sections
-  `tool-history`, `tool-call`, `tool-ok`, `tool-error` and `tool-no-result`):
-  each turn's sim time from its prompt, then one line per call with its
-  arguments as a shape (a `send_message` keeps where it went and how many
-  messages, never the words; prose is cut, ids and paths kept) and its outcome
-  (`ok`, or the error unwrapped from the host's and Zod's envelopes). The newest
-  calls within `contextEngine.toolHistoryMaxTokens` (600) or, for the system
-  agent, `systemAgentToolHistoryMaxTokens` (4,000); 0 turns it off. Results and
-  reasoning never come back. On the live world before it, 25% of `send_message`
-  calls failed, 169 of them for naming no chat while the same session held the
-  right call.
-- Uses native `readSessionTranscriptCatalogPage` in newest-first pages of up to
-  200 items, stopping at the simulation-time cutoff. There is no total message
-  count cap. Skip undated/invalid timestamps; empty pages with a continuation
-  cursor must still be followed. Ledger writers preserve simulation-time order.
+  its own tool calls. A digest of past tool calls (`tool-history.ts`) went with
+  the dialogue layer (chat-context-migration.md §1); on the live world before
+  it, 25% of `send_message` calls failed, 169 of them for naming no chat while
+  the same session held the right call, so watch that rate.
+- Reads the task ledger with native `readSessionTranscriptCatalogPage` in
+  newest-first pages of up to 200 items, stopping at the simulation-time cutoff.
+  There is no total message count cap. Skip undated/invalid timestamps; empty
+  pages with a continuation cursor must still be followed. Ledger writers
+  preserve simulation-time order.
 - **Ledger writer contract**: Every task/chat message must contain one text
   block with all readable content and media summaries. `send_message` writes
   native `__openclaw.senderId`, `senderName`, and `senderIdentity` metadata; see
@@ -466,52 +458,43 @@ connect these modules in process.
   source. `register.ts` owns SDK lifecycle, configuration, and session I/O.
   `context-engine.ts` owns selection, rendering, and skill expansion.
 - **Laid out for the provider's prefix cache**, which only reuses a request up
-  to its first changed token. System prompt (host part, then
-  `systemPromptAddition`: conventions and memory guidance only, the same every
-  turn), then the records (they grow at the end each turn, so the cached prefix
-  runs through last turn's records), then everything that changes per turn: the
-  state-selected skills, tool history, the situation (with the clock, never in
-  the system prompt), the turn. Nothing before the records may depend on state.
-  Records read from the last 16 simulated hours (configurable, at least 1),
-  floored to a grid of `ledgerGridHours` (4; `ledgerCutoff`) so their start
-  moves once per step. If everything since fits `ledgerMaxTokens` (default
-  `"unlimited"`: whatever is left), all of it shows. Otherwise last turn's start
-  (retained store `"records"`, `{ from }` per character; losing it costs one
-  re-read) holds while it still fits, and when outgrown the block is cut back to
-  `ledgerTrimTo` (0.75) of the budget, so it holds again. Measured on a
-  simulated week at 64k-128k, this moves the start about 5 times a day instead
-  of every waking hour (stateless variants moved it twice as often). Each chat
-  (and `tasks`) whole under its address, never interleaved, the one with the
-  latest record last; a line for each day within it, people by id (names
-  collide), a time only when the minute changes, all worded in
-  `kazusa-deliveries`. Interleaved by time, a conversation lay scattered through
-  a day of every chat and characters (GLM-5.3-flash, live 2026-11-13) restated
-  what they had said there minutes before. Grouped, the chat being talked in is
-  usually last, beside the delivery that names it, and stays last turn after
-  turn, so everything above it keeps the cache; talking in another chat moves
-  that one to the end. `MEMORY.md` stays in the host's cached prefix: it changes
-  on a few turns in a hundred (`remember` for oneself, sleep), and after the
-  records it would be paid every turn.
+  to its first changed token. System prompt (`roleplay-conventions` and the
+  card, the same every turn), then from slower to faster changing (`DIALOGUE`
+  in `config.ts`): `MEMORY.md` (changes on a few turns in a hundred), recent
+  activities, other chats, the active chat's tail, the situation (with the
+  clock, never in the system prompt), what comes to mind, then the turn.
+  Activities are the task ledger from `ledgerCutoff(now, 16, 4)` on (16 to 20
+  sim hours), whole records in what the rest leaves; when outgrown they are cut
+  back to 75% and keep that start (retained store `"records"`, `{ from }` per
+  character; losing it costs one re-read). Other chats come from
+  `Messaging.inbox`: at most 8 rows, words only for lines read. The tail is
+  `Messaging.recentLines` over the chats the turn was handed
+  (`Perception.runInput`) and the huddle they are in: the last sim hour, unread
+  lines and the turn's own stimuli left out by key, the newest contiguous run
+  within the card's estimated tokens (500 at least) less the stimulus's. Tail
+  and activities group each chat (and `tasks`) whole under its address, the
+  latest last, a line per day, people by id, a time only when the minute
+  changes, all worded in `kazusa-deliveries`. Interleaved by time, a
+  conversation lay scattered through a day of every chat and characters
+  (GLM-5.3-flash, live 2026-11-13) restated what they had said there minutes
+  before.
 - **Maximum context and settings**: the host's `tokenBudget` is the model's
   whole window (`contextTokens` on the brain session entry: 1,048,576 for
   GLM-5.3-flash; OpenClaw's only cap is per model in `openclaw.json`, which
-  reloads every plugin) less its own prompt and reply; Kazusa takes
-  `window - maxContextTokens` (64k) off it, so a turn never sends more;
-  `"unlimited"` leaves the host's budget as it is. The user settings
-  (`ContextSettingsSchema`: `maxContextTokens`, `shortTermHours`,
-  `ledgerMaxTokens`, `ledgerGridHours`, `ledgerTrimTo`, and the turn's parts:
-  `toolHistoryTokens`, `onYourMindTokens` and `peopleLimit` for memory's
-  prefetch, `placesLimit` for Location's `whereabouts`; base:
+  reloads every plugin) less its own prompt and reply; Kazusa takes `window -
+  maxContextTokens` (64k) off it, so a turn never sends more; `"unlimited"`
+  leaves the host's budget as it is. The user settings (`ContextSettingsSchema`:
+  `maxContextTokens`, and the turn's parts: `onYourMindTokens` and `peopleLimit`
+  for memory's prefetch, `placesLimit` for Location's `whereabouts`; base:
   `contextSettingsBase` over the three module configs) live in the retained
   `"contextSettings"` store (`world`, `agent:<id>`, sparse; never
   `openclaw.json`), resolved each turn as plugin config < world < character
-  (`context-engine/settings.ts`), served by
-  `GET /kazusa/context/settings [?agentId=]` and
-  `POST /kazusa/context/settings/save` (replaces the scope's overrides; domain
-  `context`). What each setting does: [Settings](context_engine.md#settings),
-  which the client links to. Accept native catalog display clipping; add no
-  source quotas or further per-message clipping, incognito feature, or
-  external-channel adapter.
+  (`context-engine/settings.ts`), served by `GET /kazusa/context/settings
+  [?agentId=]` and `POST /kazusa/context/settings/save` (replaces the scope's
+  overrides; domain `context`). What each setting does:
+  [Settings](context_engine.md#settings), which the client links to. Accept
+  native catalog display clipping; add no source quotas or further per-message
+  clipping, incognito feature, or external-channel adapter.
 - **Multi-Media Architecture**: Grounded preflight + on-demand inspection. Media
   processors receive the Context Engine's assembled background (location,
   identities, conversation thread) to produce situation-aware descriptions.
@@ -539,17 +522,19 @@ connect these modules in process.
   reduction. Windowing never deletes ledger history.
 - Chat keys distinguish `agent:<id>:chat:direct:<peer-id>` from
   `agent:<id>:chat:group:<group-id>`. Read only the owner's streams.
-- **State-selected character skills**: A card-backed character's owned system
-  prompt includes `roleplay-conventions`. In a context message after the
-  records, include `task-lifecycle` when the current task is
+- **Character skills**: A card-backed character's owned system prompt includes
+  `roleplay-conventions`, the one skill the context engine loads. Perception
+  writes the guidance into each delivery (`guidanceFor`), after what happened
+  and before `before-replying`: `task-lifecycle` when the current task is
   absent or overdue, otherwise `task-interrupt`, plus `in-person` while someone
   else is where the character is (Location's `inCompany`); it offers speaking
-  aloud and texting alike and leaves the choice to the character. Load them
-  through `pluginSkillLoader` (a character's own, the world's, then Kazusa's)
-  and strip YAML frontmatter. Incoming text or `[kazusa:skill=...]` markers must
-  never select system instructions. Perception no longer emits those markers.
+  aloud and texting alike and leaves the choice to the character. The skill
+  body is inlined whole (`SkillText.body`: a character's own, the world's, then
+  Kazusa's, frontmatter stripped), never a marker, so incoming text cannot
+  select instructions. A steer adds only skills its run was not given
+  (`state.guidance`).
 - **How you feel**: The situation message carries Desires' one-line state
-  summary (§3.5), supplied through a `feelings` provider like `awaitingReplies`.
+  summary (§3.5), supplied through a `feelings` provider.
   The context engine renders it verbatim.
 - **Where you are**: Location's `whereabouts(agentId, at, evidence)` provider
   (§3.6) supplies the current place with its id and one-line `summary`, what is
@@ -559,16 +544,18 @@ connect these modules in process.
   the turn's prompt, so places it names come to mind. Rendered verbatim after
   Current activity. Never the whole map.
 - **People are "Name `id`"** everywhere a character reads them (deliveries,
-  Chats awaiting your reply, Location's lines; `personLabel`): the name to read
-  and say, the id to address. Background records show the id alone. Names come
+  Location's lines; `personLabel`): the name to read and say, the id to address.
+  Background records, the chat tail and the inbox show the id alone. Names come
   from `personName` (the character's own identity, the operator's config), never
   a transcript's display label, which is not trusted.
-- **Chats awaiting your reply**: The situation message lists, from Messaging's
-  canonical store, current chats where someone spoke after the character (within
-  the short-term window) and the brain was shown that message: address, sender,
-  and time only. It is the "glance at the phone" view for conversations read but
-  never answered. Ignored stimuli never appear; the skills decide whether
-  answering is natural.
+- **Other chats**: A message lists, from Messaging's canonical store
+  (`inbox`), the character's chats other than the tail's, newest first, at most
+  8, while the last message is under 16 sim hours old (1 when their own): who
+  is in it, who spoke last and when, and that line's start if they read it,
+  otherwise how many are unread. A row is marked awaiting a reply when someone
+  spoke after the character's latest line and they read it: the "glance at the
+  phone" for conversations read but never answered. Ignored stimuli never show
+  their words.
 - Keep delivery hashes in operational run/adoption/provider metadata, not
   `MessageSid`; the latter is rendered into prompts. Use the native
   `AmbientTranscriptBody` for clean room-event text while preserving the host's
@@ -692,8 +679,8 @@ connect these modules in process.
     `WAKE` waits the scored simulated delay (zero wakes now); `DEFER` waits for
     the current task to end. Bundles where all items were already approved
     during a busy turn bypass Jev re-evaluation once ready. `IGNORE` is final:
-    the stimulus stays in the subjective ledger but never reaches the brain or
-    its "Chats awaiting your reply" view. Anything the character might still
+    the stimulus stays in the subjective ledger but never reaches the brain, and
+    the inbox never shows its words. Anything the character might still
     answer later is `DEFER`.
   - **Busy Brain**: Evaluates `["STEER", "QUEUE_NEXT", "DEFER", "IGNORE"]`
     semantically based on the current activity, relationship stakes, and any
@@ -1187,7 +1174,7 @@ connect these modules in process.
   best-effort: a failure is logged, never half a switch.
 - **While played**: Perception judges nothing and hands the model nothing
   (`toPlayer`): what arrives is marked read (read receipts; after hand-back
-  "Chats awaiting your reply" lists what the person left unanswered) and
+  the inbox marks what the person left unanswered) and
   dropped, their own check-ins included. Sightings are not confirmed: who
   arrived while they were played is in no ledger and not in `noticed` (still to
   do). No wake, no idle check-in (`simulated`). Desires hold still. HTTP sends
@@ -1201,12 +1188,12 @@ connect these modules in process.
 - **Handing back** (`release`): desires resume from `playedSince`, the wake
   returns, and `handBack` (`stage/hand-back.ts`): when the person said or moved
   something as them, a turn to look back (`sleep.lookBack`, the by-hand night
-  with `sleep-consolidation#looking-back`, and `#played` with what they said
-  when the stretch outruns the records: `shortTermHours` less one
-  `ledgerGridHours` step): they `remember` promises into `MEMORY.md` plans and
-  `reflect`. It is kept as a `review` run: it moves where the next pages start
-  but is no night, so bedtime still goes over the day. Otherwise an idle
-  check-in. Either way, with no activity, `task-lifecycle` picks what is next.
+  with `sleep-consolidation#looking-back`, and `#played` with what they said,
+  since a turn shows only its own chat's last hour): they `remember` promises
+  into `MEMORY.md` plans and `reflect`. It is kept as a `review` run: it moves
+  where the next pages start but is no night, so bedtime still goes over the
+  day. Otherwise an idle check-in. Either way, with no activity,
+  `task-lifecycle` picks what is next.
 - **Going offstage**: a group sent off skips whoever is played (they stay on); a
   played character can't be sent off or deleted on their own.
 - **No states of the player**: `on: "player"` entries left in an older

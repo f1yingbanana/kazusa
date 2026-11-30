@@ -127,34 +127,51 @@ export const MEDIA_GENERATION_TOOLS = [
   "music_generate",
 ];
 
+/**
+ * Offered to characters once, and never of use to them: they are never handed
+ * an image to look at (a chat's pictures reach them as words). Its schema cost
+ * every turn about 170 tokens.
+ */
+export const UNUSED_CHARACTER_TOOLS = ["view_image"];
+
 /** Everything a character's own deny holds. */
 export const CHARACTER_DENIED_TOOLS = [
   ...IMPLIED_TOOLS,
   ...MEDIA_GENERATION_TOOLS,
+  ...UNUSED_CHARACTER_TOOLS,
+];
+
+/** The denies this script wrote before, oldest first. */
+const EARLIER_DENIES = [
+  IMPLIED_TOOLS,
+  [...IMPLIED_TOOLS, ...MEDIA_GENERATION_TOOLS],
 ];
 
 /**
- * The deny this script wrote before the media tools joined it, exactly. Any
- * other deny, even a narrower one, is the world's own.
+ * A deny this script wrote before, exactly. Any other deny, even a narrower
+ * one, is the world's own.
  */
 function isOurEarlierDeny(tools) {
   return (
     Object.keys(tools).length === 1 &&
     Array.isArray(tools.deny) &&
-    tools.deny.length === IMPLIED_TOOLS.length &&
-    IMPLIED_TOOLS.every((tool) => tools.deny.includes(tool))
+    EARLIER_DENIES.some(
+      (earlier) =>
+        tools.deny.length === earlier.length &&
+        earlier.every((tool) => tools.deny.includes(tool)),
+    )
   );
 }
 
 /**
  * Characters keep both sections, though neither grants anything to the
- * `minimal` profile now: `fs.workspaceOnly` still holds `view_image` to their
- * workspace, and `exec.applyPatch` keeps `apply_patch` off should `write` ever
- * be allowed. A deny on the character itself is what tells OpenClaw the tools
- * are meant to be missing; a global one would take ARONA's files too. It
- * removes nothing a character has. Every character entry gets it before each
- * start, so one added since the last start gets it at the next, and a deny
- * written before the media tools joined it is brought up to date. Not the
+ * `minimal` profile now: `fs.workspaceOnly` would still hold a file tool to
+ * their workspace, and `exec.applyPatch` keeps `apply_patch` off should `write`
+ * ever be allowed. A deny on the character itself is what tells OpenClaw the
+ * tools are meant to be missing; a global one would take ARONA's files too. It
+ * takes away only `view_image`, which they never use. Every character entry
+ * gets it before each start, so one added since the last start gets it at the
+ * next, and a deny this script wrote before is brought up to date. Not the
  * system agent, and not a character with tools of its own: that's the world's
  * call.
  */
@@ -175,7 +192,7 @@ export function denyImpliedTools(root) {
     entry.tools = { deny: [...CHARACTER_DENIED_TOOLS] };
   writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
   return [
-    `${characters.length} characters now deny shell, file and media-generation tools, which they never had.`,
+    `${characters.length} characters now deny tools they never use: shell, files, media generation and image viewing.`,
   ];
 }
 

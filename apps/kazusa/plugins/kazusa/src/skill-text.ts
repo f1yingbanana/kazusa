@@ -32,6 +32,11 @@ export interface SkillText {
     values?: Readonly<Record<string, string | number>>,
     context?: SkillResolutionContext,
   ) => string | undefined;
+  /**
+   * A whole skill's body, frontmatter left out: guidance read as it is, like
+   * `task-lifecycle`. The first place that has the skill wins.
+   */
+  readonly body: (skill: string, context?: SkillResolutionContext) => string;
 }
 
 const SECTION = /^## +(.+?) *$/;
@@ -92,7 +97,16 @@ export function createSkillText(
         throw new Error(`No skill has the section ${ref}`);
       return text;
     },
-    { maybe },
+    {
+      maybe,
+      body: (skill: string, context?: SkillResolutionContext): string => {
+        for (const root of loader.getCandidateRoots(context)) {
+          const read = readSkillFile(path.join(root, skill, "SKILL.md"));
+          if (read) return read.document.body.trim();
+        }
+        throw new Error(`No skill named ${skill}`);
+      },
+    },
   );
 }
 

@@ -2,7 +2,7 @@
 name: in-person
 description:
   "Face-to-face conduct when the character is talking with or has noticed
-  someone where they are; injected by the brain context engine."
+  someone where they are; added by perception to what reaches the character."
 user-invocable: false
 ---
 

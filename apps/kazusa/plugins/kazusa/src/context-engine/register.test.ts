@@ -2,15 +2,14 @@ import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
-import {
-  readSessionTranscriptCatalogPage,
-  readVisibleSessionTranscriptMessageEntries,
-} from "openclaw/plugin-sdk/session-transcript-runtime";
+import { readSessionTranscriptCatalogPage } from "openclaw/plugin-sdk/session-transcript-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cachedStore, resetStateCaches } from "../state.ts";
 import { ledgerChanged, resetLedgerReads } from "../ledger-reads.ts";
 import type { ActiveTask } from "../taskman/types.ts";
 import { Clock } from "../clock/clock.ts";
+import { stimulusKey } from "../stimulus.ts";
+import { ledgerCutoff } from "./context-engine.ts";
 import { registerContextEngine } from "./register.ts";
 
 vi.mock("openclaw/plugin-sdk/core", () => ({
@@ -64,6 +63,7 @@ async function setup(
   const register = vi.fn<OpenClawPluginApi["registerContextEngine"]>();
   const on = vi.fn();
   const warn = vi.fn();
+  const info = vi.fn();
   const readHistory = vi.mocked(readSessionTranscriptCatalogPage);
   readHistory.mockReset();
   readHistory.mockImplementation(async ({ sessionKey }) => ({
@@ -98,7 +98,7 @@ async function setup(
       memory: { wikiDir: path.join(workspace, "world-wiki") },
     },
     registerContextEngine: register,
-    logger: { warn },
+    logger: { warn, info },
     on,
     runtime: {
       state: {
@@ -146,6 +146,7 @@ async function setup(
     stores,
     sessionEntry,
     warn,
+    info,
   };
 }
 
@@ -258,20 +259,32 @@ describe("Native context-engine registration", () => {
     expect(result.systemPromptAddition).toBe(
       "Use memory_search for older memories.",
     );
-    expect(JSON.stringify(result.messages)).toContain("# What Next?");
-    expect(result.systemPromptAddition).not.toContain("# What Next?");
+    // Guidance comes with the stimulus, from Perception.
+    expect(JSON.stringify(result)).not.toContain("# What Next?");
     expect(result.systemPromptAddition).not.toContain("mint chocolate");
   });
 
   it("uses a character's own context settings from Settings", async () => {
-    const { engine, stores } = await setup();
-    stores.get("contextSettings")?.set("agent:alice", { ledgerMaxTokens: 0 });
+    const { engine, stores, readHistory } = await setup();
+    readHistory.mockResolvedValue({
+      items: Array.from({ length: 2_000 }, (_, index) => ({
+        type: "agentMessage" as const,
+        text: `moment ${index} ${"x".repeat(150)}`,
+        timestamp: new Date(SIM_TIME - (2_000 - index) * 10_000).toISOString(),
+      })),
+    });
+    stores
+      .get("contextSettings")
+      ?.set("agent:alice", { maxContextTokens: 16_000 });
     const result = await engine.assemble({
       sessionId: "brain",
       sessionKey: "agent:alice:brain",
       messages: [],
+      // What the host leaves of the model's million.
+      tokenBudget: 990_000,
     });
-    expect(JSON.stringify(result.messages)).not.toContain("What you remember");
+    expect(result.estimatedTokens).toBeLessThanOrEqual(6_000);
+    expect(JSON.stringify(result.messages)).toContain("moment 1999 ");
   });
 
   it("asks for as many places and recollections as the character's settings allow", async () => {
@@ -308,7 +321,7 @@ describe("Native context-engine registration", () => {
   });
 
   it("keeps where a character's records start for the next turn", async () => {
-    const { engine, stores } = await setup({ ledgerMaxTokens: 30 });
+    const { engine, stores } = await setup();
     const turn = () =>
       engine.assemble({
         sessionId: "brain",
@@ -339,46 +352,6 @@ describe("Native context-engine registration", () => {
     expect(result.systemPromptAddition).toBe(
       "Use memory_search for older memories.",
     );
-  });
-
-  it("reads past tool calls from this brain session's transcript", async () => {
-    const { engine } = await setup();
-    const read = vi.mocked(readVisibleSessionTranscriptMessageEntries);
-    read.mockResolvedValueOnce([
-      {
-        entryId: "e1",
-        seq: 1,
-        role: "assistant",
-        message: {
-          role: "assistant",
-          content: [
-            { type: "toolCall", id: "t1", name: "map_route", arguments: {} },
-          ],
-          __openclaw: { runId: "r1" },
-        },
-      },
-      {
-        entryId: "e2",
-        seq: 2,
-        role: "toolResult",
-        message: {
-          role: "toolResult",
-          content: [],
-          toolCallId: "t1",
-        } as never,
-      },
-    ]);
-    const result = await engine.assemble({
-      sessionId: "brain-1",
-      sessionKey: "agent:alice:brain",
-      messages: [],
-    });
-    expect(read).toHaveBeenLastCalledWith({
-      agentId: "alice",
-      sessionId: "brain-1",
-      sessionKey: "agent:alice:brain",
-    });
-    expect(JSON.stringify(result.messages)).toContain("map_route {} → ok");
   });
 
   it("uses only the canonical session key for ownership and native store resolution", async () => {
@@ -414,12 +387,9 @@ describe("Native context-engine registration", () => {
       messages: [],
       prompt: "It is time to choose an activity.",
     });
+    // Their activities only: chats come from Messaging.
     expect(readHistory.mock.calls.map(([params]) => params.sessionKey)).toEqual(
-      [
-        "agent:alice:tasks",
-        "agent:alice:chat:direct:bob",
-        "agent:alice:chat:group:club",
-      ],
+      ["agent:alice:tasks"],
     );
     expect(readHistory.mock.calls[0][0]).toMatchObject({
       agentId: "alice",
@@ -429,7 +399,9 @@ describe("Native context-engine registration", () => {
       sourceDomain: "kazusa",
       limit: 200,
     });
-    expect(JSON.stringify(result.messages)).toContain("# What Next?");
+    expect(JSON.stringify(result.messages)).toContain(
+      "experience from agent:alice:tasks",
+    );
     expect(result.systemPromptAddition).toContain("memory_search");
     expect(result.systemPromptAddition).not.toContain("user-invocable");
   });
@@ -481,55 +453,50 @@ describe("Native context-engine registration", () => {
     expect(JSON.stringify(result.messages)).toContain("dated memory");
   });
 
-  it.each([24, 48])(
-    "cuts off at %i simulation hours, not wall-clock hours",
-    async (shortTermHours) => {
-      const { engine, readHistory } = await setup({ shortTermHours });
-      const cutoff = SIM_TIME - shortTermHours * 3_600_000;
-      readHistory.mockResolvedValue({
-        items: [
-          {
-            type: "agentMessage",
-            text: "future",
-            timestamp: new Date(SIM_TIME + 1).toISOString(),
-          },
-          {
-            type: "agentMessage",
-            text: "now boundary",
-            timestamp: new Date(SIM_TIME).toISOString(),
-          },
-          {
-            type: "agentMessage",
-            text: "cutoff boundary",
-            timestamp: new Date(cutoff).toISOString(),
-          },
-          {
-            type: "agentMessage",
-            text: "too old",
-            timestamp: new Date(cutoff - 1).toISOString(),
-          },
-        ],
-        nextCursor: "older-history",
-      });
-      const result = await engine.assemble({
-        runtimeContext: { sessionTarget: { agentId: "alice" } },
-        sessionId: "brain",
-        sessionKey: "agent:alice:brain",
-        messages: [],
-      });
-      const text = JSON.stringify(result.messages);
-      expect(text).toContain("now boundary");
-      expect(text).toContain("cutoff boundary");
-      expect(text).not.toMatch(/future|too old/);
-      expect(readHistory).toHaveBeenCalledTimes(3);
-      expect(
-        readHistory.mock.calls.every(([params]) => params.cursor === undefined),
-      ).toBe(true);
-    },
-  );
+  it("starts activities on their grid, in simulation hours, not wall-clock hours", async () => {
+    const { engine, readHistory } = await setup({ shortTermHours: 48 });
+    const cutoff = ledgerCutoff(SIM_TIME, 16, 4);
+    readHistory.mockResolvedValue({
+      items: [
+        {
+          type: "agentMessage",
+          text: "future",
+          timestamp: new Date(SIM_TIME + 1).toISOString(),
+        },
+        {
+          type: "agentMessage",
+          text: "now boundary",
+          timestamp: new Date(SIM_TIME).toISOString(),
+        },
+        {
+          type: "agentMessage",
+          text: "cutoff boundary",
+          timestamp: new Date(cutoff).toISOString(),
+        },
+        {
+          type: "agentMessage",
+          text: "too old",
+          timestamp: new Date(cutoff - 1).toISOString(),
+        },
+      ],
+      nextCursor: "older-history",
+    });
+    const result = await engine.assemble({
+      runtimeContext: { sessionTarget: { agentId: "alice" } },
+      sessionId: "brain",
+      sessionKey: "agent:alice:brain",
+      messages: [],
+    });
+    const text = JSON.stringify(result.messages);
+    expect(text).toContain("now boundary");
+    expect(text).toContain("cutoff boundary");
+    expect(text).not.toMatch(/future|too old/);
+    expect(readHistory).toHaveBeenCalledTimes(1);
+    expect(readHistory.mock.calls[0][0].cursor).toBeUndefined();
+  });
 
   it("pages beyond 200 records and empty pages, preserving same-time append order", async () => {
-    const { engine, readHistory } = await setup({ ledgerMaxTokens: 32_000 });
+    const { engine, readHistory } = await setup();
     readHistory.mockImplementation(async ({ sessionKey, cursor }) => {
       if (sessionKey !== "agent:alice:tasks") return { items: [] };
       if (!cursor) return { items: [], nextCursor: "visible" };
@@ -570,40 +537,130 @@ describe("Native context-engine registration", () => {
     expect(text.indexOf("record-1!")).toBeLessThan(text.indexOf("record-200!"));
   });
 
-  it("renders the catalog sender without reconstructing a different identity", async () => {
-    const { engine, readHistory } = await setup();
-    readHistory.mockImplementation(async ({ sessionKey }) => ({
-      items: sessionKey.includes(":chat:")
-        ? [
-            {
-              type: "userMessage",
-              text: "[speaker:alice] Hello",
-              timestamp: new Date(SIM_TIME).toISOString(),
-              sender: {
-                identity: {
-                  type: "observation",
-                  id: "carol",
-                  pluginId: "kazusa",
-                  accountId: null,
-                  senderKind: "bot",
-                },
-              },
-            },
-          ]
-        : [],
-    }));
+  it("takes the conversation and the inbox from Messaging, leaving out what the turn was handed", async () => {
+    const memory = vi.fn(async () => ({ onYourMind: "", roster: "", ids: [] }));
+    const handed = stimulusKey({
+      id: "m2",
+      sessionKey: "agent:alice:chat:direct:bob",
+    });
+    const chatTail = vi.fn(async () => [
+      {
+        id: "m1",
+        sessionKey: "agent:alice:chat:direct:bob",
+        sender: "bob",
+        senderName: "Bob",
+        timestamp: SIM_TIME - 60_000,
+        text: "Are you coming?",
+      },
+    ]);
+    const inbox = vi.fn(async () => [
+      {
+        sessionKey: "agent:alice:chat:direct:bob",
+        kind: "direct" as const,
+        title: null,
+        others: ["bob"],
+        last: {
+          id: "m2",
+          sender: "bob",
+          senderName: "Bob",
+          timestamp: SIM_TIME,
+        },
+        unread: 1,
+      },
+      {
+        sessionKey: "agent:alice:chat:direct:carol",
+        kind: "direct" as const,
+        title: null,
+        others: ["carol"],
+        last: {
+          id: "m3",
+          sender: "carol",
+          senderName: "Carol",
+          timestamp: SIM_TIME - 120_000,
+          text: "Lunch tomorrow?",
+        },
+        unread: 0,
+        awaiting: {
+          sender: "carol",
+          senderName: "Carol",
+          timestamp: SIM_TIME - 120_000,
+        },
+      },
+    ]);
+    const { engine } = await setup({}, undefined, "/test/workspace", {
+      memory,
+      chatTail,
+      inbox,
+      huddles: async () => ["agent:alice:chat:huddle:club-1"],
+      runInput: async () => ({
+        keys: [handed],
+        sessionKeys: ["agent:alice:chat:direct:bob"],
+      }),
+    });
     const result = await engine.assemble({
-      runtimeContext: { sessionTarget: { agentId: "alice" } },
       sessionId: "brain",
       sessionKey: "agent:alice:brain",
       messages: [],
+      prompt: "- [Bob `bob` Fri 2026-10-23 08:00] (chat:direct:bob): Hello?",
     });
-    expect(
-      JSON.stringify(result.messages).match(/\] \[speaker:alice\] Hello/g),
-    ).toHaveLength(2);
+    expect(chatTail).toHaveBeenCalledWith(
+      "alice",
+      ["agent:alice:chat:direct:bob", "agent:alice:chat:huddle:club-1"],
+      SIM_TIME - 3_600_000,
+      [handed],
+    );
+    expect(inbox).toHaveBeenCalledWith(
+      "alice",
+      SIM_TIME - 16 * 3_600_000,
+      SIM_TIME - 3_600_000,
+    );
+    // Whoever waits on them is on their mind.
+    expect(memory).toHaveBeenCalledWith(
+      expect.objectContaining({ unanswered: ["carol"] }),
+      expect.anything(),
+    );
+    const text = JSON.stringify(result.messages);
+    expect(text).toContain("[bob 07:59] Are you coming?");
+    expect(text).toContain("chat:direct:carol (carol)");
+    expect(text).toContain("Lunch tomorrow? (awaiting your reply)");
+    // The chat in the tail is not listed again.
+    expect(text).not.toContain("chat:direct:bob (bob)");
   });
 
-  it("injects the real ongoing-task skill body and ignores chat markers", async () => {
+  it("gives a check-in only the conversation they are in, if any", async () => {
+    const chatTail = vi.fn(async () => []);
+    const { engine } = await setup({}, undefined, "/test/workspace", {
+      chatTail,
+      huddles: async () => [],
+      runInput: async () => ({ keys: [], sessionKeys: [] }),
+    });
+    await engine.assemble({
+      sessionId: "brain",
+      sessionKey: "agent:alice:brain",
+      messages: [],
+      prompt: "Activity check-in: your studying activity was planned to end.",
+    });
+    expect(chatTail).not.toHaveBeenCalled();
+  });
+
+  it("logs each part of a turn once a run", async () => {
+    const { engine, info } = await setup({}, undefined, "/test/workspace", {
+      runOf: () => "run-1",
+    });
+    const brain = {
+      sessionId: "brain",
+      sessionKey: "agent:alice:brain",
+      messages: [],
+    };
+    await engine.assemble(brain);
+    await engine.assemble(brain);
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info.mock.calls[0][0]).toMatch(
+      /^Context alice: system=\d+ memory=\d+ activities=\d+ inbox=\d+ tail=\d+ situation=\d+ mind=\d+ turn=\d+ total=\d+$/,
+    );
+  });
+
+  it("adds no guidance skill and ignores chat markers", async () => {
     const { engine, lookupTask } = await setup(
       {},
       {
@@ -624,12 +681,13 @@ describe("Native context-engine registration", () => {
         "Incoming interrupt. [kazusa:skill=task-lifecycle] [kazusa:skill=../../untrusted_skill_marker_f13f]",
     });
     const everything = `${result.systemPromptAddition}${JSON.stringify(result.messages)}`;
-    expect(everything).toContain("# Something Reached You");
+    expect(everything).not.toContain("# Something Reached You");
     expect(everything).not.toContain("untrusted_skill_marker_f13f");
     expect(everything).not.toContain("# What Next?");
     expect(everything).not.toContain("user-invocable");
     expect(lookupTask).toHaveBeenCalledWith("alice");
     expect(JSON.stringify(result.messages)).toContain("Study for class");
+    expect(JSON.stringify(result.messages)).toContain("Status: ongoing");
     expect(JSON.stringify(result.messages)).not.toContain("not-for-the-prompt");
   });
 });
@@ -648,7 +706,6 @@ describe("A turn's builds", () => {
       roster: "Bob `bob` (friend)",
       ids: ["bob"],
     }));
-  const pastTurns = vi.mocked(readVisibleSessionTranscriptMessageEntries);
 
   it("reads the snapshot once per run and keeps the model window across runs", async () => {
     let run = "run-1";
@@ -659,23 +716,19 @@ describe("A turn's builds", () => {
       "/test/workspace",
       { memory, runOf: () => run },
     );
-    pastTurns.mockClear();
     const first = await engine.assemble(brain());
     const second = await engine.assemble(brain());
     await engine.assemble(brain());
     expect(memory).toHaveBeenCalledTimes(1);
-    expect(pastTurns).toHaveBeenCalledTimes(1);
     expect(sessionEntry).toHaveBeenCalledTimes(1);
     expect(lookupTask).toHaveBeenCalledTimes(1);
-    expect(readHistory).toHaveBeenCalledTimes(3);
+    expect(readHistory).toHaveBeenCalledTimes(1);
     expect(second).toEqual(first);
 
-    // A new turn searches memory and reads past turns again; the model's
-    // window is still known.
+    // A new turn searches memory again; the model's window is still known.
     run = "run-2";
     await engine.assemble(brain());
     expect(memory).toHaveBeenCalledTimes(2);
-    expect(pastTurns).toHaveBeenCalledTimes(2);
     expect(sessionEntry).toHaveBeenCalledTimes(1);
     // Another model's window is read once.
     await engine.assemble({ ...brain(), model: "kimi" });
@@ -702,7 +755,7 @@ describe("A turn's builds", () => {
         },
       ],
     });
-    ledgerChanged("alice", "agent:alice:chat:direct:bob");
+    ledgerChanged("alice", "agent:alice:tasks");
     run = "late-owner";
     expect(
       JSON.stringify(
@@ -743,12 +796,10 @@ describe("A turn's builds", () => {
       feelings,
       states,
       whereabouts,
-      inCompany: async () => changed,
     });
     const first = await engine.assemble(brain());
     expect(first.systemPrompt).toContain("Original character card.");
     expect(JSON.stringify(first.messages)).toContain("Original plans.");
-    expect(JSON.stringify(first.messages)).toContain("# What Next?");
 
     await fs.writeFile(card, "# Alice\nRevised character card.");
     await fs.writeFile(memoryFile, "Revised plans.");
@@ -785,8 +836,7 @@ describe("A turn's builds", () => {
       "Rested",
       "New outfit",
       "Library",
-      "# Something Reached You",
-      "# Face to Face",
+      "Status: ongoing",
     ])
       expect(context).toContain(text);
   });
@@ -800,7 +850,7 @@ describe("A turn's builds", () => {
     );
     readHistory.mockImplementation(async ({ sessionKey }) => ({
       items:
-        sessionKey === "agent:alice:chat:direct:bob"
+        sessionKey === "agent:alice:tasks"
           ? [
               {
                 type: "userMessage",
@@ -825,7 +875,7 @@ describe("A turn's builds", () => {
       "Older history",
     );
     expect(JSON.stringify(continuation.messages)).toContain("Newest history.");
-    expect(readHistory).toHaveBeenCalledTimes(3);
+    expect(readHistory).toHaveBeenCalledTimes(1);
   });
 
   it.each(["saved", "write failed"])(
@@ -836,7 +886,7 @@ describe("A turn's builds", () => {
       });
       readHistory.mockResolvedValue({ items: [] });
       const baseline = await engine.assemble({ ...brain(), runId: "baseline" });
-      const sessionKey = "agent:alice:chat:direct:bob";
+      const sessionKey = "agent:alice:tasks";
       const previousStart = SIM_TIME - 180_000;
       const records = stores.get("records");
       if (!records) throw new Error("No ledger cursor store");
@@ -884,6 +934,74 @@ describe("A turn's builds", () => {
       }
     },
   );
+
+  it("keeps a turn's opening the same from run to run, activities growing at the end", async () => {
+    // A provider reads a request from its cache only up to the first changed
+    // token: everything before the situation must hold between turns.
+    const workspace = await fs.mkdtemp(path.join(tmpdir(), "kazusa-prefix-"));
+    workspaces.push(workspace);
+    const card = path.join(workspace, "world-wiki", "characters", "alice.md");
+    await fs.mkdir(path.dirname(card), { recursive: true });
+    await fs.writeFile(card, "# Alice\nA character card.");
+    await fs.writeFile(path.join(workspace, "MEMORY.md"), "My plans.");
+    let run = "run-1";
+    let inboxText = "See you at four.";
+    const { engine, readHistory, clock } = await setup(
+      {},
+      undefined,
+      workspace,
+      {
+        runOf: () => run,
+        inbox: async () => [
+          {
+            sessionKey: "agent:alice:chat:direct:bob",
+            kind: "direct" as const,
+            title: null,
+            others: ["bob"],
+            last: {
+              id: inboxText,
+              sender: "bob",
+              senderName: "Bob",
+              timestamp: SIM_TIME,
+              text: inboxText,
+            },
+            unread: 0,
+          },
+        ],
+      },
+    );
+    const record = (text: string, at: number) => ({
+      type: "agentMessage" as const,
+      text,
+      timestamp: new Date(at).toISOString(),
+    });
+    readHistory.mockResolvedValue({
+      items: [record("You start reading.", SIM_TIME - 60_000)],
+    });
+    const first = await engine.assemble(brain("- [Bob `bob`]: Hi?"));
+
+    run = "run-2";
+    inboxText = "Running late, sorry.";
+    await clock.advance(10);
+    readHistory.mockResolvedValue({
+      items: [
+        record("You put the book down.", SIM_TIME + 300_000),
+        record("You start reading.", SIM_TIME - 60_000),
+      ],
+    });
+    ledgerChanged("alice", "agent:alice:tasks");
+    const second = await engine.assemble(brain("- [Carol `carol`]: Lunch?"));
+
+    expect(second.systemPrompt).toBe(first.systemPrompt);
+    expect(second.messages[0]).toEqual(first.messages[0]);
+    const activities = (result: typeof first): string =>
+      String((result.messages[1] as { content: unknown }).content);
+    expect(activities(first)).toContain("What you did lately");
+    expect(activities(second).startsWith(activities(first))).toBe(true);
+    expect(activities(second)).toContain("You put the book down.");
+    // What changes every turn comes after.
+    expect(JSON.stringify(second.messages.slice(2))).toContain("Running late");
+  });
 
   it("builds fully every time when no turn is under way", async () => {
     const memory = recollect();

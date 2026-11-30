@@ -16,7 +16,9 @@ const connected =
  */
 const SOON = { timeout: 10_000, interval: 500 };
 
-describe("the world on disk", () => {
+// Room for two waits: with every test file running at once the watcher is
+// slow, and vitest's own 5 s cut these off before their waits ran out.
+describe("the world on disk", { timeout: 30_000 }, () => {
   const roots: string[] = [];
   afterEach(() => {
     for (const root of roots.splice(0)) rmSync(root, { recursive: true });

@@ -5,7 +5,15 @@ history made up 85% of Kikyou's prompt text. An eight-hour cutoff still retained
 672 of 684 records for late Subaru. Compare shorter prompts on the same scenes
 before attributing any change in character voice to retrieval.
 
-## 1. Keep the prompt boundary
+Each numbered section below is one PR into `main`. Each PR states what it
+changes and how it is accepted. Measure each PR on the conversation lab against
+the commit before it, with the same scenes, models and judge rubric. Do not keep
+the old assembly path behind a switch: the A/B baseline is the previous commit.
+
+Perception's decision context (`decision-context.ts`) keeps its own short
+history and is out of scope.
+
+## 0. Prompt boundary (done, #107)
 
 - [x] Kazusa supplies the roleplay system prompt. It renders the full authored
       wiki card and resolves wiki links to page names. NakedClaw suppresses host
@@ -17,84 +25,204 @@ before attributing any change in character voice to retrieval.
 - [x] Pin chat history for the admitted run. Current sends and their receipts
       belong to the pending exchange and appear in history on the next turn.
 
-## 2. Cut verbatim history
+## 1. Replace the records with a small dialogue layer
 
-- [ ] Keep the full authored character card and stable RP guidance in the system
-      text. Keep native schemas in the provider's tools field. `kazusa-tools`
-      supplies descriptions and field help. Preserve deterministic order and
-      stable schemas when capabilities stay the same. The provider controls
-      how tool definitions are placed in its cacheable prefix. Measure cache
-      reads without changing the run budget. Aim for two or three tool calls
-      for an ordinary reaction.
-- [ ] Start the turn snapshot with full authored `MEMORY.md` and its dated
-      plans. Order the remaining sections from slower to faster changing:
-      relevant wiki recall, optional earlier episodes, recent activity outcomes
-      from the last 24h, other-chat previews, current place/presence, activity,
-      desire and states, then the active chat tail. Log tokens by section.
-      NakedClaw appends the incoming stimulus as a user message after Kazusa's
-      context, followed by the native tool exchange and any adopted steers.
-- [ ] Active chat tail: use up to the last hour of the triggered chat, capped at the character
-      card's estimated token size. Keep a contiguous newest tail. Count the
-      incoming text against the same budget and share it across chats when
-      several trigger a turn. Keep oversized new input and trim older lines
-      first. Idle and task-only wakes get no verbatim tail. Exclude pending
-      stimuli and current-run sends already carried by the host by source ID.
-- [ ] Give other chats a small inbox preview: title, members, last sender and up
-      to 50 tokens of the last line. Limit the number of rows: 1h if last sender is the character themselves, 16h otherwise. This
-      preserves awareness of unrelated requests and commitments even when they
-      have no lexical or semantic overlap with the current stimulus.
+The core experiment. The pooled 16-hour records of every chat and the task
+ledger go away, replaced by three smaller sections. They ship together: cutting
+the other chats without the inbox would hide open requests, and cutting the
+records without the activity section would hide what the character did today.
 
-## 3. Retrieve wiki knowledge and earlier episodes together
+- [x] **Order.** System text: `roleplay-conventions` and the full card (plus
+      `SOUL.md` for the system agent, as now). Native schemas stay in the
+      provider's tools field in deterministic order. Context messages:
 
-- [ ] Reuse the wiki pipeline and its retrieval cues when adding episode
-      recall. Physically present people, place and incoming senders seed candidates.
-      New stimuli, ongoing or recent activity, and dated plans supply
-      independent search text. Preserve the wiki pipeline's owner and
-      knowledge-depth checks, per-concern caps, rank fusion, and rendering
-      of complete eligible entries within the budget.
-- [ ] Create a rebuildable per-world SQLite episode index from canonical
-      messages. Store stable source IDs, sequence ranges, simulation times,
-      medium, conversation, location when available, and a resumable checkpoint.
-      Process bounded batches outside the delivery lock, and catch up after
-      missed notifications from the checkpoint. Publish consistent index updates
-      and handle backfill, failed jobs, repair and deletion.
-- [ ] Group messages in conversation acceptance order, with simulation time for
-      gap detection. Start with 300–400 token chunks, a 30 simulation minute
-      silence boundary and 3 overlapping lines. Audience
-      changes are hard boundaries. Use frozen audience for read authorization.
-      Use only those same lines for derived metadata. Apply eligibility before
-      ranking and on every graph hop across all data sources.
-- [ ] Start episode recall with local BM25 and exact entity matching over the
-      last 72 simulation hours. Extend semantic retrieval to episode chunks
-      using the existing embedding provider and content-hash/model-version cache
-      when available. Embed new episodes in the background. Reuse existing query
-      vectors where ready and serve lexical results when an episode vector or
-      embedding provider is unavailable. Inject three useful episodes in total,
-      under a separate recall budget. Dedupe hot-tail and overlapping episodes by
-      removing covered lines from the hot-tail.
-- [ ] Link adjacent episodes and match wiki entities by embedding and lexical
-      analysis (need to be careful with how we do this to not link irrelevant pages), and further, when an episode is embedded, link cosine similar wiki pages. Link personal wiki entries as well for both, limited to all witnesses, and ensure that retrieval will filter wrong personal wiki access. Keep wiki and episode scores comparable through per-source
-      ranking and fusion. Evaluate episode recency and diversity separately from
-      wiki relevance. A 24-sim-hour half-life is a candidate.
-- [ ] Create or rename a tool to serve as chat_search, which allows characters to query exactly what happened in chat history in the exact same way, without the decay.
+      1. `MEMORY.md` with its dated plans (changes at sleep).
+      2. Recent activities (below).
+      3. Other chats (below).
+      4. Active chat tail (below).
+      5. Situation: time, place and presence, activity, feelings, states.
+      6. On your mind (wiki recall; earlier episodes join it in §3).
 
-## 4. Validate and roll out
+      The tool-call digest goes away. NakedClaw then appends the stimulus, the
+      native tool exchange and any adopted steers. Slow sections carry a stable
+      stamp, not the current sim time, so they stay in the provider's cache.
 
-- [ ] Compare the smaller dialogue layer before switching on episode recall. Use
-      the same scenes and models as the 16-hour path, with the eight-hour
-      control where useful. Compare prompt bytes/tokens by layer, active
-      verbatim/card ratio, cache reads, ordinary tool calls, and median and tail
-      latency. Score character voice and realism using the same rubric.
-- [ ] Cover idle and deadline wakes, multiple phone chats, a four-person huddle,
-      native and send-carried steers, provider retries, oversized messages,
-      failed activities, and sleep. Test that each huddle member's query gets
-      canon plus their own impressions and that inaccessible wiki and chat
-      records never enter the ranked candidate set. Verify receipts survive
-      continuations and model-visible historical speech appears once.
-- [ ] Build the new index additively, backfill in bounded batches, and keep the
-      existing assembly path selectable for rollback. Measure index lag,
-      retrieval precision and missed commitments. Run a longer controlled
-      simulation before claiming less drift.
+- [x] **Guidance travels in the stimulus.** Perception already writes each
+      delivery from skill text (check-ins, `before-replying`). It also inlines
+      the guidance for why the character is woken: `task-lifecycle` for a
+      check-in or no activity, `task-interrupt` for anything during an ongoing
+      activity, and `in-person` when someone is here. It inserts the skill body,
+      not a `[kazusa:skill=…]` marker for the engine to expand, so chat text has
+      nothing to inject and the context engine reads no tags. A steer adopted
+      mid-run carries only guidance the run does not already have. The context
+      engine stops loading these skills. Retrieval already ignores everything in
+      a delivery but its perceived lines.
+
+- [x] **Recent activities.** Task-ledger records from the last 16 sim hours,
+      with the start floored to the existing grid. Use a similar saw-tooth
+      pattern as our existing chat history with 4 hour platform - so when it
+      reaches 20 hrs we move the new starting point 4 hours forward.
+- [x] **Other chats.** Replaces "Chats awaiting your reply". One row per chat:
+      address, title, members, last sender and up to 50 tokens of the last line.
+      A chat is listed if its last message is within 16 sim hours, or within 1
+      hour when the character sent it. Newest first, capped at 8 rows. Only
+      messages the character has read (receipts) show text. Unread ones show a
+      count, so the inbox cannot bypass perception. Rows for the chats in the
+      active tail are left out.
+- [x] **Active chat tail.** From the canonical message database, which has
+      stable ids, sequence, sender identity and receipts. The catalog does not
+      have those. Scope: the chats that triggered the turn, plus the huddle the
+      character is in. Idle and deadline wakes outside a huddle get no tail.
+      Keep up to the last sim hour as a contiguous newest tail. The budget is
+      the character card's estimated tokens, with a 500-token floor so a short
+      card still gets a usable tail. Count the incoming stimulus against the
+      budget. Share the budget across several triggered chats. Keep an oversized
+      new input and trim older lines first. Exclude pending stimuli by message
+      id. Current-run sends are already excluded by the per-run snapshot.
+- [x] **Settings.** Remove the settings that no longer apply: memory window,
+      forgetting step, room to grow, memory size, and recent actions (the
+      digest). `contextEngine.shortTermHours` stays in the plugin config,
+      deprecated and ignored, since every world's `openclaw.json` has it. Do not
+      migrate them, since old overrides that fail to parse are already ignored.
+      Update `@kazusa/client`, the web Settings → Context page,
+      `contextSettingsBase`, and the Settings section in
+      [context assembly](context_engine.md).
+- [x] **Instrumentation.** Log estimated tokens per section on each assembly.
+- [x] **Tools.** A character's tool schemas came to about 2.9k estimated tokens
+      (12 tools; the provider counted about 3.8k). Said once instead of twice:
+      the `level→level` pairs (an enum of 16 in both task tools, now prose with
+      the levels, still validated in code), the sticker names when they are the
+      mood names, and a state's options (`change_state` points at `start_task`'s
+      `changes`). `view_image` (never of use to characters) and the unread
+      `start_task.metadata` are gone. About 2.5k now (11 tools), measured on the
+      lab cast.
+- [x] **Provider cache.** Measured, not changed: a character's next turn reads
+      nothing from GLM-5.3-flash's cache, through OpenRP or not. z.ai reuses a
+      cache only when an earlier request is a prefix of the new one (a repeat,
+      or a run continuing); a new turn changes the situation, so it never is.
+      DeepSeek flash reuses any shared opening. Kazusa's opening is
+      byte-identical across a character's turns through the system text, tools
+      and `MEMORY.md` (synthetic two-turn capture, 10 sim minutes apart).
+- [ ] **Accept.** Lab A/B against the previous commit. Compare prompt tokens by
+      section, the tail/card ratio, cache reads, tool calls per ordinary
+      reaction (target 2–3), `send_message` and `start_task` error rates (the
+      digest that kept them down is gone), and median and tail latency. Do not
+      score quality. Project token count when histories grow for legacy system.
+      Tests must cover multiple phone chats, a four-person huddle, idle and
+      deadline wakes, an oversized message, and a steer carried in by a send.
+      Each historical line must appear only once.
+
+## 1b. The nightly review sees the day's chats
+
+Found while building §1. The night (`sleep-consolidation#night`) and the look
+back after play (`#looking-back`) tell the character to go over "everything in
+your records since you last slept". Those records were the day's chats; after §1
+a review sees only recent activities and the tail, so what sleep writes to
+`MEMORY.md` and the wiki misses the day's conversations.
+
+- [ ] Give the review the day's records since the character last slept (chats
+      from `Messaging.messageLog`, read lines only, plus activities), newest
+      kept under a budget of about 16k tokens. The night offer cannot carry
+      them: it arrives in `start_task`'s result, and NakedClaw caps live tool
+      results at 16k chars (32k from a 100k-token window). Likely shape: going
+      to bed commits the sleep, then the review is delivered as a turn of its
+      own (the by-hand `consolidate` path), its stimulus the offer plus the day.
+      That needs a larger stimulus cap (`STIMULUS.text`, 32k) and letting one
+      oversized item through Perception's batch limit (`maxBatchChars`, pinned
+      at 48k in every world).
+- [ ] **Accept.** In the sleep lab, a night after a busy day of chats records
+      the day's promises and impressions as it did before §1.
+
+## 2. Chat search over canonical messages
+
+A tool that lets a character look up what was said, with no decay. It is the
+safety valve for the shorter tail, and it builds the lexical episode reader that
+§3 reuses.
+
+- [ ] Add an FTS5 table over the message bodies in the existing message
+      database. FTS5 is SQLite's built-in BM25 index, the same one the wiki's
+      keyword signal uses (`memory/index.ts`), so chats share its tokenizer,
+      `searchQuery` and `bm25()` scoring. Triggers keep it current in the same
+      transaction as each write, so it never lags and needs no checkpoint or job
+      queue. Backfill is a single `rebuild`. It persists with the messages
+      instead of being rebuilt in memory at every start, as the wiki's is. Its
+      `unicode61` tokenizer does not split CJK text; §4 covers that.
+- [ ] Read authorization: the character's own `received` rows, which record the
+      audience at the time of each message. Apply it inside the query, before
+      ranking.
+- [ ] Episode window: expand each hit along its chat's sequence to about 300–400
+      tokens. Stop at a 30-sim-minute silence or an audience change. Merge
+      overlapping windows. Match exact entities as well: a person, a place, or a
+      page name in the query matches the sender or a mention.
+- [ ] Expose it through `recall`, which returns episodes after wiki entries. No
+      separate tool. Wording comes from `kazusa-tools`.
+- [ ] **Accept.** Unit tests for eligibility: a character who left a group, or
+      joined it later, never sees lines outside their own audience. Lab check
+      that a promise made more than an hour earlier in a chat is found when
+      asked about.
+
+## 3. Earlier episodes come to mind
+
+Passive recall: the §2 reader runs in the prefetch, alongside the wiki.
+
+- [ ] Reuse the wiki pipeline's concerns. Seeds are the people present, the
+      place and the incoming senders. Independent search texts are new stimuli,
+      the ongoing or recent activity, and the dated plans. Episodes are ranked
+      per source and fused with wiki ranks, so the scores stay comparable.
+      Preserve the owner and knowledge-depth checks and the per-concern caps.
+- [ ] Limit to the last 72 sim hours with a recency decay. A 24-sim-hour
+      half-life is the first candidate. Evaluate recency and diversity
+      separately from wiki relevance.
+- [ ] Inject at most three episodes under their own budget, inside On your mind.
+      Remove lines already in the active tail and drop episodes left empty.
+- [ ] **Accept.** The lab A/B against §2 should show fewer missed commitments
+      and no loss of voice. Report retrieval precision on a labelled sample.
+      Tests must show that each huddle member gets canon, their own impressions,
+      and only their own episodes.
+
+## 4. Semantic episode recall
+
+Expected: lexical alone did poorly in the wiki test before it moved to lexical
+plus vectors plus graph hops. Still measured against §3, so the gain is a
+number.
+
+- [ ] Persist episode chunks with the same boundaries and 3 overlapping lines. A
+      chunk is final once a silence or the size cap closes it. Store source ids,
+      sequence range, sim times, medium, chat, location when known, and the
+      frozen audience.
+- [ ] Embed final chunks in the background, outside the delivery lock, with the
+      existing provider and the content-hash/model-version cache. Resume from a
+      checkpoint after a restart or missed notifications. Retry failed batches.
+      Rebuild from the messages when the chunk table is lost.
+- [ ] Reuse the turn's query vectors. Serve lexical results when a chunk vector
+      or the provider is missing.
+- [ ] **Accept.** Index lag under load (145-character demo world), precision
+      against §3 on the same labelled sample, and prefetch latency.
+
+## 5. Episode–wiki links
+
+Expected, for the same reason as §4. Measured against §4, and the links are
+checked by hand before they are enabled.
+
+- [ ] Link adjacent episodes, and link episodes to wiki pages by lexical
+      mentions first, then by cosine similarity above a tuned threshold. Include
+      personal pages, limited to the episode's witnesses.
+- [ ] Check eligibility on every graph hop across all sources. Inaccessible wiki
+      pages and chat records must never enter the ranked candidates.
+- [ ] **Accept.** Precision must not drop. Review a sample of links by hand for
+      irrelevant pages before enabling.
+
+## Closeout
+
+- [ ] Run a longer controlled simulation, including sleep, failed activities and
+      provider retries, before claiming less drift. Compare register drift per
+      character with a blind labeller (see the conversation lab).
+
+## Decided
+
+- **Recent activities keep monologues.** In-character thoughts should reinforce
+  each character's own voice. Watch them for drift in the closeout run.
+- **One tool.** Episodes come back through `recall`, not a new `chat_search`.
 
 See [context assembly](context_engine.md), [messaging](messaging.md), and
 [wiki retrieval](memory.md#72-retrieval-prefetch).

@@ -1034,13 +1034,6 @@ export type ThinkingSelectResponse = z.infer<
  * a change reloads nothing.
  */
 export const ContextSettingsSchema = z.object({
-  /** How far back records reach, in sim hours. */
-  shortTermHours: z
-    .number()
-    .min(1)
-    .max(24 * 30),
-  /** Records' share of a turn; `"unlimited"` takes what the maximum leaves. */
-  ledgerMaxTokens: z.union([z.number().int().min(0), z.literal("unlimited")]),
   /**
    * The most one brain call sends, everything included; `"unlimited"` is the
    * model's whole window.
@@ -1049,18 +1042,12 @@ export const ContextSettingsSchema = z.object({
     z.number().int().min(16_000),
     z.literal("unlimited"),
   ]),
-  /** The records' start moves in steps of this many sim hours. */
-  ledgerGridHours: z.number().positive().max(24),
-  /** Share of their budget the records are cut back to when outgrown. */
-  ledgerTrimTo: z.number().gt(0).max(1),
   /** `On your mind`: recollections each turn brings up, in tokens. */
   onYourMindTokens: z.number().int().min(0).max(32_000),
   /** `People you know`: how many. */
   peopleLimit: z.number().int().min(0).max(200),
   /** `Where you are`: places around them and places they know, each. */
   placesLimit: z.number().int().min(0).max(50),
-  /** Their past tool calls, in tokens. */
-  toolHistoryTokens: z.number().int().min(0).max(32_000),
 });
 export type ContextSettings = z.infer<typeof ContextSettingsSchema>;
 

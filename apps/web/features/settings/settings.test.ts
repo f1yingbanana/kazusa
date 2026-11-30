@@ -141,14 +141,9 @@ vi.mock("@/hooks/use-profile", () => ({
 vi.mock("@/hooks/use-context-settings", () => {
   const world = {
     maxContextTokens: 64000,
-    shortTermHours: 16,
-    ledgerMaxTokens: 16000,
-    toolHistoryTokens: 1500,
     onYourMindTokens: 3000,
     peopleLimit: 20,
     placesLimit: 10,
-    ledgerGridHours: 4,
-    ledgerTrimTo: 0.75,
   };
   return {
     useContextSettings: (agentId?: string) => {
@@ -683,7 +678,7 @@ describe("ProfileSettings and ContextSettings", () => {
     const labels = assertEveryControlNamed();
     expect(labels).toContain("Use the model's whole window");
     expect(labels).toContain("Maximum context");
-    expect(labels).toContain("Memory window");
+    expect(labels).toContain("Wiki memories");
     expect(labels).toContain("Characters");
 
     const result = await agent.act({

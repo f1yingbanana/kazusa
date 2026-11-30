@@ -1,8 +1,8 @@
 ---
 name: task-interrupt
 description:
-  "Character reactions while an existing activity is still ongoing; injected by
-  the brain context engine."
+  "Character reactions while an existing activity is still ongoing; added by
+  perception to what reaches the character."
 user-invocable: false
 ---
 

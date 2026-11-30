@@ -209,7 +209,12 @@ export function isUnchanged(transition: string): boolean {
   );
 }
 
-/** The task tools' `afterwards` parameter, generated from the catalog. */
+/**
+ * The task tools' `afterwards` parameter, generated from the catalog. Each
+ * value is `current→afterwards` in the catalog's levels, said once in prose
+ * rather than as an enum of every pair (16 strings, in both task tools): the
+ * extension validates them (`prepare`) and names the valid ones when it can't.
+ */
 export function afterwardsParameter(
   config: DesiresConfig,
 ): Record<string, unknown> {
@@ -218,21 +223,17 @@ export function afterwardsParameter(
   const desires = config.catalog
     .map(({ name, description }) => `${name}: ${description}`)
     .join("\n");
+  const levels = config.states.map(({ name }) => name).join(", ");
   // Its wording is `kazusa-tools#start_task.afterwards`; this is its `{data}`.
   return {
     type: "object",
-    description: desires,
+    description: `${desires}\nLevels, lowest first: ${levels}.`,
     propertyNames: { enum: config.catalog.map(({ name }) => name) },
-    additionalProperties: { type: "string", enum: transitions(config) },
+    additionalProperties: { type: "string" },
   };
 }
 
 /** `delay_task`'s copy, pointing at `start_task` instead of repeating it. */
-export function delayAfterwardsParameter(
-  config: DesiresConfig,
-): Record<string, unknown> {
-  return {
-    type: "object",
-    additionalProperties: { type: "string", enum: transitions(config) },
-  };
+export function delayAfterwardsParameter(): Record<string, unknown> {
+  return { type: "object", additionalProperties: { type: "string" } };
 }

@@ -100,7 +100,7 @@ export function registerDesires(
 
   const taskExtension: TaskExtension = {
     startTaskParameters: { afterwards: afterwardsParameter(config) },
-    delayTaskParameters: { afterwards: delayAfterwardsParameter(config) },
+    delayTaskParameters: { afterwards: delayAfterwardsParameter() },
     required: ["afterwards"],
     // A delay restates how the rest of the activity will feel, so both tools
     // replace the effects from now until the lease's end.

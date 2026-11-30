@@ -52,6 +52,7 @@ type SetupOptions = Partial<PerceptionConfig> & {
   onstage?: PerceptionDeps["onstage"];
   played?: PerceptionDeps["played"];
   realtime?: PerceptionDeps["realtime"];
+  inCompany?: PerceptionDeps["inCompany"];
   systemAgentId?: string;
 };
 
@@ -121,6 +122,7 @@ function setup(options: SetupOptions = {}) {
     onstage,
     played,
     realtime,
+    inCompany,
     systemAgentId,
     ...configOptions
   } = options;
@@ -190,6 +192,7 @@ function setup(options: SetupOptions = {}) {
     ...(onstage ? { onstage } : {}),
     ...(played ? { played } : {}),
     ...(realtime ? { realtime } : {}),
+    ...(inCompany ? { inCompany } : {}),
     api: {
       lifecycle: { runInBackgroundContext: backgroundWork },
       runtime: {
@@ -2507,6 +2510,69 @@ describe("Human reply timing and task boundaries", () => {
     expect(h.deliveries[0].ids).toEqual(["next-run"]);
   });
 
+  it("says what to do about what reached them, before the closing reminder", async () => {
+    const h = setup({ assembleDecisionContext });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE"));
+    await h.router.receive("alice", stimulus("text", "alice", "Free later?"));
+    const { message, guidance } = h.deliveries[0];
+    expect(guidance).toEqual(["task-lifecycle"]);
+    expect(message.indexOf("Free later?")).toBeLessThan(
+      message.indexOf("# What Next?"),
+    );
+    expect(message.indexOf("# What Next?")).toBeLessThan(
+      message.indexOf("(Respond as yourself"),
+    );
+    // The skill's body, never its frontmatter or a marker.
+    expect(message).not.toMatch(/user-invocable|kazusa:skill/);
+  });
+
+  it("chooses guidance from their state: busy with an activity, and in company", async () => {
+    const h = setup({ assembleDecisionContext, inCompany: async () => true });
+    h.tasks.set("alice", study());
+    h.evaluateDecision.mockResolvedValue(answer("WAKE"));
+    await h.router.receive("alice", stimulus("text"));
+    const { message, guidance } = h.deliveries[0];
+    expect(guidance).toEqual(["task-interrupt", "in-person"]);
+    expect(message).toContain("# Something Reached You");
+    expect(message).toContain("# Face to Face");
+    expect(message).not.toContain("# What Next?");
+  });
+
+  it("gives a steer only the guidance its turn lacks, and says what the turn was handed", async () => {
+    let company = false;
+    const h = setup({
+      assembleDecisionContext,
+      inCompany: async () => company,
+    });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE"));
+    await h.router.receive("alice", stimulus("first"));
+    expect(h.deliveries[0].guidance).toEqual(["task-lifecycle"]);
+    expect(await h.router.runInput("alice")).toEqual({
+      keys: [stimulusKey(stimulus("first"))],
+      sessionKeys: ["agent:alice:chat:direct:bob"],
+    });
+
+    h.evaluateDecision.mockResolvedValue(answer("STEER"));
+    await h.router.receive("alice", stimulus("second"));
+    expect(h.deliveries[1].mode).toBe("steer");
+    expect(h.deliveries[1].guidance).toBeUndefined();
+    expect(h.deliveries[1].message).not.toContain("# What Next?");
+
+    company = true;
+    await h.router.receive("alice", stimulus("third"));
+    expect(h.deliveries[2].guidance).toEqual(["in-person"]);
+    expect(h.deliveries[2].message).toContain("# Face to Face");
+    expect((await h.router.runInput("alice")).keys).toEqual(
+      ["first", "second", "third"].map((id) => stimulusKey(stimulus(id))),
+    );
+
+    await h.router.ended("alice", "external", false);
+    expect(await h.router.runInput("alice")).toEqual({
+      keys: [],
+      sessionKeys: [],
+    });
+  });
+
   it("defers a message until the activity ends and delivers it with the check-in", async () => {
     const h = setup({ assembleDecisionContext });
     h.tasks.set("alice", study());
@@ -2794,7 +2860,7 @@ describe("Human reply timing and task boundaries", () => {
     expect(speech.interrupt).toHaveBeenCalledOnce();
     // Live, runs hit their model-call limit with the handed-back lines unread.
     await h.router.thinking("alice");
-    speech.current.mockReturnValue(undefined as never);
+    speech.current.mockReturnValue(undefined);
     await h.router.ended("alice", "busy", false);
     expect(h.deliveries.at(-1)).toMatchObject({
       mode: "followup",

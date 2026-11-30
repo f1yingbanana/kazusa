@@ -110,7 +110,6 @@ export async function executeStartTask(
     startedAt,
     endAt,
     duration,
-    ...(params.metadata === undefined ? {} : { metadata: params.metadata }),
   };
 
   const priorTask = await ctx.store.lookup(ctx.agentId);

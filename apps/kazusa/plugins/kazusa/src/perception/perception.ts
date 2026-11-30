@@ -237,6 +237,11 @@ export interface PerceptionState {
   /** Why the latest run failed, until a run gets through. */
   failure?: BrainFailure;
   brainContext?: string;
+  /** Guidance skills the running turn has been given (`guidanceFor`). */
+  guidance?: string[];
+  /** Stimulus keys and chats the running turn has taken in. */
+  brainKeys?: string[];
+  brainChats?: string[];
   /**
    * Retained until host adoption; an interrupted handoff must not be blindly
    * replayed.
@@ -293,6 +298,21 @@ export interface PerceptionDelivery {
   ids: string[];
   keys: string[];
   sessionKeys?: string[];
+  /** The guidance skills its message carries. */
+  guidance?: string[];
+}
+
+/** The guidance skills, by what they are for. */
+const GUIDANCE = {
+  lifecycle: "task-lifecycle",
+  interrupt: "task-interrupt",
+  inPerson: "in-person",
+} as const;
+
+/** Guidance skills for a delivery, by name, and their bodies as it says them. */
+interface Guidance {
+  readonly names: readonly string[];
+  readonly text: string;
 }
 
 export interface CarriedDelivery extends PerceptionDelivery {
@@ -311,6 +331,8 @@ function inCustody(state: PerceptionState): Set<string> {
 
 export interface PerceptionDeps {
   readonly clock: Pick<Clock, "time" | "now">;
+  /** Whether someone else is where they are: `in-person` guidance applies. */
+  readonly inCompany?: (agentId: string, at: number) => Promise<boolean>;
   readonly api?: OpenClawPluginApi;
   readonly config?: Partial<PerceptionConfig>;
   readonly assertCurrent?: () => void;
@@ -379,12 +401,14 @@ export interface PerceptionDeps {
 /**
  * What a delivery says, with no words of its own: chat lines carry their
  * `chat:` address, things seen have none, check-ins are their own skill text,
- * and the closing reminder is `kazusa-deliveries#before-replying`.
+ * then the guidance skills for the moment (`guidanceFor`), and the closing
+ * reminder is `kazusa-deliveries#before-replying`.
  */
 function formatDeliveryMessage(
   bundle: PendingItem[],
   simTime: number,
   beforeReplying: string,
+  guidance?: string,
 ): string {
   const chatItems = bundle.filter(
     (item) =>
@@ -419,6 +443,8 @@ function formatDeliveryMessage(
   // reach the character, and a deadline's text names the planned time.
   for (const item of [...deadlineItems, ...idleItems]) parts.push(item.text);
 
+  // What to do about it, after what happened, the reminder last.
+  if (guidance) parts.push(guidance);
   if (chatItems.length || sightings.length) parts.push(beforeReplying);
 
   // OpenClaw stamps each user turn at the LLM boundary with its wall-clock
@@ -759,6 +785,24 @@ export class Perception {
   }
 
   /**
+   * What the turn starting or under way was handed: its stimulus keys and the
+   * chats they came from. A turn reserved but not yet taken in is the one
+   * starting, so its delivery is it.
+   */
+  async runInput(agentId: string): Promise<{
+    readonly keys: readonly string[];
+    readonly sessionKeys: readonly string[];
+  }> {
+    const state = await this.store.lookup(agentId);
+    const starting = state?.deliveries?.find(
+      (delivery) => delivery.mode === "followup",
+    );
+    return starting
+      ? { keys: starting.keys, sessionKeys: starting.sessionKeys ?? [] }
+      : { keys: state?.brainKeys ?? [], sessionKeys: state?.brainChats ?? [] };
+  }
+
+  /**
    * Records why a run failed, or with nothing, that one got through. A run
    * `stopped` on purpose (a shutdown, a run limit) says nothing about whether
    * runs get through, so the count of failing ones stands.
@@ -830,6 +874,9 @@ export class Perception {
       if (state.brainRun === runId || state.brainRun === "external") {
         delete state.brainRun;
         delete state.brainContext;
+        delete state.guidance;
+        delete state.brainKeys;
+        delete state.brainChats;
         // A steer still in custody when its turn ends was refused, and OpenClaw
         // would run it as a turn of its own. Take it back: its items, still in
         // the steer queue, join the next turn with everything else.
@@ -987,6 +1034,9 @@ export class Perception {
             }
             delete state.brainRun;
             delete state.brainContext;
+            delete state.guidance;
+            delete state.brainKeys;
+            delete state.brainChats;
             // Whatever a send handed back before the restart waits again.
             delete state.carried;
           },
@@ -1316,7 +1366,8 @@ export class Perception {
           ? this.batch(available.filter((item) => item.action === "STEER"))
           : [];
         if (steer.length) {
-          if (this.carry(agentId, state, steer)) {
+          const guidance = await this.guidanceFor(agentId, state, "steer");
+          if (this.carry(agentId, state, steer, guidance)) {
             await this.save(agentId, state);
             continue;
           }
@@ -1816,10 +1867,55 @@ export class Perception {
     return held;
   }
 
+  /**
+   * What the character should do about what reaches them, said with it: a
+   * missing or ended activity calls for choosing one (`task-lifecycle`), an
+   * ongoing one for whether to break off (`task-interrupt`), and company for
+   * face-to-face conduct (`in-person`). Chosen from their state here, where the
+   * delivery is written, and inlined whole: no marker in the text selects
+   * anything. A steer adds only what its turn was not given yet.
+   */
+  private async guidanceFor(
+    agentId: string,
+    state: PerceptionState,
+    mode: PerceptionDelivery["mode"],
+  ): Promise<Guidance | undefined> {
+    const skills = GUIDANCE;
+    const now = this.deps.clock.time();
+    const [task, company] = await Promise.all([
+      this.taskStore.lookup(agentId),
+      this.deps.inCompany?.(agentId, now).catch((error: unknown) => {
+        this.warn(error);
+        return false;
+      }) ?? false,
+    ]);
+    const needsActivity = !task || Date.parse(task.endAt) <= now;
+    const given = new Set(
+      mode === "steer"
+        ? [
+            ...(state.guidance ?? []),
+            ...[...(state.deliveries ?? []), ...(state.carried ?? [])].flatMap(
+              (delivery) => delivery.guidance ?? [],
+            ),
+          ]
+        : [],
+    );
+    const names = [
+      needsActivity ? skills.lifecycle : skills.interrupt,
+      ...(company ? [skills.inPerson] : []),
+    ].filter((name) => !given.has(name));
+    if (!names.length) return undefined;
+    return {
+      names,
+      text: names.map((name) => this.text.body(name, { agentId })).join("\n\n"),
+    };
+  }
+
   private deliveryOf(
     agentId: string,
     bundle: PendingItem[],
     mode: PerceptionDelivery["mode"],
+    guidance?: Guidance,
   ): PerceptionDelivery {
     const keys = bundle.flatMap(keysOf);
     const sessionKeys = [
@@ -1840,10 +1936,12 @@ export class Perception {
       keys,
       ids: bundle.map((item) => item.id),
       sessionKeys,
+      ...(guidance?.names.length ? { guidance: [...guidance.names] } : {}),
       message: formatDeliveryMessage(
         bundle,
         this.deps.clock.time(),
         this.text("kazusa-deliveries#before-replying", {}, { agentId }),
+        guidance?.text,
       ),
     };
   }
@@ -1860,8 +1958,9 @@ export class Perception {
     agentId: string,
     state: PerceptionState,
     bundle: PendingItem[],
+    guidance?: Guidance,
   ): boolean {
-    const delivery = this.deliveryOf(agentId, bundle, "steer");
+    const delivery = this.deliveryOf(agentId, bundle, "steer", guidance);
     const carried = this.speech?.interrupt(agentId, {
       message: delivery.message,
       atPause: bundle.every((item) => item.atPause),
@@ -1921,6 +2020,23 @@ export class Perception {
     // Bridges adoption to the native start event; steering preserves the
     // existing run ID. Never label a turn with its source message ID.
     state.brainRun ??= "external";
+    const steer = delivery.mode === "steer";
+    state.guidance = [
+      ...new Set([
+        ...(steer ? (state.guidance ?? []) : []),
+        ...(delivery.guidance ?? []),
+      ]),
+    ];
+    state.brainKeys = [
+      ...(steer ? (state.brainKeys ?? []) : []),
+      ...delivery.keys,
+    ];
+    state.brainChats = [
+      ...new Set([
+        ...(steer ? (state.brainChats ?? []) : []),
+        ...(delivery.sessionKeys ?? []),
+      ]),
+    ];
     state.brainContext = (
       delivery.mode === "steer"
         ? `${state.brainContext ?? ""}\n${delivery.message}`
@@ -1934,7 +2050,12 @@ export class Perception {
     bundle: PendingItem[],
     mode: PerceptionDelivery["mode"],
   ): Promise<PerceptionDelivery> {
-    const delivery = this.deliveryOf(agentId, bundle, mode);
+    const delivery = this.deliveryOf(
+      agentId,
+      bundle,
+      mode,
+      await this.guidanceFor(agentId, state, mode),
+    );
     if (mode === "followup") {
       // A new turn: its first build needs this message's embedding, so start
       // it now rather than after the run begins.

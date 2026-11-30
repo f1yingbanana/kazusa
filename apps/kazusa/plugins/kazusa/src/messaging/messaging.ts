@@ -139,13 +139,42 @@ export interface SpeechResult {
   readonly meanwhile?: string;
 }
 
-/** A chat whose latest visible message came from someone else. */
-/** A chat the participant read, where someone else has spoken since. */
-export interface AwaitingReply {
+/**
+ * The most lines read back of one chat for a turn: more than its last hour
+ * holds in a busy conversation, and the turn's budget keeps fewer.
+ */
+const RECENT_LINES = 300;
+
+/** One line of a chat, as a participant took it in. */
+export interface ChatLine {
+  readonly id: string;
   readonly sessionKey: string;
   readonly sender: string;
   readonly senderName: string;
   readonly timestamp: number;
+  /** As heard: a face, a sticker or an action worded as they read it. */
+  readonly text: string;
+}
+
+/** One chat in a participant's inbox: where it stands, at a glance. */
+export interface InboxRow {
+  readonly sessionKey: string;
+  readonly kind: ChatKind;
+  /** A group's own title; none for a direct chat or a huddle. */
+  readonly title: string | null;
+  /** Everyone else in it, by id. */
+  readonly others: readonly string[];
+  /** Its latest message they received; `text` only once they have read it. */
+  readonly last: Omit<ChatLine, "sessionKey" | "text"> & {
+    readonly text?: string;
+  };
+  /** Messages there they have not read. */
+  readonly unread: number;
+  /**
+   * Someone spoke after their own latest line, and they read it: the newest
+   * such message. Absent when nothing they read waits on them.
+   */
+  readonly awaiting?: Pick<ChatLine, "sender" | "senderName" | "timestamp">;
 }
 
 /**
@@ -2209,34 +2238,125 @@ export class Messaging {
   }
 
   /**
-   * Chats where someone spoke after this participant's latest message and the
-   * participant read at least one of those messages, as their read receipts say
-   * (`markRead`): one never shown to their brain is not read.
+   * The chats they are in whose latest message came at or after `since`, or
+   * `ownSince` when they sent it, newest first. A message they have not read
+   * shows only that it is there: its words reach them through Perception, not a
+   * glance at the inbox. `awaiting` is the newest message from someone else
+   * after their own latest line that they have read (`markRead`): one never
+   * shown to their brain is not read.
    */
-  async awaitingReplies(
+  async inbox(
     agentId: string,
     since: number,
-  ): Promise<AwaitingReply[]> {
+    ownSince: number,
+  ): Promise<InboxRow[]> {
     PARTICIPANT_ID.parse(agentId);
     await this.ready();
-    const result: AwaitingReply[] = [];
+    const rows: InboxRow[] = [];
     for (const chat of this.chats.values()) {
       if (!chat.members.includes(agentId)) continue;
-      const { sessionKey } = chatSummary(chat, agentId);
-      const latest = this.deps.store.conversation(
+      const latest = this.deps.store.latest(chat.id, agentId)?.value;
+      if (!latest) continue;
+      const own = latest.sender === agentId;
+      if (latest.timestamp < (own ? ownSince : since)) continue;
+      const read = (delivery: MessageDelivery): boolean =>
+        delivery.sender === agentId ||
+        delivery.copies.some(
+          (copy) => copy.agentId === agentId && copy.readAt !== undefined,
+        );
+      const unread = this.deps.store
+        .unreadFrom(agentId, chat.id)
+        .filter((delivery) => !read(delivery)).length;
+      const waiting = this.deps.store.conversation(
         agentId,
         chat.id,
         since,
       ).lastRead;
-      if (latest)
-        result.push({
-          sessionKey,
+      rows.push({
+        sessionKey: chatSummary(chat, agentId).sessionKey,
+        kind: chat.kind,
+        title: chat.kind === "group" ? chat.title : null,
+        others: chat.members.filter((member) => member !== agentId),
+        last: {
+          id: latest.id,
           sender: latest.sender,
           senderName: latest.senderName,
           timestamp: latest.timestamp,
-        });
+          ...(read(latest) ? { text: heardAs(latest.params) } : {}),
+        },
+        unread,
+        ...(waiting
+          ? {
+              awaiting: {
+                sender: waiting.sender,
+                senderName: waiting.senderName,
+                timestamp: waiting.timestamp,
+              },
+            }
+          : {}),
+      });
     }
-    return result.sort((a, b) => a.timestamp - b.timestamp);
+    return rows.sort((a, b) => b.last.timestamp - a.last.timestamp);
+  }
+
+  /**
+   * What they have taken in of these chats from `since` on, oldest first: what
+   * they said and what they read. Lines not yet read, and those keyed in
+   * `except` (as Perception keys stimuli), are left out: the turn being built
+   * is handed those itself.
+   */
+  async recentLines(
+    agentId: string,
+    sessionKeys: readonly string[],
+    since: number,
+    except: readonly string[] = [],
+  ): Promise<ChatLine[]> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    const skip = new Set(except);
+    const lines: ChatLine[] = [];
+    for (const sessionKey of new Set(sessionKeys)) {
+      let chatId: string;
+      try {
+        chatId = conversationId(agentId, sessionKey);
+      } catch {
+        continue;
+      }
+      const { messages } = this.deps.store.page(chatId, {
+        participant: agentId,
+        limit: RECENT_LINES,
+      });
+      for (const { value: delivery } of messages) {
+        if (delivery.timestamp < since) continue;
+        const own = delivery.sender === agentId;
+        const copy = delivery.copies.find((item) => item.agentId === agentId);
+        if (!own && copy?.readAt === undefined) continue;
+        if (skip.has(stimulusKey({ id: delivery.id, sessionKey }))) continue;
+        lines.push({
+          id: delivery.id,
+          sessionKey,
+          sender: delivery.sender,
+          senderName: delivery.senderName,
+          timestamp: delivery.timestamp,
+          text: heardAs(delivery.params),
+        });
+      }
+    }
+    return lines.sort(
+      (a, b) =>
+        a.timestamp - b.timestamp || a.sessionKey.localeCompare(b.sessionKey),
+    );
+  }
+
+  /** The conversations in person they are in now, by their address. */
+  async huddles(agentId: string): Promise<string[]> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    return [...this.chats.values()]
+      .filter(
+        (chat) => chat.kind === "huddle" && chat.members.includes(agentId),
+      )
+      .map((chat) => chatSummary(chat, agentId).sessionKey);
   }
 
   /**

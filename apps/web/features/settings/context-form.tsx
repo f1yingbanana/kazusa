@@ -10,7 +10,6 @@ import { toast } from "@/ui/toast";
 import { z } from "zod";
 import { Button } from "@/ui/button";
 import { NumberField } from "@/ui/field";
-import { Fold, Folds } from "@/ui/fold";
 import { SettingsSection } from "@/ui/settings";
 import { SwitchRow } from "@/ui/switch";
 
@@ -29,21 +28,14 @@ const whole = (min: number, max: number, unit: string) =>
     .max(max, { error: `At most ${numbers.format(max)} ${unit}.` });
 
 const maxContextSchema = whole(16_000, 10_000_000, "tokens");
-const memoryLimitSchema = whole(0, 10_000_000, "tokens");
 
 const FormSchema = z
   .object({
     contextUnlimited: z.boolean(),
     maxContextTokens: z.number().nullable(),
-    shortTermHours: whole(1, 720, "hours"),
-    memoryUnlimited: z.boolean(),
-    memoryLimit: z.number().nullable(),
-    toolHistoryTokens: whole(0, 32_000, "tokens"),
     onYourMindTokens: whole(0, 32_000, "tokens"),
     peopleLimit: whole(0, 200, "characters"),
     placesLimit: whole(0, 50, "places"),
-    ledgerGridHours: whole(1, 24, "hours"),
-    ledgerTrimPercent: whole(10, 100, "percent"),
   })
   .superRefine((values, ctx) => {
     if (!values.contextUnlimited) {
@@ -56,31 +48,11 @@ const FormSchema = z
         });
       }
     }
-    if (!values.memoryUnlimited) {
-      const check = memoryLimitSchema.safeParse(values.memoryLimit);
-      if (!check.success) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["memoryLimit"],
-          message: check.error.issues[0]?.message ?? "Enter a number.",
-        });
-      } else if (
-        !values.contextUnlimited &&
-        values.maxContextTokens !== null &&
-        check.data > values.maxContextTokens
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["memoryLimit"],
-          message: "Keep it within the maximum context.",
-        });
-      }
-    }
   });
 
 type FormValues = z.infer<typeof FormSchema>;
 type FieldName = keyof FormValues;
-type SwitchName = "contextUnlimited" | "memoryUnlimited";
+type SwitchName = "contextUnlimited";
 type NumberName = Exclude<FieldName, SwitchName>;
 type DraftValues = {
   [K in FieldName]: K extends NumberName ? number | null : boolean;
@@ -89,27 +61,16 @@ type DraftValues = {
 const SETTING_OF: Record<FieldName, SettingKey> = {
   contextUnlimited: "maxContextTokens",
   maxContextTokens: "maxContextTokens",
-  shortTermHours: "shortTermHours",
-  memoryUnlimited: "ledgerMaxTokens",
-  memoryLimit: "ledgerMaxTokens",
-  toolHistoryTokens: "toolHistoryTokens",
   onYourMindTokens: "onYourMindTokens",
   peopleLimit: "peopleLimit",
   placesLimit: "placesLimit",
-  ledgerGridHours: "ledgerGridHours",
-  ledgerTrimPercent: "ledgerTrimTo",
 };
 
 export const SETTING_LABELS: Record<SettingKey, string> = {
   maxContextTokens: "Maximum context",
-  shortTermHours: "Memory window",
-  ledgerMaxTokens: "Memory size",
-  toolHistoryTokens: "Tool calls",
   onYourMindTokens: "Wiki memories",
   peopleLimit: "Characters",
   placesLimit: "Places",
-  ledgerGridHours: "Granularity",
-  ledgerTrimTo: "Slack",
 };
 
 const NUMBERS: Record<
@@ -149,42 +110,6 @@ const NUMBERS: Record<
     max: 50,
     description: "Maximum familiar and nearby places listed each turn.",
   },
-  memoryLimit: {
-    unit: "tokens",
-    min: 0,
-    max: 10_000_000,
-    step: 1000,
-    description: "Token budget for recent conversation and activity history.",
-  },
-  shortTermHours: {
-    unit: "hours",
-    min: 1,
-    max: 720,
-    description:
-      "How far back recent history reaches before older events require recall.",
-  },
-  ledgerGridHours: {
-    unit: "hours",
-    min: 1,
-    max: 24,
-    description:
-      "Drops older entries in fixed hour steps to keep prompt caches aligned.",
-  },
-  ledgerTrimPercent: {
-    unit: "% kept",
-    min: 10,
-    max: 100,
-    description:
-      "Share of the context budget kept when trimming old turns for cache hits.",
-  },
-  toolHistoryTokens: {
-    unit: "tokens",
-    min: 0,
-    max: 32_000,
-    step: 250,
-    description:
-      "Short digest of recent tool calls to avoid repeating mistakes.",
-  },
 };
 
 export function describeSetting(
@@ -192,20 +117,12 @@ export function describeSetting(
   value: ContextConfig[SettingKey],
 ): string {
   switch (key) {
-    case "shortTermHours":
-    case "ledgerGridHours":
-      return `${value} hours`;
-    case "ledgerTrimTo":
-      return `${Math.round(Number(value) * 100)}% kept`;
     case "peopleLimit":
       return `${value} people`;
     case "placesLimit":
       return `${value} places`;
     case "maxContextTokens":
       if (value === "unlimited") return "The model's whole window";
-      return `${numbers.format(Number(value))} tokens`;
-    case "ledgerMaxTokens":
-      if (value === "unlimited") return "All remaining room";
       return `${numbers.format(Number(value))} tokens`;
     default:
       return `${numbers.format(Number(value))} tokens`;
@@ -220,18 +137,9 @@ function valuesOf(settings: ContextConfig): FormValues {
   return {
     contextUnlimited: settings.maxContextTokens === "unlimited",
     maxContextTokens: maximum,
-    shortTermHours: settings.shortTermHours,
-    memoryUnlimited: settings.ledgerMaxTokens === "unlimited",
-    memoryLimit:
-      settings.ledgerMaxTokens === "unlimited"
-        ? Math.min(16_000, maximum)
-        : settings.ledgerMaxTokens,
-    toolHistoryTokens: settings.toolHistoryTokens,
     onYourMindTokens: settings.onYourMindTokens,
     peopleLimit: settings.peopleLimit,
     placesLimit: settings.placesLimit,
-    ledgerGridHours: settings.ledgerGridHours,
-    ledgerTrimPercent: Math.round(settings.ledgerTrimTo * 100),
   };
 }
 
@@ -240,16 +148,9 @@ function settingsOf(values: FormValues): ContextConfig {
     maxContextTokens: values.contextUnlimited
       ? "unlimited"
       : (values.maxContextTokens ?? 64_000),
-    shortTermHours: values.shortTermHours,
-    ledgerMaxTokens: values.memoryUnlimited
-      ? "unlimited"
-      : (values.memoryLimit ?? 16_000),
-    toolHistoryTokens: values.toolHistoryTokens,
     onYourMindTokens: values.onYourMindTokens,
     peopleLimit: values.peopleLimit,
     placesLimit: values.placesLimit,
-    ledgerGridHours: values.ledgerGridHours,
-    ledgerTrimTo: values.ledgerTrimPercent / 100,
   };
 }
 
@@ -482,7 +383,7 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
     <>
       <SettingsSection
         title="Prompt size"
-        description="Total tokens a character can send each turn. Every memory budget below fits inside this limit."
+        description="Total tokens a character can send each turn. Recent activities, chats and every memory budget below fit inside this limit."
       >
         <div className="flex flex-col gap-4">
           <UnlimitedSetting
@@ -507,34 +408,6 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
           <NumberSetting draft={draft} name="placesLimit" />
         </div>
       </SettingsSection>
-
-      <SettingsSection
-        title="Short-term memory"
-        description="Recent actions, encounters, and messages kept in the prompt."
-      >
-        <div className="flex flex-col gap-4">
-          <UnlimitedSetting
-            draft={draft}
-            name="memoryUnlimited"
-            label="Use all the room left"
-            hint="Recent memory takes whatever space the maximum context leaves."
-          />
-          {draft.values.memoryUnlimited ? null : (
-            <NumberSetting draft={draft} name="memoryLimit" />
-          )}
-          <NumberSetting draft={draft} name="shortTermHours" />
-        </div>
-      </SettingsSection>
-
-      <Folds>
-        <Fold value="advanced" title="Prompt caching & tool digest">
-          <div className="flex flex-col gap-4 pt-2">
-            <NumberSetting draft={draft} name="ledgerGridHours" />
-            <NumberSetting draft={draft} name="ledgerTrimPercent" />
-            <NumberSetting draft={draft} name="toolHistoryTokens" />
-          </div>
-        </Fold>
-      </Folds>
     </>
   );
 }

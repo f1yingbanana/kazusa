@@ -125,7 +125,6 @@
           },
           "config": {
             "contextEngine": {
-              "shortTermHours": 16,
               "decisionMaxTokens": 24000,
               "decisionShortTermHours": 4,
               "decisionIdentityMaxTokens": 1000,
@@ -386,7 +385,6 @@
         "look_up",
         "remember",
         "reflect",
-        "view_image",
         "skills_read"
       ],
       "fs": {

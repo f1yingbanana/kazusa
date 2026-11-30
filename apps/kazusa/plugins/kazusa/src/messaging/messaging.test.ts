@@ -1967,26 +1967,62 @@ describe("chats awaiting a reply", () => {
   it("lists chats where someone spoke after the reader and they read it", async () => {
     const h = setup();
     const first = await h.send();
-    expect(await h.messaging.awaitingReplies("bob", NOW)).toEqual([]);
-    await read(h, "bob", bobsChat, first.messageId);
-    expect(await h.messaging.awaitingReplies("bob", NOW)).toEqual([
+    expect(await h.messaging.inbox("bob", NOW, NOW)).toEqual([
       {
         sessionKey: bobsChat,
-        sender: "alice",
-        senderName: "ALICE",
-        timestamp: NOW,
+        kind: "direct",
+        title: null,
+        others: ["alice"],
+        last: {
+          id: first.messageId,
+          sender: "alice",
+          senderName: "ALICE",
+          timestamp: NOW,
+        },
+        unread: 1,
       },
     ]);
-    expect(await h.messaging.awaitingReplies("alice", NOW)).toEqual([]);
-    expect(await h.messaging.awaitingReplies("bob", NOW + 1)).toEqual([]);
+    await read(h, "bob", bobsChat, first.messageId);
+    expect(await h.messaging.inbox("bob", NOW, NOW)).toMatchObject([
+      {
+        last: { text: "Hello" },
+        unread: 0,
+        awaiting: { sender: "alice", senderName: "ALICE", timestamp: NOW },
+      },
+    ]);
+    // Their own line is theirs to read, and nothing waits on them.
+    expect(await h.messaging.inbox("alice", NOW, NOW)).toMatchObject([
+      { last: { sender: "alice", text: "Hello" }, unread: 0 },
+    ]);
+    expect(
+      (await h.messaging.inbox("alice", NOW, NOW))[0]?.awaiting,
+    ).toBeUndefined();
+    expect(await h.messaging.inbox("bob", NOW + 1, NOW + 1)).toEqual([]);
     const reply = await h.send(
       { requestId: "reply", sessionKey: "chat:direct:alice", text: "Hi!" },
       "bob",
     );
-    expect(await h.messaging.awaitingReplies("bob", NOW)).toEqual([]);
-    expect(await h.messaging.awaitingReplies("alice", NOW)).toEqual([]);
+    expect((await h.messaging.inbox("bob", NOW, NOW))[0]?.awaiting).toBe(
+      undefined,
+    );
     await read(h, "alice", alicesChat, reply.messageId);
-    expect(await h.messaging.awaitingReplies("alice", NOW)).toHaveLength(1);
+    expect((await h.messaging.inbox("alice", NOW, NOW))[0]?.awaiting).toEqual({
+      sender: "bob",
+      senderName: "BOB",
+      timestamp: NOW,
+    });
+  });
+
+  it("keeps a chat whose last line is their own for a shorter while", async () => {
+    const h = setup();
+    await h.send();
+    h.setNow(NOW + 2 * 3_600_000);
+    expect(
+      await h.messaging.inbox("alice", NOW - 3_600_000, NOW + 3_600_000),
+    ).toEqual([]);
+    expect(
+      await h.messaging.inbox("bob", NOW - 3_600_000, NOW + 3_600_000),
+    ).toHaveLength(1);
   });
 
   it("names the newest message they read, not one they have yet to read", async () => {
@@ -1999,9 +2035,51 @@ describe("chats awaiting a reply", () => {
       text: "Still there?",
     });
     await read(h, "bob", bobsChat, first.messageId);
-    expect(await h.messaging.awaitingReplies("bob", NOW)).toMatchObject([
-      { sessionKey: bobsChat, timestamp: NOW },
+    expect(await h.messaging.inbox("bob", NOW, NOW)).toMatchObject([
+      {
+        sessionKey: bobsChat,
+        last: { timestamp: NOW + 60_000 },
+        unread: 1,
+        awaiting: { timestamp: NOW },
+      },
     ]);
+    expect((await h.messaging.inbox("bob", NOW, NOW))[0]?.last.text).toBe(
+      undefined,
+    );
+  });
+
+  it("gives back the lines they took in, leaving out the unread and the turn's own", async () => {
+    const h = setup();
+    const first = await h.send();
+    h.setNow(NOW + 60_000);
+    const second = await h.send({
+      requestId: "second",
+      sessionKey: "chat:direct:bob",
+      text: "Still there?",
+    });
+    expect(await h.messaging.recentLines("bob", [bobsChat], NOW)).toEqual([]);
+    expect(await h.messaging.recentLines("alice", [alicesChat], NOW)).toEqual([
+      expect.objectContaining({ id: first.messageId, text: "Hello" }),
+      expect.objectContaining({ id: second.messageId, text: "Still there?" }),
+    ]);
+    await read(h, "bob", bobsChat, second.messageId);
+    expect(
+      await h.messaging.recentLines("bob", [bobsChat], NOW, [
+        stimulusKey({ id: second.messageId, sessionKey: bobsChat }),
+      ]),
+    ).toEqual([
+      {
+        id: first.messageId,
+        sessionKey: bobsChat,
+        sender: "alice",
+        senderName: "ALICE",
+        timestamp: NOW,
+        text: "Hello",
+      },
+    ]);
+    expect(
+      await h.messaging.recentLines("bob", [bobsChat], NOW + 1),
+    ).toMatchObject([{ id: second.messageId }]);
   });
 
   it("describes where each conversation stands for the reader", async () => {
@@ -2063,7 +2141,9 @@ describe("chats awaiting a reply", () => {
     expect(
       await h.messaging.chatFacts("alice", ["agent:alice:chat:direct:bob"]),
     ).toMatchObject([{ lastSpokeAt: NOW, unanswered: 0 }]);
-    expect(await h.messaging.awaitingReplies("alice", NOW)).toEqual([]);
+    expect(
+      (await h.messaging.inbox("alice", NOW, NOW))[0]?.awaiting,
+    ).toBeUndefined();
     finish();
     await slow;
   });
@@ -2087,6 +2167,8 @@ describe("chats awaiting a reply", () => {
     ).toBe(false);
     expect(await h.messaging.isHuddle("carol", as("carol"))).toBe(false);
     expect(lookups).not.toHaveBeenCalled();
+    expect(await h.messaging.huddles("bob")).toEqual([as("bob")]);
+    expect(await h.messaging.huddles("carol")).toEqual([]);
   });
 });
 
@@ -2934,17 +3016,17 @@ describe("the floor", () => {
     await vi.waitFor(() => expect(emitted.length).toBeGreaterThan(0));
     expect(emitted[0]).toMatchObject({ mode: "typing", isTyping: true });
     expect(emitted[0]).not.toHaveProperty("speech");
-    expect(
-      h.messaging.isPeerTyping("bob", "agent:bob:chat:direct:alice"),
-    ).toBe(true);
+    expect(h.messaging.isPeerTyping("bob", "agent:bob:chat:direct:alice")).toBe(
+      true,
+    );
     expect(
       h.messaging.isPeerTyping("alice", "agent:alice:chat:direct:bob"),
     ).toBe(false);
     await h.finishBubble();
     await result;
-    expect(
-      h.messaging.isPeerTyping("bob", "agent:bob:chat:direct:alice"),
-    ).toBe(false);
+    expect(h.messaging.isPeerTyping("bob", "agent:bob:chat:direct:alice")).toBe(
+      false,
+    );
   });
 
   it("says a line at the speaker's judged pace", async () => {

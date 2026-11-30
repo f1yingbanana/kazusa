@@ -181,6 +181,12 @@ async function rosterAgent(
 import type { CharacterStatus } from "@kazusa/client";
 import { withJournalSeq, type KazusaRealtimeBroadcaster } from "../realtime.ts";
 
+/** Whether two lists name the same things, in any order. */
+function sameNames(a: readonly string[], b: readonly string[]): boolean {
+  const names = new Set(a);
+  return names.size === new Set(b).size && b.every((name) => names.has(name));
+}
+
 export function registerMessaging(
   api: OpenClawPluginApi,
   deps: {
@@ -525,7 +531,16 @@ export function registerMessaging(
               ? [
                   text(
                     "kazusa-tools#send_message.stickers",
-                    { stickers: names.join(", ") },
+                    {
+                      // Usually the very names of the moods: listed once.
+                      stickers: sameNames(names, offered)
+                        ? text(
+                            "kazusa-tools#send_message.stickers-as-moods",
+                            {},
+                            skillContext,
+                          )
+                        : names.join(", "),
+                    },
                     skillContext,
                   ),
                 ]

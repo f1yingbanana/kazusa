@@ -5,19 +5,11 @@ const allowance = (value: number) =>
 
 export const CONTEXT_ENGINE_CONFIG = z.strictObject({
   /**
-   * How far back records reach, in sim hours. 16, not a whole day: live
-   * (GLM-5.3-flash, 2026-11-13), a day of verbatim records was 13-16k tokens a
-   * turn and characters kept copying yesterday's running bits; 16 hours halved
-   * that. Older days come back through memory and `recall`.
+   * How far back records reach, in sim hours. deprecated: a turn shows its
+   * chat's last hour and the last day's activities; read and ignored, since
+   * every world made before has it.
    */
-  shortTermHours: z.number().min(1).default(16),
-  /**
-   * Past records in a turn; `recall` is for anything older. `"unlimited"` gives
-   * them whatever `maxContextTokens` leaves.
-   */
-  ledgerMaxTokens: z
-    .union([z.number().int().min(0), z.literal("unlimited")])
-    .default("unlimited"),
+  shortTermHours: z.number().min(1).optional(),
   /**
    * The most one brain call may send, everything included, below the model's
    * own window: OpenClaw allows a model all of it (a million for some).
@@ -25,20 +17,6 @@ export const CONTEXT_ENGINE_CONFIG = z.strictObject({
   maxContextTokens: z
     .union([z.number().int().min(16_000), z.literal("unlimited")])
     .default(64_000),
-  /**
-   * The records start on this grid of sim hours, so the start moves (and the
-   * provider re-reads them) once per step, not every turn.
-   */
-  ledgerGridHours: z.number().positive().max(24).default(4),
-  /**
-   * When the records outgrow their budget, they are cut back to this share of
-   * it, and keep that start until they outgrow it again.
-   */
-  ledgerTrimTo: z.number().gt(0).max(1).default(0.75),
-  /** Past turns' tool calls and their outcomes; 0 leaves them out. */
-  toolHistoryMaxTokens: allowance(600),
-  /** The same for the system agent, whose jobs span many calls. */
-  systemAgentToolHistoryMaxTokens: allowance(4_000),
   /**
    * The most one attention decision may send. Each part below has its own cap
    * and a share of this; it is a ceiling, not what a decision costs.
@@ -67,16 +45,35 @@ export const CONTEXT_ENGINE_CONFIG = z.strictObject({
   skills: z
     .object({
       roleplay: z.string().default("roleplay-conventions"),
-      lifecycle: z.string().default("task-lifecycle"),
-      interrupt: z.string().default("task-interrupt"),
-      inPerson: z.string().default("in-person"),
     })
-    .default({
-      roleplay: "roleplay-conventions",
-      lifecycle: "task-lifecycle",
-      interrupt: "task-interrupt",
-      inPerson: "in-person",
-    }),
+    .default({ roleplay: "roleplay-conventions" }),
 });
 
 export type ContextEngineConfig = z.infer<typeof CONTEXT_ENGINE_CONFIG>;
+
+/**
+ * What a turn shows of the last while (chat-context-migration.md §1). Fixed,
+ * not settings: the shape of a turn, measured as a whole.
+ */
+export const DIALOGUE = {
+  /**
+   * Their activities from this many sim hours back, the start floored to a grid
+   * of `activityGridHours` so it moves once per step (16 to 20 hours).
+   */
+  activityHours: 16,
+  activityGridHours: 4,
+  /** When activities outgrow their room, they are cut back to this share. */
+  activityTrimTo: 0.75,
+  /** The chat a turn is about: its last sim hour, at most. */
+  tailHours: 1,
+  /** The tail's budget is the card's size, but never less than this. */
+  tailMinTokens: 500,
+  /** Other chats: one row each, newest first, at most this many. */
+  inboxRows: 8,
+  /** A chat stays listed this long after its last message. */
+  inboxHours: 16,
+  /** Or this long, when the character sent that message. */
+  inboxOwnHours: 1,
+  /** The last line of a listed chat, cut to about this many tokens. */
+  inboxLineTokens: 50,
+} as const;

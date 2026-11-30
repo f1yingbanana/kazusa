@@ -15,9 +15,12 @@ import {
   type OpenClawConfig,
 } from "openclaw/plugin-sdk/core";
 import { parseAgentSessionKey } from "openclaw/plugin-sdk/routing";
-import type { BrainTurn } from "@kazusa/client";
 import type { Clock } from "../clock/clock.ts";
-import { CONTEXT_ENGINE_CONFIG, type ContextEngineConfig } from "./config.ts";
+import {
+  CONTEXT_ENGINE_CONFIG,
+  DIALOGUE,
+  type ContextEngineConfig,
+} from "./config.ts";
 import { contextSettings, contextSettingsBase } from "./settings.ts";
 import {
   prepareContext,
@@ -25,10 +28,9 @@ import {
   readSessionStreams,
   type ContextEngine,
 } from "./context-engine.ts";
-import { readBrainTurns } from "../perception/brain-trace.ts";
 import { currentBrainRun } from "../perception/run-limits.ts";
 import { pluginSkillLoader } from "./skill-loader.ts";
-import type { AwaitingReply } from "../messaging/messaging.ts";
+import type { ChatLine, InboxRow } from "../messaging/messaging.ts";
 import type { MemoryPrefetch } from "../memory/register.ts";
 import { brainRequest, type RetrievalRequest } from "../memory/retrieve.ts";
 import { openTaskStore } from "../taskman/store.ts";
@@ -39,11 +41,32 @@ import { pluginSkillText } from "../skill-text.ts";
 interface ContextEngineDeps {
   readonly pageName?: (id: string) => string | undefined;
   readonly clock: Clock;
-  /** Canonical "glance at the phone" view; absent until Messaging exists. */
-  readonly awaitingReplies?: (
+  /**
+   * Canonical "glance at the phone" view (`Messaging.inbox`); absent until
+   * Messaging exists.
+   */
+  readonly inbox?: (
     agentId: string,
     since: number,
-  ) => Promise<readonly AwaitingReply[]>;
+    ownSince: number,
+  ) => Promise<readonly InboxRow[]>;
+  /** What they took in of these chats lately (`Messaging.recentLines`). */
+  readonly chatTail?: (
+    agentId: string,
+    sessionKeys: readonly string[],
+    since: number,
+    except: readonly string[],
+  ) => Promise<readonly ChatLine[]>;
+  /** The conversations in person they are in now. */
+  readonly huddles?: (agentId: string) => Promise<readonly string[]>;
+  /**
+   * What the turn being built was handed (`Perception.runInput`): its stimulus
+   * keys, left out of the tail, and the chats they came from.
+   */
+  readonly runInput?: (agentId: string) => Promise<{
+    readonly keys: readonly string[];
+    readonly sessionKeys: readonly string[];
+  }>;
   /** Desires' `How you feel` line; absent until Desires exists. */
   readonly feelings?: (agentId: string, at: number) => Promise<string>;
   /**
@@ -65,8 +88,6 @@ interface ContextEngineDeps {
     here: readonly string[],
     prompt: string,
   ) => Promise<string | undefined>;
-  /** Whether someone else is where the character is: face to face. */
-  readonly inCompany?: (agentId: string, at: number) => Promise<boolean>;
   /** Who and what is in front of them, for recognition. */
   readonly presence?: (
     agentId: string,
@@ -90,7 +111,11 @@ interface ContextEngineDeps {
 interface TurnSnapshot {
   readonly compose: Awaited<ReturnType<typeof prepareContext>>;
   recordsFrom?: number;
+  /** Its section sizes were logged: once a run, at its first build. */
+  logged?: boolean;
 }
+
+const HOUR_MS = 3_600_000;
 
 interface CachedTurn {
   readonly runId: string;
@@ -160,16 +185,11 @@ async function ownLedgers(
     storePath,
   });
   const snapshot = await readSessions();
-  // Skip the brain stream: the host passes active brain turns itself.
+  // Only their activities: chats come from Messaging's canonical store, and
+  // the host passes active brain turns itself.
   const streams = snapshot.entries.filter(({ sessionKey }) => {
     const key = parseAgentSessionKey(sessionKey);
-    return (
-      key?.agentId === agentId &&
-      (key.rest === "tasks" ||
-        key.rest.startsWith("chat:direct:") ||
-        key.rest.startsWith("chat:group:") ||
-        key.rest.startsWith("chat:huddle:"))
-    );
+    return key?.agentId === agentId && key.rest === "tasks";
   });
   return { storePath, streams };
 }
@@ -179,11 +199,13 @@ function createContextEngine(
   {
     clock,
     pageName,
-    awaitingReplies,
+    inbox,
+    chatTail,
+    huddles,
+    runInput,
     feelings,
     states,
     whereabouts,
-    inCompany,
     presence,
     memory,
     runOf = currentBrainRun,
@@ -207,7 +229,6 @@ function createContextEngine(
   async function prepareTurn(
     params: Parameters<ContextEngine["assemble"]>[0],
     brainAgentId: string,
-    runId: string | undefined,
   ): Promise<TurnSnapshot> {
     const prompt = params.prompt ?? "";
     await clock.init();
@@ -224,28 +245,13 @@ function createContextEngine(
       });
     const turnConfig: ContextEngineConfig = {
       ...config,
-      shortTermHours: chosen.shortTermHours,
-      ledgerMaxTokens: chosen.ledgerMaxTokens,
       maxContextTokens: chosen.maxContextTokens,
-      ledgerGridHours: chosen.ledgerGridHours,
-      ledgerTrimTo: chosen.ledgerTrimTo,
-      toolHistoryMaxTokens: chosen.toolHistoryTokens,
     };
     const cutoff = ledgerCutoff(
       now,
-      turnConfig.shortTermHours,
-      turnConfig.ledgerGridHours,
+      DIALOGUE.activityHours,
+      DIALOGUE.activityGridHours,
     );
-    // Past turns, read while the rest is: only the first build waits.
-    const pastTurns: Promise<readonly BrainTurn[]> = readBrainTurns({
-      agentId: brainAgentId,
-      sessionId: params.sessionId,
-    }).catch((error: unknown) => {
-      api.logger.warn(
-        `Context engine: can't read past tool calls of ${brainAgentId}: ${String(error)}`,
-      );
-      return [];
-    });
     const { storePath, streams } = await ownLedgers(
       api,
       getConfig,
@@ -256,12 +262,13 @@ function createContextEngine(
       brainAgentId,
     );
     const [
-      sessionsContext,
+      activities,
       activeTask,
       here,
-      awaiting,
+      rows,
+      input,
+      inPerson,
       feeling,
-      company,
       recordsStart,
     ] = await Promise.all([
       readSessionStreams({
@@ -274,9 +281,14 @@ function createContextEngine(
       }),
       tasks.lookup(brainAgentId),
       presence?.(brainAgentId, now) ?? [],
-      awaitingReplies?.(brainAgentId, cutoff) ?? [],
+      inbox?.(
+        brainAgentId,
+        now - DIALOGUE.inboxHours * HOUR_MS,
+        now - DIALOGUE.inboxOwnHours * HOUR_MS,
+      ) ?? [],
+      runInput?.(brainAgentId) ?? { keys: [], sessionKeys: [] },
+      huddles?.(brainAgentId) ?? [],
       feelings?.(brainAgentId, now),
-      inCompany?.(brainAgentId, now) ?? false,
       recordsStarts.lookup(brainAgentId).catch((error: unknown) => {
         api.logger.warn(
           `Context engine: can't read where ${brainAgentId}'s records start: ${String(error)}`,
@@ -284,6 +296,20 @@ function createContextEngine(
         return undefined;
       }),
     ]);
+    // The chats this turn is about: what reached them, and where they are
+    // talking in person, even when a check-in wakes them.
+    const tailChats = [...new Set([...input.sessionKeys, ...inPerson])];
+    const tail = tailChats.length
+      ? await (chatTail?.(
+          brainAgentId,
+          tailChats,
+          now - DIALOGUE.tailHours * HOUR_MS,
+          input.keys,
+        ) ?? [])
+      : [];
+    const awaiting = rows.flatMap((row) =>
+      row.awaiting ? [row.awaiting.sender] : [],
+    );
     // One memory search a turn: what comes to mind is about what arrived.
     const recollection = await memory?.(
       brainRequest({
@@ -291,7 +317,7 @@ function createContextEngine(
         prompt,
         ...(activeTask ? { task: activeTask.description } : {}),
         here,
-        awaiting: awaiting.map((chat) => chat.sender),
+        awaiting,
         now,
       }),
       {
@@ -307,7 +333,6 @@ function createContextEngine(
       exclude: recollection?.ids ?? [],
     });
     const state = await states?.(brainAgentId, here, prompt);
-    const brainTurns = await pastTurns;
     const systemAgent = systemAgentOf(getConfig()) === brainAgentId;
     // She talks with the person, never with who they play; she needs to know
     // who that is to do what they ask for themselves in the world.
@@ -354,24 +379,20 @@ function createContextEngine(
         : {}),
       agentId: brainAgentId,
       workspaceDir,
-      sessionsContext,
+      activities,
       activeTask: activeTask ?? null,
       onYourMind: recollection?.onYourMind,
       roster: recollection?.roster,
-      awaitingReplies: awaiting,
+      inbox: rows,
+      tailChats,
+      tail,
       feelings: feeling,
       states: state,
       whereabouts: place,
-      inCompany: company,
       ...(operator ? { operator } : {}),
       simTime: now,
       config: turnConfig,
       skillLoader,
-      toolHistoryMaxTokens: systemAgent
-        ? config.systemAgentToolHistoryMaxTokens
-        : turnConfig.toolHistoryMaxTokens,
-      runId,
-      brainTurns,
     });
     return { compose, recordsFrom: recordsStart?.from };
   }
@@ -450,8 +471,7 @@ function createContextEngine(
       const cached = turns.get(brainAgentId);
       const turn =
         runId !== undefined && cached?.runId === runId ? cached : undefined;
-      const snapshot =
-        turn?.snapshot ?? prepareTurn(params, brainAgentId, runId);
+      const snapshot = turn?.snapshot ?? prepareTurn(params, brainAgentId);
       if (runId !== undefined && !turn)
         turns.set(brainAgentId, { runId, snapshot });
       // The model's window, which the host budgets: read once per model. Its
@@ -481,6 +501,14 @@ function createContextEngine(
         throw error;
       }
       const assembled = prepared.compose(params, window, prepared.recordsFrom);
+      if (!prepared.logged) {
+        prepared.logged = true;
+        api.logger.info(
+          `Context ${brainAgentId}: ${Object.entries(assembled.sections)
+            .map(([section, tokens]) => `${section}=${tokens}`)
+            .join(" ")} total=${assembled.estimatedTokens}`,
+        );
+      }
       try {
         if (
           assembled.recordsFrom !== undefined &&

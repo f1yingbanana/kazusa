@@ -165,19 +165,20 @@ describe("desire rendering", () => {
     );
   });
 
-  it("names each desire with its description once", () => {
+  it("names each desire with its description, and the levels, once", () => {
     const parameter = afterwardsParameter(config) as {
       description: string;
       propertyNames: { enum: string[] };
-      additionalProperties: { enum: string[] };
+      additionalProperties: { enum?: string[] };
     };
     expect(parameter.propertyNames.enum).toEqual(
       config.catalog.map(({ name }) => name),
     );
-    expect(parameter.additionalProperties.enum).toHaveLength(16);
-    expect(parameter.additionalProperties.enum).toContain("low→full");
-    // Unchanged is accepted (and means no change) rather than a retry.
-    expect(parameter.additionalProperties.enum).toContain("low→low");
+    // The pairs are validated, not listed: 16 strings in both task tools.
+    expect(parameter.additionalProperties.enum).toBeUndefined();
+    expect(parameter.description).toContain(
+      "Levels, lowest first: depleted, low, fine, full.",
+    );
     for (const { name, description } of config.catalog) {
       expect(parameter.description).toContain(`${name}: ${description}`);
     }

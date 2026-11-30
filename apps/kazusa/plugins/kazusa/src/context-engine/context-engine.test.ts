@@ -2,14 +2,14 @@ import { formatSimTime } from "./format.ts";
 import { estimateTokens } from "openclaw/plugin-sdk/agent-core";
 import type { SessionCatalogTranscriptItem } from "openclaw/plugin-sdk/session-catalog";
 import { describe, expect, it, vi } from "vitest";
-import { CONTEXT_ENGINE_CONFIG } from "./config.ts";
+import { CONTEXT_ENGINE_CONFIG, DIALOGUE } from "./config.ts";
 import {
   prepareContext,
   ledgerCutoff,
   renderLedgerRecords,
   type ContextEngine,
 } from "./context-engine.ts";
-import type { BrainTurn } from "@kazusa/client";
+import type { ChatLine, InboxRow } from "../messaging/messaging.ts";
 import type { ActiveTask } from "../taskman/types.ts";
 import type { SkillLoader } from "./skill-loader.ts";
 import { sharedDir } from "../shared-dir.ts";
@@ -82,7 +82,7 @@ async function assemble(
       tokenBudget: overrides.tokenBudget,
       prompt: overrides.prompt,
     },
-    sessionsContext: {},
+    activities: {},
     activeTask: null,
     simTime: NOW,
     config: CONTEXT_ENGINE_CONFIG.parse({}),
@@ -114,26 +114,64 @@ const assistantBase = {
 
 const CLOCK = `[${formatSimTime(NOW)}] Current simulation time\n\n`;
 
-/** The skills chosen by state: a stamp alone on the first line. */
-const isGuidance = (message: unknown): boolean =>
-  /"content":"\[[^\]]+\]\\n\\n/u.test(JSON.stringify(message));
-const guidanceOf = (result: { messages: readonly unknown[] }): string =>
-  JSON.stringify(result.messages.filter(isGuidance));
-const withoutGuidance = (messages: readonly unknown[]): unknown[] =>
-  messages.filter((message) => !isGuidance(message));
 const withoutSituation = (messages: readonly unknown[]): unknown[] =>
-  withoutGuidance(messages).filter(
+  messages.filter(
     (message) => !JSON.stringify(message).includes("] Current simulation time"),
   );
 
+/** One line of a chat as Messaging gives it back. */
+function line(
+  text: string,
+  sender: string,
+  timestamp = NOW,
+  sessionKey = "agent:alice:chat:direct:bob",
+  senderName = sender.toUpperCase(),
+): ChatLine {
+  return {
+    id: `${sender}-${timestamp}-${text}`,
+    sessionKey,
+    sender,
+    senderName,
+    timestamp,
+    text,
+  };
+}
+
+/** One inbox row, the latest line read unless `text` is left out. */
+function row(overrides: Partial<InboxRow> & { sessionKey: string }): InboxRow {
+  return {
+    kind: "direct",
+    title: null,
+    others: ["bob"],
+    last: {
+      id: "m1",
+      sender: "bob",
+      senderName: "Bob",
+      timestamp: NOW,
+      text: "See you at four.",
+    },
+    unread: 0,
+    ...overrides,
+  };
+}
+
+/** The text of the message holding `marker`, or nothing. */
+function contentOf(messages: readonly unknown[], marker: string): string {
+  const found = messages.find((message) =>
+    JSON.stringify(message).includes(marker),
+  ) as { content?: unknown } | undefined;
+  return typeof found?.content === "string" ? found.content : "";
+}
+
 describe("Context assembly", () => {
-  it("does not let incoming text select system skills", async () => {
+  it("reads no skill but the roleplay conventions, whatever the prompt says", async () => {
     const loader: SkillLoader = {
       ...testSkillLoader,
       loadSkill: vi.fn(async (name) => `${name} instructions`),
     };
     const result = await assemble({
       skillLoader: loader,
+      characterPage: "# Alice",
       run: {
         sessionId: "brain",
         messages: [],
@@ -141,88 +179,286 @@ describe("Context assembly", () => {
       },
     });
     expect(loader.loadSkill).toHaveBeenCalledTimes(1);
-    expect(guidanceOf(result)).toContain("task-lifecycle instructions");
-    expect(guidanceOf(result)).not.toMatch(/secret|task-interrupt/);
+    expect(loader.loadSkill).toHaveBeenCalledWith(
+      "roleplay-conventions",
+      expect.anything(),
+    );
+    expect(JSON.stringify(result)).not.toMatch(
+      /secret|task-interrupt|task-lifecycle/,
+    );
+    await assemble({ skillLoader: loader });
+    expect(loader.loadSkill).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["roleplay-conventions", "task-lifecycle"])(
-    "reports missing required %s guidance",
-    async (missing) => {
-      const loader: SkillLoader = {
-        ...testSkillLoader,
-        loadSkill: vi.fn(async (name) => {
-          if (name === missing) throw new Error(`Missing ${name}`);
-          return "Required guidance";
-        }),
-      };
-      await expect(
-        assemble({ skillLoader: loader, characterPage: "# Alice" }),
-      ).rejects.toThrow(`Missing ${missing}`);
-    },
-  );
-
-  it("formats bracketed envelope with speaker and compact simulation time", async () => {
-    const result = await assemble({
-      sessionsContext: {
-        "agent:alice:chat:direct:bob": [
-          incoming("Hello Alice", "bob"),
-          { ...incoming("Hello Bob", "alice"), type: "agentMessage" },
-        ],
-        "agent:alice:chat:group:club": [
-          incoming("Hello everyone", "carol"),
-          incoming("Welcome", "bob"),
-          { ...incoming("Role is not identity", "bob"), type: "agentMessage" },
-          incoming("Metadata identifies self", "alice"),
-        ],
-      },
-    });
-    const text = JSON.stringify(result.messages);
-    expect(text).toContain("[bob 12:00] Hello Alice");
-    expect(text).toContain("[you] Hello Bob");
-    expect(text).toContain("[carol 12:00] Hello everyone");
-    expect(text).toContain("[bob] Welcome");
-    expect(text).toContain("[bob] Role is not identity");
-    expect(text).toContain("[you] Metadata identifies self");
+  it("reports missing required roleplay-conventions guidance", async () => {
+    const loader: SkillLoader = {
+      ...testSkillLoader,
+      loadSkill: vi.fn(async () => {
+        throw new Error("Missing roleplay-conventions");
+      }),
+    };
+    await expect(
+      assemble({ skillLoader: loader, characterPage: "# Alice" }),
+    ).rejects.toThrow("Missing roleplay-conventions");
   });
 
-  it("keeps each chat whole, the latest last, dating its days and timing a line when its minute changes", async () => {
+  it("keeps the task ledger as recent activities, dating its days", async () => {
     const result = await assemble({
-      sessionsContext: {
-        "agent:alice:chat:direct:bob": [
-          incoming("Night", "bob", Date.parse("2026-10-22T23:00:00Z")),
-          incoming("Morning", "bob", NOW - 120_000),
-          incoming("Still there?", "bob", NOW - 119_000),
-          { ...incoming("Here", "alice"), type: "agentMessage" },
+      activities: {
+        "agent:alice:tasks": [
+          event("You fall asleep.", Date.parse("2026-10-22T23:00:00Z")),
+          event("You see Bob.", NOW - 60_000),
         ],
-        "agent:alice:tasks": [event("You see Bob.", NOW - 60_000)],
       },
     });
     expect(result.messages[0]).toMatchObject({
       content: [
-        "[Thu 2026-10-22 00:00] What you remember of the last while",
+        "[Thu 2026-10-22 00:00] What you did lately",
         "",
         "### tasks",
+        "# Thu 2026-10-22",
+        "[23:00] You fall asleep.",
         "# Fri 2026-10-23",
         "[11:59] You see Bob.",
+      ].join("\n"),
+    });
+  });
+
+  it("formats the conversation with ids, never names, and compact times", async () => {
+    const result = await assemble({
+      tail: [
+        line("Night", "bob", Date.parse("2026-10-22T23:00:00Z")),
+        line("Morning", "bob", NOW - 120_000),
+        line("bob: a quotation", "carol", NOW - 119_000),
+        line("Here", "alice"),
+      ],
+    });
+    expect(contentOf(result.messages, "The conversation so far")).toBe(
+      [
+        "The conversation so far",
+        "",
         "### chat:direct:bob",
         "# Thu 2026-10-22",
         "[bob 23:00] Night",
         "# Fri 2026-10-23",
         "[bob 11:58] Morning",
-        "[bob] Still there?",
+        "[carol] bob: a quotation",
         "[you 12:00] Here",
       ].join("\n"),
-    });
+    );
+    expect(JSON.stringify(result.messages)).not.toMatch(/BOB|CAROL/);
   });
 
-  it("keeps the system prompt the same whatever the state, with its skills after the records", async () => {
-    const skillLoader: SkillLoader = {
-      ...testSkillLoader,
-      loadSkill: vi.fn(async (name: string) => `skill:${name}`),
-    };
-    const sessionsContext = {
-      "agent:alice:tasks": [event("A record.", NOW - 60_000)],
-    };
+  it("keeps each chat of the tail whole, the latest last, and names a guest beside their id", async () => {
+    const club = "agent:alice:chat:group:club";
+    const result = await assemble({
+      tail: [
+        line(
+          "Anyone on duty?",
+          "guest:discord-21iy4g9bqg",
+          NOW - 3_000,
+          club,
+          "Flying_Banana",
+        ),
+        line("Hi", "bob", NOW - 2_000),
+        line("I am.", "carol", NOW - 1_000, club),
+      ],
+    });
+    const tail = contentOf(result.messages, "The conversation so far");
+    expect(tail.indexOf("### chat:direct:bob")).toBeLessThan(
+      tail.indexOf("### chat:group:club"),
+    );
+    expect(tail).toContain("Flying_Banana `guest:discord-21iy4g9bqg`");
+  });
+
+  it("gives the conversation about the card's room, the stimulus counted, newest lines kept whole", async () => {
+    const lines = Array.from({ length: 200 }, (_, index) =>
+      line(
+        `line ${index} ${"word ".repeat(10)}`,
+        "bob",
+        NOW - (200 - index) * 1_000,
+      ),
+    );
+    const tailTokens = (result: { messages: readonly unknown[] }) =>
+      estimateTokens(
+        user(contentOf(result.messages, "The conversation so far")),
+      );
+    // No card: the floor.
+    const floor = await assemble({ tail: lines });
+    expect(tailTokens(floor)).toBeLessThanOrEqual(DIALOGUE.tailMinTokens + 20);
+    expect(tailTokens(floor)).toBeGreaterThan(DIALOGUE.tailMinTokens - 50);
+    expect(contentOf(floor.messages, "The conversation")).toContain(
+      "line 199 ",
+    );
+    expect(contentOf(floor.messages, "The conversation")).not.toContain(
+      "line 0 ",
+    );
+    // A bigger card, a bigger tail.
+    const card = `# Alice\n${"Alice is kind. ".repeat(400)}`;
+    const carded = await assemble({ tail: lines, characterPage: card });
+    expect(tailTokens(carded)).toBeGreaterThan(tailTokens(floor) * 2);
+    expect(tailTokens(carded)).toBeLessThanOrEqual(
+      estimateTokens(user(card)) + 20,
+    );
+    // The stimulus takes its share.
+    const prompt = "A long message. ".repeat(300);
+    const prompted = await assemble({
+      tail: lines,
+      characterPage: card,
+      prompt,
+    });
+    expect(tailTokens(prompted)).toBeLessThan(tailTokens(carded));
+    // Contiguous: from some line to the newest, none skipped.
+    const shown = [
+      ...contentOf(prompted.messages, "The conversation").matchAll(
+        /line (\d+) /g,
+      ),
+    ].map((match) => Number(match[1]));
+    expect(shown.at(-1)).toBe(199);
+    expect(shown).toEqual(
+      Array.from({ length: shown.length }, (_, index) => shown[0] + index),
+    );
+  });
+
+  it("drops the tail for an oversized stimulus, which still arrives whole", async () => {
+    const result = await assemble({
+      tail: [line("Earlier", "bob", NOW - 1_000)],
+      prompt: "An essay. ".repeat(2_000),
+    });
+    expect(JSON.stringify(result.messages)).not.toContain(
+      "The conversation so far",
+    );
+  });
+
+  it("glances at the other chats: newest first, read lines only, the tail's chats left out", async () => {
+    const result = await assemble({
+      tailChats: ["agent:alice:chat:direct:bob"],
+      inbox: [
+        row({ sessionKey: "agent:alice:chat:direct:bob" }),
+        row({
+          sessionKey: "agent:alice:chat:group:club",
+          kind: "group",
+          title: "Music Club",
+          others: ["bob", "guest:discord-21iy4g9bqg"],
+          last: {
+            id: "m2",
+            sender: "alice",
+            senderName: "Alice",
+            timestamp: NOW - 60_000,
+            text: `Practice moved to Friday ${"and so on ".repeat(60)}`,
+          },
+        }),
+        row({
+          sessionKey: "agent:alice:chat:direct:carol",
+          others: ["carol"],
+          last: {
+            id: "m3",
+            sender: "carol",
+            senderName: "Carol",
+            timestamp: NOW - 120_000,
+          },
+          unread: 3,
+        }),
+        row({
+          sessionKey: "agent:alice:chat:direct:user:sensei",
+          others: ["user:sensei"],
+          last: {
+            id: "m4",
+            sender: "user:sensei",
+            senderName: "Sensei",
+            timestamp: NOW - 180_000,
+            text: "Come by later?",
+          },
+          awaiting: {
+            sender: "user:sensei",
+            senderName: "Sensei",
+            timestamp: NOW - 180_000,
+          },
+        }),
+      ],
+    });
+    const inbox = contentOf(result.messages, "Your other chats").split("\n");
+    expect(inbox[0]).toBe("Your other chats");
+    expect(inbox.slice(2)).toEqual([
+      expect.stringMatching(
+        /^- chat:group:club "Music Club" \(bob, `guest:discord-21iy4g9bqg`\): you at Fri 2026-10-23 11:59: Practice moved to Friday (and so on )+.*…$/,
+      ),
+      `- chat:direct:carol (carol): carol at ${formatSimTime(NOW - 120_000)}: 3 unread`,
+      `- chat:direct:user:sensei (user:sensei): user:sensei at ${formatSimTime(NOW - 180_000)}: Come by later? (awaiting your reply)`,
+    ]);
+    expect(
+      estimateTokens(user(inbox[2].split(": ").slice(3).join(": "))),
+    ).toBeLessThanOrEqual(DIALOGUE.inboxLineTokens + 10);
+    expect(JSON.stringify(result.messages)).not.toContain("See you at four");
+  });
+
+  it("lists at most a handful of chats", async () => {
+    const result = await assemble({
+      inbox: Array.from({ length: 12 }, (_, index) =>
+        row({
+          sessionKey: `agent:alice:chat:direct:p${index}`,
+          others: [`p${index}`],
+        }),
+      ),
+    });
+    expect(
+      contentOf(result.messages, "Your other chats")
+        .split("\n")
+        .filter((text) => text.startsWith("- ")),
+    ).toHaveLength(DIALOGUE.inboxRows);
+  });
+
+  it("orders a turn from slower to faster changing, the situation and what comes to mind last", async () => {
+    const result = await assemble({
+      characterPage: "# Alice",
+      authoredMemory: "My plans.",
+      activities: { "agent:alice:tasks": [event("A record.", NOW - 60_000)] },
+      inbox: [
+        row({ sessionKey: "agent:alice:chat:direct:carol", others: ["carol"] }),
+      ],
+      tail: [line("Hello", "bob", NOW - 1_000)],
+      onYourMind: "Bob `bob` (friend): Reliable.",
+      roster: "Bob `bob` (friend)",
+    });
+    const order = result.messages.map((message) => {
+      const text = JSON.stringify(message);
+      return (
+        [
+          ["memories", "Your lasting memories"],
+          ["activities", "What you did lately"],
+          ["inbox", "Your other chats"],
+          ["tail", "The conversation so far"],
+          ["situation", "Current simulation time"],
+          ["mind", "### On your mind"],
+        ].find(([, marker]) => text.includes(marker))?.[0] ?? text
+      );
+    });
+    expect(order).toEqual([
+      "memories",
+      "activities",
+      "inbox",
+      "tail",
+      "situation",
+      "mind",
+    ]);
+    expect(result.sections).toEqual({
+      system: expect.any(Number),
+      memory: expect.any(Number),
+      activities: expect.any(Number),
+      inbox: expect.any(Number),
+      tail: expect.any(Number),
+      situation: expect.any(Number),
+      mind: expect.any(Number),
+      turn: 0,
+    });
+    expect(
+      Object.values(result.sections)
+        .slice(0, -1)
+        .every((tokens) => tokens > 0),
+    ).toBe(true);
+  });
+
+  it("keeps the system prompt the same whatever the state", async () => {
     const task = (endAt: string): ActiveTask => ({
       id: "t",
       type: "studying",
@@ -232,26 +468,16 @@ describe("Context assembly", () => {
       duration: 60,
     });
     const due = await assemble({
-      skillLoader,
-      sessionsContext,
+      characterPage: "# Alice",
       activeTask: task("2026-10-23T11:30:00.000Z"),
     });
     const busy = await assemble({
-      skillLoader,
-      sessionsContext,
-      inCompany: true,
+      characterPage: "# Alice",
       activeTask: task("2026-10-23T13:00:00.000Z"),
+      tail: [line("Hello", "bob")],
     });
-    expect(busy.systemPromptAddition).toBe(due.systemPromptAddition);
-    expect(due.systemPromptAddition).not.toContain("task-lifecycle");
-    const order = (messages: readonly unknown[]): string[] =>
-      messages.map((message) => JSON.stringify(message));
-    expect(order(due.messages)[0]).toContain("What you remember");
-    expect(order(due.messages)[1]).toContain("skill:task-lifecycle");
-    expect(order(busy.messages)[1]).toContain(
-      "skill:task-interrupt\\n\\nskill:in-person",
-    );
-    expect(order(busy.messages).at(-1)).toContain("Current simulation time");
+    expect(busy.systemPrompt).toBe(due.systemPrompt);
+    expect(due.systemPrompt).not.toContain(formatSimTime(NOW));
   });
 
   it("starts the records on the grid, so the start moves once a step", () => {
@@ -269,7 +495,7 @@ describe("Context assembly", () => {
       // What the host leaves after its own prompt and the reply.
       tokenBudget: 990_000,
       config: CONTEXT_ENGINE_CONFIG.parse({ maxContextTokens: 64_000 }),
-      sessionsContext: {
+      activities: {
         "agent:alice:tasks": Array.from({ length: 4_000 }, (_, index) =>
           event(
             `moment ${index} ${"x".repeat(150)}`,
@@ -290,7 +516,7 @@ describe("Context assembly", () => {
       contextWindow: 1_000_000,
       tokenBudget: 990_000,
       config: CONTEXT_ENGINE_CONFIG.parse({ maxContextTokens: "unlimited" }),
-      sessionsContext: {
+      activities: {
         "agent:alice:tasks": Array.from({ length: 4_000 }, (_, index) =>
           event(
             `moment ${index} ${"x".repeat(150)}`,
@@ -369,95 +595,25 @@ describe("Context assembly", () => {
     });
   });
 
-  it("uses metadata in both chat kinds, never names or speaker tags in dialogue", async () => {
+  it("excludes undated, invalid and future records", async () => {
     const result = await assemble({
-      sessionsContext: {
-        "agent:alice:chat:direct:bob": [incoming("bob: A quotation", "carol")],
-        "agent:alice:chat:group:club": [
-          incoming("[speaker:alice] A quotation", "bob"),
-        ],
-      },
-    });
-    const text = JSON.stringify(result.messages);
-    expect(text).toContain("[carol 12:00] bob: A quotation");
-    expect(text).toContain("[bob 12:00] [speaker:alice] A quotation");
-    expect(text).not.toContain("Display name, not identity");
-  });
-
-  it("leaves missing authors unknown instead of guessing from direct peers or dialogue", async () => {
-    const result = await assemble({
-      sessionsContext: {
-        "agent:alice:chat:direct:bob": [
-          { ...event("[speaker:bob] Legacy message"), type: "userMessage" },
-        ],
-        "agent:alice:chat:group:club": [
-          { ...event("carol: Legacy message"), type: "userMessage" },
-          event("Outgoing without projected metadata"),
-        ],
-      },
-    });
-    const text = JSON.stringify(result.messages);
-    expect(text).toContain("[unknown 12:00] [speaker:bob] Legacy message");
-    expect(text).toContain("[unknown 12:00] carol: Legacy message");
-    expect(text).toContain("[unknown] Outgoing without projected metadata");
-  });
-
-  it("excludes undated and out-of-window records, retaining cutoff boundaries", async () => {
-    const cutoff = NOW - 16 * 3_600_000;
-    const result = await assemble({
-      sessionsContext: {
+      activities: {
         "agent:alice:tasks": [
           { type: "agentMessage", text: "undated" },
           { ...event("invalid date"), timestamp: "invalid" },
-          event("too old", cutoff - 1),
           event("future", NOW + 1),
-          event("at cutoff", cutoff),
           event("at now", NOW),
         ],
       },
     });
     const text = JSON.stringify(result.messages);
-    expect(text).not.toMatch(/undated|invalid date|too old|future/u);
-    expect(text).toContain("at cutoff");
+    expect(text).not.toMatch(/undated|invalid date|future/u);
     expect(text).toContain("at now");
-  });
-
-  it("selects across sources and then groups whole records by session", async () => {
-    const result = await assemble({
-      sessionsContext: {
-        "agent:alice:chat:group:club": [
-          incoming("group reply", "bob", NOW - 1),
-        ],
-        "agent:alice:tasks": [
-          event("reading experience", NOW - 3),
-          event("latest experience", NOW),
-        ],
-        "agent:alice:chat:direct:bob": [event("direct reply", NOW - 2)],
-      },
-    });
-    const text = JSON.stringify(result.messages);
-    expect(text.indexOf("reading experience")).toBeLessThan(
-      text.indexOf("latest experience"),
-    );
-    expect(text).toMatch(/\[\d\d:\d\d\] reading experience/);
-    expect(text).not.toContain("[you");
-    expect(text).toContain("chat:group:club");
-    // Every assembled message opens with a sim-time stamp, so the host adds
-    // none of its own.
-    for (const message of result.messages) {
-      expect(JSON.stringify(message)).toMatch(
-        /"content":"\[\w{3} \d{4}-\d{2}-\d{2} \d{2}:\d{2}\]/u,
-      );
-    }
-    expect(result.messages.every((message) => message.role === "user")).toBe(
-      true,
-    );
-    expect(result.systemPromptAddition).not.toContain("group reply");
   });
 
   it("omits non-conversation catalog items and empty text", async () => {
     const result = await assemble({
-      sessionsContext: {
+      activities: {
         "agent:alice:tasks": [
           { ...event("tool internals"), type: "toolCall" },
           { ...event("hidden reasoning"), type: "reasoning" },
@@ -474,7 +630,7 @@ describe("Context assembly", () => {
 
   it("makes tasklessness explicit and supplies simulation time", async () => {
     const result = await assemble();
-    expect(withoutGuidance(result.messages)).toEqual([
+    expect(result.messages).toEqual([
       user(`${CLOCK}### Current activity\nNo activity has been chosen yet.`),
     ]);
     // The clock stays out of the system prompt so its prefix can be cached.
@@ -482,35 +638,9 @@ describe("Context assembly", () => {
     expect(result.systemPromptAddition).not.toContain("active_task");
   });
 
-  it("lists chats awaiting a reply as a compact inbox glance", async () => {
-    const result = await assemble({
-      awaitingReplies: [
-        {
-          sessionKey: "agent:alice:chat:direct:user:sensei",
-          sender: "user:sensei",
-          senderName: "Sensei",
-          timestamp: NOW,
-        },
-      ],
-    });
-    expect(withoutGuidance(result.messages)).toEqual([
-      user(
-        [
-          `[${formatSimTime(NOW)}] Current simulation time`,
-          "",
-          "### Current activity",
-          "No activity has been chosen yet.",
-          "",
-          "### Chats awaiting your reply",
-          `- chat:direct:user:sensei: Sensei \`user:sensei\` at ${formatSimTime(NOW)}`,
-        ].join("\n"),
-      ),
-    ]);
-  });
-
   it("renders desire states verbatim below the current activity", async () => {
     const result = await assemble({ feelings: "energy: fine · satiety: low" });
-    expect(withoutGuidance(result.messages)).toEqual([
+    expect(result.messages).toEqual([
       user(
         [
           `[${formatSimTime(NOW)}] Current simulation time`,
@@ -525,25 +655,12 @@ describe("Context assembly", () => {
     ]);
   });
 
-  it("adds the in-person skill last, only when someone else is here", async () => {
-    const loader: SkillLoader = {
-      ...testSkillLoader,
-      loadSkill: vi.fn(async (name) => `${name} instructions`),
-    };
-    const alone = await assemble({ skillLoader: loader });
-    expect(guidanceOf(alone)).not.toContain("in-person");
-    const together = await assemble({ skillLoader: loader, inCompany: true });
-    expect(guidanceOf(together)).toMatch(
-      /task-lifecycle instructions\\n\\nin-person instructions"/,
-    );
-  });
-
   it("renders where the character is between the activity and feelings", async () => {
     const result = await assemble({
       whereabouts: "Club Room `club` (School). Smells of vanilla.",
       feelings: "energy: fine",
     });
-    expect(withoutGuidance(result.messages)).toEqual([
+    expect(result.messages).toEqual([
       user(
         [
           `[${formatSimTime(NOW)}] Current simulation time`,
@@ -561,40 +678,41 @@ describe("Context assembly", () => {
     ]);
   });
 
-  it("uses leftover space for newest records without mutating the source streams", async () => {
+  it("uses leftover space for newest activities without mutating the source streams", async () => {
     const messages = Array.from({ length: 50 }, (_, index) =>
       event(`event-${index} ${"x".repeat(150)}`, NOW - 50 + index),
     );
-    const sessionsContext = { "agent:alice:tasks": messages };
-    const original = structuredClone(sessionsContext);
-    const result = await assemble({ sessionsContext, tokenBudget: 700 });
+    const activities = { "agent:alice:tasks": messages };
+    const original = structuredClone(activities);
+    const result = await assemble({ activities, tokenBudget: 700 });
     const text = JSON.stringify(result.messages);
     expect(text).toContain("event-49");
     expect(text).not.toContain("event-0 ");
     expect(result.estimatedTokens).toBeLessThanOrEqual(700);
-    expect(sessionsContext).toEqual(original);
+    expect(activities).toEqual(original);
   });
 
   it.each([100, 1_000, 10_000])(
-    "respects a host budget of %i, including added guidance",
+    "respects a host budget of %i",
     async (tokenBudget) => {
       const result = await assemble({
         tokenBudget,
-        sessionsContext: {
+        activities: {
           "agent:alice:tasks": [event("日本語の記憶 ".repeat(600))],
         },
+        tail: [line("日本語の会話 ".repeat(200), "bob")],
       });
       expect(result.estimatedTokens).toBeLessThanOrEqual(tokenBudget);
     },
   );
 
-  it("skips oversized records without clipping them, leaving room for older messages", async () => {
+  it("skips oversized records without clipping them, leaving room for older ones", async () => {
     const result = await assemble({
       tokenBudget: 600,
-      sessionsContext: {
-        "agent:alice:tasks": [event("A long experience. ".repeat(600))],
-        "agent:alice:chat:direct:bob": [
-          event("A complete older message.", NOW - 1),
+      activities: {
+        "agent:alice:tasks": [
+          event("A complete older record.", NOW - 1),
+          event("A long experience. ".repeat(600)),
         ],
       },
     });
@@ -602,7 +720,7 @@ describe("Context assembly", () => {
     const text = JSON.stringify(result.messages);
     expect(text).not.toContain("A long experience");
     expect(text).not.toContain("[truncated]");
-    expect(text).toContain("A complete older message.");
+    expect(text).toContain("A complete older record.");
   });
 
   it.each([0, 1, 10])(
@@ -612,9 +730,10 @@ describe("Context assembly", () => {
     },
   );
 
-  it("uses the SDK's estimate for both history and guidance", async () => {
+  it("uses the SDK's estimate for everything it sends", async () => {
     const result = await assemble({
-      sessionsContext: { "agent:alice:tasks": [event("日本語の記憶 🌸")] },
+      activities: { "agent:alice:tasks": [event("日本語の記憶 🌸")] },
+      tail: [line("こんにちは", "bob")],
     });
     expect(result.estimatedTokens).toBe(
       result.messages.reduce(
@@ -649,42 +768,6 @@ describe("Context assembly", () => {
       });
       expect(JSON.stringify(messages)).not.toContain("an earlier delivery");
       expect(messages).not.toContainEqual(call);
-    });
-
-    const pastTurn = (id: string): BrainTurn => ({
-      id: "r1",
-      prompts: [],
-      calls: [
-        {
-          id: "c1",
-          steps: [
-            {
-              type: "tool",
-              id,
-              name: "send_message",
-              input: "{}",
-              result: "delivered",
-            },
-          ],
-        },
-      ],
-    });
-
-    it("brings back past tool calls from the transcript, as a digest", async () => {
-      const { messages } = await assemble({
-        prompt: "the delivery now",
-        brainTurns: [pastTurn("t0")],
-      });
-      expect(JSON.stringify(messages)).toContain("send_message {} → ok");
-    });
-
-    it("leaves the run under way out of the digest", async () => {
-      const { messages } = await assemble({
-        prompt: "the delivery now",
-        brainTurns: [pastTurn("t1")],
-        runId: "r1",
-      });
-      expect(JSON.stringify(messages)).not.toContain("send_message {} → ok");
     });
 
     it("keeps only the turn under way when the messages hold it", async () => {
@@ -734,17 +817,13 @@ describe("Context assembly", () => {
   });
 
   it.each([
-    [null, "task-lifecycle", "No activity has been chosen yet."],
-    [NOW + 60_000, "task-interrupt", "Status: ongoing"],
-    [NOW, "task-lifecycle", "Status: due for reassessment"],
-    [NOW - 60_000, "task-lifecycle", "Status: due for reassessment"],
+    [null, "No activity has been chosen yet."],
+    [NOW + 60_000, "Status: ongoing"],
+    [NOW, "Status: due for reassessment"],
+    [NOW - 60_000, "Status: due for reassessment"],
   ])(
-    "selects guidance from task state at deadline %s without a prompt tag",
-    async (endAt, skill, status) => {
-      const loader: SkillLoader = {
-        ...testSkillLoader,
-        loadSkill: vi.fn(async (name) => `${name} instructions`),
-      };
+    "shows the activity's state at deadline %s, and nothing private",
+    async (endAt, status) => {
       const activeTask: ActiveTask | null =
         endAt === null
           ? null
@@ -755,79 +834,56 @@ describe("Context assembly", () => {
               startedAt: new Date(NOW - 48 * 3_600_000).toISOString(),
               endAt: new Date(endAt).toISOString(),
               duration: 2_880,
-              metadata: { internal: "private-metadata" },
             };
-      const result = await assemble({ activeTask, skillLoader: loader });
-      expect(guidanceOf(result)).toContain(`${skill} instructions`);
+      const result = await assemble({ activeTask });
       const text = JSON.stringify(result.messages);
       expect(text).toContain(status);
-      expect(text).not.toMatch(
-        /private-task-uuid|private-metadata|kazusa:skill/,
-      );
+      expect(text).not.toContain("private-task-uuid");
       expect(text.includes("Read the chapter before lunch.")).toBe(
         Boolean(activeTask),
       );
     },
   );
 
-  it("puts what comes to mind and the people they know in the situation", async () => {
+  it("puts what comes to mind and the people they know after the situation", async () => {
     const result = await assemble({
       onYourMind: "Bob `bob` (friend): Reliable.",
       roster: "Bob `bob` (friend)",
     });
-    const situation = JSON.stringify(result.messages.at(-1));
-    expect(situation).toContain(
-      "### On your mind\\nBob `bob` (friend): Reliable.",
+    expect(result.messages.at(-1)).toEqual(
+      user(
+        "### On your mind\n\nBob `bob` (friend): Reliable.\n\n### People you know\n\nBob `bob` (friend)",
+      ),
     );
-    expect(situation).toContain("### People you know\\nBob `bob` (friend)");
     expect(JSON.stringify((await assemble({})).messages)).not.toContain(
       "On your mind",
     );
   });
 
-  it("defaults to 16 simulated hours, permits more, and rejects removed config", () => {
-    expect(CONTEXT_ENGINE_CONFIG.parse({}).shortTermHours).toBe(16);
+  it("still accepts the retired records window, and rejects unknown config", () => {
     expect(
-      CONTEXT_ENGINE_CONFIG.parse({ shortTermHours: 48 }).shortTermHours,
-    ).toBe(48);
-    expect(() => CONTEXT_ENGINE_CONFIG.parse({ shortTermHours: 0 })).toThrow();
+      CONTEXT_ENGINE_CONFIG.parse({ shortTermHours: 48 }).maxContextTokens,
+    ).toBe(64_000);
     expect(() =>
-      CONTEXT_ENGINE_CONFIG.parse({ maxEventTokens: 100 }),
+      CONTEXT_ENGINE_CONFIG.parse({ ledgerMaxTokens: 100 }),
     ).toThrow();
     expect(() => CONTEXT_ENGINE_CONFIG.parse({ unusedOption: true })).toThrow();
   });
 
-  it("loads configured custom skill names when specified", async () => {
+  it("loads a configured roleplay skill name", async () => {
     const loader = {
       loadSkill: vi.fn(async (name: string) => `Skill content for ${name}`),
       loadSkillDocument: vi.fn(),
-      getCandidateRoots: vi.fn(() => []),
+      getCandidateRoots: vi.fn(() => [sharedDir("skills")]),
     };
-    const config = CONTEXT_ENGINE_CONFIG.parse({
-      skills: {
-        roleplay: "my-roleplay",
-        lifecycle: "my-lifecycle",
-        interrupt: "my-interrupt",
-      },
-    });
-
     const result = await assemble({
-      activeTask: null,
       characterPage: "# Alice",
       skillLoader: loader,
-      config,
+      config: CONTEXT_ENGINE_CONFIG.parse({
+        skills: { roleplay: "my-roleplay" },
+      }),
     });
-
-    expect(loader.loadSkill).toHaveBeenCalledWith(
-      "my-roleplay",
-      expect.anything(),
-    );
-    expect(loader.loadSkill).toHaveBeenCalledWith(
-      "my-lifecycle",
-      expect.anything(),
-    );
     expect(result.systemPrompt).toContain("Skill content for my-roleplay");
-    expect(guidanceOf(result)).toContain("Skill content for my-lifecycle");
   });
 });
 
@@ -839,10 +895,7 @@ describe("roleplay-owned character context", () => {
       whereabouts: "Music Room `room_music`",
       feelings: "energy: fine",
       onYourMind: "Mira offered to help.",
-      inCompany: true,
-      sessionsContext: {
-        "agent:alice:chat:direct:bob": [incoming("Hello Alice", "bob")],
-      },
+      tail: [line("Hello Alice", "bob")],
     };
     const owned = {
       ...context,

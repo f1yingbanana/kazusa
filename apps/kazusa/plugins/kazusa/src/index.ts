@@ -71,7 +71,6 @@ import { registerTimelineHttp } from "./timeline/http.ts";
 import { registerUsageHttp } from "./usage/http.ts";
 import { playControl, registerStage, stageControl } from "./stage/register.ts";
 import { createPlayer } from "./player.ts";
-import { CONTEXT_ENGINE_CONFIG } from "./context-engine/config.ts";
 import { stopBrainRuns } from "./perception/run-limits.ts";
 import { characterName } from "./identity.ts";
 import { registerStickerHttp } from "./stickers/http.ts";
@@ -209,19 +208,35 @@ export default definePluginEntry({
       stage,
     });
     const messagingRef: { current?: ReturnType<typeof registerMessaging> } = {};
+    const perceptionRef: {
+      current?: Pick<ReturnType<typeof registerPerception>, "runInput">;
+    } = {};
     registerContextEngine(api, {
       clock,
       pageName: memory.pageName,
       feelings: desires.feelings,
       states: stats.situation,
       whereabouts: location.whereabouts,
-      inCompany: location.inCompany,
       presence: location.presence,
       memory: memory.prefetch,
-      // Only conversations the character read: an ignored message was never
-      // shown, and a deferred one has not been yet.
-      awaitingReplies: async (agentId, since) =>
-        (await messagingRef.current?.awaitingReplies(agentId, since)) ?? [],
+      // Only what the character read shows its words: an ignored message was
+      // never shown, and a deferred one has not been yet.
+      inbox: async (agentId, since, ownSince) =>
+        (await messagingRef.current?.inbox(agentId, since, ownSince)) ?? [],
+      chatTail: async (agentId, sessionKeys, since, except) =>
+        (await messagingRef.current?.recentLines(
+          agentId,
+          sessionKeys,
+          since,
+          except,
+        )) ?? [],
+      huddles: async (agentId) =>
+        (await messagingRef.current?.huddles(agentId)) ?? [],
+      runInput: async (agentId) =>
+        (await perceptionRef.current?.runInput(agentId)) ?? {
+          keys: [],
+          sessionKeys: [],
+        },
       player,
     });
     registerContextHttp(api);
@@ -245,6 +260,7 @@ export default definePluginEntry({
       confirm: location.confirm,
       onstage: (agentId) => stage.isOnstage(agentId),
       played: (agentId) => stage.isPlayed(agentId),
+      inCompany: location.inCompany,
       realtime: async (agentId, item) =>
         item.sessionKey.includes(":chat:") &&
         ((await messagingRef.current?.isHuddle(agentId, item.sessionKey)) ??
@@ -272,6 +288,7 @@ export default definePluginEntry({
           });
       },
     });
+    perceptionRef.current = perception;
     registerBrainHttp(api);
     registerBrainTraceHttp(
       api,
@@ -394,9 +411,6 @@ export default definePluginEntry({
       resumeDesires: desires.resume,
       drain: (id) => perception.drain(id),
     });
-    const contextConfig = CONTEXT_ENGINE_CONFIG.parse(
-      api.pluginConfig?.contextEngine ?? {},
-    );
     const play = playControl({
       stage,
       clock,
@@ -424,14 +438,10 @@ export default definePluginEntry({
       handBack: createHandBack({
         messageLog: (window) => messaging.messageLog(window),
         nameOf: (id) => characterName(api, getConfig(), id).catch(() => id),
-        time: () => clock.time(),
         movedSince: async (id, since) =>
           ((await location.record(id))?.since ?? 0) > since,
         idleWake: (id) => perception.idleWake(id),
         lookBack: (id, lines) => memory.sleep.lookBack(id, lines),
-        recordsReachMs:
-          (contextConfig.shortTermHours - contextConfig.ledgerGridHours) *
-          3_600_000,
       }),
       changed: () => {
         void player

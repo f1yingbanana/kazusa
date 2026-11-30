@@ -1,8 +1,8 @@
 ---
 name: task-lifecycle
 description:
-  "Choose an initial activity or reassess an ongoing commitment; injected by the
-  brain context engine."
+  "Choose an initial activity or reassess an ongoing commitment; added by
+  perception to what reaches the character."
 user-invocable: false
 ---
 

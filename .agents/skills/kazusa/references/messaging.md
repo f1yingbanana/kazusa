@@ -258,10 +258,10 @@ nobody does. The audience is the members plus the guest; only characters get
 copies. The Discord message id is the request id, so a line received twice is
 taken in once. Names are kept as written on one line of at most 32 characters,
 without backticks or brackets (`guestName`). Characters read a guest as "Name
-`guest:…`" everywhere: deliveries, "Chats awaiting your reply", and their
-records, which otherwise name people by id alone (a guest has no page to look
-the id up in; the name is the transcript's `sender.label`). They grow familiar
-with guests by id like anyone else. The client shows a guest by name only.
+`guest:…`" in deliveries and the chat tail, which otherwise name people by id
+alone (a guest has no page to look the id up in; the name is the transcript's
+`sender.label`). They grow familiar with guests by id like anyone else. The
+client shows a guest by name only.
 
 Everything said in a linked group goes the other way, from any instance
 (`onAnyEvent`): one webhook per channel posts it under the speaker's name, with
@@ -414,18 +414,18 @@ someone's last line, meant reading every message ever sent (measured 2026-11-10:
 964 ms of a 975 ms decision context with 16 deciding at once). A `received`
 table (one row per audience member, indexed by participant, chat and sequence,
 with a partial index for their own lines) makes a participant's side of a chat
-an indexed read (`conversation()`), which chat facts and "awaiting your reply"
-use without the `messages` queue. Every other reader has its own indexed query
-too, and none lists every message: a history page (by chat and sequence, or by
-what one participant received), a chat's latest message, everyone who received
-in a chat, the timeline's window (by sim time, newest first, the newest `limit`
-plus any sharing the last one's time), and read receipts from the reader's
-oldest unread message (`unread`). Startup reads only the highest sequence and
-the unfinished deliveries (`unsettled`). Both small tables are kept by the same
-write as the message. `node:sqlite` is synchronous, so a new query must stay
-indexed: a full read and parse of 10k messages holds the main thread about 26
-ms. One connection per file for the process. The schema is versioned with
-`PRAGMA user_version`.
+an indexed read (`conversation()`), which chat facts and the inbox (`inbox`,
+`recentLines`) use without the `messages` queue. Every other reader has its own
+indexed query too, and none lists every message: a history page (by chat and
+sequence, or by what one participant received), a chat's latest message,
+everyone who received in a chat, the timeline's window (by sim time, newest
+first, the newest `limit` plus any sharing the last one's time), and read
+receipts from the reader's oldest unread message (`unread`). Startup reads only
+the highest sequence and the unfinished deliveries (`unsettled`). Both small
+tables are kept by the same write as the message. `node:sqlite` is synchronous,
+so a new query must stay indexed: a full read and parse of 10k messages holds
+the main thread about 26 ms. One connection per file for the process. The schema
+is versioned with `PRAGMA user_version`.
 
 Each native `agent:<id>:chat:*` transcript is that character's private **client
 projection**, retained for context assembly and native session-memory search. It

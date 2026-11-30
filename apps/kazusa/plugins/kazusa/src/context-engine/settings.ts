@@ -31,12 +31,7 @@ export function contextSettingsBase(
   const memory = MEMORY_CONFIG.parse(config.memory ?? {});
   const location = LOCATION_CONFIG.parse(config.location ?? {});
   return {
-    shortTermHours: context.shortTermHours,
-    ledgerMaxTokens: context.ledgerMaxTokens,
     maxContextTokens: context.maxContextTokens,
-    ledgerGridHours: context.ledgerGridHours,
-    ledgerTrimTo: context.ledgerTrimTo,
-    toolHistoryTokens: context.toolHistoryMaxTokens,
     onYourMindTokens: memory.maxTokens,
     peopleLimit: memory.rosterLimit,
     placesLimit: location.listLimit,
@@ -103,10 +98,10 @@ function createContextSettings(
  * The one retained store, from any module. Never read it during registration.
  *
  * Kept in memory, written through: every brain turn reads the world's and the
- * character's overrides before anything else (the ledger window depends on
- * them), and each read waited about 150 ms in OpenClaw's shared database queue
- * with 16 characters thinking. Only `save` writes them, through this same
- * cache, so a change applies from the next turn as before.
+ * character's overrides before anything else, and each read waited about 150 ms
+ * in OpenClaw's shared database queue with 16 characters thinking. Only `save`
+ * writes them, through this same cache, so a change applies from the next turn
+ * as before.
  */
 export function contextSettings(api: OpenClawPluginApi): ContextSettingsStore {
   return createContextSettings(
