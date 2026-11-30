@@ -24,7 +24,26 @@ export type Kind =
   /** Joined a huddle late: only what they heard may come back. */
   | "late-joiner"
   /** An older scene on the same subject competes with the one that matters. */
-  | "distractor";
+  | "distractor"
+  /**
+   * §5: the moment names something by a wiki page (a place, group, event or
+   * thing under another name), and what bears on it was said about the page,
+   * not in the moment's words.
+   */
+  | "wiki-link"
+  /**
+   * §5: the moment matches one chunk, and what it needs is in the chunk just
+   * before or after it (a question and its late answer, a decision and its
+   * reason).
+   */
+  | "adjacent";
+
+/** A wiki page the reader knows: its name and what else it is called. */
+export interface PageStub {
+  readonly id: string;
+  readonly name: string;
+  readonly aliases?: readonly string[];
+}
 
 /** `[minute, sender, text]`. */
 export type Line = readonly [number, string, string];
@@ -58,6 +77,8 @@ export interface Scenario {
   readonly related?: readonly string[];
   /** Lines (by text) the reader never heard: must never come back. */
   readonly unheard?: readonly string[];
+  /** Wiki pages in play: named in the moment by name or alias. */
+  readonly pages?: readonly PageStub[];
 }
 
 export const NAMES: Readonly<Record<string, string>> = {
@@ -1191,5 +1212,523 @@ export const SCENARIOS: readonly Scenario[] = [
       "Five sharp. I will bring the spare amp just in case.",
     ],
     related: ["And I will print the setlists tonight."],
+  },
+
+  // §5, wiki links. A page names one thing several ways; what was said about
+  // it used one name, the moment another.
+  {
+    // Human: a place's other name brings back what someone said about it.
+    id: "wiki-lighthouse-alias",
+    kind: "wiki-link",
+    reader: "emi",
+    pages: [
+      {
+        id: "cape_ise_lighthouse",
+        name: "Cape Ise Lighthouse",
+        aliases: ["the old lighthouse", "Cape Ise"],
+      },
+    ],
+    chats: [
+      {
+        id: "direct:emi-ben-lh",
+        members: ["emi", "ben"],
+        lines: [
+          [
+            -2 * D,
+            "ben",
+            "My grandfather kept the lamp at Cape Ise for thirty years. He said the stairs have exactly two hundred and twelve steps.",
+          ],
+          [
+            -2 * D + 1,
+            "emi",
+            "Two hundred and twelve, I will count them one day.",
+          ],
+          [
+            -2 * D + 2,
+            "ben",
+            "He also said the door sticks in winter, you have to lift it while you push.",
+          ],
+        ],
+      },
+      {
+        id: "direct:emi-chika-lh",
+        members: ["emi", "chika"],
+        lines: [[-6 * D, "chika", "hey"]],
+      },
+    ],
+    stimulus: {
+      chat: "direct:emi-chika-lh",
+      sender: "chika",
+      text: "I am at the old lighthouse for the photo project and the door will not open, it is freezing out here.",
+    },
+    needed: [
+      "He also said the door sticks in winter, you have to lift it while you push.",
+    ],
+    related: [
+      "My grandfather kept the lamp at Cape Ise for thirty years. He said the stairs have exactly two hundred and twelve steps.",
+    ],
+  },
+  {
+    // Human: a group named brings back what one of its members promised.
+    // Weaker: one hop through membership, which a person would make only if
+    // they think of the member when the group comes up.
+    id: "wiki-club-member",
+    kind: "wiki-link",
+    reader: "aoi",
+    pages: [
+      {
+        id: "cooking_club",
+        name: "Cooking Club",
+        aliases: ["the cooking club"],
+      },
+      { id: "fuyu", name: "Fuyu" },
+    ],
+    chats: [
+      {
+        id: "huddle:gym-cc",
+        members: ["aoi", "fuyu"],
+        lines: [
+          [
+            -20 * H,
+            "fuyu",
+            "We are doing dumplings at my club on Wednesday, I will save you a box if you come by after six.",
+          ],
+          [-20 * H + 1, "aoi", "After six, deal. Save me the pork ones."],
+        ],
+      },
+      {
+        id: "direct:aoi-daichi-cc",
+        members: ["aoi", "daichi"],
+        lines: [[-6 * D, "daichi", "yo"]],
+      },
+    ],
+    stimulus: {
+      chat: "direct:aoi-daichi-cc",
+      sender: "daichi",
+      text: "Want to grab dinner tonight? Or are you doing something with the cooking club people?",
+    },
+    needed: [
+      "We are doing dumplings at my club on Wednesday, I will save you a box if you come by after six.",
+      "After six, deal. Save me the pork ones.",
+    ],
+  },
+  {
+    // Human: the same event under its official name and its nickname.
+    id: "wiki-event-name",
+    kind: "wiki-link",
+    reader: "ben",
+    pages: [
+      {
+        id: "founders_day",
+        name: "Founders' Day",
+        aliases: ["the school festival", "the festival"],
+      },
+    ],
+    chats: [
+      {
+        id: "group:class-fd",
+        members: ["ben", "emi", "daichi"],
+        lines: [
+          [
+            -30 * H,
+            "emi",
+            "Class meeting result: for the festival our class runs the haunted house in room 2C.",
+          ],
+          [
+            -30 * H + 1,
+            "daichi",
+            "I call the ghost that jumps out of the wardrobe.",
+          ],
+          [
+            -30 * H + 2,
+            "emi",
+            "Ben, you are on lights, nobody else knows how the dimmers work.",
+          ],
+        ],
+      },
+      {
+        id: "direct:ben-fuyu-fd",
+        members: ["ben", "fuyu"],
+        lines: [[-6 * D, "fuyu", "hi"]],
+      },
+    ],
+    stimulus: {
+      chat: "direct:ben-fuyu-fd",
+      sender: "fuyu",
+      text: "What is your class doing for Founders' Day? I need to know which rooms to avoid.",
+    },
+    needed: [
+      "Class meeting result: for the festival our class runs the haunted house in room 2C.",
+      "Ben, you are on lights, nobody else knows how the dimmers work.",
+    ],
+    related: ["I call the ghost that jumps out of the wardrobe."],
+  },
+  {
+    // Human: a thing and its nickname.
+    id: "wiki-object-alias",
+    kind: "wiki-link",
+    reader: "chika",
+    pages: [
+      {
+        id: "club_ledger",
+        name: "the club ledger",
+        aliases: ["the blue notebook"],
+      },
+    ],
+    chats: [
+      {
+        id: "huddle:office-ledger",
+        members: ["chika", "aoi"],
+        lines: [
+          [
+            -8 * H,
+            "aoi",
+            "I locked the club ledger in the second drawer of the office desk, the key is taped under the chair.",
+          ],
+          [-8 * H + 1, "chika", "Under the chair, very secret agent of you."],
+        ],
+      },
+      {
+        id: "direct:chika-emi-ledger",
+        members: ["chika", "emi"],
+        lines: [[-6 * D, "emi", "hi"]],
+      },
+    ],
+    stimulus: {
+      chat: "direct:chika-emi-ledger",
+      sender: "emi",
+      text: "Do you know where the blue notebook went? I need to write down the snack money.",
+    },
+    needed: [
+      "I locked the club ledger in the second drawer of the office desk, the key is taped under the chair.",
+    ],
+    related: ["Under the chair, very secret agent of you."],
+  },
+  {
+    // Human, the other way: a place everyone goes to every day doesn't bring
+    // back every lunch there. A link must not flood (nothing is needed).
+    id: "wiki-hub-cafeteria",
+    kind: "wiki-link",
+    reader: "daichi",
+    pages: [{ id: "cafeteria", name: "the cafeteria", aliases: ["cafeteria"] }],
+    chats: [
+      {
+        id: "huddle:cafeteria",
+        members: ["daichi", "ben", "emi"],
+        lines: [
+          [
+            -50 * H,
+            "ben",
+            "The cafeteria curry is somehow worse than yesterday.",
+          ],
+          [-50 * H + 1, "emi", "It is the same curry, Ben."],
+          [-26 * H, "emi", "Cafeteria is out of milk bread again."],
+          [
+            -26 * H + 1,
+            "daichi",
+            "Third day in a row, they must be hoarding it.",
+          ],
+          [
+            -3 * H,
+            "ben",
+            "Saving a table by the window in the cafeteria, hurry.",
+          ],
+          [-3 * H + 1, "daichi", "Coming, get me a tray."],
+        ],
+      },
+      {
+        id: "direct:daichi-fuyu-caf",
+        members: ["daichi", "fuyu"],
+        lines: [[-6 * D, "fuyu", "hi"]],
+      },
+    ],
+    stimulus: {
+      chat: "direct:daichi-fuyu-caf",
+      sender: "fuyu",
+      text: "Meet me at the cafeteria in ten minutes? I want to show you my new sketchbook.",
+    },
+    needed: [],
+  },
+
+  // §5, adjacent chunks. One chunk matches; the next or previous holds what
+  // is needed (temporal contiguity: recalling a moment of a conversation
+  // brings back what came right around it).
+  {
+    // A question, a digression, the answer a few lines on: the moment asks
+    // with the question's words, the answer shares none.
+    id: "adjacent-late-answer",
+    kind: "adjacent",
+    reader: "fuyu",
+    chats: [
+      {
+        id: "huddle:art-room",
+        members: ["fuyu", "emi", "chika"],
+        lines: [
+          [
+            -200,
+            "emi",
+            "Okay, the mural. We have the long wall by the stairs, about six metres, and permission until the end of the month.",
+          ],
+          [
+            -199,
+            "chika",
+            "Six metres is a lot of wall. We need a sketch first or we will paint ourselves into a corner, literally.",
+          ],
+          [
+            -199,
+            "fuyu",
+            "I can do the sketch this weekend if someone tells me the theme the student council approved.",
+          ],
+          [
+            -198,
+            "emi",
+            "The theme is the four seasons, left to right, spring by the door and winter by the window.",
+          ],
+          [
+            -197,
+            "chika",
+            "Winter by the window is smart, the light there is cold anyway.",
+          ],
+          [
+            -196,
+            "fuyu",
+            "Four seasons, left to right. And the colours, do we have a budget for paint or are we using leftovers?",
+          ],
+          [
+            -195,
+            "emi",
+            "Leftovers mostly. There are tins in the storage room but half of them have dried out.",
+          ],
+          [
+            -194,
+            "chika",
+            "Speaking of the storage room, did anyone find my scarf? I left it there on Monday.",
+          ],
+          [
+            -193,
+            "fuyu",
+            "A grey one? It is hanging on the hook behind the door.",
+          ],
+          [
+            -192,
+            "chika",
+            "That is it, thank you. I thought someone had taken it home.",
+          ],
+          [
+            -191,
+            "emi",
+            "Nobody takes anything from that room, half of it is older than us.",
+          ],
+          [
+            -190,
+            "fuyu",
+            "There is a sewing machine in there from before the war, I swear.",
+          ],
+          [
+            -189,
+            "chika",
+            "Back to paint. I asked the council about money and they said we get eight thousand yen, receipts required.",
+          ],
+          [
+            -188,
+            "emi",
+            "Eight thousand covers the colours we are missing, and brushes if we are careful.",
+          ],
+          [
+            -187,
+            "fuyu",
+            "Then I will put a shopping list in the sketch margin, colour by colour.",
+          ],
+          [-186, "chika", "Good. I am off, choir starts in five minutes."],
+        ],
+      },
+      {
+        id: "direct:fuyu-daichi-art",
+        members: ["fuyu", "daichi"],
+        lines: [[-6 * D, "daichi", "hi"]],
+      },
+    ],
+    stimulus: {
+      chat: "direct:fuyu-daichi-art",
+      sender: "daichi",
+      text: "Heard you are doing the mural. Is there a budget for paint or are you using leftovers?",
+    },
+    needed: [
+      "Back to paint. I asked the council about money and they said we get eight thousand yen, receipts required.",
+      "Eight thousand covers the colours we are missing, and brushes if we are careful.",
+    ],
+    related: [
+      "Four seasons, left to right. And the colours, do we have a budget for paint or are we using leftovers?",
+      "Leftovers mostly. There are tins in the storage room but half of them have dried out.",
+    ],
+  },
+  {
+    // The decision matches; the reason came before it.
+    id: "adjacent-reason-before",
+    kind: "adjacent",
+    reader: "emi",
+    chats: [
+      {
+        id: "group:trip-plan",
+        members: ["emi", "ben", "daichi"],
+        lines: [
+          [
+            -500,
+            "daichi",
+            "For the class trip we have two options: the coast by bus or the mountains by train.",
+          ],
+          [
+            -499,
+            "ben",
+            "The coast road is closed on weekends until March, they are rebuilding the bridge at the river mouth.",
+          ],
+          [
+            -498,
+            "emi",
+            "And the bus company wants a deposit by Friday that we do not have yet.",
+          ],
+          [
+            -497,
+            "daichi",
+            "The train needs no deposit, you just buy tickets on the day with the student discount.",
+          ],
+          [
+            -496,
+            "ben",
+            "The mountain lodge also has a hot spring, which is a strong argument in February.",
+          ],
+          [
+            -495,
+            "emi",
+            "I am convinced. I will ask the teacher on Monday, she likes it when we have reasons.",
+          ],
+          [
+            -494,
+            "daichi",
+            "Tell her about the bridge and the deposit, those are the reasons that will work on her.",
+          ],
+          [
+            -493,
+            "ben",
+            "Also nobody wants three hours on a bus with the soccer team singing.",
+          ],
+          [-492, "emi", "That one I will keep to myself."],
+          [
+            -491,
+            "daichi",
+            "Okay, I am writing it down: mountains, train, lodge with the hot spring, decided.",
+          ],
+          [
+            -490,
+            "ben",
+            "Decided. I will check the train times this week and post them here.",
+          ],
+          [
+            -489,
+            "emi",
+            "And I will find out whether the lodge takes groups of twenty.",
+          ],
+          [
+            -488,
+            "daichi",
+            "Great, the class trip is officially the mountains. Nobody change their mind.",
+          ],
+        ],
+      },
+      {
+        id: "direct:emi-teacher",
+        members: ["emi", "chika"],
+        lines: [[-6 * D, "chika", "hi"]],
+      },
+    ],
+    stimulus: {
+      chat: "direct:emi-teacher",
+      sender: "chika",
+      text: "The teacher asked me why your group picked the mountains for the class trip. Do you know?",
+    },
+    needed: [
+      "The coast road is closed on weekends until March, they are rebuilding the bridge at the river mouth.",
+      "And the bus company wants a deposit by Friday that we do not have yet.",
+    ],
+    related: [
+      "The train needs no deposit, you just buy tickets on the day with the student discount.",
+      "The mountain lodge also has a hot spring, which is a strong argument in February.",
+      "Okay, I am writing it down: mountains, train, lodge with the hot spring, decided.",
+    ],
+  },
+  {
+    // The other way: the chunk after a match is unrelated chatter, and a
+    // neighbour link must not drag it in (nothing past the match is needed).
+    id: "adjacent-noise-after",
+    kind: "adjacent",
+    reader: "ben",
+    chats: [
+      {
+        id: "huddle:bus-stop",
+        members: ["ben", "chika", "daichi"],
+        lines: [
+          [
+            -300,
+            "chika",
+            "The library changed its hours, it now closes at seven on weekdays and is shut on Sundays.",
+          ],
+          [
+            -299,
+            "ben",
+            "Seven on weekdays, shut Sundays. That ruins my Sunday study plan.",
+          ],
+          [
+            -298,
+            "daichi",
+            "Study at the cafe by the station, they do not care how long you sit there.",
+          ],
+          [
+            -297,
+            "chika",
+            "Did you see the bus is late again? This is the fourth time this week.",
+          ],
+          [
+            -296,
+            "daichi",
+            "They changed the driver, the new one stops at every single stop even if nobody is there.",
+          ],
+          [-295, "ben", "At least he waves. The old one never waved."],
+          [-294, "chika", "Waving does not get us to school on time, Ben."],
+          [-293, "daichi", "I heard they might add a second bus in spring."],
+          [
+            -292,
+            "ben",
+            "They say that every year and every year it is the same one bus.",
+          ],
+          [
+            -291,
+            "chika",
+            "Here it comes. Get your passes out, he checks them now.",
+          ],
+          [-290, "daichi", "He checks them now? Since when?"],
+          [
+            -289,
+            "ben",
+            "Since somebody rode for a month on an expired pass. Not naming names.",
+          ],
+        ],
+      },
+      {
+        id: "direct:ben-emi-lib",
+        members: ["ben", "emi"],
+        lines: [[-6 * D, "emi", "hi"]],
+      },
+    ],
+    stimulus: {
+      chat: "direct:ben-emi-lib",
+      sender: "emi",
+      text: "Is the library open on Sunday? I want to study there.",
+    },
+    needed: [
+      "The library changed its hours, it now closes at seven on weekdays and is shut on Sundays.",
+    ],
+    related: [
+      "Seven on weekdays, shut Sundays. That ruins my Sunday study plan.",
+    ],
   },
 ];

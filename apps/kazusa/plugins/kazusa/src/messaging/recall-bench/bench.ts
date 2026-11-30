@@ -198,14 +198,27 @@ export async function runScenario(
       m.id !== `${scenario.id}:stimulus`,
   );
   const text = query;
-  const named = Object.entries(NAMES)
-    .filter(
-      ([id, name]) =>
-        id !== reader &&
-        id !== stimulus.sender &&
-        new RegExp(`\\b${name}\\b`).test(text),
-    )
-    .map(([id, name]) => ({ id, names: [name] }));
+  // As `mentionsIn` over the wiki: people by name, and the scenario's pages
+  // by name or alias.
+  const mentions = (name: string) =>
+    new RegExp(
+      `\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`,
+      "i",
+    ).test(text);
+  const named = [
+    ...Object.entries(NAMES)
+      .filter(
+        ([id, name]) =>
+          id !== reader && id !== stimulus.sender && mentions(name),
+      )
+      .map(([id, name]) => ({ id, names: [name] })),
+    ...(scenario.pages ?? [])
+      .filter((page) => [page.name, ...(page.aliases ?? [])].some(mentions))
+      .map((page) => ({
+        id: page.id,
+        names: [page.name, ...(page.aliases ?? [])],
+      })),
+  ];
   const vector = config.vectors === false ? undefined : vectorOf(fixture, text);
   const episodes = findEpisodes(
     store,
