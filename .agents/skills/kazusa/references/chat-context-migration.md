@@ -328,7 +328,7 @@ number.
       | Open chunk as the tail, floor 0.45, 1,000 tok   |             73% / 0.80 |               85% |
       | + 2 closed chunks in the tail                   |             89% / 0.65 |               94% |
       | + last 10 min, curve, two queries (simulated)   |             92% / 0.56 |               94% |
-      | **Shipped, end to end**                         |         **89% / 0.54** |           **94%** |
+      | **Shipped, end to end** | **89% / 0.54** | **98%** |
 
       Recall's precision falls as the tail grows because its easiest wins move
       into the tail; hits are the first metric, precision the second. What is
@@ -366,11 +366,12 @@ number.
       finds 81 of 91 needed chunks (89%), 68 of them by the tail, recall's
       precision 0.54, the tail averaging about 780 tokens and recall about 500;
       the episode read takes 12 ms at the median (p95 25). The engineered set
-      finds 81 of 86 needed lines (94%): what it misses is the alias and
-      inference cases §5 and the knowledge in the wiki are for. Live on the lab
-      clone, Koyuki texted Yuuka that Noa wanted the written note by tonight:
-      Yuuka's tail held the text exchange from noon to her last message across
-      its silences (450 tokens), recall brought 3 episodes led by her Noa
+      finds 84 of 86 needed lines (98%; its query now embeds the stimulus as
+      production does, without the speaker's name): what it misses is two of the
+      alias and inference cases §5 and the knowledge in the wiki are for. Live
+      on the lab clone, Koyuki texted Yuuka that Noa wanted the written note by
+      tonight: Yuuka's tail held the text exchange from noon to her last message
+      across its silences (450 tokens), recall brought 3 episodes led by her Noa
       thread, no line twice, the prefetch 683 ms, and she answered "sent at
       17:13 and 17:14, before you even asked".
 
