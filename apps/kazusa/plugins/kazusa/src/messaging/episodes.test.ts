@@ -190,11 +190,36 @@ describe("chat search", () => {
     const now = T0 + 600 * MINUTE;
     const episodes = findEpisodes(store, "alice", {
       text: "the red kite",
-      shown: (message) => message.timestamp >= now - 60 * MINUTE,
+      hidden: { chats: ["direct:ab"], since: now - 60 * MINUTE, ids: [] },
     });
     expect(episodes.map((episode) => episode.lines.map((l) => l.text))).toEqual(
       [["bring the red kite on saturday?", "the red kite, promised"]],
     );
+  });
+
+  it("leaves shown lines out before its candidate limit", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      said(
+        "bob",
+        "direct:ab",
+        pair,
+        0,
+        "will you mind my kite over the long weekend?",
+      ),
+      // An hour of short lines in the tail, all better matches.
+      ...Array.from({ length: 50 }, (_, i) =>
+        said("bob", "direct:ab", pair, 900 + i, "kite!"),
+      ),
+    ]);
+    const now = T0 + 960 * MINUTE;
+    const found = findEpisodes(store, "alice", {
+      text: "kite",
+      hidden: { chats: ["direct:ab"], since: now - 60 * MINUTE, ids: [] },
+    });
+    expect(
+      found.flatMap((episode) => episode.lines.map((l) => l.text)),
+    ).toEqual(["will you mind my kite over the long weekend?"]);
   });
 
   it("returns episodes until about its budget, however many", async () => {
@@ -289,12 +314,16 @@ describe("chat search", () => {
       ...Array.from({ length: 40 }, (_, i) =>
         said("carol", `group:m${i % 5}`, crowd, 55 + i * 40, "Noa!"),
       ),
+      // Mentioning her and the word: a different query's score scale.
+      said("carol", "group:z", crowd, 3000, "Noa, I promise"),
     ]);
-    const [first] = findEpisodes(store, "alice", {
+    const episodes = findEpisodes(store, "alice", {
       text: "what did I promise Noa",
       entities: [{ id: "noa", names: ["Noa Ushio"] }],
     });
-    expect(first.lines[0].text).toContain("green thermos");
+    expect(episodes.slice(0, 2).map((episode) => episode.chatId)).toContain(
+      "direct:an",
+    );
   });
 
   it("matches the people a query names: who spoke, or a mention", async () => {

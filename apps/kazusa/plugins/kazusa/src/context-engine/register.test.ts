@@ -10,7 +10,7 @@ import type { ActiveTask } from "../taskman/types.ts";
 import { Clock } from "../clock/clock.ts";
 import { stimulusKey } from "../stimulus.ts";
 import { ledgerCutoff } from "./context-engine.ts";
-import { registerContextEngine } from "./register.ts";
+import { registerContextEngine, turnChats } from "./register.ts";
 
 vi.mock("openclaw/plugin-sdk/core", () => ({
   buildMemorySystemPromptAddition: vi.fn(
@@ -609,6 +609,15 @@ describe("Native context-engine registration", () => {
       SIM_TIME - 3_600_000,
       [handed],
     );
+    // recall leaves out what the turn shows, as it was when the turn began.
+    expect(turnChats("alice")).toEqual({
+      sessionKeys: [
+        "agent:alice:chat:direct:bob",
+        "agent:alice:chat:huddle:club-1",
+      ],
+      keys: [handed],
+      since: SIM_TIME - 3_600_000,
+    });
     expect(inbox).toHaveBeenCalledWith(
       "alice",
       SIM_TIME - 16 * 3_600_000,

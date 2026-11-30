@@ -117,6 +117,31 @@ interface TurnSnapshot {
 
 const HOUR_MS = 3_600_000;
 
+/**
+ * What a character's turn shows of their chats, as it was assembled: the chats
+ * its tail reads, from `since` on, and the stimuli that woke it. `recall`
+ * leaves these out; the scene is frozen at the turn's start, so it is not
+ * recomputed while the turn's clock runs on.
+ */
+export interface TurnChats {
+  readonly sessionKeys: readonly string[];
+  /** Stimulus keys (`stimulusKey`). */
+  readonly keys: readonly string[];
+  readonly since: number;
+}
+
+const TURN_CHATS = Symbol.for("kazusa.turnChats");
+
+/** Each character's latest turn's chats, process-wide like the plugin's state. */
+function turnChatsByAgent(): Map<string, TurnChats> {
+  const holder = globalThis as { [TURN_CHATS]?: Map<string, TurnChats> };
+  return (holder[TURN_CHATS] ??= new Map<string, TurnChats>());
+}
+
+/** What the character's latest turn shows of their chats. */
+export const turnChats = (agentId: string): TurnChats | undefined =>
+  turnChatsByAgent().get(agentId);
+
 interface CachedTurn {
   readonly runId: string;
   readonly snapshot: Promise<TurnSnapshot>;
@@ -299,13 +324,14 @@ function createContextEngine(
     // The chats this turn is about: what reached them, and where they are
     // talking in person, even when a check-in wakes them.
     const tailChats = [...new Set([...input.sessionKeys, ...inPerson])];
+    const tailSince = now - DIALOGUE.tailHours * HOUR_MS;
+    turnChatsByAgent().set(brainAgentId, {
+      sessionKeys: tailChats,
+      keys: input.keys,
+      since: tailSince,
+    });
     const tail = tailChats.length
-      ? await (chatTail?.(
-          brainAgentId,
-          tailChats,
-          now - DIALOGUE.tailHours * HOUR_MS,
-          input.keys,
-        ) ?? [])
+      ? await (chatTail?.(brainAgentId, tailChats, tailSince, input.keys) ?? [])
       : [];
     const awaiting = rows.flatMap((row) =>
       row.awaiting ? [row.awaiting.sender] : [],

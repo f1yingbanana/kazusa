@@ -483,9 +483,12 @@ tail, and the lexical episode reader passive recall will reuse
   that name someone or something the query names (`mentionsIn` over the wiki). A
   name counts as a name, never as a keyword: as a keyword, every short line that
   mentions Noa outranked the promise Noa asked for (lab, 2026-11-30). Naming
-  lifts the lines that match the other words and were sent by that person or
-  mention one of its names or its id. Only a query of nothing but names finds
-  lines by name alone: mentions, then what they said, newest first.
+  lifts the lines that match the other words and were sent by that person, and
+  those that mention one of its names or its id. Each query keeps its own
+  keyword floor (BM25 shares a scale only within one query), and the two lists
+  are interleaved by rank, as the wiki interleaves its lists. Only a query of
+  nothing but names finds lines by name alone: mentions, then what they said,
+  newest first.
 - **Episodes.** Each ranked line not already in an episode grows into the
   stretch of its chat around it, a line at a time on each side in turn, up to
   about 350 tokens as rendered. A side stops at a silence, at a line heard by a
@@ -498,10 +501,13 @@ tail, and the lexical episode reader passive recall will reuse
   one (§4). Each is laid out like the chat tail (`ledgerRenderer`: the reader's
   address for the chat, day lines, `[id HH:mm] text`, `you` for their own
   lines). Wording is `kazusa-results#recall-*` and `kazusa-deliveries`.
-- **What the turn shows is left out.** The stimuli that woke the turn
-  (Perception's `runInput` keys) and the last hour of the turn's chats and
-  huddles, which is what the chat tail draws from, are never returned, so
-  `recall` doesn't spend its room on the question being answered.
+- **What the turn shows is left out.** The stimuli that woke the turn and the
+  last hour of the turn's chats and huddles, which is what the chat tail draws
+  from, are never returned, so `recall` doesn't spend its room on the question
+  being answered. The context engine records them when it builds the turn
+  (`turnChats`), so a clock that runs on during the turn doesn't move the
+  cutoff. The store leaves them out in the query (`Hidden`), before its
+  candidate limit, so a busy tail can't crowd out older matches.
 
 ## Tool and delivery lifecycle
 

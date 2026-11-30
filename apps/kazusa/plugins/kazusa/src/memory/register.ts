@@ -330,7 +330,7 @@ export function registerMemory(
     readonly episodes?: (
       agentId: string,
       query: { readonly text: string; readonly entities: SearchEntity[] },
-    ) => Promise<readonly Episode[]>;
+    ) => readonly Episode[];
   },
 ): MemoryService {
   const config = MEMORY_CONFIG.parse(
@@ -736,12 +736,19 @@ export function registerMemory(
           ...mentionsIn(query, personal.values()),
           ...mentionsIn(query, world.pages.values()),
         ]),
-      ].map((id): SearchEntity => {
-        const page = world.pages.get(id) ?? personal.get(id);
-        return { id, names: page ? [page.name, ...page.aliases] : [] };
-      });
+      ].map((id): SearchEntity => ({
+        id,
+        // What everyone calls them, and what this character does.
+        names: [
+          ...new Set(
+            [world.pages.get(id), personal.get(id)].flatMap((page) =>
+              page ? [page.name, ...page.aliases] : [],
+            ),
+          ),
+        ],
+      }));
       const episodes =
-        (await deps.episodes?.(agentId, { text: query, entities })) ?? [];
+        deps.episodes?.(agentId, { text: query, entities }) ?? [];
       const said = (ref: string, values: Record<string, string> = {}) =>
         text(`kazusa-results#${ref}`, values, { agentId });
       const render = ledgerRenderer((section) =>

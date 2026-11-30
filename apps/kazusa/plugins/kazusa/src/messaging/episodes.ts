@@ -1,7 +1,7 @@
 import { searchQuery, searchWords } from "../memory/index.ts";
 import { KEYWORD_FLOOR, RANK_CONSTANT, WEIGHTS } from "../memory/retrieve.ts";
 import { heardAs } from "./conversations.ts";
-import type { FoundMessage, MessageStore } from "./message-database.ts";
+import type { FoundMessage, Hidden, MessageStore } from "./message-database.ts";
 import type { ChatLine, MessageDelivery } from "./messaging.ts";
 
 /** About how long an episode runs around the line that brought it up. */
@@ -113,6 +113,14 @@ function windowAround(
   return lines;
 }
 
+/** The lists' first items, then their second, and so on: rank by rank. */
+const interleave = <T>(lists: readonly (readonly T[])[]): T[] =>
+  Array.from(
+    { length: Math.max(0, ...lists.map((list) => list.length)) },
+    (_, rank) =>
+      lists.flatMap((list) => (rank < list.length ? [list[rank]] : [])),
+  ).flat();
+
 /** Whether two windows of a chat share any of its stretch. */
 const overlaps = (a: MessageDelivery[], b: MessageDelivery[]): boolean =>
   a[0].chatId === b[0].chatId &&
@@ -138,12 +146,17 @@ export function findEpisodes(
   query: {
     readonly text: string;
     readonly entities?: readonly SearchEntity[];
-    /** A line the turn already shows. */
-    readonly shown?: (message: MessageDelivery) => boolean;
+    /** What the turn already shows. */
+    readonly hidden?: Hidden;
   },
   budget = EPISODES_TOKENS,
 ): Episode[] {
-  const shown = query.shown ?? (() => false);
+  const { hidden } = query;
+  const shown = (message: MessageDelivery): boolean =>
+    hidden !== undefined &&
+    (hidden.ids.includes(message.id) ||
+      (message.timestamp >= hidden.since &&
+        hidden.chats.includes(message.chatId)));
   // A name is matched as a name (who spoke, or a mention), not as a word:
   // as a word, every short line mentioning them outranks what was asked.
   const entities = query.entities ?? [];
@@ -171,30 +184,33 @@ export function findEpisodes(
     ? phrases.map((phrase) => `"${phrase}"`).join(" OR ")
     : undefined;
 
-  // As in the wiki: hits far below the best are a stray shared word.
-  const strong = (hits: readonly FoundMessage[]): FoundMessage[] =>
-    hits.filter((hit) => hit.score >= (hits[0]?.score ?? 0) * KEYWORD_FLOOR);
-  const keyword = strong(
-    words ? store.find(agentId, words, CANDIDATES) : [],
-  ).map((hit) => hit.message);
+  // As in the wiki: hits far below a query's best are a stray shared word.
+  // Each query's own best: BM25 is on one scale only within a query.
+  const strong = (hits: readonly FoundMessage[]): MessageDelivery[] =>
+    hits
+      .filter((hit) => hit.score >= (hits[0]?.score ?? 0) * KEYWORD_FLOOR)
+      .map((hit) => hit.message);
+  const find = (match: string, senders?: readonly string[]) =>
+    store.find(agentId, match, CANDIDATES, {
+      ...(senders ? { senders } : {}),
+      ...(hidden ? { hidden } : {}),
+    });
+  const keyword = words ? strong(find(words)) : [];
   // Naming them: with other words, the lines that match those words and were
-  // said by them or mention them, best first. A query that is nothing but
-  // names finds mentions, best first, then what they said, newest first.
-  const naming = words
-    ? strong(
-        [
-          ...(ids.length ? store.find(agentId, words, CANDIDATES, ids) : []),
-          ...(names
-            ? store.find(agentId, `(${words}) AND (${names})`, CANDIDATES)
-            : []),
-        ].sort((a, b) => b.score - a.score),
-      ).map((hit) => hit.message)
-    : [
-        ...(names ? store.find(agentId, names, CANDIDATES) : []).map(
-          (hit) => hit.message,
-        ),
-        ...store.sentBy(agentId, ids, CANDIDATES),
-      ];
+  // said by them, and those that mention them. A query that is nothing but
+  // names finds mentions, then what they said, newest first. The two lists
+  // are interleaved by rank, as the wiki interleaves its lists.
+  const naming = interleave(
+    words
+      ? [
+          ids.length ? strong(find(words, ids)) : [],
+          names ? strong(find(`(${words}) AND (${names})`)) : [],
+        ]
+      : [
+          names ? find(names).map((hit) => hit.message) : [],
+          store.sentBy(agentId, ids, CANDIDATES, hidden),
+        ],
+  );
 
   const lines = new Map<string, MessageDelivery>();
   const scores = new Map<string, number>();

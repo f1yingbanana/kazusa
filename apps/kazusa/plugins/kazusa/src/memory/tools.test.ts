@@ -110,7 +110,7 @@ describe("recall", () => {
     const at = Date.parse("2026-11-20T09:00:00Z");
     registerMemory(api as never, {
       clock: { time: () => NOW },
-      episodes: async (agentId, query) => {
+      episodes: (agentId, query) => {
         asked.push({ agentId, query });
         return [
           {
@@ -141,6 +141,7 @@ describe("recall", () => {
     const text = await call("recall", "mara-vell", {
       query: "what did I promise Hope about the night ledger?",
     });
+    expect(text).toContain("You remember: My night ledger");
     expect(text.indexOf("You remember: My night ledger")).toBeLessThan(
       text.indexOf("What was said, from your chats:"),
     );

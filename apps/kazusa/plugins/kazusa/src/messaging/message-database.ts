@@ -60,6 +60,18 @@ export interface FoundMessage {
   readonly score: number;
 }
 
+/**
+ * Lines a search leaves out, because the reader's turn already shows them: the
+ * chats' lines from `since` on, and these messages.
+ */
+export interface Hidden {
+  /** Chat ids. */
+  readonly chats: readonly string[];
+  readonly since: number;
+  /** Message ids. */
+  readonly ids: readonly string[];
+}
+
 /** The lines either side of one, as `around` reads them. */
 export interface Neighbours {
   /** Newest first. */
@@ -127,19 +139,23 @@ export interface MessageStore {
    * What `participant` took in whose words, as they heard them, match the FTS5
    * query `match`, best first, from `senders` when given: only messages they
    * received and have read, so a search never reaches past their audience or
-   * Perception.
+   * Perception. `hidden` lines are left out before the limit.
    */
   find(
     participant: string,
     match: string,
     limit: number,
-    senders?: readonly string[],
+    options?: {
+      readonly senders?: readonly string[];
+      readonly hidden?: Hidden;
+    },
   ): FoundMessage[];
   /** What `participant` took in from these senders, newest first. */
   sentBy(
     participant: string,
     senders: readonly string[],
     limit: number,
+    hidden?: Hidden,
   ): MessageDelivery[];
   /**
    * What `participant` took in of `message`'s chat just before and after it, up
@@ -540,17 +556,28 @@ function createStore({
      WHERE NOT EXISTS (
        SELECT 1 FROM unread u WHERE u.agent_id = :who AND u.chat = m.chat
          AND u.sequence = m.sequence AND u.n = m.n)`;
+  // Not what the reader's turn shows (`Hidden`), before any limit.
+  const SHOWN = `AND m.id NOT IN (SELECT value FROM json_each(:hideIds))
+       AND NOT (m.timestamp >= :hideSince AND c.chat_id IN
+         (SELECT value FROM json_each(:hideChats)))`;
+  const hide = (hidden?: Hidden) => ({
+    hideIds: JSON.stringify(hidden?.ids ?? []),
+    hideChats: JSON.stringify(hidden?.chats ?? []),
+    hideSince: hidden?.since ?? 0,
+  });
   const matching = db.prepare(
     `SELECT ${MESSAGE}, bm25(message_text) AS rank
      FROM message_text JOIN messages m ON m.n = message_text.rowid ${CHAT}
      ${READ} AND message_text MATCH :match
        AND (:senders IS NULL
          OR m.sender IN (SELECT value FROM json_each(:senders)))
+       ${SHOWN}
      ORDER BY rank LIMIT :limit`,
   );
   const fromSenders = db.prepare(
     `SELECT ${MESSAGE} FROM ${FROM} ${READ}
        AND m.sender IN (SELECT value FROM json_each(:senders))
+       ${SHOWN}
      ORDER BY m.timestamp DESC, m.sequence DESC LIMIT :limit`,
   );
   const earlier = db.prepare(
@@ -782,22 +809,24 @@ function createStore({
         receivedFrom.all(agentId, chat, n) as unknown as MessageRow[]
       ).map(decode);
     },
-    find: (participant, match, limit, senders) =>
+    find: (participant, match, limit, options) =>
       (
         matching.all({
           who: participant,
           match,
           limit,
-          senders: senders ? JSON.stringify(senders) : null,
+          senders: options?.senders ? JSON.stringify(options.senders) : null,
+          ...hide(options?.hidden),
         }) as unknown as Array<MessageRow & { rank: number }>
       ).map((row) => ({ message: decode(row), score: -row.rank })),
-    sentBy: (participant, senders, limit) =>
+    sentBy: (participant, senders, limit, hidden) =>
       senders.length
         ? (
             fromSenders.all({
               who: participant,
               senders: JSON.stringify(senders),
               limit,
+              ...hide(hidden),
             }) as unknown as MessageRow[]
           ).map(decode)
         : [],
