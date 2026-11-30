@@ -203,7 +203,6 @@ export function recollect(
     searched.join("\n"),
     new Set(seeds.map((id) => id.replace(/^user:/, ""))),
   );
-  const named = vectors?.named ?? [];
   // The model with whatever came back: a page's or a note's vectors search
   // the chats even when the stimulus has none of its own.
   const chatVectors: EpisodeQuery["vectors"] | undefined = vectors
