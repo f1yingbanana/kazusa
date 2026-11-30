@@ -525,43 +525,96 @@ tries other words, so the loop is theirs, not the tool's. Both read one graph
 per reader:
 
 - **Units.** Wiki passages (`chunksOf`: a page's name and summary, its lead,
-  each section bullet, open thread, note and dated history line, each with
-  BM25 and a vector) and chat chunks (§4). A dated note is the hinge: it says
-  when and from whom something was learned, so it can find the conversation it
-  came from.
+  each section bullet, open thread, note and dated history line, each with BM25
+  and a vector) and chat chunks (§4). A dated note is the hinge: it says when
+  and from whom something was learned, so it can find the conversation it came
+  from.
 - **Links**, each followed at recall, each hop checked for the reader: a chunk
   names a page or is near one by vector (§5); a chunk is next to another in the
   same conversation (§5); a note came from a chunk (when, who, which words); a
   passage the cues reached searches the chats by its own words and vector; an
   episode brings the pages it names; a page links to a page (the wiki's graph
   hop).
-- **Settings**, not code paths. Passive: cues from the moment, a high bar,
-  older chats fainter (24 h half-life, 72 h). Active: cues the character chose,
-  a lower bar, and no fading for their chat history, which they can scroll.
-- **What is shown.** An entity is its header (who or what it is, their view)
-  and the passages the cues reached, not every note it has; a note and the
+- **Settings**, not code paths. Passive: cues from the moment, a high bar, older
+  chats fainter (24 h half-life, 72 h). Active: cues the character chose, a
+  lower bar, and no fading for their chat history, which they can scroll.
+- **What is shown.** An entity is its header (who or what it is, their view) and
+  the passages the cues reached, not every note it has; a note and the
   conversation it came from are not both shown when one says it.
 
 Measured on what the character sees, end to end: first, needed content found
 (chat chunks and wiki passages); second, the tokens recalled (On your mind and
 episodes) as small as possible; precision as a guard. Before this section, On
-your mind took 2,009 tokens at the median on the real pool (p90 3,319, 10
-whole entities) against about 500 for episodes, and nothing measured which of
-it a reply needed.
+your mind took 2,009 tokens at the median on the real pool (p90 3,319, 10 whole
+entities) against about 500 for episodes, and nothing measured which of it a
+reply needed.
 
-- [ ] Measurement first. The engineered set gains wiki pages with sections and
-      dated notes, and scenarios whose needed content is a passage, a note's
-      source conversation, or both; the bench runs the whole recollection and
-      scores what is rendered. The real pool gains blind labels for wiki
-      passages, as §4's labels for chunks.
-- [ ] One function for passive recall and `recall` (active settings), so the
-      tool gets links and the wiki's eligibility on every hop.
-- [ ] Entities show the passages the cues reached.
-- [ ] Notes find the conversations they came from, and each brings the other
-      only when it adds something.
-- [ ] Reached passages search the chats; episodes bring their pages.
-- [ ] **Accept.** Needed content found rises on both sets, tokens recalled
-      fall, precision holds.
+- [x] Measurement first. The engineered set gained a wiki (world pages for the
+      cast, the reader's own pages with dated background notes, a page no reader
+      may see) and ten scenarios of four kinds, where the needed content is a
+      note (`wiki-note`), the conversation a note came from (`note-source`), a
+      note on a page only a recalled conversation names (`episode-page`), or a
+      conversation a wiki passage leads to (`passage-cue`). The bench runs
+      `recollect` and scores what is rendered. On the real pool, each moment
+      gets its wiki as it was that sim day (notes and pages written later left
+      out), and blind Sonnet judges labelled every part of every entity any
+      variant shows (2,338 parts of 50 moments, plus 100 and 47 episodes added
+      later): a part is a summary, lead, view, guess, thread, note, history line
+      or section (`entityParts`, each verbatim in the rendered entity). Moment
+      30 is left out of every figure: its chat is an explicit sexual scene, and
+      parts with sexual content (62) were never sent to judges.
+- [x] One function for passive recall and `recall` (`recollect`, active settings
+      `ACTIVE_RECALL`): the tool now follows page links and checks the wiki's
+      eligibility on every name it searches by.
+- [x] Entities show what bears on the moment (`inFocus`). On the labelled turns
+      30 of 2,338 parts were needed, every one a note (25) or a thread (5);
+      leads, views and summaries, 72% of the tokens, never were. Entities in
+      front of the character carried 21 of the 30; those up by keyword alone
+      cost 48k tokens for 2. What shows: the passages the cues reached; for an
+      entity in front of them, named, or named in a recalled episode, its
+      summary, notes, threads and sections; any note written today (the four
+      needed parts the rest missed were all today's); nothing of an entity left
+      with only its name.
+- [x] Notes find the conversations they came from: a reached note (at most 3)
+      searches its day's chunks with a line by whoever told it, nearest by
+      vector, one chunk, weighing 0.5. +1 needed conversation on the real pool
+      at the same precision. At weight 2, or with every reached note, it lost 3
+      needed chunks there; at most 6 lost precision.
+- [x] Episodes bring their pages (`episode` signal), and a named thing's
+      passages reach the passages they share words with (associations), shown
+      only on pages that come up anyway: when associations could raise pages,
+      the 51 they raised on the real pool held no needed part (0 of 100, 2
+      related) for 150 tokens a turn.
+- [x] Measured and left out: other wiki passages searching the chats (+1 on the
+      engineered set, precision 0.62 → 0.60 on the real pool); a floor on how
+      relevant a linked chunk must be (it cost the alias cases, whose chunks sit
+      below the reader's mean by construction); and §5's links by every passage
+      of a page rather than its name, summary and lead, which tied a person to
+      every chat their notes resembled.
+- [x] **Accept** (2026-11-30), end to end on both sets, all labelled.
+
+      | Setting | Real: chats found / precision | Real: wiki needed | Real: tokens a turn | Engineered: found / tokens |
+      | --- | ---: | ---: | ---: | ---: |
+      | §5 settings | 79/86 + 1 / 0.62 | 30/30 | 2,808 | 95/103 / 820 |
+      | **§6 shipped** | **80/86 + 1 / 0.62** | **30/30** | **1,695** | **96/103 / 352** |
+
+      "§5 settings" is this harness with none of §6's additions: whole
+      entities, no episode pages, associations or note sources (its links by a
+      page's name, summary and lead, as now). "+ 1" is a needed conversation
+      the §4 pool never held, found by both.
+      Tokens are On your mind and the episodes together: On your mind fell
+      from 2,238 to 1,116 on the real pool and from 627 to 155 on the
+      engineered set; the episodes stayed near 575 and 195. Related wiki parts
+      shown fell from 364 to 248 of 387. The engineered set's 7 remaining misses:
+      §4's shop closure told in another chat and two Japanese lines; a
+      person's answer crowded out by chats that name them (a cost of §5's
+      links); the bike's lock code (its note's source chunk ranks too low at
+      weight 0.5, and found at 2); and two conversations only a wiki passage
+      leads to (left out above).
+
+      Cost: `recollect` (both wiki passes, the cues and the chats) takes 27 ms
+      at the median (p95 40) on the lab world against 15 (p95 23) for §5; the
+      embedding requests are unchanged (two a turn).
 
 ## Things to explore
 

@@ -567,6 +567,13 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   and only the passages their depth lets them read (`sightOf`, the wiki's own
   rules), then only chunks they took in half of in the window (the same reads as
   above).
+- **Notes find their conversations** (migration §6). A note in the wiki that the
+  turn's cues reached (`recollect`, at most 3) is a cue of its own
+  (`PageLink.source`): the chunk said on the note's day, with a line by whoever
+  told it (`told by`, `overheard`), nearest the note by vector (by its words
+  without one), one chunk, as its own list weighing 0.5. At the links' weight,
+  or with other wiki passages searching the chats too, it crowded out what the
+  moment needed on the real pool.
 - **What the turn shows is left out.** The stimuli that woke the turn and the
   chat tail's lines, for `recall` and passive recall alike, so each line appears
   at most once. The context engine records the tail's ids when it builds the
