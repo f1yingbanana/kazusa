@@ -60,11 +60,7 @@ import {
 } from "./embedding-models.ts";
 import { MemoryIndex, WORLD_SCOPE } from "./index.ts";
 import { ledgerRenderer } from "../context-engine/context-engine.ts";
-import type {
-  Episode,
-  EpisodeQuery,
-  SearchEntity,
-} from "../messaging/episodes.ts";
+import type { Episode, EpisodeQuery } from "../messaging/episodes.ts";
 import { lintMap } from "../location/world.ts";
 import { renameCards, renamedText } from "../location/pages.ts";
 import type { PlaceEdits } from "../location/register.ts";
@@ -81,8 +77,8 @@ import {
   type PageKind,
 } from "./page.ts";
 import { renderEntity, renderOnYourMind, renderRoster } from "./render.ts";
+import { ACTIVE_RECALL, recollect, type ChatReader } from "./recollect.ts";
 import {
-  linkedPages,
   mentionsIn,
   retrieve,
   searchConcerns,
@@ -652,60 +648,20 @@ export function registerMemory(
   };
 
   /**
-   * Who or what an id is called, as a search matches it by name. A sender keeps
-   * its own id (`user:…`, `guest:…`); a player's page is under the bare one.
+   * Their chats as recall reads them; a failure is logged and recalls nothing,
+   * so the wiki still comes to mind.
    */
-  const searchEntity = (agentId: string, id: string): SearchEntity => {
-    const pageId = id.replace(/^user:/, "");
-    const page =
-      index.world().pages.get(pageId) ?? index.personal(agentId).get(pageId);
-    return { id, names: page ? [page.name, ...page.aliases] : [] };
-  };
-  /**
-   * Passive recall (chat-context-migration.md §3): the wiki's concerns searched
-   * over their chats. Seeds are who and what is in front of them; what was
-   * said, what they are doing and their plans are searched each on their own;
-   * who those name is matched by name. Only the last `hours` count, older lines
-   * fainter.
-   */
-  const passiveEpisodes = async (
-    request: RetrievalRequest,
-    within: EpisodeWithin,
-    concerns: ReturnType<typeof searchConcerns>,
-    vectors: EpisodeQuery["vectors"],
-  ): Promise<readonly Episode[]> => {
-    if (!deps.episodes) return [];
-    const { agentId } = request;
-    const searched = concerns.map((concern) => concern.text);
-    const seeds = [...new Set(request.seeds ?? [])].filter(
-      (id) => id !== agentId,
-    );
-    // Only pages they can see (§5): a name or alias of a page they don't
-    // know never searches their chats, and its passages never rank them.
-    const pages = linkedPages(
-      index,
-      request,
-      searched.join("\n"),
-      new Set(seeds.map((id) => id.replace(/^user:/, ""))),
-    );
-    return deps.episodes(
-      agentId,
-      {
-        texts: searched,
-        entities: pages.map((page) => searchEntity(agentId, page.id)),
-        ...(pages.length ? { pages } : {}),
-        seeds: seeds.map((id) => searchEntity(agentId, id)),
-        recency: {
-          now: request.now,
-          since: request.now - within.hours * 3_600_000,
-          halfLifeMs: within.halfLifeHours * 3_600_000,
-        },
-        ...(vectors ? { vectors } : {}),
-        limits: { maxEpisodes: within.count },
-      },
-      { budget: within.tokens },
-    );
-  };
+  const chatsOf =
+    (agentId: string): ChatReader =>
+    (who, query, options) => {
+      if (!deps.episodes) return [];
+      try {
+        return deps.episodes(who, query, options);
+      } catch (error) {
+        warn(`Memory: could not recall ${agentId}'s chats: ${String(error)}`);
+        return [];
+      }
+    };
 
   const service: MemoryService = {
     sleep,
@@ -739,35 +695,34 @@ export function registerMemory(
         familiarTo(request.agentId, request.now),
       ]);
       const count = concerns.length;
-      const byText = embedded?.vectors.slice(0, count) ?? [];
-      const words = present(embedded?.vectors.slice(count, 2 * count) ?? []);
-      const extra = present(embedded?.vectors.slice(2 * count) ?? []);
-      const vectors =
-        embedded && (byText.some(Boolean) || extra.length)
+      // Earlier episodes, alongside the wiki and on the same concerns.
+      const within = options?.episodes;
+      const { entities, episodes } = recollect(
+        index,
+        within ? chatsOf(request.agentId) : undefined,
+        { ...planned, familiarity: familiar },
+        embedded
           ? {
               model: embedded.model,
-              byText,
-              ...(extra.length ? { extra } : {}),
+              named: embedded.vectors.slice(0, count),
+              plain: embedded.vectors.slice(count, 2 * count),
+              extra: present(embedded.vectors.slice(2 * count)),
             }
-          : undefined;
-      // Earlier episodes, alongside the wiki and on the same concerns.
-      const recalled = options?.episodes
-        ? passiveEpisodes(planned, options.episodes, concerns, vectors).catch(
-            (error: unknown) => {
-              warn(
-                `Memory: could not recall ${request.agentId}'s chats: ${String(error)}`,
-              );
-              return [];
-            },
-          )
-        : Promise.resolve([]);
-      const entities = retrieve(index, {
-        ...planned,
-        familiarity: familiar,
-        ...(words.length ? { queryVectors: words } : {}),
-      });
+          : undefined,
+        {
+          episodes: within
+            ? {
+                count: within.count,
+                tokens: within.tokens,
+                fade: {
+                  hours: within.hours,
+                  halfLifeHours: within.halfLifeHours,
+                },
+              }
+            : {},
+        },
+      );
       embedInBackground(request.agentId);
-      const episodes = await recalled;
       const { text, ids } = renderOnYourMind(entities, {
         maxTokens: options?.maxTokens ?? config.maxTokens,
         estimate,
@@ -914,51 +869,25 @@ export function registerMemory(
     async execute(_id: string, input: unknown) {
       const agentId = toolAgent(context);
       const { query } = z.object({ query: z.string().min(1) }).parse(input);
-      // One embedding for both searches: a timed-out one isn't asked again.
+      // The same recall as what comes to mind by itself, cued by what they
+      // chose to look for (§6): one embedding for the wiki and the chats, a
+      // timed-out one not asked again; no fading, as they can scroll back.
+      const request = { agentId, stimulus: query, now: deps.clock.time() };
       const embedded = await queryVectors([query]);
-      const queryVector = embedded?.vectors[0];
-      const vectors = queryVector
-        ? { model: embedded.model, byText: [queryVector] }
-        : undefined;
-      const found = retrieve(index, {
-        agentId,
-        stimulus: query,
-        now: deps.clock.time(),
-        ...(queryVector ? { queryVectors: [queryVector] } : {}),
-      })
-        .filter((entity) =>
-          entity.signals.some(
-            (s) => s === "mention" || s === "keyword" || s === "semantic",
-          ),
-        )
-        .slice(0, 5);
+      const { entities: found, episodes } = recollect(
+        index,
+        chatsOf(agentId),
+        request,
+        embedded
+          ? {
+              model: embedded.model,
+              named: embedded.vectors,
+              plain: embedded.vectors,
+            }
+          : undefined,
+        ACTIVE_RECALL,
+      );
       embedInBackground(agentId);
-      // Then what was said, in whole episodes: whoever or whatever the query
-      // names matches who spoke or a mention.
-      const world = index.world();
-      const personal = index.personal(agentId);
-      const entities = [
-        ...new Set([
-          ...mentionsIn(query, personal.values()),
-          ...mentionsIn(query, world.pages.values()),
-        ]),
-      ].map((id): SearchEntity => ({
-        id,
-        // What everyone calls them, and what this character does.
-        names: [
-          ...new Set(
-            [world.pages.get(id), personal.get(id)].flatMap((page) =>
-              page ? [page.name, ...page.aliases] : [],
-            ),
-          ),
-        ],
-      }));
-      const episodes =
-        deps.episodes?.(agentId, {
-          texts: [query],
-          entities,
-          ...(vectors ? { vectors } : {}),
-        }) ?? [];
       const said = (ref: string, values: Record<string, string> = {}) =>
         text(`kazusa-results#${ref}`, values, { agentId });
       const render = ledgerRenderer((section) =>

@@ -162,7 +162,11 @@ describe("withField", () => {
 
   it("preserves literal dollar signs in values", () => {
     const raw = "---\nname: Shop\nsummary: Old.\n---\n\n# Shop\n";
-    const next = withField(raw, "summary", JSON.stringify("Costs $100 or $$2."));
+    const next = withField(
+      raw,
+      "summary",
+      JSON.stringify("Costs $100 or $$2."),
+    );
     const page = parsePage(next, "concepts/shop.md");
     expect(page.problems).toEqual([]);
     expect(page.summary).toBe("Costs $100 or $$2.");

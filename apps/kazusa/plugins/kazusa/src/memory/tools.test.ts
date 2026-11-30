@@ -167,6 +167,32 @@ describe("recall", () => {
     ]);
   });
 
+  it("searches chats as passive recall does: pages they see, no fading", async () => {
+    const asked: Array<{ query: Record<string, unknown> }> = [];
+    registerMemory(api as never, {
+      clock: { time: () => NOW },
+      episodes: (_agentId, query) => {
+        asked.push({ query: query as Record<string, unknown> });
+        return [];
+      },
+    });
+    await call("recall", "mara-vell", {
+      query: "who was at Highgate Square about the Tide Tax?",
+    });
+    const [{ query }] = asked;
+    const ids = (key: string) =>
+      (query[key] as { id: string }[]).map((entry) => entry.id);
+    // Highgate Square is the hill's: only the ward its name holds is hers.
+    for (const key of ["entities", "pages"]) {
+      expect(ids(key)).toEqual(
+        expect.arrayContaining(["highgate", "tide_tax"]),
+      );
+      expect(ids(key)).not.toContain("highgate_square");
+    }
+    // Her chat history is hers to scroll: nothing fades.
+    expect(query.recency).toBeUndefined();
+  });
+
   it("does not reach secrets or others' minds", async () => {
     const text = await call("recall", "hope-marrow", {
       query: "crates on stilts, night ledger",

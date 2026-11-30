@@ -515,6 +515,54 @@ checked by hand before they are enabled.
       with the page, the moment that named it and the chunk, are in the PR for
       the user to judge. The PR enables links; merging it is that go-ahead.
 
+## 6. One recall
+
+People have one memory and one way of retrieving from it; what differs is who
+supplies the cue. Passive recall is direct retrieval: the moment matches a
+memory well enough that it comes back unasked. Active recall (`recall`) is
+generative retrieval: the character builds cues, judges what comes back and
+tries other words, so the loop is theirs, not the tool's. Both read one graph
+per reader:
+
+- **Units.** Wiki passages (`chunksOf`: a page's name and summary, its lead,
+  each section bullet, open thread, note and dated history line, each with
+  BM25 and a vector) and chat chunks (§4). A dated note is the hinge: it says
+  when and from whom something was learned, so it can find the conversation it
+  came from.
+- **Links**, each followed at recall, each hop checked for the reader: a chunk
+  names a page or is near one by vector (§5); a chunk is next to another in the
+  same conversation (§5); a note came from a chunk (when, who, which words); a
+  passage the cues reached searches the chats by its own words and vector; an
+  episode brings the pages it names; a page links to a page (the wiki's graph
+  hop).
+- **Settings**, not code paths. Passive: cues from the moment, a high bar,
+  older chats fainter (24 h half-life, 72 h). Active: cues the character chose,
+  a lower bar, and no fading for their chat history, which they can scroll.
+- **What is shown.** An entity is its header (who or what it is, their view)
+  and the passages the cues reached, not every note it has; a note and the
+  conversation it came from are not both shown when one says it.
+
+Measured on what the character sees, end to end: first, needed content found
+(chat chunks and wiki passages); second, the tokens recalled (On your mind and
+episodes) as small as possible; precision as a guard. Before this section, On
+your mind took 2,009 tokens at the median on the real pool (p90 3,319, 10
+whole entities) against about 500 for episodes, and nothing measured which of
+it a reply needed.
+
+- [ ] Measurement first. The engineered set gains wiki pages with sections and
+      dated notes, and scenarios whose needed content is a passage, a note's
+      source conversation, or both; the bench runs the whole recollection and
+      scores what is rendered. The real pool gains blind labels for wiki
+      passages, as §4's labels for chunks.
+- [ ] One function for passive recall and `recall` (active settings), so the
+      tool gets links and the wiki's eligibility on every hop.
+- [ ] Entities show the passages the cues reached.
+- [ ] Notes find the conversations they came from, and each brings the other
+      only when it adds something.
+- [ ] Reached passages search the chats; episodes bring their pages.
+- [ ] **Accept.** Needed content found rises on both sets, tokens recalled
+      fall, precision holds.
+
 ## Things to explore
 
 Ideas the §4 measurements pointed to, each to be measured on the two recall sets

@@ -1,0 +1,173 @@
+import type {
+  Episode,
+  EpisodeQuery,
+  SearchEntity,
+} from "../messaging/episodes.ts";
+import type { MemoryIndex } from "./index.ts";
+import {
+  linkedPages,
+  retrieve,
+  searchConcerns,
+  type Entity,
+  type RetrievalRequest,
+  type Signal,
+} from "./retrieve.ts";
+
+/**
+ * What a character took in of their chats that answers a query, within `budget`
+ * tokens (Messaging's `findEpisodes`, leaving out what the turn shows).
+ */
+export type ChatReader = (
+  agentId: string,
+  query: Omit<EpisodeQuery, "hidden">,
+  options?: { readonly budget?: number },
+) => readonly Episode[];
+
+/**
+ * How one recall reads (chat-context-migration.md §6): the same graph, other
+ * settings. Passive recall is cued by the moment, with a high bar, and older
+ * chats fainter; active recall (`recall`) by what the character chose to look
+ * for, with no fading: their chat history is theirs to scroll.
+ */
+export interface RecallMode {
+  readonly episodes: {
+    /** At most this many episodes, within `tokens`. */
+    readonly count?: number;
+    readonly tokens?: number;
+    /** Only the last `hours`, half as strong every `halfLifeHours`. */
+    readonly fade?: {
+      readonly hours: number;
+      readonly halfLifeHours: number;
+    };
+  };
+  /**
+   * Only entities a cue reached by one of these signals (active recall: what
+   * the query names or matches, not who happens to be in front of them).
+   */
+  readonly signals?: readonly Signal[];
+  /** At most this many entities. */
+  readonly maxEntities?: number;
+}
+
+/**
+ * `recall`: what the query names or matches, at most 5 entities, and whole
+ * episodes with no fading, within `findEpisodes`' own budget.
+ */
+export const ACTIVE_RECALL: RecallMode = {
+  episodes: {},
+  signals: ["mention", "keyword", "semantic"],
+  maxEntities: 5,
+};
+
+/** What the cues were embedded as, in `searchConcerns`' order. */
+export interface CueVectors {
+  /** The key the vectors compare under. */
+  readonly model: string;
+  /** Each concern with who said each line (`Name: words`), for the chats. */
+  readonly named: readonly (Float32Array | undefined)[];
+  /** Each concern's words alone, for the wiki. */
+  readonly plain: readonly (Float32Array | undefined)[];
+  /** The moment in its context, with no words of its own: chats only. */
+  readonly extra?: readonly Float32Array[];
+}
+
+/** What came to mind: wiki entities and chat episodes, best first. */
+export interface Recollection {
+  readonly entities: readonly Entity[];
+  readonly episodes: readonly Episode[];
+}
+
+const present = (
+  vectors: readonly (Float32Array | undefined)[],
+): Float32Array[] =>
+  vectors.filter((vector): vector is Float32Array => Boolean(vector));
+
+/**
+ * One recall over a character's wiki and chats (chat-context-migration.md §6),
+ * passive or active by `mode`. The wiki ranks its pages (`retrieve`); the chats
+ * are searched on the same concerns, each on its own, with who and what is in
+ * front of them as seeds, the pages the concerns name followed to the chunks
+ * they link to (§5), and only what this character can see on every hop.
+ */
+export function recollect(
+  index: MemoryIndex,
+  chats: ChatReader | undefined,
+  request: RetrievalRequest,
+  vectors: CueVectors | undefined,
+  mode: RecallMode,
+): Recollection {
+  const { agentId } = request;
+  const concerns = searchConcerns(request);
+  const plain = present(vectors?.plain ?? []);
+  const ranked = retrieve(index, {
+    ...request,
+    ...(plain.length ? { queryVectors: plain } : {}),
+  });
+  const signals = mode.signals;
+  const entities = ranked
+    .filter(
+      (entity) =>
+        !signals || entity.signals.some((signal) => signals.includes(signal)),
+    )
+    .slice(0, mode.maxEntities ?? Infinity);
+  if (!chats) return { entities, episodes: [] };
+
+  const searched = concerns.map((concern) => concern.text);
+  const seeds = [...new Set(request.seeds ?? [])].filter(
+    (id) => id !== agentId,
+  );
+  /**
+   * Who or what an id is called, as a search matches it by name. A sender keeps
+   * its own id (`user:…`, `guest:…`); a player's page is under the bare one.
+   */
+  const searchEntity = (id: string): SearchEntity => {
+    const pageId = id.replace(/^user:/, "");
+    const page =
+      index.world().pages.get(pageId) ?? index.personal(agentId).get(pageId);
+    return { id, names: page ? [page.name, ...page.aliases] : [] };
+  };
+  // Only pages they can see (§5): a name or alias of a page they don't know
+  // never searches their chats, and its passages never rank them.
+  const pages = linkedPages(
+    index,
+    request,
+    searched.join("\n"),
+    new Set(seeds.map((id) => id.replace(/^user:/, ""))),
+  );
+  const named = vectors?.named ?? [];
+  const chatVectors: EpisodeQuery["vectors"] | undefined =
+    vectors && (named.some(Boolean) || vectors.extra?.length)
+      ? {
+          model: vectors.model,
+          byText: named,
+          ...(vectors.extra?.length ? { extra: vectors.extra } : {}),
+        }
+      : undefined;
+  const fade = mode.episodes.fade;
+  const episodes = chats(
+    agentId,
+    {
+      texts: searched,
+      entities: pages.map((page) => searchEntity(page.id)),
+      ...(pages.length ? { pages } : {}),
+      ...(seeds.length ? { seeds: seeds.map(searchEntity) } : {}),
+      ...(fade
+        ? {
+            recency: {
+              now: request.now,
+              since: request.now - fade.hours * 3_600_000,
+              halfLifeMs: fade.halfLifeHours * 3_600_000,
+            },
+          }
+        : {}),
+      ...(chatVectors ? { vectors: chatVectors } : {}),
+      ...(mode.episodes.count === undefined
+        ? {}
+        : { limits: { maxEpisodes: mode.episodes.count } }),
+    },
+    mode.episodes.tokens === undefined
+      ? undefined
+      : { budget: mode.episodes.tokens },
+  );
+  return { entities, episodes };
+}
