@@ -245,6 +245,10 @@ export interface MessageStore {
   closeQuiet(now: number): number;
   /** The chat's newest closed chunk: the chat tail reads what follows it. */
   lastClosed(chatId: string): Chunk | undefined;
+  /** The newest closed chunk holding this message, if one does. */
+  chunkHolding(
+    message: Pick<MessageDelivery, "chatId" | "sequence">,
+  ): Chunk | undefined;
   /**
    * Closed chunks `participant` heard whose text matches the FTS5 query
    * `match`, best first. A chunk counts only when they took in (received and
@@ -819,6 +823,12 @@ function createStore({
      WHERE k.chat = ? AND k.closed IS NOT NULL
      ORDER BY k.last_sequence DESC LIMIT 1`,
   );
+  const holding = db.prepare(
+    `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
+     WHERE k.chat = ? AND k.closed IS NOT NULL AND k.last_sequence >= ?
+       AND k.first_sequence <= ?
+     ORDER BY k.last_sequence DESC LIMIT 1`,
+  );
   // Took in at least half its lines: received, with no `unread` row.
   const HALF = `2 * (SELECT count(*) FROM received r
        WHERE r.participant = :who AND r.chat = k.chat
@@ -1271,6 +1281,14 @@ function createStore({
         chat === undefined
           ? undefined
           : (newestClosed.get(chat) as ChunkRow | undefined);
+      return row ? chunkOf(row) : undefined;
+    },
+    chunkHolding: ({ chatId, sequence }) => {
+      const chat = numberOf(chatId);
+      const row =
+        chat === undefined
+          ? undefined
+          : (holding.get(chat, sequence, sequence) as ChunkRow | undefined);
       return row ? chunkOf(row) : undefined;
     },
     findChunks: (participant, match, { limit, since }) =>

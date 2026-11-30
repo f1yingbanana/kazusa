@@ -675,7 +675,7 @@ describe("Native context-engine registration", () => {
     await engine.assemble(brain);
     expect(info).toHaveBeenCalledTimes(1);
     expect(info.mock.calls[0][0]).toMatch(
-      /^Context alice: system=\d+ memory=\d+ activities=\d+ inbox=\d+ tail=\d+ situation=\d+ mind=\d+ turn=\d+ total=\d+$/,
+      /^Context alice: system=\d+ memory=\d+ activities=\d+ inbox=\d+ tail=\d+ situation=\d+ mind=\d+ turn=\d+ total=\d+ recall=\d+ms$/,
     );
   });
 

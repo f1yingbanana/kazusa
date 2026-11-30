@@ -175,6 +175,11 @@ export interface EpisodeQuery {
     readonly lines?: boolean;
     readonly chunkWords?: boolean;
     readonly chunkVectors?: boolean;
+    /**
+     * Line hits a closed chunk holds rank too (off by default: the chunk ranks
+     * for them, and did better on the labelled sample, §4).
+     */
+    readonly heldLines?: boolean;
   };
 }
 
@@ -369,12 +374,24 @@ export function findEpisodes(
       ).map(chunkUnit),
     ]);
 
+  // With words to search, a closed chunk ranks for its lines: a line hit
+  // counts only where no closed chunk holds it yet (another chat's open
+  // conversation). A query of nothing but names ranks lines.
+  const held = new Map<string, boolean>();
+  const rankable = (unit: Unit): boolean => {
+    if (!("line" in unit)) return true;
+    if (shown(unit.line)) return false;
+    if (!queries.length || query.units?.heldLines) return true;
+    if (!held.has(unit.key))
+      held.set(unit.key, store.chunkHolding(unit.line) !== undefined);
+    return !held.get(unit.key);
+  };
   const found = new Map<string, Unit>();
   const scores = new Map<string, number>();
   for (const [weight, list] of lists) {
     const seen = new Set<string>();
-    for (const unit of list) {
-      if (seen.has(unit.key) || ("line" in unit && shown(unit.line))) continue;
+    for (const unit of list.filter(rankable)) {
+      if (seen.has(unit.key)) continue;
       found.set(unit.key, unit);
       scores.set(
         unit.key,

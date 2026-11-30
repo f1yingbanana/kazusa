@@ -212,8 +212,8 @@ Passive recall: the §2 reader runs in the prefetch, alongside the wiki.
       back only when they bear on the moment. "Not picked" can also mean cut by
       the episode budget or by the keyword floor (relative to the best hit, so
       one strong older episode can sink a middling recent line); that is §4's
-      threshold to tune, not a reason to keep the old tail. The tail never
-      fills up with recent lines for their own sake.
+      threshold to tune, not a reason to keep the old tail. The tail never fills
+      up with recent lines for their own sake.
 - [x] **Lab check** on a world-lab clone (2026-11-30, 16,800 messages in the
       last 72 sim hours). Koyuki asked Yuuka for a budget sheet by text. Three
       hours later, and again within the hour, Yuuka's turns brought back the
@@ -224,10 +224,10 @@ Passive recall: the §2 reader runs in the prefetch, alongside the wiki.
       own episodes (`messaging/episodes.test.ts`) and the tail giving way
       (`context-engine.test.ts`).
 - [ ] **Accept.** The lab A/B against §2 should show fewer missed commitments
-      and no loss of voice, with a shorter tail: each line appears at most
-      once, in an episode or in the tail. Report retrieval precision on a labelled sample.
-      Tests must show that each huddle member gets canon, their own impressions,
-      and only their own episodes.
+      and no loss of voice, with a shorter tail: each line appears at most once,
+      in an episode or in the tail. Report retrieval precision on a labelled
+      sample. Tests must show that each huddle member gets canon, their own
+      impressions, and only their own episodes.
 
 ## 4. Semantic episode recall
 
@@ -235,43 +235,94 @@ Expected: lexical alone did poorly in the wiki test before it moved to lexical
 plus vectors plus graph hops. Still measured against §3, so the gain is a
 number.
 
-- [ ] Persist episode chunks with the same boundaries and 3 overlapping lines. A
+- [x] Persist episode chunks with the same boundaries and 3 overlapping lines. A
       chunk is final once a silence or the size cap closes it. Store source ids,
       sequence range, sim times, medium, chat, location when known, and the
-      frozen audience.
-- [ ] The tail is what the index doesn't hold yet: the active chat's lines
-      after its last closed chunk. Every earlier line is in a closed chunk and
-      comes back only by relevance (passive recall or `recall`), so each line
-      has one home, the tail stays under one chunk, and a silence starts the
-      next conversation with an empty tail. This replaces `uncovered`, which
-      depends on what one turn's search returned. Decide the size-cap case: a
-      chunk the cap closes mid-conversation leaves the tail only the lines
-      since. The 3 shared lines soften it and the stimulus usually brings the
-      closed chunk back; if the lab shows the moment losing its thread, keep a
-      chunk the cap (not a silence) closed in the tail too.
-- [ ] Score keywords per chunk as well as per line, as an FTS table over chunk
-      text: a line rarely holds more than one of a query's words, and an answer
-      ("by Friday") none, while a chunk scores words spread over a
-      conversation. Compare on the labelled sample: line BM25 (§3), chunk BM25,
-      chunk vectors, and their fusion. Line vs chunk under BM25 isolates the
-      unit, BM25 vs vectors on chunks the method. Skip per-line vectors: short
-      lines embed poorly, at about ten times the vectors. Every unit feeds the
-      same windowing and budget.
-- [ ] A huddle member who joined or left mid-chunk would be ranked by lines they
-      never took in (the chunk's vector and BM25 cover all of it), though shown
-      only their own. Give them a chunk hit only when they took in at least half
-      its lines; otherwise their lines rank by line keywords alone.
-- [ ] Embed final chunks in the background, outside the delivery lock, with the
-      existing provider and the content-hash/model-version cache. Resume from a
-      checkpoint after a restart or missed notifications. Retry failed batches.
-      Rebuild from the messages when the chunk table is lost.
-- [ ] Reuse the turn's query vectors. Serve lexical results when a chunk vector
-      or the provider is missing.
+      frozen audience. Each new message joins its chat's open chunk in the same
+      transaction as its save; only a chunk the cap closed shares 3 lines with
+      the next, since what follows a silence is another conversation
+      ([chat search](messaging.md#chat-search)). On the lab world 84% of chunks
+      close at the cap (huddles run long), averaging about 330 tokens and 9
+      lines.
+- [x] The tail is what the index doesn't hold yet: the active chat's lines after
+      its last closed chunk. Every earlier line is in a closed chunk and comes
+      back only by relevance (passive recall or `recall`), so each line has one
+      home, the tail stays under one chunk, and a silence starts the next
+      conversation with an empty tail. This replaces `uncovered`, which depended
+      on what one turn's search returned. Both recalls leave out the tail's
+      lines (`turnChats.shown`). The size-cap case, decided on the labelled
+      sample below: when the last chunk was closed by the cap (44 of 50
+      moments), passive recall brought back that chat's last hour in 41 and 90%
+      of its needed lines, with the tail at 2.8 lines on average, so the capped
+      chunk stays out of the tail (`DIALOGUE.tailKeepsCappedChunk` false).
+- [x] Score keywords per chunk as well as per line, as an FTS table over chunk
+      text. Per-line vectors are skipped (short lines embed poorly, at about ten
+      times the vectors). Every unit feeds the same windowing and budget. With
+      words to search, a closed chunk ranks for its lines: a line hit counts
+      only where no closed chunk holds it yet (another chat's open
+      conversation). Ranking lines and chunks side by side let the three line
+      lists crowd the chunks out (below).
+- [x] A huddle member who joined or left mid-chunk would be ranked by lines they
+      never took in, though shown only their own. They get a chunk hit only when
+      they took in (received and read) at least half its lines, checked in the
+      query; otherwise their lines rank by line keywords alone.
+- [x] Embed final chunks in the background, outside the delivery lock, with the
+      existing provider and the content-hash/model-version cache
+      (`chunk_vectors`, by text hash and model). Resume from a checkpoint by
+      close order after a restart or missed notifications; a pass every 2 s, so
+      no notification is needed. Retry failed batches with a doubling wait.
+      Rebuild from the messages when the chunk table is lost (16,806 messages in
+      0.4 s), reusing vectors by hash.
+- [x] Reuse the turn's query vectors (`queryVectorFor`, one per concern, shared
+      with the wiki search). Serve lexical results when a chunk vector or the
+      provider is missing.
 - [ ] Limit episodes by relevance, not count: with vectors (and §5's links), set
       a retrieval threshold, for `recall` and passive recall alike. Until then
-      the keyword floor and a token budget stand in.
-- [ ] **Accept.** Index lag under load (145-character demo world), precision
-      against §3 on the same labelled sample, and prefetch latency.
+      the keyword floor, a cosine floor of 0.38 (the wiki's) and a token budget
+      stand in. Every method still fills its 1,000 tokens on the sample, so a
+      threshold is where precision can grow next.
+- [x] **Accept** (2026-11-30). A labelled sample: 50 moments replayed in order
+      from the lab world's 16,806 messages (a character reading a line from
+      someone else, 12+ sim hours in, one per reader and chat, at most two per
+      reader). At each, passive recall ran as the brain would (what was said
+      since their last line, the sender as seed, 72 h window, 24 h half-life,
+      1,000 tokens, the tail and stimulus hidden) with each method. Blind Sonnet
+      judges labelled every returned line needed, related or irrelevant (2,160
+      lines, 231 needed). Precision is needed-or-related over returned; needed
+      found is over the needed lines any method returned.
+
+      | Method                      | Precision | Needed found | Moments | Tokens | ms p50 |
+      | --------------------------- | --------: | -----------: | ------: | -----: | -----: |
+      | Line BM25 (§3)              |      0.42 |          65% |   35/45 |    757 |   10.6 |
+      | Chunk BM25                  |      0.50 |          75% |   40/45 |    757 |    3.0 |
+      | Chunk vectors               |      0.48 |          80% |   41/45 |    835 |    1.3 |
+      | All side by side            |      0.45 |          70% |   36/45 |    804 |    8.2 |
+      | Chunks only (BM25+vectors)  |      0.51 |          84% |   44/45 |    809 |    2.3 |
+      | **Shipped**: chunks rank, lines outside them |      0.51 |          86% |   43/45 |    812 |    6.3 |
+      | Shipped without vectors     |      0.51 |          80% |   41/45 |    784 |    5.1 |
+
+      "Moments" counts those with a needed line where the method found at
+      least one. Side by side, the three line lists crowded the chunks out,
+      so a chunk now ranks for the lines it holds.
+
+      Index lag under load: the 145-character demo world's busiest real hour
+      (8,991 messages) replayed at 4× (10 messages/s) onto its earlier 34,307,
+      the index running as in the Gateway. 1,707 chunks closed; the time from
+      close to saved vector was 1.4 s at the median, 6.8 s at p95, 7.4 s at
+      most, and none was left behind. A message's save, chunking included,
+      took 0.6 ms (p99 15 ms). The cold backlog (3,562 chunks) embedded in
+      44 s.
+
+      Prefetch latency: the episode read takes 6.3 ms at the median (p95 8.9)
+      on the lab world and 11.6 ms (p95 17.2) on the demo world, against §3's
+      10.6 ms and 22 ms. On a live lab clone (2026-11-30) the whole memory
+      prefetch, wiki and query embeddings included, took 106–452 ms over four
+      turns. There Koyuki texted Yuuka, five hours on, that the audit file
+      still had her under review for a receipt Yuuka had cleared at noon.
+      Yuuka's tail held one line of another chat; passive recall brought back
+      her noon verdict, told to Chihiro, and she wrote to Noa what she had
+      checked ("cleared at 12:06 … soda line, signed breakfast note") and
+      copied Koyuki. No line appeared twice.
 
 ## 5. Episode–wiki links
 

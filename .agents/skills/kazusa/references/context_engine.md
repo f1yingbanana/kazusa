@@ -159,7 +159,7 @@ ledgers, not a global rewrite of every OpenClaw-generated message.
 At assembly, capture one simulation instant. Activities (the task ledger) are
 those from `ledgerCutoff(now, 16, 4)` on: 16 sim hours back, floored to a 4-hour
 grid, so they reach 16 to 20 hours back and their start moves once a step. The
-active chat's tail is its last sim hour. Both are fixed (`DIALOGUE` in
+active chat's tail is what follows its last closed chunk. Both are fixed (`DIALOGUE` in
 `config.ts`), not settings. Pausing the world freezes these windows; an explicit
 clock advance moves them. Gateway downtime does not advance the saved
 simulation clock.
@@ -199,21 +199,25 @@ What each setting does and where it is stored: [Settings](#settings).
    ids, sequence, sender identity and read receipts. The tail covers the chats
    the turn was handed (`Perception.runInput`) and the huddle the character is
    in; a check-in or idle wake outside a huddle gets none. It holds what the
-   character said and read in the last sim hour (`Messaging.recentLines`),
-   leaving out unread lines and the stimuli the turn carries, by key. The inbox
-   (`Messaging.inbox`) lists their other chats.
+   character said and read that the chunk index doesn't hold yet: each chat's
+   lines after its last closed chunk (`Messaging.recentLines`,
+   [chat search](messaging.md#chat-search)), leaving out unread lines and the
+   stimuli the turn carries, by key. Quiet chunks are closed by the turn's sim
+   time first, so a silence starts the next conversation with an empty tail.
+   The inbox (`Messaging.inbox`) lists their other chats.
 4. Budget the owned prompt for card-backed characters or the native memory
    addition for host-composed runs, then `MEMORY.md`, the situation, what comes
    to mind, the inbox and the turn under way. Simulation time leads the
    situation message. Fail clearly if the system prompt, memory and situation
    do not fit; do not silently clip instructions. Host handling of assembly
    errors remains native.
-5. The tail gives way to what comes to mind: in each chat, every line an
-   earlier episode in On your mind holds, and every line before the newest of
-   them, is left out of the tail (`uncovered`). Each line appears at most once,
-   and the live tail keeps only what follows: an earlier line no episode holds
-   lost on relevance and is not shown. Verbatim recent dialogue is what wears a
-   character's voice down, so the tail is kept as short as possible.
+5. Each line has one home: every line before the tail is in a closed chunk and
+   comes back only by relevance, as an earlier episode in On your mind or
+   through `recall`, both of which leave out the tail's lines. The tail stays
+   under one chunk (about 350 tokens), since verbatim recent dialogue is what
+   wears a character's voice down. Right after the size cap closes a chunk the
+   tail holds only the lines since; `DIALOGUE.tailKeepsCappedChunk` would keep
+   that chunk in the tail too (see the migration's §4 for the lab result).
 6. The tail gets the card's estimated tokens (500 at least), less the
    stimulus's: about as much conversation as who they are. It keeps a
    contiguous newest run of whole lines; an oversized stimulus leaves no tail

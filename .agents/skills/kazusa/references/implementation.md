@@ -469,8 +469,9 @@ connect these modules in process.
   character; losing it costs one re-read). Other chats come from
   `Messaging.inbox`: at most 8 rows, words only for lines read. The tail is
   `Messaging.recentLines` over the chats the turn was handed
-  (`Perception.runInput`) and the huddle they are in: the last sim hour, unread
-  lines and the turn's own stimuli left out by key, the newest contiguous run
+  (`Perception.runInput`) and the huddle they are in: each chat's lines after its
+  last closed chunk (chat-context-migration.md §4), unread lines and the turn's
+  own stimuli left out by key, the newest contiguous run
   within the card's estimated tokens (500 at least) less the stimulus's. Tail
   and activities group each chat (and `tasks`) whole under its address, the
   latest last, a line per day, people by id, a time only when the minute

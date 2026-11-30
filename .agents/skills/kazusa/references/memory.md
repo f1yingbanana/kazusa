@@ -507,11 +507,14 @@ without semantic query vectors.
    concerns, what was said split by chat. Seeds (people here, the place,
    senders) and the names the concerns mention lift lines that also match a
    concern's words; each concern is searched on its own and the lists
-   interleaved. Only the last 72 sim hours
-   count, a line half as strong every 24 sim hours. Episodes go inside On your
-   mind, after the wiki entries, as many as fit in about 1,000 tokens
-   (`DIALOGUE` in the context engine's `config.ts`), and the chat tail gives
-   way to them ([context assembly](context_engine.md#selection-and-token-budgets)).
+   interleaved. Saved chunks of their chats rank alongside the lines, by
+   their own words and by vector, reusing the concerns' query vectors
+   ([chat search](messaging.md#chat-search), migration §4). Only the last 72
+   sim hours count, a line or chunk half as strong every 24 sim hours.
+   Episodes go inside On your mind, after the wiki entries, as many as fit in
+   about 1,000 tokens (`DIALOGUE` in the context engine's `config.ts`), never
+   a line the chat tail shows
+   ([context assembly](context_engine.md#selection-and-token-budgets)).
 6. **Cost and lifecycle:** semantic retrieval can make up to three cached query
    embeddings rather than one. Reuse the query cache across warming and builds;
    page chunks embed in the background. Track provider cost/latency and inspect

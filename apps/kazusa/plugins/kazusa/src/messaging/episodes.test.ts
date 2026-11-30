@@ -640,4 +640,34 @@ describe("chunk recall", () => {
     expect(lineTexts(findEpisodes(store, "alice", query))).toHaveLength(4);
     expect(findEpisodes(store, "carol", query)).toEqual([]);
   });
+
+  it("ranks a closed chunk for its lines, and lines no closed chunk holds", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      said("bob", "direct:ab", pair, 0, "the ladder is in the shed"),
+      said("alice", "direct:ab", pair, 1, "thanks"),
+      // Another chat, still going: no closed chunk holds it.
+      said("bob", "group:g", pair, 13 * 60, "who has the ladder now?"),
+    ]);
+    store.closeQuiet(T0 + 13 * 60 * MINUTE);
+    const closed = store.lastClosed("direct:ab")!;
+    expect(
+      store.chunkHolding({ chatId: "direct:ab", sequence: closed.lastSequence })
+        ?.n,
+    ).toBe(closed.n);
+    expect(store.lastClosed("group:g")).toBeUndefined();
+    // Words only: the shed line comes back through its chunk, the open
+    // chat's line through its own words.
+    const found = findEpisodes(store, "alice", {
+      texts: ["ladder"],
+      units: { chunkVectors: false },
+    });
+    expect(found.map((episode) => episode.chatId).sort()).toEqual([
+      "direct:ab",
+      "group:g",
+    ]);
+    expect(
+      found.find((episode) => episode.chatId === "direct:ab")!.lines,
+    ).toHaveLength(2);
+  });
 });
