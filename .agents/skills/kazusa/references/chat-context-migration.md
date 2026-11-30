@@ -245,30 +245,33 @@ number.
       close at the cap (huddles run long), averaging about 330 tokens and 9
       lines.
 - [x] The tail is what the index doesn't hold yet: the active chat's lines after
-      its last closed chunk. Every earlier line is in a closed chunk and comes
-      back only by relevance (passive recall or `recall`), so each line has one
-      home, the tail stays under one chunk, and a silence starts the next
-      conversation with an empty tail. This replaces `uncovered`, which depended
-      on what one turn's search returned. Both recalls leave out the tail's
-      lines (`turnChats.shown`). The size-cap case is still open: the cap closed
-      the last chunk in 44 of 50 sample moments (84% of chunks close at the cap;
-      huddles run long), leaving a tail of 2.8 lines on average. Kept out for
-      now (`DIALOGUE.tailKeepsCappedChunk` false). In the line-level pass,
-      keeping it in the tail raised needed lines found from 77% to 86% for about
-      250 more tokens a turn, and after tuning the needed chunks recall still
-      misses are mostly these.
+      its last closed chunk, so every line has one home. This replaced
+      `uncovered`, which depended on what one turn's search returned. Both
+      recalls leave out the tail's lines (`turnChats.shown`).
+- [ ] **The tail, decided by measurement** (to build): the open chunk, the
+      conversation's last 2 closed chunks (`tailStart`: walking back stops at a
+      chunk a silence closed), and its last 10 sim minutes of lines, newest
+      first under a cap of its own (2,000 tokens), separate from recall's. Two
+      closed chunks carry slow conversations (a text answered hours later); the
+      10 minutes carry fast ones (a busy huddle closes a chunk every minute or
+      two). Either alone missed what the other kept.
 - [x] Score keywords per chunk as well as per line, as an FTS table over chunk
-      text. Per-line vectors are skipped (short lines embed poorly, at about ten
-      times the vectors). Tuned on the labelled pool below: a closed chunk ranks
-      by vector when its vectors are there and by its words only until then
-      (with vectors, chunk keywords only added noise), and line hits only bring
-      up conversations no closed chunk holds yet (another chat's open one). An
-      episode is the chunk a hit is in: growing a window around each hit and
-      merging neighbours made 1,000–1,700-token episodes for no gain.
+      text (speaker names left out, so a name doesn't match every chunk its
+      owner speaks in). Per-line vectors are skipped (short lines embed poorly,
+      at about ten times the vectors). A closed chunk ranks by vector when its
+      vectors are there and by its words only until then: with vectors, chunk
+      keywords only added noise. Line hits only bring up conversations no closed
+      chunk holds yet (another chat's open one); ranking such a chunk by its
+      whole text did no better and would re-index it on every message.
+- [x] An episode is the chunk a hit is in, the reader's own lines of it. Growing
+      a window around each hit and merging neighbours made 1,000–1,700-token
+      episodes and did no better. What doesn't fit the budget is skipped for
+      what does.
 - [x] A huddle member who joined or left mid-chunk would be ranked by lines they
-      never took in, though shown only their own. They get a chunk hit only when
-      they took in (received and read) at least half its lines, checked in the
-      query; otherwise their lines rank by line keywords alone.
+      never took in. They get a chunk hit only when they took in (received and
+      read) at least half its lines, checked in the query. Their lines there
+      don't rank by keywords either: in busy huddles those slivers took room and
+      found little. A chunk the turn shows whole never sets a floor.
 - [x] Embed final chunks in the background, outside the delivery lock, with the
       existing provider and the content-hash/model-version cache
       (`chunk_vectors`, by text hash and model). Resume from a checkpoint by
@@ -279,46 +282,59 @@ number.
 - [x] Reuse the turn's query vectors (`queryVectorFor`, one per concern, shared
       with the wiki search). Serve lexical results when a chunk vector or the
       provider is missing.
-- [ ] Limit episodes by relevance, not count: with vectors (and §5's links), set
-      a retrieval threshold, for `recall` and passive recall alike. Until then
-      the keyword floor, a cosine floor of 0.45 (tuned below, up from the wiki's
-      0.38) and a token budget stand in. Ranking still fills most of its 1,000
-      tokens, so a threshold is where precision can grow next.
-- [x] **Accept** (2026-11-30). Fifty moments replayed in order from the lab
-      world's 16,806 messages: a character reading a line from someone else, 12+
-      sim hours in, one per reader and chat, at most two per reader. At each,
-      passive recall ran as the brain would: what was said since their last
-      line, the sender as seed, 72 h window, 24 h half-life, 1,000 tokens, the
-      tail and stimulus hidden.
+- [ ] **Recall, decided by measurement** (to build): at most 3 chunks, each
+      clearing the reader's curve (the mean cosine of every chunk they heard in
+      the window plus 0.75 standard deviations), so the bar follows the register
+      of their chats; a fixed floor tuned on long role-play scenes (0.6) found a
+      quarter of the engineered set's short exchanges. Two query vectors, the
+      stimulus and the stimulus with the last 4 lines before it, each its own
+      list: each alone found what the other missed. Text chats close after 1 sim
+      hour of quiet instead of 12, so a text conversation is indexed and
+      embedded within the hour (an open chunk has no vector). Speaker names stay
+      in the embedded text. The 24 h half-life stays: a power law (steep for an
+      hour, a long tail) found no more on the real pool and lost two-day-old
+      promises on the engineered set.
+- [ ] Limit episodes by relevance, not count: the curve is a first threshold;
+      §5's links give a second, structured route.
+- [x] **Accept** (2026-11-30). Two test sets, both run through the real
+      chunking, tail and recall.
 
-      A first pass labelled only the lines some method returned, and
-      overstated recall: every larger budget surfaced needed lines no run had
-      returned (231 needed became 270). Without a budget, 230 of the first
-      231 ranked, usually in the top episode, but a top episode was then a
-      merged chain of 700–1,700 tokens. So the sample was relabelled as a
-      pool: every chunk a plausible ranking reaches (top 15 by BM25 and by
-      vector, top 8 by the newest line's vector, the 4 chunks before the
-      tail, open chunks of the top line hits), 890 chunks judged whole by
-      blind Sonnet judges, 84 needed. Weights were searched offline over that
-      pool with two folds (odd and even moments), then the code was run end
-      to end. A needed chunk is found when half its lines come back;
-      precision is needed-or-related over returned episodes.
+      *The real pool*: fifty moments replayed in order from the lab world's
+      16,806 messages (a character reading a line from someone else, 12+ sim
+      hours in, one per reader and chat). At each, passive recall ran as the
+      brain would. Blind Sonnet judges labelled, whole, every chunk a plausible
+      ranking reaches (about 960 chunks, 91 needed); a needed chunk is found
+      when half its lines are shown (tail or recall), precision is
+      needed-or-related over recalled chunks. Pooled labels understate the
+      misses: each new way of looking surfaced a few more needed chunks no
+      ranking found, so every figure is a ceiling. A first pass labelled only
+      returned lines and overstated recall the same way (it read 86%).
 
-      | Ranking, 1,000 tokens                          | Needed found | Precision | Tokens |
-      | ---------------------------------------------- | -----------: | --------: | -----: |
-      | Line BM25 (§3)                                 |          68% |      0.69 |    790 |
-      | First cut: lines and chunks fused, windows     |          73% |      0.77 |    744 |
-      | Chunk vectors only                             |          82% |      0.75 |    834 |
-      | **Shipped**: chunk vectors, open-chunk lines   |      **79%** |  **0.80** |    827 |
-      | Shipped, no vectors (chunk BM25)               |          77% |      0.76 |    814 |
+      *The engineered set* (`messaging/recall-bench`, in the tests, vectors
+      saved so it runs offline): fifty scripted moments, five of each of ten
+      kinds (continuity, an old promise, told in one chat and asked in another,
+      asked by who said it, a paraphrase, Japanese, a late joiner, a competing
+      scene, a wiki alias, a neighbouring chunk), written in the world's
+      register over everyday chats that share people and subjects with them.
+      It fails on any line a reader never heard coming back.
 
-      Offline the shipped weights reached 87%; the end-to-end gap is mostly
-      the same chat's last minutes (cap-closed chunks just before the tail)
-      losing room to other matches. Raising the budget to 1,500 tokens found
-      one more needed chunk at precision 0.63, so 1,000 stays. Neither
-      closeness to the tail nor the sender having spoken in a chunk helped as
-      a signal. The offline harness and labels are kept outside the repo
-      (`semantic-episodes-eval`).
+      | Setting                                         | Real: found / precision | Engineered: found |
+      | ----------------------------------------------- | ----------------------: | ----------------: |
+      | Line BM25 (§3), last hour as the tail           |             68% / 0.69 |                 — |
+      | Open chunk as the tail, floor 0.45, 1,000 tok   |             73% / 0.80 |               85% |
+      | + 2 closed chunks in the tail                   |             89% / 0.65 |               94% |
+      | **+ last 10 min, curve, two queries (decided)** |         **92% / 0.56** |           **94%** |
+
+      Recall's precision falls as the tail grows because its easiest wins move
+      into the tail; hits are the first metric, precision the second. What is
+      still missed, by cause (real pool unless named): a beat minutes back in a
+      very fast scene, where every chunk embeds alike (3); a needed chunk
+      crowded out of 3 slots by related ones (3); a vague line about a plan 14
+      hours old, outweighed by fresher chunks (2); no signal at all (1); and on
+      the engineered set an alias ("the old lighthouse" for Cape Ise, "the blue
+      notebook" for the ledger, 3) and an inference (satay sauce and a peanut
+      allergy, 1). The harness, labels and these analyses are kept outside the
+      repo (`semantic-episodes-eval`).
 
       Index lag under load: the 145-character demo world's busiest real hour
       (8,991 messages) replayed at 4× (10 messages/s) onto its earlier 34,307,
@@ -333,11 +349,12 @@ number.
       and 22 ms. On a live lab clone (2026-11-30) the whole memory prefetch,
       wiki and query embeddings included, took 106–452 ms over four turns.
       There Koyuki texted Yuuka, five hours on, that the audit file still had
-      her under review for a receipt Yuuka had cleared at noon. Yuuka's tail
-      held one line of another chat; passive recall brought back her noon
-      verdict, told to Chihiro, and she wrote to Noa what she had checked
-      ("cleared at 12:06 … soda line, signed breakfast note") and copied
-      Koyuki. No line appeared twice. (That run predates the tuning.)
+      her under review for a receipt Yuuka had cleared at noon; passive recall
+      brought back Yuuka's noon verdict and she wrote to Noa what she had
+      checked. No line appeared twice. (That run predates the tuning.)
+
+- [ ] Add fast-scene cases to the engineered set (a huddle closing a chunk a
+      minute, a line pointing back 5–15 minutes) and confirm the hot tail there.
 
 ## 5. Episode–wiki links
 
@@ -351,6 +368,64 @@ checked by hand before they are enabled.
       pages and chat records must never enter the ranked candidates.
 - [ ] **Accept.** Precision must not drop. Review a sample of links by hand for
       irrelevant pages before enabling.
+
+## Things to explore
+
+Ideas the §4 measurements pointed to, each to be measured on the two recall sets
+and, where voice is at stake, the conversation lab. Human memory is the
+yardstick: working memory holds a situation model, not a transcript; events are
+cut at boundaries; recall is cue-driven, spreads through associations and brings
+neighbouring moments with it; episodes become knowledge in sleep.
+
+- **A situation model the brain keeps.** Each turn the character also writes a
+  line or two of what they think is happening in the conversation (no extra
+  call, some 30–60 output tokens). It is their own read, so two people can
+  disagree. Uses: continuity in fast scenes as gist instead of minutes of
+  verbatim tail (letting the tail shrink again); an event boundary for chunk
+  cuts when the note changes subject; a query concern for recall; a one-line
+  gist for the chunk it covers. Activities already work this way
+  (`start_task`/`delay_task` descriptions). Watch for repeated or drifting
+  notes, and for the notes becoming a verbal tic.
+- **Chunks cut at events.** Close a chunk at a change of subject or of who is
+  present (and, with the situation model, when the note changes), not at 350
+  tokens: 84% of lab chunks close at the cap mid-conversation, which is what the
+  overlap, neighbour and tail work compensates for.
+- **People and place as recall cues.** The people present and the place match
+  the chunk's own (audience, stored place) as cues of their own, as context
+  reinstatement does for people; today they only lift lines that also match
+  words, and the stored place is unused.
+- **Consolidated episodes in sleep.** At night, join the day's chunks of one
+  conversation back into whole events and write each as a short gist episode
+  linked to its chunks; recall of anything older than a day returns gist (fewer
+  tokens, less verbatim dialogue). It is also the shape for §1b (the night's
+  review seeing the day's chats) and where facts like an allergy land in the
+  wiki, which an inference needs.
+- **Gist rendering of recalled episodes.** Show a recalled chunk as its gist and
+  a few key lines rather than verbatim, from the situation notes or the
+  consolidated episodes.
+- **A running scene summary** for in-person scenes, if the situation model isn't
+  enough for references many minutes back in a fast scene.
+
+## Open questions
+
+- **A recall boost from use.** People remember better what they recall or
+  retell. Boost a chunk when it was used, not merely recalled (recall's
+  precision is 0.55–0.70, so boosting what came back would reinforce its
+  mistakes): the reply shares distinctive words with a recalled chunk (lexical
+  similarity first), the character asked for it with `recall`, or the matter
+  comes up again. Logging recalled-versus-used would also give a free relevance
+  signal from real turns. How strong, and how long does it last?
+- **The hot tail's cap and the card-sized tail room.** The hot tail gets a cap
+  of its own (2,000 tokens); the tail's old budget was the card's size. Which
+  wins when a busy scene fills both?
+- **How far back passive recall reaches.** 72 sim hours with a 24 h half-life;
+  older matters come back through `recall`, the wiki, and (later) consolidated
+  episodes. Is that enough for week-old promises?
+- **What a precision target is.** Hits come first; recall's precision is
+  0.55–0.70 on the real pool. How much irrelevant recall a character tolerates
+  before it shows in their replies is for the conversation lab to say.
+- **True recall.** Pooled labels only count misses some method surfaced. A full
+  read of a few moments' whole histories would bound what all rankings miss.
 
 ## Closeout
 
