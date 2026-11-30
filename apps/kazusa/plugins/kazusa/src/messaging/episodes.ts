@@ -198,6 +198,13 @@ export function findEpisodes(
     hits: readonly T[],
   ): T[] =>
     hits.filter((hit) => hit.score >= (hits[0]?.score ?? 0) * KEYWORD_FLOOR);
+  /**
+   * Chunks with a line the turn doesn't show: one it shows whole (the open
+   * chunk holding the stimulus, a closed one kept in the tail) would match best
+   * and set every floor, then never be shown.
+   */
+  const unshown = (hits: readonly FoundChunk[]): FoundChunk[] =>
+    hits.filter((hit) => hit.chunk.ids.some((id) => !hidden.has(id)));
   const strongLines = (hits: readonly FoundMessage[]): MessageDelivery[] =>
     strong(hits).map((hit) => hit.message);
   const hiddenIds = query.hidden ? { hidden: query.hidden } : {};
@@ -252,7 +259,9 @@ export function findEpisodes(
   // their chunks aren't embedded yet with this model, and then words rank.
   const near =
     vectors.length && query.vectors
-      ? store.nearestChunks(agentId, query.vectors.model, vectors, within)
+      ? store
+          .nearestChunks(agentId, query.vectors.model, vectors, within)
+          .map(unshown)
       : [];
   const byVector = near.some((hits) => hits.length > 0);
 
@@ -282,7 +291,7 @@ export function findEpisodes(
         CHUNK_WEIGHT,
         interleave(
           queries.map((words) =>
-            strong(store.findChunks(agentId, words, within)),
+            strong(unshown(store.findChunks(agentId, words, within))),
           ),
         ).map(chunkUnit),
       ]);

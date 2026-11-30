@@ -695,4 +695,38 @@ describe("chunk recall", () => {
       "noted",
     ]);
   });
+
+  it("doesn't measure its floors against a chunk the turn shows whole", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      said("bob", "huddle:h", pair, 0, "the ferry leaves at nine"),
+      said("alice", "huddle:h", pair, 1, "noted"),
+      said("bob", "huddle:h", pair, 30, "the ferry tickets are sold out"),
+      said("alice", "huddle:h", pair, 31, "oh no"),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    // The nearer chunk is in the tail: shown, so it can't set the bar.
+    const { texts, through } = store.pendingChunks("test/one", 100);
+    store.addChunkVectors(
+      "test/one",
+      texts.map(({ hash, text }) => ({
+        hash,
+        vector: Float32Array.from(
+          text.includes("tickets") ? [1, 0] : [0.6, 0.8],
+        ),
+      })),
+      through,
+    );
+    const shown = store.lastClosed("huddle:h")!.ids;
+    expect(
+      lineTexts(
+        findEpisodes(store, "alice", {
+          texts: ["ferry"],
+          hidden: { ids: shown },
+          vectors: { model: "test/one", byText: [Float32Array.from([1, 0])] },
+          limits: { cosFloor: 0.3, relativeFloor: 0.9 },
+        }),
+      ),
+    ).toEqual(["the ferry leaves at nine", "noted"]);
+  });
 });

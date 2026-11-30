@@ -147,7 +147,7 @@ interface Prepared {
   readonly missing: readonly string[];
 }
 
-async function prepare(
+export async function prepare(
   scenario: Scenario,
   fixture: Fixture,
   textSilenceMinutes?: number,
@@ -234,7 +234,9 @@ export async function runScenario(
       recency: { now: T0, since: T0 - 72 * HOUR, halfLifeMs: 24 * HOUR },
       ...(vector ? { vectors: { model: MODEL, byText: [vector] } } : {}),
       ...(config.limits ? { limits: config.limits } : {}),
-      ...(config.lineHits === false ? { units: { lines: false } } : {}),
+      units: {
+        ...(config.lineHits === false ? { lines: false } : {}),
+      },
     },
     config.budget,
   );
