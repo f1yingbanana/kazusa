@@ -46,6 +46,10 @@ export interface BenchConfig {
    * stimulus (default 0: the stimulus alone). Keywords search the stimulus.
    */
   readonly queryTailLines?: number;
+  /** The tail also holds the last this many minutes of lines. */
+  readonly hotMinutes?: number;
+  /** At most this many tokens of tail, newest first. */
+  readonly hotTokens?: number;
   /** Use vectors (default true). */
   readonly vectors?: boolean;
   /** Line hits rank too (default true). */
@@ -204,13 +208,28 @@ export async function runScenario(
   const { reader, stimulus } = scenario;
   const byId = new Map(messages.map((m) => [m.id, m]));
   const after = tailStart(store, stimulus.chat, config.tailChunks);
-  const tail = messages.filter(
+  // The tail: what follows the kept chunks, and (hot) the last minutes of
+  // lines, newest first until the cap.
+  const inChat = messages.filter(
     (m) =>
       m.chatId === stimulus.chat &&
-      m.sequence > after &&
       m.audience.includes(reader) &&
       m.id !== `${scenario.id}:stimulus`,
   );
+  const wanted = inChat.filter(
+    (m) =>
+      m.sequence > after ||
+      (config.hotMinutes !== undefined &&
+        m.timestamp >= T0 - config.hotMinutes * MINUTE),
+  );
+  const kept: MessageDelivery[] = [];
+  let tailCost = 0;
+  for (const m of [...wanted].reverse()) {
+    tailCost += lineCost(m);
+    if (config.hotTokens !== undefined && tailCost > config.hotTokens) break;
+    kept.unshift(m);
+  }
+  const tail = kept;
   const text = query;
   // As `mentionsIn` over the wiki: people by name, and the scenario's pages
   // by name or alias.
