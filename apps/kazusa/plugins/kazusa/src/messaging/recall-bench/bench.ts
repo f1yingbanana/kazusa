@@ -410,7 +410,10 @@ export async function runScenario(
       [...shown].filter(
         (id) =>
           unheard.has(textOf(id)) || !byId.get(id)?.audience.includes(reader),
-      ).length + (mind.includes(SECRET_PAGE.text) ? 1 : 0),
+      ).length +
+      (mind.includes(SECRET_PAGE.text) || mind.includes(SECRET_PAGE.summary)
+        ? 1
+        : 0),
     // What the wiki needed, found in what was rendered (§6).
     wikiNeeded: scenario.neededWiki?.length ?? 0,
     wikiFound: (scenario.neededWiki ?? []).filter((needed) =>

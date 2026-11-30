@@ -556,8 +556,13 @@ export function findEpisodes(
       const candidates = byVector.length
         ? byVector
         : words
-          ? unshown(
-              store.findChunks(agentId, words, { ...within, ...hiddenIds }),
+          ? // Every match: the source's day and speaker are checked after.
+            unshown(
+              store.findChunks(agentId, words, {
+                ...within,
+                limit: Number.MAX_SAFE_INTEGER,
+                ...hiddenIds,
+              }),
             )
           : [];
       const found = candidates.find((hit) => then(hit.chunk));

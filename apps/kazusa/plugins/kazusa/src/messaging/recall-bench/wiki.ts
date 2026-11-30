@@ -111,6 +111,7 @@ export const BACKGROUND_NOTES: Readonly<Record<string, readonly NoteLine[]>> = {
 /** A page no reader knows (`known` by staff only): it must never show. */
 export const SECRET_PAGE = {
   id: "staff_room_safe",
+  summary: "A locked safe in the staff room.",
   text: "The staff room safe opens with 2-2-8-1.",
 };
 
@@ -209,7 +210,7 @@ export function materializeWiki(scenario: Scenario): string {
   write(
     `world/concepts/${SECRET_PAGE.id}.md`,
     pageFile({
-      front: ["known:", "  staff: knows", "summary: A locked safe."],
+      front: ["known:", "  staff: knows", `summary: ${SECRET_PAGE.summary}`],
       name: "Staff Room Safe",
       lead: SECRET_PAGE.text,
     }),

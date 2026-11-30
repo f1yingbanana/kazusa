@@ -514,6 +514,42 @@ describe("one recall (§6)", () => {
     expect(JSON.stringify(sources)).not.toContain("Old note");
   });
 
+  it("counts a reached own page or linked section as reached", () => {
+    // Their own page with no world page: its name-and-summary passage is
+    // their view.
+    write(
+      "agents/kazusa/wiki/concepts/rooftop.md",
+      "---\nname: Rooftop Garden\nsummary: Where I eat alone.\n---\nTomatoes in buckets, and a bench nobody else knows about.\n",
+    );
+    expect(focusOn("the Rooftop Garden")).toContain("Tomatoes in buckets");
+    // A section whose reached bullet links a page reads as rendered.
+    write(
+      "agents/kazusa/wiki/concepts/bell_tower.md",
+      "---\nname: Bell Tower\n---\nOld and loud.\n\n## Rules\n\nOnly [[natsu]] may ring the bell after the evening service ends.\n",
+    );
+    expect(
+      focusOn("who may ring the bell after the evening service"),
+    ).toContain("Only Natsu Yutori may ring the bell");
+  });
+
+  it("keeps a page's vectors searching the chats when the stimulus has none", () => {
+    const asked: Array<Parameters<ChatReader>[1]> = [];
+    recollect(
+      index,
+      (_agentId, query) => {
+        asked.push(query);
+        return [];
+      },
+      { agentId: "kazusa", stimulus: "the Prefect Team", now: NOW },
+      { model: "test/one", named: [undefined], plain: [undefined] },
+      { episodes: {} },
+    );
+    expect(asked[0]?.vectors).toEqual({
+      model: "test/one",
+      byText: [undefined],
+    });
+  });
+
   it("brings up the pages a recalled conversation names, if they can see them", () => {
     const found = retrieve(index, {
       agentId: "kazusa",

@@ -204,14 +204,15 @@ export function recollect(
     new Set(seeds.map((id) => id.replace(/^user:/, ""))),
   );
   const named = vectors?.named ?? [];
-  const chatVectors: EpisodeQuery["vectors"] | undefined =
-    vectors && (named.some(Boolean) || vectors.extra?.length)
-      ? {
-          model: vectors.model,
-          byText: named,
-          ...(vectors.extra?.length ? { extra: vectors.extra } : {}),
-        }
-      : undefined;
+  // The model with whatever came back: a page's or a note's vectors search
+  // the chats even when the stimulus has none of its own.
+  const chatVectors: EpisodeQuery["vectors"] | undefined = vectors
+    ? {
+        model: vectors.model,
+        byText: vectors.named,
+        ...(vectors.extra?.length ? { extra: vectors.extra } : {}),
+      }
+    : undefined;
   const fade = mode.episodes.fade;
   const episodes = chats(
     agentId,

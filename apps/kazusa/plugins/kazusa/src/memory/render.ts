@@ -234,9 +234,21 @@ export function entityParts(
  * summary the name-and-summary passage holding it, or for a section one of its
  * bullets.
  */
-export function isReached(part: EntityPart, entity: Entity): boolean {
+export function isReached(
+  part: EntityPart,
+  entity: Entity,
+  nameOf: RenderOptions["nameOf"],
+): boolean {
   const reached = entity.reached ?? [];
   if (!reached.length) return false;
+  // Their own page's name-and-summary passage is their own view of it.
+  const own = entity.personal;
+  if (
+    part.kind === "view" &&
+    own &&
+    reached.includes([own.name, ...own.aliases, own.summary].join(" · "))
+  )
+    return true;
   if (part.passage) {
     const passage = part.passage;
     return reached.some(
@@ -244,9 +256,12 @@ export function isReached(part: EntityPart, entity: Entity): boolean {
         text === passage || (part.kind === "summary" && text.includes(passage)),
     );
   }
+  // A section's bullet, its links read as the rendered text reads them.
   if (part.kind === "section")
     return reached.some((text) => {
-      const words = flatten(text.replace(/^[^:]*:\s*/, ""));
+      const words = flatten(
+        plainLinks(text.replace(/^[^:]*:\s*/, ""), (id) => nameOf(id) ?? id),
+      );
       return words.length >= 12 && part.text.includes(words);
     });
   return false;
@@ -282,7 +297,7 @@ export function inFocus(
       .filter(
         (part) =>
           part.kind === "name" ||
-          isReached(part, entity) ||
+          isReached(part, entity, nameOf) ||
           (front &&
             (part.kind === "summary" ||
               part.kind === "note" ||

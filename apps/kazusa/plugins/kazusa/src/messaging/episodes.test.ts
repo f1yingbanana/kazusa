@@ -1018,13 +1018,7 @@ describe("episode links (§5)", () => {
     const store = await storeOf([
       ...filler(trio, 6),
       // The day before: Bob on another subject.
-      said(
-        "bob",
-        "direct:ab",
-        ["alice", "bob"],
-        -30 * 60,
-        "my bike needs oil",
-      ),
+      said("bob", "direct:ab", ["alice", "bob"], -30 * 60, "my bike needs oil"),
       // That day: Bob lends it; Carol, nearer the note by vector, says
       // something else.
       said(
