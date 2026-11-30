@@ -2550,6 +2550,27 @@ describe("Human reply timing and task boundaries", () => {
     expect(slots.acquire("bob", 1, () => {})).toBe(true);
   });
 
+  it("gives the brain slot back when a new turn's message can't be written", async () => {
+    const h = setup({ assembleDecisionContext, maxConcurrentBrains: 1 });
+    const slots = new BrainSlots();
+    const text = bundledSkillText();
+    const router = h.restart({
+      slots,
+      text: Object.assign(
+        (...args: Parameters<typeof text>) => {
+          if (args[0] === "kazusa-deliveries#before-replying")
+            throw new Error("No skill has the section");
+          return text(...args);
+        },
+        { maybe: text.maybe, body: text.body },
+      ),
+    });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE"));
+    await router.receive("alice", stimulus("text")).catch(() => {});
+    expect(h.deliveries).toHaveLength(0);
+    expect(slots.acquire("bob", 1, () => {})).toBe(true);
+  });
+
   it("still hands over the turn when its guidance can't be read", async () => {
     const h = setup({ assembleDecisionContext });
     const text = bundledSkillText();

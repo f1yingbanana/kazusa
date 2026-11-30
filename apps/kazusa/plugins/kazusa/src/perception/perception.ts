@@ -2066,33 +2066,34 @@ export class Perception {
     bundle: PendingItem[],
     mode: PerceptionDelivery["mode"],
   ): Promise<PerceptionDelivery> {
-    const delivery = this.deliveryOf(
-      agentId,
-      bundle,
-      mode,
-      await this.guidanceFor(agentId, state, mode),
-    );
-    if (mode === "followup") {
-      // A new turn: its first build needs this message's embedding, so start
-      // it now rather than after the run begins.
-      try {
-        this.deps.warm?.(agentId, delivery.message);
-      } catch (error: unknown) {
-        this.warn(error);
-      }
-      this.slots.dispatch(agentId);
-    } else steerCustody().set(delivery.id, new AbortController());
-    state.deliveries = [...(state.deliveries ?? []), delivery];
     try {
+      const delivery = this.deliveryOf(
+        agentId,
+        bundle,
+        mode,
+        await this.guidanceFor(agentId, state, mode),
+      );
+      if (mode === "followup") {
+        // A new turn: its first build needs this message's embedding, so start
+        // it now rather than after the run begins.
+        try {
+          this.deps.warm?.(agentId, delivery.message);
+        } catch (error: unknown) {
+          this.warn(error);
+        }
+        this.slots.dispatch(agentId);
+      } else steerCustody().set(delivery.id, new AbortController());
+      state.deliveries = [...(state.deliveries ?? []), delivery];
       await this.save(agentId, state);
+      return delivery;
     } catch (error) {
-      // `submit` gives a dispatched slot back; it never runs now. A new turn
-      // only starts with no other dispatch of theirs, so the slot is this one.
-      if (mode === "followup" && this.slots.isDispatching(agentId))
+      // `submit` gives a new turn's slot back; it never runs now. A new turn
+      // only starts with no other dispatch of theirs, so the slot is this
+      // one's (a steer holds none).
+      if (mode === "followup")
         this.slots.release(agentId, this.config.maxConcurrentBrains);
       throw error;
     }
-    return delivery;
   }
 
   /** Wait for adoption or deferred custody, not for the whole character turn. */
