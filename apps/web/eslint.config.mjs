@@ -12,6 +12,8 @@ const TEST_FILES = ["**/*.test.ts", "**/*.test.tsx"];
 export default defineConfig([
   globalIgnores([
     ".next/",
+    // Other build outputs (`KAZUSA_DIST_DIR`, e.g. `.next-lab`), gitignored too.
+    ".next-*/",
     "next-env.d.ts",
     "node_modules/",
     "test-results/",

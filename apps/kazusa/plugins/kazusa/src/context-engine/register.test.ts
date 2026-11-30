@@ -926,12 +926,17 @@ describe("A turn's builds", () => {
         tokenBudget: opening.estimatedTokens + 8,
       });
       expect(continuation).toEqual(opening);
-      if (write === "write failed") {
-        expect(records.get("alice")).toEqual({ from: previousStart });
-        expect(warn).toHaveBeenCalledWith(
-          expect.stringContaining("cursor save failed"),
-        );
-      }
+      // Saved, the start moves to the opening's; a failed save keeps the old
+      // one and says why.
+      const failed = write === "write failed";
+      expect(records.get("alice")).toEqual({
+        from: failed ? previousStart : previousStart + 60_000,
+      });
+      expect(
+        warn.mock.calls.some(([message]) =>
+          String(message).includes("cursor save failed"),
+        ),
+      ).toBe(failed);
     },
   );
 
