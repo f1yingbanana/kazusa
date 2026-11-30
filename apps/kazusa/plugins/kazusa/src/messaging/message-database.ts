@@ -1,6 +1,8 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { FTS_TOKENIZER } from "../memory/index.ts";
+import { heardAs } from "./conversations.ts";
 import type { MessageCopy, MessageDelivery } from "./messaging.ts";
 
 /** A message someone received, as "awaiting your reply" names it. */
@@ -49,6 +51,21 @@ export interface LogWindow {
   readonly actors?: readonly string[];
   /** No message one of these sent or received. */
   readonly without?: readonly string[];
+}
+
+/** A message a search found, with how well its words matched. */
+export interface FoundMessage {
+  readonly message: MessageDelivery;
+  /** BM25, higher is better; comparable within one search only. */
+  readonly score: number;
+}
+
+/** The lines either side of one, as `around` reads them. */
+export interface Neighbours {
+  /** Newest first. */
+  readonly before: readonly MessageDelivery[];
+  /** Oldest first. */
+  readonly after: readonly MessageDelivery[];
 }
 
 /**
@@ -106,6 +123,33 @@ export interface MessageStore {
    * on, oldest first; none when everything there is read.
    */
   unreadFrom(agentId: string, chatId: string): MessageDelivery[];
+  /**
+   * What `participant` took in whose words, as they heard them, match the FTS5
+   * query `match`, best first, from `senders` when given: only messages they
+   * received and have read, so a search never reaches past their audience or
+   * Perception.
+   */
+  find(
+    participant: string,
+    match: string,
+    limit: number,
+    senders?: readonly string[],
+  ): FoundMessage[];
+  /** What `participant` took in from these senders, newest first. */
+  sentBy(
+    participant: string,
+    senders: readonly string[],
+    limit: number,
+  ): MessageDelivery[];
+  /**
+   * What `participant` took in of `message`'s chat just before and after it, up
+   * to `limit` each side.
+   */
+  around(
+    participant: string,
+    message: Pick<MessageDelivery, "id" | "chatId" | "sequence">,
+    limit: number,
+  ): Neighbours;
 }
 
 /**
@@ -307,7 +351,27 @@ CREATE TABLE IF NOT EXISTS unsettled (
 ) STRICT;
 `;
 
-const VERSION = 2;
+/**
+ * Search over what was said (version 3): FTS5 over each message's words as its
+ * listeners heard them (`heard_as`), with the wiki's tokenizer. The view is its
+ * external content, so the words are stored once, in `messages`. A message's
+ * words never change after its first save, so a trigger on insert keeps it
+ * current, in the same transaction as the message.
+ */
+const SEARCH = `
+CREATE VIEW IF NOT EXISTS message_words AS
+  SELECT n, heard_as(body) AS words FROM messages;
+CREATE VIRTUAL TABLE IF NOT EXISTS message_text USING fts5(
+  words, content = 'message_words', content_rowid = 'n',
+  tokenize = '${FTS_TOKENIZER}'
+);
+CREATE TRIGGER IF NOT EXISTS message_text_insert AFTER INSERT ON messages
+BEGIN
+  INSERT INTO message_text (rowid, words) VALUES (new.n, heard_as(new.body));
+END;
+`;
+
+const VERSION = 3;
 
 const DATABASES = Symbol.for("kazusa.messageDatabases");
 
@@ -375,6 +439,19 @@ function createStore({
   }
 
   db.exec(SCHEMA);
+  // Every connection that writes needs it: the trigger calls it.
+  db.function("heard_as", { deterministic: true }, (body) =>
+    heardAs((JSON.parse(String(body)) as Body).params),
+  );
+  // A new search table indexes the messages already there, once.
+  transaction(() => {
+    const fresh = !db
+      .prepare("SELECT 1 FROM sqlite_master WHERE name = 'message_text'")
+      .get();
+    db.exec(SEARCH);
+    if (fresh)
+      db.exec("INSERT INTO message_text (message_text) VALUES ('rebuild')");
+  });
 
   const MESSAGE = "m.*, c.chat_id";
   const FROM = "messages m JOIN chats c ON c.n = m.chat";
@@ -454,6 +531,37 @@ function createStore({
     `SELECT ${MESSAGE} FROM received r JOIN messages m ON m.n = r.n ${CHAT}
      WHERE r.participant = ? AND r.chat = ? AND r.sequence >= ?
      ORDER BY r.sequence, m.id`,
+  );
+
+  // Read: received, with no `unread` row. Checked in each query, before it
+  // ranks or limits, so nothing they never took in can crowd out what they did.
+  const READ = `JOIN received r ON r.participant = :who AND r.chat = m.chat
+       AND r.sequence = m.sequence AND r.n = m.n
+     WHERE NOT EXISTS (
+       SELECT 1 FROM unread u WHERE u.agent_id = :who AND u.chat = m.chat
+         AND u.sequence = m.sequence AND u.n = m.n)`;
+  const matching = db.prepare(
+    `SELECT ${MESSAGE}, bm25(message_text) AS rank
+     FROM message_text JOIN messages m ON m.n = message_text.rowid ${CHAT}
+     ${READ} AND message_text MATCH :match
+       AND (:senders IS NULL
+         OR m.sender IN (SELECT value FROM json_each(:senders)))
+     ORDER BY rank LIMIT :limit`,
+  );
+  const fromSenders = db.prepare(
+    `SELECT ${MESSAGE} FROM ${FROM} ${READ}
+       AND m.sender IN (SELECT value FROM json_each(:senders))
+     ORDER BY m.timestamp DESC, m.sequence DESC LIMIT :limit`,
+  );
+  const earlier = db.prepare(
+    `SELECT ${MESSAGE} FROM ${FROM} ${READ}
+       AND m.chat = :chat AND (m.sequence, m.id) < (:sequence, :id)
+     ORDER BY m.sequence DESC, m.id DESC LIMIT :limit`,
+  );
+  const later = db.prepare(
+    `SELECT ${MESSAGE} FROM ${FROM} ${READ}
+       AND m.chat = :chat AND (m.sequence, m.id) > (:sequence, :id)
+     ORDER BY m.sequence, m.id LIMIT :limit`,
   );
 
   /** A chat's number, if any message has been saved in it. */
@@ -673,6 +781,34 @@ function createStore({
       return (
         receivedFrom.all(agentId, chat, n) as unknown as MessageRow[]
       ).map(decode);
+    },
+    find: (participant, match, limit, senders) =>
+      (
+        matching.all({
+          who: participant,
+          match,
+          limit,
+          senders: senders ? JSON.stringify(senders) : null,
+        }) as unknown as Array<MessageRow & { rank: number }>
+      ).map((row) => ({ message: decode(row), score: -row.rank })),
+    sentBy: (participant, senders, limit) =>
+      senders.length
+        ? (
+            fromSenders.all({
+              who: participant,
+              senders: JSON.stringify(senders),
+              limit,
+            }) as unknown as MessageRow[]
+          ).map(decode)
+        : [],
+    around(participant, { id, chatId, sequence }, limit) {
+      const chat = numberOf(chatId);
+      if (chat === undefined) return { before: [], after: [] };
+      const at = { who: participant, chat, sequence, id, limit };
+      return {
+        before: (earlier.all(at) as unknown as MessageRow[]).map(decode),
+        after: (later.all(at) as unknown as MessageRow[]).map(decode),
+      };
     },
   };
 }

@@ -59,6 +59,8 @@ import {
   registerEmbeddingModels,
 } from "./embedding-models.ts";
 import { MemoryIndex, WORLD_SCOPE } from "./index.ts";
+import { ledgerRenderer } from "../context-engine/context-engine.ts";
+import type { Episode, SearchEntity } from "../messaging/episodes.ts";
 import { lintMap } from "../location/world.ts";
 import { renameCards, renamedText } from "../location/pages.ts";
 import type { PlaceEdits } from "../location/register.ts";
@@ -324,6 +326,11 @@ export function registerMemory(
     readonly turn?: { current?: NonNullable<SleepDeps["deliver"]> };
     /** Location registers later; it edits place pages so the map holds. */
     readonly places?: { current?: PlaceEdits };
+    /** What a character took in of their chats, for `recall` (Messaging). */
+    readonly episodes?: (
+      agentId: string,
+      query: { readonly text: string; readonly entities: SearchEntity[] },
+    ) => Promise<readonly Episode[]>;
   },
 ): MemoryService {
   const config = MEMORY_CONFIG.parse(
@@ -720,15 +727,40 @@ export function registerMemory(
         )
         .slice(0, 5);
       embedInBackground(agentId);
-      if (!found.length) return plain("Nothing comes to mind.");
-      return plain(
-        found
-          .map(
-            (entity) =>
-              `${entity.personal ? "You remember" : "Everyone knows"}: ${renderEntity(entity, nameOf)}`,
-          )
-          .join("\n"),
+      // Then what was said, in whole episodes: whoever or whatever the query
+      // names matches who spoke or a mention.
+      const world = index.world();
+      const personal = index.personal(agentId);
+      const entities = [
+        ...new Set([
+          ...mentionsIn(query, personal.values()),
+          ...mentionsIn(query, world.pages.values()),
+        ]),
+      ].map((id): SearchEntity => {
+        const page = world.pages.get(id) ?? personal.get(id);
+        return { id, names: page ? [page.name, ...page.aliases] : [] };
+      });
+      const episodes =
+        (await deps.episodes?.(agentId, { text: query, entities })) ?? [];
+      const said = (ref: string, values: Record<string, string> = {}) =>
+        text(`kazusa-results#${ref}`, values, { agentId });
+      const render = ledgerRenderer((section) =>
+        text(`kazusa-deliveries#${section}`, {}, { agentId }),
       );
+      const parts = [
+        ...found.map((entity) =>
+          said(entity.personal ? "recall-yours" : "recall-everyone", {
+            entry: renderEntity(entity, nameOf),
+          }),
+        ),
+        ...(episodes.length
+          ? [
+              said("recall-chats"),
+              ...episodes.map((episode) => render(episode.lines)),
+            ]
+          : []),
+      ];
+      return plain(parts.length ? parts.join("\n") : said("recall-nothing"));
     },
   }));
 

@@ -14,6 +14,22 @@ Plain factual notices filled by code. `{placeholders}` are interpolated at runti
 
 That is all you can find right now.
 
+## recall-yours
+
+You remember: {entry}
+
+## recall-everyone
+
+Everyone knows: {entry}
+
+## recall-chats
+
+What was said, from your chats:
+
+## recall-nothing
+
+Nothing comes to mind.
+
 ## second-activity
 
 You chose your activity moments ago, so this did not run. Wait a couple of minutes before switching again.

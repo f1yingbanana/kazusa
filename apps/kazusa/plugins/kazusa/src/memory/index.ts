@@ -6,6 +6,8 @@ import { WorldModel } from "./knowledge.ts";
 import { parsePage, type Page } from "./page.ts";
 
 export const WORLD_SCOPE = "world";
+/** One tokenizer for every keyword search, wiki and chats, so scores compare. */
+export const FTS_TOKENIZER = "porter unicode61 remove_diacritics 2";
 export const personalScope = (agentId: string): string => `agent:${agentId}`;
 
 /** H: a dated `## History` line, which only some ever hear of. */
@@ -180,7 +182,7 @@ export class MemoryIndex {
     );
     this.useVectors(options.model ?? "");
     this.db.exec(
-      "CREATE VIRTUAL TABLE chunks USING fts5(scope UNINDEXED, page UNINDEXED, layer UNINDEXED, date UNINDEXED, news UNINDEXED, text, tokenize = 'porter unicode61 remove_diacritics 2')",
+      `CREATE VIRTUAL TABLE chunks USING fts5(scope UNINDEXED, page UNINDEXED, layer UNINDEXED, date UNINDEXED, news UNINDEXED, text, tokenize = '${FTS_TOKENIZER}')`,
     );
   }
 

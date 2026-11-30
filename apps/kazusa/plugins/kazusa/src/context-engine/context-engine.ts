@@ -504,7 +504,7 @@ type LedgerStreams = Readonly<
 >;
 
 /** One record as a character reads it: from a ledger, or a chat's line. */
-interface RecordLine {
+export interface RecordLine {
   readonly sessionKey: string;
   readonly timestamp: number;
   readonly text: string;
@@ -565,7 +565,7 @@ function ledgerRecords(
  * again what they had said there minutes before. Each group dates its first
  * line and every new day.
  */
-function ledgerRenderer(
+export function ledgerRenderer(
   text: (section: string) => string,
 ): (records: readonly RecordLine[]) => string {
   const format = {

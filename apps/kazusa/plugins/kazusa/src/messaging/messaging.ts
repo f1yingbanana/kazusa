@@ -19,6 +19,7 @@ import {
   type MessageStore,
 } from "./message-database.ts";
 import { stimulusKey, type Stimulus } from "../stimulus.ts";
+import { findEpisodes, type Episode } from "./episodes.ts";
 import {
   COMPOSING_RATES,
   composingMs,
@@ -2346,6 +2347,43 @@ export class Messaging {
       (a, b) =>
         a.timestamp - b.timestamp || a.sessionKey.localeCompare(b.sessionKey),
     );
+  }
+
+  /**
+   * What they took in of their chats that answers `text`, as whole episodes,
+   * best first (`findEpisodes`): for `recall`. What `turn` shows is left out:
+   * its stimuli, and its chats from `since` on, as the chat tail reads them.
+   */
+  episodes(
+    agentId: string,
+    query: Omit<Parameters<typeof findEpisodes>[2], "shown">,
+    turn?: {
+      readonly sessionKeys: readonly string[];
+      readonly keys: readonly string[];
+      readonly since: number;
+    },
+  ): Episode[] {
+    PARTICIPANT_ID.parse(agentId);
+    const chats = new Map<string, string>();
+    for (const sessionKey of turn?.sessionKeys ?? []) {
+      try {
+        chats.set(conversationId(agentId, sessionKey), sessionKey);
+      } catch {
+        // Not a chat of theirs: nothing of it is shown.
+      }
+    }
+    const keys = new Set(turn?.keys);
+    return findEpisodes(this.deps.store, agentId, {
+      ...query,
+      shown: (message) => {
+        const sessionKey = chats.get(message.chatId);
+        return (
+          sessionKey !== undefined &&
+          (message.timestamp >= (turn?.since ?? Infinity) ||
+            keys.has(stimulusKey({ id: message.id, sessionKey })))
+        );
+      },
+    });
   }
 
   /** The conversations in person they are in now, by their address. */

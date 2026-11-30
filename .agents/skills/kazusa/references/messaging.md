@@ -425,7 +425,8 @@ the highest sequence and the unfinished deliveries (`unsettled`). Both small
 tables are kept by the same write as the message. `node:sqlite` is synchronous,
 so a new query must stay indexed: a full read and parse of 10k messages holds
 the main thread about 26 ms. One connection per file for the process. The schema
-is versioned with `PRAGMA user_version`.
+is versioned with `PRAGMA user_version`. Search over what was said is its own
+FTS5 table in the same file ([chat search](#chat-search)).
 
 Each native `agent:<id>:chat:*` transcript is that character's private **client
 projection**, retained for context assembly and native session-memory search. It
@@ -448,6 +449,59 @@ and clients can resynchronize without merging private ledgers. History is read
 by acceptance sequence, filtered by frozen audience before paging. The database
 keeps every message in one file for now; sealed archive files for old messages
 are a later change.
+
+## Chat search
+
+A character looks up what was said with `recall`, which returns episodes after
+its wiki entries ([memory](memory.md#6-the-character-what-they-see-and-do)).
+There is no separate tool and no decay: a promise from last week is found as
+readily as one from this morning. This is the safety valve for the short chat
+tail, and the lexical episode reader passive recall will reuse
+([migration](chat-context-migration.md) §2–3).
+
+- **Index.** `message_text`, an FTS5 table in the message database (schema
+  version 3), over each message's words as its listeners heard them (`heardAs`:
+  an action as `*text*`, a face's description before the line, a sticker by
+  name), with the wiki's tokenizer (`FTS_TOKENIZER`). Its external content is
+  the view `message_words`, which calls `heard_as`, a function each connection
+  registers, so the words are stored once. A message's words never change after
+  its first save, so one trigger on insert keeps the index current in the same
+  transaction as the message. A database without the table indexes what it holds
+  with one `rebuild` when it opens. A connection that has not registered
+  `heard_as` (the `sqlite3` shell) can read but not insert messages. `unicode61`
+  does not split CJK text; semantic recall (§4) covers it.
+- **Who may read what.** Every search read joins the reader's own `received` row
+  (the audience frozen at the time of the message, their own lines included) and
+  leaves out any line with an `unread` row, before it ranks or limits. So a
+  character who left a group, or joined it later, never finds a line outside
+  their own audience, and search can't show what Perception has not let through.
+  The reads are `find` (BM25 over an FTS5 query), `sentBy` (newest first) and
+  `around` (the reader's lines either side of one in a chat), all indexed.
+- **Ranking** (`messaging/episodes.ts`, `findEpisodes`), as the wiki ranks
+  pages: BM25 over `searchQuery`'s words, dropping hits under 30% of the best
+  (the wiki's keyword floor), fused by weighted reciprocal rank with the lines
+  that name someone or something the query names (`mentionsIn` over the wiki). A
+  name counts as a name, never as a keyword: as a keyword, every short line that
+  mentions Noa outranked the promise Noa asked for (lab, 2026-11-30). Naming
+  lifts the lines that match the other words and were sent by that person or
+  mention one of its names or its id. Only a query of nothing but names finds
+  lines by name alone: mentions, then what they said, newest first.
+- **Episodes.** Each ranked line not already in an episode grows into the
+  stretch of its chat around it, a line at a time on each side in turn, up to
+  about 350 tokens as rendered. A side stops at a silence, at a line heard by a
+  different set of people, or at a line the turn already shows. A silence is 15
+  sim minutes face to face (a new conversation) and 12 sim hours in a text chat,
+  where Perception often holds a text until the reader's activity ends, so a
+  request and its answer stay one episode. Windows of a chat that overlap merge.
+  Episodes come best first until about 1,500 tokens in all, however many that
+  is; the keyword floor is the relevance limit until vectors give an absolute
+  one (§4). Each is laid out like the chat tail (`ledgerRenderer`: the reader's
+  address for the chat, day lines, `[id HH:mm] text`, `you` for their own
+  lines). Wording is `kazusa-results#recall-*` and `kazusa-deliveries`.
+- **What the turn shows is left out.** The stimuli that woke the turn
+  (Perception's `runInput` keys) and the last hour of the turn's chats and
+  huddles, which is what the chat tail draws from, are never returned, so
+  `recall` doesn't spend its room on the question being answered.
 
 ## Tool and delivery lifecycle
 

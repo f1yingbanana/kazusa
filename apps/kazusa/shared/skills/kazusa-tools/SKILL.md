@@ -174,8 +174,8 @@ Address of the group chat or in-person huddle.
 
 ## recall
 
-Search your memories when a name, place, old promise, or past detail is on the
-tip of your tongue and missing above.
+Search your memories and past chats when a name, place, old promise, or past
+detail is on the tip of your tongue and missing above.
 
 ## recall.query
 

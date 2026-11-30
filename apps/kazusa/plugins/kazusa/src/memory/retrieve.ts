@@ -56,7 +56,7 @@ export interface Entity {
   readonly groups?: readonly string[];
 }
 
-const WEIGHTS: Readonly<Record<Signal, number>> = {
+export const WEIGHTS: Readonly<Record<Signal, number>> = {
   seed: 4,
   mention: 3,
   keyword: 1.5,
@@ -66,9 +66,9 @@ const WEIGHTS: Readonly<Record<Signal, number>> = {
   salience: 0.5,
   familiarity: 0.5,
 };
-const RANK_CONSTANT = 10;
+export const RANK_CONSTANT = 10;
 /** Keyword hits this far below the best are noise. */
-const KEYWORD_FLOOR = 0.3;
+export const KEYWORD_FLOOR = 0.3;
 const MAX_KEYWORD_PAGES = 8;
 /**
  * Words a page must share with what was said to come up on keywords alone: one

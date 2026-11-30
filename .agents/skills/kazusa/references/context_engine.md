@@ -13,8 +13,9 @@ stimuli or own brain admission. See [Perception](perception.md).
 ## Roleplay-first world brains (current)
 
 See the [chat context migration checklist](chat-context-migration.md): its §1,
-the small dialogue layer, is what this section describes; recall of earlier
-episodes is still planned.
+the small dialogue layer, is what this section describes. A character looks up
+older dialogue with `recall` (§2, [chat search](messaging.md#chat-search));
+earlier episodes coming to mind by themselves is still planned.
 
 World-character brain turns with a wiki card return a complete
 `AssembleResult.systemPrompt`. NakedClaw advertises `owned-system-prompt` and
@@ -266,10 +267,9 @@ In order, from what never changes to what changes every turn:
    for it (choosing an activity, or being interrupted in one; being with
    someone in person).
 
-Anything older, or in a chat not shown, is not in the turn. It comes back only
-through what their nightly sleep wrote into `MEMORY.md` and their wiki, which
-`recall` searches; `recall` does not search chats themselves until chat search
-(chat-context-migration.md §2).
+Anything older, or in a chat not shown, is not in the turn: they remember it
+when they think back (`recall` searches their chats as well as their wiki), or
+from what their nightly sleep wrote into `MEMORY.md` and their wiki.
 
 The order matters for cost. Model providers keep the start of a request they
 have just seen and charge much less to read it again, but only up to the first

@@ -19,6 +19,7 @@ type Tool = {
   ) => Promise<{ content: Array<{ text: string }> }>;
 };
 let factories: Map<string, unknown>;
+let api: unknown;
 const call = async (
   name: string,
   agentId: string,
@@ -38,7 +39,7 @@ beforeEach(() => {
   delete (globalThis as Record<symbol, unknown>)[Symbol.for("kazusa.memory")];
   root = materialize(WORLDS.saltmere);
   factories = new Map();
-  const api = {
+  api = {
     id: "kazusa",
     rootDir: fileURLToPath(new URL("../..", import.meta.url)),
     pluginConfig: {
@@ -102,6 +103,67 @@ describe("recall", () => {
     expect(
       await call("recall", "hope-marrow", { query: "zeppelin hangar" }),
     ).toBe("Nothing comes to mind.");
+  });
+
+  it("brings up what was said after the wiki, as the chat tail reads", async () => {
+    const asked: unknown[] = [];
+    const at = Date.parse("2026-11-20T09:00:00Z");
+    registerMemory(api as never, {
+      clock: { time: () => NOW },
+      episodes: async (agentId, query) => {
+        asked.push({ agentId, query });
+        return [
+          {
+            chatId: "group:dock",
+            score: 1,
+            lines: [
+              {
+                id: "m1",
+                sessionKey: "agent:mara-vell:chat:group:dock",
+                sender: "hope-marrow",
+                senderName: "Hope",
+                timestamp: at,
+                text: "Who keeps the night ledger now?",
+              },
+              {
+                id: "m2",
+                sessionKey: "agent:mara-vell:chat:group:dock",
+                sender: "mara-vell",
+                senderName: "Mara",
+                timestamp: at + 60_000,
+                text: "I do. I promise to bring it Friday.",
+              },
+            ],
+          },
+        ];
+      },
+    });
+    const text = await call("recall", "mara-vell", {
+      query: "what did I promise Hope about the night ledger?",
+    });
+    expect(text.indexOf("You remember: My night ledger")).toBeLessThan(
+      text.indexOf("What was said, from your chats:"),
+    );
+    expect(text).toContain(
+      [
+        "What was said, from your chats:",
+        "### chat:group:dock",
+        "# Fri 2026-11-20",
+        "[hope-marrow 09:00] Who keeps the night ledger now?",
+        "[you 09:01] I do. I promise to bring it Friday.",
+      ].join("\n"),
+    );
+    // The person it names comes with it, to match who spoke.
+    expect(asked).toEqual([
+      {
+        agentId: "mara-vell",
+        query: expect.objectContaining({
+          entities: expect.arrayContaining([
+            expect.objectContaining({ id: "hope-marrow" }),
+          ]),
+        }),
+      },
+    ]);
   });
 
   it("does not reach secrets or others' minds", async () => {

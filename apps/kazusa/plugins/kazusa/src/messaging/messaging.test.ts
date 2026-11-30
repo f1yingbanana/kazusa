@@ -2082,6 +2082,42 @@ describe("chats awaiting a reply", () => {
     ).toMatchObject([{ id: second.messageId }]);
   });
 
+  it("searches what they took in, leaving out what their turn shows", async () => {
+    const h = setup();
+    const first = await h.send({
+      requestId: "first",
+      sessionKey: "chat:direct:bob",
+      text: "Bring the lantern tomorrow?",
+    });
+    h.setNow(NOW + 3 * 3_600_000);
+    const second = await h.send({
+      requestId: "second",
+      sessionKey: "chat:direct:bob",
+      text: "The lantern, did you remember?",
+    });
+    await read(h, "bob", bobsChat, second.messageId);
+    const found = (turn?: Parameters<typeof h.messaging.episodes>[2]) =>
+      h.messaging
+        .episodes("bob", { text: "lantern" }, turn)
+        .flatMap((episode) => episode.lines.map((line) => line.id));
+    expect(found().sort()).toEqual([first.messageId, second.messageId].sort());
+    // The message that woke them, and the tail's hour of that chat.
+    expect(
+      found({
+        sessionKeys: [bobsChat],
+        keys: [stimulusKey({ id: second.messageId, sessionKey: bobsChat })],
+        since: NOW + 3 * 3_600_000 + 1,
+      }),
+    ).toEqual([first.messageId]);
+    expect(
+      found({ sessionKeys: [bobsChat], keys: [], since: NOW + 3_600_000 }),
+    ).toEqual([first.messageId]);
+    // Another chat's turn hides nothing here.
+    expect(
+      found({ sessionKeys: ["chat:direct:carol"], keys: [], since: NOW }),
+    ).toHaveLength(2);
+  });
+
   it("describes where each conversation stands for the reader", async () => {
     const h = setup();
     await h.send();
