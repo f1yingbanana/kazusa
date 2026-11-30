@@ -165,16 +165,16 @@ describe("chat search", () => {
     ]);
   });
 
-  it("allows a text hours to be answered, but not a huddle a quarter hour", async () => {
+  it("allows a text an hour to be answered, but not a huddle a quarter hour", async () => {
     const pair = ["alice", "bob"];
     const store = await storeOf([
       said("bob", "huddle:h", pair, 0, "the ferry timetable changed"),
       said("alice", "huddle:h", pair, 20, "noted"),
       said("bob", "direct:ab", pair, 0, "will you feed the cat on sunday?"),
-      // Read and answered once her shift was over.
-      said("alice", "direct:ab", pair, 180, "yes, I promise"),
-      // The next morning, another conversation.
-      said("bob", "direct:ab", pair, 180 + 13 * 60, "good morning"),
+      // Read and answered after a while.
+      said("alice", "direct:ab", pair, 40, "yes, I promise"),
+      // Hours later, another conversation.
+      said("bob", "direct:ab", pair, 40 + 3 * 60, "good morning"),
     ]);
     expect(texts(store, "alice", "ferry timetable")).toEqual([
       ["the ferry timetable changed"],
@@ -724,9 +724,43 @@ describe("chunk recall", () => {
           texts: ["ferry"],
           hidden: { ids: shown },
           vectors: { model: "test/one", byText: [Float32Array.from([1, 0])] },
-          limits: { cosFloor: 0.3, relativeFloor: 0.9 },
+          // The relative cut alone: two chunks make no curve.
+          limits: { cosFloor: 0.3, relativeFloor: 0.9, zFloor: -10 },
         }),
       ),
     ).toEqual(["the ferry leaves at nine", "noted"]);
+  });
+
+  it("searches by the moment in its context as well as the stimulus alone", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      said("bob", "huddle:h", pair, 0, "the ferry leaves at nine"),
+      said("alice", "huddle:h", pair, 1, "noted"),
+      said("bob", "huddle:h", pair, 30, "the bakery sells melon bread"),
+      said("alice", "huddle:h", pair, 31, "yum"),
+      said("bob", "huddle:h", pair, 60, "my cat is asleep"),
+      said("alice", "huddle:h", pair, 61, "cute"),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    embedAll(store, "nine");
+    const away = Float32Array.from([0, 1]);
+    const near = Float32Array.from([1, 0]);
+    // The stimulus alone points nowhere useful; the moment in context does.
+    expect(
+      lineTexts(
+        findEpisodes(store, "alice", {
+          texts: ["is it still on?"],
+          vectors: { model: "test/one", byText: [away] },
+        }),
+      ),
+    ).not.toContain("the ferry leaves at nine");
+    expect(
+      lineTexts(
+        findEpisodes(store, "alice", {
+          texts: ["is it still on?"],
+          vectors: { model: "test/one", byText: [away], extra: [near] },
+        }),
+      ),
+    ).toContain("the ferry leaves at nine");
   });
 });

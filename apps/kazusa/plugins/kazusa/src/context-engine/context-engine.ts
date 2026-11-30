@@ -323,8 +323,7 @@ export async function prepareContext(params: {
   // whole; older lines go first.
   const tailLines = params.tail ?? [];
   const tailRoom =
-    Math.max(card ? tokensOf(card) : 0, DIALOGUE.tailMinTokens) -
-    (run.prompt ? tokensOf(run.prompt) : 0);
+    DIALOGUE.tailTokens - (run.prompt ? tokensOf(run.prompt) : 0);
 
   return (request, contextWindow, recordsFrom) => {
     // The host leaves less space as its current exchange grows.

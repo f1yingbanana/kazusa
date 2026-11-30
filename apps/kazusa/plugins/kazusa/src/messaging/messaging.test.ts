@@ -2077,13 +2077,13 @@ describe("chats awaiting a reply", () => {
         text: "Hello",
       },
     ]);
-    // Twelve sim hours of quiet close the chunk: the next turn starts empty,
-    // and what was said comes back only by relevance.
+    // An hour of quiet closes a text chat's chunk: the next turn starts
+    // empty, and what was said comes back only by relevance.
     expect(
-      await h.messaging.recentLines("bob", [bobsChat], NOW + 12 * 3_600_000),
+      await h.messaging.recentLines("bob", [bobsChat], NOW + 3_600_000),
     ).toHaveLength(2);
     expect(
-      await h.messaging.recentLines("bob", [bobsChat], NOW + 13 * 3_600_000),
+      await h.messaging.recentLines("bob", [bobsChat], NOW + 2 * 3_600_000),
     ).toEqual([]);
     h.setNow(NOW + 14 * 3_600_000);
     const later = await h.send({

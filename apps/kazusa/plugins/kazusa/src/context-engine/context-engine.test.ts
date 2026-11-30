@@ -271,50 +271,42 @@ describe("Context assembly", () => {
     expect(tail).toContain("Flying_Banana `guest:discord-21iy4g9bqg`");
   });
 
-  it("gives the conversation about the card's room, the stimulus counted, newest lines kept whole", async () => {
-    const lines = Array.from({ length: 200 }, (_, index) =>
+  it("gives the conversation its own room, the stimulus counted, newest lines kept whole", async () => {
+    const lines = Array.from({ length: 400 }, (_, index) =>
       line(
         `line ${index} ${"word ".repeat(10)}`,
         "bob",
-        NOW - (200 - index) * 1_000,
+        NOW - (400 - index) * 1_000,
       ),
     );
     const tailTokens = (result: { messages: readonly unknown[] }) =>
       estimateTokens(
         user(contentOf(result.messages, "The conversation so far")),
       );
-    // No card: the floor.
-    const floor = await assemble({ tail: lines });
-    expect(tailTokens(floor)).toBeLessThanOrEqual(DIALOGUE.tailMinTokens + 20);
-    expect(tailTokens(floor)).toBeGreaterThan(DIALOGUE.tailMinTokens - 50);
-    expect(contentOf(floor.messages, "The conversation")).toContain(
-      "line 199 ",
+    // Its own room, whatever the card.
+    const plain = await assemble({ tail: lines });
+    expect(tailTokens(plain)).toBeLessThanOrEqual(DIALOGUE.tailTokens + 20);
+    expect(tailTokens(plain)).toBeGreaterThan(DIALOGUE.tailTokens - 100);
+    expect(contentOf(plain.messages, "The conversation")).toContain(
+      "line 399 ",
     );
-    expect(contentOf(floor.messages, "The conversation")).not.toContain(
+    expect(contentOf(plain.messages, "The conversation")).not.toContain(
       "line 0 ",
     );
-    // A bigger card, a bigger tail.
     const card = `# Alice\n${"Alice is kind. ".repeat(400)}`;
     const carded = await assemble({ tail: lines, characterPage: card });
-    expect(tailTokens(carded)).toBeGreaterThan(tailTokens(floor) * 2);
-    expect(tailTokens(carded)).toBeLessThanOrEqual(
-      estimateTokens(user(card)) + 20,
-    );
+    expect(tailTokens(carded)).toBe(tailTokens(plain));
     // The stimulus takes its share.
     const prompt = "A long message. ".repeat(300);
-    const prompted = await assemble({
-      tail: lines,
-      characterPage: card,
-      prompt,
-    });
-    expect(tailTokens(prompted)).toBeLessThan(tailTokens(carded));
+    const prompted = await assemble({ tail: lines, prompt });
+    expect(tailTokens(prompted)).toBeLessThan(tailTokens(plain));
     // Contiguous: from some line to the newest, none skipped.
     const shown = [
       ...contentOf(prompted.messages, "The conversation").matchAll(
         /line (\d+) /g,
       ),
     ].map((match) => Number(match[1]));
-    expect(shown.at(-1)).toBe(199);
+    expect(shown.at(-1)).toBe(399);
     expect(shown).toEqual(
       Array.from({ length: shown.length }, (_, index) => shown[0] + index),
     );

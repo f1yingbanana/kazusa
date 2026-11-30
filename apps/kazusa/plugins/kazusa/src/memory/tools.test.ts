@@ -212,7 +212,7 @@ describe("passive recall", () => {
       now: NOW,
     };
     const found = await service.prefetch(request, {
-      episodes: { tokens: 900, hours: 72, halfLifeHours: 24 },
+      episodes: { count: 3, tokens: 900, hours: 72, halfLifeHours: 24 },
     });
     expect(found.episodes).toEqual([episode]);
     expect(asked).toEqual([
@@ -243,6 +243,7 @@ describe("passive recall", () => {
             since: NOW - 72 * 3_600_000,
             halfLifeMs: 24 * 3_600_000,
           },
+          limits: { maxEpisodes: 3 },
         },
         options: { budget: 900 },
       },

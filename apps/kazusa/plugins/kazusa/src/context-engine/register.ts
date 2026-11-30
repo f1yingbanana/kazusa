@@ -31,7 +31,7 @@ import {
 import { currentBrainRun } from "../perception/run-limits.ts";
 import { pluginSkillLoader } from "./skill-loader.ts";
 import type { ChatLine, InboxRow } from "../messaging/messaging.ts";
-import type { MemoryPrefetch } from "../memory/register.ts";
+import type { EpisodeWithin, MemoryPrefetch } from "../memory/register.ts";
 import { brainRequest, type RetrievalRequest } from "../memory/retrieve.ts";
 import { openTaskStore } from "../taskman/store.ts";
 import { personLabel } from "../person-label.ts";
@@ -103,11 +103,7 @@ interface ContextEngineDeps {
       readonly maxTokens?: number;
       readonly rosterLimit?: number;
       readonly exclude?: readonly string[];
-      readonly episodes?: {
-        readonly tokens: number;
-        readonly hours: number;
-        readonly halfLifeHours: number;
-      };
+      readonly episodes?: EpisodeWithin;
     },
   ) => Promise<
     Pick<MemoryPrefetch, "onYourMind" | "episodes" | "roster" | "ids">
@@ -365,9 +361,13 @@ function createContextEngine(
         // Who is in front of them is in With you already.
         exclude: here,
         episodes: {
+          count: DIALOGUE.episodeCount,
           tokens: DIALOGUE.episodeTokens,
           hours: DIALOGUE.episodeHours,
           halfLifeHours: DIALOGUE.episodeHalfLifeHours,
+          context: tail
+            .slice(-DIALOGUE.episodeContextLines)
+            .map((line) => `${line.senderName}: ${line.text}`),
         },
       },
     );

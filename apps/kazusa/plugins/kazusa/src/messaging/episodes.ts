@@ -18,11 +18,13 @@ const CANDIDATES = 40;
 /** Candidate chunks each chunk signal reads. */
 const CHUNK_CANDIDATES = 12;
 /**
- * Below this cosine a chunk is mostly sharing register with the query
- * (text-embedding-3-small): on the labelled sample, 0.45 kept every needed
- * chunk the wiki's 0.38 found and lifted precision from 0.77 to 0.80.
+ * A chunk comes to mind by vector only if it stands out among everything the
+ * reader heard in the window: its cosine at least this many standard
+ * deviations above their mean for the query. The bar follows the register of
+ * their chats, where a fixed cosine floor tuned on long role-play scenes found
+ * a quarter of the short exchanges (chat-context-migration.md §4).
  */
-export const CHUNK_SEMANTIC_FLOOR = 0.45;
+export const CHUNK_CURVE_SPREADS = 0.75;
 /**
  * How much a closed chunk's rank counts, by vector or (only without vectors) by
  * its words, against a line's keyword rank (`WEIGHTS.keyword`, 1.5): tuned on
@@ -96,30 +98,28 @@ export interface EpisodeQuery {
     readonly halfLifeMs: number;
   };
   /**
-   * The texts' embeddings with `model`, in their order (one may be missing):
-   * saved chunks nearest to them rank too. Without them, words only.
+   * The texts' embeddings with `model`, in their order (one may be missing),
+   * and `extra` ones with no words of their own (the moment in its context):
+   * saved chunks nearest to each rank too. Without them, words only.
    */
   readonly vectors?: {
     readonly model: string;
     readonly byText: readonly (Float32Array | undefined)[];
+    readonly extra?: readonly Float32Array[];
   };
   /**
    * Which signals rank (all by default): lines by their words, chunks by
    * theirs, chunks by vector. For measuring one against another.
    */
   /**
-   * Overrides for measuring (the recall benchmark): the cosine floor, and at
-   * most this many episodes.
+   * At most this many episodes; and, for measuring (the recall benchmark),
+   * other cuts than the curve's.
    */
   readonly limits?: {
     readonly cosFloor?: number;
     /** Leave out chunks under this share of the best cosine. */
     readonly relativeFloor?: number;
-    /**
-     * Leave out chunks less than this many standard deviations above the mean
-     * cosine of every chunk the reader heard in the window: graded on the curve
-     * of this reader's memories for this query.
-     */
+    /** The curve's bar in standard deviations (`CHUNK_CURVE_SPREADS`). */
     readonly zFloor?: number;
     readonly maxEpisodes?: number;
   };
@@ -257,31 +257,32 @@ export function findEpisodes(
   };
   const vectors =
     units.chunkVectors && query.vectors
-      ? query.vectors.byText.filter((vector): vector is Float32Array =>
-          Boolean(vector),
-        )
+      ? [
+          ...query.vectors.byText.filter((vector): vector is Float32Array =>
+            Boolean(vector),
+          ),
+          ...(query.vectors.extra ?? []),
+        ]
       : [];
   // Nearest chunks to each vector; none at all when the provider is down or
   // their chunks aren't embedded yet with this model, and then words rank.
-  // Every chunk they heard, when the cut is graded on their curve.
-  const graded = query.limits?.zFloor !== undefined;
+  // Every chunk they heard: the cut is graded on their curve.
+  const spreads = query.limits?.zFloor ?? CHUNK_CURVE_SPREADS;
   const scored =
     vectors.length && query.vectors
-      ? store.nearestChunks(
-          agentId,
-          query.vectors.model,
-          vectors,
-          graded ? { ...within, limit: Number.MAX_SAFE_INTEGER } : within,
-        )
+      ? store.nearestChunks(agentId, query.vectors.model, vectors, {
+          ...within,
+          limit: Number.MAX_SAFE_INTEGER,
+        })
       : [];
-  /** Each list's cut on its own curve: mean plus `zFloor` deviations. */
+  /** Each list's cut on its own curve: mean plus `spreads` deviations. */
   const curveCut = scored.map((hits) => {
-    if (!graded || hits.length < 2) return -Infinity;
+    if (hits.length < 2) return -Infinity;
     const mean = hits.reduce((sum, hit) => sum + hit.score, 0) / hits.length;
     const spread = Math.sqrt(
       hits.reduce((sum, hit) => sum + (hit.score - mean) ** 2, 0) / hits.length,
     );
-    return mean + query.limits.zFloor * spread;
+    return mean + spreads * spread;
   });
   const near = scored.map(unshown);
   const byVector = near.some((hits) => hits.length > 0);
@@ -350,7 +351,7 @@ export function findEpisodes(
             )
             .filter(
               (hit) =>
-                hit.score >= (query.limits?.cosFloor ?? CHUNK_SEMANTIC_FLOOR),
+                hit.score >= (query.limits?.cosFloor ?? 0),
             )
             .slice(0, MAX_SEMANTIC_CHUNKS),
         ),

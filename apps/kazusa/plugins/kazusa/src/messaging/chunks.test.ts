@@ -4,7 +4,13 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { indexChunks, type ChunkEmbedderLike } from "./chunk-index.ts";
-import { CHUNK_OVERLAP, EPISODE_TOKENS, tailStart } from "./chunks.ts";
+import {
+  CHUNK_OVERLAP,
+  EPISODE_TOKENS,
+  lineCost,
+  tailOf,
+  tailStart,
+} from "./chunks.ts";
 import { openMessageDatabase, type MessageStore } from "./message-database.ts";
 import type { MessageDelivery } from "./messaging.ts";
 
@@ -99,10 +105,10 @@ describe("episode chunks", () => {
       ids: [lines[0].id, lines[1].id],
       audience: ["alice", "bob"],
     });
-    // Texts wait hours for a reply: twelve sim hours of quiet end one.
+    // A text may wait for its reply: an hour of quiet ends one.
     const texts = [
       said("bob", "direct:ab", pair, 0, "kite on saturday?"),
-      said("alice", "direct:ab", pair, 11 * 60, "yes, the red one"),
+      said("alice", "direct:ab", pair, 50, "yes, the red one"),
     ];
     await save(store, texts);
     expect(store.lastClosed("direct:ab")).toBeUndefined();
@@ -305,5 +311,31 @@ describe("episode chunks", () => {
     expect(tailStart(store, "huddle:t", 2)).toBe(before.firstSequence - 1);
     // Never past the silence that began this conversation.
     expect(tailStart(store, "huddle:t", 99)).toBe(earlier.sequence);
+  });
+
+  it("keeps in the tail what follows the kept chunks and the last minutes, newest first within its cap", () => {
+    const lines = Array.from({ length: 10 }, (_, i) =>
+      said("bob", "huddle:z", pair, i * 5, `line ${i}`),
+    );
+    const now = T0 + 50 * MINUTE;
+    const texts = (kept: readonly MessageDelivery[]) =>
+      kept.map((line) => line.params.text);
+    // After the kept chunks: lines 7 on.
+    expect(
+      texts(
+        tailOf(lines, lines[6].sequence, now, { minutes: 0, maxTokens: 1e9 }),
+      ),
+    ).toEqual(["line 7", "line 8", "line 9"]);
+    // And the last 22 minutes: lines 6 on (minute 30 and later).
+    expect(
+      texts(
+        tailOf(lines, lines[8].sequence, now, { minutes: 22, maxTokens: 1e9 }),
+      ),
+    ).toEqual(["line 6", "line 7", "line 8", "line 9"]);
+    // Within the cap, the newest kept whole.
+    const two = lineCost(lines[9]) + lineCost(lines[8]);
+    expect(
+      texts(tailOf(lines, -Infinity, now, { minutes: 0, maxTokens: two })),
+    ).toEqual(["line 8", "line 9"]);
   });
 });

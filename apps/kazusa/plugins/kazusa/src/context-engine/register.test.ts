@@ -258,9 +258,11 @@ describe("Native context-engine registration", () => {
         rosterLimit: 20,
         exclude: ["bob", "club_room"],
         episodes: {
+          count: DIALOGUE.episodeCount,
           tokens: DIALOGUE.episodeTokens,
           hours: 72,
           halfLifeHours: 24,
+          context: [],
         },
       },
     );

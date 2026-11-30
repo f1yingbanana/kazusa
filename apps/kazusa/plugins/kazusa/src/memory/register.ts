@@ -220,6 +220,21 @@ export async function queryVectorFor(
   return vector;
 }
 
+/** What passive recall brings back, and from what. */
+export interface EpisodeWithin {
+  /** At most this many episodes within `tokens`. */
+  readonly count: number;
+  readonly tokens: number;
+  /** From the last `hours`, half as strong every `halfLifeHours`. */
+  readonly hours: number;
+  readonly halfLifeHours: number;
+  /**
+   * The lines before the stimulus (`Name: text`): the moment in its context is
+   * searched by vector too, alongside the stimulus alone.
+   */
+  readonly context?: readonly string[];
+}
+
 /** An embedder and the key its vectors are kept under (`vectors`). */
 export type ChunkEmbedder = Embedder & { readonly vectors: string };
 
@@ -243,11 +258,7 @@ export interface MemoryService {
        * Earlier episodes come to mind too (passive recall): from the last
        * `hours`, half as strong every `halfLifeHours`, within `tokens`.
        */
-      readonly episodes?: {
-        readonly tokens: number;
-        readonly hours: number;
-        readonly halfLifeHours: number;
-      };
+      readonly episodes?: EpisodeWithin;
     },
   ) => Promise<MemoryPrefetch>;
   /**
@@ -423,18 +434,27 @@ export function registerMemory(
    */
   const vectorsFor = async (
     texts: readonly string[],
+    extra: readonly string[] = [],
   ): Promise<EpisodeQuery["vectors"]> => {
     const embedder = await currentEmbedder();
     if (!embedder) return undefined;
-    const byText = await Promise.all(
-      texts.map((query) =>
-        queryVectorFor(embedder, query, false, (text) =>
-          embedQuery(embedder, text, warn),
-        ),
-      ),
+    const embed = (query: string) =>
+      queryVectorFor(embedder, query, false, (text) =>
+        embedQuery(embedder, text, warn),
+      );
+    const [byText, more] = await Promise.all([
+      Promise.all(texts.map(embed)),
+      Promise.all(extra.map(embed)),
+    ]);
+    const extraVectors = more.filter((vector): vector is Float32Array =>
+      Boolean(vector),
     );
-    return byText.some(Boolean)
-      ? { model: embedder.vectors, byText }
+    return byText.some(Boolean) || extraVectors.length
+      ? {
+          model: embedder.vectors,
+          byText,
+          ...(extraVectors.length ? { extra: extraVectors } : {}),
+        }
       : undefined;
   };
   /** One background embed at a time; a turn never waits for it. */
@@ -623,7 +643,7 @@ export function registerMemory(
    */
   const passiveEpisodes = async (
     request: RetrievalRequest,
-    within: { tokens: number; hours: number; halfLifeHours: number },
+    within: EpisodeWithin,
   ): Promise<readonly Episode[]> => {
     if (!deps.episodes) return [];
     const { agentId } = request;
@@ -637,7 +657,11 @@ export function registerMemory(
     const seeds = [...new Set(request.seeds ?? [])].filter(
       (id) => id !== agentId,
     );
-    const vectors = await vectorsFor(searched);
+    // The moment in its context: the lines before it, then what was said.
+    const context = within.context?.length
+      ? [[...within.context, searched[0] ?? ""].join("\n")]
+      : [];
+    const vectors = await vectorsFor(searched, context);
     return deps.episodes(
       agentId,
       {
@@ -652,6 +676,7 @@ export function registerMemory(
           halfLifeMs: within.halfLifeHours * 3_600_000,
         },
         ...(vectors ? { vectors } : {}),
+        limits: { maxEpisodes: within.count },
       },
       { budget: within.tokens },
     );

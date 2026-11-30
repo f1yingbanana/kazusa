@@ -19,7 +19,7 @@ import {
   type MessageStore,
 } from "./message-database.ts";
 import { stimulusKey, type Stimulus } from "../stimulus.ts";
-import { tailStart } from "./chunks.ts";
+import { tailOf, tailStart, type TailShape } from "./chunks.ts";
 import { findEpisodes, type Episode, type EpisodeQuery } from "./episodes.ts";
 import {
   COMPOSING_RATES,
@@ -2304,22 +2304,22 @@ export class Messaging {
   }
 
   /**
-   * What they have taken in of these chats since each one's last closed chunk,
-   * oldest first: what they said and what they read that the chunk index
-   * doesn't hold yet (chat-context-migration.md §4). Every earlier line is in a
-   * closed chunk and comes back only by relevance. Quiet chunks are closed by
-   * `now` first, so a silence starts the next conversation with an empty tail.
-   * With `keep`, up to that many closed chunks of the same conversation stay in
-   * the tail too (`tailStart`). Lines not yet read, and those keyed in `except`
-   * (as Perception keys stimuli), are left out: the turn being built is handed
-   * those itself.
+   * The tail of these chats, oldest first (chat-context-migration.md §4): what
+   * they said and read since each chat's last closed chunk, the conversation's
+   * last `shape.closedChunks` closed chunks before it (`tailStart`), and its
+   * lines from the last `shape.minutes`, newest first within `shape.maxTokens`
+   * (`tailOf`). Every earlier line is in a closed chunk and comes back only by
+   * relevance. Quiet chunks are closed by `now` first, so a silence starts the
+   * next conversation with an empty tail. Lines not yet read, and those keyed
+   * in `except` (as Perception keys stimuli), are left out: the turn being
+   * built is handed those itself.
    */
   async recentLines(
     agentId: string,
     sessionKeys: readonly string[],
     now: number,
     except: readonly string[] = [],
-    keep = 0,
+    shape: TailShape = { closedChunks: 0, minutes: 0, maxTokens: Infinity },
   ): Promise<ChatLine[]> {
     PARTICIPANT_ID.parse(agentId);
     await this.ready();
@@ -2333,17 +2333,22 @@ export class Messaging {
       } catch {
         continue;
       }
-      const after = tailStart(this.deps.store, chatId, keep);
+      const after = tailStart(this.deps.store, chatId, shape.closedChunks);
       const { messages } = this.deps.store.page(chatId, {
         participant: agentId,
         limit: RECENT_LINES,
       });
-      for (const { value: delivery } of messages) {
-        if (delivery.sequence <= after) continue;
-        const own = delivery.sender === agentId;
-        const copy = delivery.copies.find((item) => item.agentId === agentId);
-        if (!own && copy?.readAt === undefined) continue;
-        if (skip.has(stimulusKey({ id: delivery.id, sessionKey }))) continue;
+      const took = messages
+        .map(({ value }) => value)
+        .filter((delivery) => {
+          const own = delivery.sender === agentId;
+          const copy = delivery.copies.find((item) => item.agentId === agentId);
+          return (
+            (own || copy?.readAt !== undefined) &&
+            !skip.has(stimulusKey({ id: delivery.id, sessionKey }))
+          );
+        });
+      for (const delivery of tailOf(took, after, now, shape))
         lines.push({
           id: delivery.id,
           sessionKey,
@@ -2352,7 +2357,6 @@ export class Messaging {
           timestamp: delivery.timestamp,
           text: heardAs(delivery.params),
         });
-      }
     }
     return lines.sort(
       (a, b) =>

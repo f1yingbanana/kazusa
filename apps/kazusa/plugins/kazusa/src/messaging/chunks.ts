@@ -14,7 +14,7 @@ export const EPISODE_TOKENS = 350;
  */
 export const EPISODE_SILENCE_MS = {
   inPerson: 15 * 60_000,
-  text: 12 * 3_600_000,
+  text: 3_600_000,
 } as const;
 /**
  * Lines a chunk the size cap closed shares with the next, so a thought cut in
@@ -69,4 +69,46 @@ export function tailStart(
     });
   }
   return after;
+}
+
+/** What a chat's tail holds besides its open chunk (§4, decided by measurement). */
+export interface TailShape {
+  /** Closed chunks of the same conversation before the open one. */
+  readonly closedChunks: number;
+  /** And every line from this many sim minutes back. */
+  readonly minutes: number;
+  /** At most this many tokens (`lineCost`), newest first. */
+  readonly maxTokens: number;
+}
+
+/**
+ * A chat's tail from the lines a reader took in there, oldest first: those
+ * after `after` (`tailStart`: the open chunk and the kept closed ones) and
+ * those from the last `minutes`, newest first until `maxTokens`. Two closed
+ * chunks carry a slow conversation (a text answered hours later); the minutes
+ * carry a fast one (a busy huddle closes a chunk every minute or two).
+ */
+export function tailOf<
+  T extends Pick<
+    MessageDelivery,
+    "sequence" | "timestamp" | "sender" | "params"
+  >,
+>(
+  lines: readonly T[],
+  after: number,
+  now: number,
+  shape: Pick<TailShape, "minutes" | "maxTokens">,
+): T[] {
+  const since = now - shape.minutes * 60_000;
+  const wanted = lines.filter(
+    (line) => line.sequence > after || line.timestamp >= since,
+  );
+  const kept: T[] = [];
+  let tokens = 0;
+  for (let i = wanted.length - 1; i >= 0; i -= 1) {
+    tokens += lineCost(wanted[i]);
+    if (tokens > shape.maxTokens) break;
+    kept.unshift(wanted[i]);
+  }
+  return kept;
 }
