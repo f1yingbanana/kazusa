@@ -64,11 +64,15 @@ export interface Chat {
   readonly leaves?: Readonly<Record<string, number>>;
 }
 
-/** A wiki page the reader knows: its name and what else it is called. */
+/**
+ * A wiki page the reader knows: its name, what else it is called, and its lead
+ * (embedded, as the wiki's passages are).
+ */
 export interface PageStub {
   readonly id: string;
   readonly name: string;
   readonly aliases?: readonly string[];
+  readonly text: string;
 }
 
 export interface Scenario {
@@ -103,6 +107,26 @@ export const NAMES: Readonly<Record<string, string>> = {
   hana: "Hana",
   kai: "Kai",
 };
+
+/**
+ * Everyone's page, as the world wiki would lead it: a mention of one links to
+ * the chats that name them (§5), and must not flood recall with them.
+ */
+export const PEOPLE: readonly PageStub[] = Object.entries({
+  aoi: "a second-year student and a member of the club with Ben, Chika, Daichi, Emi and Fuyu. Organised; keeps track of the club's folders and sheets.",
+  ben: "a second-year student and a member of the club. Runs the club's movie nights and polls; good with lights and anything electrical.",
+  chika:
+    "a second-year student and a member of the club. Opens the club room most days and deals with the advisor and the paperwork.",
+  daichi:
+    "a second-year student and a member of the club. Anxious about tests, scared of horror films, often first to ask what is going on.",
+  emi: "a second-year student and a member of the club. Loud, organises class events, has a cat that knocks things off counters.",
+  fuyu: "a second-year student, a member of the club and of the Cooking Club. Quiet; paints and sketches.",
+  hana: "a second-year student. Practical, takes notes, volunteers for school clean-ups.",
+  kai: "a second-year student. Reluctant volunteer, good with tools, finds strange things.",
+}).map(([id, lead]) => {
+  const name = NAMES[id];
+  return { id, name, text: `${name} is ${lead}` };
+});
 
 const H = 60;
 const D = 24 * H;
@@ -1442,6 +1466,14 @@ const crossChat: Scenario[] = [
     id: "cross-allergy",
     kind: "cross-chat",
     reader: "fuyu",
+    // The inference: the wiki knows what satay is served with (§5).
+    pages: [
+      {
+        id: "satay",
+        name: "satay",
+        text: "Satay: skewers of grilled meat served with a thick peanut sauce.",
+      },
+    ],
     chats: [
       {
         id: "group:dinner",
@@ -2517,6 +2549,7 @@ const wikiLink: Scenario[] = [
         id: "cape_ise_lighthouse",
         name: "Cape Ise Lighthouse",
         aliases: ["the old lighthouse", "Cape Ise"],
+        text: "Cape Ise Lighthouse, the old lighthouse on the cape north of town. Out of service since the new beacon was built; students go there for the view and for photos.",
       },
     ],
     chats: [
@@ -2558,6 +2591,7 @@ const wikiLink: Scenario[] = [
         id: "cooking_club",
         name: "Cooking Club",
         aliases: ["the cooking club"],
+        text: "The Cooking Club meets in the home economics room on Wednesdays after school and cooks something different every week. Fuyu is a member.",
       },
     ],
     chats: [
@@ -2595,6 +2629,7 @@ const wikiLink: Scenario[] = [
         id: "founders_day",
         name: "Founders' Day",
         aliases: ["the school festival", "the festival"],
+        text: "Founders' Day, the school festival each autumn: every class runs a stall or an attraction in its classroom, and clubs run food stalls.",
       },
     ],
     chats: [
@@ -2642,6 +2677,7 @@ const wikiLink: Scenario[] = [
         id: "club_ledger",
         name: "the club ledger",
         aliases: ["the blue notebook"],
+        text: "The club ledger, a blue notebook in which the club records its money: dues, snack money and receipts.",
       },
     ],
     chats: [
@@ -2680,7 +2716,14 @@ const wikiLink: Scenario[] = [
     id: "wiki-hub-cafeteria",
     kind: "wiki-link",
     reader: "daichi",
-    pages: [{ id: "cafeteria", name: "the cafeteria", aliases: ["cafeteria"] }],
+    pages: [
+      {
+        id: "cafeteria",
+        name: "the cafeteria",
+        aliases: ["cafeteria"],
+        text: "The cafeteria on the ground floor, where most students eat lunch every day.",
+      },
+    ],
     chats: [quiet("daichi", "fuyu")],
     stimulus: {
       chat: "direct:daichi-fuyu",

@@ -13,6 +13,7 @@ import { MemoryIndex } from "./index.ts";
 import { renderOnYourMind, renderRoster } from "./render.ts";
 import {
   brainRequest,
+  linkedPages,
   retrieve,
   searchText,
   sendersOf,
@@ -377,6 +378,74 @@ describe("vectors", () => {
       }).map(({ id }) => id);
     expect(near([0, 1])).toContain("past_and_present");
     expect(near([1, 0])).not.toContain("gehenna_cellar");
+  });
+});
+
+describe("pages followed to their chats (§5)", () => {
+  /** Every passage a vector of its own: its position in this list. */
+  const passages: string[] = [];
+  const embedAll = (): void => {
+    index.world();
+    index.personal("kazusa");
+    index.personal("natsu");
+    const texts = index.unembedded(
+      ["world", "agent:kazusa", "agent:natsu"],
+      1_000,
+    );
+    passages.push(...texts);
+    index.addVectors(texts.map((text, i) => [text, [i + 1, 1]] as const));
+  };
+  const textsOf = (vectors: readonly Float32Array[] = []): string[] =>
+    vectors.map((vector) => passages[vector[0] - 1]);
+  const link = (text: string, agentId = "kazusa", skip?: Set<string>) =>
+    linkedPages(index, { agentId, now: NOW }, text, skip);
+
+  it("names only pages they can see, never their own or a day", () => {
+    write(
+      "agents/kazusa/wiki/days/2026-10-24.md",
+      "---\nname: Saturday the 24th\n---\nA long day.\n",
+    );
+    const ids = link(
+      "Kazusa Kyouyama saw Natsu at the Gehenna Cellar with the Prefect Team on Saturday the 24th",
+    ).map((page) => page.id);
+    expect(ids).toEqual(expect.arrayContaining(["natsu", "prefects"]));
+    expect(ids).not.toContain("gehenna_cellar");
+    expect(ids).not.toContain("kazusa");
+    expect(ids).not.toContain("2026-10-24");
+    // Who is in front of them is a seed already.
+    expect(
+      link("Natsu and the Prefect Team", "kazusa", new Set(["natsu"])).map(
+        (page) => page.id,
+      ),
+    ).toEqual(["prefects"]);
+  });
+
+  it("carries only the passages their depth lets them read", () => {
+    embedAll();
+    const prefects = link("the Prefect Team").find(
+      (page) => page.id === "prefects",
+    );
+    // Heard of: the lead, not the inner workings.
+    expect(textsOf(prefects?.vectors).join(" ")).toContain("discipline");
+    expect(textsOf(prefects?.vectors).join(" ")).not.toContain("ledgers");
+    // Their own page of a thing, never another character's.
+    const sweets = link("the Sweets Club").find((page) => page.id === "sweets");
+    expect(textsOf(sweets?.vectors).join(" ")).not.toContain("macaron");
+    expect(
+      textsOf(
+        link("the Sweets Club", "natsu").find((page) => page.id === "sweets")
+          ?.vectors,
+      ).join(" "),
+    ).toContain("macaron");
+  });
+
+  it("reads a name in a chunk as the wiki does", () => {
+    const [natsu] = link("Natsu Yutori");
+    expect(natsu.names).toEqual(
+      expect.arrayContaining(["Natsu Yutori", "Natsu"]),
+    );
+    expect(natsu.mentions?.("I saw Natsu at lunch")).toBe(true);
+    expect(natsu.mentions?.("natsu is a season")).toBe(false);
   });
 });
 

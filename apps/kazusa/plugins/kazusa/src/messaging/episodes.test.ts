@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
-import { findEpisodes } from "./episodes.ts";
+import { findEpisodes, type PageLink } from "./episodes.ts";
 import { openMessageDatabase, type MessageStore } from "./message-database.ts";
 import type { MessageDelivery } from "./messaging.ts";
 import type { SendMessageParams } from "./conversations.ts";
@@ -847,5 +847,264 @@ describe("chunk recall", () => {
     );
     expect(found).toContain("the lamp needs repair");
     expect(found).toContain("we should buy apples");
+  });
+});
+
+describe("episode links (§5)", () => {
+  const HOUR = 60 * MINUTE;
+  const MODEL = "test/one";
+  /** Gives every closed chunk the vector `vectorOf` reads from its text. */
+  const embedBy = (
+    store: MessageStore,
+    vectorOf: (text: string) => readonly number[],
+  ): void => {
+    const { texts, through } = store.pendingChunks(MODEL, 1000);
+    store.addChunkVectors(
+      MODEL,
+      texts.map(({ hash, text }) => ({
+        hash,
+        vector: Float32Array.from(vectorOf(text)),
+      })),
+      through,
+    );
+  };
+  const lineTexts = (episodes: ReturnType<typeof findEpisodes>) =>
+    episodes.flatMap((episode) => episode.lines.map((line) => line.text));
+  /** Chats of filler, each its own chunk, so the reader has a curve. */
+  const filler = (audience: readonly string[], count: number, from = 0) =>
+    Array.from({ length: count }, (_, i) =>
+      said(
+        audience[0],
+        `huddle:filler-${from + i}`,
+        audience,
+        -10 * HOUR + (from + i) * 20,
+        `the vending machine ate coin number ${from + i}`,
+      ),
+    );
+  const lighthouse = {
+    id: "cape_ise",
+    names: ["Cape Ise Lighthouse", "the old lighthouse", "Cape Ise"],
+  };
+  // Words only: what links do, apart from vectors near the stimulus.
+  const asked = (pages: readonly PageLink[] = [lighthouse]) => ({
+    texts: ["the old lighthouse door won't open"],
+    pages,
+    units: { chunkVectors: false, lines: false },
+  });
+
+  it("follows a page the moment names to the chunks that call it otherwise", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      ...filler(pair, 4),
+      said(
+        "bob",
+        "direct:ab",
+        pair,
+        0,
+        "at Cape Ise the latch sticks in winter",
+      ),
+      said("alice", "direct:ab", pair, 1, "lift it while you push, got it"),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    expect(findEpisodes(store, "alice", { ...asked(), pages: [] })).toEqual([]);
+    expect(lineTexts(findEpisodes(store, "alice", asked()))).toEqual([
+      "at Cape Ise the latch sticks in winter",
+      "lift it while you push, got it",
+    ]);
+    // The page's own reading of a name decides: the index only finds it.
+    expect(
+      findEpisodes(
+        store,
+        "alice",
+        asked([{ ...lighthouse, mentions: () => false }]),
+      ),
+    ).toEqual([]);
+  });
+
+  it("links by vector a chunk that stands out for the page among all they heard", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      ...filler(pair, 5),
+      said("bob", "direct:ab", pair, 0, "grandad counted two hundred steps"),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    embedBy(store, (text) => (text.includes("steps") ? [1, 0] : [0, 1]));
+    const page = { ...lighthouse, vectors: [Float32Array.from([1, 0.1])] };
+    // The stimulus has no vector of its own here: only the page's.
+    const query = {
+      ...asked([page]),
+      vectors: { model: MODEL, byText: [undefined] },
+    };
+    expect(lineTexts(findEpisodes(store, "alice", query))).toEqual([
+      "grandad counted two hundred steps",
+    ]);
+    expect(
+      findEpisodes(store, "alice", {
+        ...query,
+        units: { ...query.units, cosineLinks: false },
+      }),
+    ).toEqual([]);
+  });
+
+  it("links nothing for a page in too much of what they heard", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf(
+      Array.from({ length: 6 }, (_, i) =>
+        said(
+          "bob",
+          `huddle:lunch-${i}`,
+          pair,
+          -10 * HOUR + i * 30,
+          `lunch at the cafeteria, day ${i}`,
+        ),
+      ),
+    );
+    store.closeQuiet(T0 + 2 * HOUR);
+    embedBy(store, () => [0, 1]);
+    const query = {
+      texts: ["meet me at the cafeteria"],
+      // A vector that stands out for none of them: names alone link.
+      pages: [
+        {
+          id: "cafeteria",
+          names: ["the cafeteria"],
+          vectors: [Float32Array.from([1, 0])],
+        },
+      ],
+      vectors: { model: MODEL, byText: [undefined] },
+      units: { chunkVectors: false, lines: false, chunkWords: false },
+    };
+    // Six of the six chunks they heard: a hub.
+    expect(findEpisodes(store, "alice", query)).toEqual([]);
+    expect(
+      findEpisodes(store, "alice", { ...query, limits: { hubShare: 1 } }),
+    ).toHaveLength(2);
+  });
+
+  it("never links a chunk the reader didn't take in, by name or by vector", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      ...filler(["alice", "bob", "carol"], 5),
+      // Not Carol's chat at all.
+      said("bob", "direct:ab", pair, -300, "Cape Ise steps: two hundred"),
+      // Carol walked up for the last line only: under half.
+      said("bob", "huddle:pier", pair, -200, "Cape Ise has a sticky door"),
+      said("alice", "huddle:pier", pair, -199, "lift and push"),
+      said(
+        "bob",
+        "huddle:pier",
+        ["alice", "bob", "carol"],
+        -198,
+        "Cape Ise at dawn is the best",
+      ),
+      // Carol's, but unread.
+      said("bob", "direct:bc", ["bob", "carol"], -100, "Cape Ise tonight?", [
+        "carol",
+      ]),
+      // Carol's, but older than the window.
+      said(
+        "bob",
+        "direct:bc2",
+        ["bob", "carol"],
+        -80 * 60,
+        "Cape Ise last week was cold",
+      ),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    embedBy(store, (text) => (text.includes("Cape Ise") ? [1, 0] : [0, 1]));
+    const page = { ...lighthouse, vectors: [Float32Array.from([1, 0])] };
+    const query = {
+      ...asked([page]),
+      recency: { now: T0, since: T0 - 72 * HOUR, halfLifeMs: 24 * HOUR },
+      limits: { hubShare: 1 },
+    };
+    expect(lineTexts(findEpisodes(store, "carol", query))).toEqual([]);
+    // Alice heard them all: they link for her.
+    expect(lineTexts(findEpisodes(store, "alice", query))).toEqual(
+      expect.arrayContaining(["Cape Ise steps: two hundred", "lift and push"]),
+    );
+  });
+
+  /** A line long enough that two fill a chunk (`EPISODE_TOKENS`). */
+  const long = (text: string): string =>
+    `${text} ${"and so on ".repeat(60)}`.trim();
+
+  it("brings a chunk's neighbour in the same conversation when it stands out too", async () => {
+    const trio = ["alice", "bob", "dana"];
+    const store = await storeOf([
+      ...filler(trio, 40),
+      said("bob", "huddle:kiln", trio, -30, long("careful with the kiln")),
+      said("dana", "huddle:kiln", trio, -29, long("what if it rattles")),
+      said("bob", "huddle:kiln", trio, -28, long("flip the red switch first")),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    // The cap cut the conversation in two, sharing a line.
+    const second = store.lastClosed("huddle:kiln")!;
+    const first = store.chunkBefore(second)!;
+    expect(first.closed).toBe("size");
+    expect(store.chunkAfter(first)?.n).toBe(second.n);
+    embedBy(store, (text) =>
+      text.includes("kiln")
+        ? [1, 0]
+        : text.includes("switch")
+          ? [0.8, 0.6]
+          : [0, 1],
+    );
+    const query = {
+      texts: ["the kiln is rattling"],
+      vectors: { model: MODEL, byText: [Float32Array.from([1, 0])] },
+      limits: { maxEpisodes: 1 },
+      units: { lines: false, chunkWords: false },
+    };
+    const found = (extra: object = {}) =>
+      lineTexts(findEpisodes(store, "alice", { ...query, ...extra })).join(" ");
+    expect(found()).toContain("careful with the kiln");
+    expect(found()).toContain("flip the red switch first");
+    expect(
+      found({ units: { ...query.units, neighbours: false } }),
+    ).not.toContain("flip the red switch first");
+    // Not one that doesn't stand out enough for the query.
+    expect(
+      found({ limits: { ...query.limits, neighbourSpreads: 10 } }),
+    ).not.toContain("flip the red switch first");
+  });
+
+  it("brings no neighbour across a silence or one the reader didn't take in", async () => {
+    const trio = ["alice", "bob", "dana"];
+    const late = ["alice", "bob", "dana", "erin"];
+    const store = await storeOf([
+      ...filler(late, 40),
+      said("bob", "huddle:kiln", trio, -120, long("careful with the kiln")),
+      said("dana", "huddle:kiln", trio, -119, long("what if it rattles")),
+      said("bob", "huddle:kiln", trio, -118, long("flip the red switch first")),
+      // Erin walks up for this line: of the chunk before it she heard none.
+      said("dana", "huddle:kiln", late, -117, long("red switch then vent")),
+      // A silence: what follows is another conversation.
+      said("bob", "huddle:kiln", late, -60, "the kiln is cool now"),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    embedBy(store, (text) =>
+      text.includes("vent")
+        ? [1, 0]
+        : /kiln|rattles/.test(text)
+          ? [0.8, 0.6]
+          : [0, 1],
+    );
+    const query = {
+      texts: ["the kiln"],
+      vectors: { model: MODEL, byText: [Float32Array.from([1, 0])] },
+      limits: { maxEpisodes: 1 },
+      units: { lines: false, chunkWords: false },
+    };
+    const found = (who: string) =>
+      lineTexts(findEpisodes(store, who, query)).join(" ");
+    // Alice heard the chunk before her hit: it comes with it.
+    expect(found("alice")).toContain("what if it rattles");
+    // Erin heard none of it: it never does.
+    expect(found("erin")).toContain("red switch then vent");
+    expect(found("erin")).not.toContain("rattles");
+    // Nor, for either, what came after the silence.
+    expect(found("alice")).not.toContain("cool now");
+    expect(found("erin")).not.toContain("cool now");
   });
 });

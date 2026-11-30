@@ -203,7 +203,7 @@ describe("passive recall", () => {
     const request = {
       agentId: "mara-vell",
       stimulus: [
-        "- [Hope `hope-marrow` 09:00] (chat:group:dock): What about the Tide Tax, Saltmere?",
+        "- [Hope `hope-marrow` 09:00] (chat:group:dock): What about the Tide Tax, Saltmere? Highgate Square?",
         "- [Oswin `oswin-hale` 09:01] (chat:direct:oswin-hale): Crates at noon.",
         "- [Hope `hope-marrow` 09:02] (chat:group:dock): And the bell?",
       ].join("\n"),
@@ -222,7 +222,7 @@ describe("passive recall", () => {
           // Each chat's lines, newest first, and what they are doing, each
           // on its own: a long chat can't take the words of a short one.
           texts: [
-            "And the bell?\nWhat about the Tide Tax, Saltmere?",
+            "And the bell?\nWhat about the Tide Tax, Saltmere? Highgate Square?",
             "Crates at noon.",
             "Counting crates at the dock",
           ],
@@ -232,11 +232,18 @@ describe("passive recall", () => {
             { id: "user:alex", names: [] },
             expect.objectContaining({ id: "oswin-hale" }),
           ],
+          // What it names, of what they can see, followed to their chats
+          // too (§5).
           entities: expect.arrayContaining([
             expect.objectContaining({
               id: "saltmere",
               names: expect.arrayContaining(["Saltmere"]),
             }),
+            expect.objectContaining({ id: "tide_tax" }),
+          ]),
+          pages: expect.arrayContaining([
+            expect.objectContaining({ id: "saltmere" }),
+            expect.objectContaining({ id: "tide_tax" }),
           ]),
           recency: {
             now: NOW,
@@ -248,6 +255,15 @@ describe("passive recall", () => {
         options: { budget: 900 },
       },
     ]);
+    // Highgate Square is the hill's: she knows only of the ward its name
+    // holds, so the square's name never searches her chats.
+    const { query } = asked[0] as {
+      query: { entities: { id: string }[]; pages: { id: string }[] };
+    };
+    for (const named of [query.entities, query.pages]) {
+      expect(named.map((page) => page.id)).toContain("highgate");
+      expect(named.map((page) => page.id)).not.toContain("highgate_square");
+    }
     // Only a brain turn asks: no option, no search.
     asked.length = 0;
     expect((await service.prefetch(request)).episodes).toBeUndefined();

@@ -35,11 +35,58 @@ export const CHUNK_CURVE_SPREADS = 0.75;
 const CHUNK_WEIGHT = 1;
 /** Chunks each query vector brings up at most. */
 const MAX_SEMANTIC_CHUNKS = 6;
+/**
+ * Links (chat-context-migration.md §5). A page the moment names reaches the
+ * chunks that name it too, or whose vector stands out for it among everything
+ * the reader heard (this many deviations above their mean cosine to the page):
+ * the old lighthouse reaches what was said about Cape Ise.
+ */
+export const LINK_SPREADS = 1.5;
+/** Chunks one named page brings up at most, the most relevant first. */
+const LINKS_PER_PAGE = 2;
+/**
+ * A page linked to more than this share of what the reader heard in the window
+ * (a cafeteria they eat in daily, a friend in every chat) says nothing about
+ * any one chunk of it: it links none.
+ */
+const HUB_SHARE = 0.2;
+/** And a page with this many links or fewer is never a hub. */
+const HUB_FLOOR = 3;
+/**
+ * How much a linked chunk's rank counts, against `CHUNK_WEIGHT`'s 1: a name
+ * shared is a stronger cue than a vector near (1.5–3 measured alike).
+ */
+const LINK_WEIGHT = 2;
+/**
+ * A chunk an episode comes from brings the chunk next to it in the same
+ * conversation (one the size cap cut it from) when that one is relevant too:
+ * this many deviations above the reader's mean cosine to the query.
+ */
+export const NEIGHBOUR_SPREADS = 2.5;
 
 /** Someone or something a search names: its id, and what it is called. */
 export interface SearchEntity {
   readonly id: string;
   readonly names: readonly string[];
+}
+
+/**
+ * A wiki page the moment names, as recall follows it to the reader's chats
+ * (chat-context-migration.md §5). Only a page the reader can see, with the
+ * vectors of only the passages they can read: the wiki's eligibility decides
+ * this hop, and the chat store's who heard what decides the next.
+ */
+export interface PageLink {
+  readonly id: string;
+  /** What it is called: its name and aliases, the reader's and the world's. */
+  readonly names: readonly string[];
+  /**
+   * Whether words name it, as the wiki reads a name (a first name only
+   * capitalized, a short one only as written); without it any phrase match.
+   */
+  readonly mentions?: (text: string) => boolean;
+  /** The vectors of the passages the reader can read. */
+  readonly vectors?: readonly Float32Array[];
 }
 
 /** One stretch of one chat, as the character took it in. */
@@ -62,6 +109,18 @@ function addressOf(message: MessageDelivery, agentId: string): string {
 /** The cost of the lines as they'd be rendered. */
 const costOf = (lines: readonly MessageDelivery[]): number =>
   lines.reduce((sum, line) => sum + cost(line), 0);
+
+/** A list's mean score and spread: the reader's curve for one query. */
+const curveOf = (
+  hits: readonly { readonly score: number }[],
+): { readonly mean: number; readonly spread: number } | undefined => {
+  if (hits.length < 2) return undefined;
+  const mean = hits.reduce((sum, hit) => sum + hit.score, 0) / hits.length;
+  const spread = Math.sqrt(
+    hits.reduce((sum, hit) => sum + (hit.score - mean) ** 2, 0) / hits.length,
+  );
+  return { mean, spread };
+};
 
 /** The lists' first items, then their second, and so on: rank by rank. */
 const interleave = <T>(lists: readonly (readonly T[])[]): T[] =>
@@ -86,6 +145,11 @@ export interface EpisodeQuery {
    * would bring up whatever was said last.
    */
   readonly seeds?: readonly SearchEntity[];
+  /**
+   * Wiki pages the texts name, each followed to the chunks it links to
+   * (`PageLink`).
+   */
+  readonly pages?: readonly PageLink[];
   /** What the turn already shows. */
   readonly hidden?: Hidden;
   /**
@@ -122,11 +186,23 @@ export interface EpisodeQuery {
     /** The curve's bar in standard deviations (`CHUNK_CURVE_SPREADS`). */
     readonly zFloor?: number;
     readonly maxEpisodes?: number;
+    /** `LINK_SPREADS`, `LINKS_PER_PAGE`, `HUB_SHARE`, `LINK_WEIGHT`. */
+    readonly linkSpreads?: number;
+    readonly linksPerPage?: number;
+    readonly hubShare?: number;
+    readonly linkWeight?: number;
+    /** `NEIGHBOUR_SPREADS`. */
+    readonly neighbourSpreads?: number;
   };
   readonly units?: {
     readonly lines?: boolean;
     readonly chunkWords?: boolean;
     readonly chunkVectors?: boolean;
+    /** Pages to the chunks that name them, by words and by vector. */
+    readonly links?: boolean;
+    readonly cosineLinks?: boolean;
+    /** A chunk to its neighbour in the same conversation. */
+    readonly neighbours?: boolean;
   };
 }
 
@@ -156,11 +232,16 @@ const phrasesOf = (entities: readonly SearchEntity[]): string | undefined => {
  * `entity` or a `seed` (sent by it, or mentioning one of its names) and match
  * those words. Saved chunks rank alongside (chat-context-migration.md §4): by
  * BM25 over their text, which scores words spread over a conversation, and by
- * how near their vectors are to the texts'. Each ranked line, unless an episode
- * already holds it, brings up the window around it, and each ranked chunk the
- * lines of it the character took in; windows that overlap merge, until about
- * `budget`. Lines the turn already shows (`hidden`) are left out. Every read is
- * the character's own: lines they received and have read.
+ * how near their vectors are to the texts'. Each wiki page the texts name
+ * (`pages`) ranks the chunks linked to it (§5): those that name it, by any of
+ * its names, or whose vector stands out for it; a page in too much of what they
+ * heard links none. Each ranked line, unless an episode already holds it,
+ * brings up the chunk holding it, and each ranked chunk the lines of it the
+ * character took in, with the chunk next to it in the same conversation when
+ * that one stands out for the texts too, until about `budget`. Lines the turn
+ * already shows (`hidden`) are left out. Every read, each hop included, is the
+ * character's own: chunks they took in half of, lines they received and have
+ * read.
  */
 export function findEpisodes(
   store: MessageStore,
@@ -175,7 +256,11 @@ export function findEpisodes(
     lines: query.units?.lines ?? true,
     chunkWords: query.units?.chunkWords ?? true,
     chunkVectors: query.units?.chunkVectors ?? true,
+    links: query.units?.links ?? true,
+    cosineLinks: query.units?.cosineLinks ?? true,
+    neighbours: query.units?.neighbours ?? true,
   };
+  const limits = query.limits ?? {};
   // A name is matched as a name (who spoke, or a mention), not as a word:
   // as a word, every short line mentioning them outranks what was asked.
   const entities = query.entities ?? [];
@@ -290,26 +375,48 @@ export function findEpisodes(
   // Nearest chunks to each vector; none at all when the provider is down or
   // their chunks aren't embedded yet with this model, and then words rank.
   // Every chunk they heard: the cut is graded on their curve.
-  const spreads = query.limits?.zFloor ?? CHUNK_CURVE_SPREADS;
-  const scored =
-    vectors.length && query.vectors
-      ? store.nearestChunks(agentId, query.vectors.model, vectors, {
+  const spreads = limits.zFloor ?? CHUNK_CURVE_SPREADS;
+  // The pages' vectors ask in the same pass: one read of the chunks heard.
+  const pages = units.links ? (query.pages ?? []) : [];
+  const pageVectors = pages.map((page) =>
+    units.cosineLinks && query.vectors ? (page.vectors ?? []) : [],
+  );
+  const asked = [...vectors, ...pageVectors.flat()];
+  const all =
+    asked.length && query.vectors
+      ? store.nearestChunks(agentId, query.vectors.model, asked, {
           ...within,
           limit: Number.MAX_SAFE_INTEGER,
         })
       : [];
+  const scored = all.slice(0, vectors.length);
   // Chunks the turn shows whole set no bar: left out before the curve.
   const near = scored.map(unshown);
+  const curves = near.map(curveOf);
   /** Each list's cut on its own curve: mean plus `spreads` deviations. */
-  const curveCut = near.map((hits) => {
-    if (hits.length < 2) return -Infinity;
-    const mean = hits.reduce((sum, hit) => sum + hit.score, 0) / hits.length;
-    const spread = Math.sqrt(
-      hits.reduce((sum, hit) => sum + (hit.score - mean) ** 2, 0) / hits.length,
-    );
-    return mean + spreads * spread;
-  });
+  const curveCut = curves.map((curve) =>
+    curve ? curve.mean + spreads * curve.spread : -Infinity,
+  );
   const byVector = near.some((hits) => hits.length > 0);
+  /**
+   * How far a chunk stands out for the query on the reader's curves, at its
+   * best: undefined for a chunk they didn't hear in the window (or with no
+   * vector), which no link reaches.
+   */
+  const standing = new Map<number, number>();
+  near.forEach((hits, i) => {
+    const curve = curves[i];
+    if (!curve) return;
+    for (const hit of hits) {
+      const z = (hit.score - curve.mean) / (curve.spread || 1);
+      standing.set(
+        hit.chunk.n,
+        Math.max(standing.get(hit.chunk.n) ?? -Infinity, z),
+      );
+    }
+  });
+  /** The chunks they heard in the window, by number. */
+  const heard = new Set((all[0] ?? []).map((hit) => hit.chunk.n));
 
   const lists: Array<[weight: number, units: readonly Unit[]]> = [];
   if (queries.length) {
@@ -381,13 +488,79 @@ export function findEpisodes(
             .filter(
               (hit) =>
                 hit.score >=
-                (hits[0]?.score ?? 0) * (query.limits?.relativeFloor ?? 0),
+                (hits[0]?.score ?? 0) * (limits.relativeFloor ?? 0),
             )
-            .filter((hit) => hit.score >= (query.limits?.cosFloor ?? 0))
+            .filter((hit) => hit.score >= (limits.cosFloor ?? 0))
             .slice(0, MAX_SEMANTIC_CHUNKS),
         ),
       ).map(chunkUnit),
     ]);
+
+  // Links: each page the texts name, to the chunks they heard that name it
+  // or that stand out for it by vector. A hub page links none; the rest
+  // bring their most relevant chunks first.
+  if (pages.length) {
+    let at = vectors.length;
+    const hub = Math.max(
+      HUB_FLOOR,
+      heard.size * (limits.hubShare ?? HUB_SHARE),
+    );
+    const linked = pages.map((page, p) => {
+      const lists = all.slice(at, (at += pageVectors[p].length));
+      const chunks = new Map<number, Chunk>();
+      for (const hits of lists) {
+        const curve = curveOf(hits);
+        if (!curve) continue;
+        for (const hit of unshown(hits))
+          // Above, not at: with no spread at all, nothing stands out.
+          if (
+            hit.score >
+            curve.mean + (limits.linkSpreads ?? LINK_SPREADS) * curve.spread
+          )
+            chunks.set(hit.chunk.n, hit.chunk);
+      }
+      // By name: the index finds the words, the page's own reading of a name
+      // confirms them, until the page proves a hub.
+      const names = phrasesOf([{ id: "", names: page.names }]);
+      const named = names
+        ? unshown(
+            store.findChunks(agentId, names, {
+              ...within,
+              limit: Number.MAX_SAFE_INTEGER,
+              ...hiddenIds,
+            }),
+          )
+        : [];
+      for (const { chunk } of named) {
+        if (chunks.size > hub) break;
+        if (
+          chunks.has(chunk.n) ||
+          !page.mentions ||
+          page.mentions(
+            store
+              .chunkLines(agentId, chunk)
+              .map((line) => heardAs(line.params))
+              .join("\n"),
+          )
+        )
+          chunks.set(chunk.n, chunk);
+      }
+      // Without vectors, how much they heard is unknown: the floor alone.
+      if (chunks.size > hub) return [];
+      return [...chunks.values()]
+        .sort(
+          (a, b) =>
+            (standing.get(b.n) ?? -Infinity) -
+              (standing.get(a.n) ?? -Infinity) || b.lastAt - a.lastAt,
+        )
+        .slice(0, limits.linksPerPage ?? LINKS_PER_PAGE)
+        .map((chunk) => ({ chunk, score: 0 }));
+    });
+    lists.push([
+      limits.linkWeight ?? LINK_WEIGHT,
+      interleave(linked).map(chunkUnit),
+    ]);
+  }
 
   const rankable = (unit: Unit): boolean =>
     !("line" in unit) || !shown(unit.line);
@@ -418,6 +591,10 @@ export function findEpisodes(
     }
   const ranked = [...scores].sort((a, b) => b[1] - a[1]);
 
+  const neighbourBefore = (chunk: Chunk): Chunk | undefined => {
+    const before = store.chunkBefore(chunk);
+    return before?.closed === "size" ? before : undefined;
+  };
   const outside = (line: MessageDelivery): boolean =>
     shown(line) || (since !== undefined && line.timestamp < since);
   const windows: Array<{ lines: MessageDelivery[]; score: number }> = [];
@@ -442,8 +619,39 @@ export function findEpisodes(
     if (!lines.length) continue;
     if (costOf([...windows.flatMap((w) => w.lines), ...lines]) > budget)
       continue;
+    // Its neighbours in the same conversation, each when it is relevant
+    // too and fits: a late answer, the reasons before a decision.
+    if (chunk && units.neighbours)
+      for (const next of [
+        // One the cap cut, not a silence: the same conversation.
+        neighbourBefore(chunk),
+        chunk.closed === "size" ? store.chunkAfter(chunk) : undefined,
+      ]) {
+        if (!next) continue;
+        // Only one they heard (half its lines) in the window.
+        if (!heard.has(next.n)) continue;
+        if (
+          (standing.get(next.n) ?? -Infinity) <
+          (limits.neighbourSpreads ?? NEIGHBOUR_SPREADS)
+        )
+          continue;
+        const taken = new Set(lines.map((line) => line.id));
+        const more = store
+          .chunkLines(agentId, next)
+          .filter(
+            (line) =>
+              !outside(line) && !held.has(line.id) && !taken.has(line.id),
+          );
+        if (
+          more.length &&
+          costOf([...windows.flatMap((w) => w.lines), ...lines, ...more]) <=
+            budget
+        )
+          lines.push(...more);
+      }
+    lines.sort((a, b) => a.sequence - b.sequence);
     windows.push({ lines, score });
-    if (windows.length >= (query.limits?.maxEpisodes ?? Infinity)) break;
+    if (windows.length >= (limits.maxEpisodes ?? Infinity)) break;
   }
   return windows
     .sort((a, b) => b.score - a.score)

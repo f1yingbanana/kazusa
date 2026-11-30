@@ -6,12 +6,13 @@ import { DIALOGUE } from "../../context-engine/config.ts";
 import { EPISODE_SILENCE_MS, lineCost, tailOf, tailStart } from "../chunks.ts";
 import { heardAs } from "../conversations.ts";
 import { brainRequest, searchConcerns } from "../../memory/retrieve.ts";
-import { findEpisodes, type EpisodeQuery } from "../episodes.ts";
+import { findEpisodes, type EpisodeQuery, type PageLink } from "../episodes.ts";
 import { openMessageDatabase, type MessageStore } from "../message-database.ts";
 import type { MessageDelivery } from "../messaging.ts";
 import {
   BACKGROUND,
   NAMES,
+  PEOPLE,
   SCENARIOS,
   type Chat,
   type Kind,
@@ -54,6 +55,8 @@ export interface BenchConfig {
   readonly vectors?: boolean;
   /** Line hits rank too (default true). */
   readonly lineHits?: boolean;
+  /** Which signals rank (`findEpisodes`'s `units`), links and neighbours too. */
+  readonly units?: EpisodeQuery["units"];
 }
 
 export interface KindScore {
@@ -203,10 +206,14 @@ export async function prepare(
   });
   store.addChunkVectors(MODEL, vectors, through);
   const { text: query, named: queryNamed } = saidTo(messages, scenario);
-  if (!vectorOf(fixture, queryNamed)) {
-    missing.push(queryNamed);
-    MISSING.add(queryNamed);
-  }
+  for (const text of [
+    queryNamed,
+    ...[...PEOPLE, ...(scenario.pages ?? [])].map((page) => page.text),
+  ])
+    if (!vectorOf(fixture, text)) {
+      missing.push(text);
+      MISSING.add(text);
+    }
   return { store, messages, query, queryNamed, missing };
 }
 
@@ -246,11 +253,12 @@ export async function runScenario(
   const text = query;
   // As `mentionsIn` over the wiki: people by name, and the scenario's pages
   // by name or alias.
-  const mentions = (name: string) =>
+  const mentionsIn = (said: string, name: string) =>
     new RegExp(
       `\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`,
       "i",
-    ).test(text);
+    ).test(said);
+  const mentions = (name: string) => mentionsIn(text, name);
   const named = [
     ...Object.entries(NAMES)
       .filter(
@@ -265,6 +273,28 @@ export async function runScenario(
         names: [page.name, ...(page.aliases ?? [])],
       })),
   ];
+  // The pages it names (§5), as passive recall follows them: anyone but
+  // the reader and who is in front of them, and the scenario's pages, each
+  // with its lead's vector.
+  const pages: PageLink[] = [
+    ...PEOPLE.filter(
+      (page) => page.id !== reader && page.id !== stimulus.sender,
+    ),
+    ...(scenario.pages ?? []),
+  ]
+    .filter((page) => [page.name, ...(page.aliases ?? [])].some(mentions))
+    .map((page) => {
+      const names = [page.name, ...(page.aliases ?? [])];
+      const vector =
+        config.vectors !== false ? vectorOf(fixture, page.text) : undefined;
+      return {
+        id: page.id,
+        names,
+        mentions: (said: string) =>
+          names.some((name) => mentionsIn(said, name)),
+        ...(vector ? { vectors: [vector] } : {}),
+      };
+    });
   // As passive recall searches: the stimulus, and (with a tail) the moment
   // in its context.
   const useVectors = config.vectors !== false;
@@ -301,9 +331,11 @@ export async function runScenario(
             },
           }
         : {}),
+      ...(pages.length ? { pages } : {}),
       limits: { maxEpisodes: DIALOGUE.episodeCount, ...config.limits },
       units: {
         ...(config.lineHits === false ? { lines: false } : {}),
+        ...config.units,
       },
     },
     config.budget ?? DIALOGUE.episodeTokens,

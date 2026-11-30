@@ -258,6 +258,10 @@ export interface MessageStore {
   chunkBefore(
     chunk: Pick<Chunk, "chatId" | "firstSequence">,
   ): Chunk | undefined;
+  /** The closed chunk of the same chat that began after this one. */
+  chunkAfter(
+    chunk: Pick<Chunk, "chatId" | "firstSequence">,
+  ): Chunk | undefined;
   /**
    * The newest closed chunk holding this message, if one does; with `open`, the
    * open one too.
@@ -845,6 +849,11 @@ function createStore({
      WHERE k.chat = ? AND k.closed IS NOT NULL AND k.first_sequence < ?
      ORDER BY k.first_sequence DESC LIMIT 1`,
   );
+  const closedNext = db.prepare(
+    `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
+     WHERE k.chat = ? AND k.closed IS NOT NULL AND k.first_sequence > ?
+     ORDER BY k.first_sequence LIMIT 1`,
+  );
   const newestClosed = db.prepare(
     `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
      WHERE k.chat = ? AND k.closed IS NOT NULL
@@ -1364,6 +1373,14 @@ function createStore({
         chat === undefined
           ? undefined
           : (closedBefore.get(chat, firstSequence) as ChunkRow | undefined);
+      return row ? chunkOf(row) : undefined;
+    },
+    chunkAfter: ({ chatId, firstSequence }) => {
+      const chat = numberOf(chatId);
+      const row =
+        chat === undefined
+          ? undefined
+          : (closedNext.get(chat, firstSequence) as ChunkRow | undefined);
       return row ? chunkOf(row) : undefined;
     },
     chunkHolding: ({ chatId, sequence }, options) => {

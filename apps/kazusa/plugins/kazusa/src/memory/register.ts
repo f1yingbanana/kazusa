@@ -82,6 +82,7 @@ import {
 } from "./page.ts";
 import { renderEntity, renderOnYourMind, renderRoster } from "./render.ts";
 import {
+  linkedPages,
   mentionsIn,
   retrieve,
   searchConcerns,
@@ -676,22 +677,23 @@ export function registerMemory(
     if (!deps.episodes) return [];
     const { agentId } = request;
     const searched = concerns.map((concern) => concern.text);
-    const named = [
-      ...new Set([
-        ...mentionsIn(searched.join("\n"), index.personal(agentId).values()),
-        ...mentionsIn(searched.join("\n"), index.world().pages.values()),
-      ]),
-    ];
     const seeds = [...new Set(request.seeds ?? [])].filter(
       (id) => id !== agentId,
+    );
+    // Only pages they can see (§5): a name or alias of a page they don't
+    // know never searches their chats, and its passages never rank them.
+    const pages = linkedPages(
+      index,
+      request,
+      searched.join("\n"),
+      new Set(seeds.map((id) => id.replace(/^user:/, ""))),
     );
     return deps.episodes(
       agentId,
       {
         texts: searched,
-        entities: named
-          .filter((id) => id !== agentId && !seeds.includes(id))
-          .map((id) => searchEntity(agentId, id)),
+        entities: pages.map((page) => searchEntity(agentId, page.id)),
+        ...(pages.length ? { pages } : {}),
         seeds: seeds.map((id) => searchEntity(agentId, id)),
         recency: {
           now: request.now,

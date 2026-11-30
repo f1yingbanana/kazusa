@@ -1,3 +1,4 @@
+import type { PageLink } from "../messaging/episodes.ts";
 import { DEPTHS, type Depth, type Knowledge } from "./knowledge.ts";
 import { personalScope, type MemoryIndex, type SearchHit } from "./index.ts";
 import { NAME_LIKE_WORDS, searchWords, STOPWORDS } from "./index.ts";
@@ -122,6 +123,14 @@ function namesOf(page: Page): Array<{ name: string; capitalized: boolean }> {
   }
   return names;
 }
+
+/**
+ * Every name a page answers to, as `mentionsIn` reads them: for a search that
+ * finds the text first and checks it with `mentionsIn` after.
+ */
+export const pageNames = (page: Page): string[] => [
+  ...new Set(namesOf(page).map(({ name }) => name)),
+];
 
 /** Who and what this text names, most mentions first. */
 export function mentionsIn(text: string, candidates: Iterable<Page>): string[] {
@@ -287,19 +296,36 @@ const notesByDate = (page: Page): Note[] =>
 
 const stripPlayerPrefix = (id: string): string => id.replace(/^user:/, "");
 
+/** What one character can know of the wiki, as every signal checks it. */
+export interface Sight {
+  /** How well they know a page, by id. */
+  readonly knowledgeOf: (id: string) => Knowledge;
+  /** A dated line of a world page's history they have seen or heard of. */
+  readonly heardOf: (pageId: string, line: HistoryLine) => boolean;
+  /** A page that may come to their mind: their own, or one they know of. */
+  readonly eligible: (id: string) => boolean;
+  /** A passage their depth lets them read. */
+  readonly visible: (hit: SearchHit) => boolean;
+  /**
+   * The pages they can name, by id: every eligible world page, and their own
+   * under their own name and the world's alike.
+   */
+  readonly candidates: ReadonlyMap<string, Page>;
+}
+
 /**
- * Prefetch (memory.md §7.2): deterministic, no model, no tool. Every signal
- * only ever sees what this character could know.
+ * What a character can know of the wiki (memory.md §7.2): which pages, which
+ * passages of them by depth, and which dated lines. Every hop of a recall,
+ * through the wiki or from a page to their chats, asks this.
  */
-export function retrieve(
+export function sightOf(
   index: MemoryIndex,
-  request: RetrievalRequest,
-): Entity[] {
+  request: Pick<RetrievalRequest, "agentId" | "contact" | "now">,
+): Sight {
   const { agentId } = request;
   const world = index.world();
   const personal = index.personal(agentId);
   const scope = personalScope(agentId);
-
   const contact = new Set((request.contact ?? []).map(stripPlayerPrefix));
   const knowledgeOf = (id: string): Knowledge => {
     const known = world.depth(agentId, id, personal.has(id));
@@ -319,19 +345,26 @@ export function retrieve(
     id !== agentId &&
     (personal.has(id) ||
       (world.pages.has(id) && knowledgeOf(id).depth !== "none"));
-  const pageOf = (id: string): Page | undefined =>
-    personal.get(id) ?? world.pages.get(id);
-
-  const lists = new Map<Signal, string[]>();
-  const matched = new Map<string, string>();
-
-  lists.set(
-    "seed",
-    [...new Set((request.seeds ?? []).map(stripPlayerPrefix))].filter(
-      (id) => pageOf(id) && eligible(id),
-    ),
-  );
-
+  // Keywords and vectors: only passages this character's depth lets them
+  // read.
+  const visible = (hit: SearchHit): boolean => {
+    if (hit.scope === scope) return true;
+    if (hit.pageId === agentId) return false;
+    if (hit.layer === "H")
+      return heardOf(hit.pageId, {
+        date: hit.date ?? "",
+        news: hit.news ?? false,
+        text: hit.text,
+      });
+    const depth = knowledgeOf(hit.pageId).depth;
+    const needed: Depth =
+      hit.layer === "L0"
+        ? "heard of"
+        : hit.layer === "L1"
+          ? "familiar"
+          : "intimate";
+    return DEPTHS.indexOf(depth) >= DEPTHS.indexOf(needed);
+  };
   const candidates = new Map<string, Page>();
   for (const page of world.pages.values()) {
     if (eligible(page.id)) candidates.set(page.id, page);
@@ -355,6 +388,73 @@ export function retrieve(
         : page,
     );
   }
+  return { knowledgeOf, heardOf, eligible, visible, candidates };
+}
+
+/**
+ * The pages `text` names that a character can see, as passive recall follows
+ * them to their chats (chat-context-migration.md §5): not their own page, not a
+ * day, not `skip`; each with its names and the vectors of only the passages
+ * their depth lets them read. A page they don't know, or someone else's own
+ * page, is never one: this hop asks the wiki's eligibility, the next the chat
+ * store's who heard what.
+ */
+export function linkedPages(
+  index: MemoryIndex,
+  request: Pick<RetrievalRequest, "agentId" | "contact" | "now">,
+  text: string,
+  skip: ReadonlySet<string> = new Set(),
+): PageLink[] {
+  const sight = sightOf(index, request);
+  return mentionsIn(text, sight.candidates.values())
+    .filter((id) => !skip.has(id) && sight.eligible(id))
+    .flatMap((id) => {
+      const page = sight.candidates.get(id)!;
+      if (page.kind === "day") return [];
+      const vectors = index
+        .passages(request.agentId, id)
+        .filter(sight.visible)
+        .map((passage) => passage.vector);
+      return [
+        {
+          id,
+          names: pageNames(page),
+          mentions: (words: string) => mentionsIn(words, [page]).includes(id),
+          ...(vectors.length ? { vectors } : {}),
+        },
+      ];
+    });
+}
+
+/**
+ * Prefetch (memory.md §7.2): deterministic, no model, no tool. Every signal
+ * only ever sees what this character could know.
+ */
+export function retrieve(
+  index: MemoryIndex,
+  request: RetrievalRequest,
+): Entity[] {
+  const { agentId } = request;
+  const world = index.world();
+  const personal = index.personal(agentId);
+  const { knowledgeOf, heardOf, eligible, visible, candidates } = sightOf(
+    index,
+    request,
+  );
+  const scope = personalScope(agentId);
+  const pageOf = (id: string): Page | undefined =>
+    personal.get(id) ?? world.pages.get(id);
+
+  const lists = new Map<Signal, string[]>();
+  const matched = new Map<string, string>();
+
+  lists.set(
+    "seed",
+    [...new Set((request.seeds ?? []).map(stripPlayerPrefix))].filter(
+      (id) => pageOf(id) && eligible(id),
+    ),
+  );
+
   const searched = searchText(request);
   const backticked = [
     ...`${request.stimulus}\n${request.background ?? ""}`.matchAll(
@@ -369,25 +469,6 @@ export function retrieve(
     ]),
   ]);
 
-  // Keywords: only chunks this character's depth lets them read.
-  const visible = (hit: SearchHit): boolean => {
-    if (hit.scope === scope) return true;
-    if (hit.pageId === agentId) return false;
-    if (hit.layer === "H")
-      return heardOf(hit.pageId, {
-        date: hit.date ?? "",
-        news: hit.news ?? false,
-        text: hit.text,
-      });
-    const depth = knowledgeOf(hit.pageId).depth;
-    const needed: Depth =
-      hit.layer === "L0"
-        ? "heard of"
-        : hit.layer === "L1"
-          ? "familiar"
-          : "intimate";
-    return DEPTHS.indexOf(depth) >= DEPTHS.indexOf(needed);
-  };
   // Their own mind answers before common knowledge does.
   const interleave = (lists: readonly string[][]): string[] => [
     ...new Set(
