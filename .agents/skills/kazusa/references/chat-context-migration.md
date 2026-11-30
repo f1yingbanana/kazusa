@@ -281,11 +281,11 @@ number.
       no notification is needed. Retry failed batches with a doubling wait.
       Rebuild from the messages when the chunk table is lost (16,806 messages in
       0.4 s), reusing vectors by hash.
-- [x] Reuse the turn's query vectors (`queryVectorsFor`, one per concern, shared
-      with the wiki search), each turn's missing texts in one request: the
-      concerns when Perception hands over the messages, the moment in its
-      context at prefetch. Serve lexical results when a chunk vector or the
-      provider is missing.
+- [x] Reuse the turn's query vectors (`queryVectorsFor`, kept two minutes), each
+      turn's missing texts in one request: the concerns in both forms (below)
+      when Perception hands over the messages, the moment in its context at
+      prefetch. Serve lexical results when a chunk vector or the provider is
+      missing.
 - [x] **Recall, decided by measurement**: at most 3 chunks, each chunk ranked by
       vector clearing the reader's curve (the mean cosine of every chunk they
       heard in the window plus 0.75 standard deviations), so the bar follows the
@@ -299,14 +299,40 @@ number.
       chunks are embedded, while keywords search the words alone: on the same
       code the live set found 82 of 91 with names and 80 without, the engineered
       set 79 and 84 of 86 (its small cast talks in every background chat); the
-      live data decided. The wiki search shares those vectors rather than ask
-      for a second embedding of each concern: its pages carry no speaker names,
-      so its cosines drop (0.03–0.1 on the fixture worlds' 12 paraphrase cases)
-      and it found 9 of them rather than 10; keyword cases are unchanged. The 24
-      h half-life stays: a power law (steep for an hour, a long tail) found no
-      more on the real pool and lost two-day-old promises on the engineered set.
-      (Without vectors, chunks rank by their words; line hits bring up other
-      chats' open conversations; neither passes the curve.)
+      live data decided. The 24 h half-life stays: a power law (steep for an
+      hour, a long tail) found no more on the real pool and lost two-day-old
+      promises on the engineered set. (Without vectors, chunks rank by their
+      words; line hits bring up other chats' open conversations; neither passes
+      the curve.)
+- [x] **A query shaped like what it searches, decided by measurement.** Each
+      concern is embedded twice in the same request: with who said each line
+      (`Name: words`) for the chats, and as its words alone for the wiki.
+  - _A name moves a short line's vector a long way._ With
+    `text-embedding-3-small`, a line of 8–10 words and the same line after
+    `Alex: ` score 0.77–0.82 alike; said by Alex and by Priya Nair, 0.63–0.73; a
+    30-word line 0.87. The named line scores about 0.40 against the bare name,
+    the plain one 0.13: in a short query the name is about a third of the
+    direction, less as the line grows.
+  - _Chats: names help where they tell conversations apart._ Chunks are
+    transcripts with a speaker on every line, so their vectors hold who was
+    talking. A named query matches that form and favours the conversations that
+    person was in, a real cue for an episode, as people recall a conversation
+    partly by who it was with. Where many people talk in many chats it tells
+    them apart (the live set, 82 of 91 against 80); where a small cast talks in
+    every chat it only adds noise (the engineered set, 79 of 86 against 84). The
+    curve is relative to the reader's own chunks, so a shift common to all of
+    them costs little.
+  - _Wiki: names pull away from the topic._ Pages are prose about a subject,
+    with no speakers; the only page with a strong pull towards a name is that
+    person's own, which the sender already brings up as a seed. One shared named
+    vector lowered the cosine of the expected page in 11 of the fixture worlds'
+    12 paraphrase cases, by 0.03–0.1 (the one that rose expected the speaker's
+    own page), and under the wiki's fixed 0.38 floor found 9 of them rather
+    than 10. Keyword cases were unchanged (92 of 92).
+  - _Two forms cost no extra request_, only some tokens: a turn makes two query
+    requests, the concerns at handoff and the moment in its context at prefetch.
+    A concern without speakers (what they are doing, their plans) has one text
+    and one vector.
 - [ ] Limit episodes by relevance, not count: the curve is a first threshold;
       §5's links give a second, structured route.
 - [x] **Accept** (2026-11-30). Two test sets, both run through the real
@@ -420,7 +446,11 @@ neighbouring moments with it; episodes become knowledge in sleep.
 - **People and place as recall cues.** The people present and the place match
   the chunk's own (audience, stored place) as cues of their own, as context
   reinstatement does for people; today they only lift lines that also match
-  words, and the stored place is unused.
+  words, and the stored place is unused. Who said what could go the same way:
+  speaker names out of chunk and query vectors alike, so a vector carries only
+  the topic, and a chunk whose speakers match the stimulus's lifted by a weight
+  of its own, which can count less where a small cast talks in every chat (the
+  engineered set, where names cost 5 of 86).
 - **Consolidated episodes in sleep.** At night, join the day's chunks of one
   conversation back into whole events and write each as a short gist episode
   linked to its chunks; recall of anything older than a day returns gist (fewer

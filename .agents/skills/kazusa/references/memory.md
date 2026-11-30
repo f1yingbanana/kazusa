@@ -515,13 +515,16 @@ without semantic query vectors.
    too. Episodes go inside On your mind, after the wiki entries, at most 3
    (`DIALOGUE` in the context engine's `config.ts`), never a line the chat tail
    shows ([context assembly](context_engine.md#selection-and-token-budgets)).
-7. **Cost and lifecycle:** a turn embeds each concern once, as chat chunks are
-   embedded (`Name: words`), for the wiki and the chats alike, in one request
-   when Perception hands the brain its messages (`warm`); the prefetch asks in
-   one more only for what warming couldn't know, the moment in its context.
-   Query vectors are kept two minutes (`queryVectorsFor`); page chunks embed in
-   the background. Track provider cost/latency and inspect the exact captured
-   prompt before attributing a behavioral miss to the model.
+7. **Cost and lifecycle:** a turn embeds each concern in two forms in one
+   request when Perception hands the brain its messages (`warm`): its words
+   alone for the wiki, and with who said each line (`Name: words`) for the
+   chats, as chat chunks are embedded. Pages have no speakers, and a name in a
+   short query pulls towards that person's page and away from the topic
+   (migration §4). The prefetch asks in one more request only for what warming
+   couldn't know, the moment in its context. Query vectors are kept two minutes
+   (`queryVectorsFor`); page chunks embed in the background. Track provider
+   cost/latency and inspect the exact captured prompt before attributing a
+   behavioral miss to the model.
 
 **People you know** remains a separate familiarity-ranked roster, excluding
 people already recalled or in front of the character (`memory.rosterLimit`,

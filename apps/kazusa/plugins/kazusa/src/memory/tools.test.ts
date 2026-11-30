@@ -318,7 +318,10 @@ describe("a turn's query embeddings", () => {
       input.some((text) => text.includes("Tide Tax") || text.includes("noon"));
     service.warm(request);
     await vi.waitFor(() => expect(asked.filter(isQuery)).toHaveLength(1));
-    expect(asked.filter(isQuery)).toEqual([spoken]);
+    // Each concern as chat chunks are embedded, and as words alone for the
+    // wiki (the same text asked once).
+    const handoff = [...spoken, "What about the Tide Tax?", "Crates at noon."];
+    expect(asked.filter(isQuery)).toEqual([handoff]);
     await service.prefetch(request, {
       episodes: {
         count: 3,
@@ -330,8 +333,8 @@ describe("a turn's query embeddings", () => {
     });
     // The turn asks only for what warm couldn't know: the moment in context.
     const moment = "Mara: The bell rang twice.\nHope: What about the Tide Tax?";
-    expect(asked.filter(isQuery)).toEqual([spoken, [moment]]);
-    // And the chats search by what warm started, as the wiki does.
+    expect(asked.filter(isQuery)).toEqual([handoff, [moment]]);
+    // And the chats search by the named lines warm started.
     expect(searched).toEqual([
       {
         model: "m",

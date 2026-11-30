@@ -493,14 +493,24 @@ export function registerMemory(
       });
   }
   /**
-   * The request with its concerns' vectors: each as chat chunks are embedded
-   * (who said each line), so the wiki and the chats share one embedding.
+   * The query texts a turn embeds, in one request: each concern as chat chunks
+   * are embedded (who said each line) for the chats, and as its words alone for
+   * the wiki, whose pages have no speakers (memory.md §7.2); then `more`.
    */
+  const queryTexts = (
+    concerns: ReturnType<typeof searchConcerns>,
+    more: readonly string[] = [],
+  ): string[] => [
+    ...concerns.map((concern) => concern.named),
+    ...concerns.map((concern) => concern.text),
+    ...more,
+  ];
+  /** The request with its concerns' vectors for the wiki: their words alone. */
   const withVector = async (
     request: RetrievalRequest,
   ): Promise<RetrievalRequest> => {
     const embedded = await queryVectors(
-      searchConcerns(request).map((concern) => concern.named),
+      searchConcerns(request).map((concern) => concern.text),
     );
     const found = present(embedded?.vectors ?? []);
     return found.length ? { ...request, queryVectors: found } : request;
@@ -702,33 +712,34 @@ export function registerMemory(
         ...request,
         plans: plansFor(request.agentId, request.now),
       };
-      void queryVectors(
-        searchConcerns(planned).map((concern) => concern.named),
-        true,
-      ).catch((error: unknown) => {
-        warn(`Memory: could not start an embedding early: ${String(error)}`);
-      });
+      void queryVectors(queryTexts(searchConcerns(planned)), true).catch(
+        (error: unknown) => {
+          warn(`Memory: could not start an embedding early: ${String(error)}`);
+        },
+      );
     },
     prefetch: async (request, options) => {
       const planned = {
         ...request,
         plans: plansFor(request.agentId, request.now),
       };
-      // What the turn searches by vector, in one request (or none, if warm
-      // asked already): each concern as chat chunks are embedded (who said
-      // each line), for the wiki and the chats alike; and for the chats, the
-      // moment in its context: the lines before it, then what was said.
+      // What the turn searches by vector, in one request (none of it again
+      // if warm asked already): each concern for the chats and for the wiki
+      // (`queryTexts`), and for the chats the moment in its context: the
+      // lines before it, then what was said.
       const concerns = searchConcerns(planned);
       const spoken = concerns.map((concern) => concern.named);
       const context = options?.episodes?.context?.length
         ? [[...options.episodes.context, spoken[0] ?? ""].join("\n")]
         : [];
       const [embedded, familiar] = await Promise.all([
-        queryVectors([...spoken, ...context]),
+        queryVectors(queryTexts(concerns, context)),
         familiarTo(request.agentId, request.now),
       ]);
-      const byText = embedded?.vectors.slice(0, spoken.length) ?? [];
-      const extra = present(embedded?.vectors.slice(spoken.length) ?? []);
+      const count = concerns.length;
+      const byText = embedded?.vectors.slice(0, count) ?? [];
+      const words = present(embedded?.vectors.slice(count, 2 * count) ?? []);
+      const extra = present(embedded?.vectors.slice(2 * count) ?? []);
       const vectors =
         embedded && (byText.some(Boolean) || extra.length)
           ? {
@@ -748,13 +759,10 @@ export function registerMemory(
             },
           )
         : Promise.resolve([]);
-      const queryVectorsFound = present(byText);
       const entities = retrieve(index, {
         ...planned,
         familiarity: familiar,
-        ...(queryVectorsFound.length
-          ? { queryVectors: queryVectorsFound }
-          : {}),
+        ...(words.length ? { queryVectors: words } : {}),
       });
       embedInBackground(request.agentId);
       const episodes = await recalled;
