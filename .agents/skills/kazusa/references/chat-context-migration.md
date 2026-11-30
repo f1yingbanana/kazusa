@@ -186,10 +186,17 @@ Passive recall: the §2 reader runs in the prefetch, alongside the wiki.
 - [ ] Limit to the last 72 sim hours with a recency decay. A 24-sim-hour
       half-life is the first candidate. Evaluate recency and diversity
       separately from wiki relevance.
-- [ ] Inject at most three episodes under their own budget, inside On your mind.
-      Remove lines already in the active tail and drop episodes left empty.
+- [ ] Inject episodes inside On your mind under their own budget, limited by
+      relevance (§4's threshold once there is one), not by a count.
+- [ ] The tail gives way to the episodes: remove from the active tail every line
+      a fetched episode covers, so the live tail keeps only what no episode
+      holds. Show as little live tail as possible: verbatim recent dialogue is
+      what wears down a character's voice (the reason for §1). `recall` works
+      the other way round only because the tail is frozen when the run starts: a
+      tool result can't shrink it, so `recall` leaves out what the tail shows.
 - [ ] **Accept.** The lab A/B against §2 should show fewer missed commitments
-      and no loss of voice. Report retrieval precision on a labelled sample.
+      and no loss of voice, with a shorter tail: each line appears once, in an
+      episode or in the tail. Report retrieval precision on a labelled sample.
       Tests must show that each huddle member gets canon, their own impressions,
       and only their own episodes.
 
