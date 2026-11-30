@@ -375,15 +375,24 @@ export function findEpisodes(
     ]);
 
   // With words to search, a closed chunk ranks for its lines: a line hit
-  // counts only where no closed chunk holds it yet (another chat's open
-  // conversation). A query of nothing but names ranks lines.
+  // counts only where no closed chunk the reader may rank holds it (another
+  // chat's open conversation, or a chunk they took in less than half of). A
+  // query of nothing but names ranks lines.
   const held = new Map<string, boolean>();
+  const ranksFor = new Map<number, boolean>();
   const rankable = (unit: Unit): boolean => {
     if (!("line" in unit)) return true;
     if (shown(unit.line)) return false;
     if (!queries.length || query.units?.heldLines) return true;
-    if (!held.has(unit.key))
-      held.set(unit.key, store.chunkHolding(unit.line) !== undefined);
+    if (!held.has(unit.key)) {
+      const chunk = store.chunkHolding(unit.line);
+      if (chunk && !ranksFor.has(chunk.n))
+        ranksFor.set(
+          chunk.n,
+          store.chunkLines(agentId, chunk).length * 2 >= chunk.lines,
+        );
+      held.set(unit.key, chunk !== undefined && ranksFor.get(chunk.n)!);
+    }
     return !held.get(unit.key);
   };
   const found = new Map<string, Unit>();

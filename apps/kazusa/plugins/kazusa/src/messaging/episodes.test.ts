@@ -629,16 +629,20 @@ describe("chunk recall", () => {
       said("bob", "huddle:h", pair, 0, "風船を三つ買ってきて"),
       said("alice", "huddle:h", pair, 1, "わかった"),
       said("bob", "huddle:h", pair, 2, "赤いのがいい"),
-      said("alice", "huddle:h", all, 3, "カロルも来た"),
+      said("alice", "huddle:h", all, 3, "カロルも来た, bring balloons"),
     ]);
     store.closeQuiet(T0 + 2 * HOUR);
     embedAll(store, "風船");
     const query = {
-      texts: ["balloons"],
+      texts: ["party"],
       vectors: { model: "test/one", byText: [Float32Array.from([1, 0])] },
     };
     expect(lineTexts(findEpisodes(store, "alice", query))).toHaveLength(4);
     expect(findEpisodes(store, "carol", query)).toEqual([]);
+    // Her own line still ranks by its words, though the chunk holds it.
+    expect(
+      lineTexts(findEpisodes(store, "carol", { texts: ["balloons"] })),
+    ).toEqual(["カロルも来た, bring balloons"]);
   });
 
   it("ranks a closed chunk for its lines, and lines no closed chunk holds", async () => {
