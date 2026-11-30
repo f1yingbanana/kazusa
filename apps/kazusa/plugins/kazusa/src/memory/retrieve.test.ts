@@ -16,6 +16,7 @@ import {
   retrieve,
   searchText,
   sendersOf,
+  searchConcerns,
   spokenByChat,
   spokenText,
 } from "./retrieve.ts";
@@ -249,6 +250,31 @@ describe("retrieve", () => {
       "The gyroscope quote came in.",
     ]);
     expect(spokenByChat("Activity check-in: nothing said.")).toEqual([]);
+    // As a saved chat chunk is embedded: who said each line.
+    expect(spokenByChat(delivered, { named: true })).toEqual([
+      "Noa Ushio: Both lines closed.\nNoa Ushio: Three numbers for the wall.",
+      "Koyuki: The gyroscope quote came in.",
+    ]);
+    // Words to search and the text to embed, concern by concern.
+    expect(
+      searchConcerns({
+        agentId: "yuuka",
+        stimulus: delivered,
+        background: "Balancing the ledger",
+        now: 0,
+      }),
+    ).toEqual([
+      {
+        text: "Both lines closed.\nThree numbers for the wall.",
+        named:
+          "Noa Ushio: Both lines closed.\nNoa Ushio: Three numbers for the wall.",
+      },
+      {
+        text: "The gyroscope quote came in.",
+        named: "Koyuki: The gyroscope quote came in.",
+      },
+      { text: "Balancing the ledger", named: "Balancing the ledger" },
+    ]);
   });
 
   it("searches each chat on its own, so a long one leaves a short one its words", () => {

@@ -292,12 +292,16 @@ number.
       vectors, the stimulus and the stimulus with the last 4 lines before it,
       each its own list: each alone found what the other missed. Text chats
       close after 1 sim hour of quiet instead of 12, so a text conversation is
-      indexed and embedded within the hour (an open chunk has no vector).
-      Speaker names stay in the embedded text. The 24 h half-life stays: a power
-      law (steep for an hour, a long tail) found no more on the real pool and
-      lost two-day-old promises on the engineered set. (Without vectors, chunks
-      rank by their words; line hits bring up other chats' open conversations;
-      neither passes the curve.)
+      indexed and embedded within the hour (an open chunk has no vector). The
+      vector query names who said each stimulus line (`searchConcerns`), as
+      chunks are embedded, while keywords search the words alone: on the same
+      code the live set found 82 of 91 with names and 80 without, the engineered
+      set 79 and 84 of 86 (its small cast talks in every background chat); the
+      live data decided. The 24 h half-life stays: a power law (steep for an
+      hour, a long tail) found no more on the real pool and lost two-day-old
+      promises on the engineered set. (Without vectors, chunks rank by their
+      words; line hits bring up other chats' open conversations; neither passes
+      the curve.)
 - [ ] Limit episodes by relevance, not count: the curve is a first threshold;
       §5's links give a second, structured route.
 - [x] **Accept** (2026-11-30). Two test sets, both run through the real
@@ -328,7 +332,7 @@ number.
       | Open chunk as the tail, floor 0.45, 1,000 tok   |             73% / 0.80 |               85% |
       | + 2 closed chunks in the tail                   |             89% / 0.65 |               94% |
       | + last 10 min, curve, two queries (simulated)   |             92% / 0.56 |               94% |
-      | **Shipped, end to end** | **89% / 0.54** | **98%** |
+      | **Shipped, end to end** | **90% / 0.54** | **92%** |
 
       Recall's precision falls as the tail grows because its easiest wins move
       into the tail; hits are the first metric, precision the second. What is
@@ -363,15 +367,14 @@ number.
       the tail and the rest by recall, which needs the context vector (5 of 7
       without it).
 - [x] **End to end** (the shipped code on both sets, 2026-11-30): the real pool
-      finds 81 of 91 needed chunks (89%), 68 of them by the tail, recall's
-      precision 0.54, the tail averaging about 780 tokens and recall about 500;
-      the episode read takes 12 ms at the median (p95 25). The engineered set
-      finds 84 of 86 needed lines (98%; its query now embeds the stimulus as
-      production does, without the speaker's name): what it misses is two of the
-      alias and inference cases §5 and the knowledge in the wiki are for. Live
-      on the lab clone, Koyuki texted Yuuka that Noa wanted the written note by
-      tonight: Yuuka's tail held the text exchange from noon to her last message
-      across its silences (450 tokens), recall brought 3 episodes led by her Noa
+      finds 82 of 91 needed chunks (90%), 70 of them by the tail, recall's
+      precision 0.54, the tail averaging about 790 tokens and recall about 500;
+      the episode read takes 15 ms at the median (p95 21). The engineered set
+      finds 79 of 86 needed lines (92%): what it misses is mostly the alias and
+      inference cases §5 and the knowledge in the wiki are for. Live on the lab
+      clone, Koyuki texted Yuuka that Noa wanted the written note by tonight:
+      Yuuka's tail held the text exchange from noon to her last message across
+      its silences (450 tokens), recall brought 3 episodes led by her Noa
       thread, no line twice, the prefetch 683 ms, and she answered "sent at
       17:13 and 17:14, before you even asked".
 

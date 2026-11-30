@@ -529,21 +529,22 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   on the reader's curve: its cosine at least the mean of every chunk they heard
   in the window plus 0.75 standard deviations (`CHUNK_CURVE_SPREADS`). The bar
   follows the register of their chats, where a fixed floor tuned on long
-  role-play scenes cut short plain exchanges. Passive recall searches the moment
-  in its context too: one more vector, the tail's last 4 lines and what was just
-  said (`vectors.extra`, no words of its own). Only when no chunk of theirs has
-  a vector with the model (no provider, or not embedded yet) do closed chunks
-  rank by BM25 over their words instead (each query's own 30% floor; speaker
-  names kept out of that index, so a name doesn't match every chunk its owner
-  speaks in). With vectors, chunk keywords only added noise. Line hits
-  (keywords, names, the people here, as above) only bring up conversations no
-  closed chunk holds yet: another chat's open chunk. Chunks weigh 1 against a
-  line keyword's 1.5. A chunk counts for a reader only if they took in (received
-  and read) at least half its lines: one who joined late or left early would be
-  ranked by words they never heard, and slivers of such chunks cost more room
-  than they found. A chunk the turn shows whole never sets a floor. Per-line
-  vectors are not kept: short lines embed poorly, at about ten times the
-  vectors.
+  role-play scenes cut short plain exchanges. The vector query names who said
+  each stimulus line, as a chunk is embedded (`searchConcerns`; keywords search
+  the words alone). Passive recall searches the moment in its context too: one
+  more vector, the tail's last 4 lines and what was just said (`vectors.extra`,
+  no words of its own). Only when no chunk of theirs has a vector with the model
+  (no provider, or not embedded yet) do closed chunks rank by BM25 over their
+  words instead (each query's own 30% floor; speaker names kept out of that
+  index, so a name doesn't match every chunk its owner speaks in). With vectors,
+  chunk keywords only added noise. Line hits (keywords, names, the people here,
+  as above) only bring up conversations no closed chunk holds yet: another
+  chat's open chunk. Chunks weigh 1 against a line keyword's 1.5. A chunk counts
+  for a reader only if they took in (received and read) at least half its lines:
+  one who joined late or left early would be ranked by words they never heard,
+  and slivers of such chunks cost more room than they found. A chunk the turn
+  shows whole never sets a floor. Per-line vectors are not kept: short lines
+  embed poorly, at about ten times the vectors.
 - **What the turn shows is left out.** The stimuli that woke the turn and the
   chat tail's lines, for `recall` and passive recall alike, so each line appears
   at most once. The context engine records the tail's ids when it builds the

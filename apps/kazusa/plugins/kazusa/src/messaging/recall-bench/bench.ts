@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { DIALOGUE } from "../../context-engine/config.ts";
 import { EPISODE_SILENCE_MS, lineCost, tailOf, tailStart } from "../chunks.ts";
 import { heardAs } from "../conversations.ts";
-import { brainRequest, searchTexts } from "../../memory/retrieve.ts";
+import { brainRequest, searchConcerns } from "../../memory/retrieve.ts";
 import { findEpisodes, type EpisodeQuery } from "../episodes.ts";
 import { openMessageDatabase, type MessageStore } from "../message-database.ts";
 import type { MessageDelivery } from "../messaging.ts";
@@ -148,15 +148,16 @@ function messagesOf(scenario: Scenario): MessageDelivery[] {
 /**
  * What the turn searches with, as the brain gets it: the stimulus delivered as
  * Perception words a line (every earlier line was read before), then read back
- * through `brainRequest` and `searchTexts`, which keep its words.
+ * through `brainRequest` and `searchConcerns`: its words for keywords, and with
+ * who said it for vectors, as chat chunks are embedded.
  */
 function saidTo(
   messages: readonly MessageDelivery[],
   scenario: Scenario,
-): string {
+): { readonly text: string; readonly named: string } {
   const stimulus = messages.find((m) => m.id === `${scenario.id}:stimulus`)!;
   const prompt = `- [${stimulus.senderName} \`${stimulus.sender}\` Fri 2026-11-20 12:00] (chat:${stimulus.chatId}): ${heardAs(stimulus.params)}`;
-  return searchTexts(
+  return searchConcerns(
     brainRequest({ agentId: scenario.reader, prompt, now: T0 }),
   )[0];
 }
@@ -164,7 +165,9 @@ function saidTo(
 interface Prepared {
   readonly store: MessageStore;
   readonly messages: readonly MessageDelivery[];
+  /** The stimulus's words, and as it is embedded (`Name: words`). */
   readonly query: string;
+  readonly queryNamed: string;
   /** Chunk and query texts with no vector in the fixture. */
   readonly missing: readonly string[];
 }
@@ -199,12 +202,12 @@ export async function prepare(
     return vector ? [{ hash: key, vector }] : [];
   });
   store.addChunkVectors(MODEL, vectors, through);
-  const query = saidTo(messages, scenario);
-  if (!vectorOf(fixture, query)) {
-    missing.push(query);
-    MISSING.add(query);
+  const { text: query, named: queryNamed } = saidTo(messages, scenario);
+  if (!vectorOf(fixture, queryNamed)) {
+    missing.push(queryNamed);
+    MISSING.add(queryNamed);
   }
-  return { store, messages, query, missing };
+  return { store, messages, query, queryNamed, missing };
 }
 
 /** One scenario's turn: its tail, then what passive recall brings. */
@@ -213,7 +216,7 @@ export async function runScenario(
   config: BenchConfig,
   fixture: Fixture = loadFixture(),
 ) {
-  const { store, messages, query } = await prepare(
+  const { store, messages, query, queryNamed } = await prepare(
     scenario,
     fixture,
     config.textSilenceMinutes,
@@ -265,15 +268,15 @@ export async function runScenario(
   // As passive recall searches: the stimulus, and (with a tail) the moment
   // in its context.
   const useVectors = config.vectors !== false;
-  const vector = useVectors ? vectorOf(fixture, text) : undefined;
-  if (useVectors && !vector) MISSING.add(text);
+  const vector = useVectors ? vectorOf(fixture, queryNamed) : undefined;
+  if (useVectors && !vector) MISSING.add(queryNamed);
   const contextText =
     useVectors && config.contextVector !== false && tail.length
       ? [
           ...tail
             .slice(-DIALOGUE.episodeContextLines)
             .map((m) => `${m.senderName}: ${heardAs(m.params)}`),
-          text,
+          queryNamed,
         ].join("\n")
       : undefined;
   const contextVector = contextText
@@ -455,7 +458,11 @@ async function main(command: string | undefined): Promise<void> {
     const fixture = loadFixture();
     for (const id of process.argv.slice(3)) {
       const scenario = SCENARIOS.find((s) => s.id === id)!;
-      const { store, messages, query } = await prepare(scenario, fixture);
+      const {
+        store,
+        messages,
+        queryNamed: query,
+      } = await prepare(scenario, fixture);
       const needed = new Set(
         messages
           .filter((m) => scenario.needed.includes(String(m.params.text)))

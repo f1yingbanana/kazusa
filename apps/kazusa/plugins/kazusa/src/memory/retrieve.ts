@@ -208,37 +208,63 @@ export function spokenText(stimulus: string): string {
 /**
  * What was said in each chat, newest line first: one text per chat, so one long
  * conversation can't take every word a search keeps (`searchWords` keeps the
- * first 24) from another, and a chat's latest words are the ones kept.
+ * first 24) from another, and a chat's latest words are the ones kept. With
+ * `named`, each line keeps who said it (`Name: words`), as a saved chat chunk
+ * is embedded.
  */
-export function spokenByChat(stimulus: string): string[] {
+export function spokenByChat(
+  stimulus: string,
+  options?: { readonly named?: boolean },
+): string[] {
   const chats = new Map<string, string[]>();
   for (const line of stimulus.split(/\r?\n/)) {
     const envelope = LINE.exec(line)?.[0];
     if (envelope === undefined) continue;
     const chat = /\]\s*\(([^)]*)\)/.exec(envelope)?.[1] ?? "";
-    chats.set(chat, [line.slice(envelope.length), ...(chats.get(chat) ?? [])]);
+    const words = line.slice(envelope.length);
+    const name = options?.named
+      ? /\[\s*([^`\]]*?)\s*`/.exec(envelope)?.[1]
+      : undefined;
+    chats.set(chat, [
+      name ? `${name}: ${words}` : words,
+      ...(chats.get(chat) ?? []),
+    ]);
   }
   return [...chats.values()].map((lines) => lines.join("\n"));
 }
 
 /**
- * Distinct concurrent concerns: what was said in each chat, ongoing activity
- * and plans. In one text, a long conversation took every searched word from a
- * short one (lab, 2026-11-30).
+ * Distinct concurrent concerns, each with the text its vector is searched by:
+ * what was said in each chat (embedded as a chat chunk is, `Name: words`),
+ * ongoing activity and plans. In one text, a long conversation took every
+ * searched word from a short one (lab, 2026-11-30).
  */
-export function searchTexts(request: RetrievalRequest): string[] {
+export function searchConcerns(
+  request: RetrievalRequest,
+): Array<{ readonly text: string; readonly named: string }> {
   const spoken = spokenByChat(request.stimulus);
-  return [
-    ...new Set(
-      [
-        ...(spoken.length ? spoken : [request.stimulus]),
-        request.background ?? "",
-        (request.plans ?? []).join("\n"),
-      ]
-        .map((text) => text.trim())
-        .filter(Boolean),
-    ),
-  ];
+  const named = spokenByChat(request.stimulus, { named: true });
+  const concerns = [
+    ...(spoken.length
+      ? spoken.map((text, i) => ({ text, named: named[i] }))
+      : [{ text: request.stimulus, named: request.stimulus }]),
+    { text: request.background ?? "", named: request.background ?? "" },
+    {
+      text: (request.plans ?? []).join("\n"),
+      named: (request.plans ?? []).join("\n"),
+    },
+  ].map(({ text, named }) => ({ text: text.trim(), named: named.trim() }));
+  const seen = new Set<string>();
+  return concerns.filter(({ text }) => {
+    if (!text || seen.has(text)) return false;
+    seen.add(text);
+    return true;
+  });
+}
+
+/** The concerns' texts, as words are searched (`searchConcerns`). */
+export function searchTexts(request: RetrievalRequest): string[] {
+  return searchConcerns(request).map((concern) => concern.text);
 }
 
 export function searchText(request: RetrievalRequest): string {

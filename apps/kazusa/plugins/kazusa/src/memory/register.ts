@@ -84,6 +84,7 @@ import { renderEntity, renderOnYourMind, renderRoster } from "./render.ts";
 import {
   mentionsIn,
   retrieve,
+  searchConcerns,
   searchTexts,
   type RetrievalRequest,
 } from "./retrieve.ts";
@@ -649,7 +650,8 @@ export function registerMemory(
   ): Promise<readonly Episode[]> => {
     if (!deps.episodes) return [];
     const { agentId } = request;
-    const searched = searchTexts(request);
+    const concerns = searchConcerns(request);
+    const searched = concerns.map((concern) => concern.text);
     const named = [
       ...new Set([
         ...mentionsIn(searched.join("\n"), index.personal(agentId).values()),
@@ -660,10 +662,13 @@ export function registerMemory(
       (id) => id !== agentId,
     );
     // The moment in its context: the lines before it, then what was said.
+    // By vector, what was said as chat chunks are embedded (who said each
+    // line); by words, what was said alone. The moment in its context too.
+    const spoken = concerns.map((concern) => concern.named);
     const context = within.context?.length
-      ? [[...within.context, searched[0] ?? ""].join("\n")]
+      ? [[...within.context, spoken[0] ?? ""].join("\n")]
       : [];
-    const vectors = await vectorsFor(searched, context);
+    const vectors = await vectorsFor(spoken, context);
     return deps.episodes(
       agentId,
       {
@@ -687,12 +692,31 @@ export function registerMemory(
   const service: MemoryService = {
     sleep,
     warm: (request) => {
-      void withVector(
-        { ...request, plans: plansFor(request.agentId, request.now) },
-        true,
-      ).catch((error: unknown) => {
+      const planned = {
+        ...request,
+        plans: plansFor(request.agentId, request.now),
+      };
+      void withVector(planned, true).catch((error: unknown) => {
         warn(`Memory: could not start an embedding early: ${String(error)}`);
       });
+      // And what passive recall embeds for chat chunks: the lines with names.
+      void currentEmbedder()
+        .then((embedder) =>
+          embedder
+            ? Promise.all(
+                searchConcerns(planned)
+                  .filter((concern) => concern.named !== concern.text)
+                  .map((concern) =>
+                    queryVectorFor(embedder, concern.named, true, (text) =>
+                      embedQuery(embedder, text, warn),
+                    ),
+                  ),
+              )
+            : undefined,
+        )
+        .catch((error: unknown) => {
+          warn(`Memory: could not start an embedding early: ${String(error)}`);
+        });
     },
     prefetch: async (request, options) => {
       const plans = plansFor(request.agentId, request.now);
