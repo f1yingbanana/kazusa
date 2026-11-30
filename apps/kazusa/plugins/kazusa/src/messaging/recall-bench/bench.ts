@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { EPISODE_SILENCE_MS, lineCost, tailStart } from "../chunks.ts";
+import { DIALOGUE } from "../../context-engine/config.ts";
+import { EPISODE_SILENCE_MS, lineCost, tailOf, tailStart } from "../chunks.ts";
 import { heardAs } from "../conversations.ts";
 import { findEpisodes, type EpisodeQuery } from "../episodes.ts";
 import { openMessageDatabase, type MessageStore } from "../message-database.ts";
@@ -32,24 +33,22 @@ const T0 = Date.parse("2026-11-20T12:00:00Z");
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
+/** What a run changes from the shipped settings (`DIALOGUE`). */
 export interface BenchConfig {
-  /** Closed chunks of the conversation kept in the tail (`tailStart`). */
-  readonly tailChunks: number;
-  /** Passive recall's token budget. */
-  readonly budget: number;
-  /** Overrides `findEpisodes`'s cosine floor and episode count. */
-  readonly limits?: EpisodeQuery["limits"];
-  /** Sim minutes of quiet that close a text chat's chunk (default 12 h). */
-  readonly textSilenceMinutes?: number;
-  /**
-   * The vector query carries the tail's last this many lines before the
-   * stimulus (default 0: the stimulus alone). Keywords search the stimulus.
-   */
-  readonly queryTailLines?: number;
-  /** The tail also holds the last this many minutes of lines. */
+  /** Closed chunks of the conversation kept in the tail. */
+  readonly tailChunks?: number;
+  /** The tail's last minutes of lines. */
   readonly hotMinutes?: number;
-  /** At most this many tokens of tail, newest first. */
+  /** The tail's cap in tokens. */
   readonly hotTokens?: number;
+  /** Passive recall's token budget. */
+  readonly budget?: number;
+  /** Cuts and the episode count (`findEpisodes`'s `limits`). */
+  readonly limits?: EpisodeQuery["limits"];
+  /** Sim minutes of quiet that close a text chat's chunk. */
+  readonly textSilenceMinutes?: number;
+  /** Search the moment in its context too (default true, as shipped). */
+  readonly contextVector?: boolean;
   /** Use vectors (default true). */
   readonly vectors?: boolean;
   /** Line hits rank too (default true). */
@@ -207,29 +206,26 @@ export async function runScenario(
   );
   const { reader, stimulus } = scenario;
   const byId = new Map(messages.map((m) => [m.id, m]));
-  const after = tailStart(store, stimulus.chat, config.tailChunks);
-  // The tail: what follows the kept chunks, and (hot) the last minutes of
-  // lines, newest first until the cap.
-  const inChat = messages.filter(
-    (m) =>
-      m.chatId === stimulus.chat &&
-      m.audience.includes(reader) &&
-      m.id !== `${scenario.id}:stimulus`,
+  // The tail, as `Messaging.recentLines` builds it.
+  const after = tailStart(
+    store,
+    stimulus.chat,
+    config.tailChunks ?? DIALOGUE.tailClosedChunks,
   );
-  const wanted = inChat.filter(
-    (m) =>
-      m.sequence > after ||
-      (config.hotMinutes !== undefined &&
-        m.timestamp >= T0 - config.hotMinutes * MINUTE),
+  const tail = tailOf(
+    messages.filter(
+      (m) =>
+        m.chatId === stimulus.chat &&
+        m.audience.includes(reader) &&
+        m.id !== `${scenario.id}:stimulus`,
+    ),
+    after,
+    T0,
+    {
+      minutes: config.hotMinutes ?? DIALOGUE.tailMinutes,
+      maxTokens: config.hotTokens ?? DIALOGUE.tailTokens,
+    },
   );
-  const kept: MessageDelivery[] = [];
-  let tailCost = 0;
-  for (const m of [...wanted].reverse()) {
-    tailCost += lineCost(m);
-    if (config.hotTokens !== undefined && tailCost > config.hotTokens) break;
-    kept.unshift(m);
-  }
-  const tail = kept;
   const text = query;
   // As `mentionsIn` over the wiki: people by name, and the scenario's pages
   // by name or alias.
@@ -252,15 +248,24 @@ export async function runScenario(
         names: [page.name, ...(page.aliases ?? [])],
       })),
   ];
-  const lastLines = config.queryTailLines
-    ? tail
-        .slice(-config.queryTailLines)
-        .map((m) => `${m.senderName}: ${heardAs(m.params)}`)
-    : [];
-  const vectorText = [...lastLines, text].join("\n");
-  const vector =
-    config.vectors === false ? undefined : vectorOf(fixture, vectorText);
-  if (config.vectors !== false && !vector) MISSING.add(vectorText);
+  // As passive recall searches: the stimulus, and (with a tail) the moment
+  // in its context.
+  const useVectors = config.vectors !== false;
+  const vector = useVectors ? vectorOf(fixture, text) : undefined;
+  if (useVectors && !vector) MISSING.add(text);
+  const contextText =
+    useVectors && config.contextVector !== false && tail.length
+      ? [
+          ...tail
+            .slice(-DIALOGUE.episodeContextLines)
+            .map((m) => `${m.senderName}: ${heardAs(m.params)}`),
+          text,
+        ].join("\n")
+      : undefined;
+  const contextVector = contextText
+    ? vectorOf(fixture, contextText)
+    : undefined;
+  if (contextText && !contextVector) MISSING.add(contextText);
   const episodes = findEpisodes(
     store,
     reader,
@@ -270,13 +275,21 @@ export async function runScenario(
       seeds: [{ id: stimulus.sender, names: [NAMES[stimulus.sender] ?? ""] }],
       hidden: { ids: [...tail.map((m) => m.id), `${scenario.id}:stimulus`] },
       recency: { now: T0, since: T0 - 72 * HOUR, halfLifeMs: 24 * HOUR },
-      ...(vector ? { vectors: { model: MODEL, byText: [vector] } } : {}),
-      ...(config.limits ? { limits: config.limits } : {}),
+      ...(vector || contextVector
+        ? {
+            vectors: {
+              model: MODEL,
+              byText: [vector],
+              ...(contextVector ? { extra: [contextVector] } : {}),
+            },
+          }
+        : {}),
+      limits: { maxEpisodes: DIALOGUE.episodeCount, ...config.limits },
       units: {
         ...(config.lineHits === false ? { lines: false } : {}),
       },
     },
-    config.budget,
+    config.budget ?? DIALOGUE.episodeTokens,
   );
   const recalled = episodes.flatMap((e) => e.lines.map((l) => l.id));
   const textOf = (id: string) => String(byId.get(id)?.params.text ?? "");
@@ -392,20 +405,13 @@ async function main(command: string | undefined): Promise<void> {
       for (const silence of [undefined, 60])
         for (const text of (await prepare(scenario, fixture, silence)).missing)
           missing.add(text);
-    // The query texts the settings worth comparing ask for.
-    for (const tailChunks of [0, 2])
-      for (const queryTailLines of [0, 2, 4, 8])
-        for (const scenario of SCENARIOS)
-          await runScenario(
-            scenario,
-            {
-              tailChunks,
-              budget: 1500,
-              textSilenceMinutes: 60,
-              queryTailLines,
-            },
-            fixture,
-          );
+    // The query texts the shipped settings and a few variants ask for.
+    for (const config of [
+      {},
+      { tailChunks: 0, hotMinutes: 0 },
+    ] as BenchConfig[])
+      for (const scenario of SCENARIOS)
+        await runScenario(scenario, config, fixture);
     for (const text of MISSING) missing.add(text);
     const texts = [...missing];
     for (let i = 0; i < texts.length; i += 64) {

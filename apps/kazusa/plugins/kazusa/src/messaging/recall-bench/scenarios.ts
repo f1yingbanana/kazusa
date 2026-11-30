@@ -13,6 +13,11 @@
 export type Kind =
   /** The conversation going on: what the latest line picks up. */
   | "continuity"
+  /**
+   * A fast scene (a chunk a minute or so): the latest line points back many
+   * minutes, past the tail's closed chunks.
+   */
+  | "fast-scene"
   /** A promise or request made hours or days ago, asked after. */
   | "promise"
   /** Told in one chat, asked about in another. */
@@ -826,6 +831,297 @@ const MURAL: Chat = {
     [-186, "chika", "Good. I'm off, choir in five minutes."],
   ],
 };
+
+/** A fast scene: card night in the club room, a line every half minute. */
+const CARDS: Chat = {
+  id: "huddle:cards",
+  members: ["aoi", "ben", "chika", "daichi"],
+  lines: [
+    [
+      -18,
+      "chika",
+      "Okay, house rules before anyone touches a card: jokers are wild, but only in the first round, and if you call a bluff and you're wrong you draw three. Write that down, Ben.",
+    ],
+    act(
+      -17.6,
+      "ben",
+      "writes JOKERS WILD ROUND ONE and WRONG BLUFF = DRAW THREE on the back of a receipt, then holds it up like a court document",
+    ),
+    [
+      -17.2,
+      "daichi",
+      "And the stakes. I'm not playing for nothing, that's how you end up with Aoi stalling for twenty minutes.",
+    ],
+    face(
+      -16.8,
+      "aoi",
+      "grinning, chin up",
+      "Fine. Loser buys everyone's snacks from the convenience store on the corner, and the winner picks the movie for Friday. No take-backs, no crying.",
+    ),
+    [
+      -16.4,
+      "ben",
+      "Snacks AND the movie. Then I'm picking that four hour space documentary out of pure spite if I win, you've all been warned.",
+    ],
+    [
+      -16,
+      "chika",
+      "Teams: Aoi and me against the boys. Daichi, you're with Ben, try to keep him from bluffing on every single hand like last time.",
+    ],
+    face(
+      -15.6,
+      "daichi",
+      "already tired",
+      "I'll do my best, but he's a menace. He bluffed a pair of twos into a full house last week and won.",
+    ),
+    [
+      -15.2,
+      "ben",
+      "Strategic confidence. It's a skill. You'd know if you had any.",
+    ],
+    act(
+      -14.8,
+      "chika",
+      "shuffles with a riffle that sends two cards flying under the sofa",
+    ),
+    [
+      -14.4,
+      "aoi",
+      "Leave them, they're the sevens, nobody needs sevens. And Daichi, you said your train's at nine fifteen, so if it runs late we stop at nine sharp whatever the score.",
+    ],
+    [
+      -14,
+      "daichi",
+      "Nine sharp, yeah. If I miss that train my mum will make me walk the dog at six in the morning for a week.",
+    ],
+    [
+      -13.6,
+      "ben",
+      "Then we play fast. Chika, deal, and no peeking at the bottom card this time, I saw you.",
+    ],
+    face(
+      -13.2,
+      "chika",
+      "innocent, eyes wide",
+      "I would never. I merely glanced at the table, which happened to be near the deck.",
+    ),
+    act(
+      -12.8,
+      "aoi",
+      "slaps a joker down immediately and calls it the queen of spades with a perfectly straight face",
+    ),
+    [
+      -12.4,
+      "daichi",
+      "Bluff. That's a bluff, you can't have a queen of spades, I'm holding it right here, look.",
+    ],
+    face(
+      -12,
+      "aoi",
+      "triumphant",
+      "Jokers are wild in the first round. It's whatever I say it is. You called wrong, so that's three cards for you, rules are rules.",
+    ),
+    act(
+      -11.6,
+      "daichi",
+      "draws three cards with the grief of a man drawing his own sentence",
+    ),
+    [
+      -11.2,
+      "ben",
+      "Wait, is it still round one? I thought round one ended when Chika dropped the sevens under the sofa.",
+    ],
+    [
+      -10.8,
+      "chika",
+      "Round one ends when the first hand ends. Sevens on the floor don't end anything, they're just on the floor.",
+    ],
+    [
+      -10.4,
+      "aoi",
+      "Hana texted, by the way, she's not coming, her phone is at four percent and she's stuck charging it at the library.",
+    ],
+    [
+      -10,
+      "ben",
+      "Four percent. Classic Hana. Okay, my turn: two kings, and I'm not bluffing, Daichi, don't make that face at me.",
+    ],
+    face(
+      -9.6,
+      "daichi",
+      "suspicious",
+      "You always say you're not bluffing when you're bluffing. That's your entire tell, Ben, the announcement.",
+    ),
+    [
+      -9.2,
+      "chika",
+      "Call it or don't. The clock's moving and we've got a train to respect.",
+    ],
+    [
+      -8.8,
+      "daichi",
+      "Not calling. I've drawn enough cards tonight for three lifetimes.",
+    ],
+    act(
+      -8.4,
+      "ben",
+      "reveals two actual kings and does a slow victory lap around the coffee table",
+    ),
+    [
+      -8,
+      "aoi",
+      "Okay that's annoying. Second round: jokers aren't wild anymore, so nobody try anything cute with them.",
+    ],
+    [
+      -7.6,
+      "chika",
+      "Second round, no wild jokers. Aoi, you're down to four cards, you're the one to beat.",
+    ],
+    face(
+      -7.2,
+      "aoi",
+      "smug, fanning her cards",
+      "Four cards and a dream. Daichi, you're holding what, eleven? Twelve?",
+    ),
+    [
+      -6.8,
+      "daichi",
+      "Thirteen. Thank you for asking. I'm building a library over here.",
+    ],
+    act(
+      -6.4,
+      "ben",
+      "steals a crisp from the open bag, which is supposed to be the winner's",
+    ),
+    [
+      -6,
+      "chika",
+      "Hey! Those are the winner's crisps, Ben, put it back or I'm adding it to the loser's shopping list.",
+    ],
+    [
+      -5.6,
+      "ben",
+      "Adding a crisp to a shopping list isn't a real punishment. Also I'm about to win, so they're basically mine.",
+    ],
+    face(
+      -5.2,
+      "aoi",
+      "narrowing her eyes",
+      "Bold talk from the team that's holding seventeen cards between them.",
+    ),
+    [
+      -4.8,
+      "daichi",
+      "Fourteen now. I picked up one more because I misread a three as an eight, don't ask.",
+    ],
+    act(
+      -4.4,
+      "chika",
+      "plays a pair of nines and leans back like a mafia boss",
+    ),
+    [
+      -4,
+      "aoi",
+      "Pair of jacks on your nines. Two cards left, gentlemen, start counting your coins.",
+    ],
+    [
+      -3.6,
+      "ben",
+      "Bluff. That's a bluff, you don't have two jacks, I've got one of them right here somewhere.",
+    ],
+    act(
+      -3.2,
+      "aoi",
+      "turns over two real jacks without a word and slides them into the middle of the table",
+    ),
+    [
+      -2.8,
+      "ben",
+      "That's... okay. That's three cards for me. This is a conspiracy.",
+    ],
+    [
+      -2.4,
+      "chika",
+      "That's the rule you wrote down yourself, Ben. On the receipt. In capital letters.",
+    ],
+    face(
+      -2,
+      "daichi",
+      "checking his phone, alarmed",
+      "It's eight fifty-two. Okay, okay, one more round and then I really have to run.",
+    ),
+  ],
+};
+
+const fastScene: Scenario[] = [
+  {
+    // Seven minutes back: in the tail's last ten minutes, past its chunks.
+    id: "fast-jokers",
+    kind: "fast-scene",
+    reader: "ben",
+    chats: [upTo(CARDS, CARDS.lines.length)],
+    stimulus: {
+      chat: "huddle:cards",
+      sender: "daichi",
+      text: "Last round then. I'm playing my joker as an ace, that's a winning hand, read it and weep.",
+    },
+    needed: [
+      "Okay that's annoying. Second round: jokers aren't wild anymore, so nobody try anything cute with them.",
+      "Second round, no wild jokers. Aoi, you're down to four cards, you're the one to beat.",
+    ],
+  },
+  {
+    // Thirteen minutes back: past the tail's minutes and its chunks.
+    id: "fast-train",
+    kind: "fast-scene",
+    reader: "aoi",
+    chats: [upTo(CARDS, CARDS.lines.length)],
+    stimulus: {
+      chat: "huddle:cards",
+      sender: "ben",
+      text: "One more round, come on, the night is young. What's the worst that happens if you're a bit late?",
+    },
+    needed: [
+      "Nine sharp, yeah. If I miss that train my mum will make me walk the dog at six in the morning for a week.",
+      "Leave them, they're the sevens, nobody needs sevens. And Daichi, you said your train's at nine fifteen, so if it runs late we stop at nine sharp whatever the score.",
+    ],
+  },
+  {
+    // The stakes, from the very start of the scene.
+    id: "fast-stakes",
+    kind: "fast-scene",
+    reader: "daichi",
+    chats: [upTo(CARDS, CARDS.lines.length)],
+    stimulus: {
+      chat: "huddle:cards",
+      sender: "aoi",
+      text: "So, Daichi, looks like your team is losing. You remember what that means, right?",
+    },
+    needed: [
+      "Fine. Loser buys everyone's snacks from the convenience store on the corner, and the winner picks the movie for Friday. No take-backs, no crying.",
+    ],
+    related: [
+      "And the stakes. I'm not playing for nothing, that's how you end up with Aoi stalling for twenty minutes.",
+      "Snacks AND the movie. Then I'm picking that four hour space documentary out of pure spite if I win, you've all been warned.",
+    ],
+  },
+  {
+    // A rule set at the start, invoked a quarter of an hour on.
+    id: "fast-rule",
+    kind: "fast-scene",
+    reader: "chika",
+    chats: [upTo(CARDS, 38)],
+    stimulus: {
+      chat: "huddle:cards",
+      sender: "ben",
+      text: "Wait, why do I have to pick up anything? Where does it say that?",
+    },
+    needed: [
+      "Okay, house rules before anyone touches a card: jokers are wild, but only in the first round, and if you call a bluff and you're wrong you draw three. Write that down, Ben.",
+      "writes JOKERS WILD ROUND ONE and WRONG BLUFF = DRAW THREE on the back of a receipt, then holds it up like a court document",
+    ],
+  },
+];
 
 const continuity: Scenario[] = [
   {
@@ -2659,6 +2955,7 @@ const adjacent: Scenario[] = [
 
 export const SCENARIOS: readonly Scenario[] = [
   ...continuity,
+  ...fastScene,
   ...promise,
   ...crossChat,
   ...names,

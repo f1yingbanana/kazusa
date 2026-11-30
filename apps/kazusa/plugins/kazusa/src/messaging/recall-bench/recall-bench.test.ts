@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { DIALOGUE } from "../../context-engine/config.ts";
 import { runBench, table } from "./bench.ts";
 
 /**
@@ -9,10 +8,7 @@ import { runBench, table } from "./bench.ts";
  */
 describe("recall benchmark", () => {
   it("never brings back a line the reader didn't hear", async () => {
-    const scores = await runBench({
-      tailChunks: DIALOGUE.tailClosedChunks,
-      budget: DIALOGUE.episodeTokens,
-    });
+    const scores = await runBench({});
     console.log(table(scores));
     expect(scores.all.leaks).toBe(0);
     expect(scores.all.needed).toBeGreaterThan(30);

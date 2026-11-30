@@ -49,9 +49,9 @@ export const chunkLine = (
 /**
  * Where a chat's tail starts: the sequence after which its lines are shown
  * verbatim. That is everything after its last closed chunk, and with `keep`, up
- * to that many closed chunks before it as well while the conversation runs on
- * through them (each closed by the size cap; one a silence closed ended an
- * earlier conversation and stays out).
+ * to that many closed chunks before it. Face to face the walk stops at a
+ * silence, which began a new conversation; in a text chat it doesn't, as a
+ * phone shows the history however long ago it was written.
  */
 export function tailStart(
   store: Pick<MessageStore, "lastClosed" | "chunkHolding">,
@@ -60,8 +60,13 @@ export function tailStart(
 ): number {
   let chunk = store.lastClosed(chatId);
   if (!chunk) return Number.MIN_SAFE_INTEGER;
+  const acrossSilence = mediumOf(chatId) === "text";
   let after = chunk.lastSequence;
-  for (let kept = 0; kept < keep && chunk?.closed === "size"; kept += 1) {
+  for (
+    let kept = 0;
+    kept < keep && chunk && (acrossSilence || chunk.closed === "size");
+    kept += 1
+  ) {
     after = chunk.firstSequence - 1;
     chunk = store.chunkHolding({
       chatId,

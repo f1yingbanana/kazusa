@@ -338,4 +338,28 @@ describe("episode chunks", () => {
       texts(tailOf(lines, -Infinity, now, { minutes: 0, maxTokens: two })),
     ).toEqual(["line 8", "line 9"]);
   });
+
+  it("walks a text chat's tail back across a silence, as a phone shows it", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    // Asked in the morning, answered hours later, and on from there.
+    const asked = said(
+      "bob",
+      "direct:ab",
+      pair,
+      0,
+      "can you lend me the ladder?",
+    );
+    const answer = said(
+      "alice",
+      "direct:ab",
+      pair,
+      5 * 60,
+      "sure, it's in the shed",
+    );
+    await save(store, [asked, answer]);
+    store.closeQuiet(T0 + 7 * HOUR);
+    expect(store.lastClosed("direct:ab")?.ids).toEqual([answer.id]);
+    // The tail keeps the morning's question too: both closed chunks.
+    expect(tailStart(store, "direct:ab", 2)).toBe(asked.sequence - 1);
+  });
 });
