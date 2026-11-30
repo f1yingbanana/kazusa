@@ -121,7 +121,7 @@ export function NavRailItem({
       <TabsTab
         value={value}
         render={<a href={href} onClick={press} />}
-        className="group/item relative flex w-14 flex-col items-center rounded-[1rem] py-1 text-ui-soft hover:not-data-selected:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary max-md:w-auto max-md:flex-1 data-selected:text-ui-on-primary"
+        className="group/item relative flex w-14 flex-col items-center rounded-2xl py-1 text-ui-soft hover:not-data-selected:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-selected:text-ui-on-primary max-md:w-auto max-md:flex-1"
       >
         <span className="relative grid h-10 w-12 place-items-center rounded-[0.875rem] transition-colors duration-200 group-hover/item:not-group-data-selected/item:bg-ui-tint max-md:h-9 max-md:w-13 max-md:rounded-full [&>svg]:size-5">
           {icon}

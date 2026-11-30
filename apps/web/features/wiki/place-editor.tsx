@@ -53,7 +53,7 @@ function RouteCard({
       ways: route.ways.map((way, i) => (i === at ? { ...way, ...patch } : way)),
     });
   return (
-    <li className="flex flex-col gap-2.5 rounded-[1rem] bg-ui-ground p-3 motion-safe:animate-ui-rise">
+    <li className="flex flex-col gap-2.5 rounded-2xl bg-ui-ground p-3 motion-safe:animate-ui-rise">
       <div className="flex items-center gap-2">
         <OnePicker
           label="Route to"

@@ -105,7 +105,7 @@ export function inline(text: string): ReactNode[] {
         return (
           <code
             key={index}
-            className="rounded-[0.375rem] bg-ui-tint px-1 font-[ui-monospace,monospace] text-[0.8125em]"
+            className="rounded-md bg-ui-tint px-1 font-[ui-monospace,monospace] text-[0.8125em]"
           >
             {part.slice(1, -1)}
           </code>

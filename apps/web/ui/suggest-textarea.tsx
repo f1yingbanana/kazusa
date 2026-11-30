@@ -109,7 +109,7 @@ export function SuggestTextarea({
                 key={item.value}
                 value={item.value}
                 label={item.label}
-                className="flex min-h-9 cursor-default items-center gap-2 rounded-[0.75rem] px-2.5 text-sm font-semibold outline-none data-highlighted:bg-ui-tint [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ui-soft"
+                className="flex min-h-9 cursor-default items-center gap-2 rounded-xl px-2.5 text-sm font-semibold outline-none data-highlighted:bg-ui-tint [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ui-soft"
               >
                 {renderItem ? renderItem(item) : item.label}
               </TriggerMenuItem>

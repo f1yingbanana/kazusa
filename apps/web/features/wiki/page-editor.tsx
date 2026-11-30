@@ -350,7 +350,7 @@ function FormEditor({
           ) : (
             <div className="flex flex-col gap-3" aria-busy="true">
               <div className="h-9 w-full rounded-[0.875rem] bg-ui-tint motion-safe:animate-ui-pulse" />
-              <div className="h-28 w-full rounded-[1rem] bg-ui-tint motion-safe:animate-ui-pulse" />
+              <div className="h-28 w-full rounded-2xl bg-ui-tint motion-safe:animate-ui-pulse" />
             </div>
           )}
         </div>

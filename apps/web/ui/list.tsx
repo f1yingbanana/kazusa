@@ -82,7 +82,7 @@ export function ListRow({
 }) {
   return (
     <TextButton
-      className="flex w-full items-center gap-3 rounded-[1rem] px-3 py-2.5 text-start transition-colors duration-150 hover:bg-ui-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary aria-current:bg-ui-surface aria-current:inset-ring-2 aria-current:inset-ring-ui-primary"
+      className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start transition-colors duration-150 hover:bg-ui-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary aria-current:bg-ui-surface aria-current:inset-ring-2 aria-current:inset-ring-ui-primary"
       aria-current={current ? "true" : undefined}
       onClick={onClick}
     >

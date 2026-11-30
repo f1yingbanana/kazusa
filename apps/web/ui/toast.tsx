@@ -86,7 +86,7 @@ export function Toasts({ side }: { side?: "top" | "bottom" } = {}) {
           <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-px">
             <ToastTitle className="text-sm leading-snug font-bold text-pretty" />
             <ToastDescription className="text-[0.8125rem] leading-normal text-pretty text-ui-soft empty:hidden" />
-            <ToastAction className="mt-2 inline-flex h-7.5 self-start items-center rounded-full bg-ui-primary px-3 text-[0.8125rem] font-bold text-ui-on-primary transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary active:scale-95 data-pending:opacity-60" />
+            <ToastAction className="mt-2 inline-flex h-7.5 items-center self-start rounded-full bg-ui-primary px-3 text-[0.8125rem] font-bold text-ui-on-primary transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary active:scale-95 data-pending:opacity-60" />
           </div>
           <ToastClose
             aria-label="Dismiss"

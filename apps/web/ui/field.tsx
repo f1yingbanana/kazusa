@@ -164,7 +164,7 @@ export function PasswordField({
         readOnly={readOnly}
         required={required}
         autoComplete={autoComplete}
-        className="flex h-10 min-w-0 items-center overflow-hidden rounded-[0.875rem] bg-ui-ground inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-invalid:inset-ring-ui-danger data-disabled:opacity-60"
+        className="flex h-10 min-w-0 items-center overflow-hidden rounded-[0.875rem] bg-ui-ground inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-disabled:opacity-60 data-invalid:inset-ring-ui-danger"
       >
         <PasswordInputControl
           placeholder={placeholder}
@@ -277,7 +277,7 @@ export function NumberField({
       readOnly={readOnly}
       className={horizontal ? "shrink-0" : undefined}
     >
-      <NumberInputGroup className="inline-flex h-10 items-center overflow-hidden rounded-[0.875rem] bg-ui-ground inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-invalid:inset-ring-ui-danger data-disabled:opacity-60">
+      <NumberInputGroup className="inline-flex h-10 items-center overflow-hidden rounded-[0.875rem] bg-ui-ground inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-disabled:opacity-60 data-invalid:inset-ring-ui-danger">
         <NumberInputDecrement
           aria-label={`Decrease ${label}`}
           className="grid size-8 shrink-0 place-items-center text-ui-soft transition-colors hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary data-disabled:opacity-35 [&_svg]:size-3.5"

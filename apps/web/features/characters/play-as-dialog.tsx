@@ -209,7 +209,7 @@ function PlayAsForm({
                   src={next.avatarUrl}
                   alt=""
                   onError={() => setFailedAvatar(next.avatarUrl ?? null)}
-                  className="size-17 shrink-0 rounded-[1rem] object-cover"
+                  className="size-17 shrink-0 rounded-2xl object-cover"
                 />
               ) : (
                 <Avatar name={next.name} size="lg" decorative />

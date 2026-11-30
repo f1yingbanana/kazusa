@@ -119,7 +119,7 @@ export function PlaceDetail({
                   <Tooltip label={hiddenPath.map(nameOf).join(" › ")}>
                     <span
                       tabIndex={0}
-                      className="cursor-help rounded-[0.375rem] px-1 outline-none hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary"
+                      className="cursor-help rounded-md px-1 outline-none hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary"
                     >
                       <span aria-hidden="true">…</span>
                       <VisuallyHidden>

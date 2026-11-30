@@ -273,7 +273,7 @@ export function Transcript({
             {error && !isLoading ? <Note>{error.message}</Note> : null}
             {!isLoading && !error && runs.length === 0 && !after ? (
               <div className="m-auto flex max-w-80 flex-col items-center gap-2 py-10 text-center">
-                <span className="grid size-12 place-items-center rounded-[1rem] bg-ui-tint text-ui-primary motion-safe:animate-ui-bob [&_svg]:size-5">
+                <span className="grid size-12 place-items-center rounded-2xl bg-ui-tint text-ui-primary motion-safe:animate-ui-bob [&_svg]:size-5">
                   <SparklesIcon aria-hidden />
                 </span>
                 <p className="text-[0.9375rem] font-extrabold">

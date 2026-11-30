@@ -248,7 +248,7 @@ function Frame() {
         {showDocked ? (
           <aside
             aria-label="Details"
-            className="flex min-h-0 w-92 min-w-0 shrink-0 flex-col overflow-hidden rounded-[1.5rem] ui-raised *:min-h-0 *:flex-1"
+            className="flex min-h-0 w-92 min-w-0 shrink-0 flex-col overflow-hidden rounded-3xl ui-raised *:min-h-0 *:flex-1"
           >
             <DetailsPanel docked />
           </aside>
@@ -319,7 +319,7 @@ function Loading() {
       <img
         src="/logo.png"
         alt=""
-        className="size-12 rounded-[1rem] object-cover"
+        className="size-12 rounded-2xl object-cover"
         width={48}
         height={48}
       />

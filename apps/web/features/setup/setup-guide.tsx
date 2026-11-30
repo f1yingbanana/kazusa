@@ -398,7 +398,7 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
             )}
           >
             {activeStep === "world" ? (
-              <div className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4 overflow-y-auto">
+              <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto sm:gap-4">
                 <div className="flex shrink-0 flex-col gap-1">
                   <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
                     Which world do you want?
@@ -497,7 +497,7 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
             ) : null}
 
             {activeStep === "keys" ? (
-              <div className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4 overflow-y-auto">
+              <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto sm:gap-4">
                 <div className="flex shrink-0 flex-col gap-1">
                   <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
                     {status.savedKey

@@ -71,7 +71,7 @@ export function ChooseList({
                   value={item.value}
                   label={item.label}
                   disabled={item.disabled}
-                  className="group/choose flex min-h-12 cursor-default items-center gap-3 rounded-[0.875rem] px-2 py-1.5 outline-none data-highlighted:bg-ui-tint data-selected:bg-ui-accent-tint data-disabled:opacity-55"
+                  className="group/choose flex min-h-12 cursor-default items-center gap-3 rounded-[0.875rem] px-2 py-1.5 outline-none data-disabled:opacity-55 data-highlighted:bg-ui-tint data-selected:bg-ui-accent-tint"
                 >
                   {item.media}
                   <span className="flex min-w-0 flex-1 flex-col">

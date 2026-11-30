@@ -217,7 +217,7 @@ function SaveRow({
     mismatch.world ? `Takes the world back to version ${save.version}.` : null,
   ].filter((line): line is string => Boolean(line));
   return (
-    <li className="flex items-start gap-3 rounded-[1rem] bg-ui-ground px-3.5 py-3 inset-ring inset-ring-ui-line">
+    <li className="flex items-start gap-3 rounded-2xl bg-ui-ground px-3.5 py-3 inset-ring inset-ring-ui-line">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="flex min-w-0 items-baseline gap-1.5">
           <span className="truncate font-bold">{title}</span>

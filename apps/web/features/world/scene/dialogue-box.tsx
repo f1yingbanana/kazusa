@@ -102,7 +102,7 @@ export function DialogueBox({
         <div
           data-panel
           style={morph ? { viewTransitionName: morph } : undefined}
-          className="pointer-events-auto relative flex max-h-[max(50cqh,9rem)] min-h-0 shrink-0 flex-col rounded-[1.5rem] bg-ui-surface/88 shadow-ui inset-ring inset-ring-ui-ink/10"
+          className="pointer-events-auto relative flex max-h-[max(50cqh,9rem)] min-h-0 shrink-0 flex-col rounded-3xl bg-ui-surface/88 shadow-ui inset-ring inset-ring-ui-ink/10"
         >
           {plated ? (
             <span

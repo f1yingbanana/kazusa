@@ -12,7 +12,7 @@ export function WatchMark({ large = false }: { large?: boolean }) {
       aria-hidden="true"
       className={
         large
-          ? "grid size-13 shrink-0 place-items-center rounded-full border-2 border-dashed border-ui-line text-ui-soft [&_svg]:size-5 sm:size-17 sm:[&_svg]:size-6"
+          ? "grid size-13 shrink-0 place-items-center rounded-full border-2 border-dashed border-ui-line text-ui-soft sm:size-17 [&_svg]:size-5 sm:[&_svg]:size-6"
           : "grid size-7 shrink-0 place-items-center rounded-full border-2 border-dashed border-ui-line text-ui-soft [&_svg]:size-3.5"
       }
     >

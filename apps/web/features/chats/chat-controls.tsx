@@ -545,7 +545,7 @@ export function DiscordChannel({
 
   return (
     <form
-      className="flex flex-col gap-1.5 rounded-[1rem] bg-ui-tint px-3.5 py-3"
+      className="flex flex-col gap-1.5 rounded-2xl bg-ui-tint px-3.5 py-3"
       onSubmit={(event) => {
         event.preventDefault();
         void save(unlinking ? null : next);

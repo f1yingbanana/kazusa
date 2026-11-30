@@ -58,7 +58,7 @@ export function MenuItem({
     <Item
       {...props}
       data-danger={danger || undefined}
-      className="flex h-8.5 cursor-default items-center gap-2.5 rounded-[0.625rem] px-2.5 text-sm font-semibold outline-none in-data-compact:h-7 in-data-compact:gap-2 in-data-compact:rounded-[0.5rem] in-data-compact:px-2 in-data-compact:text-[0.8125rem] data-danger:text-ui-danger data-highlighted:bg-ui-tint data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:text-ui-soft in-data-compact:[&_svg]:size-3.5 data-danger:[&_svg]:text-ui-danger [&_svg[data-on]]:fill-current [&_svg[data-on]]:text-ui-primary"
+      className="flex h-8.5 cursor-default items-center gap-2.5 rounded-[0.625rem] px-2.5 text-sm font-semibold outline-none in-data-compact:h-7 in-data-compact:gap-2 in-data-compact:rounded-lg in-data-compact:px-2 in-data-compact:text-[0.8125rem] data-danger:text-ui-danger data-disabled:opacity-50 data-highlighted:bg-ui-tint [&_svg]:size-4 [&_svg]:text-ui-soft in-data-compact:[&_svg]:size-3.5 data-danger:[&_svg]:text-ui-danger [&_svg[data-on]]:fill-current [&_svg[data-on]]:text-ui-primary"
     >
       {icon ? <MenuItemIcon>{icon}</MenuItemIcon> : null}
       {children}

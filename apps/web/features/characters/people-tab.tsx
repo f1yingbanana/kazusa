@@ -297,7 +297,7 @@ function View({
   face: React.ReactNode;
 }) {
   return (
-    <figure className="flex flex-col gap-3 rounded-[1rem] bg-ui-surface p-3.5 inset-ring inset-ring-ui-line">
+    <figure className="flex flex-col gap-3 rounded-2xl bg-ui-surface p-3.5 inset-ring inset-ring-ui-line">
       <figcaption className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[0.8125rem] font-extrabold">
         <span className="flex min-w-0 items-center gap-2">
           {face}
@@ -325,7 +325,7 @@ function View({
             </p>
           ) : null}
           {page.theyThinkOfMe ? (
-            <div className="flex flex-col gap-1 rounded-[0.75rem] bg-ui-accent-tint px-3 py-2">
+            <div className="flex flex-col gap-1 rounded-xl bg-ui-accent-tint px-3 py-2">
               <span className="text-xs font-extrabold text-ui-accent-ink">
                 {`${by} guesses ${about} thinks`}
               </span>

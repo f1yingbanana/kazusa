@@ -132,7 +132,7 @@ function BackdropSet({
         onFile={async (file) => put(picture, file)}
       />
     ) : (
-      <div className="flex aspect-video items-center justify-center rounded-[1rem] bg-ui-ground text-[0.8125rem] font-bold text-ui-soft capitalize">
+      <div className="flex aspect-video items-center justify-center rounded-2xl bg-ui-ground text-[0.8125rem] font-bold text-ui-soft capitalize">
         {`No ${label}`}
       </div>
     );

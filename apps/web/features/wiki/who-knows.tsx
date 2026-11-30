@@ -439,7 +439,7 @@ export function CastNotes({ id }: { id: string }) {
             const author = character?.name ?? note.name;
             return (
               <li key={note.id} className="min-w-0">
-                <figure className="flex h-full flex-col gap-3 rounded-[1rem] bg-ui-ground p-3.5">
+                <figure className="flex h-full flex-col gap-3 rounded-2xl bg-ui-ground p-3.5">
                   <figcaption className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[0.8125rem] font-extrabold">
                     <span className="flex min-w-0 items-center gap-2">
                       <PersonOptionAvatar

@@ -400,7 +400,7 @@ function GroupHead({
               <button
                 type="button"
                 aria-label={`Active in ${label}`}
-                className="absolute inset-e-0 top-0 grid size-5 place-items-center rounded-full bg-ui-surface/90 text-ui-soft opacity-0 shadow-ui backdrop-blur-xs transition-opacity group-hover/head:opacity-100 hover:bg-ui-tint hover:text-ui-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ui-primary pointer-coarse:opacity-100 data-open:bg-ui-tint data-open:opacity-100"
+                className="absolute inset-e-0 top-0 grid size-5 place-items-center rounded-full bg-ui-surface/90 text-ui-soft opacity-0 shadow-ui backdrop-blur-xs transition-opacity group-hover/head:opacity-100 hover:bg-ui-tint hover:text-ui-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ui-primary data-open:bg-ui-tint data-open:opacity-100 pointer-coarse:opacity-100"
               />
             }
           >
@@ -467,13 +467,13 @@ const Card = memo(function Card({
       ref={button}
       data-presence={presence}
       onClick={() => onOpen(character.id)}
-      className="group/card flex w-full flex-col gap-2 rounded-[1rem] text-start outline-none"
+      className="group/card flex w-full flex-col gap-2 rounded-2xl text-start outline-none"
     >
       <Portrait
         name={character.name}
         face={character.avatarUrl}
         presence={presence}
-        className="aspect-square w-full rounded-[1rem] transition-[translate,box-shadow] duration-200 ease-[cubic-bezier(0.3,1.3,0.5,1)] group-hover/card:-translate-y-0.5 group-hover/card:shadow-ui group-focus-visible/card:outline-2 group-focus-visible/card:outline-offset-2 group-focus-visible/card:outline-ui-primary motion-reduce:transition-none"
+        className="aspect-square w-full rounded-2xl transition-[translate,box-shadow] duration-200 ease-[cubic-bezier(0.3,1.3,0.5,1)] group-hover/card:-translate-y-0.5 group-hover/card:shadow-ui group-focus-visible/card:outline-2 group-focus-visible/card:outline-offset-2 group-focus-visible/card:outline-ui-primary motion-reduce:transition-none"
       >
         {starred ? (
           <StarIcon

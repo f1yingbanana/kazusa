@@ -82,7 +82,7 @@ export function SelectItem({
   return (
     <Item
       {...props}
-      className="flex min-h-9 cursor-default items-center justify-between gap-2 rounded-[0.625rem] px-2.5 py-1.5 text-sm font-semibold text-ui-ink outline-none data-highlighted:bg-ui-tint data-disabled:opacity-45"
+      className="flex min-h-9 cursor-default items-center justify-between gap-2 rounded-[0.625rem] px-2.5 py-1.5 text-sm font-semibold text-ui-ink outline-none data-disabled:opacity-45 data-highlighted:bg-ui-tint"
     >
       <span className="min-w-0 flex-1 truncate">{children}</span>
       <SelectItemIndicator className="grid size-4 shrink-0 place-items-center text-ui-primary">

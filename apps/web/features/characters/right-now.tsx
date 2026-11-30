@@ -162,7 +162,7 @@ function PlaceLink({ name, onOpen }: { name: string; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="min-w-0 truncate rounded-[0.375rem] text-start font-bold hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-ui-primary"
+      className="min-w-0 truncate rounded-md text-start font-bold hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-ui-primary"
     >
       {name}
     </button>

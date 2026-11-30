@@ -277,7 +277,7 @@ export const EventRow = memo(function EventRow({
             <span
               tabIndex={0}
               aria-label={formatSimDuration(duration * MINUTE)}
-              className="cursor-help rounded-[0.375rem] px-1 outline-none hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary"
+              className="cursor-help rounded-md px-1 outline-none hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary"
             >
               {formatSimDuration(duration * MINUTE)}
             </span>

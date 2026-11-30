@@ -132,7 +132,7 @@ export function TimelineSidebar({ onNavigated }: { onNavigated?: () => void }) {
       }
     >
       {/* Fixed-height strip so selecting people or clubs never makes the list jump. */}
-      <div className="mb-3 flex h-10 shrink-0 items-center gap-2 rounded-[1rem] bg-ui-surface px-2.5 inset-ring inset-ring-ui-line">
+      <div className="mb-3 flex h-10 shrink-0 items-center gap-2 rounded-2xl bg-ui-surface px-2.5 inset-ring inset-ring-ui-line">
         {previewIds.length > 0 ? (
           <AvatarStack size="xs">
             {previewIds.slice(0, 3).map((id) => {

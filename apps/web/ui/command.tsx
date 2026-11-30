@@ -121,7 +121,7 @@ export function CommandDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogBackdrop className={BACKDROP} />
-      <DialogContent className="fixed top-[12vh] left-1/2 z-55 w-[min(38rem,calc(100vw-1.5rem))] -translate-x-1/2 overflow-hidden rounded-[1.5rem] ui-raised text-ui-ink outline-none">
+      <DialogContent className="fixed top-[12vh] left-1/2 z-55 w-[min(38rem,calc(100vw-1.5rem))] -translate-x-1/2 overflow-hidden rounded-3xl ui-raised text-ui-ink outline-none">
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <Command
           className="flex flex-col"
@@ -208,7 +208,7 @@ export function CommandItem({
       {...props}
       data-checked={checked || undefined}
       data-inset={inset || undefined}
-      className="flex min-h-10 cursor-pointer items-center gap-3 rounded-[0.875rem] px-3 py-1.5 text-[0.9375rem] data-highlighted:bg-ui-tint data-inset:min-h-9 data-inset:ps-9 data-inset:text-sm data-inset:text-ui-soft data-highlighted:data-inset:text-ui-ink data-checked:bg-ui-accent-tint data-disabled:cursor-not-allowed data-disabled:opacity-45 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-ui-soft data-highlighted:[&>svg]:text-ui-primary"
+      className="flex min-h-10 cursor-pointer items-center gap-3 rounded-[0.875rem] px-3 py-1.5 text-[0.9375rem] data-checked:bg-ui-accent-tint data-disabled:cursor-not-allowed data-disabled:opacity-45 data-highlighted:bg-ui-tint data-inset:min-h-9 data-inset:ps-9 data-inset:text-sm data-inset:text-ui-soft data-highlighted:data-inset:text-ui-ink [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-ui-soft data-highlighted:[&>svg]:text-ui-primary"
     >
       {icon}
       <span className="flex min-w-0 flex-1 items-baseline gap-2">

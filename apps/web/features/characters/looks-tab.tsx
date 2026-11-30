@@ -96,7 +96,7 @@ export function LooksTab({
                         { history: "replace" },
                       )
                     }
-                    className="group/look flex w-full flex-col gap-1.5 rounded-[1rem] text-start outline-none"
+                    className="group/look flex w-full flex-col gap-1.5 rounded-2xl text-start outline-none"
                   >
                     <Portrait
                       name={character.name}
@@ -129,7 +129,7 @@ export function LooksTab({
             {data.stickers.map((sticker) => (
               <li
                 key={sticker.name}
-                className="flex flex-col items-center gap-1 rounded-[1rem] bg-ui-ground p-2 text-center"
+                className="flex flex-col items-center gap-1 rounded-2xl bg-ui-ground p-2 text-center"
                 title={sticker.look ?? sticker.mood}
               >
                 <img

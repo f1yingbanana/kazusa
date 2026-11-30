@@ -303,7 +303,9 @@ try {
   }
   assert.match(
     captures[2].messages.findLast((m) => m.role === "tool").content,
-    /Validation failed for tool "start_task"/u,
+    // Kazusa validates desire transitions itself (the schema only says they
+    // are strings) and names the valid ones.
+    /Task not started: invalid afterwards:.*"low→full"/su,
     "The deliberately invalid activity must be rejected",
   );
   assert.match(

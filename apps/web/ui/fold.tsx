@@ -46,7 +46,7 @@ export function Fold({
       className="group/item border-t border-ui-line"
     >
       <AccordionHeader className="m-0">
-        <AccordionTrigger className="group/fold flex min-h-11 w-full items-center gap-2 rounded-[0.5rem] px-1 text-start group-data-inset/item:min-h-12 group-data-inset/item:gap-3 group-data-inset/item:px-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary">
+        <AccordionTrigger className="group/fold flex min-h-11 w-full items-center gap-2 rounded-lg px-1 text-start group-data-inset/item:min-h-12 group-data-inset/item:gap-3 group-data-inset/item:px-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary">
           {icon ? (
             <span
               aria-hidden

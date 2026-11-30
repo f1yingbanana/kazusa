@@ -309,7 +309,7 @@ function YouRow({
       </TextButton>
       <div className="flex min-w-0 flex-1 flex-col">
         <TextButton
-          className="truncate rounded-[0.375rem] text-start text-[0.9375rem] font-bold focus-visible:outline-2 focus-visible:outline-ui-primary"
+          className="truncate rounded-md text-start text-[0.9375rem] font-bold focus-visible:outline-2 focus-visible:outline-ui-primary"
           onClick={then(openSelf)}
         >
           {you.watching ? (

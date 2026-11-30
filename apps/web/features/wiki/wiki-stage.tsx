@@ -168,7 +168,7 @@ function FrontPage({ agent }: { agent: string | undefined }) {
                       ? void setParams(wikiPatch(page.id, { agent }))
                       : target(page).open()
                   }
-                  className="group/day flex w-full items-center gap-3 rounded-[1rem] px-3 py-2.5 text-start transition-colors hover:bg-ui-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary"
+                  className="group/day flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start transition-colors hover:bg-ui-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary"
                 >
                   <span className="text-xs font-bold text-ui-soft tabular-nums">
                     {page.id}
@@ -270,7 +270,7 @@ function Problems() {
                           ? void setParams(wikiPatch(id, { agent }))
                           : target({ id, kind: "concept" }).open()
                       }
-                      className="flex w-full items-start gap-3 rounded-[1rem] px-3 py-2.5 text-start transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary enabled:hover:bg-ui-tint"
+                      className="flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-start transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary enabled:hover:bg-ui-tint"
                     >
                       <span
                         aria-label={

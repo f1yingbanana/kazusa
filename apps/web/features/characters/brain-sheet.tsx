@@ -35,7 +35,7 @@ function TurnCard({ turn, running }: { turn: BrainTurn; running: boolean }) {
   const models = new Set(turn.calls.flatMap((call) => call.model ?? []));
   const calls = turn.calls.length;
   return (
-    <article className="flex min-w-0 flex-col gap-3 rounded-[1rem] bg-ui-ground p-3.5 inset-ring inset-ring-ui-line">
+    <article className="flex min-w-0 flex-col gap-3 rounded-2xl bg-ui-ground p-3.5 inset-ring inset-ring-ui-line">
       <header className="flex flex-wrap items-baseline gap-x-2 text-xs text-ui-soft tabular-nums">
         <time className="font-bold text-ui-ink">{realTime(turn.at)}</time>
         <span>

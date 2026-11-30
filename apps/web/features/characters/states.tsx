@@ -145,7 +145,7 @@ function StatRow({
       >
         <span
           tabIndex={0}
-          className="min-w-0 shrink cursor-default truncate rounded-[0.375rem] text-sm font-semibold underline decoration-ui-line decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-ui-primary"
+          className="min-w-0 shrink cursor-default truncate rounded-md text-sm font-semibold underline decoration-ui-line decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-ui-primary"
         >
           {label}
         </span>

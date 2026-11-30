@@ -686,7 +686,7 @@ export function StateSettings() {
             ))}
           </SettingsGroup>
         ) : (
-          <div className="rounded-[1rem] border border-dashed border-ui-line p-4">
+          <div className="rounded-2xl border border-dashed border-ui-line p-4">
             <Note>
               No states yet. New state starts one, from an example if you like.
             </Note>

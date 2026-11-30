@@ -57,7 +57,7 @@ export function SettingsSidebar({ onNavigated }: SectionSidebarProps) {
                         leading={
                           <span
                             aria-hidden
-                            className="grid size-8 shrink-0 place-items-center rounded-[0.75rem] bg-ui-tint text-ui-soft [&_svg]:size-4"
+                            className="grid size-8 shrink-0 place-items-center rounded-xl bg-ui-tint text-ui-soft [&_svg]:size-4"
                           >
                             <Icon />
                           </span>

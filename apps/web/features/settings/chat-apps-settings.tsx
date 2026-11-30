@@ -395,7 +395,7 @@ function NewChannelGroup({
   return (
     <form
       onSubmit={(event) => void create(event)}
-      className="flex flex-col gap-3 rounded-[1rem] bg-ui-ground p-4 inset-ring inset-ring-ui-line"
+      className="flex flex-col gap-3 rounded-2xl bg-ui-ground p-4 inset-ring inset-ring-ui-line"
       noValidate
     >
       <p className="text-xs leading-normal text-ui-soft">
@@ -491,7 +491,7 @@ export function ChatAppsSettings() {
                 ))}
               </SettingsGroup>
             ) : (
-              <div className="rounded-[1rem] border border-dashed border-ui-line p-4">
+              <div className="rounded-2xl border border-dashed border-ui-line p-4">
                 <Note>
                   No channel yet. Link one from a chat&apos;s details, or make a
                   group for one below.

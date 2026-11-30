@@ -43,7 +43,7 @@ function StatTile({
   note?: string;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-[1rem] bg-ui-ground px-3.5 py-3 inset-ring inset-ring-ui-line">
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-2xl bg-ui-ground px-3.5 py-3 inset-ring inset-ring-ui-line">
       <span className="text-xs font-semibold text-ui-soft">{label}</span>
       <span className="font-[ui-monospace,monospace] text-xl font-extrabold text-ui-ink tabular-nums">
         {value}
@@ -119,7 +119,7 @@ function ByCharacter({ report }: { report: UsageResponse }) {
   return (
     <div
       ref={scrollRef}
-      className="max-h-96 overflow-y-auto rounded-[1rem] bg-ui-ground inset-ring inset-ring-ui-line"
+      className="max-h-96 overflow-y-auto rounded-2xl bg-ui-ground inset-ring inset-ring-ui-line"
     >
       <ul
         className="relative w-full"

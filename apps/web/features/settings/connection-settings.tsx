@@ -152,7 +152,7 @@ function RemoteGatewaySection() {
 
       <form
         onSubmit={(event) => void handleSave(event)}
-        className="flex flex-col gap-4 rounded-[1rem] bg-ui-ground p-4 inset-ring inset-ring-ui-line"
+        className="flex flex-col gap-4 rounded-2xl bg-ui-ground p-4 inset-ring inset-ring-ui-line"
         noValidate
       >
         <TextField
@@ -296,7 +296,7 @@ function OwnerSignInSection() {
       description={`You're viewing this world. To play and change settings, sign in with ${TOKEN_HINT}.`}
     >
       <form
-        className="flex flex-col gap-3 rounded-[1rem] bg-ui-ground p-4 inset-ring inset-ring-ui-line"
+        className="flex flex-col gap-3 rounded-2xl bg-ui-ground p-4 inset-ring inset-ring-ui-line"
         onSubmit={(event) => {
           event.preventDefault();
           if (!token.trim() || busy) return;

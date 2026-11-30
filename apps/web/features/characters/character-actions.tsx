@@ -404,7 +404,7 @@ export function FailureLine({ error }: { error: string }) {
   return (
     <button
       type="button"
-      className="group/failure flex items-start gap-2 rounded-[0.75rem] bg-[color-mix(in_oklch,var(--ui-accent),transparent_88%)] px-2.5 py-2 text-start text-[0.8125rem] leading-[1.45] text-ui-accent [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0"
+      className="group/failure flex items-start gap-2 rounded-xl bg-[color-mix(in_oklch,var(--ui-accent),transparent_88%)] px-2.5 py-2 text-start text-[0.8125rem] leading-[1.45] text-ui-accent [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0"
       aria-expanded={open}
       onClick={() => setOpen((v) => !v)}
     >

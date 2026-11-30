@@ -347,7 +347,7 @@ export function ProviderSettings() {
             ))}
           </SettingsGroup>
         ) : (
-          <div className="rounded-[1rem] border border-dashed border-ui-line p-4">
+          <div className="rounded-2xl border border-dashed border-ui-line p-4">
             <Note>{loading ? "Loading providers…" : "No providers yet."}</Note>
           </div>
         )}

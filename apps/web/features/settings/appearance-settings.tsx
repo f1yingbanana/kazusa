@@ -63,7 +63,7 @@ export function AppearanceSettings() {
         title="Color palette"
         description="Structure uses the first tone; live presence and highlights use the second."
       >
-        <div className="rounded-[1rem] bg-ui-ground p-3 inset-ring inset-ring-ui-line">
+        <div className="rounded-2xl bg-ui-ground p-3 inset-ring inset-ring-ui-line">
           <RadioList<Palette>
             label="Color palette"
             value={palette}

@@ -178,7 +178,7 @@ export function PageProblems({ pages }: { pages: readonly string[] }) {
   return (
     <aside
       aria-label="Problems on this page"
-      className="flex items-start gap-3 rounded-[1rem] bg-ui-ground px-3.5 py-2.5"
+      className="flex items-start gap-3 rounded-2xl bg-ui-ground px-3.5 py-2.5"
     >
       <ul className="flex min-w-0 flex-1 flex-col gap-1">
         {hits.map((finding) => (
@@ -200,7 +200,7 @@ export function PageProblems({ pages }: { pages: readonly string[] }) {
       <button
         type="button"
         onClick={() => void setParams(wikiPatch(null, { tab: "lint" }))}
-        className="shrink-0 rounded-[0.375rem] text-xs font-bold text-ui-soft hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary"
+        className="shrink-0 rounded-md text-xs font-bold text-ui-soft hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary"
       >
         All
       </button>

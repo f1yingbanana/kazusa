@@ -78,7 +78,7 @@ function TheirNotes({
       ) : null}
       {lead ? <Prose text={lead} /> : null}
       {page.theyThinkOfMe ? (
-        <div className="flex flex-col gap-1 rounded-[1rem] bg-ui-surface px-3.5 py-3 shadow-[0_1px_0_var(--ui-line)]">
+        <div className="flex flex-col gap-1 rounded-2xl bg-ui-surface px-3.5 py-3 shadow-[0_1px_0_var(--ui-line)]">
           <span className="text-xs font-extrabold text-ui-accent-ink">
             {`${by} guesses ${about} thinks`}
           </span>
@@ -340,7 +340,7 @@ export function TheirPage({ id, agent }: { id: string; agent: string }) {
           ) : null}
         </>
       }
-      className="lg:motion-safe:animate-ui-enter lg:motion-safe:fill-mode-[both] lg:motion-safe:[animation-delay:80ms]"
+      className="lg:motion-safe:animate-ui-enter lg:motion-safe:[animation-delay:80ms] lg:motion-safe:[animation-fill-mode:both]"
     >
       {editing === "own" ? (
         editor("own")

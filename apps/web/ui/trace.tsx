@@ -70,7 +70,7 @@ export function TraceFold({
 }) {
   return (
     <Collapsible defaultOpen={defaultOpen} className="flex min-w-0 flex-col">
-      <CollapsibleTrigger className="group/trace flex w-fit max-w-full min-w-0 items-center gap-1 rounded-[0.5rem] text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary hover:[&>span]:text-ui-ink">
+      <CollapsibleTrigger className="group/trace flex w-fit max-w-full min-w-0 items-center gap-1 rounded-lg text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary hover:[&>span]:text-ui-ink">
         {line}
         <ChevronRightIcon
           aria-hidden

@@ -40,7 +40,7 @@ export function TalkGroup({
       <button
         type="button"
         onClick={onOpen}
-        className="group/line flex w-full items-start gap-2.5 rounded-[1rem] px-3 py-2 text-start text-[0.8125rem] leading-snug transition-colors duration-150 hover:bg-ui-surface/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary"
+        className="group/line flex w-full items-start gap-2.5 rounded-2xl px-3 py-2 text-start text-[0.8125rem] leading-snug transition-colors duration-150 hover:bg-ui-surface/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary"
       >
         <span className="relative mt-px grid size-4 shrink-0 place-items-center text-ui-accent-ink [&_svg]:size-4">
           <SpeechIcon aria-hidden />

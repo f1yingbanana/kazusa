@@ -70,7 +70,7 @@ export function ClampText({
         <TextButton
           aria-expanded={open}
           onClick={() => setOpen((was) => !was)}
-          className="sr-only text-xs font-bold text-ui-primary focus-visible:not-sr-only focus-visible:rounded-[0.375rem] focus-visible:outline-2 focus-visible:outline-ui-primary"
+          className="sr-only text-xs font-bold text-ui-primary focus-visible:not-sr-only focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-ui-primary"
         >
           {open ? "Show less" : "Show all"}
         </TextButton>

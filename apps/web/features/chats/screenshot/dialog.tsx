@@ -226,12 +226,12 @@ export function ScreenshotDialog({
             </>
           }
         >
-          <div className="min-h-0 flex-1 overflow-y-auto rounded-[1rem] bg-ui-tint p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl bg-ui-tint p-3">
             {ready ? (
               <img
                 src={ready.url}
                 alt={`Screenshot of ${count} ${count === 1 ? "message" : "messages"}`}
-                className="mx-auto block h-auto w-full max-w-80 rounded-[0.75rem] shadow-ui motion-safe:animate-ui-enter max-sm:max-w-full"
+                className="mx-auto block h-auto w-full max-w-80 rounded-xl shadow-ui motion-safe:animate-ui-enter max-sm:max-w-full"
               />
             ) : picture.state === "failed" ? (
               <p className="flex items-center gap-2 self-center text-sm text-ui-danger">

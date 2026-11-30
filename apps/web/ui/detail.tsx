@@ -48,7 +48,7 @@ export function DetailPicture({
     <Picture
       src={src}
       position={position}
-      className="aspect-video shrink-0 rounded-[1rem]"
+      className="aspect-video shrink-0 rounded-2xl"
     />
   );
 }
