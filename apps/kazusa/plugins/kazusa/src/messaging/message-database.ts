@@ -259,9 +259,7 @@ export interface MessageStore {
     chunk: Pick<Chunk, "chatId" | "firstSequence">,
   ): Chunk | undefined;
   /** The closed chunk of the same chat that began after this one. */
-  chunkAfter(
-    chunk: Pick<Chunk, "chatId" | "firstSequence">,
-  ): Chunk | undefined;
+  chunkAfter(chunk: Pick<Chunk, "chatId" | "firstSequence">): Chunk | undefined;
   /**
    * The newest closed chunk holding this message, if one does; with `open`, the
    * open one too.
