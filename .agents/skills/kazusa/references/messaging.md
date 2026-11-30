@@ -480,8 +480,9 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
 - **Ranking** (`messaging/episodes.ts`, `findEpisodes`), as the wiki ranks
   pages: BM25 over `searchQuery`'s words, dropping hits under 30% of the best
   (the wiki's keyword floor), fused by weighted reciprocal rank with the lines
-  that name someone or something the query names (`mentionsIn` over the wiki). A
-  name counts as a name, never as a keyword: as a keyword, every short line that
+  that name someone or something the query names (`mentionsIn` over the pages
+  the reader can see: a page they don't know never searches their chats). A name
+  counts as a name, never as a keyword: as a keyword, every short line that
   mentions Noa outranked the promise Noa asked for (lab, 2026-11-30). Naming
   lifts the lines that match the other words and were sent by that person, and
   those that mention one of its names or its id. Each query keeps its own
@@ -491,14 +492,18 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   newest first.
 - **Episodes.** An episode is the chunk a hit is in (below), the lines of it the
   reader took in, never one the turn shows or another episode already holds. A
-  hit isn't grown into a window or merged with its neighbours: that made
-  episodes of 1,000–1,700 tokens and did no better on the labelled sample
-  (migration §4). Episodes come best first until about 1,500 tokens in all
-  (passive recall: at most 3), skipping one that doesn't fit for the next that
-  does; the keyword floor and the cosine curve (below) stand in for a tuned
-  threshold. Each is laid out like the chat tail (`ledgerRenderer`: the reader's
-  address for the chat, day lines, `[id HH:mm] text`, `you` for their own
-  lines). Wording is `kazusa-results#recall-*` and `kazusa-deliveries`.
+  hit isn't grown into a window: that made episodes of 1,000–1,700 tokens and
+  did no better on the labelled sample (migration §4). It brings the chunk next
+  to it in the same conversation (one the size cap cut, not a silence) only when
+  that one stands out for the query too, 2.5 standard deviations above the
+  reader's mean (`NEIGHBOUR_SPREADS`), and fits: in busy scenes neighbouring
+  chunks embed alike, and a laxer bar cost precision (migration §5). Episodes
+  come best first until about 1,500 tokens in all (passive recall: at most 3),
+  skipping one that doesn't fit for the next that does; the keyword floor and
+  the cosine curve (below) stand in for a tuned threshold. Each is laid out like
+  the chat tail (`ledgerRenderer`: the reader's address for the chat, day lines,
+  `[id HH:mm] text`, `you` for their own lines). Wording is
+  `kazusa-results#recall-*` and `kazusa-deliveries`.
 - **Chunks** ([migration](chat-context-migration.md) §4, `message-database.ts`,
   `chunks.ts`). Each chat is also cut as it is said into saved chunks, the unit
   chunk keywords and vectors score: about 350 tokens, closed by a silence (15
@@ -546,6 +551,21 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   slivers of such chunks cost more room than they found. A chunk the turn shows
   whole never sets a floor. Per-line vectors are not kept: short lines embed
   poorly, at about ten times the vectors.
+- **Links to the wiki** (migration §5). A wiki page the query names (by name or
+  alias, `linkedPages`) reaches the chunks it links to: those whose words name
+  it (`findChunks` over its names, each confirmed by the wiki's own reading of a
+  name, `mentionsIn`), and those whose vector stands out for one of its
+  passages, 1.5 standard deviations above the reader's mean cosine to that
+  passage (`LINK_SPREADS`). The old lighthouse reaches what was said about Cape
+  Ise. A page linked to more than a fifth of what they heard in the window (and
+  more than 3 chunks) is a hub, a cafeteria or a friend in every chat, and links
+  none. Each page brings its 2 chunks that stand out most for the query, as one
+  more ranked list weighing 2. Links are resolved at recall, not stored: they
+  follow every wiki edit (a new alias, a page sleep wrote) at no index cost, and
+  the reader is always the episode's witness. Every hop is checked: only pages
+  they can see and only the passages their depth lets them read (`sightOf`, the
+  wiki's own rules), then only chunks they took in half of in the window (the
+  same reads as above).
 - **What the turn shows is left out.** The stimuli that woke the turn and the
   chat tail's lines, for `recall` and passive recall alike, so each line appears
   at most once. The context engine records the tail's ids when it builds the

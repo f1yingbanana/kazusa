@@ -479,7 +479,9 @@ without semantic query vectors.
 
 1. **Eligibility:** own personal pages plus world pages at least heard of.
    Search hits respect depth and exclude restricted world sections; dated
-   history requires the existing seen/news eligibility.
+   history requires the existing seen/news eligibility. One function holds these
+   rules (`sightOf`), and every hop asks it, the hop from a page to the chats
+   included (step 6).
 2. **Candidate signals:** current people/place and senders are seeds; mentions
    come from the concurrent concerns. Each concern independently contributes
    BM25 hits and, when enabled, cosine-nearest embedding hits. Per-concern
@@ -512,9 +514,13 @@ without semantic query vectors.
    ([chat search](messaging.md#chat-search), migration §4). Only the last 72 sim
    hours count, a line or chunk half as strong every 24 sim hours. The moment in
    its context (the tail's last 4 lines and what was said) is searched by vector
-   too. Episodes go inside On your mind, after the wiki entries, at most 3
-   (`DIALOGUE` in the context engine's `config.ts`), never a line the chat tail
-   shows ([context assembly](context_engine.md#selection-and-token-budgets)).
+   too. A page the concerns name (`linkedPages`: only one they can see, not
+   their own card or a day, not who is in front of them) is followed to the
+   chunks it links to, by name or by a vector of a passage they can read
+   (migration §5). Episodes go inside On your mind, after the wiki entries, at
+   most 3 (`DIALOGUE` in the context engine's `config.ts`), never a line the
+   chat tail shows
+   ([context assembly](context_engine.md#selection-and-token-budgets)).
 7. **Cost and lifecycle:** a turn embeds each concern in two forms in one
    request when Perception hands the brain its messages (`warm`): its words
    alone for the wiki, and with who said each line (`Name: words`) for the

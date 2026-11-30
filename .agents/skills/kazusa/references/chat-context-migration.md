@@ -333,7 +333,7 @@ number.
     requests, the concerns at handoff and the moment in its context at prefetch.
     A concern without speakers (what they are doing, their plans) has one text
     and one vector.
-- [ ] Limit episodes by relevance, not count: the curve is a first threshold;
+- [x] Limit episodes by relevance, not count: the curve is a first threshold;
       §5's links give a second, structured route.
 - [x] **Accept** (2026-11-30). Two test sets, both run through the real
       chunking, tail and recall.
@@ -414,13 +414,91 @@ number.
 Expected, for the same reason as §4. Measured against §4, and the links are
 checked by hand before they are enabled.
 
-- [ ] Link adjacent episodes, and link episodes to wiki pages by lexical
+- [x] Link adjacent episodes, and link episodes to wiki pages by lexical
       mentions first, then by cosine similarity above a tuned threshold. Include
       personal pages, limited to the episode's witnesses.
-- [ ] Check eligibility on every graph hop across all sources. Inaccessible wiki
+  - _A page the moment names_ (`linkedPages`: by name or alias, as `mentionsIn`
+    reads names, among the pages the reader can see; not their own card, a day,
+    or who is in front of them, already a seed) reaches the chunks that name it
+    (`findChunks` over its names, each confirmed by `mentionsIn` on the chunk's
+    words) and those whose vector stands out for one of its passages: more than
+    1.5 standard deviations above the reader's mean cosine to that passage over
+    every chunk they heard in the window. Cosines between a chat and a page are
+    high across the board (on the lab world the best page for a chunk scores
+    0.53–0.68, p10–p90, and a page the chunk names scores 0.38–0.62), so a fixed
+    floor can't separate them; a curve per page can, as the reader's curve does
+    for the query in §4.
+  - _A hub links nothing._ A page linked to more than a fifth of the chunks they
+    heard in the window (and more than 3) says nothing about any one of them: a
+    cafeteria they eat in daily, a friend in every chat.
+  - _Ranking._ Each page brings its 2 linked chunks that stand out most for the
+    query, interleaved page by page, as one more list in the fusion, weighing 2
+    against a chunk vector's 1 (1.5–3 measured alike).
+  - _A hit brings its neighbour_ (the chunk before or after it in the same
+    conversation, one the size cap cut and not a silence) when the neighbour
+    stands out for the query too, 2.5 standard deviations above the reader's
+    mean, and fits the budget. At 0.5 it fired on most moments of the real pool
+    (in busy scenes neighbouring chunks embed alike) and precision per chunk
+    fell from 0.54 to 0.45; at 2.5 it found one more needed chunk at the same
+    precision.
+  - _Resolved at recall, not stored._ A link table would cost about 31 ms of CPU
+    a chunk to build (mentions plus cosine against the world and every witness's
+    own pages, lab world) and go stale with each wiki edit: a new alias, a page
+    sleep writes after the day's chats. Followed at recall, links see the wiki
+    as it is, cost nothing to index, and the reader is always the episode's
+    witness: only their own pages link their chunks.
+- [x] Check eligibility on every graph hop across all sources. Inaccessible wiki
       pages and chat records must never enter the ranked candidates.
-- [ ] **Accept.** Precision must not drop. Review a sample of links by hand for
-      irrelevant pages before enabling.
+  - Stimulus to page: the wiki's own rules (`sightOf`, shared with `retrieve`):
+    a page they don't know never searches their chats, by its names or by its
+    vectors, and a page's vectors are only those of passages their depth lets
+    them read (a page they have heard of links by its lead, not its inner
+    sections; another character's own page never). The names the concerns
+    mention for line search now pass the same check.
+  - Page to chunk, and chunk to neighbour: only chunks they took in half of in
+    the window (`findChunks` and `nearestChunks`, as in §4), and only the lines
+    of them they received and read. Tests try each hop: a chat they weren't in,
+    one they joined for its last line, unread lines, a chunk older than the
+    window, a neighbour they didn't hear, one across a silence, a passage above
+    their depth, another's page, an unknown page named in the stimulus.
+- [x] **Accept** (2026-11-30). Measured on the §4 sets, end to end.
+
+      | Setting                       | Real: found / precision | Engineered: found |
+      | ----------------------------- | ----------------------: | ----------------: |
+      | §4 shipped (names checked)    |          82/91 / 0.53 |             79/86 |
+      | + links                       |          83/91 / 0.54 |             83/86 |
+      | + neighbours                  |          83/91 / 0.53 |             79/86 |
+      | **Both, shipped**             |      **84/91 / 0.54** |         **83/86** |
+
+      Precision is as §4 counts it (the labelled chunk an episode overlaps
+      most); per recalled chunk it is 0.56 against 0.54, and with each episode
+      relevant when any chunk it shows half of is, 0.54 against 0.52. The
+      real-pool figures are end to end: the replayed store, tail and recall as
+      shipped, with each reader's pages from today's lab wiki and its page
+      vectors (so a page written after a moment may link at it). §4's row
+      differs from §4's own table only in that the names the concerns mention
+      now pass the wiki's eligibility (precision 0.54 before, 0.53 after).
+      There is no simulated row.
+
+      What links found: on the real pool a Trinity Library Committee chunk
+      the moment named (m27), and with the neighbour bar a chunk 26 minutes
+      back in the same conversation (m45); still missed are the §4 causes (a
+      beat in a fast scene, a chunk crowded out, a vague plan 14 hours old).
+      On the engineered set both aliases (the old lighthouse for Cape Ise, the
+      blue notebook for the ledger), and the inference once the wiki knows what
+      satay is served with (the scenario has a `satay` page now; the dish's
+      page stands out for the peanut chunk by vector). The hub cafeteria
+      scenario brings nothing, and nothing a reader never heard came back.
+
+      Cost: no index, nothing stored. At prefetch the page step (`linkedPages`)
+      takes 3 ms at the median (p95 6) on the lab world, and the episode read
+      5.5 ms at the median (p95 14) against 5.1 (p95 8) without links, the
+      hub's early stop included. About 0.8 pages are named per moment.
+
+- [x] Review a sample of links by hand for irrelevant pages before enabling: 40
+      links from replayed lab moments (20 by name, 20 by vector, 37 pages), each
+      with the page, the moment that named it and the chunk, are in the PR for
+      the user to judge. The PR enables links; merging it is that go-ahead.
 
 ## Things to explore
 
