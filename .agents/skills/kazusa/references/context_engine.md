@@ -212,9 +212,9 @@ What each setting does and where it is stored: [Settings](#settings).
    remains native.
 5. Each line has one home: every line before the tail is in a closed chunk and
    comes back only by relevance, as an earlier episode in On your mind or
-   through `recall`, both of which leave out the tail's lines. Today the tail
-   is the open chunk; `DIALOGUE.tailClosedChunks` keeps that many closed chunks
-   of the same conversation too. Decided by measurement and still to build
+   through `recall`, both of which leave out the tail's lines. Today the tail is
+   the open chunk; `DIALOGUE.tailClosedChunks` keeps that many closed chunks of
+   the same conversation too. Decided by measurement and still to build
    (migration §4): the open chunk, 2 closed chunks and the last 10 sim minutes,
    under a cap of its own.
 6. The tail gets the card's estimated tokens (500 at least), less the
