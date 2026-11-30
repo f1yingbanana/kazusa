@@ -1,12 +1,6 @@
 import { searchQuery, searchWords } from "../memory/index.ts";
 import { KEYWORD_FLOOR, RANK_CONSTANT, WEIGHTS } from "../memory/retrieve.ts";
-import {
-  EPISODE_SILENCE_MS,
-  EPISODE_TOKENS,
-  lineCost as cost,
-  mediumOf,
-  silenceOf,
-} from "./chunks.ts";
+import { lineCost as cost } from "./chunks.ts";
 import { heardAs } from "./conversations.ts";
 import type {
   Chunk,
@@ -17,7 +11,6 @@ import type {
 } from "./message-database.ts";
 import type { ChatLine, MessageDelivery } from "./messaging.ts";
 
-export { EPISODE_SILENCE_MS, EPISODE_TOKENS };
 /** About how much one search returns, all its episodes together. */
 export const EPISODES_TOKENS = 1_500;
 /** Candidate lines each signal reads. */
@@ -31,8 +24,6 @@ const CHUNK_CANDIDATES = 12;
 export const CHUNK_SEMANTIC_FLOOR = 0.38;
 /** Chunks each query vector brings up at most. */
 const MAX_SEMANTIC_CHUNKS = 6;
-/** Lines read either side of a hit, more than an episode can hold. */
-const NEIGHBOURS = 40;
 
 /** Someone or something a search names: its id, and what it is called. */
 export interface SearchEntity {
@@ -57,67 +48,9 @@ function addressOf(message: MessageDelivery, agentId: string): string {
   );
 }
 
-const audienceKey = (message: MessageDelivery): string =>
-  [...message.audience].sort().join(" ");
-
-/** `[sequence, id]` order, as the store reads a chat. */
-const order = (a: MessageDelivery, b: MessageDelivery): number =>
-  a.sequence - b.sequence || a.id.localeCompare(b.id);
-
-/** How long a silence ends an episode in this message's chat. */
-const silenceIn = (message: MessageDelivery): number =>
-  silenceOf(mediumOf(message.chatId));
-
 /** The cost of the lines as they'd be rendered. */
 const costOf = (lines: readonly MessageDelivery[]): number =>
   lines.reduce((sum, line) => sum + cost(line), 0);
-
-/**
- * The stretch of a chat around `hit` that the character took in, about
- * `EPISODE_TOKENS` long, growing a line at a time on each side in turn. A side
- * stops at a silence (`EPISODE_SILENCE_MS`, by medium), at a line heard by
- * another set of people (who was there is part of what happened), or at one
- * `shown` keeps out (the turn shows it, or it is older than the search reads).
- */
-function windowAround(
-  store: MessageStore,
-  agentId: string,
-  hit: MessageDelivery,
-  shown: (message: MessageDelivery) => boolean,
-): MessageDelivery[] {
-  const { before, after } = store.around(agentId, hit, NEIGHBOURS);
-  const audience = audienceKey(hit);
-  const silence = silenceIn(hit);
-  const lines = [hit];
-  let tokens = cost(hit);
-  let back = 0;
-  let ahead = 0;
-  let open = { back: true, ahead: true };
-  const fits = (next: MessageDelivery, edge: MessageDelivery): boolean =>
-    Math.abs(edge.timestamp - next.timestamp) <= silence &&
-    audienceKey(next) === audience &&
-    !shown(next) &&
-    tokens + cost(next) <= EPISODE_TOKENS;
-  while (open.back || open.ahead) {
-    if (open.back) {
-      const next = before[back];
-      if (next && fits(next, lines[0])) {
-        lines.unshift(next);
-        tokens += cost(next);
-        back += 1;
-      } else open = { ...open, back: false };
-    }
-    if (open.ahead) {
-      const next = after[ahead];
-      if (next && fits(next, lines[lines.length - 1])) {
-        lines.push(next);
-        tokens += cost(next);
-        ahead += 1;
-      } else open = { ...open, ahead: false };
-    }
-  }
-  return lines;
-}
 
 /** The lists' first items, then their second, and so on: rank by rank. */
 const interleave = <T>(lists: readonly (readonly T[])[]): T[] =>
@@ -126,12 +59,6 @@ const interleave = <T>(lists: readonly (readonly T[])[]): T[] =>
     (_, rank) =>
       lists.flatMap((list) => (rank < list.length ? [list[rank]] : [])),
   ).flat();
-
-/** Whether two windows of a chat share any of its stretch. */
-const overlaps = (a: MessageDelivery[], b: MessageDelivery[]): boolean =>
-  a[0].chatId === b[0].chatId &&
-  order(a[0], b[b.length - 1]) <= 0 &&
-  order(b[0], a[a.length - 1]) <= 0;
 
 /** What a search for episodes asks. */
 export interface EpisodeQuery {
@@ -426,36 +353,27 @@ export function findEpisodes(
     shown(line) || (since !== undefined && line.timestamp < since);
   const windows: Array<{ lines: MessageDelivery[]; score: number }> = [];
   // Best first, until the next would overrun the budget.
+  // Best first, each hit as the chunk holding it (a line outside any closed
+  // chunk brings up its open one), lines already shown left out; what
+  // doesn't fit is skipped for what does.
   for (const [key, score] of ranked) {
     const unit = found.get(key)!;
-    let lines: MessageDelivery[];
-    if ("line" in unit) {
-      const id = unit.line.id;
-      if (windows.some((window) => window.lines.some((line) => line.id === id)))
-        continue;
-      lines = windowAround(store, agentId, unit.line, outside);
-    } else {
-      lines = store
-        .chunkLines(agentId, unit.chunk)
-        .filter((line) => !outside(line));
-      const held = new Set(windows.flatMap((w) => w.lines.map((l) => l.id)));
-      if (!lines.length || lines.every((line) => held.has(line.id))) continue;
-    }
-    let merged = { lines, score };
-    const kept = windows.filter((window) => {
-      if (!overlaps(window.lines, merged.lines)) return true;
-      const union = new Map(
-        [...window.lines, ...merged.lines].map((line) => [line.id, line]),
-      );
-      merged = {
-        lines: [...union.values()].sort(order),
-        score: Math.max(window.score, merged.score),
-      };
-      return false;
-    });
-    const total = costOf([...kept, merged].flatMap((window) => window.lines));
-    if (total > budget) break;
-    windows.splice(0, windows.length, ...kept, merged);
+    const chunk =
+      "chunk" in unit
+        ? unit.chunk
+        : store.chunkHolding(unit.line, { open: true });
+    const held = new Set(windows.flatMap((w) => w.lines.map((l) => l.id)));
+    const lines = (
+      chunk
+        ? store.chunkLines(agentId, chunk)
+        : "line" in unit
+          ? [unit.line]
+          : []
+    ).filter((line) => !outside(line) && !held.has(line.id));
+    if (!lines.length) continue;
+    if (costOf([...windows.flatMap((w) => w.lines), ...lines]) > budget)
+      continue;
+    windows.push({ lines, score });
   }
   return windows
     .sort((a, b) => b.score - a.score)

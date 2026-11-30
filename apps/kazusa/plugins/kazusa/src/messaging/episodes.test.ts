@@ -144,7 +144,7 @@ describe("chat search", () => {
     ).toEqual(["nine for the vault, noted"]);
   });
 
-  it("ends an episode at a silence or when other people hear", async () => {
+  it("brings up the chunk a hit is in: a silence ends it, who hears doesn't", async () => {
     const pair = ["alice", "bob"];
     const store = await storeOf([
       said("alice", "huddle:h", pair, 0, "morning, early start"),
@@ -152,7 +152,7 @@ describe("chat search", () => {
       said("bob", "huddle:h", pair, 40, "about the picnic on saturday"),
       said("alice", "huddle:h", pair, 41, "I promise to bring sandwiches"),
       said("bob", "huddle:h", pair, 42, "great"),
-      // Carol walks up: who heard it changed.
+      // Carol walks up: the same conversation, so the same chunk.
       said("carol", "huddle:h", ["alice", "bob", "carol"], 43, "hi both"),
     ]);
     expect(texts(store, "alice", "promise sandwiches")).toEqual([
@@ -160,6 +160,7 @@ describe("chat search", () => {
         "about the picnic on saturday",
         "I promise to bring sandwiches",
         "great",
+        "hi both",
       ],
     ]);
   });
@@ -247,7 +248,7 @@ describe("chat search", () => {
     expect(tight.length).toBeLessThan(12);
   });
 
-  it("keeps an episode to about its budget, centred on the hit", async () => {
+  it("keeps an episode to the chunk holding the hit", async () => {
     const pair = ["alice", "bob"];
     const filler = "word ".repeat(60).trim();
     const store = await storeOf([
@@ -260,14 +261,10 @@ describe("chat search", () => {
       ),
     ]);
     const [episode] = findEpisodes(store, "alice", { texts: ["umbrella"] });
-    expect(episode.lines.length).toBeGreaterThan(2);
+    // The closed chunk that matched, whole, and nothing around it.
+    const [{ chunk }] = store.findChunks("alice", '"umbrella"', { limit: 1 });
+    expect(episode.lines.map((line) => line.id)).toEqual(chunk.ids);
     expect(episode.lines.length).toBeLessThan(10);
-    const at = episode.lines.findIndex((line) =>
-      line.text.includes("umbrella"),
-    );
-    expect(Math.abs(at - (episode.lines.length - 1 - at))).toBeLessThanOrEqual(
-      1,
-    );
     expect(
       episode.lines.every(
         (line) => line.sessionKey === "agent:alice:chat:direct:bob",
@@ -275,7 +272,7 @@ describe("chat search", () => {
     ).toBe(true);
   });
 
-  it("merges windows that overlap and ranks the better match first", async () => {
+  it("shows each line once and ranks the better match first", async () => {
     const pair = ["alice", "bob"];
     const store = await storeOf([
       said("bob", "direct:ab", pair, 0, "my room flickers"),
@@ -297,7 +294,7 @@ describe("chat search", () => {
       "group:g",
       "direct:ab",
     ]);
-    // Three hits in the group, one episode.
+    // Three hits in one chunk: one episode.
     expect(episodes[0].lines).toHaveLength(3);
     expect(episodes[0].score).toBeGreaterThan(episodes[1].score);
   });
