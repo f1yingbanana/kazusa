@@ -65,10 +65,10 @@ export const DIALOGUE = {
   /** When activities outgrow their room, they are cut back to this share. */
   activityTrimTo: 0.75,
   /**
-   * The chat a turn is about: what no closed chunk holds yet (§4). Whether a
-   * last chunk the size cap closed stays in it too.
+   * The chat a turn is about: what no closed chunk holds yet (§4), and up to
+   * this many closed chunks of the same conversation before it.
    */
-  tailKeepsCappedChunk: false,
+  tailClosedChunks: 0,
   /** The tail's budget is the card's size, but never less than this. */
   tailMinTokens: 500,
   /** Other chats: one row each, newest first, at most this many. */

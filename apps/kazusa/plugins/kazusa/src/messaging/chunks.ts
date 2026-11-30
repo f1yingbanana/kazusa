@@ -1,4 +1,5 @@
 import { heardAs } from "./conversations.ts";
+import type { MessageStore } from "./message-database.ts";
 import type { MessageDelivery } from "./messaging.ts";
 
 /**
@@ -44,3 +45,28 @@ export const lineCost = (
 export const chunkLine = (
   message: Pick<MessageDelivery, "senderName" | "params">,
 ): string => `${message.senderName}: ${heardAs(message.params)}`;
+
+/**
+ * Where a chat's tail starts: the sequence after which its lines are shown
+ * verbatim. That is everything after its last closed chunk, and with `keep`, up
+ * to that many closed chunks before it as well while the conversation runs on
+ * through them (each closed by the size cap; one a silence closed ended an
+ * earlier conversation and stays out).
+ */
+export function tailStart(
+  store: Pick<MessageStore, "lastClosed" | "chunkHolding">,
+  chatId: string,
+  keep = 0,
+): number {
+  let chunk = store.lastClosed(chatId);
+  if (!chunk) return Number.MIN_SAFE_INTEGER;
+  let after = chunk.lastSequence;
+  for (let kept = 0; kept < keep && chunk?.closed === "size"; kept += 1) {
+    after = chunk.firstSequence - 1;
+    chunk = store.chunkHolding({
+      chatId,
+      sequence: chunk.firstSequence - 1,
+    });
+  }
+  return after;
+}

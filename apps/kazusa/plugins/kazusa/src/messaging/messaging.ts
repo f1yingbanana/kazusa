@@ -19,6 +19,7 @@ import {
   type MessageStore,
 } from "./message-database.ts";
 import { stimulusKey, type Stimulus } from "../stimulus.ts";
+import { tailStart } from "./chunks.ts";
 import { findEpisodes, type Episode, type EpisodeQuery } from "./episodes.ts";
 import {
   COMPOSING_RATES,
@@ -2308,9 +2309,9 @@ export class Messaging {
    * doesn't hold yet (chat-context-migration.md §4). Every earlier line is in a
    * closed chunk and comes back only by relevance. Quiet chunks are closed by
    * `now` first, so a silence starts the next conversation with an empty tail.
-   * With `keepCapped`, a last chunk the size cap (not a silence) closed stays
-   * in the tail too. Lines not yet read, and those keyed in `except` (as
-   * Perception keys stimuli), are left out: the turn being built is handed
+   * With `keep`, up to that many closed chunks of the same conversation stay in
+   * the tail too (`tailStart`). Lines not yet read, and those keyed in `except`
+   * (as Perception keys stimuli), are left out: the turn being built is handed
    * those itself.
    */
   async recentLines(
@@ -2318,7 +2319,7 @@ export class Messaging {
     sessionKeys: readonly string[],
     now: number,
     except: readonly string[] = [],
-    keepCapped = false,
+    keep = 0,
   ): Promise<ChatLine[]> {
     PARTICIPANT_ID.parse(agentId);
     await this.ready();
@@ -2332,12 +2333,7 @@ export class Messaging {
       } catch {
         continue;
       }
-      const closed = this.deps.store.lastClosed(chatId);
-      const after = !closed
-        ? Number.MIN_SAFE_INTEGER
-        : keepCapped && closed.closed === "size"
-          ? closed.firstSequence - 1
-          : closed.lastSequence;
+      const after = tailStart(this.deps.store, chatId, keep);
       const { messages } = this.deps.store.page(chatId, {
         participant: agentId,
         limit: RECENT_LINES,

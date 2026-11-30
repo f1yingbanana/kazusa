@@ -4,7 +4,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { indexChunks, type ChunkEmbedderLike } from "./chunk-index.ts";
-import { CHUNK_OVERLAP, EPISODE_TOKENS } from "./chunks.ts";
+import { CHUNK_OVERLAP, EPISODE_TOKENS, tailStart } from "./chunks.ts";
 import { openMessageDatabase, type MessageStore } from "./message-database.ts";
 import type { MessageDelivery } from "./messaging.ts";
 
@@ -284,5 +284,26 @@ describe("episode chunks", () => {
     expect(await indexChunks({ ...deps, store: reopened })).toBe(0);
     expect(embed).not.toHaveBeenCalled();
     expect(reopened.chunkIndexState("test/one").embeddedThrough).toBe(2);
+  });
+
+  it("starts the tail after the last closed chunk, or up to `keep` before it in one conversation", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    // An earlier conversation, then a long one the cap cuts several times.
+    const earlier = said("bob", "huddle:t", pair, 0, words(60));
+    const lines = Array.from({ length: 14 }, (_, i) =>
+      said(i % 2 ? "alice" : "bob", "huddle:t", pair, 30 + i, words(60)),
+    );
+    await save(store, [earlier, ...lines]);
+    const last = store.lastClosed("huddle:t")!;
+    expect(last.closed).toBe("size");
+    expect(tailStart(store, "huddle:t")).toBe(last.lastSequence);
+    expect(tailStart(store, "huddle:t", 1)).toBe(last.firstSequence - 1);
+    const before = store.chunkHolding({
+      chatId: "huddle:t",
+      sequence: last.firstSequence - 1,
+    })!;
+    expect(tailStart(store, "huddle:t", 2)).toBe(before.firstSequence - 1);
+    // Never past the silence that began this conversation.
+    expect(tailStart(store, "huddle:t", 99)).toBe(earlier.sequence);
   });
 });

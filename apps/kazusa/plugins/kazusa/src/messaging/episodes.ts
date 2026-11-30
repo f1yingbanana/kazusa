@@ -107,6 +107,16 @@ export interface EpisodeQuery {
    * Which signals rank (all by default): lines by their words, chunks by
    * theirs, chunks by vector. For measuring one against another.
    */
+  /**
+   * Overrides for measuring (the recall benchmark): the cosine floor, and at
+   * most this many episodes.
+   */
+  readonly limits?: {
+    readonly cosFloor?: number;
+    /** Leave out chunks under this share of the best cosine. */
+    readonly relativeFloor?: number;
+    readonly maxEpisodes?: number;
+  };
   readonly units?: {
     readonly lines?: boolean;
     readonly chunkWords?: boolean;
@@ -302,7 +312,15 @@ export function findEpisodes(
       interleave(
         near.map((hits) =>
           hits
-            .filter((hit) => hit.score >= CHUNK_SEMANTIC_FLOOR)
+            .filter(
+              (hit) =>
+                hit.score >=
+                (hits[0]?.score ?? 0) * (query.limits?.relativeFloor ?? 0),
+            )
+            .filter(
+              (hit) =>
+                hit.score >= (query.limits?.cosFloor ?? CHUNK_SEMANTIC_FLOOR),
+            )
             .slice(0, MAX_SEMANTIC_CHUNKS),
         ),
       ).map(chunkUnit),
@@ -374,6 +392,7 @@ export function findEpisodes(
     if (costOf([...windows.flatMap((w) => w.lines), ...lines]) > budget)
       continue;
     windows.push({ lines, score });
+    if (windows.length >= (query.limits?.maxEpisodes ?? Infinity)) break;
   }
   return windows
     .sort((a, b) => b.score - a.score)

@@ -243,7 +243,7 @@ export default definePluginEntry({
           sessionKeys,
           now,
           except,
-          DIALOGUE.tailKeepsCappedChunk,
+          DIALOGUE.tailClosedChunks,
         )) ?? [],
       huddles: async (agentId) =>
         (await messagingRef.current?.huddles(agentId)) ?? [],
