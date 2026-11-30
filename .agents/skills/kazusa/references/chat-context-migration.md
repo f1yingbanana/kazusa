@@ -244,16 +244,18 @@ number.
       ([chat search](messaging.md#chat-search)). On the lab world 84% of chunks
       close at the cap (huddles run long), averaging about 330 tokens and 9
       lines.
-- [x] The tail is what the index doesn't hold yet: the active chat's lines after
-      its last closed chunk, so every line has one home. This replaced
-      `uncovered`, which depended on what one turn's search returned. Both
-      recalls leave out the tail's lines (`turnChats.shown`).
+- [x] The tail starts from what the index doesn't hold yet (the active chat's
+      lines after its last closed chunk) and reaches back as below. This
+      replaced `uncovered`, which depended on what one turn's search returned.
+      Both recalls leave out the tail's lines (`turnChats.shown`), so no line
+      appears twice.
 - [x] **The tail, decided by measurement**: the open chunk, the conversation's
-      last 2 closed chunks (`tailStart`: walking back stops at a chunk a silence
-      closed), and its last 10 sim minutes of lines, newest first under a cap of
-      its own (2,000 tokens), separate from recall's. Two closed chunks carry
-      slow conversations (a text answered hours later); the 10 minutes carry
-      fast ones (a busy huddle closes a chunk every minute or two). Either alone
+      last 2 closed chunks (`tailStart`: face to face, walking back stops at a
+      chunk a silence closed; in a text chat it crosses silences, below), and
+      its last 10 sim minutes of lines, newest first under a cap of its own
+      (2,000 tokens), separate from recall's. Two closed chunks carry slow
+      conversations (a text answered hours later); the 10 minutes carry fast
+      ones (a busy huddle closes a chunk every minute or two). Either alone
       missed what the other kept.
 - [x] Score keywords per chunk as well as per line, as an FTS table over chunk
       text (speaker names left out, so a name doesn't match every chunk its
@@ -282,18 +284,20 @@ number.
 - [x] Reuse the turn's query vectors (`queryVectorFor`, one per concern, shared
       with the wiki search). Serve lexical results when a chunk vector or the
       provider is missing.
-- [x] **Recall, decided by measurement**: at most 3 chunks, each clearing the
-      reader's curve (the mean cosine of every chunk they heard in the window
-      plus 0.75 standard deviations), so the bar follows the register of their
-      chats; a fixed floor tuned on long role-play scenes (0.6) found a quarter
-      of the engineered set's short exchanges. Two query vectors, the stimulus
-      and the stimulus with the last 4 lines before it, each its own list: each
-      alone found what the other missed. Text chats close after 1 sim hour of
-      quiet instead of 12, so a text conversation is indexed and embedded within
-      the hour (an open chunk has no vector). Speaker names stay in the embedded
-      text. The 24 h half-life stays: a power law (steep for an hour, a long
-      tail) found no more on the real pool and lost two-day-old promises on the
-      engineered set.
+- [x] **Recall, decided by measurement**: at most 3 chunks, each chunk ranked by
+      vector clearing the reader's curve (the mean cosine of every chunk they
+      heard in the window plus 0.75 standard deviations), so the bar follows the
+      register of their chats; a fixed floor tuned on long role-play scenes
+      (0.6) found a quarter of the engineered set's short exchanges. Two query
+      vectors, the stimulus and the stimulus with the last 4 lines before it,
+      each its own list: each alone found what the other missed. Text chats
+      close after 1 sim hour of quiet instead of 12, so a text conversation is
+      indexed and embedded within the hour (an open chunk has no vector).
+      Speaker names stay in the embedded text. The 24 h half-life stays: a power
+      law (steep for an hour, a long tail) found no more on the real pool and
+      lost two-day-old promises on the engineered set. (Without vectors, chunks
+      rank by their words; line hits bring up other chats' open conversations;
+      neither passes the curve.)
 - [ ] Limit episodes by relevance, not count: the curve is a first threshold;
       §5's links give a second, structured route.
 - [x] **Accept** (2026-11-30). Two test sets, both run through the real

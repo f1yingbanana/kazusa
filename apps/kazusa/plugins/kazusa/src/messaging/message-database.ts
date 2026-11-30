@@ -254,6 +254,10 @@ export interface MessageStore {
   closeQuiet(now: number): number;
   /** The chat's newest closed chunk: the chat tail reads what follows it. */
   lastClosed(chatId: string): Chunk | undefined;
+  /** The closed chunk of the same chat that began before this one. */
+  chunkBefore(
+    chunk: Pick<Chunk, "chatId" | "firstSequence">,
+  ): Chunk | undefined;
   /**
    * The newest closed chunk holding this message, if one does; with `open`, the
    * open one too.
@@ -836,6 +840,11 @@ function createStore({
        AND last_at < :now - (CASE medium WHEN 'in person' THEN :inPerson
                              ELSE :text END)`,
   );
+  const closedBefore = db.prepare(
+    `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
+     WHERE k.chat = ? AND k.closed IS NOT NULL AND k.first_sequence < ?
+     ORDER BY k.first_sequence DESC LIMIT 1`,
+  );
   const newestClosed = db.prepare(
     `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
      WHERE k.chat = ? AND k.closed IS NOT NULL
@@ -864,7 +873,11 @@ function createStore({
          SELECT 1 FROM received r JOIN messages m ON m.n = r.n
          WHERE r.participant = :who AND r.chat = k.chat
            AND r.sequence BETWEEN k.first_sequence AND k.last_sequence
-           AND m.id NOT IN (SELECT value FROM json_each(:hideIds)))
+           AND m.id NOT IN (SELECT value FROM json_each(:hideIds))
+           AND NOT EXISTS (
+             SELECT 1 FROM unread u WHERE u.agent_id = :who
+               AND u.chat = r.chat AND u.sequence = r.sequence
+               AND u.n = r.n))
        AND (:noVector IS NULL OR NOT EXISTS (
          SELECT 1 FROM chunk_vectors v
          WHERE v.hash = k.hash AND v.model = :noVector))
@@ -1343,6 +1356,14 @@ function createStore({
         chat === undefined
           ? undefined
           : (newestClosed.get(chat) as ChunkRow | undefined);
+      return row ? chunkOf(row) : undefined;
+    },
+    chunkBefore: ({ chatId, firstSequence }) => {
+      const chat = numberOf(chatId);
+      const row =
+        chat === undefined
+          ? undefined
+          : (closedBefore.get(chat, firstSequence) as ChunkRow | undefined);
       return row ? chunkOf(row) : undefined;
     },
     chunkHolding: ({ chatId, sequence }, options) => {

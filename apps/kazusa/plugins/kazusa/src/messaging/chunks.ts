@@ -54,7 +54,7 @@ export const chunkLine = (
  * phone shows the history however long ago it was written.
  */
 export function tailStart(
-  store: Pick<MessageStore, "lastClosed" | "chunkHolding">,
+  store: Pick<MessageStore, "lastClosed" | "chunkBefore">,
   chatId: string,
   keep = 0,
 ): number {
@@ -68,10 +68,7 @@ export function tailStart(
     kept += 1
   ) {
     after = chunk.firstSequence - 1;
-    chunk = store.chunkHolding({
-      chatId,
-      sequence: chunk.firstSequence - 1,
-    });
+    chunk = store.chunkBefore(chunk);
   }
   return after;
 }

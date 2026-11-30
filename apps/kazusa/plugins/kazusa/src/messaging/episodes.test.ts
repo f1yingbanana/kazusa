@@ -818,4 +818,34 @@ describe("chunk recall", () => {
     // The ferry chunk shows her nothing new, so it sets no bar.
     expect(lineTexts(found)).toEqual(["the bakery opens at seven", "noted"]);
   });
+
+  it("keeps keyword search for each concern that has no vector", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      said("bob", "huddle:l", pair, 0, "the lamp needs repair"),
+      said("bob", "huddle:a", pair, 30, "we should buy apples"),
+    ]);
+    store.closeQuiet(T0 + HOUR);
+    const { texts, through } = store.pendingChunks("test/one", 10);
+    store.addChunkVectors(
+      "test/one",
+      texts.map(({ hash, text }) => ({
+        hash,
+        vector: Float32Array.from(text.includes("lamp") ? [1, 0] : [0, 1]),
+      })),
+      through,
+    );
+    const found = lineTexts(
+      findEpisodes(store, "alice", {
+        texts: ["repair lamp", "buy apples"],
+        vectors: {
+          model: "test/one",
+          byText: [Float32Array.from([1, 0]), undefined],
+        },
+        limits: { zFloor: 0.5 },
+      }),
+    );
+    expect(found).toContain("the lamp needs repair");
+    expect(found).toContain("we should buy apples");
+  });
 });

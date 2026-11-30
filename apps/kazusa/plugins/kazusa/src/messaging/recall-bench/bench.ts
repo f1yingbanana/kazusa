@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { DIALOGUE } from "../../context-engine/config.ts";
 import { EPISODE_SILENCE_MS, lineCost, tailOf, tailStart } from "../chunks.ts";
 import { heardAs } from "../conversations.ts";
+import { brainRequest, searchTexts } from "../../memory/retrieve.ts";
 import { findEpisodes, type EpisodeQuery } from "../episodes.ts";
 import { openMessageDatabase, type MessageStore } from "../message-database.ts";
 import type { MessageDelivery } from "../messaging.ts";
@@ -73,8 +74,11 @@ export interface KindScore {
 
 export type Fixture = Record<string, string>;
 
-/** Query texts a run wanted and the fixture lacked (for `embed`). */
+/** Texts a run wanted and the fixture lacked (for `embed`). */
 const MISSING = new Set<string>();
+
+/** Texts the last `runBench` wanted and `vectors.json` lacked. */
+export const missingVectors = (): string[] => [...MISSING];
 
 const hash = (text: string): string =>
   createHash("sha256").update(text).digest("hex");
@@ -142,15 +146,19 @@ function messagesOf(scenario: Scenario): MessageDelivery[] {
 }
 
 /**
- * What the turn searches with: the stimulus as its delivery reads, since every
- * earlier line was read before.
+ * What the turn searches with, as the brain gets it: the stimulus delivered as
+ * Perception words a line (every earlier line was read before), then read back
+ * through `brainRequest` and `searchTexts`, which keep its words.
  */
 function saidTo(
   messages: readonly MessageDelivery[],
   scenario: Scenario,
 ): string {
   const stimulus = messages.find((m) => m.id === `${scenario.id}:stimulus`)!;
-  return `${stimulus.senderName}: ${heardAs(stimulus.params)}`;
+  const prompt = `- [${stimulus.senderName} \`${stimulus.sender}\` Fri 2026-11-20 12:00] (chat:${stimulus.chatId}): ${heardAs(stimulus.params)}`;
+  return searchTexts(
+    brainRequest({ agentId: scenario.reader, prompt, now: T0 }),
+  )[0];
 }
 
 interface Prepared {
@@ -184,12 +192,18 @@ export async function prepare(
   const missing: string[] = [];
   const vectors = texts.flatMap(({ hash: key, text }) => {
     const vector = vectorOf(fixture, text);
-    if (!vector) missing.push(text);
+    if (!vector) {
+      missing.push(text);
+      MISSING.add(text);
+    }
     return vector ? [{ hash: key, vector }] : [];
   });
   store.addChunkVectors(MODEL, vectors, through);
   const query = saidTo(messages, scenario);
-  if (!vectorOf(fixture, query)) missing.push(query);
+  if (!vectorOf(fixture, query)) {
+    missing.push(query);
+    MISSING.add(query);
+  }
   return { store, messages, query, missing };
 }
 
@@ -334,6 +348,7 @@ export async function runBench(
   scenarios: readonly Scenario[] = SCENARIOS,
 ): Promise<Record<Kind | "all", KindScore>> {
   const fixture = loadFixture();
+  MISSING.clear();
   const scores = {} as Record<Kind | "all", KindScore>;
   for (const scenario of scenarios) {
     const result = await runScenario(scenario, config, fixture);

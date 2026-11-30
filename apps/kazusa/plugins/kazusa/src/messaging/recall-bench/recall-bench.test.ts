@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runBench, table } from "./bench.ts";
+import { missingVectors, runBench, table } from "./bench.ts";
 
 /**
  * The engineered recall benchmark at the shipped settings. It fails only on a
@@ -11,6 +11,9 @@ describe("recall benchmark", () => {
     const scores = await runBench({});
     console.log(table(scores));
     expect(scores.all.leaks).toBe(0);
+    // Every chunk and query has its vector: a stale vectors.json would
+    // quietly test keywords instead (run `bench.ts embed`).
+    expect(missingVectors()).toEqual([]);
     expect(scores.all.needed).toBeGreaterThan(30);
   });
 });

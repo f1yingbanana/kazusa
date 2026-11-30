@@ -500,4 +500,45 @@ describe("episode chunks", () => {
       }),
     ).toEqual([]);
   });
+
+  it("walks back to the previous chunk of the same chat, whatever other chats said between", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    // Sequences are global: another chat speaks between question and answer.
+    const asked = said(
+      "bob",
+      "direct:ab",
+      pair,
+      0,
+      "can you lend me the ladder?",
+    );
+    const elsewhere = said("bob", "group:x", pair, 1, "unrelated");
+    const answer = said(
+      "alice",
+      "direct:ab",
+      pair,
+      5 * 60,
+      "sure, it's in the shed",
+    );
+    await save(store, [asked, elsewhere, answer]);
+    store.closeQuiet(T0 + 7 * HOUR);
+    expect(tailStart(store, "direct:ab", 2)).toBe(asked.sequence - 1);
+  });
+
+  it("leaves out a chunk whose only unshown line the reader hasn't read", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    const shown = said("bob", "huddle:u", pair, 0, "the ladder is here");
+    const unread = said("bob", "huddle:u", pair, 1, "the ladder again", [
+      "alice",
+    ]);
+    await save(store, [shown, unread]);
+    store.closeQuiet(T0 + HOUR);
+    // Half read, so the chunk counts; but nothing in it is both read and new.
+    expect(
+      store.findChunks("alice", '"ladder"', {
+        limit: 5,
+        hidden: { ids: [shown.id] },
+      }),
+    ).toEqual([]);
+    expect(store.findChunks("alice", '"ladder"', { limit: 5 })).toHaveLength(1);
+  });
 });

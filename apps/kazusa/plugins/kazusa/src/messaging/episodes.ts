@@ -185,18 +185,29 @@ export function findEpisodes(
       searchWords([...entity.names, entity.id].join(" ")),
     ),
   );
+  const wordsOf = (text: string): string | undefined =>
+    searchQuery(
+      searchWords(text)
+        .filter((word) => !nameWords.has(word))
+        .join(" "),
+    );
   const queries = [
     ...new Set(
       query.texts.flatMap((text) => {
-        const words = searchQuery(
-          searchWords(text)
-            .filter((word) => !nameWords.has(word))
-            .join(" "),
-        );
+        const words = wordsOf(text);
         return words ? [words] : [];
       }),
     ),
   ];
+  /** The searches whose concern has a vector of its own. */
+  const vectored = new Set(
+    query.texts.flatMap((text, i) => {
+      const words = wordsOf(text);
+      return words && units.chunkVectors && query.vectors?.byText[i]
+        ? [words]
+        : [];
+    }),
+  );
 
   // As in the wiki: hits far below a query's best are a stray shared word.
   // Each query's own best: BM25 is on one scale only within a query.
@@ -321,8 +332,8 @@ export function findEpisodes(
         WEIGHTS.seed,
         interleave(queries.map((words) => naming(words, seeds))).map(lineUnit),
       ]);
-    // By words: every closed chunk without vectors, or (with them) those
-    // not embedded yet, so the index's lag hides nothing.
+    // By words: every closed chunk for a concern with no vector, or (with
+    // one) those not embedded yet, so the index's lag hides nothing.
     if (units.chunkWords)
       lists.push([
         CHUNK_WEIGHT,
@@ -332,7 +343,7 @@ export function findEpisodes(
               store.findChunks(agentId, words, {
                 ...within,
                 ...hiddenIds,
-                ...(byVector && query.vectors
+                ...(byVector && query.vectors && vectored.has(words)
                   ? { withoutVector: query.vectors.model }
                   : {}),
               }),
