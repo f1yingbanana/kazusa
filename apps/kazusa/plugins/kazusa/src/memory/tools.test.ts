@@ -172,7 +172,7 @@ describe("recall", () => {
     registerMemory(api as never, {
       clock: { time: () => NOW },
       episodes: (_agentId, query) => {
-        asked.push({ query: query as Record<string, unknown> });
+        asked.push({ query: query });
         return [];
       },
     });
