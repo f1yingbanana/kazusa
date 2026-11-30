@@ -220,6 +220,9 @@ export async function queryVectorFor(
   return vector;
 }
 
+/** An embedder and the key its vectors are kept under (`vectors`). */
+export type ChunkEmbedder = Embedder & { readonly vectors: string };
+
 export interface MemoryService {
   /** Public display name for a wiki link; never returns page contents. */
   readonly pageName: (reference: string) => string | undefined;
@@ -247,6 +250,11 @@ export interface MemoryService {
       };
     },
   ) => Promise<MemoryPrefetch>;
+  /**
+   * The chosen embedding model, with the key its vectors are kept under, or
+   * none: what saved chat chunks embed with.
+   */
+  readonly embedder: () => Promise<ChunkEmbedder | undefined>;
   /** They did something with these at `at`: familiarity (`familiarity.ts`). */
   readonly use: FamiliarityService["use"];
   /** How familiar each person and place is to them now, by page id. */
@@ -342,14 +350,13 @@ export function registerMemory(
     /** Location registers later; it edits place pages so the map holds. */
     readonly places?: { current?: PlaceEdits };
     /**
-     * What a character took in of their chats (Messaging): for `recall`,
-     * leaving out what the turn shows; `passive`, leaving out only its stimuli,
-     * since the chat tail gives way to what comes to mind.
+     * What a character took in of their chats (Messaging), leaving out what the
+     * turn shows, within `budget` tokens.
      */
     readonly episodes?: (
       agentId: string,
       query: Omit<EpisodeQuery, "hidden">,
-      options?: { readonly passive?: boolean; readonly budget?: number },
+      options?: { readonly budget?: number },
     ) => readonly Episode[];
   },
 ): MemoryService {
@@ -389,23 +396,46 @@ export function registerMemory(
     fillIn: () => embedInBackground(),
   });
   /** The chosen model, asked for per use: a key or a switch applies at once. */
-  const currentEmbedder = async (): Promise<Embedder | undefined> => {
+  const currentEmbedder = async (): Promise<ChunkEmbedder | undefined> => {
     const choice = await models.current().catch((error: unknown) => {
       warn(`Memory: keywords only, no embedding choice: ${String(error)}`);
       return undefined;
     });
     if (!choice || !models.usable(choice)) return undefined;
     index.useVectors(choice.vectors);
-    return openAiEmbedder({
-      baseUrl: choice.baseUrl,
-      model: choice.model,
-      apiKey: async () =>
-        (
-          await api.runtime.modelAuth.resolveApiKeyForProvider({
-            provider: choice.provider,
-          })
-        ).apiKey,
-    });
+    return {
+      ...openAiEmbedder({
+        baseUrl: choice.baseUrl,
+        model: choice.model,
+        apiKey: async () =>
+          (
+            await api.runtime.modelAuth.resolveApiKeyForProvider({
+              provider: choice.provider,
+            })
+          ).apiKey,
+      }),
+      vectors: choice.vectors,
+    };
+  };
+  /**
+   * The texts' query embeddings, in order, shared with the wiki's search of the
+   * same texts (`queryVectorFor`); none without a model.
+   */
+  const vectorsFor = async (
+    texts: readonly string[],
+  ): Promise<EpisodeQuery["vectors"]> => {
+    const embedder = await currentEmbedder();
+    if (!embedder) return undefined;
+    const byText = await Promise.all(
+      texts.map((query) =>
+        queryVectorFor(embedder, query, false, (text) =>
+          embedQuery(embedder, text, warn),
+        ),
+      ),
+    );
+    return byText.some(Boolean)
+      ? { model: embedder.vectors, byText }
+      : undefined;
   };
   /** One background embed at a time; a turn never waits for it. */
   let embedding = false;
@@ -607,6 +637,7 @@ export function registerMemory(
     const seeds = [...new Set(request.seeds ?? [])].filter(
       (id) => id !== agentId,
     );
+    const vectors = await vectorsFor(searched);
     return deps.episodes(
       agentId,
       {
@@ -620,8 +651,9 @@ export function registerMemory(
           since: request.now - within.hours * 3_600_000,
           halfLifeMs: within.halfLifeHours * 3_600_000,
         },
+        ...(vectors ? { vectors } : {}),
       },
-      { passive: true, budget: within.tokens },
+      { budget: within.tokens },
     );
   };
 
@@ -679,6 +711,7 @@ export function registerMemory(
       const id = world.resolve(reference);
       return id ? world.pages.get(id)?.name : undefined;
     },
+    embedder: currentEmbedder,
     use: familiarity.use,
     familiarity: familiarTo,
     placeChanges: (agentId, placeId, now) =>
@@ -831,8 +864,13 @@ export function registerMemory(
           ),
         ],
       }));
+      const vectors = deps.episodes ? await vectorsFor([query]) : undefined;
       const episodes =
-        deps.episodes?.(agentId, { texts: [query], entities }) ?? [];
+        deps.episodes?.(agentId, {
+          texts: [query],
+          entities,
+          ...(vectors ? { vectors } : {}),
+        }) ?? [];
       const said = (ref: string, values: Record<string, string> = {}) =>
         text(`kazusa-results#${ref}`, values, { agentId });
       const render = ledgerRenderer((section) =>

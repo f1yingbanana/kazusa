@@ -185,16 +185,17 @@ describe("chat search", () => {
 
   it("leaves out what the turn already shows", async () => {
     const pair = ["alice", "bob"];
-    const store = await storeOf([
+    const lines = [
       said("bob", "direct:ab", pair, 0, "bring the red kite on saturday?"),
       said("alice", "direct:ab", pair, 5, "the red kite, promised"),
       // Hours later: the question being answered, in the turn's tail.
       said("bob", "direct:ab", pair, 600, "what was it, the kite? which one?"),
-    ]);
-    const now = T0 + 600 * MINUTE;
+    ];
+    const question = lines[2];
+    const store = await storeOf(lines);
     const episodes = findEpisodes(store, "alice", {
       texts: ["the red kite"],
-      hidden: { chats: ["direct:ab"], since: now - 60 * MINUTE, ids: [] },
+      hidden: { ids: [question.id] },
     });
     expect(episodes.map((episode) => episode.lines.map((l) => l.text))).toEqual(
       [["bring the red kite on saturday?", "the red kite, promised"]],
@@ -203,23 +204,21 @@ describe("chat search", () => {
 
   it("leaves shown lines out before its candidate limit", async () => {
     const pair = ["alice", "bob"];
-    const store = await storeOf([
-      said(
-        "bob",
-        "direct:ab",
-        pair,
-        0,
-        "will you mind my kite over the long weekend?",
-      ),
-      // An hour of short lines in the tail, all better matches.
-      ...Array.from({ length: 50 }, (_, i) =>
-        said("bob", "direct:ab", pair, 900 + i, "kite!"),
-      ),
-    ]);
-    const now = T0 + 960 * MINUTE;
+    const asked = said(
+      "bob",
+      "direct:ab",
+      pair,
+      0,
+      "will you mind my kite over the long weekend?",
+    );
+    // An hour of short lines in the tail, all better matches.
+    const tail = Array.from({ length: 50 }, (_, i) =>
+      said("bob", "direct:ab", pair, 900 + i, "kite!"),
+    );
+    const store = await storeOf([asked, ...tail]);
     const found = findEpisodes(store, "alice", {
       texts: ["kite"],
-      hidden: { chats: ["direct:ab"], since: now - 60 * MINUTE, ids: [] },
+      hidden: { ids: tail.map((message) => message.id) },
     });
     expect(
       found.flatMap((episode) => episode.lines.map((l) => l.text)),
@@ -540,5 +539,105 @@ describe("passive recall", () => {
       "group:g1",
       "group:g2",
     ]);
+  });
+});
+
+describe("chunk recall", () => {
+  const HOUR = 60 * MINUTE;
+  /** Gives every closed chunk a vector: `[1, 0]` when its text has `near`. */
+  const embedAll = (store: MessageStore, near: string): void => {
+    const { texts, through } = store.pendingChunks("test/one", 100);
+    store.addChunkVectors(
+      "test/one",
+      texts.map(({ hash, text }) => ({
+        hash,
+        vector: Float32Array.from(text.includes(near) ? [1, 0] : [0, 1]),
+      })),
+      through,
+    );
+  };
+  const lineTexts = (episodes: ReturnType<typeof findEpisodes>) =>
+    episodes.flatMap((episode) => episode.lines.map((line) => line.text));
+
+  it("finds a closed chunk by words spread over its lines", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      said("bob", "direct:ab", pair, 0, "could I borrow your ladder"),
+      said("alice", "direct:ab", pair, 1, "of course"),
+      said("alice", "direct:ab", pair, 2, "bring it back friday"),
+    ]);
+    const chunksOnly = {
+      texts: ["ladder friday"],
+      units: { lines: false, chunkWords: true, chunkVectors: false },
+    };
+    // Open: the index doesn't hold it yet.
+    expect(findEpisodes(store, "alice", chunksOnly)).toEqual([]);
+    store.closeQuiet(T0 + 13 * HOUR);
+    expect(lineTexts(findEpisodes(store, "alice", chunksOnly))).toEqual([
+      "could I borrow your ladder",
+      "of course",
+      "bring it back friday",
+    ]);
+    // Shown lines stay out of a chunk's episode too.
+    const [, , last] = store.lastClosed("direct:ab")!.ids;
+    expect(
+      lineTexts(
+        findEpisodes(store, "alice", {
+          ...chunksOnly,
+          hidden: { ids: [last] },
+        }),
+      ),
+    ).not.toContain("bring it back friday");
+  });
+
+  it("finds a chunk by vector with no word in common, and words without one", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      said("bob", "huddle:h", pair, 0, "風船を三つ買ってきて"),
+      said("alice", "huddle:h", pair, 1, "わかった"),
+      said("bob", "huddle:h", pair, 30, "the weather is nice"),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    embedAll(store, "風船");
+    const query = {
+      texts: ["balloons for the party"],
+      vectors: { model: "test/one", byText: [Float32Array.from([1, 0.1])] },
+    };
+    expect(lineTexts(findEpisodes(store, "alice", query))).toEqual([
+      "風船を三つ買ってきて",
+      "わかった",
+    ]);
+    // No vector for the text, or none in this model: words only.
+    expect(
+      findEpisodes(store, "alice", {
+        ...query,
+        vectors: { model: "test/one", byText: [undefined] },
+      }),
+    ).toEqual([]);
+    expect(
+      findEpisodes(store, "alice", {
+        ...query,
+        vectors: { ...query.vectors, model: "test/two" },
+      }),
+    ).toEqual([]);
+  });
+
+  it("ranks a chunk for a huddle member only if they took in half of it", async () => {
+    const pair = ["alice", "bob"];
+    const all = ["alice", "bob", "carol"];
+    const store = await storeOf([
+      said("bob", "huddle:h", pair, 0, "風船を三つ買ってきて"),
+      said("alice", "huddle:h", pair, 1, "わかった"),
+      said("bob", "huddle:h", pair, 2, "赤いのがいい"),
+      said("alice", "huddle:h", all, 3, "カロルも来た"),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    embedAll(store, "風船");
+    const query = {
+      texts: ["balloons"],
+      vectors: { model: "test/one", byText: [Float32Array.from([1, 0])] },
+    };
+    expect(lineTexts(findEpisodes(store, "alice", query))).toHaveLength(4);
+    expect(findEpisodes(store, "carol", query)).toEqual([]);
   });
 });

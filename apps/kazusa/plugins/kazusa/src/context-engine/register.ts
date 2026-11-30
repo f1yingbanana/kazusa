@@ -50,11 +50,14 @@ interface ContextEngineDeps {
     since: number,
     ownSince: number,
   ) => Promise<readonly InboxRow[]>;
-  /** What they took in of these chats lately (`Messaging.recentLines`). */
+  /**
+   * What they took in of these chats that no closed chunk holds yet
+   * (`Messaging.recentLines`).
+   */
   readonly chatTail?: (
     agentId: string,
     sessionKeys: readonly string[],
-    since: number,
+    now: number,
     except: readonly string[],
   ) => Promise<readonly ChatLine[]>;
   /** The conversations in person they are in now. */
@@ -126,15 +129,16 @@ const HOUR_MS = 3_600_000;
 
 /**
  * What a character's turn shows of their chats, as it was assembled: the chats
- * its tail reads, from `since` on, and the stimuli that woke it. `recall`
- * leaves these out; the scene is frozen at the turn's start, so it is not
- * recomputed while the turn's clock runs on.
+ * its tail reads, the lines it shows of them, and the stimuli that woke it.
+ * Recall, passive or by `recall`, leaves these out; the scene is frozen at the
+ * turn's start, so it is not recomputed while the turn's clock runs on.
  */
 export interface TurnChats {
   readonly sessionKeys: readonly string[];
   /** Stimulus keys (`stimulusKey`). */
   readonly keys: readonly string[];
-  readonly since: number;
+  /** The tail's message ids. */
+  readonly shown: readonly string[];
 }
 
 const TURN_CHATS = Symbol.for("kazusa.turnChats");
@@ -331,15 +335,14 @@ function createContextEngine(
     // The chats this turn is about: what reached them, and where they are
     // talking in person, even when a check-in wakes them.
     const tailChats = [...new Set([...input.sessionKeys, ...inPerson])];
-    const tailSince = now - DIALOGUE.tailHours * HOUR_MS;
+    const tail = tailChats.length
+      ? await (chatTail?.(brainAgentId, tailChats, now, input.keys) ?? [])
+      : [];
     turnChatsByAgent().set(brainAgentId, {
       sessionKeys: tailChats,
       keys: input.keys,
-      since: tailSince,
+      shown: tail.map((line) => line.id),
     });
-    const tail = tailChats.length
-      ? await (chatTail?.(brainAgentId, tailChats, tailSince, input.keys) ?? [])
-      : [];
     const awaiting = rows.flatMap((row) =>
       row.awaiting ? [row.awaiting.sender] : [],
     );

@@ -616,17 +616,17 @@ describe("Native context-engine registration", () => {
     expect(chatTail).toHaveBeenCalledWith(
       "alice",
       ["agent:alice:chat:direct:bob", "agent:alice:chat:huddle:club-1"],
-      SIM_TIME - 3_600_000,
+      SIM_TIME,
       [handed],
     );
-    // recall leaves out what the turn shows, as it was when the turn began.
+    // Recall leaves out what the turn shows, as it was when the turn began.
     expect(turnChats("alice")).toEqual({
       sessionKeys: [
         "agent:alice:chat:direct:bob",
         "agent:alice:chat:huddle:club-1",
       ],
       keys: [handed],
-      since: SIM_TIME - 3_600_000,
+      shown: ["m1"],
     });
     expect(inbox).toHaveBeenCalledWith(
       "alice",

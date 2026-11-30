@@ -1,0 +1,288 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { indexChunks, type ChunkEmbedderLike } from "./chunk-index.ts";
+import { CHUNK_OVERLAP, EPISODE_TOKENS } from "./chunks.ts";
+import { openMessageDatabase, type MessageStore } from "./message-database.ts";
+import type { MessageDelivery } from "./messaging.ts";
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const T0 = Date.parse("2026-11-20T09:00:00Z");
+
+let sequence = 0;
+
+/** One delivered message, read by everyone in `audience` but `unread`. */
+function said(
+  sender: string,
+  chatId: string,
+  audience: readonly string[],
+  minute: number,
+  text: string,
+  unread: readonly string[] = [],
+): MessageDelivery {
+  sequence += 1;
+  const at = T0 + minute * MINUTE;
+  return {
+    id: `c${sequence}`,
+    sequence,
+    sender,
+    senderName: sender.toUpperCase(),
+    chatId,
+    audience,
+    params: { requestId: `r${sequence}`, text },
+    timestamp: at,
+    copies: audience.map((agentId) => ({
+      agentId,
+      sessionKey: `agent:${agentId}:chat:${chatId}`,
+      role: agentId === sender ? ("assistant" as const) : ("user" as const),
+      messageId: `x${sequence}:${agentId}`,
+      published: true,
+      notified: true,
+      ...(agentId !== sender && !unread.includes(agentId)
+        ? { readAt: at + 1 }
+        : {}),
+    })),
+  };
+}
+
+async function save(
+  store: MessageStore,
+  messages: readonly MessageDelivery[],
+  placeId?: string,
+): Promise<void> {
+  for (const message of messages)
+    await store.register(message.id, message, placeId ? { placeId } : {});
+}
+
+/** A line of about `tokens` as a chunk counts it. */
+const words = (tokens: number, word = "lantern"): string =>
+  Array.from(
+    { length: Math.ceil((tokens * 4) / (word.length + 1)) },
+    () => word,
+  )
+    .join(" ")
+    .slice(0, tokens * 4 - 12);
+
+const pair = ["alice", "bob"];
+
+describe("episode chunks", () => {
+  let dir: string | undefined;
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+
+  it("closes a chunk at a silence, by medium, and keeps what it covers", async () => {
+    const store = openMessageDatabase({ path: ":memory:", now: () => 7 });
+    const lines = [
+      said("bob", "huddle:h", pair, 0, "the kite is torn"),
+      said("alice", "huddle:h", pair, 10, "I can mend it"),
+      // Sixteen minutes on: another conversation.
+      said("bob", "huddle:h", pair, 26, "thanks again"),
+    ];
+    await save(store, lines, "harbour");
+    const closed = store.lastClosed("huddle:h");
+    expect(closed).toEqual({
+      n: expect.any(Number),
+      chatId: "huddle:h",
+      firstSequence: lines[0].sequence,
+      lastSequence: lines[1].sequence,
+      firstAt: lines[0].timestamp,
+      lastAt: lines[1].timestamp,
+      lines: 2,
+      medium: "in person",
+      place: "harbour",
+      closed: "silence",
+      ids: [lines[0].id, lines[1].id],
+      audience: ["alice", "bob"],
+    });
+    // Texts wait hours for a reply: twelve sim hours of quiet end one.
+    const texts = [
+      said("bob", "direct:ab", pair, 0, "kite on saturday?"),
+      said("alice", "direct:ab", pair, 11 * 60, "yes, the red one"),
+    ];
+    await save(store, texts);
+    expect(store.lastClosed("direct:ab")).toBeUndefined();
+    expect(store.closeQuiet(T0 + 24 * HOUR)).toBe(2);
+    expect(store.lastClosed("direct:ab")).toMatchObject({
+      medium: "text",
+      closed: "silence",
+      ids: texts.map((line) => line.id),
+    });
+    // The huddle's open chunk closed in the same pass: quiet past 15 minutes.
+    expect(store.lastClosed("huddle:h")?.ids).toEqual([lines[2].id]);
+    expect(store.closeQuiet(T0 + 30 * HOUR)).toBe(0);
+  });
+
+  it("closes at the size cap, sharing its last lines with the next", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    const lines = Array.from({ length: 12 }, (_, i) =>
+      said(i % 2 ? "alice" : "bob", "group:g", pair, i, words(60)),
+    );
+    await save(store, lines);
+    const first = store.lastClosed("group:g")!;
+    expect(first.closed).toBe("size");
+    const perChunk = first.lines;
+    expect(perChunk * 61).toBeLessThanOrEqual(EPISODE_TOKENS + 61);
+    expect(store.closeQuiet(T0 + 13 * HOUR)).toBe(1);
+    const second = store.lastClosed("group:g")!;
+    expect(second.ids.slice(0, CHUNK_OVERLAP)).toEqual(
+      first.ids.slice(-CHUNK_OVERLAP),
+    );
+    expect(second.firstSequence).toBe(
+      lines.find((line) => line.id === first.ids.at(-CHUNK_OVERLAP))!.sequence,
+    );
+  });
+
+  it("finds closed chunks by words spread over their lines, and only those", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    await save(store, [
+      said("bob", "direct:ab", pair, 0, "can you lend me the ladder"),
+      said("alice", "direct:ab", pair, 1, "sure, by friday"),
+    ]);
+    // Still open: its lines are searched one by one, not as a chunk.
+    expect(
+      store.findChunks("alice", '"ladder" AND "friday"', { limit: 5 }),
+    ).toEqual([]);
+    store.closeQuiet(T0 + 13 * HOUR);
+    const [hit] = store.findChunks("alice", '"ladder" AND "friday"', {
+      limit: 5,
+    });
+    expect(hit?.chunk.lines).toBe(2);
+    expect(hit.score).toBeGreaterThan(0);
+    // Not a reader's, not found; and not before `since`.
+    expect(store.findChunks("carol", '"ladder"', { limit: 5 })).toEqual([]);
+    expect(
+      store.findChunks("alice", '"ladder"', { limit: 5, since: T0 + HOUR }),
+    ).toEqual([]);
+  });
+
+  it("gives a huddle member a chunk only when they took in half its lines", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    const all = ["alice", "bob", "carol"];
+    const lines = [
+      said("bob", "huddle:h", pair, 0, "the festival lantern budget"),
+      said("alice", "huddle:h", pair, 1, "we can afford twelve"),
+      said("bob", "huddle:h", pair, 2, "and the paper ones"),
+      // Carol walks up for the last line, and hasn't read one of hers.
+      said("alice", "huddle:h", all, 3, "festival starts at dusk"),
+      said("bob", "huddle:h", all, 4, "lantern duty is yours", ["carol"]),
+    ];
+    await save(store, lines);
+    store.closeQuiet(T0 + HOUR);
+    const find = (who: string) =>
+      store.findChunks(who, '"festival"', { limit: 5 }).length;
+    expect(find("alice")).toBe(1);
+    expect(find("carol")).toBe(0);
+    const [chunk] = store.findChunks("alice", '"festival"', { limit: 5 });
+    expect(store.chunkLines("carol", chunk.chunk).map((l) => l.id)).toEqual([
+      lines[3].id,
+    ]);
+  });
+
+  it("embeds closed chunks from a checkpoint, retrying a failed batch", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    for (let i = 0; i < 5; i += 1)
+      await save(store, [
+        said("bob", `direct:${i}`, pair, i, `topic number ${i}`),
+      ]);
+    store.closeQuiet(T0 + 13 * HOUR);
+    let fail = true;
+    const embed = vi.fn(async (texts: readonly string[]) => {
+      if (fail) throw new Error("HTTP 500");
+      return texts.map((_, i) => [1, i, 0]);
+    });
+    const embedder: ChunkEmbedderLike = { vectors: "test/one", embed };
+    const deps = {
+      store,
+      embedder: async () => embedder,
+      now: () => T0 + 13 * HOUR,
+      warn: () => {},
+      batch: 2,
+    };
+    await expect(indexChunks(deps)).rejects.toThrow("HTTP 500");
+    expect(store.chunkIndexState("test/one")).toMatchObject({
+      closed: 5,
+      embeddedThrough: 0,
+      oldestPendingAt: expect.any(Number),
+    });
+    fail = false;
+    expect(await indexChunks(deps)).toBe(5);
+    expect(store.chunkIndexState("test/one")).toEqual({
+      closed: 5,
+      embeddedThrough: 5,
+    });
+    // Nothing new: no call.
+    embed.mockClear();
+    expect(await indexChunks(deps)).toBe(0);
+    expect(embed).not.toHaveBeenCalled();
+    // Without a model, words only: nothing embeds, nothing fails.
+    expect(
+      await indexChunks({ ...deps, embedder: async () => undefined }),
+    ).toBe(0);
+    const near = store.nearestChunks(
+      "alice",
+      "test/one",
+      [Float32Array.from([1, 0, 0])],
+      { limit: 2 },
+    );
+    expect(near).toHaveLength(1);
+    expect(near[0]).toHaveLength(2);
+    expect(near[0][0].score).toBeGreaterThanOrEqual(near[0][1].score);
+    expect(
+      store.nearestChunks(
+        "alice",
+        "test/other",
+        [Float32Array.from([1, 0, 0])],
+        { limit: 2 },
+      ),
+    ).toEqual([[]]);
+  });
+
+  it("rebuilds lost chunks from the messages, reusing their vectors", async () => {
+    dir = mkdtempSync(path.join(tmpdir(), "kazusa-chunks-"));
+    const file = path.join(dir, "messages.sqlite");
+    const store = openMessageDatabase({ path: file });
+    const lines = [
+      said("bob", "huddle:r", pair, 0, "first conversation"),
+      said("alice", "huddle:r", pair, 1, "indeed it is"),
+      said("bob", "huddle:r", pair, 40, "second conversation"),
+    ];
+    await save(store, lines);
+    store.closeQuiet(T0 + 2 * HOUR);
+    const embed = vi.fn(async (texts: readonly string[]) =>
+      texts.map(() => [1, 0]),
+    );
+    const deps = {
+      store,
+      embedder: async () => ({ vectors: "test/one", embed }),
+      now: () => T0 + 2 * HOUR,
+      warn: () => {},
+    };
+    expect(await indexChunks(deps)).toBe(2);
+    const before = store.lastClosed("huddle:r");
+    // Lose the chunk tables, as an old or damaged file would.
+    const raw = new DatabaseSync(file);
+    raw.exec(
+      "DROP TABLE chunk_text; DROP TABLE chunk_audience; DROP TABLE chunks; DROP TABLE chunk_progress;",
+    );
+    raw.close();
+    delete (globalThis as Record<symbol, unknown>)[
+      Symbol.for("kazusa.messageDatabases")
+    ];
+    const reopened = openMessageDatabase({ path: file });
+    expect(reopened.lastClosed("huddle:r")).toMatchObject({
+      ids: [lines[0].id, lines[1].id],
+    });
+    reopened.closeQuiet(T0 + 2 * HOUR);
+    expect(reopened.lastClosed("huddle:r")?.ids).toEqual(before?.ids);
+    embed.mockClear();
+    // Same texts, same hashes: the checkpoint moves without a call.
+    expect(await indexChunks({ ...deps, store: reopened })).toBe(0);
+    expect(embed).not.toHaveBeenCalled();
+    expect(reopened.chunkIndexState("test/one").embeddedThrough).toBe(2);
+  });
+});

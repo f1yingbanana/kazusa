@@ -1,24 +1,36 @@
 import { searchQuery, searchWords } from "../memory/index.ts";
 import { KEYWORD_FLOOR, RANK_CONSTANT, WEIGHTS } from "../memory/retrieve.ts";
+import {
+  EPISODE_SILENCE_MS,
+  EPISODE_TOKENS,
+  lineCost as cost,
+  mediumOf,
+  silenceOf,
+} from "./chunks.ts";
 import { heardAs } from "./conversations.ts";
-import type { FoundMessage, Hidden, MessageStore } from "./message-database.ts";
+import type {
+  Chunk,
+  FoundChunk,
+  FoundMessage,
+  Hidden,
+  MessageStore,
+} from "./message-database.ts";
 import type { ChatLine, MessageDelivery } from "./messaging.ts";
 
-/** About how long an episode runs around the line that brought it up. */
-export const EPISODE_TOKENS = 350;
-/**
- * A silence this long (sim time) ends an episode. Face to face, a quarter hour
- * without a word is a new conversation; a text is often answered hours later,
- * once whatever the reader was doing is over.
- */
-export const EPISODE_SILENCE_MS = {
-  inPerson: 15 * 60_000,
-  text: 12 * 3_600_000,
-} as const;
+export { EPISODE_SILENCE_MS, EPISODE_TOKENS };
 /** About how much one search returns, all its episodes together. */
 export const EPISODES_TOKENS = 1_500;
 /** Candidate lines each signal reads. */
 const CANDIDATES = 40;
+/** Candidate chunks each chunk signal reads. */
+const CHUNK_CANDIDATES = 12;
+/**
+ * Below this cosine a chunk is mostly sharing register with the query
+ * (text-embedding-3-small; the wiki's floor, checked on the lab's sample).
+ */
+export const CHUNK_SEMANTIC_FLOOR = 0.38;
+/** Chunks each query vector brings up at most. */
+const MAX_SEMANTIC_CHUNKS = 6;
 /** Lines read either side of a hit, more than an episode can hold. */
 const NEIGHBOURS = 40;
 
@@ -45,10 +57,6 @@ function addressOf(message: MessageDelivery, agentId: string): string {
   );
 }
 
-/** About what a line costs as rendered: `[sender HH:mm] text`. */
-const cost = (message: MessageDelivery): number =>
-  Math.ceil((message.sender.length + heardAs(message.params).length + 9) / 4);
-
 const audienceKey = (message: MessageDelivery): string =>
   [...message.audience].sort().join(" ");
 
@@ -58,9 +66,7 @@ const order = (a: MessageDelivery, b: MessageDelivery): number =>
 
 /** How long a silence ends an episode in this message's chat. */
 const silenceIn = (message: MessageDelivery): number =>
-  message.chatId.startsWith("huddle:")
-    ? EPISODE_SILENCE_MS.inPerson
-    : EPISODE_SILENCE_MS.text;
+  silenceOf(mediumOf(message.chatId));
 
 /** The cost of the lines as they'd be rendered. */
 const costOf = (lines: readonly MessageDelivery[]): number =>
@@ -153,6 +159,23 @@ export interface EpisodeQuery {
     readonly since: number;
     readonly halfLifeMs: number;
   };
+  /**
+   * The texts' embeddings with `model`, in their order (one may be missing):
+   * saved chunks nearest to them rank too. Without them, words only.
+   */
+  readonly vectors?: {
+    readonly model: string;
+    readonly byText: readonly (Float32Array | undefined)[];
+  };
+  /**
+   * Which signals rank (all by default): lines by their words, chunks by
+   * theirs, chunks by vector. For measuring one against another.
+   */
+  readonly units?: {
+    readonly lines?: boolean;
+    readonly chunkWords?: boolean;
+    readonly chunkVectors?: boolean;
+  };
 }
 
 /** A name matched as a name, not a word: each words a phrase FTS5 can take. */
@@ -179,10 +202,13 @@ const phrasesOf = (entities: readonly SearchEntity[]): string | undefined => {
  * Lines are ranked as the wiki ranks pages: for each text, BM25 over the words
  * worth searching for, fused by reciprocal rank with the lines that name an
  * `entity` or a `seed` (sent by it, or mentioning one of its names) and match
- * those words. Each ranked line, unless an episode already holds it, brings up
- * the window around it; windows that overlap merge, until about `budget`. Lines
- * the turn already shows (`hidden`) are left out. Every read is the character's
- * own: lines they received and have read.
+ * those words. Saved chunks rank alongside (chat-context-migration.md §4): by
+ * BM25 over their text, which scores words spread over a conversation, and by
+ * how near their vectors are to the texts'. Each ranked line, unless an episode
+ * already holds it, brings up the window around it, and each ranked chunk the
+ * lines of it the character took in; windows that overlap merge, until about
+ * `budget`. Lines the turn already shows (`hidden`) are left out. Every read is
+ * the character's own: lines they received and have read.
  */
 export function findEpisodes(
   store: MessageStore,
@@ -190,13 +216,14 @@ export function findEpisodes(
   query: EpisodeQuery,
   budget = EPISODES_TOKENS,
 ): Episode[] {
-  const { hidden } = query;
-  const shown = (message: MessageDelivery): boolean =>
-    hidden !== undefined &&
-    (hidden.ids.includes(message.id) ||
-      (message.timestamp >= hidden.since &&
-        hidden.chats.includes(message.chatId)));
+  const hidden = new Set(query.hidden?.ids);
+  const shown = (message: MessageDelivery): boolean => hidden.has(message.id);
   const since = query.recency?.since;
+  const units = {
+    lines: query.units?.lines ?? true,
+    chunkWords: query.units?.chunkWords ?? true,
+    chunkVectors: query.units?.chunkVectors ?? true,
+  };
   // A name is matched as a name (who spoke, or a mention), not as a word:
   // as a word, every short line mentioning them outranks what was asked.
   const entities = query.entities ?? [];
@@ -221,16 +248,19 @@ export function findEpisodes(
 
   // As in the wiki: hits far below a query's best are a stray shared word.
   // Each query's own best: BM25 is on one scale only within a query.
-  const strong = (hits: readonly FoundMessage[]): MessageDelivery[] =>
-    hits
-      .filter((hit) => hit.score >= (hits[0]?.score ?? 0) * KEYWORD_FLOOR)
-      .map((hit) => hit.message);
+  const strong = <T extends { readonly score: number }>(
+    hits: readonly T[],
+  ): T[] =>
+    hits.filter((hit) => hit.score >= (hits[0]?.score ?? 0) * KEYWORD_FLOOR);
+  const strongLines = (hits: readonly FoundMessage[]): MessageDelivery[] =>
+    strong(hits).map((hit) => hit.message);
+  const hiddenIds = query.hidden ? { hidden: query.hidden } : {};
   const find = (match: string, senders?: readonly string[]): FoundMessage[] =>
     store.find(agentId, match, {
       limit: CANDIDATES,
       ...(senders ? { senders } : {}),
       ...(since === undefined ? {} : { since }),
-      ...(hidden ? { hidden } : {}),
+      ...hiddenIds,
     });
   /**
    * With these words, what they said and what mentions them, a rank of each in
@@ -245,92 +275,147 @@ export function findEpisodes(
     const ids = named.map((entity) => entity.id);
     const names = phrasesOf(named);
     return interleave([
-      strong(find(words, ids)),
-      names ? strong(find(`(${words}) AND (${names})`)) : [],
+      strongLines(find(words, ids)),
+      names ? strongLines(find(`(${words}) AND (${names})`)) : [],
     ]);
   };
 
-  const lists: Array<[weight: number, lines: readonly MessageDelivery[]]> =
-    queries.length
-      ? [
-          [
-            WEIGHTS.keyword,
-            interleave(queries.map((words) => strong(find(words)))),
-          ],
-          [
-            WEIGHTS.mention,
-            interleave(queries.map((words) => naming(words, entities))),
-          ],
-          [
-            WEIGHTS.seed,
-            interleave(queries.map((words) => naming(words, seeds))),
-          ],
-        ]
-      : [
-          // A query that is nothing but names finds mentions, best first, then
-          // what they said, newest first.
-          [
-            WEIGHTS.mention,
-            [
-              ...(phrasesOf(entities)
-                ? find(phrasesOf(entities)!).map((hit) => hit.message)
-                : []),
-              ...store.sentBy(
-                agentId,
-                entities.map((entity) => entity.id),
-                {
-                  limit: CANDIDATES,
-                  ...(since === undefined ? {} : { since }),
-                  ...(hidden ? { hidden } : {}),
-                },
-              ),
-            ],
-          ],
-        ];
+  /** A line or a chunk, each ranked as one. */
+  type Unit =
+    | { readonly key: string; readonly line: MessageDelivery }
+    | { readonly key: string; readonly chunk: Chunk };
+  const lineUnit = (line: MessageDelivery): Unit => ({
+    key: `line:${line.id}`,
+    line,
+  });
+  const chunkUnit = ({ chunk }: FoundChunk): Unit => ({
+    key: `chunk:${chunk.n}`,
+    chunk,
+  });
+  const within = {
+    limit: CHUNK_CANDIDATES,
+    ...(since === undefined ? {} : { since }),
+  };
+  const vectors =
+    units.chunkVectors && query.vectors
+      ? query.vectors.byText.filter((vector): vector is Float32Array =>
+          Boolean(vector),
+        )
+      : [];
 
-  const lines = new Map<string, MessageDelivery>();
+  const lists: Array<[weight: number, units: readonly Unit[]]> = [];
+  if (queries.length) {
+    if (units.lines)
+      lists.push(
+        [
+          WEIGHTS.keyword,
+          interleave(queries.map((words) => strongLines(find(words)))).map(
+            lineUnit,
+          ),
+        ],
+        [
+          WEIGHTS.mention,
+          interleave(queries.map((words) => naming(words, entities))).map(
+            lineUnit,
+          ),
+        ],
+        [
+          WEIGHTS.seed,
+          interleave(queries.map((words) => naming(words, seeds))).map(
+            lineUnit,
+          ),
+        ],
+      );
+    if (units.chunkWords)
+      lists.push([
+        WEIGHTS.keyword,
+        interleave(
+          queries.map((words) =>
+            strong(store.findChunks(agentId, words, within)),
+          ),
+        ).map(chunkUnit),
+      ]);
+  } else if (units.lines && entities.length) {
+    // A query that is nothing but names finds mentions, best first, then
+    // what they said, newest first.
+    const names = phrasesOf(entities);
+    lists.push([
+      WEIGHTS.mention,
+      [
+        ...(names ? find(names).map((hit) => hit.message) : []),
+        ...store.sentBy(
+          agentId,
+          entities.map((entity) => entity.id),
+          {
+            limit: CANDIDATES,
+            ...(since === undefined ? {} : { since }),
+            ...hiddenIds,
+          },
+        ),
+      ].map(lineUnit),
+    ]);
+  }
+  if (vectors.length && query.vectors)
+    lists.push([
+      WEIGHTS.semantic,
+      interleave(
+        store
+          .nearestChunks(agentId, query.vectors.model, vectors, within)
+          .map((hits) =>
+            hits
+              .filter((hit) => hit.score >= CHUNK_SEMANTIC_FLOOR)
+              .slice(0, MAX_SEMANTIC_CHUNKS),
+          ),
+      ).map(chunkUnit),
+    ]);
+
+  const found = new Map<string, Unit>();
   const scores = new Map<string, number>();
   for (const [weight, list] of lists) {
     const seen = new Set<string>();
-    for (const line of list) {
-      if (seen.has(line.id) || shown(line)) continue;
-      lines.set(line.id, line);
+    for (const unit of list) {
+      if (seen.has(unit.key) || ("line" in unit && shown(unit.line))) continue;
+      found.set(unit.key, unit);
       scores.set(
-        line.id,
-        (scores.get(line.id) ?? 0) + weight / (RANK_CONSTANT + seen.size),
+        unit.key,
+        (scores.get(unit.key) ?? 0) + weight / (RANK_CONSTANT + seen.size),
       );
-      seen.add(line.id);
+      seen.add(unit.key);
     }
   }
   // Older is fainter: half as strong every half-life.
   const recency = query.recency;
   if (recency)
-    for (const [id, score] of scores)
+    for (const [key, score] of scores) {
+      const unit = found.get(key)!;
+      const at = "line" in unit ? unit.line.timestamp : unit.chunk.lastAt;
       scores.set(
-        id,
-        score *
-          0.5 **
-            (Math.max(0, recency.now - lines.get(id)!.timestamp) /
-              recency.halfLifeMs),
+        key,
+        score * 0.5 ** (Math.max(0, recency.now - at) / recency.halfLifeMs),
       );
+    }
   const ranked = [...scores].sort((a, b) => b[1] - a[1]);
 
+  const outside = (line: MessageDelivery): boolean =>
+    shown(line) || (since !== undefined && line.timestamp < since);
   const windows: Array<{ lines: MessageDelivery[]; score: number }> = [];
   // Best first, until the next would overrun the budget.
-  for (const [id, score] of ranked) {
-    const hit = lines.get(id)!;
-    if (windows.some((window) => window.lines.some((line) => line.id === id)))
-      continue;
-    let merged = {
-      lines: windowAround(
-        store,
-        agentId,
-        hit,
-        (line) =>
-          shown(line) || (since !== undefined && line.timestamp < since),
-      ),
-      score,
-    };
+  for (const [key, score] of ranked) {
+    const unit = found.get(key)!;
+    let lines: MessageDelivery[];
+    if ("line" in unit) {
+      const id = unit.line.id;
+      if (windows.some((window) => window.lines.some((line) => line.id === id)))
+        continue;
+      lines = windowAround(store, agentId, unit.line, outside);
+    } else {
+      lines = store
+        .chunkLines(agentId, unit.chunk)
+        .filter((line) => !outside(line));
+      const held = new Set(windows.flatMap((w) => w.lines.map((l) => l.id)));
+      if (!lines.length || lines.every((line) => held.has(line.id))) continue;
+    }
+    let merged = { lines, score };
     const kept = windows.filter((window) => {
       if (!overlaps(window.lines, merged.lines)) return true;
       const union = new Map(

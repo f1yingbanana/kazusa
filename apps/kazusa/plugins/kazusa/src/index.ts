@@ -30,6 +30,7 @@ import {
 } from "./decisions/usage.ts";
 import { registerDecisionModelsHttp } from "./decisions/http.ts";
 import { modelsConfig } from "./models/config.ts";
+import { DIALOGUE } from "./context-engine/config.ts";
 import { modelSelection } from "./models/selection.ts";
 import { registerPerception } from "./perception/register.ts";
 import { roomForSleep } from "./perception/run-limits.ts";
@@ -170,14 +171,11 @@ export default definePluginEntry({
       episodes: (agentId, query, options) => {
         const messaging = messagingRef.current;
         if (!messaging) return [];
-        const turn = turnChats(agentId);
-        // Passive recall leaves out only the stimuli: the tail gives way.
+        // Never what the turn shows: its stimuli and its chat tail.
         return messaging.episodes(
           agentId,
           query,
-          options?.passive && turn
-            ? { sessionKeys: turn.sessionKeys, keys: turn.keys }
-            : turn,
+          turnChats(agentId),
           options?.budget,
         );
       },
@@ -239,12 +237,13 @@ export default definePluginEntry({
       // never shown, and a deferred one has not been yet.
       inbox: async (agentId, since, ownSince) =>
         (await messagingRef.current?.inbox(agentId, since, ownSince)) ?? [],
-      chatTail: async (agentId, sessionKeys, since, except) =>
+      chatTail: async (agentId, sessionKeys, now, except) =>
         (await messagingRef.current?.recentLines(
           agentId,
           sessionKeys,
-          since,
+          now,
           except,
+          DIALOGUE.tailKeepsCappedChunk,
         )) ?? [],
       huddles: async (agentId) =>
         (await messagingRef.current?.huddles(agentId)) ?? [],
@@ -385,6 +384,7 @@ export default definePluginEntry({
       observer,
       wearing: stats.wearing,
       player,
+      embedder: memory.embedder,
     });
     messagingRef.current = messaging;
     // Talking with someone is what makes them familiar (`usesOfMessage`).

@@ -141,8 +141,8 @@ export interface SpeechResult {
 }
 
 /**
- * The most lines read back of one chat for a turn: more than its last hour
- * holds in a busy conversation, and the turn's budget keeps fewer.
+ * The most lines read back of one chat for a turn: more than an open chunk
+ * holds, and the turn's budget keeps fewer.
  */
 const RECENT_LINES = 300;
 
@@ -1528,7 +1528,7 @@ export class Messaging {
     };
     // A failed acceptance performs no ledger writes. Once accepted, delivery
     // survives the invoking turn and can be completed by the plugin service.
-    await this.save(delivery, assertInvocationCurrent);
+    await this.save(delivery, assertInvocationCurrent, chat.placeId);
     this.rememberDelivery(delivery);
     if (params.face)
       this.shared.faces.set(`${chat.id}:${sender}`, params.face.name);
@@ -1585,12 +1585,14 @@ export class Messaging {
   private async save(
     delivery: MessageDelivery,
     assertInvocationCurrent?: () => void,
+    placeId?: string,
   ): Promise<void> {
     await this.deps.store.register(delivery.id, delivery, {
       assertCurrent: () => {
         this.assertCurrent();
         assertInvocationCurrent?.();
       },
+      ...(placeId ? { placeId } : {}),
     });
   }
 
@@ -2301,19 +2303,26 @@ export class Messaging {
   }
 
   /**
-   * What they have taken in of these chats from `since` on, oldest first: what
-   * they said and what they read. Lines not yet read, and those keyed in
-   * `except` (as Perception keys stimuli), are left out: the turn being built
-   * is handed those itself.
+   * What they have taken in of these chats since each one's last closed chunk,
+   * oldest first: what they said and what they read that the chunk index
+   * doesn't hold yet (chat-context-migration.md §4). Every earlier line is in a
+   * closed chunk and comes back only by relevance. Quiet chunks are closed by
+   * `now` first, so a silence starts the next conversation with an empty tail.
+   * With `keepCapped`, a last chunk the size cap (not a silence) closed stays
+   * in the tail too. Lines not yet read, and those keyed in `except` (as
+   * Perception keys stimuli), are left out: the turn being built is handed
+   * those itself.
    */
   async recentLines(
     agentId: string,
     sessionKeys: readonly string[],
-    since: number,
+    now: number,
     except: readonly string[] = [],
+    keepCapped = false,
   ): Promise<ChatLine[]> {
     PARTICIPANT_ID.parse(agentId);
     await this.ready();
+    this.deps.store.closeQuiet(now);
     const skip = new Set(except);
     const lines: ChatLine[] = [];
     for (const sessionKey of new Set(sessionKeys)) {
@@ -2323,12 +2332,18 @@ export class Messaging {
       } catch {
         continue;
       }
+      const closed = this.deps.store.lastClosed(chatId);
+      const after = !closed
+        ? Number.MIN_SAFE_INTEGER
+        : keepCapped && closed.closed === "size"
+          ? closed.firstSequence - 1
+          : closed.lastSequence;
       const { messages } = this.deps.store.page(chatId, {
         participant: agentId,
         limit: RECENT_LINES,
       });
       for (const { value: delivery } of messages) {
-        if (delivery.timestamp < since) continue;
+        if (delivery.sequence <= after) continue;
         const own = delivery.sender === agentId;
         const copy = delivery.copies.find((item) => item.agentId === agentId);
         if (!own && copy?.readAt === undefined) continue;
@@ -2352,9 +2367,8 @@ export class Messaging {
   /**
    * What they took in of their chats that answers `query`, as whole episodes,
    * best first (`findEpisodes`), within `budget` tokens. What `turn` shows is
-   * left out: its stimuli, and, with `since`, its chats from then on, as the
-   * chat tail reads them (for `recall`; passive recall shrinks the tail
-   * instead).
+   * left out: its stimuli and its chat tail's lines (`shown`), for `recall` and
+   * passive recall alike, so each line appears at most once.
    */
   episodes(
     agentId: string,
@@ -2362,46 +2376,33 @@ export class Messaging {
     turn?: {
       readonly sessionKeys: readonly string[];
       readonly keys: readonly string[];
-      readonly since?: number;
+      readonly shown?: readonly string[];
     },
     budget?: number,
   ): Episode[] {
     PARTICIPANT_ID.parse(agentId);
     const keys = new Set(turn?.keys);
-    const chats: string[] = [];
-    const ids: string[] = [];
-    for (const sessionKey of new Set(turn?.sessionKeys)) {
-      let chatId: string;
-      try {
-        chatId = conversationId(agentId, sessionKey);
-      } catch {
-        continue;
-      }
-      chats.push(chatId);
-      // The stimuli are its latest lines, as the tail reads them.
-      if (keys.size)
+    const ids: string[] = [...(turn?.shown ?? [])];
+    if (keys.size)
+      for (const sessionKey of new Set(turn?.sessionKeys)) {
+        let chatId: string;
+        try {
+          chatId = conversationId(agentId, sessionKey);
+        } catch {
+          continue;
+        }
+        // The stimuli are its latest lines, as the tail reads them.
         for (const { value } of this.deps.store.page(chatId, {
           participant: agentId,
           limit: RECENT_LINES,
         }).messages)
           if (keys.has(stimulusKey({ id: value.id, sessionKey })))
             ids.push(value.id);
-    }
+      }
     return findEpisodes(
       this.deps.store,
       agentId,
-      {
-        ...query,
-        // Without `since`, only the stimuli: passive recall shrinks the tail.
-        ...(turn
-          ? {
-              hidden:
-                turn.since === undefined
-                  ? { chats: [], since: 0, ids }
-                  : { chats, since: turn.since, ids },
-            }
-          : {}),
-      },
+      { ...query, ...(turn ? { hidden: { ids } } : {}) },
       budget,
     );
   }

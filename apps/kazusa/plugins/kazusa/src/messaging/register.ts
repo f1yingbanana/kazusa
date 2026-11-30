@@ -19,6 +19,7 @@ import { z } from "zod";
 import { untilRunning, type Clock } from "../clock/clock.ts";
 import { shutdownSignal } from "../shutdown.ts";
 import { resolveStateDir } from "../state-dir.ts";
+import { startChunkIndex, type ChunkIndexDeps } from "./chunk-index.ts";
 import { openMessageDatabase, type MessageStore } from "./message-database.ts";
 import { describeTool, pluginSkillText } from "../skill-text.ts";
 import {
@@ -219,6 +220,11 @@ export function registerMessaging(
      * default.
      */
     readonly messages?: MessageStore;
+    /**
+     * The embedding model saved chat chunks embed with (`memory.embedder`):
+     * with it, the chunk index runs in the background.
+     */
+    readonly embedder?: ChunkIndexDeps["embedder"];
     /** A line in a character's own records; `appendLedgerEntry` by default. */
     readonly appendLedger?: (
       entry: Parameters<typeof appendLedgerEntry>[1],
@@ -233,15 +239,26 @@ export function registerMessaging(
   const text = pluginSkillText(api);
   const appendLedger =
     deps.appendLedger ?? ((entry) => appendLedgerEntry(api, entry));
+  const store =
+    deps.messages ??
+    openMessageDatabase({
+      path: path.join(resolveStateDir(), "kazusa", "messages.sqlite"),
+    });
+  if (deps.embedder)
+    startChunkIndex(
+      {
+        store,
+        embedder: deps.embedder,
+        now: () => deps.clock.time(),
+        warn: (message) => api.logger.warn(message),
+      },
+      release,
+    );
   const messaging = new Messaging({
     api,
     text,
     state: sharedMessagingState(),
-    store:
-      deps.messages ??
-      openMessageDatabase({
-        path: path.join(resolveStateDir(), "kazusa", "messages.sqlite"),
-      }),
+    store,
     conversations: api.runtime.state.openKeyedStore<ChatConversation>({
       namespace: "chats",
       retention: "retained",

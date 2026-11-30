@@ -2077,9 +2077,24 @@ describe("chats awaiting a reply", () => {
         text: "Hello",
       },
     ]);
+    // Twelve sim hours of quiet close the chunk: the next turn starts empty,
+    // and what was said comes back only by relevance.
     expect(
-      await h.messaging.recentLines("bob", [bobsChat], NOW + 1),
-    ).toMatchObject([{ id: second.messageId }]);
+      await h.messaging.recentLines("bob", [bobsChat], NOW + 12 * 3_600_000),
+    ).toHaveLength(2);
+    expect(
+      await h.messaging.recentLines("bob", [bobsChat], NOW + 13 * 3_600_000),
+    ).toEqual([]);
+    h.setNow(NOW + 14 * 3_600_000);
+    const later = await h.send({
+      requestId: "later",
+      sessionKey: "chat:direct:bob",
+      text: "Morning!",
+    });
+    await read(h, "bob", bobsChat, later.messageId);
+    expect(
+      await h.messaging.recentLines("bob", [bobsChat], NOW + 14 * 3_600_000),
+    ).toMatchObject([{ id: later.messageId }]);
   });
 
   it("searches what they took in, leaving out what their turn shows", async () => {
@@ -2101,22 +2116,27 @@ describe("chats awaiting a reply", () => {
         .episodes("bob", { texts: ["lantern"] }, turn)
         .flatMap((episode) => episode.lines.map((line) => line.id));
     expect(found().sort()).toEqual([first.messageId, second.messageId].sort());
-    // The message that woke them, and the tail's hour of that chat.
+    // The message that woke them, and the lines the tail shows.
     expect(
       found({
         sessionKeys: [bobsChat],
         keys: [stimulusKey({ id: second.messageId, sessionKey: bobsChat })],
-        since: NOW + 3 * 3_600_000 + 1,
       }),
     ).toEqual([first.messageId]);
     expect(
-      found({ sessionKeys: [bobsChat], keys: [], since: NOW + 3_600_000 }),
+      found({
+        sessionKeys: [bobsChat],
+        keys: [],
+        shown: [second.messageId],
+      }),
     ).toEqual([first.messageId]);
-    // Another chat's turn hides nothing here.
+    // Another chat's stimulus hides nothing here.
     expect(
-      found({ sessionKeys: ["chat:direct:carol"], keys: [], since: NOW }),
+      found({
+        sessionKeys: ["chat:direct:carol"],
+        keys: [stimulusKey({ id: second.messageId, sessionKey: bobsChat })],
+      }),
     ).toHaveLength(2);
-    // Passive recall, with no `since`: only what woke them, not the tail.
     expect(
       found({
         sessionKeys: [bobsChat],

@@ -244,7 +244,7 @@ describe("passive recall", () => {
             halfLifeMs: 24 * 3_600_000,
           },
         },
-        options: { passive: true, budget: 900 },
+        options: { budget: 900 },
       },
     ]);
     // Only a brain turn asks: no option, no search.
