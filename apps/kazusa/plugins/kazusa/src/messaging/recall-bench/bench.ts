@@ -41,6 +41,11 @@ export interface BenchConfig {
   readonly limits?: EpisodeQuery["limits"];
   /** Sim minutes of quiet that close a text chat's chunk (default 12 h). */
   readonly textSilenceMinutes?: number;
+  /**
+   * The vector query carries the tail's last this many lines before the
+   * stimulus (default 0: the stimulus alone). Keywords search the stimulus.
+   */
+  readonly queryTailLines?: number;
   /** Use vectors (default true). */
   readonly vectors?: boolean;
   /** Line hits rank too (default true). */
@@ -58,9 +63,15 @@ export interface KindScore {
   recalledTokens: number;
   /** Lines the reader never heard that came back. Must stay 0. */
   leaks: number;
+  /** Episodes recalled, and those holding a needed or related line. */
+  episodes: number;
+  relevantEpisodes: number;
 }
 
 export type Fixture = Record<string, string>;
+
+/** Query texts a run wanted and the fixture lacked (for `embed`). */
+const MISSING = new Set<string>();
 
 const hash = (text: string): string =>
   createHash("sha256").update(text).digest("hex");
@@ -222,7 +233,15 @@ export async function runScenario(
         names: [page.name, ...(page.aliases ?? [])],
       })),
   ];
-  const vector = config.vectors === false ? undefined : vectorOf(fixture, text);
+  const lastLines = config.queryTailLines
+    ? tail
+        .slice(-config.queryTailLines)
+        .map((m) => `${m.senderName}: ${heardAs(m.params)}`)
+    : [];
+  const vectorText = [...lastLines, text].join("\n");
+  const vector =
+    config.vectors === false ? undefined : vectorOf(fixture, vectorText);
+  if (config.vectors !== false && !vector) MISSING.add(vectorText);
   const episodes = findEpisodes(
     store,
     reader,
@@ -293,6 +312,8 @@ export async function runBench(
         tailTokens: 0,
         recalledTokens: 0,
         leaks: 0,
+        episodes: 0,
+        relevantEpisodes: 0,
       });
       s.scenarios += 1;
       s.needed += result.needed;
@@ -303,6 +324,10 @@ export async function runBench(
       s.tailTokens += result.tailTokens;
       s.recalledTokens += result.recalledTokens;
       s.leaks += result.leaks;
+      s.episodes += result.episodes.length;
+      s.relevantEpisodes += result.episodes.filter(
+        (e) => e.relevant > 0,
+      ).length;
     }
   }
   return scores;
@@ -348,6 +373,21 @@ async function main(command: string | undefined): Promise<void> {
       for (const silence of [undefined, 60])
         for (const text of (await prepare(scenario, fixture, silence)).missing)
           missing.add(text);
+    // The query texts the settings worth comparing ask for.
+    for (const tailChunks of [0, 2])
+      for (const queryTailLines of [0, 2, 4, 8])
+        for (const scenario of SCENARIOS)
+          await runScenario(
+            scenario,
+            {
+              tailChunks,
+              budget: 1500,
+              textSilenceMinutes: 60,
+              queryTailLines,
+            },
+            fixture,
+          );
+    for (const text of MISSING) missing.add(text);
     const texts = [...missing];
     for (let i = 0; i < texts.length; i += 64) {
       const batch = texts.slice(i, i + 64);

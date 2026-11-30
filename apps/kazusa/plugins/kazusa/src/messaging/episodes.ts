@@ -115,6 +115,12 @@ export interface EpisodeQuery {
     readonly cosFloor?: number;
     /** Leave out chunks under this share of the best cosine. */
     readonly relativeFloor?: number;
+    /**
+     * Leave out chunks less than this many standard deviations above the mean
+     * cosine of every chunk the reader heard in the window: graded on the curve
+     * of this reader's memories for this query.
+     */
+    readonly zFloor?: number;
     readonly maxEpisodes?: number;
   };
   readonly units?: {
@@ -257,12 +263,27 @@ export function findEpisodes(
       : [];
   // Nearest chunks to each vector; none at all when the provider is down or
   // their chunks aren't embedded yet with this model, and then words rank.
-  const near =
+  // Every chunk they heard, when the cut is graded on their curve.
+  const graded = query.limits?.zFloor !== undefined;
+  const scored =
     vectors.length && query.vectors
-      ? store
-          .nearestChunks(agentId, query.vectors.model, vectors, within)
-          .map(unshown)
+      ? store.nearestChunks(
+          agentId,
+          query.vectors.model,
+          vectors,
+          graded ? { ...within, limit: Number.MAX_SAFE_INTEGER } : within,
+        )
       : [];
+  /** Each list's cut on its own curve: mean plus `zFloor` deviations. */
+  const curveCut = scored.map((hits) => {
+    if (!graded || hits.length < 2) return -Infinity;
+    const mean = hits.reduce((sum, hit) => sum + hit.score, 0) / hits.length;
+    const spread = Math.sqrt(
+      hits.reduce((sum, hit) => sum + (hit.score - mean) ** 2, 0) / hits.length,
+    );
+    return mean + query.limits!.zFloor! * spread;
+  });
+  const near = scored.map(unshown);
   const byVector = near.some((hits) => hits.length > 0);
 
   const lists: Array<[weight: number, units: readonly Unit[]]> = [];
@@ -319,8 +340,9 @@ export function findEpisodes(
     lists.push([
       CHUNK_WEIGHT,
       interleave(
-        near.map((hits) =>
+        near.map((hits, i) =>
           hits
+            .filter((hit) => hit.score >= curveCut[i])
             .filter(
               (hit) =>
                 hit.score >=
