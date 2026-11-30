@@ -315,7 +315,11 @@ export async function prepareContext(params: {
         "Kazusa context budget cannot fit its system prompt additions.",
       );
     }
-    if (systemPromptTokens + memoryTokens + situationTokens > budget) {
+    // What comes to mind is part of the situation, as it was inside it.
+    if (
+      systemPromptTokens + memoryTokens + situationTokens + mindTokens >
+      budget
+    ) {
       throw new Error("Kazusa context budget cannot fit current activity.");
     }
     const { turn } = brainHistory(request.messages, request.prompt);
@@ -328,9 +332,12 @@ export async function prepareContext(params: {
       systemPromptTokens -
       memoryTokens -
       situationTokens -
-      inboxTokens -
       mindTokens -
       turnTokens;
+    // The other chats, the tail and the activities share what is left, in
+    // that order; any of them can be left out.
+    const shownInbox = inbox && inboxTokens <= remaining ? inbox : undefined;
+    if (shownInbox) remaining -= inboxTokens;
 
     const tailText = newestWithin(
       tailLines,
@@ -375,7 +382,7 @@ export async function prepareContext(params: {
     const messages = [
       ...(memory ? [memory] : []),
       ...(activities ? [activities] : []),
-      ...(inbox ? [inbox] : []),
+      ...(shownInbox ? [shownInbox] : []),
       ...(tail ? [tail] : []),
       situation,
       ...(mind ? [mind] : []),
@@ -395,7 +402,7 @@ export async function prepareContext(params: {
         system: systemPromptTokens,
         memory: memoryTokens,
         activities: activities ? estimateTokens(activities) : 0,
-        inbox: inboxTokens,
+        inbox: shownInbox ? inboxTokens : 0,
         tail: tailTokens,
         situation: situationTokens,
         mind: mindTokens,

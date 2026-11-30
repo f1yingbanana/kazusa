@@ -1880,6 +1880,22 @@ export class Perception {
     state: PerceptionState,
     mode: PerceptionDelivery["mode"],
   ): Promise<Guidance | undefined> {
+    // Called once a brain slot is taken and before the turn is dispatched:
+    // a throw here would strand the slot, so a failure costs only the
+    // guidance.
+    try {
+      return await this.chooseGuidance(agentId, state, mode);
+    } catch (error: unknown) {
+      this.warn(error);
+      return undefined;
+    }
+  }
+
+  private async chooseGuidance(
+    agentId: string,
+    state: PerceptionState,
+    mode: PerceptionDelivery["mode"],
+  ): Promise<Guidance | undefined> {
     const skills = GUIDANCE;
     const now = this.deps.clock.time();
     const [task, company] = await Promise.all([

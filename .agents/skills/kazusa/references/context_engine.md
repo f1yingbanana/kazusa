@@ -266,9 +266,10 @@ In order, from what never changes to what changes every turn:
    for it (choosing an activity, or being interrupted in one; being with
    someone in person).
 
-Anything older, or in a chat not shown, is not in the turn: they remember it
-when something reminds them (`recall`), or from what their nightly sleep wrote
-into their memory.
+Anything older, or in a chat not shown, is not in the turn. It comes back only
+through what their nightly sleep wrote into `MEMORY.md` and their wiki, which
+`recall` searches; `recall` does not search chats themselves until chat search
+(chat-context-migration.md §2).
 
 The order matters for cost. Model providers keep the start of a request they
 have just seen and charge much less to read it again, but only up to the first

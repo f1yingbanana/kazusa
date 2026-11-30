@@ -723,6 +723,26 @@ describe("Context assembly", () => {
     expect(text).toContain("A complete older record.");
   });
 
+  it("keeps what comes to mind with the situation and leaves out the inbox when room runs out", async () => {
+    const scene = {
+      onYourMind: "Bob `bob` (friend): Reliable.",
+      inbox: [
+        row({ sessionKey: "agent:alice:chat:direct:carol", others: ["carol"] }),
+      ],
+      tail: [line("Hello", "bob", NOW - 1_000)],
+    };
+    const { sections } = await assemble(scene);
+    const tight = sections.system + sections.situation + sections.mind;
+    const fitted = await assemble({ ...scene, tokenBudget: tight });
+    expect(fitted.estimatedTokens).toBeLessThanOrEqual(tight);
+    expect(fitted.sections.inbox).toBe(0);
+    expect(JSON.stringify(fitted.messages)).toContain("On your mind");
+    expect(JSON.stringify(fitted.messages)).not.toContain("Your other chats");
+    await expect(
+      assemble({ ...scene, tokenBudget: tight - 1 }),
+    ).rejects.toThrow("cannot fit current activity");
+  });
+
   it.each([0, 1, 10])(
     "fails clearly rather than chopping mandatory instructions at budget %i",
     async (tokenBudget) => {

@@ -3,6 +3,7 @@ type BackgroundWork = <T>(run: () => Promise<T>) => Promise<T>;
 import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
 import { stimulusKey } from "../stimulus.ts";
+import { bundledSkillText } from "../skill-text.ts";
 import type { DecisionContextRequest } from "../context-engine/decision-context.ts";
 import {
   assembleDecisionBatch,
@@ -2524,6 +2525,24 @@ describe("Human reply timing and task boundaries", () => {
     );
     // The skill's body, never its frontmatter or a marker.
     expect(message).not.toMatch(/user-invocable|kazusa:skill/);
+  });
+
+  it("still hands over the turn when its guidance can't be read", async () => {
+    const h = setup({ assembleDecisionContext });
+    const text = bundledSkillText();
+    const router = h.restart({
+      text: Object.assign((...args: Parameters<typeof text>) => text(...args), {
+        maybe: text.maybe,
+        body: () => {
+          throw new Error("No skill named task-lifecycle");
+        },
+      }),
+    });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE"));
+    await router.receive("alice", stimulus("text", "alice", "Free later?"));
+    expect(h.deliveries).toHaveLength(1);
+    expect(h.deliveries[0].guidance).toBeUndefined();
+    expect(h.deliveries[0].message).toContain("Free later?");
   });
 
   it("chooses guidance from their state: busy with an activity, and in company", async () => {
