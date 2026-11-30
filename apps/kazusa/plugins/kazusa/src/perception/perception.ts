@@ -2083,7 +2083,15 @@ export class Perception {
       this.slots.dispatch(agentId);
     } else steerCustody().set(delivery.id, new AbortController());
     state.deliveries = [...(state.deliveries ?? []), delivery];
-    await this.save(agentId, state);
+    try {
+      await this.save(agentId, state);
+    } catch (error) {
+      // `submit` gives a dispatched slot back; it never runs now. A new turn
+      // only starts with no other dispatch of theirs, so the slot is this one.
+      if (mode === "followup" && this.slots.isDispatching(agentId))
+        this.slots.release(agentId, this.config.maxConcurrentBrains);
+      throw error;
+    }
     return delivery;
   }
 

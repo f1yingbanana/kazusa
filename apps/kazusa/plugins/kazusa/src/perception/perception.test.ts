@@ -2527,6 +2527,29 @@ describe("Human reply timing and task boundaries", () => {
     expect(message).not.toMatch(/user-invocable|kazusa:skill/);
   });
 
+  it("gives the brain slot back when a new turn can't be saved", async () => {
+    const h = setup({ assembleDecisionContext, maxConcurrentBrains: 1 });
+    const slots = new BrainSlots();
+    const states = new Map<string, PerceptionState>();
+    const router = h.restart({
+      slots,
+      stateStore: {
+        lookup: async (key: string) => structuredClone(states.get(key)),
+        // Only the save that reserves a turn fails.
+        register: async (key: string, value: PerceptionState) => {
+          if (value.deliveries?.length) throw new Error("disk full");
+          states.set(key, structuredClone(value));
+        },
+        entries: async () => [],
+      },
+    });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE"));
+    await router.receive("alice", stimulus("text")).catch(() => {});
+    expect(h.deliveries).toHaveLength(0);
+    // The one slot is free for someone else.
+    expect(slots.acquire("bob", 1, () => {})).toBe(true);
+  });
+
   it("still hands over the turn when its guidance can't be read", async () => {
     const h = setup({ assembleDecisionContext });
     const text = bundledSkillText();
