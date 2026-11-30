@@ -25,7 +25,7 @@ export function runCase(
   index: MemoryIndex,
   test: RetrievalCase,
   now: number,
-  queryVector?: Float32Array,
+  queryVectors?: readonly Float32Array[],
 ): CaseResult {
   const entities = retrieve(index, {
     ...brainRequest({
@@ -36,7 +36,7 @@ export function runCase(
       awaiting: test.awaiting ?? [],
       now,
     }),
-    ...(queryVector ? { queryVector } : {}),
+    ...(queryVectors?.length ? { queryVectors } : {}),
   });
   const nameOf = (id: string): string | undefined =>
     index.world().pages.get(id)?.name;

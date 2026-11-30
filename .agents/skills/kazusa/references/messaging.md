@@ -525,10 +525,10 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   to embed again. No model: words only.
 - **Chunk ranking** (tuned on two test sets, migration §4). A closed chunk ranks
   by cosine to the turn's query vectors (the same per-concern vectors the wiki
-  search makes, `queryVectorFor`), at most 6 a vector, and only if it stands out
-  on the reader's curve: its cosine at least the mean of every chunk they heard
-  in the window plus 0.75 standard deviations (`CHUNK_CURVE_SPREADS`). The bar
-  follows the register of their chats, where a fixed floor tuned on long
+  search makes, `queryVectorsFor`), at most 6 a vector, and only if it stands
+  out on the reader's curve: its cosine at least the mean of every chunk they
+  heard in the window plus 0.75 standard deviations (`CHUNK_CURVE_SPREADS`). The
+  bar follows the register of their chats, where a fixed floor tuned on long
   role-play scenes cut short plain exchanges. The vector query names who said
   each stimulus line, as a chunk is embedded (`searchConcerns`; keywords search
   the words alone). Passive recall searches the moment in its context too: one

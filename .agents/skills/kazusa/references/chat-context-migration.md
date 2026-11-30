@@ -281,8 +281,10 @@ number.
       no notification is needed. Retry failed batches with a doubling wait.
       Rebuild from the messages when the chunk table is lost (16,806 messages in
       0.4 s), reusing vectors by hash.
-- [x] Reuse the turn's query vectors (`queryVectorFor`, one per concern, shared
-      with the wiki search). Serve lexical results when a chunk vector or the
+- [x] Reuse the turn's query vectors (`queryVectorsFor`, one per concern, shared
+      with the wiki search), each turn's missing texts in one request: the
+      concerns when Perception hands over the messages, the moment in its
+      context at prefetch. Serve lexical results when a chunk vector or the
       provider is missing.
 - [x] **Recall, decided by measurement**: at most 3 chunks, each chunk ranked by
       vector clearing the reader's curve (the mean cosine of every chunk they
@@ -297,11 +299,14 @@ number.
       chunks are embedded, while keywords search the words alone: on the same
       code the live set found 82 of 91 with names and 80 without, the engineered
       set 79 and 84 of 86 (its small cast talks in every background chat); the
-      live data decided. The 24 h half-life stays: a power law (steep for an
-      hour, a long tail) found no more on the real pool and lost two-day-old
-      promises on the engineered set. (Without vectors, chunks rank by their
-      words; line hits bring up other chats' open conversations; neither passes
-      the curve.)
+      live data decided. The wiki search shares those vectors rather than ask
+      for a second embedding of each concern: its pages carry no speaker names,
+      so its cosines drop (0.03–0.1 on the fixture worlds' 12 paraphrase cases)
+      and it found 9 of them rather than 10; keyword cases are unchanged. The 24
+      h half-life stays: a power law (steep for an hour, a long tail) found no
+      more on the real pool and lost two-day-old promises on the engineered set.
+      (Without vectors, chunks rank by their words; line hits bring up other
+      chats' open conversations; neither passes the curve.)
 - [ ] Limit episodes by relevance, not count: the curve is a first threshold;
       §5's links give a second, structured route.
 - [x] **Accept** (2026-11-30). Two test sets, both run through the real

@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { materialize, WORLDS } from "./fixtures/worlds.ts";
-import { registerMemory } from "./register.ts";
+import { registerMemory, resetQueryVectors } from "./register.ts";
 
 vi.mock("../ledger.ts", () => ({ appendLedgerEntry: vi.fn(async () => {}) }));
 vi.mock("../current-config.ts", () => ({ currentConfig: () => ({}) }));
@@ -252,6 +252,93 @@ describe("passive recall", () => {
     asked.length = 0;
     expect((await service.prefetch(request)).episodes).toBeUndefined();
     expect(asked).toEqual([]);
+  });
+});
+
+describe("a turn's query embeddings", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetQueryVectors();
+  });
+
+  it("are one request at handoff and one for the moment in its context", async () => {
+    resetQueryVectors();
+    const asked: string[][] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: string }) => {
+        const { input } = JSON.parse(init.body) as { input: string[] };
+        asked.push(input);
+        return new Response(
+          JSON.stringify({
+            data: input.map((text, index) => ({
+              index,
+              embedding: [text.length, 1],
+            })),
+          }),
+        );
+      }),
+    );
+    const searched: unknown[] = [];
+    const runtime = (api as { runtime: Record<string, unknown> }).runtime;
+    const service = registerMemory(
+      {
+        ...(api as object),
+        runtime: {
+          ...runtime,
+          modelAuth: {
+            isProviderApiKeyConfigured: () => true,
+            resolveApiKeyForProvider: async () => ({ apiKey: "test-key" }),
+          },
+        },
+      } as never,
+      {
+        clock: { time: () => NOW },
+        episodes: (_agentId, query) => {
+          searched.push(query.vectors);
+          return [];
+        },
+      },
+    );
+    const request = {
+      agentId: "mara-vell",
+      stimulus: [
+        "- [Hope `hope-marrow` 09:00] (chat:group:dock): What about the Tide Tax?",
+        "- [Oswin `oswin-hale` 09:01] (chat:direct:oswin-hale): Crates at noon.",
+      ].join("\n"),
+      background: "Counting crates at the dock",
+      now: NOW,
+    };
+    const spoken = [
+      "Hope: What about the Tide Tax?",
+      "Oswin: Crates at noon.",
+      "Counting crates at the dock",
+    ];
+    const isQuery = (input: string[]) =>
+      input.some((text) => text.includes("Tide Tax") || text.includes("noon"));
+    service.warm(request);
+    await vi.waitFor(() => expect(asked.filter(isQuery)).toHaveLength(1));
+    expect(asked.filter(isQuery)).toEqual([spoken]);
+    await service.prefetch(request, {
+      episodes: {
+        count: 3,
+        tokens: 900,
+        hours: 72,
+        halfLifeHours: 24,
+        context: ["Mara: The bell rang twice."],
+      },
+    });
+    // The turn asks only for what warm couldn't know: the moment in context.
+    const moment = "Mara: The bell rang twice.\nHope: What about the Tide Tax?";
+    expect(asked.filter(isQuery)).toEqual([spoken, [moment]]);
+    // And the chats search by what warm started, as the wiki does.
+    expect(searched).toEqual([
+      {
+        model: "m",
+        byText: spoken.map((text) => Float32Array.from([text.length, 1])),
+        extra: [Float32Array.from([moment.length, 1])],
+      },
+    ]);
   });
 });
 

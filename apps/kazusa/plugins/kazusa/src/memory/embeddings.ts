@@ -67,21 +67,30 @@ export async function embedPending(
   }
 }
 
-/** The stimulus as a vector, or undefined: a turn never waits long or fails. */
-export async function embedQuery(
+/**
+ * The texts as vectors, in order, in one request; undefined for a text with
+ * nothing to search, or every one when the request fails: a turn never waits
+ * long or fails.
+ */
+export async function embedQueries(
   embedder: Embedder,
-  text: string,
+  texts: readonly string[],
   warn: (message: string) => void,
-): Promise<Float32Array | undefined> {
-  if (!searchQuery(text)) return undefined;
+): Promise<Array<Float32Array | undefined>> {
+  const asked = texts.flatMap((text, i) => (searchQuery(text) ? [i] : []));
+  const vectors: Array<Float32Array | undefined> = texts.map(() => undefined);
+  if (!asked.length) return vectors;
   try {
-    const [vector] = await embedder.embed(
-      [text],
+    const embedded = await embedder.embed(
+      asked.map((i) => texts[i]),
       AbortSignal.timeout(QUERY_TIMEOUT_MS),
     );
-    return vector ? Float32Array.from(vector) : undefined;
+    asked.forEach((at, i) => {
+      const vector = embedded[i];
+      vectors[at] = vector ? Float32Array.from(vector) : undefined;
+    });
   } catch (error: unknown) {
     warn(`Memory: keywords only this turn: ${String(error)}`);
-    return undefined;
   }
+  return vectors;
 }
