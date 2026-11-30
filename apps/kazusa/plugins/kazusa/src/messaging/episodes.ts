@@ -281,7 +281,7 @@ export function findEpisodes(
     const spread = Math.sqrt(
       hits.reduce((sum, hit) => sum + (hit.score - mean) ** 2, 0) / hits.length,
     );
-    return mean + query.limits!.zFloor! * spread;
+    return mean + query.limits.zFloor * spread;
   });
   const near = scored.map(unshown);
   const byVector = near.some((hits) => hits.length > 0);
