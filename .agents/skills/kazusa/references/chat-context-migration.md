@@ -431,9 +431,12 @@ checked by hand before they are enabled.
   - _A hub links nothing._ A page linked to more than a fifth of the chunks they
     heard in the window (and more than 3) says nothing about any one of them: a
     cafeteria they eat in daily, a friend in every chat.
-  - _Ranking._ Each page brings its 2 linked chunks that stand out most for the
-    query, interleaved page by page, as one more list in the fusion, weighing 2
-    against a chunk vector's 1 (1.5–3 measured alike).
+  - _Ranking._ Each page brings 2 linked chunks, those that name it first and
+    then those near it by vector, each the most relevant to the query first, as
+    one more list in the fusion, weighing 2 against a chunk vector's 1 (1.5–3
+    measured alike). Names first measured the same as one order by relevance on
+    both sets, and on the lab clone it kept a name link a vector link had
+    displaced.
   - _A hit brings its neighbour_ (the chunk before or after it in the same
     conversation, one the size cap cut and not a silence) when the neighbour
     stands out for the query too, 2.5 standard deviations above the reader's
@@ -489,6 +492,18 @@ checked by hand before they are enabled.
       satay is served with (the scenario has a `satay` page now; the dish's
       page stands out for the peanut chunk by vector). The hub cafeteria
       scenario brings nothing, and nothing a reader never heard came back.
+
+      Live on a lab clone (2026-11-30, its own port, real model turns):
+      Momoi texted Koyuki "Wanna hang out at Sensei's café later this
+      afternoon? Is it usually crowded around then?". The café's page answers
+      to that alias; a day earlier Koyuki had read Noa's note that "the SCHALE
+      Café fills after 16:00". Recall brought that chunk by name (without
+      links it brought two breakfast huddles), the prefetch's recall took
+      259 ms, and Koyuki answered "I've heard it's busiest after 16:00". In an
+      earlier try on the same clone, Kotori was asked about the Hackers'
+      Lounge; the chunks naming the Veritas clubroom had lines she never read,
+      so they never came, as they shouldn't; that run is what put names
+      before vectors.
 
       Cost: no index, nothing stored. At prefetch the page step (`linkedPages`)
       takes 3 ms at the median (p95 6) on the lab world, and the episode read

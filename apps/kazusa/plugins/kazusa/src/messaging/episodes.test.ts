@@ -946,6 +946,38 @@ describe("episode links (§5)", () => {
     ).toEqual([]);
   });
 
+  it("ranks the chunks that name a page before those near it by vector", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      ...filler(pair, 8),
+      said("bob", "direct:ab", pair, -300, "the Cape Ise keeper retired"),
+      said("bob", "huddle:a", pair, -200, "two hundred steps up the tower"),
+      said("bob", "huddle:b", pair, -100, "the lamp turns every ten seconds"),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    // The two tower chunks stand out for the page and for the query; the one
+    // that names it, for neither.
+    embedBy(store, (text) =>
+      /steps|lamp/.test(text)
+        ? [1, 0]
+        : text.includes("keeper")
+          ? [0.3, 1]
+          : [0, 1],
+    );
+    const query = {
+      texts: ["the old lighthouse door"],
+      pages: [{ ...lighthouse, vectors: [Float32Array.from([1, 0])] }],
+      vectors: { model: MODEL, byText: [Float32Array.from([1, 0])] },
+      units: { lines: false, chunkWords: false, chunkVectors: false },
+    };
+    const found = (extra: object = {}) =>
+      lineTexts(findEpisodes(store, "alice", { ...query, ...extra }));
+    expect(found()).toContain("the Cape Ise keeper retired");
+    expect(found({ limits: { namesFirst: false } })).not.toContain(
+      "the Cape Ise keeper retired",
+    );
+  });
+
   it("links nothing for a page in too much of what they heard", async () => {
     const pair = ["alice", "bob"];
     const store = await storeOf(

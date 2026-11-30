@@ -559,13 +559,14 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   passage (`LINK_SPREADS`). The old lighthouse reaches what was said about Cape
   Ise. A page linked to more than a fifth of what they heard in the window (and
   more than 3 chunks) is a hub, a cafeteria or a friend in every chat, and links
-  none. Each page brings its 2 chunks that stand out most for the query, as one
-  more ranked list weighing 2. Links are resolved at recall, not stored: they
-  follow every wiki edit (a new alias, a page sleep wrote) at no index cost, and
-  the reader is always the episode's witness. Every hop is checked: only pages
-  they can see and only the passages their depth lets them read (`sightOf`, the
-  wiki's own rules), then only chunks they took in half of in the window (the
-  same reads as above).
+  none. Each page brings 2 chunks, those that name it before those near it by
+  vector, each the most relevant to the query first, as one more ranked list
+  weighing 2. Links are resolved at recall, not stored: they follow every wiki
+  edit (a new alias, a page sleep wrote) at no index cost, and the reader is
+  always the episode's witness. Every hop is checked: only pages they can see
+  and only the passages their depth lets them read (`sightOf`, the wiki's own
+  rules), then only chunks they took in half of in the window (the same reads as
+  above).
 - **What the turn shows is left out.** The stimuli that woke the turn and the
   chat tail's lines, for `recall` and passive recall alike, so each line appears
   at most once. The context engine records the tail's ids when it builds the

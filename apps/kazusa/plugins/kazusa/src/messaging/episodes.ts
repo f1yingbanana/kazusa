@@ -42,7 +42,10 @@ const MAX_SEMANTIC_CHUNKS = 6;
  * the old lighthouse reaches what was said about Cape Ise.
  */
 export const LINK_SPREADS = 1.5;
-/** Chunks one named page brings up at most, the most relevant first. */
+/**
+ * Chunks one named page brings up at most: those that name it first, then those
+ * near it by vector, each the most relevant to the query first.
+ */
 const LINKS_PER_PAGE = 2;
 /**
  * A page linked to more than this share of what the reader heard in the window
@@ -191,6 +194,8 @@ export interface EpisodeQuery {
     readonly linksPerPage?: number;
     readonly hubShare?: number;
     readonly linkWeight?: number;
+    /** Chunks that name a page before those near it by vector (default). */
+    readonly namesFirst?: boolean;
     /** `NEIGHBOUR_SPREADS`. */
     readonly neighbourSpreads?: number;
   };
@@ -508,6 +513,7 @@ export function findEpisodes(
     const linked = pages.map((page, p) => {
       const lists = all.slice(at, (at += pageVectors[p].length));
       const chunks = new Map<number, Chunk>();
+      const byName = new Set<number>();
       for (const hits of lists) {
         const curve = curveOf(hits);
         if (!curve) continue;
@@ -542,16 +548,22 @@ export function findEpisodes(
               .map((line) => heardAs(line.params))
               .join("\n"),
           )
-        )
+        ) {
           chunks.set(chunk.n, chunk);
+          byName.add(chunk.n);
+        }
       }
       // Without vectors, how much they heard is unknown: the floor alone.
       if (chunks.size > hub) return [];
       return [...chunks.values()]
         .sort(
           (a, b) =>
+            (limits.namesFirst === false
+              ? 0
+              : Number(byName.has(b.n)) - Number(byName.has(a.n))) ||
             (standing.get(b.n) ?? -Infinity) -
-              (standing.get(a.n) ?? -Infinity) || b.lastAt - a.lastAt,
+              (standing.get(a.n) ?? -Infinity) ||
+            b.lastAt - a.lastAt,
         )
         .slice(0, limits.linksPerPage ?? LINKS_PER_PAGE)
         .map((chunk) => ({ chunk, score: 0 }));
