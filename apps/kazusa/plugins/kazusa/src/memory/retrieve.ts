@@ -29,6 +29,13 @@ export interface RetrievalRequest {
   readonly queryVectors?: readonly Float32Array[];
   /** Sim time, for what counts as recent. */
   readonly now: number;
+  /**
+   * Texts that came to mind with this (recalled chat episodes, §6): the pages
+   * they name come up too, one hop, as a signal of their own.
+   */
+  readonly recalled?: readonly string[];
+  /** What a named thing's own text brings to mind (§6; on by default). */
+  readonly associations?: boolean;
 }
 
 export type Signal =
@@ -39,7 +46,9 @@ export type Signal =
   | "news"
   | "graph"
   | "salience"
-  | "familiarity";
+  | "familiarity"
+  /** Named in a conversation that came to mind with it (§6). */
+  | "episode";
 
 /** A personal page and the world page with one id, as one thing they know. */
 export interface Entity {
@@ -51,6 +60,11 @@ export interface Entity {
   readonly score: number;
   /** The text that brought it up, when it isn't already its lead. */
   readonly matched?: string;
+  /**
+   * Every passage of it the cues reached, by keyword or vector (§6): what of it
+   * bears on the moment.
+   */
+  readonly reached?: readonly string[];
   /** Dated world events they have seen or heard, newest first. */
   readonly history: readonly HistoryLine[];
   /** A person's groups that they know well enough to know who is in them. */
@@ -64,6 +78,7 @@ export const WEIGHTS: Readonly<Record<Signal, number>> = {
   semantic: 1.5,
   news: 1,
   graph: 1,
+  episode: 1,
   salience: 0.5,
   familiarity: 0.5,
 };
@@ -411,10 +426,17 @@ export function linkedPages(
     .flatMap((id) => {
       const page = sight.candidates.get(id)!;
       if (page.kind === "day") return [];
+      // What the page is (its name, summary and lead), not each note or
+      // section: those are moments of their own, and every one of them
+      // linking on its own curve brought unrelated chats (§6).
       const vectors = index
         .passages(request.agentId, id)
-        .filter(sight.visible)
-        .map((passage) => passage.vector);
+        .filter(
+          (passage) =>
+            (passage.layer === "L0" || passage.layer === "L1") &&
+            sight.visible(passage),
+        )
+        .flatMap((passage) => (passage.vector ? [passage.vector] : []));
       return [
         {
           id,
@@ -447,6 +469,12 @@ export function retrieve(
 
   const lists = new Map<Signal, string[]>();
   const matched = new Map<string, string>();
+  const reached = new Map<string, Set<string>>();
+  const reach = (pageId: string, text: string): void => {
+    (reached.get(pageId) ?? reached.set(pageId, new Set()).get(pageId)!).add(
+      text,
+    );
+  };
 
   lists.set(
     "seed",
@@ -467,6 +495,16 @@ export function retrieve(
       ...backticked.filter((id) => pageOf(id) && eligible(id)),
       ...mentionsIn(request.background ?? "", candidates.values()),
     ]),
+  ]);
+
+  // What the conversations that came to mind name, one hop (§6): only pages
+  // they can see, as for any mention.
+  lists.set("episode", [
+    ...new Set(
+      (request.recalled ?? []).flatMap((text) =>
+        mentionsIn(text, candidates.values()),
+      ),
+    ),
   ]);
 
   // Their own mind answers before common knowledge does.
@@ -513,13 +551,12 @@ export function retrieve(
               : MIN_KEYWORD_WORDS),
       )
       .slice(0, MAX_KEYWORD_PAGES);
-    for (const hit of hits)
-      if (
-        kept.includes(hit.pageId) &&
-        hit.layer !== "L0" &&
-        !matched.has(hit.pageId)
-      )
+    for (const hit of hits) {
+      if (!kept.includes(hit.pageId)) continue;
+      if (hit.score >= best * KEYWORD_FLOOR) reach(hit.pageId, hit.text);
+      if (hit.layer !== "L0" && !matched.has(hit.pageId))
         matched.set(hit.pageId, hit.text);
+    }
     return kept;
   });
   lists.set("keyword", interleave(keywordLists));
@@ -532,6 +569,7 @@ export function retrieve(
         const ids: string[] = [];
         for (const hit of index.nearest(agentId, vector).filter(visible)) {
           if (hit.score < SEMANTIC_FLOOR) break;
+          reach(hit.pageId, hit.text);
           if (ids.includes(hit.pageId)) continue;
           ids.push(hit.pageId);
           if (!matched.has(hit.pageId) && hit.layer !== "L0")
@@ -571,6 +609,42 @@ export function retrieve(
     for (const id of new Set(neighbors))
       graph.set(id, (graph.get(id) ?? 0) + 1);
   }
+  // Associations (§6): what a named thing's own text brings to mind. Each
+  // passage of it they can read searches the rest of what they know, under
+  // the keyword signal's rules (their own pages on one shared word, the
+  // world's on two); what it reaches comes up with the passage shown.
+  if (request.associations !== false)
+    for (const id of lists.get("mention") ?? []) {
+      const page = pageOf(id);
+      if (!page || page.kind === "person") continue;
+      for (const passage of index
+        .passages(agentId, id)
+        .filter((passage) => passage.layer !== "L0" && visible(passage))) {
+        const hits = index
+          .search(agentId, passage.text)
+          .filter(
+            (hit) => hit.pageId !== id && hit.layer !== "L0" && visible(hit),
+          );
+        const best = hits[0]?.score ?? 0;
+        const near = hits.filter((hit) => hit.score >= best * KEYWORD_FLOOR);
+        const words = index.wordsMatched(
+          agentId,
+          passage.text,
+          near.map((hit) => hit.pageId),
+        );
+        for (const hit of near) {
+          if (!eligible(hit.pageId)) continue;
+          if (
+            hit.scope !== scope &&
+            (words.get(hit.pageId) ?? 0) < MIN_KEYWORD_WORDS
+          )
+            continue;
+          // Shown on what comes up anyway, never a reason to come up: on
+          // labelled turns, the pages it raised were never needed (§6).
+          reach(hit.pageId, hit.text);
+        }
+      }
+    }
   lists.set(
     "graph",
     [...graph].sort((a, b) => b[1] - a[1]).map(([id]) => id),
@@ -671,6 +745,7 @@ export function retrieve(
         signals: signals.get(id)!,
         score,
         ...(text ? { matched: text } : {}),
+        ...(reached.has(id) ? { reached: [...reached.get(id)!] } : {}),
         history: (canon?.history ?? [])
           .filter((line) => heardOf(id, line))
           .sort((a, b) => b.date.localeCompare(a.date)),

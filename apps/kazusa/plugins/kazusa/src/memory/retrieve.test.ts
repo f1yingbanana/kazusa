@@ -428,15 +428,15 @@ describe("pages followed to their chats (§5)", () => {
     // Heard of: the lead, not the inner workings.
     expect(textsOf(prefects?.vectors).join(" ")).toContain("discipline");
     expect(textsOf(prefects?.vectors).join(" ")).not.toContain("ledgers");
-    // Their own page of a thing, never another character's.
+    // Their own page of a thing, never another character's; and what a page
+    // is, not its sections, which are moments of their own (§6).
     const sweets = link("the Sweets Club").find((page) => page.id === "sweets");
     expect(textsOf(sweets?.vectors).join(" ")).not.toContain("macaron");
-    expect(
-      textsOf(
-        link("the Sweets Club", "natsu").find((page) => page.id === "sweets")
-          ?.vectors,
-      ).join(" "),
-    ).toContain("macaron");
+    const hers = link("the Sweets Club", "natsu").find(
+      (page) => page.id === "sweets",
+    );
+    expect(textsOf(hers?.vectors).join(" ")).toContain("Sweets Club");
+    expect(textsOf(hers?.vectors).join(" ")).not.toContain("macaron");
   });
 
   it("reads a name in a chunk as the wiki does", () => {

@@ -436,16 +436,16 @@ export class MemoryIndex {
   }
 
   /**
-   * One page's embedded passages, in the world and in this character's own
-   * wiki, each with its vector: what a recall that follows the page to their
+   * One page's passages, in the world and in this character's own wiki, each
+   * with its vector once embedded: what a recall that follows the page to their
    * chats compares (chat-context-migration.md §5). Who may read which passage
    * is the caller's to decide, as for `nearest`.
    */
   passages(
     agentId: string,
     pageId: string,
-  ): Array<SearchHit & { readonly vector: Float32Array }> {
-    const found: Array<SearchHit & { readonly vector: Float32Array }> = [];
+  ): Array<SearchHit & { readonly vector?: Float32Array }> {
+    const found: Array<SearchHit & { readonly vector?: Float32Array }> = [];
     for (const scope of [WORLD_SCOPE, personalScope(agentId)]) {
       const page = [...(this.files.get(scope)?.values() ?? [])].find(
         (known) => known.page.id === pageId,
@@ -453,16 +453,15 @@ export class MemoryIndex {
       if (!page) continue;
       for (const chunk of chunksOf(page)) {
         const vector = this.vectorByHash.get(textHash(chunk.text));
-        if (vector)
-          found.push({
-            scope,
-            pageId,
-            layer: chunk.layer,
-            text: chunk.text,
-            score: 1,
-            vector,
-            ...(chunk.date ? { date: chunk.date, news: chunk.news } : {}),
-          });
+        found.push({
+          scope,
+          pageId,
+          layer: chunk.layer,
+          text: chunk.text,
+          score: 1,
+          ...(vector ? { vector } : {}),
+          ...(chunk.date ? { date: chunk.date, news: chunk.news } : {}),
+        });
       }
     }
     return found;

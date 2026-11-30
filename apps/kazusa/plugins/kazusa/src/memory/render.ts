@@ -1,5 +1,5 @@
 import { DEPTHS } from "./knowledge.ts";
-import type { Entity } from "./retrieve.ts";
+import type { Entity, Signal } from "./retrieve.ts";
 import { plainLinks, type Note, type Page } from "./page.ts";
 
 export interface RenderOptions {
@@ -42,11 +42,16 @@ function noteLine(note: Note, nameOf: RenderOptions["nameOf"]): string {
   return `  · ${shortDate(note.date)}, ${how}: ${note.text}${hedge}`;
 }
 
-/** What they know of one thing, as deep as `depth` lets them. */
+/**
+ * What they know of one thing, as deep as `depth` lets them; with `shown`, only
+ * the parts whose text is in it (`entityParts`, `inFocus`), in the same words.
+ */
 export function renderEntity(
   entity: Entity,
   nameOf: RenderOptions["nameOf"],
+  shown?: ReadonlySet<string>,
 ): string {
+  const keep = (text: string): boolean => !shown || shown.has(text);
   // A link reads as what it links to.
   const flat = (text: string): string =>
     flatten(plainLinks(text, (id) => nameOf(id) ?? id));
@@ -56,13 +61,15 @@ export function renderEntity(
   const familiar =
     DEPTHS.indexOf(entity.knowledge.depth) >= DEPTHS.indexOf("familiar");
   // The world's page as deep as they know it, then their own page on top.
-  const summary = canon ? flat(canon.summary) : "";
-  const lead = canon && familiar ? flat(canon.lead) : "";
+  const summary = canon && keep(flat(canon.summary)) ? flat(canon.summary) : "";
+  const lead =
+    canon && familiar && keep(flat(canon.lead)) ? flat(canon.lead) : "";
   const world =
     lead && lead.includes(summary)
       ? lead
       : [summary, lead].filter(Boolean).join(" ");
-  const mine = own ? flat(own.lead || own.summary) : "";
+  const ownView = own ? flat(own.lead || own.summary) : "";
+  const mine = keep(ownView) ? ownView : "";
   const view = world || mine;
   // Known only through a group: who they are, not them.
   const through = entity.knowledge.through
@@ -76,50 +83,236 @@ export function renderEntity(
       : through
         ? ` (through ${through})`
         : "";
-  const lines = [`${label(entity)}${relation}: ${view}${hedge}`];
-  if (entity.groups?.length)
+  const lines = [
+    `${label(entity)}${relation}:${view ? ` ${view}` : ""}${hedge}`,
+  ];
+  if (entity.groups?.length && (!shown || summary))
     lines[0] += ` In: ${entity.groups.map((id) => nameOf(id) ?? id).join(", ")}.`;
   if (world && mine && mine !== world) lines[0] += ` Your view: ${mine}`;
-  if (own?.theyThinkOfMe)
+  if (own?.theyThinkOfMe && keep(flat(own.theyThinkOfMe)))
     lines[0] += ` You guess they think: ${flat(own.theyThinkOfMe)}`;
-  if (own?.openThreads.length)
-    lines[0] += ` Unfinished: ${own.openThreads.map(flat).join("; ")}`;
+  const threads = (own?.openThreads ?? []).map(flat).filter(keep);
+  if (threads.length) lines[0] += ` Unfinished: ${threads.join("; ")}`;
   if (own) {
     const notes = [...own.notes].sort((a, b) => b.date.localeCompare(a.date));
     for (const note of notes)
-      lines.push(noteLine({ ...note, text: flat(note.text) }, nameOf));
+      if (keep(flat(note.text)))
+        lines.push(noteLine({ ...note, text: flat(note.text) }, nameOf));
   }
   for (const line of entity.history)
-    lines.push(
-      `  · ${shortDate(line.date)}${line.news ? ", the news" : ""}: ${flat(line.text)}`,
-    );
+    if (keep(flat(line.text)))
+      lines.push(
+        `  · ${shortDate(line.date)}${line.news ? ", the news" : ""}: ${flat(line.text)}`,
+      );
   if (entity.knowledge.depth === "intimate" && canon) {
     for (const section of canon.sections.filter(
       (section) => !section.knownBy.length,
     ))
-      lines.push(`${section.title}: ${flat(section.text)}`);
+      if (keep(`${section.title}: ${flat(section.text)}`))
+        lines.push(`${section.title}: ${flat(section.text)}`);
     for (const note of canon.notes)
-      lines.push(noteLine({ ...note, text: flat(note.text) }, nameOf));
-    if (canon.openThreads.length)
-      lines.push(canon.openThreads.map(flat).join("; "));
+      if (keep(flat(note.text)))
+        lines.push(noteLine({ ...note, text: flat(note.text) }, nameOf));
+    const open = canon.openThreads.map(flat).filter(keep);
+    if (open.length) lines.push(open.join("; "));
   }
   if (own) {
     for (const section of own.sections)
-      lines.push(`${section.title}: ${flat(section.text)}`);
+      if (keep(`${section.title}: ${flat(section.text)}`))
+        lines.push(`${section.title}: ${flat(section.text)}`);
   }
   return lines.join("\n");
 }
 
-/** `On your mind`, whole entities only, most relevant first. */
+/** What one part of an entity says (chat-context-migration.md §6). */
+export type PartKind =
+  | "name"
+  | "summary"
+  | "lead"
+  | "view"
+  | "guess"
+  | "thread"
+  | "note"
+  | "history"
+  | "section";
+
+/**
+ * One part of what they know of an entity, as `renderEntity` words it: each
+ * text appears in the whole entity verbatim, so whether a part was shown is
+ * whether its text is in what was rendered, whichever renderer made it.
+ * `passage` is the wiki passage it comes from (`chunksOf`), for what a cue
+ * reached.
+ */
+export interface EntityPart {
+  readonly kind: PartKind;
+  readonly text: string;
+  readonly passage?: string;
+  /** A note's or history line's date. */
+  readonly date?: string;
+}
+
+/** An entity's parts, in `renderEntity`'s order. */
+export function entityParts(
+  entity: Entity,
+  nameOf: RenderOptions["nameOf"],
+): EntityPart[] {
+  const flat = (text: string): string =>
+    flatten(plainLinks(text, (id) => nameOf(id) ?? id));
+  const own: Page | undefined = entity.personal;
+  const canon = entity.world;
+  const familiar =
+    DEPTHS.indexOf(entity.knowledge.depth) >= DEPTHS.indexOf("familiar");
+  const parts: EntityPart[] = [
+    {
+      kind: "name",
+      text: `${label(entity)}${own?.relation ? ` (${own.relation})` : ""}`,
+    },
+  ];
+  const summary = canon ? flat(canon.summary) : "";
+  const lead = canon && familiar ? flat(canon.lead) : "";
+  const mine = own ? flat(own.lead || own.summary) : "";
+  if (summary)
+    parts.push({ kind: "summary", text: summary, passage: canon!.summary });
+  if (lead && lead !== summary)
+    parts.push({ kind: "lead", text: lead, passage: canon!.lead });
+  if (mine && mine !== summary && mine !== lead)
+    parts.push({
+      kind: "view",
+      text: mine,
+      passage: own!.lead || own!.summary,
+    });
+  if (own?.theyThinkOfMe)
+    parts.push({
+      kind: "guess",
+      text: flat(own.theyThinkOfMe),
+      passage: own.theyThinkOfMe,
+    });
+  for (const thread of own?.openThreads ?? [])
+    parts.push({ kind: "thread", text: flat(thread), passage: thread });
+  for (const note of own?.notes ?? [])
+    parts.push({
+      kind: "note",
+      text: flat(note.text),
+      passage: note.text,
+      date: note.date,
+    });
+  for (const line of entity.history)
+    parts.push({
+      kind: "history",
+      text: flat(line.text),
+      passage: line.text,
+      date: line.date,
+    });
+  if (entity.knowledge.depth === "intimate" && canon) {
+    for (const section of canon.sections.filter(
+      (section) => !section.knownBy.length,
+    ))
+      parts.push({
+        kind: "section",
+        text: `${section.title}: ${flat(section.text)}`,
+      });
+    for (const note of canon.notes)
+      parts.push({
+        kind: "note",
+        text: flat(note.text),
+        passage: note.text,
+        date: note.date,
+      });
+    for (const thread of canon.openThreads)
+      parts.push({ kind: "thread", text: flat(thread), passage: thread });
+  }
+  for (const section of own?.sections ?? [])
+    parts.push({
+      kind: "section",
+      text: `${section.title}: ${flat(section.text)}`,
+    });
+  return parts;
+}
+
+/**
+ * Whether the cues reached this part (`Entity.reached`): its passage, or for a
+ * summary the name-and-summary passage holding it, or for a section one of its
+ * bullets.
+ */
+export function isReached(part: EntityPart, entity: Entity): boolean {
+  const reached = entity.reached ?? [];
+  if (!reached.length) return false;
+  if (part.passage) {
+    const passage = part.passage;
+    return reached.some(
+      (text) =>
+        text === passage || (part.kind === "summary" && text.includes(passage)),
+    );
+  }
+  if (part.kind === "section")
+    return reached.some((text) => {
+      const words = flatten(text.replace(/^[^:]*:\s*/, ""));
+      return words.length >= 12 && part.text.includes(words);
+    });
+  return false;
+}
+
+/**
+ * The parts of an entity that bear on the moment (chat-context-migration.md §6,
+ * chosen on labelled real turns): what the cues reached; for someone or
+ * something in front of them or named, who or what it is and every note and
+ * unfinished thread; and anything they noted today. Leads and their own long
+ * views never decided a reply there, and were most of what was shown.
+ */
+/** In front of them or named: shown with all their notes and threads. */
+const FRONT: readonly Signal[] = ["seed", "mention"];
+
+export interface Focus {
+  readonly now: number;
+  /** What brings something to the front: shown with its notes and threads. */
+  readonly front?: readonly Signal[];
+  /** Its sections too. */
+  readonly sections?: boolean;
+}
+
+export function inFocus(
+  entity: Entity,
+  nameOf: RenderOptions["nameOf"],
+  focus: Focus,
+): Set<string> {
+  const today = new Date(focus.now).toISOString().slice(0, 10);
+  const signals = focus.front ?? FRONT;
+  const front = entity.signals.some((signal) => signals.includes(signal));
+  return new Set(
+    entityParts(entity, nameOf)
+      .filter(
+        (part) =>
+          part.kind === "name" ||
+          isReached(part, entity) ||
+          (front &&
+            (part.kind === "summary" ||
+              part.kind === "note" ||
+              part.kind === "thread" ||
+              (focus.sections === true && part.kind === "section"))) ||
+          (part.kind === "note" && part.date === today),
+      )
+      .map((part) => part.text),
+  );
+}
+
+/**
+ * `On your mind`, most relevant first, each entity kept or dropped whole:
+ * everything they know of it, or with `focus` what bears on the moment
+ * (`inFocus`), and nothing of one where that is only its name.
+ */
 export function renderOnYourMind(
   entities: readonly Entity[],
-  options: RenderOptions,
+  options: RenderOptions & { readonly focus?: Focus },
 ): { readonly text: string; readonly ids: readonly string[] } {
   const parts: string[] = [];
   const ids: string[] = [];
   let remaining = options.maxTokens;
   for (const entity of entities) {
-    const text = renderEntity(entity, options.nameOf);
+    const shown = options.focus
+      ? inFocus(entity, options.nameOf, options.focus)
+      : undefined;
+    if (shown && shown.size <= 1) continue;
+    const text = renderEntity(entity, options.nameOf, shown);
     const tokens =
       options.estimate(text) + (parts.length ? options.estimate("\n") : 0);
     if (tokens > remaining) continue;

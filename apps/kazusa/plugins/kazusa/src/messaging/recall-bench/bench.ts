@@ -1,23 +1,34 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DIALOGUE } from "../../context-engine/config.ts";
 import { EPISODE_SILENCE_MS, lineCost, tailOf, tailStart } from "../chunks.ts";
 import { heardAs } from "../conversations.ts";
-import { brainRequest, searchConcerns } from "../../memory/retrieve.ts";
-import { findEpisodes, type EpisodeQuery, type PageLink } from "../episodes.ts";
+import { MemoryIndex, personalScope, WORLD_SCOPE } from "../../memory/index.ts";
+import {
+  recollect,
+  type ChatReader,
+  type RecallMode,
+} from "../../memory/recollect.ts";
+import { renderOnYourMind, type Focus } from "../../memory/render.ts";
+import {
+  brainRequest,
+  searchConcerns,
+  type RetrievalRequest,
+} from "../../memory/retrieve.ts";
+import { findEpisodes, type EpisodeQuery } from "../episodes.ts";
 import { openMessageDatabase, type MessageStore } from "../message-database.ts";
 import type { MessageDelivery } from "../messaging.ts";
 import {
   BACKGROUND,
   NAMES,
-  PEOPLE,
   SCENARIOS,
   type Chat,
   type Kind,
   type Scenario,
 } from "./scenarios.ts";
+import { materializeWiki, SECRET_PAGE } from "./wiki.ts";
 
 /**
  * The engineered recall benchmark (chat-context-migration.md §4): each scenario
@@ -57,6 +68,12 @@ export interface BenchConfig {
   readonly lineHits?: boolean;
   /** Which signals rank (`findEpisodes`'s `units`), links and neighbours too. */
   readonly units?: EpisodeQuery["units"];
+  /** On your mind's allowance in tokens (`MIND_TOKENS`). */
+  readonly mindTokens?: number;
+  /** Show what bears on the moment, not whole entities (`inFocus`). */
+  readonly focus?: boolean | Omit<Focus, "now">;
+  /** Recall settings beyond the episodes' (`RecallMode`). */
+  readonly mode?: Omit<RecallMode, "episodes">;
 }
 
 export interface KindScore {
@@ -73,6 +90,11 @@ export interface KindScore {
   /** Episodes recalled, and those holding a needed or related line. */
   episodes: number;
   relevantEpisodes: number;
+  /** Needed wiki text (§6), and how much of it On your mind showed. */
+  wikiNeeded: number;
+  wikiFound: number;
+  /** On your mind, in tokens. */
+  mindTokens: number;
 }
 
 export type Fixture = Record<string, string>;
@@ -116,7 +138,9 @@ function messagesOf(scenario: Scenario): MessageDelivery[] {
     chat.lines.map((line, i) => ({ chat, line, i })),
   );
   lines.push({
-    chat: scenario.chats.find((chat) => chat.id === scenario.stimulus.chat)!,
+    chat: [...scenario.chats, ...BACKGROUND].find(
+      (chat) => chat.id === scenario.stimulus.chat,
+    )!,
     line: [0, scenario.stimulus.sender, scenario.stimulus.text],
     i: -1,
   });
@@ -151,22 +175,36 @@ function messagesOf(scenario: Scenario): MessageDelivery[] {
 /**
  * What the turn searches with, as the brain gets it: the stimulus delivered as
  * Perception words a line (every earlier line was read before), then read back
- * through `brainRequest` and `searchConcerns`: its words for keywords, and with
- * who said it for vectors, as chat chunks are embedded.
+ * through `brainRequest`: who sent it is a seed, and `searchConcerns` reads its
+ * words for keywords, and with who said it for vectors, as chat chunks are
+ * embedded.
  */
-function saidTo(
+function request(
   messages: readonly MessageDelivery[],
   scenario: Scenario,
-): { readonly text: string; readonly named: string } {
+): RetrievalRequest {
   const stimulus = messages.find((m) => m.id === `${scenario.id}:stimulus`)!;
   const prompt = `- [${stimulus.senderName} \`${stimulus.sender}\` Fri 2026-11-20 12:00] (chat:${stimulus.chatId}): ${heardAs(stimulus.params)}`;
-  return searchConcerns(
-    brainRequest({ agentId: scenario.reader, prompt, now: T0 }),
-  )[0];
+  return brainRequest({ agentId: scenario.reader, prompt, now: T0 });
 }
+
+const saidTo = (
+  messages: readonly MessageDelivery[],
+  scenario: Scenario,
+): { readonly text: string; readonly named: string } =>
+  searchConcerns(request(messages, scenario))[0];
+
+/** On your mind's allowance (`memory.maxTokens`). */
+const MIND_TOKENS = 8_000;
+/** As memory renders: characters / 4. */
+const estimateTokens = (text: string): number => Math.ceil(text.length / 4);
 
 interface Prepared {
   readonly store: MessageStore;
+  /** The reader's wiki, every passage embedded from the fixture. */
+  readonly index: MemoryIndex;
+  /** Removes the wiki's folder; the index rereads it until then. */
+  readonly done: () => void;
   readonly messages: readonly MessageDelivery[];
   /** The stimulus's words, and as it is embedded (`Name: words`). */
   readonly query: string;
@@ -206,15 +244,41 @@ export async function prepare(
   });
   store.addChunkVectors(MODEL, vectors, through);
   const { text: query, named: queryNamed } = saidTo(messages, scenario);
-  for (const text of [
-    queryNamed,
-    ...[...PEOPLE, ...(scenario.pages ?? [])].map((page) => page.text),
-  ])
+  // The reader's wiki, as the Gateway indexes it: every passage of every
+  // page they may read, embedded.
+  const root = materializeWiki(scenario);
+  const index = new MemoryIndex({
+    worldDir: path.join(root, "world"),
+    workspaceDir: (agentId) => path.join(root, "agents", agentId),
+    model: MODEL,
+    worldRefreshMs: Number.MAX_SAFE_INTEGER,
+  });
+  index.world();
+  index.personal(scenario.reader);
+  const passages = index.unembedded(
+    [WORLD_SCOPE, personalScope(scenario.reader)],
+    100_000,
+  );
+  index.addVectors(
+    passages.flatMap((text) => {
+      const vector = vectorOf(fixture, text);
+      return vector ? [[text, [...vector]] as const] : [];
+    }),
+  );
+  for (const text of [query, queryNamed, ...passages])
     if (!vectorOf(fixture, text)) {
       missing.push(text);
       MISSING.add(text);
     }
-  return { store, messages, query, queryNamed, missing };
+  return {
+    store,
+    index,
+    done: () => rmSync(root, { recursive: true, force: true }),
+    messages,
+    query,
+    queryNamed,
+    missing,
+  };
 }
 
 /** One scenario's turn: its tail, then what passive recall brings. */
@@ -223,7 +287,7 @@ export async function runScenario(
   config: BenchConfig,
   fixture: Fixture = loadFixture(),
 ) {
-  const { store, messages, query, queryNamed } = await prepare(
+  const { store, index, done, messages, query, queryNamed } = await prepare(
     scenario,
     fixture,
     config.textSilenceMinutes,
@@ -250,56 +314,14 @@ export async function runScenario(
       maxTokens: config.hotTokens ?? DIALOGUE.tailTokens,
     },
   );
-  const text = query;
-  // As `mentionsIn` over the wiki: people by name, and the scenario's pages
-  // by name or alias.
-  const mentionsIn = (said: string, name: string) =>
-    new RegExp(
-      `\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`,
-      "i",
-    ).test(said);
-  const mentions = (name: string) => mentionsIn(text, name);
-  const named = [
-    ...Object.entries(NAMES)
-      .filter(
-        ([id, name]) =>
-          id !== reader && id !== stimulus.sender && mentions(name),
-      )
-      .map(([id, name]) => ({ id, names: [name] })),
-    ...(scenario.pages ?? [])
-      .filter((page) => [page.name, ...(page.aliases ?? [])].some(mentions))
-      .map((page) => ({
-        id: page.id,
-        names: [page.name, ...(page.aliases ?? [])],
-      })),
-  ];
-  // The pages it names (§5), as passive recall follows them: anyone but
-  // the reader and who is in front of them, and the scenario's pages, each
-  // with its lead's vector.
-  const pages: PageLink[] = [
-    ...PEOPLE.filter(
-      (page) => page.id !== reader && page.id !== stimulus.sender,
-    ),
-    ...(scenario.pages ?? []),
-  ]
-    .filter((page) => [page.name, ...(page.aliases ?? [])].some(mentions))
-    .map((page) => {
-      const names = [page.name, ...(page.aliases ?? [])];
-      const vector =
-        config.vectors !== false ? vectorOf(fixture, page.text) : undefined;
-      return {
-        id: page.id,
-        names,
-        mentions: (said: string) =>
-          names.some((name) => mentionsIn(said, name)),
-        ...(vector ? { vectors: [vector] } : {}),
-      };
-    });
-  // As passive recall searches: the stimulus, and (with a tail) the moment
-  // in its context.
+  // As passive recall runs in the brain prefetch (`recollect`): the wiki and
+  // the chats on the same concerns, the stimulus named for the chats and
+  // plain for the wiki, and (with a tail) the moment in its context.
   const useVectors = config.vectors !== false;
-  const vector = useVectors ? vectorOf(fixture, queryNamed) : undefined;
-  if (useVectors && !vector) MISSING.add(queryNamed);
+  const named = useVectors ? vectorOf(fixture, queryNamed) : undefined;
+  const plain = useVectors ? vectorOf(fixture, query) : undefined;
+  if (useVectors && !named) MISSING.add(queryNamed);
+  if (useVectors && !plain) MISSING.add(query);
   const contextText =
     useVectors && config.contextVector !== false && tail.length
       ? [
@@ -313,33 +335,62 @@ export async function runScenario(
     ? vectorOf(fixture, contextText)
     : undefined;
   if (contextText && !contextVector) MISSING.add(contextText);
-  const episodes = findEpisodes(
-    store,
-    reader,
-    {
-      texts: [text],
-      entities: named,
-      seeds: [{ id: stimulus.sender, names: [NAMES[stimulus.sender] ?? ""] }],
-      hidden: { ids: [...tail.map((m) => m.id), `${scenario.id}:stimulus`] },
-      recency: { now: T0, since: T0 - 72 * HOUR, halfLifeMs: 24 * HOUR },
-      ...(vector || contextVector
-        ? {
-            vectors: {
-              model: MODEL,
-              byText: [vector],
-              ...(contextVector ? { extra: [contextVector] } : {}),
-            },
-          }
-        : {}),
-      ...(pages.length ? { pages } : {}),
-      limits: { maxEpisodes: DIALOGUE.episodeCount, ...config.limits },
-      units: {
-        ...(config.lineHits === false ? { lines: false } : {}),
-        ...config.units,
+  const hidden = {
+    ids: [...tail.map((m) => m.id), `${scenario.id}:stimulus`],
+  };
+  const chats: ChatReader = (agentId, chatQuery, options) =>
+    findEpisodes(
+      store,
+      agentId,
+      {
+        ...chatQuery,
+        hidden,
+        limits: { ...chatQuery.limits, ...config.limits },
+        units: {
+          ...(config.lineHits === false ? { lines: false } : {}),
+          ...config.units,
+        },
       },
+      options?.budget,
+    );
+  const { entities, episodes } = recollect(
+    index,
+    chats,
+    request(messages, scenario),
+    named || plain || contextVector
+      ? {
+          model: MODEL,
+          named: [named],
+          plain: [plain],
+          ...(contextVector ? { extra: [contextVector] } : {}),
+        }
+      : undefined,
+    {
+      episodes: {
+        count: DIALOGUE.episodeCount,
+        tokens: config.budget ?? DIALOGUE.episodeTokens,
+        fade: {
+          hours: DIALOGUE.episodeHours,
+          halfLifeHours: DIALOGUE.episodeHalfLifeHours,
+        },
+      },
+      ...config.mode,
     },
-    config.budget ?? DIALOGUE.episodeTokens,
   );
+  const mind = renderOnYourMind(entities, {
+    maxTokens: config.mindTokens ?? MIND_TOKENS,
+    estimate: estimateTokens,
+    nameOf: (id) => index.world().pages.get(id)?.name,
+    ...(config.focus
+      ? {
+          focus: {
+            now: T0,
+            ...(config.focus === true ? {} : config.focus),
+          },
+        }
+      : {}),
+  }).text;
+  done();
   const recalled = episodes.flatMap((e) => e.lines.map((l) => l.id));
   const textOf = (id: string) => String(byId.get(id)?.params.text ?? "");
   const needed = new Set(scenario.needed);
@@ -362,13 +413,24 @@ export async function runScenario(
       0,
     ),
     // Any line outside the reader's audience, and the fixture's own list.
-    leaks: [...shown].filter(
-      (id) =>
-        unheard.has(textOf(id)) || !byId.get(id)?.audience.includes(reader),
+    leaks:
+      [...shown].filter(
+        (id) =>
+          unheard.has(textOf(id)) || !byId.get(id)?.audience.includes(reader),
+      ).length + (mind.includes(SECRET_PAGE.text) ? 1 : 0),
+    // What the wiki needed, found in what was rendered (§6).
+    wikiNeeded: scenario.neededWiki?.length ?? 0,
+    wikiFound: (scenario.neededWiki ?? []).filter((needed) =>
+      mind.includes(needed),
     ).length,
-    missed: neededIds
-      .filter((m) => !shown.has(m.id))
-      .map((m) => String(m.params.text)),
+    mindTokens: estimateTokens(mind),
+    mind,
+    missed: [
+      ...neededIds
+        .filter((m) => !shown.has(m.id))
+        .map((m) => String(m.params.text)),
+      ...(scenario.neededWiki ?? []).filter((needed) => !mind.includes(needed)),
+    ],
     /** Each episode's chat and how many of its lines were relevant. */
     episodes: episodes.map((e) => ({
       chatId: e.chatId,
@@ -400,6 +462,9 @@ export async function runBench(
         leaks: 0,
         episodes: 0,
         relevantEpisodes: 0,
+        wikiNeeded: 0,
+        wikiFound: 0,
+        mindTokens: 0,
       });
       s.scenarios += 1;
       s.needed += result.needed;
@@ -411,6 +476,9 @@ export async function runBench(
       s.recalledTokens += result.recalledTokens;
       s.leaks += result.leaks;
       s.episodes += result.episodes.length;
+      s.wikiNeeded += result.wikiNeeded;
+      s.wikiFound += result.wikiFound;
+      s.mindTokens += result.mindTokens;
       s.relevantEpisodes += result.episodes.filter(
         (e) => e.relevant > 0,
       ).length;
@@ -430,7 +498,9 @@ export function table(scores: Record<string, KindScore>): string {
         `precision ${s.recalled ? (s.relevantRecalled / s.recalled).toFixed(2) : "-"}`.padEnd(
           15,
         ),
+        `wiki ${s.wikiFound}/${s.wikiNeeded}`.padEnd(10),
         `tokens ${Math.round(s.tailTokens / s.scenarios)}+${Math.round(s.recalledTokens / s.scenarios)}`,
+        `mind ${Math.round(s.mindTokens / s.scenarios)}`,
         s.leaks ? `LEAKS ${s.leaks}` : "",
       ].join(" "),
     )
@@ -456,9 +526,11 @@ async function main(command: string | undefined): Promise<void> {
     const fixture = loadFixture();
     const missing = new Set<string>();
     for (const scenario of SCENARIOS)
-      for (const silence of [undefined, 60])
-        for (const text of (await prepare(scenario, fixture, silence)).missing)
-          missing.add(text);
+      for (const silence of [undefined, 60]) {
+        const prepared = await prepare(scenario, fixture, silence);
+        prepared.done();
+        for (const text of prepared.missing) missing.add(text);
+      }
     // The query texts the shipped settings and a few variants ask for.
     for (const config of [
       {},
@@ -492,9 +564,11 @@ async function main(command: string | undefined): Promise<void> {
       const scenario = SCENARIOS.find((s) => s.id === id)!;
       const {
         store,
+        done,
         messages,
         queryNamed: query,
       } = await prepare(scenario, fixture);
+      done();
       const needed = new Set(
         messages
           .filter((m) => scenario.needed.includes(String(m.params.text)))

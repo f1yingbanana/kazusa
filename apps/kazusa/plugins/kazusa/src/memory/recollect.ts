@@ -47,6 +47,13 @@ export interface RecallMode {
   readonly signals?: readonly Signal[];
   /** At most this many entities. */
   readonly maxEntities?: number;
+  /**
+   * Pages the recalled episodes name come up too (§6, on by default; off to
+   * measure without).
+   */
+  readonly episodePages?: boolean;
+  /** What a named thing's own text brings to mind (on by default). */
+  readonly associations?: boolean;
 }
 
 /**
@@ -99,18 +106,29 @@ export function recollect(
   const { agentId } = request;
   const concerns = searchConcerns(request);
   const plain = present(vectors?.plain ?? []);
-  const ranked = retrieve(index, {
-    ...request,
-    ...(plain.length ? { queryVectors: plain } : {}),
-  });
-  const signals = mode.signals;
-  const entities = ranked
-    .filter(
-      (entity) =>
-        !signals || entity.signals.some((signal) => signals.includes(signal)),
-    )
-    .slice(0, mode.maxEntities ?? Infinity);
-  if (!chats) return { entities, episodes: [] };
+  /** The wiki, with what came to mind from the chats as one more cue. */
+  const wiki = (recalled: readonly Episode[]): Entity[] => {
+    const ranked = retrieve(index, {
+      ...request,
+      ...(plain.length ? { queryVectors: plain } : {}),
+      ...(mode.associations === false ? { associations: false } : {}),
+      ...(recalled.length && mode.episodePages !== false
+        ? {
+            recalled: recalled.map((episode) =>
+              episode.lines.map((line) => line.text).join("\n"),
+            ),
+          }
+        : {}),
+    });
+    const signals = mode.signals;
+    return ranked
+      .filter(
+        (entity) =>
+          !signals || entity.signals.some((signal) => signals.includes(signal)),
+      )
+      .slice(0, mode.maxEntities ?? Infinity);
+  };
+  if (!chats) return { entities: wiki([]), episodes: [] };
 
   const searched = concerns.map((concern) => concern.text);
   const seeds = [...new Set(request.seeds ?? [])].filter(
@@ -169,5 +187,5 @@ export function recollect(
       ? undefined
       : { budget: mode.episodes.tokens },
   );
-  return { entities, episodes };
+  return { entities: wiki(episodes), episodes };
 }
