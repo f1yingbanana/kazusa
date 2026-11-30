@@ -459,8 +459,8 @@ connect these modules in process.
   `context-engine.ts` owns selection, rendering, and skill expansion.
 - **Laid out for the provider's prefix cache**, which only reuses a request up
   to its first changed token. System prompt (`roleplay-conventions` and the
-  card, the same every turn), then from slower to faster changing (`DIALOGUE`
-  in `config.ts`): `MEMORY.md` (changes on a few turns in a hundred), recent
+  card, the same every turn), then from slower to faster changing (`DIALOGUE` in
+  `config.ts`): `MEMORY.md` (changes on a few turns in a hundred), recent
   activities, other chats, the active chat's tail, the situation (with the
   clock, never in the system prompt), what comes to mind, then the turn.
   Activities are the task ledger from `ledgerCutoff(now, 16, 4)` on (16 to 20
@@ -469,33 +469,33 @@ connect these modules in process.
   character; losing it costs one re-read). Other chats come from
   `Messaging.inbox`: at most 8 rows, words only for lines read. The tail is
   `Messaging.recentLines` over the chats the turn was handed
-  (`Perception.runInput`) and the huddle they are in: each chat's lines after its
-  last closed chunk (chat-context-migration.md §4), unread lines and the turn's
-  own stimuli left out by key, the newest contiguous run
-  within the card's estimated tokens (500 at least) less the stimulus's. Tail
-  and activities group each chat (and `tasks`) whole under its address, the
-  latest last, a line per day, people by id, a time only when the minute
-  changes, all worded in `kazusa-deliveries`. Interleaved by time, a
-  conversation lay scattered through a day of every chat and characters
-  (GLM-5.3-flash, live 2026-11-13) restated what they had said there minutes
-  before.
+  (`Perception.runInput`) and the huddle they are in: each chat's lines after
+  its last closed chunk (chat-context-migration.md §4), unread lines and the
+  turn's own stimuli left out by key, the newest contiguous run within the
+  card's estimated tokens (500 at least) less the stimulus's. Tail and
+  activities group each chat (and `tasks`) whole under its address, the latest
+  last, a line per day, people by id, a time only when the minute changes, all
+  worded in `kazusa-deliveries`. Interleaved by time, a conversation lay
+  scattered through a day of every chat and characters (GLM-5.3-flash, live
+  2026-11-13) restated what they had said there minutes before.
 - **Maximum context and settings**: the host's `tokenBudget` is the model's
   whole window (`contextTokens` on the brain session entry: 1,048,576 for
   GLM-5.3-flash; OpenClaw's only cap is per model in `openclaw.json`, which
-  reloads every plugin) less its own prompt and reply; Kazusa takes `window -
-  maxContextTokens` (64k) off it, so a turn never sends more; `"unlimited"`
-  leaves the host's budget as it is. The user settings (`ContextSettingsSchema`:
-  `maxContextTokens`, and the turn's parts: `onYourMindTokens` and `peopleLimit`
-  for memory's prefetch, `placesLimit` for Location's `whereabouts`; base:
-  `contextSettingsBase` over the three module configs) live in the retained
-  `"contextSettings"` store (`world`, `agent:<id>`, sparse; never
-  `openclaw.json`), resolved each turn as plugin config < world < character
-  (`context-engine/settings.ts`), served by `GET /kazusa/context/settings
-  [?agentId=]` and `POST /kazusa/context/settings/save` (replaces the scope's
-  overrides; domain `context`). What each setting does:
-  [Settings](context_engine.md#settings), which the client links to. Accept
-  native catalog display clipping; add no source quotas or further per-message
-  clipping, incognito feature, or external-channel adapter.
+  reloads every plugin) less its own prompt and reply; Kazusa takes
+  `window - maxContextTokens` (64k) off it, so a turn never sends more;
+  `"unlimited"` leaves the host's budget as it is. The user settings
+  (`ContextSettingsSchema`: `maxContextTokens`, and the turn's parts:
+  `onYourMindTokens` and `peopleLimit` for memory's prefetch, `placesLimit` for
+  Location's `whereabouts`; base: `contextSettingsBase` over the three module
+  configs) live in the retained `"contextSettings"` store (`world`,
+  `agent:<id>`, sparse; never `openclaw.json`), resolved each turn as plugin
+  config < world < character (`context-engine/settings.ts`), served by
+  `GET /kazusa/context/settings [?agentId=]` and
+  `POST /kazusa/context/settings/save` (replaces the scope's overrides; domain
+  `context`). What each setting does: [Settings](context_engine.md#settings),
+  which the client links to. Accept native catalog display clipping; add no
+  source quotas or further per-message clipping, incognito feature, or
+  external-channel adapter.
 - **Multi-Media Architecture**: Grounded preflight + on-demand inspection. Media
   processors receive the Context Engine's assembled background (location,
   identities, conversation thread) to produce situation-aware descriptions.
@@ -526,17 +526,17 @@ connect these modules in process.
 - **Character skills**: A card-backed character's owned system prompt includes
   `roleplay-conventions`, the one skill the context engine loads. Perception
   writes the guidance into each delivery (`guidanceFor`), after what happened
-  and before `before-replying`: `task-lifecycle` when the current task is
-  absent or overdue, otherwise `task-interrupt`, plus `in-person` while someone
-  else is where the character is (Location's `inCompany`); it offers speaking
-  aloud and texting alike and leaves the choice to the character. The skill
-  body is inlined whole (`SkillText.body`: a character's own, the world's, then
+  and before `before-replying`: `task-lifecycle` when the current task is absent
+  or overdue, otherwise `task-interrupt`, plus `in-person` while someone else is
+  where the character is (Location's `inCompany`); it offers speaking aloud and
+  texting alike and leaves the choice to the character. The skill body is
+  inlined whole (`SkillText.body`: a character's own, the world's, then
   Kazusa's, frontmatter stripped), never a marker, so incoming text cannot
   select instructions. A steer adds only skills its run was not given
   (`state.guidance`).
 - **How you feel**: The situation message carries Desires' one-line state
-  summary (§3.5), supplied through a `feelings` provider.
-  The context engine renders it verbatim.
+  summary (§3.5), supplied through a `feelings` provider. The context engine
+  renders it verbatim.
 - **Where you are**: Location's `whereabouts(agentId, at, evidence)` provider
   (§3.6) supplies the current place with its id and one-line `summary`, what is
   visible from it (**Around you**), the whole description when the character has
@@ -549,14 +549,13 @@ connect these modules in process.
   Background records, the chat tail and the inbox show the id alone. Names come
   from `personName` (the character's own identity, the operator's config), never
   a transcript's display label, which is not trusted.
-- **Other chats**: A message lists, from Messaging's canonical store
-  (`inbox`), the character's chats other than the tail's, newest first, at most
-  8, while the last message is under 16 sim hours old (1 when their own): who
-  is in it, who spoke last and when, and that line's start if they read it,
-  otherwise how many are unread. A row is marked awaiting a reply when someone
-  spoke after the character's latest line and they read it: the "glance at the
-  phone" for conversations read but never answered. Ignored stimuli never show
-  their words.
+- **Other chats**: A message lists, from Messaging's canonical store (`inbox`),
+  the character's chats other than the tail's, newest first, at most 8, while
+  the last message is under 16 sim hours old (1 when their own): who is in it,
+  who spoke last and when, and that line's start if they read it, otherwise how
+  many are unread. A row is marked awaiting a reply when someone spoke after the
+  character's latest line and they read it: the "glance at the phone" for
+  conversations read but never answered. Ignored stimuli never show their words.
 - Keep delivery hashes in operational run/adoption/provider metadata, not
   `MessageSid`; the latter is rendered into prompts. Use the native
   `AmbientTranscriptBody` for clean room-event text while preserving the host's
@@ -681,8 +680,8 @@ connect these modules in process.
     the current task to end. Bundles where all items were already approved
     during a busy turn bypass Jev re-evaluation once ready. `IGNORE` is final:
     the stimulus stays in the subjective ledger but never reaches the brain, and
-    the inbox never shows its words. Anything the character might still
-    answer later is `DEFER`.
+    the inbox never shows its words. Anything the character might still answer
+    later is `DEFER`.
   - **Busy Brain**: Evaluates `["STEER", "QUEUE_NEXT", "DEFER", "IGNORE"]`
     semantically based on the current activity, relationship stakes, and any
     speech the character is still delivering. High-focus or delicate tasks (e.g.
@@ -1001,11 +1000,11 @@ connect these modules in process.
   question (`notice: unlikely`). The only question is `notice`. **Getting in is
   not judged**: arriving puts the character at the door, and whether it opens is
   theirs to play out from the place's description, which saves a decision call
-  per trip. So the rules a character
-  needs at the door (opening hours, locks) belong in a place's `summary`, which
-  is all a known place shows. Judged by the model, entry came back `likely` for
-  half of all public places (a fifth of moves failed, Airi was shut out of her
-  own dorm twice), and the refusal reached the visitor before the walk.
+  per trip. So the rules a character needs at the door (opening hours, locks)
+  belong in a place's `summary`, which is all a known place shows. Judged by the
+  model, entry came back `likely` for half of all public places (a fifth of
+  moves failed, Airi was shut out of her own dorm twice), and the refusal
+  reached the visitor before the walk.
 - **Every arrival is a lease's end**: the wake at a lease's end calls
   `onDeadline` → `location.settle`, which settles the arrival (sightings both
   ways) and returns the arrival line ("You've arrived at … You came here for …")
@@ -1174,18 +1173,18 @@ connect these modules in process.
   wake goes, and the inbox drains to the person. Each step after the record is
   best-effort: a failure is logged, never half a switch.
 - **While played**: Perception judges nothing and hands the model nothing
-  (`toPlayer`): what arrives is marked read (read receipts; after hand-back
-  the inbox marks what the person left unanswered) and
-  dropped, their own check-ins included. Sightings are not confirmed: who
-  arrived while they were played is in no ledger and not in `noticed` (still to
-  do). No wake, no idle check-in (`simulated`). Desires hold still. HTTP sends
-  go out as the character (`messaging.send(..., byPlayer)`), unpaced, into their
-  own ledgers as if their model had said them. `actorFor` decides who a request
-  acts as: the operator for their console (its session key, which has no owner;
-  or a new chat naming them among its members; or one to the system agent alone
-  while watching), else the character played, whose own
-  `members: [system agent]` is their own chat with her. `byPlayer` rides on the
-  delivery and the stimulus (what Perception keeps for the timeline).
+  (`toPlayer`): what arrives is marked read (read receipts; after hand-back the
+  inbox marks what the person left unanswered) and dropped, their own check-ins
+  included. Sightings are not confirmed: who arrived while they were played is
+  in no ledger and not in `noticed` (still to do). No wake, no idle check-in
+  (`simulated`). Desires hold still. HTTP sends go out as the character
+  (`messaging.send(..., byPlayer)`), unpaced, into their own ledgers as if their
+  model had said them. `actorFor` decides who a request acts as: the operator
+  for their console (its session key, which has no owner; or a new chat naming
+  them among its members; or one to the system agent alone while watching), else
+  the character played, whose own `members: [system agent]` is their own chat
+  with her. `byPlayer` rides on the delivery and the stimulus (what Perception
+  keeps for the timeline).
 - **Handing back** (`release`): desires resume from `playedSince`, the wake
   returns, and `handBack` (`stage/hand-back.ts`): when the person said or moved
   something as them, a turn to look back (`sleep.lookBack`, the by-hand night

@@ -14,28 +14,27 @@ stimuli or own brain admission. See [Perception](perception.md).
 
 See the [chat context migration checklist](chat-context-migration.md): its §1,
 the small dialogue layer, is what this section describes. A character looks up
-older dialogue with `recall` (§2, [chat search](messaging.md#chat-search)),
-and earlier episodes come to mind by themselves inside On your mind (§3,
+older dialogue with `recall` (§2, [chat search](messaging.md#chat-search)), and
+earlier episodes come to mind by themselves inside On your mind (§3,
 [prefetch](memory.md#72-retrieval-prefetch)).
 
 World-character brain turns with a wiki card return a complete
 `AssembleResult.systemPrompt`. NakedClaw advertises `owned-system-prompt` and
 preserves it at the native model boundary: no host system boilerplate, late
 model identity, generic inbound metadata or automatic timezone stamps. The old
-`host-prompt.ts` regex handler is removed. The per-run prompt policy keeps native
-composition and fallback for cardless brain turns, with the host clock
+`host-prompt.ts` regex handler is removed. The per-run prompt policy keeps
+native composition and fallback for cardless brain turns, with the host clock
 suppressed. Card-backed characters, including the system agent, require owned
-assembly.
-The host leaves space for the replacement system text, and Kazusa charges it
-once when packing the prompt.
+assembly. The host leaves space for the replacement system text, and Kazusa
+charges it once when packing the prompt.
 
 The system text contains the stable `roleplay-conventions` skill and the full
 authored character wiki page. For the system agent it also includes authored
 operator guidance from the workspace `SOUL.md`. The first context message
 contains the full authored `MEMORY.md`, including its dated plans. Only
-wiki-link markup is replaced with resolved page names. Frontmatter, private sections, and custom
-authored text stay in place. Character/world skill overrides still take
-precedence over base defaults.
+wiki-link markup is replaced with resolved page names. Frontmatter, private
+sections, and custom authored text stay in place. Character/world skill
+overrides still take precedence over base defaults.
 
 After `MEMORY.md`, from slower to faster changing: recent activities (the task
 ledger), other chats (an inbox glance), the active chat's tail, the situation,
@@ -46,29 +45,29 @@ deadline, chat, sighting, sleep review, look-back, and steer inputs remain
 native brain-channel deliveries. The channel allows `NO_REPLY`. Human CLI
 requests follow their own reply policy.
 
-Guidance for the moment (`task-lifecycle`, `task-interrupt`, `in-person`) is
-not assembled here. Perception writes it into the delivery itself, after what
+Guidance for the moment (`task-lifecycle`, `task-interrupt`, `in-person`) is not
+assembled here. Perception writes it into the delivery itself, after what
 happened and before the closing reminder, chosen from the character's activity
 and company (`guidanceFor`). It inlines the skill body: no marker is expanded,
 so chat text cannot select instructions. A steer carries only guidance its turn
 was not given yet.
 
-Kazusa freezes the whole scene at the first assembly of a run. This includes
-the card, `MEMORY.md`, simulation time, activity, location, presence, desires,
-states, inbox, chat tail, recall, and recent activities. The
-opening context remains a record of what the character saw when the turn began.
-Current actions and new stimuli arrive through native tool receipts and adopted
-steers. A new run reads the resulting world state. A smaller continuation
-budget may trim older tail lines and activities from the frozen source. Each
-continuation keeps the most recent activities start while those records fit.
+Kazusa freezes the whole scene at the first assembly of a run. This includes the
+card, `MEMORY.md`, simulation time, activity, location, presence, desires,
+states, inbox, chat tail, recall, and recent activities. The opening context
+remains a record of what the character saw when the turn began. Current actions
+and new stimuli arrive through native tool receipts and adopted steers. A new
+run reads the resulting world state. A smaller continuation budget may trim
+older tail lines and activities from the frozen source. Each continuation keeps
+the most recent activities start while those records fit.
 
 NakedClaw supplies `assemble.runId` at turn start and omits it on the
 tool-result continuation path. That later assembly uses the ID of the run
 executing in the brain session, recorded by `model_call_started`. A steer can
 register a separate delivery ID while it waits for the host to adopt it into
-that same running turn. Picking the latest registered delivery would mistake
-the waiting steer for a new run and reread history. Preferring the executing
-run preserves its snapshot through the tool loop and any adopted steer.
+that same running turn. Picking the latest registered delivery would mistake the
+waiting steer for a new run and reread history. Preferring the executing run
+preserves its snapshot through the tool loop and any adopted steer.
 
 World brains use the original native tool surface and addresses. `talk` manages
 in-person huddles. `send_message` delivers spoken lines and phone texts. The
@@ -112,15 +111,15 @@ ignores `session.mainKey`, so it cannot rename the default `main` session into
 
 - A world-character brain reads identity from its World Wiki card and puts
   curated long-term `MEMORY.md` at the start of turn context. On the native
-  bootstrap path, `characters/card.ts` supplies the World Wiki card in place
-  of `IDENTITY.md` and drops `SOUL.md` for world characters.
+  bootstrap path, `characters/card.ts` supplies the World Wiki card in place of
+  `IDENTITY.md` and drops `SOUL.md` for world characters.
 - `memory/`: tool-recalled archive, not another eagerly loaded context stream.
   Native `/new` and `/reset` may load daily notes; we do not override that.
   Shared recall configuration lives under `memory.search`.
 - Taskman's `tasks` keyed store: scheduling truth and the source of the pinned
   current-activity view. Inject type, description, start, check-in, and status;
-  omit internal IDs. Null explicitly means no activity was chosen.
-  Task history and monologues still come from the task ledger.
+  omit internal IDs. Null explicitly means no activity was chosen. Task history
+  and monologues still come from the task ledger.
 - The owner's personal wiki: retrieve relevant impressions using the pending
   perception, preserve recorded dates, and inject bounded whole cards as
   subjective recollections. No world-wiki or other-character private retrieval.
@@ -133,9 +132,9 @@ ignores `session.mainKey`, so it cannot rename the default `main` session into
   was measured live on 2026-10-31: 66k tokens a call against 13k, and double
   sends in 18 of 24 runs against 3 of 24, since the model copies its recent tool
   calls. A tool-call digest (`tool-history.ts`) replaced them from 2026-11-02 to
-  the dialogue layer (chat-context-migration.md §1), which removed it: watch
-  the `send_message` and `start_task` error rates it was added for (414 of
-  1,626 and 59 of 221 failed on the live world on 2026-11-02).
+  the dialogue layer (chat-context-migration.md §1), which removed it: watch the
+  `send_message` and `start_task` error rates it was added for (414 of 1,626 and
+  59 of 221 failed on the live world on 2026-11-02).
 
 ## Time convention
 
@@ -159,10 +158,10 @@ ledgers, not a global rewrite of every OpenClaw-generated message.
 At assembly, capture one simulation instant. Activities (the task ledger) are
 those from `ledgerCutoff(now, 16, 4)` on: 16 sim hours back, floored to a 4-hour
 grid, so they reach 16 to 20 hours back and their start moves once a step. The
-active chat's tail is what follows its last closed chunk. Both are fixed (`DIALOGUE` in
-`config.ts`), not settings. Pausing the world freezes these windows; an explicit
-clock advance moves them. Gateway downtime does not advance the saved
-simulation clock.
+active chat's tail is what follows its last closed chunk. Both are fixed
+(`DIALOGUE` in `config.ts`), not settings. Pausing the world freezes these
+windows; an explicit clock advance moves them. Gateway downtime does not advance
+the saved simulation clock.
 
 Each selected record displays its compact simulation timestamp in UTC format
 `ddd YYYY-MM-DD HH:mm` (e.g. `Fri 2026-10-23 08:00`). Dropping ISO seconds, `T`,
@@ -192,9 +191,9 @@ What each setting does and where it is stored: [Settings](#settings).
    cursors, including across empty pages containing only omitted activity. Stop
    when a dated entry is older than the cutoff. This requires writers to append
    in nondecreasing simulation-time order. Skip undated/invalid timestamps and
-   future items; reverse into append order so equal-time records remain
-   ordered. Keep visible text, including authored monologues; exclude tool
-   internals, hidden reasoning, and `NO_REPLY`.
+   future items; reverse into append order so equal-time records remain ordered.
+   Keep visible text, including authored monologues; exclude tool internals,
+   hidden reasoning, and `NO_REPLY`.
 3. Read chats from Messaging's canonical store, not the catalog: it has stable
    ids, sequence, sender identity and read receipts. The tail covers the chats
    the turn was handed (`Perception.runInput`) and the huddle the character is
@@ -203,14 +202,14 @@ What each setting does and where it is stored: [Settings](#settings).
    lines after its last closed chunk (`Messaging.recentLines`,
    [chat search](messaging.md#chat-search)), leaving out unread lines and the
    stimuli the turn carries, by key. Quiet chunks are closed by the turn's sim
-   time first, so a silence starts the next conversation with an empty tail.
-   The inbox (`Messaging.inbox`) lists their other chats.
+   time first, so a silence starts the next conversation with an empty tail. The
+   inbox (`Messaging.inbox`) lists their other chats.
 4. Budget the owned prompt for card-backed characters or the native memory
    addition for host-composed runs, then `MEMORY.md`, the situation, what comes
    to mind, the inbox and the turn under way. Simulation time leads the
-   situation message. Fail clearly if the system prompt, memory and situation
-   do not fit; do not silently clip instructions. Host handling of assembly
-   errors remains native.
+   situation message. Fail clearly if the system prompt, memory and situation do
+   not fit; do not silently clip instructions. Host handling of assembly errors
+   remains native.
 5. Each line has one home: every line before the tail is in a closed chunk and
    comes back only by relevance, as an earlier episode in On your mind or
    through `recall`, both of which leave out the tail's lines. The tail stays
@@ -219,9 +218,9 @@ What each setting does and where it is stored: [Settings](#settings).
    tail holds only the lines since; `DIALOGUE.tailKeepsCappedChunk` would keep
    that chunk in the tail too (see the migration's §4 for the lab result).
 6. The tail gets the card's estimated tokens (500 at least), less the
-   stimulus's: about as much conversation as who they are. It keeps a
-   contiguous newest run of whole lines; an oversized stimulus leaves no tail
-   but still arrives whole.
+   stimulus's: about as much conversation as who they are. It keeps a contiguous
+   newest run of whole lines; an oversized stimulus leaves no tail but still
+   arrives whole.
 7. Activities take what is left: whole records only, an oversized one skipped
    rather than cut. When they outgrow their room they are cut back to 75% of it
    and keep that start (`recordsFrom`) while they fit, so the provider's cache
@@ -242,10 +241,10 @@ reserves, prompt overhead, and provider usage. Keep native
 `maxContextTokens` ([Settings](#settings)) and partitions what is left of the
 host's `tokenBudget` across mandatory system additions and the current activity,
 what comes to mind, the inbox, the chat tail and recent activities. The first
-build of each run logs each part's estimated tokens (`Context <id>: system=…
-memory=… activities=… inbox=… tail=… situation=… mind=… turn=… total=…`). New
-tool results can grow the active turn after initial assembly; this is not a hard
-per-request token guarantee.
+build of each run logs each part's estimated tokens
+(`Context <id>: system=… memory=… activities=… inbox=… tail=… situation=… mind=… turn=… total=…`).
+New tool results can grow the active turn after initial assembly; this is not a
+hard per-request token guarantee.
 
 ## Settings
 
@@ -263,26 +262,25 @@ In order, from what never changes to what changes every turn:
 2. **What they carry forward**: full authored `MEMORY.md` and dated plans.
 3. **What they did lately**: their activities of the last 16 to 20 hours
    (starts, check-ins, what they saw and thought), oldest first.
-4. **Their other chats**: one line each, newest first, at most 8: who is in
-   it, who spoke last and when, and the start of that line if they have read
-   it (otherwise how many are unread), marked when someone awaits their reply.
-   A chat stays listed for 16 hours after its last message, or 1 hour when
-   they sent it.
-5. **The conversation so far**: the last hour of the chat that woke them, and
-   of the conversation they are in face to face, about as long as their wiki
-   page.
+4. **Their other chats**: one line each, newest first, at most 8: who is in it,
+   who spoke last and when, and the start of that line if they have read it
+   (otherwise how many are unread), marked when someone awaits their reply. A
+   chat stays listed for 16 hours after its last message, or 1 hour when they
+   sent it.
+5. **The conversation so far**: the last hour of the chat that woke them, and of
+   the conversation they are in face to face, about as long as their wiki page.
 6. **The situation**: the time, their activity, where they are, how they feel.
-7. **What comes to mind**: what they know about the people, places and things
-   in the moment, the people they know, and earlier moments of their chats
-   that bear on it.
+7. **What comes to mind**: what they know about the people, places and things in
+   the moment, the people they know, and earlier moments of their chats that
+   bear on it.
 8. **What just happened**, the reason they're thinking now, with the guidance
-   for it (choosing an activity, or being interrupted in one; being with
-   someone in person).
+   for it (choosing an activity, or being interrupted in one; being with someone
+   in person).
 
-Anything older, or in a chat not shown, comes back only in part: what bears
-on the moment comes to mind by itself (item 7); the rest they
-remember when they think back (`recall` searches their chats as well as their
-wiki), or from what their nightly sleep wrote into `MEMORY.md` and their wiki.
+Anything older, or in a chat not shown, comes back only in part: what bears on
+the moment comes to mind by itself (item 7); the rest they remember when they
+think back (`recall` searches their chats as well as their wiki), or from what
+their nightly sleep wrote into `MEMORY.md` and their wiki.
 
 The order matters for cost. Model providers keep the start of a request they
 have just seen and charge much less to read it again, but only up to the first
@@ -291,8 +289,8 @@ at the front, so only the new end costs full price.
 
 ### The settings
 
-They are grouped as on the page: the size of a turn and what comes to mind.
-How much of the last while a turn shows is fixed (see above).
+They are grouped as on the page: the size of a turn and what comes to mind. How
+much of the last while a turn shows is fixed (see above).
 
 #### Turn size: maximum context
 
@@ -353,11 +351,10 @@ settings fall back to: under `plugins.entries.kazusa.config`, `contextEngine`
 ## Skill resolution (SkillLoader)
 
 `roleplay-conventions` belongs to the owned prompt for characters with a wiki
-card, including the system agent. It is the only skill the context engine
-loads. The guidance skills (`task-lifecycle`, `task-interrupt`, `in-person`)
-travel in Perception's deliveries (see above); incoming chat content never
-chooses instructions. Skills are full injected bodies, not a hint to read a
-file.
+card, including the system agent. It is the only skill the context engine loads.
+The guidance skills (`task-lifecycle`, `task-interrupt`, `in-person`) travel in
+Perception's deliveries (see above); incoming chat content never chooses
+instructions. Skills are full injected bodies, not a hint to read a file.
 
 - **Only Kazusa's own skills**: the loader serves the engine's skills, rubrics
   and wording, nothing else; OpenClaw loads every skill characters can read.
@@ -378,20 +375,19 @@ file.
 
 The inbox message lists the character's chats other than those in the tail,
 newest first, at most 8 (`Messaging.inbox`, `kazusa-deliveries#inbox-row`):
-address, group title, the others in it, who spoke last and when, and up to
-about 50 tokens of that line. A chat is listed while its last message is under
-16 sim hours old, or 1 hour when the character sent it, so a chat they are
-waiting on doesn't stay on their mind all day. Only a line they have read shows
-its words; an unread one shows how many are unread (`inbox-unread`), so the
-glance never shows what Perception has not let through: `IGNORE`d stimuli were
-never shown and waiting (`DEFER`, delayed `WAKE`) ones are unread. In a text
-chat, showing one message reads everything above it, as opening the chat
-would.
+address, group title, the others in it, who spoke last and when, and up to about
+50 tokens of that line. A chat is listed while its last message is under 16 sim
+hours old, or 1 hour when the character sent it, so a chat they are waiting on
+doesn't stay on their mind all day. Only a line they have read shows its words;
+an unread one shows how many are unread (`inbox-unread`), so the glance never
+shows what Perception has not let through: `IGNORE`d stimuli were never shown
+and waiting (`DEFER`, delayed `WAKE`) ones are unread. In a text chat, showing
+one message reads everything above it, as opening the chat would.
 
-A row is marked `(awaiting your reply)` when someone spoke after the
-character's latest line there and they read it, the newest such message. This
-is how a character notices a conversation they read but forgot to answer; those
-senders also seed what comes to mind (`unanswered`). Messaging answers from its
+A row is marked `(awaiting your reply)` when someone spoke after the character's
+latest line there and they read it, the newest such message. This is how a
+character notices a conversation they read but forgot to answer; those senders
+also seed what comes to mind (`unanswered`). Messaging answers from its
 canonical store, never catalog attribution (outgoing catalog records can lack
 sender metadata).
 
@@ -513,10 +509,11 @@ salience:
 
 Windowing selects context without modifying stored history. Kazusa owns the
 entire context lifecycle (`ownsCompaction: true`) and never delegates to an LLM
-summary pass. World config also keeps `agents.defaults.compaction.enabled:
-false` to disable optional host maintenance. Assembly uses the native token
-budget and supplies the authoritative prompt; a long day of activities or a long
-stimulus may legitimately produce an expensive request.
+summary pass. World config also keeps
+`agents.defaults.compaction.enabled: false` to disable optional host
+maintenance. Assembly uses the native token budget and supplies the
+authoritative prompt; a long day of activities or a long stimulus may
+legitimately produce an expensive request.
 
 OpenClaw can still invoke `compact()` for reply preflight, manual `/compact` or
 provider overflow recovery. Return
@@ -542,9 +539,9 @@ source ledgers.
 OpenClaw assembles before submitting the stimulus and can assemble again when
 the tool exchange grows. For Kazusa's admitted turns it appends the pending
 stimulus, tool calls, tool results, and adopted steers after the assembled
-context. Kazusa keeps one prepared snapshot per character and reuses it when
-the run ID matches. The model window is cached separately per character and
-model. Continuations pack the snapshot against their own remaining budget.
+context. Kazusa keeps one prepared snapshot per character and reuses it when the
+run ID matches. The model window is cached separately per character and model.
+Continuations pack the snapshot against their own remaining budget.
 
 Guidance comes with each delivery, not the snapshot. A steer adds only what its
 run was not given yet: a task started or delayed by a tool, a deadline passing,

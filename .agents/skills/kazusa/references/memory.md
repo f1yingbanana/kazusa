@@ -423,15 +423,15 @@ when you were last here.").
 
 **Tools** (replacing `memory_search`, `memory_get`, `read`, `edit`, `write`):
 
-| Tool                                              | Does                                                                                                                                       |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tool                                              | Does                                                                                                                                                                                                                                            |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `recall(query)`                                   | Searches their own wiki, days and `MEMORY.md`, plus world pages at their depth, then their chats. Returns L1, labelled "yours" or "everyone knows", then episodes of what was said, about 1,500 tokens ([messaging](messaging.md#chat-search)). |
-| `look_up(topic)`                                  | Searches world pages `everyone` has heard of, up to L1. Recorded in `:tasks` so sleep can keep it as `read it`.                            |
-| `remember(about, note, source?, certainty?, on?)` | Appends one dated note now. `about` is a name or id (someone new starts a page) or `me` (`MEMORY.md`, under `## Plans recorded for <on>`). |
+| `look_up(topic)`                                  | Searches world pages `everyone` has heard of, up to L1. Recorded in `:tasks` so sleep can keep it as `read it`.                                                                                                                                 |
+| `remember(about, note, source?, certainty?, on?)` | Appends one dated note now. `about` is a name or id (someone new starts a page) or `me` (`MEMORY.md`, under `## Plans recorded for <on>`).                                                                                                      |
 
 **Guidance.** `kazusa-tools` describes when to use `recall`, `look_up`, and
-`remember`. The character uses `remember` for what is worth keeping past
-today, such as a plan, promise, or something that changes how they see someone.
+`remember`. The character uses `remember` for what is worth keeping past today,
+such as a plan, promise, or something that changes how they see someone.
 
 **A turn is one moment** (`src/turn.ts`): at most one activity per 2 minutes,
 blocked in code, and a character may still talk or look things up after it. At
@@ -507,15 +507,15 @@ without semantic query vectors.
    concerns, what was said split by chat. Seeds (people here, the place,
    senders) and the names the concerns mention lift lines that also match a
    concern's words; each concern is searched on its own and the lists
-   interleaved. Saved chunks of their chats rank alongside the lines, by
-   their own words and by vector, reusing the concerns' query vectors
-   ([chat search](messaging.md#chat-search), migration §4). Only the last 72
-   sim hours count, a line or chunk half as strong every 24 sim hours.
-   Episodes go inside On your mind, after the wiki entries, as many as fit in
-   about 1,000 tokens (`DIALOGUE` in the context engine's `config.ts`), never
-   a line the chat tail shows
+   interleaved. Saved chunks of their chats rank alongside the lines, by their
+   own words and by vector, reusing the concerns' query vectors
+   ([chat search](messaging.md#chat-search), migration §4). Only the last 72 sim
+   hours count, a line or chunk half as strong every 24 sim hours. Episodes go
+   inside On your mind, after the wiki entries, as many as fit in about 1,000
+   tokens (`DIALOGUE` in the context engine's `config.ts`), never a line the
+   chat tail shows
    ([context assembly](context_engine.md#selection-and-token-budgets)).
-6. **Cost and lifecycle:** semantic retrieval can make up to three cached query
+7. **Cost and lifecycle:** semantic retrieval can make up to three cached query
    embeddings rather than one. Reuse the query cache across warming and builds;
    page chunks embed in the background. Track provider cost/latency and inspect
    the exact captured prompt before attributing a behavioral miss to the model.
