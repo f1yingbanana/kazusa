@@ -636,10 +636,9 @@ describe("chunk recall", () => {
     };
     expect(lineTexts(findEpisodes(store, "alice", query))).toHaveLength(4);
     expect(findEpisodes(store, "carol", query)).toEqual([]);
-    // Her own line still ranks by its words, though the chunk holds it.
-    expect(
-      lineTexts(findEpisodes(store, "carol", { texts: ["balloons"] })),
-    ).toEqual(["カロルも来た, bring balloons"]);
+    // Nor by its words: a closed chunk ranks for its lines, and a sliver of
+    // one is not worth its room (§4).
+    expect(findEpisodes(store, "carol", { texts: ["balloons"] })).toEqual([]);
   });
 
   it("ranks a closed chunk for its lines, and lines no closed chunk holds", async () => {
@@ -670,5 +669,30 @@ describe("chunk recall", () => {
     expect(
       found.find((episode) => episode.chatId === "direct:ab")!.lines,
     ).toHaveLength(2);
+  });
+
+  it("ranks chunks by vector when they have one, and by words until then", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      said("bob", "huddle:h", pair, 0, "the ferry leaves at nine"),
+      said("alice", "huddle:h", pair, 1, "noted"),
+      said("bob", "huddle:h", pair, 30, "the ferry tickets are sold out"),
+      said("alice", "huddle:h", pair, 31, "oh no"),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    const query = {
+      texts: ["ferry tickets"],
+      vectors: { model: "test/one", byText: [Float32Array.from([1, 0])] },
+    };
+    // Nothing embedded yet: the chunks' words rank, the better match first.
+    expect(lineTexts(findEpisodes(store, "alice", query))[0]).toBe(
+      "the ferry tickets are sold out",
+    );
+    // Embedded: the vector decides, though the other chunk has more words.
+    embedAll(store, "nine");
+    expect(lineTexts(findEpisodes(store, "alice", query))).toEqual([
+      "the ferry leaves at nine",
+      "noted",
+    ]);
   });
 });

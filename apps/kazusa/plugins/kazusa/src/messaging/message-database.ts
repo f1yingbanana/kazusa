@@ -246,8 +246,8 @@ export interface MessageStore {
   /** The chat's newest closed chunk: the chat tail reads what follows it. */
   lastClosed(chatId: string): Chunk | undefined;
   /**
-   * The newest closed chunk holding this message, if one does; with `open`,
-   * the open one too.
+   * The newest closed chunk holding this message, if one does; with `open`, the
+   * open one too.
    */
   chunkHolding(
     message: Pick<MessageDelivery, "chatId" | "sequence">,
@@ -552,8 +552,7 @@ CREATE TABLE IF NOT EXISTS chunk_audience (
   PRIMARY KEY (participant, chunk)
 ) STRICT, WITHOUT ROWID;
 CREATE VIRTUAL TABLE IF NOT EXISTS chunk_text USING fts5(
-  words, content = 'chunks', content_rowid = 'n',
-  tokenize = '${FTS_TOKENIZER}'
+  words, content = '', tokenize = '${FTS_TOKENIZER}'
 );
 CREATE TABLE IF NOT EXISTS chunk_vectors (
   hash TEXT NOT NULL,
@@ -925,7 +924,16 @@ function createStore({
       createHash("sha256").update(words).digest("hex"),
       n,
     );
-    indexChunk.run(n, words);
+    // What was said, without who said it: a name in a query would otherwise
+    // match every chunk that person speaks in. Names stay in the text that
+    // embeds.
+    indexChunk.run(
+      n,
+      words
+        .split("\n")
+        .map((line) => line.slice(line.indexOf(": ") + 2))
+        .join("\n"),
+    );
   }
 
   /** Inside a transaction: a chunk of these lines, oldest first. */

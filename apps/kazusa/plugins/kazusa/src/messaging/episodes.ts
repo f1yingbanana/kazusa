@@ -19,9 +19,18 @@ const CANDIDATES = 40;
 const CHUNK_CANDIDATES = 12;
 /**
  * Below this cosine a chunk is mostly sharing register with the query
- * (text-embedding-3-small; the wiki's floor, checked on the lab's sample).
+ * (text-embedding-3-small): on the labelled sample, 0.45 kept every needed
+ * chunk the wiki's 0.38 found and lifted precision from 0.77 to 0.80.
  */
-export const CHUNK_SEMANTIC_FLOOR = 0.38;
+export const CHUNK_SEMANTIC_FLOOR = 0.45;
+/**
+ * How much a closed chunk's rank counts, by vector or (only without vectors) by
+ * its words, against a line's keyword rank (`WEIGHTS.keyword`, 1.5): tuned on
+ * the labelled sample (chat-context-migration.md §4). With vectors, chunk
+ * keywords only added noise (87% of needed chunks found without them, 67% at
+ * this weight).
+ */
+const CHUNK_WEIGHT = 1;
 /** Chunks each query vector brings up at most. */
 const MAX_SEMANTIC_CHUNKS = 6;
 
@@ -102,11 +111,6 @@ export interface EpisodeQuery {
     readonly lines?: boolean;
     readonly chunkWords?: boolean;
     readonly chunkVectors?: boolean;
-    /**
-     * Line hits a closed chunk holds rank too (off by default: the chunk ranks
-     * for them, and did better on the labelled sample, §4).
-     */
-    readonly heldLines?: boolean;
   };
 }
 
@@ -234,33 +238,38 @@ export function findEpisodes(
           Boolean(vector),
         )
       : [];
+  // Nearest chunks to each vector; none at all when the provider is down or
+  // their chunks aren't embedded yet with this model, and then words rank.
+  const near =
+    vectors.length && query.vectors
+      ? store.nearestChunks(agentId, query.vectors.model, vectors, within)
+      : [];
+  const byVector = near.some((hits) => hits.length > 0);
 
   const lists: Array<[weight: number, units: readonly Unit[]]> = [];
   if (queries.length) {
     if (units.lines)
-      lists.push(
-        [
-          WEIGHTS.keyword,
-          interleave(queries.map((words) => strongLines(find(words)))).map(
-            lineUnit,
-          ),
-        ],
-        [
-          WEIGHTS.mention,
-          interleave(queries.map((words) => naming(words, entities))).map(
-            lineUnit,
-          ),
-        ],
-        [
-          WEIGHTS.seed,
-          interleave(queries.map((words) => naming(words, seeds))).map(
-            lineUnit,
-          ),
-        ],
-      );
-    if (units.chunkWords)
       lists.push([
         WEIGHTS.keyword,
+        interleave(queries.map((words) => strongLines(find(words)))).map(
+          lineUnit,
+        ),
+      ]);
+    if (units.lines)
+      lists.push([
+        WEIGHTS.mention,
+        interleave(queries.map((words) => naming(words, entities))).map(
+          lineUnit,
+        ),
+      ]);
+    if (units.lines)
+      lists.push([
+        WEIGHTS.seed,
+        interleave(queries.map((words) => naming(words, seeds))).map(lineUnit),
+      ]);
+    if (units.chunkWords && !byVector)
+      lists.push([
+        CHUNK_WEIGHT,
         interleave(
           queries.map((words) =>
             strong(store.findChunks(agentId, words, within)),
@@ -287,39 +296,30 @@ export function findEpisodes(
       ].map(lineUnit),
     ]);
   }
-  if (vectors.length && query.vectors)
+  if (byVector)
     lists.push([
-      WEIGHTS.semantic,
+      CHUNK_WEIGHT,
       interleave(
-        store
-          .nearestChunks(agentId, query.vectors.model, vectors, within)
-          .map((hits) =>
-            hits
-              .filter((hit) => hit.score >= CHUNK_SEMANTIC_FLOOR)
-              .slice(0, MAX_SEMANTIC_CHUNKS),
-          ),
+        near.map((hits) =>
+          hits
+            .filter((hit) => hit.score >= CHUNK_SEMANTIC_FLOOR)
+            .slice(0, MAX_SEMANTIC_CHUNKS),
+        ),
       ).map(chunkUnit),
     ]);
 
-  // With words to search, a closed chunk ranks for its lines: a line hit
-  // counts only where no closed chunk the reader may rank holds it (another
-  // chat's open conversation, or a chunk they took in less than half of). A
-  // query of nothing but names ranks lines.
+  // With words to search, line hits only bring up conversations no closed
+  // chunk holds yet (another chat's open one): closed chunks rank by their
+  // own vector or words. Slivers of closed chunks a reader heard less than
+  // half of cost more than they found on the labelled sample (§4). A query of
+  // nothing but names ranks lines.
   const held = new Map<string, boolean>();
-  const ranksFor = new Map<number, boolean>();
   const rankable = (unit: Unit): boolean => {
     if (!("line" in unit)) return true;
     if (shown(unit.line)) return false;
-    if (!queries.length || query.units?.heldLines) return true;
-    if (!held.has(unit.key)) {
-      const chunk = store.chunkHolding(unit.line);
-      if (chunk && !ranksFor.has(chunk.n))
-        ranksFor.set(
-          chunk.n,
-          store.chunkLines(agentId, chunk).length * 2 >= chunk.lines,
-        );
-      held.set(unit.key, chunk !== undefined && ranksFor.get(chunk.n)!);
-    }
+    if (!queries.length) return true;
+    if (!held.has(unit.key))
+      held.set(unit.key, store.chunkHolding(unit.line) !== undefined);
     return !held.get(unit.key);
   };
   const found = new Map<string, Unit>();
