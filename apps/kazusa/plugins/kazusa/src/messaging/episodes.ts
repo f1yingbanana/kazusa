@@ -70,8 +70,8 @@ const costOf = (lines: readonly MessageDelivery[]): number =>
  * The stretch of a chat around `hit` that the character took in, about
  * `EPISODE_TOKENS` long, growing a line at a time on each side in turn. A side
  * stops at a silence (`EPISODE_SILENCE_MS`, by medium), at a line heard by
- * another set of people (who was there is part of what happened), or at one the
- * turn already shows.
+ * another set of people (who was there is part of what happened), or at one
+ * `shown` keeps out (the turn shows it, or it is older than the search reads).
  */
 function windowAround(
   store: MessageStore,
@@ -127,50 +127,36 @@ const overlaps = (a: MessageDelivery[], b: MessageDelivery[]): boolean =>
   order(a[0], b[b.length - 1]) <= 0 &&
   order(b[0], a[a.length - 1]) <= 0;
 
-/**
- * What a character took in of their chats that answers `text`, as whole
- * episodes, best first, with no decay: an old promise is found as readily as
- * this morning's.
- *
- * Lines are ranked as the wiki ranks pages: BM25 over the words worth searching
- * for, fused by reciprocal rank with the lines that name an `entity` (sent by
- * it, or mentioning one of its names). Each ranked line, unless an episode
- * already holds it, brings up the window around it; windows that overlap merge,
- * until about `EPISODES_TOKENS`. Lines the turn already shows (its chat tail,
- * what woke it) are left out. Every read is the character's own: lines they
- * received and have read.
- */
-export function findEpisodes(
-  store: MessageStore,
-  agentId: string,
-  query: {
-    readonly text: string;
-    readonly entities?: readonly SearchEntity[];
-    /** What the turn already shows. */
-    readonly hidden?: Hidden;
-  },
-  budget = EPISODES_TOKENS,
-): Episode[] {
-  const { hidden } = query;
-  const shown = (message: MessageDelivery): boolean =>
-    hidden !== undefined &&
-    (hidden.ids.includes(message.id) ||
-      (message.timestamp >= hidden.since &&
-        hidden.chats.includes(message.chatId)));
-  // A name is matched as a name (who spoke, or a mention), not as a word:
-  // as a word, every short line mentioning them outranks what was asked.
-  const entities = query.entities ?? [];
-  const nameWords = new Set(
-    entities.flatMap((entity) =>
-      searchWords([...entity.names, entity.id].join(" ")),
-    ),
-  );
-  const words = searchQuery(
-    searchWords(query.text)
-      .filter((word) => !nameWords.has(word))
-      .join(" "),
-  );
-  const ids = entities.map((entity) => entity.id);
+/** What a search for episodes asks. */
+export interface EpisodeQuery {
+  /**
+   * What to answer, each searched on its own (what was just said, what they are
+   * doing, their plans) and ranked in turn, as the wiki's concerns are.
+   */
+  readonly texts: readonly string[];
+  /** Named in those texts: who spoke, or a mention. */
+  readonly entities?: readonly SearchEntity[];
+  /**
+   * In front of them: the people here, the place, who wrote. Weighed as the
+   * wiki weighs its seeds, and only with words to match: on their own they
+   * would bring up whatever was said last.
+   */
+  readonly seeds?: readonly SearchEntity[];
+  /** What the turn already shows. */
+  readonly hidden?: Hidden;
+  /**
+   * Passive recall: only lines from `since` on, each worth half as much for
+   * every `halfLifeMs` it is older than `now`.
+   */
+  readonly recency?: {
+    readonly now: number;
+    readonly since: number;
+    readonly halfLifeMs: number;
+  };
+}
+
+/** A name matched as a name, not a word: each words a phrase FTS5 can take. */
+const phrasesOf = (entities: readonly SearchEntity[]): string | undefined => {
   const phrases = [
     ...new Set(
       entities.flatMap((entity) =>
@@ -180,9 +166,58 @@ export function findEpisodes(
       ),
     ),
   ];
-  const names = phrases.length
+  return phrases.length
     ? phrases.map((phrase) => `"${phrase}"`).join(" OR ")
     : undefined;
+};
+
+/**
+ * What a character took in of their chats that answers `texts`, as whole
+ * episodes, best first. With no `recency` there is no decay: an old promise is
+ * found as readily as this morning's.
+ *
+ * Lines are ranked as the wiki ranks pages: for each text, BM25 over the words
+ * worth searching for, fused by reciprocal rank with the lines that name an
+ * `entity` or a `seed` (sent by it, or mentioning one of its names) and match
+ * those words. Each ranked line, unless an episode already holds it, brings up
+ * the window around it; windows that overlap merge, until about `budget`. Lines
+ * the turn already shows (`hidden`) are left out. Every read is the character's
+ * own: lines they received and have read.
+ */
+export function findEpisodes(
+  store: MessageStore,
+  agentId: string,
+  query: EpisodeQuery,
+  budget = EPISODES_TOKENS,
+): Episode[] {
+  const { hidden } = query;
+  const shown = (message: MessageDelivery): boolean =>
+    hidden !== undefined &&
+    (hidden.ids.includes(message.id) ||
+      (message.timestamp >= hidden.since &&
+        hidden.chats.includes(message.chatId)));
+  const since = query.recency?.since;
+  // A name is matched as a name (who spoke, or a mention), not as a word:
+  // as a word, every short line mentioning them outranks what was asked.
+  const entities = query.entities ?? [];
+  const seeds = query.seeds ?? [];
+  const nameWords = new Set(
+    [...entities, ...seeds].flatMap((entity) =>
+      searchWords([...entity.names, entity.id].join(" ")),
+    ),
+  );
+  const queries = [
+    ...new Set(
+      query.texts.flatMap((text) => {
+        const words = searchQuery(
+          searchWords(text)
+            .filter((word) => !nameWords.has(word))
+            .join(" "),
+        );
+        return words ? [words] : [];
+      }),
+    ),
+  ];
 
   // As in the wiki: hits far below a query's best are a stray shared word.
   // Each query's own best: BM25 is on one scale only within a query.
@@ -190,31 +225,72 @@ export function findEpisodes(
     hits
       .filter((hit) => hit.score >= (hits[0]?.score ?? 0) * KEYWORD_FLOOR)
       .map((hit) => hit.message);
-  const find = (match: string, senders?: readonly string[]) =>
-    store.find(agentId, match, CANDIDATES, {
+  const find = (match: string, senders?: readonly string[]): FoundMessage[] =>
+    store.find(agentId, match, {
+      limit: CANDIDATES,
       ...(senders ? { senders } : {}),
+      ...(since === undefined ? {} : { since }),
       ...(hidden ? { hidden } : {}),
     });
-  const keyword = words ? strong(find(words)) : [];
-  // Naming them: with other words, the lines that match those words and were
-  // said by them, and those that mention them. A query that is nothing but
-  // names finds mentions, then what they said, newest first. The two lists
-  // are interleaved by rank, as the wiki interleaves its lists.
-  const naming = interleave(
-    words
+  /**
+   * With these words, what they said and what mentions them, a rank of each in
+   * turn: BM25 scores compare only within one search, so each keeps its own
+   * floor.
+   */
+  const naming = (
+    words: string,
+    named: readonly SearchEntity[],
+  ): MessageDelivery[] => {
+    if (!named.length) return [];
+    const ids = named.map((entity) => entity.id);
+    const names = phrasesOf(named);
+    return interleave([
+      strong(find(words, ids)),
+      names ? strong(find(`(${words}) AND (${names})`)) : [],
+    ]);
+  };
+
+  const lists: Array<[weight: number, lines: readonly MessageDelivery[]]> =
+    queries.length
       ? [
-          ids.length ? strong(find(words, ids)) : [],
-          names ? strong(find(`(${words}) AND (${names})`)) : [],
+          [
+            WEIGHTS.keyword,
+            interleave(queries.map((words) => strong(find(words)))),
+          ],
+          [
+            WEIGHTS.mention,
+            interleave(queries.map((words) => naming(words, entities))),
+          ],
+          [
+            WEIGHTS.seed,
+            interleave(queries.map((words) => naming(words, seeds))),
+          ],
         ]
       : [
-          names ? find(names).map((hit) => hit.message) : [],
-          store.sentBy(agentId, ids, CANDIDATES, hidden),
-        ],
-  );
+          // A query that is nothing but names finds mentions, best first, then
+          // what they said, newest first.
+          [
+            WEIGHTS.mention,
+            [
+              ...(phrasesOf(entities)
+                ? find(phrasesOf(entities)!).map((hit) => hit.message)
+                : []),
+              ...store.sentBy(
+                agentId,
+                entities.map((entity) => entity.id),
+                {
+                  limit: CANDIDATES,
+                  ...(since === undefined ? {} : { since }),
+                  ...(hidden ? { hidden } : {}),
+                },
+              ),
+            ],
+          ],
+        ];
 
   const lines = new Map<string, MessageDelivery>();
   const scores = new Map<string, number>();
-  const fuse = (list: readonly MessageDelivery[], weight: number): void => {
+  for (const [weight, list] of lists) {
     const seen = new Set<string>();
     for (const line of list) {
       if (seen.has(line.id) || shown(line)) continue;
@@ -225,9 +301,18 @@ export function findEpisodes(
       );
       seen.add(line.id);
     }
-  };
-  fuse(keyword, WEIGHTS.keyword);
-  fuse(naming, WEIGHTS.mention);
+  }
+  // Older is fainter: half as strong every half-life.
+  const recency = query.recency;
+  if (recency)
+    for (const [id, score] of scores)
+      scores.set(
+        id,
+        score *
+          0.5 **
+            (Math.max(0, recency.now - lines.get(id)!.timestamp) /
+              recency.halfLifeMs),
+      );
   const ranked = [...scores].sort((a, b) => b[1] - a[1]);
 
   const windows: Array<{ lines: MessageDelivery[]; score: number }> = [];
@@ -236,7 +321,16 @@ export function findEpisodes(
     const hit = lines.get(id)!;
     if (windows.some((window) => window.lines.some((line) => line.id === id)))
       continue;
-    let merged = { lines: windowAround(store, agentId, hit, shown), score };
+    let merged = {
+      lines: windowAround(
+        store,
+        agentId,
+        hit,
+        (line) =>
+          shown(line) || (since !== undefined && line.timestamp < since),
+      ),
+      score,
+    };
     const kept = windows.filter((window) => {
       if (!overlaps(window.lines, merged.lines)) return true;
       const union = new Map(

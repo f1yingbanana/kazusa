@@ -64,7 +64,7 @@ async function storeOf(
 }
 
 const texts = (store: MessageStore, agentId: string, text: string) =>
-  findEpisodes(store, agentId, { text }).map((episode) =>
+  findEpisodes(store, agentId, { texts: [text] }).map((episode) =>
     episode.lines.map((line) => line.text),
   );
 
@@ -86,8 +86,12 @@ describe("chat search", () => {
         face: { name: "glum", seen: "Bob scowls." },
       }),
     ]);
-    expect(store.find("alice", '"lantern"', 5)[0]?.message.id).toBe("m1");
-    expect(store.find("alice", '"scowl"', 5)[0]?.message.id).toBe("m2");
+    expect(store.find("alice", '"lantern"', { limit: 5 })[0]?.message.id).toBe(
+      "m1",
+    );
+    expect(store.find("alice", '"scowl"', { limit: 5 })[0]?.message.id).toBe(
+      "m2",
+    );
     expect(texts(store, "alice", "the lantern")).toEqual([
       ["*waves the lantern*", "Bob scowls. fine"],
     ]);
@@ -110,7 +114,7 @@ describe("chat search", () => {
     raw.close();
     holder[Symbol.for("kazusa.messageDatabases")]?.delete(file);
     const reopened = openMessageDatabase({ path: file });
-    expect(reopened.find("alice", '"eclipse"', 5)).toHaveLength(1);
+    expect(reopened.find("alice", '"eclipse"', { limit: 5 })).toHaveLength(1);
     holder[Symbol.for("kazusa.messageDatabases")]?.delete(file);
   });
 
@@ -134,9 +138,9 @@ describe("chat search", () => {
     expect(carol.join(" ")).not.toMatch(/seven/);
     const alice = texts(store, "alice", "vault open").flat();
     expect(alice).not.toContain("the vault is open now");
-    expect(store.find("alice", '"open"', 5)).toEqual([]);
+    expect(store.find("alice", '"open"', { limit: 5 })).toEqual([]);
     expect(
-      store.sentBy("alice", ["carol"], 5).map((m) => m.params.text),
+      store.sentBy("alice", ["carol"], { limit: 5 }).map((m) => m.params.text),
     ).toEqual(["nine for the vault, noted"]);
   });
 
@@ -189,7 +193,7 @@ describe("chat search", () => {
     ]);
     const now = T0 + 600 * MINUTE;
     const episodes = findEpisodes(store, "alice", {
-      text: "the red kite",
+      texts: ["the red kite"],
       hidden: { chats: ["direct:ab"], since: now - 60 * MINUTE, ids: [] },
     });
     expect(episodes.map((episode) => episode.lines.map((l) => l.text))).toEqual(
@@ -214,7 +218,7 @@ describe("chat search", () => {
     ]);
     const now = T0 + 960 * MINUTE;
     const found = findEpisodes(store, "alice", {
-      text: "kite",
+      texts: ["kite"],
       hidden: { chats: ["direct:ab"], since: now - 60 * MINUTE, ids: [] },
     });
     expect(
@@ -229,10 +233,17 @@ describe("chat search", () => {
         said("bob", `group:g${i}`, pair, i, `the harbour lantern, part ${i}`),
       ),
     );
-    const episodes = findEpisodes(store, "alice", { text: "harbour lantern" });
+    const episodes = findEpisodes(store, "alice", {
+      texts: ["harbour lantern"],
+    });
     // Short episodes: more than three fit.
     expect(episodes.length).toBe(12);
-    const tight = findEpisodes(store, "alice", { text: "harbour lantern" }, 40);
+    const tight = findEpisodes(
+      store,
+      "alice",
+      { texts: ["harbour lantern"] },
+      40,
+    );
     expect(tight.length).toBeGreaterThan(0);
     expect(tight.length).toBeLessThan(12);
   });
@@ -249,7 +260,7 @@ describe("chat search", () => {
         said("bob", "direct:ab", pair, 7 + i, `${filler} ${7 + i}`),
       ),
     ]);
-    const [episode] = findEpisodes(store, "alice", { text: "umbrella" });
+    const [episode] = findEpisodes(store, "alice", { texts: ["umbrella"] });
     expect(episode.lines.length).toBeGreaterThan(2);
     expect(episode.lines.length).toBeLessThan(10);
     const at = episode.lines.findIndex((line) =>
@@ -281,7 +292,7 @@ describe("chat search", () => {
       said("bob", "group:g", pair, 302, "a lighthouse lamp keeper"),
     ]);
     const episodes = findEpisodes(store, "alice", {
-      text: "lighthouse lamp",
+      texts: ["lighthouse lamp"],
     });
     expect(episodes.map((episode) => episode.chatId)).toEqual([
       "group:g",
@@ -318,7 +329,7 @@ describe("chat search", () => {
       said("carol", "group:z", crowd, 3000, "Noa, I promise"),
     ]);
     const episodes = findEpisodes(store, "alice", {
-      text: "what did I promise Noa",
+      texts: ["what did I promise Noa"],
       entities: [{ id: "noa", names: ["Noa Ushio"] }],
     });
     expect(episodes.slice(0, 2).map((episode) => episode.chatId)).toContain(
@@ -337,7 +348,7 @@ describe("chat search", () => {
     ]);
     const bob = [{ id: "bob", names: ["Bobby"] }];
     const episodes = findEpisodes(store, "alice", {
-      text: "what did bob say about the plants",
+      texts: ["what did bob say about the plants"],
       entities: bob,
     });
     expect(
@@ -354,9 +365,180 @@ describe("chat search", () => {
     ]);
     // A name alone finds what they said and where they were mentioned.
     expect(
-      findEpisodes(store, "alice", { text: "Bobby?", entities: bob })
+      findEpisodes(store, "alice", { texts: ["Bobby?"], entities: bob })
         .map((episode) => episode.chatId)
         .sort(),
     ).toEqual(["group:b", "group:c", "group:d"]);
+  });
+
+  it("floors what a person said and what names them each on its own", async () => {
+    const trio = ["alice", "bob", "carol"];
+    const filler = Array.from({ length: 150 }, (_, i) => `word${i}`).join(" ");
+    const store = await storeOf([
+      // What Bob said: the word asked about, once, in a long line, far below
+      // the best plain match, so only the search of what he said keeps it.
+      said("bob", "group:a", trio, 0, `${filler} plants ${filler}`),
+      said("carol", "group:b", trio, 300, "plants plants"),
+      // A mention scores the name's words too, far above any of those.
+      said("carol", "group:c", trio, 600, "Bobby plants Bobby plants Bobby"),
+    ]);
+    const chats = findEpisodes(store, "alice", {
+      texts: ["the plants"],
+      entities: [{ id: "bob", names: ["Bobby"] }],
+    }).map((episode) => episode.chatId);
+    expect(chats).toContain("group:a");
+  });
+});
+
+describe("passive recall", () => {
+  const HOUR = 60 * MINUTE;
+  const recent = (now: number) => ({
+    now,
+    since: now - 72 * HOUR,
+    halfLifeMs: 24 * HOUR,
+  });
+  const lines = (episodes: ReturnType<typeof findEpisodes>) =>
+    episodes.map((episode) => episode.lines.map((line) => line.text));
+
+  it("gives each huddle member only the lines they took in", async () => {
+    const four = ["alice", "bob", "carol", "dave"];
+    const store = await storeOf([
+      // Before Dave arrived, and silences apart, so each is its own episode.
+      said(
+        "bob",
+        "huddle:h",
+        ["alice", "bob", "carol"],
+        0,
+        "the bakery owes us a cake",
+      ),
+      said(
+        "carol",
+        "huddle:h",
+        four,
+        30,
+        "the bakery cake is for dave's birthday",
+      ),
+      // Carol stepped away; Dave missed this one.
+      said(
+        "alice",
+        "huddle:h",
+        ["alice", "bob", "dave"],
+        60,
+        "bakery cake, keep it quiet",
+        ["dave"],
+      ),
+      // Only Bob and Carol, in a text.
+      said(
+        "bob",
+        "direct:bc",
+        ["bob", "carol"],
+        90,
+        "I'll pick up the bakery cake",
+      ),
+    ]);
+    const now = T0 + 120 * MINUTE;
+    const recalled = (agentId: string) =>
+      lines(
+        findEpisodes(store, agentId, {
+          texts: ["is the bakery cake ready?"],
+          seeds: four
+            .filter((id) => id !== agentId)
+            .map((id) => ({ id, names: [id] })),
+          recency: recent(now),
+        }),
+      )
+        .flat()
+        .sort();
+    expect(recalled("alice")).toEqual(
+      [
+        "the bakery owes us a cake",
+        "the bakery cake is for dave's birthday",
+        "bakery cake, keep it quiet",
+      ].sort(),
+    );
+    expect(recalled("bob")).toEqual(
+      [
+        "the bakery owes us a cake",
+        "the bakery cake is for dave's birthday",
+        "bakery cake, keep it quiet",
+        "I'll pick up the bakery cake",
+      ].sort(),
+    );
+    expect(recalled("carol")).toEqual(
+      [
+        "the bakery owes us a cake",
+        "the bakery cake is for dave's birthday",
+        "I'll pick up the bakery cake",
+      ].sort(),
+    );
+    expect(recalled("dave")).toEqual([
+      "the bakery cake is for dave's birthday",
+    ]);
+  });
+
+  it("reads only the last three days, an older line fainter than a newer one", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      said("bob", "direct:ab", pair, 0, "the ferry timetable changed"),
+      said("bob", "group:g1", pair, 30 * 60, "ferry timetable, page two"),
+      said("bob", "group:g2", pair, 60 * 60, "ferry timetable, page two"),
+    ]);
+    const now = T0 + 80 * HOUR;
+    const found = findEpisodes(store, "alice", {
+      texts: ["ferry timetable"],
+      recency: recent(now),
+    });
+    // Eighty hours back is out; of two equal matches, the newer leads.
+    expect(found.map((episode) => episode.chatId)).toEqual([
+      "group:g2",
+      "group:g1",
+    ]);
+    // Thirty hours newer: 2^(30/24) as strong, less the one rank between them.
+    expect(found[0].score / found[1].score).toBeCloseTo(
+      2 ** (30 / 24) * (10 / 11),
+      5,
+    );
+  });
+
+  it("weighs who is here only with words to match", async () => {
+    const trio = ["alice", "bob", "carol"];
+    const store = await storeOf([
+      said("carol", "group:g", trio, 0, "the boat needs paint"),
+      said("bob", "group:g", trio, 60, "the boat needs paint too"),
+      said("bob", "group:h", trio, 120, "lovely weather"),
+    ]);
+    const now = T0 + 121 * MINUTE;
+    const bob = [{ id: "bob", names: ["Bob"] }];
+    // Bob's line about the boat leads; his small talk never comes up.
+    expect(
+      findEpisodes(store, "alice", {
+        texts: ["paint the boat"],
+        seeds: bob,
+        recency: recent(now),
+      })[0]?.lines.map((line) => line.text),
+    ).toContain("the boat needs paint too");
+    expect(
+      findEpisodes(store, "alice", {
+        texts: ["hello"],
+        seeds: bob,
+        recency: recent(now),
+      }),
+    ).toEqual([]);
+  });
+
+  it("searches each concern on its own, so one long text can't drown another", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      said("bob", "group:g1", pair, 0, "the lighthouse lamp is broken"),
+      said("bob", "group:g2", pair, 60, "meet at the market for apples"),
+    ]);
+    const found = findEpisodes(store, "alice", {
+      texts: ["the lighthouse lamp flickers, the lighthouse", "buy apples"],
+      recency: recent(T0 + 2 * HOUR),
+    });
+    expect(found.map((episode) => episode.chatId).sort()).toEqual([
+      "group:g1",
+      "group:g2",
+    ]);
   });
 });

@@ -176,6 +176,84 @@ describe("recall", () => {
   });
 });
 
+describe("passive recall", () => {
+  it("searches their chats on the wiki's concerns, alongside the wiki", async () => {
+    const asked: unknown[] = [];
+    const episode = {
+      chatId: "group:dock",
+      score: 1,
+      lines: [
+        {
+          id: "m1",
+          sessionKey: "agent:mara-vell:chat:group:dock",
+          sender: "hope-marrow",
+          senderName: "Hope",
+          timestamp: NOW - 3_600_000,
+          text: "The tide tax doubles next week.",
+        },
+      ],
+    };
+    const service = registerMemory(api as never, {
+      clock: { time: () => NOW },
+      episodes: (agentId, query, options) => {
+        asked.push({ agentId, query, options });
+        return [episode];
+      },
+    });
+    const request = {
+      agentId: "mara-vell",
+      stimulus: [
+        "- [Hope `hope-marrow` 09:00] (chat:group:dock): What about the Tide Tax, Saltmere?",
+        "- [Oswin `oswin-hale` 09:01] (chat:direct:oswin-hale): Crates at noon.",
+        "- [Hope `hope-marrow` 09:02] (chat:group:dock): And the bell?",
+      ].join("\n"),
+      background: "Counting crates at the dock",
+      seeds: ["hope-marrow", "user:alex", "oswin-hale"],
+      now: NOW,
+    };
+    const found = await service.prefetch(request, {
+      episodes: { tokens: 900, hours: 72, halfLifeHours: 24 },
+    });
+    expect(found.episodes).toEqual([episode]);
+    expect(asked).toEqual([
+      {
+        agentId: "mara-vell",
+        query: {
+          // Each chat's lines, newest first, and what they are doing, each
+          // on its own: a long chat can't take the words of a short one.
+          texts: [
+            "And the bell?\nWhat about the Tide Tax, Saltmere?",
+            "Crates at noon.",
+            "Counting crates at the dock",
+          ],
+          // Who is here keeps their own id; what was named, matched by name.
+          seeds: [
+            expect.objectContaining({ id: "hope-marrow" }),
+            { id: "user:alex", names: [] },
+            expect.objectContaining({ id: "oswin-hale" }),
+          ],
+          entities: expect.arrayContaining([
+            expect.objectContaining({
+              id: "saltmere",
+              names: expect.arrayContaining(["Saltmere"]),
+            }),
+          ]),
+          recency: {
+            now: NOW,
+            since: NOW - 72 * 3_600_000,
+            halfLifeMs: 24 * 3_600_000,
+          },
+        },
+        options: { passive: true, budget: 900 },
+      },
+    ]);
+    // Only a brain turn asks: no option, no search.
+    asked.length = 0;
+    expect((await service.prefetch(request)).episodes).toBeUndefined();
+    expect(asked).toEqual([]);
+  });
+});
+
 describe("look_up", () => {
   it("finds public pages, as much as everyone knows, and records that they looked", async () => {
     const text = await call("look_up", "hope-marrow", {

@@ -178,25 +178,54 @@ safety valve for the shorter tail, and it builds the lexical episode reader that
 
 Passive recall: the §2 reader runs in the prefetch, alongside the wiki.
 
-- [ ] Reuse the wiki pipeline's concerns. Seeds are the people present, the
+- [x] Reuse the wiki pipeline's concerns. Seeds are the people present, the
       place and the incoming senders. Independent search texts are new stimuli,
       the ongoing or recent activity, and the dated plans. Episodes are ranked
       per source and fused with wiki ranks, so the scores stay comparable.
       Preserve the owner and knowledge-depth checks and the per-concern caps.
-- [ ] Limit to the last 72 sim hours with a recency decay. A 24-sim-hour
+      The memory prefetch runs the reader alongside the wiki search, on the
+      wiki's concerns, each searched on its own and interleaved, with the wiki's
+      RRF weights (keyword, mention, seed). Seeds and names only lift lines that
+      match a concern's words: alone, they rank whatever was said last. What was
+      said is one concern per chat (`spokenByChat`): in one text, the 24-word
+      search cap let a long chat crowd out a short one's message (lab).
+- [x] Limit to the last 72 sim hours with a recency decay. A 24-sim-hour
       half-life is the first candidate. Evaluate recency and diversity
-      separately from wiki relevance.
-- [ ] Inject episodes inside On your mind under their own budget, limited by
-      relevance (§4's threshold once there is one), not by a count.
-- [ ] The tail gives way to the episodes: remove from the active tail every line
+      separately from wiki relevance. The window is read in SQL (`since`), and
+      the decay multiplies each line's fused score.
+- [x] Inject episodes inside On your mind under their own budget, limited by
+      relevance (§4's threshold once there is one), not by a count. After the
+      wiki entries, about 1,000 tokens (`DIALOGUE.episodeTokens`), the keyword
+      floor standing in for a threshold. Chosen best first, shown in the order
+      they happened.
+- [x] The tail gives way to the episodes: remove from the active tail every line
       a fetched episode covers, so the live tail keeps only what no episode
       holds. Show as little live tail as possible: verbatim recent dialogue is
       what wears down a character's voice (the reason for §1). `recall` works
       the other way round only because the tail is frozen when the run starts: a
       tool result can't shrink it, so `recall` leaves out what the tail shows.
+      In each chat, the tail drops every covered line and every line before the
+      newest covered one, so it stays contiguous (`uncovered`). An earlier line
+      no episode holds is shown nowhere, on purpose: the search could reach it
+      and didn't pick it, so it lost on relevance. The tail is there for
+      continuity, which runs from the last relevant point on; older lines come
+      back only when they bear on the moment. "Not picked" can also mean cut by
+      the episode budget or by the keyword floor (relative to the best hit, so
+      one strong older episode can sink a middling recent line); that is §4's
+      threshold to tune, not a reason to keep the old tail. The tail never
+      fills up with recent lines for their own sake.
+- [x] **Lab check** on a world-lab clone (2026-11-30, 16,800 messages in the
+      last 72 sim hours). Koyuki asked Yuuka for a budget sheet by text. Three
+      hours later, and again within the hour, Yuuka's turns brought back the
+      request and her own terms as one episode. The second time it held every
+      line of the tail's hour, so the tail was empty. Across 9 turns, all 140
+      recalled lines checked were the owner's own read lines, and none was
+      repeated in the tail. Tests cover each huddle member getting only their
+      own episodes (`messaging/episodes.test.ts`) and the tail giving way
+      (`context-engine.test.ts`).
 - [ ] **Accept.** The lab A/B against §2 should show fewer missed commitments
-      and no loss of voice, with a shorter tail: each line appears once, in an
-      episode or in the tail. Report retrieval precision on a labelled sample.
+      and no loss of voice, with a shorter tail: each line appears at most
+      once, in an episode or in the tail. Report retrieval precision on a labelled sample.
       Tests must show that each huddle member gets canon, their own impressions,
       and only their own episodes.
 
@@ -210,6 +239,28 @@ number.
       chunk is final once a silence or the size cap closes it. Store source ids,
       sequence range, sim times, medium, chat, location when known, and the
       frozen audience.
+- [ ] The tail is what the index doesn't hold yet: the active chat's lines
+      after its last closed chunk. Every earlier line is in a closed chunk and
+      comes back only by relevance (passive recall or `recall`), so each line
+      has one home, the tail stays under one chunk, and a silence starts the
+      next conversation with an empty tail. This replaces `uncovered`, which
+      depends on what one turn's search returned. Decide the size-cap case: a
+      chunk the cap closes mid-conversation leaves the tail only the lines
+      since. The 3 shared lines soften it and the stimulus usually brings the
+      closed chunk back; if the lab shows the moment losing its thread, keep a
+      chunk the cap (not a silence) closed in the tail too.
+- [ ] Score keywords per chunk as well as per line, as an FTS table over chunk
+      text: a line rarely holds more than one of a query's words, and an answer
+      ("by Friday") none, while a chunk scores words spread over a
+      conversation. Compare on the labelled sample: line BM25 (§3), chunk BM25,
+      chunk vectors, and their fusion. Line vs chunk under BM25 isolates the
+      unit, BM25 vs vectors on chunks the method. Skip per-line vectors: short
+      lines embed poorly, at about ten times the vectors. Every unit feeds the
+      same windowing and budget.
+- [ ] A huddle member who joined or left mid-chunk would be ranked by lines they
+      never took in (the chunk's vector and BM25 cover all of it), though shown
+      only their own. Give them a chunk hit only when they took in at least half
+      its lines; otherwise their lines rank by line keywords alone.
 - [ ] Embed final chunks in the background, outside the delivery lock, with the
       existing provider and the content-hash/model-version cache. Resume from a
       checkpoint after a restart or missed notifications. Retry failed batches.

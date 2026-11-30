@@ -467,9 +467,12 @@ so tool results stay last and the model doesn't answer its own prompt twice.
 
 ### 7.2 Retrieval (prefetch)
 
-Brain assembly retrieves from up to three distinct concurrent concerns:
-perceived events/speech, the ongoing activity, and today's dated plans. The
-stimulus never displaces the other two. `searchTexts` deduplicates these
+Brain assembly retrieves from distinct concurrent concerns: what was said in
+each chat, the ongoing activity, and today's dated plans. The stimulus never
+displaces the other two. What was said is one query per chat, newest line first
+(`spokenByChat`): a search keeps the first 24 words, and in one text a long
+chat's lines left a short chat's message unsearched (lab, 2026-11-30). A
+delivery with no chat lines is searched whole. `searchTexts` deduplicates these
 queries; all today's plans share one query. Generic check-in wording is not
 perceived content (`brainRequest`). Perception also uses this retrieval path,
 without semantic query vectors.
@@ -498,6 +501,17 @@ without semantic query vectors.
    truncate its knowledge or substitute an `Also` summary. There is no
    five-entry limit, keyword-only full-entry quota, graph-only presentation
    restriction or two-note cap. Overall assembly still obeys the context budget.
+6. **Earlier episodes** (passive recall, [migration](chat-context-migration.md)
+   §3): the same prefetch runs the chat episode reader
+   ([messaging](messaging.md#chat-search)) alongside the wiki, on the same
+   concerns, what was said split by chat. Seeds (people here, the place,
+   senders) and the names the concerns mention lift lines that also match a
+   concern's words; each concern is searched on its own and the lists
+   interleaved. Only the last 72 sim hours
+   count, a line half as strong every 24 sim hours. Episodes go inside On your
+   mind, after the wiki entries, as many as fit in about 1,000 tokens
+   (`DIALOGUE` in the context engine's `config.ts`), and the chat tail gives
+   way to them ([context assembly](context_engine.md#selection-and-token-budgets)).
 6. **Cost and lifecycle:** semantic retrieval can make up to three cached query
    embeddings rather than one. Reuse the query cache across warming and builds;
    page chunks embed in the background. Track provider cost/latency and inspect

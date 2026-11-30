@@ -205,12 +205,33 @@ export function spokenText(stimulus: string): string {
     : stimulus;
 }
 
-/** Distinct concurrent concerns: perceived events, ongoing activity and plans. */
+/**
+ * What was said in each chat, newest line first: one text per chat, so one long
+ * conversation can't take every word a search keeps (`searchWords` keeps the
+ * first 24) from another, and a chat's latest words are the ones kept.
+ */
+export function spokenByChat(stimulus: string): string[] {
+  const chats = new Map<string, string[]>();
+  for (const line of stimulus.split(/\r?\n/)) {
+    const envelope = LINE.exec(line)?.[0];
+    if (envelope === undefined) continue;
+    const chat = /\]\s*\(([^)]*)\)/.exec(envelope)?.[1] ?? "";
+    chats.set(chat, [line.slice(envelope.length), ...(chats.get(chat) ?? [])]);
+  }
+  return [...chats.values()].map((lines) => lines.join("\n"));
+}
+
+/**
+ * Distinct concurrent concerns: what was said in each chat, ongoing activity
+ * and plans. In one text, a long conversation took every searched word from a
+ * short one (lab, 2026-11-30).
+ */
 export function searchTexts(request: RetrievalRequest): string[] {
+  const spoken = spokenByChat(request.stimulus);
   return [
     ...new Set(
       [
-        spokenText(request.stimulus),
+        ...(spoken.length ? spoken : [request.stimulus]),
         request.background ?? "",
         (request.plans ?? []).join("\n"),
       ]

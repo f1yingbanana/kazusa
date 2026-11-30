@@ -7,6 +7,7 @@ import {
   prepareContext,
   ledgerCutoff,
   renderLedgerRecords,
+  uncovered,
   type ContextEngine,
 } from "./context-engine.ts";
 import type { ChatLine, InboxRow } from "../messaging/messaging.ts";
@@ -878,6 +879,57 @@ describe("Context assembly", () => {
     expect(JSON.stringify((await assemble({})).messages)).not.toContain(
       "On your mind",
     );
+  });
+
+  it("lets earlier episodes take the tail's lines they cover, and the ones before", async () => {
+    const club = "agent:alice:chat:group:club";
+    const older = line("Bring the kite Saturday?", "bob", NOW - 50 * 60_000);
+    const covered = line("The red one, promised.", "alice", NOW - 40 * 60_000);
+    const newer = line("Still on for Saturday?", "bob", NOW - 5 * 60_000);
+    const elsewhere = line(
+      "Club meets at four.",
+      "carol",
+      NOW - 45 * 60_000,
+      club,
+    );
+    const earlier = line("Kites are on sale.", "bob", NOW - 26 * 3_600_000);
+    const result = await assemble({
+      onYourMind: "Bob `bob` (friend): Reliable.",
+      // Yesterday's, and part of the tail: the tail keeps what follows.
+      episodes: [{ lines: [covered] }, { lines: [earlier] }],
+      tail: [older, covered, elsewhere, newer],
+    });
+    const tail = contentOf(result.messages, "The conversation so far");
+    expect(tail).toContain("Still on for Saturday?");
+    expect(tail).toContain("Club meets at four.");
+    expect(tail).not.toContain("Bring the kite Saturday?");
+    expect(tail).not.toContain("The red one, promised.");
+    const mind = contentOf(result.messages, "On your mind");
+    expect(mind).toMatch(
+      /^### On your mind\n\nBob `bob` \(friend\): Reliable\.\n\nWhat comes back to you from your chats:\n\n### chat:direct:bob\n/,
+    );
+    // Best first, but told in the order they happened.
+    expect(mind.indexOf("[bob 10:00] Kites are on sale.")).toBeGreaterThan(0);
+    expect(mind.indexOf("Kites are on sale.")).toBeLessThan(
+      mind.indexOf("The red one, promised."),
+    );
+    // Each line once, in an episode or in the tail.
+    const all = result.messages
+      .map((message) => JSON.stringify(message))
+      .join("");
+    for (const text of [older, covered, newer, elsewhere, earlier].map(
+      (item) => item.text,
+    ))
+      expect(all.split(text).length - 1).toBeLessThanOrEqual(1);
+    expect(uncovered([older, covered, newer], [])).toEqual([
+      older,
+      covered,
+      newer,
+    ]);
+    expect(uncovered([older, covered, newer], [{ lines: [covered] }])).toEqual([
+      newer,
+    ]);
+    expect(uncovered([older, covered], [{ lines: [covered] }])).toEqual([]);
   });
 
   it("still accepts the retired records window, and rejects unknown config", () => {

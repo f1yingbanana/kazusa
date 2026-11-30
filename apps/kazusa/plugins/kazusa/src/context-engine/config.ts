@@ -76,4 +76,12 @@ export const DIALOGUE = {
   inboxOwnHours: 1,
   /** The last line of a listed chat, cut to about this many tokens. */
   inboxLineTokens: 50,
+  /**
+   * Earlier episodes that come to mind (passive recall, §3): from the last
+   * `episodeHours`, half as strong every `episodeHalfLifeHours`, as many as fit
+   * in about `episodeTokens`. The tail drops every line they cover.
+   */
+  episodeHours: 72,
+  episodeHalfLifeHours: 24,
+  episodeTokens: 1_000,
 } as const;

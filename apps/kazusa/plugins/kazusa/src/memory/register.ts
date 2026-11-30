@@ -60,7 +60,11 @@ import {
 } from "./embedding-models.ts";
 import { MemoryIndex, WORLD_SCOPE } from "./index.ts";
 import { ledgerRenderer } from "../context-engine/context-engine.ts";
-import type { Episode, SearchEntity } from "../messaging/episodes.ts";
+import type {
+  Episode,
+  EpisodeQuery,
+  SearchEntity,
+} from "../messaging/episodes.ts";
 import { lintMap } from "../location/world.ts";
 import { renameCards, renamedText } from "../location/pages.ts";
 import type { PlaceEdits } from "../location/register.ts";
@@ -107,6 +111,8 @@ import {
 export interface MemoryPrefetch {
   /** `On your mind`, empty when nothing came up. */
   readonly onYourMind: string;
+  /** Earlier episodes of their chats that come to mind, best first. */
+  readonly episodes?: readonly Episode[];
   /** `People you know`. */
   readonly roster: string;
   readonly ids: readonly string[];
@@ -230,6 +236,15 @@ export interface MemoryService {
       readonly rosterLimit?: number;
       /** Already shown this turn (who is here): not listed again. */
       readonly exclude?: readonly string[];
+      /**
+       * Earlier episodes come to mind too (passive recall): from the last
+       * `hours`, half as strong every `halfLifeHours`, within `tokens`.
+       */
+      readonly episodes?: {
+        readonly tokens: number;
+        readonly hours: number;
+        readonly halfLifeHours: number;
+      };
     },
   ) => Promise<MemoryPrefetch>;
   /** They did something with these at `at`: familiarity (`familiarity.ts`). */
@@ -326,10 +341,15 @@ export function registerMemory(
     readonly turn?: { current?: NonNullable<SleepDeps["deliver"]> };
     /** Location registers later; it edits place pages so the map holds. */
     readonly places?: { current?: PlaceEdits };
-    /** What a character took in of their chats, for `recall` (Messaging). */
+    /**
+     * What a character took in of their chats (Messaging): for `recall`,
+     * leaving out what the turn shows; `passive`, leaving out only its stimuli,
+     * since the chat tail gives way to what comes to mind.
+     */
     readonly episodes?: (
       agentId: string,
-      query: { readonly text: string; readonly entities: SearchEntity[] },
+      query: Omit<EpisodeQuery, "hidden">,
+      options?: { readonly passive?: boolean; readonly budget?: number },
     ) => readonly Episode[];
   },
 ): MemoryService {
@@ -554,6 +574,57 @@ export function registerMemory(
     );
   };
 
+  /**
+   * Who or what an id is called, as a search matches it by name. A sender keeps
+   * its own id (`user:…`, `guest:…`); a player's page is under the bare one.
+   */
+  const searchEntity = (agentId: string, id: string): SearchEntity => {
+    const pageId = id.replace(/^user:/, "");
+    const page =
+      index.world().pages.get(pageId) ?? index.personal(agentId).get(pageId);
+    return { id, names: page ? [page.name, ...page.aliases] : [] };
+  };
+  /**
+   * Passive recall (chat-context-migration.md §3): the wiki's concerns searched
+   * over their chats. Seeds are who and what is in front of them; what was
+   * said, what they are doing and their plans are searched each on their own;
+   * who those name is matched by name. Only the last `hours` count, older lines
+   * fainter.
+   */
+  const passiveEpisodes = async (
+    request: RetrievalRequest,
+    within: { tokens: number; hours: number; halfLifeHours: number },
+  ): Promise<readonly Episode[]> => {
+    if (!deps.episodes) return [];
+    const { agentId } = request;
+    const searched = searchTexts(request);
+    const named = [
+      ...new Set([
+        ...mentionsIn(searched.join("\n"), index.personal(agentId).values()),
+        ...mentionsIn(searched.join("\n"), index.world().pages.values()),
+      ]),
+    ];
+    const seeds = [...new Set(request.seeds ?? [])].filter(
+      (id) => id !== agentId,
+    );
+    return deps.episodes(
+      agentId,
+      {
+        texts: searched,
+        entities: named
+          .filter((id) => id !== agentId && !seeds.includes(id))
+          .map((id) => searchEntity(agentId, id)),
+        seeds: seeds.map((id) => searchEntity(agentId, id)),
+        recency: {
+          now: request.now,
+          since: request.now - within.hours * 3_600_000,
+          halfLifeMs: within.halfLifeHours * 3_600_000,
+        },
+      },
+      { passive: true, budget: within.tokens },
+    );
+  };
+
   const service: MemoryService = {
     sleep,
     warm: (request) => {
@@ -565,13 +636,25 @@ export function registerMemory(
       });
     },
     prefetch: async (request, options) => {
-      const familiar = await familiarTo(request.agentId, request.now);
       const plans = plansFor(request.agentId, request.now);
+      // Earlier episodes, alongside the wiki and on the same concerns.
+      const recalled = options?.episodes
+        ? passiveEpisodes({ ...request, plans }, options.episodes).catch(
+            (error: unknown) => {
+              warn(
+                `Memory: could not recall ${request.agentId}'s chats: ${String(error)}`,
+              );
+              return [];
+            },
+          )
+        : Promise.resolve([]);
+      const familiar = await familiarTo(request.agentId, request.now);
       const entities = retrieve(
         index,
         await withVector({ ...request, plans, familiarity: familiar }),
       );
       embedInBackground(request.agentId);
+      const episodes = await recalled;
       const { text, ids } = renderOnYourMind(entities, {
         maxTokens: options?.maxTokens ?? config.maxTokens,
         estimate,
@@ -579,6 +662,7 @@ export function registerMemory(
       });
       return {
         onYourMind: text,
+        ...(episodes.length ? { episodes } : {}),
         ids,
         // Nobody twice: not who is On your mind or in front of them.
         roster: renderRoster(
@@ -748,7 +832,7 @@ export function registerMemory(
         ],
       }));
       const episodes =
-        deps.episodes?.(agentId, { text: query, entities }) ?? [];
+        deps.episodes?.(agentId, { texts: [query], entities }) ?? [];
       const said = (ref: string, values: Record<string, string> = {}) =>
         text(`kazusa-results#${ref}`, values, { agentId });
       const render = ledgerRenderer((section) =>

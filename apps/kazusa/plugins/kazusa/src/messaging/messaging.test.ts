@@ -2098,7 +2098,7 @@ describe("chats awaiting a reply", () => {
     await read(h, "bob", bobsChat, second.messageId);
     const found = (turn?: Parameters<typeof h.messaging.episodes>[2]) =>
       h.messaging
-        .episodes("bob", { text: "lantern" }, turn)
+        .episodes("bob", { texts: ["lantern"] }, turn)
         .flatMap((episode) => episode.lines.map((line) => line.id));
     expect(found().sort()).toEqual([first.messageId, second.messageId].sort());
     // The message that woke them, and the tail's hour of that chat.
@@ -2116,6 +2116,13 @@ describe("chats awaiting a reply", () => {
     expect(
       found({ sessionKeys: ["chat:direct:carol"], keys: [], since: NOW }),
     ).toHaveLength(2);
+    // Passive recall, with no `since`: only what woke them, not the tail.
+    expect(
+      found({
+        sessionKeys: [bobsChat],
+        keys: [stimulusKey({ id: first.messageId, sessionKey: bobsChat })],
+      }),
+    ).toEqual([second.messageId]);
   });
 
   it("describes where each conversation stands for the reader", async () => {

@@ -71,6 +71,26 @@ function clip(text: string, tokens: number): string {
 }
 
 /**
+ * The tail without what the episodes hold: in each chat, every line up to the
+ * newest one an episode covers. Each line is shown at most once, and the live
+ * tail keeps only what follows what came to mind. An earlier line no episode
+ * holds lost on relevance and is shown nowhere (chat-context-migration.md §3).
+ */
+export function uncovered(
+  tail: readonly ChatLine[],
+  episodes: readonly { readonly lines: readonly ChatLine[] }[],
+): ChatLine[] {
+  const covered = new Set(
+    episodes.flatMap((episode) => episode.lines.map((line) => line.id)),
+  );
+  const from = new Map<string, number>();
+  tail.forEach((line, at) => {
+    if (covered.has(line.id)) from.set(line.sessionKey, at + 1);
+  });
+  return tail.filter((line, at) => at >= (from.get(line.sessionKey) ?? 0));
+}
+
+/**
  * Assemble who a character is, what they carry forward, what they did lately,
  * where their chats stand, the conversation this turn is about, and the
  * situation. Guidance for the moment comes with the stimulus, from Perception;
@@ -100,6 +120,11 @@ export async function prepareContext(params: {
   readonly activeTask: ActiveTask | null;
   /** What comes to mind this turn, rendered verbatim. */
   readonly onYourMind?: string;
+  /**
+   * Earlier episodes of their chats that come to mind, best first. The tail
+   * leaves out every line they hold and what came before it in that chat.
+   */
+  readonly episodes?: readonly { readonly lines: readonly ChatLine[] }[];
   /** The people they know, rendered verbatim. */
   readonly roster?: string;
   /** Their chats at a glance (`Messaging.inbox`), newest first. */
@@ -170,6 +195,7 @@ export async function prepareContext(params: {
       "inbox-unread",
       "inbox-title",
       "inbox-awaiting",
+      "mind-chats",
       "records-day",
       "records-chat",
       "record",
@@ -271,8 +297,28 @@ export async function prepareContext(params: {
     ].join("\n"),
     timestamp: params.simTime,
   };
+  const render = ledgerRenderer(deliveries);
+  const episodes = params.episodes ?? [];
+  const recalled = [
+    ...(params.onYourMind ? [params.onYourMind] : []),
+    ...(episodes.length
+      ? [
+          [
+            deliveries("mind-chats"),
+            // Ranked to get in, told in the order they happened: two pieces of
+            // one chat read wrong newest first.
+            ...[...episodes]
+              .sort(
+                (a, b) =>
+                  (a.lines[0]?.timestamp ?? 0) - (b.lines[0]?.timestamp ?? 0),
+              )
+              .map((episode) => render(episode.lines)),
+          ].join("\n\n"),
+        ]
+      : []),
+  ];
   const mindText = [
-    ...(params.onYourMind ? ["### On your mind", params.onYourMind] : []),
+    ...(recalled.length ? ["### On your mind", ...recalled] : []),
     ...(params.roster ? ["### People you know", params.roster] : []),
   ];
   const mind: Message | undefined = mindText.length
@@ -292,8 +338,7 @@ export async function prepareContext(params: {
   // The conversation gets about as much room as who they are: the card's size,
   // the incoming stimulus counted in it. An oversized stimulus still arrives
   // whole; older lines go first.
-  const render = ledgerRenderer(deliveries);
-  const tailLines: readonly RecordLine[] = params.tail ?? [];
+  const tailLines = uncovered(params.tail ?? [], episodes);
   const tailRoom =
     Math.max(card ? tokensOf(card) : 0, DIALOGUE.tailMinTokens) -
     (run.prompt ? tokensOf(run.prompt) : 0);

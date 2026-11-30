@@ -169,7 +169,10 @@ export function createDecisionContextAssembler(
             {
               agentId,
               stimulus: [
-                ...stimuli.map((item) => item.text),
+                // Oldest first, as they came: a chat's search keeps its newest.
+                ...[...request.pendingQueue, ...request.incomingBundle].map(
+                  (item) => item.text,
+                ),
                 ...(request.currentSpeech?.unsaid ?? []),
               ].join("\n"),
               seeds: [

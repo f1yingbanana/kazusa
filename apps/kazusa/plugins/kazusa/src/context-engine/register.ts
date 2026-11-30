@@ -100,8 +100,15 @@ interface ContextEngineDeps {
       readonly maxTokens?: number;
       readonly rosterLimit?: number;
       readonly exclude?: readonly string[];
+      readonly episodes?: {
+        readonly tokens: number;
+        readonly hours: number;
+        readonly halfLifeHours: number;
+      };
     },
-  ) => Promise<Pick<MemoryPrefetch, "onYourMind" | "roster" | "ids">>;
+  ) => Promise<
+    Pick<MemoryPrefetch, "onYourMind" | "episodes" | "roster" | "ids">
+  >;
   /** The character's brain run under way, if any (`currentBrainRun`). */
   readonly runOf?: (agentId: string) => string | undefined;
   /** The person at the keyboard and who they play, for the system agent. */
@@ -351,6 +358,11 @@ function createContextEngine(
         rosterLimit: chosen.peopleLimit,
         // Who is in front of them is in With you already.
         exclude: here,
+        episodes: {
+          tokens: DIALOGUE.episodeTokens,
+          hours: DIALOGUE.episodeHours,
+          halfLifeHours: DIALOGUE.episodeHalfLifeHours,
+        },
       },
     );
     // After memory: Places you know leaves out what On your mind shows.
@@ -408,6 +420,7 @@ function createContextEngine(
       activities,
       activeTask: activeTask ?? null,
       onYourMind: recollection?.onYourMind,
+      episodes: recollection?.episodes,
       roster: recollection?.roster,
       inbox: rows,
       tailChats,

@@ -72,6 +72,17 @@ export interface Hidden {
   readonly ids: readonly string[];
 }
 
+/** What a search reads at most, and of what. */
+export interface SearchWithin {
+  readonly limit: number;
+  /** Only messages from these senders. */
+  readonly senders?: readonly string[];
+  /** Only messages from this sim time on. */
+  readonly since?: number;
+  /** Left out before the limit. */
+  readonly hidden?: Hidden;
+}
+
 /** The lines either side of one, as `around` reads them. */
 export interface Neighbours {
   /** Newest first. */
@@ -137,25 +148,21 @@ export interface MessageStore {
   unreadFrom(agentId: string, chatId: string): MessageDelivery[];
   /**
    * What `participant` took in whose words, as they heard them, match the FTS5
-   * query `match`, best first, from `senders` when given: only messages they
-   * received and have read, so a search never reaches past their audience or
-   * Perception. `hidden` lines are left out before the limit.
+   * query `match`, best first, from `senders` when given and from `since` on:
+   * only messages they received and have read, so a search never reaches past
+   * their audience or Perception. `hidden` lines are left out before the
+   * limit.
    */
   find(
     participant: string,
     match: string,
-    limit: number,
-    options?: {
-      readonly senders?: readonly string[];
-      readonly hidden?: Hidden;
-    },
+    within: SearchWithin,
   ): FoundMessage[];
   /** What `participant` took in from these senders, newest first. */
   sentBy(
     participant: string,
     senders: readonly string[],
-    limit: number,
-    hidden?: Hidden,
+    within: Omit<SearchWithin, "senders">,
   ): MessageDelivery[];
   /**
    * What `participant` took in of `message`'s chat just before and after it, up
@@ -572,12 +579,14 @@ function createStore({
        AND (:senders IS NULL
          OR m.sender IN (SELECT value FROM json_each(:senders)))
        ${SHOWN}
+       AND m.timestamp >= :since
      ORDER BY rank LIMIT :limit`,
   );
   const fromSenders = db.prepare(
     `SELECT ${MESSAGE} FROM ${FROM} ${READ}
        AND m.sender IN (SELECT value FROM json_each(:senders))
        ${SHOWN}
+       AND m.timestamp >= :since
      ORDER BY m.timestamp DESC, m.sequence DESC LIMIT :limit`,
   );
   const earlier = db.prepare(
@@ -809,23 +818,25 @@ function createStore({
         receivedFrom.all(agentId, chat, n) as unknown as MessageRow[]
       ).map(decode);
     },
-    find: (participant, match, limit, options) =>
+    find: (participant, match, { limit, senders, since, hidden }) =>
       (
         matching.all({
           who: participant,
           match,
           limit,
-          senders: options?.senders ? JSON.stringify(options.senders) : null,
-          ...hide(options?.hidden),
+          senders: senders ? JSON.stringify(senders) : null,
+          since: since ?? Number.MIN_SAFE_INTEGER,
+          ...hide(hidden),
         }) as unknown as Array<MessageRow & { rank: number }>
       ).map((row) => ({ message: decode(row), score: -row.rank })),
-    sentBy: (participant, senders, limit, hidden) =>
+    sentBy: (participant, senders, { limit, since, hidden }) =>
       senders.length
         ? (
             fromSenders.all({
               who: participant,
               senders: JSON.stringify(senders),
               limit,
+              since: since ?? Number.MIN_SAFE_INTEGER,
               ...hide(hidden),
             }) as unknown as MessageRow[]
           ).map(decode)

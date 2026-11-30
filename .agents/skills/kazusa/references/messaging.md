@@ -456,8 +456,8 @@ A character looks up what was said with `recall`, which returns episodes after
 its wiki entries ([memory](memory.md#6-the-character-what-they-see-and-do)).
 There is no separate tool and no decay: a promise from last week is found as
 readily as one from this morning. This is the safety valve for the short chat
-tail, and the lexical episode reader passive recall will reuse
-([migration](chat-context-migration.md) §2–3).
+tail. The same reader brings earlier episodes to mind each turn (passive recall,
+[migration](chat-context-migration.md) §3): see the last item below.
 
 - **Index.** `message_text`, an FTS5 table in the message database (schema
   version 3), over each message's words as its listeners heard them (`heardAs`:
@@ -508,6 +508,18 @@ tail, and the lexical episode reader passive recall will reuse
   (`turnChats`), so a clock that runs on during the turn doesn't move the
   cutoff. The store leaves them out in the query (`Hidden`), before its
   candidate limit, so a busy tail can't crowd out older matches.
+- **Passive recall** ([prefetch](memory.md#72-retrieval-prefetch)). The brain
+  prefetch searches with the wiki's concerns (`searchTexts`: what was said in
+  each chat, the activity, today's plans), each on its own, the lists
+  interleaved. Seeds (people here, the place, senders, by id as they send) lift
+  lines that also match a concern's words, weighed as the wiki weighs seeds; on
+  their own they would only bring up whatever was said last. `find` and `sentBy`
+  read only the last 72 sim hours, and an episode stops at that edge. Each
+  line's fused score halves every 24 sim hours of age. Episodes fill about 1,000
+  tokens, chosen best first and shown in the order they happened. Only the
+  stimuli are left out (`Hidden` with no chats): the tail drops what the
+  episodes cover instead
+  ([context assembly](context_engine.md#selection-and-token-budgets)).
 
 ## Tool and delivery lifecycle
 

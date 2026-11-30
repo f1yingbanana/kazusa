@@ -14,8 +14,9 @@ stimuli or own brain admission. See [Perception](perception.md).
 
 See the [chat context migration checklist](chat-context-migration.md): its §1,
 the small dialogue layer, is what this section describes. A character looks up
-older dialogue with `recall` (§2, [chat search](messaging.md#chat-search));
-earlier episodes coming to mind by themselves is still planned.
+older dialogue with `recall` (§2, [chat search](messaging.md#chat-search)),
+and earlier episodes come to mind by themselves inside On your mind (§3,
+[prefetch](memory.md#72-retrieval-prefetch)).
 
 World-character brain turns with a wiki card return a complete
 `AssembleResult.systemPrompt`. NakedClaw advertises `owned-system-prompt` and
@@ -207,11 +208,17 @@ What each setting does and where it is stored: [Settings](#settings).
    situation message. Fail clearly if the system prompt, memory and situation
    do not fit; do not silently clip instructions. Host handling of assembly
    errors remains native.
-5. The tail gets the card's estimated tokens (500 at least), less the
+5. The tail gives way to what comes to mind: in each chat, every line an
+   earlier episode in On your mind holds, and every line before the newest of
+   them, is left out of the tail (`uncovered`). Each line appears at most once,
+   and the live tail keeps only what follows: an earlier line no episode holds
+   lost on relevance and is not shown. Verbatim recent dialogue is what wears a
+   character's voice down, so the tail is kept as short as possible.
+6. The tail gets the card's estimated tokens (500 at least), less the
    stimulus's: about as much conversation as who they are. It keeps a
    contiguous newest run of whole lines; an oversized stimulus leaves no tail
    but still arrives whole.
-6. Activities take what is left: whole records only, an oversized one skipped
+7. Activities take what is left: whole records only, an oversized one skipped
    rather than cut. When they outgrow their room they are cut back to 75% of it
    and keep that start (`recordsFrom`) while they fit, so the provider's cache
    holds.
@@ -262,14 +269,16 @@ In order, from what never changes to what changes every turn:
    page.
 6. **The situation**: the time, their activity, where they are, how they feel.
 7. **What comes to mind**: what they know about the people, places and things
-   in the moment, and the people they know.
+   in the moment, the people they know, and earlier moments of their chats
+   that bear on it.
 8. **What just happened**, the reason they're thinking now, with the guidance
    for it (choosing an activity, or being interrupted in one; being with
    someone in person).
 
-Anything older, or in a chat not shown, is not in the turn: they remember it
-when they think back (`recall` searches their chats as well as their wiki), or
-from what their nightly sleep wrote into `MEMORY.md` and their wiki.
+Anything older, or in a chat not shown, comes back only in part: what bears
+on the moment comes to mind by itself (item 7); the rest they
+remember when they think back (`recall` searches their chats as well as their
+wiki), or from what their nightly sleep wrote into `MEMORY.md` and their wiki.
 
 The order matters for cost. Model providers keep the start of a request they
 have just seen and charge much less to read it again, but only up to the first

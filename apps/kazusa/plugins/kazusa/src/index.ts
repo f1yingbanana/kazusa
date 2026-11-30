@@ -167,9 +167,20 @@ export default definePluginEntry({
       room: roomForSleep,
       turn: sleepTurnRef,
       places: placesRef,
-      episodes: (agentId, query) =>
-        messagingRef.current?.episodes(agentId, query, turnChats(agentId)) ??
-        [],
+      episodes: (agentId, query, options) => {
+        const messaging = messagingRef.current;
+        if (!messaging) return [];
+        const turn = turnChats(agentId);
+        // Passive recall leaves out only the stimuli: the tail gives way.
+        return messaging.episodes(
+          agentId,
+          query,
+          options?.passive && turn
+            ? { sessionKeys: turn.sessionKeys, keys: turn.keys }
+            : turn,
+          options?.budget,
+        );
+      },
     });
     const location = registerLocation(api, {
       clock,

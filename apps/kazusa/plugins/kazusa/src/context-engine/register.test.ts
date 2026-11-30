@@ -10,6 +10,7 @@ import type { ActiveTask } from "../taskman/types.ts";
 import { Clock } from "../clock/clock.ts";
 import { stimulusKey } from "../stimulus.ts";
 import { ledgerCutoff } from "./context-engine.ts";
+import { DIALOGUE } from "./config.ts";
 import { registerContextEngine, turnChats } from "./register.ts";
 
 vi.mock("openclaw/plugin-sdk/core", () => ({
@@ -251,7 +252,17 @@ describe("Native context-engine registration", () => {
       }),
       // How much comes to mind is the character's context settings'; who is
       // here is in With you, so not in People you know.
-      { maxTokens: 8000, rosterLimit: 20, exclude: ["bob", "club_room"] },
+      // Earlier episodes come to mind as well: the last three days, fading.
+      {
+        maxTokens: 8000,
+        rosterLimit: 20,
+        exclude: ["bob", "club_room"],
+        episodes: {
+          tokens: DIALOGUE.episodeTokens,
+          hours: 72,
+          halfLifeHours: 24,
+        },
+      },
     );
     expect(JSON.stringify(result.messages.at(-1))).toContain(
       "Likes mint chocolate.",
@@ -313,11 +324,10 @@ describe("Native context-engine registration", () => {
       listLimit: 3,
       exclude: ["dorm"],
     });
-    expect(memory).toHaveBeenCalledWith(expect.anything(), {
-      maxTokens: 200,
-      rosterLimit: 4,
-      exclude: [],
-    });
+    expect(memory).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ maxTokens: 200, rosterLimit: 4, exclude: [] }),
+    );
   });
 
   it("keeps where a character's records start for the next turn", async () => {

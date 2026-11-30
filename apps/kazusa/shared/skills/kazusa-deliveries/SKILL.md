@@ -45,6 +45,10 @@ The conversation so far
 
 {records}
 
+## mind-chats
+
+What comes back to you from your chats:
+
 ## inbox
 
 Your other chats

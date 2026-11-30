@@ -104,4 +104,49 @@ describe("Decision context sources", () => {
     expect(readSessionTranscriptCatalogPage).toHaveBeenCalledTimes(6);
     expect(JSON.stringify(result)).toContain("chat:group:club");
   });
+
+  it("recollects from what came in oldest first, so a chat's newest words are searched", async () => {
+    const workspace = await fixture();
+    const wiki = await fixture();
+    const now = Date.parse("2026-10-24T12:00:00Z");
+    vi.mocked(readSessionTranscriptCatalogPage).mockResolvedValue({
+      items: [],
+    });
+    const api = {
+      id: "kazusa",
+      rootDir: fileURLToPath(new URL("../..", import.meta.url)),
+      config: {},
+      pluginConfig: { memory: { wikiDir: wiki } },
+      runtime: {
+        agent: {
+          resolveAgentWorkspaceDir: () => workspace,
+          session: { resolveStorePath: () => "/store" },
+        },
+      },
+    } as unknown as OpenClawPluginApi;
+    Object.assign(api, {
+      runtime: { ...api.runtime, config: { current: () => api.config } },
+    });
+    const recollections = vi.fn((): readonly string[] => []);
+    const assembler = createDecisionContextAssembler(api, {
+      clock: { time: () => now },
+      recollections,
+    });
+    const line = (id: string, text: string) => ({
+      id,
+      sender: "bob",
+      sessionKey: "agent:alice:chat:direct:bob",
+      timestamp: now,
+      text,
+    });
+    await assembler("alice", {
+      brainStatus: "busy_thinking",
+      incomingBundle: [line("2", "newer")],
+      pendingQueue: [line("1", "older")],
+    });
+    expect(recollections).toHaveBeenCalledWith(
+      expect.objectContaining({ stimulus: "older\nnewer" }),
+      expect.anything(),
+    );
+  });
 });

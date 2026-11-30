@@ -19,7 +19,7 @@ import {
   type MessageStore,
 } from "./message-database.ts";
 import { stimulusKey, type Stimulus } from "../stimulus.ts";
-import { findEpisodes, type Episode } from "./episodes.ts";
+import { findEpisodes, type Episode, type EpisodeQuery } from "./episodes.ts";
 import {
   COMPOSING_RATES,
   composingMs,
@@ -2350,18 +2350,21 @@ export class Messaging {
   }
 
   /**
-   * What they took in of their chats that answers `text`, as whole episodes,
-   * best first (`findEpisodes`): for `recall`. What `turn` shows is left out:
-   * its stimuli, and its chats from `since` on, as the chat tail reads them.
+   * What they took in of their chats that answers `query`, as whole episodes,
+   * best first (`findEpisodes`), within `budget` tokens. What `turn` shows is
+   * left out: its stimuli, and, with `since`, its chats from then on, as the
+   * chat tail reads them (for `recall`; passive recall shrinks the tail
+   * instead).
    */
   episodes(
     agentId: string,
-    query: Omit<Parameters<typeof findEpisodes>[2], "hidden">,
+    query: Omit<EpisodeQuery, "hidden">,
     turn?: {
       readonly sessionKeys: readonly string[];
       readonly keys: readonly string[];
-      readonly since: number;
+      readonly since?: number;
     },
+    budget?: number,
   ): Episode[] {
     PARTICIPANT_ID.parse(agentId);
     const keys = new Set(turn?.keys);
@@ -2384,10 +2387,23 @@ export class Messaging {
           if (keys.has(stimulusKey({ id: value.id, sessionKey })))
             ids.push(value.id);
     }
-    return findEpisodes(this.deps.store, agentId, {
-      ...query,
-      ...(turn ? { hidden: { chats, since: turn.since, ids } } : {}),
-    });
+    return findEpisodes(
+      this.deps.store,
+      agentId,
+      {
+        ...query,
+        // Without `since`, only the stimuli: passive recall shrinks the tail.
+        ...(turn
+          ? {
+              hidden:
+                turn.since === undefined
+                  ? { chats: [], since: 0, ids }
+                  : { chats, since: turn.since, ids },
+            }
+          : {}),
+      },
+      budget,
+    );
   }
 
   /** The conversations in person they are in now, by their address. */

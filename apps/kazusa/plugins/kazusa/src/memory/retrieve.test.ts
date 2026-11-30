@@ -16,6 +16,7 @@ import {
   retrieve,
   searchText,
   sendersOf,
+  spokenByChat,
   spokenText,
 } from "./retrieve.ts";
 
@@ -233,6 +234,35 @@ describe("retrieve", () => {
     const delivered =
       "[Fri 2026-10-30 16:00]\n- [Kivotos `kivotos` Fri 2026-10-30 16:00] (chat:direct:kivotos): hello";
     expect(spokenText(delivered).trim()).toBe("hello");
+  });
+
+  it("splits what was said by chat, newest line first, envelopes gone", () => {
+    const delivered = [
+      "[Tue 2026-11-03 20:33]",
+      "- [Noa Ushio `noa-ushio` Tue 2026-11-03 20:17] (chat:direct:noa-ushio): Three numbers for the wall.",
+      "- [Koyuki `koyuki-kurosaki` Tue 2026-11-03 20:14] (chat:direct:koyuki-kurosaki): The gyroscope quote came in.",
+      "- [Noa Ushio `noa-ushio` Tue 2026-11-03 20:24] (chat:direct:noa-ushio): Both lines closed.",
+      "Activity check-in: your activity was planned to end at 20:33.",
+    ].join("\n");
+    expect(spokenByChat(delivered)).toEqual([
+      "Both lines closed.\nThree numbers for the wall.",
+      "The gyroscope quote came in.",
+    ]);
+    expect(spokenByChat("Activity check-in: nothing said.")).toEqual([]);
+  });
+
+  it("searches each chat on its own, so a long one leaves a short one its words", () => {
+    write(
+      "world/concepts/workshop.md",
+      "---\nknown: { everyone: knows }\n---\n# Engineering Workshop\n\nThe gyroscope quote is pending.\n",
+    );
+    const long = Array.from({ length: 30 }, (_, i) => `filler${i}`).join(" ");
+    const delivered = [
+      "[Tue 2026-11-03 20:33]",
+      `- [Noa Ushio \`noa-ushio\` Tue 2026-11-03 20:17] (chat:direct:noa-ushio): ${long}`,
+      "- [Koyuki `koyuki-kurosaki` Tue 2026-11-03 20:14] (chat:direct:koyuki-kurosaki): The gyroscope quote came in.",
+    ].join("\n");
+    expect(ids(delivered)).toContain("workshop");
   });
 
   it("never follows a symlink out of a wiki", () => {
