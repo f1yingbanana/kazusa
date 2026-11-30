@@ -61,6 +61,11 @@ const HUB_FLOOR = 3;
  */
 const LINK_WEIGHT = 2;
 /**
+ * How much a chunk a note found as its source counts (§6): at the links' weight
+ * it crowded out what the moment needed on the real pool.
+ */
+const CUE_WEIGHT = 0.5;
+/**
  * A chunk an episode comes from brings the chunk next to it in the same
  * conversation (one the size cap cut it from) when that one is relevant too:
  * this many deviations above the reader's mean cosine to the query.
@@ -90,6 +95,18 @@ export interface PageLink {
   readonly mentions?: (text: string) => boolean;
   /** The vectors of the passages the reader can read. */
   readonly vectors?: readonly Float32Array[];
+  /** Its own words: a note's, for its `source` when there is no vector. */
+  readonly words?: string;
+  /**
+   * Where a note came from (§6): only a chunk said between `from` and `to` (sim
+   * time) with a line by one of `speakers`, when given; the one nearest the
+   * note by vector, or by its words.
+   */
+  readonly source?: {
+    readonly from: number;
+    readonly to: number;
+    readonly speakers?: readonly string[];
+  };
 }
 
 /** One stretch of one chat, as the character took it in. */
@@ -194,6 +211,8 @@ export interface EpisodeQuery {
     readonly linksPerPage?: number;
     readonly hubShare?: number;
     readonly linkWeight?: number;
+    /** `CUE_WEIGHT`. */
+    readonly cueWeight?: number;
     /** Chunks that name a page before those near it by vector (default). */
     readonly namesFirst?: boolean;
     /** `NEIGHBOUR_SPREADS`. */
@@ -511,8 +530,42 @@ export function findEpisodes(
       HUB_FLOOR,
       store.chunksHeard(agentId, within) * (limits.hubShare ?? HUB_SHARE),
     );
+    /**
+     * The chunk a note came from: said that day, with a line by its source when
+     * it names one, nearest the note by vector, else by its words.
+     */
+    const sourceOf = (
+      page: PageLink,
+      source: NonNullable<PageLink["source"]>,
+      lists: readonly FoundChunk[][],
+    ): FoundChunk[] => {
+      const then = (chunk: Chunk): boolean =>
+        chunk.firstAt < source.to &&
+        chunk.lastAt >= source.from &&
+        (!source.speakers?.length ||
+          store
+            .chunkLines(agentId, chunk)
+            .some((line) => source.speakers!.includes(line.sender)));
+      const nearest = new Map<number, FoundChunk>();
+      for (const hits of lists)
+        for (const hit of unshown(hits))
+          if ((nearest.get(hit.chunk.n)?.score ?? -Infinity) < hit.score)
+            nearest.set(hit.chunk.n, hit);
+      const byVector = [...nearest.values()].sort((a, b) => b.score - a.score);
+      const words = page.words ? wordsOf(page.words) : undefined;
+      const candidates = byVector.length
+        ? byVector
+        : words
+          ? unshown(
+              store.findChunks(agentId, words, { ...within, ...hiddenIds }),
+            )
+          : [];
+      const found = candidates.find((hit) => then(hit.chunk));
+      return found ? [{ chunk: found.chunk, score: 0 }] : [];
+    };
     const linked = pages.map((page, p) => {
       const lists = all.slice(at, (at += pageVectors[p].length));
+      if (page.source) return sourceOf(page, page.source, lists);
       const chunks = new Map<number, Chunk>();
       const byName = new Set<number>();
       for (const hits of lists) {
@@ -569,9 +622,16 @@ export function findEpisodes(
         .slice(0, limits.linksPerPage ?? LINKS_PER_PAGE)
         .map((chunk) => ({ chunk, score: 0 }));
     });
+    // Pages the texts name weigh as links; notes searching the conversations
+    // they came from (§6) as a weaker list of their own.
+    const cue = (page: PageLink): boolean => page.source !== undefined;
     lists.push([
       limits.linkWeight ?? LINK_WEIGHT,
-      interleave(linked).map(chunkUnit),
+      interleave(linked.filter((_, p) => !cue(pages[p]))).map(chunkUnit),
+    ]);
+    lists.push([
+      limits.cueWeight ?? CUE_WEIGHT,
+      interleave(linked.filter((_, p) => cue(pages[p]))).map(chunkUnit),
     ]);
   }
 

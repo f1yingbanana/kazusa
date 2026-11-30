@@ -259,15 +259,15 @@ export function isReached(part: EntityPart, entity: Entity): boolean {
  * unfinished thread; and anything they noted today. Leads and their own long
  * views never decided a reply there, and were most of what was shown.
  */
-/** In front of them or named: shown with all their notes and threads. */
-const FRONT: readonly Signal[] = ["seed", "mention"];
+/**
+ * In front of them, named, or named in a conversation that came to mind: shown
+ * with who or what it is, every note, thread and section.
+ */
+const FRONT: readonly Signal[] = ["seed", "mention", "episode"];
 
 export interface Focus {
+  /** Sim time: what they noted today shows. */
   readonly now: number;
-  /** What brings something to the front: shown with its notes and threads. */
-  readonly front?: readonly Signal[];
-  /** Its sections too. */
-  readonly sections?: boolean;
 }
 
 export function inFocus(
@@ -276,8 +276,7 @@ export function inFocus(
   focus: Focus,
 ): Set<string> {
   const today = new Date(focus.now).toISOString().slice(0, 10);
-  const signals = focus.front ?? FRONT;
-  const front = entity.signals.some((signal) => signals.includes(signal));
+  const front = entity.signals.some((signal) => FRONT.includes(signal));
   return new Set(
     entityParts(entity, nameOf)
       .filter(
@@ -288,7 +287,7 @@ export function inFocus(
             (part.kind === "summary" ||
               part.kind === "note" ||
               part.kind === "thread" ||
-              (focus.sections === true && part.kind === "section"))) ||
+              part.kind === "section")) ||
           (part.kind === "note" && part.date === today),
       )
       .map((part) => part.text),

@@ -723,10 +723,12 @@ export function registerMemory(
         },
       );
       embedInBackground(request.agentId);
+      // What bears on the moment, not everything they know of each (§6).
       const { text, ids } = renderOnYourMind(entities, {
         maxTokens: options?.maxTokens ?? config.maxTokens,
         estimate,
         nameOf,
+        focus: { now: request.now },
       });
       return {
         onYourMind: text,

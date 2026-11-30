@@ -467,6 +467,11 @@ export class MemoryIndex {
     return found;
   }
 
+  /** A passage's vector with the current model, once embedded. */
+  vectorOf(text: string): Float32Array | undefined {
+    return this.vectorByHash.get(textHash(text));
+  }
+
   /** Cosine over the world and this character's pages only, best first. */
   nearest(agentId: string, query: Float32Array, limit = 200): SearchHit[] {
     const hits: SearchHit[] = [];

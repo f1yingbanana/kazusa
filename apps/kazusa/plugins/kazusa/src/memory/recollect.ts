@@ -1,6 +1,7 @@
 import type {
   Episode,
   EpisodeQuery,
+  PageLink,
   SearchEntity,
 } from "../messaging/episodes.ts";
 import type { MemoryIndex } from "./index.ts";
@@ -54,6 +55,49 @@ export interface RecallMode {
   readonly episodePages?: boolean;
   /** What a named thing's own text brings to mind (on by default). */
   readonly associations?: boolean;
+  /** A reached note searches the conversation it came from (default on). */
+  readonly noteSources?: boolean;
+}
+
+/**
+ * At most this many notes search the conversations they came from in one
+ * recall: on the real pool more crowded out what the moment needed (§6).
+ */
+const MAX_NOTE_SOURCES = 3;
+const DAY_MS = 86_400_000;
+
+/**
+ * The notes the cues reached, best entity first, as cues for the chats (§6):
+ * each searches the conversation it came from, by the day it was written and
+ * who it was heard from.
+ */
+function wikiCues(index: MemoryIndex, entities: readonly Entity[]): PageLink[] {
+  const cues: PageLink[] = [];
+  for (const entity of entities) {
+    const notes = [
+      ...(entity.personal?.notes ?? []),
+      ...(entity.world?.notes ?? []),
+    ];
+    for (const text of entity.reached ?? []) {
+      const note = notes.find((note) => note.text === text);
+      const from = note ? Date.parse(`${note.date}T00:00:00Z`) : NaN;
+      if (!note || Number.isNaN(from)) continue;
+      const vector = index.vectorOf(text);
+      const who = /^(?:told by|overheard) (.+)$/.exec(note.source)?.[1];
+      cues.push({
+        id: `${entity.id}#${cues.length}`,
+        names: [],
+        words: text,
+        ...(vector ? { vectors: [vector] } : {}),
+        source: {
+          from,
+          to: from + DAY_MS,
+          ...(who ? { speakers: [who, `user:${who}`] } : {}),
+        },
+      });
+    }
+  }
+  return cues;
 }
 
 /**
@@ -129,6 +173,13 @@ export function recollect(
       .slice(0, mode.maxEntities ?? Infinity);
   };
   if (!chats) return { entities: wiki([]), episodes: [] };
+  // The notes the wiki reached search the conversations they came from
+  // (§6). Other passages searching the chats by their words and vectors
+  // found more on the engineered set and cost precision on the real pool.
+  const cues =
+    mode.noteSources === false
+      ? []
+      : wikiCues(index, wiki([])).slice(0, MAX_NOTE_SOURCES);
 
   const searched = concerns.map((concern) => concern.text);
   const seeds = [...new Set(request.seeds ?? [])].filter(
@@ -167,7 +218,7 @@ export function recollect(
     {
       texts: searched,
       entities: pages.map((page) => searchEntity(page.id)),
-      ...(pages.length ? { pages } : {}),
+      ...(pages.length || cues.length ? { pages: [...pages, ...cues] } : {}),
       ...(seeds.length ? { seeds: seeds.map(searchEntity) } : {}),
       ...(fade
         ? {

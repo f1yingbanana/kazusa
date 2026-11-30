@@ -1013,6 +1013,72 @@ describe("episode links (§5)", () => {
     expect(found).toEqual(["the Cape Ise keeper retired"]);
   });
 
+  it("finds the conversation a note came from: that day, with who told it", async () => {
+    const trio = ["alice", "bob", "carol"];
+    const store = await storeOf([
+      ...filler(trio, 6),
+      // The day before: Bob on another subject.
+      said(
+        "bob",
+        "direct:ab",
+        ["alice", "bob"],
+        -30 * 60,
+        "my bike needs oil",
+      ),
+      // That day: Bob lends it; Carol, nearer the note by vector, says
+      // something else.
+      said(
+        "bob",
+        "direct:ab",
+        ["alice", "bob"],
+        -3 * 60,
+        "take my bike, the code is 7391",
+      ),
+      said(
+        "carol",
+        "direct:ac",
+        ["alice", "carol"],
+        -2 * 60,
+        "lent and borrowed, the usual",
+      ),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    embedBy(store, (text) =>
+      text.includes("lent")
+        ? [1, 0]
+        : text.includes("bike")
+          ? [0.8, 0.6]
+          : [0, 1],
+    );
+    const day = Date.parse("2026-11-20T00:00:00Z");
+    const note = (speakers?: string[]) => ({
+      id: "bob#0",
+      names: [],
+      words: "Bob lent me his bike.",
+      vectors: [Float32Array.from([1, 0])],
+      source: {
+        from: day,
+        to: day + 24 * HOUR,
+        ...(speakers ? { speakers } : {}),
+      },
+    });
+    const query = (speakers?: string[]) => ({
+      texts: ["can you move the thing he lent you"],
+      pages: [note(speakers)],
+      vectors: { model: MODEL, byText: [undefined] },
+      units: { lines: false, chunkWords: false, chunkVectors: false },
+    });
+    expect(lineTexts(findEpisodes(store, "alice", query(["bob"])))).toEqual([
+      "take my bike, the code is 7391",
+    ]);
+    // Without who told it, the nearest that day.
+    expect(lineTexts(findEpisodes(store, "alice", query()))).toEqual([
+      "lent and borrowed, the usual",
+    ]);
+    // Never one the reader didn't take in.
+    expect(findEpisodes(store, "carol", query(["bob"]))).toEqual([]);
+  });
+
   it("links nothing for a page in too much of what they heard", async () => {
     const pair = ["alice", "bob"];
     const store = await storeOf(

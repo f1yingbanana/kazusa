@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MemoryIndex } from "./index.ts";
+import { recollect, type ChatReader } from "./recollect.ts";
 import { renderOnYourMind, renderRoster } from "./render.ts";
 import {
   brainRequest,
@@ -446,6 +447,109 @@ describe("pages followed to their chats (§5)", () => {
     );
     expect(natsu.mentions?.("I saw Natsu at lunch")).toBe(true);
     expect(natsu.mentions?.("natsu is a season")).toBe(false);
+  });
+});
+
+describe("one recall (§6)", () => {
+  const nameOf = (id: string) => index.world().pages.get(id)?.name;
+  const focusOn = (stimulus: string, seeds: string[] = [], now = NOW): string =>
+    renderOnYourMind(
+      retrieve(index, { agentId: "kazusa", stimulus, seeds, now }),
+      {
+        maxTokens: 8000,
+        estimate: (text) => Math.ceil(text.length / 4),
+        nameOf,
+        focus: { now },
+      },
+    ).text;
+
+  it("shows who is in front of them with every note and thread, not their long view", () => {
+    const text = focusOn("hello", ["natsu"]);
+    expect(text).toContain("Old note.");
+    expect(text).toContain("Stop her saying Cath Palug.");
+    expect(text).not.toContain("Philosophical troublemaker.");
+  });
+
+  it("shows of anything else only what the cues reached, or was noted today", () => {
+    const reached = focusOn("will Angel 24 drop the strawberry milk?");
+    expect(reached).toContain("might drop strawberry milk");
+    expect(reached).not.toContain("Old note.");
+    // On the 24th, that note is today's: it shows though nothing asked.
+    const today = focusOn("hello", [], Date.parse("2026-10-24T20:00:00Z"));
+    expect(today).toContain("might drop strawberry milk");
+    expect(today).not.toContain("Older note.");
+    // A page with nothing to show but its name isn't shown at all.
+    expect(today).not.toContain("Kivotos");
+  });
+
+  it("sends a note the cues reached to find the conversation it came from", () => {
+    const asked: Array<Parameters<ChatReader>[1]> = [];
+    const chats: ChatReader = (_agentId, query) => {
+      asked.push(query);
+      return [];
+    };
+    recollect(
+      index,
+      chats,
+      {
+        agentId: "kazusa",
+        stimulus: "will Angel 24 drop the strawberry milk?",
+        now: NOW,
+      },
+      undefined,
+      { episodes: {} },
+    );
+    const sources = (asked[0]?.pages ?? []).filter((page) => page.source);
+    expect(sources).toEqual([
+      expect.objectContaining({
+        words: expect.stringContaining("strawberry milk"),
+        source: {
+          from: Date.parse("2026-10-24T00:00:00Z"),
+          to: Date.parse("2026-10-25T00:00:00Z"),
+          speakers: ["natsu", "user:natsu"],
+        },
+      }),
+    ]);
+    // An unreached note searches nothing.
+    expect(JSON.stringify(sources)).not.toContain("Old note");
+  });
+
+  it("brings up the pages a recalled conversation names, if they can see them", () => {
+    const found = retrieve(index, {
+      agentId: "kazusa",
+      stimulus: "xyzzy",
+      now: NOW,
+      recalled: ["We met the Prefect Team by the Gehenna Cellar."],
+    });
+    expect(found.find((entity) => entity.id === "prefects")?.signals).toContain(
+      "episode",
+    );
+    expect(found.map((entity) => entity.id)).not.toContain("gehenna_cellar");
+  });
+
+  it("reaches what a named thing's own text brings to mind, raising nothing", () => {
+    write(
+      "world/concepts/corner_dairy.md",
+      "---\nknown: { everyone: knows }\n---\n# Corner Dairy\n\nSells strawberry milk to Angel 24 by the crate.\n",
+    );
+    const found = retrieve(index, {
+      agentId: "kazusa",
+      stimulus: "meet me at the Corner Dairy",
+      now: NOW,
+    });
+    const natsu = found.find((entity) => entity.id === "natsu");
+    expect(natsu?.reached).toEqual(
+      expect.arrayContaining([expect.stringContaining("strawberry milk")]),
+    );
+    expect(natsu?.signals).not.toContain("graph");
+    expect(
+      retrieve(index, {
+        agentId: "kazusa",
+        stimulus: "meet me at the Corner Dairy",
+        now: NOW,
+        associations: false,
+      }).find((entity) => entity.id === "natsu")?.reached,
+    ).toBeUndefined();
   });
 });
 

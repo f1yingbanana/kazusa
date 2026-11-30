@@ -11,7 +11,7 @@ import {
   type ChatReader,
   type RecallMode,
 } from "../../memory/recollect.ts";
-import { renderOnYourMind, type Focus } from "../../memory/render.ts";
+import { renderOnYourMind } from "../../memory/render.ts";
 import {
   brainRequest,
   searchConcerns,
@@ -70,8 +70,8 @@ export interface BenchConfig {
   readonly units?: EpisodeQuery["units"];
   /** On your mind's allowance in tokens (`MIND_TOKENS`). */
   readonly mindTokens?: number;
-  /** Show what bears on the moment, not whole entities (`inFocus`). */
-  readonly focus?: boolean | Omit<Focus, "now">;
+  /** Show whole entities, not what bears on the moment (`inFocus`). */
+  readonly whole?: boolean;
   /** Recall settings beyond the episodes' (`RecallMode`). */
   readonly mode?: Omit<RecallMode, "episodes">;
 }
@@ -381,14 +381,7 @@ export async function runScenario(
     maxTokens: config.mindTokens ?? MIND_TOKENS,
     estimate: estimateTokens,
     nameOf: (id) => index.world().pages.get(id)?.name,
-    ...(config.focus
-      ? {
-          focus: {
-            now: T0,
-            ...(config.focus === true ? {} : config.focus),
-          },
-        }
-      : {}),
+    ...(config.whole ? {} : { focus: { now: T0 } }),
   }).text;
   done();
   const recalled = episodes.flatMap((e) => e.lines.map((l) => l.id));
