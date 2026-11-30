@@ -510,11 +510,11 @@ without semantic query vectors.
    interleaved. Saved chunks of their chats rank alongside the lines, by their
    own words and by vector, reusing the concerns' query vectors
    ([chat search](messaging.md#chat-search), migration §4). Only the last 72 sim
-   hours count, a line or chunk half as strong every 24 sim hours. Episodes go
-   inside On your mind, after the wiki entries, as many as fit in about 1,000
-   tokens (`DIALOGUE` in the context engine's `config.ts`), never a line the
-   chat tail shows
-   ([context assembly](context_engine.md#selection-and-token-budgets)).
+   hours count, a line or chunk half as strong every 24 sim hours. The moment in
+   its context (the tail's last 4 lines and what was said) is searched by vector
+   too. Episodes go inside On your mind, after the wiki entries, at most 3
+   (`DIALOGUE` in the context engine's `config.ts`), never a line the chat tail
+   shows ([context assembly](context_engine.md#selection-and-token-budgets)).
 7. **Cost and lifecycle:** semantic retrieval can make up to three cached query
    embeddings rather than one. Reuse the query cache across warming and builds;
    page chunks embed in the background. Track provider cost/latency and inspect

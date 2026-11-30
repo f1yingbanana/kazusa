@@ -494,26 +494,26 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   hit isn't grown into a window or merged with its neighbours: that made
   episodes of 1,000–1,700 tokens and did no better on the labelled sample
   (migration §4). Episodes come best first until about 1,500 tokens in all
-  (1,000 for passive recall), skipping one that doesn't fit for the next that
-  does; the keyword and cosine floors stand in for a tuned threshold. Each is
-  laid out like the chat tail (`ledgerRenderer`: the reader's address for the
-  chat, day lines, `[id HH:mm] text`, `you` for their own lines). Wording is
-  `kazusa-results#recall-*` and `kazusa-deliveries`.
+  (passive recall: at most 3), skipping one that doesn't fit for the next that
+  does; the keyword floor and the cosine curve (below) stand in for a tuned
+  threshold. Each is laid out like the chat tail (`ledgerRenderer`: the reader's
+  address for the chat, day lines, `[id HH:mm] text`, `you` for their own
+  lines). Wording is `kazusa-results#recall-*` and `kazusa-deliveries`.
 - **Chunks** ([migration](chat-context-migration.md) §4, `message-database.ts`,
   `chunks.ts`). Each chat is also cut as it is said into saved chunks, the unit
-  chunk keywords and vectors score: about 350 tokens, closed by a silence (the
-  episode silences above) or by the size cap, a chunk the cap closed sharing its
-  last 3 lines with the next (a silence shares none: what follows is another
-  conversation). A row keeps its source ids, sequence range, sim times, medium,
-  the huddle's place when known, and the audience frozen as each line was said
-  (`chunk_audience`, for indexed reads of a reader's own). A new message joins
-  its chat's open chunk in the same transaction as its save; `closeQuiet(now)`
-  closes what a silence has ended by sim time (the chat tail and the index call
-  it). Only a closed chunk is final: then its text (`Name: words` per line)
-  enters `chunk_text`, an FTS5 table with the same tokenizer, and it can embed.
-  A database without the chunk tables (new, or lost) cuts what it holds when it
-  opens, in order (16,806 messages in 0.4 s); places were never saved with
-  messages, so those chunks have none.
+  chunk keywords and vectors score: about 350 tokens, closed by a silence (15
+  sim minutes face to face, 1 sim hour in a text chat) or by the size cap, a
+  chunk the cap closed sharing its last 3 lines with the next (a silence shares
+  none: what follows is another conversation). A row keeps its source ids,
+  sequence range, sim times, medium, the huddle's place when known, and the
+  audience frozen as each line was said (`chunk_audience`, for indexed reads of
+  a reader's own). A new message joins its chat's open chunk in the same
+  transaction as its save; `closeQuiet(now)` closes what a silence has ended by
+  sim time (the chat tail and the index call it). Only a closed chunk is final:
+  then its text (`Name: words` per line) enters `chunk_text`, an FTS5 table with
+  the same tokenizer, and it can embed. A database without the chunk tables
+  (new, or lost) cuts what it holds when it opens, in order (16,806 messages in
+  0.4 s); places were never saved with messages, so those chunks have none.
 - **Chunk vectors** (`chunk-index.ts`). In the background, outside any delivery,
   every couple of seconds: close quiet chunks, then embed every closed chunk
   after the model's checkpoint (`chunk_progress`, by close order, `closed_seq`)
@@ -523,20 +523,27 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   a restart resumes where it was. Vectors are kept by text hash and model
   (`chunk_vectors`), so a rebuilt table or a model switched back costs nothing
   to embed again. No model: words only.
-- **Chunk ranking** (tuned on a labelled pool, migration §4). A closed chunk
-  ranks by cosine to the turn's query vectors (the same per-concern vectors the
-  wiki search makes, `queryVectorFor`), floor 0.45 and at most 6 a vector. Only
-  when no chunk of theirs has a vector with the model (no provider, or not
-  embedded yet) do closed chunks rank by BM25 over their words instead (each
-  query's own 30% floor; speaker names kept out of that index, so a name doesn't
-  match every chunk its owner speaks in). With vectors, chunk keywords only
-  added noise. Line hits (keywords, names, the people here, as above) only bring
-  up conversations no closed chunk holds yet: another chat's open chunk. Chunks
-  weigh 1 against a line keyword's 1.5. A chunk counts for a reader only if they
-  took in (received and read) at least half its lines: one who joined late or
-  left early would be ranked by words they never heard, and slivers of such
-  chunks cost more room than they found. Per-line vectors are not kept: short
-  lines embed poorly, at about ten times the vectors.
+- **Chunk ranking** (tuned on two test sets, migration §4). A closed chunk ranks
+  by cosine to the turn's query vectors (the same per-concern vectors the wiki
+  search makes, `queryVectorFor`), at most 6 a vector, and only if it stands out
+  on the reader's curve: its cosine at least the mean of every chunk they heard
+  in the window plus 0.75 standard deviations (`CHUNK_CURVE_SPREADS`). The bar
+  follows the register of their chats, where a fixed floor tuned on long
+  role-play scenes cut short plain exchanges. Passive recall searches the moment
+  in its context too: one more vector, the tail's last 4 lines and what was just
+  said (`vectors.extra`, no words of its own). Only when no chunk of theirs has
+  a vector with the model (no provider, or not embedded yet) do closed chunks
+  rank by BM25 over their words instead (each query's own 30% floor; speaker
+  names kept out of that index, so a name doesn't match every chunk its owner
+  speaks in). With vectors, chunk keywords only added noise. Line hits
+  (keywords, names, the people here, as above) only bring up conversations no
+  closed chunk holds yet: another chat's open chunk. Chunks weigh 1 against a
+  line keyword's 1.5. A chunk counts for a reader only if they took in (received
+  and read) at least half its lines: one who joined late or left early would be
+  ranked by words they never heard, and slivers of such chunks cost more room
+  than they found. A chunk the turn shows whole never sets a floor. Per-line
+  vectors are not kept: short lines embed poorly, at about ten times the
+  vectors.
 - **What the turn shows is left out.** The stimuli that woke the turn and the
   chat tail's lines, for `recall` and passive recall alike, so each line appears
   at most once. The context engine records the tail's ids when it builds the
@@ -551,8 +558,8 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   their own they would only bring up whatever was said last. `find`, `sentBy`
   and the chunk reads take only the last 72 sim hours, and an episode stops at
   that edge. Each line's or chunk's fused score halves every 24 sim hours of
-  age. Episodes fill about 1,000 tokens, chosen best first and shown in the
-  order they happened
+  age. At most 3 episodes (`DIALOGUE.episodeCount`), chosen best first and shown
+  in the order they happened
   ([context assembly](context_engine.md#selection-and-token-budgets)).
 
 ## Tool and delivery lifecycle

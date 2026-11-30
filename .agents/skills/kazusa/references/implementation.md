@@ -469,15 +469,16 @@ connect these modules in process.
   character; losing it costs one re-read). Other chats come from
   `Messaging.inbox`: at most 8 rows, words only for lines read. The tail is
   `Messaging.recentLines` over the chats the turn was handed
-  (`Perception.runInput`) and the huddle they are in: each chat's lines after
-  its last closed chunk (chat-context-migration.md §4), unread lines and the
-  turn's own stimuli left out by key, the newest contiguous run within the
-  card's estimated tokens (500 at least) less the stimulus's. Tail and
-  activities group each chat (and `tasks`) whole under its address, the latest
-  last, a line per day, people by id, a time only when the minute changes, all
-  worded in `kazusa-deliveries`. Interleaved by time, a conversation lay
-  scattered through a day of every chat and characters (GLM-5.3-flash, live
-  2026-11-13) restated what they had said there minutes before.
+  (`Perception.runInput`) and the huddle they are in: the open chunk, the
+  conversation's last 2 closed chunks and its last 10 sim minutes
+  (chat-context-migration.md §4), unread lines and the turn's own stimuli left
+  out by key, the newest contiguous run within 2,000 tokens less the stimulus's.
+  Tail and activities group each chat (and `tasks`) whole under its address, the
+  latest last, a line per day, people by id, a time only when the minute
+  changes, all worded in `kazusa-deliveries`. Interleaved by time, a
+  conversation lay scattered through a day of every chat and characters
+  (GLM-5.3-flash, live 2026-11-13) restated what they had said there minutes
+  before.
 - **Maximum context and settings**: the host's `tokenBudget` is the model's
   whole window (`contextTokens` on the brain session entry: 1,048,576 for
   GLM-5.3-flash; OpenClaw's only cap is per model in `openclaw.json`, which

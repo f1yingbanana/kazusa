@@ -248,13 +248,13 @@ number.
       its last closed chunk, so every line has one home. This replaced
       `uncovered`, which depended on what one turn's search returned. Both
       recalls leave out the tail's lines (`turnChats.shown`).
-- [ ] **The tail, decided by measurement** (to build): the open chunk, the
-      conversation's last 2 closed chunks (`tailStart`: walking back stops at a
-      chunk a silence closed), and its last 10 sim minutes of lines, newest
-      first under a cap of its own (2,000 tokens), separate from recall's. Two
-      closed chunks carry slow conversations (a text answered hours later); the
-      10 minutes carry fast ones (a busy huddle closes a chunk every minute or
-      two). Either alone missed what the other kept.
+- [x] **The tail, decided by measurement**: the open chunk, the conversation's
+      last 2 closed chunks (`tailStart`: walking back stops at a chunk a silence
+      closed), and its last 10 sim minutes of lines, newest first under a cap of
+      its own (2,000 tokens), separate from recall's. Two closed chunks carry
+      slow conversations (a text answered hours later); the 10 minutes carry
+      fast ones (a busy huddle closes a chunk every minute or two). Either alone
+      missed what the other kept.
 - [x] Score keywords per chunk as well as per line, as an FTS table over chunk
       text (speaker names left out, so a name doesn't match every chunk its
       owner speaks in). Per-line vectors are skipped (short lines embed poorly,
@@ -282,18 +282,18 @@ number.
 - [x] Reuse the turn's query vectors (`queryVectorFor`, one per concern, shared
       with the wiki search). Serve lexical results when a chunk vector or the
       provider is missing.
-- [ ] **Recall, decided by measurement** (to build): at most 3 chunks, each
-      clearing the reader's curve (the mean cosine of every chunk they heard in
-      the window plus 0.75 standard deviations), so the bar follows the register
-      of their chats; a fixed floor tuned on long role-play scenes (0.6) found a
-      quarter of the engineered set's short exchanges. Two query vectors, the
-      stimulus and the stimulus with the last 4 lines before it, each its own
-      list: each alone found what the other missed. Text chats close after 1 sim
-      hour of quiet instead of 12, so a text conversation is indexed and
-      embedded within the hour (an open chunk has no vector). Speaker names stay
-      in the embedded text. The 24 h half-life stays: a power law (steep for an
-      hour, a long tail) found no more on the real pool and lost two-day-old
-      promises on the engineered set.
+- [x] **Recall, decided by measurement**: at most 3 chunks, each clearing the
+      reader's curve (the mean cosine of every chunk they heard in the window
+      plus 0.75 standard deviations), so the bar follows the register of their
+      chats; a fixed floor tuned on long role-play scenes (0.6) found a quarter
+      of the engineered set's short exchanges. Two query vectors, the stimulus
+      and the stimulus with the last 4 lines before it, each its own list: each
+      alone found what the other missed. Text chats close after 1 sim hour of
+      quiet instead of 12, so a text conversation is indexed and embedded within
+      the hour (an open chunk has no vector). Speaker names stay in the embedded
+      text. The 24 h half-life stays: a power law (steep for an hour, a long
+      tail) found no more on the real pool and lost two-day-old promises on the
+      engineered set.
 - [ ] Limit episodes by relevance, not count: the curve is a first threshold;
       §5's links give a second, structured route.
 - [x] **Accept** (2026-11-30). Two test sets, both run through the real
@@ -323,7 +323,8 @@ number.
       | Line BM25 (§3), last hour as the tail           |             68% / 0.69 |                 — |
       | Open chunk as the tail, floor 0.45, 1,000 tok   |             73% / 0.80 |               85% |
       | + 2 closed chunks in the tail                   |             89% / 0.65 |               94% |
-      | **+ last 10 min, curve, two queries (decided)** |         **92% / 0.56** |           **94%** |
+      | + last 10 min, curve, two queries (simulated)   |             92% / 0.56 |               94% |
+      | **Shipped, end to end**                         |         **89% / 0.54** |           **94%** |
 
       Recall's precision falls as the tail grows because its easiest wins move
       into the tail; hits are the first metric, precision the second. What is
@@ -353,8 +354,16 @@ number.
       brought back Yuuka's noon verdict and she wrote to Noa what she had
       checked. No line appeared twice. (That run predates the tuning.)
 
-- [ ] Add fast-scene cases to the engineered set (a huddle closing a chunk a
-      minute, a line pointing back 5–15 minutes) and confirm the hot tail there.
+- [x] Fast-scene cases in the engineered set (card night: a line every half
+      minute, the latest pointing back 7–17 minutes): 7 of 7 needed lines, 2 by
+      the tail and the rest by recall, which needs the context vector (5 of 7
+      without it).
+- [x] **End to end** (the shipped code on both sets, 2026-11-30): the real pool
+      finds 81 of 91 needed chunks (89%), 68 of them by the tail, recall's
+      precision 0.54, the tail averaging about 780 tokens and recall about 500;
+      the episode read takes 12 ms at the median (p95 25). The engineered set
+      finds 81 of 86 needed lines (94%): what it misses is the alias and
+      inference cases §5 and the knowledge in the wiki are for.
 
 ## 5. Episode–wiki links
 
@@ -415,9 +424,9 @@ neighbouring moments with it; episodes become knowledge in sleep.
   similarity first), the character asked for it with `recall`, or the matter
   comes up again. Logging recalled-versus-used would also give a free relevance
   signal from real turns. How strong, and how long does it last?
-- **The hot tail's cap and the card-sized tail room.** The hot tail gets a cap
-  of its own (2,000 tokens); the tail's old budget was the card's size. Which
-  wins when a busy scene fills both?
+- **The tail's cap.** The tail now has 2,000 tokens of its own (it used to get
+  the card's size). Is that the right size when a busy scene fills it and the
+  host's budget is tight?
 - **How far back passive recall reaches.** 72 sim hours with a 24 h half-life;
   older matters come back through `recall`, the wiki, and (later) consolidated
   episodes. Is that enough for week-old promises?

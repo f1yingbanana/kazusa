@@ -158,10 +158,10 @@ ledgers, not a global rewrite of every OpenClaw-generated message.
 At assembly, capture one simulation instant. Activities (the task ledger) are
 those from `ledgerCutoff(now, 16, 4)` on: 16 sim hours back, floored to a 4-hour
 grid, so they reach 16 to 20 hours back and their start moves once a step. The
-active chat's tail is what follows its last closed chunk. Both are fixed
-(`DIALOGUE` in `config.ts`), not settings. Pausing the world freezes these
-windows; an explicit clock advance moves them. Gateway downtime does not advance
-the saved simulation clock.
+active chat's tail is described below (step 3). Both are fixed (`DIALOGUE` in
+`config.ts`), not settings. Pausing the world freezes these windows; an explicit
+clock advance moves them. Gateway downtime does not advance the saved simulation
+clock.
 
 Each selected record displays its compact simulation timestamp in UTC format
 `ddd YYYY-MM-DD HH:mm` (e.g. `Fri 2026-10-23 08:00`). Dropping ISO seconds, `T`,
@@ -198,11 +198,13 @@ What each setting does and where it is stored: [Settings](#settings).
    ids, sequence, sender identity and read receipts. The tail covers the chats
    the turn was handed (`Perception.runInput`) and the huddle the character is
    in; a check-in or idle wake outside a huddle gets none. It holds what the
-   character said and read that the chunk index doesn't hold yet: each chat's
-   lines after its last closed chunk (`Messaging.recentLines`,
-   [chat search](messaging.md#chat-search)), leaving out unread lines and the
-   stimuli the turn carries, by key. Quiet chunks are closed by the turn's sim
-   time first, so a silence starts the next conversation with an empty tail. The
+   character said and read there (`Messaging.recentLines`, `tailOf`): the open
+   chunk, which no index holds yet; the conversation's last 2 closed chunks
+   (`tailStart`), which carry a slow conversation; and its lines from the last
+   10 sim minutes, which carry a fast one. Face to face the walk back stops at a
+   silence, which began a new conversation; in a text chat it doesn't, as a
+   phone shows the history. Unread lines and the stimuli the turn carries are
+   left out, by key. Quiet chunks are closed by the turn's sim time first. The
    inbox (`Messaging.inbox`) lists their other chats.
 4. Budget the owned prompt for card-backed characters or the native memory
    addition for host-composed runs, then `MEMORY.md`, the situation, what comes
@@ -212,15 +214,10 @@ What each setting does and where it is stored: [Settings](#settings).
    remains native.
 5. Each line has one home: every line before the tail is in a closed chunk and
    comes back only by relevance, as an earlier episode in On your mind or
-   through `recall`, both of which leave out the tail's lines. Today the tail is
-   the open chunk; `DIALOGUE.tailClosedChunks` keeps that many closed chunks of
-   the same conversation too. Decided by measurement and still to build
-   (migration §4): the open chunk, 2 closed chunks and the last 10 sim minutes,
-   under a cap of its own.
-6. The tail gets the card's estimated tokens (500 at least), less the
-   stimulus's: about as much conversation as who they are. It keeps a contiguous
-   newest run of whole lines; an oversized stimulus leaves no tail but still
-   arrives whole.
+   through `recall`, both of which leave out the tail's lines (migration §4).
+6. The tail gets 2,000 tokens of its own (`DIALOGUE.tailTokens`), less the
+   stimulus's, newest first. It keeps a contiguous newest run of whole lines; an
+   oversized stimulus leaves no tail but still arrives whole.
 7. Activities take what is left: whole records only, an oversized one skipped
    rather than cut. When they outgrow their room they are cut back to 75% of it
    and keep that start (`recordsFrom`) while they fit, so the provider's cache
