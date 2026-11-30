@@ -264,8 +264,11 @@ In order, from what never changes to what changes every turn:
    (otherwise how many are unread), marked when someone awaits their reply. A
    chat stays listed for 16 hours after its last message, or 1 hour when they
    sent it.
-5. **The conversation so far**: the last hour of the chat that woke them, and of
-   the conversation they are in face to face, about as long as their wiki page.
+5. **The conversation so far**: of the chat that woke them, and of the
+   conversation they are in face to face, what isn't saved as a closed chunk
+   yet, the last two closed chunks before it and the last ten minutes, up to
+   2,000 tokens (read lines only, the stimulus left out); earlier lines come
+   back by relevance.
 6. **The situation**: the time, their activity, where they are, how they feel.
 7. **What comes to mind**: what they know about the people, places and things in
    the moment, the people they know, and earlier moments of their chats that

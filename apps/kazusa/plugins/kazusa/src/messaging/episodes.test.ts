@@ -763,4 +763,59 @@ describe("chunk recall", () => {
       ),
     ).toContain("the ferry leaves at nine");
   });
+
+  it("still finds by words a closed chunk not embedded yet", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      said("bob", "huddle:h", pair, 0, "the ferry leaves at nine"),
+      said("alice", "huddle:h", pair, 1, "noted"),
+    ]);
+    store.closeQuiet(T0 + HOUR);
+    embedAll(store, "nine");
+    // Said later; the index hasn't embedded it yet.
+    const late = said(
+      "bob",
+      "huddle:k",
+      pair,
+      200,
+      "the kite festival is on sunday",
+    );
+    await store.register(late.id, late);
+    store.closeQuiet(T0 + 5 * HOUR);
+    expect(
+      lineTexts(
+        findEpisodes(store, "alice", {
+          texts: ["kite festival"],
+          vectors: { model: "test/one", byText: [Float32Array.from([1, 0])] },
+        }),
+      ),
+    ).toContain("the kite festival is on sunday");
+  });
+
+  it("judges a chunk shown by the lines the reader took in", async () => {
+    const pair = ["alice", "bob"];
+    const all = ["alice", "bob", "carol"];
+    // Carol heard half of it; the turn shows her half.
+    const heard = [
+      said("bob", "huddle:h", all, 0, "tickets for the ferry at nine"),
+      said("alice", "huddle:h", all, 1, "nine it is"),
+    ];
+    const store = await storeOf([
+      ...heard,
+      said("bob", "huddle:h", pair, 2, "and the return at five"),
+      said("alice", "huddle:h", pair, 3, "five, fine"),
+      said("bob", "huddle:j", all, 40, "the bakery opens at seven"),
+      said("alice", "huddle:j", all, 41, "noted"),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    embedAll(store, "ferry");
+    const found = findEpisodes(store, "carol", {
+      texts: ["when do we leave"],
+      hidden: { ids: heard.map((line) => line.id) },
+      vectors: { model: "test/one", byText: [Float32Array.from([1, 0])] },
+      limits: { zFloor: -10, relativeFloor: 0.9, cosFloor: 0 },
+    });
+    // The ferry chunk shows her nothing new, so it sets no bar.
+    expect(lineTexts(found)).toEqual(["the bakery opens at seven", "noted"]);
+  });
 });

@@ -1190,7 +1190,7 @@ connect these modules in process.
   returns, and `handBack` (`stage/hand-back.ts`): when the person said or moved
   something as them, a turn to look back (`sleep.lookBack`, the by-hand night
   with `sleep-consolidation#looking-back`, and `#played` with what they said,
-  since a turn shows only its own chat's last hour): they `remember` promises
+  since a turn shows only its own chat's recent tail): they `remember` promises
   into `MEMORY.md` plans and `reflect`. It is kept as a `review` run: it moves
   where the next pages start but is no night, so bedtime still goes over the
   day. Otherwise an idle check-in. Either way, with no activity,

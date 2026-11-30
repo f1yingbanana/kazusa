@@ -34,6 +34,26 @@ describe("query embeddings started at handoff", () => {
     });
   });
 
+  it("keeps apart two endpoints that share a model name", async () => {
+    const embed = vi.fn(async (text: string) => vectorOf(text));
+    await queryVectorFor(
+      {
+        model: "text-embedding-3-small",
+        vectors: "openai/text-embedding-3-small",
+      },
+      "Want ice cream?",
+      false,
+      embed,
+    );
+    await queryVectorFor(
+      { model: "text-embedding-3-small", vectors: "text-embedding-3-small" },
+      "Want ice cream?",
+      false,
+      embed,
+    );
+    expect(embed).toHaveBeenCalledTimes(2);
+  });
+
   it("embeds again for other words or another model", async () => {
     const embed = vi.fn(async (text: string) => vectorOf(text));
     await queryVectorFor(embedder, "Want ice cream?", true, embed);

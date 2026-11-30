@@ -131,8 +131,13 @@ describe("episode chunks", () => {
     await save(store, lines);
     const first = store.lastClosed("group:g")!;
     expect(first.closed).toBe("size");
-    const perChunk = first.lines;
-    expect(perChunk * 61).toBeLessThanOrEqual(EPISODE_TOKENS + 61);
+    // Under the cap, the shared lines included.
+    const cost = (chunk: { ids: readonly string[] }) =>
+      chunk.ids.reduce(
+        (sum, id) => sum + lineCost(lines.find((line) => line.id === id)!),
+        0,
+      );
+    expect(cost(first)).toBeLessThanOrEqual(EPISODE_TOKENS);
     expect(store.closeQuiet(T0 + 13 * HOUR)).toBe(1);
     const second = store.lastClosed("group:g")!;
     expect(second.ids.slice(0, CHUNK_OVERLAP)).toEqual(
@@ -361,5 +366,138 @@ describe("episode chunks", () => {
     expect(store.lastClosed("direct:ab")?.ids).toEqual([answer.id]);
     // The tail keeps the morning's question too: both closed chunks.
     expect(tailStart(store, "direct:ab", 2)).toBe(asked.sequence - 1);
+  });
+
+  it("keeps a chunk under the cap with its shared lines, however long the lines", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    const lines = Array.from({ length: 5 }, (_, i) =>
+      said("bob", "group:big", pair, i, words(200)),
+    );
+    await save(store, lines);
+    store.closeQuiet(T0 + 13 * HOUR);
+    const raw = (
+      store as unknown as { lastClosed: typeof store.lastClosed }
+    ).lastClosed("group:big")!;
+    const cost = (ids: readonly string[]) =>
+      ids.reduce(
+        (sum, id) => sum + lineCost(lines.find((line) => line.id === id)!),
+        0,
+      );
+    expect(cost(raw.ids)).toBeLessThanOrEqual(EPISODE_TOKENS);
+    // Each 200-token line is a chunk of its own: no room to share.
+    expect(raw.ids).toHaveLength(1);
+  });
+
+  it("indexes every line of a message, not just after its speaker", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    await save(store, [
+      said("bob", "direct:ab", pair, 0, "remember this\nladder"),
+    ]);
+    store.closeQuiet(T0 + 13 * HOUR);
+    expect(store.findChunks("alice", '"ladder"', { limit: 5 })).toHaveLength(1);
+  });
+
+  it("cuts its chunks again when the cut never finished or the chunks are gone", async () => {
+    dir = mkdtempSync(path.join(tmpdir(), "kazusa-chunks-"));
+    const file = path.join(dir, "messages.sqlite");
+    const lines = [
+      said("bob", "huddle:m", pair, 0, "the lantern festival"),
+      said("alice", "huddle:m", pair, 40, "paper boats on the river"),
+    ];
+    await save(openMessageDatabase({ path: file }), lines);
+    const reopen = () => {
+      delete (globalThis as Record<symbol, unknown>)[
+        Symbol.for("kazusa.messageDatabases")
+      ];
+      return openMessageDatabase({ path: file });
+    };
+    // Stopped mid-cut: no marker, half-written rows.
+    let raw = new DatabaseSync(file);
+    raw.exec("DELETE FROM chunk_progress; DELETE FROM chunks WHERE n > 1");
+    raw.close();
+    let store = reopen();
+    store.closeQuiet(T0 + 2 * HOUR);
+    expect(store.findChunks("alice", '"boats"', { limit: 5 })).toHaveLength(1);
+    // The chunks table lost, its search index kept: nothing stale matches.
+    raw = new DatabaseSync(file);
+    raw.exec("DROP TABLE chunks");
+    raw.close();
+    store = reopen();
+    store.closeQuiet(T0 + 2 * HOUR);
+    const hits = store.findChunks("alice", '"lantern" OR "boats"', {
+      limit: 5,
+    });
+    expect(hits.map((hit) => hit.chunk.ids)).toEqual(
+      expect.arrayContaining([[lines[0].id], [lines[1].id]]),
+    );
+    expect(hits).toHaveLength(2);
+  });
+
+  it("moves no checkpoint for unusable vectors, and writes nothing once released", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    await save(store, [said("bob", "direct:v", pair, 0, "hello there")]);
+    store.closeQuiet(T0 + 13 * HOUR);
+    const deps = (embed: ChunkEmbedderLike["embed"]) => ({
+      store,
+      embedder: async () => ({ vectors: "test/one", embed }),
+      now: () => T0 + 13 * HOUR,
+      warn: () => {},
+    });
+    await expect(indexChunks(deps(async () => [[]]))).rejects.toThrow(
+      "unusable vector",
+    );
+    await expect(
+      indexChunks(deps(async () => [[1, Number.NaN]])),
+    ).rejects.toThrow("unusable vector");
+    expect(store.chunkIndexState("test/one").embeddedThrough).toBe(0);
+    const released = new AbortController();
+    const embed = vi.fn(async () => {
+      released.abort();
+      return [[1, 0]];
+    });
+    expect(await indexChunks(deps(embed), released.signal)).toBe(0);
+    expect(store.chunkIndexState("test/one").embeddedThrough).toBe(0);
+    expect(await indexChunks(deps(embed), released.signal)).toBe(0);
+    expect(embed).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads only lines no closed chunk holds, and chunks without vectors, when asked", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    const closed = said("bob", "huddle:o", pair, 0, "the ladder story");
+    await save(store, [closed]);
+    store.closeQuiet(T0 + HOUR);
+    const open = said("bob", "group:o", pair, 61, "ladder again");
+    await save(store, [open]);
+    expect(
+      store
+        .find("alice", '"ladder"', { limit: 5, unchunked: true })
+        .map((hit) => hit.message.id),
+    ).toEqual([open.id]);
+    expect(store.find("alice", '"ladder"', { limit: 5 })).toHaveLength(2);
+    const { texts, through } = store.pendingChunks("test/one", 10);
+    expect(
+      store.findChunks("alice", '"ladder"', {
+        limit: 5,
+        withoutVector: "test/one",
+      }),
+    ).toHaveLength(1);
+    store.addChunkVectors(
+      "test/one",
+      texts.map(({ hash }) => ({ hash, vector: Float32Array.from([1, 0]) })),
+      through,
+    );
+    expect(
+      store.findChunks("alice", '"ladder"', {
+        limit: 5,
+        withoutVector: "test/one",
+      }),
+    ).toEqual([]);
+    // A chunk the turn shows whole is left out before the limit.
+    expect(
+      store.findChunks("alice", '"ladder"', {
+        limit: 5,
+        hidden: { ids: [closed.id] },
+      }),
+    ).toEqual([]);
   });
 });

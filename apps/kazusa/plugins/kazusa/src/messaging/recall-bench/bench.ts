@@ -312,7 +312,11 @@ export async function runScenario(
       (sum, id) => sum + lineCost(byId.get(id)!),
       0,
     ),
-    leaks: [...shown].filter((id) => unheard.has(textOf(id))).length,
+    // Any line outside the reader's audience, and the fixture's own list.
+    leaks: [...shown].filter(
+      (id) =>
+        unheard.has(textOf(id)) || !byId.get(id)?.audience.includes(reader),
+    ).length,
     missed: neededIds
       .filter((m) => !shown.has(m.id))
       .map((m) => String(m.params.text)),

@@ -183,7 +183,7 @@ export function queryVectorStats(): Omit<QueryVectorCache, "entries"> & {
  * failed one leaves at once, so the next asks again.
  */
 export async function queryVectorFor(
-  embedder: Pick<Embedder, "model">,
+  embedder: Pick<Embedder, "model"> & { readonly vectors?: string },
   text: string,
   warming: boolean,
   embed: (text: string) => Promise<Float32Array | undefined>,
@@ -195,7 +195,9 @@ export async function queryVectorFor(
     if (entry.unused) cache.wasted += 1;
     cache.entries.delete(key);
   }
-  const key = `${embedder.model}\u0000${text}`;
+  // By the key its vectors are kept under: two endpoints can share a model
+  // name and not their vectors.
+  const key = `${embedder.vectors ?? embedder.model}\u0000${text}`;
   const found = cache.entries.get(key);
   if (found) {
     if (!warming) {
@@ -858,10 +860,15 @@ export function registerMemory(
     async execute(_id: string, input: unknown) {
       const agentId = toolAgent(context);
       const { query } = z.object({ query: z.string().min(1) }).parse(input);
-      const found = retrieve(
-        index,
-        await withVector({ agentId, stimulus: query, now: deps.clock.time() }),
-      )
+      // One embedding for both searches: a timed-out one isn't asked again.
+      const vectors = await vectorsFor([query]);
+      const queryVector = vectors?.byText[0];
+      const found = retrieve(index, {
+        agentId,
+        stimulus: query,
+        now: deps.clock.time(),
+        ...(queryVector ? { queryVectors: [queryVector] } : {}),
+      })
         .filter((entity) =>
           entity.signals.some(
             (s) => s === "mention" || s === "keyword" || s === "semantic",
@@ -889,7 +896,6 @@ export function registerMemory(
           ),
         ],
       }));
-      const vectors = deps.episodes ? await vectorsFor([query]) : undefined;
       const episodes =
         deps.episodes?.(agentId, {
           texts: [query],

@@ -19,10 +19,10 @@ const CANDIDATES = 40;
 const CHUNK_CANDIDATES = 12;
 /**
  * A chunk comes to mind by vector only if it stands out among everything the
- * reader heard in the window: its cosine at least this many standard
- * deviations above their mean for the query. The bar follows the register of
- * their chats, where a fixed cosine floor tuned on long role-play scenes found
- * a quarter of the short exchanges (chat-context-migration.md §4).
+ * reader heard in the window: its cosine at least this many standard deviations
+ * above their mean for the query. The bar follows the register of their chats,
+ * where a fixed cosine floor tuned on long role-play scenes found a quarter of
+ * the short exchanges (chat-context-migration.md §4).
  */
 export const CHUNK_CURVE_SPREADS = 0.75;
 /**
@@ -210,16 +210,28 @@ export function findEpisodes(
    * and set every floor, then never be shown.
    */
   const unshown = (hits: readonly FoundChunk[]): FoundChunk[] =>
-    hits.filter((hit) => hit.chunk.ids.some((id) => !hidden.has(id)));
+    hits.filter(
+      (hit) =>
+        !hit.chunk.ids.some((id) => hidden.has(id)) ||
+        store
+          .chunkLines(agentId, hit.chunk)
+          .some((line) => !hidden.has(line.id)),
+    );
   const strongLines = (hits: readonly FoundMessage[]): MessageDelivery[] =>
     strong(hits).map((hit) => hit.message);
   const hiddenIds = query.hidden ? { hidden: query.hidden } : {};
+  // With words to search, line hits only bring up conversations no closed
+  // chunk holds yet (another chat's open one), left out before the limit:
+  // closed chunks rank by their own vector or words. Slivers of closed chunks
+  // a reader heard less than half of cost more than they found (§4). A query
+  // of nothing but names ranks any line.
   const find = (match: string, senders?: readonly string[]): FoundMessage[] =>
     store.find(agentId, match, {
       limit: CANDIDATES,
       ...(senders ? { senders } : {}),
       ...(since === undefined ? {} : { since }),
       ...hiddenIds,
+      ...(queries.length ? { unchunked: true } : {}),
     });
   /**
    * With these words, what they said and what mentions them, a rank of each in
@@ -275,8 +287,10 @@ export function findEpisodes(
           limit: Number.MAX_SAFE_INTEGER,
         })
       : [];
+  // Chunks the turn shows whole set no bar: left out before the curve.
+  const near = scored.map(unshown);
   /** Each list's cut on its own curve: mean plus `spreads` deviations. */
-  const curveCut = scored.map((hits) => {
+  const curveCut = near.map((hits) => {
     if (hits.length < 2) return -Infinity;
     const mean = hits.reduce((sum, hit) => sum + hit.score, 0) / hits.length;
     const spread = Math.sqrt(
@@ -284,7 +298,6 @@ export function findEpisodes(
     );
     return mean + spreads * spread;
   });
-  const near = scored.map(unshown);
   const byVector = near.some((hits) => hits.length > 0);
 
   const lists: Array<[weight: number, units: readonly Unit[]]> = [];
@@ -308,12 +321,22 @@ export function findEpisodes(
         WEIGHTS.seed,
         interleave(queries.map((words) => naming(words, seeds))).map(lineUnit),
       ]);
-    if (units.chunkWords && !byVector)
+    // By words: every closed chunk without vectors, or (with them) those
+    // not embedded yet, so the index's lag hides nothing.
+    if (units.chunkWords)
       lists.push([
         CHUNK_WEIGHT,
         interleave(
           queries.map((words) =>
-            strong(unshown(store.findChunks(agentId, words, within))),
+            strong(
+              store.findChunks(agentId, words, {
+                ...within,
+                ...hiddenIds,
+                ...(byVector && query.vectors
+                  ? { withoutVector: query.vectors.model }
+                  : {}),
+              }),
+            ),
           ),
         ).map(chunkUnit),
       ]);
@@ -349,29 +372,14 @@ export function findEpisodes(
                 hit.score >=
                 (hits[0]?.score ?? 0) * (query.limits?.relativeFloor ?? 0),
             )
-            .filter(
-              (hit) =>
-                hit.score >= (query.limits?.cosFloor ?? 0),
-            )
+            .filter((hit) => hit.score >= (query.limits?.cosFloor ?? 0))
             .slice(0, MAX_SEMANTIC_CHUNKS),
         ),
       ).map(chunkUnit),
     ]);
 
-  // With words to search, line hits only bring up conversations no closed
-  // chunk holds yet (another chat's open one): closed chunks rank by their
-  // own vector or words. Slivers of closed chunks a reader heard less than
-  // half of cost more than they found on the labelled sample (§4). A query of
-  // nothing but names ranks lines.
-  const held = new Map<string, boolean>();
-  const rankable = (unit: Unit): boolean => {
-    if (!("line" in unit)) return true;
-    if (shown(unit.line)) return false;
-    if (!queries.length) return true;
-    if (!held.has(unit.key))
-      held.set(unit.key, store.chunkHolding(unit.line) !== undefined);
-    return !held.get(unit.key);
-  };
+  const rankable = (unit: Unit): boolean =>
+    !("line" in unit) || !shown(unit.line);
   const found = new Map<string, Unit>();
   const scores = new Map<string, number>();
   for (const [weight, list] of lists) {
