@@ -243,7 +243,7 @@ describe("Context assembly", () => {
         "# Fri 2026-10-23",
         "[bob 11:58] Morning",
         "[carol] bob: a quotation",
-        "[you 12:00] Here",
+        "[you] Here",
       ].join("\n"),
     );
     expect(JSON.stringify(result.messages)).not.toMatch(/BOB|CAROL/);
@@ -373,10 +373,10 @@ describe("Context assembly", () => {
     expect(inbox[0]).toBe("Your other chats");
     expect(inbox.slice(2)).toEqual([
       expect.stringMatching(
-        /^- chat:group:club "Music Club" \(bob, `guest:discord-21iy4g9bqg`\): you at Fri 2026-10-23 11:59: Practice moved to Friday (and so on )+.*…$/,
+        /^- chat:group:club "Music Club" \(bob, `guest:discord-21iy4g9bqg`\): you, just now: Practice moved to Friday (and so on )+.*…$/,
       ),
-      `- chat:direct:carol (carol): carol at ${formatSimTime(NOW - 120_000)}: 3 unread`,
-      `- chat:direct:user:sensei (user:sensei): user:sensei at ${formatSimTime(NOW - 180_000)}: Come by later? (awaiting your reply)`,
+      "- chat:direct:carol (carol): carol, 2 min ago: 3 unread",
+      "- chat:direct:user:sensei (user:sensei): user:sensei, 3 min ago: Come by later? (awaiting your reply)",
     ]);
     expect(
       estimateTokens(user(inbox[2].split(": ").slice(3).join(": "))),
@@ -830,9 +830,9 @@ describe("Context assembly", () => {
 
   it.each([
     [null, "No activity has been chosen yet."],
-    [NOW + 60_000, "Status: ongoing"],
-    [NOW, "Status: due for reassessment"],
-    [NOW - 60_000, "Status: due for reassessment"],
+    [NOW + 60_000, "Status: under way"],
+    [NOW, "Status: time to decide what's next"],
+    [NOW - 60_000, "Status: time to decide what's next"],
   ])(
     "shows the activity's state at deadline %s, and nothing private",
     async (endAt, status) => {

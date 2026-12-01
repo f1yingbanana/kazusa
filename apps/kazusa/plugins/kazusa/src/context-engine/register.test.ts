@@ -707,7 +707,7 @@ describe("Native context-engine registration", () => {
     expect(everything).not.toContain("user-invocable");
     expect(lookupTask).toHaveBeenCalledWith("alice");
     expect(JSON.stringify(result.messages)).toContain("Study for class");
-    expect(JSON.stringify(result.messages)).toContain("Status: ongoing");
+    expect(JSON.stringify(result.messages)).toContain("Status: under way");
     expect(JSON.stringify(result.messages)).not.toContain("not-for-the-prompt");
   });
 });
@@ -856,7 +856,7 @@ describe("A turn's builds", () => {
       "Rested",
       "New outfit",
       "Library",
-      "Status: ongoing",
+      "Status: under way",
     ])
       expect(context).toContain(text);
   });

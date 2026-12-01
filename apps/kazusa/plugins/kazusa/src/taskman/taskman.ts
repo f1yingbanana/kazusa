@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { formatSimTime } from "../context-engine/format.ts";
+import { formatClock } from "../context-engine/format.ts";
 import type {
   ActiveTask,
   DelayTaskParams,
@@ -133,7 +133,7 @@ export async function executeStartTask(
     type: lease.type,
     description: lease.description,
     notes: extensions.notes,
-    until: formatSimTime(Date.parse(lease.endAt)),
+    until: formatClock(Date.parse(lease.endAt), timestamp),
     minutes: Math.round(lease.duration),
   });
   const message = !priorTask
@@ -216,7 +216,7 @@ export async function executeDelayTask(
   const reason = params.reason?.trim();
   const delayed = {
     minutes: Math.round((Date.parse(lease.endAt) - timestamp) / 60_000),
-    until: formatSimTime(Date.parse(lease.endAt)),
+    until: formatClock(Date.parse(lease.endAt), timestamp),
     notes: extensions.notes,
   };
   const message = reason

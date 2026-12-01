@@ -367,7 +367,7 @@ describe("location registration", () => {
     );
     expect(result.success).toBe(true);
     expect(result.message).toContain(
-      "You walk over from Kazusa's Room first (usually 14 min on foot, 8 by bike), arriving Tue 2026-10-27 16:14. You'll check in when you get there. Until Tue 2026-10-27 16:14 (14 min).",
+      "You walk over from Kazusa's Room first (usually 14 min on foot, 8 by bike), arriving Tue 2026-10-27 16:14. You'll check in when you get there. Until about 16:14.",
     );
     // The lease checks in on arrival; what she came for travels with the trip.
     expect(

@@ -1898,7 +1898,7 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
         /^\[\w{3} \d{4}-\d{2}-\d{2} \d{2}:\d{2}\]\n- \[/,
       );
       expect(h.deliveries[0].message).toContain(
-        "Activity check-in: your eating activity was planned to end at",
+        "Around now you'd meant to wrap up:",
       );
       expect(h.snapshot().pending).toHaveLength(0);
     });
@@ -2658,7 +2658,9 @@ describe("Human reply timing and task boundaries", () => {
       "text",
     ]);
     expect(h.deliveries[0].message).toContain("(chat:direct:bob): ");
-    expect(h.deliveries[0].message).toContain("Activity check-in");
+    expect(h.deliveries[0].message).toContain(
+      "Around now you'd meant to wrap up:",
+    );
   });
 
   it("keeps waiting when the activity is extended and releases on replacement", async () => {

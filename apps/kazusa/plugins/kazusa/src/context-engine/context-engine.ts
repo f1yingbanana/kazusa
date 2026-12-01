@@ -14,6 +14,8 @@ import { createSkillText } from "../skill-text.ts";
 export type { HarnessContextEngine as ContextEngine } from "openclaw/plugin-sdk/agent-harness-runtime";
 import type { HarnessContextEngine as ContextEngine } from "openclaw/plugin-sdk/agent-harness-runtime";
 import {
+  formatAgo,
+  formatClock,
   formatSimTime,
   formatSessionHeader,
   formatEnvelopeRecord,
@@ -236,6 +238,7 @@ export async function prepareContext(params: {
         members: row.others.map((id) => who(id)).join(", "),
         who: who(row.last.sender, row.last.senderName),
         time: formatSimTime(row.last.timestamp),
+        when: formatAgo(row.last.timestamp, params.simTime),
         count: String(row.unread),
         awaiting: row.awaiting ? ` ${deliveries("inbox-awaiting")}` : "",
       };
@@ -264,11 +267,10 @@ export async function prepareContext(params: {
       "### Current activity",
       task
         ? [
-            `Status: ${needsActivity ? "due for reassessment" : "ongoing"}`,
+            `Status: ${needsActivity ? "time to decide what's next" : "under way"}`,
             `Activity: ${JSON.stringify(task.type)}`,
             `Description: ${JSON.stringify(task.description)}`,
-            `Started: ${formatSimTime(Date.parse(task.startedAt))}`,
-            `Planned check-in: ${formatSimTime(Date.parse(task.endAt))}`,
+            `Since ${formatClock(Date.parse(task.startedAt), params.simTime)}, until about ${formatClock(Date.parse(task.endAt), params.simTime)}`,
           ].join("\n")
         : "No activity has been chosen yet.",
       ...(params.operator ? ["", params.operator] : []),
@@ -619,7 +621,8 @@ export function ledgerRenderer(
       const header = formatSessionHeader(sessionKey);
       lines.push(fill(format.chat, { chat: header }));
       let day = "";
-      let minute = "";
+      let previous = Number.NEGATIVE_INFINITY;
+      let lastDay = "";
       for (const { text: words, timestamp, sender, senderName } of stream) {
         const at = formatSimTime(timestamp);
         const date = at.slice(0, 14);
@@ -640,15 +643,19 @@ export function ledgerRenderer(
               : isGuest(sender)
                 ? personLabel(senderName, sender)
                 : sender;
+          // A time where a chat app shows one, not on every line: read as a
+          // log, timed lines were answered in a clerk's voice.
+          const quiet =
+            timestamp - previous >= DIALOGUE.recordGapMinutes * 60_000;
           lines.push(
-            fill(at === minute ? format.sameMinute : format.record, {
-              who,
-              time,
-              text: words,
-            }),
+            fill(
+              quiet || date !== lastDay ? format.record : format.sameMinute,
+              { who, time, text: words },
+            ),
           );
         }
-        minute = at;
+        lastDay = date;
+        previous = timestamp;
       }
     }
     return lines.join("\n");

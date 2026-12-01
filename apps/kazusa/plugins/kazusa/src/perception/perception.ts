@@ -669,6 +669,7 @@ export class Perception {
         "kazusa-deliveries#check-in",
         {
           type: task.type,
+          description: task.description,
           time: formatSimTime(Date.parse(task.endAt)),
           note: note ?? "",
         },

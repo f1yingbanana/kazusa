@@ -164,7 +164,7 @@ describe("Taskman", () => {
       `${delayed.message}\n\n> *I can hear the melody, but the harmony keeps slipping away.*`,
     );
     expect(delayed.message).toBe(
-      "Extended: 75 more min, until Wed 2026-10-21 09:15. Reason: The last exercise needs more work.",
+      "Carrying on until about 09:15. The last exercise needs more work.",
     );
     expect(delayed.message).not.toContain("I can hear the melody");
   });
@@ -185,9 +185,7 @@ describe("Taskman", () => {
       endAt: "2026-10-21T08:20:00.000Z",
       duration: 140,
     });
-    expect(delayed.message).toBe(
-      "Extended: 20 more min, until Wed 2026-10-21 08:20.",
-    );
+    expect(delayed.message).toBe("Carrying on until about 08:20.");
   });
 
   it("never brings an activity's end forward", async () => {
@@ -198,9 +196,7 @@ describe("Taskman", () => {
     );
     const delayed = await executeDelayTask({ minutesLeft: 10 }, context);
     expect(delayed.task?.endAt).toBe("2026-10-21T09:00:00.000Z");
-    expect(delayed.message).toBe(
-      "Extended: 60 more min, until Wed 2026-10-21 09:00.",
-    );
+    expect(delayed.message).toBe("Carrying on until about 09:00.");
   });
 
   it("refuses an extension with no estimate, writing nothing", async () => {
@@ -232,7 +228,7 @@ describe("Taskman", () => {
       { minutesLeft: 5, reason: "Nearly done." },
       context,
     );
-    expect(delayed.message).toMatch(/Reason: Nearly done\.$/);
+    expect(delayed.message).toMatch(/until about \d\d:\d\d\. Nearly done\.$/);
   });
 
   it("does not record a monologue when there is no task to delay", async () => {
@@ -434,7 +430,7 @@ describe("Taskman check-ins", () => {
       "2026-10-21T08:12:00.000Z",
     ]);
     expect(messages.at(-1)).toContain(
-      "You walk over first. Until Wed 2026-10-21 08:12 (12 min).",
+      "You walk over first. Until about 08:12.",
     );
   });
 

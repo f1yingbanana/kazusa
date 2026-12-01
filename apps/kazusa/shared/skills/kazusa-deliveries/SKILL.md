@@ -9,10 +9,12 @@ disable-model-invocation: true
 ---
 
 `{placeholders}` are filled by code (`{who}` is an ID or
-`record-you`/`record-unknown`; `{time}` is `HH:mm` in records and a full date
-and time in the inbox; `{title}` and `{awaiting}` are `inbox-title` and
-`inbox-awaiting` after a space, or nothing). A section cannot hold a line
-starting `## `, so days use `# `.
+`record-you`/`record-unknown`; `{time}` is `HH:mm` in records, shown only on a
+chat's first line, a new day or after 15 quiet minutes (`record-same-minute`
+otherwise), and the activity's planned end in `check-in`; `{when}` is how long
+ago in the inbox, like a chat app's list; `{title}` and `{awaiting}` are
+`inbox-title` and `inbox-awaiting` after a space, or nothing). A section cannot
+hold a line starting `## `, so days use `# `.
 
 ## before-replying
 
@@ -27,7 +29,7 @@ hear it.
 
 ## check-in
 
-Activity check-in: your {type} activity was planned to end at {time}. {note}
+Around now you'd meant to wrap up: {description}. {note}
 
 ## idle-check-in
 
@@ -57,11 +59,11 @@ Your other chats
 
 ## inbox-row
 
-- {chat}{title} ({members}): {who} at {time}: {text}{awaiting}
+- {chat}{title} ({members}): {who}, {when}: {text}{awaiting}
 
 ## inbox-unread
 
-- {chat}{title} ({members}): {who} at {time}: {count} unread{awaiting}
+- {chat}{title} ({members}): {who}, {when}: {count} unread{awaiting}
 
 ## inbox-title
 

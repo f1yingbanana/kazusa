@@ -8,7 +8,7 @@ user-invocable: false
 disable-model-invocation: true
 ---
 
-Plain factual notices filled by code. `{placeholders}` are interpolated at runtime (`{until}` is a sim time; `{notes}` adds location/travel details).
+Plain factual notices filled by code. `{placeholders}` are interpolated at runtime (`{until}` is a clock time, with the day only when it isn't today; `{notes}` adds location/travel details).
 
 ## lookup-limit
 
@@ -88,7 +88,7 @@ That chat isn't open to join, so this did not run.
 
 ## task-started
 
-Started {type}: "{description}".{notes} Until {until} ({minutes} min).
+Started {type}: "{description}".{notes} Until about {until}.
 
 ## state-changed
 
@@ -173,11 +173,11 @@ Finished {type}: "{summary}". {started}
 
 ## task-delayed
 
-Extended: {minutes} more min, until {until}.{notes}
+Carrying on until about {until}.{notes}
 
 ## task-delayed-reason
 
-Extended: {minutes} more min, until {until}. Reason: {reason}{notes}
+Carrying on until about {until}. {reason}{notes}
 
 ## task-no-estimate
 

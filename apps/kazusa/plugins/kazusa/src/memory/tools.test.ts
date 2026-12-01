@@ -151,7 +151,7 @@ describe("recall", () => {
         "### chat:group:dock",
         "# Fri 2026-11-20",
         "[hope-marrow 09:00] Who keeps the night ledger now?",
-        "[you 09:01] I do. I promise to bring it Friday.",
+        "[you] I do. I promise to bring it Friday.",
       ].join("\n"),
     );
     // The person it names comes with it, to match who spoke.

@@ -163,13 +163,16 @@ active chat's tail is described below (step 3). Both are fixed (`DIALOGUE` in
 clock advance moves them. Gateway downtime does not advance the saved simulation
 clock.
 
-Each selected record displays its compact simulation timestamp in UTC format
-`ddd YYYY-MM-DD HH:mm` (e.g. `Fri 2026-10-23 08:00`). Dropping ISO seconds, `T`,
-and `Z` saves token budget across dozens of historical records. A start entry's
-timestamp supplies the start time; its text supplies duration and deadline.
-Delay text supplies the new deadline and remaining simulated minutes **at that
-update**. Subtract elapsed simulation time to infer what remains now. A delay
-extends the prior deadline; it is not a duration starting from the update.
+Times are shown the way a chat app shows them, not on every line: a chat's
+records carry `HH:mm` on its first line, on a new day (under a
+`# ddd YYYY-MM-DD` heading) and after 15 quiet minutes
+(`DIALOGUE.recordGapMinutes`), and the inbox says how long ago (`just now`,
+`12 min ago`, `3 h ago`, `yesterday`). Tool results give an end as a clock time
+(`Until about 16:14`), with the day only when it isn't today, and no minute
+counts. The current activity reads `Since 11:02, until about 11:30`. Timed on
+every line, the prompt read like a log, and characters answered in a clerk's
+voice ("noted, seven-eleven", "eleven-oh-two on the clock") on the 2026-12-01
+run.
 
 A task can outlive the window or lose its ledger start to budget selection. The
 pinned current-activity view independently preserves the current commitment. Its

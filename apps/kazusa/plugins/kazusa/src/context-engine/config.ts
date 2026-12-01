@@ -71,6 +71,11 @@ export const DIALOGUE = {
    * in it.
    */
   tailClosedChunks: 2,
+  /**
+   * Lines of a chat carry their time only where a chat app shows one: the
+   * chat's first line, a new day, or after this many minutes of quiet.
+   */
+  recordGapMinutes: 15,
   tailMinutes: 10,
   tailTokens: 2_000,
   /** Other chats: one row each, newest first, at most this many. */
