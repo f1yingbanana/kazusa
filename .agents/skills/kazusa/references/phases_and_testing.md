@@ -221,9 +221,9 @@ apps/kazusa/ (or repository root)
   - Replace a task with `start_task`; assert the new lease replaces the old one
     atomically and one transition notice is logged to `agent:<id>:tasks`.
 - **Test 3.5 (Task Monologue)**:
-  - Transitions and delays append plain-text monologues as italic blockquotes
-    below their factual summaries in the same ledger message text. Omitted or
-    blank monologues preserve summary-only ledger output.
+  - Transitions and delays keep a monologue in the entry's payload only; the
+    ledger text is the `ledger-*` line (what was finished and started, or the
+    new end), with no monologue, travel notes or end time.
 
 ---
 

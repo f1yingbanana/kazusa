@@ -372,9 +372,12 @@ connect these modules in process.
   `catalogMode: "direct-only"`: behind Tool Search their parameter descriptions
   are invisible and models route calls through a generic `tool_call`.
 - **In-Character Monologues**: Transitions and delays may include a brief
-  in-character `monologue`. Format it as an italic blockquote directly below the
-  factual summary inside the same ledger message text rather than extending
-  OpenClaw's message schema.
+  in-character `monologue`. It goes in the entry's metadata payload (the
+  timeline shows it), never in the ledger text: read back under Recent
+  activities every turn, monologues were a third of the ledger and characters
+  repeated them. The ledger text is the `kazusa-results` `ledger-*` sections:
+  what was finished and started, and an extension's new end, without the tool
+  result's travel notes, end time or reason.
 - **Ledger Writes (`src/ledger.ts`)**: All ledger rows go through
   `appendLedgerEntry`, which uses
   `appendSessionTranscriptMessageByIdentityStrict`. Task tools run inside the
@@ -506,8 +509,8 @@ connect these modules in process.
 - The brain reads Taskman's retained `tasks` store for a pinned current-activity
   view: type, description, start, check-in, and ongoing/overdue status. Exclude
   internal task UUIDs and metadata. This survives a start outside the ledger
-  window/budget. The ledger still supplies experiences and monologues; no
-  separate `:thoughts`. Later successful tool results supersede the snapshot.
+  window/budget. The ledger still supplies experiences; no separate `:thoughts`.
+  Later successful tool results supersede the snapshot.
 - **On your mind** combines world facts at the character's knowledge depth with
   their own beliefs and notes; no other character's wiki is eligible.
   Perception, ongoing activity and today's plans are concurrent retrieval

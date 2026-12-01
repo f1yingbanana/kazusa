@@ -80,14 +80,15 @@ async function commitExtensions(
   };
 }
 
-/** Append character voice as a separate italic blockquote in the ledger text. */
-function formatTaskLedgerEntry(summary: string, monologue?: string): string {
-  const speech = monologue?.trim();
-  if (!speech) return summary;
-  // Keep plain character speech in one quoted paragraph, even when it contains
-  // line breaks or Markdown punctuation.
-  const quoted = speech.replace(/\s+/gu, " ").replace(/[\\`*_<>[\]]/gu, "\\$&");
-  return `${summary}\n\n> *${quoted}*`;
+/**
+ * When an extended activity now ends: the time alone on the same day as the
+ * record, which is dated already; the whole date past midnight.
+ */
+function untilFrom(timestamp: number, endAt: number): string {
+  const full = formatSimTime(endAt);
+  return formatSimTime(timestamp).slice(0, 14) === full.slice(0, 14)
+    ? full.slice(15)
+    : full;
 }
 
 export async function executeStartTask(
@@ -156,11 +157,24 @@ export async function executeStartTask(
     replacedTaskId: priorTask?.id,
     ...extensions.payload,
   };
-  await ctx.appendTaskLedgerEntry(
-    formatTaskLedgerEntry(message, params.monologue),
-    timestamp,
-    { kind: "task.started", payload },
-  );
+  // The log keeps what they did, not the result's travel notes, end time or
+  // monologue: read back every turn, those were most of it, and characters
+  // said them again.
+  const entry = !priorTask
+    ? ctx.text("ledger-started", {
+        type: lease.type,
+        description: lease.description,
+      })
+    : ctx.text(priorSummary ? "ledger-finished-summary" : "ledger-finished", {
+        type: priorTask.type,
+        ...(priorSummary ? { summary: priorSummary } : {}),
+        next: lease.type,
+        description: lease.description,
+      });
+  await ctx.appendTaskLedgerEntry(entry, timestamp, {
+    kind: "task.started",
+    payload,
+  });
   return {
     success: true,
     task: lease,
@@ -233,7 +247,9 @@ export async function executeDelayTask(
     ...extensions.payload,
   };
   await ctx.appendTaskLedgerEntry(
-    formatTaskLedgerEntry(message, params.monologue),
+    ctx.text("ledger-delayed", {
+      until: untilFrom(timestamp, Date.parse(lease.endAt)),
+    }),
     timestamp,
     { kind: "task.delayed", payload },
   );

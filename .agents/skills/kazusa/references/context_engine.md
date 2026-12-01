@@ -77,12 +77,12 @@ The sections below also describe the shared assembly and the admin prompt path.
 
 ## Memory layers and session convention
 
-| Purpose                                      | Session key                           |
-| -------------------------------------------- | ------------------------------------- |
-| Single execution lane                        | `agent:<owner>:brain`                 |
-| Task experiences and in-character monologues | `agent:<owner>:tasks`                 |
-| Direct conversation                          | `agent:<owner>:chat:direct:<peer-id>` |
-| Group conversation                           | `agent:<owner>:chat:group:<group-id>` |
+| Purpose                                   | Session key                           |
+| ----------------------------------------- | ------------------------------------- |
+| Single execution lane                     | `agent:<owner>:brain`                 |
+| Task experiences (monologues in metadata) | `agent:<owner>:tasks`                 |
+| Direct conversation                       | `agent:<owner>:chat:direct:<peer-id>` |
+| Group conversation                        | `agent:<owner>:chat:group:<group-id>` |
 
 IDs are stable lowercase `[a-z0-9][a-z0-9_-]*`, not display names. Use canonical
 keys; do not guess ambiguous legacy `:chat:<id>` keys. Alice and Bob own
@@ -101,13 +101,13 @@ authorship comes exclusively from `__openclaw` metadata projected as
 `sender.identity.id`. Self requires that ID to match the owner; native role does
 not establish authorship. Missing attribution is `unknown`, including outgoing
 items whose metadata OpenClaw 2026.10.5 omits from the catalog. Body prefixes
-and direct-chat keys never establish authorship. Task monologues already
-represent thoughts; no `:thoughts` stream. Chat/task ledgers are not execution
-sessions. `sessions_send` to a ledger would start an unwanted run. Perception
-targets `:brain` when appropriate; inbound chat notifications enter through the
-claiming hook after their producer has persisted the chat. OpenClaw 2026.10.5
-ignores `session.mainKey`, so it cannot rename the default `main` session into
-`brain`.
+and direct-chat keys never establish authorship. Task monologues stay in the
+ledger's metadata, not its text; no `:thoughts` stream. Chat/task ledgers are
+not execution sessions. `sessions_send` to a ledger would start an unwanted run.
+Perception targets `:brain` when appropriate; inbound chat notifications enter
+through the claiming hook after their producer has persisted the chat. OpenClaw
+2026.10.5 ignores `session.mainKey`, so it cannot rename the default `main`
+session into `brain`.
 
 - A world-character brain reads identity from its World Wiki card and puts
   curated long-term `MEMORY.md` at the start of turn context. On the native
@@ -119,7 +119,7 @@ ignores `session.mainKey`, so it cannot rename the default `main` session into
 - Taskman's `tasks` keyed store: scheduling truth and the source of the pinned
   current-activity view. Inject type, description, start, check-in, and status;
   omit internal IDs. Null explicitly means no activity was chosen. Task history
-  and monologues still come from the task ledger.
+  still comes from the task ledger.
 - The owner's personal wiki: retrieve relevant impressions using the pending
   perception, preserve recorded dates, and inject bounded whole cards as
   subjective recollections. No world-wiki or other-character private retrieval.

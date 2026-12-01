@@ -10,6 +10,8 @@ disable-model-invocation: true
 
 Plain factual notices filled by code. `{placeholders}` are interpolated at runtime (`{until}` is a sim time; `{notes}` adds location/travel details).
 
+The `ledger-*` sections are what the activity log keeps of each change, which a character reads back under Recent activities: what they did, nothing else. The `task-*` sections are the tool's result, read once.
+
 ## lookup-limit
 
 That is all you can find right now.
@@ -178,6 +180,22 @@ Extended: {minutes} more min, until {until}.{notes}
 ## task-delayed-reason
 
 Extended: {minutes} more min, until {until}. Reason: {reason}{notes}
+
+## ledger-started
+
+Started {type}: "{description}".
+
+## ledger-finished
+
+Finished {type}. Started {next}: "{description}".
+
+## ledger-finished-summary
+
+Finished {type}: "{summary}". Started {next}: "{description}".
+
+## ledger-delayed
+
+Extended to {until}.
 
 ## task-no-estimate
 

@@ -99,11 +99,11 @@ describe("Taskman", () => {
       startedAt: "2026-10-21T08:00:00.000Z",
       endAt: "2026-10-21T08:15:00.000Z",
     });
-    expect(messages).toEqual([result.message]);
+    expect(messages).toEqual(['Started eating: "Eating scones and tea".']);
     expect(timestamps).toEqual([Date.parse(result.task.startedAt)]);
   });
 
-  it("replaces the active task and appends a monologue below its summary", async () => {
+  it("replaces the active task and logs what was done, not the monologue", async () => {
     const { context, messages } = makeContext();
     const first = await executeStartTask(
       { type: "having fun", description: "Reading a book", duration: 30 },
@@ -130,8 +130,13 @@ describe("Taskman", () => {
     });
     expect(messages).toHaveLength(2);
     expect(messages.at(-1)).toBe(
-      `${replacement.message}\n\n> *What an ending. I need to tell Mira about it.*`,
+      'Finished having fun: "Finished the final chapter.". Started working: "Writing a letter".',
     );
+    expect(replacement).toMatchObject({
+      payload: {
+        monologue: "  What an ending. I need to tell Mira about it.  ",
+      },
+    });
     expect(replacement.message).toContain("Finished having fun");
     expect(replacement.message).toContain("Finished the final chapter.");
     expect(replacement.message).not.toContain("What an ending.");
@@ -141,7 +146,7 @@ describe("Taskman", () => {
     );
   });
 
-  it("delays a task and appends a monologue below its reason", async () => {
+  it("delays a task and logs only its new end", async () => {
     const { context, messages } = makeContext();
     await executeStartTask(
       { type: "studying", description: "Studying counterpoint", duration: 60 },
@@ -160,9 +165,7 @@ describe("Taskman", () => {
       duration: 75,
       endAt: "2026-10-21T09:15:00.000Z",
     });
-    expect(messages.at(-1)).toBe(
-      `${delayed.message}\n\n> *I can hear the melody, but the harmony keeps slipping away.*`,
-    );
+    expect(messages.at(-1)).toBe("Extended to 09:15.");
     expect(delayed.message).toBe(
       "Extended: 75 more min, until Wed 2026-10-21 09:15. Reason: The last exercise needs more work.",
     );
@@ -247,8 +250,8 @@ describe("Taskman", () => {
   });
 });
 
-describe("Task ledger formatting", () => {
-  it("renders a monologue in its own italicized blockquote", async () => {
+describe("Task ledger entries", () => {
+  it("keep no monologue, travel notes or end time", async () => {
     const { context, messages } = makeContext();
     const result = await executeStartTask(
       {
@@ -259,38 +262,33 @@ describe("Task ledger formatting", () => {
       },
       context,
     );
-    expect(messages[0]).toBe(
-      `${result.message}\n\n> *What an ending. I need to tell Mira about it.*`,
+    expect(result.message).toContain("Until");
+    expect(messages).toEqual(['Started having fun: "Reading".']);
+  });
+
+  it("log a finish with no summary and the next activity", async () => {
+    const { context, messages } = makeContext();
+    await executeStartTask(
+      { type: "having fun", description: "Reading", duration: 30 },
+      context,
+    );
+    await executeStartTask(
+      { type: "eating", description: "Lunch", duration: 30 },
+      context,
+    );
+    expect(messages.at(-1)).toBe(
+      'Finished having fun. Started eating: "Lunch".',
     );
   });
 
-  it.each([undefined, "", " \n "])(
-    "omits an empty monologue (%j)",
-    async (monologue) => {
-      const { context, messages } = makeContext();
-      const result = await executeStartTask(
-        { type: "having fun", description: "Reading", duration: 30, monologue },
-        context,
-      );
-      expect(messages).toEqual([result.message]);
-    },
-  );
-
-  it("keeps multiline text and Markdown punctuation inside the italic quote", async () => {
+  it("date an extension that runs past midnight", async () => {
     const { context, messages } = makeContext();
-    const result = await executeStartTask(
-      {
-        type: "having fun",
-        description: "Reading",
-        duration: 30,
-        monologue:
-          "I *must* finish.\n\n> The note says [wait](later) and <stop>.",
-      },
+    await executeStartTask(
+      { type: "working", description: "Night shift", duration: 60 },
       context,
     );
-    expect(messages[0]).toBe(
-      `${result.message}\n\n> *I \\*must\\* finish. \\> The note says \\[wait\\](later) and \\<stop\\>.*`,
-    );
+    await executeDelayTask({ minutesLeft: 20 * 60 }, context);
+    expect(messages.at(-1)).toBe("Extended to Thu 2026-10-22 04:00.");
   });
 });
 
@@ -405,7 +403,7 @@ describe("What an extension says with the result alone", () => {
 
 describe("Taskman check-ins", () => {
   it("ends the lease at the earliest check-in an extension asks for", async () => {
-    const { context, messages } = makeContext();
+    const { context } = makeContext();
     const commits: ActiveTask[] = [];
     const result = await executeStartTask(
       { type: "eating", description: "Lunch at the cafeteria", duration: 60 },
@@ -433,13 +431,13 @@ describe("Taskman check-ins", () => {
       "2026-10-21T08:12:00.000Z",
       "2026-10-21T08:12:00.000Z",
     ]);
-    expect(messages.at(-1)).toContain(
+    expect(result.message).toContain(
       "You walk over first. Until Wed 2026-10-21 08:12 (12 min).",
     );
   });
 
   it("reports what a commit wrote in place of what was prepared", async () => {
-    const { context, messages } = makeContext();
+    const { context } = makeContext();
     const result = await executeStartTask(
       { type: "eating", description: "Lunch at the cafeteria", duration: 60 },
       {
@@ -458,7 +456,7 @@ describe("Taskman check-ins", () => {
       },
     );
     if (!result.success) throw new Error("Expected a start");
-    expect(messages.at(-1)).toContain("You have 14 left. You walk over first.");
-    expect(messages.at(-1)).not.toContain("17");
+    expect(result.message).toContain("You have 14 left. You walk over first.");
+    expect(result.message).not.toContain("17");
   });
 });
