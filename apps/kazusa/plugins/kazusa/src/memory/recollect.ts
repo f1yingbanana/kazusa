@@ -1,4 +1,9 @@
-import type { Episode, EpisodeQuery, PageLink } from "../messaging/episodes.ts";
+import type {
+  Episode,
+  EpisodeQuery,
+  PageLink,
+  RecallWeights,
+} from "../messaging/episodes.ts";
 import type { MemoryIndex } from "./index.ts";
 import {
   linkedPages,
@@ -27,8 +32,12 @@ export type ChatReader = (
  */
 export interface RecallMode {
   readonly episodes: {
-    /** At most this many episodes, within `tokens`. */
+    /** At most this many chunks, within `tokens`. */
     readonly count?: number;
+    /** How a chunk ranks (`RECALL_WEIGHTS`), any of them. */
+    readonly weights?: Partial<RecallWeights>;
+    /** How much a chunk repeating what was chosen gives way (`findEpisodes`). */
+    readonly diversity?: number;
     readonly tokens?: number;
     /** Only the last `hours`, older ones fainter. */
     readonly fade?: { readonly hours: number };
@@ -106,15 +115,21 @@ function wikiCues(index: MemoryIndex, entities: readonly Entity[]): PageLink[] {
 }
 
 /**
- * `recall`: what the query names or matches, at most 5 entities, and whole
- * episodes with no fading, within 6,000 tokens. A character asks for it rarely
- * (48 times in about 28,000 turns on the 2026-12-01 live run), and what they
- * asked about often ranks past the first few chunks: asked about what a moment
- * needed, it found 27 of 48 needed lines at 1,500 tokens, 38 at 6,000 and 44 at
- * any size, whatever the weights.
+ * `recall`: what the query names or matches, at most 5 entities, and the 4
+ * chunks of their chats that match it best, each repeating little of those
+ * before (characters say things again, and the copies crowded the top). Asked
+ * what a moment needed (2026-12-01 live run, 31 moments, every top-5 chunk
+ * labelled): the needed fact in 28 of 31 at about 1,150 tokens, against 28 at
+ * 1,530 before; ranking by the topic (vector at 1, not 0.4) and the repeats
+ * giving way put it in the top 3 for 26 against 22.
  */
 export const ACTIVE_RECALL: RecallMode = {
-  episodes: { tokens: 6_000 },
+  episodes: {
+    count: 4,
+    tokens: 2_000,
+    weights: { text: 1 },
+    diversity: 1,
+  },
   signals: ["mention", "keyword", "semantic"],
   maxEntities: 5,
 };
@@ -247,9 +262,23 @@ export function recollect(
           }
         : {}),
       ...(chatVectors ? { vectors: chatVectors } : {}),
-      ...(mode.episodes.count === undefined
+      ...(mode.episodes.count === undefined &&
+      mode.episodes.weights === undefined &&
+      mode.episodes.diversity === undefined
         ? {}
-        : { limits: { maxEpisodes: mode.episodes.count } }),
+        : {
+            limits: {
+              ...(mode.episodes.count === undefined
+                ? {}
+                : { maxEpisodes: mode.episodes.count }),
+              ...(mode.episodes.weights
+                ? { weights: mode.episodes.weights }
+                : {}),
+              ...(mode.episodes.diversity === undefined
+                ? {}
+                : { diversity: mode.episodes.diversity }),
+            },
+          }),
     },
     mode.episodes.tokens === undefined
       ? undefined

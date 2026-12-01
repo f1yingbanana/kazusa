@@ -12,6 +12,30 @@ import type { ChatLine, MessageDelivery } from "./messaging.ts";
 /** About how much one search returns, all its episodes together. */
 export const EPISODES_TOKENS = 1_500;
 
+/** How far down the ranking a diverse pick looks. */
+const DIVERSE_POOL = 40;
+const SHORT_WORD = 3;
+
+/** A chunk's content words, for how much two chunks repeat each other. */
+function chunkWords(lines: readonly MessageDelivery[]): Set<string> {
+  return new Set(
+    lines.flatMap((line) =>
+      (
+        heardAs(line.params)
+          .toLowerCase()
+          .match(/[\p{L}\p{N}']+/gu) ?? []
+      ).filter((word) => word.length >= SHORT_WORD),
+    ),
+  );
+}
+
+/** Word overlap of two chunks: shared words over all their words. */
+function similarity(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+  let shared = 0;
+  for (const word of a) if (b.has(word)) shared++;
+  return shared / (a.size + b.size - shared || 1);
+}
+
 /**
  * How much each cue counts toward a chunk coming to mind
  * (chat-context-migration.md §7), one score for every chunk the reader took in:
@@ -203,9 +227,19 @@ export interface EpisodeQuery {
     readonly byText: readonly (Float32Array | undefined)[];
     readonly extra?: readonly Float32Array[];
   };
-  /** At most this many episodes; and, for measuring, other settings. */
+  /** At most this many chunks; and, for measuring, other settings. */
   readonly limits?: {
+    /**
+     * At most this many chunks. Chunks of one conversation show together as one
+     * episode, but each takes its own slot.
+     */
     readonly maxEpisodes?: number;
+    /**
+     * How much a chunk that repeats what was already chosen gives way (0 none):
+     * its score less this share of the scores' spread for each unit of word
+     * overlap with the closest chosen chunk.
+     */
+    readonly diversity?: number;
     /** `RECALL_FLOOR`. */
     readonly floor?: number;
     /** `RECALL_WEIGHTS`, any of them. */
@@ -236,7 +270,14 @@ const phrasesOf = (entities: readonly SearchEntity[]): string | undefined => {
 };
 
 /** What one chunk brings to its score. */
-interface Cues {
+/** A candidate chunk, its score, and what raised it. */
+export interface RankedChunk {
+  readonly chunk: Chunk;
+  readonly score: number;
+  readonly cues: Readonly<Cues>;
+}
+
+export interface Cues {
   readonly chunk: Chunk;
   readonly open?: true;
   text?: number;
@@ -263,12 +304,11 @@ interface Cues {
  * turn already shows (`hidden`) are left out, and a chunk it shows half of or
  * more with them.
  */
-export function findEpisodes(
+export function rankChunks(
   store: MessageStore,
   agentId: string,
   query: EpisodeQuery,
-  budget = EPISODES_TOKENS,
-): Episode[] {
+): RankedChunk[] {
   const hidden = new Set(query.hidden?.ids);
   const since = query.recency?.since;
   const limits = query.limits ?? {};
@@ -551,14 +591,41 @@ export function findEpisodes(
       (found.source ? weights.source : 0)
     );
   };
-  const ranked = [...cues.values()]
-    .map((found) => ({ chunk: found.chunk, score: scoreOf(found) }))
+  return [...cues.values()]
+    .map((found) => ({
+      chunk: found.chunk,
+      score: scoreOf(found),
+      cues: found,
+    }))
     .filter(({ score }) => score > (limits.floor ?? RECALL_FLOOR))
     .sort((a, b) => b.score - a.score || b.chunk.lastAt - a.chunk.lastAt);
+}
 
-  // Best first, what doesn't fit skipped for what does. Chunks the size cap
-  // cut from one conversation are one episode, taking one slot, whichever of
-  // them come up: a silence starts another conversation.
+/**
+ * What a character took in of their chats that answers `texts`, as episodes,
+ * best first: `rankChunks`, then the best that fit `budget`.
+ */
+export function findEpisodes(
+  store: MessageStore,
+  agentId: string,
+  query: EpisodeQuery,
+  budget = EPISODES_TOKENS,
+): Episode[] {
+  const hidden = new Set(query.hidden?.ids);
+  const since = query.recency?.since;
+  const limits = query.limits ?? {};
+  const linesOf = new Map<number, MessageDelivery[]>();
+  const heardLines = (chunk: Chunk): MessageDelivery[] => {
+    let lines = linesOf.get(chunk.n);
+    if (!lines)
+      linesOf.set(chunk.n, (lines = store.chunkLines(agentId, chunk)));
+    return lines;
+  };
+  const ranked = rankChunks(store, agentId, query);
+
+  // Best first, what doesn't fit skipped for what does, each chunk taking a
+  // slot. Chunks the size cap cut from one conversation show together as one
+  // episode: a silence starts another conversation.
   const outside = (line: MessageDelivery): boolean =>
     hidden.has(line.id) || (since !== undefined && line.timestamp < since);
   const conversationOf = new Map<number, number>();
@@ -585,20 +652,49 @@ export function findEpisodes(
     score: number;
   }> = [];
   const held = new Set<string>();
+  const maxChunks = limits.maxEpisodes ?? Infinity;
+  const diversity = limits.diversity ?? 0;
+  // Repeats of one scene give way to what else bears on it (`diversity`):
+  // characters say the same things again, and the copies crowd the top.
+  const pool = (diversity ? ranked.slice(0, DIVERSE_POOL) : ranked).map(
+    (entry) => ({
+      ...entry,
+      words: diversity ? chunkWords(heardLines(entry.chunk)) : undefined,
+    }),
+  );
+  const spread =
+    pool.length > 1 ? pool[0].score - pool[pool.length - 1].score : 1;
+  const chosen: Array<ReadonlySet<string>> = [];
   let used = 0;
-  for (const { chunk, score } of ranked) {
+  let chunks = 0;
+  while (pool.length && chunks < maxChunks) {
+    let at = 0;
+    if (diversity && chosen.length) {
+      let best = -Infinity;
+      pool.forEach((entry, i) => {
+        const overlap = Math.max(
+          ...chosen.map((words) => similarity(entry.words!, words)),
+        );
+        const value = entry.score - diversity * overlap * spread;
+        if (value > best) {
+          best = value;
+          at = i;
+        }
+      });
+    }
+    const [{ chunk, score, words }] = pool.splice(at, 1);
     const lines = heardLines(chunk).filter(
       (line) => !outside(line) && !held.has(line.id),
     );
     if (!lines.length) continue;
-    const key = conversation(chunk);
-    const next = windows.find((window) => window.conversation === key);
-    // A chunk joining an episode takes no new one.
-    if (!next && windows.length >= (limits.maxEpisodes ?? Infinity)) continue;
     const extra = costOf(lines);
     if (used + extra > budget) continue;
     used += extra;
+    chunks++;
+    if (words) chosen.push(words);
     for (const line of lines) held.add(line.id);
+    const key = conversation(chunk);
+    const next = windows.find((window) => window.conversation === key);
     if (next) next.lines.push(...lines);
     else
       windows.push({ conversation: key, chatId: chunk.chatId, lines, score });
