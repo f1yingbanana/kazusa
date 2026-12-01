@@ -740,6 +740,57 @@ directly: of what a moment needs from before the tail, how much comes back?
       links it, and they had spoken since), and an address asked for as "where
       it is", two conversations back in the same chat.
 
+- [x] **Before and after** (2026-12-01): what the migration buys, on the same 83
+      real moments and 144 reachable needs, each prompt replayed from the
+      worlds' message databases to the moment. Recall is the share of needs with
+      a marked line in the prompt; tokens are the prompt's chat history and On
+      your mind (the card, activities and situation are the same in all three
+      and left out), one estimate for every line (name and words / 4, as lines
+      render).
+
+      | Prompt | Needs found | Chat history | On your mind | Tokens a turn (median, p90) |
+      | --- | ---: | ---: | ---: | ---: |
+      | v3: every chat, last 16–20 h; whole entities | 109/144 (76%) | 5,175 | 3,078 | 8,253 (7,612, 13,690) |
+      | §6: tail, inbox, 3 episodes; focused | 73/144 (51%) | 947 | 1,345 | 2,292 (2,182, 3,331) |
+      | **§7: tail, inbox, 10 episodes; focused** | **131/144 (91%)** | **2,159** | **1,377** | **3,536 (3,497, 4,463)** |
+
+      v3 is the pooled records §1 removed, every line the reader took in from
+      the 4-hour grid point 16–20 hours back, with On your mind as whole
+      entities (the wiki ranked as now, no chat cues). §7's chat history is
+      the tail (208), the inbox (53) and the recalled episodes (1,898). Per
+      world:
+
+      | World | v3 | §6 | §7 |
+      | --- | ---: | ---: | ---: |
+      | Lab (22 needs) | 91% at 8,792 | 45% at 2,012 | 82% at 3,226 |
+      | Demo world (75) | 83% at 9,871 | 53% at 2,063 | 92% at 3,410 |
+      | Sleep lab (47) | 57% at 5,536 | 49% at 2,797 | 94% at 3,908 |
+
+      v3 found what was said in its window and nothing older; its cost grows
+      with how busy the world is (p90 14,809 chat tokens in the demo world),
+      §7's is capped (tail 2,000, recall 2,200). Against v3, §7 finds more
+      at 43% of the tokens; against §6, it finds 58 more needs for 1,244 more
+      tokens a turn.
+
+      Compute and storage, the price of searching instead of pasting:
+
+      | Cost | v3 | §6 | §7 |
+      | --- | ---: | ---: | ---: |
+      | Recall a turn (`recollect`, median / p95) | 14 / 17 ms (wiki) | 40 / 50 ms | 43 / 53 ms |
+      | Query embeddings a turn | 1 request, one text per concern | 2 requests, two per concern + the context | 2 requests, one per concern + the context |
+      | Chunk embeddings (background, §4) | none | each closed chunk once | the same |
+      | Added to the message database | none | chunks, vectors, two FTS indexes | the same |
+
+      The chunk index embeds about 990k tokens a sim day in the demo world
+      (6,156 chunks of 280 tokens in 42 sim hours, 47,725 messages) and 480k in
+      the lab: at text-embedding-3-small's $0.02 a million tokens, 2 and 1 cents
+      a sim day, against the thousands of prompt tokens a turn saved. Storage:
+      of the demo world's 128 MB `messages.sqlite`, the migration's tables are
+      71 MB (chunk vectors 49, chunk rows 16.6, the chunks' and messages' FTS
+      5.6, audiences 0.4), about 41 MB a sim day at that pace; the lab's are 31.5
+      of 53 MB. Vectors are 6 KB a chunk (1,536 floats), kept by text hash, so
+      re-embedding with the same model costs nothing.
+
 ## Things to explore
 
 Ideas the §4 measurements pointed to, each to be measured on the two recall sets
