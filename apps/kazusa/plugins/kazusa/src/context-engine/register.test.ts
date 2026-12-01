@@ -642,7 +642,7 @@ describe("Native context-engine registration", () => {
     const text = JSON.stringify(result.messages);
     expect(text).toContain("[bob 07:59] Are you coming?");
     expect(text).toContain("chat:direct:carol (carol)");
-    expect(text).toContain("Lunch tomorrow? (awaiting your reply)");
+    expect(text).toContain("Lunch tomorrow? (waiting on you)");
     // The chat in the tail is not listed again.
     expect(text).not.toContain("chat:direct:bob (bob)");
   });

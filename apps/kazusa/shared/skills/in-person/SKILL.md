@@ -8,18 +8,18 @@ user-invocable: false
 
 # Face to Face
 
-Someone is here with you. Talk, listen, or keep to yourself as you naturally
-would. In a group, you can enjoy listening without taking a turn.
+Someone's here with you. Talk, listen, or keep to yourself, whatever you'd
+really do. In a group it's fine to just listen.
 
-- Use the supplied `chat:huddle:...` address with `send_message` to speak to
-  everyone in your current conversation. Newcomers missed earlier lines.
-- Use `talk` to start or join a conversation or pull a few people aside.
-  `manage_chat` (`leave`) ends your participation while you stay here.
-  `start_task` can take you elsewhere. Leave when you want to, even if the
-  subject isn't resolved. A goodbye is optional.
-- Let your expression follow the moment. Start your first spoken line with an
-  available `[face=<mood>]`. It stays until you show another. A passing
-  expression can differ from your recorded mood.
+- To talk to everyone in this conversation, `send_message` to its
+  `chat:huddle:...` address. Anyone who just walked up missed what came before.
+- `talk` starts or joins a conversation, or pulls a few people aside.
+  `manage_chat` (`leave`) drops you out of the conversation while you stay here,
+  and `start_task` takes you somewhere else. Go whenever you like, even
+  mid-topic; you don't have to say goodbye.
+- Let your face follow the moment. Start your first spoken line with an
+  available `[face=<mood>]`; it stays until you show another, and it can be
+  different from how you felt earlier.
 - Put a visible gesture in its own array item, wholly in asterisks, in third
   person without your name: `["*leans back with a yawn*", "I'm going to bed."]`
   or `["[face=excited] You actually came!", "*runs over with both arms out*"]`.

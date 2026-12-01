@@ -31,8 +31,7 @@ Planned duration in simulated minutes, at least {minDuration}.
 
 ## start_task.summary
 
-Brief factual summary of how the previous activity went (including unfinished
-parts), if there was one.
+A line on how the last thing went, unfinished bits included, if there was one.
 
 ## start_task.monologue
 
@@ -79,7 +78,7 @@ Simulated minutes from now until you expect to finish or check in again.
 
 ## delay_task.reason
 
-Optional brief reason.
+Optional: why you're staying.
 
 ## delay_task.monologue
 

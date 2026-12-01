@@ -391,7 +391,7 @@ shows what Perception has not let through: `IGNORE`d stimuli were never shown
 and waiting (`DEFER`, delayed `WAKE`) ones are unread. In a text chat, showing
 one message reads everything above it, as opening the chat would.
 
-A row is marked `(awaiting your reply)` when someone spoke after the character's
+A row is marked `(waiting on you)` when someone spoke after the character's
 latest line there and they read it, the newest such message. This is how a
 character notices a conversation they read but forgot to answer; those senders
 also seed what comes to mind (`unanswered`). Messaging answers from its

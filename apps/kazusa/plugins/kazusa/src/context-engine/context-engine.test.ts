@@ -376,7 +376,7 @@ describe("Context assembly", () => {
         /^- chat:group:club "Music Club" \(bob, `guest:discord-21iy4g9bqg`\): you at Fri 2026-10-23 11:59: Practice moved to Friday (and so on )+.*…$/,
       ),
       `- chat:direct:carol (carol): carol at ${formatSimTime(NOW - 120_000)}: 3 unread`,
-      `- chat:direct:user:sensei (user:sensei): user:sensei at ${formatSimTime(NOW - 180_000)}: Come by later? (awaiting your reply)`,
+      `- chat:direct:user:sensei (user:sensei): user:sensei at ${formatSimTime(NOW - 180_000)}: Come by later? (waiting on you)`,
     ]);
     expect(
       estimateTokens(user(inbox[2].split(": ").slice(3).join(": "))),

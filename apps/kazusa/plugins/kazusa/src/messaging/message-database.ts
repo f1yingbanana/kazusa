@@ -15,7 +15,7 @@ import {
 import { heardAs } from "./conversations.ts";
 import type { MessageCopy, MessageDelivery } from "./messaging.ts";
 
-/** A message someone received, as "awaiting your reply" names it. */
+/** A message someone received, as "waiting on you" names it. */
 export type ReceivedMessage = Pick<
   MessageDelivery,
   "id" | "sender" | "senderName" | "timestamp"
@@ -190,7 +190,7 @@ export interface MessageStore {
   /**
    * One participant's side of a chat: when they last spoke there and what they
    * received after. With `from`, those received messages from that sim time on,
-   * for "awaiting your reply".
+   * for "waiting on you".
    */
   conversation(
     participant: string,

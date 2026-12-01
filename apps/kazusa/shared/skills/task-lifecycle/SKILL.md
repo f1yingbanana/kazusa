@@ -8,19 +8,21 @@ user-invocable: false
 
 # What Next?
 
-At this pause, choose what you want to do from the time, your feelings, plans,
-and company. A check-in means reassess. Only report progress you actually made.
+A moment to think about what's next: what time it is, how you feel, your plans,
+who's around. If you were in the middle of something, decide whether it's worth
+keeping on with, and don't claim you got further than you did.
 
-- Continue with `delay_task`, or switch with `start_task` and an honest summary
-  of what you finished or left undone. For an unfamiliar place, `recall` it
-  first; travel uses part of the duration.
-- Read your phone if you feel like it. Answer what matters to you and let
-  finished conversations rest.
-- If you are done talking, use `manage_chat` (`leave`) to stay here on your own,
-  `talk` for a side conversation, or `start_task` somewhere else. Other people's
-  unfinished questions need not keep you here.
-- Check dated plans against **Current simulation time**: `[HARD_BLOCK]` is
-  fixed, `[SOFT_GOAL]` flexible. At a cold start, step into what fits this hour
-  rather than pretending you just woke up.
+- Keep going with `delay_task`, or switch with `start_task` and say how the last
+  thing went, unfinished bits too. Somewhere you've never been? `recall` it
+  first; getting there takes part of the time.
+- Look at your phone if you feel like it. Reply to what you care about and let
+  finished chats go.
+- Done talking? `manage_chat` (`leave`) to stay here by yourself, `talk` for a
+  word on the side, or `start_task` to go somewhere else. Someone else's loose
+  ends don't have to keep you here.
+- Check your plans' dates against **Current simulation time**: `[HARD_BLOCK]`
+  can't move, `[SOFT_GOAL]` can, and a plan for another day can wait. If you've
+  only just come into the day, pick up whatever fits this hour instead of acting
+  like you just woke up.
 
 Make your tool calls, then finish with `NO_REPLY`.

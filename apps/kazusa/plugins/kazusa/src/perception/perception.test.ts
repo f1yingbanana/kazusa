@@ -2410,7 +2410,7 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
         "- [`bob` Sat 2026-10-24 12:00] (chat:direct:bob): Can you help me?",
       );
       // The closing reminder is the skill's, as written there.
-      expect(h.deliveries[0].message).toMatch(/\n\n\(Respond as yourself/);
+      expect(h.deliveries[0].message).toMatch(/\n\n\(Be yourself/);
       // No raw JSON stringification
       expect(h.deliveries[0].message).not.toContain("[kazusa\\u003a");
       expect(h.deliveries[0].message).not.toContain('{"id":');
@@ -2521,7 +2521,7 @@ describe("Human reply timing and task boundaries", () => {
       message.indexOf("# What Next?"),
     );
     expect(message.indexOf("# What Next?")).toBeLessThan(
-      message.indexOf("(Respond as yourself"),
+      message.indexOf("(Be yourself"),
     );
     // The skill's body, never its frontmatter or a marker.
     expect(message).not.toMatch(/user-invocable|kazusa:skill/);
