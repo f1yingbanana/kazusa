@@ -529,8 +529,9 @@ without semantic query vectors.
    function, `recollect`, runs both this and `recall` (active settings: no
    window, no fading, no speaker or chat, whole entities), in order: the wiki,
    the notes it reached as cues for the chats (each searches the conversation it
-   came from, below), the chats, then the wiki again with the pages the recalled
-   episodes name. A page the concerns name (`linkedPages`: only one they can
+   came from, below), the chats, then the wiki again with the pages the 3
+   strongest recalled episodes name (from fainter ones they were 1% needed,
+   migration §7). A page the concerns name (`linkedPages`: only one they can
    see, not their own card or a day, not who is in front of them) is followed to
    the chunks it links to, by name or by a vector of a passage they can read
    (migration §5). A reached note (at most 3 a turn) searches the conversation

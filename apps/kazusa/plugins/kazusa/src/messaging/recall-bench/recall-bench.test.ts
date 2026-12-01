@@ -38,7 +38,8 @@ describe("recall benchmark", () => {
     expect(scores.all.leaks).toBe(0);
     expect(missingVectors()).toEqual([]);
     expect(scores.all.found).toBeGreaterThanOrEqual(90);
-    // The busy week names everyone, and recalled episodes bring their pages.
-    expect(scores.all.mindTokens / scores.all.scenarios).toBeLessThan(350);
+    // The busy week names everyone; only the 3 strongest episodes bring
+    // their pages.
+    expect(scores.all.mindTokens / scores.all.scenarios).toBeLessThan(250);
   });
 });

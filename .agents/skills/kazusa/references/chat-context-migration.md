@@ -665,7 +665,7 @@ directly: of what a moment needs from before the tail, how much comes back?
       | Setting | Needs found | Tokens a turn | Episodes | Labelled shown: needed or related |
       | --- | ---: | ---: | ---: | ---: |
       | 3 episodes, 1,500 tokens (§6) | 74/144 (51%) | 620 | 2.4 | 84% |
-      | **10 episodes, 2,200 tokens** | **131/144 (91%)** | **1,850** | **6.1** | **73%** |
+      | **10 episodes, 2,200 tokens** | **131/144 (91%)** | **1,850** | **6.1** | **71%** |
 
       Lab 86%, demo 92%, sleep lab 94% of their own. The variants within a
       need of it: no floor, a 2,600 budget, 12 episodes, age −0.3, open 2. The
@@ -674,9 +674,41 @@ directly: of what a moment needs from before the tail, how much comes back?
       for a vector to stand out. On 35 ordinary demo-world moments (no
       pointing back), recall shows about 1,950 tokens in 6 episodes: the cost
       is every turn's, not only the moments that need it. `recollect` takes
-      40 ms at the median (p95 55) on the pool's worlds. The recalled
-      episodes bring their pages: On your mind grew from 1,330 to 1,530
-      tokens a turn on the pool (mean; p90 2,180 to 2,370).
+      40 ms at the median (p95 55) on the pool's worlds.
+
+- [x] **Precision**, defined: of what recall shows beyond the chat tail, the
+      share a blind judge marked needed (N) or related (R) for that moment;
+      "needed" alone is the strict form. An item is a recalled conversation
+      chunk, counted as shown when at least half of the lines the reader heard
+      of it are, or a part On your mind shows (a summary, note, thread, section,
+      view). By count, and by tokens. Sexual content is never sent to judges and
+      is left out (29 shown chunks here, 9 for 3 episodes). Every other shown
+      chunk is labelled: the 102 the new setting brought that the pool's labels
+      lacked were labelled blind for this.
+
+      | Chats, pool 2 | Chunks shown | Needed | Needed or related |
+      | --- | ---: | ---: | ---: |
+      | 3 episodes | 268 | 40% | 81% |
+      | 10 episodes | 781 | 23% | 71% |
+      | 10 episodes, its best 3 | 432 | 30% | 77% |
+      | 10 episodes, 4th to 10th | 349 | 14% | 63% |
+
+      By tokens the same within a point. More recall costs precision: the 4th
+      to 10th chunks are a third as often needed as §6's three, though most
+      are still about the people or plan in play. On the held-out set, where
+      only the needed lines (and, for `superseded`, the first version) count,
+      17% of the shipped setting's episodes hold one, 34% of its best 3, 22%
+      of §6's three.
+
+- [x] **On your mind stays its size.** Ten episodes named more pages, and each
+      came up: +166 tokens a turn. Blind labels of those parts (377, beside 381
+      sampled from what both settings show): 1% needed, 8% needed or related,
+      against 12% and 38%. Pages that came up only because a recalled
+      conversation named them did worst among the shared ones too (0 of 20
+      needed): a faint memory doesn't bring what one knows about everyone in it.
+      Only the 3 strongest episodes bring their pages now (`EPISODE_PAGES`): On
+      your mind 1,394 tokens a turn (§6's 1,327); the 4 needed parts the others
+      found (3 of 108 moments) are lost.
 
 - [x] **Held out** (`recall-bench/heldout.ts`), written after the weights and
       never tuned on: ten scenarios of each way a past line links to the moment,

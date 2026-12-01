@@ -46,8 +46,8 @@ export interface RecallMode {
   /** At most this many entities. */
   readonly maxEntities?: number;
   /**
-   * Pages the recalled episodes name come up too (§6, on by default; off to
-   * measure without).
+   * Pages the strongest recalled episodes name come up too (§6, §7; on by
+   * default; off to measure without).
    */
   readonly episodePages?: boolean;
   /** What a named thing's own text brings to mind (on by default). */
@@ -61,6 +61,14 @@ export interface RecallMode {
  * recall: on the real pool more crowded out what the moment needed (§6).
  */
 const MAX_NOTE_SOURCES = 3;
+/**
+ * Only the strongest recalled episodes bring the pages they name (§7): on the
+ * real pool, the pages named in the 4th to 10th added 166 tokens a turn and 1%
+ * of their parts were needed (8% needed or related), against 12% (38%) for what
+ * On your mind showed anyway. A faint memory doesn't bring everything about the
+ * people in it.
+ */
+const EPISODE_PAGES = 3;
 const DAY_MS = 86_400_000;
 
 /**
@@ -153,9 +161,11 @@ export function recollect(
       ...(mode.associations === false ? { associations: false } : {}),
       ...(recalled.length && mode.episodePages !== false
         ? {
-            recalled: recalled.map((episode) =>
-              episode.lines.map((line) => line.text).join("\n"),
-            ),
+            recalled: recalled
+              .slice(0, EPISODE_PAGES)
+              .map((episode) =>
+                episode.lines.map((line) => line.text).join("\n"),
+              ),
           }
         : {}),
     });
