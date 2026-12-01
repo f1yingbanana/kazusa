@@ -259,9 +259,9 @@ interface Cues {
  * whether a page the moment names links to it or a note came from it
  * (`RECALL_WEIGHTS`). The best come to mind, each with the lines of it they
  * took in, until `maxEpisodes`, the floor, or about `budget`; chunks the size
- * cap cut from one conversation become one episode. Lines the turn already
- * shows (`hidden`) are left out, and a chunk it shows half of or more with
- * them.
+ * cap cut from one conversation become one episode, taking one slot. Lines the
+ * turn already shows (`hidden`) are left out, and a chunk it shows half of or
+ * more with them.
  */
 export function findEpisodes(
   store: MessageStore,
@@ -556,14 +556,31 @@ export function findEpisodes(
     .filter(({ score }) => score > (limits.floor ?? RECALL_FLOOR))
     .sort((a, b) => b.score - a.score || b.chunk.lastAt - a.chunk.lastAt);
 
-  // Best first, what doesn't fit skipped for what does; a chunk overlapping
-  // one already chosen (the size cap cut them apart) joins its episode.
+  // Best first, what doesn't fit skipped for what does. Chunks the size cap
+  // cut from one conversation are one episode, taking one slot, whichever of
+  // them come up: a silence starts another conversation.
   const outside = (line: MessageDelivery): boolean =>
     hidden.has(line.id) || (since !== undefined && line.timestamp < since);
+  const conversationOf = new Map<number, number>();
+  const conversation = (chunk: Chunk): number => {
+    const chain: number[] = [];
+    let at: Chunk | undefined = chunk;
+    let key: number | undefined;
+    while (at && (key = conversationOf.get(at.n)) === undefined) {
+      chain.push(at.n);
+      const before = store.chunkBefore(at);
+      if (before?.closed !== "size") {
+        key = at.n;
+        break;
+      }
+      at = before;
+    }
+    for (const n of chain) conversationOf.set(n, key!);
+    return key!;
+  };
   const windows: Array<{
+    conversation: number;
     chatId: string;
-    first: number;
-    last: number;
     lines: MessageDelivery[];
     score: number;
   }> = [];
@@ -574,30 +591,17 @@ export function findEpisodes(
       (line) => !outside(line) && !held.has(line.id),
     );
     if (!lines.length) continue;
-    const next = windows.find(
-      (window) =>
-        window.chatId === chunk.chatId &&
-        chunk.firstSequence <= window.last &&
-        chunk.lastSequence >= window.first,
-    );
+    const key = conversation(chunk);
+    const next = windows.find((window) => window.conversation === key);
     // A chunk joining an episode takes no new one.
     if (!next && windows.length >= (limits.maxEpisodes ?? Infinity)) continue;
     const extra = costOf(lines);
     if (used + extra > budget) continue;
     used += extra;
     for (const line of lines) held.add(line.id);
-    if (next) {
-      next.lines.push(...lines);
-      next.first = Math.min(next.first, chunk.firstSequence);
-      next.last = Math.max(next.last, chunk.lastSequence);
-    } else
-      windows.push({
-        chatId: chunk.chatId,
-        first: chunk.firstSequence,
-        last: chunk.lastSequence,
-        lines,
-        score,
-      });
+    if (next) next.lines.push(...lines);
+    else
+      windows.push({ conversation: key, chatId: chunk.chatId, lines, score });
   }
   return windows
     .sort((a, b) => b.score - a.score)

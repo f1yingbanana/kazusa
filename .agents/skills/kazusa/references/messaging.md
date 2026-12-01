@@ -501,9 +501,10 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   open chats unranked.
 - **Episodes.** An episode is a chosen chunk, the lines of it the reader took
   in, never one the turn shows or another episode already holds; chunks the size
-  cap cut from one conversation (they share lines) become one episode. A chunk
-  the turn shows half of or more is left out, and sets no curve. Episodes come
-  best first, above a score of 0 (`RECALL_FLOOR`), until `maxEpisodes` (passive
+  cap cut from one conversation become one episode, taking one slot, whichever
+  of them come up (a silence starts another conversation). A chunk the turn
+  shows half of or more is left out, and sets no curve. Episodes come best
+  first, above a score of 0 (`RECALL_FLOOR`), until `maxEpisodes` (passive
   recall: 10; a chunk joining one takes no new one) or about the budget
   (passive: 2,200 tokens; `recall`: 1,500), skipping one that doesn't fit for
   the next that does. A hit isn't grown into a window, and no neighbour is

@@ -666,7 +666,7 @@ directly: of what a moment needs from before the tail, how much comes back?
       | Setting | Needs found | Tokens a turn | Episodes | Labelled shown: needed or related |
       | --- | ---: | ---: | ---: | ---: |
       | 3 episodes, 1,500 tokens (§6) | 74/144 (51%) | 620 | 2.4 | 84% |
-      | **10 episodes, 2,200 tokens** | **131/144 (91%)** | **1,910** | **6.3** | **72%** |
+      | **10 episodes, 2,200 tokens** | **131/144 (91%)** | **1,911** | **4.8** | **72%** |
 
       Lab 86%, demo 92%, sleep lab 94% of their own. The variants within a
       need of it: no floor, a 2,600 budget, 12 episodes, age −0.3, open 2. The
@@ -691,8 +691,8 @@ directly: of what a moment needs from before the tail, how much comes back?
       | --- | ---: | ---: | ---: |
       | 3 episodes | 268 (259) | 41% | 84% |
       | 10 episodes | 809 (779) | 23% | 72% |
-      | 10 episodes, its best 3 | 436 (419) | 31% | 79% |
-      | 10 episodes, 4th to 10th | 373 (360) | 14% | 63% |
+      | 10 episodes, its best 3 | 573 (546) | 27% | 76% |
+      | 10 episodes, 4th to 10th | 236 (233) | 14% | 63% |
 
       By tokens within two points. More recall costs precision: the 4th
       to 10th chunks are a third as often needed as §6's three, though most
@@ -708,7 +708,7 @@ directly: of what a moment needs from before the tail, how much comes back?
       conversation named them did worst among the shared ones too (0 of 20
       needed): a faint memory doesn't bring what one knows about everyone in it.
       Only the 3 strongest episodes bring their pages now (`EPISODE_PAGES`): On
-      your mind 1,394 tokens a turn (§6's 1,327); the 4 needed parts the others
+      your mind 1,450 tokens a turn (§6's 1,327); the 4 needed parts the others
       found (3 of 108 moments) are lost.
 
 - [x] **Held out** (`recall-bench/heldout.ts`), written after the weights and
@@ -753,31 +753,31 @@ directly: of what a moment needs from before the tail, how much comes back?
       | --- | ---: | ---: | ---: | ---: |
       | v3: every chat, last 16–20 h; whole entities | 109/144 (76%) | 5,175 | 3,078 | 8,253 (7,612, 13,690) |
       | §6: tail, inbox, 3 episodes; focused | 73/144 (51%) | 947 | 1,345 | 2,292 (2,182, 3,331) |
-      | **§7: tail, inbox, 10 episodes; focused** | **131/144 (91%)** | **2,218** | **1,377** | **3,596 (3,504, 4,510)** |
+      | **§7: tail, inbox, 10 episodes; focused** | **131/144 (91%)** | **2,219** | **1,443** | **3,662 (3,518, 4,683)** |
 
       v3 is the pooled records §1 removed, every line the reader took in from
       the 4-hour grid point 16–20 hours back, with On your mind as whole
       entities (the wiki ranked as now, no chat cues). §7's chat history is
-      the tail (208), the inbox (53) and the recalled episodes (1,958). Per
+      the tail (208), the inbox (53) and the recalled episodes (1,959). Per
       world:
 
       | World | v3 | §6 | §7 |
       | --- | ---: | ---: | ---: |
-      | Lab (22 needs) | 91% at 8,792 | 45% at 2,012 | 82% at 3,266 |
-      | Demo world (75) | 83% at 9,871 | 53% at 2,063 | 92% at 3,459 |
-      | Sleep lab (47) | 57% at 5,536 | 49% at 2,797 | 94% at 3,993 |
+      | Lab (22 needs) | 91% at 8,792 | 45% at 2,012 | 82% at 3,288 |
+      | Demo world (75) | 83% at 9,871 | 53% at 2,063 | 92% at 3,504 |
+      | Sleep lab (47) | 57% at 5,536 | 49% at 2,797 | 94% at 4,119 |
 
       v3 found what was said in its window and nothing older; its cost grows
       with how busy the world is (p90 14,809 chat tokens in the demo world),
       §7's is capped (tail 2,000, recall 2,200). Against v3, §7 finds more
-      at 44% of the tokens; against §6, it finds 58 more needs for 1,304 more
+      at 44% of the tokens; against §6, it finds 58 more needs for 1,370 more
       tokens a turn.
 
       Compute and storage, the price of searching instead of pasting:
 
       | Cost | v3 | §6 | §7 |
       | --- | ---: | ---: | ---: |
-      | Recall a turn (`recollect`, median / p95) | 14 / 17 ms (wiki) | 40 / 50 ms | 41 / 54 ms |
+      | Recall a turn (`recollect`, median / p95) | 14 / 17 ms (wiki) | 40 / 50 ms | 42 / 55 ms |
       | Query embeddings a turn | 1 request, one text per concern | 2 requests, two per concern + the context | 2 requests, one per concern + the context |
       | Chunk embeddings (background, §4) | none | each closed chunk once | the same |
       | Added to the message database | none | chunks, vectors, two FTS indexes | the same |

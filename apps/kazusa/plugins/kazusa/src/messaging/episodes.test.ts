@@ -1207,6 +1207,54 @@ describe("episode links (§5)", () => {
     ]);
   });
 
+  it("joins the episodes of one conversation that a chunk between them links", async () => {
+    const trio = ["alice", "bob", "dana"];
+    const store = await storeOf([
+      said("bob", "huddle:kiln", trio, -40, long("the kiln is heating up")),
+      said("dana", "huddle:kiln", trio, -39, long("pass me the teapot")),
+      said("bob", "huddle:kiln", trio, -38, long("that teapot needs glaze")),
+      said(
+        "dana",
+        "huddle:kiln",
+        trio,
+        -37,
+        long("glaze it before the kiln cools"),
+      ),
+      said(
+        "dana",
+        "group:pottery",
+        trio,
+        -200,
+        "someone mentioned a kiln once",
+      ),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    // The cap cut it in three, each sharing a line with the next: the first
+    // and last match best and don't overlap; the middle one joins them.
+    const cut: { firstSequence: number; lastSequence: number }[] = [];
+    for (
+      let chunk = store.lastClosed("huddle:kiln");
+      chunk;
+      chunk = store.chunkBefore(chunk)
+    )
+      cut.unshift(chunk);
+    expect(cut).toHaveLength(3);
+    expect(cut[0].lastSequence).toBeLessThan(cut[2].firstSequence);
+    const found = findEpisodes(
+      store,
+      "alice",
+      { texts: ["kiln heating glaze"], limits: { maxEpisodes: 2 } },
+      Number.MAX_SAFE_INTEGER,
+    );
+    expect(found.map((episode) => episode.chatId).sort()).toEqual([
+      "group:pottery",
+      "huddle:kiln",
+    ]);
+    expect(
+      found.find((episode) => episode.chatId === "huddle:kiln")!.lines,
+    ).toHaveLength(4);
+  });
+
   it("counts episodes, not the chunks that join one", async () => {
     const trio = ["alice", "bob", "dana"];
     const store = await storeOf([
