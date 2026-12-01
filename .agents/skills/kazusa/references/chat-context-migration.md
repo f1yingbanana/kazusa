@@ -792,6 +792,85 @@ directly: of what a moment needs from before the tail, how much comes back?
       of 53 MB. Vectors are 6 KB a chunk (1,536 floats), kept by text hash, so
       re-embedding with the same model costs nothing.
 
+## 8. Situation notes: each character's own index (plan)
+
+People don't remember a transcript. While something happens they keep a running
+model of it (who is here, what is going on, what is at stake), cut experience
+into events where that model changes, and later find an event by that gist
+before recalling any words. The model is subjective: two people in one
+conversation keep different events of it. Kazusa's chunks are the opposite: cut
+by size and silence (75% of pool 2's chunks end at the 350-token cap,
+mid-conversation), the same for every listener, found by their raw words.
+
+**Evidence** (2026-12-01, pool 2, offline, `s8-signals` in the notes folder):
+
+- Recall's _ranking_ is saturated: open loops, shared numbers and names, time
+  words, company, one's own lines, emotion, a second hop, all added nothing over
+  the §7 score. What it shows is not: shown only their needed lines, the chunks
+  it already picks would hold 92% of needs at 800 tokens.
+- Memory cards (at most 50 words a chunk, written blind by an outside writer, no
+  moment shown): as a search cue, +5–6 points; with excerpts, 69% of needs at
+  800 tokens against 58%. Shown instead of the chat, a card states what the
+  moment needed 69% of the time and only hints at it otherwise: an index and a
+  gist, not a replacement for the words.
+- Notes written by the reader would cover what matters: the reader spoke in 98%
+  of the chunks that held a need (a median of 2 turns), and 87% of needed lines
+  were said before the reader's last turn in that chunk.
+
+**Design.** Written in the turn, by the character, from their side:
+
+- **Writing.** Each brain turn the character adds a short note of what is going
+  on for them: who, what is happening, what was decided, asked or promised, open
+  loops, at most about 40 words. It rides on the tools a turn already ends with
+  (an optional field on `send_message` and the task tools), so no extra call or
+  step: about 40–60 output tokens a turn. Activities already work this way
+  (`start_task`/`delay_task` descriptions).
+- **Storage.** One index per character:
+  `situation_notes(participant, at, chats, text)` with FTS and a vector,
+  embedded in the background like chunks. A note covers the chats the turn saw
+  since that character's previous note. Only its writer ever searches or sees
+  it.
+- **Recall.** A note matching the moment (words or vector) scores the chunks it
+  covers (`RECALL_WEIGHTS.note`), as the cards did. Rendering: the best chunks
+  in words (or excerpts, on the recall switch), and for weaker hits only the
+  note, as "you noted then", at a third of a chunk's tokens.
+- **Events.** A character's note changing subject marks an event boundary for
+  them. First as a recall unit: the lines they heard between two boundaries,
+  capped; shared chunks stay as they are. Later, if it measures better, close
+  chunks there too.
+- **Gaps.** A conversation they heard but never spoke in (2% of needed chunks)
+  has no note; nor do the 13% of needed lines said after their last turn in it.
+  The next note may cover these. If not, a background card at chunk close (a
+  cheap model, only where the reader's last note predates most of the chunk)
+  fills them.
+- **Other uses.** The night review (§1b) reads the day's notes, a few thousand
+  tokens, then the conversations they point to. In fast scenes the last notes
+  can stand in for older verbatim lines. Sleep can turn notes into dated wiki
+  notes with their source.
+
+**Risks.**
+
+- Notes are the character's reading, sometimes wrong: the words stay the truth,
+  and a note is only an index and a gist.
+- Notes can repeat or become a verbal tic. They are never shown to anyone else
+  or quoted back as speech.
+- The field adds schema tokens to every turn, and characters may skip it: fill
+  rate is the first measure.
+- Writing notes may change how characters talk. The conversation lab checks
+  voice and drift.
+
+**Steps** (one PR each, each measured before the next):
+
+- [ ] Notes written and stored, shown in the web client, used by nothing:
+      measure fill rate, length, repetition, and the extra output tokens and
+      latency, on the lab.
+- [ ] Notes as a recall cue and gist. A new pool from a lab run with notes on,
+      labelled as pool 2: needs found at 600, 800, 1,200 and 2,000 tokens, with
+      and without notes; how often a note states what was needed (cards: 69%);
+      held-out set too.
+- [ ] Events from notes as a recall unit, against size-cut chunks, the same way.
+- [ ] §1b on notes: the sleep lab's night after a busy day.
+
 ## Things to explore
 
 Ideas the §4 measurements pointed to, each to be measured on the two recall sets
@@ -800,15 +879,7 @@ yardstick: working memory holds a situation model, not a transcript; events are
 cut at boundaries; recall is cue-driven, spreads through associations and brings
 neighbouring moments with it; episodes become knowledge in sleep.
 
-- **A situation model the brain keeps.** Each turn the character also writes a
-  line or two of what they think is happening in the conversation (no extra
-  call, some 30–60 output tokens). It is their own read, so two people can
-  disagree. Uses: continuity in fast scenes as gist instead of minutes of
-  verbatim tail (letting the tail shrink again); an event boundary for chunk
-  cuts when the note changes subject; a query concern for recall; a one-line
-  gist for the chunk it covers. Activities already work this way
-  (`start_task`/`delay_task` descriptions). Watch for repeated or drifting
-  notes, and for the notes becoming a verbal tic.
+- **A situation model the brain keeps.** Planned in §8.
 - **Chunks cut at events.** Close a chunk at a change of subject or of who is
   present (and, with the situation model, when the note changes), not at 350
   tokens: 84% of lab chunks close at the cap mid-conversation, which is what the
