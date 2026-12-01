@@ -425,7 +425,7 @@ when you were last here.").
 
 | Tool                                              | Does                                                                                                                                                                                                                                            |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recall(query)`                                   | Searches their own wiki, days and `MEMORY.md`, plus world pages at their depth, then their chats. Returns L1, labelled "yours" or "everyone knows", then episodes of what was said, about 1,500 tokens ([messaging](messaging.md#chat-search)). |
+| `recall(query)`                                   | Searches their own wiki, days and `MEMORY.md`, plus world pages at their depth, then their chats. Returns L1, labelled "yours" or "everyone knows", then episodes of what was said, about 6,000 tokens ([messaging](messaging.md#chat-search)). |
 | `look_up(topic)`                                  | Searches world pages `everyone` has heard of, up to L1. Recorded in `:tasks` so sleep can keep it as `read it`.                                                                                                                                 |
 | `remember(about, note, source?, certainty?, on?)` | Appends one dated note now. `about` is a name or id (someone new starts a page) or `me` (`MEMORY.md`, under `## Plans recorded for <on>`).                                                                                                      |
 
@@ -544,7 +544,7 @@ without semantic query vectors.
    (migration §5). A reached note (at most 3 a turn) searches the conversation
    it came from: that day, with a line by whoever told it, the nearest to the
    note by vector (migration §6). Episodes go inside On your mind, after the
-   wiki entries, at most 2 in 2,200 tokens (`DIALOGUE` in the context engine's
+   wiki entries, at most 2 in 1,200 tokens (`DIALOGUE` in the context engine's
    `config.ts`), never a line the chat tail shows
    ([context assembly](context_engine.md#selection-and-token-budgets)). On the
    real pool they found 91% of what the moments needed beyond the tail, where 3

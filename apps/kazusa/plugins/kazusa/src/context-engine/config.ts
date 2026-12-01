@@ -85,14 +85,16 @@ export const DIALOGUE = {
    * Earlier episodes that come to mind (passive recall,
    * chat-context-migration.md §7): from the last `episodeHours`, older ones
    * fainter, at most `episodeCount` episodes within `episodeTokens`. Never a
-   * line the tail shows. Two: on labelled live turns (2026-12-01) the first
-   * was of use 92% of the time and the third and later about half, and on
-   * moments that needed something earlier two met as many needs as ten;
-   * `recall` on a topic finds more.
+   * line the tail shows. Two in 1,200 tokens: an episode is a whole
+   * conversation, the chunks the size cap cut from it joining it, so two filled
+   * 2,200 tokens. On labelled live turns (2026-12-01) the first was of use 92%
+   * of the time and the third and later about half; at 1,200 tokens two met 21
+   * of 48 needed lines passively against 31, and `recall` on the topic (6,000
+   * tokens) found 17 more, against 10.
    */
   episodeHours: 72,
   episodeCount: 2,
-  episodeTokens: 2_200,
+  episodeTokens: 1_200,
   /**
    * The lines before the stimulus the moment in its context carries: searched
    * by vector and by words, alongside the stimulus alone.

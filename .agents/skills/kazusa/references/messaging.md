@@ -506,7 +506,7 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   shows half of or more is left out, and sets no curve. Episodes come best
   first, above a score of 0 (`RECALL_FLOOR`), until `maxEpisodes` (passive
   recall: 10; a chunk joining one takes no new one) or about the budget
-  (passive: 2,200 tokens; `recall`: 1,500), skipping one that doesn't fit for
+  (passive: 1,200 tokens; `recall`: 6,000), skipping one that doesn't fit for
   the next that does. A hit isn't grown into a window, and no neighbour is
   brought for being next to one: on the pool, neighbours bought less than more
   chunks at the same tokens. Each is laid out like the chat tail
@@ -579,7 +579,7 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   each chat, the activity, today's plans), each on its own, with the last line's
   sender as the speaker and its chat as the moment's. Every read takes only the
   last 72 sim hours, and an episode stops at that edge; older is fainter by the
-  age weight, never halved away. At most 2 episodes in 2,200 tokens
+  age weight, never halved away. At most 2 episodes in 1,200 tokens
   (`DIALOGUE.episodeCount`, `episodeTokens`), chosen best first and shown in the
   order they happened
   ([context assembly](context_engine.md#selection-and-token-budgets)).

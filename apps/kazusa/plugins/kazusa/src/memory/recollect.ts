@@ -107,10 +107,14 @@ function wikiCues(index: MemoryIndex, entities: readonly Entity[]): PageLink[] {
 
 /**
  * `recall`: what the query names or matches, at most 5 entities, and whole
- * episodes with no fading, within `findEpisodes`' own budget.
+ * episodes with no fading, within 6,000 tokens. A character asks for it rarely
+ * (48 times in about 28,000 turns on the 2026-12-01 live run), and what they
+ * asked about often ranks past the first few chunks: asked about what a moment
+ * needed, it found 27 of 48 needed lines at 1,500 tokens, 38 at 6,000 and 44 at
+ * any size, whatever the weights.
  */
 export const ACTIVE_RECALL: RecallMode = {
-  episodes: {},
+  episodes: { tokens: 6_000 },
   signals: ["mention", "keyword", "semantic"],
   maxEntities: 5,
 };
