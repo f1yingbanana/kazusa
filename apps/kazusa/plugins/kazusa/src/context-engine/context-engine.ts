@@ -1,3 +1,4 @@
+import type { CharacterVoice } from "../characters/card.ts";
 import { renderAuthoredPage } from "../characters/render.ts";
 import { estimateTokens } from "openclaw/plugin-sdk/agent-core";
 import { buildMemorySystemPromptAddition } from "openclaw/plugin-sdk/core";
@@ -90,6 +91,8 @@ export async function prepareContext(params: {
   readonly authoredGuidance?: string;
   readonly authoredMemory?: string;
   readonly pageName?: (id: string) => string | undefined;
+  /** Who they are and how they sound, said again just before the turn. */
+  readonly voice?: CharacterVoice;
   readonly agentId: string;
   readonly workspaceDir?: string;
   /** Their task ledger from the activities' start on (`ledgerCutoff`). */
@@ -186,6 +189,7 @@ export async function prepareContext(params: {
       "record-seen",
       "record-you",
       "record-unknown",
+      "voice-anchor",
     ].map((section) => [
       section,
       text.maybe(`kazusa-deliveries#${section}`, {}, resolutionContext),
@@ -312,10 +316,25 @@ export async function prepareContext(params: {
       }
     : undefined;
 
+  // Last before the turn, where it weighs most: their own card's words for who
+  // they are and how they sound, after everything else they read.
+  const anchorText =
+    params.voice && templates.get("voice-anchor")
+      ? deliveries("voice-anchor", {
+          name: params.voice.name,
+          who: renderAuthoredPage(params.voice.who, nameOf),
+          lines: params.voice.lines,
+        })
+      : "";
+  const anchor: Message | undefined = anchorText
+    ? { role: "user", content: anchorText, timestamp: params.simTime }
+    : undefined;
+
   const memoryTokens = memory ? estimateTokens(memory) : 0;
   const inboxTokens = inbox ? estimateTokens(inbox) : 0;
   const situationTokens = estimateTokens(situation);
   const mindTokens = mind ? estimateTokens(mind) : 0;
+  const anchorTokens = anchor ? estimateTokens(anchor) : 0;
   const summaries = brainHistory(run.messages, run.prompt).summaries;
 
   // The conversation gets about as much room as who they are: the card's size,
@@ -344,7 +363,11 @@ export async function prepareContext(params: {
     }
     // What comes to mind is part of the situation, as it was inside it.
     if (
-      systemPromptTokens + memoryTokens + situationTokens + mindTokens >
+      systemPromptTokens +
+        memoryTokens +
+        situationTokens +
+        mindTokens +
+        anchorTokens >
       budget
     ) {
       throw new Error("Kazusa context budget cannot fit current activity.");
@@ -360,6 +383,7 @@ export async function prepareContext(params: {
       memoryTokens -
       situationTokens -
       mindTokens -
+      anchorTokens -
       turnTokens;
     // The other chats, the tail and the activities share what is left, in
     // that order; any of them can be left out.
@@ -413,6 +437,7 @@ export async function prepareContext(params: {
       ...(tail ? [tail] : []),
       situation,
       ...(mind ? [mind] : []),
+      ...(anchor ? [anchor] : []),
       ...summaries,
       ...turn,
     ];
@@ -433,6 +458,7 @@ export async function prepareContext(params: {
         tail: tailTokens,
         situation: situationTokens,
         mind: mindTokens,
+        voice: anchorTokens,
         turn: turnTokens,
       },
     };

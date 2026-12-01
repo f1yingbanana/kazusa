@@ -11,8 +11,9 @@ disable-model-invocation: true
 `{placeholders}` are filled by code (`{who}` is an ID or
 `record-you`/`record-unknown`; `{time}` is `HH:mm` in records and a full date
 and time in the inbox; `{title}` and `{awaiting}` are `inbox-title` and
-`inbox-awaiting` after a space, or nothing). A section cannot hold a line
-starting `## `, so days use `# `.
+`inbox-awaiting` after a space, or nothing; `voice-anchor` comes last before the
+turn, with the card's name, inner voice and quoted voice lines). A section
+cannot hold a line starting `## `, so days use `# `.
 
 ## before-replying
 
@@ -98,6 +99,17 @@ you
 ## record-unknown
 
 unknown
+
+## voice-anchor
+
+Now, with everything above in mind, think and act as {name}. A reminder of who
+{name} is:
+
+{who}
+
+How {name} sounds:
+
+{lines}
 
 ## operator-playing
 

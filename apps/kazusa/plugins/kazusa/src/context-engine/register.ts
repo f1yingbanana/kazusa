@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {
   characterPagePath,
+  characterVoice,
   readCharacterCard,
   worldWikiDir,
   systemAgentOf,
@@ -411,11 +412,14 @@ function createContextEngine(
         ? readOptionalWorkspaceFile(workspaceDir, "SOUL.md")
         : undefined,
     ]);
+    // ARONA keeps her own SOUL.md; a world character hears their card again.
+    const voice = card && !systemAgent ? characterVoice(card.page) : undefined;
     const compose = await prepareContext({
       run: params,
       ...(card
         ? {
             characterPage: card.text,
+            ...(voice ? { voice } : {}),
             authoredMemory: authoredMemory ?? "",
             ...(authoredGuidance ? { authoredGuidance } : {}),
             pageName,

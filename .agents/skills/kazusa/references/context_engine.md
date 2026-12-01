@@ -275,7 +275,12 @@ In order, from what never changes to what changes every turn:
 7. **What comes to mind**: what they know about the people, places and things in
    the moment, the people they know, and earlier moments of their chats that
    bear on it.
-8. **What just happened**, the reason they're thinking now, with the guidance
+8. **Who they are, again**: "Now, with everything above in mind, think and act
+   as …", with their page's inner voice and its quoted voice lines
+   (`kazusa-deliveries#voice-anchor`, about 500 tokens). Read last, it weighs
+   most against the verbatim lines above, which pull a character toward what the
+   room says and toward the model's own habits.
+9. **What just happened**, the reason they're thinking now, with the guidance
    for it (choosing an activity, or being interrupted in one; being with someone
    in person).
 

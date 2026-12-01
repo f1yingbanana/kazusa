@@ -400,9 +400,14 @@ describe("Context assembly", () => {
     ).toHaveLength(DIALOGUE.inboxRows);
   });
 
-  it("orders a turn from slower to faster changing, the situation and what comes to mind last", async () => {
+  it("orders a turn from slower to faster changing, the situation, what comes to mind and their voice last", async () => {
     const result = await assemble({
       characterPage: "# Alice",
+      voice: {
+        name: "Alice",
+        who: "Alice is calm and dry.",
+        lines: "> Morning. Tea first.",
+      },
       authoredMemory: "My plans.",
       activities: { "agent:alice:tasks": [event("A record.", NOW - 60_000)] },
       inbox: [
@@ -422,6 +427,7 @@ describe("Context assembly", () => {
           ["tail", "The conversation so far"],
           ["situation", "Current simulation time"],
           ["mind", "### On your mind"],
+          ["voice", "think and act as Alice"],
         ].find(([, marker]) => text.includes(marker))?.[0] ?? text
       );
     });
@@ -432,7 +438,14 @@ describe("Context assembly", () => {
       "tail",
       "situation",
       "mind",
+      "voice",
     ]);
+    expect(JSON.stringify(result.messages.at(-1))).toContain(
+      "Alice is calm and dry.",
+    );
+    expect(JSON.stringify(result.messages.at(-1))).toContain(
+      "> Morning. Tea first.",
+    );
     expect(result.sections).toEqual({
       system: expect.any(Number),
       memory: expect.any(Number),
@@ -441,6 +454,7 @@ describe("Context assembly", () => {
       tail: expect.any(Number),
       situation: expect.any(Number),
       mind: expect.any(Number),
+      voice: expect.any(Number),
       turn: 0,
     });
     expect(
