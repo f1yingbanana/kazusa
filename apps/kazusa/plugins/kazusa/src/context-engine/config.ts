@@ -84,9 +84,9 @@ export const DIALOGUE = {
   /**
    * Earlier episodes that come to mind (passive recall,
    * chat-context-migration.md §7): from the last `episodeHours`, older ones
-   * fainter, at most `episodeCount` chunks within `episodeTokens`. Never a line
-   * the tail shows. On the real pool, 10 chunks found 90% of what the moments
-   * needed and 3 found half.
+   * fainter, at most `episodeCount` episodes within `episodeTokens`. Never a
+   * line the tail shows. On the real pool, 10 chunks found 90% of what the
+   * moments needed and 3 found half.
    */
   episodeHours: 72,
   episodeCount: 10,

@@ -846,13 +846,13 @@ One `DecisionBatch` carries every question; this adds no Jev latency.
   almost never chose silence once woken, and a prompt alone didn't change that;
   the gate already runs on every line, so this costs no call.
 - `IGNORE` is final for that stimulus: it leaves the inbox and never reaches the
-  brain, so it is not read and the inbox never shows its words (read
-  receipts, `markRead`). Nothing remembers it: the same stimulus arriving again
-  is judged again. The one repeat Perception refuses is a task check-in: the
-  record's `checkedIn` names the last one taken in, since unpausing re-arms
-  every lease, ended ones too. "Maybe later" is `DEFER`. A future cheap
-  pre-filter (e.g. large-group chatter that never mentions the character) could
-  skip Jev entirely; it is not built.
+  brain, so it is not read and the inbox never shows its words (read receipts,
+  `markRead`). Nothing remembers it: the same stimulus arriving again is judged
+  again. The one repeat Perception refuses is a task check-in: the record's
+  `checkedIn` names the last one taken in, since unpausing re-arms every lease,
+  ended ones too. "Maybe later" is `DEFER`. A future cheap pre-filter (e.g.
+  large-group chatter that never mentions the character) could skip Jev
+  entirely; it is not built.
 - `response_latency` is a `score` question whose ordered criteria are objects
   `{ minutes, description }` from the perception rubric (default anchors 0, 1,
   5, 20, 60, 180 simulated minutes). Perception reads the same criteria from the
@@ -954,8 +954,8 @@ the steer only after that send (1-11 minutes). A send that begins while a steer
 waits in host custody calls `speaking(agentId)`, which takes the steer back so
 it rides on that send.
 
-When a send is under way, incoming lines in that same chat still go through
-Jev with `currentSpeech` (`medium: "typing" | "speaking"`,
+When a send is under way, incoming lines in that same chat still go through Jev
+with `currentSpeech` (`medium: "typing" | "speaking"`,
 `state: "composing" | "waiting_for_floor"`, `said`, `unsaid`):
 
 - A text in the chat being typed into (`onScreen`) coalesces over a 2.5 s

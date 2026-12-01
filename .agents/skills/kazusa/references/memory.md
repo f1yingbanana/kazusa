@@ -527,8 +527,9 @@ without semantic query vectors.
    speaking in it, or is a conversation still going in another chat; and whether
    a page the concerns name links to it or a reached note came from it. One
    function, `recollect`, runs both this and `recall` (active settings: no
-   window, no fading, no speaker or chat, whole entities), in order: the wiki,
-   the notes it reached as cues for the chats (each searches the conversation it
+   window, no fading, no chat and no stimulus speaker, the person pages its
+   query names standing in as speakers, whole entities), in order: the wiki, the
+   notes it reached as cues for the chats (each searches the conversation it
    came from, below), the chats, then the wiki again with the pages the 3
    strongest recalled episodes name (from fainter ones they were 1% needed,
    migration §7). A page the concerns name (`linkedPages`: only one they can

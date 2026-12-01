@@ -1003,6 +1003,84 @@ describe("episode links (§5)", () => {
     expect(findEpisodes(store, "carol", query(["bob"]))).toEqual([]);
   });
 
+  it("takes a note's source from the teller's own line that day", async () => {
+    const pair = ["alice", "bob"];
+    // The note's day starts at minute -540; Bob spoke a minute before it.
+    const store = await storeOf([
+      said("bob", "direct:ab", pair, -541, "you can borrow my bike tomorrow"),
+      said(
+        "alice",
+        "direct:ab",
+        pair,
+        -539,
+        "thanks, I'll take good care of the bike",
+      ),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    const day = Date.parse("2026-11-20T00:00:00Z");
+    const query = (speakers?: string[]) => ({
+      texts: ["the thing he lent you"],
+      pages: [
+        {
+          id: "bob#0",
+          names: [],
+          words: "Bob lent me his bike.",
+          source: {
+            from: day,
+            to: day + 24 * HOUR,
+            ...(speakers ? { speakers } : {}),
+          },
+        },
+      ],
+      limits: linksOnly,
+    });
+    // Bob's line was the day before: not where Bob told it that day.
+    expect(findEpisodes(store, "alice", query(["bob"]))).toEqual([]);
+    // Unattributed, any line that day will do.
+    expect(lineTexts(findEpisodes(store, "alice", query()))).toContain(
+      "thanks, I'll take good care of the bike",
+    );
+  });
+
+  it("finds a note's source by its words when no embedded chunk was said then", async () => {
+    const pair = ["alice", "bob"];
+    const store = await storeOf([
+      ...filler(pair, 4),
+      said("bob", "direct:ab", pair, -20 * 60, "my bike needs oil"),
+    ]);
+    store.closeQuiet(T0 - 10 * 60 * MINUTE);
+    embedBy(store, (text) => (text.includes("bike") ? [1, 0] : [0, 1]));
+    // Said on the note's day, not embedded yet.
+    const late = said(
+      "bob",
+      "huddle:shed",
+      pair,
+      -3 * 60,
+      "take my bike, the code is 7391",
+    );
+    await store.register(late.id, late);
+    store.closeQuiet(T0 + 2 * HOUR);
+    const day = Date.parse("2026-11-20T00:00:00Z");
+    expect(
+      lineTexts(
+        findEpisodes(store, "alice", {
+          texts: ["can you move the thing he lent you"],
+          pages: [
+            {
+              id: "bob#0",
+              names: [],
+              words: "Bob lent me his bike.",
+              vectors: [Float32Array.from([1, 0])],
+              source: { from: day, to: day + 24 * HOUR, speakers: ["bob"] },
+            },
+          ],
+          vectors: { model: MODEL, byText: [undefined] },
+          limits: linksOnly,
+        }),
+      ),
+    ).toEqual(["take my bike, the code is 7391"]);
+  });
+
   it("links nothing for a page in too much of what they heard", async () => {
     const pair = ["alice", "bob"];
     const store = await storeOf(
@@ -1126,6 +1204,34 @@ describe("episode links (§5)", () => {
       "careful with the kiln",
       "what if the kiln rattles",
       "flip the kiln switch first",
+    ]);
+  });
+
+  it("counts episodes, not the chunks that join one", async () => {
+    const trio = ["alice", "bob", "dana"];
+    const store = await storeOf([
+      said("bob", "huddle:kiln", trio, -30, long("careful with the kiln")),
+      said("dana", "huddle:kiln", trio, -29, long("what if the kiln rattles")),
+      said("bob", "huddle:kiln", trio, -28, long("flip the kiln switch first")),
+      said(
+        "dana",
+        "group:pottery",
+        trio,
+        -200,
+        "the old kiln in the art room is getting fixed next week, they said",
+      ),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    const found = findEpisodes(
+      store,
+      "alice",
+      { texts: ["the kiln"], limits: { maxEpisodes: 2 } },
+      Number.MAX_SAFE_INTEGER,
+    );
+    // The two chunks the cap cut are one episode; the second is the other chat.
+    expect(found.map((episode) => episode.chatId).sort()).toEqual([
+      "group:pottery",
+      "huddle:kiln",
     ]);
   });
 });

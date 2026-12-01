@@ -378,6 +378,10 @@ export function findEpisodes(
     if (top <= 0) continue;
     for (const hit of hits) {
       const chunk = store.chunkHolding(hit.message, { open: true });
+      // A match is on a line they took in, and only lines they took in show:
+      // a conversation they walked in on late still comes back, as far as
+      // they heard it (a closed chunk's words are all its lines', so those
+      // need half: `findChunks`).
       if (chunk && !chunk.closed && !shownMostly(chunk))
         best(cuesOf(chunk, true), "words", Math.max(0, hit.score) / top);
     }
@@ -419,13 +423,15 @@ export function findEpisodes(
       source: NonNullable<PageLink["source"]>,
       lists: readonly FoundChunk[][],
     ): Chunk | undefined => {
+      const said = (line: MessageDelivery): boolean =>
+        line.timestamp >= source.from && line.timestamp < source.to;
+      // Told by someone: a line of theirs that day. Otherwise any line then.
       const then = (chunk: Chunk): boolean =>
-        chunk.firstAt < source.to &&
-        chunk.lastAt >= source.from &&
-        (!source.speakers?.length ||
-          heardLines(chunk).some((line) =>
-            source.speakers!.includes(line.sender),
-          ));
+        heardLines(chunk).some(
+          (line) =>
+            said(line) &&
+            (!source.speakers?.length || source.speakers.includes(line.sender)),
+        );
       const nearestTo = new Map<number, FoundChunk>();
       for (const hits of lists)
         for (const hit of hits)
@@ -440,15 +446,17 @@ export function findEpisodes(
       const words = page.words
         ? searchQuery(searchWords(page.words).join(" "))
         : undefined;
-      const candidates = byVector.length
-        ? byVector
-        : words
+      // The nearest by vector that was said then; when none was (its
+      // conversation not embedded yet), by the note's words.
+      return (
+        byVector.find((hit) => then(hit.chunk))?.chunk ??
+        (words
           ? // Every match: the source's day and speaker are checked after.
             store
               .findChunks(agentId, words, { ...all, ...hiddenIds })
-              .filter((hit) => !shownMostly(hit.chunk))
-          : [];
-      return candidates.find((hit) => then(hit.chunk))?.chunk;
+              .find((hit) => !shownMostly(hit.chunk) && then(hit.chunk))?.chunk
+          : undefined)
+      );
     };
     pages.forEach((page, p) => {
       const lists = nearest.slice(at, (at += pageVectors[p].length));
@@ -460,14 +468,15 @@ export function findEpisodes(
       const linked = new Map<number, Chunk>();
       const byName = new Set<number>();
       for (const hits of lists) {
-        const curve = curveOf(hits);
+        // What the turn shows sets no bar.
+        const near = hits.filter((hit) => !shownMostly(hit.chunk));
+        const curve = curveOf(near);
         if (!curve) continue;
-        for (const hit of hits)
+        for (const hit of near)
           // Above, not at: with no spread at all, nothing stands out.
           if (
-            !shownMostly(hit.chunk) &&
             hit.score >
-              curve.mean + (limits.linkSpreads ?? LINK_SPREADS) * curve.spread
+            curve.mean + (limits.linkSpreads ?? LINK_SPREADS) * curve.spread
           )
             linked.set(hit.chunk.n, hit.chunk);
       }
@@ -560,24 +569,23 @@ export function findEpisodes(
   }> = [];
   const held = new Set<string>();
   let used = 0;
-  let chosen = 0;
   for (const { chunk, score } of ranked) {
-    if (chosen >= (limits.maxEpisodes ?? Infinity)) break;
     const lines = heardLines(chunk).filter(
       (line) => !outside(line) && !held.has(line.id),
     );
     if (!lines.length) continue;
-    const extra = costOf(lines);
-    if (used + extra > budget) continue;
-    used += extra;
-    chosen += 1;
-    for (const line of lines) held.add(line.id);
     const next = windows.find(
       (window) =>
         window.chatId === chunk.chatId &&
         chunk.firstSequence <= window.last &&
         chunk.lastSequence >= window.first,
     );
+    // A chunk joining an episode takes no new one.
+    if (!next && windows.length >= (limits.maxEpisodes ?? Infinity)) continue;
+    const extra = costOf(lines);
+    if (used + extra > budget) continue;
+    used += extra;
+    for (const line of lines) held.add(line.id);
     if (next) {
       next.lines.push(...lines);
       next.first = Math.min(next.first, chunk.firstSequence);

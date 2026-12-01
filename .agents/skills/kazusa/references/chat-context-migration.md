@@ -437,13 +437,14 @@ checked by hand before they are enabled.
     measured alike). Names first measured the same as one order by relevance on
     both sets, and on the lab clone it kept a name link a vector link had
     displaced.
-  - _A hit brings its neighbour_ (the chunk before or after it in the same
-    conversation, one the size cap cut and not a silence) when the neighbour
-    stands out for the query too, 2.5 standard deviations above the reader's
-    mean, and fits the budget. At 0.5 it fired on most moments of the real pool
-    (in busy scenes neighbouring chunks embed alike) and precision per chunk
-    fell from 0.54 to 0.45; at 2.5 it found one more needed chunk at the same
-    precision.
+  - _A hit brings its neighbour_ (shipped in §5, removed in §7, which found more
+    chunks better than neighbours at the same tokens): the chunk before or after
+    it in the same conversation, one the size cap cut and not a silence) when
+    the neighbour stands out for the query too, 2.5 standard deviations above
+    the reader's mean, and fits the budget. At 0.5 it fired on most moments of
+    the real pool (in busy scenes neighbouring chunks embed alike) and precision
+    per chunk fell from 0.54 to 0.45; at 2.5 it found one more needed chunk at
+    the same precision.
   - _Resolved at recall, not stored._ A link table would cost about 31 ms of CPU
     a chunk to build (mentions plus cosine against the world and every witness's
     own pages, lab world) and go stale with each wiki edit: a new alias, a page
@@ -530,11 +531,11 @@ per reader:
   and from whom something was learned, so it can find the conversation it came
   from.
 - **Links**, each followed at recall, each hop checked for the reader: a chunk
-  names a page or is near one by vector (§5); a chunk is next to another in the
-  same conversation (§5); a note came from a chunk (when, who, which words); a
-  passage the cues reached searches the chats by its own words and vector; an
-  episode brings the pages it names; a page links to a page (the wiki's graph
-  hop).
+  names a page or is near one by vector (§5); a note came from a chunk (when,
+  who, which words); a passage the cues reached searches the chats by its own
+  words and vector; an episode brings the pages it names; a page links to a page
+  (the wiki's graph hop). (§5 also brought a chunk's neighbour in the same
+  conversation; §7 removed that hop.)
 - **Settings**, not code paths. Passive: cues from the moment, a high bar, older
   chats fainter (24 h half-life, 72 h; §7 replaced the half-life with an age
   weight). Active: cues the character chose, a lower bar, and no fading for
@@ -665,7 +666,7 @@ directly: of what a moment needs from before the tail, how much comes back?
       | Setting | Needs found | Tokens a turn | Episodes | Labelled shown: needed or related |
       | --- | ---: | ---: | ---: | ---: |
       | 3 episodes, 1,500 tokens (§6) | 74/144 (51%) | 620 | 2.4 | 84% |
-      | **10 episodes, 2,200 tokens** | **131/144 (91%)** | **1,850** | **6.1** | **71%** |
+      | **10 episodes, 2,200 tokens** | **131/144 (91%)** | **1,910** | **6.3** | **69%** |
 
       Lab 86%, demo 92%, sleep lab 94% of their own. The variants within a
       need of it: no floor, a 2,600 budget, 12 episodes, age −0.3, open 2. The
@@ -682,16 +683,16 @@ directly: of what a moment needs from before the tail, how much comes back?
       chunk, counted as shown when at least half of the lines the reader heard
       of it are, or a part On your mind shows (a summary, note, thread, section,
       view). By count, and by tokens. Sexual content is never sent to judges and
-      is left out (29 shown chunks here, 9 for 3 episodes). Every other shown
-      chunk is labelled: the 102 the new setting brought that the pool's labels
+      is left out (30 shown chunks here, 9 for 3 episodes). Every other shown
+      chunk is labelled: the 109 the new setting brought that the pool's labels
       lacked were labelled blind for this.
 
       | Chats, pool 2 | Chunks shown | Needed | Needed or related |
       | --- | ---: | ---: | ---: |
       | 3 episodes | 268 | 40% | 81% |
-      | 10 episodes | 781 | 23% | 71% |
-      | 10 episodes, its best 3 | 432 | 30% | 77% |
-      | 10 episodes, 4th to 10th | 349 | 14% | 63% |
+      | 10 episodes | 809 | 22% | 69% |
+      | 10 episodes, its best 3 | 436 | 30% | 76% |
+      | 10 episodes, 4th to 10th | 373 | 13% | 61% |
 
       By tokens the same within a point. More recall costs precision: the 4th
       to 10th chunks are a third as often needed as §6's three, though most
@@ -752,31 +753,31 @@ directly: of what a moment needs from before the tail, how much comes back?
       | --- | ---: | ---: | ---: | ---: |
       | v3: every chat, last 16–20 h; whole entities | 109/144 (76%) | 5,175 | 3,078 | 8,253 (7,612, 13,690) |
       | §6: tail, inbox, 3 episodes; focused | 73/144 (51%) | 947 | 1,345 | 2,292 (2,182, 3,331) |
-      | **§7: tail, inbox, 10 episodes; focused** | **131/144 (91%)** | **2,159** | **1,377** | **3,536 (3,497, 4,463)** |
+      | **§7: tail, inbox, 10 episodes; focused** | **131/144 (91%)** | **2,218** | **1,377** | **3,596 (3,504, 4,510)** |
 
       v3 is the pooled records §1 removed, every line the reader took in from
       the 4-hour grid point 16–20 hours back, with On your mind as whole
       entities (the wiki ranked as now, no chat cues). §7's chat history is
-      the tail (208), the inbox (53) and the recalled episodes (1,898). Per
+      the tail (208), the inbox (53) and the recalled episodes (1,958). Per
       world:
 
       | World | v3 | §6 | §7 |
       | --- | ---: | ---: | ---: |
-      | Lab (22 needs) | 91% at 8,792 | 45% at 2,012 | 82% at 3,226 |
-      | Demo world (75) | 83% at 9,871 | 53% at 2,063 | 92% at 3,410 |
-      | Sleep lab (47) | 57% at 5,536 | 49% at 2,797 | 94% at 3,908 |
+      | Lab (22 needs) | 91% at 8,792 | 45% at 2,012 | 82% at 3,266 |
+      | Demo world (75) | 83% at 9,871 | 53% at 2,063 | 92% at 3,459 |
+      | Sleep lab (47) | 57% at 5,536 | 49% at 2,797 | 94% at 3,993 |
 
       v3 found what was said in its window and nothing older; its cost grows
       with how busy the world is (p90 14,809 chat tokens in the demo world),
       §7's is capped (tail 2,000, recall 2,200). Against v3, §7 finds more
-      at 43% of the tokens; against §6, it finds 58 more needs for 1,244 more
+      at 44% of the tokens; against §6, it finds 58 more needs for 1,304 more
       tokens a turn.
 
       Compute and storage, the price of searching instead of pasting:
 
       | Cost | v3 | §6 | §7 |
       | --- | ---: | ---: | ---: |
-      | Recall a turn (`recollect`, median / p95) | 14 / 17 ms (wiki) | 40 / 50 ms | 43 / 53 ms |
+      | Recall a turn (`recollect`, median / p95) | 14 / 17 ms (wiki) | 40 / 50 ms | 41 / 54 ms |
       | Query embeddings a turn | 1 request, one text per concern | 2 requests, two per concern + the context | 2 requests, one per concern + the context |
       | Chunk embeddings (background, §4) | none | each closed chunk once | the same |
       | Added to the message database | none | chunks, vectors, two FTS indexes | the same |

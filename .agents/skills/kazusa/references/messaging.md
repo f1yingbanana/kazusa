@@ -494,22 +494,23 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   across worlds (trained on two, tested on the third: 90–92%). A conversation
   still going has no chunk text yet: its lines' words rank it, as a share of the
   best such line (`find` over lines no closed chunk holds). Active recall has no
-  speaker, no chat, no age and no open bonus: what its query names and matches,
-  and the people it names (person pages) as speakers. The rank fusion it
-  replaced found half of what the pool's moments needed, its candidates capped
-  at 6 a vector, chunk words off whenever vectors existed, and open chats
-  unranked.
+  chat, no age and no open bonus, and no stimulus speaker: what its query names
+  and matches, and the people it names (person pages) as speakers. The rank
+  fusion it replaced found half of what the pool's moments needed, its
+  candidates capped at 6 a vector, chunk words off whenever vectors existed, and
+  open chats unranked.
 - **Episodes.** An episode is a chosen chunk, the lines of it the reader took
   in, never one the turn shows or another episode already holds; chunks the size
   cap cut from one conversation (they share lines) become one episode. A chunk
   the turn shows half of or more is left out, and sets no curve. Episodes come
   best first, above a score of 0 (`RECALL_FLOOR`), until `maxEpisodes` (passive
-  recall: 10) or about the budget (passive: 2,200 tokens; `recall`: 1,500),
-  skipping one that doesn't fit for the next that does. A hit isn't grown into a
-  window, and no neighbour is brought for being next to one: on the pool,
-  neighbours bought less than more chunks at the same tokens. Each is laid out
-  like the chat tail (`ledgerRenderer`: the reader's address for the chat, day
-  lines, `[id HH:mm] text`, `you` for their own lines). Wording is
+  recall: 10; a chunk joining one takes no new one) or about the budget
+  (passive: 2,200 tokens; `recall`: 1,500), skipping one that doesn't fit for
+  the next that does. A hit isn't grown into a window, and no neighbour is
+  brought for being next to one: on the pool, neighbours bought less than more
+  chunks at the same tokens. Each is laid out like the chat tail
+  (`ledgerRenderer`: the reader's address for the chat, day lines,
+  `[id HH:mm] text`, `you` for their own lines). Wording is
   `kazusa-results#recall-*` and `kazusa-deliveries`.
 - **Chunks** ([migration](chat-context-migration.md) §4, `message-database.ts`,
   `chunks.ts`). Each chat is also cut as it is said into saved chunks, the unit

@@ -346,10 +346,11 @@ export async function runScenario(
     );
   // Active recall (`query`): the tool's settings, one embedding of the words
   // they chose, whole entities shown, as `recall` returns them.
-  const queryVector = scenario.query
-    ? vectorOf(fixture, scenario.query)
-    : undefined;
-  if (scenario.query && !queryVector) MISSING.add(scenario.query);
+  const queryVector =
+    scenario.query && useVectors
+      ? vectorOf(fixture, scenario.query)
+      : undefined;
+  if (scenario.query && useVectors && !queryVector) MISSING.add(scenario.query);
   const { entities, episodes } = scenario.query
     ? recollect(
         index,
