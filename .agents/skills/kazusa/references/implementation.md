@@ -376,8 +376,10 @@ connect these modules in process.
   timeline shows it), never in the ledger text: read back under Recent
   activities every turn, monologues were a third of the ledger and characters
   repeated them. The ledger text is the `kazusa-results` `ledger-*` sections:
-  what was finished and started, and an extension's new end, without the tool
-  result's travel notes, end time or reason.
+  what was finished and started, without the tool result's travel notes or end
+  time. An extension is logged with no text (it was most of the log, and its
+  reason restated the activity); the timeline reads its payload, and every
+  reader of the text skips empty rows.
 - **Ledger Writes (`src/ledger.ts`)**: All ledger rows go through
   `appendLedgerEntry`, which uses
   `appendSessionTranscriptMessageByIdentityStrict`. Task tools run inside the

@@ -222,8 +222,8 @@ apps/kazusa/ (or repository root)
     atomically and one transition notice is logged to `agent:<id>:tasks`.
 - **Test 3.5 (Task Monologue)**:
   - Transitions and delays keep a monologue in the entry's payload only; the
-    ledger text is the `ledger-*` line (what was finished and started, or the
-    new end), with no monologue, travel notes or end time.
+    ledger text is the `ledger-*` line (what was finished and started), with no
+    monologue, travel notes or end time; a delay's text is empty.
 
 ---
 

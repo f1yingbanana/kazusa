@@ -80,17 +80,6 @@ async function commitExtensions(
   };
 }
 
-/**
- * When an extended activity now ends: the time alone on the same day as the
- * record, which is dated already; the whole date past midnight.
- */
-function untilFrom(timestamp: number, endAt: number): string {
-  const full = formatSimTime(endAt);
-  return formatSimTime(timestamp).slice(0, 14) === full.slice(0, 14)
-    ? full.slice(15)
-    : full;
-}
-
 export async function executeStartTask(
   params: TaskToolArguments<StartTaskParams>,
   ctx: ToolExecutionContext,
@@ -246,12 +235,13 @@ export async function executeDelayTask(
     monologue: params.monologue,
     ...extensions.payload,
   };
-  await ctx.appendTaskLedgerEntry(
-    ctx.text("ledger-delayed", {
-      until: untilFrom(timestamp, Date.parse(lease.endAt)),
-    }),
-    timestamp,
-    { kind: "task.delayed", payload },
-  );
+  // No text: an extension changes nothing a character needs to read again
+  // (most of the log was these, and their reasons restated the activity). The
+  // entry stays for the timeline, which reads its payload; every reader of
+  // the text skips it.
+  await ctx.appendTaskLedgerEntry("", timestamp, {
+    kind: "task.delayed",
+    payload,
+  });
   return { success: true, task: lease, message, payload, simTime: timestamp };
 }

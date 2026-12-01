@@ -146,7 +146,7 @@ describe("Taskman", () => {
     );
   });
 
-  it("delays a task and logs only its new end", async () => {
+  it("delays a task and logs nothing a character reads", async () => {
     const { context, messages } = makeContext();
     await executeStartTask(
       { type: "studying", description: "Studying counterpoint", duration: 60 },
@@ -165,7 +165,7 @@ describe("Taskman", () => {
       duration: 75,
       endAt: "2026-10-21T09:15:00.000Z",
     });
-    expect(messages.at(-1)).toBe("Extended to 09:15.");
+    expect(messages.at(-1)).toBe("");
     expect(delayed.message).toBe(
       "Extended: 75 more min, until Wed 2026-10-21 09:15. Reason: The last exercise needs more work.",
     );
@@ -281,14 +281,15 @@ describe("Task ledger entries", () => {
     );
   });
 
-  it("date an extension that runs past midnight", async () => {
+  it("log an extension with no text", async () => {
     const { context, messages } = makeContext();
     await executeStartTask(
       { type: "working", description: "Night shift", duration: 60 },
       context,
     );
-    await executeDelayTask({ minutesLeft: 20 * 60 }, context);
-    expect(messages.at(-1)).toBe("Extended to Thu 2026-10-22 04:00.");
+    await executeDelayTask({ minutesLeft: 20, reason: "Nearly done" }, context);
+    expect(messages).toHaveLength(2);
+    expect(messages.at(-1)).toBe("");
   });
 });
 
