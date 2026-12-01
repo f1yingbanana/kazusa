@@ -364,7 +364,6 @@ function createContextEngine(
           count: DIALOGUE.episodeCount,
           tokens: DIALOGUE.episodeTokens,
           hours: DIALOGUE.episodeHours,
-          halfLifeHours: DIALOGUE.episodeHalfLifeHours,
           context: tail
             .slice(-DIALOGUE.episodeContextLines)
             .map((line) => `${line.senderName}: ${line.text}`),

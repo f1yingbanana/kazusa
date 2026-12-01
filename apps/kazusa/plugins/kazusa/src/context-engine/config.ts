@@ -82,17 +82,18 @@ export const DIALOGUE = {
   /** The last line of a listed chat, cut to about this many tokens. */
   inboxLineTokens: 50,
   /**
-   * Earlier episodes that come to mind (passive recall, §3–4): from the last
-   * `episodeHours`, half as strong every `episodeHalfLifeHours`, at most
-   * `episodeCount` chunks within `episodeTokens`. Never a line the tail shows.
+   * Earlier episodes that come to mind (passive recall,
+   * chat-context-migration.md §7): from the last `episodeHours`, older ones
+   * fainter, at most `episodeCount` chunks within `episodeTokens`. Never a line
+   * the tail shows. On the real pool, 10 chunks found 90% of what the moments
+   * needed and 3 found half.
    */
   episodeHours: 72,
-  episodeHalfLifeHours: 24,
-  episodeCount: 3,
-  episodeTokens: 1_500,
+  episodeCount: 10,
+  episodeTokens: 2_200,
   /**
-   * The lines before the stimulus a second query vector carries: the moment in
-   * its context, searched alongside the stimulus alone.
+   * The lines before the stimulus the moment in its context carries: searched
+   * by vector and by words, alongside the stimulus alone.
    */
   episodeContextLines: 4,
 } as const;

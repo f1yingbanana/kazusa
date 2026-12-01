@@ -261,7 +261,6 @@ describe("Native context-engine registration", () => {
           count: DIALOGUE.episodeCount,
           tokens: DIALOGUE.episodeTokens,
           hours: 72,
-          halfLifeHours: 24,
           context: [],
         },
       },

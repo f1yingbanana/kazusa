@@ -1,9 +1,4 @@
-import type {
-  Episode,
-  EpisodeQuery,
-  PageLink,
-  SearchEntity,
-} from "../messaging/episodes.ts";
+import type { Episode, EpisodeQuery, PageLink } from "../messaging/episodes.ts";
 import type { MemoryIndex } from "./index.ts";
 import {
   linkedPages,
@@ -35,11 +30,13 @@ export interface RecallMode {
     /** At most this many episodes, within `tokens`. */
     readonly count?: number;
     readonly tokens?: number;
-    /** Only the last `hours`, half as strong every `halfLifeHours`. */
-    readonly fade?: {
-      readonly hours: number;
-      readonly halfLifeHours: number;
-    };
+    /** Only the last `hours`, older ones fainter. */
+    readonly fade?: { readonly hours: number };
+    /**
+     * The lines before the moment (`Name: words`), as passive recall reads it
+     * in its context.
+     */
+    readonly context?: readonly string[];
   };
   /**
    * Only entities a cue reached by one of these signals (active recall: what
@@ -114,9 +111,7 @@ export const ACTIVE_RECALL: RecallMode = {
 export interface CueVectors {
   /** The key the vectors compare under. */
   readonly model: string;
-  /** Each concern with who said each line (`Name: words`), for the chats. */
-  readonly named: readonly (Float32Array | undefined)[];
-  /** Each concern's words alone, for the wiki. */
+  /** Each concern's words alone, for the wiki and the chats. */
   readonly plain: readonly (Float32Array | undefined)[];
   /** The moment in its context, with no words of its own: chats only. */
   readonly extra?: readonly Float32Array[];
@@ -182,33 +177,41 @@ export function recollect(
       : wikiCues(index, wiki([])).slice(0, MAX_NOTE_SOURCES);
 
   const searched = concerns.map((concern) => concern.text);
-  const seeds = [...new Set(request.seeds ?? [])].filter(
-    (id) => id !== agentId,
+  const seeds = new Set(
+    (request.seeds ?? []).map((id) => id.replace(/^user:/, "")),
   );
-  /**
-   * Who or what an id is called, as a search matches it by name. A sender keeps
-   * its own id (`user:…`, `guest:…`); a player's page is under the bare one.
-   */
-  const searchEntity = (id: string): SearchEntity => {
-    const pageId = id.replace(/^user:/, "");
-    const page =
-      index.world().pages.get(pageId) ?? index.personal(agentId).get(pageId);
-    return { id, names: page ? [page.name, ...page.aliases] : [] };
-  };
   // Only pages they can see (§5): a name or alias of a page they don't know
   // never searches their chats, and its passages never rank them.
-  const pages = linkedPages(
-    index,
-    request,
-    searched.join("\n"),
-    new Set(seeds.map((id) => id.replace(/^user:/, ""))),
-  );
+  const pages = linkedPages(index, request, searched.join("\n"), seeds);
+  // The last line perceived: who is speaking to them, and where. Active
+  // recall has no one in front of it: the people its query names instead.
+  const last = [
+    ...request.stimulus.matchAll(
+      /^\s*-\s*\[[^\]`]*`((?:user:)?[^`]+)`[^\]]*\]\s*\(chat:([^)]+)\)/gm,
+    ),
+  ].at(-1);
+  const speakers = mode.episodes.fade
+    ? last
+      ? [last[1]]
+      : []
+    : pages
+        .filter(
+          (page) =>
+            (
+              index.world().pages.get(page.id) ??
+              index.personal(agentId).get(page.id)
+            )?.kind === "person",
+        )
+        .flatMap((page) => [page.id, `user:${page.id}`]);
+  const context = mode.episodes.context?.length
+    ? [...mode.episodes.context, concerns[0]?.named ?? ""].join("\n")
+    : undefined;
   // The model with whatever came back: a page's or a note's vectors search
   // the chats even when the stimulus has none of its own.
   const chatVectors: EpisodeQuery["vectors"] | undefined = vectors
     ? {
         model: vectors.model,
-        byText: vectors.named,
+        byText: vectors.plain,
         ...(vectors.extra?.length ? { extra: vectors.extra } : {}),
       }
     : undefined;
@@ -217,15 +220,15 @@ export function recollect(
     agentId,
     {
       texts: searched,
-      entities: pages.map((page) => searchEntity(page.id)),
+      ...(context ? { context } : {}),
+      ...(speakers.length ? { speakers } : {}),
+      ...(fade && last ? { chatId: last[2] } : {}),
       ...(pages.length || cues.length ? { pages: [...pages, ...cues] } : {}),
-      ...(seeds.length ? { seeds: seeds.map(searchEntity) } : {}),
       ...(fade
         ? {
             recency: {
               now: request.now,
               since: request.now - fade.hours * 3_600_000,
-              halfLifeMs: fade.halfLifeHours * 3_600_000,
             },
           }
         : {}),

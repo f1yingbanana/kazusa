@@ -477,32 +477,39 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   their own audience, and search can't show what Perception has not let through.
   The reads are `find` (BM25 over an FTS5 query), `sentBy` (newest first) and
   `around` (the reader's lines either side of one in a chat), all indexed.
-- **Ranking** (`messaging/episodes.ts`, `findEpisodes`), as the wiki ranks
-  pages: BM25 over `searchQuery`'s words, dropping hits under 30% of the best
-  (the wiki's keyword floor), fused by weighted reciprocal rank with the lines
-  that name someone or something the query names (`mentionsIn` over the pages
-  the reader can see: a page they don't know never searches their chats). A name
-  counts as a name, never as a keyword: as a keyword, every short line that
-  mentions Noa outranked the promise Noa asked for (lab, 2026-11-30). Naming
-  lifts the lines that match the other words and were sent by that person, and
-  those that mention one of its names or its id. Each query keeps its own
-  keyword floor (BM25 shares a scale only within one query), and the two lists
-  are interleaved by rank, as the wiki interleaves its lists. Only a query of
-  nothing but names finds lines by name alone: mentions, then what they said,
-  newest first.
-- **Episodes.** An episode is the chunk a hit is in (below), the lines of it the
-  reader took in, never one the turn shows or another episode already holds. A
-  hit isn't grown into a window: that made episodes of 1,000–1,700 tokens and
-  did no better on the labelled sample (migration §4). It brings the chunk next
-  to it in the same conversation (one the size cap cut, not a silence) only when
-  that one stands out for the query too, 2.5 standard deviations above the
-  reader's mean (`NEIGHBOUR_SPREADS`), and fits: in busy scenes neighbouring
-  chunks embed alike, and a laxer bar cost precision (migration §5). Episodes
-  come best first until about 1,500 tokens in all (passive recall: at most 3),
-  skipping one that doesn't fit for the next that does; the keyword floor and
-  the cosine curve (below) stand in for a tuned threshold. Each is laid out like
-  the chat tail (`ledgerRenderer`: the reader's address for the chat, day lines,
-  `[id HH:mm] text`, `you` for their own lines). Wording is
+- **Ranking** (`messaging/episodes.ts`, `findEpisodes`; migration §7). Every
+  chunk the reader took in (half its lines, received and read) in the window is
+  a candidate, the closed ones and, in passive recall, those still open in their
+  other chats, and each gets one score, a weighted sum (`RECALL_WEIGHTS`): 0.4
+  per deviation its vector stands above the reader's mean cosine for what was
+  said (each concern's own vector, the best counting), 0.4 the same for the
+  moment in its context; 2.5 times its BM25 for each concern's words as a share
+  of the best chunk's, 2 for the context's words (the tail's last 4 lines); −0.4
+  per `ln(1 + hours)` of age; 1 if it is from the chat the moment is in; 2 /
+  (1 + rank) if the person speaking said something in it, their newest such
+  chunk first; 3 for a conversation still going in another chat (passive recall
+  only); 1.5 if a page the moment names links to it, 1 if a note the wiki
+  reached came from it (below). The weights were fitted on the real pool, where
+  judges marked line by line what each moment needed, then rounded; they hold
+  across worlds (trained on two, tested on the third: 90–92%). A conversation
+  still going has no chunk text yet: its lines' words rank it, as a share of the
+  best such line (`find` over lines no closed chunk holds). Active recall has no
+  speaker, no chat, no age and no open bonus: what its query names and matches,
+  and the people it names (person pages) as speakers. The rank fusion it
+  replaced found half of what the pool's moments needed, its candidates capped
+  at 6 a vector, chunk words off whenever vectors existed, and open chats
+  unranked.
+- **Episodes.** An episode is a chosen chunk, the lines of it the reader took
+  in, never one the turn shows or another episode already holds; chunks the size
+  cap cut from one conversation (they share lines) become one episode. A chunk
+  the turn shows half of or more is left out, and sets no curve. Episodes come
+  best first, above a score of 0 (`RECALL_FLOOR`), until `maxEpisodes` (passive
+  recall: 10) or about the budget (passive: 2,200 tokens; `recall`: 1,500),
+  skipping one that doesn't fit for the next that does. A hit isn't grown into a
+  window, and no neighbour is brought for being next to one: on the pool,
+  neighbours bought less than more chunks at the same tokens. Each is laid out
+  like the chat tail (`ledgerRenderer`: the reader's address for the chat, day
+  lines, `[id HH:mm] text`, `you` for their own lines). Wording is
   `kazusa-results#recall-*` and `kazusa-deliveries`.
 - **Chunks** ([migration](chat-context-migration.md) §4, `message-database.ts`,
   `chunks.ts`). Each chat is also cut as it is said into saved chunks, the unit
@@ -528,29 +535,14 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   a restart resumes where it was. Vectors are kept by text hash and model
   (`chunk_vectors`), so a rebuilt table or a model switched back costs nothing
   to embed again. No model: words only.
-- **Chunk ranking** (tuned on two test sets, migration §4). A closed chunk ranks
-  by cosine to the turn's query vectors (`queryVectorsFor`), at most 6 a vector,
-  and only if it stands out on the reader's curve: its cosine at least the mean
-  of every chunk they heard in the window plus 0.75 standard deviations
-  (`CHUNK_CURVE_SPREADS`). The bar follows the register of their chats, where a
-  fixed floor tuned on long role-play scenes cut short plain exchanges. The
-  vector query names who said each stimulus line, as a chunk is embedded
-  (`searchConcerns`; keywords search the words alone, and the wiki's vector
-  search a second vector of the words alone, made in the same request: migration
-  §4). Passive recall searches the moment in its context too: one more vector,
-  the tail's last 4 lines and what was just said (`vectors.extra`, no words of
-  its own). Only when no chunk of theirs has a vector with the model (no
-  provider, or not embedded yet) do closed chunks rank by BM25 over their words
-  instead (each query's own 30% floor; speaker names kept out of that index, so
-  a name doesn't match every chunk its owner speaks in). With vectors, chunk
-  keywords only added noise. Line hits (keywords, names, the people here, as
-  above) only bring up conversations no closed chunk holds yet: another chat's
-  open chunk. Chunks weigh 1 against a line keyword's 1.5. A chunk counts for a
-  reader only if they took in (received and read) at least half its lines: one
-  who joined late or left early would be ranked by words they never heard, and
-  slivers of such chunks cost more room than they found. A chunk the turn shows
-  whole never sets a floor. Per-line vectors are not kept: short lines embed
-  poorly, at about ten times the vectors.
+- **Chunk vectors at recall.** The vector reads are brute force over every chunk
+  the reader heard in the window with a vector for the model (`nearestChunks`),
+  each query on its own curve. The chats search by each concern's words alone,
+  the same vectors the wiki uses, and by the moment in its context (the tail's
+  last 4 lines and what was said, `Name: words`, as chunks embed:
+  `vectors.extra`). A chunk not embedded yet still ranks by its words; with no
+  provider, words only. Per-line vectors are not kept: on the pool, the best
+  line's vector ranked no better than the chunk's.
 - **Links to the wiki** (migration §5). A wiki page the query names (by name or
   alias, `linkedPages`) reaches the chunks it links to: those whose words name
   it (`findChunks` over its names, each confirmed by the wiki's own reading of a
@@ -560,10 +552,10 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   Ise. A page linked to more than a fifth of what they heard in the window (and
   more than 3 chunks) is a hub, a cafeteria or a friend in every chat, and links
   none. Each page brings 2 chunks, those that name it before those near it by
-  vector, each the most relevant to the query first, as one more ranked list
-  weighing 2. Links are resolved at recall, not stored: they follow every wiki
-  edit (a new alias, a page sleep wrote) at no index cost, and the reader is
-  always the episode's witness. Every hop is checked: only pages they can see
+  vector, each the most relevant to the query first; a linked chunk scores
+  `link` (1.5) more. Links are resolved at recall, not stored: they follow every
+  wiki edit (a new alias, a page sleep wrote) at no index cost, and the reader
+  is always the episode's witness. Every hop is checked: only pages they can see
   and only the passages their depth lets them read (`sightOf`, the wiki's own
   rules), then only chunks they took in half of in the window (the same reads as
   above).
@@ -571,9 +563,9 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   turn's cues reached (`recollect`, at most 3) is a cue of its own
   (`PageLink.source`): the chunk said on the note's day, with a line by whoever
   told it (`told by`, `overheard`), nearest the note by vector (by its words
-  without one), one chunk, as its own list weighing 0.5. At the links' weight,
-  or with other wiki passages searching the chats too, it crowded out what the
-  moment needed on the real pool.
+  without one), one chunk, scoring `source` (1) more. With other wiki passages
+  searching the chats too, it crowded out what the moment needed on the real
+  pool.
 - **What the turn shows is left out.** The stimuli that woke the turn and the
   chat tail's lines, for `recall` and passive recall alike, so each line appears
   at most once. The context engine records the tail's ids when it builds the
@@ -582,14 +574,12 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   limit, so a busy tail can't crowd out older matches.
 - **Passive recall** ([prefetch](memory.md#72-retrieval-prefetch)). The brain
   prefetch searches with the wiki's concerns (`searchTexts`: what was said in
-  each chat, the activity, today's plans), each on its own, the lists
-  interleaved. Seeds (people here, the place, senders, by id as they send) lift
-  lines that also match a concern's words, weighed as the wiki weighs seeds; on
-  their own they would only bring up whatever was said last. `find`, `sentBy`
-  and the chunk reads take only the last 72 sim hours, and an episode stops at
-  that edge. Each line's or chunk's fused score halves every 24 sim hours of
-  age. At most 3 episodes (`DIALOGUE.episodeCount`), chosen best first and shown
-  in the order they happened
+  each chat, the activity, today's plans), each on its own, with the last line's
+  sender as the speaker and its chat as the moment's. Every read takes only the
+  last 72 sim hours, and an episode stops at that edge; older is fainter by the
+  age weight, never halved away. At most 10 episodes in 2,200 tokens
+  (`DIALOGUE.episodeCount`, `episodeTokens`), chosen best first and shown in the
+  order they happened
   ([context assembly](context_engine.md#selection-and-token-budgets)).
 
 ## Tool and delivery lifecycle

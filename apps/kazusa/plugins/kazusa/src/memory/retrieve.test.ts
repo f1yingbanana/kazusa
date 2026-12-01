@@ -541,7 +541,7 @@ describe("one recall (§6)", () => {
         return [];
       },
       { agentId: "kazusa", stimulus: "the Prefect Team", now: NOW },
-      { model: "test/one", named: [undefined], plain: [undefined] },
+      { model: "test/one", plain: [undefined] },
       { episodes: {} },
     );
     expect(asked[0]?.vectors).toEqual({

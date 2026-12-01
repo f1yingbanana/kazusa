@@ -65,10 +65,6 @@ export interface BenchConfig {
   readonly contextVector?: boolean;
   /** Use vectors (default true). */
   readonly vectors?: boolean;
-  /** Line hits rank too (default true). */
-  readonly lineHits?: boolean;
-  /** Which signals rank (`findEpisodes`'s `units`), links and neighbours too. */
-  readonly units?: EpisodeQuery["units"];
   /** On your mind's allowance in tokens (`MIND_TOKENS`). */
   readonly mindTokens?: number;
   /** Show whole entities, not what bears on the moment (`inFocus`). */
@@ -316,12 +312,10 @@ export async function runScenario(
     },
   );
   // As passive recall runs in the brain prefetch (`recollect`): the wiki and
-  // the chats on the same concerns, the stimulus named for the chats and
-  // plain for the wiki, and (with a tail) the moment in its context.
+  // the chats on the same concerns, and (with a tail) the moment in its
+  // context, with who said each line.
   const useVectors = config.vectors !== false;
-  const named = useVectors ? vectorOf(fixture, queryNamed) : undefined;
   const plain = useVectors ? vectorOf(fixture, query) : undefined;
-  if (useVectors && !named) MISSING.add(queryNamed);
   if (useVectors && !plain) MISSING.add(query);
   const contextText =
     useVectors && config.contextVector !== false && tail.length
@@ -347,10 +341,6 @@ export async function runScenario(
         ...chatQuery,
         hidden,
         limits: { ...chatQuery.limits, ...config.limits },
-        units: {
-          ...(config.lineHits === false ? { lines: false } : {}),
-          ...config.units,
-        },
       },
       options?.budget,
     );
@@ -365,19 +355,16 @@ export async function runScenario(
         index,
         chats,
         { agentId: reader, stimulus: scenario.query, now: T0 },
-        queryVector
-          ? { model: MODEL, named: [queryVector], plain: [queryVector] }
-          : undefined,
+        queryVector ? { model: MODEL, plain: [queryVector] } : undefined,
         { ...ACTIVE_RECALL, ...config.mode },
       )
     : recollect(
         index,
         chats,
         request(messages, scenario),
-        named || plain || contextVector
+        plain || contextVector
           ? {
               model: MODEL,
-              named: [named],
               plain: [plain],
               ...(contextVector ? { extra: [contextVector] } : {}),
             }
@@ -386,10 +373,14 @@ export async function runScenario(
           episodes: {
             count: DIALOGUE.episodeCount,
             tokens: config.budget ?? DIALOGUE.episodeTokens,
-            fade: {
-              hours: DIALOGUE.episodeHours,
-              halfLifeHours: DIALOGUE.episodeHalfLifeHours,
-            },
+            fade: { hours: DIALOGUE.episodeHours },
+            ...(tail.length && config.contextVector !== false
+              ? {
+                  context: tail
+                    .slice(-DIALOGUE.episodeContextLines)
+                    .map((m) => `${m.senderName}: ${heardAs(m.params)}`),
+                }
+              : {}),
           },
           ...config.mode,
         },

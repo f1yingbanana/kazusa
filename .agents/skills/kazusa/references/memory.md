@@ -518,39 +518,37 @@ without semantic query vectors.
    it), never cut or replaced by an `Also` summary. Overall assembly still obeys
    the context budget.
 6. **Earlier episodes** (passive recall, [migration](chat-context-migration.md)
-   §3): the same prefetch runs the chat episode reader
+   §3–§7): the same prefetch runs the chat episode reader
    ([messaging](messaging.md#chat-search)) alongside the wiki, on the same
-   concerns, what was said split by chat. Seeds (people here, the place,
-   senders) and the names the concerns mention lift lines that also match a
-   concern's words; each concern is searched on its own and the lists
-   interleaved. Saved chunks of their chats rank alongside the lines, by their
-   own words and by vector, reusing the concerns' query vectors
-   ([chat search](messaging.md#chat-search), migration §4). One function,
-   `recollect`, runs both this and `recall` (active settings: no fading, whole
-   entities), in order: the wiki, the notes it reached as cues for the chats
-   (each searches the conversation it came from, below), the chats, then the
-   wiki again with the pages the recalled episodes name. Only the last 72 sim
-   hours count, a line or chunk half as strong every 24 sim hours. The moment in
-   its context (the tail's last 4 lines and what was said) is searched by vector
-   too. A page the concerns name (`linkedPages`: only one they can see, not
-   their own card or a day, not who is in front of them) is followed to the
-   chunks it links to, by name or by a vector of a passage they can read
+   concerns, what was said split by chat. Every chunk the character took in in
+   the last 72 sim hours gets one score: how it stands out for each concern and
+   for the moment in its context (the tail's last 4 lines and what was said), by
+   vector and by words; its age; whether it is from this chat, has the person
+   speaking in it, or is a conversation still going in another chat; and whether
+   a page the concerns name links to it or a reached note came from it. One
+   function, `recollect`, runs both this and `recall` (active settings: no
+   window, no fading, no speaker or chat, whole entities), in order: the wiki,
+   the notes it reached as cues for the chats (each searches the conversation it
+   came from, below), the chats, then the wiki again with the pages the recalled
+   episodes name. A page the concerns name (`linkedPages`: only one they can
+   see, not their own card or a day, not who is in front of them) is followed to
+   the chunks it links to, by name or by a vector of a passage they can read
    (migration §5). A reached note (at most 3 a turn) searches the conversation
    it came from: that day, with a line by whoever told it, the nearest to the
-   note by vector, as a list weighing 0.5 (migration §6). Episodes go inside On
-   your mind, after the wiki entries, at most 3 (`DIALOGUE` in the context
-   engine's `config.ts`), never a line the chat tail shows
-   ([context assembly](context_engine.md#selection-and-token-budgets)).
-7. **Cost and lifecycle:** a turn embeds each concern in two forms in one
-   request when Perception hands the brain its messages (`warm`): its words
-   alone for the wiki, and with who said each line (`Name: words`) for the
-   chats, as chat chunks are embedded. Pages have no speakers, and a name in a
-   short query pulls towards that person's page and away from the topic
-   (migration §4). The prefetch asks in one more request only for what warming
-   couldn't know, the moment in its context. Query vectors are kept two minutes
-   (`queryVectorsFor`); page chunks embed in the background. Track provider
-   cost/latency and inspect the exact captured prompt before attributing a
-   behavioral miss to the model.
+   note by vector (migration §6). Episodes go inside On your mind, after the
+   wiki entries, at most 10 in 2,200 tokens (`DIALOGUE` in the context engine's
+   `config.ts`), never a line the chat tail shows
+   ([context assembly](context_engine.md#selection-and-token-budgets)). On the
+   real pool they found 91% of what the moments needed beyond the tail, where 3
+   episodes found half (migration §7).
+7. **Cost and lifecycle:** a turn embeds each concern's words in one request
+   when Perception hands the brain its messages (`warm`), for the wiki and the
+   chats alike. The prefetch asks in one more request only for what warming
+   couldn't know, the moment in its context (with who said each line, as chunks
+   embed). Query vectors are kept two minutes (`queryVectorsFor`); page chunks
+   embed in the background. Recall reads every chunk heard in the window, about
+   40 ms a turn on the pool's worlds. Track provider cost/latency and inspect
+   the exact captured prompt before attributing a behavioral miss to the model.
 
 **People you know** remains a separate familiarity-ranked roster, excluding
 people already recalled or in front of the character (`memory.rosterLimit`,

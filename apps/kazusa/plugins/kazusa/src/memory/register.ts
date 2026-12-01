@@ -248,9 +248,8 @@ export interface EpisodeWithin {
   /** At most this many episodes within `tokens`. */
   readonly count: number;
   readonly tokens: number;
-  /** From the last `hours`, half as strong every `halfLifeHours`. */
+  /** From the last `hours`, older ones fainter. */
   readonly hours: number;
-  readonly halfLifeHours: number;
   /**
    * The lines before the stimulus (`Name: text`): the moment in its context is
    * searched by vector too, alongside the stimulus alone.
@@ -279,7 +278,7 @@ export interface MemoryService {
       readonly exclude?: readonly string[];
       /**
        * Earlier episodes come to mind too (passive recall): from the last
-       * `hours`, half as strong every `halfLifeHours`, within `tokens`.
+       * `hours`, older ones fainter, within `tokens`.
        */
       readonly episodes?: EpisodeWithin;
     },
@@ -490,18 +489,13 @@ export function registerMemory(
       });
   }
   /**
-   * The query texts a turn embeds, in one request: each concern as chat chunks
-   * are embedded (who said each line) for the chats, and as its words alone for
-   * the wiki, whose pages have no speakers (memory.md §7.2); then `more`.
+   * The query texts a turn embeds, in one request: each concern's words alone,
+   * for the wiki and the chats (chat-context-migration.md §7); then `more`.
    */
   const queryTexts = (
     concerns: ReturnType<typeof searchConcerns>,
     more: readonly string[] = [],
-  ): string[] => [
-    ...concerns.map((concern) => concern.named),
-    ...concerns.map((concern) => concern.text),
-    ...more,
-  ];
+  ): string[] => [...concerns.map((concern) => concern.text), ...more];
   /** The request with its concerns' vectors for the wiki: their words alone. */
   const withVector = async (
     request: RetrievalRequest,
@@ -682,9 +676,9 @@ export function registerMemory(
         plans: plansFor(request.agentId, request.now),
       };
       // What the turn searches by vector, in one request (none of it again
-      // if warm asked already): each concern for the chats and for the wiki
-      // (`queryTexts`), and for the chats the moment in its context: the
-      // lines before it, then what was said.
+      // if warm asked already): each concern (`queryTexts`), and for the
+      // chats the moment in its context: the lines before it, then what was
+      // said, with who said each line, as chunks embed.
       const concerns = searchConcerns(planned);
       const spoken = concerns.map((concern) => concern.named);
       const context = options?.episodes?.context?.length
@@ -704,9 +698,8 @@ export function registerMemory(
         embedded
           ? {
               model: embedded.model,
-              named: embedded.vectors.slice(0, count),
-              plain: embedded.vectors.slice(count, 2 * count),
-              extra: present(embedded.vectors.slice(2 * count)),
+              plain: embedded.vectors.slice(0, count),
+              extra: present(embedded.vectors.slice(count)),
             }
           : undefined,
         {
@@ -714,10 +707,8 @@ export function registerMemory(
             ? {
                 count: within.count,
                 tokens: within.tokens,
-                fade: {
-                  hours: within.hours,
-                  halfLifeHours: within.halfLifeHours,
-                },
+                fade: { hours: within.hours },
+                ...(within.context?.length ? { context: within.context } : {}),
               }
             : {},
         },
@@ -883,7 +874,6 @@ export function registerMemory(
         embedded
           ? {
               model: embedded.model,
-              named: embedded.vectors,
               plain: embedded.vectors,
             }
           : undefined,

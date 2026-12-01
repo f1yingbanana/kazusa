@@ -536,8 +536,9 @@ per reader:
   episode brings the pages it names; a page links to a page (the wiki's graph
   hop).
 - **Settings**, not code paths. Passive: cues from the moment, a high bar, older
-  chats fainter (24 h half-life, 72 h). Active: cues the character chose, a
-  lower bar, and no fading for their chat history, which they can scroll.
+  chats fainter (24 h half-life, 72 h; §7 replaced the half-life with an age
+  weight). Active: cues the character chose, a lower bar, and no fading for
+  their chat history, which they can scroll.
 - **What is shown.** An entity is its header (who or what it is, their view) and
   the passages the cues reached, not every note it has; a note and the
   conversation it came from are not both shown when one says it.
@@ -616,6 +617,65 @@ reply needed.
       at the median (p95 40) on the lab world against 15 (p95 23) for §5; the
       embedding requests are unchanged (two a turn).
 
+## 7. Recall that finds what the moment needs
+
+The §4–§6 pools scored recall where the tail already showed most of what a
+moment needed, so they rewarded little beyond it. Pool 2 asks the question
+directly: of what a moment needs from before the tail, how much comes back?
+
+- [x] **The set.** 448 candidate moments from three worlds (lab 180, the demo
+      world 178, sleep-lab days 4–20 90) whose line seems to point back; blind
+      Sonnet screening kept those that need something the shipped tail doesn't
+      show. Candidate chunks came from many methods and deep runs; blind judges
+      labelled each needed, related or irrelevant, then marked the lines of each
+      needed chunk that carry what is needed. A need is one chunk's marked lines
+      (needs sharing a line, from chunks the size cap overlapped, are one); it
+      is met when any of its lines is shown. Reachable: some chunk the reader
+      took in holds one of its lines; 12 needs no candidate held and 10 lines
+      the reader never heard (absent, or asleep) are out. That leaves 144 needs
+      over 83 moments. Sexual scenes and chunks were never sent to judges.
+- [x] **Where the shipped recall lost them.** 3 episodes found 74 of 144 (51%)
+      at about 620 tokens. The misses: candidates capped at 6 a vector, chunk
+      words ignored whenever vectors existed, conversations still going in other
+      chats never ranked, and 3 slots. Two thirds of the needs had a holding
+      chunk in some single cue's top 3, and nine tenths in its top 10: the cues
+      were there; the caps cut them, and the moment's context words, who is
+      speaking and the open chats were no cues at all.
+- [x] **One score** (`RECALL_WEIGHTS`, [messaging](messaging.md#chat-search)).
+      Features of every chunk heard in 72 h, offline: z on the reader's curve
+      for each query vector, BM25 for the concern's words and for the context's,
+      age, same chat, whether and how lately the person speaking spoke in it,
+      still open. A logistic model, cross-validated by moment, found 90% at 10
+      chunks; trained on two worlds and tested on the third, 90–92%. Its
+      weights, rounded by hand and checked again, ship as a weighted sum, so no
+      model runs. Ablated, no single cue carried it except the concern's words
+      (−5 points); the line search, the vectors with speaker names, and
+      neighbouring chunks added nothing at equal tokens.
+- [x] **Measured and left out.** Per-line vectors (the best line's z ranked no
+      better than the chunk's: 53 vs 47 at 3, 74 vs 77 at 10); line retrieval
+      with windows (82% at 1,450 tokens, 90% only past 3,000); every cue's own
+      top picks reserved (+1–2 points for 100–300 tokens); neighbours of the
+      best chunks (fewer needs than more chunks at the same tokens). Fusing the
+      same cues by reciprocal rank instead found 2 points fewer at 8 chunks: the
+      gain is the candidates and the cues more than the sum.
+- [x] **Accept** (2026-12-01), end to end with the production code on all 83
+      moments (`findEpisodes` and `recollect` replaying each world's database to
+      the moment):
+
+      | Setting | Needs found | Tokens a turn | Episodes | Labelled shown: needed or related |
+      | --- | ---: | ---: | ---: | ---: |
+      | 3 episodes, 1,500 tokens (§6) | 74/144 (51%) | 620 | 2.4 | 84% |
+      | **10 episodes, 2,200 tokens** | **131/144 (91%)** | **1,850** | **6.1** | **73%** |
+
+      Lab 86%, demo 92%, sleep lab 94% of their own. The variants within a
+      need of it: no floor, a 2,600 budget, 12 episodes, age −0.3, open 2. The
+      engineered set finds 88/93 chunks and every wiki part (98/103, from 96);
+      its misses are Japanese lines with no shared words in worlds too small
+      for a vector to stand out. On 35 ordinary demo-world moments (no
+      pointing back), recall shows about 1,950 tokens in 6 episodes: the cost
+      is every turn's, not only the moments that need it. `recollect` takes
+      40 ms at the median (p95 55) on the pool's worlds.
+
 ## Things to explore
 
 Ideas the §4 measurements pointed to, each to be measured on the two recall sets
@@ -669,9 +729,9 @@ neighbouring moments with it; episodes become knowledge in sleep.
 - **The tail's cap.** The tail now has 2,000 tokens of its own (it used to get
   the card's size). Is that the right size when a busy scene fills it and the
   host's budget is tight?
-- **How far back passive recall reaches.** 72 sim hours with a 24 h half-life;
-  older matters come back through `recall`, the wiki, and (later) consolidated
-  episodes. Is that enough for week-old promises?
+- **How far back passive recall reaches.** 72 sim hours, older chunks fainter by
+  `ln(1 + hours)` (§7); older matters come back through `recall`, the wiki, and
+  (later) consolidated episodes. Is that enough for week-old promises?
 - **What a precision target is.** Hits come first; recall's precision is
   0.55–0.70 on the real pool. How much irrelevant recall a character tolerates
   before it shows in their replies is for the conversation lab to say.
