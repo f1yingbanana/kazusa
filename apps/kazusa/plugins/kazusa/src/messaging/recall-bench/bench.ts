@@ -7,6 +7,7 @@ import { EPISODE_SILENCE_MS, lineCost, tailOf, tailStart } from "../chunks.ts";
 import { heardAs } from "../conversations.ts";
 import { MemoryIndex, personalScope, WORLD_SCOPE } from "../../memory/index.ts";
 import {
+  ACTIVE_RECALL,
   recollect,
   type ChatReader,
   type RecallMode,
@@ -353,35 +354,51 @@ export async function runScenario(
       },
       options?.budget,
     );
-  const { entities, episodes } = recollect(
-    index,
-    chats,
-    request(messages, scenario),
-    named || plain || contextVector
-      ? {
-          model: MODEL,
-          named: [named],
-          plain: [plain],
-          ...(contextVector ? { extra: [contextVector] } : {}),
-        }
-      : undefined,
-    {
-      episodes: {
-        count: DIALOGUE.episodeCount,
-        tokens: config.budget ?? DIALOGUE.episodeTokens,
-        fade: {
-          hours: DIALOGUE.episodeHours,
-          halfLifeHours: DIALOGUE.episodeHalfLifeHours,
+  // Active recall (`query`): the tool's settings, one embedding of the words
+  // they chose, whole entities shown, as `recall` returns them.
+  const queryVector = scenario.query
+    ? vectorOf(fixture, scenario.query)
+    : undefined;
+  if (scenario.query && !queryVector) MISSING.add(scenario.query);
+  const { entities, episodes } = scenario.query
+    ? recollect(
+        index,
+        chats,
+        { agentId: reader, stimulus: scenario.query, now: T0 },
+        queryVector
+          ? { model: MODEL, named: [queryVector], plain: [queryVector] }
+          : undefined,
+        { ...ACTIVE_RECALL, ...config.mode },
+      )
+    : recollect(
+        index,
+        chats,
+        request(messages, scenario),
+        named || plain || contextVector
+          ? {
+              model: MODEL,
+              named: [named],
+              plain: [plain],
+              ...(contextVector ? { extra: [contextVector] } : {}),
+            }
+          : undefined,
+        {
+          episodes: {
+            count: DIALOGUE.episodeCount,
+            tokens: config.budget ?? DIALOGUE.episodeTokens,
+            fade: {
+              hours: DIALOGUE.episodeHours,
+              halfLifeHours: DIALOGUE.episodeHalfLifeHours,
+            },
+          },
+          ...config.mode,
         },
-      },
-      ...config.mode,
-    },
-  );
+      );
   const mind = renderOnYourMind(entities, {
     maxTokens: config.mindTokens ?? MIND_TOKENS,
     estimate: estimateTokens,
     nameOf: (id) => index.world().pages.get(id)?.name,
-    ...(config.whole ? {} : { focus: { now: T0 } }),
+    ...(config.whole || scenario.query ? {} : { focus: { now: T0 } }),
   }).text;
   done();
   const recalled = episodes.flatMap((e) => e.lines.map((l) => l.id));
@@ -491,6 +508,8 @@ export function table(scores: Record<string, KindScore>): string {
         kind.padEnd(12),
         `found ${s.found}/${s.needed}`.padEnd(14),
         `tail ${s.viaTail}`.padEnd(8),
+        // Beyond the tail: what recall had to find, and found.
+        `beyond ${s.found - s.viaTail}/${s.needed - s.viaTail}`.padEnd(13),
         `precision ${s.recalled ? (s.relevantRecalled / s.recalled).toFixed(2) : "-"}`.padEnd(
           15,
         ),

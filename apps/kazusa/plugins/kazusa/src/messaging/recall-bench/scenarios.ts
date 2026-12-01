@@ -59,7 +59,25 @@ export type Kind =
    * §6: a wiki passage the moment reaches has the words that find the
    * conversation it needs.
    */
-  | "passage-cue";
+  | "passage-cue"
+  /**
+   * Beyond the tail: said 12–70 sim hours before, in another chat or past a
+   * silence.
+   */
+  | "far"
+  /**
+   * Older than passive recall's 72 hours: the character looks it up with
+   * `recall` (`query`), which doesn't fade.
+   */
+  | "old"
+  /** The moment points at it without its words. */
+  | "vague"
+  /** Several similar conversations; only one is the one meant. */
+  | "crowded"
+  /** A fact that changed later: the latest version is needed. */
+  | "superseded"
+  /** What one person said, among several who talked about it. */
+  | "who-said";
 
 /** How a line was sent, beyond its words. */
 export interface Extra {
@@ -136,6 +154,11 @@ export interface Scenario {
   };
   /** Wiki text (a note, a passage) a good reply depends on (§6). */
   readonly neededWiki?: readonly string[];
+  /**
+   * What the character searches with `recall` (active recall, §6): scored as
+   * the tool reads, with no fading, instead of passive recall.
+   */
+  readonly query?: string;
 }
 
 export const NAMES: Readonly<Record<string, string>> = {
