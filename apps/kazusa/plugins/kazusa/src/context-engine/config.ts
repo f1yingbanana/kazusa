@@ -85,11 +85,13 @@ export const DIALOGUE = {
    * Earlier episodes that come to mind (passive recall,
    * chat-context-migration.md §7): from the last `episodeHours`, older ones
    * fainter, at most `episodeCount` episodes within `episodeTokens`. Never a
-   * line the tail shows. On the real pool, 10 chunks found 90% of what the
-   * moments needed and 3 found half.
+   * line the tail shows. Two: on labelled live turns (2026-12-01) the first
+   * was of use 92% of the time and the third and later about half, and on
+   * moments that needed something earlier two met as many needs as ten;
+   * `recall` on a topic finds more.
    */
   episodeHours: 72,
-  episodeCount: 10,
+  episodeCount: 2,
   episodeTokens: 2_200,
   /**
    * The lines before the stimulus the moment in its context carries: searched

@@ -268,26 +268,10 @@ export function isReached(
 }
 
 /**
- * The parts of an entity that bear on the moment (chat-context-migration.md §6,
- * chosen on labelled real turns): what the cues reached; for someone or
- * something in front of them or named, who or what it is and every note and
- * unfinished thread; and anything they noted today. Leads and their own long
- * views never decided a reply there, and were most of what was shown.
- */
-/**
- * In front of them or named: shown with who or what it is, every note, thread
- * and section.
+ * In front of them or named: who they are to them (summary) and what is still
+ * open with them (threads) come to mind with them.
  */
 const FRONT: readonly Signal[] = ["seed", "mention"];
-
-/**
- * Named in a conversation that came to mind, and nothing more: only its notes
- * and threads a cue reached. Shown whole, these pages were most of On your mind
- * and almost never needed (2026-12-01 live run, 425 labelled parts: their
- * summaries 0 of 92 needed, today's notes 0 of 27; lab pool: sections 0 of
- * 107), as only what the cue reached of a chat was.
- */
-const NAMED_PARTS: readonly PartKind[] = ["note", "thread"];
 
 export interface Focus {
   /** Sim time: what they noted today shows. */
@@ -297,27 +281,26 @@ export interface Focus {
 export function inFocus(
   entity: Entity,
   nameOf: RenderOptions["nameOf"],
-  focus: Focus,
+  _focus: Focus,
 ): Set<string> {
-  const today = new Date(focus.now).toISOString().slice(0, 10);
+  // What bears on the moment, and little else: precision over reach, since
+  // `recall` on a topic finds the rest. Labelled live turns (2026-12-01): of
+  // what On your mind showed on ordinary turns, 24% of wiki tokens were of use
+  // at all, the long views and openings a name match pulled in least of all;
+  // what was needed was a note or thread a cue reached, the day's own page, or
+  // who someone in front of them is.
   const front = entity.signals.some((signal) => FRONT.includes(signal));
-  const named = !front && entity.signals.includes("episode");
+  const day = entity.personal?.kind === "day";
   return new Set(
     entityParts(entity, nameOf)
-      .filter((part) => {
-        if (part.kind === "name") return true;
-        const reached = isReached(part, entity, nameOf);
-        if (named) return reached && NAMED_PARTS.includes(part.kind);
-        return (
-          reached ||
-          (front &&
-            (part.kind === "summary" ||
-              part.kind === "note" ||
-              part.kind === "thread" ||
-              part.kind === "section")) ||
-          (part.kind === "note" && part.date === today)
-        );
-      })
+      .filter(
+        (part) =>
+          part.kind === "name" ||
+          ((part.kind === "note" || part.kind === "thread") &&
+            isReached(part, entity, nameOf)) ||
+          (day && part.kind === "view") ||
+          (front && (part.kind === "summary" || part.kind === "thread")),
+      )
       .map((part) => part.text),
   );
 }

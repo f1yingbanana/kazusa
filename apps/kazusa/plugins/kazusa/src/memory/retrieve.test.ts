@@ -11,7 +11,12 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MemoryIndex } from "./index.ts";
 import { recollect, type ChatReader } from "./recollect.ts";
-import { renderOnYourMind, renderRoster } from "./render.ts";
+import {
+  entityParts,
+  isReached,
+  renderOnYourMind,
+  renderRoster,
+} from "./render.ts";
 import {
   brainRequest,
   linkedPages,
@@ -463,23 +468,32 @@ describe("one recall (§6)", () => {
       },
     ).text;
 
-  it("shows who is in front of them with every note and thread, not their long view", () => {
+  it("shows who is in front of them with what is still open, not every note or their long view", () => {
     const text = focusOn("hello", ["natsu"]);
-    expect(text).toContain("Old note.");
     expect(text).toContain("Stop her saying Cath Palug.");
+    expect(text).not.toContain("Old note.");
     expect(text).not.toContain("Philosophical troublemaker.");
   });
 
-  it("shows of anything else only what the cues reached, or was noted today", () => {
+  it("shows of anything else only the notes and threads the cues reached", () => {
     const reached = focusOn("will Angel 24 drop the strawberry milk?");
     expect(reached).toContain("might drop strawberry milk");
     expect(reached).not.toContain("Old note.");
-    // On the 24th, that note is today's: it shows though nothing asked.
+    // Noted today but not asked about: `recall` finds it, if they wonder.
     const today = focusOn("hello", [], Date.parse("2026-10-24T20:00:00Z"));
-    expect(today).toContain("might drop strawberry milk");
-    expect(today).not.toContain("Older note.");
+    expect(today).not.toContain("might drop strawberry milk");
     // A page with nothing to show but its name isn't shown at all.
     expect(today).not.toContain("Kivotos");
+  });
+
+  it("shows a day's own page whole when the day comes to mind", () => {
+    write(
+      "agents/kazusa/wiki/days/2026-10-23.md",
+      "---\nname: 2026-10-23\nsummary: Arcade day.\n---\nWe lost every round of the claw machine at the arcade and laughed anyway.\n",
+    );
+    expect(focusOn("the claw machine at the arcade")).toContain(
+      "lost every round of the claw machine",
+    );
   });
 
   it("sends a note the cues reached to find the conversation it came from", () => {
@@ -515,20 +529,37 @@ describe("one recall (§6)", () => {
   });
 
   it("counts a reached own page or linked section as reached", () => {
+    const reachedOf = (stimulus: string, id: string): string[] => {
+      const entity = retrieve(index, {
+        agentId: "kazusa",
+        stimulus,
+        now: NOW,
+      }).find((found) => found.id === id);
+      return entity
+        ? entityParts(entity, nameOf)
+            .filter((part) => isReached(part, entity, nameOf))
+            .map((part) => part.text)
+        : [];
+    };
     // Their own page with no world page: its name-and-summary passage is
     // their view.
     write(
       "agents/kazusa/wiki/concepts/rooftop.md",
       "---\nname: Rooftop Garden\nsummary: Where I eat alone.\n---\nTomatoes in buckets, and a bench nobody else knows about.\n",
     );
-    expect(focusOn("the Rooftop Garden")).toContain("Tomatoes in buckets");
+    expect(reachedOf("the Rooftop Garden", "rooftop").join(" ")).toContain(
+      "Tomatoes in buckets",
+    );
     // A section whose reached bullet links a page reads as rendered.
     write(
       "agents/kazusa/wiki/concepts/bell_tower.md",
       "---\nname: Bell Tower\n---\nOld and loud.\n\n## Rules\n\nOnly [[natsu]] may ring the bell after the evening service ends.\n",
     );
     expect(
-      focusOn("who may ring the bell after the evening service"),
+      reachedOf(
+        "who may ring the bell after the evening service",
+        "bell_tower",
+      ).join(" "),
     ).toContain("Only Natsu Yutori may ring the bell");
   });
 

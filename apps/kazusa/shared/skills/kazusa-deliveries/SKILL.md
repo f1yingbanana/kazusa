@@ -45,6 +45,11 @@ The conversation so far
 
 {records}
 
+## mind-more
+
+That's what comes to mind by itself. If you can't quite place something,
+`recall` it.
+
 ## mind-chats
 
 What comes back to you from your chats:

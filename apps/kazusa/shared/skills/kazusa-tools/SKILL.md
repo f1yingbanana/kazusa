@@ -174,12 +174,14 @@ Address of the group chat or in-person huddle.
 
 ## recall
 
-Search your memories and past chats when a name, place, old promise, or past
-detail is on the tip of your tongue and missing above.
+Only the main things come to mind by themselves. When something comes up that
+you can't quite place (a name, a promise, what happened last time), think back
+before you answer: one specific topic, like "what I promised Kai on Friday" or
+"the café we tried last week", not everything at once.
 
 ## recall.query
 
-What you are trying to remember, in plain words.
+The one thing you're trying to remember, in plain words.
 
 ## look_up
 

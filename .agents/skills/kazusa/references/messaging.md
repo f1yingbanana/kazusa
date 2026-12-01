@@ -579,7 +579,7 @@ tail. The same reader brings earlier episodes to mind each turn (passive recall,
   each chat, the activity, today's plans), each on its own, with the last line's
   sender as the speaker and its chat as the moment's. Every read takes only the
   last 72 sim hours, and an episode stops at that edge; older is fainter by the
-  age weight, never halved away. At most 10 episodes in 2,200 tokens
+  age weight, never halved away. At most 2 episodes in 2,200 tokens
   (`DIALOGUE.episodeCount`, `episodeTokens`), chosen best first and shown in the
   order they happened
   ([context assembly](context_engine.md#selection-and-token-budgets)).

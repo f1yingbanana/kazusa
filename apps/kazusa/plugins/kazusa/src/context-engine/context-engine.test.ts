@@ -864,7 +864,7 @@ describe("Context assembly", () => {
     });
     expect(result.messages.at(-1)).toEqual(
       user(
-        "### On your mind\n\nBob `bob` (friend): Reliable.\n\n### People you know\n\nBob `bob` (friend)",
+        "### On your mind\n\nBob `bob` (friend): Reliable.\n\nThat's what comes to mind by itself. If you can't quite place something,\n`recall` it.\n\n### People you know\n\nBob `bob` (friend)",
       ),
     );
     expect(JSON.stringify((await assemble({})).messages)).not.toContain(

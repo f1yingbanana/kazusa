@@ -503,19 +503,21 @@ without semantic query vectors.
    knows/familiar; public sections at close/intimate; their own view, sections,
    notes, unfinished threads and second-order guesses, plus eligible history.
    Restricted world sections remain excluded. **What On your mind shows of it**
-   is what bears on the moment (`inFocus`, migration §6): every passage the cues
-   reached (by keyword, vector or association); for someone or something in
-   front of them or named, who or what it is and every note, thread and section;
-   and any note written today. A page only named in a recalled episode shows
-   just its notes and threads a cue reached (`NAMED_PARTS`): shown whole, such
-   pages were most of On your mind on the 2026-12-01 live run and almost never
-   needed (summaries 0 of 92 needed, today's notes 0 of 27; lab pool sections 0
-   of 107), and leaving them out cut the wiki half by 35% there and 42% on the
-   lab pool, every needed moment kept. An entity with nothing to show but its
-   name is left out. On 49 labelled real turns every needed part was a note or a
-   thread, and leads and long views, most of what whole entities showed, were
-   never needed: focus kept all 30 needed parts at half the tokens (1,116
-   against 2,238). `recall` still shows whole entities: the character asked.
+   is what bears on the moment, and little else (`inFocus`): notes and threads a
+   cue reached; the character's own page for a day, whole; and for someone or
+   something in front of them or named, who they are (summary) and what is still
+   open (threads). No leads, views, sections or today's notes otherwise, and
+   nothing of a page a recalled episode only names but what a cue reached.
+   Passive recall is precision-first and `recall` on a topic finds the rest: On
+   your mind ends with `kazusa-deliveries#mind-more` saying so, and the `recall`
+   tool asks for one specific topic. On blind labels of the 2026-12-01 live run,
+   24% of the wiki tokens On your mind showed on ordinary turns were of use at
+   all, least the long views and openings a name match pulled in; the lean set,
+   with 2 recalled episodes, met 42 of 62 needs passively and 10 more by
+   `recall` on the topic (10 lost, against 46, 7 and 9 before), at 381 wiki
+   tokens a turn instead of 972, and 73% of On your mind's tokens of use on
+   ordinary turns instead of 58%. An entity with nothing to show but its name is
+   left out. `recall` still shows whole entities: the character asked.
 5. **Budget:** `memory.maxTokens` (inherited `onYourMindTokens`) defaults to
    **8000**. Explicit world/character overrides retain precedence. Ranked
    entries fit under this allowance, each kept or skipped whole (as focus shows
@@ -542,7 +544,7 @@ without semantic query vectors.
    (migration §5). A reached note (at most 3 a turn) searches the conversation
    it came from: that day, with a line by whoever told it, the nearest to the
    note by vector (migration §6). Episodes go inside On your mind, after the
-   wiki entries, at most 10 in 2,200 tokens (`DIALOGUE` in the context engine's
+   wiki entries, at most 2 in 2,200 tokens (`DIALOGUE` in the context engine's
    `config.ts`), never a line the chat tail shows
    ([context assembly](context_engine.md#selection-and-token-budgets)). On the
    real pool they found 91% of what the moments needed beyond the tail, where 3
