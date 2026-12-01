@@ -505,13 +505,17 @@ without semantic query vectors.
    Restricted world sections remain excluded. **What On your mind shows of it**
    is what bears on the moment (`inFocus`, migration §6): every passage the cues
    reached (by keyword, vector or association); for someone or something in
-   front of them, named, or named in a recalled episode, who or what it is and
-   every note, thread and section; and any note written today. An entity with
-   nothing to show but its name is left out. On 49 labelled real turns every
-   needed part was a note or a thread, and leads and long views, most of what
-   whole entities showed, were never needed: focus kept all 30 needed parts at
-   half the tokens (1,116 against 2,238). `recall` still shows whole entities:
-   the character asked.
+   front of them or named, who or what it is and every note, thread and section;
+   and any note written today. A page only named in a recalled episode shows
+   just its notes and threads a cue reached (`NAMED_PARTS`): shown whole, such
+   pages were most of On your mind on the 2026-12-01 live run and almost never
+   needed (summaries 0 of 92 needed, today's notes 0 of 27; lab pool sections 0
+   of 107), and leaving them out cut the wiki half by 35% there and 42% on the
+   lab pool, every needed moment kept. An entity with nothing to show but its
+   name is left out. On 49 labelled real turns every needed part was a note or a
+   thread, and leads and long views, most of what whole entities showed, were
+   never needed: focus kept all 30 needed parts at half the tokens (1,116
+   against 2,238). `recall` still shows whole entities: the character asked.
 5. **Budget:** `memory.maxTokens` (inherited `onYourMindTokens`) defaults to
    **8000**. Explicit world/character overrides retain precedence. Ranked
    entries fit under this allowance, each kept or skipped whole (as focus shows

@@ -563,6 +563,25 @@ describe("one recall (§6)", () => {
     expect(found.map((entity) => entity.id)).not.toContain("gehenna_cellar");
   });
 
+  it("shows a page a recalled conversation names only as far as a cue reached it", () => {
+    const found = retrieve(index, {
+      agentId: "kazusa",
+      stimulus: "xyzzy",
+      now: NOW,
+      recalled: ["We met the Prefect Team by the Gehenna Cellar."],
+    });
+    const prefects = found.find((entity) => entity.id === "prefects");
+    expect(prefects?.signals).toEqual(["episode"]);
+    // Nothing of it reached: it doesn't come to mind at all.
+    const text = renderOnYourMind([prefects!], {
+      maxTokens: 8000,
+      estimate: (t) => Math.ceil(t.length / 4),
+      nameOf,
+      focus: { now: NOW },
+    }).text;
+    expect(text).toBe("");
+  });
+
   it("reaches what a named thing's own text brings to mind, raising nothing", () => {
     write(
       "world/concepts/corner_dairy.md",

@@ -275,10 +275,19 @@ export function isReached(
  * views never decided a reply there, and were most of what was shown.
  */
 /**
- * In front of them, named, or named in a conversation that came to mind: shown
- * with who or what it is, every note, thread and section.
+ * In front of them or named: shown with who or what it is, every note, thread
+ * and section.
  */
-const FRONT: readonly Signal[] = ["seed", "mention", "episode"];
+const FRONT: readonly Signal[] = ["seed", "mention"];
+
+/**
+ * Named in a conversation that came to mind, and nothing more: only its notes
+ * and threads a cue reached. Shown whole, these pages were most of On your mind
+ * and almost never needed (2026-12-01 live run, 425 labelled parts: their
+ * summaries 0 of 92 needed, today's notes 0 of 27; lab pool: sections 0 of
+ * 107), as only what the cue reached of a chat was.
+ */
+const NAMED_PARTS: readonly PartKind[] = ["note", "thread"];
 
 export interface Focus {
   /** Sim time: what they noted today shows. */
@@ -292,19 +301,23 @@ export function inFocus(
 ): Set<string> {
   const today = new Date(focus.now).toISOString().slice(0, 10);
   const front = entity.signals.some((signal) => FRONT.includes(signal));
+  const named = !front && entity.signals.includes("episode");
   return new Set(
     entityParts(entity, nameOf)
-      .filter(
-        (part) =>
-          part.kind === "name" ||
-          isReached(part, entity, nameOf) ||
+      .filter((part) => {
+        if (part.kind === "name") return true;
+        const reached = isReached(part, entity, nameOf);
+        if (named) return reached && NAMED_PARTS.includes(part.kind);
+        return (
+          reached ||
           (front &&
             (part.kind === "summary" ||
               part.kind === "note" ||
               part.kind === "thread" ||
               part.kind === "section")) ||
-          (part.kind === "note" && part.date === today),
-      )
+          (part.kind === "note" && part.date === today)
+        );
+      })
       .map((part) => part.text),
   );
 }

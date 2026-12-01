@@ -22,11 +22,14 @@ describe("recall benchmark", () => {
     // quietly test keywords instead (run `bench.ts embed`).
     expect(missingVectors()).toEqual([]);
     expect(scores.all.needed).toBeGreaterThan(30);
-    // Every alias a wiki page answers to, every needed note, 98 of 103
-    // needed items in all.
+    // Every alias a wiki page answers to, every needed note but one, 97 of
+    // 103 needed items in all. The one: a page a recalled chat names shows
+    // only its notes and threads the cue reached, and episode-annex's note
+    // isn't reached. Shown whole, those pages were most of On your mind on
+    // real turns and almost never needed (render.ts NAMED_PARTS).
     expect(scores["wiki-link"].found).toBe(scores["wiki-link"].needed);
-    expect(scores.all.wikiFound).toBe(scores.all.wikiNeeded);
-    expect(scores.all.found + scores.all.wikiFound).toBeGreaterThanOrEqual(98);
+    expect(scores.all.wikiFound).toBe(scores.all.wikiNeeded - 1);
+    expect(scores.all.found + scores.all.wikiFound).toBeGreaterThanOrEqual(97);
     expect(scores.all.mindTokens / scores.all.scenarios).toBeLessThan(200);
   });
 
