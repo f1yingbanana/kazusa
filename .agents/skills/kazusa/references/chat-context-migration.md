@@ -666,7 +666,7 @@ directly: of what a moment needs from before the tail, how much comes back?
       | Setting | Needs found | Tokens a turn | Episodes | Labelled shown: needed or related |
       | --- | ---: | ---: | ---: | ---: |
       | 3 episodes, 1,500 tokens (§6) | 74/144 (51%) | 620 | 2.4 | 84% |
-      | **10 episodes, 2,200 tokens** | **131/144 (91%)** | **1,910** | **6.3** | **69%** |
+      | **10 episodes, 2,200 tokens** | **131/144 (91%)** | **1,910** | **6.3** | **72%** |
 
       Lab 86%, demo 92%, sleep lab 94% of their own. The variants within a
       need of it: no floor, a 2,600 budget, 12 episodes, age −0.3, open 2. The
@@ -687,14 +687,14 @@ directly: of what a moment needs from before the tail, how much comes back?
       chunk is labelled: the 109 the new setting brought that the pool's labels
       lacked were labelled blind for this.
 
-      | Chats, pool 2 | Chunks shown | Needed | Needed or related |
+      | Chats, pool 2 | Chunks shown (judged) | Needed | Needed or related |
       | --- | ---: | ---: | ---: |
-      | 3 episodes | 268 | 40% | 81% |
-      | 10 episodes | 809 | 22% | 69% |
-      | 10 episodes, its best 3 | 436 | 30% | 76% |
-      | 10 episodes, 4th to 10th | 373 | 13% | 61% |
+      | 3 episodes | 268 (259) | 41% | 84% |
+      | 10 episodes | 809 (779) | 23% | 72% |
+      | 10 episodes, its best 3 | 436 (419) | 31% | 79% |
+      | 10 episodes, 4th to 10th | 373 (360) | 14% | 63% |
 
-      By tokens the same within a point. More recall costs precision: the 4th
+      By tokens within two points. More recall costs precision: the 4th
       to 10th chunks are a third as often needed as §6's three, though most
       are still about the people or plan in play. On the held-out set, where
       only the needed lines (and, for `superseded`, the first version) count,
