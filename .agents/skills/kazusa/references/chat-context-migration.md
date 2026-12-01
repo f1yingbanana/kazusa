@@ -674,7 +674,39 @@ directly: of what a moment needs from before the tail, how much comes back?
       for a vector to stand out. On 35 ordinary demo-world moments (no
       pointing back), recall shows about 1,950 tokens in 6 episodes: the cost
       is every turn's, not only the moments that need it. `recollect` takes
-      40 ms at the median (p95 55) on the pool's worlds.
+      40 ms at the median (p95 55) on the pool's worlds. The recalled
+      episodes bring their pages: On your mind grew from 1,330 to 1,530
+      tokens a turn on the pool (mean; p90 2,180 to 2,370).
+
+- [x] **Held out** (`recall-bench/heldout.ts`), written after the weights and
+      never tuned on: ten scenarios of each way a past line links to the moment,
+      over a busy week of everyday chats (about 45 conversations a reader can
+      tell apart), in the worlds' register (actions, faces, tics). Kinds: `far`
+      (a word or name shared, 12–70 h back, another chat), `vague` (the latest
+      line has none of its words, the lines before it do), `speaker` (the person
+      speaking asks after what they said lately), `elsewhere` (a conversation
+      still going in another chat), `same-chat` (two conversations back in this
+      chat), `crowded` (one of several on the subject, by a detail),
+      `superseded` (the latest version of a plan), `who-said` (one person's line
+      among several), `old` (past 72 h, through `recall`). Needed lines found,
+      the old ranking (§6 code) against §7, each at its best 1, 3, 5 and 10
+      chunks in 2,200 tokens:
+
+      | Chunks | §6 ranking | §7 score |
+      | ---: | ---: | ---: |
+      | 1 | 24/92 | 59/92 |
+      | 3 (§6 shipped) | 59/92 | 84/92 |
+      | 5 | 78/92 | 88/92 |
+      | 10 (§7 shipped) | 85/92 | **90/92** |
+
+      The §6 ranking missed most where its cues were missing: conversations
+      still going elsewhere (6/11 at any depth) and the same chat further
+      back (2/10 at 3). §7 at one chunk is weakest on `superseded` (1/10: the
+      first version shares the question's words; the change comes by 3, 7/10)
+      and `vague` (2/10, 10/10 by 5). Its two misses at 10: "you forgot" from
+      the person who asked for an essay 13 hours before (only the speaker
+      links it, and they had spoken since), and an address asked for as "where
+      it is", two conversations back in the same chat.
 
 ## Things to explore
 

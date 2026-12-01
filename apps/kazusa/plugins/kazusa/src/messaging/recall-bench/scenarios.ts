@@ -10,6 +10,8 @@
  * members present at the minute (`joins`, `leaves`).
  */
 
+import { HELD_OUT } from "./heldout.ts";
+
 export type Kind =
   /** The conversation going on: what the latest line picks up. */
   | "continuity"
@@ -77,7 +79,13 @@ export type Kind =
   /** A fact that changed later: the latest version is needed. */
   | "superseded"
   /** What one person said, among several who talked about it. */
-  | "who-said";
+  | "who-said"
+  /** The person speaking asks after what they said lately, not in its words. */
+  | "speaker"
+  /** Something going on right now in another chat bears on the moment. */
+  | "elsewhere"
+  /** Earlier in the same chat, two conversations or more back. */
+  | "same-chat";
 
 /** How a line was sent, beyond its words. */
 export interface Extra {
@@ -3456,6 +3464,8 @@ const passageCue: Scenario[] = [
 ];
 
 export const SCENARIOS: readonly Scenario[] = [
+  // Written after the weights, never tuned on (`heldout.ts`).
+  ...HELD_OUT,
   ...continuity,
   ...fastScene,
   ...promise,
