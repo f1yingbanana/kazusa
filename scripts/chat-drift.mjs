@@ -156,9 +156,10 @@ export function readLines(world) {
 /**
  * What characters said to themselves: the `monologue` argument of their tool
  * calls, from each agent's transcript (real time only; transcripts carry no sim
- * time). Read-only, so safe while the Gateway runs.
+ * time). Read-only, so safe while the Gateway runs. What couldn't be read goes
+ * in `problems`, one line per character, for the report to say.
  */
-export function readMonologue(world) {
+export function readMonologue(world, problems = []) {
   const agents = path.join(world, ".state/agents");
   if (!existsSync(agents)) return [];
   const out = [];
@@ -175,11 +176,19 @@ export function readMonologue(world) {
          WHERE event_zstd IS NOT NULL OR event_json LIKE '%"monologue"%' ORDER BY created_at, seq`,
         )
         .all();
+      let unreadable = 0;
       for (const row of rows) {
-        const json =
-          row.event_json ?? zstdDecompressSync(row.event_zstd).toString("utf8");
-        if (!json.includes('"monologue"')) continue;
-        const content = JSON.parse(json).message?.content;
+        let content;
+        try {
+          const json =
+            row.event_json ??
+            zstdDecompressSync(row.event_zstd).toString("utf8");
+          if (!json.includes('"monologue"')) continue;
+          content = JSON.parse(json).message?.content;
+        } catch {
+          unreadable++;
+          continue;
+        }
         if (!Array.isArray(content)) continue;
         for (const part of content) {
           const text =
@@ -194,8 +203,13 @@ export function readMonologue(world) {
             });
         }
       }
-    } catch {
-      // A database mid-write or missing a table: skip this character.
+      if (unreadable)
+        problems.push(
+          `${id}: ${unreadable} unreadable transcript rows skipped`,
+        );
+    } catch (error) {
+      // A database mid-write or missing a table: this character is left out.
+      problems.push(`${id}: not read (${error.message})`);
     } finally {
       db?.close();
     }
@@ -348,9 +362,17 @@ export function measure(lines, { opening = 15, since, card = () => "" } = {}) {
       lines: ls.length,
       opening: base,
       latest: now,
+      // As many latest lines as the opening has, spread over the window: a
+      // bigger bag shares more words with anything, so unequal sizes skew it.
       cosineLatestToOpening:
-        latest.length && first.length > latest.length / 4
-          ? round(cosine(latestBag, openingBag), 3)
+        latest.length && first.length
+          ? round(
+              cosine(
+                bag(spread(latest, first.length).map((l) => l.text)),
+                openingBag,
+              ),
+              3,
+            )
           : null,
       cosineOpeningToCard: voice
         ? round(cosine(openingBag, voiceBag), 3)
@@ -378,10 +400,14 @@ export function measure(lines, { opening = 15, since, card = () => "" } = {}) {
  */
 export function measureMonologue(items, { opening = 10, since } = {}) {
   const last = new Map();
+  // Against the last one kept: a monologue said again every few minutes is
+  // said again, not retried.
   const kept = items.filter((m) => {
     const prev = last.get(m.sender);
-    last.set(m.sender, m);
-    return !(prev && prev.text === m.text && m.real - prev.real < 5 * 60_000);
+    const retry =
+      prev && prev.text === m.text && m.real - prev.real < 5 * 60_000;
+    if (!retry) last.set(m.sender, m);
+    return !retry;
   });
   const phraseUse = annotate(kept);
   const latestHour = kept.length ? hourOf(kept.at(-1).real) : null;
@@ -421,6 +447,15 @@ export function measureMonologue(items, { opening = 10, since } = {}) {
       b.latest.lines - a.latest.lines,
   );
   return { byHour, characters };
+}
+
+/** At most `n` items of `items`, evenly spaced, the last always among them. */
+export function spread(items, n) {
+  if (items.length <= n) return items;
+  return Array.from(
+    { length: n },
+    (_, i) => items[Math.round(((i + 1) * items.length) / n) - 1],
+  );
 }
 
 /**
@@ -468,7 +503,10 @@ function pick(list, n) {
   return Array.from({ length: n }, (_, i) => list[Math.floor(i * step)]);
 }
 
-export function report(result, { samples = 4, window, monologue }) {
+export function report(
+  result,
+  { samples = 4, window, monologue, problems = [] },
+) {
   const fmt = (s) =>
     `${s.lines} | ${s.words} | ${s.slopPer100w} | ${s.pctRepeating}%`;
   const md = [
@@ -515,7 +553,7 @@ export function report(result, { samples = 4, window, monologue }) {
             .join(", ")}`,
       ),
     "",
-    ...(monologue ? monologueReport(monologue, samples) : []),
+    ...(monologue ? monologueReport(monologue, samples, problems) : []),
     "## Samples from the latest window",
     "",
   ];
@@ -543,10 +581,18 @@ export function report(result, { samples = 4, window, monologue }) {
   return md.join("\n");
 }
 
-function monologueReport(m, samples) {
+function monologueReport(m, samples, problems = []) {
   const md = [
     "## Monologue (tool-call `monologue`, by real hour)",
     "",
+    ...(problems.length
+      ? [
+          "**Incomplete:** some transcripts couldn't be read.",
+          "",
+          ...problems.map((problem) => `- ${problem}`),
+          "",
+        ]
+      : []),
     "| Hour (UTC, real) | Characters | Monologues | Words | Slop/100w | Repeating |",
     "| --- | ---: | ---: | ---: | ---: | ---: |",
     ...m.byHour
@@ -618,9 +664,11 @@ function main() {
     since: args.since,
     card,
   });
-  const monologue = measureMonologue(readMonologue(world), {
+  const problems = [];
+  const monologue = measureMonologue(readMonologue(world, problems), {
     since: args.since,
   });
+  for (const problem of problems) console.warn(`chat-drift: ${problem}`);
   const window =
     args.since !== undefined
       ? `lines written since ${new Date(args.since).toISOString()} (real time)`
@@ -637,6 +685,7 @@ function main() {
       samples: samples.length,
     })),
     monologue: {
+      incomplete: problems,
       byHour: monologue.byHour,
       characters: monologue.characters.map(({ samples, ...c }) => ({
         ...c,
@@ -648,7 +697,12 @@ function main() {
     path.join(out, "drift.json"),
     JSON.stringify(json, null, 2) + "\n",
   );
-  const md = report(result, { samples: args.samples, window, monologue });
+  const md = report(result, {
+    samples: args.samples,
+    window,
+    monologue,
+    problems,
+  });
   writeFileSync(path.join(out, "drift.md"), md + "\n");
   if (args.json) console.log(JSON.stringify(json));
   else

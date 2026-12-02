@@ -4,6 +4,7 @@ import {
   flags,
   measure,
   measureMonologue,
+  spread,
   shingles,
   slopHits,
 } from "./chat-drift.mjs";
@@ -100,6 +101,15 @@ describe("measureMonologue", () => {
     expect(characters[0].count).toBe(2);
     expect(characters[0].latest.pctRepeating).toBe(100);
   });
+
+  it("counts a monologue said again every few minutes, not only its first", () => {
+    const m = (real) => ({ sender: "a", name: "a", text: "same again", real });
+    const { characters } = measureMonologue(
+      [0, 4, 8, 12, 16].map((minute) => m(minute * 60_000)),
+    );
+    // 0, 8 and 16: each five minutes or more after the last one counted.
+    expect(characters[0].count).toBe(3);
+  });
 });
 
 describe("flags", () => {
@@ -116,5 +126,13 @@ describe("flags", () => {
         cosineLatestToCard: null,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("spread", () => {
+  it("keeps n evenly spaced items, the last among them", () => {
+    const items = Array.from({ length: 60 }, (_, i) => i);
+    expect(spread(items, 3)).toEqual([19, 39, 59]);
+    expect(spread(items.slice(0, 2), 3)).toEqual([0, 1]);
   });
 });
