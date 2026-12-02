@@ -363,11 +363,7 @@ export async function prepareContext(params: {
     }
     // What comes to mind is part of the situation, as it was inside it.
     if (
-      systemPromptTokens +
-        memoryTokens +
-        situationTokens +
-        mindTokens +
-        anchorTokens >
+      systemPromptTokens + memoryTokens + situationTokens + mindTokens >
       budget
     ) {
       throw new Error("Kazusa context budget cannot fit current activity.");
@@ -383,8 +379,12 @@ export async function prepareContext(params: {
       memoryTokens -
       situationTokens -
       mindTokens -
-      anchorTokens -
       turnTokens;
+    // Their voice is a help, not a must: left out when the turn leaves it no
+    // room.
+    const shownAnchor =
+      anchor && anchorTokens <= remaining ? anchor : undefined;
+    if (shownAnchor) remaining -= anchorTokens;
     // The other chats, the tail and the activities share what is left, in
     // that order; any of them can be left out.
     const shownInbox = inbox && inboxTokens <= remaining ? inbox : undefined;
@@ -437,8 +437,8 @@ export async function prepareContext(params: {
       ...(tail ? [tail] : []),
       situation,
       ...(mind ? [mind] : []),
-      ...(anchor ? [anchor] : []),
       ...summaries,
+      ...(shownAnchor ? [shownAnchor] : []),
       ...turn,
     ];
     return {
@@ -458,7 +458,7 @@ export async function prepareContext(params: {
         tail: tailTokens,
         situation: situationTokens,
         mind: mindTokens,
-        voice: anchorTokens,
+        voice: shownAnchor ? anchorTokens : 0,
         turn: turnTokens,
       },
     };

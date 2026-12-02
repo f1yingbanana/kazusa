@@ -279,7 +279,9 @@ In order, from what never changes to what changes every turn:
    as …", with their page's inner voice and its quoted voice lines
    (`kazusa-deliveries#voice-anchor`, about 500 tokens). Read last, it weighs
    most against the verbatim lines above, which pull a character toward what the
-   room says and toward the model's own habits.
+   room says and toward the model's own habits. It comes after any summary the
+   host left of an earlier part of the turn, and is left out when the turn
+   leaves it no room.
 9. **What just happened**, the reason they're thinking now, with the guidance
    for it (choosing an activity, or being interrupted in one; being with someone
    in person).

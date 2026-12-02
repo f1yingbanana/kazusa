@@ -464,6 +464,43 @@ describe("Context assembly", () => {
     ).toBe(true);
   });
 
+  it("puts their voice after a recovery summary, and leaves it out when the turn needs the room", async () => {
+    const voice = {
+      name: "Alice",
+      who: "Alice is calm and dry.",
+      lines: "> Morning. Tea first.",
+    };
+    const summary: Message = {
+      role: "compactionSummary",
+      summary: "Unfinished reply to Bob",
+      tokensBefore: 100,
+      timestamp: NOW,
+    };
+    const now = user("the delivery now");
+    const { messages } = await assemble({ voice, messages: [summary, now] });
+    expect(messages.at(-3)).toEqual(summary);
+    expect(JSON.stringify(messages.at(-2))).toContain("Alice is calm and dry.");
+    expect(messages.at(-1)).toEqual(now);
+
+    const room = await assemble({ voice });
+    const needed =
+      room.estimatedTokens - room.sections.voice + estimateTokens(now);
+    const tight = await assemble({
+      voice,
+      messages: [now],
+      tokenBudget: needed,
+    });
+    expect(JSON.stringify(tight.messages)).not.toContain("Alice is calm");
+    expect(tight.sections.voice).toBe(0);
+    expect(tight.messages.at(-1)).toEqual(now);
+    const fits = await assemble({
+      voice,
+      messages: [now],
+      tokenBudget: needed + room.sections.voice,
+    });
+    expect(JSON.stringify(fits.messages.at(-2))).toContain("Alice is calm");
+  });
+
   it("keeps the system prompt the same whatever the state", async () => {
     const task = (endAt: string): ActiveTask => ({
       id: "t",
