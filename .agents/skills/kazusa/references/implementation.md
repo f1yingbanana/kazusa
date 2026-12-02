@@ -360,8 +360,8 @@ connect these modules in process.
   new lease is computed. `prepare` validates without writing and returns
   `{ note?, payload?, commit }`. A thrown error fails the tool call with its
   message; only when every extension accepted do the commits run, then the lease
-  is written. Notes are appended to the ledger row and tool result ("Traveling
-  from … to …"); payloads merge into the row's journal payload. Desires uses
+  is written. Notes go in the tool result only ("Traveling from … to …"), never
+  the ledger text; payloads merge into the row's journal payload. Desires uses
   this for `afterwards` (§3.5), Location for `where` (§3.6). `prepare` may also
   return `checkInAt`: the earliest one brings the lease's end forward (walking
   over checks in on arrival), and every `commit(task)` receives the lease as

@@ -197,8 +197,8 @@ apps/kazusa/ (or repository root)
     updates its `duration` and the database record, and dispatches the notice to
     `agent:<agentId>:tasks`.
   - Both tools accept an optional one- or two-sentence in-character monologue.
-    Format it below the factual summary as an italic blockquote in the native
-    ledger message text, without extending OpenClaw's message schema.
+    It is kept in the entry's payload only (the timeline shows it), never in the
+    ledger text (Test 3.5).
 - Subsystem Decoupling:
   - Taskman is strictly scoped to task lease management and pacing.
   - Location/transit routing belongs to the spatial navigation subsystem.
