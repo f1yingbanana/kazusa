@@ -295,10 +295,11 @@ export function inFocus(
     entityParts(entity, nameOf)
       .filter(
         (part) =>
+          // The day's own page whole: what they made of it and the dream.
+          day ||
           part.kind === "name" ||
           ((part.kind === "note" || part.kind === "thread") &&
             isReached(part, entity, nameOf)) ||
-          (day && part.kind === "view") ||
           (front && (part.kind === "summary" || part.kind === "thread")),
       )
       .map((part) => part.text),

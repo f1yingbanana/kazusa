@@ -489,11 +489,11 @@ describe("one recall (§6)", () => {
   it("shows a day's own page whole when the day comes to mind", () => {
     write(
       "agents/kazusa/wiki/days/2026-10-23.md",
-      "---\nname: 2026-10-23\nsummary: Arcade day.\n---\nWe lost every round of the claw machine at the arcade and laughed anyway.\n",
+      "---\nname: 2026-10-23\nsummary: Arcade day.\n---\nWe lost every round of the claw machine at the arcade and laughed anyway.\n\n## Dream\n\nThe claw picked me up instead.\n",
     );
-    expect(focusOn("the claw machine at the arcade")).toContain(
-      "lost every round of the claw machine",
-    );
+    const text = focusOn("the claw machine at the arcade");
+    expect(text).toContain("lost every round of the claw machine");
+    expect(text).toContain("The claw picked me up instead.");
   });
 
   it("sends a note the cues reached to find the conversation it came from", () => {

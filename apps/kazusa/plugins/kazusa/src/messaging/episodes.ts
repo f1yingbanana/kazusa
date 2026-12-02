@@ -300,9 +300,9 @@ export interface Cues {
  * whether a page the moment names links to it or a note came from it
  * (`RECALL_WEIGHTS`). The best come to mind, each with the lines of it they
  * took in, until `maxEpisodes`, the floor, or about `budget`; chunks the size
- * cap cut from one conversation become one episode, taking one slot. Lines the
- * turn already shows (`hidden`) are left out, and a chunk it shows half of or
- * more with them.
+ * cap cut from one conversation become one episode, each taking a slot. Lines
+ * the turn already shows (`hidden`) are left out, and a chunk it shows half of
+ * or more with them.
  */
 export function rankChunks(
   store: MessageStore,
@@ -695,8 +695,11 @@ export function findEpisodes(
     for (const line of lines) held.add(line.id);
     const key = conversation(chunk);
     const next = windows.find((window) => window.conversation === key);
-    if (next) next.lines.push(...lines);
-    else
+    if (next) {
+      next.lines.push(...lines);
+      // Repeats giving way can take a conversation's weaker chunk first.
+      next.score = Math.max(next.score, score);
+    } else
       windows.push({ conversation: key, chatId: chunk.chatId, lines, score });
   }
   return windows
