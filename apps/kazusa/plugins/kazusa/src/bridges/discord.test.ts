@@ -242,6 +242,23 @@ describe("withMentions", () => {
       users: ["111", "333", "222"],
     });
   });
+
+  it("pings inside Japanese text, never a shared name, a link or code", () => {
+    const names = new Map([
+      ["かつ", "111"],
+      ["alex", ""],
+      ["kas", "222"],
+    ]);
+    expect(
+      withMentions(
+        "ねえ@かつさん! @alex `@kas` https://x.com/@kas <@9> @kas",
+        names,
+      ),
+    ).toEqual({
+      text: "ねえ<@111>さん! @alex `@kas` https://x.com/@kas <@9> <@222>",
+      users: ["111", "222"],
+    });
+  });
 });
 
 describe("readable", () => {
@@ -313,6 +330,27 @@ describe("readable replies", () => {
         },
       } as unknown as Data),
     ).toBe("@Ann ok");
+    // A longer name that only starts like the tag is not the tag.
+    expect(
+      readable({
+        content: "@Annie ok",
+        mentions: [],
+        referenced_message: {
+          author: { id: "1", username: "a", global_name: "Ann" },
+        },
+      } as unknown as Data),
+    ).toBe("@Ann @Annie ok");
+    // A reply that is only a picture stays empty, so it isn't a line.
+    expect(
+      readable({
+        content: "",
+        mentions: [],
+        referenced_message: {
+          webhook_id: "9",
+          author: { id: "9", username: "Kazusa", global_name: null },
+        },
+      } as unknown as Data),
+    ).toBe("");
   });
 });
 
