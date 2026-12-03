@@ -4,11 +4,13 @@ bedtime context as compiled, their `start_task` call and the night offer, what
 the real night then did, and their pages before and after it (the
 `@retained.memory` run's pre- and postimages). Read-only on the world.
 
-Usage: extract.py --world <world> --out <nights> --ids id,id [--live]
-(`--live` while its Gateway runs; a stopped copy is opened immutable)
+Usage: extract.py --world <world> --out <nights> --ids id,id
 """
-import argparse, json, os, sqlite3
+import argparse, json, os, sys
 from compression import zstd
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../drift"))
+from runs import ro  # noqa: E402
 
 
 def events(db):
@@ -30,13 +32,11 @@ def main():
     ap.add_argument("--world", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--ids", required=True)
-    ap.add_argument("--live", action="store_true")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    mode = "mode=ro" if a.live else "immutable=1"
-    state = sqlite3.connect(f"file:{a.world}/.state/state/openclaw.sqlite?{mode}", uri=True)
+    state = ro(f"{a.world}/.state/state/openclaw.sqlite")
     for agent in a.ids.split(","):
-        db = sqlite3.connect(f"file:{a.world}/.state/agents/{agent}/agent/openclaw-agent.sqlite?{mode}", uri=True)
+        db = ro(f"{a.world}/.state/agents/{agent}/agent/openclaw-agent.sqlite")
         ev = events(db)
         offers = [i for i, (_, e) in enumerate(ev) if "Before sleep takes you" in json.dumps(e)]
         if not offers:

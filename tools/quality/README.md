@@ -19,10 +19,10 @@ context, tools) or to the model:
 2. **Name the run** in `exports/quality/runs.json` (see `drift/runs.py`), next
    to the baseline runs to compare with.
 3. **Watch it while it plays**, every 30 real minutes or after each sim hour:
-   `python tools/quality/drift/watch.py <run> --against <baseline>` This writes
-   chat-drift for the latest lines and for the whole run, prompt sizes, the
-   end-of-turn notes, and a per-sim-hour table comparing the baselines with this
-   run.
+   `exports/quality/.venv/bin/python tools/quality/drift/watch.py <run> --against <baseline>`
+   This writes chat-drift for the latest lines and for the whole run, prompt
+   sizes, the end-of-turn notes, and a per-sim-hour table comparing the
+   baselines with this run.
 4. **Judge** with the rules below, and write what you found and when you steered
    (the time of each skill edit) in a log next to the reports.
 5. **Make the run a baseline** once it is accepted: keep its entry in

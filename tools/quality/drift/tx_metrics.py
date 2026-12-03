@@ -18,6 +18,7 @@ from compression import zstd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from persona_metrics import parse_ms, tokenize, grams, CRE, SLOP  # noqa: E402
+from runs import ro  # noqa: E402
 
 USER_FRAME = re.compile(r"\bthe user'?s?\b|\buser'?s (?:message|turn|request)\b", re.I)
 META = re.compile(r"\b(?:in character|in-character|roleplay|role-play|the assistant|as an ai|my persona|stay in character)\b", re.I)
@@ -33,14 +34,14 @@ SYSTEM_TEXT = re.compile(r"^(?:Started |Finished |Extended|Carrying on|You see |
 
 
 def real_span(db, f, t):
-    c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    c = ro(db)
     lo, hi = c.execute("select min(created_at), max(created_at) from messages where timestamp >= ? and timestamp < ?", (f, t)).fetchone()
     c.close()
     return lo, hi
 
 
 def events(path, lo, hi):
-    c = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    c = ro(path)
     try:
         rows = c.execute("select session_id, seq, created_at, event_json, event_zstd from transcript_events where created_at >= ? and created_at <= ? order by created_at, seq", (lo, hi)).fetchall()
     finally:

@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-from runs import OUT, ROOT
+from runs import OUT, ROOT, ro
 
 os.makedirs(OUT, exist_ok=True)
 CACHE = os.path.join(OUT, "vectors.sqlite")
@@ -88,7 +88,7 @@ def grams(words, n):
 # ---------------------------------------------------------------- reading
 
 def read_lines(db_path, sim_to):
-    db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    db = ro(db_path)
     rows = db.execute(
         "SELECT m.sequence, c.chat_id, m.sender, m.sender_name, m.timestamp, m.created_at, m.body "
         "FROM messages m JOIN chats c ON c.n = m.chat WHERE m.timestamp < ? ORDER BY m.timestamp, m.sequence",

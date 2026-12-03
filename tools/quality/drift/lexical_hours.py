@@ -24,6 +24,7 @@ import argparse, json, math, re, sqlite3
 from collections import Counter, defaultdict
 
 from persona_metrics import SLOP, STOP, SYSTEM_ACTION, grams, parse_ms, tokenize
+from runs import ro
 
 LEGAL = re.compile(r"\b(laws?|legal(?:ly)?|illegal(?:ly)?|decrees?|evidence|witness\w*|audit\w*|ledgers?|binding|contracts?|contractual\w*|verdicts?|court(?!yard)\w*|trials?|judge[sd]?|judgement|judgment|testimon\w*|jurisdiction\w*|clauses?|statutes?|violation\w*|liabilit\w*|penalt\w*|sentenc(?:e|ed|ing)|prosecut\w*|plaintiffs?|defendants?|depositions?|affidavits?|subpoena\w*|notar\w*|regulations?|compliance|infractions?|protocols?|bylaws?|official(?:ly)?|documented|records?|filed)\b", re.I)
 DETECTIVE = re.compile(r"\b(investigat\w*|detectives?|suspects?|suspicious\w*|clues?|alibis?|interrogat\w*|culprits?|mystery|mysteries|mysterious\w*|motives?|confess\w*|sleuth\w*|crime scene|perpetrators?|case files?|the case)\b", re.I)
@@ -33,7 +34,7 @@ WINDOW = 2 * HOUR
 
 
 def lines_of(db, lo, hi):
-    c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    c = ro(db)
     rows = c.execute(
         "SELECT c.chat_id, m.sender, m.timestamp, m.body FROM messages m JOIN chats c ON c.n = m.chat "
         "WHERE m.timestamp < ? ORDER BY m.timestamp, m.sequence", (hi,)).fetchall()

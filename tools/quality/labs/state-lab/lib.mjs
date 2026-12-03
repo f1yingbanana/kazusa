@@ -10,11 +10,11 @@ import {
   reviewedChanges,
   statsText,
   withEntry,
-} from "../../../apps/kazusa/plugins/kazusa/src/stats/stats.ts";
-import { bundledSkillText } from "../../../apps/kazusa/plugins/kazusa/src/skill-text.ts";
+} from "../../../../apps/kazusa/plugins/kazusa/src/stats/stats.ts";
+import { bundledSkillText } from "../../../../apps/kazusa/plugins/kazusa/src/skill-text.ts";
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const ROOT = path.resolve(HERE, "../../..");
+export const ROOT = path.resolve(HERE, "../../../..");
 const LAB = path.join(ROOT, "apps/kazusa/world-lab");
 process.env.OPENCLAW_STATE_DIR ??= path.join(LAB, ".state");
 process.env.OPENCLAW_CONFIG_PATH ??= path.join(LAB, "openclaw.json");

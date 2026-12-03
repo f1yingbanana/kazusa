@@ -5,13 +5,16 @@
 Usage: hours.py <run> [--to ISO]
 
 Writes `exports/quality/runs/<run>/hours/<YYYY-MM-DDTHH>.{persona,tx}.json`.
-A finished hour is computed once. The hour still running is recomputed every
-time as `<hour>.partial.*`.
+A finished hour is computed once. The hour still running in a live run is
+recomputed every time as `<hour>.partial.*`; a stopped run has none. The hours
+are stamped with the metric scripts and the cast they were computed with: when
+either changes they are computed again, or, with the world gone, kept and
+flagged. A run whose world is gone keeps its hours for comparison.
 """
-import argparse, glob, os, sqlite3, subprocess, sys
+import argparse, glob, hashlib, os, subprocess, sys
 from datetime import datetime, timezone
 
-from runs import parse_ms, run as named
+from runs import parse_ms, ro, run as named
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOUR = 3_600_000
@@ -27,7 +30,23 @@ def main():
         raise SystemExit(f"{R.name} has no `opening` in runs.json.")
     out = os.path.join(R.out, "hours")
     os.makedirs(out, exist_ok=True)
-    db = sqlite3.connect(R.uri(R.db), uri=True)
+    stamp = hashlib.sha1()
+    for f in ("persona_metrics.py", "tx_metrics.py", *([R.cast] if R.cast else [])):
+        stamp.update(open(os.path.join(HERE, f) if not os.path.isabs(f) else f, "rb").read())
+    stamp = stamp.hexdigest()[:12]
+    stamped = os.path.join(out, ".stamp")
+    was = open(stamped).read().strip() if os.path.exists(stamped) else None
+    if not os.path.exists(R.db):
+        if glob.glob(os.path.join(out, "*.persona.json")):
+            note = "" if was in (None, stamp) else " (computed with older metrics)"
+            print(f"{R.name}: its world is gone; keeping its hours{note}")
+            return
+        raise SystemExit(f"{R.name}: no database at {R.db}, and no hours kept.")
+    if was not in (None, stamp):
+        for f in glob.glob(os.path.join(out, "*.json")):
+            os.remove(f)
+    open(stamped, "w").write(stamp)
+    db = ro(R.db)
     last = db.execute(
         "SELECT max(timestamp) FROM messages WHERE sender NOT LIKE 'guest:%'"
     ).fetchone()[0]
@@ -40,7 +59,7 @@ def main():
     for h in range(R.opening, end + 1, HOUR):
         name = datetime.fromtimestamp(h / 1000, timezone.utc).strftime("%Y-%m-%dT%H")
         to = h + HOUR
-        tag = name if to <= last else f"{name}.partial"
+        tag = name if to <= last or not R.live else f"{name}.partial"
         persona, tx = (os.path.join(out, f"{tag}.{kind}.json") for kind in ("persona", "tx"))
         if not tag.endswith(".partial") and os.path.exists(persona) and os.path.exists(tx):
             continue

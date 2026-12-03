@@ -14,7 +14,10 @@ import diagnostics from "node:diagnostics_channel";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../..",
+);
 const LOG =
   process.env.KAZUSA_LLM_LOG ??
   path.join(ROOT, "apps/kazusa/world/.state/logs/llm-requests.jsonl");

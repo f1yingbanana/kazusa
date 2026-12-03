@@ -6,13 +6,14 @@ with one speaker only, side conversations (`*turns to talk with*`), walk-overs,
 lines naming someone at the same place, and pairs at one place each talking to
 themselves while naming the other (two lone talkers addressing each other).
 
-Usage: huddles.py --world <dir> --from ISO --to ISO [--mode ro|immutable]
+Usage: huddles.py --world <dir> --from ISO --to ISO
 (times with Z)
 """
 import argparse, glob, json, re, sqlite3
 from collections import Counter, defaultdict
 from compression import zstd
 from persona_metrics import parse_ms
+from runs import ro
 
 
 def main():
@@ -20,18 +21,16 @@ def main():
     ap.add_argument("--world", required=True)
     ap.add_argument("--from", dest="lo", required=True)
     ap.add_argument("--to", dest="hi", required=True)
-    ap.add_argument("--mode", default="ro")
     a = ap.parse_args()
-    mode = "mode=ro" if a.mode == "ro" else "immutable=1"
     lo, hi = parse_ms(a.lo), parse_ms(a.hi)
-    c = sqlite3.connect(f"file:{a.world}/.state/kazusa/messages.sqlite?{mode}", uri=True)
+    c = ro(f"{a.world}/.state/kazusa/messages.sqlite")
     rows = c.execute(
         "select ch.chat_id, m.sender, m.timestamp, m.created_at, m.body from messages m join chats ch on ch.n = m.chat "
         "where ch.chat_id like 'huddle:%' and m.timestamp >= ? and m.timestamp < ? order by m.timestamp",
         (lo, hi),
     ).fetchall()
     real = [r[3] for r in rows]
-    s = sqlite3.connect(f"file:{a.world}/.state/state/openclaw.sqlite?{mode}", uri=True)
+    s = ro(f"{a.world}/.state/state/openclaw.sqlite")
     place = {k: json.loads(v).get("placeId") for k, v in s.execute(
         "select entry_key, value_json from plugin_state_entries where plugin_id='kazusa' and namespace='@retained.chats'")}
     speakers = defaultdict(set)
@@ -74,7 +73,7 @@ def main():
     if real:
         rlo, rhi = min(real), max(real)
         for f in glob.glob(f"{a.world}/.state/agents/*/agent/openclaw-agent.sqlite"):
-            db = sqlite3.connect(f"file:{f}?{mode}", uri=True)
+            db = ro(f)
             for ej, ez in db.execute(
                 "select event_json, event_zstd from transcript_events where created_at between ? and ?", (rlo, rhi)):
                 e = json.loads(ej if ej else zstd.decompress(ez).decode())

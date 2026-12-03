@@ -11,7 +11,7 @@ Usage: endings.py --runs a,b --sim-to ISO [--sim-from ISO] [--samples N]
 """
 import argparse, json, os, re, sqlite3, random
 from collections import Counter
-from runs import parse_ms, run as named
+from runs import parse_ms, run as named, ro
 
 SPEECH = re.compile(r"\*|[\"“].+[\"”]|\[face=")
 KEYS = ["note", "speech as note", "NO_REPLY", "no text"]
@@ -28,8 +28,8 @@ def classify(texts):
     return "speech as note" if SPEECH.search(rest) else "note"
 
 
-def run(world, mode, lo_sim, hi_sim):
-    c = sqlite3.connect(f"file:{world}/.state/kazusa/messages.sqlite?{mode}", uri=True)
+def run(world, lo_sim, hi_sim):
+    c = ro(f"{world}/.state/kazusa/messages.sqlite")
     lo, hi = c.execute("select min(created_at), max(created_at) from messages where timestamp >= ? and timestamp < ?", (lo_sim, hi_sim)).fetchone()
     c.close()
     out = Counter(); notes = []
@@ -41,7 +41,7 @@ def run(world, mode, lo_sim, hi_sim):
         p = f"{world}/.state/agents/{aid}/agent/openclaw-agent.sqlite"
         if not os.path.exists(p):
             continue
-        db = sqlite3.connect(f"file:{p}?{mode}", uri=True)
+        db = ro(p)
         rows = db.execute("select event_json from trajectory_runtime_events where json_extract(event_json,'$.type')='model.completed' and json_extract(event_json,'$.sessionKey') like '%:brain' and created_at between ? and ?", (lo, hi)).fetchall()
         db.close()
         for (ej,) in rows:
@@ -67,7 +67,9 @@ def main():
     for r in a.runs.split(","):
         R = named(r)
         lo = parse_ms(a.sim_from) if a.sim_from else R.opening
-        out, notes = run(R.world, R.mode, lo, hi)
+        if lo is None:
+            raise SystemExit(f"{r}: give --sim-from, or an opening in runs.json.")
+        out, notes = run(R.world, lo, hi)
         n = sum(out.values()) or 1
         print(f"{r:6}{sum(out.values()):>7}" + "".join(f"{f'{out[k]} ({out[k]/n*100:.0f}%)':>18}" for k in KEYS))
         if a.samples and notes:

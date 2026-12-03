@@ -5,17 +5,17 @@ Usage: watch.py <run> [--against base,base] [--hours 12] [--duty-chat group:…]
 
 Writes into `exports/quality/runs/<run>/reports/`:
   <stamp>-window.md|json   chat-drift on the lines written since the last check
-  <stamp>-all.md|json      chat-drift on everything since the opening
+  <stamp>-all.md|json      chat-drift on everything the world has said
   <stamp>-run.json         run_metrics: prompt sizes, end-of-turn notes, duty
   <stamp>-compare.md       the baselines → this run, per sim hour (hours.py)
 and prints their paths. Prompt sizes come from the Gateway log's
 `Context <id>:` lines (`/tmp/openclaw/openclaw-*.log`, which rotates: they are
 kept in the run's `ctx.tsv` as they are seen).
 """
-import argparse, glob, json, os, shutil, sqlite3, subprocess, sys, tempfile, time
+import argparse, glob, json, os, shutil, subprocess, sys, tempfile, time
 from datetime import datetime, timezone
 
-from runs import run as named
+from runs import ro, run as named
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGS = "/tmp/openclaw/openclaw-*.log"
@@ -34,10 +34,11 @@ def drift(R, out, since=None):
 
 def context_lines(R):
     """Keeps every `Context <id>:` log line written since the run began."""
-    db = sqlite3.connect(R.uri(R.db), uri=True)
+    db = ro(R.db)
     began = db.execute("SELECT min(created_at) FROM messages").fetchone()[0] or 0
     db.close()
     since = datetime.fromtimestamp(began / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M")
+    cast = set(os.listdir(os.path.join(R.world, ".state", "agents")))
     f = os.path.join(R.out, "ctx.tsv")
     seen = set(open(f).read().splitlines()) if os.path.exists(f) else set()
     for log in glob.glob(LOGS):
@@ -49,7 +50,9 @@ def context_lines(R):
             except ValueError:
                 continue
             at = e["_meta"]["date"]
-            if at >= since:
+            # Every Gateway on this machine logs here: only this world's cast.
+            who = e["1"].split(" ", 2)[1].rstrip(":") if " " in e["1"] else ""
+            if at >= since and who in cast:
                 seen.add(f"{at}\t{e['1']}")
     with open(f, "w") as out:
         out.write("\n".join(sorted(seen)) + ("\n" if seen else ""))

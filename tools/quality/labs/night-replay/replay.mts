@@ -3,7 +3,9 @@
 // `reflect` and `remember`, applied by the plugin's own page functions to
 // copies of the pages as they were before that night. Nothing touches a world.
 //
-// Usage (from a world folder, so its auth profiles give the model key):
+// Usage, from the repo root, with the world whose auth profiles hold the model
+// key:
+//   OPENCLAW_STATE_DIR=<world>/.state OPENCLAW_CONFIG_PATH=<world>/openclaw.json \
 //   node tools/quality/labs/night-replay/replay.mts <nights> <out>
 //     [--variant variant.json] [--only id,id] [--repeats N]
 //

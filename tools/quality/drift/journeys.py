@@ -27,6 +27,7 @@ import numpy as np
 from emoji_hours import EMOJI
 from lexical_hours import fightin, lines_of, terms
 from persona_metrics import card_lines, embed, grams, parse_ms, tokenize, unit, vendi
+from runs import ro
 
 START = 0  # the run's opening, from --from
 HOUR = 3_600_000
@@ -37,7 +38,7 @@ NARRATION = re.compile(r"\*[^*]{3,}\*")
 
 
 def activities(world, cid):
-    db = sqlite3.connect(f"file:{world}/.state/agents/{cid}/agent/openclaw-agent.sqlite?mode=ro", uri=True)
+    db = ro(f"{world}/.state/agents/{cid}/agent/openclaw-agent.sqlite")
     out = []
     for (ej,) in db.execute(
             "SELECT event_json FROM trajectory_runtime_events WHERE event_json LIKE '%\"tool.result\"%' "
@@ -66,7 +67,7 @@ def activities(world, cid):
 
 
 def heard(world, cid, hi):
-    db = sqlite3.connect(f"file:{world}/.state/kazusa/messages.sqlite?mode=ro", uri=True)
+    db = ro(f"{world}/.state/kazusa/messages.sqlite")
     rows = db.execute(
         "SELECT c.chat_id, m.sender, m.timestamp, m.body FROM received r JOIN messages m ON m.n = r.n "
         "JOIN chats c ON c.n = m.chat WHERE r.participant = ? AND m.sender != ? AND m.timestamp >= ? AND m.timestamp < ? "

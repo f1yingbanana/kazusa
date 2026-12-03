@@ -18,7 +18,7 @@ import argparse, json, os, re, sqlite3, statistics
 from collections import defaultdict
 from datetime import datetime, timezone
 
-from runs import parse_ms, run as named
+from runs import parse_ms, run as named, ro
 
 START = 0  # the run's opening
 
@@ -34,7 +34,7 @@ def duty(world, db, sim_to, group):
         return None
     plan = json.load(open(plan_file))
     defs = {d["key"]: d for d in plan["shiftDefinitions"]}
-    c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    c = ro(db)
     rows = c.execute("select m.sender, m.timestamp, m.body from messages m join chats ch on ch.n = m.chat where ch.chat_id = ? and m.timestamp >= ? and m.timestamp < ? order by m.timestamp", (group, START, sim_to)).fetchall()
     c.close()
     lines = []
@@ -86,7 +86,7 @@ def ctx(R, db):
     if not os.path.exists(f):
         return {}
     # real ms -> sim hour, from the message database's (created_at, timestamp) pairs
-    c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    c = ro(db)
     pairs = c.execute("select created_at, timestamp from messages where timestamp >= ? order by created_at", (START,)).fetchall()
     c.close()
     import bisect
@@ -99,7 +99,7 @@ def ctx(R, db):
         if i == 0 or i >= len(reals):
             continue
         sim = pairs[i][1]
-        hour = datetime.fromtimestamp(sim / 1000, timezone.utc).strftime("%a-%dT%H")
+        hour = datetime.fromtimestamp(sim / 1000, timezone.utc).strftime("%Y-%m-%dT%H")
         for k, v in re.findall(r"(\w+)=(\d+)", msg):
             if k in SECTIONS:
                 by[hour][k].append(int(v))
@@ -112,7 +112,7 @@ def turn_notes(world):
     stage narration (`*gestures*`) or quoted speech rather than a thought."""
     f = f"{world}/.state/state/openclaw.sqlite"
     try:
-        c = sqlite3.connect(f"file:{f}?mode=ro", uri=True)
+        c = ro(f)
         rows = c.execute("select value_json from plugin_state_entries where plugin_id='kazusa' and namespace='@retained.turn-notes'").fetchall()
         c.close()
     except Exception as e:
@@ -153,8 +153,11 @@ def main():
     if a.sim_to:
         t = parse_ms(a.sim_to)
     else:
-        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-        t = c.execute("select max(timestamp) from messages").fetchone()[0] + 1
+        c = ro(db)
+        last = c.execute("select max(timestamp) from messages").fetchone()[0]
+        if last is None:
+            raise SystemExit(f"{a.run} has no lines yet.")
+        t = last + 1
         c.close()
     res = {"duty": duty(world, db, t, a.duty_chat), "context_tokens_by_sim_hour": ctx(R, db),
            "turn_notes": turn_notes(world)}

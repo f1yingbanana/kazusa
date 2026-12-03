@@ -12,15 +12,15 @@ stopped copy kept for comparison. They are listed in `exports/quality/runs.json`
     }
 
 - `world`: the world folder, relative to the repo root or absolute.
-- `live`: the Gateway may still write to it; it is opened read-only.
-  A stopped copy has no `-shm` beside its databases and is opened immutable.
+- `live`: its Gateway may still be playing it, so its last sim hour may grow.
+  Databases are opened by `ro`, read-only either way.
 - `opening`: the sim time the run started from. Hours are counted from here.
 - `db`: optional, a copy of its `messages.sqlite` to read instead.
 - `cast`: optional, a JSON list of speaker ids to keep. Use it to compare runs
   on the cast they share.
 - `label`: optional, what `compare.py` calls it.
 """
-import json, os, re
+import json, os, re, sqlite3
 from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,6 +36,16 @@ def parse_ms(value):
     return int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp() * 1000)
 
 
+def ro(path):
+    """A world database, read-only. One a Gateway has open (its `-wal` and
+    `-shm` beside it) is read with locks; a stopped copy is opened immutable, so
+    nothing is ever written beside it."""
+    if not os.path.exists(path):
+        raise SystemExit(f"No database at {path}.")
+    live = os.path.exists(f"{path}-wal") and os.path.exists(f"{path}-shm")
+    return sqlite3.connect(f"file:{path}?mode=ro{'' if live else '&immutable=1'}", uri=True)
+
+
 def _path(p):
     return p if os.path.isabs(p) else os.path.join(ROOT, p)
 
@@ -45,17 +55,12 @@ class Run:
         self.name = name
         self.world = _path(spec["world"])
         self.live = bool(spec.get("live"))
-        self.mode = "mode=ro" if self.live else "immutable=1"
         self.db = _path(spec["db"]) if spec.get("db") else os.path.join(
             self.world, ".state", "kazusa", "messages.sqlite")
         self.opening = parse_ms(spec["opening"]) if spec.get("opening") else None
         self.cast = _path(spec["cast"]) if spec.get("cast") else None
         self.label = spec.get("label", name)
         self.out = os.path.join(OUT, "runs", name)
-
-    def uri(self, path):
-        """A SQLite URI for one of this run's databases, opened safely."""
-        return f"file:{path}?{self.mode}"
 
 
 def runs():
