@@ -269,7 +269,6 @@ const phrasesOf = (entities: readonly SearchEntity[]): string | undefined => {
     : undefined;
 };
 
-/** What one chunk brings to its score. */
 /** A candidate chunk, its score, and what raised it. */
 export interface RankedChunk {
   readonly chunk: Chunk;
@@ -277,6 +276,7 @@ export interface RankedChunk {
   readonly cues: Readonly<Cues>;
 }
 
+/** What one chunk brings to its score. */
 export interface Cues {
   readonly chunk: Chunk;
   readonly open?: true;
@@ -298,11 +298,9 @@ export interface Cues {
  * by vector and by words, how old it is, whether it is from this chat, whether
  * the person speaking said something in it, whether it is still going, and
  * whether a page the moment names links to it or a note came from it
- * (`RECALL_WEIGHTS`). The best come to mind, each with the lines of it they
- * took in, until `maxEpisodes`, the floor, or about `budget`; chunks the size
- * cap cut from one conversation become one episode, each taking a slot. Lines
- * the turn already shows (`hidden`) are left out, and a chunk it shows half of
- * or more with them.
+ * (`RECALL_WEIGHTS`). Returns every candidate above the floor with its score
+ * and cues, best first; `findEpisodes` picks from them. A chunk the turn
+ * already shows half of or more (`hidden`) is no candidate.
  */
 export function rankChunks(
   store: MessageStore,
@@ -603,7 +601,10 @@ export function rankChunks(
 
 /**
  * What a character took in of their chats that answers `texts`, as episodes,
- * best first: `rankChunks`, then the best that fit `budget`.
+ * best first: `rankChunks`, then the best until `maxEpisodes` chunks or about
+ * `budget`, a chunk that repeats those chosen giving way by `diversity`. Chunks
+ * of one conversation show together as one episode, each taking its own slot,
+ * and the episode scores as its best chunk.
  */
 export function findEpisodes(
   store: MessageStore,

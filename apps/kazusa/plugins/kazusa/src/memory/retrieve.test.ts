@@ -616,7 +616,7 @@ describe("one recall (§6)", () => {
   it("says how much more of a page they know when it shows only part, and how to recall it", () => {
     write(
       "world/concepts/desk_duty.md",
-      "---\nsummary: Students take turns at the desk.\nknown: { everyone: knows }\n---\n# Desk Duty\n\nWhoever is on duty joins the desk chat when the shift starts and leaves it when the shift ends, saying goodbye to whoever is still there, and hands over to the next person on the rota.\n",
+      "---\nsummary: Students take turns at the desk.\nknown: { everyone: knows }\n---\n# Desk Duty\n\nWhoever is on the rota joins the front chat when their turn begins and leaves it when it ends, saying goodbye to whoever is still there, and hands over to the next person.\n",
     );
     write(
       "world/concepts/tea_corner.md",
@@ -642,10 +642,56 @@ describe("one recall (§6)", () => {
     expect(shown).toMatch(
       /^Desk Duty `desk_duty`: Students take turns at the desk\. \(\+\d+ more: recall "Desk Duty"\)$/,
     );
-    expect(shown).not.toContain("joins the desk chat");
+    expect(shown).not.toContain("joins the front chat");
     // Nothing held back worth a marker: none.
     const tea = found.find((entity) => entity.id === "tea_corner")!;
     expect(renderOnYourMind([tea], options).text).not.toContain("more:");
+  });
+
+  it("shows a passage the keywords reached when the turn has no vectors", () => {
+    write(
+      "world/concepts/tea_corner.md",
+      "---\nsummary: A kettle by the window.\nknown: { everyone: knows }\n---\n# Tea Corner\n\nThe old kettle whistles twice before the water is ready, and nobody may unplug it.\n",
+    );
+    index.world();
+    const found = retrieve(index, {
+      agentId: "kazusa",
+      stimulus: "why does the old kettle whistle twice",
+      now: NOW,
+    });
+    const tea = found.find((entity) => entity.id === "tea_corner")!;
+    expect(
+      renderOnYourMind([tea], {
+        maxTokens: 8000,
+        estimate: (t) => Math.ceil(t.length / 4),
+        nameOf,
+        focus: { now: NOW },
+      }).text,
+    ).toContain("nobody may unplug it");
+  });
+
+  it("shows someone known only from their own page by who they are to them", () => {
+    write(
+      "agents/kazusa/wiki/characters/mika.md",
+      "---\nname: Mika Misono\nsummary: Loud, sweet, a lot.\n---\nShe talks over everyone and I let her, most days, because she means well.\n\n## Notes\n\n- 2026-10-20 (seen it, sure): Brought cake.\n",
+    );
+    index.personal("kazusa");
+    const found = retrieve(index, {
+      agentId: "kazusa",
+      stimulus: "Mika Misono waves at me",
+      now: NOW,
+    });
+    const mika = found.find(
+      (entity) => entity.personal?.name === "Mika Misono",
+    )!;
+    const text = renderOnYourMind([mika], {
+      maxTokens: 8000,
+      estimate: (t) => Math.ceil(t.length / 4),
+      nameOf,
+      focus: { now: NOW },
+    }).text;
+    expect(text).toContain("Loud, sweet, a lot.");
+    expect(text).not.toContain("talks over everyone");
   });
 
   it("shows the passage the moment is most about, as it was cut, three a turn at most", () => {

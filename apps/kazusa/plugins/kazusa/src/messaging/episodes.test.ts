@@ -1297,4 +1297,42 @@ describe("episode links (§5)", () => {
     expect(one).toHaveLength(1);
     expect(one[0].lines.length).toBeLessThan(3);
   });
+
+  it("lets a chunk that repeats one already chosen give way, keeping the best score", async () => {
+    const trio = ["alice", "bob", "dana"];
+    const again =
+      "the kiln broke again, the kiln broke again, nobody fixed the kiln";
+    const store = await storeOf([
+      said("bob", "huddle:one", trio, -300, again),
+      said("bob", "huddle:two", trio, -250, again),
+      said(
+        "dana",
+        "group:pottery",
+        trio,
+        -200,
+        "the kiln gets a new coil on friday",
+      ),
+      // A weak match far down, as a real pool has many.
+      said("dana", "group:misc", trio, -150, long("someone said kiln once")),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    const pick = (diversity: number) =>
+      findEpisodes(
+        store,
+        "alice",
+        { texts: ["the kiln"], limits: { maxEpisodes: 2, diversity } },
+        Number.MAX_SAFE_INTEGER,
+      );
+    const plain = pick(0);
+    expect(plain.map((episode) => episode.chatId).sort()).toEqual([
+      "huddle:one",
+      "huddle:two",
+    ]);
+    const diverse = pick(1);
+    expect(diverse.map((episode) => episode.chatId)).toContain("group:pottery");
+    expect(diverse).toHaveLength(2);
+    // An episode still scores as its best chunk, not as the penalised pick.
+    const best = Math.max(...plain.map((episode) => episode.score));
+    expect(Math.max(...diverse.map((episode) => episode.score))).toBe(best);
+  });
 });

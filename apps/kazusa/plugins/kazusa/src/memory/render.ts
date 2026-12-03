@@ -1,5 +1,5 @@
 import { DEPTHS } from "./knowledge.ts";
-import type { Entity, Signal } from "./retrieve.ts";
+import { PASSAGE_FLOOR, type Entity, type Signal } from "./retrieve.ts";
 import { plainLinks, type Note, type Page } from "./page.ts";
 
 export interface RenderOptions {
@@ -61,16 +61,19 @@ export function renderEntity(
   const familiar =
     DEPTHS.indexOf(entity.knowledge.depth) >= DEPTHS.indexOf("familiar");
   // The world's page as deep as they know it, then their own page on top.
-  const summary = canon && keep(flat(canon.summary)) ? flat(canon.summary) : "";
+  // Someone known only from their own page: who they are to them in a line.
+  const summaryText = flat(canon ? canon.summary : (own?.summary ?? ""));
+  const summary = summaryText && keep(summaryText) ? summaryText : "";
   const lead =
     canon && familiar && keep(flat(canon.lead)) ? flat(canon.lead) : "";
-  const world =
-    lead && lead.includes(summary)
+  const world = !canon
+    ? ""
+    : lead && lead.includes(summary)
       ? lead
       : [summary, lead].filter(Boolean).join(" ");
   const ownView = own ? flat(own.lead || own.summary) : "";
   const mine = keep(ownView) ? ownView : "";
-  const view = world || mine;
+  const view = world || mine || (canon ? "" : summary);
   // Known only through a group: who they are, not them.
   const through = entity.knowledge.through
     ? (nameOf(entity.knowledge.through) ?? entity.knowledge.through)
@@ -168,11 +171,16 @@ export function entityParts(
       text: `${label(entity)}${own?.relation ? ` (${own.relation})` : ""}`,
     },
   ];
-  const summary = canon ? flat(canon.summary) : "";
+  // Someone known only from their own page: who they are to them in a line.
+  const summary = flat(canon ? canon.summary : (own?.summary ?? ""));
   const lead = canon && familiar ? flat(canon.lead) : "";
   const mine = own ? flat(own.lead || own.summary) : "";
   if (summary)
-    parts.push({ kind: "summary", text: summary, passage: canon!.summary });
+    parts.push({
+      kind: "summary",
+      text: summary,
+      passage: canon ? canon.summary : own!.summary,
+    });
   if (lead && lead !== summary)
     parts.push({ kind: "lead", text: lead, passage: canon!.lead });
   if (mine && mine !== summary && mine !== lead)
@@ -274,7 +282,7 @@ export function isReached(
 const FRONT: readonly Signal[] = ["seed", "mention"];
 
 export interface Focus {
-  /** Sim time: what they noted today shows. */
+  /** Sim time of the turn. */
   readonly now: number;
 }
 
@@ -316,12 +324,7 @@ const wordCount = (text: string): number =>
  */
 export const MORE_WORDS_MIN = 12;
 
-/**
- * A reached passage this near the moment (cosine to its closest concern) shows
- * under its entry. Read on 308 live turns (2026-12-03): below it, passages
- * mostly share the moment's register, not its subject.
- */
-export const PASSAGE_FLOOR = 0.45;
+export { PASSAGE_FLOOR };
 /**
  * Passages a turn shows, to the entries ranked highest: by score alone, a
  * plan's own procedure (0.48) lost to passages about whoever was talking.

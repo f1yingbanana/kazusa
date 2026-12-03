@@ -84,6 +84,13 @@ export interface Entity {
   readonly groups?: readonly string[];
 }
 
+/**
+ * A reached passage this near the moment (cosine to its closest concern) shows
+ * under its entry. Read on 308 live turns (2026-12-03): below it, passages
+ * mostly share the moment's register, not its subject.
+ */
+export const PASSAGE_FLOOR = 0.45;
+
 export interface ScoredPassage {
   readonly text: string;
   readonly score: number;
@@ -734,9 +741,13 @@ export function retrieve(
     });
   }
 
-  /** Each reached passage, but name-and-summary ones, against the concerns. */
+  /**
+   * Each reached passage, but name-and-summary ones, against the concerns. One
+   * a keyword reached that has no vector to score it by (no query vectors this
+   * turn, or not embedded yet) scores at the floor: below any passage near the
+   * moment, still shown if nothing nearer is.
+   */
   const scored = (id: string): ScoredPassage[] => {
-    if (!vectors.length) return [];
     const opening = new Set(
       [personal.get(id), world.pages.get(id)].flatMap((page) =>
         page ? [[page.name, ...page.aliases, page.summary].join(" · ")] : [],
@@ -744,18 +755,17 @@ export function retrieve(
     );
     return [...(reached.get(id) ?? [])]
       .filter((text) => !opening.has(text))
-      .flatMap((text) => {
+      .map((text) => {
         const vector = index.vectorOf(text);
-        return vector
-          ? [
-              {
-                text,
-                score: Math.max(
-                  ...vectors.map((query) => cosine(query, vector)),
-                ),
-              },
-            ]
+        const near = vector
+          ? vectors.filter((query) => query.length === vector.length)
           : [];
+        return {
+          text,
+          score: near.length
+            ? Math.max(...near.map((query) => cosine(query, vector!)))
+            : PASSAGE_FLOOR,
+        };
       })
       .sort((a, b) => b.score - a.score);
   };
