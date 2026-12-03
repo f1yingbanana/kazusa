@@ -432,7 +432,8 @@ function deliveryParams(
 ): SendMessageParams {
   PARTICIPANT_ID.parse(sender);
   const params = DELIVERY.parse(input);
-  params.members?.sort();
+  // Aloud, the first named decides where you talk: their order is kept.
+  if (!params.aloud) params.members?.sort();
   params.title ??= null;
   if (params.sessionKey) {
     params.sessionKey = ownChatSession(sender, params.sessionKey);
@@ -1765,7 +1766,6 @@ export class Messaging {
   ): Promise<SpeechResult> {
     const { sender, senderName, params } = plan;
     const { messages, requestId, ...target } = params;
-    this.unheardBy.delete(sender);
     // Actions are seen only where the speaker is; in a text chat one is sent
     // as typed, asterisks and all, the way people text `*sighs*`.
     // Stickers are a phone thing, dropped face to face.
@@ -1857,6 +1857,8 @@ export class Messaging {
         // Interrupted while waiting its turn: nothing to say or retain.
         signal.throwIfAborted();
       }
+      // Its turn now: who goes unheard is this speech's, not the one before.
+      this.unheardBy.delete(sender);
       await this.init();
       if (live)
         await this.deps.outbox.register(plan.id, plan, {

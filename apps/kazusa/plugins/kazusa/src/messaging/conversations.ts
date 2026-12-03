@@ -179,8 +179,15 @@ const FACE = /^\[face=([^\][]+)\]\s*/;
 /** A bubble that is only `[sticker=maid-happy]`. */
 const STICKER = /^\[sticker=([^\][]+)\]$/;
 
-/** A tag as Gemma 4 sometimes writes it: in backticks, unclosed. */
-const LOOSE_TAG = /`?\[(face|sticker)=([^\]`[]+?)\s*`?\]?`?(?=\s|$)/g;
+/** A whole tag wrapped in backticks, as if it were code. */
+const TICKED_TAG = /`\[(face|sticker)=([^\]`[]+)\]`/g;
+/**
+ * A tag as Gemma 4 sometimes writes it: unclosed, perhaps in a backtick. Only a
+ * one-word name with no `]` after it: `[face=wide eyed]` is whole already.
+ */
+const LOOSE_TAG = /`?\[(face|sticker)=([^\s\]`[]+)`?(?=\s|$)(?![^[\]]*\])/g;
+/** A line that opens with a tag of ours, not words in brackets. */
+const OWN_TAG = /^\[(?:face|sticker)=/;
 
 /**
  * A bubble as it was meant: a `[face=…]` or `[sticker=…]` tag written loose
@@ -189,10 +196,9 @@ const LOOSE_TAG = /`?\[(face|sticker)=([^\]`[]+?)\s*`?\]?`?(?=\s|$)/g;
  * models wrap lines in quotes as if writing dialogue.
  */
 export function tidyBubble(line: string): string {
-  const tagged = line.replace(
-    LOOSE_TAG,
-    (_whole: string, kind: string, name: string) => `[${kind}=${name.trim()}]`,
-  );
+  const tag = (_whole: string, kind: string, name: string) =>
+    `[${kind}=${name.trim()}]`;
+  const tagged = line.replace(TICKED_TAG, tag).replace(LOOSE_TAG, tag);
   const quoted = /^\s*["“]([^"“”]+)["”]\s*$/.exec(tagged);
   return quoted ? quoted[1] : tagged;
 }
@@ -219,7 +225,7 @@ export function tidyBubbles(
       continue;
     }
     if (!whole) continue;
-    out.push(face && !whole.startsWith("[") ? `${face} ${whole}` : line);
+    out.push(face && !OWN_TAG.test(whole) ? `${face} ${whole}` : line);
     face = undefined;
   }
   return out;

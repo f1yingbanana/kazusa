@@ -10,7 +10,13 @@ import type { Clock } from "../clock/clock.ts";
 import { untilRunning } from "../clock/clock.ts";
 import { shutdownSignal } from "../shutdown.ts";
 import { openTaskStore } from "./store.ts";
-import { keepNote, noteOf, notesOf, openNotesStore } from "./notes.ts";
+import {
+  dropNote,
+  keepNote,
+  noteOf,
+  notesOf,
+  openNotesStore,
+} from "./notes.ts";
 import { parseAgentSessionKey } from "openclaw/plugin-sdk/routing";
 import { appendLedgerEntry } from "../ledger.ts";
 import { describeTool, pluginSkillText } from "../skill-text.ts";
@@ -234,8 +240,9 @@ export function registerTaskman(
     const runId = event.runId ?? ctx.runId;
     if (owner?.rest !== "brain" || !event.success || !runId) return;
     const text = noteOf(event.messages);
-    if (!text) return;
     try {
+      // A retry that ended on nothing takes back what the run first noted.
+      if (!text) return await dropNote(notes, owner.agentId, runId);
       const task = await store.lookup(owner.agentId);
       if (!task) return;
       await keepNote(notes, owner.agentId, task.id, {

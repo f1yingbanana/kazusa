@@ -47,6 +47,15 @@ describe("tidyBubbles", () => {
     ).toEqual(["Thanks!!", "[sticker=happy]", "[sticker=annoyed]"]);
   });
 
+  it("keeps whole tags with spaces whole, and puts a face on words in brackets", () => {
+    expect(
+      tidyBubbles(["[face=wide eyed] Hello", "`[sticker=maid happy]`"], true),
+    ).toEqual(["[face=wide eyed] Hello", "[sticker=maid happy]"]);
+    expect(
+      tidyBubbles(["[face=calm]", "[Knock knock] Anyone there?"], true),
+    ).toEqual(["[face=calm] [Knock knock] Anyone there?"]);
+  });
+
   it("leaves a face out of a text", () => {
     expect(tidyBubbles(["[face=calm]", "On my way."], false)).toEqual([
       "On my way.",

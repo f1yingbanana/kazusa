@@ -44,6 +44,16 @@ describe("skill text", () => {
     );
   });
 
+  it("keeps code as written: a fence closes only on its own marker, and indented code stays", () => {
+    const fenced = "````\n```\ninner\nlines\n````\nAfter\nit.";
+    expect(unwrapLines(fenced)).toBe(
+      "````\n```\ninner\nlines\n````\nAfter it.",
+    );
+    expect(unwrapLines("Intro.\n\n    first\n    second\n\nThen\nmore.")).toBe(
+      "Intro.\n\n    first\n    second\n\nThen more.",
+    );
+  });
+
   it("takes each section from the first skill that has it", () => {
     // A world or character overrides one line without copying the rest.
     const [world, bundled] = roots({

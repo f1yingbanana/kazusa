@@ -96,6 +96,20 @@ export async function keepNote(
   });
 }
 
+/** The run's note gone: its retry ended with nothing to note. */
+export async function dropNote(
+  store: NotesStore,
+  agentId: string,
+  runId: string,
+): Promise<void> {
+  const kept = await store.lookup(agentId);
+  if (!kept?.notes.some((note) => note.runId === runId)) return;
+  await store.register(agentId, {
+    ...kept,
+    notes: kept.notes.filter((note) => note.runId !== runId),
+  });
+}
+
 /** Their notes in the activity `taskId`, oldest first. */
 export async function notesOf(
   store: NotesStore,

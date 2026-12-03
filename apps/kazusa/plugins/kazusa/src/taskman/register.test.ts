@@ -349,5 +349,14 @@ describe("turn notes", () => {
       taskId: "task-1",
       notes: [{ runId: "r1", at: T0, text: "Sleepy." }],
     });
+    // A retry of r1 that ends on NO_REPLY takes its note back.
+    await end(
+      { success: true, runId: "r1", messages: said("NO_REPLY") },
+      brain,
+    );
+    expect(stores.get("turn-notes")?.get("alice")).toEqual({
+      taskId: "task-1",
+      notes: [],
+    });
   });
 });

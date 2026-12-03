@@ -43,7 +43,10 @@ const SECTION = /^## +(.+?) *$/;
 
 /** A line that starts a block of its own: never joined to the one above. */
 const BLOCK = /^\s*(?:[-*+] |\d+[.)] |#|>|\||<|```|~~~)/;
-const FENCE = /^\s*(?:```|~~~)/;
+/** A fence line: its marker run, then the rest of the line. */
+const FENCE_MARK = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+/** A line indented as code. */
+const INDENTED = /^(?: {4}|\t)/;
 /** A line that is only a placeholder, filled with lines of its own. */
 const SLOT = /^\s*\{\w+\}\s*$/;
 
@@ -56,27 +59,51 @@ const SLOT = /^\s*\{\w+\}\s*$/;
  */
 export function unwrapLines(text: string): string {
   const out: string[] = [];
-  let fenced = false;
+  /** The open fence (CommonMark: its marker and length), if any. */
+  let fence: { readonly char: string; readonly length: number } | undefined;
+  /** Whether the last line kept is code, never joined to. */
+  let literal = false;
   for (const line of text.split("\n")) {
-    if (FENCE.test(line)) {
-      fenced = !fenced;
+    const marker = FENCE_MARK.exec(line);
+    if (fence) {
+      const closes =
+        marker?.[1][0] === fence.char &&
+        marker[1].length >= fence.length &&
+        !marker[2].trim();
+      if (closes) fence = undefined;
       out.push(line);
+      literal = true;
+      continue;
+    }
+    if (marker) {
+      fence = { char: marker[1][0], length: marker[1].length };
+      out.push(line);
+      literal = true;
       continue;
     }
     const above = out.at(-1);
+    // Indented code: four spaces or a tab, after a blank line or more code.
+    if (
+      INDENTED.test(line) &&
+      (above === undefined || above.trim() === "" || literal)
+    ) {
+      out.push(line);
+      literal = true;
+      continue;
+    }
     const joins =
-      !fenced &&
+      !literal &&
       above !== undefined &&
       above.trim() !== "" &&
       line.trim() !== "" &&
       !BLOCK.test(line) &&
       !SLOT.test(line) &&
       !SLOT.test(above) &&
-      !FENCE.test(above) &&
       !/^\s*(?:#|\|)/.test(above) &&
       !/(?: {2}|\\)$/.test(above);
     if (joins) out[out.length - 1] = `${above.trimEnd()} ${line.trimStart()}`;
     else out.push(line);
+    literal = literal && line.trim() === "";
   }
   return out.join("\n");
 }

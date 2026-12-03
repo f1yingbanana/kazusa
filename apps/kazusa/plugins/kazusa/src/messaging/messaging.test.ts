@@ -2637,6 +2637,25 @@ describe("huddles", () => {
         title: "Ours",
       }),
     ).rejects.toThrow("can only be left");
+
+    // The first named, in the order named, says where you talk.
+    const ca = await aloud(
+      h,
+      "carol",
+      { members: ["alice"], aloud: true },
+      "ca",
+    );
+    h.places.set("bob", "club");
+    const first = await aloud(
+      h,
+      "bob",
+      { members: ["erin", "alice"], aloud: true },
+      "first",
+    );
+    expect(first.chatId).toBe(de.chatId);
+    expect(first.chatId).not.toBe(ca.chatId);
+    expect(first.recipients).toContain("erin");
+    expect(first.recipients).not.toContain("alice");
   });
 
   it("moves to another conversation by its address, leaving the old one", async () => {

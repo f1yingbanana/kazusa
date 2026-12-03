@@ -662,7 +662,18 @@ export class Perception {
     const stimulus: Stimulus = {
       ...checkIn(agentId, task),
       sender: "kazusa:clock",
-      text: note ?? this.text("kazusa-deliveries#check-in", {}, { agentId }),
+      // A world's own wording may still name the activity and its time.
+      text:
+        note ??
+        this.text(
+          "kazusa-deliveries#check-in",
+          {
+            type: task.type,
+            time: formatSimTime(Date.parse(task.endAt)),
+            note: "",
+          },
+          { agentId },
+        ),
       deadline: { taskId: task.id, endAt: task.endAt },
       timestamp: Date.parse(task.endAt),
     };
