@@ -120,8 +120,8 @@ app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, Nu
   `sheet` for Timeline, `tabs` for World).
 - `SectionNav` (`ui/nav-rail.tsx`) renders route tabs (`TabsIndicator`)
   vertically on desktop (`md:`+) and as a compact bottom bar on mobile
-  (`max-md:`). Settings is a standalone button outside the tab list;
-  opening it clears the main tabs and their indicator.
+  (`max-md:`). Settings is a standalone button outside the tab list; opening it
+  clears the main tabs and their indicator.
 - Right-side drawers fill the viewport height and have square corners. Their
   bodies opt out of dragging so inner content scrolls normally. The wrapper
   defaults to the pointer driver: native scroll-snap can close a sheet when

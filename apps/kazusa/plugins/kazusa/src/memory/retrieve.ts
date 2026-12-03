@@ -35,11 +35,11 @@ export interface RetrievalRequest {
   /** Sim time, for what counts as recent. */
   readonly now: number;
   /**
-   * Texts that came to mind with this (recalled chat episodes, §6): the pages
-   * they name come up too, one hop, as a signal of their own.
+   * Texts that came to mind with this (recalled chat episodes): the pages they
+   * name come up too, one hop, as a signal of their own.
    */
   readonly recalled?: readonly string[];
-  /** What a named thing's own text brings to mind (§6; on by default). */
+  /** What a named thing's own text brings to mind (on by default). */
   readonly associations?: boolean;
 }
 
@@ -52,7 +52,7 @@ export type Signal =
   | "graph"
   | "salience"
   | "familiarity"
-  /** Named in a conversation that came to mind with it (§6). */
+  /** Named in a conversation that came to mind with it. */
   | "episode";
 
 /** A personal page and the world page with one id, as one thing they know. */
@@ -66,7 +66,7 @@ export interface Entity {
   /** The text that brought it up, when it isn't already its lead. */
   readonly matched?: string;
   /**
-   * Every passage of it the cues reached, by keyword or vector (§6): what of it
+   * Every passage of it the cues reached, by keyword or vector: what of it
    * bears on the moment.
    */
   readonly reached?: readonly string[];
@@ -453,7 +453,7 @@ export function linkedPages(
       if (page.kind === "day") return [];
       // What the page is (its name, summary and lead), not each note or
       // section: those are moments of their own, and every one of them
-      // linking on its own curve brought unrelated chats (§6).
+      // linking on its own curve brought unrelated chats.
       const vectors = index
         .passages(request.agentId, id)
         .filter(
@@ -522,7 +522,7 @@ export function retrieve(
     ]),
   ]);
 
-  // What the conversations that came to mind name, one hop (§6): only pages
+  // What the conversations that came to mind name, one hop: only pages
   // they can see, as for any mention.
   lists.set("episode", [
     ...new Set(
@@ -634,7 +634,7 @@ export function retrieve(
     for (const id of new Set(neighbors))
       graph.set(id, (graph.get(id) ?? 0) + 1);
   }
-  // Associations (§6): what a named thing's own text brings to mind. Each
+  // Associations: what a named thing's own text brings to mind. Each
   // passage of it they can read searches the rest of what they know, under
   // the keyword signal's rules (their own pages on one shared word, the
   // world's on two); what it reaches comes up with the passage shown.
@@ -665,7 +665,7 @@ export function retrieve(
           )
             continue;
           // Shown on what comes up anyway, never a reason to come up: on
-          // labelled turns, the pages it raised were never needed (§6).
+          // labelled turns, the pages it raised were never needed.
           reach(hit.pageId, hit.text);
         }
       }

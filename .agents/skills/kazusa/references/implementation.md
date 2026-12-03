@@ -18,15 +18,15 @@ High-frequency machine state is strictly separated from qualitative Markdown
 files so `<workspace>/MEMORY.md` never suffers from mechanical diff churn or
 file-parsing overhead.
 
-| State Category                        | Canonical Storage Location                                                                                 | Purpose & Mutation Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| :------------------------------------ | :--------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Machine Working State**             | `api.runtime.state.openKeyedStore` (`"clock"`, `"tasks"`, `"desires"`, `"stats"`, `"location"`, `"inbox"`) | Virtual clock state/speed, active task leases, desire anchors, positions and trips (one record per character or player), and Perception's inbox/custody state, one per character (key `<agentId>`). Attention decisions are in Kazusa's own `<stateDir>/kazusa/decisions.sqlite`, uncapped. Each store belongs to one module: tasks to Taskman, stimuli and attention to Perception. Never store in Markdown.                                                                                                                                                             |
-| **Cognitive Brain Queue**             | OpenClaw Session `agent:<id>:brain`                                                                        | Single-threaded execution; Perception gates explicitly submitted stimuli before wake/steer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| **Chat Membership & Canonical Store** | `api.runtime.state.openKeyedStore` (`"chats"`); Kazusa's own `kazusa/messages.sqlite`                      | Group chat memberships and titles (keyed store), and canonical messages with frozen audiences (Kazusa's database, indexed by who received what). Serves human chat queries and cursor pagination via Gateway HTTP endpoints (`/kazusa/messages`, `/kazusa/chats`, `/kazusa/send`). Session-orchestration tools are denied (`tools.deny: ["group:sessions", "message"]`).                                                                                                                                                                                                  |
-| **Stream Ledgers**                    | OpenClaw Sessions `agent:<id>:tasks`, `agent:<id>:chat:direct:*`, `agent:<id>:chat:group:*`                | Append-only chronological transcripts of settled/started tasks, thoughts, and chats. Maintained for AI agents to feed the 3-Tier Context Engine. Egress tools (`send_message`, `start_task`) project copies to agent ledgers. Peers are characters; the only `user:` peer is the operator, in the system agent's console (§3.10). `before_dispatch` claims messages (`{ handled: true }`) to prevent raw auto-replies and forwards stimuli to Perception without performing duplicate writes.                                                                             |
-| **Agent Identity & Memory**           | `shared/wiki/characters/<id>.md`, `workspaces/<id>/MEMORY.md` + `memory/`                                  | Who they are is their World Wiki page, read whole at the start of their turns in place of `IDENTITY.md`/`SOUL.md` (an `agent:bootstrap` hook, `characters/card.ts`; those files are no longer read for world characters once their world is in the new layout; a character who still has them, in an older world, keeps reading them, and the system agent keeps hers); `MEMORY.md` holds qualitative reflections, `memory/YYYY-MM-DD.md` daily summaries. **Strict Invariant**: Never place `AGENTS.md` in character workspaces; behavior is injected purely via Skills. |
-| **Objective Canon**                   | `shared/wiki/`                                                                                             | Ground-truth places, character roster (the person at the keyboard plays one of them, or none: §3.10), world rules, and compiled global reports.                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| **Subjective Beliefs**                | `workspaces/<id>/wiki/`                                                                                    | Agent-specific impressions of peers/places, personal theories, syntheses, and contradiction reports. Relationships live only here, one page per person, never in `IDENTITY.md` or `SOUL.md`.                                                                                                                                                                                                                                                                                                                                                                              |
+| State Category                        | Canonical Storage Location                                                                                 | Purpose & Mutation Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| :------------------------------------ | :--------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Machine Working State**             | `api.runtime.state.openKeyedStore` (`"clock"`, `"tasks"`, `"desires"`, `"stats"`, `"location"`, `"inbox"`) | Virtual clock state/speed, active task leases, desire anchors, positions and trips (one record per character or player), and Perception's inbox/custody state, one per character (key `<agentId>`). Attention decisions are in Kazusa's own `<stateDir>/kazusa/decisions.sqlite`, uncapped. Each store belongs to one module: tasks to Taskman, stimuli and attention to Perception. Never store in Markdown.                                                                                 |
+| **Cognitive Brain Queue**             | OpenClaw Session `agent:<id>:brain`                                                                        | Single-threaded execution; Perception gates explicitly submitted stimuli before wake/steer.                                                                                                                                                                                                                                                                                                                                                                                                   |
+| **Chat Membership & Canonical Store** | `api.runtime.state.openKeyedStore` (`"chats"`); Kazusa's own `kazusa/messages.sqlite`                      | Group chat memberships and titles (keyed store), and canonical messages with frozen audiences (Kazusa's database, indexed by who received what). Serves human chat queries and cursor pagination via Gateway HTTP endpoints (`/kazusa/messages`, `/kazusa/chats`, `/kazusa/send`). Session-orchestration tools are denied (`tools.deny: ["group:sessions", "message"]`).                                                                                                                      |
+| **Stream Ledgers**                    | OpenClaw Sessions `agent:<id>:tasks`, `agent:<id>:chat:direct:*`, `agent:<id>:chat:group:*`                | Append-only chronological transcripts of settled/started tasks, thoughts, and chats. Maintained for AI agents to feed the 3-Tier Context Engine. Egress tools (`send_message`, `start_task`) project copies to agent ledgers. Peers are characters; the only `user:` peer is the operator, in the system agent's console (§3.10). `before_dispatch` claims messages (`{ handled: true }`) to prevent raw auto-replies and forwards stimuli to Perception without performing duplicate writes. |
+| **Agent Identity & Memory**           | `shared/wiki/characters/<id>.md`, `workspaces/<id>/MEMORY.md` + `memory/`                                  | Who they are is their World Wiki page, read whole at the start of their turns (an `agent:bootstrap` hook, `characters/card.ts`); only the system agent keeps `IDENTITY.md`/`SOUL.md`; `MEMORY.md` holds qualitative reflections, `memory/YYYY-MM-DD.md` daily summaries. **Strict Invariant**: Never place `AGENTS.md` in character workspaces; behavior is injected purely via Skills.                                                                                                       |
+| **Objective Canon**                   | `shared/wiki/`                                                                                             | Ground-truth places, character roster (the person at the keyboard plays one of them, or none: §3.10), world rules, and compiled global reports.                                                                                                                                                                                                                                                                                                                                               |
+| **Subjective Beliefs**                | `workspaces/<id>/wiki/`                                                                                    | Agent-specific impressions of peers/places, personal theories, syntheses, and contradiction reports. Relationships live only here, one page per person, never in `IDENTITY.md` or `SOUL.md`.                                                                                                                                                                                                                                                                                                  |
 
 ### Directory Map (`apps/kazusa/`)
 
@@ -200,11 +200,12 @@ apps/kazusa/
   as a profile it leaves the models unavailable. Another address is a
   `models.providers.<id>.baseUrl` in `openclaw.json`, by hand.
   `scripts/plugin-startup.mjs` (`allowNewBundledPlugins`, also called from
-  `dev.mjs`) allows a bundled plugin `base.json` allows in an older world. A
-  save is kept only if a fresh catalog then shows the provider serving models
-  (`keyProblem`): otherwise the old key goes back, or none, and the route
-  answers 422 with why. It uses Gateway auth, since `models.list` runs as the
-  caller. TypeSafe (Jev only, in no catalog) isn't checked.
+  `dev.mjs`) allows a bundled plugin `base.json` allows that the world's
+  `openclaw.json` doesn't list yet. A save is kept only if a fresh catalog then
+  shows the provider serving models (`keyProblem`): otherwise the old key goes
+  back, or none, and the route answers 422 with why. It uses Gateway auth, since
+  `models.list` runs as the caller. TypeSafe (Jev only, in no catalog) isn't
+  checked.
 - **Gateway token**: required even on loopback, because without it any website
   can POST to the Gateway. `scripts/dev.mjs` makes it once, keeps it in that
   `.env`, and hands it to the frontend's proxy. Plugin routes read it from
@@ -413,15 +414,15 @@ connect these modules in process.
   (`synchronize`/`reschedule`); a clock edit only re-arms the timer, with no
   database write. It is rebuilt from the leases on `gateway_start`, so a lease
   that ended while the Gateway was down wakes its character at once. A wake
-  calls `onDeadline` → `perception.deadline` in the background, the check-in a
-  cron run used to deliver. **Design Decision (no cron)**: wakes were once one
-  OpenClaw cron job per character, visible in the dashboard. Every lease change
-  rewrote OpenClaw's whole job store, Play and Pause rebuilt every job, and each
-  wake ran an isolated agent session that was created and deleted. With 145
-  characters waking together that cost 40% of the Gateway's CPU and stalls of
-  seconds, so the schedule moved in-process (2026-11). Worlds from before keep a
-  `Wake <id>` job per character until `cron_reconciled` removes them; one firing
-  first only repeats a check-in, which `checkedIn` turns away.
+  calls `onDeadline` → `perception.deadline` in the background. **Design
+  Decision (no cron)**: one OpenClaw cron job per character, visible in the
+  dashboard, does not scale. Every lease change rewrote OpenClaw's whole job
+  store, Play and Pause rebuilt every job, and each wake ran an isolated agent
+  session that was created and deleted. With 145 characters waking together that
+  cost 40% of the Gateway's CPU and stalls of seconds, so the schedule moved
+  in-process (2026-11). Worlds from before keep a `Wake <id>` job per character
+  until `cron_reconciled` removes them; one firing first only repeats a
+  check-in, which `checkedIn` turns away.
 - **Cross-Instance Wakes**: task tools may run on another plugin instance, so
   the schedule and the wake job live in the process-wide `kazusa.taskman.wakes`
   cell. The first registration to call `wakeWith` keeps the wake job until it is
@@ -908,10 +909,10 @@ connect these modules in process.
 
 ### 3.6 `src/location/` — Map, Positions, Knowledge & Judgment
 
-- Design and phases: [location](location.md) (§0 principles, §6 decision log, §7
-  review). Built: map, travel, mental maps, huddles, judged sightings; getting
-  in is played out by characters. Deferred: recording world changes (memory
-  module), overhearing.
+- Design: [location](location.md) (§0 principles, §6 decision log, §7 review).
+  Built: map, travel, mental maps, huddles, judged sightings; getting in is
+  played out by characters. Deferred: recording world changes (memory module),
+  overhearing.
 - **Minimum controls.** Five controls make every mechanic: `where`, the graph,
   cards, one judgment ("does it happen?"), and huddles; recording world changes
   waits for the memory module. Nothing is refused by rule (only malformed calls
@@ -1214,9 +1215,9 @@ connect these modules in process.
   `task-lifecycle` picks what is next.
 - **Going offstage**: a group sent off skips whoever is played (they stay on); a
   played character can't be sent off or deleted on their own.
-- **No states of the player**: `on: "player"` entries left in an older
-  `shared/stats.json` are skipped with a warning (status.md §6), and a file that
-  doesn't read refuses a save from the States page rather than erase it.
+- **No states of the player**: `on: "player"` entries in `shared/stats.json` are
+  skipped with a warning (status.md §6), and a file that doesn't read refuses a
+  save from the States page rather than erase it.
 - **The system agent** knows the operator from her own `USER.md` (Settings →
   Profile, `GET/POST /kazusa/profile`, `manage`), OpenClaw's file for who the
   user is, and who they play from one situation line

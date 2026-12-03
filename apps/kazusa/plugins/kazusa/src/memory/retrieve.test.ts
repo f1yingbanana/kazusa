@@ -436,7 +436,7 @@ describe("vectors", () => {
   });
 });
 
-describe("pages followed to their chats (§5)", () => {
+describe("pages followed to their chats", () => {
   /** Every passage a vector of its own: its position in this list. */
   const passages: string[] = [];
   const embedAll = (): void => {
@@ -484,7 +484,7 @@ describe("pages followed to their chats (§5)", () => {
     expect(textsOf(prefects?.vectors).join(" ")).toContain("discipline");
     expect(textsOf(prefects?.vectors).join(" ")).not.toContain("ledgers");
     // Their own page of a thing, never another character's; and what a page
-    // is, not its sections, which are moments of their own (§6).
+    // is, not its sections, which are moments of their own.
     const sweets = link("the Sweets Club").find((page) => page.id === "sweets");
     expect(textsOf(sweets?.vectors).join(" ")).not.toContain("macaron");
     const hers = link("the Sweets Club", "natsu").find(
@@ -504,7 +504,7 @@ describe("pages followed to their chats (§5)", () => {
   });
 });
 
-describe("one recall (§6)", () => {
+describe("one recall", () => {
   const nameOf = (id: string) => index.world().pages.get(id)?.name;
   const focusOn = (stimulus: string, seeds: string[] = [], now = NOW): string =>
     renderOnYourMind(

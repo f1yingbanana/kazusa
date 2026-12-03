@@ -3,8 +3,8 @@
 Status (2026-11-05): huddles change one person's move at a time (built), and
 tuning out (§4) is built and unit-tested, not yet run live. Announcements and
 the quiet rule are designed, not built (§5). Designed in the order set by the
-kazusa skill §0: simulation, then player, then prompt. Builds on huddles
-([location](location.md) §4.6, [messaging](messaging.md)) and the
+kazusa skill's design method: simulation, then player, then prompt. Builds on
+huddles ([location](location.md) §4.6, [messaging](messaging.md)) and the
 [floor](floor.md).
 
 Goal: conversations in person form, split and fade the way people's do, with as

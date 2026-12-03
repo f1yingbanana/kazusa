@@ -1,24 +1,29 @@
 # Design Council
 
-A Claude Skill that channels the design philosophies of five master designers as a consultative panel for any design work.
+A Claude Skill that channels the design philosophies of five master designers as
+a consultative panel for any design work.
 
 **Five minds. Five lenses. One design decision.**
 
 ## The Five Lenses
 
-| Lens | Designer | Core Question |
-|------|----------|---------------|
-| **Material Truth** | Jony Ive | What is this thing made of, and does the design honor that material? |
-| **Honest Restraint** | Dieter Rams | Is every element here earning its place, or am I decorating? |
-| **Movement Through Space** | Zaha Hadid | How does someone move through this, and what do they feel at each threshold? |
-| **Playful Function** | Bjarke Ingels | Where's the delight? What's the ski slope on the power plant? |
-| **Human-Centered Affordance** | Don Norman | Does this design teach someone how to use it without being told? |
+| Lens                          | Designer      | Core Question                                                                |
+| ----------------------------- | ------------- | ---------------------------------------------------------------------------- |
+| **Material Truth**            | Jony Ive      | What is this thing made of, and does the design honor that material?         |
+| **Honest Restraint**          | Dieter Rams   | Is every element here earning its place, or am I decorating?                 |
+| **Movement Through Space**    | Zaha Hadid    | How does someone move through this, and what do they feel at each threshold? |
+| **Playful Function**          | Bjarke Ingels | Where's the delight? What's the ski slope on the power plant?                |
+| **Human-Centered Affordance** | Don Norman    | Does this design teach someone how to use it without being told?             |
 
 ## What It Does
 
-When you're making any design decision — UI, brand, presentations, documents, architecture — this skill gives Claude a structured framework to evaluate your work through five distinct axes of quality. Each designer surfaces a different dimension that the others might miss.
+When you're making any design decision — UI, brand, presentations, documents,
+architecture — this skill gives Claude a structured framework to evaluate your
+work through five distinct axes of quality. Each designer surfaces a different
+dimension that the others might miss.
 
 The skill works for:
+
 - Web and app interfaces
 - Typography and color palette choices
 - Slide decks and presentations
@@ -31,7 +36,8 @@ The skill works for:
 
 ### npx skills
 
-Installs from the [claude-skills](https://github.com/seevali/claude-skills) repo; works for Claude Code and other supported agents:
+Installs from the [claude-skills](https://github.com/seevali/claude-skills)
+repo; works for Claude Code and other supported agents:
 
 ```bash
 npx skills add seevali/claude-skills --skill design-council
@@ -71,7 +77,8 @@ cp -r design-council .claude/skills/design-council
 
 ## Usage
 
-The skill auto-triggers when Claude detects design-related work. You can also invoke it explicitly:
+The skill auto-triggers when Claude detects design-related work. You can also
+invoke it explicitly:
 
 ```
 /design-council
@@ -112,9 +119,12 @@ Score each lens independently (1–5):
 
 The designers disagree — that's the point:
 
-- **Rams vs Ingels:** Remove vs add delight → Resolution: delight that's *also* functional
-- **Ive vs Norman:** Beauty vs usability → Resolution: beauty *through* usability
-- **Hadid vs Rams:** Drama vs quiet → Resolution: dramatic structure, quiet surface
+- **Rams vs Ingels:** Remove vs add delight → Resolution: delight that's _also_
+  functional
+- **Ive vs Norman:** Beauty vs usability → Resolution: beauty _through_
+  usability
+- **Hadid vs Rams:** Drama vs quiet → Resolution: dramatic structure, quiet
+  surface
 
 ## File Structure
 
@@ -132,27 +142,33 @@ design-council/
 
 Quick reference for patterns the council produces:
 
-| Pattern | Origin | When to Use |
-|---------|--------|-------------|
-| Three-step typography | Ive + Rams | Always — kill intermediate font sizes |
-| Cathedral entrance | Hadid | Full-viewport opening sections |
-| Lighthouse effect | Ive | Dim by default, bright on focus |
-| Dual-purpose element | Ingels | Functional elements that also carry personality |
-| Discovered interaction | Norman | Hover reveals, progressive disclosure |
-| Whitespace differential | Rams | Spacious between sections, dense within |
-| Breaking the grid | Hadid | One element per layout that violates the pattern |
-| Material palette | Ive | Color = material (void, paper, canvas, terminal) |
-| Constraint as creativity | Ingels | Turn limitations into design features |
-| Affordance mapping | Norman | Every visual cue maps to a real behavior |
+| Pattern                  | Origin     | When to Use                                      |
+| ------------------------ | ---------- | ------------------------------------------------ |
+| Three-step typography    | Ive + Rams | Always — kill intermediate font sizes            |
+| Cathedral entrance       | Hadid      | Full-viewport opening sections                   |
+| Lighthouse effect        | Ive        | Dim by default, bright on focus                  |
+| Dual-purpose element     | Ingels     | Functional elements that also carry personality  |
+| Discovered interaction   | Norman     | Hover reveals, progressive disclosure            |
+| Whitespace differential  | Rams       | Spacious between sections, dense within          |
+| Breaking the grid        | Hadid      | One element per layout that violates the pattern |
+| Material palette         | Ive        | Color = material (void, paper, canvas, terminal) |
+| Constraint as creativity | Ingels     | Turn limitations into design features            |
+| Affordance mapping       | Norman     | Every visual cue maps to a real behavior         |
 
 ## Background
 
-This skill was developed for [seevali.dev](https://seevali.dev) and seevali.me — two sites for the same person with deliberately opposite design languages (dark cathedral vs warm garden path). The five-lens framework shaped every decision across both projects, from hover state direction (lift vs press) to closing statement tone (declaration vs shrug).
+This skill was developed for [seevali.dev](https://seevali.dev) and seevali.me —
+two sites for the same person with deliberately opposite design languages (dark
+cathedral vs warm garden path). The five-lens framework shaped every decision
+across both projects, from hover state direction (lift vs press) to closing
+statement tone (declaration vs shrug).
 
-The `references/applied-examples.md` file contains nine worked examples showing how the council produced real design outcomes.
+The `references/applied-examples.md` file contains nine worked examples showing
+how the council produced real design outcomes.
 
 ## License
 
 Copyright 2026 Seevali Rathnayake
 
-Licensed under the Apache License, Version 2.0. See [LICENSE](../LICENSE) for details.
+Licensed under the Apache License, Version 2.0. See [LICENSE](../LICENSE) for
+details.

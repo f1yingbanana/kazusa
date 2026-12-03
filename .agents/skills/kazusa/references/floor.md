@@ -2,9 +2,10 @@
 
 Status (2026-11-05): built and unit-tested (`messaging/floor.ts`,
 `messaging/composing.ts`, Messaging's `play`, `Perception.judgeSpeech`); not yet
-run live. Designed in the order set by the kazusa skill §0: simulation, then
-player, then prompt. Builds on huddles ([location](location.md) §4.6) and paced
-speech ([messaging](messaging.md), [perception](perception.md) §12.4).
+run live. Designed in the order set by the kazusa skill's design method:
+simulation, then player, then prompt. Builds on huddles ([location](location.md)
+§4.6) and paced speech ([messaging](messaging.md), [perception](perception.md)
+§12.4).
 
 Goal: a huddle sounds like people talking. Usually one at a time; in a heated
 moment, over each other, because someone chose to.
@@ -184,7 +185,7 @@ the line unheard, as before.
 waiting to say, at once and over whoever is talking, before they go: a goodbye
 sent with the `start_task` that moves them was otherwise lost behind the floor
 (`leavePlace` hurries their speeches and waits for them). A send to a huddle the
-speaker has already left fails as it did. Huddles no longer merge
+speaker has already left fails. Huddles never merge
 ([conversations](conversations.md)), and nobody is turned into a side
 conversation: naming people in your own conversation talks to them there.
 
@@ -330,4 +331,4 @@ talk cuts in often, the rubric is wrong, and the table is back to today.
 - **No thinking delay.** Model latency already exceeds human turn gaps; delay
   would only make replies staler.
 - **No speaking cap.** Speech is said in real time, and its cost is the point.
-  Typing is uncapped too, since thinking no longer counts as typing.
+  Typing is uncapped too, since thinking does not count as typing.

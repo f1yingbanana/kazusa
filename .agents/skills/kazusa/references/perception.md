@@ -108,7 +108,7 @@ means the turn ran, so its stimuli become processed; missing means they return
 to pending. Only without that check does it quarantine (`stopped`); see §8.6 for
 the other ways a character comes to be stopped and how it ends. A restart
 tombstone on `:brain` is cleared by the brain channel, which then retries the
-handoff once (SKILL §3.4).
+handoff once (implementation.md §3.4).
 
 - [Webhook and SDK helpers](https://docs.openclaw.ai/plugins/sdk-subpaths)
 - [Inbound debounce](https://docs.openclaw.ai/plugins/sdk-channel-inbound)
@@ -795,9 +795,8 @@ Default WebChat is a development bridge, not the production UI. Its hook only
 notifies the selected session owner; it does not provide human group fan-out or
 guarantee a simulation-timestamped ledger commit before attention. A different
 frontend using the same native `chat.send` RPC retains those backend semantics.
-See
-[messaging](messaging.md#production-human-conversations-required-not-implemented)
-for the required conversation-level production ingress and persistence caveat.
+See [messaging](messaging.md#human-conversations-and-the-custom-client) for the
+required conversation-level production ingress and persistence caveat.
 Perception remains responsible only for attention; chat producers own writes.
 
 When a development input arrives on `agent:<id>:chat:direct:user:<userId>`:

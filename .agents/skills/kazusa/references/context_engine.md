@@ -212,8 +212,7 @@ What each setting does and where it is stored: [Settings](#settings).
 5. Each line has one home: every line before the tail is in a closed chunk and
    comes back only by relevance, as an earlier episode in On your mind (by its
    words or vector, through a wiki page the turn names, or with its neighbour)
-   or through `recall`, both of which leave out the tail's lines (migration §4,
-   §5).
+   or through `recall`, both of which leave out the tail's lines.
 6. The tail gets 2,000 tokens of its own (`DIALOGUE.tailTokens`), less the
    stimulus's, newest first. It keeps a contiguous newest run of whole lines; an
    oversized stimulus leaves no tail but still arrives whole.

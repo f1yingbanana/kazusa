@@ -43,10 +43,10 @@ What follows:
 - When something must happen at a level (a scene opens, a secret is told), read
   the state and make it happen. A character does not act the number, and no rule
   layer does it for you yet (§5).
-- By the method in the kazusa skill §0: code keeps pace and levels (`step`,
-  bands, clamping), the character judges what happened and which way, and the
-  prompt carries a fact where it must be respected and a meter where it is
-  reviewed.
+- By the method in the kazusa skill's design method: code keeps pace and levels
+  (`step`, bands, clamping), the character judges what happened and which way,
+  and the prompt carries a fact where it must be respected and a meter where it
+  is reviewed.
 
 Not desires (a forecast that ramps over a task and drains with time; they keep
 their module and closed form), not location or tasks, and not memory: what a

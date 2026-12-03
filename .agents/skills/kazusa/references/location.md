@@ -2,8 +2,8 @@
 
 Status (2026-10-28): implemented and unit-tested; not yet run live. This is the
 current design. §6 is the decision log of how it got here, and §7 reviews it
-against our principles. Designed in the order set by the kazusa skill §0:
-simulation, then player, then prompt.
+against our principles. Designed in the order set by the kazusa skill's design
+method: simulation, then player, then prompt.
 
 Goal: characters (the one the person plays among them) live on one abstract map,
 so meetups are real (both people have to get there), commutes take time and can
@@ -269,8 +269,8 @@ are in.
   to the people addressed the way `speak` does. Walking (a trip without a lease,
   settled by a timer or the next request) is still open.
 - **Walking together**: sharing a trip and talking on the way.
-- **Client** (Phase 5): place tree, in-transit, place inspector, huddle threads,
-  map renderer, Player lens, an SSE `location` event, and the `location.noticed`
+- **Client**: place tree, in-transit, place inspector, huddle threads, map
+  renderer, Player lens, an SSE `location` event, and the `location.noticed`
   journal kind in the client schema.
 - **Near misses** for the observer (left two minutes before the other came) were
   dropped from the build; the journal holds enough to derive them in the client.

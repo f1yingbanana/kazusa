@@ -55,8 +55,8 @@ export interface RecallMode {
   /** At most this many entities. */
   readonly maxEntities?: number;
   /**
-   * Pages the strongest recalled episodes name come up too (§6, §7; on by
-   * default; off to measure without).
+   * Pages the strongest recalled episodes name come up too (on by default; off
+   * to measure without).
    */
   readonly episodePages?: boolean;
   /** What a named thing's own text brings to mind (on by default). */
@@ -67,23 +67,23 @@ export interface RecallMode {
 
 /**
  * At most this many notes search the conversations they came from in one
- * recall: on the real pool more crowded out what the moment needed (§6).
+ * recall: on the real pool more crowded out what the moment needed.
  */
 const MAX_NOTE_SOURCES = 3;
 /**
- * Only the strongest recalled episodes bring the pages they name (§7): on the
- * real pool, the pages named in the 4th to 10th added 166 tokens a turn and 1%
- * of their parts were needed (8% needed or related), against 12% (38%) for what
- * On your mind showed anyway. A faint memory doesn't bring everything about the
+ * Only the strongest recalled episodes bring the pages they name: on the real
+ * pool, the pages named in the 4th to 10th added 166 tokens a turn and 1% of
+ * their parts were needed (8% needed or related), against 12% (38%) for what On
+ * your mind showed anyway. A faint memory doesn't bring everything about the
  * people in it.
  */
 const EPISODE_PAGES = 3;
 const DAY_MS = 86_400_000;
 
 /**
- * The notes the cues reached, best entity first, as cues for the chats (§6):
- * each searches the conversation it came from, by the day it was written and
- * who it was heard from.
+ * The notes the cues reached, best entity first, as cues for the chats: each
+ * searches the conversation it came from, by the day it was written and who it
+ * was heard from.
  */
 function wikiCues(index: MemoryIndex, entities: readonly Entity[]): PageLink[] {
   const cues: PageLink[] = [];
@@ -160,7 +160,7 @@ const present = (
  * active by `mode`. The wiki ranks its pages (`retrieve`); the chats are
  * searched on the same concerns, each on its own, with who and what is in front
  * of them as seeds, the pages the concerns name followed to the chunks they
- * link to (§5), and only what this character can see on every hop.
+ * link to, and only what this character can see on every hop.
  */
 export function recollect(
   index: MemoryIndex,
@@ -198,7 +198,7 @@ export function recollect(
   };
   if (!chats) return { entities: wiki([]), episodes: [] };
   // The notes the wiki reached search the conversations they came from
-  // (§6). Other passages searching the chats by their words and vectors
+  //. Other passages searching the chats by their words and vectors
   // found more on the engineered set and cost precision on the real pool.
   const cues =
     mode.noteSources === false
@@ -209,7 +209,7 @@ export function recollect(
   const seeds = new Set(
     (request.seeds ?? []).map((id) => id.replace(/^user:/, "")),
   );
-  // Only pages they can see (§5): a name or alias of a page they don't know
+  // Only pages they can see: a name or alias of a page they don't know
   // never searches their chats, and its passages never rank them.
   const pages = linkedPages(index, request, searched.join("\n"), seeds);
   // The last line perceived: who is speaking to them, and where. Active

@@ -102,7 +102,7 @@ an ordinary call: mock `next/cache`.
 
 | Route                                                                   | Notes for this client                             |
 | ----------------------------------------------------------------------- | ------------------------------------------------- |
-| `GET /kazusa/agents`                                                    | **Replaced** by `/kazusa/characters` in Phase 1   |
+| `GET /kazusa/agents`                                                    | Use `/kazusa/characters` instead                  |
 | `GET /kazusa/chats`                                                     | Player's chats ("Mine")                           |
 | `GET /kazusa/messages`                                                  | Player-audience history                           |
 | `POST /kazusa/send`, `POST /kazusa/chats/manage`, `POST /kazusa/typing` | Unchanged                                         |

@@ -370,7 +370,7 @@ her tools of her own, allowlisted for her only:
    know their leaders, classmates and neighbors). List the files written for
    Sensei to review.
 
-**Backfill the current world** (one-off, phase 2)
+**Backfill the current world** (one-off)
 
 - World: add `summary` to every concept; infer `known` from the schools a page
   links or mentions and list the ambiguous ones for Sensei; move character
@@ -671,12 +671,13 @@ session, nothing to schedule, interrupt or resume.
   not in the view changes nothing of it and says where it is instead (an open
   thread, a note: `reflect-replace-thread`, `-note`, `-missing`); one without
   `with` asks for it (`reflect-replace-with`); an `add` beside either still
-  joins. A whole `view` for a person is kept as it was (`reflect-view-kept`).
-  Before a line is rewritten, a page they were not shown tonight is shown first
-  and nothing changes (`reflect-unread`). The run gets more calls and time once
-  (`roomForSleep`). On Gemma 4, rewriting whole views cut 140 of 169 to under
-  half their length in one night (2026-12-03); views now grow by about 11 words
-  per touched page a night, so they will need condensing someday.
+  joins. A whole `view` of anyone or anything but `me` and `today` is kept as it
+  was (`reflect-view-kept`). Before a line is rewritten, a page they were not
+  shown tonight is shown first and nothing changes (`reflect-unread`). The run
+  gets more calls and time once (`roomForSleep`). On Gemma 4, rewriting whole
+  views cut 140 of 169 to under half their length in one night (2026-12-03);
+  views now grow by about 11 words per touched page a night, so they will need
+  condensing someday.
 
 - **A name nothing answers to** (`knownOrNew`, for `remember` too, at any time):
   when `about` resolves to neither a page of theirs nor a world page, nothing is

@@ -31,22 +31,21 @@ Write one record to each participant's private view of the conversation:
   huddles: the speaker goes to the first named's, and the result says who didn't
   hear (`kazusa-results#aloud-unheard`). With no `to`, `speak` says it in the
   speaker's own huddle here or, in none, in a new one with only them in it:
-  talking to themselves, until someone turns to them (not in the tool's wording,
-  2026-12-02). On the way it is said on the trip (Location's `wayOf`: place
-  `way:<task id>`, "On the way to …"), where nobody else stands; `to` anyone
-  there is still refused (`aloud-on-the-way`). Their next conversation anywhere
-  ends a one-person one without a line (live, 106 of 180 refused `speak` calls
-  on the way were people talking to themselves); so does being called into
-  someone's conversation. Older merged huddles keep `mergedInto`, so replies to
-  an old address land in the new one. Speaking into a huddle's address at its
-  place walks over to it and takes the speaker out of their other one (Sensei's
-  `aloud` sends; characters have no address to speak into). `leavePlace` (called
-  by Location on every move) removes the mover with a
-  `*leaves, heading toward …*` line to those still in it; moving to another
-  huddle posts `*moves to another conversation*`. A huddle with fewer than two
-  left dissolves. Same frozen-audience rule; `manage_chat` only `leave`s a
-  huddle: `*steps back from the conversation*`, still at the place. See
-  [location](location.md) §4.6.
+  talking to themselves, until someone turns to them. On the way it is said on
+  the trip (Location's `wayOf`: place `way:<task id>`, "On the way to …"), where
+  nobody else stands; `to` anyone there is still refused (`aloud-on-the-way`).
+  Their next conversation anywhere ends a one-person one without a line (live,
+  106 of 180 refused `speak` calls on the way were people talking to
+  themselves); so does being called into someone's conversation. Huddles never
+  merge; a `mergedInto` left on an old one still sends replies on to where it
+  went. Speaking into a huddle's address at its place walks over to it and takes
+  the speaker out of their other one (Sensei's `aloud` sends; characters have no
+  address to speak into). `leavePlace` (called by Location on every move)
+  removes the mover with a `*leaves, heading toward …*` line to those still in
+  it; moving to another huddle posts `*moves to another conversation*`. A huddle
+  with fewer than two left dissolves. Same frozen-audience rule; `manage_chat`
+  only `leave`s a huddle: `*steps back from the conversation*`, still at the
+  place. See [location](location.md) §4.6.
 
 Authorship is the `senderIdentity`, never the role. The same rule applies to
 direct and group chats:
@@ -153,16 +152,14 @@ resolves the current members. Starting a chat is its own tool:
 `create_group({ members, title? })` for a text group (one other member is the
 canonical direct pair, and its title is ignored), which returns the address.
 What is said in person is `speak({ messages, to? })`, with no address: one
-person talks in one conversation at a time. Texting and talking shared
-`send_message` and its addresses until 2026-12-02, and characters standing
-together ran in-person scenes in their group texts (7-11% of chat lines were
-actions, against 2% in v4). A direct chat needs neither: `chat:direct:<id>`
-works on first contact. An optional target was left out on 41% of follow-up
-sends, and the either/or rule can't be stated in a tool schema (2026-11-05).
-`messages` holds 1 to `messaging.maxBubbles` (default 9) bubbles, each a plain
-string of up to 4,000 characters and nothing else. **What a character reads is
-exactly what it writes**, and one function is the inverse of the other
-(`readAs`/`heardAs` and `written` in `conversations.ts`):
+person talks in one conversation at a time. Talking and texting are separate
+tools because, sharing one, characters standing together ran in-person scenes in
+their group texts. A direct chat needs neither: `chat:direct:<id>` works on
+first contact. The address is required: an optional one was left out on 41% of
+follow-up sends. `messages` holds 1 to `messaging.maxBubbles` (default 9)
+bubbles, each a plain string of up to 4,000 characters and nothing else. **What
+a character reads is exactly what it writes**, and one function is the inverse
+of the other (`readAs`/`heardAs` and `written` in `conversations.ts`):
 
 | Written and read      | Is                                                    |
 | :-------------------- | :---------------------------------------------------- |
@@ -347,11 +344,11 @@ yet: lines said while the bot was disconnected are not posted later.
 
 ## People at the keyboard (`user:`)
 
-Since 2026-11-21 a person is nobody in the world (`SKILL.md` §3.10). They play a
-character, whose sends are that character's own (`messaging.send` with
-`byPlayer`: unpaced, into the character's ledgers, `byPlayer` on the delivery
-and the stimulus), or nobody. A `user:` id, the operator, appears in exactly one
-kind of chat: a direct chat with the system agent, the console
+A person is nobody in the world ([implementation](implementation.md) §3.10).
+They play a character, whose sends are that character's own (`messaging.send`
+with `byPlayer`: unpaced, into the character's ledgers, `byPlayer` on the
+delivery and the stimulus), or nobody. A `user:` id, the operator, appears in
+exactly one kind of chat: a direct chat with the system agent, the console
 (`validateMembers` refuses any other). What follows describes how that `user:`
 participant is carried; the in-world Sensei is now a character agent.
 
@@ -391,14 +388,15 @@ participant is carried; the in-world Sensei is now a character agent.
 Sends from the client use the same acceptance and agent fan-out policy as agent
 speech. `Messaging.send()` writes each agent copy before notifying that agent's
 Perception. It never creates a human brain. Who a request acts as is `actorFor`
-(SKILL.md §3.10): the operator in their console, the played character everywhere
-else, unpaced and marked `byPlayer`. The HTTP adapter exposes `/kazusa/chats`,
-`/kazusa/messages`, `/kazusa/send`, `/kazusa/chats/manage`, `/kazusa/agents`,
-`/kazusa/typing` and `/kazusa/events`. These are Kazusa routes, not native
-`chat.send`. Wire schemas are shared through `@kazusa/client`; the backend binds
-the configured operator and whoever they play (`ChatsResponse.operator` /
-`.player`). See [the client reference](client.md) for typing, sequence
-pagination and live verification. End-user authentication is deferred.
+([implementation](implementation.md) §3.10): the operator in their console, the
+played character everywhere else, unpaced and marked `byPlayer`. The HTTP
+adapter exposes `/kazusa/chats`, `/kazusa/messages`, `/kazusa/send`,
+`/kazusa/chats/manage`, `/kazusa/agents`, `/kazusa/typing` and `/kazusa/events`.
+These are Kazusa routes, not native `chat.send`. Wire schemas are shared through
+`@kazusa/client`; the backend binds the configured operator and whoever they
+play (`ChatsResponse.operator` / `.player`). See
+[the client reference](client.md) for typing, sequence pagination and live
+verification. End-user authentication is deferred.
 
 Native WebChat's claimed-dispatch fallback may persist a human message with
 wall-clock time and native input identity after the Perception hook runs. It
@@ -486,9 +484,9 @@ recall): see the last item below.
   `heard_as` (the `sqlite3` shell) can read but not insert messages. `unicode61`
   does not split CJK text; chunk vectors (below) cover it. Searches forgive
   typos as the wiki's do ([memory](memory.md#72-retrieval-prefetch), step 2),
-  from the words said (`fts5vocab`, refreshed each minute). Those words are
-  porter stems, so a typo of a word with a suffix may find no alternative: the
-  vectors carry those.
+  from the words said as spelled: `message_spellings`, a contentless FTS5 table
+  without positions or stemming, fed by its own insert trigger, whose vocabulary
+  (`fts5vocab`) is read again each minute.
 - **Who may read what.** Every search read joins the reader's own `received` row
   (the audience frozen at the time of the message, their own lines included) and
   leaves out any line with an `unread` row, before it ranks or limits. So a
@@ -496,28 +494,27 @@ recall): see the last item below.
   their own audience, and search can't show what Perception has not let through.
   The reads are `find` (BM25 over an FTS5 query), `sentBy` (newest first) and
   `around` (the reader's lines either side of one in a chat), all indexed.
-- **Ranking** (`messaging/episodes.ts`, `findEpisodes`; migration §7). Every
-  chunk the reader took in (half its lines, received and read) in the window is
-  a candidate, the closed ones and, in passive recall, those still open in their
-  other chats, and each gets one score, a weighted sum (`RECALL_WEIGHTS`): 0.4
-  per deviation its vector stands above the reader's mean cosine for what was
-  said (each concern's own vector, the best counting), 0.4 the same for the
-  moment in its context; 2.5 times its BM25 for each concern's words as a share
-  of the best chunk's, 2 for the context's words (the tail's last 4 lines); −0.4
-  per `ln(1 + hours)` of age; 1 if it is from the chat the moment is in; 2 /
-  (1 + rank) if the person speaking said something in it, their newest such
-  chunk first; 3 for a conversation still going in another chat (passive recall
-  only); 1.5 if a page the moment names links to it, 1 if a note the wiki
-  reached came from it (below). The weights were fitted on the real pool, where
-  judges marked line by line what each moment needed, then rounded; they hold
-  across worlds (trained on two, tested on the third: 90–92%). A conversation
-  still going has no chunk text yet: its lines' words rank it, as a share of the
-  best such line (`find` over lines no closed chunk holds). Active recall has no
-  chat, no age and no open bonus, and no stimulus speaker: what its query names
-  and matches, and the people it names (person pages) as speakers. The rank
-  fusion it replaced found half of what the pool's moments needed, its
-  candidates capped at 6 a vector, chunk words off whenever vectors existed, and
-  open chats unranked.
+- **Ranking** (`messaging/episodes.ts`, `findEpisodes`). Every chunk the reader
+  took in (half its lines, received and read) in the window is a candidate, the
+  closed ones and, in passive recall, those still open in their other chats, and
+  each gets one score, a weighted sum (`RECALL_WEIGHTS`): 0.4 per deviation its
+  vector stands above the reader's mean cosine for what was said (each concern's
+  own vector, the best counting), 0.4 the same for the moment in its context;
+  2.5 times its BM25 for each concern's words as a share of the best chunk's, 2
+  for the context's words (the tail's last 4 lines); −0.4 per `ln(1 + hours)` of
+  age; 1 if it is from the chat the moment is in; 2 / (1 + rank) if the person
+  speaking said something in it, their newest such chunk first; 3 for a
+  conversation still going in another chat (passive recall only); 1.5 if a page
+  the moment names links to it, 1 if a note the wiki reached came from it
+  (below). The weights were fitted on the real pool, where judges marked line by
+  line what each moment needed, then rounded; they hold across worlds (trained
+  on two, tested on the third: 90–92%). A conversation still going has no chunk
+  text yet: its lines' words rank it, as a share of the best such line (`find`
+  over lines no closed chunk holds). Active recall has no chat, no age and no
+  open bonus, and no stimulus speaker: what its query names and matches, and the
+  people it names (person pages) as speakers. The rank fusion it replaced found
+  half of what the pool's moments needed, its candidates capped at 6 a vector,
+  chunk words off whenever vectors existed, and open chats unranked.
 - **Episodes.** An episode is a chosen chunk, the lines of it the reader took
   in, never one the turn shows or another episode already holds; chunks the size
   cap cut from one conversation become one episode, whichever of them come up (a
@@ -564,9 +561,9 @@ recall): see the last item below.
   `vectors.extra`). A chunk not embedded yet still ranks by its words; with no
   provider, words only. Per-line vectors are not kept: on the pool, the best
   line's vector ranked no better than the chunk's.
-- **Links to the wiki** (migration §5). A wiki page the query names (by name or
-  alias, `linkedPages`) reaches the chunks it links to: those whose words name
-  it (`findChunks` over its names, each confirmed by the wiki's own reading of a
+- **Links to the wiki**. A wiki page the query names (by name or alias,
+  `linkedPages`) reaches the chunks it links to: those whose words name it
+  (`findChunks` over its names, each confirmed by the wiki's own reading of a
   name, `mentionsIn`), and those whose vector stands out for one of its
   passages, 1.5 standard deviations above the reader's mean cosine to that
   passage (`LINK_SPREADS`). The old lighthouse reaches what was said about Cape
@@ -580,13 +577,12 @@ recall): see the last item below.
   and only the passages their depth lets them read (`sightOf`, the wiki's own
   rules), then only chunks they took in half of in the window (the same reads as
   above).
-- **Notes find their conversations** (migration §6). A note in the wiki that the
-  turn's cues reached (`recollect`, at most 3) is a cue of its own
-  (`PageLink.source`): the chunk said on the note's day, with a line by whoever
-  told it (`told by`, `overheard`), nearest the note by vector (by its words
-  without one), one chunk, scoring `source` (1) more. With other wiki passages
-  searching the chats too, it crowded out what the moment needed on the real
-  pool.
+- **Notes find their conversations**. A note in the wiki that the turn's cues
+  reached (`recollect`, at most 3) is a cue of its own (`PageLink.source`): the
+  chunk said on the note's day, with a line by whoever told it (`told by`,
+  `overheard`), nearest the note by vector (by its words without one), one
+  chunk, scoring `source` (1) more. With other wiki passages searching the chats
+  too, it crowded out what the moment needed on the real pool.
 - **What the turn shows is left out.** The stimuli that woke the turn and the
   chat tail's lines, for `recall` and passive recall alike, so each line appears
   at most once. The context engine records the tail's ids when it builds the

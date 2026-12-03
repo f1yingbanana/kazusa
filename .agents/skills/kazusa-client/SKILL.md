@@ -207,9 +207,9 @@ role.
 **D9. One lens layer.**
 
 - The first draft runs in the **Observer** lens, which is omniscient.
-- Every read of private or subjective data goes through selectors in
-  `lib/lens/`, so a later **Player** lens can redact in one place instead of
-  through scattered `if`s.
+- Planned: every read of private or subjective data goes through selectors in
+  `lib/lens/` (not built yet), so a **Player** lens can redact in one place
+  instead of through scattered `if`s.
 - Components never check the lens themselves. They render what selectors return.
 
 **D10. Data sources are resolved per domain, from capabilities.**

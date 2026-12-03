@@ -65,10 +65,10 @@ export const DIALOGUE = {
   /** When activities outgrow their room, they are cut back to this share. */
   activityTrimTo: 0.75,
   /**
-   * The chat a turn is about (§4): its open chunk, up to `tailClosedChunks`
-   * closed chunks of the same conversation before it, and its lines from the
-   * last `tailMinutes`, newest first within `tailTokens`, the stimulus counted
-   * in it.
+   * The chat a turn is about: its open chunk, up to `tailClosedChunks` closed
+   * chunks of the same conversation before it, and its lines from the last
+   * `tailMinutes`, newest first within `tailTokens`, the stimulus counted in
+   * it.
    */
   tailClosedChunks: 2,
   /**

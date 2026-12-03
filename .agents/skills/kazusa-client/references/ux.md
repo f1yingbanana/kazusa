@@ -100,15 +100,14 @@ Each column narrows the one before it: **rail** (where) → **section sidebar**
 - **Rail** (`md` and up): one icon per registered `StageView`, a tooltip with
   its label, an accent bar on the current section, and an optional count badge
   (Chats unread). The ⌘K search icon and the Settings gear sit at the bottom.
-  Settings is a separate button outside the tab list; opening it deselects
-  the main tabs. On mobile the main sections form a bottom tab bar and
-  Settings opens from More.
+  Settings is a separate button outside the tab list; opening it deselects the
+  main tabs. On mobile the main sections form a bottom tab bar and Settings
+  opens from More.
 - **Settings** has its own navigation button and page: its sidebar lists
-  categories
-  (Connection, Models), the stage shows one page of titled blocks, and below
-  `lg` the category list is the first screen. World defaults live here;
-  per-character overrides live in the inspector, and each side links to the
-  other.
+  categories (Connection, Models), the stage shows one page of titled blocks,
+  and below `lg` the category list is the first screen. World defaults live
+  here; per-character overrides live in the inspector, and each side links to
+  the other.
 - **Section sidebar:** each `StageView` registers its own `sidebar`. There are
   no sidebar tabs, and a sidebar never shows another section's content. Sidebars
   share one toolbar shape: search (the count lives in the placeholder) and a
@@ -368,7 +367,8 @@ per-character swimlanes**.
 - **Presets:** Activity is the default: all events except clock changes,
   encounters and interrupted activities. It includes ignored/deferred messages
   so a missing reply can be understood without changing filters. Highlights
-  shows activity starts, delays and sleep/dreams. Everything includes every kind.
+  shows activity starts, delays and sleep/dreams. Everything includes every
+  kind.
 - **Data:** `useSWRInfinite` over `GET /kazusa/timeline?before=` (scrolling
   back), plus live `journal` events appended at the tail. Filters map 1:1 to
   query params (`actors`, `kinds`, `chats`). The server filters; the client
@@ -399,12 +399,12 @@ per-character swimlanes**.
 Entity-polymorphic and deliberately slim. Sections are registry entries. If a
 section starts growing tabs, the depth belongs in a stage view instead.
 
-Start from the player's question for each section (the `kazusa` skill §0,
-perspective 2): what are they doing, how do they feel, what have they been up
-to, who are they. A section that answers none of these, or repeats another one,
-does not belong. Prefer one line of facts to a card; icons only where they tell
-kinds apart; no system jargon (ids, "stimuli", brain states the presence ring
-already shows).
+Start from the player's question for each section (the `kazusa` skill's design
+method, perspective 2): what are they doing, how do they feel, what have they
+been up to, who are they. A section that answers none of these, or repeats
+another one, does not belong. Prefer one line of facts to a card; icons only
+where they tell kinds apart; no system jargon (ids, "stimuli", brain states the
+presence ring already shows).
 
 **Character:** the panel answers, without scrolling, who they are, what they are
 doing and how they feel. Everything else folds under its title (the inspector
@@ -469,13 +469,13 @@ simulation state.
 
 Each item links to the tab that holds the detail:
 
-| Side  | Item       | Content                                                                                              |
-| ----- | ---------- | ---------------------------------------------------------------------------------------------------- |
-| start | Connection | `● Live` / `◌ Reconnecting…` / `✕ Offline` with last-event time                                      |
-| end   | Update     | A new Kazusa release, for whoever maintains this machine: Settings → Updates                         |
-| end   | Problems   | `⊗ 43 ⚠ 1` for every wiki, the characters' own included (managers; hidden at 0): Problems            |
-| end   | Failures   | `2 failed`: whose latest turn failed, each opening that character                                    |
-| end   | You        | "You are <name> at <place>" or "an observer": Play as, and the place                                 |
+| Side  | Item       | Content                                                                                     |
+| ----- | ---------- | ------------------------------------------------------------------------------------------- |
+| start | Connection | `● Live` / `◌ Reconnecting…` / `✕ Offline` with last-event time                             |
+| end   | Update     | A new Kazusa release, for whoever maintains this machine: Settings → Updates                |
+| end   | Problems   | `⊗ 43 ⚠ 1` for every wiki, the characters' own included (managers; hidden at 0): Problems   |
+| end   | Failures   | `2 failed`: whose latest turn failed, each opening that character                           |
+| end   | You        | "You are <name> at <place>" or "an observer": Play as, and the place                        |
 | end   | Activities | One total of people thinking, writing or waiting; opens the grouped list, including at zero |
 
 Mobile keeps Activities in More and omits app-update alert rows and dots. A

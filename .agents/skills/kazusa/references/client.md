@@ -1,11 +1,11 @@
 # Kazusa client: requirements and integration
 
 `apps/web` is the person's interface to the world: they talk with the system
-agent as themselves and play any character, or none (SKILL.md §3.10). It uses
-the Kazusa conversation API, with shared wire schemas in `packages/client`
-(`@kazusa/client`). Native WebChat sessions are not group conversations. Do not
-send group messages through native `chat.send` or read UI history through native
-`chat.history`.
+agent as themselves and play any character, or none (implementation.md §3.10).
+It uses the Kazusa conversation API, with shared wire schemas in
+`packages/client` (`@kazusa/client`). Native WebChat sessions are not group
+conversations. Do not send group messages through native `chat.send` or read UI
+history through native `chat.history`.
 
 ## Product and architecture decisions
 
