@@ -29,6 +29,7 @@ export default defineConfig({
       "apps/web/features/**/*.test.ts",
       "packages/*/src/**/*.test.ts",
       "scripts/**/*.test.mjs",
+      "tools/**/*.test.mjs",
     ],
   },
 });

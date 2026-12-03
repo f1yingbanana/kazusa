@@ -1,7 +1,7 @@
 // Logs every request this process sends to a model API, exactly as sent.
 //
 // Load it into the Gateway with Node's --import, e.g.
-//   NODE_OPTIONS="--import ./scripts/llm-capture.mjs" npm run dev
+//   NODE_OPTIONS="--import ./tools/quality/capture/llm-capture.mjs" npm run dev
 // Each request becomes one JSON line in KAZUSA_LLM_LOG
 // (default: apps/kazusa/world/.state/logs/llm-requests.jsonl):
 //   { at, method, url, body }   (body parsed when it is JSON)

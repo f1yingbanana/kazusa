@@ -11,11 +11,11 @@ world needs a day:
 | Does a state change what a character does?                           | `behave.mjs`              | One daytime turn, twice, with only the state block differing                   |
 
 Every prompt is cut from a request the lab Gateway really sent
-(`corpus/*.jsonl`, captured with `scripts/llm-capture.mjs`), with the week it
-was captured in scrubbed out, and states are rendered and applied by the
-plugin's own functions (`reviewText`, `reviewedChanges`, `statsText`). A change
-to those functions or to a state's wording is therefore under test as soon as it
-is saved.
+(`corpus/*.jsonl`, captured with `tools/quality/capture/llm-capture.mjs`), with
+the week it was captured in scrubbed out, and states are rendered and applied by
+the plugin's own functions (`reviewText`, `reviewedChanges`, `statsText`). A
+change to those functions or to a state's wording is therefore under test as
+soon as it is saved.
 
 ## The capture
 
@@ -24,8 +24,8 @@ it is a day of a private world's prompts, word for word. To make one, run a
 world for a day and a night with every model request logged:
 
 ```
-KAZUSA_LLM_LOG=$PWD/scripts/testing/state-lab/corpus/lab-2026-11-17.jsonl \
-  NODE_OPTIONS="--import ./scripts/llm-capture.mjs" npm run dev
+KAZUSA_LLM_LOG=$PWD/tools/quality/labs/state-lab/corpus/lab-2026-11-17.jsonl \
+  NODE_OPTIONS="--import ./tools/quality/capture/llm-capture.mjs" npm run dev
 ```
 
 Two characters each need a daytime turn and the turn that goes to bed (the one

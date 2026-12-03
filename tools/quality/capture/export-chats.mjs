@@ -3,8 +3,8 @@
  * Export all canonical chat messages from Kazusa's `messages.sqlite` into
  * human- and analysis-ready text files and normalized JSONL.
  *
- * Usage:
- *   node scripts/export-chats.mjs [--world apps/kazusa/world] [--out exports/chats]
+ * Usage: node tools/quality/capture/export-chats.mjs [--world
+ * apps/kazusa/world] [--out exports/quality/chats]
  */
 import {
   existsSync,
@@ -19,7 +19,7 @@ import { DatabaseSync } from "node:sqlite";
 
 function parseArgs(argv) {
   let worldDir = "apps/kazusa/world";
-  let outDir = "exports/chats";
+  let outDir = "exports/quality/chats";
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--world" && argv[i + 1]) {
@@ -28,7 +28,7 @@ function parseArgs(argv) {
       outDir = argv[++i];
     } else if (arg === "-h" || arg === "--help") {
       console.log(
-        "Usage: node scripts/export-chats.mjs [--world <worldDir>] [--out <outDir>]",
+        "Usage: node tools/quality/capture/export-chats.mjs [--world <worldDir>] [--out <outDir>]",
       );
       process.exit(0);
     }
@@ -93,7 +93,9 @@ function loadWikiMaps(worldDir) {
     for (const file of readdirSync(charDir)) {
       if (!file.endsWith(".md")) continue;
       const id = file.slice(0, -3);
-      const fm = parseFrontmatter(readFileSync(path.join(charDir, file), "utf8"));
+      const fm = parseFrontmatter(
+        readFileSync(path.join(charDir, file), "utf8"),
+      );
       characters.set(id, {
         id,
         name: fm.name || fm.title || id,
@@ -167,9 +169,7 @@ function describeChat(chatId, meta, participantsSet, places, characters) {
   const placeId = meta?.placeId ?? null;
   const placeName = placeId ? places.get(placeId) || placeId : null;
   if (kind === "direct") {
-    const members = meta?.members?.length
-      ? meta.members
-      : [...participantsSet];
+    const members = meta?.members?.length ? meta.members : [...participantsSet];
     const names = members.map((id) => characters.get(id)?.name || id);
     return {
       kind,
@@ -182,7 +182,8 @@ function describeChat(chatId, meta, participantsSet, places, characters) {
     };
   }
   if (kind === "huddle") {
-    const title = meta?.title || (placeName ? `Talking at ${placeName}` : chatId);
+    const title =
+      meta?.title || (placeName ? `Talking at ${placeName}` : chatId);
     return {
       kind,
       label: placeName ? `${title} [${placeId}]` : title,
@@ -381,7 +382,8 @@ function main() {
     const first = entry.messages[0];
     const last = entry.messages[entry.messages.length - 1];
     const firstStamp = formatUtcTimestamp(first.simTime);
-    const shortId = chatId.split(":")[1]?.slice(0, 10) || sanitizeFilename(chatId);
+    const shortId =
+      chatId.split(":")[1]?.slice(0, 10) || sanitizeFilename(chatId);
 
     let fileBase;
     if (desc.kind === "direct") {
@@ -435,7 +437,9 @@ function main() {
   }
 
   // 3. Write per-character folders
-  const allCharacters = [...new Set([...charSent.keys(), ...charStream.keys()])].sort();
+  const allCharacters = [
+    ...new Set([...charSent.keys(), ...charStream.keys()]),
+  ].sort();
   for (const charId of allCharacters) {
     const safeId = sanitizeFilename(charId);
     const charDir = path.join(outDir, "characters", safeId);
@@ -446,7 +450,10 @@ function main() {
     const stream = charStream.get(charId) || [];
     const info = characters.get(charId);
     const displayName =
-      info?.name || sent[0]?.senderName || stream.find((m) => m.sender === charId)?.senderName || charId;
+      info?.name ||
+      sent[0]?.senderName ||
+      stream.find((m) => m.sender === charId)?.senderName ||
+      charId;
 
     // 3a. sent.txt + by-day/<YYYY-MM-DD>.txt
     const sentHeader = [
@@ -506,14 +513,19 @@ function main() {
       if (msg.chatId !== lastChat) {
         lastChat = msg.chatId;
         const desc = chatDescMap.get(msg.chatId);
-        streamLines.push(`\n-- [${desc.shortTag}] ${desc.label} (${msg.chatId}) --`);
+        streamLines.push(
+          `\n-- [${desc.shortTag}] ${desc.label} (${msg.chatId}) --`,
+        );
       }
       const prefix = msg.sender === charId ? ">>" : "  ";
       streamLines.push(
         `${prefix} [${msg.simClock} | #${msg.seq}] ${msg.senderName} (${msg.sender}): ${msg.rendered}`,
       );
     }
-    writeFileSync(path.join(charDir, "stream.txt"), streamLines.join("\n") + "\n");
+    writeFileSync(
+      path.join(charDir, "stream.txt"),
+      streamLines.join("\n") + "\n",
+    );
 
     // 3c. profile.json
     const st = senderStats.get(charId);
@@ -532,7 +544,9 @@ function main() {
             name: displayName,
             totalSent: st.totalSent,
             totalHeardAndSent: stream.length,
-            avgChars: st.totalSent ? +(st.totalChars / st.totalSent).toFixed(1) : 0,
+            avgChars: st.totalSent
+              ? +(st.totalChars / st.totalSent).toFixed(1)
+              : 0,
             byDay: st.byDay,
             byType: st.byType,
             byChatKind: st.byChatKind,

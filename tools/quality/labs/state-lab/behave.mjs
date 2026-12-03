@@ -194,7 +194,6 @@ async function run(character, probe, arm, catalog) {
         out.changes[input.name] = input.value;
         said = "Changed.";
       } else if (name === "recall") said = "Nothing comes to mind.";
-      else if (name === "look_up") said = "Nothing public turns up.";
       else if (name === "remember") said = "Noted.";
       messages.push({ role: "tool", tool_call_id: id, content: said });
     }
