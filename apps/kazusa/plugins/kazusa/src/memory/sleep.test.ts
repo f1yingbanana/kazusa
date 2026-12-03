@@ -304,7 +304,7 @@ describe("a night gone over", () => {
       certainty: "sure",
     });
     expect(read(TOBIN)).toContain(
-      "- 2026-03-10 · seen it · sure — Paid me back.",
+      "- 2026-03-10 (seen it, sure): Paid me back.",
     );
   });
 
@@ -405,7 +405,7 @@ describe("a night gone over", () => {
       const old = Array.from(
         { length: 31 },
         (_, at) =>
-          `- 2025-01-${String(at + 1).padStart(2, "0")} · seen it · sure — Old thing ${at}.`,
+          `- 2025-01-${String(at + 1).padStart(2, "0")} (seen it, sure): Old thing ${at}.`,
       ).join("\n");
       writeFileSync(
         file(relative),

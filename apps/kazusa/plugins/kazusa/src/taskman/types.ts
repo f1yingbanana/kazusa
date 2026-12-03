@@ -1,5 +1,6 @@
 import type { Clock } from "../clock/clock.ts";
 import type { StateStore } from "../state.ts";
+import type { TurnNote } from "./notes.ts";
 
 /** Canonical major task categories recognized across the simulation framework. */
 export const TASK_CATEGORIES = [
@@ -107,6 +108,13 @@ export interface ToolExecutionContext {
   readonly prepare?: (
     transition: TaskTransition,
   ) => Promise<readonly PreparedTaskCommit[]>;
+  /**
+   * Who they talked with between two sim times (`formatCompany`), empty when
+   * nobody: the activity log keeps it with what they did.
+   */
+  readonly company?: (from: number, to: number) => Promise<string>;
+  /** Their turn notes in an activity (`notes.ts`), oldest first. */
+  readonly notes?: (taskId: string) => Promise<readonly TurnNote[]>;
   readonly appendTaskLedgerEntry: (
     message: string,
     timestamp: number,

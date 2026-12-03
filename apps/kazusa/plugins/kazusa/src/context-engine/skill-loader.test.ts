@@ -101,7 +101,7 @@ name: "unterminated string
     const doc = await loader.loadSkillDocument("roleplay-conventions");
     expect(doc.frontmatter?.name).toBe("roleplay-conventions");
     expect(doc.frontmatter?.["user-invocable"]).toBe(false);
-    expect(doc.body).toContain("# Kazusa Character Perspective");
+    expect(doc.body).toContain("You are the character described below");
     expect(await loader.loadSkill("roleplay-conventions")).not.toContain("---");
   });
 

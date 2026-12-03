@@ -8,6 +8,7 @@ import {
   createSkillText,
   describeTool,
   skillSections,
+  unwrapLines,
 } from "./skill-text.ts";
 
 function roots(files: Record<string, string>): string[] {
@@ -28,8 +29,19 @@ describe("skill text", () => {
       ...skillSections("Intro.\n\n## one\n\nFirst.\n\n## two\nSecond\nline.\n"),
     ]).toEqual([
       ["one", "First."],
-      ["two", "Second\nline."],
+      // A line wrapped by a formatter is one line, as Markdown reads it.
+      ["two", "Second line."],
     ]);
+  });
+
+  it("joins wrapped lines into their paragraph or list item, keeping every block and placeholder", () => {
+    expect(
+      unwrapLines(
+        "Say it as\nnatural lines.\n\n- one\n  wrapped\n- two\n\n{rows}\n\n# {date}\nA hard  \nbreak.\n```\ncode\nkept\n```",
+      ),
+    ).toBe(
+      "Say it as natural lines.\n\n- one wrapped\n- two\n\n{rows}\n\n# {date}\nA hard  \nbreak.\n```\ncode\nkept\n```",
+    );
   });
 
   it("takes each section from the first skill that has it", () => {
@@ -183,8 +195,9 @@ describe("skill text", () => {
       "kazusa-results#aloud-on-the-way",
       "kazusa-results#aloud-not-here",
       "kazusa-results#aloud-not-there",
-      "kazusa-results#aloud-apart",
-      "kazusa-deliveries#before-replying",
+      "kazusa-results#aloud-unheard",
+      "kazusa-results#chats-none",
+      "kazusa-results#speak-empty",
       "kazusa-deliveries#check-in",
       "kazusa-deliveries#tuned-out",
       "kazusa-deliveries#idle-check-in",
@@ -195,7 +208,6 @@ describe("skill text", () => {
         "list_chats",
         "manage_chat",
         "recall",
-        "look_up",
         "remember",
       ].map((tool) => `kazusa-tools#${tool}`),
     ])

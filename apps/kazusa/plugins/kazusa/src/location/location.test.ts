@@ -142,7 +142,7 @@ describe("location", () => {
     ).record!;
     expect(arrive(map, record, record.trip!.arriveAt)).toEqual({
       record: { placeId: "dorm", since: minutes(13) },
-      note: 'You\'ve arrived at Dorm `dorm`. You came here for "Heading out", planning about 17 min.',
+      note: "You've arrived at Dorm `dorm`, with about 17 min planned here.",
     });
   });
 
@@ -236,7 +236,9 @@ describe("location", () => {
       minutes(8),
       minutes(48),
     ]);
-    expect(delayed.note).toBe("Now arriving at Dorm Tue 2026-10-27 16:48.");
+    expect(delayed.note).toBe(
+      "Still on the way; arriving at Dorm Tue 2026-10-27 16:48.",
+    );
     expect(
       planDelay({ map, record, at: minutes(4), task: task(48, { id: "x" }) }),
     ).toEqual({});
@@ -253,7 +255,7 @@ describe("location", () => {
         "Club `club` (Annex › School). The club.",
         "With you: no one you've noticed.",
         "Around you: Annex `annex` 1 min",
-        "Places you know: Dorm `dorm` 13 min · Room `room` 14 min",
+        "Places you know: Dorm `dorm` 13 min; Room `room` 14 min",
       ].join("\n"),
     );
     // Somewhere without a card yet: the whole description, once.

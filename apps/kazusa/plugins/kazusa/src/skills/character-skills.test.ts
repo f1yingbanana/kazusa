@@ -38,7 +38,10 @@ describe("characterSkills", () => {
 
   it("lists the shared skills but the engine's own, from every root", async () => {
     await skill(path.join(cwd, "shared/skills/fishing"), "name: fishing");
-    await skill(path.join(cwd, "shared/skills/in-person"), "name: in-person");
+    await skill(
+      path.join(cwd, "shared/skills/task-lifecycle"),
+      "name: task-lifecycle",
+    );
     await skill(path.join(cwd, "defaults/perception"), "name: perception");
     await skill(path.join(cwd, "defaults/cooking"), "name: cooking");
     const config = {
@@ -77,8 +80,8 @@ describe("characterSkills", () => {
       "name: violin",
     );
     await skill(
-      path.join(cwd, "workspaces/airi/skills/in-person"),
-      "name: in-person",
+      path.join(cwd, "workspaces/airi/skills/task-lifecycle"),
+      "name: task-lifecycle",
     );
     await skill(
       path.join(cwd, "workspaces/arona/skills/repair"),

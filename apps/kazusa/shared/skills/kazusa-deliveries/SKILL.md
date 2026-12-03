@@ -9,16 +9,18 @@ disable-model-invocation: true
 ---
 
 `{placeholders}` are filled by code (`{who}` is an ID or
-`record-you`/`record-unknown`; `{time}` is `HH:mm` in records and a full date
-and time in the inbox; `{title}` and `{awaiting}` are `inbox-title` and
-`inbox-awaiting` after a space, or nothing). A section cannot hold a line
-starting `## `, so days use `# `.
-
-## before-replying
-
-(Respond as yourself, with your own feelings and way of speaking. You can simply
-react, enjoy the company, or stay quiet and carry on. Use `send_message` for
-anything you say. Ordinary response text stays private. Finish with `NO_REPLY`.)
+`record-you`/`record-unknown`; `{time}` is `HH:mm` in records, shown only on a
+chat's first line, a new day or after 15 quiet minutes (`record-same-minute`
+otherwise); `{when}` is how long ago in the inbox, like a chat app's list;
+`{title}` and `{awaiting}` are `inbox-title` and `inbox-awaiting` after a space,
+or nothing; `with-you` follows the current activity once they've talked with
+someone during it, then `noted`, the lines their turns ended on in it
+(`noted-row`, the first and the newest that fit, timed only after 15 minutes as
+records are, else `noted-row-same`); `voice-anchor` comes last before the turn,
+with the card's name, inner voice and quoted voice lines; `plans-day` heads each
+day of plans in their memories, `{when}` like `today`, `tomorrow` or `in 3 days`
+and `{date}` like `Sun 2026-11-22`). A section cannot hold a line starting
+`## `, so days use `# `.
 
 ## tuned-out
 
@@ -27,11 +29,29 @@ hear it.
 
 ## check-in
 
-Activity check-in: your {type} activity was planned to end at {time}. {note}
+Around now you should be wrapping up.
 
 ## idle-check-in
 
 You have no scheduled activity right now and should pick something to do.
+
+## with-you
+
+Talked with since then: {people}.
+
+## noted
+
+What you noted:
+
+{notes}
+
+## noted-row
+
+- {time} {text}
+
+## noted-row-same
+
+- {text}
 
 ## activities
 
@@ -47,7 +67,7 @@ The conversation so far
 
 ## mind-chats
 
-What comes back to you from your chats:
+What you remembered from your chats:
 
 ## inbox
 
@@ -57,11 +77,11 @@ Your other chats
 
 ## inbox-row
 
-- {chat}{title} ({members}): {who} at {time}: {text}{awaiting}
+- {chat}{title} ({members}): {who}, {when}: {text}{awaiting}
 
 ## inbox-unread
 
-- {chat}{title} ({members}): {who} at {time}: {count} unread{awaiting}
+- {chat}{title} ({members}): {who}, {when}: {count} unread{awaiting}
 
 ## inbox-title
 
@@ -69,7 +89,11 @@ Your other chats
 
 ## inbox-awaiting
 
-(awaiting your reply)
+(unreplied)
+
+## plans-day
+
+Plans for {when}, {date}
 
 ## records-day
 
@@ -98,6 +122,17 @@ you
 ## record-unknown
 
 unknown
+
+## voice-anchor
+
+With everything above in mind, think and act as {name}. A reminder of who {name}
+is:
+
+{who}
+
+How {name} speaks:
+
+{lines}
 
 ## operator-playing
 

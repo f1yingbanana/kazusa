@@ -163,9 +163,10 @@ export const SendPayloadSchema = z
     /** Absent: speech. Actions are kept only in huddles (face to face). */
     type: z.enum(["speech", "action"]).optional(),
     /**
-     * With `members`: say it face to face to people where you are, as `talk`
-     * turns to them: you walk over to their conversation, split a side one off
-     * your own, or they join yours. Refused when they are in two at once.
+     * Say it face to face where you are, as a character's `speak` does: with
+     * `members`, you join the conversation they are in or they join yours (in
+     * two conversations, the first named; the rest don't hear it); without,
+     * your own conversation, or a new one with only you in it.
      */
     aloud: z.boolean().optional(),
     sessionKey: z.string().optional(),

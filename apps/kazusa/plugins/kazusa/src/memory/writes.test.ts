@@ -23,7 +23,7 @@ const note = {
 describe("withNote", () => {
   it("puts the newest first, in a form the parser reads", () => {
     const once = withNote(
-      "# Angel 24\n\nOpen.\n\n## Notes\n\n- 2026-10-01 · seen it · sure — Old.\n",
+      "# Angel 24\n\nOpen.\n\n## Notes\n\n- 2026-10-01 (seen it, sure): Old.\n",
       note,
     );
     const page = parsePage(once, "concepts/angel.md");
@@ -47,12 +47,25 @@ describe("withNote", () => {
 describe("withNoteCap", () => {
   it("drops the oldest but never what they have always known", () => {
     const next = withNoteCap(
-      "## Notes\n\n- 2026-03-03 · seen it · sure — c\n- 2026-03-02 · seen it · sure — b\n- 2026-01-01 · always known · sure — a\n",
+      "## Notes\n\n- 2026-03-03 (seen it, sure): c\n- 2026-03-02 (seen it, sure): b\n- 2026-01-01 (always known, sure): a\n",
       1,
     );
-    expect(next).toContain("— c");
-    expect(next).not.toContain("— b");
-    expect(next).toContain("— a");
+    expect(next).toContain("): c");
+    expect(next).not.toContain("): b");
+    expect(next).toContain("): a");
+  });
+
+  it("counts and keeps a wrapped note whole", () => {
+    const raw =
+      "## Notes\n\n- 2026-11-02 (seen it, sure): Sensei isn't strong in a\n  straight fight, which\n  doesn't matter.\n- 2026-11-01 (seen it, sure): They sat with me\n  in the library.\n";
+    // Two notes over five lines: under a cap of two, nothing goes.
+    expect(withNoteCap(raw, 2)).toBe(raw);
+    const capped = withNoteCap(raw, 1);
+    expect(capped).toContain(
+      "- 2026-11-02 (seen it, sure): Sensei isn't strong in a\n  straight fight, which\n  doesn't matter.\n",
+    );
+    expect(capped).not.toContain("in the library");
+    expect(parsePage(capped, "characters/sensei.md").problems).toEqual([]);
   });
 });
 

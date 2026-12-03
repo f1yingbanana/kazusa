@@ -53,7 +53,6 @@ type SetupOptions = Partial<PerceptionConfig> & {
   onstage?: PerceptionDeps["onstage"];
   played?: PerceptionDeps["played"];
   realtime?: PerceptionDeps["realtime"];
-  inCompany?: PerceptionDeps["inCompany"];
   systemAgentId?: string;
 };
 
@@ -123,7 +122,6 @@ function setup(options: SetupOptions = {}) {
     onstage,
     played,
     realtime,
-    inCompany,
     systemAgentId,
     ...configOptions
   } = options;
@@ -193,7 +191,6 @@ function setup(options: SetupOptions = {}) {
     ...(onstage ? { onstage } : {}),
     ...(played ? { played } : {}),
     ...(realtime ? { realtime } : {}),
-    ...(inCompany ? { inCompany } : {}),
     api: {
       lifecycle: { runInBackgroundContext: backgroundWork },
       runtime: {
@@ -1898,7 +1895,7 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
         /^\[\w{3} \d{4}-\d{2}-\d{2} \d{2}:\d{2}\]\n- \[/,
       );
       expect(h.deliveries[0].message).toContain(
-        "Activity check-in: your eating activity was planned to end at",
+        "Around now you should be wrapping up.",
       );
       expect(h.snapshot().pending).toHaveLength(0);
     });
@@ -2409,8 +2406,8 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       expect(h.deliveries[0].message).toContain(
         "- [`bob` Sat 2026-10-24 12:00] (chat:direct:bob): Can you help me?",
       );
-      // The closing reminder is the skill's, as written there.
-      expect(h.deliveries[0].message).toMatch(/\n\n\(Respond as yourself/);
+      // No closing reminder: the system prompt and tools say it.
+      expect(h.deliveries[0].message).not.toContain("NO_REPLY`.)");
       // No raw JSON stringification
       expect(h.deliveries[0].message).not.toContain("[kazusa\\u003a");
       expect(h.deliveries[0].message).not.toContain('{"id":');
@@ -2511,18 +2508,21 @@ describe("Human reply timing and task boundaries", () => {
     expect(h.deliveries[0].ids).toEqual(["next-run"]);
   });
 
-  it("says what to do about what reached them, before the closing reminder", async () => {
+  it("says what to do about what reached them, last", async () => {
     const h = setup({ assembleDecisionContext });
     h.evaluateDecision.mockResolvedValue(answer("WAKE"));
     await h.router.receive("alice", stimulus("text", "alice", "Free later?"));
     const { message, guidance } = h.deliveries[0];
     expect(guidance).toEqual(["task-lifecycle"]);
+    const lifecycle = bundledSkillText().body("task-lifecycle").trim();
     expect(message.indexOf("Free later?")).toBeLessThan(
-      message.indexOf("# What Next?"),
+      message.indexOf(lifecycle),
     );
-    expect(message.indexOf("# What Next?")).toBeLessThan(
-      message.indexOf("(Respond as yourself"),
-    );
+    expect(
+      message
+        .trimEnd()
+        .endsWith(bundledSkillText().body("task-lifecycle").trimEnd()),
+    ).toBe(true);
     // The skill's body, never its frontmatter or a marker.
     expect(message).not.toMatch(/user-invocable|kazusa:skill/);
   });
@@ -2554,17 +2554,12 @@ describe("Human reply timing and task boundaries", () => {
     const h = setup({ assembleDecisionContext, maxConcurrentBrains: 1 });
     const slots = new BrainSlots();
     const text = bundledSkillText();
-    const router = h.restart({
-      slots,
-      text: Object.assign(
-        (...args: Parameters<typeof text>) => {
-          if (args[0] === "kazusa-deliveries#before-replying")
-            throw new Error("No skill has the section");
-          return text(...args);
-        },
-        { maybe: text.maybe, body: text.body },
-      ),
-    });
+    const router = h.restart({ slots, text });
+    // Its state can't be saved: the turn never starts.
+    vi.spyOn(
+      router as unknown as { save: () => Promise<void> },
+      "save",
+    ).mockRejectedValueOnce(new Error("disk full"));
     h.evaluateDecision.mockResolvedValue(answer("WAKE"));
     await router.receive("alice", stimulus("text")).catch(() => {});
     expect(h.deliveries).toHaveLength(0);
@@ -2589,24 +2584,19 @@ describe("Human reply timing and task boundaries", () => {
     expect(h.deliveries[0].message).toContain("Free later?");
   });
 
-  it("chooses guidance from their state: busy with an activity, and in company", async () => {
-    const h = setup({ assembleDecisionContext, inCompany: async () => true });
+  it("gives a busy character no guidance", async () => {
+    const h = setup({ assembleDecisionContext });
     h.tasks.set("alice", study());
     h.evaluateDecision.mockResolvedValue(answer("WAKE"));
     await h.router.receive("alice", stimulus("text"));
     const { message, guidance } = h.deliveries[0];
-    expect(guidance).toEqual(["task-interrupt", "in-person"]);
-    expect(message).toContain("# Something Reached You");
-    expect(message).toContain("# Face to Face");
-    expect(message).not.toContain("# What Next?");
+    // Nothing about the activity, which they keep unless they choose.
+    expect(guidance).toBeUndefined();
+    expect(message).not.toContain("delay_task");
   });
 
   it("gives a steer only the guidance its turn lacks, and says what the turn was handed", async () => {
-    let company = false;
-    const h = setup({
-      assembleDecisionContext,
-      inCompany: async () => company,
-    });
+    const h = setup({ assembleDecisionContext });
     h.evaluateDecision.mockResolvedValue(answer("WAKE"));
     await h.router.receive("alice", stimulus("first"));
     expect(h.deliveries[0].guidance).toEqual(["task-lifecycle"]);
@@ -2619,12 +2609,12 @@ describe("Human reply timing and task boundaries", () => {
     await h.router.receive("alice", stimulus("second"));
     expect(h.deliveries[1].mode).toBe("steer");
     expect(h.deliveries[1].guidance).toBeUndefined();
-    expect(h.deliveries[1].message).not.toContain("# What Next?");
+    expect(h.deliveries[1].message).not.toContain(
+      bundledSkillText().body("task-lifecycle").trim(),
+    );
 
-    company = true;
     await h.router.receive("alice", stimulus("third"));
-    expect(h.deliveries[2].guidance).toEqual(["in-person"]);
-    expect(h.deliveries[2].message).toContain("# Face to Face");
+    expect(h.deliveries[2].guidance).toBeUndefined();
     expect((await h.router.runInput("alice")).keys).toEqual(
       ["first", "second", "third"].map((id) => stimulusKey(stimulus(id))),
     );
@@ -2658,7 +2648,9 @@ describe("Human reply timing and task boundaries", () => {
       "text",
     ]);
     expect(h.deliveries[0].message).toContain("(chat:direct:bob): ");
-    expect(h.deliveries[0].message).toContain("Activity check-in");
+    expect(h.deliveries[0].message).toContain(
+      "Around now you should be wrapping up.",
+    );
   });
 
   it("keeps waiting when the activity is extended and releases on replacement", async () => {

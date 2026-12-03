@@ -1,3 +1,5 @@
+import { notesWithin } from "../taskman/notes.ts";
+import type { CharacterVoice } from "../characters/card.ts";
 import { renderAuthoredPage } from "../characters/render.ts";
 import { estimateTokens } from "openclaw/plugin-sdk/agent-core";
 import { buildMemorySystemPromptAddition } from "openclaw/plugin-sdk/core";
@@ -14,10 +16,14 @@ import { createSkillText } from "../skill-text.ts";
 export type { HarnessContextEngine as ContextEngine } from "openclaw/plugin-sdk/agent-harness-runtime";
 import type { HarnessContextEngine as ContextEngine } from "openclaw/plugin-sdk/agent-harness-runtime";
 import {
+  formatAgo,
+  formatClock,
   formatSimTime,
   formatSessionHeader,
   formatEnvelopeRecord,
+  formatDayFrom,
 } from "./format.ts";
+import { withPlanHeadings } from "../memory/writes.ts";
 type Message = Parameters<ContextEngine["assemble"]>[0]["messages"][number];
 
 type AssemblyRequest = Parameters<ContextEngine["assemble"]>[0];
@@ -90,6 +96,8 @@ export async function prepareContext(params: {
   readonly authoredGuidance?: string;
   readonly authoredMemory?: string;
   readonly pageName?: (id: string) => string | undefined;
+  /** Who they are and how they sound, said again just before the turn. */
+  readonly voice?: CharacterVoice;
   readonly agentId: string;
   readonly workspaceDir?: string;
   /** Their task ledger from the activities' start on (`ledgerCutoff`). */
@@ -98,6 +106,16 @@ export async function prepareContext(params: {
   >;
   readonly simTime: number;
   readonly activeTask: ActiveTask | null;
+  /**
+   * Who they have talked with since the activity started (`formatCompany`):
+   * what they did can't be told without it, and the turn shows anyone since.
+   */
+  readonly company?: string;
+  /**
+   * The notes they ended their turns on in the current activity, oldest first
+   * (`taskman/notes.ts`).
+   */
+  readonly notes?: readonly { readonly at: number; readonly text: string }[];
   /** What comes to mind this turn, rendered verbatim. */
   readonly onYourMind?: string;
   /**
@@ -156,16 +174,6 @@ export async function prepareContext(params: {
         ]
           .filter(Boolean)
           .join("\n\n");
-  const memory: Message | undefined =
-    ownsSystemPrompt && params.authoredMemory
-      ? {
-          role: "user",
-          content: `Your lasting memories and plans\n\n${renderAuthoredPage(params.authoredMemory, nameOf)}`,
-          // The day, not now: nothing about the first message may change from
-          // turn to turn, or the provider's cache ends there.
-          timestamp: Math.floor(params.simTime / DAY_MS) * DAY_MS,
-        }
-      : undefined;
   const task = params.activeTask;
   const needsActivity = !task || Date.parse(task.endAt) <= params.simTime;
   const text = createSkillText(skillLoader);
@@ -186,6 +194,12 @@ export async function prepareContext(params: {
       "record-seen",
       "record-you",
       "record-unknown",
+      "voice-anchor",
+      "with-you",
+      "noted",
+      "noted-row",
+      "noted-row-same",
+      "plans-day",
     ].map((section) => [
       section,
       text.maybe(`kazusa-deliveries#${section}`, {}, resolutionContext),
@@ -200,6 +214,30 @@ export async function prepareContext(params: {
       throw new Error(`No skill has the section kazusa-deliveries#${section}`);
     return fill(template, values).trim();
   };
+
+  // Plans under the day as it reads now ("tomorrow, Sun 2026-11-22"): a
+  // weaker model took tomorrow's dated plan for today's.
+  const memory: Message | undefined =
+    ownsSystemPrompt && params.authoredMemory
+      ? {
+          role: "user",
+          content: `Your lasting memories and plans\n\n${renderAuthoredPage(
+            withPlanHeadings(params.authoredMemory, (date) =>
+              deliveries("plans-day", {
+                when: formatDayFrom(date, params.simTime),
+                date: formatSimTime(Date.parse(`${date}T00:00:00Z`)).slice(
+                  0,
+                  14,
+                ),
+              }),
+            ),
+            nameOf,
+          )}`,
+          // The day, not now: nothing about the first message may change from
+          // turn to turn, or the provider's cache ends there.
+          timestamp: Math.floor(params.simTime / DAY_MS) * DAY_MS,
+        }
+      : undefined;
 
   // Only what is the same every turn, so the provider reuses the whole system
   // prompt and what follows it. The clock lives in the situation message.
@@ -236,6 +274,7 @@ export async function prepareContext(params: {
         members: row.others.map((id) => who(id)).join(", "),
         who: who(row.last.sender, row.last.senderName),
         time: formatSimTime(row.last.timestamp),
+        when: formatAgo(row.last.timestamp, params.simTime),
         count: String(row.unread),
         awaiting: row.awaiting ? ` ${deliveries("inbox-awaiting")}` : "",
       };
@@ -254,6 +293,36 @@ export async function prepareContext(params: {
       }
     : undefined;
 
+  // What they noted this activity, the first and the newest that fit.
+  // What they noted this activity, the first and the newest that fit. A time
+  // only where a quarter of an hour has passed, as in chats: on every row, it
+  // was most of what they read.
+  const shownNotes = notesWithin(
+    params.notes ?? [],
+    DIALOGUE.notesTokens,
+    (note) => tokensOf(note.text) + 2,
+  );
+  let lastTimed = Number.NEGATIVE_INFINITY;
+  const noteRows = shownNotes.map((note) => {
+    const timed = note.at - lastTimed >= DIALOGUE.recordGapMinutes * 60_000;
+    if (timed) lastTimed = note.at;
+    return {
+      text: timed
+        ? deliveries("noted-row", {
+            time: formatClock(note.at, params.simTime),
+            text: note.text,
+          })
+        : deliveries("noted-row-same", { text: note.text }),
+    };
+  });
+  const noted =
+    noteRows.length && templates.get("noted")
+      ? [
+          deliveries("noted", {
+            notes: noteRows.map((row) => row.text).join("\n"),
+          }),
+        ]
+      : [];
   const situation: Message = {
     role: "user",
     content: [
@@ -264,11 +333,14 @@ export async function prepareContext(params: {
       "### Current activity",
       task
         ? [
-            `Status: ${needsActivity ? "due for reassessment" : "ongoing"}`,
+            `Status: ${needsActivity ? "time to decide what's next" : "under way"}`,
             `Activity: ${JSON.stringify(task.type)}`,
             `Description: ${JSON.stringify(task.description)}`,
-            `Started: ${formatSimTime(Date.parse(task.startedAt))}`,
-            `Planned check-in: ${formatSimTime(Date.parse(task.endAt))}`,
+            `Since ${formatClock(Date.parse(task.startedAt), params.simTime)}, until about ${formatClock(Date.parse(task.endAt), params.simTime)}`,
+            ...(params.company && templates.get("with-you")
+              ? [deliveries("with-you", { people: params.company })]
+              : []),
+            ...noted,
           ].join("\n")
         : "No activity has been chosen yet.",
       ...(params.operator ? ["", params.operator] : []),
@@ -312,10 +384,25 @@ export async function prepareContext(params: {
       }
     : undefined;
 
+  // Last before the turn, where it weighs most: their own card's words for who
+  // they are and how they sound, after everything else they read.
+  const anchorText =
+    params.voice && templates.get("voice-anchor")
+      ? deliveries("voice-anchor", {
+          name: params.voice.name,
+          who: renderAuthoredPage(params.voice.who, nameOf),
+          lines: params.voice.lines,
+        })
+      : "";
+  const anchor: Message | undefined = anchorText
+    ? { role: "user", content: anchorText, timestamp: params.simTime }
+    : undefined;
+
   const memoryTokens = memory ? estimateTokens(memory) : 0;
   const inboxTokens = inbox ? estimateTokens(inbox) : 0;
   const situationTokens = estimateTokens(situation);
   const mindTokens = mind ? estimateTokens(mind) : 0;
+  const anchorTokens = anchor ? estimateTokens(anchor) : 0;
   const summaries = brainHistory(run.messages, run.prompt).summaries;
 
   // The conversation gets about as much room as who they are: the card's size,
@@ -361,6 +448,11 @@ export async function prepareContext(params: {
       situationTokens -
       mindTokens -
       turnTokens;
+    // Their voice is a help, not a must: left out when the turn leaves it no
+    // room.
+    const shownAnchor =
+      anchor && anchorTokens <= remaining ? anchor : undefined;
+    if (shownAnchor) remaining -= anchorTokens;
     // The other chats, the tail and the activities share what is left, in
     // that order; any of them can be left out.
     const shownInbox = inbox && inboxTokens <= remaining ? inbox : undefined;
@@ -414,6 +506,7 @@ export async function prepareContext(params: {
       situation,
       ...(mind ? [mind] : []),
       ...summaries,
+      ...(shownAnchor ? [shownAnchor] : []),
       ...turn,
     ];
     return {
@@ -433,6 +526,7 @@ export async function prepareContext(params: {
         tail: tailTokens,
         situation: situationTokens,
         mind: mindTokens,
+        voice: shownAnchor ? anchorTokens : 0,
         turn: turnTokens,
       },
     };
@@ -619,7 +713,8 @@ export function ledgerRenderer(
       const header = formatSessionHeader(sessionKey);
       lines.push(fill(format.chat, { chat: header }));
       let day = "";
-      let minute = "";
+      let previous = Number.NEGATIVE_INFINITY;
+      let lastDay = "";
       for (const { text: words, timestamp, sender, senderName } of stream) {
         const at = formatSimTime(timestamp);
         const date = at.slice(0, 14);
@@ -640,15 +735,19 @@ export function ledgerRenderer(
               : isGuest(sender)
                 ? personLabel(senderName, sender)
                 : sender;
+          // A time where a chat app shows one, not on every line: read as a
+          // log, timed lines were answered in a clerk's voice.
+          const quiet =
+            timestamp - previous >= DIALOGUE.recordGapMinutes * 60_000;
           lines.push(
-            fill(at === minute ? format.sameMinute : format.record, {
-              who,
-              time,
-              text: words,
-            }),
+            fill(
+              quiet || date !== lastDay ? format.record : format.sameMinute,
+              { who, time, text: words },
+            ),
           );
         }
-        minute = at;
+        lastDay = date;
+        previous = timestamp;
       }
     }
     return lines.join("\n");

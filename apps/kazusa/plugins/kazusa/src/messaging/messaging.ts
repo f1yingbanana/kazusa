@@ -20,6 +20,7 @@ import {
 } from "./message-database.ts";
 import { stimulusKey, type Stimulus } from "../stimulus.ts";
 import { tailOf, tailStart, type TailShape } from "./chunks.ts";
+import { companyIn, type Company } from "./company.ts";
 import { findEpisodes, type Episode, type EpisodeQuery } from "./episodes.ts";
 import {
   COMPOSING_RATES,
@@ -139,6 +140,8 @@ export interface SpeechResult {
   readonly heard?: string;
   /** What reached them meanwhile and stopped them, as a delivery reads. */
   readonly meanwhile?: string;
+  /** Who they named but didn't reach: in another conversation. */
+  readonly unheard?: string;
 }
 
 /**
@@ -157,6 +160,9 @@ export interface ChatLine {
   /** As heard: a face, a sticker or an action worded as they read it. */
   readonly text: string;
 }
+
+/** Lines read to tell who someone talked with during one activity. */
+const COMPANY_LINES = 2_000;
 
 /** One chat in a participant's inbox: where it stands, at a glance. */
 export interface InboxRow {
@@ -326,6 +332,15 @@ export interface MessagingDeps {
   ) => Promise<
     { readonly placeId: string; readonly title: string } | undefined
   >;
+  /**
+   * The trip someone is on, as a place only they stand in, or `undefined` when
+   * they aren't traveling: talking to themselves on the way is said there.
+   */
+  readonly wayOf?: (
+    participantId: string,
+  ) => Promise<
+    { readonly placeId: string; readonly title: string } | undefined
+  >;
   /** A participant's display name, for membership lines; defaults to the id. */
   readonly nameOf?: (participantId: string) => Promise<string>;
   /** Shared by every instance in the process; each test gets its own. */
@@ -445,6 +460,12 @@ export class Messaging {
   }
 
   /** A refusal as the speaker's skills word it (`kazusa-results`). */
+  /**
+   * Who a speaker named but didn't reach, by their last `startHuddle`: talking
+   * in another conversation than the one they went to.
+   */
+  private readonly unheardBy = new Map<string, readonly string[]>();
+
   private refusal(
     result: string,
     agentId: string,
@@ -867,23 +888,6 @@ export class Messaging {
     );
   }
 
-  /**
-   * Turn to people where you are: you join their conversation, they join yours,
-   * or one starts. Returns its address.
-   */
-  async talk(
-    agentId: string,
-    others: readonly string[],
-    assertInvocationCurrent?: () => void,
-  ): Promise<ChatSummary> {
-    PARTICIPANT_ID.parse(agentId);
-    if (others.includes(agentId))
-      throw new Error(this.refusal("aloud-self", agentId));
-    return await this.openChat(agentId, assertInvocationCurrent, () =>
-      this.startHuddle(agentId, others, assertInvocationCurrent),
-    );
-  }
-
   private async openChat(
     agentId: string,
     assertInvocationCurrent: (() => void) | undefined,
@@ -1192,11 +1196,17 @@ export class Messaging {
     return result;
   }
 
-  /** Where someone stands, required for anything said aloud. */
+  /**
+   * Where someone stands, required for anything said aloud. On the way, only to
+   * themselves (`alone`): said on the trip, where nobody else is.
+   */
   private async standingPlace(
     who: string,
+    alone = false,
   ): Promise<{ readonly placeId: string; readonly title: string }> {
-    const place = await this.deps.placeOf?.(who);
+    const place =
+      (await this.deps.placeOf?.(who)) ??
+      (alone ? await this.deps.wayOf?.(who) : undefined);
     if (!place) throw new Error(this.refusal("aloud-on-the-way", who));
     return place;
   }
@@ -1209,6 +1219,12 @@ export class Messaging {
     for (const chat of [...this.chats.values()]) {
       if (chat.kind !== "huddle" || chat.id === keep) continue;
       if (!chat.members.includes(who)) continue;
+      // Talking to themselves (somewhere else, or on the way here) just stops:
+      // nobody is there to see them go.
+      if (chat.members.length === 1) {
+        await this.saveChat({ ...chat, members: [] });
+        continue;
+      }
       await this.leaveHuddle(
         chat,
         who,
@@ -1239,22 +1255,29 @@ export class Messaging {
 
   /**
    * Turning to people where you are, as one person does it: each move is one
-   * person's, and two groups never merge (live, merging grew one huddle to
-   * 17).
+   * person's, and two groups never merge (live, merging grew one huddle to 17).
+   * Naming people is talking to them, as in a group of friends: it never pulls
+   * anyone aside (Gemma named some of its group on most lines, and groups broke
+   * into side conversations and then lone talkers, 2026-12-03).
    *
-   * - Some of your own conversation: you and they turn to each other, a side
-   *   conversation; those left see you turn away.
-   * - People in another conversation: you walk over and join it.
-   * - People talking with nobody: they join you, or a new one starts. People in
-   *   different conversations at once are refused: you can't stand in two.
-   *   Anyone moved can turn back the same way.
+   * - People in your own conversation: you talk to them there; all of it hears.
+   * - Someone in another conversation: you walk over and join it. Named people in
+   *   two conversations, you go to the first named; the rest don't hear you
+   *   (`unheardBy`).
+   * - People talking with nobody: they join you where you end up, or a new
+   *   conversation starts.
+   * - Nobody named (`speak` without `to`): your own conversation, or, in none, a
+   *   new one with only you in it, talking to yourself until someone turns to
+   *   you.
    */
   private async startHuddle(
     sender: string,
     others: readonly string[],
     assertInvocationCurrent?: () => void,
   ): Promise<ChatConversation> {
-    const place = await this.standingPlace(sender);
+    if (others.includes(sender))
+      throw new Error(this.refusal("aloud-self", sender));
+    const place = await this.standingPlace(sender, others.length === 0);
     for (const other of others) {
       if ((await this.deps.placeOf?.(other))?.placeId !== place.placeId)
         throw new Error(this.refusal("aloud-not-here", sender, { who: other }));
@@ -1267,67 +1290,33 @@ export class Messaging {
           chat.members.includes(who),
       );
     const mine = huddleOf(sender);
-    const elsewhere = new Map<string, ChatConversation>();
-    const near: string[] = [];
-    const free: string[] = [];
-    for (const other of others) {
-      const theirs = huddleOf(other);
-      if (!theirs) free.push(other);
-      else if (theirs.id === mine?.id) near.push(other);
-      else elsewhere.set(theirs.id, theirs);
-    }
-    if (elsewhere.size > 1 || (elsewhere.size === 1 && near.length > 0))
-      throw new Error(
-        this.refusal("aloud-apart", sender, {
-          // Only those talking with someone: the rest are in none.
-          who: await this.namesOf(others.filter((id) => !free.includes(id))),
-        }),
-      );
-    const [theirs] = elsewhere.values();
-    // Someone saying a line, or waiting to, is talking to the group: they can't
-    // be turned away from it mid-sentence.
-    const turnable = near.filter((id) => !this.speeches.get(id)?.length);
+    // The first named who is talking with someone says where you talk.
+    const first = others.map(huddleOf).find(Boolean);
+    const theirs = first && first.id !== mine?.id ? first : undefined;
+    const free = others.filter((other) => !huddleOf(other));
+    const there = (theirs ?? mine)?.id;
+    this.unheardBy.set(
+      sender,
+      others.filter((other) => {
+        const conversation = huddleOf(other);
+        return conversation !== undefined && conversation.id !== there;
+      }),
+    );
     let target: ChatConversation;
     /** Who comes into the conversation now, so their silence starts now. */
-    let joining: string[] = [...free];
+    const joining: string[] = [...free];
     if (theirs) {
       // Walking over: out of your own, into theirs.
       await this.leaveOtherHuddles(sender, theirs.id);
       target = { ...theirs, members: [...theirs.members, sender] };
       joining.push(sender);
-    } else if (
-      mine &&
-      turnable.length > 0 &&
-      turnable.length < mine.members.length - 1
-    ) {
-      // A side conversation: turning away from the rest.
-      const turning = [sender, ...turnable];
-      await this.announce(
-        mine,
-        sender,
-        [
-          "turn",
-          sender,
-          mine.id,
-          ...turnable.sort(),
-          String(this.deps.clock.time()),
-        ],
-        `turns to talk with ${await this.namesOf(turnable)}`,
-      );
-      const staying = mine.members.filter((id) => !turning.includes(id));
-      if (staying.length < 2) {
-        // One left behind is talking with nobody: the pair keeps the
-        // conversation (and its address, which sends under way still use).
-        target = { ...mine, members: turning };
-      } else {
-        await this.saveChat({ ...mine, members: staying });
-        target = this.newHuddle(turning, place);
-      }
-      joining = [...joining, ...turning];
     } else if (mine) target = mine;
     else {
       target = this.newHuddle([sender], place);
       joining.push(sender);
+      // A new conversation, here or on a new trip: whatever they were saying
+      // to themselves before is over.
+      await this.leaveOtherHuddles(sender, target.id);
     }
     const members = [...new Set([...target.members, ...free])].sort();
     const joined: ChatConversation = {
@@ -1363,7 +1352,10 @@ export class Messaging {
       id: `huddle:${newChatId()}`,
       kind: "huddle",
       members: [...members].sort(),
-      title: `Talking at ${place.title}`,
+      // A trip is named already ("On the way to …").
+      title: place.placeId.startsWith("way:")
+        ? place.title
+        : `Talking at ${place.title}`,
       placeId: place.placeId,
       needsProjection: true,
     };
@@ -1770,6 +1762,7 @@ export class Messaging {
   ): Promise<SpeechResult> {
     const { sender, senderName, params } = plan;
     const { messages, requestId, ...target } = params;
+    this.unheardBy.delete(sender);
     // Actions are seen only where the speaker is; in a text chat one is sent
     // as typed, asterisks and all, the way people text `*sighs*`.
     // Stickers are a phone thing, dropped face to face.
@@ -2088,7 +2081,16 @@ export class Messaging {
     // A cut-off line was heard in part: said as heard, and still unsaid whole.
     const whole = sent.length - (cut === undefined ? 0 : 1);
     const unsaid = bubbles.slice(whole).map(readAs);
+    const unheard = this.unheardBy.get(sender) ?? [];
+    this.unheardBy.delete(sender);
     return {
+      ...(unheard.length
+        ? {
+            unheard: this.refusal("aloud-unheard", sender, {
+              who: await this.namesOf(unheard),
+            }),
+          }
+        : {}),
       status: unsaid.length
         ? "interrupted"
         : sent.every((result) => result.status === "delivered")
@@ -2122,7 +2124,20 @@ export class Messaging {
     assertInvocationCurrent?: () => void,
     configuredAgents?: ReadonlySet<string>,
   ): Promise<ChatConversation | undefined> {
-    if (first) return this.liveChat(first.chatId);
+    if (first) {
+      const chat = this.liveChat(first.chatId);
+      if (!chat || chat.kind !== "huddle" || chat.members.includes(sender))
+        return chat;
+      // Moved while still talking: they go on where they stand now.
+      return (
+        [...this.chats.values()].find(
+          (other) =>
+            other.kind === "huddle" &&
+            other.placeId === chat.placeId &&
+            other.members.includes(sender),
+        ) ?? chat
+      );
+    }
     const params = deliveryParams(sender, bubble);
     const chat = await this.serial.enqueue("messages", async () => {
       await this.init();
@@ -2301,6 +2316,22 @@ export class Messaging {
       });
     }
     return rows.sort((a, b) => b.last.timestamp - a.last.timestamp);
+  }
+
+  /**
+   * Who they talked with from `from` to `to` (sim times, inclusive): the people
+   * in every chat they said something in (`companyIn`).
+   */
+  async company(agentId: string, from: number, to: number): Promise<Company[]> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    const lines = this.deps.store.log({
+      after: from - 1,
+      before: to + 1,
+      actors: [agentId],
+      limit: COMPANY_LINES,
+    });
+    return companyIn(agentId, lines, (chatId) => this.chats.get(chatId));
   }
 
   /**

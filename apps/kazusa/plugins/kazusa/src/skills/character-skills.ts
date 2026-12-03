@@ -21,8 +21,6 @@ export function engineSkills(
     ...Object.values(contextEngine.skills),
     // Perception's guidance, said with what reaches a character.
     "task-lifecycle",
-    "task-interrupt",
-    "in-person",
     "perception",
     "location-judgment",
     "sleep-consolidation",

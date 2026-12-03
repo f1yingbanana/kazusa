@@ -254,7 +254,7 @@ Body text.
   it("lists travel times nearest first, up to a limit", () => {
     const map = buildMap(PLACES);
     expect(renderTravelTimes(map, "club", ["dorm", "street", "annex"], 2)).toBe(
-      "Annex `annex` 1 min · Street `street` 11 min on foot, 7 by bike",
+      "Annex `annex` 1 min; Street `street` 11 min on foot, 7 by bike",
     );
   });
 

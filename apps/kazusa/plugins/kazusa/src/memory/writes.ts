@@ -52,7 +52,7 @@ export interface NewNote {
 
 /** The newest note goes first, under `## Notes`, which is made if missing. */
 export function withNote(raw: string, note: NewNote): string {
-  const line = `- ${note.date} · ${note.source} · ${note.certainty} — ${oneLine(note.text)}`;
+  const line = `- ${note.date} (${note.source}, ${note.certainty}): ${oneLine(note.text)}`;
   const heading = raw.match(/^## Notes[ \t]*\r?\n+/m);
   if (heading?.index !== undefined) {
     const at = heading.index + heading[0].length;
@@ -164,15 +164,36 @@ export function withNoteCap(raw: string, cap: number): string {
   const start = heading.index + heading[0].length;
   const next = raw.slice(start).search(/^## /m);
   const end = next < 0 ? raw.length : start + next;
-  const lines = raw.slice(start, end).split(/\r?\n/).filter(Boolean);
-  if (lines.length <= cap) return raw;
-  const newest = [...lines].sort((a, b) =>
-    b.slice(2, 12).localeCompare(a.slice(2, 12)),
+  // A note is its `- date (…):` line and the indented lines wrapped under it.
+  const notes: string[][] = [];
+  for (const line of raw.slice(start, end).split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    if (/^\s/.test(line) && notes.length) notes[notes.length - 1].push(line);
+    else notes.push([line]);
+  }
+  if (notes.length <= cap) return raw;
+  const newest = [...notes].sort((a, b) =>
+    b[0].slice(2, 12).localeCompare(a[0].slice(2, 12)),
   );
   const kept = newest.filter(
-    (line, at) => at < cap || line.includes(" · always known · "),
+    (note, at) => at < cap || note[0].includes(" (always known, "),
   );
-  return `${raw.slice(0, start)}${kept.join("\n")}\n${next < 0 ? "" : "\n"}${raw.slice(end)}`;
+  return `${raw.slice(0, start)}${kept.map((note) => note.join("\n")).join("\n")}\n${next < 0 ? "" : "\n"}${raw.slice(end)}`;
+}
+
+/**
+ * `MEMORY.md` with each `## Plans recorded for <date>` heading replaced by
+ * `heading(date)`: how the day reads to the character now. The file keeps the
+ * date.
+ */
+export function withPlanHeadings(
+  raw: string,
+  heading: (date: string) => string,
+): string {
+  return raw.replace(
+    /^## Plans recorded for (\d{4}-\d{2}-\d{2})[^\n]*$/gm,
+    (_line: string, date: string) => `## ${heading(date)}`,
+  );
 }
 
 /** Drops `## Plans recorded for <date>` sections for days already past. */

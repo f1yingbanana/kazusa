@@ -97,12 +97,14 @@ export function arrive(
 ): Arrival | undefined {
   const { trip } = record;
   if (!trip || at < trip.arriveAt) return undefined;
+  // What they came for is the current activity, shown with the turn; only how
+  // long they meant to spend on it is news.
   const came = trip.purpose
-    ? ` You came here for "${trip.purpose.description}", planning about ${trip.purpose.minutes} min.`
+    ? `, with about ${trip.purpose.minutes} min planned here`
     : "";
   return {
     record: { placeId: trip.to, since: trip.arriveAt },
-    note: `You've arrived at ${placeLabel(map, trip.to)}.${came}`,
+    note: `You've arrived at ${placeLabel(map, trip.to)}${came}.`,
   };
 }
 
@@ -310,7 +312,8 @@ export function planDelay(params: {
   }));
   return {
     record: { ...record, trip: { ...trip, arriveAt, legs } },
-    note: `Now arriving at ${nameOf(map, trip.to)} ${formatSimTime(arriveAt)}.`,
+    // "Now arriving at …" read as being there already (Gemma 4, 2026-12-03).
+    note: `Still on the way; arriving at ${nameOf(map, trip.to)} ${formatSimTime(arriveAt)}.`,
     payload: { arriveAt },
   };
 }
@@ -441,14 +444,13 @@ export function renderWhereabouts(
             huddle === undefined
               ? []
               : [
-                  huddle === ownHuddle
-                    ? `talking with you, ${huddle}`
-                    : `talking, ${huddle}`,
+                  // No address: `speak` to them joins whatever they're in.
+                  huddle === ownHuddle ? "talking with you" : "talking",
                 ];
           const notes = [...(activity ? [activity] : []), ...talking];
           return `${personLabel(name, id)}${notes.length ? ` (${notes.join("; ")})` : ""}`;
         })
-        .join(" · ")}`,
+        .join("; ")}`,
     );
   }
   if (around.length > 0) {

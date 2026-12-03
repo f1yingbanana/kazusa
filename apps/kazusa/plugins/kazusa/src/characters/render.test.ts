@@ -22,6 +22,6 @@ describe("authored character pages", () => {
         "[[unknown|my nickname]] [[club#Evenings]] [[club#C# practice]]",
         (id) => (id === "club" ? "Music Club" : undefined),
       ),
-    ).toBe("my nickname Music Club — Evenings Music Club — C# practice");
+    ).toBe("my nickname Music Club (Evenings) Music Club (C# practice)");
   });
 });

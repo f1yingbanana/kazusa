@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {
   characterPagePath,
+  characterVoice,
   readCharacterCard,
   worldWikiDir,
   systemAgentOf,
@@ -34,9 +35,11 @@ import type { ChatLine, InboxRow } from "../messaging/messaging.ts";
 import type { EpisodeWithin, MemoryPrefetch } from "../memory/register.ts";
 import { brainRequest, type RetrievalRequest } from "../memory/retrieve.ts";
 import { openTaskStore } from "../taskman/store.ts";
+import { notesOf, openNotesStore } from "../taskman/notes.ts";
 import { personLabel } from "../person-label.ts";
 import type { Player } from "../player.ts";
 import { pluginSkillText } from "../skill-text.ts";
+import { formatCompany, type Company } from "../messaging/company.ts";
 
 interface ContextEngineDeps {
   readonly pageName?: (id: string) => string | undefined;
@@ -60,6 +63,12 @@ interface ContextEngineDeps {
     now: number,
     except: readonly string[],
   ) => Promise<readonly ChatLine[]>;
+  /** Who they talked with between two sim times (`Messaging.company`). */
+  readonly company?: (
+    agentId: string,
+    from: number,
+    to: number,
+  ) => Promise<readonly Company[]>;
   /** The conversations in person they are in now. */
   readonly huddles?: (agentId: string) => Promise<readonly string[]>;
   /**
@@ -235,6 +244,7 @@ function createContextEngine(
     pageName,
     inbox,
     chatTail,
+    company,
     huddles,
     runInput,
     feelings,
@@ -254,6 +264,7 @@ function createContextEngine(
   const skillLoader = pluginSkillLoader(api);
   const text = pluginSkillText(api);
   const tasks = openTaskStore(api);
+  const notesStore = openNotesStore(api);
   const settings = contextSettings(api);
   // Where each character's records started last turn, so the start holds and
   // the provider keeps them cached. Losing it costs one re-read.
@@ -330,6 +341,14 @@ function createContextEngine(
         return undefined;
       }),
     ]);
+    const noted = activeTask
+      ? await notesOf(notesStore, brainAgentId, activeTask.id)
+      : [];
+    // Who they've been with this activity: the turn shows anyone since.
+    const met = activeTask
+      ? await (company?.(brainAgentId, Date.parse(activeTask.startedAt), now) ??
+          [])
+      : [];
     // The chats this turn is about: what reached them, and where they are
     // talking in person, even when a check-in wakes them.
     const tailChats = [...new Set([...input.sessionKeys, ...inPerson])];
@@ -411,11 +430,14 @@ function createContextEngine(
         ? readOptionalWorkspaceFile(workspaceDir, "SOUL.md")
         : undefined,
     ]);
+    // ARONA keeps her own SOUL.md; a world character hears their card again.
+    const voice = card && !systemAgent ? characterVoice(card.page) : undefined;
     const compose = await prepareContext({
       run: params,
       ...(card
         ? {
             characterPage: card.text,
+            ...(voice ? { voice } : {}),
             authoredMemory: authoredMemory ?? "",
             ...(authoredGuidance ? { authoredGuidance } : {}),
             pageName,
@@ -425,6 +447,8 @@ function createContextEngine(
       workspaceDir,
       activities,
       activeTask: activeTask ?? null,
+      ...(met.length ? { company: formatCompany(met) } : {}),
+      ...(noted.length ? { notes: noted } : {}),
       onYourMind: recollection?.onYourMind,
       episodes: recollection?.episodes,
       roster: recollection?.roster,

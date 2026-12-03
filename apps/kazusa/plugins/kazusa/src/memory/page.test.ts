@@ -26,8 +26,8 @@ Only these two.
 
 ## History
 
-- 2026-10-24 — Patrols suspended.
-- 2026-10-25 · news — Announced on the portal.
+- 2026-10-24: Patrols suspended.
+- 2026-10-25 (news): Announced on the portal.
 `,
       "concepts/prefect_team.md",
     );
@@ -74,7 +74,7 @@ Probably finds me prickly. (think so)
 
 ## Notes
 
-- 2026-10-22 · told by natsu-yutori · suspect — He hates mint.
+- 2026-10-22 (told by natsu-yutori, suspect): He hates mint.
 - not a note
 `,
       "entities/characters/sensei.md",
@@ -127,7 +127,7 @@ Milk.
 
 ## Notes
 
-- 2026-10-22 · seen it · sure — Spilled milk on her notes and
+- 2026-10-22 (seen it, sure): Spilled milk on her notes and
   kept talking anyway.
 `,
       "entities/characters/natsu.md",

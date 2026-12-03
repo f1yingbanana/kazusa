@@ -427,7 +427,7 @@ describe("a release in the two-folder layout", () => {
     put(
       live,
       "workspaces/amy/wiki/entities/characters/bea.md",
-      "---\nname: Bea\n---\n\nMy friend.\n\n## Notes\n\n- 2026-11-01 · seen it · sure — She sang.\n",
+      "---\nname: Bea\n---\n\nMy friend.\n\n## Notes\n\n- 2026-11-01 (seen it, sure): She sang.\n",
     );
     put(v2, "package.json", pkg({ version: "2.0.0" }));
     put(v2, "shared/wiki/concepts/hub.md", place("hub"));

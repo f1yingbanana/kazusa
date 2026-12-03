@@ -182,7 +182,7 @@ export function feelingsLine(
 ): string {
   return config.catalog
     .map(({ name }) => `${name}: ${stateOf(config, levels[name] ?? 0)}`)
-    .join(" · ");
+    .join("; ");
 }
 
 const ARROW = "→";

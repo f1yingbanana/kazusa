@@ -17,7 +17,7 @@ export function renderAuthoredPage(
       const anchor = separator === -1 ? "" : target.slice(separator + 1);
       const name = nameOf(id);
       return name
-        ? `${name}${anchor ? ` — ${anchor}` : ""}`
+        ? `${name}${anchor ? ` (${anchor})` : ""}`
         : label?.trim() || target;
     },
   );

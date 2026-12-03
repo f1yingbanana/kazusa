@@ -151,7 +151,7 @@ describe("recall", () => {
         "### chat:group:dock",
         "# Fri 2026-11-20",
         "[hope-marrow 09:00] Who keeps the night ledger now?",
-        "[you 09:01] I do. I promise to bring it Friday.",
+        "[you] I do. I promise to bring it Friday.",
       ].join("\n"),
     );
     // The person it names comes with it, to match who spoke.
@@ -405,7 +405,7 @@ describe("remember", () => {
     });
     const notes = page("mara-vell", "characters/tobin-vell.md");
     expect(notes).toMatch(
-      /- 2026-03-10 · seen it · sure — He looks thin\.\n- 2026-03-08/,
+      /- 2026-03-10 \(seen it, sure\): He looks thin\.\n- 2026-03-08/,
     );
   });
 
@@ -417,7 +417,7 @@ describe("remember", () => {
       certainty: "suspect",
     });
     expect(page("tobin-vell", "characters/bram-stokes.md")).toContain(
-      "- 2026-03-10 · told by oswin-hale · suspect — Paid in new coin.",
+      "- 2026-03-10 (told by oswin-hale, suspect): Paid in new coin.",
     );
   });
 

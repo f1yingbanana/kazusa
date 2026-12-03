@@ -1,3 +1,4 @@
+import { formatCompany, type Company } from "../messaging/company.ts";
 import { currentConfig } from "../current-config.ts";
 import type {
   OpenClawPluginApi,
@@ -9,6 +10,8 @@ import type { Clock } from "../clock/clock.ts";
 import { untilRunning } from "../clock/clock.ts";
 import { shutdownSignal } from "../shutdown.ts";
 import { openTaskStore } from "./store.ts";
+import { keepNote, noteOf, notesOf, openNotesStore } from "./notes.ts";
+import { parseAgentSessionKey } from "openclaw/plugin-sdk/routing";
 import { appendLedgerEntry } from "../ledger.ts";
 import { describeTool, pluginSkillText } from "../skill-text.ts";
 import type { KazusaRealtimeBroadcaster } from "../realtime.ts";
@@ -111,6 +114,12 @@ export function registerTaskman(
      * a person plays them. Absent: everyone is simulated.
      */
     readonly stage?: Pick<Stage, "isSimulated" | "simulated">;
+    /** Who they talked with between two sim times (`Messaging.company`). */
+    readonly company?: (
+      agentId: string,
+      from: number,
+      to: number,
+    ) => Promise<readonly Company[]>;
   },
 ): TaskmanService {
   const getConfig = () => currentConfig(api);
@@ -216,6 +225,31 @@ export function registerTaskman(
     }
   });
 
+  // Each brain turn ends on a line to themselves (`roleplay-conventions`):
+  // kept with the activity it happened in. A retry of the
+  // run replaces its note; a turn that ended on `NO_REPLY` keeps none.
+  const notes = openNotesStore(api);
+  api.on("agent_end", async (event, ctx): Promise<void> => {
+    const owner = parseAgentSessionKey(ctx.sessionKey ?? "");
+    const runId = event.runId ?? ctx.runId;
+    if (owner?.rest !== "brain" || !event.success || !runId) return;
+    const text = noteOf(event.messages);
+    if (!text) return;
+    try {
+      const task = await store.lookup(owner.agentId);
+      if (!task) return;
+      await keepNote(notes, owner.agentId, task.id, {
+        runId,
+        at: clock.time(),
+        text,
+      });
+    } catch (error: unknown) {
+      api.logger.warn(
+        `Taskman: ${owner.agentId}'s note not kept: ${String(error)}`,
+      );
+    }
+  });
+
   const resolveExecutionContext = (
     toolContext?: OpenClawPluginToolContext,
   ): ToolExecutionContext => {
@@ -234,6 +268,9 @@ export function registerTaskman(
         }
         return prepared;
       },
+      notes: async (taskId) => notesOf(notes, agentId, taskId),
+      company: async (from, to) =>
+        formatCompany((await deps.company?.(agentId, from, to)) ?? []),
       appendTaskLedgerEntry: (text, timestamp, metadata): Promise<void> =>
         appendLedgerEntry(api, {
           agentId,

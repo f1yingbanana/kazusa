@@ -305,8 +305,6 @@ export interface PerceptionDelivery {
 /** The guidance skills, by what they are for. */
 const GUIDANCE = {
   lifecycle: "task-lifecycle",
-  interrupt: "task-interrupt",
-  inPerson: "in-person",
 } as const;
 
 /** Guidance skills for a delivery, by name, and their bodies as it says them. */
@@ -331,8 +329,6 @@ function inCustody(state: PerceptionState): Set<string> {
 
 export interface PerceptionDeps {
   readonly clock: Pick<Clock, "time" | "now">;
-  /** Whether someone else is where they are: `in-person` guidance applies. */
-  readonly inCompany?: (agentId: string, at: number) => Promise<boolean>;
   readonly api?: OpenClawPluginApi;
   readonly config?: Partial<PerceptionConfig>;
   readonly assertCurrent?: () => void;
@@ -401,13 +397,12 @@ export interface PerceptionDeps {
 /**
  * What a delivery says, with no words of its own: chat lines carry their
  * `chat:` address, things seen have none, check-ins are their own skill text,
- * then the guidance skills for the moment (`guidanceFor`), and the closing
- * reminder is `kazusa-deliveries#before-replying`.
+ * then the guidance skills for the moment (`guidanceFor`). No closing reminder:
+ * all it said, the system prompt, the tools and the voice anchor say.
  */
 function formatDeliveryMessage(
   bundle: PendingItem[],
   simTime: number,
-  beforeReplying: string,
   guidance?: string,
 ): string {
   const chatItems = bundle.filter(
@@ -443,9 +438,8 @@ function formatDeliveryMessage(
   // reach the character, and a deadline's text names the planned time.
   for (const item of [...deadlineItems, ...idleItems]) parts.push(item.text);
 
-  // What to do about it, after what happened, the reminder last.
+  // What to do about it, after what happened.
   if (guidance) parts.push(guidance);
-  if (chatItems.length || sightings.length) parts.push(beforeReplying);
 
   // OpenClaw stamps each user turn at the LLM boundary with its wall-clock
   // write time in the host timezone, unless the text already opens with a
@@ -652,7 +646,10 @@ export class Perception {
     }
   }
 
-  /** `note` is what the lease's end means elsewhere, such as an arrival. */
+  /**
+   * `note` is what the lease's end means elsewhere, such as an arrival: said
+   * instead of the check-in, as nothing was meant to be wrapped up.
+   */
   async deadline(agentId: string, note?: string): Promise<void> {
     const task = await this.taskStore.lookup(agentId);
     if (!task?.id) return;
@@ -665,15 +662,7 @@ export class Perception {
     const stimulus: Stimulus = {
       ...checkIn(agentId, task),
       sender: "kazusa:clock",
-      text: this.text(
-        "kazusa-deliveries#check-in",
-        {
-          type: task.type,
-          time: formatSimTime(Date.parse(task.endAt)),
-          note: note ?? "",
-        },
-        { agentId },
-      ),
+      text: note ?? this.text("kazusa-deliveries#check-in", {}, { agentId }),
       deadline: { taskId: task.id, endAt: task.endAt },
       timestamp: Date.parse(task.endAt),
     };
@@ -1869,11 +1858,12 @@ export class Perception {
 
   /**
    * What the character should do about what reaches them, said with it: a
-   * missing or ended activity calls for choosing one (`task-lifecycle`), an
-   * ongoing one for whether to break off (`task-interrupt`), and company for
-   * face-to-face conduct (`in-person`). Chosen from their state here, where the
-   * delivery is written, and inlined whole: no marker in the text selects
-   * anything. A steer adds only what its turn was not given yet.
+   * missing or ended activity calls for choosing one (`task-lifecycle`). Busy,
+   * they get nothing: told when to stay longer, two busy turns in three did
+   * (v4). How to talk face to face is the tools' to say. Chosen from their
+   * state here, where the delivery is written, and inlined whole: no marker in
+   * the text selects anything. A steer adds only what its turn was not given
+   * yet.
    */
   private async guidanceFor(
     agentId: string,
@@ -1898,13 +1888,7 @@ export class Perception {
   ): Promise<Guidance | undefined> {
     const skills = GUIDANCE;
     const now = this.deps.clock.time();
-    const [task, company] = await Promise.all([
-      this.taskStore.lookup(agentId),
-      this.deps.inCompany?.(agentId, now).catch((error: unknown) => {
-        this.warn(error);
-        return false;
-      }) ?? false,
-    ]);
+    const task = await this.taskStore.lookup(agentId);
     const needsActivity = !task || Date.parse(task.endAt) <= now;
     const given = new Set(
       mode === "steer"
@@ -1916,10 +1900,9 @@ export class Perception {
           ]
         : [],
     );
-    const names = [
-      needsActivity ? skills.lifecycle : skills.interrupt,
-      ...(company ? [skills.inPerson] : []),
-    ].filter((name) => !given.has(name));
+    const names = (needsActivity ? [skills.lifecycle] : []).filter(
+      (name) => !given.has(name),
+    );
     if (!names.length) return undefined;
     return {
       names,
@@ -1956,7 +1939,6 @@ export class Perception {
       message: formatDeliveryMessage(
         bundle,
         this.deps.clock.time(),
-        this.text("kazusa-deliveries#before-replying", {}, { agentId }),
         guidance?.text,
       ),
     };

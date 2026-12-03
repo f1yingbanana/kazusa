@@ -1,4 +1,4 @@
-import { formatSimTime } from "./format.ts";
+import { formatClock, formatSimTime } from "./format.ts";
 import { estimateTokens } from "openclaw/plugin-sdk/agent-core";
 import type { SessionCatalogTranscriptItem } from "openclaw/plugin-sdk/session-catalog";
 import { describe, expect, it, vi } from "vitest";
@@ -243,7 +243,7 @@ describe("Context assembly", () => {
         "# Fri 2026-10-23",
         "[bob 11:58] Morning",
         "[carol] bob: a quotation",
-        "[you 12:00] Here",
+        "[you] Here",
       ].join("\n"),
     );
     expect(JSON.stringify(result.messages)).not.toMatch(/BOB|CAROL/);
@@ -373,10 +373,10 @@ describe("Context assembly", () => {
     expect(inbox[0]).toBe("Your other chats");
     expect(inbox.slice(2)).toEqual([
       expect.stringMatching(
-        /^- chat:group:club "Music Club" \(bob, `guest:discord-21iy4g9bqg`\): you at Fri 2026-10-23 11:59: Practice moved to Friday (and so on )+.*…$/,
+        /^- chat:group:club "Music Club" \(bob, `guest:discord-21iy4g9bqg`\): you, just now: Practice moved to Friday (and so on )+.*…$/,
       ),
-      `- chat:direct:carol (carol): carol at ${formatSimTime(NOW - 120_000)}: 3 unread`,
-      `- chat:direct:user:sensei (user:sensei): user:sensei at ${formatSimTime(NOW - 180_000)}: Come by later? (awaiting your reply)`,
+      "- chat:direct:carol (carol): carol, 2 min ago: 3 unread",
+      "- chat:direct:user:sensei (user:sensei): user:sensei, 3 min ago: Come by later? (unreplied)",
     ]);
     expect(
       estimateTokens(user(inbox[2].split(": ").slice(3).join(": "))),
@@ -400,9 +400,14 @@ describe("Context assembly", () => {
     ).toHaveLength(DIALOGUE.inboxRows);
   });
 
-  it("orders a turn from slower to faster changing, the situation and what comes to mind last", async () => {
+  it("orders a turn from slower to faster changing, the situation, what comes to mind and their voice last", async () => {
     const result = await assemble({
       characterPage: "# Alice",
+      voice: {
+        name: "Alice",
+        who: "Alice is calm and dry.",
+        lines: "> Morning. Tea first.",
+      },
       authoredMemory: "My plans.",
       activities: { "agent:alice:tasks": [event("A record.", NOW - 60_000)] },
       inbox: [
@@ -422,6 +427,7 @@ describe("Context assembly", () => {
           ["tail", "The conversation so far"],
           ["situation", "Current simulation time"],
           ["mind", "### On your mind"],
+          ["voice", "think and act as Alice"],
         ].find(([, marker]) => text.includes(marker))?.[0] ?? text
       );
     });
@@ -432,7 +438,14 @@ describe("Context assembly", () => {
       "tail",
       "situation",
       "mind",
+      "voice",
     ]);
+    expect(JSON.stringify(result.messages.at(-1))).toContain(
+      "Alice is calm and dry.",
+    );
+    expect(JSON.stringify(result.messages.at(-1))).toContain(
+      "> Morning. Tea first.",
+    );
     expect(result.sections).toEqual({
       system: expect.any(Number),
       memory: expect.any(Number),
@@ -441,6 +454,7 @@ describe("Context assembly", () => {
       tail: expect.any(Number),
       situation: expect.any(Number),
       mind: expect.any(Number),
+      voice: expect.any(Number),
       turn: 0,
     });
     expect(
@@ -448,6 +462,43 @@ describe("Context assembly", () => {
         .slice(0, -1)
         .every((tokens) => tokens > 0),
     ).toBe(true);
+  });
+
+  it("puts their voice after a recovery summary, and leaves it out when the turn needs the room", async () => {
+    const voice = {
+      name: "Alice",
+      who: "Alice is calm and dry.",
+      lines: "> Morning. Tea first.",
+    };
+    const summary: Message = {
+      role: "compactionSummary",
+      summary: "Unfinished reply to Bob",
+      tokensBefore: 100,
+      timestamp: NOW,
+    };
+    const now = user("the delivery now");
+    const { messages } = await assemble({ voice, messages: [summary, now] });
+    expect(messages.at(-3)).toEqual(summary);
+    expect(JSON.stringify(messages.at(-2))).toContain("Alice is calm and dry.");
+    expect(messages.at(-1)).toEqual(now);
+
+    const room = await assemble({ voice });
+    const needed =
+      room.estimatedTokens - room.sections.voice + estimateTokens(now);
+    const tight = await assemble({
+      voice,
+      messages: [now],
+      tokenBudget: needed,
+    });
+    expect(JSON.stringify(tight.messages)).not.toContain("Alice is calm");
+    expect(tight.sections.voice).toBe(0);
+    expect(tight.messages.at(-1)).toEqual(now);
+    const fits = await assemble({
+      voice,
+      messages: [now],
+      tokenBudget: needed + room.sections.voice,
+    });
+    expect(JSON.stringify(fits.messages.at(-2))).toContain("Alice is calm");
   });
 
   it("keeps the system prompt the same whatever the state", async () => {
@@ -647,6 +698,40 @@ describe("Context assembly", () => {
     ]);
   });
 
+  it("says who they've talked with during the current activity", async () => {
+    const task = {
+      id: "t1",
+      type: "working" as const,
+      description: "Desk shift",
+      startedAt: new Date(NOW - 30 * 60_000).toISOString(),
+      endAt: new Date(NOW + 30 * 60_000).toISOString(),
+      duration: 60,
+    };
+    const result = await assemble({
+      activeTask: task,
+      company: "bob (in person), carol (by text)",
+    });
+    expect(contentOf(result.messages, "Current activity")).toContain(
+      `until about ${formatClock(NOW + 30 * 60_000, NOW)}\nTalked with since then: bob (in person), carol (by text).`,
+    );
+    const noted = await assemble({
+      activeTask: task,
+      notes: [
+        { at: NOW - 29 * 60_000, text: "Bob brought the mail crate." },
+        { at: NOW - 20 * 60_000, text: "Sorted it by school." },
+        { at: NOW - 5 * 60_000, text: "Lost the soda bet to Bob." },
+      ],
+    });
+    // A time only where a quarter of an hour has passed.
+    expect(contentOf(noted.messages, "Current activity")).toContain(
+      `What you noted:\n\n- ${formatClock(NOW - 29 * 60_000, NOW)} Bob brought the mail crate.\n- Sorted it by school.\n- ${formatClock(NOW - 5 * 60_000, NOW)} Lost the soda bet to Bob.`,
+    );
+    const alone = await assemble({ activeTask: task });
+    expect(contentOf(alone.messages, "Current activity")).not.toMatch(
+      /Talked with|What you noted/,
+    );
+  });
+
   it("renders where the character is between the activity and feelings", async () => {
     const result = await assemble({
       whereabouts: "Club Room `club` (School). Smells of vanilla.",
@@ -830,9 +915,9 @@ describe("Context assembly", () => {
 
   it.each([
     [null, "No activity has been chosen yet."],
-    [NOW + 60_000, "Status: ongoing"],
-    [NOW, "Status: due for reassessment"],
-    [NOW - 60_000, "Status: due for reassessment"],
+    [NOW + 60_000, "Status: under way"],
+    [NOW, "Status: time to decide what's next"],
+    [NOW - 60_000, "Status: time to decide what's next"],
   ])(
     "shows the activity's state at deadline %s, and nothing private",
     async (endAt, status) => {
@@ -896,7 +981,7 @@ describe("Context assembly", () => {
     expect(tail).not.toContain("Bring the kite Saturday?");
     const mind = contentOf(result.messages, "On your mind");
     expect(mind).toMatch(
-      /^### On your mind\n\nBob `bob` \(friend\): Reliable\.\n\nWhat comes back to you from your chats:\n\n### chat:direct:bob\n/,
+      /^### On your mind\n\nBob `bob` \(friend\): Reliable\.\n\nWhat you remembered from your chats:\n\n### chat:direct:bob\n/,
     );
     // Best first, but told in the order they happened.
     expect(mind.indexOf("[bob 10:00] Kites are on sale.")).toBeGreaterThan(0);
@@ -940,6 +1025,19 @@ describe("Context assembly", () => {
 });
 
 describe("roleplay-owned character context", () => {
+  it("heads each day of plans as it reads today, keeping the date", async () => {
+    const result = await assemble({
+      characterPage: "# Alice",
+      simTime: Date.parse("2026-11-21T05:14:00Z"),
+      authoredMemory:
+        "# Memory\n\n## Plans recorded for 2026-11-21\n\n- [HARD_BLOCK] 06:00 shift\n\n## Plans recorded for 2026-11-22\n\n- [HARD_BLOCK] 06:00 shift",
+    });
+    expect(result.messages[0]).toMatchObject({
+      content:
+        "Your lasting memories and plans\n\n# Memory\n\n## Plans for today, Sat 2026-11-21\n\n- [HARD_BLOCK] 06:00 shift\n\n## Plans for tomorrow, Sun 2026-11-22\n\n- [HARD_BLOCK] 06:00 shift",
+    });
+  });
+
   it("keeps the card in the system prompt and puts mutable memory ahead of existing context", async () => {
     const authored =
       "---\nname: Alice\ncustom: keep\n---\n# Alice\nKnown by: alice\nA full biography with [[club]].\n## User section\nAll the user wrote.";

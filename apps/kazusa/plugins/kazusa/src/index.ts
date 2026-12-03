@@ -221,6 +221,8 @@ export default definePluginEntry({
         ...(location.taskExtension ? [location.taskExtension] : []),
       ],
       stage,
+      company: async (agentId, from, to) =>
+        (await messagingRef.current?.company(agentId, from, to)) ?? [],
     });
     const perceptionRef: {
       current?: Pick<ReturnType<typeof registerPerception>, "runInput">;
@@ -251,6 +253,8 @@ export default definePluginEntry({
         )) ?? [],
       huddles: async (agentId) =>
         (await messagingRef.current?.huddles(agentId)) ?? [],
+      company: async (agentId, from, to) =>
+        (await messagingRef.current?.company(agentId, from, to)) ?? [],
       runInput: async (agentId) =>
         (await perceptionRef.current?.runInput(agentId)) ?? {
           keys: [],
@@ -279,7 +283,6 @@ export default definePluginEntry({
       confirm: location.confirm,
       onstage: (agentId) => stage.isOnstage(agentId),
       played: (agentId) => stage.isPlayed(agentId),
-      inCompany: location.inCompany,
       realtime: async (agentId, item) =>
         item.sessionKey.includes(":chat:") &&
         ((await messagingRef.current?.isHuddle(agentId, item.sessionKey)) ??
@@ -383,6 +386,7 @@ export default definePluginEntry({
       clock,
       perception,
       placeOf: location.placeOf,
+      wayOf: location.wayOf,
       broadcaster,
       getStatuses,
       observer,

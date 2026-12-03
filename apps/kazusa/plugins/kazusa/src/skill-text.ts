@@ -41,13 +41,54 @@ export interface SkillText {
 
 const SECTION = /^## +(.+?) *$/;
 
-/** `## name` sections of a skill body, each trimmed. */
+/** A line that starts a block of its own: never joined to the one above. */
+const BLOCK = /^\s*(?:[-*+] |\d+[.)] |#|>|\||<|```|~~~)/;
+const FENCE = /^\s*(?:```|~~~)/;
+/** A line that is only a placeholder, filled with lines of its own. */
+const SLOT = /^\s*\{\w+\}\s*$/;
+
+/**
+ * Text as Markdown reads it: a line break inside a paragraph (or a wrapped list
+ * item) is a space, so how a formatter wraps a skill never changes what a
+ * character reads. Blank lines, list items, headings, quotes, tables, code and
+ * a line that is only a `{placeholder}` stay as written, and so does a line
+ * ending in a hard break (two spaces or `\\`).
+ */
+export function unwrapLines(text: string): string {
+  const out: string[] = [];
+  let fenced = false;
+  for (const line of text.split("\n")) {
+    if (FENCE.test(line)) {
+      fenced = !fenced;
+      out.push(line);
+      continue;
+    }
+    const above = out.at(-1);
+    const joins =
+      !fenced &&
+      above !== undefined &&
+      above.trim() !== "" &&
+      line.trim() !== "" &&
+      !BLOCK.test(line) &&
+      !SLOT.test(line) &&
+      !SLOT.test(above) &&
+      !FENCE.test(above) &&
+      !/^\s*(?:#|\|)/.test(above) &&
+      !/(?: {2}|\\)$/.test(above);
+    if (joins) out[out.length - 1] = `${above.trimEnd()} ${line.trimStart()}`;
+    else out.push(line);
+  }
+  return out.join("\n");
+}
+
+/** `## name` sections of a skill body, each trimmed and unwrapped. */
 export function skillSections(body: string): Map<string, string> {
   const sections = new Map<string, string>();
   let name: string | undefined;
   let lines: string[] = [];
   const close = (): void => {
-    if (name !== undefined) sections.set(name, lines.join("\n").trim());
+    if (name !== undefined)
+      sections.set(name, unwrapLines(lines.join("\n").trim()));
   };
   for (const line of body.split(/\r?\n/)) {
     const heading = SECTION.exec(line);

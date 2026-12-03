@@ -8,7 +8,14 @@ user-invocable: false
 disable-model-invocation: true
 ---
 
-Plain factual notices filled by code. `{placeholders}` are interpolated at runtime (`{until}` is a sim time; `{notes}` adds location/travel details).
+Plain factual notices filled by code. `{placeholders}` are interpolated at
+runtime (`{until}` is a clock time, with the day only when it isn't today;
+`{notes}` adds location/travel details).
+
+The `ledger-*` sections are what the activity log keeps of each change, which a
+character reads back under Recent activities: what they did and who with,
+nothing else. `{with}` is `ledger-with` after a space, or nothing. An extension
+is logged with no text. The `task-*` sections are the tool's result, read once.
 
 ## lookup-limit
 
@@ -32,7 +39,8 @@ Nothing comes to mind.
 
 ## second-activity
 
-You chose your activity moments ago, so this did not run. Wait a couple of minutes before switching again.
+You chose your activity moments ago, so this did not run. Wait a couple of
+minutes before switching again.
 
 ## out-of-time
 
@@ -44,19 +52,21 @@ This reaction turn is over, so this call did not run.
 
 ## aloud-on-the-way
 
-You're on your way, so nobody is close enough to hear.
+You're on your way, so nobody is close enough to hear. To reach someone, text
+them with `send_message`.
 
 ## aloud-not-here
 
-{who} isn't here, so they can't hear you.
+{who} isn't here with you, so they can't hear you. Text them with
+`send_message`, or go where they are.
 
 ## aloud-not-there
 
 You aren't there, so nobody in it can hear you.
 
-## aloud-apart
+## aloud-unheard
 
-{who} are in different conversations, so this did not run.
+{who} didn't hear you: they're in another conversation over there.
 
 ## aloud-self
 
@@ -64,7 +74,23 @@ You are already in your own conversation.
 
 ## conversation-over
 
-That conversation is over. Use `talk` if you want to start a new one here.
+That conversation is over. `speak` to start a new one here.
+
+## text-only
+
+That's a conversation in person, so this did not run. Say it with `speak`.
+
+## chats-none
+
+No chats found. To text a few people at once, make a group with `create_group`.
+
+## speak-empty
+
+There was nothing to say in that, so nothing was said.
+
+## speak-sticker
+
+Stickers are for texting, so nothing was said.
 
 ## conversation-leave-only
 
@@ -72,7 +98,8 @@ An in-person conversation can only be left, so this did not run.
 
 ## guest-unreachable
 
-{who} writes in from outside and can only be reached inside the chats they message into.
+{who} writes in from outside and can only be reached inside the chats they
+message into.
 
 ## chat-not-joinable
 
@@ -88,7 +115,7 @@ That chat isn't open to join, so this did not run.
 
 ## task-started
 
-Started {type}: "{description}".{notes} Until {until} ({minutes} min).
+Started {type}: "{description}".{notes} Until about {until}.
 
 ## state-changed
 
@@ -124,7 +151,8 @@ Nothing updated yet. Here is how you currently see {name}:
 
 {view}
 
-A new `view` replaces this entry whole, so keep the core history and traits that still hold.
+A new `view` replaces this entry whole, so keep the core history and traits that
+still hold.
 
 ## reflect-kept
 
@@ -144,7 +172,8 @@ Left as they were: {states}.
 
 ## reflect-no-day
 
-Reflecting on `today` needs a `view` of how the day felt in a few natural sentences.
+Reflecting on `today` needs a `view` of how the day felt in a few natural
+sentences.
 
 ## reflect-day
 
@@ -173,11 +202,27 @@ Finished {type}: "{summary}". {started}
 
 ## task-delayed
 
-Extended: {minutes} more min, until {until}.{notes}
+Carrying on until about {until}.{notes}
 
 ## task-delayed-reason
 
-Extended: {minutes} more min, until {until}. Reason: {reason}{notes}
+Carrying on until about {until}. {reason}{notes}
+
+## ledger-started
+
+Started {type}: "{description}".
+
+## ledger-finished
+
+Finished {type}.{with} Started {next}: "{description}".
+
+## ledger-finished-summary
+
+Finished {type}: "{summary}".{with} Started {next}: "{description}".
+
+## ledger-with
+
+With {people}.
 
 ## task-no-estimate
 

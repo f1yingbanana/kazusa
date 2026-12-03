@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { formatSimTime } from "../context-engine/format.ts";
+import { formatClock } from "../context-engine/format.ts";
 import type {
   ActiveTask,
   DelayTaskParams,
@@ -80,16 +80,6 @@ async function commitExtensions(
   };
 }
 
-/** Append character voice as a separate italic blockquote in the ledger text. */
-function formatTaskLedgerEntry(summary: string, monologue?: string): string {
-  const speech = monologue?.trim();
-  if (!speech) return summary;
-  // Keep plain character speech in one quoted paragraph, even when it contains
-  // line breaks or Markdown punctuation.
-  const quoted = speech.replace(/\s+/gu, " ").replace(/[\\`*_<>[\]]/gu, "\\$&");
-  return `${summary}\n\n> *${quoted}*`;
-}
-
 export async function executeStartTask(
   params: TaskToolArguments<StartTaskParams>,
   ctx: ToolExecutionContext,
@@ -113,6 +103,13 @@ export async function executeStartTask(
   };
 
   const priorTask = await ctx.store.lookup(ctx.agentId);
+  // Read before the lease changes: everyone they talked with during it, this
+  // turn's lines included.
+  const company = priorTask
+    ? await (ctx.company?.(Date.parse(priorTask.startedAt), timestamp) ?? "")
+    : "";
+  // Their notes go with the row of the activity they were kept in.
+  const noted = priorTask ? await (ctx.notes?.(priorTask.id) ?? []) : [];
   const extensions = await commitExtensions(ctx, {
     kind: "started",
     agentId: ctx.agentId,
@@ -133,7 +130,7 @@ export async function executeStartTask(
     type: lease.type,
     description: lease.description,
     notes: extensions.notes,
-    until: formatSimTime(Date.parse(lease.endAt)),
+    until: formatClock(Date.parse(lease.endAt), timestamp),
     minutes: Math.round(lease.duration),
   });
   const message = !priorTask
@@ -154,13 +151,31 @@ export async function executeStartTask(
     summary: params.summary,
     monologue: params.monologue,
     replacedTaskId: priorTask?.id,
+    ...(company ? { company } : {}),
+    ...(noted.length
+      ? { notes: noted.map(({ at, text }) => ({ at, text })) }
+      : {}),
     ...extensions.payload,
   };
-  await ctx.appendTaskLedgerEntry(
-    formatTaskLedgerEntry(message, params.monologue),
-    timestamp,
-    { kind: "task.started", payload },
-  );
+  // The log keeps what they did, not the result's travel notes, end time or
+  // monologue: read back every turn, those were most of it, and characters
+  // said them again.
+  const entry = !priorTask
+    ? ctx.text("ledger-started", {
+        type: lease.type,
+        description: lease.description,
+      })
+    : ctx.text(priorSummary ? "ledger-finished-summary" : "ledger-finished", {
+        type: priorTask.type,
+        ...(priorSummary ? { summary: priorSummary } : {}),
+        with: company ? ` ${ctx.text("ledger-with", { people: company })}` : "",
+        next: lease.type,
+        description: lease.description,
+      });
+  await ctx.appendTaskLedgerEntry(entry, timestamp, {
+    kind: "task.started",
+    payload,
+  });
   return {
     success: true,
     task: lease,
@@ -216,7 +231,7 @@ export async function executeDelayTask(
   const reason = params.reason?.trim();
   const delayed = {
     minutes: Math.round((Date.parse(lease.endAt) - timestamp) / 60_000),
-    until: formatSimTime(Date.parse(lease.endAt)),
+    until: formatClock(Date.parse(lease.endAt), timestamp),
     notes: extensions.notes,
   };
   const message = reason
@@ -232,10 +247,13 @@ export async function executeDelayTask(
     monologue: params.monologue,
     ...extensions.payload,
   };
-  await ctx.appendTaskLedgerEntry(
-    formatTaskLedgerEntry(message, params.monologue),
-    timestamp,
-    { kind: "task.delayed", payload },
-  );
+  // No text: an extension changes nothing a character needs to read again
+  // (most of the log was these, and their reasons restated the activity). The
+  // entry stays for the timeline, which reads its payload; every reader of
+  // the text skips it.
+  await ctx.appendTaskLedgerEntry("", timestamp, {
+    kind: "task.delayed",
+    payload,
+  });
   return { success: true, task: lease, message, payload, simTime: timestamp };
 }

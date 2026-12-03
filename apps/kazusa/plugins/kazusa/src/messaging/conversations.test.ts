@@ -1,6 +1,64 @@
 import { describe, expect, it } from "vitest";
 
-import { heardAs, readAs, written } from "./conversations.ts";
+import {
+  heardAs,
+  readAs,
+  speakSchema,
+  stickerBubbles,
+  tidyBubbles,
+  written,
+} from "./conversations.ts";
+
+describe("stickerBubbles", () => {
+  it("gives a sticker at a line's start or end a bubble of its own", () => {
+    expect(stickerBubbles("Thanks!! [sticker=happy]")).toEqual([
+      "Thanks!!",
+      "[sticker=happy]",
+    ]);
+    expect(stickerBubbles("[sticker=smug] Fufu.")).toEqual([
+      "[sticker=smug]",
+      "Fufu.",
+    ]);
+    expect(stickerBubbles("[sticker=a] both [sticker=b]")).toEqual([
+      "[sticker=a]",
+      "both",
+      "[sticker=b]",
+    ]);
+  });
+
+  it("leaves a sticker inside the words, or on its own, as typed", () => {
+    expect(stickerBubbles("I [sticker=happy] mean it")).toEqual([
+      "I [sticker=happy] mean it",
+    ]);
+    expect(stickerBubbles("[sticker=happy]")).toEqual(["[sticker=happy]"]);
+  });
+});
+
+describe("tidyBubbles", () => {
+  it("makes loose tags whole, unwraps quoted bubbles, and moves a lone face onto the next", () => {
+    expect(
+      tidyBubbles(["`[face=calm", "*bursts in*", "F-Fuuka-senpai!!"], true),
+    ).toEqual(["[face=calm] *bursts in*", "F-Fuuka-senpai!!"]);
+    expect(
+      tidyBubbles(['"Good morning, Sensei."', 'He said "hi" to me'], false),
+    ).toEqual(["Good morning, Sensei.", 'He said "hi" to me']);
+    expect(
+      tidyBubbles(["Thanks!! [sticker=happy]", "`[sticker=annoyed"], false),
+    ).toEqual(["Thanks!!", "[sticker=happy]", "[sticker=annoyed]"]);
+  });
+
+  it("leaves a face out of a text", () => {
+    expect(tidyBubbles(["[face=calm]", "On my way."], false)).toEqual([
+      "On my way.",
+    ]);
+  });
+});
+
+describe("speakSchema", () => {
+  it("takes an empty `to` as none", () => {
+    expect(speakSchema(9).parse({ messages: ["hi"], to: [] }).to).toEqual([]);
+  });
+});
 
 describe("written", () => {
   it("takes a bubble wholly inside asterisks as an action, in person", () => {

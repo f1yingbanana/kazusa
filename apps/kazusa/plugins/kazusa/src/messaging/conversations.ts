@@ -40,8 +40,12 @@ const CHAT_TARGET = z.strictObject({
   title: TITLE.nullable().optional(),
 });
 const HAS_TARGET = [
+  // Said aloud with no one named: in the conversation they're in here, or to
+  // themselves.
   (params: z.infer<typeof CHAT_TARGET>) =>
-    Boolean(params.sessionKey) || Boolean(params.members),
+    Boolean(params.sessionKey) ||
+    Boolean(params.members) ||
+    params.aloud === true,
   { message: "Supply either a sessionKey or members for a chat." },
 ] as const;
 const TEXT = (max: number) =>
@@ -105,18 +109,40 @@ const MAX_BUBBLES = 32;
 
 /**
  * The `send_message` tool's arguments, with at most `maxBubbles` bubbles, each
- * plain text. There is nothing else to fill in: an action, a face and a sticker
- * are written into the text the way every character reads them (`written`,
- * `readAs`), and `about` says which faces and stickers this character has. A
- * field beside the text was filled as well as the text (2026-11-13). It only
- * ever says something somewhere: a chat is started by `create_group` or `talk`,
- * so the address is always required (an optional one was left out on 41% of
- * follow-up sends, 2026-11-05).
+ * plain text. There is nothing else to fill in: a sticker is written into the
+ * text the way every character reads it (`written`, `readAs`), and the field's
+ * wording lists which stickers this character has. A field beside the text was
+ * filled as well as the text (2026-11-13). It only ever writes into a chat: one
+ * is started by `create_group`, so the address is always required (an optional
+ * one was left out on 41% of follow-up sends, 2026-11-05). What is said in
+ * person is `speak`'s.
  */
-export const sendMessageSchema = (maxBubbles: number, about = "") =>
+export const sendMessageSchema = (maxBubbles: number) =>
   z.strictObject({
     sessionKey: CHAT_SESSION,
-    messages: z.array(TEXT(4_000)).min(1).max(maxBubbles).describe(about),
+    messages: z.array(TEXT(4_000)).min(1).max(maxBubbles),
+  });
+
+/**
+ * The `speak` tool's arguments: lines said aloud where the speaker is, an
+ * action or a face written into a line as `send_message`'s sticker is, and who
+ * they turn to. Nobody named: the conversation they are in, or none. One person
+ * talks in one conversation at a time, so there is no address: texting and
+ * talking shared `send_message` and its addresses, and characters wrote
+ * in-person scenes into their group texts (2026-12-02, 7-11% of chat lines).
+ */
+export const speakSchema = (maxBubbles: number) =>
+  z.strictObject({
+    messages: z.array(TEXT(4_000)).min(1).max(maxBubbles),
+    // An empty list is no `to`: models send `[]` for "nobody in particular".
+    to: z
+      .array(PARTICIPANT_ID)
+      .max(99)
+      .refine(
+        (members) => new Set(members).size === members.length,
+        "Members must be distinct.",
+      )
+      .optional(),
   });
 /** A paced multi-bubble send; the host adapter supplies its identity. */
 export const SPEECH_REQUEST = CHAT_TARGET.extend({
@@ -152,6 +178,70 @@ const ACTION = /^\*(?![\s*])(.+)(?<![\s*])\*$/s;
 const FACE = /^\[face=([^\][]+)\]\s*/;
 /** A bubble that is only `[sticker=maid-happy]`. */
 const STICKER = /^\[sticker=([^\][]+)\]$/;
+
+/** A tag as Gemma 4 sometimes writes it: in backticks, unclosed. */
+const LOOSE_TAG = /`?\[(face|sticker)=([^\]`[]+?)\s*`?\]?`?(?=\s|$)/g;
+
+/**
+ * A bubble as it was meant: a `[face=…]` or `[sticker=…]` tag written loose
+ * (``[face=calm` from a broken tool call) made whole, and quote marks around
+ * the whole bubble, with none inside, taken off (`"Good morning, Sensei."`):
+ * models wrap lines in quotes as if writing dialogue.
+ */
+export function tidyBubble(line: string): string {
+  const tagged = line.replace(
+    LOOSE_TAG,
+    (_whole: string, kind: string, name: string) => `[${kind}=${name.trim()}]`,
+  );
+  const quoted = /^\s*["“]([^"“”]+)["”]\s*$/.exec(tagged);
+  return quoted ? quoted[1] : tagged;
+}
+
+/** A bubble that is only `[face=<mood>]`. */
+const FACE_ONLY = /^\[face=[^\][]+\]$/;
+
+/**
+ * The bubbles as meant: each tidied (`tidyBubble`), a sticker at a line's start
+ * or end in a bubble of its own (`stickerBubbles`), and a face written as a
+ * bubble of its own put on the bubble after it (`aloud`) or left out (a text
+ * shows no face).
+ */
+export function tidyBubbles(
+  lines: readonly string[],
+  aloud: boolean,
+): string[] {
+  const out: string[] = [];
+  let face: string | undefined;
+  for (const line of lines.map(tidyBubble).flatMap(stickerBubbles)) {
+    const whole = line.trim();
+    if (FACE_ONLY.test(whole)) {
+      if (aloud) face = whole;
+      continue;
+    }
+    if (!whole) continue;
+    out.push(face && !whole.startsWith("[") ? `${face} ${whole}` : line);
+    face = undefined;
+  }
+  return out;
+}
+
+/** `[sticker=<name>]` opening or closing a line with words beside it. */
+const STICKER_EDGE =
+  /^(\[sticker=[^\][]+\])\s*(\S[\s\S]*)$|^([\s\S]*\S)\s*(\[sticker=[^\][]+\])$/;
+
+/**
+ * A line with a sticker at its start or end, as the two bubbles it means: the
+ * sticker on its own, and the words. Characters often write `Thanks!!
+ * [sticker=happy]` in one line (Gemma 4, 2026-12-03). One inside the words
+ * stays as typed.
+ */
+export function stickerBubbles(line: string): string[] {
+  const edge = STICKER_EDGE.exec(line.trim());
+  if (!edge) return [line];
+  return edge[1] !== undefined
+    ? [edge[1], ...stickerBubbles(edge[2])]
+    : [...stickerBubbles(edge[3]), edge[4]];
+}
 
 /** A bubble as a character wrote it: something said or done, or a sticker. */
 export type Written =
@@ -265,9 +355,6 @@ export const CREATE_GROUP = z.strictObject({
   members: MEMBERS,
   title: TITLE.optional(),
 });
-/** `talk`: turn to people where you are and join their conversation. */
-export const TALK = z.strictObject({ members: MEMBERS });
-
 export const LIST_CHATS = z.strictObject({
   query: z.string().trim().min(1).max(256).optional(),
 });

@@ -10,12 +10,40 @@ import {
   type OutboxPlan,
   clientMessage,
 } from "./messaging.ts";
-import type { ChatConversation, SendMessageParams } from "./conversations.ts";
+import type {
+  ChatConversation,
+  ChatSummary,
+  SendMessageParams,
+} from "./conversations.ts";
 import { heardOf } from "./composing.ts";
 import type { TypingStreamEvent } from "@kazusa/client";
 import { stimulusKey } from "../stimulus.ts";
 import { mirroredStore } from "./message-store.fake.ts";
 import type { MessageStore } from "./message-database.ts";
+
+let turns = 0;
+/**
+ * `speak` with `to`: turning to people here with a line, which is how a
+ * character opens or joins a conversation in person. Returns it as the
+ * speaker's chat.
+ */
+async function turnTo(
+  messaging: Messaging,
+  who: string,
+  to: readonly string[],
+): Promise<ChatSummary> {
+  await messaging.send(who, who.toUpperCase(), {
+    requestId: `turn-${++turns}`,
+    aloud: true,
+    members: [...to],
+    text: "Hey.",
+  });
+  const [here] = (await messaging.listChats(who)).filter(
+    (chat) => chat.kind === "huddle",
+  );
+  if (!here) throw new Error(`${who} is in no conversation.`);
+  return here;
+}
 
 const NOW = Date.parse("2026-10-26T12:00:00Z");
 const active: Messaging[] = [];
@@ -1687,7 +1715,7 @@ describe("paced speech", () => {
     // floor while the move took the speaker out of the conversation.
     const h = setup();
     for (const who of ["alice", "bob", "carol"]) h.places.set(who, "club");
-    const club = await h.messaging.talk("alice", ["bob", "carol"]);
+    const club = await turnTo(h.messaging, "alice", ["bob", "carol"]);
     const address = club.sessionKey.replace("agent:alice:", "");
     h.setSpeed(0.000_001); // Every line would take days to say.
     // Carol holds the floor with a long story; Alice waits to say goodbye.
@@ -1712,8 +1740,8 @@ describe("paced speech", () => {
       at: NOW,
     });
     expect(await goodbye).toMatchObject({ status: "delivered" });
-    // Said before she went, over Carol, heard by both.
-    expect(texts(h.retained)).toEqual([
+    // Said before she went, over Carol, heard by both (after her greeting).
+    expect(texts(h.retained).slice(1)).toEqual([
       "Sorry, I have to run. See you!",
       "Bye, Bob.",
       "leaves, heading toward Main Gate",
@@ -2508,14 +2536,14 @@ describe("huddles", () => {
     expect(h.chats.get(started.chatId)?.members).toEqual(["alice", "bob"]);
     await expect(
       aloud(h, "alice", { members: ["carol"], aloud: true }, "far"),
-    ).rejects.toThrow("carol isn't here, so they can't hear you.");
+    ).rejects.toThrow("carol isn't here with you, so they can't hear you.");
     h.places.delete("alice");
     await expect(
       aloud(h, "alice", { members: ["bob"], aloud: true }, "walking"),
     ).rejects.toThrow("You're on your way, so nobody is close enough to hear.");
   });
 
-  it("turns to people one move at a time: joins, splits off, never merges", async () => {
+  it("turns to people one move at a time: joins, never splits or merges", async () => {
     // Live, turning to one person merged both groups, and a huddle grew to 17.
     const h = setup();
     for (const who of ["alice", "bob", "carol", "dave", "erin"])
@@ -2550,8 +2578,8 @@ describe("huddles", () => {
     const de = await aloud(h, "dave", { members: ["erin"], aloud: true }, "de");
     expect(de.chatId).not.toBe(ab.chatId);
 
-    // Alice turns to Bob alone; Carol sees them turn. One left behind is
-    // talking with nobody, so the pair keeps the conversation and its address.
+    // Alice talks to Bob: Carol, with them, hears it too. Nobody is pulled
+    // aside.
     const side = await aloud(
       h,
       "alice",
@@ -2559,8 +2587,12 @@ describe("huddles", () => {
       "side",
     );
     expect(side.chatId).toBe(ab.chatId);
-    expect(h.chats.get(side.chatId)?.members).toEqual(["alice", "bob"]);
-    await heard("carol", "turns to talk with bob");
+    expect(h.chats.get(side.chatId)?.members).toEqual([
+      "alice",
+      "bob",
+      "carol",
+    ]);
+    expect(side.recipients).toContain("carol");
     // Speaking aloud again to people already in it goes on in it.
     const again = await aloud(
       h,
@@ -2570,10 +2602,16 @@ describe("huddles", () => {
     );
     expect(again.chatId).toBe(side.chatId);
 
-    // Nobody stands in two conversations at once.
-    await expect(
-      aloud(h, "carol", { members: ["alice", "dave"], aloud: true }, "both"),
-    ).rejects.toThrow("different conversations");
+    // Nobody stands in two conversations at once: the first named says where
+    // Carol talks, and Dave, over there, doesn't hear her.
+    const both = await h.messaging.speak("carol", "CAROL", {
+      requestId: "both",
+      members: ["alice", "dave"],
+      aloud: true,
+      messages: ["Hi!"],
+    });
+    expect(both.recipients).not.toContain("dave");
+    expect(both.unheard).toContain("dave");
     expect(await h.messaging.huddlesAt("club")).toHaveLength(2);
 
     await h.messaging.leavePlace("bob", "BOB", "club", {
@@ -2581,7 +2619,7 @@ describe("huddles", () => {
       at: NOW,
     });
     await heard("alice", "leaves, heading toward Main Gate");
-    expect(h.chats.get(side.chatId)?.members).toEqual([]);
+    expect(h.chats.get(side.chatId)?.members).toEqual(["alice", "carol"]);
 
     // Stepping back leaves the conversation without leaving the place.
     const deAddress = `chat:huddle:${de.chatId.slice("huddle:".length)}`;
@@ -2635,68 +2673,106 @@ describe("huddles", () => {
     ).rejects.toThrow("That conversation is over");
   });
 
-  it("turns to people here with talk, joining their conversation", async () => {
+  it("talks to themselves on the way, but not to anyone else, and stops on arriving", async () => {
+    const ways = new Map<string, string>([["alice", "way:trip-1"]]);
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        wayOf: async (id) => {
+          const placeId = ways.get(id);
+          return placeId ? { placeId, title: "On the way to Club" } : undefined;
+        },
+      },
+    );
+    h.places.set("bob", "club");
+    const said = await h.messaging.send("alice", "ALICE", {
+      requestId: "mutter-1",
+      aloud: true,
+      text: "Two more stops.",
+    });
+    const trip = h.chats.get(said.chatId);
+    expect(trip).toMatchObject({
+      kind: "huddle",
+      members: ["alice"],
+      placeId: "way:trip-1",
+      title: "On the way to Club",
+    });
+    // The same trip, the same conversation.
+    const again = await h.messaging.send("alice", "ALICE", {
+      requestId: "mutter-2",
+      aloud: true,
+      text: "One more.",
+    });
+    expect(again.chatId).toBe(said.chatId);
+    // Nobody is close enough to hear them on the way.
+    await expect(
+      h.messaging.send("alice", "ALICE", {
+        requestId: "hi-bob",
+        aloud: true,
+        members: ["bob"],
+        text: "Bob!",
+      }),
+    ).rejects.toThrow("You're on your way");
+    // Arrived: talking here ends what they said to themselves on the way,
+    // without a line nobody would hear.
+    ways.delete("alice");
+    h.places.set("alice", "club");
+    const lines = [...h.retained.values()].length;
+    const here = await h.messaging.send("alice", "ALICE", {
+      requestId: "made-it",
+      aloud: true,
+      text: "Made it.",
+    });
+    expect(here.chatId).not.toBe(said.chatId);
+    expect(h.chats.get(said.chatId)?.members).toEqual([]);
+    expect([...h.retained.values()].length).toBe(lines + 1);
+  });
+
+  it("turns to people here when speaking to them, joining their conversation", async () => {
     const h = setup();
     h.places.set("alice", "club").set("bob", "club").set("carol", "club");
-    const theirs = await h.messaging.talk("bob", ["carol"]);
+    const theirs = await turnTo(h.messaging, "bob", ["carol"]);
     expect(theirs).toMatchObject({
       kind: "huddle",
       members: ["bob", "carol"],
       sessionKey: expect.stringMatching(/^agent:bob:chat:huddle:[0-9a-z]{10}$/),
     });
-    // Nothing is said until a send: talking to them only brings you over.
-    expect(h.retained.size).toBe(0);
-    const joined = await h.messaging.talk("alice", ["bob"]);
+    const joined = await turnTo(h.messaging, "alice", ["bob"]);
     expect(joined.members).toEqual(["alice", "bob", "carol"]);
     expect(joined.sessionKey).toBe(
       theirs.sessionKey.replace("agent:bob:", "agent:alice:"),
     );
     h.places.set("dave", "street");
-    await expect(h.messaging.talk("alice", ["dave"])).rejects.toThrow();
-    await expect(h.messaging.talk("alice", ["alice"])).rejects.toThrow();
+    await expect(turnTo(h.messaging, "alice", ["dave"])).rejects.toThrow();
+    await expect(turnTo(h.messaging, "alice", ["alice"])).rejects.toThrow();
   });
 
-  it("splits a side conversation off a bigger one, never taking a speaker", async () => {
+  it("talks to some of a big group where it stands, pulling nobody aside", async () => {
     const h = setup();
     for (const who of ["alice", "bob", "carol", "dave", "erin"])
       h.places.set(who, "club");
-    const table = await h.messaging.talk("alice", [
+    const table = await turnTo(h.messaging, "alice", [
       "bob",
       "carol",
       "dave",
       "erin",
     ]);
-    const address = table.sessionKey.replace("agent:alice:", "");
-    // Erin is in the middle of saying something to the whole table.
-    h.setSpeed(0.000_001);
-    const erin = h.messaging.speak("erin", "ERIN", {
-      requestId: "erin",
-      sessionKey: address,
-      messages: ["So anyway,", "the funniest part was the end."],
-    });
-    // Face to face her first line takes its speaking time before it is heard.
-    await vi.waitFor(() =>
-      expect(h.messaging.currentSpeech("erin")).toMatchObject({
-        sessionKey: `agent:erin:${address}`,
-        said: [],
-      }),
-    );
-    const side = await h.messaging.talk("alice", ["bob", "erin"]);
-    // Erin can't be turned away mid-sentence; Bob turns with Alice.
-    expect(side.members).toEqual(["alice", "bob"]);
-    expect(side.sessionKey).not.toBe(table.sessionKey);
-    const rest = [...h.chats.values()].find((chat) =>
-      table.sessionKey.endsWith(chat.id.slice("huddle:".length)),
-    );
-    expect(rest?.members).toEqual(["carol", "dave", "erin"]);
-    expect(h.messaging.interrupt("erin")).toBe(true);
-    await erin;
+    const side = await turnTo(h.messaging, "alice", ["bob", "erin"]);
+    expect(side.sessionKey).toBe(table.sessionKey);
+    expect(side.members).toEqual(["alice", "bob", "carol", "dave", "erin"]);
+    expect(await h.messaging.huddlesAt("club")).toHaveLength(1);
   });
 
   it("lets someone tune out of a conversation without a word", async () => {
     const h = setup();
     for (const who of ["alice", "bob", "carol"]) h.places.set(who, "club");
-    const lunch = await h.messaging.talk("alice", ["bob", "carol"]);
+    const lunch = await turnTo(h.messaging, "alice", ["bob", "carol"]);
     const lines = h.retained.size;
     const address = lunch.sessionKey.replace("agent:alice:", "");
     const left = await h.messaging.tuneOut("carol", address);

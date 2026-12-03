@@ -378,7 +378,7 @@
         "change_state",
         "send_message",
         "create_group",
-        "talk",
+        "speak",
         "list_chats",
         "manage_chat",
         "recall",

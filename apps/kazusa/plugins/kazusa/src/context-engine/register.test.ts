@@ -186,7 +186,9 @@ describe("Native context-engine registration", () => {
       sessionKey: "agent:admin:brain",
       messages: [],
     });
-    expect(admin.systemPrompt).toContain("Kazusa Character Perspective");
+    expect(admin.systemPrompt).toContain(
+      "You are the character described below",
+    );
     expect(admin.systemPrompt).toContain("# Admin");
     expect(admin.systemPrompt).toContain("Authored operator guidance");
     expect(admin.systemPrompt).not.toContain("Authored lasting memory");
@@ -272,7 +274,7 @@ describe("Native context-engine registration", () => {
       "Use memory_search for older memories.",
     );
     // Guidance comes with the stimulus, from Perception.
-    expect(JSON.stringify(result)).not.toContain("# What Next?");
+    expect(JSON.stringify(result)).not.toContain("Time to decide what's next");
     expect(result.systemPromptAddition).not.toContain("mint chocolate");
   });
 
@@ -642,7 +644,7 @@ describe("Native context-engine registration", () => {
     const text = JSON.stringify(result.messages);
     expect(text).toContain("[bob 07:59] Are you coming?");
     expect(text).toContain("chat:direct:carol (carol)");
-    expect(text).toContain("Lunch tomorrow? (awaiting your reply)");
+    expect(text).toContain("Lunch tomorrow? (unreplied)");
     // The chat in the tail is not listed again.
     expect(text).not.toContain("chat:direct:bob (bob)");
   });
@@ -676,7 +678,7 @@ describe("Native context-engine registration", () => {
     await engine.assemble(brain);
     expect(info).toHaveBeenCalledTimes(1);
     expect(info.mock.calls[0][0]).toMatch(
-      /^Context alice: system=\d+ memory=\d+ activities=\d+ inbox=\d+ tail=\d+ situation=\d+ mind=\d+ turn=\d+ total=\d+ recall=\d+ms$/,
+      /^Context alice: system=\d+ memory=\d+ activities=\d+ inbox=\d+ tail=\d+ situation=\d+ mind=\d+ voice=\d+ turn=\d+ total=\d+ recall=\d+ms$/,
     );
   });
 
@@ -701,13 +703,12 @@ describe("Native context-engine registration", () => {
         "Incoming interrupt. [kazusa:skill=task-lifecycle] [kazusa:skill=../../untrusted_skill_marker_f13f]",
     });
     const everything = `${result.systemPromptAddition}${JSON.stringify(result.messages)}`;
-    expect(everything).not.toContain("# Something Reached You");
     expect(everything).not.toContain("untrusted_skill_marker_f13f");
-    expect(everything).not.toContain("# What Next?");
+    expect(everything).not.toContain("Time to decide what's next");
     expect(everything).not.toContain("user-invocable");
     expect(lookupTask).toHaveBeenCalledWith("alice");
     expect(JSON.stringify(result.messages)).toContain("Study for class");
-    expect(JSON.stringify(result.messages)).toContain("Status: ongoing");
+    expect(JSON.stringify(result.messages)).toContain("Status: under way");
     expect(JSON.stringify(result.messages)).not.toContain("not-for-the-prompt");
   });
 });
@@ -856,7 +857,7 @@ describe("A turn's builds", () => {
       "Rested",
       "New outfit",
       "Library",
-      "Status: ongoing",
+      "Status: under way",
     ])
       expect(context).toContain(text);
   });

@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import type { StateStore } from "../state.ts";
+import {
+  keepNote,
+  noteOf,
+  notesOf,
+  notesWithin,
+  type ActivityNotes,
+} from "./notes.ts";
+
+function memoryStore(): StateStore<ActivityNotes> {
+  const values = new Map<string, ActivityNotes>();
+  return {
+    lookup: async (key) => values.get(key),
+    register: async (key, value) => {
+      values.set(key, value);
+    },
+    entries: async () =>
+      [...values].map(([key, value]) => ({ key, value, createdAt: 0 })),
+  };
+}
+
+describe("turn notes", () => {
+  it("is the run's last text, without NO_REPLY", () => {
+    expect(
+      noteOf([
+        { role: "user", content: "hi" },
+        {
+          role: "assistant",
+          content: [
+            { type: "text", text: "Let me answer." },
+            { type: "toolCall" },
+          ],
+        },
+        {
+          role: "assistant",
+          content: [
+            { type: "text", text: " Haruka owes me a soda now.\nNO_REPLY" },
+          ],
+        },
+      ]),
+    ).toBe("Haruka owes me a soda now.");
+    expect(
+      noteOf([{ role: "assistant", content: "NO_REPLY" }]),
+    ).toBeUndefined();
+    expect(
+      noteOf([{ role: "assistant", content: '"NO_REPLY"' }]),
+    ).toBeUndefined();
+    expect(noteOf([{ role: "user", content: "hi" }])).toBeUndefined();
+    expect(
+      noteOf([{ role: "assistant", content: "x".repeat(900) }]),
+    ).toHaveLength(400);
+  });
+
+  it("keeps the current activity's notes, a retried run replacing its own", async () => {
+    const store = memoryStore();
+    await keepNote(store, "alice", "t1", { runId: "r1", at: 1, text: "one" });
+    await keepNote(store, "alice", "t1", { runId: "r2", at: 2, text: "two" });
+    await keepNote(store, "alice", "t1", {
+      runId: "r2",
+      at: 3,
+      text: "two again",
+    });
+    expect((await notesOf(store, "alice", "t1")).map((n) => n.text)).toEqual([
+      "one",
+      "two again",
+    ]);
+    // A new activity starts its own; the old notes went with its log row.
+    await keepNote(store, "alice", "t2", { runId: "r3", at: 4, text: "three" });
+    expect(await notesOf(store, "alice", "t1")).toEqual([]);
+    expect((await notesOf(store, "alice", "t2")).map((n) => n.text)).toEqual([
+      "three",
+    ]);
+  });
+
+  it("shows the first note and the newest that fit", () => {
+    const notes = ["a", "b", "c", "d", "e"].map((text) => ({ text }));
+    expect(notesWithin(notes, 3, () => 1).map((n) => n.text)).toEqual([
+      "a",
+      "d",
+      "e",
+    ]);
+    expect(notesWithin(notes, 10, () => 1)).toEqual(notes);
+    expect(notesWithin(notes, 0, () => 1)).toEqual([]);
+  });
+});

@@ -337,6 +337,14 @@ describe("location registration", () => {
     // Moving on from her room means she took it in: it now has a card.
     expect(existsSync(card("kazusa", "room_kazusa"))).toBe(true);
 
+    // On the way she stands nowhere, but the trip is where she talks to
+    // herself.
+    setNow(minutes(5));
+    expect(await location.placeOf("kazusa")).toBeUndefined();
+    expect(await location.wayOf("kazusa")).toEqual({
+      placeId: expect.stringMatching(/^way:/),
+      title: "On the way to Club Room",
+    });
     setNow(minutes(13));
     await location.settle("kazusa");
     expect(await location.record("kazusa")).toHaveProperty("trip");
@@ -346,6 +354,7 @@ describe("location registration", () => {
       placeId: "club",
       since: minutes(14),
     });
+    expect(await location.wayOf("kazusa")).toBeUndefined();
     // On arrival the club is new to her: the whole description, no card yet.
     expect(existsSync(card("kazusa", "club"))).toBe(false);
     expect(await location.whereabouts("kazusa", minutes(14), "")).toContain(
@@ -367,7 +376,7 @@ describe("location registration", () => {
     );
     expect(result.success).toBe(true);
     expect(result.message).toContain(
-      "You walk over from Kazusa's Room first (usually 14 min on foot, 8 by bike), arriving Tue 2026-10-27 16:14. You'll check in when you get there. Until Tue 2026-10-27 16:14 (14 min).",
+      "You walk over from Kazusa's Room first (usually 14 min on foot, 8 by bike), arriving Tue 2026-10-27 16:14. You'll check in when you get there. Until about 16:14.",
     );
     // The lease checks in on arrival; what she came for travels with the trip.
     expect(
@@ -476,7 +485,7 @@ describe("location registration", () => {
       ctx,
     );
     expect(delayed.message).toContain(
-      "Now arriving at Club Room Tue 2026-10-27 16:20.",
+      "Still on the way; arriving at Club Room Tue 2026-10-27 16:20.",
     );
     expect(delayed.payload).toMatchObject({ arriveAt: minutes(20) });
     expect((await location.record("kazusa"))?.trip?.arriveAt).toBe(minutes(20));
@@ -498,7 +507,7 @@ describe("location registration", () => {
     );
     h.setNow(minutes(1));
     expect(await h.location.settle("kurimura-airi")).toBe(
-      "You've arrived at Kazusa's Room `room_kazusa` (Dorm). You came here for \"Dropping by Kazusa's room\", planning about 19 min.",
+      "You've arrived at Kazusa's Room `room_kazusa` (Dorm), with about 19 min planned here.",
     );
     expect(await h.location.record("kurimura-airi")).toEqual({
       placeId: "room_kazusa",
@@ -822,7 +831,7 @@ describe("location registration", () => {
 
     const seen = await location.confirm("kazusa", arrive);
     expect(seen?.text).toBe(
-      "You see `kurimura-airi` and `yutori-natsu`, talking (chat:huddle:h1) here.",
+      "You see `kurimura-airi` and `yutori-natsu`, talking here.",
     );
     expect(sightings.at(-1)?.metadata).toMatchObject({
       kind: "location.noticed",
@@ -840,9 +849,8 @@ describe("location registration", () => {
       }),
     ).toBeUndefined();
     expect(await location.whereabouts("kazusa", minutes(14), "")).toContain(
-      "With you: `kurimura-airi` (talking, chat:huddle:h1) · `yutori-natsu` (talking, chat:huddle:h1)",
+      "With you: `kurimura-airi` (talking); `yutori-natsu` (talking)",
     );
-    expect(await location.inCompany("kazusa", minutes(14))).toBe(true);
 
     expect((await location.confirm("kurimura-airi", comesAiri))?.text).toBe(
       "`kazusa` comes in.",

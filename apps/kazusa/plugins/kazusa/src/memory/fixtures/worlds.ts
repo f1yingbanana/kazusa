@@ -61,7 +61,7 @@ const SALTMERE: FixtureWorld = {
       "summary: A levy on every cargo landed in Saltmere.\nknown:\n  everyone: knows",
       "Tide Tax",
       "Paid at the salt market on each spring tide.",
-      "## History\n\n- 2026-03-05 · news — The Regent doubles the tide tax for the storm season.\n- 2026-03-09 — The Regent privately plans to abolish the tax next year.\n- 2026-04-01 · news — The tide tax is repealed.",
+      "## History\n\n- 2026-03-05 (news): The Regent doubles the tide tax for the storm season.\n- 2026-03-09: The Regent privately plans to abolish the tax next year.\n- 2026-04-01 (news): The tide tax is repealed.",
     ),
     "world/concepts/black_tide_fever.md": page(
       "known:\n  everyone: heard of\n  highgate: knows\nsummary: A coastal fever that comes with the dark spring tides.",
@@ -83,7 +83,7 @@ const SALTMERE: FixtureWorld = {
       "known:\n  harbor_watch: close\nsummary: The Watch's weekly roll call.",
       "Watch Muster",
       "Every man answers his name on the pier.",
-      "## History\n\n- 2026-03-09 · news — Muster moves to dawn for the storm season.",
+      "## History\n\n- 2026-03-09 (news): Muster moves to dawn for the storm season.",
     ),
     "world/concepts/founding_of_saltmere.md": page(
       "summary: How three fishing clans became one city.\nknown:\n  everyone: knows",
@@ -134,7 +134,7 @@ const SALTMERE: FixtureWorld = {
       "place_id: salt_market\nsummary: The covered market where all salt is traded.\nknown:\n  everyone: heard of",
       "Salt Market",
       "Long tables under a tarred roof.",
-      "## History\n\n- 2026-03-08 — A fire guts the north aisle of the market.",
+      "## History\n\n- 2026-03-08: A fire guts the north aisle of the market.",
     ),
     "world/concepts/drowned_cellar.md": page(
       "place_id: drowned_cellar\nsummary: A half-flooded smugglers' cellar.",
@@ -190,7 +190,7 @@ const SALTMERE: FixtureWorld = {
       "relation: little brother\nsummary: My brother; joined the Watch to spite me.",
       "Tobin Vell",
       "He thinks the coat makes him a man. I still check he has eaten.",
-      "## What they think of me\n\nThinks I look down on him for taking the Watch's coin. (think so)\n\n## Open threads\n\n- He still owes me the rent for February.\n\n## Notes\n\n- 2026-03-08 · seen it · sure — Saw him flinch when Oswin shouted.\n- 2026-02-20 · seen it · sure — Lent him ten coppers.\n- 2026-01-10 · seen it · sure — He came home drunk on his name day.",
+      "## What they think of me\n\nThinks I look down on him for taking the Watch's coin. (think so)\n\n## Open threads\n\n- He still owes me the rent for February.\n\n## Notes\n\n- 2026-03-08 (seen it, sure): Saw him flinch when Oswin shouted.\n- 2026-02-20 (seen it, sure): Lent him ten coppers.\n- 2026-01-10 (seen it, sure): He came home drunk on his name day.",
     ),
     "agents/mara-vell/wiki/characters/ilse-dray.md": page(
       "relation: mentor\nsummary: Taught me the rounds.",
@@ -202,7 +202,7 @@ const SALTMERE: FixtureWorld = {
       'relation: enemy\naliases: ["Old Anchor"]\nsummary: The sergeant who bullies my brother.',
       "Oswin Hale",
       "A bully with a badge. People on the docks call him Old Anchor.",
-      "## Notes\n\n- 2026-03-01 · told by ilse-dray · think so — He takes bribes from the fish sellers.",
+      "## Notes\n\n- 2026-03-01 (told by ilse-dray, think so): He takes bribes from the fish sellers.",
     ),
     "agents/mara-vell/wiki/characters/hope-marrow.md": page(
       "relation: acquaintance\nsummary: Sold me burn salve.",
@@ -223,7 +223,7 @@ const SALTMERE: FixtureWorld = {
       "name: Tide Tax",
       "Tide Tax",
       "A racket to pay for the Regent's parties.",
-      "## Notes\n\n- 2026-03-06 · told by jun-hoshi · suspect — The money goes straight to the Keep's wine cellar.",
+      "## Notes\n\n- 2026-03-06 (told by jun-hoshi, suspect): The money goes straight to the Keep's wine cellar.",
     ),
     "agents/mara-vell/wiki/concepts/drowned_bell.md": page(
       "name: Drowned Bell",
@@ -320,7 +320,7 @@ const NORTHWIND: FixtureWorld = {
       "known:\n  everyone: heard of\n  northwind_co: knows\nsummary: The company-wide performance review.",
       "Q3 Review",
       "Everyone writes a self-assessment.",
-      "## History\n\n- 2026-06-10 · news — Reviews move to a forced ranking this year.\n- 2026-07-01 · news — Review results are published.",
+      "## History\n\n- 2026-06-10 (news): Reviews move to a forced ranking this year.\n- 2026-07-01 (news): Review results are published.",
     ),
     "world/concepts/expense_policy.md": page(
       "known:\n  everyone: heard of\n  northwind_co: knows\nsummary: The rules for travel and receipts.",
@@ -351,7 +351,7 @@ const NORTHWIND: FixtureWorld = {
       "place_id: coffee_bar\nknown:\n  northwind_co: knows\nparent: office_hq\nsummary: The second-floor coffee bar.",
       "Coffee Bar",
       "The espresso machine is the only thing everyone agrees on.",
-      "## History\n\n- 2026-06-14 — The espresso machine breaks down and is carted off.",
+      "## History\n\n- 2026-06-14: The espresso machine breaks down and is carted off.",
     ),
     "world/characters/priya-nair.md": page(
       "in:\n  Platform: close\n  Northwind: knows\nhome: server_room",
@@ -392,7 +392,7 @@ const NORTHWIND: FixtureWorld = {
       "peer_id: user:alex\nname: Alex\nrelation: manager\nsummary: My manager; means well.",
       "Alex",
       "Shields the team from most meetings. Promised me a promotion case this cycle.",
-      "## What they think of me\n\nThinks I'm reliable but difficult. (think so)\n\n## Open threads\n\n- The promotion packet is still unwritten.\n\n## Notes\n\n- 2026-06-12 · seen it · sure — Cancelled our one-on-one again.",
+      "## What they think of me\n\nThinks I'm reliable but difficult. (think so)\n\n## Open threads\n\n- The promotion packet is still unwritten.\n\n## Notes\n\n- 2026-06-12 (seen it, sure): Cancelled our one-on-one again.",
     ),
     "agents/priya-nair/wiki/characters/dan-okafor.md": page(
       "relation: team lead\nsummary: Slow, careful, usually right.",
@@ -403,7 +403,7 @@ const NORTHWIND: FixtureWorld = {
       'relation: sparring partner\naliases: ["the Headset"]\nsummary: Promises customers things we cannot build.',
       "Lena Fischer",
       "We call her the Headset. She sold a feature that does not exist.",
-      "## Notes\n\n- 2026-06-01 · told by wei-zhang · suspect — She is interviewing at Helix Labs.",
+      "## Notes\n\n- 2026-06-01 (told by wei-zhang, suspect): She is interviewing at Helix Labs.",
     ),
     "agents/priya-nair/wiki/concepts/deploy_checklist.md": page(
       "name: Deploy checklist",
@@ -479,7 +479,7 @@ const KEPLER: FixtureWorld = {
       "summary: The daily water allowance for every citizen.\nknown:\n  everyone: knows",
       "Water Ration",
       "Issued by chit at the deck stations.",
-      "## History\n\n- 2150-01-18 · news — The ration is cut by a tenth.",
+      "## History\n\n- 2150-01-18 (news): The ration is cut by a tenth.",
     ),
     "world/concepts/mutiny_rumor.md": page(
       "summary: Talk of an uprising against the officers.\nknown:\n  everyone: heard of",

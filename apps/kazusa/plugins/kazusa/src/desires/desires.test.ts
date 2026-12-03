@@ -161,7 +161,7 @@ describe("desire rendering", () => {
   it("renders every desire as a state word, in catalog order", () => {
     const levels = { ...anchorAt(config, undefined, T0).levels, satiety: 30 };
     expect(feelingsLine(config, levels)).toBe(
-      "energy: fine · satiety: low · social: fine · stimulation: fine · composure: fine · purpose: fine · expression: fine",
+      "energy: fine; satiety: low; social: fine; stimulation: fine; composure: fine; purpose: fine; expression: fine",
     );
   });
 

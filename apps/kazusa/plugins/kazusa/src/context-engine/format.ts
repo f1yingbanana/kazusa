@@ -14,6 +14,50 @@ export function formatSimTime(timestamp: number): string {
 }
 
 /**
+ * A time as a clock on the same day as `now` shows it (`14:05`), with the day
+ * only when it is another day (`Sun 2026-11-22 06:57`).
+ */
+export function formatClock(timestamp: number, now: number): string {
+  const at = formatSimTime(timestamp);
+  return at.slice(0, 14) === formatSimTime(now).slice(0, 14)
+    ? at.slice(15)
+    : at;
+}
+
+/**
+ * How long ago, as a chat app lists a conversation: `just now`, `12 min ago`,
+ * `3 h ago`, `yesterday`, else the date.
+ */
+export function formatAgo(timestamp: number, now: number): string {
+  const minutes = Math.floor((now - timestamp) / 60_000);
+  if (minutes < 2) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 12) return `${hours} h ago`;
+  const days =
+    Math.floor(now / 86_400_000) - Math.floor(timestamp / 86_400_000);
+  if (days <= 0) return `${hours} h ago`;
+  if (days === 1) return "yesterday";
+  return formatSimTime(timestamp).slice(0, 14);
+}
+
+/**
+ * A day (`YYYY-MM-DD`) counted from `now`'s: `today`, `tomorrow`, `yesterday`,
+ * `in 3 days`, `3 days ago`.
+ */
+export function formatDayFrom(date: string, now: number): string {
+  const days = Math.round(
+    (Date.parse(`${date}T00:00:00Z`) -
+      Math.floor(now / 86_400_000) * 86_400_000) /
+      86_400_000,
+  );
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  if (days === -1) return "yesterday";
+  return days > 0 ? `in ${days} days` : `${-days} days ago`;
+}
+
+/**
  * Strips internal prefix `agent:<agentId>:` to yield clean stream headers (e.g.
  * `tasks`, `chat:direct:bob`).
  */

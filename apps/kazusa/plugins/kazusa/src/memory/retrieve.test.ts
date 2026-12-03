@@ -79,7 +79,7 @@ beforeEach(() => {
   );
   write(
     "agents/kazusa/wiki/characters/natsu.md",
-    "---\nname: Natsu Yutori\nrelation: close friend\n---\nPhilosophical troublemaker.\n\n## What they think of me\n\nEnjoys needling me. (think so)\n\n## Open threads\n\n- Stop her saying Cath Palug.\n\n## Notes\n\n- 2026-10-24 · told by natsu · suspect — Angel 24 might drop strawberry milk.\n- 2026-10-01 · seen it · sure — Old note.\n- 2026-09-01 · seen it · sure — Older note.\n",
+    "---\nname: Natsu Yutori\nrelation: close friend\n---\nPhilosophical troublemaker.\n\n## What they think of me\n\nEnjoys needling me. (think so)\n\n## Open threads\n\n- Stop her saying Cath Palug.\n\n## Notes\n\n- 2026-10-24 (told by natsu, suspect): Angel 24 might drop strawberry milk.\n- 2026-10-01 (seen it, sure): Old note.\n- 2026-09-01 (seen it, sure): Older note.\n",
   );
   write(
     "agents/kazusa/wiki/concepts/past_and_present.md",
@@ -625,7 +625,7 @@ describe("render", () => {
       "Natsu Yutori `natsu` (close friend): Milk cartons. In: Sweets Club, Trinity. Your view: Philosophical troublemaker. You guess they think: Enjoys needling me. (think so) Unfinished: Stop her saying Cath Palug.",
     );
     expect(text).toContain(
-      "· Oct 24, Natsu Yutori told you: Angel 24 might drop strawberry milk. (suspect)",
+      "  - Oct 24, Natsu Yutori told you: Angel 24 might drop strawberry milk. (suspect)",
     );
     expect(text).toContain("Old note");
     expect(text).toContain("Older note");
@@ -690,7 +690,7 @@ describe("render", () => {
       ["natsu", 1],
     ]);
     expect(renderRoster(pages(), 20, options.nameOf, familiar, new Set())).toBe(
-      "Sensei `user:sensei` (mentor) · Natsu Yutori `natsu` (close friend)",
+      "Sensei `user:sensei` (mentor); Natsu Yutori `natsu` (close friend)",
     );
     // Someone already in front of them, or On your mind, isn't repeated.
     expect(

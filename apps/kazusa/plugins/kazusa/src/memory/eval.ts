@@ -68,7 +68,7 @@ export function runCase(
   if (test.maxFull !== undefined) {
     const full = text
       .split("\n")
-      .filter((line) => line && !/^(Also:| {2}·)/.test(line)).length;
+      .filter((line) => line && !/^(Also:| {2}- )/.test(line)).length;
     if (full > test.maxFull) failures.push(`${full} full entries`);
   }
   return { failures, ids, text, tokens: estimate(text) };

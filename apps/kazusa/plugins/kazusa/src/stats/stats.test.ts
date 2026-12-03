@@ -262,7 +262,7 @@ describe("a character's own changes", () => {
     const { description } = (
       tool.parameters.properties as { changes: { description: string } }
     ).changes;
-    expect(description).toContain("{} when it changes none");
+    expect(description).toContain("`{}` when nothing changes");
     expect(description).toContain(
       "gear: What you are wearing. One of: uniform (School uniform), gym (Gym clothes).",
     );
@@ -582,7 +582,7 @@ describe("what a character reads", () => {
         ["natsu", "library"],
         "- `user:sensei`: hi",
       ),
-    ).toBe(`gear: uniform (School uniform) · hp: 20/20
+    ).toBe(`gear: uniform (School uniform); hp: 20/20
 Toward Natsu \`natsu\`: warmth: friendly, close to cold (Glad to see them)
 Toward User:sensei \`user:sensei\`: warmth: close
 Natsu \`natsu\`: gear: gym (Gym clothes)
@@ -598,7 +598,7 @@ What these are:
     const { stats } = world();
     // Not `library`, which is nobody, however it is written.
     expect(await stats.situation("airi", [], "- `natsu`: hi, at `library`"))
-      .toBe(`gear: uniform (School uniform) · hp: 20/20
+      .toBe(`gear: uniform (School uniform); hp: 20/20
 Toward Natsu \`natsu\`: warmth: friendly, close to cold (Glad to see them)
 The world: chapter: one
 What these are:

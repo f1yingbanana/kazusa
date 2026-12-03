@@ -111,12 +111,12 @@ export function statsText(view: StatsView): string | undefined {
   const own = on("character").map((stat) =>
     says(stat, statValue(stat, view.record?.own[stat.name])),
   );
-  if (own.length) lines.push(own.join(" · "));
+  if (own.length) lines.push(own.join("; "));
   for (const { id, label } of view.toward) {
     const theirs = on("pair").map((stat) =>
       says(stat, statValue(stat, view.record?.toward[id]?.[stat.name])),
     );
-    if (theirs.length) lines.push(`Toward ${label}: ${theirs.join(" · ")}`);
+    if (theirs.length) lines.push(`Toward ${label}: ${theirs.join("; ")}`);
   }
   // On others, only what stands out: everyone at their initial says nothing.
   for (const { label, catalog, record } of view.present) {
@@ -126,12 +126,12 @@ export function statsText(view: StatsView): string | undefined {
         const value = statValue(stat, record?.own[stat.name]);
         return value === stat.initial ? [] : [says(stat, value, false)];
       });
-    if (visible.length) lines.push(`${label}: ${visible.join(" · ")}`);
+    if (visible.length) lines.push(`${label}: ${visible.join("; ")}`);
   }
   const world = on("world").map((stat) =>
     says(stat, statValue(stat, view.world?.own[stat.name])),
   );
-  if (world.length) lines.push(`The world: ${world.join(" · ")}`);
+  if (world.length) lines.push(`The world: ${world.join("; ")}`);
   if (!lines.length) return undefined;
   return [
     ...lines,
@@ -270,11 +270,11 @@ export function reviewText(
   return [
     [...own, ...pair].map(describeStat).join("\n"),
     ...(own.length
-      ? [`Yours now: ${own.map((stat) => stands(stat)).join(" · ")}`]
+      ? [`Yours now: ${own.map((stat) => stands(stat)).join("; ")}`]
       : []),
     ...toward.map(
       ({ id, label, stats: theirs }) =>
-        `Toward ${label}: ${theirs.map((stat) => stands(stat, id)).join(" · ")}`,
+        `Toward ${label}: ${theirs.map((stat) => stands(stat, id)).join("; ")}`,
     ),
   ].join("\n");
 }

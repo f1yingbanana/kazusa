@@ -180,8 +180,6 @@ export interface LocationService {
    * person taking a character over stops whatever they were on their way to.
    */
   readonly halt: (id: string) => Promise<void>;
-  /** Whether the character is talking with or has noticed someone here. */
-  readonly inCompany: (agentId: string, at: number) => Promise<boolean>;
   /** Their place and the people they know are here, for recognition. */
   readonly presence: (
     agentId: string,
@@ -189,6 +187,16 @@ export interface LocationService {
   ) => Promise<readonly string[]>;
   /** Where a participant stands now, or `undefined` while traveling. */
   readonly placeOf: (
+    id: string,
+  ) => Promise<
+    { readonly placeId: string; readonly title: string } | undefined
+  >;
+  /**
+   * The trip someone is on now, as a place nobody else stands in (`way:<task
+   * id>`, "On the way to …"), or `undefined` when they aren't traveling. What
+   * they say to themselves on the way is said there.
+   */
+  readonly wayOf: (
     id: string,
   ) => Promise<
     { readonly placeId: string; readonly title: string } | undefined
@@ -640,7 +648,7 @@ export function registerLocation(
     }
   };
 
-  /** "Airi `kurimura-airi` and Natsu `yutori-natsu`, talking (chat:huddle:…)". */
+  /** "Airi `kurimura-airi` and Natsu `yutori-natsu`, talking". */
   const groupLabel = async (
     members: readonly string[],
     huddle?: string,
@@ -650,14 +658,14 @@ export function registerLocation(
       names.length <= 1
         ? (names[0] ?? "")
         : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-    return huddle ? `${listed}, talking (${huddle})` : listed;
+    return huddle ? `${listed}, talking` : listed;
   };
 
   /**
    * A sighting's moment has come. Are they still there? Does the observer
    * notice them? Someone talking in a huddle is seen with the whole huddle,
-   * judged once as a group ("do you notice Airi and Natsu, talking?"), and the
-   * sighting carries the huddle's address so the observer can join it. A
+   * judged once as a group ("do you notice Airi and Natsu, talking?"); the
+   * observer joins them with `speak`, so their address stays in the payload. A
    * sighting is written to the observer's `:tasks` ledger and returned as what
    * actually happened.
    */
@@ -1314,21 +1322,6 @@ export function registerLocation(
       await moved(agentId, arrival.record, undefined, arrival.record.since);
       return arrival.note;
     },
-    inCompany: async (agentId, at) => {
-      const current = await record(agentId);
-      const position = current && positionAt(current, at);
-      if (position?.kind !== "at") return false;
-      const here = await occupants(position.placeId, at);
-      const talking = (await huddlesAt(position.placeId)).some(({ members }) =>
-        members.includes(agentId),
-      );
-      return (
-        talking ||
-        here.some(
-          (id) => id !== agentId && (current?.noticed ?? []).includes(id),
-        )
-      );
-    },
     presence: async (agentId, at) => {
       const current = await record(agentId);
       const position = current && positionAt(current, at);
@@ -1361,6 +1354,20 @@ export function registerLocation(
               world.map.places.get(position.placeId)?.name ?? position.placeId,
           }
         : undefined;
+    },
+    wayOf: async (id) => {
+      const world = currentWorld();
+      if (!world) return undefined;
+      if (deps.stage && !(await deps.stage.isOnstage(id))) return undefined;
+      await clock.init();
+      const current = await record(id);
+      const position = current && positionAt(current, clock.time());
+      if (position?.kind !== "traveling") return undefined;
+      const to = position.trip.to;
+      return {
+        placeId: `way:${position.trip.taskId}`,
+        title: `On the way to ${world.map.places.get(to)?.name ?? to}`,
+      };
     },
     attachConversations: (target) => {
       conversations = target;

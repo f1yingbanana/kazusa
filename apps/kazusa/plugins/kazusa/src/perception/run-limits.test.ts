@@ -185,8 +185,8 @@ describe("brain run hard budgets", () => {
       ),
     });
     expect(h.tool("d", "send_message")).toBeUndefined();
-    // Speaking needs an address, so opening a conversation still runs too.
-    expect(h.tool("e", "talk")).toBeUndefined();
+    // Speaking in person, and opening a chat to text in, still run too.
+    expect(h.tool("e", "speak")).toBeUndefined();
     expect(h.tool("f", "create_group")).toBeUndefined();
     expect(native.abort).not.toHaveBeenCalled();
   });

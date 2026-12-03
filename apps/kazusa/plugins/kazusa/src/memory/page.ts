@@ -198,9 +198,11 @@ const FRONTMATTER = z.looseObject({
   connections: z.array(z.looseObject({ to: z.string() })).optional(),
 });
 
+/** `- 2026-10-24 (seen it, sure): text`: a dated line in a journal. */
 const NOTE =
-  /^- (\d{4}-\d{2}-\d{2}) · (.+?) · (sure|think so|suspect|doubt it) — (.+)$/;
-const HISTORY = /^- (\d{4}-\d{2}-\d{2})( · news)? — (.+)$/;
+  /^- (\d{4}-\d{2}-\d{2}) \((.+?), (sure|think so|suspect|doubt it)\): (.+)$/;
+/** `- 2026-10-24: text`, or `- 2026-10-24 (news): text` when it was public. */
+const HISTORY = /^- (\d{4}-\d{2}-\d{2})( \(news\))?: (.+)$/;
 const KNOWN_BY = /^Known by:\s*(.+)$/i;
 const OPENING = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 

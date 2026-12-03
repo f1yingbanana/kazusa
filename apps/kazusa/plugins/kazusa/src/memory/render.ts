@@ -39,7 +39,7 @@ function noteLine(note: Note, nameOf: RenderOptions["nameOf"]): string {
           "always known": "you've long known",
         }[note.source] ?? note.source);
   const hedge = note.certainty === "sure" ? "" : ` (${note.certainty})`;
-  return `  · ${shortDate(note.date)}, ${how}: ${note.text}${hedge}`;
+  return `  - ${shortDate(note.date)}, ${how}: ${note.text}${hedge}`;
 }
 
 /**
@@ -102,7 +102,7 @@ export function renderEntity(
   for (const line of entity.history)
     if (keep(flat(line.text)))
       lines.push(
-        `  · ${shortDate(line.date)}${line.news ? ", the news" : ""}: ${flat(line.text)}`,
+        `  - ${shortDate(line.date)}${line.news ? ", the news" : ""}: ${flat(line.text)}`,
       );
   if (entity.knowledge.depth === "intimate" && canon) {
     for (const section of canon.sections.filter(
@@ -365,5 +365,5 @@ export function renderRoster(
       const id = page.personId ?? page.id;
       return `${name} \`${id}\`${page.relation ? ` (${page.relation})` : ""}`;
     })
-    .join(" · ");
+    .join("; ");
 }

@@ -18,11 +18,11 @@ import { PERCEPTION_CONFIG } from "./types.ts";
 
 /**
  * What still runs near a run's end, so it can always report: speaking, and
- * opening the conversation to speak in (`send_message` needs an address).
+ * opening the chat to text in (`send_message` needs an address).
  */
 const SPEECH_TOOLS: ReadonlySet<string> = new Set([
   "send_message",
-  "talk",
+  "speak",
   "create_group",
   "continue_work",
 ]);

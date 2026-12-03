@@ -132,9 +132,7 @@ export function pageFile(page: {
   const notes = page.notes?.length
     ? [
         `## Notes\n\n${page.notes
-          .map(
-            ([date, source, text]) => `- ${date} · ${source} · sure — ${text}`,
-          )
+          .map(([date, source, text]) => `- ${date} (${source}, sure): ${text}`)
           .join("\n")}\n`,
       ]
     : [];

@@ -497,5 +497,5 @@ export function renderTravelTimes(
       (id) =>
         `${map.places.get(id)!.name} \`${id}\` ${describeTravel(routes.get(id)!)}`,
     )
-    .join(" · ");
+    .join("; ");
 }
