@@ -547,6 +547,23 @@ END;
 `;
 
 /**
+ * The words said as spelled, not stemmed, for typo tolerance (`spelling.ts`):
+ * `message_text`'s vocabulary is Porter stems, and "dancng" is one typo from
+ * "dancing" but two from "danc". Contentless, without positions: only its
+ * vocabulary is read.
+ */
+const SPELLINGS = `
+CREATE VIRTUAL TABLE IF NOT EXISTS message_spellings USING fts5(
+  words, content = '', detail = none,
+  tokenize = 'unicode61 remove_diacritics 2'
+);
+CREATE TRIGGER IF NOT EXISTS message_spellings_insert AFTER INSERT ON messages
+BEGIN
+  INSERT INTO message_spellings (rowid, words) VALUES (new.n, heard_as(new.body));
+END;
+`;
+
+/**
  * Saved episode chunks (version 4, chat-context-migration.md §4): each chat cut
  * as it is said into stretches of about `EPISODE_TOKENS`, at a silence or the
  * size cap, with the cap's chunks sharing `CHUNK_OVERLAP` lines with the next.
@@ -700,15 +717,23 @@ function createStore({
     db.exec(SEARCH);
     if (fresh)
       db.exec("INSERT INTO message_text (message_text) VALUES ('rebuild')");
+    const unspelled = !db
+      .prepare("SELECT 1 FROM sqlite_master WHERE name = 'message_spellings'")
+      .get();
+    db.exec(SPELLINGS);
+    if (unspelled)
+      db.exec(
+        "INSERT INTO message_spellings (rowid, words) SELECT n, words FROM message_words",
+      );
   });
 
   // The chunk schema; its rows are cut (or cut again) below, with a marker.
   db.exec(CHUNKS);
 
-  // Typo tolerance (`spelling.ts`) over every word said. New lines come all
-  // the time: a minute's staleness only misses a new word.
+  // Typo tolerance (`spelling.ts`) over every word said, as spelled. New
+  // lines come all the time: a minute's staleness only misses a new word.
   db.exec(
-    "CREATE VIRTUAL TABLE temp.message_terms USING fts5vocab(main, message_text, 'row')",
+    "CREATE VIRTUAL TABLE temp.message_terms USING fts5vocab(main, message_spellings, 'row')",
   );
   const said = db.prepare(
     "SELECT count(*) AS n FROM (SELECT 1 FROM message_text WHERE message_text MATCH ? LIMIT ?)",

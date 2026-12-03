@@ -73,6 +73,19 @@ describe("splitOf", () => {
     });
     expect(splitOf("sweetskazusa", wiki)).toBeUndefined();
   });
+  it("takes the most used split the texts write side by side", () => {
+    const texts = vocabularyOf([
+      "black birdsong",
+      "blackbird nests",
+      "blackbird nests",
+      "song echoes",
+      "song echoes",
+    ]);
+    expect(splitOf("blackbirdsong", texts)).toEqual({
+      match: '"black birdsong"',
+      typos: 1,
+    });
+  });
 });
 
 describe("joinsOf", () => {
@@ -157,6 +170,23 @@ describe("fewest typos win", () => {
     expect(joined.map(({ alternatives }) => alternatives.length)).toEqual([
       1, 0,
     ]);
+  });
+  it("gives a join to a searched word, or makes it one", () => {
+    const texts = vocabularyOf(["somebody", "kazusa naps"]);
+    const speller = new Speller({
+      count: (query) => texts.count(query.replaceAll('"', "")),
+      words: () => texts.words(),
+    });
+    // "some" is a stopword: "body" is searched, and takes the join.
+    expect(speller.spell("some body", ["body"]).words).toEqual([
+      { word: "body", alternatives: [{ match: '"somebody"', typos: 1 }] },
+    ]);
+    // Every part too short to search: the join is a word of its own.
+    const spelled = speller.spell("ka zu sa", []);
+    expect(spelled.words).toEqual([
+      { word: "kazusa", alternatives: [{ match: '"kazusa"', typos: 1 }] },
+    ]);
+    expect(spelled.tiers).toEqual([{ match: '"kazusa"', weight: 0.5 }]);
   });
 });
 

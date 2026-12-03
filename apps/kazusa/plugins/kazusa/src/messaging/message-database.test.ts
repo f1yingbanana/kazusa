@@ -109,6 +109,19 @@ const newestRows = (deliveries: readonly MessageDelivery[], limit: number) =>
     .map((row) => row.payload.messageId);
 
 describe("message database", () => {
+  it("takes typos against words as spelled, not stemmed", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    const said = message(1, "alice", "direct:a", ["alice", "bob"]);
+    await store.register(said.id, {
+      ...said,
+      params: { text: "we were dancing all night", requestId: "r1" },
+    });
+    // The stem is "danc", two letters from "dancng".
+    expect(store.spell("dancng").words).toEqual([
+      { word: "dancng", alternatives: [{ match: '"dancing"', typos: 1 }] },
+    ]);
+  });
+
   it.each([1, 2, 3, 4, 5])(
     "answers each side of a chat as replaying every message does (seed %i)",
     async (seed) => {

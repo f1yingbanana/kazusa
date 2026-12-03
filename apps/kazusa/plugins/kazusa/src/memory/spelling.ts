@@ -108,10 +108,14 @@ export function splitOf(
     const halves: [string, string] = [word.slice(0, at), word.slice(at)];
     if (!halves.every(meant)) continue;
     const texts = Math.min(...halves.map((half) => vocabulary.count(half)));
-    if (texts && (!best || texts > best.texts)) best = { halves, texts };
+    if (
+      texts &&
+      (!best || texts > best.texts) &&
+      vocabulary.phraseCount(halves)
+    )
+      best = { halves, texts };
   }
-  if (!best || !vocabulary.phraseCount(best.halves)) return undefined;
-  return { match: `"${best.halves.join(" ")}"`, typos: 1 };
+  return best && { match: `"${best.halves.join(" ")}"`, typos: 1 };
 }
 
 /**
@@ -217,15 +221,26 @@ export class Speller {
     const tokens = [...text.toLowerCase().matchAll(/[\p{L}\p{N}]+/gu)].map(
       ([token]) => token,
     );
-    // Joins only where a typed word has no exact match.
+    // Joins only where a typed word isn't searched as itself: too short to
+    // be, or with no exact match.
     const missing = (token: string) =>
-      token.length >= 3 && !vocabulary.count(token);
+      token.length < 3 || !vocabulary.count(token);
     const joins = tokens.some(missing)
       ? joinsOf(tokens, vocabulary).filter(({ from, to }) =>
           tokens.slice(from, to + 1).some(missing),
         )
       : [];
-    const spelled = words.map((word) => {
+    // A join counts for one of the words it covers, the first searched word
+    // the texts don't have, else the first searched: two typed words written
+    // as one are one word matched. One that covers no searched word ("ka zu
+    // sa", "some body" with "some" a stopword) is a word of its own.
+    const owners = joins.map(({ from, to }) => {
+      const covered = tokens
+        .slice(from, to + 1)
+        .filter((token) => words.includes(token));
+      return covered.find(missing) ?? covered[0];
+    });
+    const spelled: SpelledWord[] = words.map((word) => {
       let own = this.cache.get(word);
       if (!own) {
         const split = vocabulary.count(word)
@@ -236,15 +251,18 @@ export class Speller {
           : [...typosOf(word, vocabulary), ...(split ? [split] : [])];
         this.cache.set(word, own);
       }
-      // A join counts for one of the words it covers, the first the texts
-      // don't have: two typed words written as one are one word matched.
       const joined = joins
-        .filter(
-          ({ from, to }) => tokens.slice(from, to + 1).find(missing) === word,
-        )
+        .filter((_, at) => owners[at] === word)
         .map(({ match }) => ({ match, typos: 1 }));
       return { word, alternatives: [...own, ...joined] };
     });
+    const unowned = new Map<string, SpelledWord>();
+    joins.forEach(({ match }, at) => {
+      if (owners[at] !== undefined) return;
+      const word = match.slice(1, -1);
+      unowned.set(word, { word, alternatives: [{ match, typos: 1 }] });
+    });
+    spelled.push(...unowned.values());
     const tiers: Tier[] = [];
     const exact = orOf(words.map((word) => `"${word}"`));
     if (exact) tiers.push({ match: exact, weight: TYPO_WEIGHT[0] });
