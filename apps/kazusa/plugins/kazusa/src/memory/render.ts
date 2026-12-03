@@ -314,9 +314,23 @@ export function inFocus(
   );
 }
 
-/** Words in a rendered entry, for how much of it was held back. */
-const wordCount = (text: string): number =>
-  text.split(/\s+/).filter(Boolean).length;
+/**
+ * Words of everything they know of an entry (`full`) that the shown entry
+ * leaves out: shown words are taken off one for one, so what is shown only in
+ * focus (a summary in place of a long view) never counts against it.
+ */
+function heldWords(full: string, shown: string): number {
+  const left = new Map<string, number>();
+  for (const word of shown.split(/\s+/).filter(Boolean))
+    left.set(word, (left.get(word) ?? 0) + 1);
+  let held = 0;
+  for (const word of full.split(/\s+/).filter(Boolean)) {
+    const n = left.get(word) ?? 0;
+    if (n) left.set(word, n - 1);
+    else held += 1;
+  }
+  return held;
+}
 
 /**
  * Held back fewer words than this, an entry says nothing more: a marker would
@@ -378,8 +392,7 @@ export function renderOnYourMind(
     let text = passage ? `${rendered}\n  ${passage}` : rendered;
     if (shown && options.more) {
       // What `recall` shows of it: everything they know.
-      const held =
-        wordCount(renderEntity(entity, options.nameOf)) - wordCount(text);
+      const held = heldWords(renderEntity(entity, options.nameOf), text);
       const more = held >= MORE_WORDS_MIN ? options.more(entity, held) : "";
       if (more) {
         const [first, ...rest] = text.split("\n");

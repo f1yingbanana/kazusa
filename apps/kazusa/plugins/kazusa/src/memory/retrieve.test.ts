@@ -692,6 +692,16 @@ describe("one recall (§6)", () => {
     }).text;
     expect(text).toContain("Loud, sweet, a lot.");
     expect(text).not.toContain("talks over everyone");
+    // The view and the note held back count whole, though the summary shows in
+    // the view's place.
+    const marked = renderOnYourMind([mika], {
+      maxTokens: 8000,
+      estimate: (t) => Math.ceil(t.length / 4),
+      nameOf,
+      focus: { now: NOW },
+      more: (_entity, words) => `(+${words})`,
+    }).text;
+    expect(marked).toContain("(+21)");
   });
 
   it("shows the passage the moment is most about, as it was cut, three a turn at most", () => {

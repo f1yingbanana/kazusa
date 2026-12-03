@@ -353,6 +353,20 @@ describe("Context assembly", () => {
     const inbox = contentOf(result.messages, "Your other chats");
     expect(inbox).not.toContain("chat:direct:bob");
     expect(inbox).toContain("chat:direct:carol");
+    // Lines still unread there keep the row: the excerpt doesn't say so.
+    const unread = await assemble({
+      episodes: [{ lines: [said] }],
+      inbox: [
+        row({
+          sessionKey: "agent:alice:chat:direct:bob",
+          last: { ...said, text: said.text },
+          unread: 2,
+        }),
+      ],
+    });
+    expect(contentOf(unread.messages, "Your other chats")).toContain(
+      "chat:direct:bob",
+    );
   });
 
   it("glances at the other chats: newest first, read lines only, the tail's chats left out", async () => {

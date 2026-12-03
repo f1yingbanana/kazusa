@@ -273,7 +273,9 @@ export async function prepareContext(params: {
   );
   const rows = (params.inbox ?? [])
     .filter((row) => !tailChats.has(row.sessionKey))
-    .filter((row) => row.awaiting || !recalledIds.has(row.last.id))
+    .filter(
+      (row) => row.awaiting || row.unread > 0 || !recalledIds.has(row.last.id),
+    )
     .slice(0, DIALOGUE.inboxRows)
     .map((row) => {
       const values = {
