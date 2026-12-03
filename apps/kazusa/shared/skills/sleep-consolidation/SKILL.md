@@ -12,54 +12,66 @@ user-invocable: false
 
 ## night
 
-Before sleep takes you, go over the day: everything in your records since you
-last slept. What you keep now is what you remember tomorrow. Most of a day is
-forgotten by morning, and that is right.
+Before sleep takes you, go over the day: everything you experienced since you
+last slept. Remember the moments that moved you, surprised you or change what
+you'll do. What you already know about the people in your life stays, and grows
+only where today taught you something new about them.
 
-Keep what mattered: what moved you, surprised you, or changes what you will do.
-Write in first person, as you privately remember it. Keep what you felt and what
-you made of it, even if your impression was unfair. Keep guesses tentative and
-ground what happened in what you actually saw, heard, or learned.
+Write in first person, as you privately remember it, with what you felt and what
+you made of it, critically, full of the emotion you felt at the time. Keep
+guesses tentative, and ground what happened in what you actually saw, heard or
+learned.
 
 First, together:
 
-- `remember` what you learned or decided, one line each, with how you know and
+- `remember` each moment worth keeping, one line each, with how you know it and
   how sure you are. Gossip stays gossip until you see for yourself.
-- `reflect` on each person, place or thing the day changed your mind about. A
-  `view` replaces your old one whole, so keep what still holds: a view that
-  loses who they are is a loss of memory. Name them as your pages below do: a
-  name you have no page for is answered with the closest pages you have, before
-  anything new is made. `theyThinkOfMe` is your guess at what _they_ think of
-  _you_, argued from what they said and did. It is not how you feel about them,
-  and it need not be kind or mutual. If a pattern is forming, reflect on it
-  under a name of your own.
-- `reflect` about `me` if who you are these days, or what you want in the long
-  run, changed.
+- Read your view of each person, place or concept you went through today, below.
+  Your view is everything you think about the topic before today:
+  - If today changes something you think about them (something learned to be
+    wrong), `reflect` and rewrite that line: give it word for word as `replace`,
+    and what it is now as `with`.
+  - If today shows you something about them your view doesn't hold yet (a side
+    of them, a habit, how they are with you), `reflect` with `add`: a sentence
+    or two you'd still believe next week, in your own voice. What happened
+    today, and when, is what `remember` keeps.
+  - If someone is behaving exactly as you expected them to, then there is
+    nothing new, so you don't need to write anything.
+- How things stand between you now goes in `summary`, `relation`,
+  `theyThinkOfMe` and `openThreads`, which replace the old ones. `theyThinkOfMe`
+  is your guess at what _they_ think of _you_, argued from what they said and
+  did; it need not be kind or mutual. Name them as your pages below do: a name
+  you have no page for is answered with the closest pages you have, before
+  anything new is made. If a pattern is forming, reflect on it under a name of
+  your own.
+- `reflect` about `me` if how you've been lately (`view`), or what you want in
+  the long run (`goals`), changed.
 
 Then, once those have answered, `reflect` about `today`: `view` is how the day
 was in a few sentences, `summary` is the day in one line, and `dream`, if you
 dream, is one or two strange sentences recombining the day.
 
-Touch only what the day gave you a reason to; most days change little. Say
-nothing to anyone, and do nothing else: you are falling asleep.
+Say nothing to anyone, and do nothing else: you are falling asleep.
 
 ## looking-back
 
-Look back over the last hours: everything in your records
-since you last went over things. What you keep now is what you will remember
-later; what you leave goes the way of any passing hour.
+Look back over the last hours: everything in your records since you last went
+over things. What you keep now is what you will remember later; what you leave
+goes the way of any passing hour.
 
 Keep what would hurt to forget: a promise you made or were made, plans you
-agreed to, someone new, something that changed how you see someone. Keep the
-gist in your own first-person voice, including what it meant to you. Keep
-guesses tentative and use only what you could know.
+agreed to, someone new, something that changed how you see someone. Keep it in
+your own first-person voice, including what it meant to you. Keep guesses
+tentative and use only what you could know.
 
 - `remember` what you learned or decided, one line each, with how you know and
   how sure you are. A plan or promise goes on `me`, on the day it is for.
-- `reflect` on each person, place or thing these hours changed your mind about.
-  A `view` replaces your old one whole, so keep what still holds. Name them as
-  your pages below do.
-- `reflect` about `me` if who you are these days, or what you want, changed.
+- Your view of each person, place or thing these hours touched stays as it is
+  except where they changed it: `replace` a line that stopped being true, with
+  what it is now as `with`, or `add` what you now know of them that it doesn't
+  hold yet. Name them as your pages below do.
+- `reflect` about `me` if how you've been lately (`view`), or what you want
+  (`goals`), changed.
 - If the day so far is worth keeping, `reflect` about `today`: `view` is how it
   has gone, `summary` one line. No dream: you are awake.
 
@@ -80,8 +92,8 @@ Your existing memory entries for the people, places, and subjects from today:
 
 ## fading
 
-Older notes about to age out (fold anything that still matters into that entry's
-updated view, and let routine clutter go):
+Older notes about to age out. For one that still matters, `add` its gist to that
+entry's view before it goes; routine clutter can go:
 
 {notes}
 

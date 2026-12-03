@@ -10,7 +10,7 @@ import {
   applyOperation,
   newPage,
   withField,
-  withLead,
+  withViewEdit,
   withNoteCap,
   withSection,
   withoutPlansBefore,
@@ -30,6 +30,9 @@ import {
 export const REFLECT = z.object({
   about: z.string().trim().min(1),
   view: z.string().trim().min(1).optional(),
+  add: z.string().trim().min(1).optional(),
+  replace: z.string().trim().min(1).optional(),
+  with: z.string().trim().optional(),
   summary: z.string().trim().min(1).optional(),
   relation: z.string().trim().min(1).optional(),
   openThreads: z.array(z.string().trim().min(1)).optional(),
@@ -685,14 +688,16 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     const { id, kind, name, page } = subject;
     const first = await knownOrNew(agentId, subject, input.about, input.new);
     if (first) return first;
-    // A new view replaces the old one whole, so it is read first: a view
-    // written blind loses who they are.
-    if (input.view && page?.lead.trim() && !night.shown.has(id)) {
+    // A view changes as memory does (memory.md §7.5): a line rewritten or one
+    // added, the rest word for word. A line to rewrite is read first.
+    if (input.replace && page?.lead.trim() && !night.shown.has(id)) {
       night.shown.add(id);
       return say("reflect-unread", { name, view: page.lead.trim() });
     }
+    let missing: "thread" | "note" | "line" | undefined;
+    const edits = Boolean(input.add || input.replace);
     if (
-      input.view ||
+      edits ||
       input.summary ||
       input.relation ||
       input.openThreads ||
@@ -707,7 +712,15 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
             next = withField(next, "summary", JSON.stringify(input.summary));
           if (input.relation)
             next = withField(next, "relation", JSON.stringify(input.relation));
-          if (input.view) next = withLead(next, input.view);
+          if (edits) {
+            const edited = withViewEdit(next, {
+              ...(input.add ? { add: input.add } : {}),
+              ...(input.replace ? { replace: input.replace } : {}),
+              ...(input.with !== undefined ? { with: input.with } : {}),
+            });
+            next = edited.raw;
+            missing = edited.missing;
+          }
           if (input.theyThinkOfMe)
             next = withSection(
               next,
@@ -726,7 +739,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
       );
       // Their oldest notes go only if tonight showed them: a view written
       // from the lead alone has not taken them in.
-      if (input.view && night.whole.has(id)) night.rewritten.add(id);
+      if (edits && !missing && night.whole.has(id)) night.rewritten.add(id);
     }
     let states = "";
     if (input.states && kind === "person") {
@@ -737,7 +750,20 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
         ),
       });
     }
-    return `${say("reflect-kept", { name })}${states}`;
+    const kept =
+      missing === "thread"
+        ? say("reflect-replace-thread", { name })
+        : missing === "note"
+          ? say("reflect-replace-note", { name })
+          : missing === "line"
+            ? say("reflect-replace-missing", {
+                name,
+                line: input.replace ?? "",
+              })
+            : input.view && !edits
+              ? say("reflect-view-kept", { name })
+              : say("reflect-kept", { name });
+    return `${kept}${states}`;
   };
 
   const taskExtension: TaskExtension = {

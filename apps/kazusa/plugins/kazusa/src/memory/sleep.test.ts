@@ -202,7 +202,8 @@ describe("a night gone over", () => {
     await start();
     await call("reflect", {
       about: "tobin-vell",
-      view: "He is trying, in his way.",
+      replace: "He thinks the coat makes him a man.",
+      with: "He is trying, in his way.",
       openThreads: ["See if he keeps it up."],
       theyThinkOfMe: "Still afraid of my temper. (suspect)",
       states: { trust: "warm" },
@@ -378,23 +379,38 @@ describe("a night gone over", () => {
     expect(read("wiki/concepts/february_rent.md")).toContain("Still owed.");
   });
 
-  it("shows a view before replacing one they haven't read tonight", async () => {
+  it("shows a view before rewriting a line of one they haven't read tonight", async () => {
     // Nothing of the day touched Oswin, so his page wasn't shown at bedtime.
     await start();
-    const first = await call("reflect", {
+    const edit = {
       about: "oswin-hale",
-      view: "He was almost kind today.",
-    });
-    expect(first).toContain("A bully with a badge.");
+      replace: "A bully with a badge.",
+      with: "A bully with a badge, who was almost kind today.",
+    };
+    expect(await call("reflect", edit)).toContain("A bully with a badge.");
+    expect(read("wiki/characters/oswin-hale.md")).not.toContain("almost kind");
+    await call("reflect", edit);
     expect(read("wiki/characters/oswin-hale.md")).toContain(
-      "A bully with a badge.",
+      "A bully with a badge, who was almost kind today.",
     );
-    await call("reflect", {
-      about: "oswin-hale",
-      view: "A bully with a badge, who was almost kind today.",
+  });
+
+  it("adds to a view and keeps a whole new one from replacing it", async () => {
+    await memory.use(AGENT, ["tobin-vell"], NOON);
+    await start();
+    const kept = await call("reflect", {
+      about: "tobin-vell",
+      view: "Just a boy.",
     });
-    expect(read("wiki/characters/oswin-hale.md")).toContain(
-      "who was almost kind today.",
+    expect(kept).toContain("stays as it was");
+    expect(read(TOBIN)).toContain("He thinks the coat makes him a man.");
+    expect(read(TOBIN)).not.toContain("Just a boy.");
+    await call("reflect", {
+      about: "tobin-vell",
+      add: "He pays what he owes, late but in full.",
+    });
+    expect(read(TOBIN)).toContain(
+      "He thinks the coat makes him a man. I still check he has eaten.\n\nHe pays what he owes, late but in full.",
     );
   });
 
@@ -420,7 +436,7 @@ describe("a night gone over", () => {
     await memory.use(AGENT, ["tobin-vell"], NOON);
     await start();
     for (const about of ["tobin-vell", "oswin-hale", "oswin-hale"])
-      await call("reflect", { about, view: "Seen plainly, for once." });
+      await call("reflect", { about, add: "Seen plainly, for once." });
     await memory.sleep.runEnded(AGENT);
     expect(notes(TOBIN)).toBe(30);
     expect(notes(OSWIN)).toBe(32);

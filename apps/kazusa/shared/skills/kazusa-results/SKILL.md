@@ -152,8 +152,27 @@ Nothing updated yet. Here is how you currently see {name}:
 
 {view}
 
-A new `view` replaces this entry whole, so keep the core history and traits that
-still hold.
+To rewrite a line, give it word for word as `replace`.
+
+## reflect-replace-missing
+
+That line isn't in how you see {name}: "{line}". Copy a line word for word as it
+stands in your view, or `add` instead.
+
+## reflect-replace-thread
+
+That's one of your open threads with {name}, not your view. Give `openThreads`
+as they stand now to settle it.
+
+## reflect-replace-note
+
+That's a note from an earlier day: it stays as the record of that day. To say
+what's true now, `replace` the line of your view it bears on, or `add` it.
+
+## reflect-view-kept
+
+Your view of {name} stays as it was. To change it, `add` what today showed you,
+or `replace` a line that stopped being true.
 
 ## reflect-kept
 

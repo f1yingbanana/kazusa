@@ -142,6 +142,103 @@ export function withLead(raw: string, lead: string): string {
   return `${opening}${title ? `${title.trimEnd()}\n\n` : "\n"}${lead.trim()}\n${tail ? `\n${tail}` : ""}`;
 }
 
+/** A page's lead: the text between the H1 and the first section. */
+export function leadOf(raw: string): string {
+  const opening = raw.match(OPENING)?.[0] ?? "";
+  const body = raw.slice(opening.length);
+  const title = body.match(/^\s*# .+\r?\n/)?.[0] ?? "";
+  const rest = body.slice(title.length);
+  const section = rest.search(/^## /m);
+  return (section < 0 ? rest : rest.slice(0, section)).trim();
+}
+
+/** How memory changes a view in a night: one line rewritten, or a new one. */
+export interface ViewEdit {
+  /** What they now know of them, joined to the view as its own paragraph. */
+  readonly add?: string;
+  /** A line of the view, as written, that stopped being true. */
+  readonly replace?: string;
+  /** What `replace` is now; empty lets the line go. */
+  readonly with?: string;
+}
+
+const flat = (text: string): string =>
+  text
+    .replace(/\s+/g, " ")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} ]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const sentencesOf = (text: string): string[] =>
+  text
+    .replace(/\s+/g, " ")
+    .split(/(?<=[.!?…])\s+(?=[\p{Lu}"'*([])/u)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+
+/** The body of one `##` section, or "". */
+function sectionOf(raw: string, title: string): string {
+  return (
+    raw.match(
+      new RegExp(
+        `^## ${title}[ \\t]*\\r?\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`,
+        "im",
+      ),
+    )?.[1] ?? ""
+  );
+}
+
+/**
+ * The view edited the way a night changes what someone knows (memory.md §7.5):
+ * the rest stays word for word. `missing` says where a `replace` line was found
+ * instead (an open thread, a note) when it isn't in the view, and the view is
+ * then left as it was.
+ */
+export function withViewEdit(
+  raw: string,
+  edit: ViewEdit,
+): { readonly raw: string; readonly missing?: "thread" | "note" | "line" } {
+  let lead = leadOf(raw);
+  if (edit.replace?.trim()) {
+    const target = flat(edit.replace);
+    const near = (line: string): boolean => {
+      const own = flat(line);
+      return (
+        own === target ||
+        (target.length > 20 && own.includes(target)) ||
+        (own.length > 20 && target.includes(own))
+      );
+    };
+    const hit = sentencesOf(lead).find(near);
+    if (!hit) {
+      const where = (body: string): boolean =>
+        flat(body).includes(target.slice(0, 60));
+      const missing = where(sectionOf(raw, "Open threads"))
+        ? "thread"
+        : where(sectionOf(raw, "Notes"))
+          ? "note"
+          : "line";
+      return { raw, missing };
+    }
+    // The line may wrap: the paragraphs it is in are reflowed to find it.
+    lead = lead
+      .split(/\n{2,}/)
+      .map((paragraph) =>
+        paragraph
+          .replace(/\s*\n\s*/g, " ")
+          .replace(hit, (edit.with ?? "").trim())
+          .replace(/ {2,}/g, " ")
+          .trim(),
+      )
+      .filter(Boolean)
+      .join("\n\n");
+  }
+  if (edit.add?.trim())
+    lead = lead ? `${lead}\n\n${edit.add.trim()}` : edit.add.trim();
+  return { raw: withLead(raw, lead) };
+}
+
 /** Replaces one `##` section's body, or adds the section before `## Notes`. */
 export function withSection(raw: string, title: string, body: string): string {
   const at = raw.search(new RegExp(`^## ${title}[ \\t]*$`, "im"));

@@ -9,6 +9,7 @@ import {
   withField,
   withNote,
   withNoteCap,
+  withViewEdit,
   plansOn,
   withPlan,
 } from "./writes.ts";
@@ -66,6 +67,47 @@ describe("withNoteCap", () => {
     );
     expect(capped).not.toContain("in the library");
     expect(parsePage(capped, "characters/sensei.md").problems).toEqual([]);
+  });
+});
+
+describe("withViewEdit", () => {
+  const page =
+    "---\nname: Ilse\n---\n\n# Ilse\n\nShe keeps the ledger at the inn, and she counts every\ncopper twice. I owe her for the room.\n\nShe laughs at my jokes.\n\n## Open threads\n\n- The dinner I still owe her.\n\n## Notes\n\n- 2026-03-01 (seen it, sure): She lent me the room.\n";
+  it("adds a paragraph and keeps every line", () => {
+    const { raw } = withViewEdit(page, { add: "She hums when she counts." });
+    expect(raw).toContain(
+      "copper twice. I owe her for the room.\n\nShe laughs at my jokes.\n\nShe hums when she counts.\n\n## Open threads",
+    );
+  });
+  it("rewrites one line, even one that wraps, and lets one go", () => {
+    const paid = withViewEdit(page, {
+      replace:
+        "She keeps the ledger at the inn, and she counts every copper twice.",
+      with: "She keeps the inn's ledger, and has started trusting my count.",
+    }).raw;
+    expect(paid).toContain(
+      "She keeps the inn's ledger, and has started trusting my count. I owe her for the room.",
+    );
+    expect(paid).toContain("She laughs at my jokes.");
+    const gone = withViewEdit(page, {
+      replace: "I owe her for the room.",
+      with: "",
+    }).raw;
+    expect(gone).not.toContain("I owe her");
+    expect(gone).toContain("counts every copper twice.\n\nShe laughs");
+  });
+  it("says where a line is when it isn't in the view, and changes nothing", () => {
+    expect(
+      withViewEdit(page, { replace: "The dinner I still owe her." }),
+    ).toEqual({ raw: page, missing: "thread" });
+    expect(withViewEdit(page, { replace: "She lent me the room." })).toEqual({
+      raw: page,
+      missing: "note",
+    });
+    expect(withViewEdit(page, { replace: "She hates me." })).toEqual({
+      raw: page,
+      missing: "line",
+    });
   });
 });
 

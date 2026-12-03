@@ -199,11 +199,24 @@ the whole day.
 
 ## reflect.view
 
-How you see them now, in your own words. It replaces your old view, so keep what
-still holds and fold in what changed. With `today`: how the day went in a few
-sentences, e.g. "Total disaster at the cafe, somehow ended up debating ethics
-with a slime, and nailed that guitar riff at midnight. Weirdest Tuesday ever."
-With `me`: how you've been feeling lately.
+With `today`: how the day went in a few sentences, e.g. "Total disaster at the
+cafe, somehow ended up debating ethics with a slime, and nailed that guitar riff
+at midnight. Weirdest Tuesday ever." With `me`: how you've been feeling lately.
+
+## reflect.add
+
+What you now know of them that your view doesn't say yet (a side of them, a
+habit, how they are with you), as you'd still put it next week: a sentence or
+two in your own words. It joins your view; everything already there stays.
+
+## reflect.replace
+
+A line from your view, word for word, that stopped being true. Give what it is
+now as `with`.
+
+## reflect.with
+
+What the `replace` line is now. Empty lets the line go.
 
 ## reflect.summary
 
