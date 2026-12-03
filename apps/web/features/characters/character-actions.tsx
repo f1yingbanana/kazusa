@@ -168,7 +168,7 @@ export function CharacterActions({
   }, []);
 
   // Re-evaluate overflow when container width or visible buttons change.
-  const layoutKey = `${rowWidth}:${Number(canMessage && !inTheirDm)}:${Number(canTalk)}:${Number(canGo)}:${Number(canWatch && !watchingThem)}:${Number(stopper.shown)}:${Number(stopper.stopping)}:${Number(isAgent)}:${Number(showBrain)}`;
+  const layoutKey = `${rowWidth}:${Number(canMessage && !inTheirDm)}:${Number(canTalk)}:${Number(canGo)}:${Number(canWatch)}:${Number(stopper.shown)}:${Number(stopper.stopping)}:${Number(isAgent)}:${Number(showBrain)}`;
   const [settledKey, setSettledKey] = useState(layoutKey);
   const effectiveOverflow = settledKey === layoutKey ? overflowed : 0;
 
@@ -225,19 +225,22 @@ export function CharacterActions({
             Go there
           </Button>
         ) : null}
-        {canWatch && !watchingThem ? (
+        {canWatch ? (
+          // Stays once pressed, so focus stays on it.
           <Button
             collapse
-            title={`Watch ${called}`}
+            title={watchingThem ? `Watching ${called}` : `Watch ${called}`}
             icon={<EyeIcon aria-hidden />}
-            onClick={() =>
+            aria-pressed={watchingThem}
+            onClick={() => {
+              if (watchingThem) return;
               void setParams({
                 view: "world",
                 "world.talk": null,
                 "world.with": null,
                 "world.watch": id,
-              })
-            }
+              });
+            }}
           >
             Watch
           </Button>

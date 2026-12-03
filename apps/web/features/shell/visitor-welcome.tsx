@@ -83,7 +83,11 @@ export function VisitorWelcome() {
                 tone="ghost"
                 icon={<SocialGlyph link={link} />}
                 render={
-                  <a href={link.href} target="_blank" rel="noopener noreferrer" />
+                  <a
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
                 }
               >
                 {label}

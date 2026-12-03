@@ -15,7 +15,10 @@ type ChipVariant = "pill" | "inline";
 const BASE =
   "inline-flex max-w-full min-w-0 items-center align-middle leading-5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ui-primary sm:max-w-80";
 
-/** Shared person chip: clickable to inspect, with a crisp `xs` avatar that never overlaps text. */
+/**
+ * Shared person chip: clickable to inspect, with a crisp `xs` avatar that never
+ * overlaps text.
+ */
 export function CharacterChip({
   id,
   showAvatar = true,
@@ -61,7 +64,10 @@ export function CharacterChip({
   );
 }
 
-/** Shared place chip (`bare` drops the pin where context already implies a place). */
+/**
+ * Shared place chip (`bare` drops the pin where context already implies a
+ * place).
+ */
 export function PlaceChip({
   id,
   bare = false,

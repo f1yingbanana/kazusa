@@ -78,7 +78,7 @@ export function sceneSeed(
 
 /**
  * Who a scene that is no chat holds, and where: one character watched on their
- * own (`WatchView`).
+ * own (`AloneScene`).
  */
 export interface SceneCast {
   readonly members: readonly string[];

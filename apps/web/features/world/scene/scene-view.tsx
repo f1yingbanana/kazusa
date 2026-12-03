@@ -68,8 +68,8 @@ export function SceneView({
    * The reader asks for the next line: a click or tap on the scene or the panel
    * (not on a control or the reply row), or Space, Enter or → with focus in the
    * stage but not in a text field (Space and Enter not on a button either).
-   * Given only in reading mode, while nothing covers the scene; while it would
-   * do something the whole scene shows the pointer.
+   * Given in reading mode, and live while lines wait, when nothing covers the
+   * scene; while it would do something the whole scene shows the pointer.
    */
   onAdvance?: () => void;
   /** A view transition name for the dialogue panel. */

@@ -55,10 +55,7 @@ export function usePageLookup(): (ref: string) => WikiListItem | undefined {
     for (const page of pages) byRef.set(page.id.toLowerCase(), page);
     return byRef;
   }, [list]);
-  return useCallback(
-    (ref: string) => index.get(ref.toLowerCase()),
-    [index],
-  );
+  return useCallback((ref: string) => index.get(ref.toLowerCase()), [index]);
 }
 
 /**

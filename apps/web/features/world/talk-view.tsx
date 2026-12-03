@@ -118,7 +118,11 @@ function useTalkStage(chat: ChatInfo, members: readonly string[]) {
   // A click (or Space) types out the line at once, then shows the next one:
   // in reading mode always, live when lines wait (behind).
   const behind = useSceneBehind(chat.id);
-  const advance = scene && !backlog ? reading.advance : undefined;
+  // Only when it would do something: a key it doesn't use stays the page's.
+  const advance =
+    scene && !backlog && (reading.on || behind > 0)
+      ? reading.advance
+      : undefined;
   const advanceable = reading.on ? reading.canAdvance : behind > 0;
 
   // The scene's own tools, in full screen's order: they shrink away with the

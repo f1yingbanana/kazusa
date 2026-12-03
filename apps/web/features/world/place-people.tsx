@@ -3,6 +3,7 @@
 import type { CharacterSummary } from "@kazusa/client";
 import { EyeIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
+import { usePlayer } from "@/hooks/use-location";
 import { useSelfIn } from "@/hooks/use-self";
 import { firstName } from "@/lib/format";
 import { useRealtimeStore } from "@/lib/live/realtime-state";
@@ -38,6 +39,9 @@ export function PlacePeople({
   selectedId?: string | null;
   onPick: (character: CharacterSummary) => void;
 }) {
+  const player = usePlayer();
+  // One setter for every row: a list holds a hundred people.
+  const [, setParams] = useQueryStates(conversationParsers);
   const byId = new Map(people.map((c) => [c.id, c]));
   const talking = new Set(talks.flatMap((t) => t.chat.members));
   const loose = talkingOnly ? [] : people.filter((c) => !talking.has(c.id));
@@ -47,6 +51,19 @@ export function PlacePeople({
         character={c}
         current={selectedId === c.id}
         onPick={() => onPick(c)}
+        // Not yourself, nor the world's console.
+        {...(c.id === player.id || c.isSystemAgent
+          ? {}
+          : {
+              onWatch: (from: Element) => {
+                rememberTalkOrigin(from);
+                void setParams({
+                  view: "world",
+                  "world.talk": null,
+                  "world.watch": c.id,
+                });
+              },
+            })}
       />
     </li>
   );
@@ -148,12 +165,13 @@ function PersonRow({
   character,
   current,
   onPick,
+  onWatch,
 }: {
   character: CharacterSummary;
   current: boolean;
   onPick: () => void;
+  onWatch?: (from: Element) => void;
 }) {
-  const [, setParams] = useQueryStates(conversationParsers);
   return (
     <div className="group/person relative">
       <ListRow
@@ -171,21 +189,16 @@ function PersonRow({
         sub={<Activity character={character} />}
       />
       {/* Beside the row, not in it: a button can't hold another. */}
-      <IconButton
-        label={`Watch ${character.name}`}
-        size="sm"
-        className="absolute inset-e-1.5 top-1/2 -translate-y-1/2 bg-ui-surface opacity-0 shadow-ui transition-opacity duration-150 group-focus-within/person:opacity-100 group-hover/person:opacity-100 [@media(hover:none)]:opacity-90"
-        onClick={(event) => {
-          rememberTalkOrigin(event.currentTarget);
-          void setParams({
-            view: "world",
-            "world.talk": null,
-            "world.watch": character.id,
-          });
-        }}
-      >
-        <EyeIcon aria-hidden />
-      </IconButton>
+      {onWatch ? (
+        <IconButton
+          label={`Watch ${character.name}`}
+          size="sm"
+          className="absolute inset-e-1.5 top-1/2 -translate-y-1/2 bg-ui-surface opacity-0 shadow-ui transition-opacity duration-150 group-focus-within/person:opacity-100 group-hover/person:opacity-100 [@media(hover:none)]:opacity-90"
+          onClick={(event) => onWatch(event.currentTarget)}
+        >
+          <EyeIcon aria-hidden />
+        </IconButton>
+      ) : null}
     </div>
   );
 }

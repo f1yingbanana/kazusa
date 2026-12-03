@@ -60,7 +60,8 @@ function measure(content: HTMLElement, ids: readonly string[]): ShotBounds[] {
     const rows = run?.querySelectorAll("[data-shot-id]");
     const opens = rows?.[0] === element;
     const closes = rows && rows[rows.length - 1] === element;
-    const runRect = (opens || closes) && run ? run.getBoundingClientRect() : null;
+    const runRect =
+      (opens || closes) && run ? run.getBoundingClientRect() : null;
     const top = opens && runRect ? runRect.top : rect.top;
     const bottom = closes && runRect ? runRect.bottom : rect.bottom;
     return { top: top - origin, bottom: bottom - origin };
