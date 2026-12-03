@@ -1027,6 +1027,9 @@ export function registerMemory(
         properties: {
           about: { type: "string" },
           view: { type: "string" },
+          add: { type: "string" },
+          replace: { type: "string" },
+          with: { type: "string" },
           summary: { type: "string" },
           relation: { type: "string" },
           openThreads: { type: "array", items: { type: "string" } },

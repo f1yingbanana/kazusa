@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { materialize, WORLDS } from "./fixtures/worlds.ts";
 import { registerMemory, resetQueryVectors } from "./register.ts";
+import { skillSections } from "../skill-text.ts";
 
 vi.mock("../ledger.ts", () => ({ appendLedgerEntry: vi.fn(async () => {}) }));
 vi.mock("../current-config.ts", () => ({ currentConfig: () => ({}) }));
@@ -477,5 +478,34 @@ describe("admin tools", () => {
         }),
       ),
     ).toMatchObject({ depth: "intimate" });
+  });
+});
+
+describe("tool schemas", () => {
+  it("take every field their tool text describes", () => {
+    const sections = skillSections(
+      readFileSync(
+        fileURLToPath(
+          new URL(
+            "../../../../shared/skills/kazusa-tools/SKILL.md",
+            import.meta.url,
+          ),
+        ),
+        "utf8",
+      ),
+    );
+    for (const name of ["recall", "reflect", "remember"]) {
+      const factory = factories.get(name) as
+        Tool | ((context: { agentId: string }) => Tool);
+      const tool = (
+        typeof factory === "function" ? factory({ agentId: "x" }) : factory
+      ) as Tool & { parameters: { properties: Record<string, unknown> } };
+      const described = [...sections.keys()]
+        .filter((key) => key.startsWith(`${name}.`))
+        .map((key) => key.slice(name.length + 1));
+      expect(described.length).toBeGreaterThan(0);
+      for (const field of described)
+        expect(Object.keys(tool.parameters.properties)).toContain(field);
+    }
   });
 });

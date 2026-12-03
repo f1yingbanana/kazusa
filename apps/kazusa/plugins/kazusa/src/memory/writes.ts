@@ -162,20 +162,39 @@ export interface ViewEdit {
   readonly with?: string;
 }
 
-const flat = (text: string): string =>
-  text
-    .replace(/\s+/g, " ")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N} ]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim();
+/**
+ * `text` as a quote is matched: letters and digits, lower case, one space for
+ * any run of space or line break, punctuation left out; `from` and `to` are
+ * where each of its characters came from in `text`.
+ */
+function matchable(text: string): {
+  readonly flat: string;
+  readonly from: number[];
+  readonly to: number[];
+} {
+  let flat = "";
+  const from: number[] = [];
+  const to: number[] = [];
+  let at = 0;
+  for (const char of text) {
+    const end = at + char.length;
+    if (/[\p{L}\p{N}]/u.test(char))
+      for (const lower of char.toLowerCase()) {
+        flat += lower;
+        from.push(at);
+        to.push(end);
+      }
+    else if (/\s/.test(char) && flat && !flat.endsWith(" ")) {
+      flat += " ";
+      from.push(at);
+      to.push(end);
+    }
+    at = end;
+  }
+  return { flat, from, to };
+}
 
-const sentencesOf = (text: string): string[] =>
-  text
-    .replace(/\s+/g, " ")
-    .split(/(?<=[.!?…])\s+(?=[\p{Lu}"'*([])/u)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean);
+const flat = (text: string): string => matchable(text).flat.trim();
 
 /** The body of one `##` section, or "". */
 function sectionOf(raw: string, title: string): string {
@@ -191,52 +210,67 @@ function sectionOf(raw: string, title: string): string {
 
 /**
  * The view edited the way a night changes what someone knows (memory.md §7.5):
- * the rest stays word for word. `missing` says where a `replace` line was found
- * instead (an open thread, a note) when it isn't in the view, and the view is
- * then left as it was.
+ * the rest stays word for word. `replace` is spliced exactly where its words
+ * stand, across line breaks and whatever their case or punctuation. When it
+ * isn't in the view, `missing` says where it is instead (an open thread, a
+ * note) and the view keeps it; without `with`, the line is kept and `missing`
+ * asks for it. `add` joins as its own paragraph unless the view says it
+ * already.
  */
 export function withViewEdit(
   raw: string,
   edit: ViewEdit,
-): { readonly raw: string; readonly missing?: "thread" | "note" | "line" } {
+): {
+  readonly raw: string;
+  readonly missing?: "thread" | "note" | "line" | "with";
+} {
   let lead = leadOf(raw);
+  let missing: "thread" | "note" | "line" | "with" | undefined;
   if (edit.replace?.trim()) {
     const target = flat(edit.replace);
-    const near = (line: string): boolean => {
-      const own = flat(line);
-      return (
-        own === target ||
-        (target.length > 20 && own.includes(target)) ||
-        (own.length > 20 && target.includes(own))
-      );
-    };
-    const hit = sentencesOf(lead).find(near);
-    if (!hit) {
+    const view = matchable(lead);
+    const at = target ? view.flat.indexOf(target) : -1;
+    if (at < 0) {
       const where = (body: string): boolean =>
-        flat(body).includes(target.slice(0, 60));
-      const missing = where(sectionOf(raw, "Open threads"))
+        Boolean(target) && flat(body).includes(target.slice(0, 60));
+      missing = where(sectionOf(raw, "Open threads"))
         ? "thread"
         : where(sectionOf(raw, "Notes"))
           ? "note"
           : "line";
-      return { raw, missing };
+    } else if (edit.with === undefined) missing = "with";
+    else {
+      const start = view.from[at];
+      let end = view.to[at + target.length - 1];
+      const now = edit.with.trim();
+      // The line's own closing punctuation goes with it when what replaces it
+      // closes a sentence too, or when it is let go.
+      if (!now || /[.!?…。！？]["')\]」』）]*$/u.test(now))
+        end += /^[.!?…,;:。！？，；：]*["')\]」』）]*/u.exec(
+          lead.slice(end),
+        )![0].length;
+      if (now) lead = `${lead.slice(0, start)}${now}${lead.slice(end)}`;
+      else {
+        const before = lead.slice(0, start).replace(/[ \t]+$/, "");
+        const after = lead.slice(end).replace(/^[ \t]+/, "");
+        const joint =
+          before && after && !before.endsWith("\n") && !after.startsWith("\n")
+            ? " "
+            : "";
+        lead = `${before}${joint}${after}`
+          .replace(/[ \t]+\n/g, "\n")
+          .replace(/\n{3,}/g, "\n\n")
+          .trim();
+      }
     }
-    // The line may wrap: the paragraphs it is in are reflowed to find it.
-    lead = lead
-      .split(/\n{2,}/)
-      .map((paragraph) =>
-        paragraph
-          .replace(/\s*\n\s*/g, " ")
-          .replace(hit, (edit.with ?? "").trim())
-          .replace(/ {2,}/g, " ")
-          .trim(),
-      )
-      .filter(Boolean)
-      .join("\n\n");
   }
-  if (edit.add?.trim())
-    lead = lead ? `${lead}\n\n${edit.add.trim()}` : edit.add.trim();
-  return { raw: withLead(raw, lead) };
+  const added = edit.add?.trim();
+  if (added && !flat(lead).includes(flat(added)))
+    lead = lead ? `${lead}\n\n${added}` : added;
+  return {
+    raw: lead === leadOf(raw) ? raw : withLead(raw, lead),
+    ...(missing ? { missing } : {}),
+  };
 }
 
 /** Replaces one `##` section's body, or adds the section before `## Notes`. */

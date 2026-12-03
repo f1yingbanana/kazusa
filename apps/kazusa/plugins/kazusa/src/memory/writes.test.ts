@@ -94,7 +94,66 @@ describe("withViewEdit", () => {
       with: "",
     }).raw;
     expect(gone).not.toContain("I owe her");
-    expect(gone).toContain("counts every copper twice.\n\nShe laughs");
+    // The rest stays as written, its line breaks too.
+    expect(gone).toContain("counts every\ncopper twice.\n\nShe laughs");
+  });
+  it("rewrites only the words quoted, however many sentences", () => {
+    const part = withViewEdit(page, {
+      replace: "she counts every copper twice",
+      with: "she trusts my count",
+    }).raw;
+    expect(part).toContain(
+      "She keeps the ledger at the inn, and she trusts my count. I owe her",
+    );
+    const both = withViewEdit(page, {
+      replace:
+        "She keeps the ledger at the inn, and she counts every copper twice. I owe her for the room.",
+      with: "She trusts me with the ledger now. The room is paid.",
+    }).raw;
+    expect(both).toContain(
+      "She trusts me with the ledger now. The room is paid.\n\nShe laughs",
+    );
+    // `$&` in what replaces it is text, not a pattern.
+    expect(
+      withViewEdit(page, { replace: "I owe her for the room.", with: "$& $'" })
+        .raw,
+    ).toContain("copper twice. $& $'.\n\nShe laughs");
+  });
+  it("keeps a line asked to be rewritten without saying what it is now", () => {
+    expect(withViewEdit(page, { replace: "I owe her for the room." })).toEqual({
+      raw: page,
+      missing: "with",
+    });
+  });
+  it("adds what is new even when the line to rewrite isn't there, and only once", () => {
+    const { raw, missing } = withViewEdit(page, {
+      replace: "She hates me.",
+      with: "She likes me.",
+      add: "She hums when she counts.",
+    });
+    expect(missing).toBe("line");
+    expect(raw).toContain(
+      "She laughs at my jokes.\n\nShe hums when she counts.",
+    );
+    expect(withViewEdit(raw, { add: "She hums when she counts." }).raw).toBe(
+      raw,
+    );
+  });
+  it("leaves a list in the view as a list, and finds words in any script", () => {
+    const listed =
+      "---\nname: Ilse\n---\n\n# Ilse\n\n- Kind to cats.\n- Hates rain.\n";
+    expect(
+      withViewEdit(listed, { replace: "Hates rain.", with: "Likes rain now." })
+        .raw,
+    ).toContain("- Kind to cats.\n- Likes rain now.\n");
+    const chinese =
+      "---\nname: 伊尔泽\n---\n\n# 伊尔泽\n\n她管账。她总是数两遍铜币。\n";
+    expect(
+      withViewEdit(chinese, {
+        replace: "她总是数两遍铜币。",
+        with: "她信我的数。",
+      }).raw,
+    ).toContain("她管账。她信我的数。\n");
   });
   it("says where a line is when it isn't in the view, and changes nothing", () => {
     expect(

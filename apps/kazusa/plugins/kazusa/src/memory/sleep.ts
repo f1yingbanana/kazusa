@@ -694,7 +694,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
       night.shown.add(id);
       return say("reflect-unread", { name, view: page.lead.trim() });
     }
-    let missing: "thread" | "note" | "line" | undefined;
+    let missing: "thread" | "note" | "line" | "with" | undefined;
     const edits = Boolean(input.add || input.replace);
     if (
       edits ||
@@ -760,9 +760,11 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
                 name,
                 line: input.replace ?? "",
               })
-            : input.view && !edits
-              ? say("reflect-view-kept", { name })
-              : say("reflect-kept", { name });
+            : missing === "with"
+              ? say("reflect-replace-with", { name })
+              : input.view && !edits
+                ? say("reflect-view-kept", { name })
+                : say("reflect-kept", { name });
     return `${kept}${states}`;
   };
 

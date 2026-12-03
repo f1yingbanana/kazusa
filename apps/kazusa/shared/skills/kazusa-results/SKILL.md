@@ -159,6 +159,11 @@ To rewrite a line, give it word for word as `replace`.
 That line isn't in how you see {name}: "{line}". Copy a line word for word as it
 stands in your view, or `add` instead.
 
+## reflect-replace-with
+
+That line of how you see {name} is kept: give what it is now as `with`, or an
+empty `with` to let it go.
+
 ## reflect-replace-thread
 
 That's one of your open threads with {name}, not your view. Give `openThreads`
