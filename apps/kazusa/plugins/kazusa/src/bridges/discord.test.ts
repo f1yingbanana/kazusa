@@ -138,7 +138,7 @@ vi.mock("@discordjs/core", async (importOriginal) => {
   return { ...actual, Client: FakeClient };
 });
 
-const { discordTransport, LINK_CODE, readable, webhookName } =
+const { discordTransport, LINK_CODE, readable, webhookName, withMentions } =
   await import("./discord.ts");
 
 const handlers = {
@@ -225,6 +225,25 @@ describe("webhookName", () => {
   });
 });
 
+describe("withMentions", () => {
+  it("mentions whoever a line names with @, longest names first, and no one else", () => {
+    const names = new Map([
+      ["🍂かつ🍁", "111"],
+      ["kas", "222"],
+      ["kasumi", "333"],
+    ]);
+    expect(
+      withMentions(
+        "@🍂かつ🍁 I'll call you! @Kasumi, @kas. me@kas.com @nobody",
+        names,
+      ),
+    ).toEqual({
+      text: "<@111> I'll call you! <@333>, <@222>. me@kas.com @nobody",
+      users: ["111", "333", "222"],
+    });
+  });
+});
+
 describe("readable", () => {
   it("names mentions instead of numbering them", () => {
     expect(
@@ -250,6 +269,50 @@ describe("readable", () => {
         >[0]["mentions"],
       }),
     ).toBe("hi @$&");
+  });
+});
+
+describe("readable replies", () => {
+  type Data = Parameters<typeof readable>[0];
+  it("puts whom a reply answers up front as an @ tag", () => {
+    // A character's post: the webhook's name, without webhookName's joiners.
+    expect(
+      readable({
+        content: "same here",
+        mentions: [],
+        referenced_message: {
+          webhook_id: "9",
+          author: { id: "9", username: "Kazu\u200dsa", global_name: null },
+        },
+      } as unknown as Data),
+    ).toBe("@Kazusa same here");
+    // A person's: their nickname when the reply pings them.
+    expect(
+      readable({
+        content: "ok",
+        mentions: [
+          {
+            id: "1",
+            username: "a",
+            global_name: "Ann",
+            member: { nick: "Annie" },
+          },
+        ],
+        referenced_message: {
+          author: { id: "1", username: "a", global_name: "Ann" },
+        },
+      } as unknown as Data),
+    ).toBe("@Annie ok");
+    // Already tagged at the start: left as is.
+    expect(
+      readable({
+        content: "<@1> ok",
+        mentions: [{ id: "1", username: "a", global_name: "Ann" }],
+        referenced_message: {
+          author: { id: "1", username: "a", global_name: "Ann" },
+        },
+      } as unknown as Data),
+    ).toBe("@Ann ok");
   });
 });
 
