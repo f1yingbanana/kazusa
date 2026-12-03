@@ -143,7 +143,7 @@ export function createSkillText(
       body: (skill: string, context?: SkillResolutionContext): string => {
         for (const root of loader.getCandidateRoots(context)) {
           const read = readSkillFile(path.join(root, skill, "SKILL.md"));
-          if (read) return read.document.body.trim();
+          if (read) return unwrapLines(read.document.body.trim());
         }
         throw new Error(`No skill named ${skill}`);
       },

@@ -270,7 +270,7 @@ Each stage depends on the last, and the project file tracks them.
 - `map_route` says there's no way between two places: they are in separate parts
   of the map. Lint lists the parts; connect them.
 - "malformed history": `## History` lines need a real date,
-  `- 2026-01-05 — Text`, for things that happen in play. For the ancient past,
+  `- 2026-01-05: Text`, for things that happen in play. For the ancient past,
   use a section such as `## The Old Wars` with prose or plain bullets, not
   `## History`. Check it again after cards are written.
 

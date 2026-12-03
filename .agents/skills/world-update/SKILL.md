@@ -111,9 +111,9 @@ Ask the user once how characters should experience the update:
   wherever the place or person now is.
 - **In-world:** these things happen now. Record each structural change as a
   `## History` line dated today, the in-world date `clock_now` gives
-  (`- <today> — …`, with `· news` if it would be public), on the page it
-  happened to, or on its parent or successor if the page itself is gone. Never
-  backdate it or say when else it happened ("last week"): that's inventing
+  (`- <today>: …`, or `- <today> (news): …` if it would be public), on the page
+  it happened to, or on its parent or successor if the page itself is gone.
+  Never backdate it or say when else it happened ("last week"): that's inventing
   history. Characters then learn it as they visit or hear the news. Leave their
   beliefs as they are: they find out. Use the user's reason. If they gave none,
   ask with the framing question; never make one up.
@@ -229,7 +229,7 @@ Only for the items reported:
    id and name at once (`old_id|Old Name`) here: after `apply` this world is the
    new release, so a successor's `aliases` often keep the old name, and pages
    that link to it show where it went. The old version of a page (`show`,
-   `version: "old"`) and `look_up` help with what it was for.
+   `version: "old"`) helps with what it was for.
 2. Read the likely successors before deciding.
 3. Carry the character's words to the successor: if she already has a card for
    it, add what she wrote there (her lead if that card's is empty, or her lines

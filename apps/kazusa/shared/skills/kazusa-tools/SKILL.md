@@ -140,10 +140,11 @@ any line where your expression changes) with `[face=<mood>]`, e.g.
 
 ## speak.to
 
-Character IDs of the people here you're talking to. Everyone you're with hears
-you either way. Naming someone who's chatting elsewhere walks you over to join
-them; someone on their own joins you. Optional! Leave it out to speak out loud
-or keep talking with whoever you're with.
+Character IDs of the people here you're talking to. Everyone in your
+conversation hears you either way. Naming someone who's chatting elsewhere walks
+you over to join them; someone on their own joins you. Optional! Leave it out to
+keep talking with whoever you're already talking with. Talking with nobody,
+you're only thinking aloud: name someone to talk to them.
 
 ## create_group
 

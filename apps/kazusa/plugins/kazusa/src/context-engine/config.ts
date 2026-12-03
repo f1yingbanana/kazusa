@@ -78,12 +78,12 @@ export const DIALOGUE = {
   recordGapMinutes: 15,
   tailMinutes: 10,
   tailTokens: 2_000,
-  /** Other chats: one row each, newest first, at most this many. */
   /**
    * The current activity's turn notes shown under it: the first and the newest
    * that fit.
    */
   notesTokens: 250,
+  /** Other chats: one row each, newest first, at most this many. */
   inboxRows: 8,
   /** A chat stays listed this long after its last message. */
   inboxHours: 16,

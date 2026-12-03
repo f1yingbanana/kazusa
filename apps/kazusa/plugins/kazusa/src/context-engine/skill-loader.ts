@@ -5,6 +5,7 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import YAML from "yaml";
 import { z } from "zod";
 import { currentConfig } from "../current-config.ts";
+import { unwrapLines } from "../skill-text.ts";
 
 /**
  * Zod schema for validating and strongly typing SKILL.md frontmatter based on
@@ -182,8 +183,11 @@ export function createSkillLoader(
 
   return {
     getCandidateRoots,
+    // Read as Markdown reads it, so a formatter's wrapping changes nothing.
     loadSkill: (name, context) =>
-      new Promise((resolve) => resolve(find(name, context).document.body)),
+      new Promise((resolve) =>
+        resolve(unwrapLines(find(name, context).document.body)),
+      ),
     loadSkillDocument: (name, context) =>
       new Promise((resolve) => resolve(find(name, context).document)),
   };

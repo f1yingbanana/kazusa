@@ -293,7 +293,6 @@ export async function prepareContext(params: {
       }
     : undefined;
 
-  // What they noted this activity, the first and the newest that fit.
   // What they noted this activity, the first and the newest that fit. A time
   // only where a quarter of an hour has passed, as in chats: on every row, it
   // was most of what they read.
@@ -448,8 +447,9 @@ export async function prepareContext(params: {
       situationTokens -
       mindTokens -
       turnTokens;
-    // Their voice is a help, not a must: left out when the turn leaves it no
-    // room.
+    // Their voice before the other chats, the tail and the activities: it is
+    // what keeps them themselves, and small. Only a turn with no room left at
+    // all goes without it.
     const shownAnchor =
       anchor && anchorTokens <= remaining ? anchor : undefined;
     if (shownAnchor) remaining -= anchorTokens;

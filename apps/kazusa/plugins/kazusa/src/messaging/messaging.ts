@@ -459,13 +459,13 @@ export class Messaging {
     this.shared = deps.state ?? createMessagingState();
   }
 
-  /** A refusal as the speaker's skills word it (`kazusa-results`). */
   /**
    * Who a speaker named but didn't reach, by their last `startHuddle`: talking
    * in another conversation than the one they went to.
    */
   private readonly unheardBy = new Map<string, readonly string[]>();
 
+  /** A refusal as the speaker's skills word it (`kazusa-results`). */
   private refusal(
     result: string,
     agentId: string,
@@ -1326,6 +1326,9 @@ export class Messaging {
       needsProjection: true,
     };
     await this.saveChat(joined, assertInvocationCurrent);
+    // Anyone pulled in was talking with nobody here, but may still be in a
+    // conversation they started to themselves on the way.
+    for (const other of free) await this.leaveOtherHuddles(other, joined.id);
     return joined;
   }
 

@@ -70,7 +70,8 @@ You aren't there, so nobody in it can hear you.
 
 ## aloud-self
 
-You are already in your own conversation.
+You named yourself, so this did not run. Name the people you are talking to, or
+leave `to` out.
 
 ## conversation-over
 

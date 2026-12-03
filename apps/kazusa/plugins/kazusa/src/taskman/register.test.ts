@@ -263,3 +263,91 @@ describe("taskman wakes", () => {
     expect(jobs.map(({ id }) => id)).toEqual(["2", "3"]);
   });
 });
+
+describe("turn notes", () => {
+  beforeEach(() => resetStateCaches());
+
+  it("keeps the note a brain turn ends on with the activity, a retry replacing it", async () => {
+    const task: ActiveTask = {
+      id: "task-1",
+      type: "studying",
+      description: "Reading",
+      duration: 60,
+      startedAt: new Date(T0).toISOString(),
+      endAt: new Date(T0 + 3_600_000).toISOString(),
+    };
+    const stores = new Map<string, Map<string, unknown>>();
+    const handlers = new Map<
+      string,
+      (event: unknown, ctx: unknown) => unknown
+    >();
+    const api = {
+      config: { agents: { entries: { alice: {} } } },
+      pluginConfig: {},
+      logger: { warn: vi.fn(), info: vi.fn() },
+      lifecycle: {},
+      on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) =>
+        handlers.set(name, handler),
+      registerTool: () => {},
+      runtime: {
+        agent: { resolveAgentWorkspaceDir: () => undefined },
+        state: {
+          openKeyedStore: ({ namespace }: { namespace: string }) => {
+            const map =
+              stores.get(namespace) ??
+              stores
+                .set(
+                  namespace,
+                  new Map(namespace === "turn-notes" ? [] : [["alice", task]]),
+                )
+                .get(namespace)!;
+            return {
+              lookup: async (key: string) => map.get(key),
+              register: async (key: string, value: unknown) => {
+                map.set(key, value);
+              },
+              entries: async () =>
+                [...map].map(([key, value]) => ({ key, value, createdAt: 0 })),
+            };
+          },
+        },
+      },
+    } as unknown as OpenClawPluginApi;
+    Object.assign(api, {
+      runtime: { ...api.runtime, config: { current: () => api.config } },
+    });
+    const clock = {
+      init: async () => {},
+      time: () => T0,
+      now: () => ({ simTime: T0, speed: 1 }),
+      onClockChange: () => () => {},
+    } as unknown as Clock;
+    registerTaskman(api, { clock });
+    const end = handlers.get("agent_end")!;
+    const said = (text: string) => [
+      { role: "user", content: "hi" },
+      { role: "assistant", content: [{ type: "text", text }] },
+    ];
+    const brain = { sessionKey: "agent:alice:brain" };
+    await end(
+      { success: true, runId: "r1", messages: said("Too tired.") },
+      brain,
+    );
+    // A retry of the run replaces its note.
+    await end({ success: true, runId: "r1", messages: said("Sleepy.") }, brain);
+    // Not a brain turn, a failed one, or one that ended on NO_REPLY: none.
+    await end(
+      { success: true, runId: "r2", messages: said("Other.") },
+      { sessionKey: "agent:alice:main" },
+    );
+    await end({ success: false, runId: "r3", messages: said("Lost.") }, brain);
+    await end(
+      { success: true, runId: "r4", messages: said("NO_REPLY") },
+      brain,
+    );
+    expect(stores.get("turn-notes")?.get("alice")).toEqual({
+      taskId: "task-1",
+      notes: [{ runId: "r1", at: T0, text: "Sleepy." }],
+    });
+  });
+});

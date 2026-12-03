@@ -65,6 +65,10 @@ page it is about. Before writing a new kind of page, `ls` the folder and `read`
 one or two similar pages. Older pages may use older fields; match the formats
 below for anything new, and don't rewrite old pages unless the user asks.
 
+Write pages without em dashes (—) or centre dots (·): characters pick them up
+and their speech stops sounding like people. Use a comma, a full stop, brackets
+or a spaced hyphen ( - ) instead.
+
 ## When a change takes effect
 
 | Change                                                      | Takes effect                                |
@@ -251,8 +255,8 @@ Detail only insiders would know.
 
 ## History
 
-- <date> — Something that happened.
-- <date> · news — Something announced publicly.
+- <date>: Something that happened.
+- <date> (news): Something announced publicly.
 ```
 
 A page has three layers, and each character sees as many as they know it: who
@@ -288,7 +292,8 @@ before the first `##`), who **knows it well** the sections, when one comes up.
   `in` and `home`, on a group `group: true`, on a place its map fields. Anything
   else is a line in the text, where characters read it.
 - An undated edit is a retcon: it was always true. A dated line under
-  `## History` is something that happened, and `· news` makes it public.
+  `## History` is something that happened, and `(news)` after the date makes it
+  public.
 - `## History` dates must be real (`2026-01-05`). The ancient past goes in an
   ordinary section instead.
 
@@ -317,7 +322,7 @@ In their own voice, first person: what they think of this person.
 
 ## Notes
 
-- <date> · always known · sure — Something they know about this person.
+- <date> (always known, sure): Something they know about this person.
 
 ## Open threads
 
@@ -352,7 +357,7 @@ What this place means to them, in their own voice.
 **Their own view or theory** (`wiki/concepts/<id>.md`): `summary`, a
 first-person lead and `## Notes`.
 
-**Notes** are one line each, newest first: `date · source · certainty — text`.
+**Notes** are one line each, newest first: `- date (source, certainty): text`.
 
 - Sources: `seen it`, `told by <id>`, `overheard <id>`, `read it`, `my guess`,
   `always known`.
@@ -472,10 +477,10 @@ The steps or rules, written for someone in this world.
   joined by `-`, and the folder has the same name.
 - Characters see only the `description` until they open the skill, so make it
   say when it applies.
-- `roleplay-conventions`, `task-lifecycle`, `task-interrupt`, `in-person`,
-  `perception`, `location-judgment` and `sleep-consolidation` are how the world
-  runs, and the engine gives them to characters itself. Read the original in
-  `../shared/skills/<name>/SKILL.md` before replacing one with a copy here.
+- `roleplay-conventions`, `task-lifecycle`, `perception`, `location-judgment`
+  and `sleep-consolidation` are how the world runs, and the engine gives them to
+  characters itself. Read the original in `../shared/skills/<name>/SKILL.md`
+  before replacing one with a copy here.
 - Skills reload on their own within a second and apply from each character's
   next turn. Run `refresh_skills` to see who can read what, or if a new one
   doesn't show up.
