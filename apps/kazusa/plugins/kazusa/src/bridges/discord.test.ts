@@ -261,6 +261,34 @@ describe("withMentions", () => {
   });
 });
 
+describe("withMentions edges", () => {
+  it("matches once, the longest name first, and keeps a name that pings nobody whole", () => {
+    const names = new Map([
+      ["ann marie", ""],
+      ["ann", "111"],
+      ["alexander the great", "123456789012345678"],
+      ["123456789012345678", "999"],
+    ]);
+    expect(
+      withMentions(
+        "@Ann Marie and @Ann; @Alexander the Great\n```\nconst a = `@Ann`;\n```",
+        names,
+      ),
+    ).toEqual({
+      text: "@Ann Marie and <@111>; <@123456789012345678>\n```\nconst a = `@Ann`;\n```",
+      users: ["111", "123456789012345678"],
+    });
+  });
+
+  it("stays within what Discord takes, never splitting a mention", () => {
+    const names = new Map([["ann", "123456789012345678"]]);
+    const { text, users } = withMentions(`${"a".repeat(1990)} @Ann`, names);
+    expect(text.length).toBeLessThanOrEqual(2000);
+    expect(text).not.toContain("<@1234");
+    expect(users).toEqual([]);
+  });
+});
+
 describe("readable", () => {
   it("names mentions instead of numbering them", () => {
     expect(
