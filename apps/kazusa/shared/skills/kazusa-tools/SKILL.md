@@ -186,14 +186,6 @@ a detail that you think you might know.
 What you're trying to remember, in plain words. E.g. "Alice's favorite cake
 flavor", "Promise to Ren", "That weird arcade guy".
 
-## look_up
-
-Check a public source for common-knowledge facts you don't know.
-
-## look_up.topic
-
-Topic to look up.
-
 ## reflect
 
 Use this when winding down and reviewing your day (before sleep or looking back

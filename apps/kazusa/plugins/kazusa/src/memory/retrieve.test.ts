@@ -11,7 +11,12 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MemoryIndex } from "./index.ts";
 import { recollect, type ChatReader } from "./recollect.ts";
-import { renderOnYourMind, renderRoster } from "./render.ts";
+import {
+  entityParts,
+  isReached,
+  renderOnYourMind,
+  renderRoster,
+} from "./render.ts";
 import {
   brainRequest,
   linkedPages,
@@ -463,23 +468,32 @@ describe("one recall (§6)", () => {
       },
     ).text;
 
-  it("shows who is in front of them with every note and thread, not their long view", () => {
+  it("shows who is in front of them with what is still open, not every note or their long view", () => {
     const text = focusOn("hello", ["natsu"]);
-    expect(text).toContain("Old note.");
     expect(text).toContain("Stop her saying Cath Palug.");
+    expect(text).not.toContain("Old note.");
     expect(text).not.toContain("Philosophical troublemaker.");
   });
 
-  it("shows of anything else only what the cues reached, or was noted today", () => {
+  it("shows of anything else only the notes and threads the cues reached", () => {
     const reached = focusOn("will Angel 24 drop the strawberry milk?");
     expect(reached).toContain("might drop strawberry milk");
     expect(reached).not.toContain("Old note.");
-    // On the 24th, that note is today's: it shows though nothing asked.
+    // Noted today but not asked about: `recall` finds it, if they wonder.
     const today = focusOn("hello", [], Date.parse("2026-10-24T20:00:00Z"));
-    expect(today).toContain("might drop strawberry milk");
-    expect(today).not.toContain("Older note.");
+    expect(today).not.toContain("might drop strawberry milk");
     // A page with nothing to show but its name isn't shown at all.
     expect(today).not.toContain("Kivotos");
+  });
+
+  it("shows a day's own page whole when the day comes to mind", () => {
+    write(
+      "agents/kazusa/wiki/days/2026-10-23.md",
+      "---\nname: 2026-10-23\nsummary: Arcade day.\n---\nWe lost every round of the claw machine at the arcade and laughed anyway.\n\n## Dream\n\nThe claw picked me up instead.\n",
+    );
+    const text = focusOn("the claw machine at the arcade");
+    expect(text).toContain("lost every round of the claw machine");
+    expect(text).toContain("The claw picked me up instead.");
   });
 
   it("sends a note the cues reached to find the conversation it came from", () => {
@@ -515,20 +529,37 @@ describe("one recall (§6)", () => {
   });
 
   it("counts a reached own page or linked section as reached", () => {
+    const reachedOf = (stimulus: string, id: string): string[] => {
+      const entity = retrieve(index, {
+        agentId: "kazusa",
+        stimulus,
+        now: NOW,
+      }).find((found) => found.id === id);
+      return entity
+        ? entityParts(entity, nameOf)
+            .filter((part) => isReached(part, entity, nameOf))
+            .map((part) => part.text)
+        : [];
+    };
     // Their own page with no world page: its name-and-summary passage is
     // their view.
     write(
       "agents/kazusa/wiki/concepts/rooftop.md",
       "---\nname: Rooftop Garden\nsummary: Where I eat alone.\n---\nTomatoes in buckets, and a bench nobody else knows about.\n",
     );
-    expect(focusOn("the Rooftop Garden")).toContain("Tomatoes in buckets");
+    expect(reachedOf("the Rooftop Garden", "rooftop").join(" ")).toContain(
+      "Tomatoes in buckets",
+    );
     // A section whose reached bullet links a page reads as rendered.
     write(
       "agents/kazusa/wiki/concepts/bell_tower.md",
       "---\nname: Bell Tower\n---\nOld and loud.\n\n## Rules\n\nOnly [[natsu]] may ring the bell after the evening service ends.\n",
     );
     expect(
-      focusOn("who may ring the bell after the evening service"),
+      reachedOf(
+        "who may ring the bell after the evening service",
+        "bell_tower",
+      ).join(" "),
     ).toContain("Only Natsu Yutori may ring the bell");
   });
 
@@ -561,6 +592,106 @@ describe("one recall (§6)", () => {
       "episode",
     );
     expect(found.map((entity) => entity.id)).not.toContain("gehenna_cellar");
+  });
+
+  it("shows a page a recalled conversation names only as far as a cue reached it", () => {
+    const found = retrieve(index, {
+      agentId: "kazusa",
+      stimulus: "xyzzy",
+      now: NOW,
+      recalled: ["We met the Prefect Team by the Gehenna Cellar."],
+    });
+    const prefects = found.find((entity) => entity.id === "prefects");
+    expect(prefects?.signals).toEqual(["episode"]);
+    // Nothing of it reached: it doesn't come to mind at all.
+    const text = renderOnYourMind([prefects!], {
+      maxTokens: 8000,
+      estimate: (t) => Math.ceil(t.length / 4),
+      nameOf,
+      focus: { now: NOW },
+    }).text;
+    expect(text).toBe("");
+  });
+
+  it("says how much more of a page they know when it shows only part, and how to recall it", () => {
+    write(
+      "world/concepts/desk_duty.md",
+      "---\nsummary: Students take turns at the desk.\nknown: { everyone: knows }\n---\n# Desk Duty\n\nWhoever is on duty joins the desk chat when the shift starts and leaves it when the shift ends, saying goodbye to whoever is still there, and hands over to the next person on the rota.\n",
+    );
+    write(
+      "world/concepts/tea_corner.md",
+      "---\nsummary: A kettle by the window.\nknown: { everyone: knows }\n---\n# Tea Corner\n\nA kettle by the window.\n",
+    );
+    const found = retrieve(index, {
+      agentId: "kazusa",
+      stimulus: "my Desk Duty starts soon, tea at the Tea Corner first",
+      now: NOW,
+    });
+    const options = {
+      maxTokens: 8000,
+      estimate: (t: string) => Math.ceil(t.length / 4),
+      nameOf,
+      focus: { now: NOW },
+      more: (
+        entity: { readonly world?: { readonly name: string } },
+        words: number,
+      ) => `(+${words} more: recall "${entity.world?.name}")`,
+    };
+    const duty = found.find((entity) => entity.id === "desk_duty")!;
+    const shown = renderOnYourMind([duty], options).text;
+    expect(shown).toMatch(
+      /^Desk Duty `desk_duty`: Students take turns at the desk\. \(\+\d+ more: recall "Desk Duty"\)$/,
+    );
+    expect(shown).not.toContain("joins the desk chat");
+    // Nothing held back worth a marker: none.
+    const tea = found.find((entity) => entity.id === "tea_corner")!;
+    expect(renderOnYourMind([tea], options).text).not.toContain("more:");
+  });
+
+  it("shows the passage the moment is most about, as it was cut, three a turn at most", () => {
+    write(
+      "world/concepts/desk_duty.md",
+      "---\nsummary: Students take turns at the desk.\nknown: { everyone: close }\n---\n# Desk Duty\n\n## Rules\n\nWhoever is on duty joins the [[tea_corner|desk chat]] when the shift starts.\n\nThe desk lamp was bought in spring and flickers on rainy days.\n",
+    );
+    write(
+      "world/concepts/tea_corner.md",
+      "---\nsummary: A kettle by the window.\nknown: { everyone: knows }\n---\n# Tea Corner\n\nA kettle by the window.\n",
+    );
+    index.world();
+    index.personal("kazusa");
+    index.addVectors(
+      index
+        .unembedded(["world", "agent:kazusa"], 1_000)
+        .map((text) => [text, /joins/.test(text) ? [1, 0.2] : [0, 1]] as const),
+    );
+    const found = retrieve(index, {
+      agentId: "kazusa",
+      stimulus: "my Desk Duty starts soon, the desk lamp flickers",
+      queryVector: Float32Array.from([1, 0]),
+      now: NOW,
+    });
+    const duty = found.find((entity) => entity.id === "desk_duty")!;
+    // Scored on one scale, best first; the opening isn't a passage of its own.
+    expect(duty.passages?.[0]).toMatchObject({
+      text: "Rules: Whoever is on duty joins the [[tea_corner|desk chat]] when the shift starts.",
+    });
+    expect(duty.passages![0].score).toBeGreaterThan(0.9);
+    const options = {
+      maxTokens: 8000,
+      estimate: (t: string) => Math.ceil(t.length / 4),
+      nameOf,
+      focus: { now: NOW },
+    };
+    const shown = renderOnYourMind([duty], options).text;
+    expect(shown).toContain(
+      "\n  Rules: Whoever is on duty joins the desk chat when the shift starts.",
+    );
+    // Below the floor: not shown.
+    expect(shown).not.toContain("flickers");
+    // Three a turn, to the entries ranked highest.
+    const many = [1, 2, 3, 4].map((n) => ({ ...duty, id: `duty_${n}` }));
+    const text = renderOnYourMind(many, options).text;
+    expect(text.split("joins the desk chat").length - 1).toBe(3);
   });
 
   it("reaches what a named thing's own text brings to mind, raising nothing", () => {

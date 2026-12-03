@@ -137,13 +137,3 @@ export function legacyDepth(
   }
   return best;
 }
-
-/** Whether `look_up` finds it, the older way. */
-export function legacyPublic(page: Page): boolean {
-  if (page.knownBy.length) return false;
-  const renown =
-    page.renown ??
-    (page.everyone ? EVERYONE_RENOWN[page.everyone] : undefined) ??
-    defaultRenown(page);
-  return renown === "known" || renown === "famous";
-}

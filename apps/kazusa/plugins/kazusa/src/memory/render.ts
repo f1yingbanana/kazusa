@@ -268,17 +268,10 @@ export function isReached(
 }
 
 /**
- * The parts of an entity that bear on the moment (chat-context-migration.md §6,
- * chosen on labelled real turns): what the cues reached; for someone or
- * something in front of them or named, who or what it is and every note and
- * unfinished thread; and anything they noted today. Leads and their own long
- * views never decided a reply there, and were most of what was shown.
+ * In front of them or named: who they are to them (summary) and what is still
+ * open with them (threads) come to mind with them.
  */
-/**
- * In front of them, named, or named in a conversation that came to mind: shown
- * with who or what it is, every note, thread and section.
- */
-const FRONT: readonly Signal[] = ["seed", "mention", "episode"];
+const FRONT: readonly Signal[] = ["seed", "mention"];
 
 export interface Focus {
   /** Sim time: what they noted today shows. */
@@ -288,51 +281,115 @@ export interface Focus {
 export function inFocus(
   entity: Entity,
   nameOf: RenderOptions["nameOf"],
-  focus: Focus,
+  _focus: Focus,
 ): Set<string> {
-  const today = new Date(focus.now).toISOString().slice(0, 10);
+  // What bears on the moment, and little else: precision over reach, since
+  // `recall` on a topic finds the rest. Labelled live turns (2026-12-01): of
+  // what On your mind showed on ordinary turns, 24% of wiki tokens were of use
+  // at all, the long views and openings a name match pulled in least of all;
+  // what was needed was a note or thread a cue reached, the day's own page, or
+  // who someone in front of them is.
   const front = entity.signals.some((signal) => FRONT.includes(signal));
+  const day = entity.personal?.kind === "day";
   return new Set(
     entityParts(entity, nameOf)
       .filter(
         (part) =>
+          // The day's own page whole: what they made of it and the dream.
+          day ||
           part.kind === "name" ||
-          isReached(part, entity, nameOf) ||
-          (front &&
-            (part.kind === "summary" ||
-              part.kind === "note" ||
-              part.kind === "thread" ||
-              part.kind === "section")) ||
-          (part.kind === "note" && part.date === today),
+          ((part.kind === "note" || part.kind === "thread") &&
+            isReached(part, entity, nameOf)) ||
+          (front && (part.kind === "summary" || part.kind === "thread")),
       )
       .map((part) => part.text),
   );
 }
 
+/** Words in a rendered entry, for how much of it was held back. */
+const wordCount = (text: string): number =>
+  text.split(/\s+/).filter(Boolean).length;
+
+/**
+ * Held back fewer words than this, an entry says nothing more: a marker would
+ * cost about what it saves.
+ */
+export const MORE_WORDS_MIN = 12;
+
+/**
+ * A reached passage this near the moment (cosine to its closest concern) shows
+ * under its entry. Read on 308 live turns (2026-12-03): below it, passages
+ * mostly share the moment's register, not its subject.
+ */
+export const PASSAGE_FLOOR = 0.45;
+/**
+ * Passages a turn shows, to the entries ranked highest: by score alone, a
+ * plan's own procedure (0.48) lost to passages about whoever was talking.
+ */
+export const MAX_PASSAGES = 3;
+
+/** The name a page goes by, for `recall` on it. */
+export const entityName = (entity: Entity): string =>
+  (entity.world ?? entity.personal)!.name;
+
 /**
  * `On your mind`, most relevant first, each entity kept or dropped whole:
  * everything they know of it, or with `focus` what bears on the moment
- * (`inFocus`), and nothing of one where that is only its name.
+ * (`inFocus`) and the passage the moment is most about (`PASSAGE_FLOOR`,
+ * `MAX_PASSAGES`), and nothing of one where that is only its name. With `more`,
+ * an entry that shows less than they know says how much more and how to get it,
+ * as a file read says how many lines are left: a page read as one line looked
+ * whole, and its rules in the rest never came to mind or to `recall`
+ * (2026-12-02).
  */
 export function renderOnYourMind(
   entities: readonly Entity[],
-  options: RenderOptions & { readonly focus?: Focus },
+  options: RenderOptions & {
+    readonly focus?: Focus;
+    readonly more?: (entity: Entity, words: number) => string | undefined;
+  },
 ): { readonly text: string; readonly ids: readonly string[] } {
   const parts: string[] = [];
   const ids: string[] = [];
   let remaining = options.maxTokens;
+  let passagesLeft = MAX_PASSAGES;
   for (const entity of entities) {
     const shown = options.focus
       ? inFocus(entity, options.nameOf, options.focus)
       : undefined;
-    if (shown && shown.size <= 1) continue;
-    const text = renderEntity(entity, options.nameOf, shown);
+    const rendered = renderEntity(entity, options.nameOf, shown);
+    // The passage the moment is most about, as it was cut: not for a day's
+    // page, which shows whole, nor one already shown.
+    const passage =
+      shown && passagesLeft > 0 && entity.personal?.kind !== "day"
+        ? (entity.passages ?? [])
+            .filter((candidate) => candidate.score >= PASSAGE_FLOOR)
+            .map((candidate) =>
+              flatten(
+                plainLinks(candidate.text, (id) => options.nameOf(id) ?? id),
+              ),
+            )
+            .find((text) => !rendered.includes(text))
+        : undefined;
+    if (shown && shown.size <= 1 && !passage) continue;
+    let text = passage ? `${rendered}\n  ${passage}` : rendered;
+    if (shown && options.more) {
+      // What `recall` shows of it: everything they know.
+      const held =
+        wordCount(renderEntity(entity, options.nameOf)) - wordCount(text);
+      const more = held >= MORE_WORDS_MIN ? options.more(entity, held) : "";
+      if (more) {
+        const [first, ...rest] = text.split("\n");
+        text = [`${first} ${more}`, ...rest].join("\n");
+      }
+    }
     const tokens =
       options.estimate(text) + (parts.length ? options.estimate("\n") : 0);
     if (tokens > remaining) continue;
     parts.push(text);
     ids.push(entity.id);
     remaining -= tokens;
+    if (passage) passagesLeft -= 1;
   }
   return { text: parts.join("\n"), ids };
 }

@@ -363,40 +363,6 @@ describe("a turn's query embeddings", () => {
   });
 });
 
-describe("look_up", () => {
-  it("finds public pages, as much as everyone knows, and records that they looked", async () => {
-    const text = await call("look_up", "hope-marrow", {
-      topic: "Drowned Bell",
-    });
-    // Everyone has only heard of it: its summary, not its opening.
-    expect(text).toContain("A legend that a bell rings");
-    expect(text).not.toContain("Fishermen swear");
-    expect(vi.mocked(appendLedgerEntry).mock.calls[0][1]).toMatchObject({
-      agentId: "hope-marrow",
-      stream: "tasks",
-      timestamp: NOW,
-    });
-  });
-
-  it("does not find secrets, private or local pages", async () => {
-    for (const topic of ["The Undertow", "Mara's Loft"]) {
-      expect(await call("look_up", "hope-marrow", { topic })).toBe(
-        "Nothing public turns up.",
-      );
-    }
-    expect(
-      await call("look_up", "hope-marrow", { topic: "Lamp Oath" }),
-    ).not.toContain("swears");
-  });
-
-  it("only reads the public layers", async () => {
-    const text = await call("look_up", "hope-marrow", {
-      topic: "Lamplighters guild accounts",
-    });
-    expect(text).not.toContain("widows");
-  });
-});
-
 describe("remember", () => {
   it("adds a note to an existing page, resolved by name", async () => {
     await call("remember", "mara-vell", {

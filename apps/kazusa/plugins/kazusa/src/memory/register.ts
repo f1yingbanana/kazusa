@@ -58,7 +58,7 @@ import {
   configuredChoice,
   registerEmbeddingModels,
 } from "./embedding-models.ts";
-import { MemoryIndex, WORLD_SCOPE } from "./index.ts";
+import { MemoryIndex } from "./index.ts";
 import { ledgerRenderer } from "../context-engine/context-engine.ts";
 import type { Episode, EpisodeQuery } from "../messaging/episodes.ts";
 import { lintMap } from "../location/world.ts";
@@ -76,7 +76,12 @@ import {
   type Page,
   type PageKind,
 } from "./page.ts";
-import { renderEntity, renderOnYourMind, renderRoster } from "./render.ts";
+import {
+  entityName,
+  renderEntity,
+  renderOnYourMind,
+  renderRoster,
+} from "./render.ts";
 import { ACTIVE_RECALL, recollect, type ChatReader } from "./recollect.ts";
 import {
   mentionsIn,
@@ -632,6 +637,25 @@ export function registerMemory(
     nights,
   );
 
+  /**
+   * Everyone with a workspace: the registered cast, and one still on disk.
+   * Registering comes last, and applies only once its run has ended, so a cast
+   * still on disk has to count, or a check passes with nobody to check.
+   */
+  const castIds = (): { ids: string[]; systemAgent?: string } => {
+    const live = currentConfig(api);
+    const systemAgent = live.agents?.defaults?.systemAgent?.agentId;
+    const onDisk = systemAgent
+      ? workspacesBeside(workspaceOf(systemAgent))
+      : [];
+    return {
+      ids: [
+        ...new Set([...Object.keys(live.agents?.entries ?? {}), ...onDisk]),
+      ],
+      systemAgent,
+    };
+  };
+
   /** Today's plans from MEMORY.md, which a query falls back to with no words. */
   const plansFor = (agentId: string, now: number): string[] => {
     const memory = path.join(workspaceOf(agentId), "MEMORY.md");
@@ -715,14 +739,21 @@ export function registerMemory(
       );
       embedInBackground(request.agentId);
       // What bears on the moment, not everything they know of each (§6).
-      const { text, ids } = renderOnYourMind(entities, {
+      const { text: onYourMind, ids } = renderOnYourMind(entities, {
         maxTokens: options?.maxTokens ?? config.maxTokens,
         estimate,
         nameOf,
         focus: { now: request.now },
+        // How much more of each they know, and that `recall` brings it back.
+        more: (entity, words) =>
+          text.maybe(
+            "kazusa-deliveries#mind-entry-more",
+            { words, name: entityName(entity) },
+            { agentId: request.agentId },
+          ),
       });
       return {
-        onYourMind: text,
+        onYourMind,
         ...(episodes.length ? { episodes } : {}),
         ids,
         // Nobody twice: not who is On your mind or in front of them.
@@ -793,28 +824,25 @@ export function registerMemory(
         .slice(0, limit)
         .map((entity) => renderEntity(entity, nameOf)),
     audit: () => {
-      const config = currentConfig(api);
-      const systemAgent = config.agents?.defaults?.systemAgent?.agentId;
-      // Registering comes last, and applies only once its run has ended. A cast
-      // still on disk has to count, or the audit passes with nobody to check.
-      const onDisk = systemAgent
-        ? workspacesBeside(workspaceOf(systemAgent))
-        : [];
+      const { ids, systemAgent } = castIds();
       return auditWorld(
         index.world(),
-        [...new Set([...Object.keys(config.agents?.entries ?? {}), ...onDisk])],
+        ids,
         (agentId) => index.personal(agentId),
         systemAgent,
       );
     },
     lint: (agentId) => {
       const world = index.world();
-      return agentId
-        ? lintPersonal(agentId, index.personal(agentId).values(), world)
-        : [
-            ...lintWorld(world),
-            ...lintMap(config.wikiDir ?? sharedDir("wiki")),
-          ];
+      if (agentId)
+        return lintPersonal(agentId, index.personal(agentId).values(), world);
+      const held = new Set<string>();
+      for (const id of castIds().ids)
+        for (const pageId of index.personal(id).keys()) held.add(pageId);
+      return [
+        ...lintWorld(world, held),
+        ...lintMap(config.wikiDir ?? sharedDir("wiki")),
+      ];
     },
     explain: (agentId, pageId) => {
       const world = index.world();
@@ -899,68 +927,6 @@ export function registerMemory(
           : []),
       ];
       return plain(parts.length ? parts.join("\n") : said("recall-nothing"));
-    },
-  }));
-
-  api.registerTool((context) => ({
-    ...worded(
-      "look_up",
-      {
-        type: "object",
-        properties: { topic: { type: "string" } },
-        required: ["topic"],
-        additionalProperties: false,
-      },
-      context.agentId,
-    ),
-    catalogMode: "direct-only",
-    label: "Look Up",
-    async execute(_id: string, input: unknown) {
-      const agentId = toolAgent(context);
-      const { topic } = z.object({ topic: z.string().min(1) }).parse(input);
-      const world = index.world();
-      const isPublic = (page: Page | undefined): page is Page =>
-        Boolean(page) && world.isPublic(page!);
-      const ids = [
-        ...new Set([
-          ...mentionsIn(topic, world.pages.values()),
-          ...index
-            .search(agentId, topic)
-            .filter(
-              (hit) =>
-                hit.scope === WORLD_SCOPE &&
-                (hit.layer === "L0" ||
-                  (hit.layer === "L1" &&
-                    ["knows", "close"].includes(
-                      world.pages.get(hit.pageId)?.everyone ?? "",
-                    ))),
-            )
-            .map((hit) => hit.pageId),
-        ]),
-      ]
-        .filter((id) => isPublic(world.pages.get(id)))
-        .slice(0, 3);
-      const text = ids.length
-        ? ids
-            .map((id) => {
-              const page = world.pages.get(id)!;
-              // What everyone knows of it: the opening only if everyone knows it.
-              const known =
-                page.everyone === "knows" || page.everyone === "close"
-                  ? page.lead || page.summary
-                  : page.summary;
-              return `${page.name} \`${id}\`: ${plainLinks(known, (link) => nameOf(link) ?? link).replace(/\s+/g, " ")}`;
-            })
-            .join("\n")
-        : "Nothing public turns up.";
-      // Into their own record, so what they read can stay with them.
-      await appendLedgerEntry(api, {
-        agentId,
-        stream: "tasks",
-        text: `Looked up "${topic}".\n${text}`,
-        timestamp: deps.clock.time(),
-      });
-      return plain(text);
     },
   }));
 

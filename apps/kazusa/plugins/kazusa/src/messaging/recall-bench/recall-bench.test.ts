@@ -22,24 +22,30 @@ describe("recall benchmark", () => {
     // quietly test keywords instead (run `bench.ts embed`).
     expect(missingVectors()).toEqual([]);
     expect(scores.all.needed).toBeGreaterThan(30);
-    // Every alias a wiki page answers to, every needed note, 98 of 103
-    // needed items in all.
-    expect(scores["wiki-link"].found).toBe(scores["wiki-link"].needed);
-    expect(scores.all.wikiFound).toBe(scores.all.wikiNeeded);
-    expect(scores.all.found + scores.all.wikiFound).toBeGreaterThanOrEqual(98);
-    expect(scores.all.mindTokens / scores.all.scenarios).toBeLessThan(200);
+    // Passive recall is precision-first (2 episodes; of the wiki, notes and
+    // threads a cue reached, the day's own page, and who is in front of
+    // them): what doesn't come to mind by itself, `recall` on a topic finds.
+    // Here that costs 8 of 93 chat needs and 2 of 10 wiki needs against
+    // §7's settings, for under half of On your mind's tokens; on labelled
+    // live turns (2026-12-01) it raised the share of useful tokens from 58%
+    // to 73%, and with `recall` on the topic met 52 of 62 needs (53 before).
+    expect(scores["wiki-link"].found).toBeGreaterThanOrEqual(5);
+    expect(scores.all.wikiFound).toBeGreaterThanOrEqual(7);
+    expect(scores.all.found + scores.all.wikiFound).toBeGreaterThanOrEqual(87);
+    expect(scores.all.mindTokens / scores.all.scenarios).toBeLessThan(80);
   });
 
   it("finds what the held-out set needs, written after the weights", async () => {
     // Ten of each way a past line links to the moment, over a busy week
-    // (`heldout.ts`): 90 of 92 found at the shipped settings (§7).
+    // (`heldout.ts`): 90 of 92 found at §7's settings, 78 with two episodes
+    // (precision-first; `recall` on a topic finds the rest).
     const scores = await runBench({}, HELD_OUT);
     console.log(table(scores));
     expect(scores.all.leaks).toBe(0);
     expect(missingVectors()).toEqual([]);
-    expect(scores.all.found).toBeGreaterThanOrEqual(90);
-    // The busy week names everyone; only the 3 strongest episodes bring
-    // their pages.
-    expect(scores.all.mindTokens / scores.all.scenarios).toBeLessThan(250);
+    expect(scores.all.found).toBeGreaterThanOrEqual(78);
+    // The busy week names everyone; only what a cue reached of their pages
+    // comes to mind.
+    expect(scores.all.mindTokens / scores.all.scenarios).toBeLessThan(60);
   });
 });

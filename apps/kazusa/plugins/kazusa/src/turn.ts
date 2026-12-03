@@ -4,7 +4,7 @@
  * key.
  */
 export interface Turn {
-  /** Lookups so far: `recall`, `look_up`, `list_chats`. */
+  /** Lookups so far: `recall`, `list_chats`. */
   lookups: number;
 }
 
@@ -36,7 +36,6 @@ export function turnOf(agentId: string): Turn {
 export const MAX_LOOKUPS = 2;
 export const LOOKUP_NAMES: ReadonlySet<string> = new Set([
   "recall",
-  "look_up",
   "list_chats",
 ]);
 

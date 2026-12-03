@@ -91,6 +91,8 @@ export function chunksOf(page: Page): Array<{
 }> {
   const open = (layer: ChunkLayer, text: string) => ({ layer, text });
   return [
+    // Search text only: no L0 passage is ever rendered, so its join never
+    // reaches a model (bench vectors are keyed by this exact text).
     open("L0", [page.name, ...page.aliases, page.summary].join(" · ")),
     ...(page.lead ? [open("L1", page.lead)] : []),
     // One bullet or paragraph at a time: long sections otherwise lose to any
@@ -132,7 +134,7 @@ interface EmbeddedChunk {
 const textHash = (text: string): string =>
   createHash("sha256").update(text).digest("hex");
 
-function cosine(a: Float32Array, b: Float32Array): number {
+export function cosine(a: Float32Array, b: Float32Array): number {
   let dot = 0;
   let left = 0;
   let right = 0;

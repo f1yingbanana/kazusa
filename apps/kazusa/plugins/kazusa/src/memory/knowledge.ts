@@ -1,4 +1,4 @@
-import { legacyDepth, legacyPublic } from "./legacy.ts";
+import { legacyDepth } from "./legacy.ts";
 import { LEVELS, type Level, type Page } from "./page.ts";
 
 /** Ordered: each depth also sees everything the ones before it see. */
@@ -90,12 +90,6 @@ export class WorldModel {
   group(reference: string | undefined): string | undefined {
     const id = this.resolve(reference);
     return id && this.pages.get(id)?.group ? id : undefined;
-  }
-
-  /** Whether `look_up` finds it: everyone has heard of it. */
-  isPublic(page: Page): boolean {
-    if (page.kind === "day") return false;
-    return this.upgraded ? page.everyone !== undefined : legacyPublic(page);
   }
 
   /** Aliases two pages claim, for lint. */

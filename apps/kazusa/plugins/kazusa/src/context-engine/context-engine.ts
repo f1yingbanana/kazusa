@@ -187,6 +187,7 @@ export async function prepareContext(params: {
       "inbox-title",
       "inbox-awaiting",
       "mind-chats",
+      "mind-more",
       "records-day",
       "records-chat",
       "record",
@@ -262,8 +263,17 @@ export async function prepareContext(params: {
         ? personLabel(name, id)
         : id;
   const tailChats = new Set(params.tailChats ?? []);
+  // A chat whose latest line already came to mind in a recalled excerpt: the
+  // row would say it again (a third of v4's turns), unless it is waiting on a
+  // reply, which the excerpt doesn't say.
+  const recalledIds = new Set(
+    (params.episodes ?? []).flatMap((episode) =>
+      episode.lines.map((line) => line.id),
+    ),
+  );
   const rows = (params.inbox ?? [])
     .filter((row) => !tailChats.has(row.sessionKey))
+    .filter((row) => row.awaiting || !recalledIds.has(row.last.id))
     .slice(0, DIALOGUE.inboxRows)
     .map((row) => {
       const values = {
@@ -371,8 +381,12 @@ export async function prepareContext(params: {
         ]
       : []),
   ];
+  // Passive recall shows little on purpose; the rest is a `recall` away.
+  const more = templates.get("mind-more") ? deliveries("mind-more") : "";
   const mindText = [
-    ...(recalled.length ? ["### On your mind", ...recalled] : []),
+    ...(recalled.length
+      ? ["### On your mind", ...recalled, ...(more ? [more] : [])]
+      : []),
     ...(params.roster ? ["### People you know", params.roster] : []),
   ];
   const mind: Message | undefined = mindText.length

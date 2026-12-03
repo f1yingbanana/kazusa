@@ -188,8 +188,23 @@ describe("lintWorld", () => {
       messages.some((text) => text.startsWith("world/g: `known` names b")),
     ).toBe(true);
     expect(messages.filter((text) => text.includes("nobody knows it"))).toEqual(
-      ["world/e: nobody knows it: no `known`"],
+      [
+        "world/e: nobody knows it: no `known`, and no character has their own page of it",
+      ],
     );
+  });
+
+  it("counts a secret page known to those who hold their own page of it", () => {
+    const world = new WorldModel(
+      [concept("e", "name: e")].map(([raw, relative]) =>
+        parsePage(raw, relative),
+      ),
+    );
+    expect(
+      lintWorld(world, new Set(["e"])).filter((finding) =>
+        finding.message.includes("nobody knows it"),
+      ),
+    ).toEqual([]);
   });
 });
 

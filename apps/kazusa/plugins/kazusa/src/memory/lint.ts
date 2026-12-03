@@ -49,7 +49,15 @@ export interface LintFinding {
   readonly message: string;
 }
 
-export function lintWorld(world: WorldModel): LintFinding[] {
+/**
+ * `heldPersonally`: ids of pages some character has a personal page of. A
+ * concept with no `known` is still known to those characters: that is how a
+ * secret world page is shared with only the few who know it.
+ */
+export function lintWorld(
+  world: WorldModel,
+  heldPersonally: ReadonlySet<string> = new Set(),
+): LintFinding[] {
   const findings: LintFinding[] = [];
   const add = (
     level: LintFinding["level"],
@@ -129,9 +137,14 @@ export function lintWorld(world: WorldModel): LintFinding[] {
       !page.known.length &&
       !page.everyone &&
       !page.group &&
-      !page.place
+      !page.place &&
+      !heldPersonally.has(page.id)
     )
-      add("warning", page.id, "nobody knows it: no `known`");
+      add(
+        "warning",
+        page.id,
+        "nobody knows it: no `known`, and no character has their own page of it",
+      );
     if (!page.lead && !page.summary)
       add("warning", page.id, "no summary or lead");
   }
