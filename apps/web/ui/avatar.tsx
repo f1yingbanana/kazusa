@@ -88,6 +88,9 @@ export function Avatar({
           src={src}
           alt=""
           decoding="async"
+          // Lists draw hundreds (the timeline 338, 19 on screen): fetch what
+          // is seen.
+          loading="lazy"
           onError={(event) => {
             event.currentTarget.hidden = true;
           }}
@@ -115,7 +118,10 @@ export function avatarCountClass(size: keyof typeof COUNT_SIZE = "sm") {
   );
 }
 
-/** Overflow count ("+2") sized cleanly as a circle for short counts and a pill for long ones. */
+/**
+ * Overflow count ("+2") sized cleanly as a circle for short counts and a pill
+ * for long ones.
+ */
 export function AvatarCount({
   count,
   plus = false,

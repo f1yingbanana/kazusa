@@ -33,6 +33,7 @@ import { WorldMap } from "./map/world-map";
 import { takeTalkOrigin } from "./talk-origin";
 import { OwnTalk, WatchedTalk } from "./talk-view";
 import { useTalk } from "./talks";
+import { AloneScene, useFollowedTalk } from "./watch-view";
 
 const SETTLE =
   "[&_[data-backdrop]>img:last-child]:motion-safe:animate-ui-settle";
@@ -55,30 +56,41 @@ export function WorldStage() {
     ? focus.slice(PLACE_PREFIX.length)
     : undefined;
   const talkId = params["world.talk"];
+  // Watching someone: their talk, whichever it is now, or them on their own.
+  const watchId = talkId ? null : params["world.watch"];
+  const followed = useFollowedTalk(watchId);
+  const picked = useTalk(talkId);
+  const { own, observed } = watchId ? followed : picked;
+  const talk = own ?? observed;
+  // The layer over the map: one talk, or one person followed across talks.
+  const layerId = watchId ? `watch:${watchId}` : (talk?.id ?? null);
   const phone = useMediaQuery("(max-width: 767px)");
   // A talk already open when World mounts (back from another tab, a reload, a
   // link) is simply there: only one opened while you watch widens out.
-  const [openOnArrival, setOpenOnArrival] = useState(talkId);
-  if (openOnArrival !== null && talkId !== openOnArrival)
+  const [openOnArrival, setOpenOnArrival] = useState(layerId);
+  if (openOnArrival !== null && layerId !== openOnArrival)
     setOpenOnArrival(null);
-  const { own, observed } = useTalk(talkId);
-  const talk = own ?? observed;
   useTalkWith();
-  useFollowTalk(talk);
+  useFollowTalk(talk, watchId);
 
   // Both name a talk, so they hold only for it: a talk closed or swapped some
   // other way (the browser's back, "On the map") leaves nothing behind.
   const [leavingId, setLeavingId] = useState<string | null>(null);
   // The talk that has finished opening over the map, which then hides.
   const [coveredBy, setCoveredBy] = useState(openOnArrival);
-  if (talkId === null && (coveredBy !== null || leavingId !== null)) {
+  if (layerId === null && (coveredBy !== null || leavingId !== null)) {
     setCoveredBy(null);
     setLeavingId(null);
   }
-  const leaving = talk !== null && talk.id === leavingId;
-  const shown = talk && !leaving ? talk.id : null;
+  const leaving = layerId !== null && layerId === leavingId;
+  const shown = layerId && !leaving ? layerId : null;
   const covered = shown !== null && (phone || coveredBy === shown);
-  const close = () => void setParams({ "world.talk": null, "world.as": null });
+  const close = () =>
+    void setParams({
+      "world.talk": null,
+      "world.as": null,
+      "world.watch": null,
+    });
   const back = () => {
     if (
       phone ||
@@ -88,7 +100,7 @@ export function WorldStage() {
       return;
     }
     setCoveredBy(null);
-    setLeavingId(talk?.id ?? null);
+    setLeavingId(layerId);
   };
 
   const map =
@@ -104,17 +116,17 @@ export function WorldStage() {
       className="relative flex min-h-0 flex-1 flex-col"
     >
       <div
-        inert={Boolean(talk)}
+        inert={layerId !== null}
         className={cx("flex min-h-0 flex-1 flex-col", covered && "invisible")}
       >
         {map}
       </div>
-      {talk ? (
+      {layerId ? (
         <TalkLayer
-          key={talk.id}
-          arrived={phone || talk.id === openOnArrival}
+          key={layerId}
+          arrived={phone || layerId === openOnArrival}
           leaving={leaving}
-          onEntered={() => setCoveredBy(talk.id)}
+          onEntered={() => setCoveredBy(layerId)}
           onLeft={() => {
             setLeavingId(null);
             close();
@@ -122,6 +134,7 @@ export function WorldStage() {
         >
           {own ? (
             <OwnTalk
+              key={own.id}
               chat={own}
               onBack={back}
               onSent={(chat) => {
@@ -130,7 +143,9 @@ export function WorldStage() {
               }}
             />
           ) : observed ? (
-            <WatchedTalk chat={observed} onBack={back} />
+            <WatchedTalk key={observed.id} chat={observed} onBack={back} />
+          ) : watchId ? (
+            <AloneScene characterId={watchId} onBack={back} />
           ) : null}
         </TalkLayer>
       ) : null}
@@ -194,15 +209,22 @@ function TalkLayer({
   );
 }
 
-/** Opening a talk points the details panel at it, and marks it read. */
-function useFollowTalk(talk: ChatInfo | null) {
+/**
+ * Opening a talk points the details panel at it (at the one watched, when
+ * following someone), and marks it read.
+ */
+function useFollowTalk(talk: ChatInfo | null, watchId: string | null) {
   const selfOf = useSelfIn();
   const [params, setParams] = useQueryStates(conversationParsers);
   useEffect(() => {
     setActiveChat(talk?.id ?? null);
     return () => setActiveChat(null);
   }, [talk?.id]);
-  const subject = talk ? chatSubject(talk, selfOf(talk)) : null;
+  const subject = watchId
+    ? ({ kind: "character", id: watchId } as const)
+    : talk
+      ? chatSubject(talk, selfOf(talk))
+      : null;
   const key = subject ? serializeEntityRef(subject) : null;
   const followed = useRef<string | null>(null);
   useEffect(() => {

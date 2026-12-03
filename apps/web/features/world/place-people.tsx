@@ -1,6 +1,7 @@
 "use client";
 
 import type { CharacterSummary } from "@kazusa/client";
+import { EyeIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useSelfIn } from "@/hooks/use-self";
 import { firstName } from "@/lib/format";
@@ -9,6 +10,7 @@ import { actionLine, listNames } from "@/lib/source/chats/display";
 import { serializeEntityRef } from "@/lib/state/entity-ref";
 import { taskIcon, taskLabel } from "@/lib/state/task-icon";
 import { markQuietSelection } from "@/lib/state/ui-store";
+import { IconButton } from "@/ui/button";
 import { ListRow } from "@/ui/list";
 import { TalkGroup } from "@/ui/talk-group";
 import { CharacterAvatar } from "../characters/character-avatar";
@@ -85,6 +87,7 @@ function TalkGroupOf({
   const last = talk.chat.lastMessage;
   const who = (id: string | undefined, name: string | undefined) =>
     id && id === self ? "You" : firstName(name ?? "");
+  // Thinking aloud, the line is plainly theirs: said with no name before it.
   const line = last
     ? last.type === "action"
       ? (() => {
@@ -94,7 +97,9 @@ function TalkGroupOf({
           );
           return `${told.subject}${told.rest}`;
         })()
-      : `${who(last.senderId, last.senderName)}: ${last.text}`
+      : talk.alone
+        ? `\u201c${last.text}\u201d`
+        : `${who(last.senderId, last.senderName)}: ${last.text}`
     : undefined;
   const speaking = speakers?.length
     ? `${listNames(speakers.map((s) => (s.senderId === self ? "You" : firstName(s.senderName))))} ${speakers.length > 1 ? "are" : "is"} speaking`
@@ -103,16 +108,35 @@ function TalkGroupOf({
 
   return (
     <TalkGroup
-      label={names ? `${names}, talking` : talk.chat.name}
+      label={
+        names
+          ? `${names}, ${talk.alone ? "thinking aloud" : "talking"}`
+          : talk.chat.name
+      }
       line={line}
       speaking={speaking}
       openLabel={talk.mine ? "Join the talk" : "Listen in"}
       current={params["world.talk"] === talk.chat.id}
+      open={talk.alone}
       onOpen={(event) => {
         rememberTalkOrigin(event.currentTarget);
+        // Someone thinking aloud: their scene, followed wherever it goes.
+        const alone = talk.alone && !talk.mine ? talk.others[0] : undefined;
+        if (alone) {
+          markQuietSelection(
+            serializeEntityRef({ kind: "character", id: alone }),
+          );
+          void setParams({
+            view: "world",
+            "world.talk": null,
+            "world.watch": alone,
+            sel: { kind: "character", id: alone },
+          });
+          return;
+        }
         const patch = conversationPatch(talk.chat, self || selfOf(talk.chat));
         if (patch.sel) markQuietSelection(serializeEntityRef(patch.sel));
-        void setParams(patch);
+        void setParams({ ...patch, "world.watch": null });
       }}
     >
       {people.map(children)}
@@ -129,21 +153,40 @@ function PersonRow({
   current: boolean;
   onPick: () => void;
 }) {
+  const [, setParams] = useQueryStates(conversationParsers);
   return (
-    <ListRow
-      current={current}
-      onClick={onPick}
-      leading={
-        <CharacterAvatar
-          id={character.id}
-          name={character.name}
-          avatarUrl={character.avatarUrl}
-          kind={character.kind}
-        />
-      }
-      title={character.name}
-      sub={<Activity character={character} />}
-    />
+    <div className="group/person relative">
+      <ListRow
+        current={current}
+        onClick={onPick}
+        leading={
+          <CharacterAvatar
+            id={character.id}
+            name={character.name}
+            avatarUrl={character.avatarUrl}
+            kind={character.kind}
+          />
+        }
+        title={character.name}
+        sub={<Activity character={character} />}
+      />
+      {/* Beside the row, not in it: a button can't hold another. */}
+      <IconButton
+        label={`Watch ${character.name}`}
+        size="sm"
+        className="absolute inset-e-1.5 top-1/2 -translate-y-1/2 bg-ui-surface opacity-0 shadow-ui transition-opacity duration-150 group-focus-within/person:opacity-100 group-hover/person:opacity-100 [@media(hover:none)]:opacity-90"
+        onClick={(event) => {
+          rememberTalkOrigin(event.currentTarget);
+          void setParams({
+            view: "world",
+            "world.talk": null,
+            "world.watch": character.id,
+          });
+        }}
+      >
+        <EyeIcon aria-hidden />
+      </IconButton>
+    </div>
   );
 }
 

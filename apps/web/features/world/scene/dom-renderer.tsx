@@ -24,8 +24,11 @@ export function DomRenderer({
   footer,
   reading,
   morph,
+  idle,
 }: {
   chatId: string;
+  /** What the panel says while nobody has said anything. */
+  idle?: ReactNode;
   placeId: string | undefined;
   /** Five slots or one, as measured; the director has the same count. */
   slots: SlotCount;
@@ -73,6 +76,7 @@ export function DomRenderer({
         footer={footer}
         reading={reading}
         morph={morph}
+        idle={idle}
       />
     </>
   );

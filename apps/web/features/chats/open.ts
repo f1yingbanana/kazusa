@@ -9,7 +9,8 @@ import { chatsParsers } from "./search-params";
  * Where a conversation opens. Texts are your phone's: Chats. Talking face to
  * face happens somewhere: World, at the place, over the map (`world.talk`).
  * `world.with` asks to talk with someone standing where you are, `world.as`
- * draws a talk as a scene or its transcript.
+ * draws a talk as a scene or its transcript, `world.watch` follows one
+ * character into whatever talk they are in, or shows them on their own.
  */
 export const conversationParsers = {
   view: parseAsString,
@@ -17,6 +18,7 @@ export const conversationParsers = {
   "chats.id": chatsParsers["chats.id"],
   "world.talk": parseAsString,
   "world.with": parseAsString,
+  "world.watch": parseAsString,
   "world.as": parseAsStringLiteral(["scene", "list"] as const),
 };
 

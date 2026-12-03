@@ -49,6 +49,7 @@ export function sceneSeed(
   playerId: string,
   slots: SlotCount,
   sceneLive: boolean,
+  cast?: SceneCast,
 ): SceneSeed {
   const listed = (key: readonly unknown[]) =>
     (
@@ -66,8 +67,8 @@ export function sceneSeed(
   return {
     chatId,
     playerId,
-    members: chat && !chat.ended ? chat.members : [],
-    placeId: chat?.placeId,
+    members: cast?.members ?? (chat && !chat.ended ? chat.members : []),
+    placeId: cast?.placeId ?? chat?.placeId,
     messages: pages?.[0]?.messages ?? [],
     speaking: useRealtimeStore.getState().typingByChat[chatId] ?? [],
     drawable: roster && (sceneLive ? drawableIds(roster) : new Set<string>()),
@@ -76,11 +77,25 @@ export function sceneSeed(
 }
 
 /**
- * Keeps a chat's scene open while the calling view is mounted, seeded from what
- * is cached, and tells it whether it has five slots or one. Live events, chat
- * list, roster and history reads keep it current from then on.
+ * Who a scene that is no chat holds, and where: one character watched on their
+ * own (`WatchView`).
  */
-export function useSceneSession(chatId: string | null, slots: SlotCount): void {
+export interface SceneCast {
+  readonly members: readonly string[];
+  readonly placeId: string | undefined;
+}
+
+/**
+ * Keeps a chat's scene open while the calling view is mounted, seeded from what
+ * is cached (or from `cast`, for a scene that is no chat), and tells it whether
+ * it has five slots or one. Live events, chat list, roster and history reads
+ * keep it current from then on.
+ */
+export function useSceneSession(
+  chatId: string | null,
+  slots: SlotCount,
+  cast?: SceneCast,
+): void {
   const { cache } = useSWRConfig();
   const { player, resolved } = useSources();
   const playerId = player.id;
@@ -92,8 +107,9 @@ export function useSceneSession(chatId: string | null, slots: SlotCount): void {
   useEffect(() => {
     if (!chatId) return;
     // A no-op once open: later runs only resize.
-    openScene(sceneSeed(cache, chatId, playerId, slots, sceneLive));
+    openScene(sceneSeed(cache, chatId, playerId, slots, sceneLive, cast));
     applySceneEvent(chatId, { type: "slots", count: slots });
+    // `cast` seeds the scene once; a new one comes with a new `chatId`.
   }, [cache, chatId, playerId, slots, sceneLive]);
 }
 

@@ -52,8 +52,11 @@ export function DialogueBox({
   footer,
   reading,
   morph,
+  idle,
 }: {
   chatId: string;
+  /** What the panel says while nobody has said anything. */
+  idle?: ReactNode;
   /** The huddle's history is still being read: nobody speaking isn't known. */
   loading?: boolean;
   /** Shown directly above the panel (why nobody answers). */
@@ -146,9 +149,11 @@ export function DialogueBox({
                   // The height of the line to come, so the panel doesn't jump.
                   <p aria-hidden className="h-7" />
                 ) : (
-                  <p className="text-sm text-ui-soft">
-                    Nobody has said anything yet.
-                  </p>
+                  (idle ?? (
+                    <p className="text-sm text-ui-soft">
+                      Nobody has said anything yet.
+                    </p>
+                  ))
                 )
               ) : (
                 <Line
@@ -214,7 +219,7 @@ function Line({
  */
 function Said({ line }: { line: SceneLine }) {
   const shown = useRevealed(line);
-  if (!isBeingSaid(line)) return line.text;
+  if (!isBeingSaid(line) && shown === line.text) return line.text;
   return (
     <>
       <span aria-hidden>{shown}</span>

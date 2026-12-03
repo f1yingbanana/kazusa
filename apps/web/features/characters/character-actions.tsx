@@ -6,6 +6,7 @@ import {
   BrainIcon,
   CircleAlertIcon,
   EllipsisIcon,
+  EyeIcon,
   HistoryIcon,
   IdCardIcon,
   MapPinIcon,
@@ -89,6 +90,7 @@ export function CharacterActions({
     "chats.dm": chatsParsers["chats.dm"],
     "world.talk": conversationParsers["world.talk"],
     "world.with": conversationParsers["world.with"],
+    "world.watch": conversationParsers["world.watch"],
     "chats.member": chatsParsers["chats.member"],
     "tl.actors": timelineParsers["tl.actors"],
     "tl.watch": timelineParsers["tl.watch"],
@@ -123,7 +125,22 @@ export function CharacterActions({
     (!watching || Boolean(character.isSystemAgent));
   const together = standing !== undefined && standing === player.placeId;
   const canTalk = canMessage && together && !inTheirHuddle;
-  const canGo = isAgent && there && !together && player.live && !yourself;
+  // Only someone playing can walk anywhere; an observer watches instead.
+  const canGo =
+    isAgent &&
+    there &&
+    !together &&
+    player.live &&
+    !yourself &&
+    !watching &&
+    canPlay;
+  const canWatch =
+    isAgent &&
+    !yourself &&
+    !offstage &&
+    !character.isSystemAgent &&
+    resolved.location !== "unavailable";
+  const watchingThem = params.view === "world" && params["world.watch"] === id;
   // Their memory is a tab of their profile: one place to read and edit it.
   const openMemory = () =>
     void setParams({ ...profilePatch(id), "wiki.part": "memory" });
@@ -151,7 +168,7 @@ export function CharacterActions({
   }, []);
 
   // Re-evaluate overflow when container width or visible buttons change.
-  const layoutKey = `${rowWidth}:${Number(canMessage && !inTheirDm)}:${Number(canTalk)}:${Number(canGo)}:${Number(stopper.shown)}:${Number(stopper.stopping)}:${Number(isAgent)}:${Number(showBrain)}`;
+  const layoutKey = `${rowWidth}:${Number(canMessage && !inTheirDm)}:${Number(canTalk)}:${Number(canGo)}:${Number(canWatch && !watchingThem)}:${Number(stopper.shown)}:${Number(stopper.stopping)}:${Number(isAgent)}:${Number(showBrain)}`;
   const [settledKey, setSettledKey] = useState(layoutKey);
   const effectiveOverflow = settledKey === layoutKey ? overflowed : 0;
 
@@ -206,6 +223,23 @@ export function CharacterActions({
             onClick={() => player.moveTo?.(there.id)}
           >
             Go there
+          </Button>
+        ) : null}
+        {canWatch && !watchingThem ? (
+          <Button
+            collapse
+            title={`Watch ${called}`}
+            icon={<EyeIcon aria-hidden />}
+            onClick={() =>
+              void setParams({
+                view: "world",
+                "world.talk": null,
+                "world.with": null,
+                "world.watch": id,
+              })
+            }
+          >
+            Watch
           </Button>
         ) : null}
         {stopper.shown ? (

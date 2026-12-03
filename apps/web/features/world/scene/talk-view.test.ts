@@ -691,6 +691,9 @@ describe("the scene", () => {
         message: { ...message("alice", "Hmph."), face: { name: "annoyed" } },
       }),
     );
+    // Lines are waiting (behind): the face waits for its line.
+    expect(picture()).toBe("/p/alice-happy");
+    fireEvent.click(screen.getByRole("button", { name: /Jump to live/ }));
     expect(picture()).toBe("/p/alice-neutral");
     expect(screen.getByRole("img", { name: "Alice" })).toBeTruthy();
   });
@@ -1514,10 +1517,14 @@ describe("reading mode", () => {
     say("bob", "Two.");
     say("alice", "Three.");
     await waitFor(() => expect(speeds()).toEqual([0, SPEED, 0]));
+    // The first key types out the line on screen, the next shows the next.
+    fireEvent.keyDown(document.body, { key: " " });
+    expect(lines()).toEqual(["Alice: One."]);
     fireEvent.keyDown(document.body, { key: " " });
     expect(lines()).toEqual(["Bob: Two."]);
     await act(async () => {});
     expect(speeds()).toEqual([0, SPEED, 0]);
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
     fireEvent.keyDown(document.body, { key: "ArrowRight" });
     expect(lines()).toEqual(["Alice: Three."]);
     await waitFor(() => expect(speeds()).toEqual([0, SPEED, 0, SPEED]));
@@ -1527,6 +1534,7 @@ describe("reading mode", () => {
     fireEvent.keyDown(box, { key: " " });
     fireEvent.click(box);
     expect(lines()).toEqual(["Alice: Three."]);
+    fireEvent.keyDown(document.body, { key: "Enter" });
     fireEvent.keyDown(document.body, { key: "Enter" });
     expect(lines()).toEqual(["Bob: Four."]);
   });
@@ -1654,9 +1662,11 @@ describe("reading mode", () => {
     expect(lines()).toEqual(["Alice: Finally!"]);
     fireEvent.keyDown(document.body, { key: "ArrowRight" });
     expect(picture()).toBe("/p/alice-neutral");
-    // A third, reached while it is being said: typed out, not shown whole.
+    // A third, reached while it is being said: typed out, not shown whole
+    // (one key types out "Wait, no.", the next reaches it).
     bubble("Never mind.", "happy");
     expect(picture()).toBe("/p/alice-neutral");
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
     fireEvent.keyDown(document.body, { key: "ArrowRight" });
     expect(picture()).toBe("/p/alice-happy");
     expect(heard()).not.toBe("Never mind.");

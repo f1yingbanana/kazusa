@@ -129,3 +129,29 @@ it("skips fetching and returns no events when disabled", async () => {
   expect(result.current.isLoading).toBe(false);
   expect(result.current.hasMore).toBe(false);
 });
+
+it("adds from the live tail only what is newer than the pages loaded", async () => {
+  const started = (seq: number) => ({
+    seq,
+    simTime: seq,
+    kind: "task.started" as const,
+    actors: ["alice"],
+    payload: {
+      taskId: `t${seq}`,
+      type: "work",
+      description: "Working",
+      duration: 30,
+      endAt: 30,
+    },
+  });
+  vi.mocked(fetchTimeline).mockResolvedValue({
+    events: [started(20), started(19)],
+    hasMore: true,
+    nextCursor: 19,
+  });
+  // The tail was seeded with older events too, and one has come since.
+  act(() => mergeJournal([started(5), started(6), started(19), started(21)]));
+  const { result } = renderHook(() => useTimeline({}), { wrapper });
+  await waitFor(() => expect(result.current.isLoading).toBe(false));
+  expect(result.current.events.map((event) => event.seq)).toEqual([21, 20, 19]);
+});

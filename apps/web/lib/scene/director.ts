@@ -4,7 +4,7 @@ import type {
   TypingStreamEvent,
 } from "@kazusa/client";
 import { figureColumns, type SlotCount } from "./layout";
-import { revealFraction } from "./reveal";
+import { REVEAL_SHARE, revealFraction } from "./reveal";
 import type { Figure, Look, SceneLine, SceneState, Spoken } from "./state";
 
 /** How many of the latest messages a scene opens with (or catches up by). */
@@ -96,10 +96,11 @@ export type SceneEvent =
    */
   | { readonly type: "advance"; readonly at: number }
   /**
-   * Show the next line `ahead` now, whatever its turn. In reading mode, a panel
-   * line still being typed out at `sim` (the sim time now) is shown whole
-   * first; with nothing waiting, the next line to arrive is shown the moment it
-   * does (`wanted`).
+   * Show the next line `ahead` now, whatever its turn. A panel line still being
+   * typed out (being said at `sim`, the sim time now, or shown already said and
+   * typing at `at`) is shown whole first, live or reading. In reading mode,
+   * with nothing waiting, the next line to arrive is shown the moment it does
+   * (`wanted`).
    */
   | { readonly type: "show-next"; readonly at: number; readonly sim?: number }
   /** Show everything `ahead` now: "Jump to live". */
@@ -120,6 +121,28 @@ export function dwellMs(line: Pick<SceneLine, "text">): number {
   for (const char of line.text)
     ms += WIDE.test(char) ? DWELL_WIDE_MS : DWELL_LETTER_MS;
   return Math.min(DWELL_MAX_MS, Math.max(DWELL_MIN_MS, ms));
+}
+
+/**
+ * How far through its typing a line that went on screen already said is at wall
+ * time `at`, 0 to 1: typed out over `REVEAL_SHARE` of its time there, as a line
+ * being said is, so a line caught up on (behind, or in reading mode) still
+ * types out. 1 for a line being said (`revealFraction`), one shown whole and
+ * one read from history.
+ */
+export function typedFraction(
+  line: Pick<SceneLine, "text" | "messageId" | "whole" | "typed" | "shownAt">,
+  at: number,
+): number {
+  if (
+    line.messageId === undefined ||
+    line.whole ||
+    line.typed ||
+    line.shownAt === undefined
+  )
+    return 1;
+  const span = dwellMs(line) * REVEAL_SHARE;
+  return Math.min(1, Math.max(0, (at - line.shownAt) / span));
 }
 
 /**
@@ -476,10 +499,11 @@ function withTyping(
         )
       : state;
   if (typing.mode !== "speaking") return state;
-  // Their turn and face come as the line starts; in reading mode, when the
-  // reader gets to it (`show`).
+  // Their turn and face come as the line starts; when lines wait (behind, or
+  // reading mode), as it goes on screen (`present`, `show`), so a face never
+  // runs ahead of the line it is said with.
   let next = state;
-  if (!state.reading) {
+  if (!state.reading && !behind(state, at)) {
     next = speak(state, id);
     if (typing.speech?.face) next = wear(next, id, typing.speech.face.name);
   }
@@ -643,9 +667,21 @@ function present(state: SceneState, at?: number): SceneState {
   if (at === undefined || id === undefined || next.ahead.length > 0 || !over)
     return next;
   const spoken = next.saying[id];
-  return spoken
-    ? place(next, { ...beingSaid(id, spoken), shownAt: at }, at)
-    : next;
+  if (!spoken) return next;
+  const placed = place(next, { ...beingSaid(id, spoken), shownAt: at }, at);
+  return spoken.face
+    ? wear(speak(placed, id), id, spoken.face.name)
+    : speak(placed, id);
+}
+
+/**
+ * Whether a line starting now would wait: lines are waiting, or the panel's
+ * line hasn't had its time (a line being said is taken over at once).
+ */
+function behind(state: SceneState, at: number): boolean {
+  if (state.ahead.length) return true;
+  const panel = state.line;
+  return panel !== undefined && !isBeingSaid(panel) && readyAt(panel) > at;
 }
 
 /**
@@ -659,11 +695,15 @@ function show(state: SceneState, at: number): SceneState {
   if (!head) return state;
   const own = head.speakerId === state.playerId;
   const next: SceneState = {
-    ...place(state, { ...head, shownAt: at }, at),
+    ...place(
+      state,
+      { ...head, shownAt: at, ...(own ? { typed: true } : {}) },
+      at,
+    ),
     ahead,
     wanted: state.reading && own && ahead.length === 0,
   };
-  if (!state.reading || own) return next;
+  if (own) return next;
   // Someone who left while their line waited stays gone, their face with
   // them: only the line is left to read.
   const id = head.speakerId;
@@ -685,18 +725,18 @@ function showNext(state: SceneState, at: number): SceneState {
     : next;
 }
 
-/** Whether `line` is still being typed out at sim time `sim`. */
+/**
+ * Whether `line` is still being typed out: a line being said at sim time `sim`,
+ * one shown already said at wall time `at`.
+ */
 function stillTyped(
   line: SceneLine | undefined,
   sim: number | undefined,
+  at: number,
 ): boolean {
-  return (
-    line !== undefined &&
-    sim !== undefined &&
-    isBeingSaid(line) &&
-    !line.whole &&
-    revealFraction(line, sim) < 1
-  );
+  if (line === undefined || line.whole) return false;
+  if (!isBeingSaid(line)) return typedFraction(line, at) < 1;
+  return sim !== undefined && revealFraction(line, sim) < 1;
 }
 
 /** Everything waiting goes on screen, in order. */
@@ -742,9 +782,10 @@ function withMessage(
   const id = message.senderId;
   if (id !== state.playerId) {
     // The line is out: they take a turn, and stop speaking; with no speaking
-    // event before it (an action, an older Gateway), its face changes now. In
-    // reading mode both wait for the reader (`show`).
-    if (!state.reading) {
+    // event before it (an action, an older Gateway), its face changes now if
+    // its line is on screen. A line that waits (behind, or reading mode) takes
+    // both when it is shown (`show`).
+    if (!state.reading && state.line && saidBy(state.line, id)) {
       next = speak(next, id);
       if (message.face) next = wear(next, id, message.face.name);
     }
@@ -763,9 +804,12 @@ function withMessage(
     return present(
       mapSaid(next, id, (old) => ({
         ...line,
-        // The same line on screen: when it was said and shown.
+        // The same line on screen: when it was said and shown, and typed out
+        // there already.
         ...(old.said ? { said: old.said } : {}),
-        ...(old.shownAt === undefined ? {} : { shownAt: old.shownAt }),
+        ...(old.shownAt === undefined
+          ? {}
+          : { shownAt: old.shownAt, typed: true }),
       })),
       at,
     );
@@ -1000,9 +1044,9 @@ export function direct(state: SceneState, event: SceneEvent): SceneState {
     case "advance":
       return advance(state, event.at);
     case "show-next":
-      // Still being typed out: the reader has it whole first, and asks again
-      // for the next.
-      if (state.reading && state.line && stillTyped(state.line, event.sim))
+      // Still being typed out: the viewer has it whole first, and asks again
+      // for the next (live too, when behind).
+      if (state.line && stillTyped(state.line, event.sim, event.at))
         return { ...state, line: { ...state.line, whole: true } };
       return state.ahead.length
         ? present(showNext(state, event.at), event.at)

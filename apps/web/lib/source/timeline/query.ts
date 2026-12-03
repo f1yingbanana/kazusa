@@ -1,6 +1,11 @@
 import type { JournalEvent, TimelineQuery } from "@kazusa/client";
 
-export const TIMELINE_PAGE_SIZE = 100;
+/**
+ * Events a page of the feed holds. The first screen shows about ten, and the
+ * feed's rows cost most of opening the tab (ui-sdk's Timeline places each
+ * one).
+ */
+export const TIMELINE_PAGE_SIZE = 50;
 
 /** Same filters as the plugin route, for the live tail it hasn't filtered. */
 export function matchesTimelineQuery(

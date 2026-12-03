@@ -378,15 +378,20 @@ export const EventRow = memo(function EventRow({
         <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
           <ActorList actors={actors} />
           {event.payload.type === "huddle" ? (
-            <>
-              <span>started talking with</span>
-              <ActorList
-                actors={event.payload.members.filter(
-                  (id) => id !== event.actors[0],
-                )}
-                showAvatar={false}
-              />
-            </>
+            event.payload.members.some((id) => id !== event.actors[0]) ? (
+              <>
+                <span>started talking with</span>
+                <ActorList
+                  actors={event.payload.members.filter(
+                    (id) => id !== event.actors[0],
+                  )}
+                  showAvatar={false}
+                />
+              </>
+            ) : (
+              // Nobody else there yet: a scene starting with one person.
+              <span>started thinking aloud</span>
+            )
           ) : (
             <>
               <span>

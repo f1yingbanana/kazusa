@@ -79,10 +79,18 @@ export function useTimeline(filters: TimelineFilters) {
     () => (enabled ? (data?.flatMap((page) => page.events) ?? []) : []),
     [enabled, data],
   );
-  const events = useMemo(
-    () => (enabled ? mergeNewestFirst(tail, history) : []),
-    [enabled, tail, history],
-  );
+  // The live tail (seeded with the latest 200) only adds what is newer than
+  // the pages loaded: older ones come with "Load earlier", or the feed opens
+  // with four pages' rows.
+  const events = useMemo(() => {
+    if (!enabled) return [];
+    const oldest = history.at(-1)?.seq;
+    const live =
+      oldest === undefined
+        ? tail.slice(-TIMELINE_PAGE_SIZE)
+        : tail.filter((event) => event.seq >= oldest);
+    return mergeNewestFirst(live, history);
+  }, [enabled, tail, history]);
   const lastPage = data?.[data.length - 1];
   const hasMore =
     enabled && Boolean(lastPage?.hasMore && lastPage.nextCursor !== undefined);

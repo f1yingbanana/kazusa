@@ -98,7 +98,7 @@ import {
 } from "./map-marker";
 import { useNameWidth } from "./measure";
 import { useLingering } from "./use-lingering";
-import { useTalks } from "../talks";
+import { together, useTalks } from "../talks";
 
 const zoomMessage = (zoom: number) => `Map at ${Math.round(zoom * 100)}%`;
 
@@ -168,7 +168,12 @@ export function WorldMap({
   const { mutate } = useSWRConfig();
   const talks = useTalks();
   // Keyed by the places alone: a typing event changes the talks, not where.
-  const talkingKey = [...talks.keys()].sort().join("\n");
+  // Only talks between people: the map stays about who is together.
+  const talkingKey = [...talks]
+    .filter(([, list]) => list.some(together))
+    .map(([placeId]) => placeId)
+    .sort()
+    .join("\n");
   const talking = useMemo(
     () => new Set(talkingKey ? talkingKey.split("\n") : []),
     [talkingKey],

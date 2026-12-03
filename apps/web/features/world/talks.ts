@@ -14,13 +14,23 @@ export interface Talk {
   readonly mine: boolean;
   /** Everyone in it but you. */
   readonly others: readonly string[];
+  /**
+   * One person thinking aloud: a scene before anyone walks in. Someone who
+   * turns to them joins this talk, so the lead-up stays part of it.
+   */
+  readonly alone: boolean;
 }
+
+/** A talk between at least two people: what the map and filters count. */
+export const together = (talk: Talk): boolean => !talk.alone;
 
 /**
  * Conversations held face to face right now, by the place they're at: yours,
  * and others' you may watch. A talk everyone else has left, or that has ended,
- * isn't happening, nor is someone watched standing alone. Busiest first in each
- * place: someone speaking, then yours, then the latest line.
+ * isn't happening. One person thinking aloud shows once they have said
+ * something (or while they speak) for as long as they stay, after the talks
+ * between people: leaving the place ends it. Busiest first in each place:
+ * someone speaking, then yours, then the latest line.
  */
 export function talksByPlace(
   mine: readonly ChatInfo[],
@@ -34,9 +44,11 @@ export function talksByPlace(
     if (chat.type !== "huddle" || !chat.placeId || chat.ended) return;
     const self = own ? selfOf(chat) : "";
     const others = chat.members.filter((m) => m !== self);
-    if (others.length <= (own ? 0 : 1)) return;
+    const alone = own ? others.length === 0 : others.length === 1;
+    if (others.length === 0 && !own) return;
+    if (alone && !(speaking[chat.id]?.length ?? 0) && !chat.lastMessage) return;
     const list = byPlace.get(chat.placeId) ?? [];
-    list.push({ chat, mine: own, others });
+    list.push({ chat, mine: own, others, alone });
     byPlace.set(chat.placeId, list);
   };
   for (const chat of mine) add(chat, true);
@@ -46,6 +58,7 @@ export function talksByPlace(
   for (const list of byPlace.values())
     list.sort(
       (a, b) =>
+        Number(a.alone) - Number(b.alone) ||
         lively(b) - lively(a) ||
         Number(b.mine) - Number(a.mine) ||
         (b.chat.lastMessage?.timestamp ?? 0) -
@@ -97,16 +110,15 @@ export function rankRooms<
   here: string | undefined,
   speaking: Readonly<Record<string, readonly unknown[]>>,
 ): R[] {
+  // Someone thinking aloud doesn't make a room lively.
+  const between = (placeId: string) =>
+    (talks.get(placeId) ?? []).filter(together);
   const lively = (placeId: string) =>
-    (talks.get(placeId) ?? []).some(
-      (talk) => (speaking[talk.chat.id]?.length ?? 0) > 0,
-    );
+    between(placeId).some((talk) => (speaking[talk.chat.id]?.length ?? 0) > 0);
   const latest = (placeId: string) =>
     Math.max(
       -1,
-      ...(talks.get(placeId) ?? []).map(
-        (talk) => talk.chat.lastMessage?.timestamp ?? 0,
-      ),
+      ...between(placeId).map((talk) => talk.chat.lastMessage?.timestamp ?? 0),
     );
   return [...rooms].sort(
     (a, b) =>

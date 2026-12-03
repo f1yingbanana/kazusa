@@ -55,11 +55,15 @@ export interface SceneLine {
    */
   readonly face?: string;
   /**
-   * Shown whole before it was said through: the reader (reading mode) clicked
-   * while it was being typed out. Its commit still replaces it (a cut shortens
-   * it).
+   * Shown whole before it was said through: the viewer clicked while it was
+   * being typed out. Its commit still replaces it (a cut shortens it).
    */
   readonly whole?: boolean;
+  /**
+   * Nothing to type out once committed: it was typed out on screen as it was
+   * said, or it is the player's own (`typedFraction`).
+   */
+  readonly typed?: boolean;
   /** Stopped mid-line: the committed text ends where it was cut ("—"). */
   readonly cutOff: boolean;
   /**

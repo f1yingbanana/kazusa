@@ -25,7 +25,7 @@ export function Detail({
   return (
     <article
       className={cx(
-        "@container flex min-h-0 flex-col gap-4 overflow-y-auto p-4 *:shrink-0",
+        "@container relative flex min-h-0 flex-col gap-4 overflow-y-auto p-4 *:shrink-0",
         className,
       )}
       aria-label={label}

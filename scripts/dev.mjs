@@ -12,7 +12,8 @@
  * Cloudflare's, to put on the internet. Everyone there can watch; whoever signs
  * in with the Gateway token is the owner, who can also set up and update this
  * Kazusa from there. The Gateway itself stays on loopback and only ever hears
- * from the frontend.
+ * from the frontend. `--public --hot` keeps that sign-in but runs the dev
+ * server, for frontend work: it serves source, so no tunnel then.
  *
  * Saves and loads are this process's too, because both need the Gateway stopped
  * (the kazusa skill's `references/worlds.md` §4.6): the frontend stages a
@@ -74,6 +75,10 @@ const POLL_MS = 500;
 // The installer ships a built frontend and its own Node (`scripts/package.mjs`).
 const PACKAGED = process.argv.includes("--packaged");
 const PUBLIC = process.argv.includes("--public");
+// `--public --hot`: public sign-in on the dev server, for working on the
+// frontend while a world runs in public mode. The dev server serves source and
+// dev endpoints: never put it behind a tunnel.
+const HOT = PUBLIC && process.argv.includes("--hot");
 
 // Run through Node, because `.bin` holds `.cmd` shims that Windows can't spawn.
 const NEXT = path.join(ROOT, "node_modules/next/dist/bin/next");
@@ -488,7 +493,7 @@ process.on("SIGINT", () => {
 process.on("SIGTERM", () => stop(0));
 
 // Never the dev server on the internet: it serves source and dev endpoints.
-if (PUBLIC && !PACKAGED)
+if (PUBLIC && !PACKAGED && !HOT)
   execFileSync(process.execPath, [NEXT, "build"], {
     cwd: path.join(ROOT, "apps/web"),
     stdio: "inherit",
@@ -499,7 +504,7 @@ start(
   process.execPath,
   [
     NEXT,
-    PACKAGED || PUBLIC ? "start" : "dev",
+    PACKAGED || (PUBLIC && !HOT) ? "start" : "dev",
     "--hostname",
     "127.0.0.1",
     "--port",

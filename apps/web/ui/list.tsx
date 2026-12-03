@@ -20,7 +20,9 @@ export function ListPane({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    // Its rows re-sort as the world moves: animations in them survive it
+    // (`installSteadyAnimations`).
+    <div data-steady className="flex min-h-0 flex-1 flex-col">
       {head ? <div className="flex items-center gap-2 pb-3">{head}</div> : null}
       {children}
       {foot ? (
@@ -32,7 +34,9 @@ export function ListPane({
 
 export function ListPaneScroll({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+    // Positioned, so an `sr-only` label in a row is placed and clipped in here
+    // instead of stretching the page (the page then scrolled past the app).
+    <div className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
       {children}
     </div>
   );

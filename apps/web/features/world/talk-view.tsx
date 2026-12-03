@@ -40,6 +40,7 @@ import { conversationParsers } from "../chats/open";
 import { ReplyBox } from "../chats/reply-box";
 import { useConversation } from "../chats/use-conversation";
 import { useReadingMode } from "@/hooks/use-reading-mode";
+import { useSceneBehind } from "@/lib/live/scene-state";
 import { useSceneFullscreen } from "@/hooks/use-scene-fullscreen";
 import { Backlog } from "./scene/backlog";
 import { FullscreenControls, READING_HINT } from "./scene/fullscreen-controls";
@@ -114,6 +115,11 @@ function useTalkStage(chat: ChatInfo, members: readonly string[]) {
   const toggle = reading.available
     ? { on: reading.on, onToggle: reading.toggle }
     : undefined;
+  // A click (or Space) types out the line at once, then shows the next one:
+  // in reading mode always, live when lines wait (behind).
+  const behind = useSceneBehind(chat.id);
+  const advance = scene && !backlog ? reading.advance : undefined;
+  const advanceable = reading.on ? reading.canAdvance : behind > 0;
 
   // The scene's own tools, in full screen's order: they shrink away with the
   // scene, and swell back when it returns.
@@ -173,6 +179,8 @@ function useTalkStage(chat: ChatInfo, members: readonly string[]) {
     fullscreen,
     reading,
     toggle,
+    advance,
+    advanceable,
     backlog,
     openBacklog,
     closeBacklog,
@@ -218,7 +226,7 @@ function StageBox({
   );
 }
 
-function BackToMap({ onBack }: { onBack: () => void }) {
+export function BackToMap({ onBack }: { onBack: () => void }) {
   return (
     <IconButton label="Back to the map" className="-ms-2" onClick={onBack}>
       <ChevronLeftIcon aria-hidden />
@@ -306,12 +314,8 @@ export function OwnTalk({
             footer={<ReplyBox {...reply} flat />}
             morph={REPLY_MORPH}
             reading={stage.reading.on ? stage.reading.status : undefined}
-            onAdvance={
-              stage.reading.on && !stage.backlog
-                ? stage.reading.advance
-                : undefined
-            }
-            advanceable={stage.reading.canAdvance}
+            onAdvance={stage.advance}
+            advanceable={stage.advanceable}
           />
         ) : (
           <>
@@ -398,12 +402,8 @@ export function WatchedTalk({
               />
             }
             reading={stage.reading.on ? stage.reading.status : undefined}
-            onAdvance={
-              stage.reading.on && !stage.backlog
-                ? stage.reading.advance
-                : undefined
-            }
-            advanceable={stage.reading.canAdvance}
+            onAdvance={stage.advance}
+            advanceable={stage.advanceable}
           />
         ) : (
           <>

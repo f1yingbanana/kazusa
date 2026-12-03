@@ -32,11 +32,13 @@ import { slide } from "./slide";
 import { useDetailsSheet } from "./use-sheet";
 import { VisitorWelcome } from "./visitor-welcome";
 import { WorldUpdateNotice } from "./world-update-notice";
+import { installSteadyAnimations } from "@/ui/steady";
 
 type Pane = "list" | "stage";
 
 export function Shell() {
   useEffect(syncPreferences, []);
+  useEffect(installSteadyAnimations, []);
   useAppearance();
   return (
     <SourcesProvider fallback={<Loading />}>

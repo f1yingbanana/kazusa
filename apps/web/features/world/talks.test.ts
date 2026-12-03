@@ -10,6 +10,10 @@ const huddle = (
 ): ChatInfo => ({ id, name: id, type: "huddle", members, placeId, ...extra });
 
 const self = () => "me";
+const NOW = 100 * 60 * 60_000;
+const said = (timestamp: number) => ({
+  lastMessage: { sequence: 1, text: "", timestamp },
+});
 
 describe("talksByPlace", () => {
   it("groups talks happening now by place, texts and ended talks left out", () => {
@@ -28,14 +32,36 @@ describe("talksByPlace", () => {
     expect(talks.get("cafe")?.[0]?.others).toEqual(["airi"]);
   });
 
-  it("isn't a talk when you're alone in yours, or one person stands in another's", () => {
+  it("shows one person thinking aloud for as long as they stay, once they have said something, after the talks", () => {
     const talks = talksByPlace(
-      [huddle("h1", "cafe", ["me"])],
-      [huddle("h2", "cafe", ["noa"])],
+      [huddle("h1", "cafe", ["me"], said(0))],
+      [
+        huddle("h2", "cafe", ["noa"], said(NOW)),
+        huddle("h3", "cafe", ["yuuka", "koyuki"], said(0)),
+        huddle("h4", "cafe", ["aris"]),
+        huddle("h5", "cafe", ["kei"]),
+      ],
+      self,
+      { h4: [{}] },
+    );
+    // An hour-old line still shows; nothing said yet shows only while they
+    // speak.
+    expect(talks.get("cafe")?.map((t) => [t.chat.id, t.alone])).toEqual([
+      ["h3", false],
+      ["h4", true],
+      ["h1", true],
+      ["h2", true],
+    ]);
+  });
+
+  it("is yours alone while you're the only one in it", () => {
+    const talks = talksByPlace(
+      [huddle("h1", "cafe", ["me"], said(NOW))],
+      [],
       self,
       {},
     );
-    expect(talks.size).toBe(0);
+    expect(talks.get("cafe")?.[0]).toMatchObject({ mine: true, alone: true });
   });
 
   it("lists your own copy once, as yours", () => {
@@ -76,9 +102,15 @@ describe("rankRooms", () => {
   it("puts where you are, then speaking, then talking, then the fullest", () => {
     const talks = talksByPlace(
       [],
-      [talk("t1", "cafe", 5), talk("t2", "hall", 9), talk("t3", "yard", 1)],
+      [
+        talk("t1", "cafe", 5),
+        talk("t2", "hall", 9),
+        talk("t3", "yard", 1),
+        // Thinking aloud, with the newest line: no livelier for it.
+        huddle("solo", "bench", ["kei"], said(NOW)),
+      ],
       self,
-      {},
+      { solo: [{}] },
     );
     const rooms = [
       room("attic", 9),

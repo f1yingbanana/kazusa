@@ -3,6 +3,7 @@ import type { ChatMessage } from "@kazusa/client";
 import {
   DWELL_MAX_MS,
   DWELL_MIN_MS,
+  typedFraction,
   HISTORY_MESSAGES,
   createScene,
   direct,
@@ -288,19 +289,19 @@ describe("five slots", () => {
     let state = scene({
       members: [PLAYER, "a", "b", "c", "d", "e", "f", "g"],
     });
-    // Everyone drawn but e takes a turn.
+    // Everyone drawn but e takes a turn, each line shown as it comes.
     state = run(state, [
-      said(msg("a", "1")),
-      said(msg("b", "2")),
-      acted("c"),
-      said(msg("d", "4")),
+      said(msg("a", "1"), 0),
+      said(msg("b", "2"), 10_000),
+      acted("c", 20_000),
+      said(msg("d", "4"), 30_000),
     ]);
-    state = direct(state, speaking("f"));
+    state = direct(state, speaking("f", true, 40_000));
     expect(lineup(state)).toEqual(["f@0", "c@1", "a@2", "b@3", "d@4"]);
     expect(cast(state).e).toEqual([0, "leaving"]);
     expect(cast(state).f).toEqual([0, "entering"]);
     // An action counts the same: a spoke longest ago now.
-    state = direct(state, acted("g"));
+    state = direct(state, acted("g", 50_000));
     expect(lineup(state)).toEqual(["f@0", "c@1", "g@2", "b@3", "d@4"]);
     expect(cast(state).a).toEqual([2, "leaving"]);
   });
@@ -345,7 +346,7 @@ describe("one slot", () => {
     expect(lineup(state)).toEqual(["b@0"]);
     expect(cast(state).c?.[1]).toBe("leaving");
     // An action is a line like any other.
-    state = direct(state, acted("a"));
+    state = direct(state, acted("a", 10_000));
     expect(lineup(state)).toEqual(["a@0"]);
     // The player and someone without portraits never take it.
     state = run(state, [said(msg(PLAYER, "Hi.")), speaking("p")]);
@@ -436,7 +437,7 @@ describe("who can be drawn", () => {
 describe("resizing", () => {
   it("keeps the latest to have spoken when five become one, and walks the rest in when one becomes five", () => {
     let state = scene({ members: [PLAYER, "a", "b", "c"] });
-    state = run(state, [said(msg("b", "hi")), speaking("c")]);
+    state = run(state, [said(msg("b", "hi")), speaking("c", true, 10_000)]);
     const c = state.figures.find((f) => f.id === "c");
     state = direct(state, { type: "slots", count: NARROW_SLOTS });
     expect(cast(state)).toEqual({ c: [0, "here"] });
@@ -598,11 +599,38 @@ describe("the panel", () => {
     expect(shown(jumped)).toEqual(["a:then this"]);
     expect(nextShowAt(jumped)).toBeUndefined();
     expect(direct(jumped, { type: "jump", at: 3_000 })).toBe(jumped);
-    const next = direct(state, { type: "show-next", at: 3_000 });
+    // Asked for while the panel's line still types out: it shows whole
+    // first, and the next click shows the next line.
+    const skipped = direct(state, { type: "show-next", at: 3_000 });
+    expect(skipped.line?.whole).toBe(true);
+    expect(skipped.ahead).toBe(state.ahead);
+    const next = direct(skipped, { type: "show-next", at: 3_000 });
     expect(shown(next)).toEqual(["b:smile"]);
     expect(next.ahead.map(text)).toEqual(["a:then this"]);
-    // Outside reading mode, asking with nothing waiting does nothing.
-    expect(direct(jumped, { type: "show-next", at: 3_000 })).toBe(jumped);
+    // Outside reading mode, asking with nothing waiting and nothing typing
+    // does nothing.
+    expect(direct(jumped, { type: "show-next", at: 20_000 })).toBe(jumped);
+  });
+
+  it("types out a line caught up on, but not one typed out as it was said, nor the player's own", () => {
+    let state = scene({ members: [PLAYER, "a", "b"] });
+    state = direct(state, said(msg("a", "short"), 1_000));
+    state = direct(state, said(msg("b", "caught up on later"), 1_100));
+    state = direct(state, { type: "advance", at: 1_000 + DWELL_MIN_MS });
+    const line = state.line!;
+    expect(shown(state)).toEqual(["b:caught up on later"]);
+    expect(typedFraction(line, line.shownAt!)).toBe(0);
+    expect(typedFraction(line, line.shownAt! + 60_000)).toBe(1);
+    // Typed out on screen as it was said: its commit is whole at once.
+    const live = run(scene({ members: [PLAYER, "a", "b"] }), [
+      saying("b", "Said live", 1_000, 4_000),
+      said(msg("b", "Said live"), 4_000),
+    ]);
+    expect(live.line?.typed).toBe(true);
+    expect(typedFraction(live.line!, 4_000)).toBe(1);
+    // The player's own: shown whole.
+    const own = direct(state, said(msg(PLAYER, "Wait."), 9_000));
+    expect(own.line?.typed).toBe(true);
   });
 
   it("shows the player's own line at once, with everything waiting before it", () => {
@@ -864,11 +892,11 @@ describe("reading mode", () => {
     const landed = direct(state, said(msg("b", "Typed out as—"), 0));
     expect(shown(landed)).toEqual(["b:Typed out as—"]);
     expect(landed.line?.whole).toBeUndefined();
-    // Outside reading mode a line being typed out is left alone.
+    // Live too, a click shows a line being typed out whole.
     const live = run(scene({ members: [PLAYER, "a", "b"] }), [
       saying("b", "Typed out as it is said", 1_000, 4_000),
     ]);
-    expect(direct(live, typed(2_000))).toBe(live);
+    expect(direct(live, typed(2_000)).line?.whole).toBe(true);
   });
 
   it("never waits on the player's own line: what follows it shows as it comes, then lines wait again", () => {
@@ -908,11 +936,12 @@ describe("reading mode", () => {
     let state = run(scene({ members: [PLAYER, "a", "b"] }), [
       said(msg("a", "Shown."), 0),
       reading(true),
-      next(500),
+      // Typed out by then (`typedFraction`).
+      next(5_000),
     ]);
     expect(state.wanted).toBe(true);
     // Asking again changes nothing: one pending request.
-    expect(direct(state, next(600))).toBe(state);
+    expect(direct(state, next(5_100))).toBe(state);
     state = direct(state, saying("b", "Landing now.", 1_000, 2_000, 1_000));
     expect(shown(state)).toEqual(["b:~Landing now."]);
     expect(state.wanted).toBe(false);
@@ -927,7 +956,7 @@ describe("reading mode", () => {
     let state = run(scene({ members: [PLAYER, "a", "b"] }), [
       said(msg("a", "Shown."), 0),
       reading(true),
-      next(10),
+      next(5_000),
     ]);
     expect(state.wanted).toBe(true);
     expect(shown(state)).toEqual(["a:Shown."]);
@@ -1043,15 +1072,20 @@ describe("figures settle and change look", () => {
 
 describe("faces", () => {
   /** A speaking event whose line carries a face. */
-  const sayingWith = (senderId: string, line: string, face: string) => ({
+  const sayingWith = (
+    senderId: string,
+    line: string,
+    face: string,
+    at = 0,
+  ) => ({
     type: "typing" as const,
     typing: {
       senderId,
       isTyping: true,
       mode: "speaking" as const,
-      speech: { text: line, face: { name: face }, from: 0, until: 1000 },
+      speech: { text: line, face: { name: face }, from: at, until: at + 1000 },
     },
-    at: 0,
+    at,
   });
   const mood = (state: SceneState, id: string) =>
     state.figures.find((figure) => figure.id === id)?.look.mood;
@@ -1071,9 +1105,30 @@ describe("faces", () => {
       figures.find((f) => f.id === "a"),
     );
     // A line without one keeps it.
-    state = direct(state, said(msg("a", "Really.")));
+    state = direct(state, said(msg("a", "Really."), 10_000));
     expect(mood(state, "a")).toBe("annoyed");
-    state = direct(state, sayingWith("a", "Fine.", "happy"));
+    state = direct(state, sayingWith("a", "Fine.", "happy", 20_000));
+    expect(mood(state, "a")).toBe("happy");
+  });
+
+  it("when behind, changes a face as its line goes on screen, not as it starts", () => {
+    let state = scene({ members: [PLAYER, "a", "b"] });
+    state = run(state, [
+      said(msg("a", "First.", { face: { name: "annoyed" } }), 0),
+      // Lands while "First." still has its time: it waits, and so does its face.
+      said(msg("b", "Second.", { face: { name: "smug" } }), 100),
+      sayingWith("a", "Third.", "happy", 200),
+    ]);
+    expect(state.ahead.map(text)).toEqual(["b:Second."]);
+    expect([mood(state, "a"), mood(state, "b")]).toEqual([
+      "annoyed",
+      undefined,
+    ]);
+    state = direct(state, { type: "advance", at: DWELL_MIN_MS });
+    expect(shown(state)).toEqual(["b:Second."]);
+    expect([mood(state, "a"), mood(state, "b")]).toEqual(["annoyed", "smug"]);
+    state = direct(state, { type: "advance", at: DWELL_MIN_MS * 3 });
+    expect(shown(state)).toEqual(["a:~Third."]);
     expect(mood(state, "a")).toBe("happy");
   });
 
@@ -1132,7 +1187,9 @@ describe("faces", () => {
 
   it("in reading mode, changes a face when the reader gets to its line, not when it starts or lands", () => {
     const on: SceneEvent = { type: "reading", on: true, at: 0 };
-    const next: SceneEvent = { type: "show-next", at: 0 };
+    // Each click after the line before has typed out (`typedFraction`).
+    let at = 0;
+    const click = (): SceneEvent => ({ type: "show-next", at: (at += 10_000) });
     let state = run(scene({ members: [PLAYER, "a", "b"] }), [
       sayingWith("a", "No.", "annoyed"),
       said(msg("a", "No.", { face: { name: "annoyed" } })),
@@ -1153,14 +1210,14 @@ describe("faces", () => {
       undefined,
     ]);
     expect(state.moods).toEqual({ a: "annoyed" });
-    state = direct(state, next);
+    state = direct(state, click());
     expect(mood(state, "a")).toBe("happy");
-    state = direct(state, next);
+    state = direct(state, click());
     expect([mood(state, "a"), mood(state, "b")]).toEqual(["sad", undefined]);
-    state = direct(state, next);
+    state = direct(state, click());
     expect(mood(state, "b")).toBe("smug");
     // Asked for before it came: the line shows at once, with its face.
-    state = run(state, [next, sayingWith("b", "Oh.", "surprised")]);
+    state = run(state, [click(), sayingWith("b", "Oh.", "surprised")]);
     expect(mood(state, "b")).toBe("surprised");
   });
 
@@ -1192,7 +1249,7 @@ describe("faces", () => {
       ],
     );
     expect(lineup(state)).toEqual(["a@0"]);
-    state = direct(state, { type: "show-next", at: 0 });
+    state = direct(state, { type: "show-next", at: 10_000 });
     expect(lineup(state)).toEqual(["b@0"]);
     expect(mood(state, "b")).toBe("happy");
   });
