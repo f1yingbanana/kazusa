@@ -173,9 +173,13 @@ export const SendPayloadSchema = z
     members: z.array(z.string()).optional(),
     title: z.string().nullable().optional(),
   })
-  .refine((data) => Boolean(data.sessionKey) || Boolean(data.members?.length), {
-    message: "Must provide either sessionKey or members.",
-  });
+  .refine(
+    (data) =>
+      Boolean(data.sessionKey) ||
+      Boolean(data.members?.length) ||
+      data.aloud === true,
+    { message: "Must provide sessionKey, members, or aloud." },
+  );
 export type SendPayload = z.infer<typeof SendPayloadSchema>;
 
 export const SendResponseSchema = z.object({
