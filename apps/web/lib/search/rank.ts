@@ -38,13 +38,13 @@ export const KIND_WEIGHT: Readonly<Record<ResultKind, number>> = {
  * a typo or two.
  */
 const TIER = {
-  exact: 600,
-  start: 500,
-  words: 400,
-  inside: 300,
-  spacing: 280,
-  typo: 250,
-  context: 150,
+  exact: 800,
+  start: 700,
+  words: 600,
+  inside: 500,
+  spacing: 400,
+  typo: 300,
+  context: 200,
 } as const;
 
 export interface SearchEntry {

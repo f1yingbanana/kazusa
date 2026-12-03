@@ -8,6 +8,15 @@
 // so only "cathpalug", which nothing has, searches "cath palug".
 
 import { typoBudget, typoCost } from "@kazusa/client";
+import { NAME_LIKE_WORDS, STOPWORDS } from "./words.ts";
+
+/**
+ * Whether a word may be what a typed word meant. Common words are not: they are
+ * mostly what a typo lands near ("thier" → "their"), and searching them makes
+ * any line match.
+ */
+const meant = (term: string): boolean =>
+  term.length >= 3 && !STOPWORDS.has(term) && !NAME_LIKE_WORDS.has(term);
 
 /** What a search index knows of its words. */
 export interface Vocabulary {
@@ -75,7 +84,7 @@ export function typosOf(word: string, vocabulary: Vocabulary): Alternative[] {
   if (!limit) return [];
   const near: Array<{ term: Term; typos: number }> = [];
   for (const term of vocabulary.words()) {
-    if (term.term === word) continue;
+    if (term.term === word || !meant(term.term)) continue;
     const typos = typoCost(word, term.term, limit);
     if (typos >= 1 && typos <= limit) near.push({ term, typos });
   }
@@ -97,6 +106,7 @@ export function splitOf(
   let best: { halves: [string, string]; texts: number } | undefined;
   for (let at = 3; at <= word.length - 3; at++) {
     const halves: [string, string] = [word.slice(0, at), word.slice(at)];
+    if (!halves.every(meant)) continue;
     const texts = Math.min(...halves.map((half) => vocabulary.count(half)));
     if (texts && (!best || texts > best.texts)) best = { halves, texts };
   }
@@ -120,7 +130,7 @@ export function joinsOf(
   for (let from = 0; from < tokens.length; from++)
     for (let to = from + 1; to < Math.min(tokens.length, from + 3); to++) {
       const word = tokens.slice(from, to + 1).join("");
-      if (word.length >= 4 && vocabulary.count(word))
+      if (word.length >= 4 && meant(word) && vocabulary.count(word))
         out.push({ from, to, match: `"${word}"` });
     }
   return out;
@@ -226,8 +236,12 @@ export class Speller {
           : [...typosOf(word, vocabulary), ...(split ? [split] : [])];
         this.cache.set(word, own);
       }
+      // A join counts for one of the words it covers, the first the texts
+      // don't have: two typed words written as one are one word matched.
       const joined = joins
-        .filter(({ from, to }) => tokens.slice(from, to + 1).includes(word))
+        .filter(
+          ({ from, to }) => tokens.slice(from, to + 1).find(missing) === word,
+        )
         .map(({ match }) => ({ match, typos: 1 }));
       return { word, alternatives: [...own, ...joined] };
     });

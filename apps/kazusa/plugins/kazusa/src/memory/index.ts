@@ -37,33 +37,8 @@ interface Known {
 const isPage = (name: string): boolean =>
   name.endsWith(".md") && !/^(?:[A-Z_]+_)?INDEX\.md$/.test(name);
 
-export const STOPWORDS = new Set(
-  (
-    "the a an and or but if then than that this these those to of in on at for from by with " +
-    "about into over under is are was were be been being am do does did done have has had " +
-    "having it its i me my mine you your yours he him his she her hers we us our they them " +
-    "their not no yes so too very just can could will would shall should may might must " +
-    "what which who whom when where why how all any some more most other such only own same " +
-    "there here out up down off again once also still even really like get got go going went " +
-    "come came know think thought want say said tell told see saw look today tomorrow yesterday " +
-    "now hey hi hello ok okay please thanks thank make made take took good one two way ever"
-  ).split(" "),
-);
-
-/**
- * Ordinary words that are also names. Names are recognized as names, so these
- * never count as search words, and one counts as a name only capitalized
- * mid-sentence. Generic on purpose; a world's own aliases are never filtered.
- */
-export const NAME_LIKE_WORDS = new Set(
-  (
-    "hope faith grace joy may june april august will mark bill rob sue pat art " +
-    "rose lily ivy dawn eve summer autumn iris hazel amber ruby pearl jade " +
-    "hunter mason parker cooper taylor carter fisher baker miller smith " +
-    "drew chase grant lance jack frank earl dean major sage wren robin hare " +
-    "fox wolf bear hawk"
-  ).split(" "),
-);
+export { NAME_LIKE_WORDS, STOPWORDS } from "./words.ts";
+import { NAME_LIKE_WORDS, STOPWORDS } from "./words.ts";
 
 /** The words worth searching for in `text`, at most 24. */
 export function searchWords(text: string): string[] {
@@ -177,20 +152,28 @@ export class MemoryIndex {
           .get(query, cap) as { n: number }
       ).n,
     // Every wiki's words as written (not stemmed), by how many chunks have
-    // each. Any scope: it is how the world spells things, not what one knows.
-    words: () => {
-      const counts = new Map<string, number>();
-      for (const known of this.files.values())
-        for (const { page } of known.values())
-          for (const { text } of chunksOf(page))
-            for (const word of new Set(
-              text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [],
-            ))
-              if (word.length >= 3)
-                counts.set(word, (counts.get(word) ?? 0) + 1);
-      return [...counts].map(([term, texts]) => ({ term, texts }));
-    },
+    // each (`spelled`). Any scope: it is how the world spells things, not what
+    // one knows.
+    words: () => [...this.spelled].map(([term, texts]) => ({ term, texts })),
   });
+
+  /**
+   * How many chunks have each word, kept as pages come and go: counting them
+   * again on every page write took ~185 ms on a 1,300-page world.
+   */
+  private readonly spelled = new Map<string, number>();
+
+  private countWords(page: Page, by: 1 | -1): void {
+    for (const { text } of chunksOf(page))
+      for (const word of new Set(
+        text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [],
+      )) {
+        if (word.length < 3) continue;
+        const n = (this.spelled.get(word) ?? 0) + by;
+        if (n > 0) this.spelled.set(word, n);
+        else this.spelled.delete(word);
+      }
+  }
   private worldModel?: WorldModel;
   private worldCheckedAt = 0;
   private readonly vectors: DatabaseSync;
@@ -259,8 +242,12 @@ export class MemoryIndex {
         if (before?.hash === hash) continue;
         changed = true;
         this.speller.forget();
-        if (before) this.remove(scope, before.page.id);
+        if (before) {
+          this.remove(scope, before.page.id);
+          this.countWords(before.page, -1);
+        }
         this.insert(scope, page);
+        this.countWords(page, 1);
       }
     };
     walk(root);
@@ -268,6 +255,7 @@ export class MemoryIndex {
       if (present.has(relative)) continue;
       known.delete(relative);
       this.remove(scope, gone.page.id);
+      this.countWords(gone.page, -1);
       changed = true;
       this.speller.forget();
     }

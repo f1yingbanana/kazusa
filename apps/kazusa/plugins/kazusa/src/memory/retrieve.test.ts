@@ -357,6 +357,25 @@ describe("typo tolerant search", () => {
     ]);
     expect(words.get("past_and_present")).toBe(2);
   });
+
+  it("knows a word from the moment a page has it, and forgets it when gone", () => {
+    const meant = () =>
+      index.spell("zephyrina").words[0].alternatives.map(({ match }) => match);
+    index.world();
+    expect(meant()).not.toContain('"zephyrine"');
+    write(
+      "world/concepts/zephyrine.md",
+      "---\nsummary: A wind.\nknown: { everyone: knows }\n---\n# Zephyrine\n\nThe zephyrine blows in spring.\n",
+    );
+    index.world();
+    expect(meant()).toContain('"zephyrine"');
+    write(
+      "world/concepts/zephyrine.md",
+      "---\nsummary: A wind.\nknown: { everyone: knows }\n---\n# Spring Wind\n\nIt blows in spring.\n",
+    );
+    index.world();
+    expect(meant()).not.toContain('"zephyrine"');
+  });
 });
 
 describe("brainRequest", () => {

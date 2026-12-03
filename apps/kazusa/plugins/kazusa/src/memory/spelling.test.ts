@@ -136,6 +136,28 @@ describe("fewest typos win", () => {
     expect(words).toEqual([{ word: "kazusa", alternatives: [] }]);
     expect(tiers).toEqual([{ match: '"kazusa"', weight: 1 }]);
   });
+
+  it("never takes a typo for a common word, and credits a join to one word", () => {
+    const texts = vocabularyOf([
+      "which their about should",
+      "which their about should",
+      "kazusa naps",
+    ]);
+    const speller = new Speller({
+      count: (query) => texts.count(query.replaceAll('"', "")),
+      words: () => texts.words(),
+    });
+    // "whihc" is "which", which says nothing about any page.
+    expect(speller.spell("whihc thier", ["whihc", "thier"]).words).toEqual([
+      { word: "whihc", alternatives: [] },
+      { word: "thier", alternatives: [] },
+    ]);
+    // "kaz usa" is one word, matched once.
+    const joined = speller.spell("kaz usa", ["kaz", "usa"]).words;
+    expect(joined.map(({ alternatives }) => alternatives.length)).toEqual([
+      1, 0,
+    ]);
+  });
 });
 
 describe("mergeTiers", () => {
