@@ -1,31 +1,20 @@
 # Memory, Knowledge & Sleep
 
-Status (2026-10-30): built; sleep is off by default and untested on a real
-model. See [the checklist](memory-checklist.md). Supersedes
-`memory-and-sleep.md`. Designed in the order set by the kazusa skill §0:
-simulation, then player, then prompt. §4–§6 are written for the people who use
-it (content creator, ARONA, the character); §7 is the engine.
+Designed in the order set by the kazusa skill: simulation, then player, then
+prompt. §4–§6 are written for the people who use it (content creator, ARONA, the
+character); §7 is the engine.
 
 Goal: a character knows what someone in their position would know, recognizes
 people and places without being asked, can try to remember or look something up,
 holds beliefs that may be wrong and says where they came from, and sorts the day
 out in their sleep. The world's author edits Markdown and nothing else.
 
-**Changed 2026-11-19 (one page per character, who knows in levels):** a
-character's World Wiki page is who they are, read whole on their turns in place
-of `IDENTITY.md` and `SOUL.md` (no longer read); their inner voice is a section
-`Known by:` them, the only `Known by:` there is. Who knows any page is one
-field, `known`: each group and how well its members know it (`heard of`,
-`knows`, `close`), with `everyone` for every character (§3.3). Only a group (a
-page with `group: true`) can know a page. It replaces `renown`, `known_by`,
-`community`, the world-configured `memory.anchors` (deprecated, ignored) and the
-`club`/`school` fields; `knows`, `title` and `full_name` are gone (`name`,
-`aliases`). A secret only some others know goes in each of their own wikis. Read
-older mentions below in that light. An older world (pages under `entities/`) is
-read the older way (`memory/legacy.ts`, deprecated), its characters'
-`IDENTITY.md` and `SOUL.md` included, until it updates to a release of its
-template in the two-folder layout (`world_update` moves every page and folds the
-cards into the pages). There is no upgrade by hand.
+A character's World Wiki page is who they are, read whole on their turns; their
+inner voice is a section `Known by:` them, the only `Known by:` there is. Who
+knows any page is one field, `known`: each group and how well its members know
+it (`heard of`, `knows`, `close`), with `everyone` for every character (§3.3).
+Only a group (a page with `group: true`) can know a page. A secret only some
+others know goes in each of their own wikis.
 
 ## 0. Principles applied
 
@@ -57,7 +46,6 @@ cards into the pages). There is no upgrade by hand.
 | Recognizes a face or a place instantly, with feelings attached                   | **Prefetch**: retrieval before every brain turn, no tool call (§7.2).                                                                     |
 | Sees what is actually there, and notices when it changed                         | **Contact**: the world page of what they stand in or face, and its dated changes since they last saw it (§7.3).                           |
 | Has something on the tip of the tongue                                           | `recall`.                                                                                                                                 |
-| Checks the school portal, asks around online                                     | `look_up`: public world pages only.                                                                                                       |
 | Believes gossip, misreads people, holds theories                                 | Notes with a source (`told by natsu-yutori`) and a certainty word. Canon never corrects them silently.                                    |
 | Guesses what others think of them, and is often wrong                            | **What they think of me** on every people page: a guess with a certainty word, never a mirror of their own view (§3.5).                   |
 | Writes down what would hurt to forget: a promise, someone new, a change of heart | `remember`, in the moment; small talk is left to sleep.                                                                                   |
@@ -183,7 +171,7 @@ others (`everyone: knows` for a public figure, `harbor_college: heard of` for a
 rival school). Only a group can be named in `known` or `in`. Someone's groups
 show on their entry ("In: Northgate Academy, Night Watch") to whoever knows the
 group (`knows` or closer), so page text needn't repeat them; a group known only
-by name keeps its members to itself (older worlds: never shown).
+by name keeps its members to itself.
 
 - `## History` holds dated in-world events (§3.4). Undated edits anywhere else
   are retcons.
@@ -206,12 +194,13 @@ My go-to for strawberry milk after club. Lately I'm not sure it'll last.
 
 ## Notes
 
-- 2026-10-24 · seen it · sure — Shutters down, "closed for repairs" on the door.
-- 2026-10-22 · told by natsu-yutori · suspect — They might drop strawberry milk.
-- 2026-10-20 · seen it · sure — Open all night.
+- 2026-10-24 (seen it, sure): Shutters down, "closed for repairs" on the door.
+- 2026-10-22 (told by natsu-yutori, suspect): They might drop strawberry milk.
+- 2026-10-20 (seen it, sure): Open all night.
 ```
 
-- **Notes** are one line each: `date · source · certainty — text`.
+- **Notes** are one line each, like a dated journal entry with an aside:
+  `- date (source, certainty): text`.
   - Sources: `seen it`, `told by <id>`, `overheard <id>`, `read it`, `my guess`,
     `always known` (seeded).
   - Certainty: `sure`, `think so`, `suspect`, `doubt it`.
@@ -249,9 +238,9 @@ there or around it, and to those who have been there. The Wiki shows each page's
 groups at the top, with who in the cast is in a group (`GET /kazusa/wiki/reach`
 gives the names for each depth and a group's members).
 
-Depth gates what is eligible for prefetch, `recall` and `look_up`, and the
-deepest layer shown. Contact (§7.3) is separate: standing in a place shows it
-whatever the depth.
+Depth gates what is eligible for prefetch and `recall`, and the deepest layer
+shown. Contact (§7.3) is separate: standing in a place shows it whatever the
+depth.
 
 ### 3.4 Retcon vs. in-world event
 
@@ -259,7 +248,7 @@ whatever the depth.
   and everyone with the depth to know it always knew it. No discrepancy is
   shown. Characters' existing notes that contradict it stay unless edited.
 - **Dated `## History` line**: an event at that sim date. Known only through
-  contact (they see it), hearsay (someone tells them) or `· news` (everyone at
+  contact (they see it), hearsay (someone tells them) or `(news)` (everyone at
   depth heard of or above learns it on that date).
 
 ### 3.5 What they think of me (second-order beliefs)
@@ -321,8 +310,8 @@ few people share goes in each of their own wikis.
 page on the black market makes it familiar to them.
 
 **Something happens in the world.** Add a dated line under `## History`; add
-`· news` if it is public announcement. Characters discover it by being there or
-being told.
+`(news)` after the date if it is a public announcement. Characters discover it
+by being there or being told.
 
 **Retcon a world fact.** Edit the text without a date. If some characters should
 also have always believed it, edit their notes or ask ARONA to sweep (§5).
@@ -423,15 +412,14 @@ when you were last here.").
 
 **Tools** (replacing `memory_search`, `memory_get`, `read`, `edit`, `write`):
 
-| Tool                                              | Does                                                                                                                                                                                                                                            |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recall(query)`                                   | Searches their own wiki, days and `MEMORY.md`, plus world pages at their depth, then their chats. Returns L1, labelled "yours" or "everyone knows", then episodes of what was said, about 1,500 tokens ([messaging](messaging.md#chat-search)). |
-| `look_up(topic)`                                  | Searches world pages `everyone` has heard of, up to L1. Recorded in `:tasks` so sleep can keep it as `read it`.                                                                                                                                 |
-| `remember(about, note, source?, certainty?, on?)` | Appends one dated note now. `about` is a name or id (someone new starts a page) or `me` (`MEMORY.md`, under `## Plans recorded for <on>`).                                                                                                      |
+| Tool                                              | Does                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recall(query)`                                   | Searches their own wiki, days and `MEMORY.md`, plus world pages at their depth, then their chats. Returns L1, labelled "yours" or "everyone knows", then the 4 chunks of what was said that match it best, each repeating little of those before (about 1,150 tokens) ([messaging](messaging.md#chat-search)). |
+| `remember(about, note, source?, certainty?, on?)` | Appends one dated note now. `about` is a name or id (someone new starts a page) or `me` (`MEMORY.md`, under `## Plans recorded for <on>`).                                                                                                                                                                     |
 
-**Guidance.** `kazusa-tools` describes when to use `recall`, `look_up`, and
-`remember`. The character uses `remember` for what is worth keeping past today,
-such as a plan, promise, or something that changes how they see someone.
+**Guidance.** `kazusa-tools` describes when to use `recall` and `remember`. The
+character uses `remember` for what is worth keeping past today, such as a plan,
+promise, or something that changes how they see someone.
 
 **A turn is one moment** (`src/turn.ts`): at most one activity per 2 minutes,
 blocked in code, and a character may still talk or look things up after it. At
@@ -486,63 +474,94 @@ without semantic query vectors.
    come from the concurrent concerns. Each concern independently contributes
    BM25 hits and, when enabled, cosine-nearest embedding hits. Per-concern
    floors and caps prevent weak word matches; lists are interleaved before
-   fusion so a long conversation cannot consume all candidate slots.
+   fusion so a long conversation cannot consume all candidate slots. Every
+   keyword search forgives typos and spacing as search engines do
+   (`spelling.ts`, rules shared with ⌘K in `@kazusa/client` `typos.ts`,
+   Meilisearch's defaults): each typed word is kept and searched beside what it
+   may have meant (a typo of a word the wiki has, two words run together, one
+   split), ranked below an exact match. A word the wiki has gets no other
+   spelling, and common words are never what a typo meant.
 3. **Associations:** follow accessible links one hop from seeded and mentioned
    pages. A page linked from several distinct current cues ranks above one
    linked from a single cue. No four-neighbor cutoff or world-specific duty
    detector. Open threads, unanswered peers, recent notes/news and familiarity
    supply the remaining signals; weighted reciprocal-rank fusion pins seeds. Two
-   more come from §6 of the [migration](chat-context-migration.md): a page a
-   recalled chat episode names comes up (`episode`, weight 1, eligible pages
-   only), and each passage of a named place or thing searches the rest of what
-   they know by its words, under the keyword signal's rules. What that reaches
-   is shown where its page comes up anyway; it never raises a page, since on
-   labelled turns the pages it raised were never needed.
+   more: a page a recalled chat episode names comes up (`episode`, weight 1,
+   eligible pages only), and each passage of a named place or thing searches the
+   rest of what they know by its words, under the keyword signal's rules. What
+   that reaches is shown where its page comes up anyway; it never raises a page,
+   since on labelled turns the pages it raised were never needed.
 4. **Entity:** merge the world page and the character's page by id. What they
    may see of it: the world summary at heard-of depth; summary and opening at
    knows/familiar; public sections at close/intimate; their own view, sections,
    notes, unfinished threads and second-order guesses, plus eligible history.
    Restricted world sections remain excluded. **What On your mind shows of it**
-   is what bears on the moment (`inFocus`, migration §6): every passage the cues
-   reached (by keyword, vector or association); for someone or something in
-   front of them, named, or named in a recalled episode, who or what it is and
-   every note, thread and section; and any note written today. An entity with
-   nothing to show but its name is left out. On 49 labelled real turns every
-   needed part was a note or a thread, and leads and long views, most of what
-   whole entities showed, were never needed: focus kept all 30 needed parts at
-   half the tokens (1,116 against 2,238). `recall` still shows whole entities:
-   the character asked.
+   is what bears on the moment, and little else (`inFocus`): notes and threads a
+   cue reached; the character's own page for a day, whole; and for someone or
+   something in front of them or named, who they are (summary) and what is still
+   open (threads). No leads, views, sections or today's notes otherwise, and
+   nothing of a page a recalled episode only names but what a cue reached.
+   Passive recall is precision-first and `recall` on a topic finds the rest: On
+   your mind ends with `kazusa-deliveries#mind-more` saying so, and the `recall`
+   tool asks for one specific topic. On blind labels of the 2026-12-01 live run,
+   24% of the wiki tokens On your mind showed on ordinary turns were of use at
+   all, least the long views and openings a name match pulled in; the lean set,
+   with 2 recalled episodes, met 42 of 62 needs passively and 10 more by
+   `recall` on the topic (10 lost, against 46, 7 and 9 before), at 381 wiki
+   tokens a turn instead of 972, and 73% of On your mind's tokens of use on
+   ordinary turns instead of 58%. An entity with nothing to show but its name is
+   left out. `recall` still shows whole entities: the character asked. An entry
+   that shows less than they know of it (by at least `MORE_WORDS_MIN`, 12 words,
+   what `recall` would add) ends its first line with
+   `kazusa-deliveries#mind-entry-more`: how many more words and
+   `recall "<page name>"`, as a file read says how many lines are left. A page
+   read as one line looked whole: a duty student saw the office chat's address
+   in a summary, never the rule in the page's text that the student on duty
+   joins it, and neither came to mind nor asked (2026-12-02). **The matched
+   passage:** each reached passage but a page's name-and-summary is scored by
+   cosine to the turn's closest concern (`Entity.passages`, best first), since
+   keyword and vector hits score on scales of their own; up to `MAX_PASSAGES`
+   (3) entries, in ranked order, show their best passage not already shown,
+   whole as the index cut it, if it scores at least `PASSAGE_FLOOR` (0.45), on
+   its own line under the entry; a passage alone brings an entry in. Only that
+   passage: not the other page's with the same id. Read on 308 live turns
+   (2026-12-03): below 0.45 passages mostly shared the moment's register, not
+   its subject; by score alone, a plan's own procedure (the duty page's opening,
+   0.48) lost to passages about whoever was talking. Wiki text went from 387 to
+   816 tokens a turn (median; p90 2.1k → 3.1k). A passage a keyword reached with
+   no vector to score it (no query vectors this turn, or not embedded yet)
+   scores at the floor: shown only if nothing nearer is. Someone known only from
+   their own page shows by their `summary` there, who they are to them in a
+   line.
 5. **Budget:** `memory.maxTokens` (inherited `onYourMindTokens`) defaults to
    **8000**. Explicit world/character overrides retain precedence. Ranked
    entries fit under this allowance, each kept or skipped whole (as focus shows
    it), never cut or replaced by an `Also` summary. Overall assembly still obeys
    the context budget.
-6. **Earlier episodes** (passive recall, [migration](chat-context-migration.md)
-   §3–§7): the same prefetch runs the chat episode reader
-   ([messaging](messaging.md#chat-search)) alongside the wiki, on the same
-   concerns, what was said split by chat. Every chunk the character took in in
-   the last 72 sim hours gets one score: how it stands out for each concern and
-   for the moment in its context (the tail's last 4 lines and what was said), by
-   vector and by words; its age; whether it is from this chat, has the person
-   speaking in it, or is a conversation still going in another chat; and whether
-   a page the concerns name links to it or a reached note came from it. One
-   function, `recollect`, runs both this and `recall` (active settings: no
-   window, no fading, no chat and no stimulus speaker, the person pages its
+6. **Earlier episodes** (passive recall): the same prefetch runs the chat
+   episode reader ([messaging](messaging.md#chat-search)) alongside the wiki, on
+   the same concerns, what was said split by chat. Every chunk the character
+   took in in the last 72 sim hours gets one score: how it stands out for each
+   concern and for the moment in its context (the tail's last 4 lines and what
+   was said), by vector and by words; its age; whether it is from this chat, has
+   the person speaking in it, or is a conversation still going in another chat;
+   and whether a page the concerns name links to it or a reached note came from
+   it. One function, `recollect`, runs both this and `recall` (active settings:
+   no window, no fading, no chat and no stimulus speaker, the person pages its
    query names standing in as speakers, whole entities), in order: the wiki, the
    notes it reached as cues for the chats (each searches the conversation it
    came from, below), the chats, then the wiki again with the pages the 3
-   strongest recalled episodes name (from fainter ones they were 1% needed,
-   migration §7). A page the concerns name (`linkedPages`: only one they can
-   see, not their own card or a day, not who is in front of them) is followed to
-   the chunks it links to, by name or by a vector of a passage they can read
-   (migration §5). A reached note (at most 3 a turn) searches the conversation
-   it came from: that day, with a line by whoever told it, the nearest to the
-   note by vector (migration §6). Episodes go inside On your mind, after the
-   wiki entries, at most 10 in 2,200 tokens (`DIALOGUE` in the context engine's
-   `config.ts`), never a line the chat tail shows
-   ([context assembly](context_engine.md#selection-and-token-budgets)). On the
-   real pool they found 91% of what the moments needed beyond the tail, where 3
-   episodes found half (migration §7).
+   strongest recalled episodes name (from fainter ones they were 1% needed). A
+   page the concerns name (`linkedPages`: only one they can see, not their own
+   card or a day, not who is in front of them) is followed to the chunks it
+   links to, by name or by a vector of a passage they can read. A reached note
+   (at most 3 a turn) searches the conversation it came from: that day, with a
+   line by whoever told it, the nearest to the note by vector . Episodes go
+   inside On your mind, after the wiki entries, at most 4 chunks in 1,200 tokens
+   (`DIALOGUE` in the context engine's `config.ts`), never a line the chat tail
+   shows ([context assembly](context_engine.md#selection-and-token-budgets)). On
+   the real pool they found 91% of what the moments needed beyond the tail,
+   where 3 episodes found half.
 7. **Cost and lifecycle:** a turn embeds each concern's words in one request
    when Perception hands the brain its messages (`warm`), for the wiki and the
    chats alike. The prefetch asks in one more request only for what warming
@@ -588,7 +607,7 @@ is focused local evidence, not proof of a new live brain's behavior.
   If the world page has `## History` lines dated after the card's `seen`,
   **Where you are** adds "Since you were last here:". Assembly may be retried,
   so nothing is written then: moving on to the next activity sets `seen` and
-  appends a `seen it · sure` note, with the stub.
+  appends a `(seen it, sure)` note, with the stub.
 - **People seen**: the lead of their world card, whatever their depth.
 - **Hearsay** needs no mechanism: chats and huddles are in the ledgers with
   attributed senders, and sleep turns them into `told by` notes.
@@ -634,16 +653,30 @@ session, nothing to schedule, interrupt or resume.
   night they are going over stands.
 - **The run goes over it** with two tools. `remember` adds notes as at any other
   time. `reflect` (`REFLECT`, flat on purpose) takes `about` and what changed:
-  - a person, place or thing: `view` (replaces the lead), `summary`, `relation`,
-    `openThreads`, `theyThinkOfMe`, and `states` toward a person;
+  - a person, place or thing: `add` or `replace` + `with` (below), `summary`,
+    `relation`, `openThreads`, `theyThinkOfMe`, and `states` toward a person;
   - `me`: `view` (Lately), `goals`, and their own `states`;
   - `today` (or the night's date): `view`, `summary`, `dream`. This writes the
     day page (`wiki/days/<date>.md`; the date is the day they were up for, so
     bed after midnight still writes yesterday). It ends nothing.
 
-  A `view` replaces the old one whole, so a page they were not shown tonight is
-  shown first and nothing changes (`reflect-unread`). The run gets more calls
-  and time once (`roomForSleep`).
+  **A view is edited, never rewritten**, as human memory reconsolidates: notes
+  (`remember`) are the episodes, the view is what they know of someone
+  (`withViewEdit`). `add` is lasting knowledge ("as you'd still put it next
+  week": a side of them, a habit, how they are with you) and joins the view as
+  its own paragraph, unless the view says it already; the day itself goes to
+  `remember`. `replace` quotes words of the view that stopped being true and
+  `with` says what they are now (empty lets them go): only those words are
+  spliced, found whatever their case, punctuation or line breaks. A `replace`
+  not in the view changes nothing of it and says where it is instead (an open
+  thread, a note: `reflect-replace-thread`, `-note`, `-missing`); one without
+  `with` asks for it (`reflect-replace-with`); an `add` beside either still
+  joins. A whole `view` for a person is kept as it was (`reflect-view-kept`).
+  Before a line is rewritten, a page they were not shown tonight is shown first
+  and nothing changes (`reflect-unread`). The run gets more calls and time once
+  (`roomForSleep`). On Gemma 4, rewriting whole views cut 140 of 169 to under
+  half their length in one night (2026-12-03); views now grow by about 11 words
+  per touched page a night, so they will need condensing someday.
 
 - **A name nothing answers to** (`knownOrNew`, for `remember` too, at any time):
   when `about` resolves to neither a page of theirs nor a world page, nothing is
@@ -653,13 +686,13 @@ session, nothing to schedule, interrupt or resume.
 - **The night ends when the run does** (`runEnded`, from Perception's lifecycle
   end), whatever the model did or didn't say. Code then tidies up: plans for
   days gone by leave `MEMORY.md`; notes past `memory.notesPerPage` (default 30,
-  except `always known` ones) leave pages whose view was rewritten tonight and
-  that bedtime showed whole (`whole`): a view written after seeing only the old
-  view (`reflect-unread`) has not taken the notes in, so they stay; the run is
-  kept; the night is told. A night that wrote nothing and moved no state leaves
-  no trace and the day waits for the next sleep. One that only moved states is
-  kept as a run with no files, so it is their last night and a nap later does
-  not review the same day again. Writes after the run are no part of it.
+  except `always known` ones) leave pages whose view was edited tonight and that
+  bedtime showed whole (`whole`): a view written after seeing only the old view
+  (`reflect-unread`) has not taken the notes in, so they stay; the run is kept;
+  the night is told. A night that wrote nothing and moved no state leaves no
+  trace and the day waits for the next sleep. One that only moved states is kept
+  as a run with no files, so it is their last night and a nap later does not
+  review the same day again. Writes after the run are no part of it.
 - **Kept**: every write during a night goes through `sleep.write`, which keeps
   what each file was before. The `"memory"` keyed store holds the last 7 runs
   (pre- and post-images), newest first; the newest's time is "last night".
@@ -706,7 +739,7 @@ shown twice.
 | **People you know**            | names and relations, no detail             | familiarity (`memory.rosterLimit`)                     |
 | **Places you know** (Location) | home, places named now, then the most used | familiarity, then distance                             |
 | **On your mind**               | the pages this moment brings up            | cues (§7.2), at their depth (§3.3), `onYourMindTokens` |
-| `recall`, `look_up`            | what is on the tip of the tongue           | the character, by asking                               |
+| `recall`                       | what is on the tip of the tongue           | the character, by asking                               |
 
 People you know leaves out who On your mind shows and who is present; Places you
 know leaves out the current place, Around you and On your mind. Memory's
@@ -763,43 +796,6 @@ with real query vectors: waking, a check-in, a message from family, from someone
 familiar, and from a stranger, which should bring up nothing about the stranger.
 `world_audit` checks the seeding: `knowNobody` empty, one society in
 `socialGroups`.
-
-## 8. Replaced and removed
-
-| Today                                                | Becomes                                           |
-| ---------------------------------------------------- | ------------------------------------------------- |
-| memory-core: `memory_search`, `memory_get`, dreaming | our index, `recall`, sleep; memory slot off       |
-| `session-memory` hook, `memory.search.sources`       | off                                               |
-| `readPersonalWiki` (literal regex, senders `[]`)     | §7.2                                              |
-| Location's literal **Places you know** relevance     | §7.2, places only                                 |
-| `read`/`edit`/`write` on the character surface       | `recall`, `remember` (ARONA keeps file tools)     |
-| `memory/` diaries, `memory/relationships/`           | `wiki/days/`, `wiki/entities/characters/`         |
-| `claims:` YAML, `reports/contradictions.md`, numbers | notes with source and certainty, `relation` words |
-| seeded `AGENTS.md`/`USER.md` in workspaces           | deleted; `agents.defaults.skipBootstrap: true`    |
-
-Update with the first implementation: the kazusa skill (§2 storage table, §3.3
-personal wiki, §3.6 knowledge, which wrongly says memory search has no plugin
-API: `plugin-sdk/memory-host-search` exists), `references/file_schemas.md` §4–5
-and `references/context_engine.md`.
-
-## 9. Phases
-
-1. **Hygiene**: `skipBootstrap`; delete workspace `AGENTS.md`/`USER.md`; turn
-   off dreaming and the `session-memory` hook.
-2. **Format and depth**: parser, lint, depth, `knowledge_explain`, `wiki_lint`,
-   the explain/lint read models.
-3. **Backfill** (ARONA, §5): world `summary`/`known`; personal migrations.
-4. **Index and retrieval**: SQLite index, watcher, lexical + graph signals,
-   replacing `readPersonalWiki` and Places-you-know relevance; the roster; an
-   evaluation set from situation snapshots with expected pages (that record was
-   removed in 2026-11).
-5. **Embeddings**: the semantic signal, measured against the evaluation set.
-6. **Tools**: `recall`, `look_up`, `remember`; drop memory-core and character
-   file tools; conventions text.
-7. **Sleep**: trigger, input, schema, validation, apply, preimages,
-   `memory_consolidate`/`memory_restore`, journal, wake hold.
-8. **World history**: `## History`, contact discrepancies, `news`.
-9. **Client**: Wiki/Diary views, diffs, explainer, lint.
 
 ## 10. What's hard
 
@@ -860,7 +856,6 @@ note format.
   lead in the prompt, even when both exist. Showing both would quietly correct
   wrong beliefs and spend tokens; `recall` and experience are how a character
   learns.
-- **`look_up` is instant**: a quick check inside the turn, logged to `:tasks`.
 - **Familiarity is ACT-R base-level activation over day-long episodes**: it is
   the standard model of how recency and frequency combine, it fades on sim time,
   and counting an episode once is what makes regular contact outweigh one long

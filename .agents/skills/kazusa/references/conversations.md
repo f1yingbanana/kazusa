@@ -50,34 +50,37 @@ Live world, 2026-11-05 (sim time 2026-11-02 15:39, paused at lunch):
 
 ## 2. Behaviors, and what covers them
 
-| #   | Behavior                                    | Covered by                                        | Status       |
-| :-- | :------------------------------------------ | :------------------------------------------------ | :----------- |
-| 1   | Notice who's around without engaging        | Sightings and the `notice` judgment               | Built        |
-| 2   | Walk up to a group and join                 | `talk`, or speaking into its address              | Built        |
-| 3   | Wait for a pause before speaking            | Floor (`NEXT`, `WAIT`)                            | Built        |
-| 4   | Be greeted and filled in on joining         | The joiner's first line; **With you**             | Built        |
-| 5   | Invite someone on their own                 | `talk`; **With you** shows who isn't talking      | Built        |
-| 6   | Call someone over across the room           | `talk` (they come to you)                         | Built        |
-| 7   | Take turns; cut in when it matters          | Floor                                             | Built        |
-| 8   | Talk to one person while others listen      | Lines name them; attention weighs being addressed | Built        |
-| 9   | Listen without speaking                     | Staying in the conversation                       | Built        |
-| 10  | Turn to some of a group: a side talk        | `talk` with some of your own conversation         | Built        |
-| 11  | Big groups splinter past four to six        | Crowd guidance, tuning out (§4), side talks       | This design  |
-| 12  | Drift out when not following                | Tuning out (§4)                                   | This design  |
-| 13  | Say goodbye, then leave                     | Leaving says what you were waiting to say         | Built        |
-| 14  | Step back to do something else here         | `manage_chat` `leave`                             | Built        |
-| 15  | A conversation ends when everyone is silent | Quiet rule (§5)                                   | Designed     |
-| 16  | Announce to everyone ("listen up")          | `announce` (§5)                                   | Designed     |
-| 17  | Fall quiet to listen to an announcement     | Each listener's attention decision (`STEER`)      | With §5      |
-| 18  | Hear your name in a nearby conversation     | Overhearing                                       | Later, on §5 |
-| 19  | Notice a loud argument nearby               | Overhearing                                       | Later, on §5 |
+| #   | Behavior                                    | Covered by                                                                                                                          | Status       |
+| :-- | :------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------- | :----------- |
+| 1   | Notice who's around without engaging        | Sightings and the `notice` judgment                                                                                                 | Built        |
+| 2   | Walk up to a group and join                 | `speak` with `to`                                                                                                                   | Built        |
+| 3   | Wait for a pause before speaking            | Floor (`NEXT`, `WAIT`)                                                                                                              | Built        |
+| 4   | Be greeted and filled in on joining         | The joiner's first line; **With you**                                                                                               | Built        |
+| 5   | Invite someone on their own                 | `speak` naming them; **With you** shows who isn't talking                                                                           | Built        |
+| 6   | Call someone over across the room           | `speak` (they come to you)                                                                                                          | Built        |
+| 7   | Take turns; cut in when it matters          | Floor                                                                                                                               | Built        |
+| 8   | Talk to one person while others listen      | Lines name them; attention weighs being addressed                                                                                   | Built        |
+| 9   | Listen without speaking                     | Staying in the conversation                                                                                                         | Built        |
+| 10  | Turn to some of a group: a side talk        | Not modelled: naming people talks to them where they are. Splitting groups by name broke them into lone talkers (Gemma, 2026-12-03) | Dropped      |
+| 11  | Big groups splinter past four to six        | Crowd guidance, tuning out (§4)                                                                                                     | This design  |
+| 12  | Drift out when not following                | Tuning out (§4)                                                                                                                     | This design  |
+| 13  | Say goodbye, then leave                     | Leaving says what you were waiting to say                                                                                           | Built        |
+| 14  | Step back to do something else here         | `manage_chat` `leave`                                                                                                               | Built        |
+| 15  | A conversation ends when everyone is silent | Quiet rule (§5)                                                                                                                     | Designed     |
+| 16  | Announce to everyone ("listen up")          | `announce` (§5)                                                                                                                     | Designed     |
+| 17  | Fall quiet to listen to an announcement     | Each listener's attention decision (`STEER`)                                                                                        | With §5      |
+| 18  | Hear your name in a nearby conversation     | Overhearing                                                                                                                         | Later, on §5 |
+| 19  | Notice a loud argument nearby               | Overhearing                                                                                                                         | Later, on §5 |
 
 ## 3. The mechanics
 
-1. **Huddles, one person's move at a time** (built). `talk` walks you over to
-   another conversation, splits a side conversation off your own, or calls in
-   people talking with nobody; conversations never merge. Speaking into a
-   huddle's address joins it; walking away or `manage_chat` `leave` leaves it.
+1. **Huddles, one person's move at a time** (built). `speak` naming someone in
+   another conversation walks you over to it; naming people talking with nobody
+   brings them into yours; naming people in your own talks to them there.
+   Conversations never merge or split. With nobody named, `speak` goes to the
+   conversation you are in, or starts one with only you in it (thinking aloud,
+   on a trip too) that the next person you turn to joins. Walking away or
+   `manage_chat` `leave` leaves.
 2. **The floor** (built): who speaks when, and how long a line takes.
 3. **Tuning out** (§4): whether you are still following your conversation.
 4. **Announcements** and **the quiet rule** (§5, deferred).
@@ -115,8 +118,8 @@ are hearing a line of a conversation they have stopped taking part in.
 - **Clashing answers**: waking for lines that all come from that conversation
   means they still follow it, so they stay. With other lines in the batch,
   tuning out holds for that conversation's lines.
-- **Turning back** is joining again: `talk`, or speaking into its address. Their
-  silence there counts afresh from rejoining.
+- **Turning back** is joining again: `speak` with `to`. Their silence there
+  counts afresh from rejoining.
 
 ### 4.2 Player
 
@@ -135,8 +138,6 @@ are hearing a line of a conversation they have stopped taking part in.
 - The character learns it on their next turn from their `:tasks` ledger, worded
   by `kazusa-deliveries#tuned-out`, so they don't answer as if they had heard
   everything since.
-- `in-person` says listening is part of a conversation, and that when you have
-  stopped following, you step back.
 
 ### 4.4 Code
 
@@ -165,7 +166,7 @@ are hearing a line of a conversation they have stopped taking part in.
 
 - **Announcements** (`announce`). A one-way line to everyone at the place who
   has noticed the speaker, plus their own conversation; nobody's membership
-  changes, and listeners react in their own conversations or `talk` to the
+  changes, and listeners react in their own conversations or `speak` to the
   speaker. One-way so a crowd can't set off chains of shouting; limited to those
   who noticed the speaker so a big busy place limits itself at no extra cost.
   Behind a config flag, off by default; measure attention decisions per

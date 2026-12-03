@@ -1,11 +1,11 @@
 import type { Chat, Extra, Line, Scenario } from "./scenarios.ts";
 
 /**
- * The held-out recall set (chat-context-migration.md §7): written after
- * `RECALL_WEIGHTS` were fitted on the real pool, never tuned on, to check the
- * weights are general. Ten scenarios of each way a past line links to the
- * moment, each over a busy week of everyday chats (`BUSY`), so a reader has
- * dozens of conversations to tell apart, as in the real worlds.
+ * The held-out recall set (memory.md §7.2): written after `RECALL_WEIGHTS` were
+ * fitted on the real pool, never tuned on, to check the weights are general.
+ * Ten scenarios of each way a past line links to the moment, each over a busy
+ * week of everyday chats (`BUSY`), so a reader has dozens of conversations to
+ * tell apart, as in the real worlds.
  *
  * Kinds and the link each tests:
  *

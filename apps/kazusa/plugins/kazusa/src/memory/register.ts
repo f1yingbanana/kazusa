@@ -495,7 +495,7 @@ export function registerMemory(
   }
   /**
    * The query texts a turn embeds, in one request: each concern's words alone,
-   * for the wiki and the chats (chat-context-migration.md §7); then `more`.
+   * for the wiki and the chats (memory.md §7.2); then `more`.
    */
   const queryTexts = (
     concerns: ReturnType<typeof searchConcerns>,

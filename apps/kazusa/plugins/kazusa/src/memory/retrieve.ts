@@ -433,11 +433,11 @@ export function sightOf(
 
 /**
  * The pages `text` names that a character can see, as passive recall follows
- * them to their chats (chat-context-migration.md §5): not their own page, not a
- * day, not `skip`; each with its names and the vectors of only the passages
- * their depth lets them read. A page they don't know, or someone else's own
- * page, is never one: this hop asks the wiki's eligibility, the next the chat
- * store's who heard what.
+ * them to their chats (memory.md §7.2): not their own page, not a day, not
+ * `skip`; each with its names and the vectors of only the passages their depth
+ * lets them read. A page they don't know, or someone else's own page, is never
+ * one: this hop asks the wiki's eligibility, the next the chat store's who
+ * heard what.
  */
 export function linkedPages(
   index: MemoryIndex,

@@ -234,7 +234,7 @@ turn offered only `gym-*` stickers and the gym portraits' moods, and she sent
 `[sticker=gym-calm]`. **Not yet run with a model**: `change_state` (offered,
 never called in the run).
 
-Measured on replays (2026-11-17, `scripts/testing/state-lab/`, about 4,500
+Measured on replays (2026-11-17, `tools/quality/labs/state-lab/`, about 4,500
 replays on GLM-5.3-flash; its README says how). A replay is a captured prompt
 with one thing changed, so a night costs one model run instead of a simulated
 day. The harness applies states with this module's own functions.
@@ -295,15 +295,12 @@ Not built:
   answers in one night; a number without bands moves as far as the answer says.
   The description is the rule for both.
 
-## 6. No states of the player (removed 2026-11-21)
+## 6. No states of the player
 
-There was an `on: "player"` subject: values only the human player had and set.
-Since the person at the keyboard plays a character, or nobody, and is never
-anyone in the world themselves (`SKILL.md` §3.10), it is gone: the character
-they play has ordinary `character` states, set by hand like anyone's.
-
-A world written before still has such entries in `shared/stats.json`: the
-catalog leaves them out with a warning (`withoutPlayer` in `stats/catalog.ts`)
-and keeps the rest, rather than fail the whole file. A file that doesn't read at
-all shows as no states, and `saveCatalog` refuses a save from the States page
+The person at the keyboard plays a character, or nobody, and is never anyone in
+the world themselves, so states belong to characters: the one they play has
+ordinary `character` states, set by hand like anyone's. An `on: "player"` entry
+in `shared/stats.json` is left out with a warning (`withoutPlayer` in
+`stats/catalog.ts`) and the rest kept. A file that doesn't read at all shows as
+no states, and `saveCatalog` refuses a save from the States page
 (`UnreadableCatalogError`, 409) so it can't be overwritten with nothing.

@@ -83,8 +83,8 @@ export interface Hidden {
 }
 
 /**
- * A saved stretch of one chat (chat-context-migration.md §4): the unit chunk
- * keywords and vectors score. Who reads it still sees only their own lines.
+ * A saved stretch of one chat (messaging.md, chunks): the unit chunk keywords
+ * and vectors score. Who reads it still sees only their own lines.
  */
 export interface Chunk {
   readonly n: number;
@@ -564,14 +564,14 @@ END;
 `;
 
 /**
- * Saved episode chunks (version 4, chat-context-migration.md §4): each chat cut
- * as it is said into stretches of about `EPISODE_TOKENS`, at a silence or the
- * size cap, with the cap's chunks sharing `CHUNK_OVERLAP` lines with the next.
- * A chunk is final once closed: only then is its text indexed (`chunk_text`)
- * and embedded (`chunk_vectors`, by text hash and model, so a rebuild costs
- * nothing to embed again). `closed_seq` numbers closes in order, the embedder's
- * checkpoint (`chunk_progress`). `chunk_audience` lists who heard any of each
- * chunk, for an indexed read of a reader's own.
+ * Saved episode chunks (version 4, messaging.md): each chat cut as it is said
+ * into stretches of about `EPISODE_TOKENS`, at a silence or the size cap, with
+ * the cap's chunks sharing `CHUNK_OVERLAP` lines with the next. A chunk is
+ * final once closed: only then is its text indexed (`chunk_text`) and embedded
+ * (`chunk_vectors`, by text hash and model, so a rebuild costs nothing to embed
+ * again). `closed_seq` numbers closes in order, the embedder's checkpoint
+ * (`chunk_progress`). `chunk_audience` lists who heard any of each chunk, for
+ * an indexed read of a reader's own.
  */
 const CHUNKS = `
 CREATE TABLE IF NOT EXISTS chunks (

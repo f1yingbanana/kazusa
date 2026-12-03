@@ -18,7 +18,7 @@ explains how every simulation requirement maps to OpenClaw.
 | **Shared Multi-Agent Harness**          | Gateway & Multi-Agent Roster (`agents.entries.*`)                                    | Active simulated characters have an entry in `openclaw.json` mapped to `workspaces/<agent_id>/`. Non-simulated background NPCs remain stored in the World Wiki without consuming runner processes.                                                                                                                                      |
 | **Character Persona**                   | Workspace `SOUL.md` & `IDENTITY.md`                                                  | OpenClaw automatically loads `SOUL.md` (voice, core values) and `IDENTITY.md` (bio).                                                                                                                                                                                                                                                    |
 | **Hot Working State**                   | OpenClaw Keyed Plugin State & `MEMORY.md`                                            | OpenClaw Keyed Store (`"tasks"`) stores the active task execution lease (`activeTask`, `agentId`, `updatedAt`) directly in the database. Position and trips live in the `"location"` keyed store (the map is World Wiki places); desires in the `"desires"` keyed store. `MEMORY.md` holds qualitative narrative reflections and goals. |
-| **Task Experiences & Thoughts**         | OpenClaw Session (`agent:<id>:tasks`)                                                | One append-only ledger of task lifecycles, outcomes, and in-character monologues.                                                                                                                                                                                                                                                       |
+| **Task Experiences & Thoughts**         | OpenClaw Session (`agent:<id>:tasks`)                                                | One append-only ledger of task lifecycles and outcomes; monologues in its metadata.                                                                                                                                                                                                                                                     |
 | **Character Chat Streams**              | OpenClaw Sessions (`agent:<id>:chat:direct:<peer>`, `agent:<id>:chat:group:<group>`) | Private per-character conversation ledgers; Perception gates explicitly submitted text chats separately from their ledger writes. Peers are characters; the played one's lines are sent by the person, marked `byPlayer`. yers (`user:` prefix).                                                                                        |
 | **Operator (person at the keyboard)**   | Kazusa client + Plugin Config (`pluginConfig.user`)                                  | Outside the world: talks only with the system agent (the console) and plays any character, or none (SKILL.md §3.10). Played characters keep their own agent, ledgers and memory; their model just does not run while played.                                                                                                            |
 | **Chat Group Metadata & Delivery**      | Retained keyed store `"chats"`; Kazusa's `messages.sqlite`                           | The keyed store owns membership; Kazusa's message database the permanent canonical messages, frozen audiences and projection progress. Native sessions hold private agent projections; human clients read audience-filtered canonical history. All session-orchestration tools are denied (`tools.deny: ["group:sessions"]`).           |
@@ -42,9 +42,9 @@ the one exception, in Kazusa's own database: [messaging](messaging.md)):
    - Records every `start_task` transition and `delay_task` call with start/end
      timestamps, duration, and outcomes.
    - Tools accept an optional one- or two-sentence `monologue` separately from
-     the summary or delay reason. Format it below the factual update as an
-     italic blockquote in the same ledger message text; no custom message
-     fields, replacement-lease fields, or second stream are needed.
+     the summary or delay reason. It is kept in the entry's metadata payload,
+     not the ledger text characters read back; no custom message fields,
+     replacement-lease fields, or second stream are needed.
    - Implement a dedicated ledger with the native session-transcript runtime.
      `enqueueSystemEvent` targets a transient event queue and does not append a
      transcript entry.
@@ -66,8 +66,8 @@ the one exception, in Kazusa's own database: [messaging](messaging.md)):
    - Messaging appends these ledgers and submits stimuli to Perception; never
      dispatch an agent turn to a ledger via `sessions_send`.
 
-Task monologues already capture character thoughts and experiences; do not add a
-separate `:thoughts` stream. See [context engine](context_engine.md) for the
+Task monologues (ledger metadata) already capture character thoughts; do not add
+a separate `:thoughts` stream. See [context engine](context_engine.md) for the
 implemented memory layers, simulation timestamps, whole-message selection, and
 budgets.
 

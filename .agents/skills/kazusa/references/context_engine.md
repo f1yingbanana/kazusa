@@ -12,11 +12,10 @@ stimuli or own brain admission. See [Perception](perception.md).
 
 ## Roleplay-first world brains (current)
 
-See the [chat context migration checklist](chat-context-migration.md): its §1,
-the small dialogue layer, is what this section describes. A character looks up
-older dialogue with `recall` (§2, [chat search](messaging.md#chat-search)), and
-earlier episodes come to mind by themselves inside On your mind (§3,
-[prefetch](memory.md#72-retrieval-prefetch)).
+A turn carries a small dialogue layer, described below. A character looks up
+older dialogue with `recall` ([chat search](messaging.md#chat-search)), and
+earlier episodes come to mind by themselves inside On your mind
+([prefetch](memory.md#72-retrieval-prefetch)).
 
 World-character brain turns with a wiki card return a complete
 `AssembleResult.systemPrompt`. NakedClaw advertises `owned-system-prompt` and
@@ -45,12 +44,11 @@ deadline, chat, sighting, sleep review, look-back, and steer inputs remain
 native brain-channel deliveries. The channel allows `NO_REPLY`. Human CLI
 requests follow their own reply policy.
 
-Guidance for the moment (`task-lifecycle`, `task-interrupt`, `in-person`) is not
-assembled here. Perception writes it into the delivery itself, after what
-happened and before the closing reminder, chosen from the character's activity
-and company (`guidanceFor`). It inlines the skill body: no marker is expanded,
-so chat text cannot select instructions. A steer carries only guidance its turn
-was not given yet.
+Guidance for the moment (`task-lifecycle`) is not assembled here. Perception
+writes it into the delivery itself, after what happened, chosen from the
+character's activity and company (`guidanceFor`). It inlines the skill body: no
+marker is expanded, so chat text cannot select instructions. A steer carries
+only guidance its turn was not given yet.
 
 Kazusa freezes the whole scene at the first assembly of a run. This includes the
 card, `MEMORY.md`, simulation time, activity, location, presence, desires,
@@ -69,20 +67,20 @@ that same running turn. Picking the latest registered delivery would mistake the
 waiting steer for a new run and reread history. Preferring the executing run
 preserves its snapshot through the tool loop and any adopted steer.
 
-World brains use the original native tool surface and addresses. `talk` manages
-in-person huddles. `send_message` delivers spoken lines and phone texts. The
-isolated synthetic Gateway check is `scripts/testing/roleplay/native-smoke.mjs`.
+World brains use the native tool surface and addresses. `speak` says lines aloud
+where they are and joins or starts the in-person conversation; `send_message`
+only texts, into a chat by its address.
 
 The sections below also describe the shared assembly and the admin prompt path.
 
 ## Memory layers and session convention
 
-| Purpose                                      | Session key                           |
-| -------------------------------------------- | ------------------------------------- |
-| Single execution lane                        | `agent:<owner>:brain`                 |
-| Task experiences and in-character monologues | `agent:<owner>:tasks`                 |
-| Direct conversation                          | `agent:<owner>:chat:direct:<peer-id>` |
-| Group conversation                           | `agent:<owner>:chat:group:<group-id>` |
+| Purpose                                   | Session key                           |
+| ----------------------------------------- | ------------------------------------- |
+| Single execution lane                     | `agent:<owner>:brain`                 |
+| Task experiences (monologues in metadata) | `agent:<owner>:tasks`                 |
+| Direct conversation                       | `agent:<owner>:chat:direct:<peer-id>` |
+| Group conversation                        | `agent:<owner>:chat:group:<group-id>` |
 
 IDs are stable lowercase `[a-z0-9][a-z0-9_-]*`, not display names. Use canonical
 keys; do not guess ambiguous legacy `:chat:<id>` keys. Alice and Bob own
@@ -101,13 +99,13 @@ authorship comes exclusively from `__openclaw` metadata projected as
 `sender.identity.id`. Self requires that ID to match the owner; native role does
 not establish authorship. Missing attribution is `unknown`, including outgoing
 items whose metadata OpenClaw 2026.10.5 omits from the catalog. Body prefixes
-and direct-chat keys never establish authorship. Task monologues already
-represent thoughts; no `:thoughts` stream. Chat/task ledgers are not execution
-sessions. `sessions_send` to a ledger would start an unwanted run. Perception
-targets `:brain` when appropriate; inbound chat notifications enter through the
-claiming hook after their producer has persisted the chat. OpenClaw 2026.10.5
-ignores `session.mainKey`, so it cannot rename the default `main` session into
-`brain`.
+and direct-chat keys never establish authorship. Task monologues stay in the
+ledger's metadata, not its text; no `:thoughts` stream. Chat/task ledgers are
+not execution sessions. `sessions_send` to a ledger would start an unwanted run.
+Perception targets `:brain` when appropriate; inbound chat notifications enter
+through the claiming hook after their producer has persisted the chat. OpenClaw
+2026.10.5 ignores `session.mainKey`, so it cannot rename the default `main`
+session into `brain`.
 
 - A world-character brain reads identity from its World Wiki card and puts
   curated long-term `MEMORY.md` at the start of turn context. On the native
@@ -119,7 +117,7 @@ ignores `session.mainKey`, so it cannot rename the default `main` session into
 - Taskman's `tasks` keyed store: scheduling truth and the source of the pinned
   current-activity view. Inject type, description, start, check-in, and status;
   omit internal IDs. Null explicitly means no activity was chosen. Task history
-  and monologues still come from the task ledger.
+  still comes from the task ledger.
 - The owner's personal wiki: retrieve relevant impressions using the pending
   perception, preserve recorded dates, and inject bounded whole cards as
   subjective recollections. No world-wiki or other-character private retrieval.
@@ -128,13 +126,9 @@ ignores `session.mainKey`, so it cannot rename the default `main` session into
   the turn itself after what `assemble` returns, on every model call. Without
   it, the turn is cut from `messages` at the last user message.
 
-  Past turns are in the ledgers, which record settled actions. Replaying them
-  was measured live on 2026-10-31: 66k tokens a call against 13k, and double
-  sends in 18 of 24 runs against 3 of 24, since the model copies its recent tool
-  calls. A tool-call digest (`tool-history.ts`) replaced them from 2026-11-02 to
-  the dialogue layer (chat-context-migration.md §1), which removed it: watch the
-  `send_message` and `start_task` error rates it was added for (414 of 1,626 and
-  59 of 221 failed on the live world on 2026-11-02).
+  Past turns are in the ledgers, which record settled actions; they are never
+  replayed. Replaying them cost 66k tokens a call against 13k and doubled sends
+  (18 of 24 runs against 3), since the model copies its recent tool calls.
 
 ## Time convention
 
@@ -163,13 +157,16 @@ active chat's tail is described below (step 3). Both are fixed (`DIALOGUE` in
 clock advance moves them. Gateway downtime does not advance the saved simulation
 clock.
 
-Each selected record displays its compact simulation timestamp in UTC format
-`ddd YYYY-MM-DD HH:mm` (e.g. `Fri 2026-10-23 08:00`). Dropping ISO seconds, `T`,
-and `Z` saves token budget across dozens of historical records. A start entry's
-timestamp supplies the start time; its text supplies duration and deadline.
-Delay text supplies the new deadline and remaining simulated minutes **at that
-update**. Subtract elapsed simulation time to infer what remains now. A delay
-extends the prior deadline; it is not a duration starting from the update.
+Times are shown the way a chat app shows them, not on every line: a chat's
+records carry `HH:mm` on its first line, on a new day (under a
+`# ddd YYYY-MM-DD` heading) and after 15 quiet minutes
+(`DIALOGUE.recordGapMinutes`), and the inbox says how long ago (`just now`,
+`12 min ago`, `3 h ago`, `yesterday`). Tool results give an end as a clock time
+(`Until about 16:14`), with the day only when it isn't today, and no minute
+counts. The current activity reads `Since 11:02, until about 11:30`. Timed on
+every line, the prompt read like a log, and characters answered in a clerk's
+voice ("noted, seven-eleven", "eleven-oh-two on the clock") on the 2026-12-01
+run.
 
 A task can outlive the window or lose its ledger start to budget selection. The
 pinned current-activity view independently preserves the current commitment. Its
@@ -275,7 +272,14 @@ In order, from what never changes to what changes every turn:
 7. **What comes to mind**: what they know about the people, places and things in
    the moment, the people they know, and earlier moments of their chats that
    bear on it.
-8. **What just happened**, the reason they're thinking now, with the guidance
+8. **Who they are, again**: "Now, with everything above in mind, think and act
+   as …", with their page's inner voice and its quoted voice lines
+   (`kazusa-deliveries#voice-anchor`, about 500 tokens). Read last, it weighs
+   most against the verbatim lines above, which pull a character toward what the
+   room says and toward the model's own habits. It comes after any summary the
+   host left of an earlier part of the turn, and is left out when the turn
+   leaves it no room.
+9. **What just happened**, the reason they're thinking now, with the guidance
    for it (choosing an activity, or being interrupted in one; being with someone
    in person).
 
@@ -354,9 +358,9 @@ settings fall back to: under `plugins.entries.kazusa.config`, `contextEngine`
 
 `roleplay-conventions` belongs to the owned prompt for characters with a wiki
 card, including the system agent. It is the only skill the context engine loads.
-The guidance skills (`task-lifecycle`, `task-interrupt`, `in-person`) travel in
-Perception's deliveries (see above); incoming chat content never chooses
-instructions. Skills are full injected bodies, not a hint to read a file.
+The guidance skill (`task-lifecycle`) travels in Perception's deliveries (see
+above); incoming chat content never chooses instructions. Skills are full
+injected bodies, not a hint to read a file.
 
 - **Only Kazusa's own skills**: the loader serves the engine's skills, rubrics
   and wording, nothing else; OpenClaw loads every skill characters can read.
@@ -375,23 +379,24 @@ instructions. Skills are full injected bodies, not a hint to read a file.
 
 ## Other chats (the "phone glance")
 
-The inbox message lists the character's chats other than those in the tail,
-newest first, at most 8 (`Messaging.inbox`, `kazusa-deliveries#inbox-row`):
-address, group title, the others in it, who spoke last and when, and up to about
-50 tokens of that line. A chat is listed while its last message is under 16 sim
-hours old, or 1 hour when the character sent it, so a chat they are waiting on
-doesn't stay on their mind all day. Only a line they have read shows its words;
-an unread one shows how many are unread (`inbox-unread`), so the glance never
-shows what Perception has not let through: `IGNORE`d stimuli were never shown
-and waiting (`DEFER`, delayed `WAKE`) ones are unread. In a text chat, showing
-one message reads everything above it, as opening the chat would.
+The inbox message lists the character's chats other than those in the tail and
+those whose latest line a recalled excerpt already shows (unless it waits on
+their reply; in v4 a third of turns showed that line twice), newest first, at
+most 8 (`Messaging.inbox`, `kazusa-deliveries#inbox-row`): address, group title,
+the others in it, who spoke last and when, and up to about 50 tokens of that
+line. A chat is listed while its last message is under 16 sim hours old, or 1
+hour when the character sent it, so a chat they are waiting on doesn't stay on
+their mind all day. Only a line they have read shows its words; an unread one
+shows how many are unread (`inbox-unread`), so the glance never shows what
+Perception has not let through: `IGNORE`d stimuli were never shown and waiting
+(`DEFER`, delayed `WAKE`) ones are unread. In a text chat, showing one message
+reads everything above it, as opening the chat would.
 
-A row is marked `(awaiting your reply)` when someone spoke after the character's
-latest line there and they read it, the newest such message. This is how a
-character notices a conversation they read but forgot to answer; those senders
-also seed what comes to mind (`unanswered`). Messaging answers from its
-canonical store, never catalog attribution (outgoing catalog records can lack
-sender metadata).
+A row is marked `(unreplied)` when someone spoke after the character's latest
+line there and they read it, the newest such message. This is how a character
+notices a conversation they read but forgot to answer; those senders also seed
+what comes to mind (`unanswered`). Messaging answers from its canonical store,
+never catalog attribution (outgoing catalog records can lack sender metadata).
 
 ## Chat tail and activities as records
 
@@ -546,9 +551,9 @@ run ID matches. The model window is cached separately per character and model.
 Continuations pack the snapshot against their own remaining budget.
 
 Guidance comes with each delivery, not the snapshot. A steer adds only what its
-run was not given yet: a task started or delayed by a tool, a deadline passing,
-or someone arriving can bring `task-lifecycle` or `in-person` with it. Within
-this run, tool results and new stimuli carry those developments.
+run was not given yet: a task started or delayed by a tool, or a deadline
+passing, can bring `task-lifecycle` with it. Within this run, tool results and
+new stimuli carry those developments.
 
 If a future evaluation shows that a steer needs extra context, send the relevant
 changed items as a delta with the steer bundle. Keep the original snapshot in

@@ -127,7 +127,7 @@ export function renderEntity(
   return lines.join("\n");
 }
 
-/** What one part of an entity says (chat-context-migration.md §6). */
+/** What one part of an entity says (memory.md §7.2). */
 export type PartKind =
   | "name"
   | "summary"

@@ -4,11 +4,11 @@ import path from "node:path";
 import { NAMES, PEOPLE, type Scenario } from "./scenarios.ts";
 
 /**
- * The benchmark's wiki (chat-context-migration.md §6): what the reader knows as
- * long-term memory beside their chats. Everyone has a world page; the reader
- * has a page of their own on everyone else, with a few dated notes, as sleep
- * writes them. Those notes are what a whole entity costs to show; a scenario's
- * own pages and notes are what it needs.
+ * The benchmark's wiki (memory.md §7.2): what the reader knows as long-term
+ * memory beside their chats. Everyone has a world page; the reader has a page
+ * of their own on everyone else, with a few dated notes, as sleep writes them.
+ * Those notes are what a whole entity costs to show; a scenario's own pages and
+ * notes are what it needs.
  */
 
 /** `[date, source, text]`, the Notes line format. */

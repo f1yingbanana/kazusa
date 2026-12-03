@@ -1,9 +1,9 @@
 /**
- * The engineered recall benchmark (chat-context-migration.md §4): moments
- * written so what a reply needs is known, five of each kind of memory, over a
- * shared background of everyday chats that only distract, some on the same
- * people and subjects. Lines read like the world's chats: whole bubbles,
- * actions, faces, some Japanese.
+ * The engineered recall benchmark (messaging.md, chunks): moments written so
+ * what a reply needs is known, five of each kind of memory, over a shared
+ * background of everyday chats that only distract, some on the same people and
+ * subjects. Lines read like the world's chats: whole bubbles, actions, faces,
+ * some Japanese.
  *
  * Times are sim minutes before the moment the stimulus arrives (minute 0).
  * Every line is read by everyone who hears it. A huddle's audience is its

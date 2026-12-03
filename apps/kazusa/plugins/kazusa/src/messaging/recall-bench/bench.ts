@@ -32,10 +32,10 @@ import {
 import { materializeWiki, SECRET_PAGE } from "./wiki.ts";
 
 /**
- * The engineered recall benchmark (chat-context-migration.md §4): each scenario
- * in its own database, cut into chunks as the Gateway cuts them, then the
- * turn's tail and passive recall as the brain gets them. Vectors come from
- * `vectors.json` (by text hash), so it runs offline; `embed` fills it.
+ * The engineered recall benchmark (messaging.md, chunks): each scenario in its
+ * own database, cut into chunks as the Gateway cuts them, then the turn's tail
+ * and passive recall as the brain gets them. Vectors come from `vectors.json`
+ * (by text hash), so it runs offline; `embed` fills it.
  */
 
 export const MODEL = "openai/text-embedding-3-small";

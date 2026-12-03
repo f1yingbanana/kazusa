@@ -134,16 +134,15 @@ reintroduce them without a concrete behavioral failure that needs them.
 
 ## 3. Encounters: Judged, Not Computed
 
-Encounter probability is no longer a formula. Code finds the moments two
-people's plans cross (one passes where the other is, or both pass the same place
-within `location.passWindowMinutes`); at that moment the decision model judges
-whether the observer notices, from the place's description, what each is doing,
-whether each is passing through, and the observer's card on the other. It
-answers with a likelihood word
-(`certain · likely · even · unlikely · no chance`), which `location.likelihood`
-maps to a probability, and a seeded roll decides, so runs replay. Each observer
-is judged on their own, so noticing can be one-way. See [location](location.md)
-§4.4 and §4.5.
+Encounter probability is not a formula. Code finds the moments two people's
+plans cross (one passes where the other is, or both pass the same place within
+`location.passWindowMinutes`); at that moment the decision model judges whether
+the observer notices, from the place's description, what each is doing, whether
+each is passing through, and the observer's card on the other. It answers with a
+likelihood word (`certain · likely · even · unlikely · no chance`), which
+`location.likelihood` maps to a probability, and a seeded roll decides, so runs
+replay. Each observer is judged on their own, so noticing can be one-way. See
+[location](location.md) §4.4 and §4.5.
 
 The earlier closed-form gate (familiarity^1.5 × place modifier × focus shields)
 was dropped: it needed an `encounter_modifier` on every place and a numeric

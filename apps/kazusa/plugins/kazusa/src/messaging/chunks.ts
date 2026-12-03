@@ -4,7 +4,7 @@ import type { MessageDelivery } from "./messaging.ts";
 
 /**
  * About how long an episode runs: a window around a line a search found, and a
- * saved chunk of a chat (chat-context-migration.md §4) alike.
+ * saved chunk of a chat (messaging.md, chunks) alike.
  */
 export const EPISODE_TOKENS = 350;
 /**

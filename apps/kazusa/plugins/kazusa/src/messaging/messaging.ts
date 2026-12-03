@@ -2340,10 +2340,10 @@ export class Messaging {
   }
 
   /**
-   * The tail of these chats, oldest first (chat-context-migration.md §4): what
-   * they said and read since each chat's last closed chunk, the conversation's
-   * last `shape.closedChunks` closed chunks before it (`tailStart`), and its
-   * lines from the last `shape.minutes`, newest first within `shape.maxTokens`
+   * The tail of these chats, oldest first (messaging.md, chunks): what they
+   * said and read since each chat's last closed chunk, the conversation's last
+   * `shape.closedChunks` closed chunks before it (`tailStart`), and its lines
+   * from the last `shape.minutes`, newest first within `shape.maxTokens`
    * (`tailOf`). Every earlier line is in a closed chunk and comes back only by
    * relevance. Quiet chunks are closed by `now` first, so a silence starts the
    * next conversation with an empty tail. Lines not yet read, and those keyed

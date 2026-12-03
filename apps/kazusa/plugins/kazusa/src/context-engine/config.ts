@@ -52,8 +52,8 @@ export const CONTEXT_ENGINE_CONFIG = z.strictObject({
 export type ContextEngineConfig = z.infer<typeof CONTEXT_ENGINE_CONFIG>;
 
 /**
- * What a turn shows of the last while (chat-context-migration.md §1). Fixed,
- * not settings: the shape of a turn, measured as a whole.
+ * What a turn shows of the last while (context_engine.md). Fixed, not settings:
+ * the shape of a turn, measured as a whole.
  */
 export const DIALOGUE = {
   /**
@@ -92,12 +92,12 @@ export const DIALOGUE = {
   /** The last line of a listed chat, cut to about this many tokens. */
   inboxLineTokens: 50,
   /**
-   * Earlier episodes that come to mind (passive recall,
-   * chat-context-migration.md §7): from the last `episodeHours`, older ones
-   * fainter, at most `episodeCount` chunks within `episodeTokens` (chunks of
-   * one conversation show together). Never a line the tail shows. On labelled
-   * live turns (2026-12-01) the first chunk was of use 92% of the time and the
-   * third and later about half; `recall` on a topic finds the rest.
+   * Earlier episodes that come to mind (passive recall, memory.md §7.2): from
+   * the last `episodeHours`, older ones fainter, at most `episodeCount` chunks
+   * within `episodeTokens` (chunks of one conversation show together). Never a
+   * line the tail shows. On labelled live turns (2026-12-01) the first chunk
+   * was of use 92% of the time and the third and later about half; `recall` on
+   * a topic finds the rest.
    */
   episodeHours: 72,
   episodeCount: 4,

@@ -25,10 +25,10 @@ export type ChatReader = (
 ) => readonly Episode[];
 
 /**
- * How one recall reads (chat-context-migration.md §6): the same graph, other
- * settings. Passive recall is cued by the moment, with a high bar, and older
- * chats fainter; active recall (`recall`) by what the character chose to look
- * for, with no fading: their chat history is theirs to scroll.
+ * How one recall reads (memory.md §7.2): the same graph, other settings.
+ * Passive recall is cued by the moment, with a high bar, and older chats
+ * fainter; active recall (`recall`) by what the character chose to look for,
+ * with no fading: their chat history is theirs to scroll.
  */
 export interface RecallMode {
   readonly episodes: {
@@ -156,11 +156,11 @@ const present = (
   vectors.filter((vector): vector is Float32Array => Boolean(vector));
 
 /**
- * One recall over a character's wiki and chats (chat-context-migration.md §6),
- * passive or active by `mode`. The wiki ranks its pages (`retrieve`); the chats
- * are searched on the same concerns, each on its own, with who and what is in
- * front of them as seeds, the pages the concerns name followed to the chunks
- * they link to (§5), and only what this character can see on every hop.
+ * One recall over a character's wiki and chats (memory.md §7.2), passive or
+ * active by `mode`. The wiki ranks its pages (`retrieve`); the chats are
+ * searched on the same concerns, each on its own, with who and what is in front
+ * of them as seeds, the pages the concerns name followed to the chunks they
+ * link to (§5), and only what this character can see on every hop.
  */
 export function recollect(
   index: MemoryIndex,

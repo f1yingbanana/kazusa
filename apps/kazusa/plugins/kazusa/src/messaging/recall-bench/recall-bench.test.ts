@@ -10,8 +10,7 @@ const ENGINEERED = SCENARIOS.filter((scenario) => !held.has(scenario));
  * The engineered recall benchmark at the shipped settings, wiki and chats as
  * the prompt gets them. It fails on a leak (a line the reader never heard, or a
  * page they don't know, coming back), below what the shipped settings find
- * (chat-context-migration.md §5–§7), and if On your mind grows past what bears
- * on the moment.
+ * (memory.md §7.2), and if On your mind grows past what bears on the moment.
  */
 describe("recall benchmark", () => {
   it("never brings back a line the reader didn't hear", async () => {

@@ -1,12 +1,9 @@
 # Visual Novel Mode for Huddles (the Scene view)
 
-Status (2026-11-12): the prototype (M0) is built, along with the line as it is
-said (§6.2), full screen, the backlog, reading mode and faces (§6.3); outfits
-(§6.4) are not. §4.1 says what was built where it differs from the sketches, and
-§13 logs every change of mind. This document began as an answer to the
-preliminary research report "Real-Time Visual Novel Stage and Text Rendering
-Architecture" (Gemini, written without access to this code); §14 lists where
-that report and this code disagree.
+Built: the scene, the line as it is said (§6.2), full screen, the backlog,
+reading mode, faces (§6.3) and outfits (§6.4). Rigs and 3D (§9) are not. §4 is
+the scene as it is; §13 logs every change of mind, and §14 lists where an early
+outside research report and this code disagree.
 
 Goal: a face-to-face conversation looks like people in a place, not like a group
 chat. A background for where they are, a figure for each person talking, a line
@@ -21,27 +18,15 @@ the picture behind them. A checkpoint's `scene.json`
 
 ## Contents
 
-0. Decisions
-1. Build or adopt an engine
-2. Simulation: what a conversation looks like
-3. Player: what is fun, and where it shows
-4. The prototype (M0)
-5. Architecture
-6. Backend changes
-7. Reading mode: advance on click
-8. Assets
-9. Rigs and 3D
-10. Phases
-11. Risks and what to measure
-12. Open questions
-13. Decision log
-14. Where the research report differs from this code
+- 0 Decisions, 1 Build or adopt an engine, 2 Simulation, 3 Player, 4 The scene
+  as built, 5 Architecture, 6 Backend changes, 7 Reading mode, 8 Assets, 9 Rigs
+  and 3D, 11 Risks, 12 Open questions, 13 Decision log, 14 The research report
 
 ## 0. Decisions
 
 1. **We build the scene ourselves and adopt no visual novel engine** (§1).
-2. **The prototype is DOM only**: one `<img>` for the backdrop, one per figure,
-   a dialogue box. No canvas, no WebGL, no new dependency.
+2. **The scene is DOM only**: one `<img>` for the backdrop, one per figure, a
+   dialogue box. No canvas, no WebGL, no new dependency.
 3. **The scene is a renderer of a huddle**, chosen with `chats.as=scene|list`.
    Same chat, same messages, same composer. The transcript is the scene's
    backlog.
@@ -49,11 +34,11 @@ the picture behind them. A checkpoint's `scene.json`
    speaker at a time ([floor](../../kazusa/references/floor.md)). The client
    lays out and reveals.
 5. **No feature here adds a model call or a decision call.** What the scene
-   needs beyond the words rides calls that already happen (a field on a bubble
-   the character is already sending) or is computed by code (time of day).
-6. **A face is the speaker's own choice and everyone present sees it**: an
-   optional `face` on a spoken bubble of `send_message`, from the same
-   vocabulary as stickers (§6.3).
+   needs beyond the words rides calls that already happen (a tag in a line the
+   character is already saying) or is computed by code (time of day).
+6. **A face is the speaker's own choice and everyone present sees it**:
+   `[face=<mood>]` written into a line of `speak`, from the same vocabulary as
+   stickers (§6.3).
 7. **Looks come in sets, for people and for places.** A character's set is
    outfit × mood (`[<outfit>-]<mood>`, as stickers are today). A place's
    backdrop set is state × time of day (`[<state>-]<time>`). The mood is chosen
@@ -143,7 +128,7 @@ the scene show?
 | It is some time of day.                        | The sim clock, `useSimNow()`.                                                                            | The set's picture for that time.                  | Nothing: code picks.                                                  |
 | The place is in some condition.                | Nothing.                                                                                                 | The set's picture for that state.                 | A place's state (the status system; default only for now).            |
 | Certain people are in this conversation.       | Huddle `members`; SSE `chats`; journal `chat.members_changed`.                                           | Their figures.                                    | Portraits (§8.1).                                                     |
-| People walk up and walk off.                   | `talk`, `leavePlace`, system action lines.                                                               | Figures enter and leave.                          | Nothing.                                                              |
+| People walk up and walk off.                   | `speak`, `leavePlace`, system action lines.                                                              | Figures enter and leave.                          | Nothing.                                                              |
 | One person speaks at a time, and it takes time | The floor; `composingMs(…, "speaking")`; the `typing` event with `mode: "speaking"`.                     | The speaker stands out; the line appears as said. | The line's text at its start, not its end (§6.2).                     |
 | Someone cuts in; a sentence breaks off.        | `CUT_IN`; cut-off lines commit up to the word reached, ending in "—".                                    | Two speakers lit; the first line stops.           | Nothing beyond §6.2.                                                  |
 | You see what people do.                        | Action bubbles (`type: "action"`), third person, face to face only.                                      | A narration line.                                 | Nothing.                                                              |
@@ -154,9 +139,9 @@ the scene show?
 Two things follow.
 
 **Characters already give stage directions.** An action bubble is one, and the
-`in-person` skill already teaches it. We do not need the model to write more
-prose. What is missing is one small categorical fact per line (the face) and one
-piece of slow state (the outfit).
+`send_message` description already teaches it. We do not need the model to write
+more prose. What is missing is one small categorical fact per line (the face)
+and one piece of slow state (the outfit).
 
 **Looks already exist as a vocabulary.** A sticker set names each look
 `[<outfit>-]<mood>` and `stickers.json` describes outfits and faces in words.
@@ -193,67 +178,7 @@ Never fun: a figure for every one of 40 people in a cafeteria, faces that
 flicker on every line, waiting several seconds after every click, or any wording
 in a character's prompt about sprites, slots or scenes.
 
-## 4. The prototype (M0)
-
-The smallest thing that reads as a visual novel and can be shown. Static
-backdrop, static whole-figure portraits, one dialogue box. No change to what any
-model reads or says.
-
-```text
-┌ chat header (unchanged) ──────────────────────────  [Scene | Transcript] ┐
-│                                                                          │
-│   backdrop <img>, object-fit: cover                                      │
-│                                                                          │
-│        ┌────┐      ┌────┐        ┌────┐                                  │
-│        │    │      │ ★  │        │    │      ★ speaking: full brightness │
-│        │ A  │      │ B  │        │ C  │        others: slightly dimmed   │
-│        │    │      │    │        │    │                                  │
-│  ┌─────┴────┴──────┴────┴────────┴────┴───────────────────────────────┐  │
-│  │ B                                                                  │  │
-│  │ The line being said, revealed as text.                             │  │
-│  │ sets the bag down                         (action: italic, muted)  │  │
-│  └────────────────────────────────────────────────────────────────────┘  │
-├ composer (unchanged: Say / Do) ──────────────────────────────────────────┤
-```
-
-What it does, and from which data:
-
-| Behaviour        | Source                                                                                                                                                          |
-| :--------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backdrop         | `Chat.placeId` → place → backdrop set (new, §6.1) → the picture for the sim hour. No set: no picture, a transparent surface darkened slightly for contrast.     |
-| Figures          | Huddle `members` minus the player → each character's default portrait (new). Someone with no portraits is not drawn and takes no slot.                          |
-| Enter and leave  | Diff of `members` on SSE `chats`. A fade and a short slide.                                                                                                     |
-| Speaker          | `typing` events with `mode: "speaking"`, replayed in `connected.typing`. Two at once light two.                                                                 |
-| The line         | `message` events. In M0 a line arrives when it has been said, so it appears whole (§6.2 fixes this).                                                            |
-| Actions          | `type: "action"` through the existing `actionLine()`; shown as narration, never in the name plate.                                                              |
-| The player       | Not drawn (first person). Their lines show under their display name. Composer unchanged.                                                                        |
-| Backlog          | The Transcript toggle (`chats.as=list`).                                                                                                                        |
-| Observed huddles | `ObservedChatView` renders the same scene, read-only.                                                                                                           |
-| Paused clock     | Nothing arrives; the scene holds.                                                                                                                               |
-| Slots            | Five in a wide scene, one on an upright phone (whoever is speaking). More people than slots: the rest are not shown; their lines still appear with their names. |
-
-Left out of M0: expressions, outfits, live reveal, reading mode, audio, replay,
-screenshots, anything on a canvas.
-
-Acceptance for M0:
-
-1. Opening any huddle shows the scene. With a backdrop and portraits it is the
-   place and the people; with no backdrop the figures stand on a slightly
-   darkened transparent surface; with no portraits either it is that surface and
-   the dialogue box, still usable.
-2. A character joining, speaking, acting and leaving are each visible without
-   opening the transcript.
-3. Switching Scene and Transcript loses nothing: same messages, same receipts,
-   same composer draft.
-4. An observed huddle opens as a scene from a link.
-5. The backdrop changes with the sim hour when the set has more than one time.
-6. On an upright phone one figure shows, whoever is speaking, cropped to the
-   bust, and the dialogue box and composer stay reachable.
-
-### 4.1 As built
-
-What the prototype became after being used with real art. Where this differs
-from the sketch and table above, this is right.
+## 4. The scene as built
 
 ```text
 ┌ scene: the backdrop fills all of it, down to the bottom edge ─────────┐
@@ -599,48 +524,36 @@ Built (2026-11-12) as described below, with these differences:
 The character chooses the face, in the `send_message` call they are already
 making, and everyone present sees it.
 
-**Which tool.** There is no separate tool for speaking in person. `talk` only
-turns to people where you are and returns the conversation's address
-(`chat:huddle:<id>`); it carries no line. Every line, face to face or by text,
-is a bubble of `send_message` to an address, and the address alone says which
-medium it is. So `face` is a field of `send_message` bubbles and of nothing
-else: `talk`, `create_group` and `manage_chat` say nothing and take no face. The
-same call serves both media, so each bubble kind is kept in one and dropped in
-the other, and `face` follows the rule already there:
+**Which tool.** Face to face is `speak`: lines said where the speaker stands.
+Texting is `send_message`, into a chat by its address. Both take plain text
+bubbles; what else a bubble carries is written into it, as every character reads
+it, never a field beside the text (a field beside the text was filled as well as
+the text, 2026-11-13):
 
-| Bubble part      | Face to face (`chat:huddle:`, or the player's `aloud`) | Text chat (`chat:direct:`, `chat:group:`) |
-| :--------------- | :----------------------------------------------------- | :---------------------------------------- |
-| speech           | said, takes speaking time and the floor                | typed, takes typing time                  |
-| `type: "action"` | kept, takes no time                                    | dropped                                   |
-| `{ sticker }`    | dropped                                                | kept                                      |
-| `face` (new)     | kept, shown and read                                   | dropped                                   |
+| Written into a bubble | `speak` (and the player's `aloud`)      | `send_message`                   |
+| :-------------------- | :-------------------------------------- | :------------------------------- |
+| words                 | said, takes speaking time and the floor | typed, takes typing time         |
+| `*an action*`         | its own bubble, kept, takes no time     | stays out of texts (the wording) |
+| `[face=<mood>]`       | at a line's start, kept, shown and read | dropped: a phone shows no face   |
+| `[sticker=<name>]`    | refused, nothing said (`speak-sticker`) | its own bubble, kept             |
 
-**The field.** A text bubble object may carry `face`:
+**The face.**
 
-```json
-{ "text": "I said no.", "face": "annoyed" }
-```
-
-- The value is a mood from the character's own set: the distinct moods of their
-  portraits in what they are wearing (`faceMoods`, §6.4); the usual clothes'
-  where that outfit has no portrait. About 20 words for the largest imported
-  sets, against about 80 full names. Built differently from the first plan
-  (every look's mood, from the stickers): a mood that no portrait shows in what
-  they are wearing would change nothing on screen.
+- The moods offered are the character's own: the distinct moods of their
+  portraits in what they are wearing (`faceMoods`, §6.4), the usual clothes'
+  where that outfit has no portrait. A mood that no portrait shows in what they
+  wear would change nothing on screen.
 - The list changes only when they change outfit, so the tool definition stays in
-  the cached prefix from turn to turn.
-- A character with no portraits in usual clothes (no `default`, so not drawn)
-  has no `face` field at all, as with stickers.
-- It applies from that bubble on. The wording
-  (`kazusa-tools#send_message.messages.face`) asks for a face on the first line
-  in a conversation and on each line where it changes, none while it stays the
-  same; `in-person` has a bullet, "Your face is seen", with an example. Built
-  differently from the first wording, which said most lines need none.
-- An unknown mood is dropped silently and the line is said. It never fails the
-  call: a refused `send_message` costs a whole retry.
-- Face to face only. In a text chat it is dropped, as actions are; a phone has
-  stickers.
-- An action bubble may carry it too ("looks away", `sad`).
+  the cached prefix from turn to turn. A character with no portraits in usual
+  clothes (no `default`, so not drawn) is offered none.
+- It applies from that line on. The wording (`kazusa-tools#speak.messages`) asks
+  for a face on the first line and on each line where it changes.
+- Bubbles are tidied as meant (`tidyBubbles`): a tag written loose
+  (`` `[face=calm` `` from a broken call) is closed, a face alone in a bubble
+  goes onto the line after it, and quote marks around a whole bubble are taken
+  off.
+- An unknown mood is dropped silently and the line is said: a refused call costs
+  a whole retry.
 
 **Resolving it.** With the outfit the character has on now (§6.4), the look is
 `<outfit>-<mood>`. If that outfit has no such mood, the figure keeps the outfit
@@ -665,11 +578,11 @@ different: it is a picture sent, frozen with its outfit.
 **On the wire.** `ChatMessage.face?: { name: string }` and the same on the 6.2
 event, so the figure's face changes as the line starts.
 
-Why a field and not a sticker bubble: a sticker bubble is a message of its own,
-and every message in a huddle is a stimulus and an attention decision for each
-listener. The field reuses the sticker vocabulary without that cost. Why not the
-decision model: a face that characters react to has to be the speaker's own, and
-a judged face would also be one more answer to produce per send.
+Why part of the line and not a bubble of its own: every message in a huddle is a
+stimulus and an attention decision for each listener. The tag reuses the sticker
+vocabulary without that cost. Why not the decision model: a face that characters
+react to has to be the speaker's own, and a judged face would also be one more
+answer to produce per send.
 
 ### 6.4 Outfit (built, from the states system)
 
@@ -684,8 +597,8 @@ is the built-in `outfit` state ([states](../../kazusa/references/status.md) §3)
 - The scene reads it from `GET /kazusa/stats` and SSE `stats` (`useWornOutfit`)
   and sets `Look.outfit`. A line's `face` stays the mood alone, so a figure
   shows what is worn now, not what was worn when an old line was said.
-- `send_message` offers only the stickers and faces of what they are wearing;
-  people present read it in a few words.
+- `speak` offers only the faces, and `send_message` only the stickers, of what
+  they are wearing; people present read a face in a few words.
 
 ### 6.5 What does not change
 
@@ -965,42 +878,6 @@ Out of scope, but the seam is §6.2: speech has a start, a text and a duration. 
 voice clip would start there, and its real length would have to become the
 line's speaking time, which is a floor change with its own design.
 
-## 10. Phases
-
-One pull request per item (the project's rule), each usable alone.
-
-**M0. A scene you can show.** No model changes.
-
-1. Contract and plugin: portraits, backdrop sets and `scene.times`, `backdrop`
-   on places, the `scene` domain, proxy allowlist and access policy. Built.
-2. `lib/scene` (director, pick, layout, tests) and the Zustand store. Built.
-3. DOM renderer, dialogue dock, `chats.as`, both chat views, full screen, the
-   backlog, reading mode (§7). Built.
-4. The portrait and backdrop importers, and the import (§8.4). Built and run.
-
-**M1. It feels alive.**
-
-5. Speech carried on the speaking event (§6.2); the reveal. Built.
-6. `face` on spoken bubbles (§6.3): schema, delivery, what listeners read, the
-   skills' wording, the client field. Built.
-
-**M2. Clothes.**
-
-7. The status system's first slice, `outfit`
-   ([status](../../kazusa/references/status.md) §5), and the scene reading it.
-8. Scene screenshot (the existing `modern-screenshot` path and credit footer).
-
-**M3. Sharing.**
-
-9. Replay a past huddle as a scene from canonical messages. Needs the said
-   window stored on the message (pace is judged, so it cannot be recomputed).
-10. A read-only link to a live or replayed scene in public visitor mode
-    ([auth](../../kazusa/references/auth.md)).
-11. Follow a character: the scene moves with them between huddles and places.
-12. A place's state choosing backdrops, once places have one.
-
-**M4. Rigs and 3D** (§9), when a world has the art.
-
 ## 11. Risks and what to measure
 
 | Risk                                                | Measure or mitigation                                                                                                    |
@@ -1038,11 +915,10 @@ One pull request per item (the project's rule), each usable alone.
   there, so the retained plan and a replay agree. Comparing when each listener
   is notified would need the order of deliveries at read time.
 
-- **`face` is on `send_message`, the one tool that says anything** (2026-11-11,
-  second review). `talk` opens or joins a face-to-face conversation and returns
-  its address; lines still go through `send_message`. The field is kept face to
-  face and dropped in text chats, mirroring how stickers are dropped face to
-  face.
+- **A face is written into a spoken line** (`[face=<mood>]`), as a sticker is
+  into a text. Talking and texting are two tools (`speak`, `send_message`):
+  sharing one, characters wrote in-person scenes into their group texts
+  (2026-12-02).
 - **Relationship values are not frontmatter and not fixed** (2026-11-11, second
   review): generic pair attributes in the status system, with a design of their
   own ([status](../../kazusa/references/status.md) §4).
@@ -1126,7 +1002,7 @@ copied by mistake:
 | :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Places are `shared/locations/<loc>.md`                                         | `shared/wiki/entities/places/<place_id>.md`, parsed by `PLACE_FRONTMATTER`.                                                                                                     |
 | A room holds 20 to 100 agents in one conversation                              | A place holds many huddles. A huddle is one small conversation; huddles never merge, and people split off side conversations.                                                   |
-| `sub_clusters` in place frontmatter for "conversation islands"                 | Redundant: that is what a huddle is, created by `talk`, not by a place's configuration.                                                                                         |
+| `sub_clusters` in place frontmatter for "conversation islands"                 | Redundant: that is what a huddle is, created by `speak`, not by a place's configuration.                                                                                        |
 | A 4-slot LRU cache is the core of the stage                                    | A one-line rule for the rare large huddle (§5.3).                                                                                                                               |
 | A client "time-dilation playback queue" paces lines by word count              | The server paces speech: speaking time per writing system, a judged pace, one floor per huddle. The client only catches up above 1x.                                            |
 | Lines clobber each other 200 ms apart                                          | A spoken line waits for the floor unless its speaker cuts in, which is a judged, visible event.                                                                                 |

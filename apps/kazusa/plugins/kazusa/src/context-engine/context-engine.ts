@@ -84,7 +84,7 @@ function clip(text: string, tokens: number): string {
  *
  * In order, slower to faster changing, so the provider's cache holds as far as
  * possible: `MEMORY.md`, recent activities, other chats, the active chat's
- * tail, the situation, and what comes to mind (chat-context-migration.md §1).
+ * tail, the situation, and what comes to mind (context_engine.md).
  */
 export async function prepareContext(params: {
   /**

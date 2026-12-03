@@ -480,8 +480,8 @@ export class MemoryIndex {
   /**
    * One page's passages, in the world and in this character's own wiki, each
    * with its vector once embedded: what a recall that follows the page to their
-   * chats compares (chat-context-migration.md §5). Who may read which passage
-   * is the caller's to decide, as for `nearest`.
+   * chats compares (memory.md §7.2). Who may read which passage is the caller's
+   * to decide, as for `nearest`.
    */
   passages(
     agentId: string,

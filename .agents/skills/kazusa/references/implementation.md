@@ -1,8 +1,8 @@
 # Runtime implementation guide
 
 Load only the section needed for the task. Subsystem references own their
-contracts; this guide retains composition, setup, SDK integration and operating
-detail previously embedded in the main skill. Retrieval selection is defined in
+contracts; this guide holds composition, setup, SDK integration and operating
+detail. Retrieval selection is defined in
 [memory §7.2](memory.md#72-retrieval-prefetch); auth status is in
 [auth](auth.md#implementation-status-and-acceptance).
 
@@ -299,7 +299,7 @@ connect these modules in process.
   while the clock is stopped (`drainState` returns early; `resume()` runs on the
   clock's restart, from a listener owned by the first registration: a per-turn
   registration has no decision runtime). `start_task`, `delay_task`,
-  `send_message`, `create_group`, `talk` and `manage_chat` wait in
+  `send_message`, `create_group`, `speak` and `manage_chat` wait in
   `untilRunning` before acting, and the typing gap between bubbles waits in
   `sleepSim` instead of sending the rest at once. A turn already generating
   finishes its model call and then holds at its next tool call. Live, before
@@ -360,8 +360,8 @@ connect these modules in process.
   new lease is computed. `prepare` validates without writing and returns
   `{ note?, payload?, commit }`. A thrown error fails the tool call with its
   message; only when every extension accepted do the commits run, then the lease
-  is written. Notes are appended to the ledger row and tool result ("Traveling
-  from … to …"); payloads merge into the row's journal payload. Desires uses
+  is written. Notes go in the tool result only ("Traveling from … to …"), never
+  the ledger text; payloads merge into the row's journal payload. Desires uses
   this for `afterwards` (§3.5), Location for `where` (§3.6). `prepare` may also
   return `checkInAt`: the earliest one brings the lease's end forward (walking
   over checks in on arrival), and every `commit(task)` receives the lease as
@@ -372,9 +372,29 @@ connect these modules in process.
   `catalogMode: "direct-only"`: behind Tool Search their parameter descriptions
   are invisible and models route calls through a generic `tool_call`.
 - **In-Character Monologues**: Transitions and delays may include a brief
-  in-character `monologue`. Format it as an italic blockquote directly below the
-  factual summary inside the same ledger message text rather than extending
-  OpenClaw's message schema.
+  in-character `monologue`. It goes in the entry's metadata payload (the
+  timeline shows it), never in the ledger text: read back under Recent
+  activities every turn, monologues were a third of the ledger and characters
+  repeated them. The ledger text is the `kazusa-results` `ledger-*` sections:
+  what was finished and started, without the tool result's travel notes or end
+  time. An extension is logged with no text (it was most of the log, and its
+  reason restated the activity); the timeline reads its payload, and every
+  reader of the text skips empty rows.
+- **Company**: who a character talked with during an activity
+  (`Messaging.company`: the others who spoke in every chat they said something
+  in, and the other one of a direct chat even unanswered) shows under Current
+  activity ("Talked with since then: …", `kazusa-deliveries#with-you`), read
+  when the turn is built, and goes into the log line of the activity it ends
+  (`ledger-with`), read when `start_task` runs, mid-turn included. A summary of
+  what they did can't be told without it, and this way it is never made up.
+- **Turn Notes (`taskman/notes.ts`)**: a brain turn ends on a line to themselves
+  about what just happened instead of `NO_REPLY` (whose text the brain channel
+  never delivers). `agent_end` keeps the run's last assistant text, `NO_REPLY`
+  stripped and cut at 400 characters, with the activity it happened in (a retry
+  of the run replaces its note). They show under Current activity ("What you
+  noted:", the first and the newest within `DIALOGUE.notesTokens`), so the
+  summary of what they did can be told from them, and go into the payload of
+  that activity's log row when it ends; the prompt then sees them no more.
 - **Ledger Writes (`src/ledger.ts`)**: All ledger rows go through
   `appendLedgerEntry`, which uses
   `appendSessionTranscriptMessageByIdentityStrict`. Task tools run inside the
@@ -434,10 +454,8 @@ connect these modules in process.
 - Replays no past brain turns (`brainHistory`): only the turn under way, which
   the host appends itself when it passes `prompt`. Past turns live in the
   ledgers. Replaying them cost 50-80k tokens a call and taught the model to copy
-  its own tool calls. A digest of past tool calls (`tool-history.ts`) went with
-  the dialogue layer (chat-context-migration.md §1); on the live world before
-  it, 25% of `send_message` calls failed, 169 of them for naming no chat while
-  the same session held the right call, so watch that rate.
+  its own tool calls. Watch the `send_message` failure rate: before the dialogue
+  layer, 25% failed, most for naming no chat.
 - Reads the task ledger with native `readSessionTranscriptCatalogPage` in
   newest-first pages of up to 200 items, stopping at the simulation-time cutoff.
   There is no total message count cap. Skip undated/invalid timestamps; empty
@@ -471,11 +489,11 @@ connect these modules in process.
   `Messaging.recentLines` over the chats the turn was handed
   (`Perception.runInput`) and the huddle they are in: the open chunk, the
   conversation's last 2 closed chunks and its last 10 sim minutes
-  (chat-context-migration.md §4), unread lines and the turn's own stimuli left
-  out by key, the newest contiguous run within 2,000 tokens less the stimulus's.
-  Tail and activities group each chat (and `tasks`) whole under its address, the
-  latest last, a line per day, people by id, a time only when the minute
-  changes, all worded in `kazusa-deliveries`. Interleaved by time, a
+  ([messaging](messaging.md#chat-search)), unread lines and the turn's own
+  stimuli left out by key, the newest contiguous run within 2,000 tokens less
+  the stimulus's. Tail and activities group each chat (and `tasks`) whole under
+  its address, the latest last, a line per day, people by id, a time only when
+  the minute changes, all worded in `kazusa-deliveries`. Interleaved by time, a
   conversation lay scattered through a day of every chat and characters
   (GLM-5.3-flash, live 2026-11-13) restated what they had said there minutes
   before.
@@ -506,8 +524,8 @@ connect these modules in process.
 - The brain reads Taskman's retained `tasks` store for a pinned current-activity
   view: type, description, start, check-in, and ongoing/overdue status. Exclude
   internal task UUIDs and metadata. This survives a start outside the ledger
-  window/budget. The ledger still supplies experiences and monologues; no
-  separate `:thoughts`. Later successful tool results supersede the snapshot.
+  window/budget. The ledger still supplies experiences; no separate `:thoughts`.
+  Later successful tool results supersede the snapshot.
 - **On your mind** combines world facts at the character's knowledge depth with
   their own beliefs and notes; no other character's wiki is eligible.
   Perception, ongoing activity and today's plans are concurrent retrieval
@@ -527,11 +545,10 @@ connect these modules in process.
 - **Character skills**: A card-backed character's owned system prompt includes
   `roleplay-conventions`, the one skill the context engine loads. Perception
   writes the guidance into each delivery (`guidanceFor`), after what happened
-  and before `before-replying`: `task-lifecycle` when the current task is absent
-  or overdue, otherwise `task-interrupt`, plus `in-person` while someone else is
-  where the character is (Location's `inCompany`); it offers speaking aloud and
-  texting alike and leaves the choice to the character. The skill body is
-  inlined whole (`SkillText.body`: a character's own, the world's, then
+  and last: `task-lifecycle` when the current task is absent or overdue (nothing
+  while busy: told when to stay longer, two busy turns in three extended in v4),
+  and nothing about company: face to face, the tools say how to talk. The skill
+  body is inlined whole (`SkillText.body`: a character's own, the world's, then
   Kazusa's, frontmatter stripped), never a marker, so incoming text cannot
   select instructions. A steer adds only skills its run was not given
   (`state.guidance`).
@@ -567,25 +584,25 @@ connect these modules in process.
   chat sessions are private projections; human clients read canonical history
   filtered by frozen message audience. `send_message` says something at an
   address (`sessionKey` is required); `create_group` starts a text group and
-  `talk` a face-to-face conversation, each returning the address; `list_chats`
+  `speak` a face-to-face conversation, each returning the address; `list_chats`
   discovers memberships; any current member can `manage_chat`, and anyone with
   its address can `join` a group the owner made joinable. **Huddles**
   (`kind: "huddle"`, `chat:huddle:<id>`, with a `placeId`) are face-to-face
-  conversations, many at a place at once. `talk` turns to people at the sender's
-  place (Messaging asks Location's `placeOf`) one person's move at a time, and
-  huddles never merge: to people in another huddle, the speaker walks over to
-  it; to some of the speaker's own, a side conversation splits off
-  (`*turns to talk with …*` to the rest); to people in none, they join the
-  speaker's, or one starts. People in two huddles at once are refused
-  (`kazusa-results#aloud-apart`). Older merged huddles keep `mergedInto`, so
-  replies to an old address land in the new one. Speaking into a huddle's
-  address at its place walks over to it and leaves the speaker's other one.
-  Walking away (`leavePlace`, called by Location) leaves every huddle there with
-  a line to those still in it (moving to another huddle posts
-  `*moves to another conversation*`); with fewer than two left it dissolves.
-  Every `manage_chat` change is posted to the group in the actor's voice
-  (`*adds Natsu to the chat*`), to those going before they go and those coming
-  once in. A bubble is plain text, written exactly as it is read:
+  conversations, many at a place at once. `speak` turns to people at the
+  sender's place (Messaging asks Location's `placeOf`) one person's move at a
+  time, and huddles never merge: to people in another huddle, the speaker walks
+  over to it; to some of the speaker's own, it is said there; to people in none,
+  they join the speaker's, or one starts. People in two huddles: the first
+  named's, and the result says who didn't hear (`kazusa-results#aloud-unheard`).
+  A speaker moved mid-delivery goes on in the huddle they now stand in. Older
+  merged huddles keep `mergedInto`, so replies to an old address land in the new
+  one. Speaking into a huddle's address at its place walks over to it and leaves
+  the speaker's other one. Walking away (`leavePlace`, called by Location)
+  leaves every huddle there with a line to those still in it (moving to another
+  huddle posts `*moves to another conversation*`); with fewer than two left it
+  dissolves. Every `manage_chat` change is posted to the group in the actor's
+  voice (`*adds Natsu to the chat*`), to those going before they go and those
+  coming once in. A bubble is plain text, written exactly as it is read:
   `*sets the bag down*` is an **action** (third person, no name; only face to
   face, typed as it is in a text chat), `[face=annoyed]` before a line its face,
   `[sticker=laughing]` a sticker. The tool has no other fields
@@ -604,9 +621,10 @@ connect these modules in process.
   acceptance tests.
 - **What the model saw**: transcripts hold turns but not the situation message
   `assemble()` builds, and nothing keeps it. A per-character record of the last
-  20 cost every first build about 250 ms of shared database writes, for
-  debugging alone, and was removed (2026-11). Work from the stores it is built
-  from (task, location, feelings, read receipts) and the transcript.
+  20 cost every first build about 250 ms of shared database writes, so there is
+  none. Work from the stores it is built from (task, location, feelings, read
+  receipts) and the transcript, or `trajectory_runtime_events`
+  (`context.compiled`) in the agent's database, which holds each run's prompt.
 - Behavioral instructions belong in skills, not TypeScript prompt constants.
 - See [context-engine conventions](context_engine.md) for budgets, timestamps,
   SDK lifecycle requirements, and the messaging contract.
@@ -1008,8 +1026,8 @@ connect these modules in process.
   reached the visitor before the walk.
 - **Every arrival is a lease's end**: the wake at a lease's end calls
   `onDeadline` → `location.settle`, which settles the arrival (sightings both
-  ways) and returns the arrival line ("You've arrived at … You came here for …")
-  that Perception adds to the deadline check-in.
+  ways) and returns the arrival line ("You've arrived at …, with about 45 min
+  planned here"), which Perception says in place of the deadline check-in.
 - **The place is physical only; conversations are huddles** (Messaging). After
   every move Location's `moved` handles what changed for others: leaving takes
   the mover out of the place's huddles (`leavePlace`) and is seen, without a
@@ -1031,8 +1049,7 @@ connect these modules in process.
   judged, delivered and kept in the ledger, so "I saw you zoom by" works, but
   never enters `noticed`, which means who is here now. Noticing is one-way.
 - **With you** lists noticed people and your own huddle's members there, with
-  their activity and huddle; `inCompany` (in a huddle, or someone noticed here)
-  selects the `in-person` skill. Noted for optimization: busy places mean many
+  their activity and huddle. Noted for optimization: busy places mean many
   `notice` judgments, uncapped for now. Overhearing is a later feature.
 - **RPC** operator `location.place`; **the played character moves**
   `POST /kazusa/move` `{ placeId }` (who moves is whoever the person plays,
@@ -1239,8 +1256,8 @@ deferred OpenRP PR.
 
 - **Character Tool Surface (`tools.profile` + `tools.alsoAllow`)**: characters
   inherit native `minimal` plus `tools.alsoAllow`: `start_task`, `delay_task`,
-  `send_message`, `create_group`, `talk`, `list_chats`, `manage_chat`, `recall`,
-  `look_up`, `remember`, `view_image`, `skills_read`. Memory goes through tools,
+  `send_message`, `create_group`, `speak`, `list_chats`, `manage_chat`,
+  `recall`, `remember`, `view_image`, `skills_read`. Memory goes through tools,
   not files; ARONA keeps file access. **Character skills**: OpenClaw shows each
   character the world's `shared/skills` (`skills.load.extraDirs`) and their own
   workspace's `skills/` and `.agents/skills`, a copy there replacing the world's
@@ -1298,12 +1315,12 @@ deferred OpenRP PR.
   `minimal` with an explicit `alsoAllow`, so a new tool reaches none of them
   unless it is listed there. Her runs have their own limits
   (`perception.systemAgent`). For every character, near the limits only
-  `send_message`, `talk`, `create_group` and `continue_work` still run, so a run
-  can report before it ends, and `start_task` and `delay_task`, so it can always
-  move on. A run's time limit (`maxThinkingSeconds`) counts only its model
-  calls, summed from OpenClaw's `model_call_started`/`model_call_ended` hooks;
-  waiting on a tool (typing, the floor, a paused world) spends none of it, so
-  the host's wall-clock turn timeout is off for brain runs
+  `send_message`, `speak`, `create_group` and `continue_work` still run, so a
+  run can report before it ends, and `start_task` and `delay_task`, so it can
+  always move on. A run's time limit (`maxThinkingSeconds`) counts only its
+  model calls, summed from OpenClaw's `model_call_started`/`model_call_ended`
+  hooks; waiting on a tool (typing, the floor, a paused world) spends none of
+  it, so the host's wall-clock turn timeout is off for brain runs
   (`timeoutOverrideSeconds: 0`). Shell execution, code execution and `openclaw`
   delegation are denied; native `cwd` selects `apps/kazusa` for coding while
   identity/memory remain in her character workspace. File tools enforce that

@@ -571,9 +571,8 @@ Taskman keeps every onstage lease end in one in-process schedule and arms a
 single timer for the soonest (`taskman/wakes.ts`). When it fires, the deadline
 goes straight to `perception.deadline(agentId, note)` in the background, so it
 arrives on time even while `:brain` is thinking, and Jev can steer the turn.
-Wakes used to be isolated OpenClaw cron runs. `before_agent_reply` still claims
-any cron run for a character silently, without a check-in, until
-`cron_reconciled` removes a world's leftover `Wake <id>` jobs.
+`before_agent_reply` claims any cron run for a character silently, without a
+check-in, and `cron_reconciled` removes stray `Wake <id>` jobs.
 
 ### 8.3 The Cognitive Attention Gate & Attention Floor
 

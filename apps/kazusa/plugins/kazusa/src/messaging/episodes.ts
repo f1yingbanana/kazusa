@@ -36,10 +36,9 @@ function similarity(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
 }
 
 /**
- * How much each cue counts toward a chunk coming to mind
- * (chat-context-migration.md §7), one score for every chunk the reader took in:
- * fitted on the real pool, where what a moment needs is labelled line by line,
- * then rounded and checked again.
+ * How much each cue counts toward a chunk coming to mind (memory.md §7.2), one
+ * score for every chunk the reader took in: fitted on the real pool, where what
+ * a moment needs is labelled line by line, then rounded and checked again.
  *
  * - `text`, `context`: per deviation the chunk's vector stands above the reader's
  *   mean cosine for what was said, and for the moment in its context (the lines
@@ -92,10 +91,10 @@ export const RECALL_WEIGHTS: RecallWeights = {
 export const RECALL_FLOOR = 0;
 
 /**
- * Links (chat-context-migration.md §5). A page the moment names reaches the
- * chunks that name it too, or whose vector stands out for it among everything
- * the reader heard (this many deviations above their mean cosine to the page):
- * the old lighthouse reaches what was said about Cape Ise.
+ * Links (memory.md §7.2). A page the moment names reaches the chunks that name
+ * it too, or whose vector stands out for it among everything the reader heard
+ * (this many deviations above their mean cosine to the page): the old
+ * lighthouse reaches what was said about Cape Ise.
  */
 export const LINK_SPREADS = 1.5;
 /**
@@ -122,9 +121,9 @@ export interface SearchEntity {
 
 /**
  * A wiki page the moment names, as recall follows it to the reader's chats
- * (chat-context-migration.md §5). Only a page the reader can see, with the
- * vectors of only the passages they can read: the wiki's eligibility decides
- * this hop, and the chat store's who heard what decides the next.
+ * (memory.md §7.2). Only a page the reader can see, with the vectors of only
+ * the passages they can read: the wiki's eligibility decides this hop, and the
+ * chat store's who heard what decides the next.
  */
 export interface PageLink {
   readonly id: string;
@@ -289,7 +288,7 @@ export interface Cues {
 
 /**
  * What a character took in of their chats that answers `texts`, as episodes,
- * best first (chat-context-migration.md §7).
+ * best first (memory.md §7.2).
  *
  * Every chunk they took in (half its lines, received and read) from `since` on
  * is a candidate, the closed ones and those still open in their other chats,

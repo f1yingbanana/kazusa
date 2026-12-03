@@ -31,13 +31,13 @@ const BACKOFF_MS = 15_000;
 const MAX_BACKOFF_MS = 10 * 60_000;
 
 /**
- * One pass of the chunk index (chat-context-migration.md §4): closes what a
- * silence has ended by sim time, then embeds every closed chunk after the
- * model's checkpoint, a batch at a time, each batch's vectors and the moved
- * checkpoint saved in one write. A failed batch moves nothing, so the next pass
- * tries it again; a restart, or a pass that never ran, resumes from the
- * checkpoint. Texts already embedded with the model (a rebuilt table, a chunk
- * said twice) cost nothing. How many chunks it embedded.
+ * One pass of the chunk index (messaging.md, chunks): closes what a silence has
+ * ended by sim time, then embeds every closed chunk after the model's
+ * checkpoint, a batch at a time, each batch's vectors and the moved checkpoint
+ * saved in one write. A failed batch moves nothing, so the next pass tries it
+ * again; a restart, or a pass that never ran, resumes from the checkpoint.
+ * Texts already embedded with the model (a rebuilt table, a chunk said twice)
+ * cost nothing. How many chunks it embedded.
  */
 export async function indexChunks(
   deps: ChunkIndexDeps,

@@ -622,7 +622,7 @@ Agreed 2026-11-14.
   (another week); they're offered as "start it fresh", a new playthrough from
   the checkpoint (§4.6), the current one kept.
 - **Story beats** (later): story items the creator marks reach games in progress
-  as dated `told by` notes, `· news` History lines or plans, and characters take
+  as dated `told by` notes, `(news)` History lines or plans, and characters take
   them as news.
 
 ### 4.8 Roadmap

@@ -34,6 +34,14 @@ Work in this order before changing code or instructions:
    world knowledge, personal beliefs and ongoing concerns available together;
    use concise in-world wording and preserve a stable prefix for caching.
 
+**What a turn reads is short and sounds like a person.** Every line of
+scaffolding a character reads, it writes back in kind: a time on every chat line
+made clerks of them, guidance on every busy turn made them linger, and `·` or
+`—` notation turned up in their speech. Give the moment, what bears on it, and
+their own card's voice last (`voice-anchor`); leave out what the tools and the
+system prompt already say. No em dashes or centre dots in anything they read.
+Measure a change to what they read with `tools/quality` before and after.
+
 Words a character reads belong in shared/world/character skills, not code. Use
 `skill-text.ts` sections for tools, results and deliveries. A character's skills
 override the world's, which override Kazusa defaults; watchers and
@@ -109,9 +117,8 @@ instructions. Knowledge eligibility does not guarantee retrieval.
 | Work                                                                                       | Read                                                                                                                |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | SDK lifecycle, setup/provider loading, process ownership, storage layout and module wiring | [Implementation guide](references/implementation.md), then the relevant subsystem section                           |
-| Roleplay context and chat retrieval migration                                              | [Migration checklist](references/chat-context-migration.md)                                                         |
 | Context assembly, native ledger reads, compaction ownership, budgets and caching           | [Context engine](references/context_engine.md)                                                                      |
-| Knowledge depth, concurrent retrieval, memory tools, sleep and measured budget evidence    | [Memory](references/memory.md), [acceptance checklist](references/memory-checklist.md)                              |
+| Knowledge depth, concurrent retrieval, memory tools, sleep and measured budget evidence    | [Memory](references/memory.md)                                                                                      |
 | Markdown/frontmatter and wiki schemas                                                      | [File schemas](references/file_schemas.md)                                                                          |
 | Stimulus routing, adoption, coalescing, busy brains and recovery                           | [Perception](references/perception.md)                                                                              |
 | Send/delivery identity, passive chat projections, typing, stickers and media               | [Messaging](references/messaging.md), [client wire contract](references/client.md)                                  |
@@ -121,7 +128,8 @@ instructions. Knowledge eligibility does not guarantee retrieval.
 | Stats, mood, outfit and character/pair/world state                                         | [States](references/status.md)                                                                                      |
 | Template manifests/plugins, setup, updates, saves, publishing and migrations               | [Worlds](references/worlds.md)                                                                                      |
 | Browser auth, roles, server modes, wrapper boundary and recorded acceptance                | [Auth](references/auth.md)                                                                                          |
-| OpenClaw primitive mapping and staged implementation/testing                               | [Primitives](references/primitives_mapping.md), [phases and testing](references/phases_and_testing.md)              |
+| Measuring chat quality: slop, drift, voice, turn endings, replayed nights                  | [`tools/quality/README.md`](../../../tools/quality/README.md)                                                       |
+| OpenClaw primitive mapping                                                                 | [Primitives](references/primitives_mapping.md)                                                                      |
 
 Read the implementation guide only for the relevant module/operating detail; it
 is not an additional mandatory read for every Kazusa task. For creating
