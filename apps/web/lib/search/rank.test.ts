@@ -130,6 +130,38 @@ describe("rank", () => {
     ]);
   });
 
+  it("forgives spaces typed differently, below an exact spelling", () => {
+    const rumour: SearchEntry = {
+      key: "p:cath_palug_rumor",
+      kind: "page",
+      name: "The Cath Palug Rumour",
+    };
+    expect(keys("cathpalug", [rumour, hifumi])).toEqual(["p:cath_palug_rumor"]);
+    expect(keys("hifu mi", [hifumi])).toEqual(["c:hifumi"]);
+  });
+
+  it("forgives a typo in a longer word, and while typing it", () => {
+    expect(keys("Kuirmura", [airi, hifumi])).toEqual(["c:airi"]);
+    expect(keys("ajitnai", [airi, hifumi])).toEqual(["c:hifumi"]);
+    // Still typing: the start of the word, with a typo in it.
+    expect(keys("ajitn", [airi, hifumi])).toEqual(["c:hifumi"]);
+    // Too short for a typo, and a first letter counts twice.
+    expect(keys("aiti", [airi, hifumi])).toEqual([]);
+    expect(keys("tifumi", [airi, hifumi])).toEqual([]);
+  });
+
+  it("puts an exact spelling above a typo of another name", () => {
+    const hifumiRoom: SearchEntry = {
+      key: "p:hifumi_room",
+      kind: "place",
+      name: "Hifuni's Room",
+    };
+    expect(keys("hifumi", [hifumiRoom, hifumi])).toEqual([
+      "c:hifumi",
+      "p:hifumi_room",
+    ]);
+  });
+
   it("returns nothing for an empty query", () => {
     expect(rank("  ", [airi])).toEqual([]);
   });

@@ -10,6 +10,7 @@ import {
 export * from "./saves.ts";
 export * from "./speech.ts";
 export * from "./stats.ts";
+export * from "./typos.ts";
 
 /* ========================================================================== */
 /* Core Entities & Wire Schemas                                               */

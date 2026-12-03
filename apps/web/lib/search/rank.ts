@@ -1,3 +1,5 @@
+import { typoBudget, typoCost } from "@kazusa/client";
+
 /**
  * Ranking for the ⌘K palette: what someone most likely meant by what they
  * typed. How well the name matches comes first; what kind of thing it is only
@@ -29,12 +31,19 @@ export const KIND_WEIGHT: Readonly<Record<ResultKind, number>> = {
   observed: 2,
 };
 
-/** Tiers, far enough apart that kind and boost never cross them. */
+/**
+ * Tiers, far enough apart that kind and boost never cross them. Below an exact
+ * spelling, the forgiving ones search engines use (`typos.ts` in
+ * `@kazusa/client`): the name with the spaces typed differently, then one with
+ * a typo or two.
+ */
 const TIER = {
   exact: 600,
   start: 500,
   words: 400,
   inside: 300,
+  spacing: 280,
+  typo: 250,
   context: 150,
 } as const;
 
@@ -96,6 +105,33 @@ function wordsStart(query: readonly string[], text: string): boolean {
   return query.every((q) => own.some((word) => word.startsWith(q)));
 }
 
+/**
+ * One query word against one word of a name, within its typo budget: the whole
+ * word, or (the last, still being typed) as much of it as typed.
+ */
+function nearly(token: string, word: string, typing: boolean): boolean {
+  const limit = typoBudget(token);
+  if (!limit) return false;
+  if (typoCost(token, word, limit) <= limit) return true;
+  return (
+    typing &&
+    word.length > token.length &&
+    typoCost(token, word.slice(0, token.length), limit) <= limit
+  );
+}
+
+/** Every query word starts a word of the text, or nearly is one. */
+function wordsNearly(query: readonly string[], text: string): boolean {
+  const own = words(text);
+  return query.every((q, i) =>
+    own.some(
+      (word) => word.startsWith(q) || nearly(q, word, i === query.length - 1),
+    ),
+  );
+}
+
+const spaceless = (text: string): string => text.replaceAll(" ", "");
+
 /** How well one name matches, as a tier, or 0. */
 function nameTier(query: string, tokens: readonly string[], name: string) {
   if (!name) return 0;
@@ -103,6 +139,10 @@ function nameTier(query: string, tokens: readonly string[], name: string) {
   if (name.startsWith(query)) return TIER.start;
   if (tokens.length && wordsStart(tokens, name)) return TIER.words;
   if (name.includes(query)) return TIER.inside;
+  const together = spaceless(query);
+  if (together.length >= 4 && spaceless(name).includes(together))
+    return TIER.spacing;
+  if (tokens.length && wordsNearly(tokens, name)) return TIER.typo;
   return 0;
 }
 

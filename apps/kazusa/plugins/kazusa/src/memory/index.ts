@@ -4,6 +4,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { WorldModel } from "./knowledge.ts";
 import { parsePage, type Page } from "./page.ts";
+import { anyOf, mergeTiers, Speller, type SpelledQuery } from "./spelling.ts";
 
 export const WORLD_SCOPE = "world";
 /** One tokenizer for every keyword search, wiki and chats, so scores compare. */
@@ -165,6 +166,31 @@ export interface MemoryIndexOptions {
 export class MemoryIndex {
   private readonly db = new DatabaseSync(":memory:");
   private readonly files = new Map<string, Map<string, Known>>();
+  /** Typo tolerance (`spelling.ts`), its lookups kept until a page changes. */
+  private readonly speller = new Speller({
+    count: (query, cap) =>
+      (
+        this.db
+          .prepare(
+            "SELECT count(*) AS n FROM (SELECT 1 FROM chunks WHERE chunks MATCH ? LIMIT ?)",
+          )
+          .get(query, cap) as { n: number }
+      ).n,
+    // Every wiki's words as written (not stemmed), by how many chunks have
+    // each. Any scope: it is how the world spells things, not what one knows.
+    words: () => {
+      const counts = new Map<string, number>();
+      for (const known of this.files.values())
+        for (const { page } of known.values())
+          for (const { text } of chunksOf(page))
+            for (const word of new Set(
+              text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [],
+            ))
+              if (word.length >= 3)
+                counts.set(word, (counts.get(word) ?? 0) + 1);
+      return [...counts].map(([term, texts]) => ({ term, texts }));
+    },
+  });
   private worldModel?: WorldModel;
   private worldCheckedAt = 0;
   private readonly vectors: DatabaseSync;
@@ -232,6 +258,7 @@ export class MemoryIndex {
         });
         if (before?.hash === hash) continue;
         changed = true;
+        this.speller.forget();
         if (before) this.remove(scope, before.page.id);
         this.insert(scope, page);
       }
@@ -242,6 +269,7 @@ export class MemoryIndex {
       known.delete(relative);
       this.remove(scope, gone.page.id);
       changed = true;
+      this.speller.forget();
     }
     return changed;
   }
@@ -301,15 +329,26 @@ export class MemoryIndex {
     return pages;
   }
 
-  /** BM25 over the world and this character's pages only. */
+  /**
+   * `text`'s search words, each with what it may have meant (`spelling.ts`): a
+   * typo of a word the wiki has, two words it ran together, or one it split.
+   */
+  spell(text: string): SpelledQuery {
+    return this.speller.spell(text, searchWords(text));
+  }
+
+  /**
+   * BM25 over the world and this character's pages only, typo tolerant: a match
+   * through another spelling counts less than an exact one.
+   */
   search(agentId: string, text: string, limit = 200): SearchHit[] {
-    const query = searchQuery(text);
-    if (!query) return [];
-    const rows = this.db
-      .prepare(
-        "SELECT scope, page, layer, date, news, text, bm25(chunks) AS rank FROM chunks WHERE chunks MATCH ? AND scope IN (?, ?) ORDER BY rank LIMIT ?",
-      )
-      .all(query, WORLD_SCOPE, personalScope(agentId), limit) as Array<{
+    const { tiers } = this.spell(text);
+    if (!tiers.length) return [];
+    const statement = this.db.prepare(
+      "SELECT rowid AS id, scope, page, layer, date, news, text, bm25(chunks) AS rank FROM chunks WHERE chunks MATCH ? AND scope IN (?, ?) ORDER BY rank LIMIT ?",
+    );
+    type Row = {
+      id: number;
       scope: string;
       page: string;
       layer: ChunkLayer;
@@ -317,20 +356,34 @@ export class MemoryIndex {
       news: number;
       text: string;
       rank: number;
-    }>;
-    return rows.map((row) => ({
+    };
+    const merged = mergeTiers(
+      tiers.map(({ match, weight }) => ({
+        weight,
+        rows: statement.all(
+          match,
+          WORLD_SCOPE,
+          personalScope(agentId),
+          limit,
+        ) as Row[],
+      })),
+      (row) => row.id,
+      (row) => -row.rank,
+    );
+    return merged.slice(0, limit).map(({ row, score }) => ({
       scope: row.scope,
       pageId: row.page,
       layer: row.layer,
       text: row.text,
-      score: -row.rank,
+      score,
       ...(row.date ? { date: row.date, news: row.news === 1 } : {}),
     }));
   }
 
   /**
    * How many of the words worth searching for in `text` each page matches, by
-   * FTS's own stemming: one shared word is chance, two are a subject.
+   * FTS's own stemming, a word counting through any spelling it may have meant:
+   * one shared word is chance, two are a subject.
    */
   wordsMatched(
     agentId: string,
@@ -338,14 +391,13 @@ export class MemoryIndex {
     pageIds: readonly string[],
   ): Map<string, number> {
     const counts = new Map<string, number>(pageIds.map((id) => [id, 0]));
-    const words = searchWords(text).map((word) => `"${word}"`);
     if (!pageIds.length) return counts;
     const statement = this.db.prepare(
       `SELECT DISTINCT page FROM chunks WHERE chunks MATCH ? AND scope IN (?, ?) AND page IN (${pageIds.map(() => "?").join(", ")})`,
     );
-    for (const word of words) {
+    for (const word of this.spell(text).words) {
       const rows = statement.all(
-        word,
+        anyOf(word),
         WORLD_SCOPE,
         personalScope(agentId),
         ...pageIds,

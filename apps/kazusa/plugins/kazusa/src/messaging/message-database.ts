@@ -2,7 +2,13 @@ import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { FTS_TOKENIZER } from "../memory/index.ts";
+import { FTS_TOKENIZER, searchWords } from "../memory/index.ts";
+import {
+  mergeTiers,
+  type SpelledQuery,
+  Speller,
+  type Term,
+} from "../memory/spelling.ts";
 import {
   CHUNK_OVERLAP,
   EPISODE_TOKENS,
@@ -221,6 +227,11 @@ export interface MessageStore {
    */
   unreadFrom(agentId: string, chatId: string): MessageDelivery[];
   /**
+   * `text`'s search words, each with what it may have meant in what was said
+   * (`spelling.ts`), for `find` and `findChunks`.
+   */
+  spell(text: string): SpelledQuery;
+  /**
    * What `participant` took in whose words, as they heard them, match the FTS5
    * query `match`, best first, from `senders` when given and from `since` on:
    * only messages they received and have read, so a search never reaches past
@@ -229,7 +240,7 @@ export interface MessageStore {
    */
   find(
     participant: string,
-    match: string,
+    match: string | SpelledQuery,
     within: SearchWithin,
   ): FoundMessage[];
   /** What `participant` took in from these senders, newest first. */
@@ -276,7 +287,7 @@ export interface MessageStore {
    */
   findChunks(
     participant: string,
-    match: string,
+    match: string | SpelledQuery,
     within: ChunkWithin,
   ): FoundChunk[];
   /**
@@ -693,6 +704,37 @@ function createStore({
 
   // The chunk schema; its rows are cut (or cut again) below, with a marker.
   db.exec(CHUNKS);
+
+  // Typo tolerance (`spelling.ts`) over every word said. New lines come all
+  // the time: a minute's staleness only misses a new word.
+  db.exec(
+    "CREATE VIRTUAL TABLE temp.message_terms USING fts5vocab(main, message_text, 'row')",
+  );
+  const said = db.prepare(
+    "SELECT count(*) AS n FROM (SELECT 1 FROM message_text WHERE message_text MATCH ? LIMIT ?)",
+  );
+  const terms = db.prepare(
+    "SELECT term, doc AS texts FROM temp.message_terms WHERE length(term) >= 3",
+  );
+  const speller = new Speller(
+    {
+      count: (query, cap) => (said.get(query, cap) as { n: number }).n,
+      words: () => terms.all() as unknown as Term[],
+    },
+    { ttlMs: 60_000 },
+  );
+  /** Each tier's rows (`spelling.ts`), merged by row. */
+  const tiered = <R extends { n: number; rank: number }>(
+    match: string | SpelledQuery,
+    run: (match: string) => R[],
+  ): Array<{ row: R; score: number }> =>
+    mergeTiers(
+      (typeof match === "string" ? [{ match, weight: 1 }] : match.tiers).map(
+        ({ match, weight }) => ({ weight, rows: run(match) }),
+      ),
+      (row) => row.n,
+      (row) => -row.rank,
+    );
 
   const MESSAGE = "m.*, c.chat_id";
   const FROM = "messages m JOIN chats c ON c.n = m.chat";
@@ -1352,18 +1394,23 @@ function createStore({
         receivedFrom.all(agentId, chat, n) as unknown as MessageRow[]
       ).map(decode);
     },
+    spell: (text) => speller.spell(text, searchWords(text)),
     find: (participant, match, { limit, senders, since, hidden, unchunked }) =>
-      (
-        matching.all({
-          who: participant,
-          match,
-          limit,
-          senders: senders ? JSON.stringify(senders) : null,
-          since: since ?? Number.MIN_SAFE_INTEGER,
-          unchunked: unchunked ? 1 : 0,
-          ...hide(hidden),
-        }) as unknown as Array<MessageRow & { rank: number }>
-      ).map((row) => ({ message: decode(row), score: -row.rank })),
+      tiered(
+        match,
+        (one) =>
+          matching.all({
+            who: participant,
+            match: one,
+            limit,
+            senders: senders ? JSON.stringify(senders) : null,
+            since: since ?? Number.MIN_SAFE_INTEGER,
+            unchunked: unchunked ? 1 : 0,
+            ...hide(hidden),
+          }) as unknown as Array<MessageRow & { rank: number }>,
+      )
+        .slice(0, limit)
+        .map(({ row, score }) => ({ message: decode(row), score })),
     sentBy: (participant, senders, { limit, since, hidden }) =>
       senders.length
         ? (
@@ -1414,16 +1461,20 @@ function createStore({
       return row ? chunkOf(row) : undefined;
     },
     findChunks: (participant, match, { limit, since, hidden, withoutVector }) =>
-      (
-        matchingChunks.all({
-          who: participant,
-          match,
-          limit,
-          since: since ?? Number.MIN_SAFE_INTEGER,
-          noVector: withoutVector ?? null,
-          ...hide(hidden),
-        }) as unknown as Array<ChunkRow & { rank: number }>
-      ).map((row) => ({ chunk: chunkOf(row), score: -row.rank })),
+      tiered(
+        match,
+        (one) =>
+          matchingChunks.all({
+            who: participant,
+            match: one,
+            limit,
+            since: since ?? Number.MIN_SAFE_INTEGER,
+            noVector: withoutVector ?? null,
+            ...hide(hidden),
+          }) as unknown as Array<ChunkRow & { rank: number }>,
+      )
+        .slice(0, limit)
+        .map(({ row, score }) => ({ chunk: chunkOf(row), score })),
     // Brute force over the chunks they heard: a few thousand at most.
     nearestChunks(participant, model, vectors, { limit, since }) {
       if (!vectors.length) return [];

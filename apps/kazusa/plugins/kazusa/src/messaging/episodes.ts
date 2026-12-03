@@ -1,4 +1,3 @@
-import { searchQuery, searchWords } from "../memory/index.ts";
 import { lineCost as cost } from "./chunks.ts";
 import { heardAs } from "./conversations.ts";
 import type {
@@ -390,8 +389,8 @@ export function rankChunks(
   // By words: each text's, and the context's, BM25 as a share of the best
   // chunk's for those words.
   const byWords = (text: string, key: "words" | "contextWords"): void => {
-    const words = searchQuery(searchWords(text).join(" "));
-    if (!words) return;
+    const words = store.spell(text);
+    if (!words.tiers.length) return;
     const hits = store
       .findChunks(agentId, words, { ...all, ...hiddenIds })
       .filter((hit) => !shownMostly(hit.chunk));
@@ -404,8 +403,8 @@ export function rankChunks(
   // A conversation still going has no text of its own to search yet: its
   // lines' words, as a share of the best such line.
   for (const text of query.texts) {
-    const words = searchQuery(searchWords(text).join(" "));
-    if (!words) continue;
+    const words = store.spell(text);
+    if (!words.tiers.length) continue;
     const hits = store.find(agentId, words, {
       limit: OPEN_CANDIDATES,
       ...within,
@@ -481,9 +480,8 @@ export function rankChunks(
       const byVector = [...nearestTo.values()].sort(
         (a, b) => b.score - a.score,
       );
-      const words = page.words
-        ? searchQuery(searchWords(page.words).join(" "))
-        : undefined;
+      const spelled = page.words ? store.spell(page.words) : undefined;
+      const words = spelled?.tiers.length ? spelled : undefined;
       // The nearest by vector that was said then; when none was (its
       // conversation not embedded yet), by the note's words.
       return (
