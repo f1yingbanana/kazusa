@@ -288,6 +288,16 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
           },
         ]),
       );
+      // Every attempt is reported, failed ones with why.
+      const attempted = (outcome: string) =>
+        noteCall({
+          kind: "decision",
+          ...(context.agentId ? { agentId: context.agentId } : {}),
+          provider: route.provider,
+          model: route.model,
+          questions: Object.keys(batch.questions),
+          outcome,
+        });
       let response: JevResponse;
       const deadline = deadlineSignal(Math.ceil(remaining), [context.signal]);
       try {
@@ -306,16 +316,22 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
           },
         });
       } catch {
+        attempted(context.signal.aborted ? "aborted" : "transport");
         context.signal.throwIfAborted();
         return { status: "unavailable", reason: "transport" };
       } finally {
         deadline.dispose();
       }
       context.signal.throwIfAborted();
-      if (response.status < 200 || response.status >= 300)
+      if (response.status < 200 || response.status >= 300) {
+        attempted(`http-${response.status}`);
         return failure(response);
+      }
       const parsed = parseAnswers(response.body);
-      if (!parsed) return { status: "unavailable", reason: "invalid-response" };
+      if (!parsed) {
+        attempted("invalid-response");
+        return { status: "unavailable", reason: "invalid-response" };
+      }
       const cost = billed(parsed.usage);
       deps.onUsage?.({
         ...(context.agentId ? { agentId: context.agentId } : {}),
@@ -330,6 +346,7 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
         provider: route.provider,
         model: route.model,
         questions: Object.keys(batch.questions),
+        outcome: "ok",
         input: parsed.usage?.input_tokens ?? 0,
         output: parsed.usage?.output_tokens ?? 0,
         ...(cost === undefined ? {} : { cost }),
