@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import type { EditedText } from "@kazusa/client";
+import { noteWrite } from "../recorder/calls.ts";
 
 /*
  * The files the Wiki writes beside pages, kept apart from its routes so each rule is
@@ -96,7 +97,10 @@ export function writeTextOver(
 ): EditedText {
   const current = readText(file);
   if (current.hash !== base) throw new EditConflict(current);
-  writeWhole(file, text.endsWith("\n") ? text : `${text}\n`);
+  const whole = text.endsWith("\n") ? text : `${text}\n`;
+  writeWhole(file, whole);
+  // Kept for the recorder as written: a second save soon after would hide it.
+  noteWrite(file, whole);
   return readText(file);
 }
 
