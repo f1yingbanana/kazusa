@@ -46,6 +46,7 @@ export const PlaceMarker = memo(function PlaceMarker({
   selected,
   arranging,
   dragging,
+  target = false,
   onSelect,
   onOpen,
   onDragStart,
@@ -68,6 +69,8 @@ export const PlaceMarker = memo(function PlaceMarker({
   selected: boolean;
   arranging: boolean;
   dragging: boolean;
+  /** Where what's dragged would go if let go now. */
+  target?: boolean;
   onSelect: (id: string) => void;
   onOpen: (id: string) => void;
   onDragStart: (id: string, event: React.PointerEvent<Element>) => void;
@@ -81,14 +84,15 @@ export const PlaceMarker = memo(function PlaceMarker({
       leaving={leaving}
       aria-hidden={leaving || undefined}
       anchor="-50%, -8px"
+      data-place={id}
       aria-label={
         arranging
-          ? `Move ${name}`
+          ? `Edit ${name}`
           : `${name}${playerHere ? ", you're here" : ""}${count ? `, ${count} here` : ""}${talking ? ", people talking" : ""}`
       }
       aria-current={selected ? "true" : undefined}
       data-canvas-hold={arranging ? "" : undefined}
-      onClick={() => !arranging && onSelect(id)}
+      onClick={() => onSelect(id)}
       onDoubleClick={() => onOpen(id)}
       onPointerDown={(event) => {
         if (arranging) onDragStart(id, event);
@@ -145,6 +149,8 @@ export const PlaceMarker = memo(function PlaceMarker({
               playerHere && "border-ui-accent bg-ui-accent",
               selected && "outline-2 outline-offset-2 outline-ui-primary",
               arranging && "border-dashed border-ui-primary",
+              target &&
+                "scale-140 border-solid border-ui-accent bg-ui-accent outline-2 outline-offset-2 outline-ui-accent",
               "group-focus-visible/place:outline-2 group-focus-visible/place:outline-offset-3 group-focus-visible/place:outline-ui-primary",
             )}
           />

@@ -47,7 +47,8 @@ export function useCanvasCamera() {
  * everything (strokes keep their width with `vector-effect:
  * non-scaling-stroke`); `children` are HTML placed with `CanvasItem` and
  * `CanvasSpot`, which keep their size on screen; `overlay` floats over it all,
- * unmoved.
+ * unmoved. Inside `[data-canvas-overlay]` a scroll or a press is the overlay's
+ * own, not a pan or a zoom.
  */
 export function Canvas({
   label,

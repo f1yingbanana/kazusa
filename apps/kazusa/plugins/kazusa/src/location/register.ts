@@ -16,7 +16,11 @@ import { appendLedgerEntry } from "../ledger.ts";
 import { cachedStore } from "../state.ts";
 import { openTaskStore } from "../taskman/store.ts";
 import { pluginSkillText } from "../skill-text.ts";
-import type { PlacePositions } from "@kazusa/client";
+import {
+  PlaceEditSchema,
+  type PlaceEdit,
+  type PlaceEditResponse,
+} from "@kazusa/client";
 import type { Perception } from "../perception/perception.ts";
 import type { Stage } from "../stage/stage.ts";
 import { withJournalSeq, type KazusaRealtimeBroadcaster } from "../realtime.ts";
@@ -54,8 +58,8 @@ import {
   type Place,
   type WorldMap,
 } from "./map.ts";
-import { writePositions } from "./map-position.ts";
-import { removePlacePages, renamePlacePages } from "./pages.ts";
+import { applyPlaceEdit } from "./map-edit.ts";
+import { removePlacePages, renameCards, renamePlacePages } from "./pages.ts";
 import { sharedWorld, type World, type WorldChange } from "./world.ts";
 import { inBackground } from "../background.ts";
 
@@ -103,6 +107,11 @@ export interface PlaceEdits {
     readonly changed: readonly string[];
     readonly relocated: readonly Relocated[];
   }>;
+  /**
+   * The map editor's save: new places, fields, roads, then removals, checked
+   * whole before anything is written. A renamed place's cards follow it.
+   */
+  readonly edit: (edit: PlaceEdit) => Promise<PlaceEditResponse>;
 }
 
 /** Caps a file excerpt for decision evidence. */
@@ -111,13 +120,6 @@ const excerpt = (text: string | null, chars = 800): string | null =>
 
 export interface LocationService {
   readonly world?: World;
-  /**
-   * Writes where places are drawn to their pages; the wiki watcher reloads the
-   * map and tells observers. Returns how many pages changed.
-   */
-  readonly savePositions: (
-    positions: PlacePositions["positions"],
-  ) => Promise<number>;
   /** Absent for a world without places. */
   readonly taskExtension?: TaskExtension;
   readonly pages: PlaceEdits;
@@ -1101,6 +1103,40 @@ export function registerLocation(
       currentWorld.reload();
       return { changed, relocated: await repairing };
     },
+    edit: async (input) => {
+      const edit = PlaceEditSchema.parse(input);
+      const written = applyPlaceEdit({
+        wikiDir: config.wikiDir,
+        map: currentWorld()?.map,
+        edit,
+        cwd: process.cwd(),
+      });
+      const changed = [...written.changed];
+      for (const { id, name } of written.renamed)
+        changed.push(
+          ...renameCards({
+            workspaces: workspaces(),
+            id,
+            name,
+            cwd: process.cwd(),
+          }),
+        );
+      // A reload that finds nothing new leaves the last repair in place:
+      // only one this save started is about this save.
+      const earlier = repairing;
+      currentWorld.reload();
+      const relocated = repairing === earlier ? [] : [...(await repairing)];
+      for (const id of written.remove) {
+        const removed = await pages.remove(id);
+        changed.push(...removed.changed);
+        relocated.push(...removed.relocated);
+      }
+      return {
+        changed: [...new Set(changed)],
+        relocated,
+        skipped: written.skipped,
+      };
+    },
   };
 
   // Administrative: allowlisted for the system agent only.
@@ -1221,7 +1257,6 @@ export function registerLocation(
     get world() {
       return currentWorld();
     },
-    savePositions: (positions) => writePositions(config.wikiDir, positions),
     ...(taskExtension ? { taskExtension } : {}),
     pages,
     expectRenames: (renames) => {

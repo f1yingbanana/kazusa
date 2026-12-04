@@ -242,3 +242,56 @@ describe("roadPath", () => {
     expect(control(roadPath(a, b))).toEqual(control(roadPath(b, a)));
   });
 });
+
+describe("island shapes", () => {
+  const town = buildPlaceIndex([
+    place("town"),
+    place("north", "town"),
+    place("east", "town"),
+    place("west", "town"),
+    place("block", "town"),
+    place("shop", "block"),
+  ]);
+  const at = {
+    town: { x: 0, y: 0 },
+    north: { x: 0, y: -0.02 },
+    east: { x: 0.02, y: 0 },
+    west: { x: -0.02, y: 0 },
+    block: { x: 0, y: 0.02 },
+    shop: { x: 0, y: 0.025 },
+  };
+  const xs = (path: string) =>
+    [...path.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map((m) =>
+      Number(m[1]),
+    );
+  const island = (moved: typeof at) =>
+    computeRegions(computeMapGeometry(town, moved)).find(
+      (region) => region.id === "town",
+    )!;
+
+  {
+    it("stretches only the side a place is dragged out on", () => {
+      const before = xs(island(at).path);
+      const after = xs(island({ ...at, east: { x: 0.08, y: 0 } }).path);
+      // The far side stays where it was; the dragged side reaches out.
+      expect(Math.abs(Math.min(...after) - Math.min(...before))).toBeLessThan(
+        20,
+      );
+      expect(Math.max(...after)).toBeGreaterThan(Math.max(...before) + 400);
+    });
+
+    it("holds every place inside, and a sub-area's island inside its area's", () => {
+      const geometry = computeMapGeometry(town, at);
+      const regions = computeRegions(geometry);
+      const outer = xs(regions.find((r) => r.id === "town")!.path);
+      const inner = xs(regions.find((r) => r.id === "block")!.path);
+      for (const id of ["north", "east", "west", "block", "shop"]) {
+        const node = geometry.nodes.get(id)!;
+        expect(node.x).toBeGreaterThan(Math.min(...outer));
+        expect(node.x).toBeLessThan(Math.max(...outer));
+      }
+      expect(Math.min(...inner)).toBeGreaterThan(Math.min(...outer));
+      expect(Math.max(...inner)).toBeLessThan(Math.max(...outer));
+    });
+  }
+});

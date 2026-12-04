@@ -8,6 +8,7 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { MoveResponseSchema, PlacesResponseSchema } from "@kazusa/client";
 import { SCENE_CONFIG } from "../scene/config.ts";
 import { registerLocationHttp } from "./http.ts";
+import { PlaceEditError } from "./map-edit.ts";
 import type { LocationService } from "./register.ts";
 import { loadWorld } from "./world.ts";
 import { fakePlayer } from "../player-fake.ts";
@@ -119,23 +120,18 @@ describe("POST /kazusa/move", () => {
   });
 });
 
-describe("POST /kazusa/places/positions", () => {
-  function route(saved: unknown[]) {
+describe("POST /kazusa/places/edit", () => {
+  function route(edit: (input: unknown) => Promise<unknown>) {
     let handler: Handler | undefined;
     const api = {
       config: { gateway: { auth: { token: "test-service-token" } } },
       pluginConfig: { user: { id: "user:player", name: "Player" } },
       registerHttpRoute: vi.fn((opts: { path: string; handler: Handler }) => {
-        if (opts.path === "/kazusa/places/positions") handler = opts.handler;
+        if (opts.path === "/kazusa/places/edit") handler = opts.handler;
       }),
     } as unknown as OpenClawPluginApi;
     registerLocationHttp(api, {
-      location: {
-        savePositions: async (positions: unknown) => {
-          saved.push(positions);
-          return 1;
-        },
-      } as unknown as LocationService,
+      location: { pages: { edit } } as unknown as LocationService,
       times,
       player: playing(),
     });
@@ -144,7 +140,7 @@ describe("POST /kazusa/places/positions", () => {
         Readable.from([Buffer.from(JSON.stringify(body))]),
         {
           method: "POST",
-          url: "/kazusa/places/positions",
+          url: "/kazusa/places/edit",
           headers: { authorization: "Bearer test-service-token" },
           socket: new Socket(),
         },
@@ -164,17 +160,38 @@ describe("POST /kazusa/places/positions", () => {
     };
   }
 
-  it("saves valid positions and refuses anything else", async () => {
+  it("hands a valid save to the map and refuses anything else", async () => {
     const saved: unknown[] = [];
-    const post = route(saved);
-    const positions = { dock: { x: 0.5, y: 0.6 } };
-    const ok = await post({ positions });
-    expect(ok.status).toBe(200);
-    expect(ok.body).toEqual({ written: 1 });
-    expect(saved).toEqual([positions]);
-    const bad = await post({ positions: { dock: { x: "far" } } });
+    const post = route(async (edit) => {
+      saved.push(edit);
+      return { changed: ["concepts/dock.md"], relocated: [], skipped: [] };
+    });
+    const ok = await post({ update: { dock: { map: { x: 0.5, y: 0.6 } } } });
+    expect(ok).toEqual({
+      status: 200,
+      body: { changed: ["concepts/dock.md"], relocated: [], skipped: [] },
+    });
+    expect(saved).toEqual([
+      {
+        create: [],
+        update: { dock: { map: { x: 0.5, y: 0.6 } } },
+        roads: [],
+        remove: [],
+      },
+    ]);
+    const bad = await post({ create: [{ id: "Not An Id", name: "x" }] });
     expect(bad.status).toBeGreaterThanOrEqual(400);
     expect(saved).toHaveLength(1);
+  });
+
+  it("answers a refused save with its status and reason", async () => {
+    const post = route(async () => {
+      throw new PlaceEditError(409, "There is already a page called cafe.");
+    });
+    expect(await post({ remove: ["cafe"] })).toEqual({
+      status: 409,
+      body: { error: "There is already a page called cafe." },
+    });
   });
 });
 

@@ -6,6 +6,7 @@ import {
   collectEdges,
   MAP_SCALE,
   computeMapGeometry,
+  freeSpot,
   positionsToSave,
   shiftPlace,
   type MapNode,
@@ -168,19 +169,25 @@ describe("moving a place", () => {
     const moved = shiftPlace(start, start.coordinates, "town", 0.5, 0);
     expect(moved.town.x).toBeCloseTo(start.coordinates.town.x + 0.5);
     expect(moved.square.x).toBeCloseTo(start.coordinates.square.x + 0.5);
-    expect(moved.keep).toEqual(start.coordinates.keep);
+    expect(moved.keep).toBeUndefined();
   });
 
-  it("stays where it was dropped while others make room", () => {
+  it("stays where it was dropped, and so does everything else", () => {
     const town = start.coordinates.town;
-    const onTop = { ...start.coordinates, keep: { x: town.x, y: town.y } };
-    const next = computeMapGeometry(world, onTop, "keep");
-    expect(next.coordinates.keep.x).toBeCloseTo(town.x);
-    expect(next.coordinates.keep.y).toBeCloseTo(town.y);
-    expectNoOverlap([...next.nodes.values()].filter((n) => n.depth === 0));
-    // And it holds on a fresh load, with nothing held.
-    const reload = computeMapGeometry(world, next.coordinates);
-    expect(reload.coordinates.keep.x).toBeCloseTo(town.x);
+    const onTop = {
+      ...start.coordinates,
+      keep: { x: town.x + 0.001, y: town.y },
+    };
+    const next = computeMapGeometry(world, onTop);
+    expect(next.coordinates.keep.x).toBeCloseTo(town.x + 0.001);
+    const moved = Object.entries(start.coordinates).filter(
+      ([id, at]) =>
+        Math.hypot(
+          next.coordinates[id].x - at.x,
+          next.coordinates[id].y - at.y,
+        ) > 1e-9,
+    );
+    expect(moved.map(([id]) => id)).toEqual(["keep"]);
   });
 
   it("grows the area around a sub-place dragged far away", () => {
@@ -188,21 +195,21 @@ describe("moving a place", () => {
       ...start.coordinates,
       square: { x: start.coordinates.town.x + 0.4, y: 0 },
     };
-    const next = computeMapGeometry(world, far, "square");
+    const next = computeMapGeometry(world, far);
     expect(next.nodes.get("town")!.radius).toBeGreaterThan(0.3 * MAP_SCALE);
     expect(next.nodes.get("square")!.radius).toBe(PLACE_RADIUS);
-    expectNoOverlap([...next.nodes.values()].filter((n) => n.depth === 0));
+    expect(next.coordinates.keep.x).toBeCloseTo(start.coordinates.keep.x, 9);
+    expect(next.coordinates.keep.y).toBeCloseTo(start.coordinates.keep.y, 9);
   });
 });
 
 describe("positionsToSave", () => {
   const start = computeMapGeometry(world, {});
   const moved = (id: string, dx: number) =>
-    computeMapGeometry(
-      world,
-      shiftPlace(start, start.coordinates, id, dx, 0),
-      id,
-    );
+    computeMapGeometry(world, {
+      ...start.coordinates,
+      ...shiftPlace(start, start.coordinates, id, dx, 0),
+    });
 
   it("writes nothing when nothing moved", () => {
     expect(
@@ -265,5 +272,24 @@ describe("positionsToSave", () => {
         3,
       );
     }
+  });
+});
+
+describe("freeSpot", () => {
+  it("keeps a free point and steps off one that's taken, inside the area", () => {
+    const index = buildPlaceIndex([
+      place("town"),
+      place("a", "town"),
+      place("b", "town"),
+    ]);
+    const geometry = computeMapGeometry(index, {});
+    const town = geometry.nodes.get("town")!;
+    const a = geometry.nodes.get("a")!;
+    const spot = freeSpot(geometry, "town", { x: a.x, y: a.y });
+    expect(Math.hypot(spot.x - a.x, spot.y - a.y)).toBeGreaterThanOrEqual(
+      a.radius + PLACE_RADIUS + 14,
+    );
+    const far = { x: town.x + 1e6, y: town.y };
+    expect(freeSpot(geometry, undefined, far)).toEqual(far);
   });
 });

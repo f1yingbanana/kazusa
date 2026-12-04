@@ -63,13 +63,15 @@ kind breaking ties). Lists that re-sort keep their animations (`ui/steady.ts`,
 `[data-steady]`).
 
 **World**: the map (`features/world/map/*`: regions by `parent`, roads by
-`connections`, travellers on roads, arrange mode) and the who's-where sidebar
-(`whos-where.tsx`, `place-people.tsx`). Talks show under their place; a talk of
-one (thinking aloud) shows once something is said, after the talks between
-people. A talk opens over the map as a scene or its transcript (`world.talk`);
-**Watch** (`world.watch`, `watch-view.tsx`) follows one character into whatever
-talk they are in, or shows them on their own. Only someone playing can walk
-somewhere.
+`connections`, travellers on roads, the map editor in `map-editor.tsx` with its
+draft in `lib/location/map-edit.ts` and history in
+`lib/state/map-edit-store.ts`, saved by `POST /kazusa/places/edit`) and the
+who's-where sidebar (`whos-where.tsx`, `place-people.tsx`). Talks show under
+their place; a talk of one (thinking aloud) shows once something is said, after
+the talks between people. A talk opens over the map as a scene or its transcript
+(`world.talk`); **Watch** (`world.watch`, `watch-view.tsx`) follows one
+character into whatever talk they are in, or shows them on their own. Only
+someone playing can walk somewhere.
 
 **Chats**: your chats and observed ones (`features/chats/`, sections in
 `lib/source/chats/sections.ts`), header, composer, read receipts, stickers,

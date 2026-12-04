@@ -1,11 +1,10 @@
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import {
   MovePayloadSchema,
-  PlacePositionsSchema,
+  PlaceEditSchema,
   type LocationRecord as ClientLocationRecord,
   type LocationsResponse,
   type MoveResponse,
-  type PlacePositionsResponse,
   type PlacesResponse,
   type TimeOfDay,
 } from "@kazusa/client";
@@ -18,6 +17,7 @@ import { backdropsOnWire } from "../scene/backdrops.ts";
 import { WatchingError, type Player } from "../player.ts";
 import type { LocationRecord } from "./location.ts";
 import { backdropOf } from "./map.ts";
+import { PlaceEditError } from "./map-edit.ts";
 import type { LocationService } from "./register.ts";
 
 /** A stored record on the wire: the same closed form, with plain arrays. */
@@ -76,11 +76,15 @@ export function registerLocationHttp(
     } satisfies PlacesResponse);
   });
 
-  route("places/positions", "POST", async (req, res) => {
-    const { positions } = PlacePositionsSchema.parse(await readJsonBody(req));
-    sendJson(res, 200, {
-      written: await location.savePositions(positions),
-    } satisfies PlacePositionsResponse);
+  route("places/edit", "POST", async (req, res) => {
+    // A whole plane re-arranged is a position for every place on it.
+    const edit = PlaceEditSchema.parse(await readJsonBody(req, 2_000_000));
+    try {
+      sendJson(res, 200, await location.pages.edit(edit));
+    } catch (error) {
+      if (!(error instanceof PlaceEditError)) throw error;
+      sendJson(res, error.status, { error: error.message });
+    }
   });
 
   route("locations", "GET", async (_req, res) => {

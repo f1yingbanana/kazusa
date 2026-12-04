@@ -1517,21 +1517,82 @@ export const PlacesResponseSchema = z.object({
 });
 export type PlacesResponse = z.infer<typeof PlacesResponseSchema>;
 
-/**
- * POST /kazusa/places/positions: where places are drawn, written to their
- * pages.
- */
-export const PlacePositionsSchema = z.object({
-  positions: z.record(
-    z.string(),
-    z.object({ x: z.number().finite(), y: z.number().finite() }),
-  ),
+const PlaceIdSchema = z.string().regex(/^[a-z0-9][a-z0-9_-]*$/u);
+const PlaneSchema = z.string().trim().min(1);
+const MapPointSchema = z.object({
+  x: z.number().finite(),
+  y: z.number().finite(),
 });
-export type PlacePositions = z.infer<typeof PlacePositionsSchema>;
-export const PlacePositionsResponseSchema = z.object({ written: z.number() });
-export type PlacePositionsResponse = z.infer<
-  typeof PlacePositionsResponseSchema
->;
+
+/**
+ * POST /kazusa/places/edit: one save of the map editor, written to the place
+ * pages in this order: new places, then fields, then roads, then removals.
+ * Edits to a place gone meanwhile are skipped, not refused.
+ */
+export const PlaceEditSchema = z.object({
+  create: z
+    .array(
+      MapPointSchema.extend({
+        id: PlaceIdSchema,
+        name: z.string().trim().min(1),
+        parent: PlaceIdSchema.optional(),
+        /** Only at the top of a map other than the main one. */
+        plane: PlaneSchema.optional(),
+      }),
+    )
+    .default([]),
+  update: z
+    .record(
+      PlaceIdSchema,
+      z.object({
+        /** The old name stays on as an alias, as the Wiki's form keeps it. */
+        name: z.string().trim().min(1).optional(),
+        /** `null`: the top of the map. */
+        parent: PlaceIdSchema.nullable().optional(),
+        entryMinutes: z.number().finite().min(0).optional(),
+        /** A `plane` left out stays as it is; `null` takes it off. */
+        map: MapPointSchema.extend({
+          plane: PlaneSchema.nullable().optional(),
+        }).optional(),
+      }),
+    )
+    .default({}),
+  /**
+   * Each road between `a` and `b` as it is now, written once on `on`'s page;
+   * every other declaration of it goes. No ways: the road is gone.
+   */
+  roads: z
+    .array(
+      z.object({
+        a: PlaceIdSchema,
+        b: PlaceIdSchema,
+        on: PlaceIdSchema,
+        ways: z.array(
+          PlaceWaySchema.extend({
+            by: z.string().trim().min(1),
+            minutes: z.number().finite().min(0),
+          }),
+        ),
+        note: z.string().trim().min(1).optional(),
+      }),
+    )
+    .default([]),
+  /** As `wiki/delete` removes a place: what was in it moves up to its area. */
+  remove: z.array(PlaceIdSchema).default([]),
+});
+export type PlaceEdit = z.input<typeof PlaceEditSchema>;
+
+export const PlaceEditResponseSchema = z.object({
+  /** Pages written, relative to the world folder. */
+  changed: z.array(z.string()),
+  /** People put somewhere else because their place went. */
+  relocated: z.array(
+    z.object({ id: z.string(), from: z.string(), to: z.string() }),
+  ),
+  /** Places edited here but gone from the map before the save. */
+  skipped: z.array(z.string()),
+});
+export type PlaceEditResponse = z.infer<typeof PlaceEditResponseSchema>;
 
 /**
  * A participant's position. Clients compute it at any sim time: at `placeId`

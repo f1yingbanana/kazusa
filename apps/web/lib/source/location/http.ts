@@ -1,10 +1,11 @@
 import {
   LocationsResponseSchema,
   MoveResponseSchema,
-  PlacePositionsResponseSchema,
+  PlaceEditResponseSchema,
   PlacesResponseSchema,
   type LocationsResponse,
-  type PlacePositions,
+  type PlaceEdit,
+  type PlaceEditResponse,
   type MoveResponse,
   type PlacesResponse,
 } from "@kazusa/client";
@@ -26,14 +27,12 @@ export async function fetchPlaces(): Promise<PlacesResponse> {
   return PlacesResponseSchema.parse(data);
 }
 
-/** Writes where places are drawn to their pages. */
-export async function savePlacePositions(
-  positions: PlacePositions["positions"],
-): Promise<void> {
-  const data = await postJson<unknown>(buildUrl("/kazusa/places/positions"), {
-    positions,
-  } satisfies PlacePositions);
-  PlacePositionsResponseSchema.parse(data);
+/** Saves the map editor's draft to the place pages, all at once. */
+export async function savePlaceEdit(
+  edit: PlaceEdit,
+): Promise<PlaceEditResponse> {
+  const data = await postJson<unknown>(buildUrl("/kazusa/places/edit"), edit);
+  return PlaceEditResponseSchema.parse(data);
 }
 
 export async function fetchLocations(): Promise<LocationsResponse> {

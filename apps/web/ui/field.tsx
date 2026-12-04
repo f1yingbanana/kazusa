@@ -341,6 +341,60 @@ export function NumberField({
 }
 
 /**
+ * A short number with steppers and no label of its own, for a row of fields
+ * that a heading names, like the minutes of each way along a road.
+ */
+export function InlineNumber({
+  label,
+  unit,
+  value,
+  min,
+  max,
+  onValueChange,
+}: {
+  label: string;
+  unit?: string;
+  value: number;
+  min?: number;
+  max?: number;
+  onValueChange: (value: number | null) => void;
+}) {
+  return (
+    <NumberInput
+      value={value}
+      min={min}
+      max={max}
+      onValueChange={onValueChange}
+      className="shrink-0"
+    >
+      <NumberInputGroup className="inline-flex h-10 items-center overflow-hidden rounded-[0.875rem] bg-ui-ground inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary">
+        <NumberInputDecrement
+          aria-label={`Decrease ${label}`}
+          className="grid size-7 shrink-0 place-items-center text-ui-soft hover:bg-ui-tint hover:text-ui-ink data-disabled:opacity-35 [&_svg]:size-3.5"
+        >
+          <MinusIcon aria-hidden />
+        </NumberInputDecrement>
+        <NumberInputControl
+          aria-label={label}
+          className="h-full w-10 min-w-0 bg-transparent text-end font-[ui-monospace,monospace] text-[0.8125rem] text-ui-ink tabular-nums outline-none"
+        />
+        {unit ? (
+          <span className="ps-1 text-xs font-semibold text-ui-soft select-none">
+            {unit}
+          </span>
+        ) : null}
+        <NumberInputIncrement
+          aria-label={`Increase ${label}`}
+          className="grid size-7 shrink-0 place-items-center text-ui-soft hover:bg-ui-tint hover:text-ui-ink data-disabled:opacity-35 [&_svg]:size-3.5"
+        >
+          <PlusIcon aria-hidden />
+        </NumberInputIncrement>
+      </NumberInputGroup>
+    </NumberInput>
+  );
+}
+
+/**
  * A time of day, typed a part at a time on a 24-hour clock: the sim's clock
  * reads that way whatever the viewer's own uses. `after` sits beside the input,
  * like the day it falls on.

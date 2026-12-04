@@ -64,9 +64,9 @@ const NAME_ROOM = 8;
 const AREA_ROOM = 120;
 
 /**
- * What shows changes in whole bands of zoom, each twice the last, like a
- * street map's zoom levels: zooming in slowly, places arrive (and faces move
- * to them) together at each band rather than a few at every step.
+ * What shows changes in whole bands of zoom, each twice the last, like a street
+ * map's zoom levels: zooming in slowly, places arrive (and faces move to them)
+ * together at each band rather than a few at every step.
  */
 export const REVEAL_STEP = 2;
 
@@ -338,11 +338,11 @@ function convexHull(points: Point[]): Point[] {
 function outline(
   circles: readonly (Point & { readonly r: number })[],
   padding: number,
-): { readonly path: string; readonly top: Point; readonly bottom: Point } {
+): Outline {
   const samples: Point[] = [];
   for (const { x, y, r } of circles) {
-    for (let i = 0; i < 12; i += 1) {
-      const angle = (i / 12) * Math.PI * 2;
+    for (let i = 0; i < 16; i += 1) {
+      const angle = (i / 16) * Math.PI * 2;
       samples.push({
         x: x + Math.cos(angle) * (r + padding),
         y: y + Math.sin(angle) * (r + padding),
@@ -350,6 +350,36 @@ function outline(
     }
   }
   const hull = convexHull(samples);
+  // Corners closer than this along the hull add nothing but weight.
+  const span = Math.max(
+    ...hull.map((point) =>
+      Math.hypot(point.x - hull[0].x, point.y - hull[0].y),
+    ),
+  );
+  return smoothLoop(thin(hull, span / 48));
+}
+
+/** Every point, less those within `gap` of the last one kept. */
+function thin(points: readonly Point[], gap: number): Point[] {
+  const kept: Point[] = [];
+  for (const point of points) {
+    const last = kept[kept.length - 1];
+    if (!last || Math.hypot(point.x - last.x, point.y - last.y) >= gap)
+      kept.push(point);
+  }
+  return kept.length >= 3 ? kept : [...points];
+}
+
+interface Outline {
+  readonly path: string;
+  readonly top: Point;
+  readonly bottom: Point;
+  /** The outline's corners, for an area around it to take in. */
+  readonly points: readonly Point[];
+}
+
+/** A closed loop of points as a smooth path, through the middle of each side. */
+function smoothLoop(hull: readonly Point[]): Outline {
   const mid = (a: Point, b: Point) => ({
     x: (a.x + b.x) / 2,
     y: (a.y + b.y) / 2,
@@ -364,7 +394,7 @@ function outline(
   const bottom = hull.reduce((best, point) =>
     point.y > best.y ? point : best,
   );
-  return { path: `${path}Z`, top, bottom };
+  return { path: `${path}Z`, top, bottom, points: hull };
 }
 
 export interface Region {
@@ -378,38 +408,112 @@ export interface Region {
   readonly bottom: Point;
 }
 
-/** One smooth region for each area, parents first so children stack on top. */
+/** An area's own open space, the same size however far its places spread. */
+const CORE = PLACE_RADIUS * 1.5;
+/** A sub-area's island sits this far inside its area's. */
+const NEST_GAP = 12;
+/** Outlines kept for reuse before the cache starts over: a few maps' worth. */
+const OUTLINES_KEPT = 4000;
+
+/**
+ * How far apart an area's things usually are: the middle of each one's distance
+ * to its nearest neighbour. Islands are rounded at this scale, so a district
+ * isn't a polygon at any zoom, and one place dragged far barely changes it.
+ */
+function spacingOf(points: readonly Point[]): number {
+  if (points.length < 2) return PLACE_RADIUS * 2;
+  // A sweep across x: each point only looks as far as its nearest so far.
+  const byX = [...points].sort((a, b) => a.x - b.x);
+  const nearest = byX.map((point, at) => {
+    let best = Infinity;
+    for (let i = at + 1; i < byX.length && byX[i].x - point.x < best; i += 1)
+      best = Math.min(best, Math.hypot(byX[i].x - point.x, byX[i].y - point.y));
+    for (let i = at - 1; i >= 0 && point.x - byX[i].x < best; i -= 1)
+      best = Math.min(best, Math.hypot(byX[i].x - point.x, byX[i].y - point.y));
+    return best;
+  });
+  nearest.sort((a, b) => a - b);
+  return Math.max(PLACE_RADIUS * 2, nearest[Math.floor(nearest.length / 2)]);
+}
+
+/*
+ * Outlines by what made them, since a map redrawn mid-drag changes only the
+ * areas around what's dragged.
+ */
+const outlines = new Map<string, [Outline, Outline]>();
+
+function cachedOutline(
+  circles: readonly (Point & { r: number })[],
+  round: number,
+): [Outline, Outline] {
+  const key = `${Math.round(round)}|${circles
+    .map((c) => `${Math.round(c.x)},${Math.round(c.y)},${Math.round(c.r)}`)
+    .join(";")}`;
+  const known = outlines.get(key);
+  if (known) return known;
+  if (outlines.size > OUTLINES_KEPT) outlines.clear();
+  const made: [Outline, Outline] = [
+    outline(circles, 8 + round),
+    outline(circles, 15 + round),
+  ];
+  outlines.set(key, made);
+  return made;
+}
+
+/**
+ * One island for each area, parents first so children stack on top: the rounded
+ * hull around what's in it (its open space, its places and its sub-areas' own
+ * islands), so moving one place changes the island only on that side.
+ */
 export function computeRegions(geometry: MapGeometry): Region[] {
-  const inside = new Map<string, (Point & { r: number })[]>();
+  const built = new Map<string, { region: Region; points: readonly Point[] }>();
+  const inside = new Map<string, MapNode[]>();
   for (const id of geometry.order) {
     const node = geometry.nodes.get(id)!;
-    // The wide centre keeps an area with few places a region, not a sausage.
-    if (node.isArea) {
-      inside.set(id, [{ x: node.x, y: node.y, r: node.radius * 0.62 }]);
-    }
-    if (node.parent) {
-      inside.get(node.parent)?.push({
-        x: node.x,
-        y: node.y,
-        r: node.isArea ? node.radius - 8 : PLACE_RADIUS * 0.8,
-      });
-    }
+    if (node.parent === undefined) continue;
+    const list = inside.get(node.parent);
+    if (list) list.push(node);
+    else inside.set(node.parent, [node]);
   }
-  const regions: Region[] = [];
-  for (const id of geometry.order) {
-    const circles = inside.get(id);
-    if (!circles) continue;
-    const { path, top, bottom } = outline(circles, 8);
-    regions.push({
-      id,
-      depth: geometry.nodes.get(id)!.depth,
-      path,
-      contour: outline(circles, 15).path,
-      top,
-      bottom,
+  // Innermost first, so an area takes in its sub-areas' islands as drawn.
+  for (const id of [...geometry.order].reverse()) {
+    const node = geometry.nodes.get(id)!;
+    if (!node.isArea) continue;
+    const circles: (Point & { r: number })[] = [
+      { x: node.x, y: node.y, r: CORE },
+    ];
+    const members = inside.get(id) ?? [];
+    // Rounded at the area's own scale, so a big one isn't a polygon: about
+    // what its places would span spread evenly, which one dragged far away
+    // hardly changes.
+    const round =
+      0.2 *
+      spacingOf([node, ...members].map(({ x, y }) => ({ x, y }))) *
+      Math.sqrt(members.length + 1);
+    for (const inner of members) {
+      const island = built.get(inner.id);
+      if (island)
+        for (const point of island.points)
+          circles.push({ ...point, r: NEST_GAP });
+      else circles.push({ x: inner.x, y: inner.y, r: PLACE_RADIUS * 0.8 });
+    }
+    const [shape, outer] = cachedOutline(circles, round);
+    built.set(id, {
+      points: shape.points,
+      region: {
+        id,
+        depth: node.depth,
+        path: shape.path,
+        contour: outer.path,
+        top: shape.top,
+        bottom: shape.bottom,
+      },
     });
   }
-  return regions;
+  return geometry.order.flatMap((id) => {
+    const island = built.get(id);
+    return island ? [island.region] : [];
+  });
 }
 
 /** Where someone on a trip is drawn, between the last place passed and the next. */

@@ -211,12 +211,15 @@ function buildApi(
     });
   };
 
+  // Screen pixels along the right edge that something floating covers.
+  let covered = 0;
   /** The camera that shows `rect` whole, with `padding` screen pixels around it. */
   const framing = (
     rect: CanvasRect,
     { padding = MARGIN, maxZoom = Infinity, minZoom = 0 } = {},
   ): Camera => {
-    const { width, height } = size();
+    const { height } = size();
+    const width = size().width - covered;
     const w = Math.max(rect.right - rect.left, 1e-6);
     const h = Math.max(rect.bottom - rect.top, 1e-6);
     const zoom = clampZoom(
@@ -230,7 +233,7 @@ function buildApi(
       ),
     );
     return {
-      cx: (rect.left + rect.right) / 2,
+      cx: (rect.left + rect.right) / 2 + covered / 2 / zoom,
       cy: (rect.top + rect.bottom) / 2,
       zoom,
     };
@@ -262,7 +265,8 @@ function buildApi(
     /** Glides the least distance that brings `rect` into view. */
     reveal(rect: CanvasRect, padding = MARGIN) {
       const view = viewport.get();
-      const { width, height } = size();
+      const { height } = size();
+      const width = size().width - covered;
       const left = rect.left * view.zoom + view.x;
       const right = rect.right * view.zoom + view.x;
       const top = rect.top * view.zoom + view.y;
@@ -281,6 +285,13 @@ function buildApi(
             : 0;
       if (dx === 0 && dy === 0) return;
       api.glideBy(dx, dy);
+    },
+    /**
+     * How much of the right edge something floating covers, like an editing
+     * panel: flights and reveals keep what they show out from under it.
+     */
+    cover(right: number) {
+      covered = Math.max(0, right);
     },
     /** Pans by screen pixels with a spring. */
     glideBy(dx: number, dy: number) {
@@ -304,6 +315,9 @@ function buildApi(
     },
     /** A scroll or a trackpad pinch, which browsers send as a scroll with Ctrl. */
     wheel(event: WheelEvent) {
+      // A panel floating over the canvas scrolls itself.
+      if ((event.target as Element | null)?.closest?.("[data-canvas-overlay]"))
+        return;
       stop();
       if (!ctx.options().zoomOnScroll) {
         viewport.wheel(event);
@@ -448,12 +462,21 @@ export const canvas = definePrimitive({
       }),
       on: {
         wheel: (event, { api }) => {
+          if (
+            (event.target as Element | null)?.closest?.("[data-canvas-overlay]")
+          )
+            return;
           api.stop();
           api.viewport.wheel(event);
         },
         pointerdown: (event, { api }) => {
           const target = event.target as Element | null;
-          if (target?.closest("button, a, input, [data-canvas-hold]")) return;
+          if (
+            target?.closest(
+              "button, a, input, [data-canvas-hold], [data-canvas-overlay]",
+            )
+          )
+            return;
           api.pointerdown(event);
         },
         keydown: (event, { el, api }) => {

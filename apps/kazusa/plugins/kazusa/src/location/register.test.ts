@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -570,6 +571,49 @@ describe("location registration", () => {
     );
     expect(location.world?.map.places.has("club")).toBe(false);
     expect(location.world?.problems).toEqual([]);
+  });
+
+  it("saves a map edit whole: new places, names, roads, then removals", async () => {
+    const { location, wikiDir, card } = setup();
+    await location.place("kurimura-airi", "club");
+    mkdirSync(path.dirname(card("kazusa", "library")), { recursive: true });
+    writeFileSync(
+      card("kazusa", "library"),
+      "---\nplace_id: library\nname: Library\n---\n",
+    );
+
+    const result = await location.pages.edit({
+      create: [{ id: "garden", name: "Garden", parent: "school", x: 1, y: 1 }],
+      update: { library: { name: "Old Library" } },
+      roads: [
+        {
+          a: "garden",
+          b: "library",
+          on: "garden",
+          ways: [{ by: "walk", minutes: 3 }],
+        },
+      ],
+      remove: ["club"],
+    });
+
+    expect(result.relocated).toEqual([
+      { id: "kurimura-airi", from: "club", to: "school" },
+    ]);
+    expect(result.skipped).toEqual([]);
+    const map = location.world!.map;
+    expect(map.places.get("garden")).toMatchObject({ parent: "school" });
+    expect(map.places.get("library")?.name).toBe("Old Library");
+    expect(map.edges.get("garden")?.map(({ to }) => to)).toContain("library");
+    expect(map.places.has("club")).toBe(false);
+    expect(readFileSync(card("kazusa", "library"), "utf8")).toContain(
+      'name: "Old Library"',
+    );
+    expect(existsSync(path.join(wikiDir, "entities/places/garden.md"))).toBe(
+      true,
+    );
+    // A later save that moves no one says so, whatever the last one did.
+    const next = await location.pages.edit({ remove: ["garden"] });
+    expect(next.relocated).toEqual([]);
   });
 
   it("gives someone at home a new home when theirs is removed", async () => {

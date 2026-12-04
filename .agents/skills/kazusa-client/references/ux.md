@@ -172,15 +172,52 @@ The map, always; the sidebar says who is where.
 
 - **URL params:** `world.in` (`place:<id>`, the place the map flies to) and
   `world.plane`.
-- **Map:** regions stack a translucent fill, so depth reads as contour lines.
-  Roads on foot are solid; anything ridden is dashed. An area's inside opens
-  with zoom, and hidden places pass their roads and people to the area around
-  them. What's written is decided per zoom on screen pixels (`planLabels`):
-  people, then area names, then other places, then travel times, each only if it
-  fits. Everyone onstage stays on the map. Coordinates come from each page's
-  `map`, and each plane is its own map; roads to another plane aren't drawn.
-  Arrange is explicit, so a stray drag while panning can't move anything, and it
-  only changes the picture.
+- **Map:** regions stack a translucent fill, so depth reads as contour lines. An
+  island is the rounded hull around what's in it (a fixed-size open space, its
+  places, its sub-areas' islands), rounded at the area's own scale and cached
+  per area, so moving one place changes only that side. Roads on foot are solid;
+  anything ridden is dashed. An area's inside opens with zoom, and hidden places
+  pass their roads and people to the area around them. What's written is decided
+  per zoom on screen pixels (`planLabels`): people, then area names, then other
+  places, then travel times, each only if it fits. Everyone onstage stays on the
+  map. Coordinates come from each page's `map`, and each plane is its own map;
+  roads to another plane aren't drawn. Editing is explicit (Edit map), so a
+  stray drag while panning can't change anything.
+- **Map editor** (tablet and desktop; hidden below `md`), for whoever may manage
+  the world. Everything is a draft until Save writes it in one batch
+  (`POST /kazusa/places/edit`: new pages, fields, roads, then removals, checked
+  whole first); every edit is a step Undo and Redo name. What a creator does,
+  and how:
+  - **Add a place:** double-click the map (inside the area under the pointer),
+    or the bar's add button / `N` (middle of the view). It lands in the nearest
+    free spot, so nothing else moves; its name is focused, and its id comes from
+    the name at save time.
+  - **Move:** drag a place (its inside comes along) or arrow keys on a focused
+    place. Nothing else ever moves: a place with a position keeps it until
+    someone moves it, so islands may overlap if put there.
+  - **Nest:** let go on another area's island or on a place to put it inside;
+    the target lights up in the accent colour and "Into X" says so. Let go
+    anywhere else (its own area, open ground past its edge) and it stays in its
+    area, which grows to hold it. To move it out to an area above, let go on
+    that area's centre dot, or use Inside in the card.
+  - **Roads:** drag the knob beside the picked place to another place or area,
+    or "Add a road to…" in the card; click a road to edit its ways (the first is
+    the usual one), minutes and note. A road is written on one page; a new one
+    on a new place's page.
+  - **Edit:** name (the old name stays an alias, cards follow), walk-in minutes,
+    Arrange inside (an area), Auto-arrange (the whole plane).
+  - **Card:** the name as its heading, then Inside, Walk in and Roads, and the
+    buttons Open Wiki, Rearrange (areas) and Delete. No explanatory text: labels
+    are one or two words, and the bar shows only what changed.
+  - **While dragging**, the map is laid out as letting go would leave it (the
+    area it's in, or would go into, grows to hold it), and what's shown stays as
+    it was when picked up, so nothing hides as it passes over.
+  - **Delete** (card or Delete key): what was inside moves up, roads to it go;
+    Save asks first and names who'd be moved out.
+  - **Find:** ⌘K or the list beside the map picks a place into the editor and
+    flies to it; places made in this edit and the pick always show.
+  - Close asks before throwing edits away; leaving the page with edits asks too.
+    The draft survives switching sections.
 - The map shows everyone onstage who has a position. Narrow screens show the map
   with a "Who's where" button that opens the sidebar as a sheet. A world without
   places shows "No map yet".

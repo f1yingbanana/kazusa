@@ -27,12 +27,18 @@ export const MapRegions = memo(function MapRegions({
   selectedId,
   hoveredId,
   arranging,
+  carried,
+  targetId,
   onDragStart,
 }: {
   regions: readonly { readonly item: Region; readonly leaving: boolean }[];
   selectedId: string | null;
+  /** Where what's dragged would go if let go now. */
+  targetId?: string | null | undefined;
   hoveredId: string | null;
   arranging: boolean;
+  /** Areas being dragged: see-through, so where they'd land shows. */
+  carried?: ReadonlySet<string> | undefined;
   onDragStart: (id: string, event: React.PointerEvent<Element>) => void;
 }) {
   return (
@@ -45,6 +51,8 @@ export const MapRegions = memo(function MapRegions({
           selected={selectedId === region.id}
           hovered={hoveredId === region.id}
           arranging={arranging}
+          carried={carried?.has(region.id) ?? false}
+          target={targetId === region.id}
           onDragStart={onDragStart}
         />
       ))}
@@ -59,6 +67,8 @@ const RegionShape = memo(function RegionShape({
   selected,
   hovered,
   arranging,
+  carried,
+  target,
   onDragStart,
 }: {
   region: Region;
@@ -66,6 +76,8 @@ const RegionShape = memo(function RegionShape({
   selected: boolean;
   hovered: boolean;
   arranging: boolean;
+  carried: boolean;
+  target: boolean;
   onDragStart: (id: string, event: React.PointerEvent<Element>) => void;
 }) {
   return (
@@ -100,8 +112,12 @@ const RegionShape = memo(function RegionShape({
             "fill-[color-mix(in_oklch,var(--ui-primary)_13%,transparent)]",
           selected &&
             "fill-[color-mix(in_oklch,var(--ui-accent)_14%,transparent)] stroke-ui-primary",
+          target &&
+            "fill-[color-mix(in_oklch,var(--ui-accent)_26%,transparent)] stroke-ui-accent",
+          carried &&
+            "pointer-events-none fill-[color-mix(in_oklch,var(--ui-primary)_5%,transparent)] stroke-ui-primary [stroke-dasharray:6_4]",
         )}
-        strokeWidth={selected ? 2 : 1}
+        strokeWidth={target ? 3 : selected ? 2 : 1}
       />
     </g>
   );
