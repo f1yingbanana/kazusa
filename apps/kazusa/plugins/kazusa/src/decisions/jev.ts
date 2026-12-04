@@ -289,7 +289,11 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
         ]),
       );
       // Every attempt is reported, failed ones with why.
-      const attempted = (outcome: string) =>
+      const attempted = (
+        outcome: string,
+        usage?: Parameters<typeof billed>[0],
+      ) => {
+        const cost = usage ? billed(usage) : undefined;
         noteCall({
           kind: "decision",
           ...(context.agentId ? { agentId: context.agentId } : {}),
@@ -297,7 +301,15 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
           model: route.model,
           questions: Object.keys(batch.questions),
           outcome,
+          ...(usage
+            ? {
+                input: usage.input_tokens ?? 0,
+                output: usage.output_tokens ?? 0,
+              }
+            : {}),
+          ...(cost === undefined ? {} : { cost }),
         });
+      };
       let response: JevResponse;
       const deadline = deadlineSignal(Math.ceil(remaining), [context.signal]);
       try {
@@ -322,7 +334,14 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
       } finally {
         deadline.dispose();
       }
-      if (context.signal.aborted) attempted("aborted");
+      // Cancelled after it answered: what it was billed is still kept.
+      if (context.signal.aborted)
+        attempted(
+          "aborted",
+          response.status >= 200 && response.status < 300
+            ? parseAnswers(response.body)?.usage
+            : undefined,
+        );
       context.signal.throwIfAborted();
       if (response.status < 200 || response.status >= 300) {
         attempted(`http-${response.status}`);

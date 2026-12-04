@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { MODELS_CONFIG } from "../models/config.ts";
+import { setCallSink, type OwnCall } from "../recorder/calls.ts";
 import type { DecisionBatch } from "openclaw/plugin-sdk/decisions";
 import {
   createJevProvider,
@@ -325,5 +326,36 @@ describe("Jev decision provider", () => {
     await expect(
       jev.evaluate(batch, context({ signal: controller.signal })),
     ).rejects.toThrow("Cancelled");
+  });
+  it("keeps what an answer cancelled after it arrived was billed", async () => {
+    const controller = new AbortController();
+    const post: JevDeps["post"] = async () => {
+      controller.abort(new Error("Cancelled"));
+      return {
+        status: 200,
+        retryAfter: null,
+        body: JSON.stringify({
+          model: "jev-1.14",
+          answers,
+          usage: { input_tokens: 275, output_tokens: 20, cost: 0.00003 },
+        }),
+      };
+    };
+    const jev = createJevProvider({
+      ...keys({ OPENROUTER_API_KEY: "or-key" }),
+      post,
+    });
+    const calls: OwnCall[] = [];
+    setCallSink((call) => calls.push(call));
+    try {
+      await expect(
+        jev.evaluate(batch, context({ signal: controller.signal })),
+      ).rejects.toThrow("Cancelled");
+    } finally {
+      setCallSink(undefined);
+    }
+    expect(calls).toMatchObject([
+      { outcome: "aborted", input: 275, output: 20, cost: 0.00003 },
+    ]);
   });
 });
