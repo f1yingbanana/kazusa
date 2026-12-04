@@ -89,7 +89,12 @@ export function registerRecorder(
     delete holder[RECORDER];
     // A recorder that can't start must not stop the plugin.
     try {
-      recorder = createRecorder({ dir, simTime: deps.clock.time, warn });
+      recorder = createRecorder({
+        dir,
+        // The clock is a class: keep `this`.
+        simTime: () => deps.clock.time(),
+        warn,
+      });
       holder[RECORDER] = recorder;
       const roots: MemoryRoot[] = [
         {

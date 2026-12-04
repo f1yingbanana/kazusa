@@ -76,7 +76,9 @@ const POLL_MS = 500;
 const PACKAGED = process.argv.includes("--packaged");
 const PUBLIC = process.argv.includes("--public");
 /** `KAZUSA_RECORD`, read as the plugin's recorder reads it (`recordingEnabled`). */
-const RECORDING = /^(1|true|yes|on)$/i.test(process.env.KAZUSA_RECORD?.trim() ?? "");
+const RECORDING = /^(1|true|yes|on)$/i.test(
+  process.env.KAZUSA_RECORD?.trim() ?? "",
+);
 // `--public --hot`: public sign-in on the dev server, for working on the
 // frontend while a world runs in public mode. The dev server serves source and
 // dev endpoints: never put it behind a tunnel.

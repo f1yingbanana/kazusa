@@ -8,9 +8,15 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterMemory, createRecorder, markdown } from "./recorder.ts";
-import { purposeOf, recordingEnabled } from "./register.ts";
+import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import {
+  purposeOf,
+  recordingEnabled,
+  registerRecorder,
+  type RecorderDeps,
+} from "./register.ts";
 
 const dirs: string[] = [];
 const temp = () => {
@@ -185,5 +191,51 @@ describe("what counts", () => {
     expect(recordingEnabled({})).toBe(false);
     expect(recordingEnabled({ KAZUSA_RECORD: "1" })).toBe(true);
     expect(recordingEnabled({ KAZUSA_RECORD: "0" })).toBe(false);
+  });
+});
+
+describe("registering", () => {
+  it("starts with the plugin's clock, a class that needs its `this`", () => {
+    const dir = temp();
+    const wiki = path.join(dir, "wiki");
+    mkdirSync(wiki);
+    writeFileSync(path.join(wiki, "place.md"), "# A place\n");
+    class Clock {
+      private readonly cell = { simTime: 42 };
+      time(): number {
+        return this.cell.simTime;
+      }
+    }
+    vi.stubEnv("KAZUSA_RECORD", "1");
+    vi.stubEnv("KAZUSA_RECORD_DIR", path.join(dir, "recorder"));
+    const warnings: string[] = [];
+    const api = {
+      logger: {
+        warn: (message: string) => warnings.push(message),
+        info: () => {},
+      },
+      on: () => {},
+    } as unknown as OpenClawPluginApi;
+    const deps = {
+      clock: new Clock(),
+      worldWiki: wiki,
+      runInput: async () => ({ keys: [], sessionKeys: [] }),
+      night: () => undefined,
+      answering: () => undefined,
+    } as unknown as RecorderDeps;
+    try {
+      const recorder = registerRecorder(api, deps);
+      expect(warnings).toEqual([]);
+      expect(recorder).toBeDefined();
+      recorder?.close();
+      expect(lines(path.join(dir, "recorder", "memory.jsonl"))).toMatchObject([
+        { path: "world-wiki/place.md", simTime: 42 },
+      ]);
+    } finally {
+      delete (globalThis as { [key: symbol]: unknown })[
+        Symbol.for("kazusa.recorder")
+      ];
+      vi.unstubAllEnvs();
+    }
   });
 });
