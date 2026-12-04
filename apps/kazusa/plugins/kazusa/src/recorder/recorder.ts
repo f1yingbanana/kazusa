@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  renameSync,
   watch,
   writeFileSync,
   type FSWatcher,
@@ -145,8 +146,11 @@ export function createRecorder(options: {
   const writeOnce = (file: string, text: string): boolean => {
     const target = path.join(dir, file);
     if (existsSync(target)) return true;
+    // Written whole or not at all: a half-written blob would pass for one.
+    const temporary = `${target}.${process.pid}.tmp`;
     try {
-      writeFileSync(target, gzipSync(text));
+      writeFileSync(temporary, gzipSync(text));
+      renameSync(temporary, target);
       return true;
     } catch (error: unknown) {
       warn(`Recorder: couldn't write ${file}: ${String(error)}`);

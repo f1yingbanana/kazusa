@@ -322,6 +322,7 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
       } finally {
         deadline.dispose();
       }
+      if (context.signal.aborted) attempted("aborted");
       context.signal.throwIfAborted();
       if (response.status < 200 || response.status >= 300) {
         attempted(`http-${response.status}`);
@@ -340,17 +341,19 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
         outputTokens: parsed.usage?.output_tokens ?? 0,
         ...(cost === undefined ? {} : { cost }),
       });
-      noteCall({
-        kind: "decision",
-        ...(context.agentId ? { agentId: context.agentId } : {}),
-        provider: route.provider,
-        model: route.model,
-        questions: Object.keys(batch.questions),
-        outcome: "ok",
-        input: parsed.usage?.input_tokens ?? 0,
-        output: parsed.usage?.output_tokens ?? 0,
-        ...(cost === undefined ? {} : { cost }),
-      });
+      // Billed whether or not its answers fit the questions.
+      const answered = (outcome: string) =>
+        noteCall({
+          kind: "decision",
+          ...(context.agentId ? { agentId: context.agentId } : {}),
+          provider: route.provider,
+          model: route.model,
+          questions: Object.keys(batch.questions),
+          outcome,
+          input: parsed.usage?.input_tokens ?? 0,
+          output: parsed.usage?.output_tokens ?? 0,
+          ...(cost === undefined ? {} : { cost }),
+        });
 
       const answers: Record<string, DecisionAnswer> = {};
       for (const [id, answer] of Object.entries(parsed.answers)) {
@@ -363,8 +366,12 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
             (_level, index) => answer.probabilities[String(index)] ?? NaN,
           );
           answers[id] = { ...answer, probabilities };
-        } else return { status: "unavailable", reason: "invalid-response" };
+        } else {
+          answered("invalid-response");
+          return { status: "unavailable", reason: "invalid-response" };
+        }
       }
+      answered("ok");
       return {
         status: "ok",
         result: {
