@@ -32,3 +32,4 @@ apps/web/playwright-report/
 
 # Exported simulation transcripts & analysis outputs
 /exports/
+__pycache__/
