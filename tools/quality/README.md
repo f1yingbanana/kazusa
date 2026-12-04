@@ -78,7 +78,10 @@ time is read as local.
   a run needs for measuring it later: `KAZUSA_RECORD=1 npm run dev`. It writes
   under `.state/recorder/` (or `KAZUSA_RECORD_DIR`) and changes nothing a
   character sees. OpenClaw's own trace keeps only the newest 10 MB per
-  character, so turn this on before a run you will measure.
+  character, so turn this on before a run you will measure: with it,
+  `dev.mjs` also sets `OPENCLAW_TRAJECTORY_KEEP_ALL=1`, which on NakedClaw
+  0.2.5 and later keeps the whole trace (every run's compiled context, tool
+  calls and replies in `trajectory_runtime_events`).
   - `prompts/<day>.jsonl.gz`: every model input of every run (system prompt,
     history, prompt, tools, the turn's stimuli), with its sim time and purpose.
     Each distinct system prompt is in `prompts/system/<sha256>.txt.gz`.
