@@ -263,6 +263,17 @@ function parseAnswers(
   }
 }
 
+/** The usage alone, read even when the answers don't parse. */
+function parseUsage(body: string): z.infer<typeof ResponseSchema>["usage"] {
+  try {
+    const value = (JSON.parse(body) as { usage?: unknown } | null)?.usage;
+    const usage = ResponseSchema.shape.usage.safeParse(value);
+    return usage.success ? usage.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
   return {
     id: DECISION_PROVIDER_ID,
@@ -339,7 +350,7 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
         attempted(
           "aborted",
           response.status >= 200 && response.status < 300
-            ? parseAnswers(response.body)?.usage
+            ? parseUsage(response.body)
             : undefined,
         );
       context.signal.throwIfAborted();
@@ -349,7 +360,7 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
       }
       const parsed = parseAnswers(response.body);
       if (!parsed) {
-        attempted("invalid-response");
+        attempted("invalid-response", parseUsage(response.body));
         return { status: "unavailable", reason: "invalid-response" };
       }
       const cost = billed(parsed.usage);

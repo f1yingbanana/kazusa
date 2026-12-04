@@ -336,7 +336,8 @@ describe("Jev decision provider", () => {
         retryAfter: null,
         body: JSON.stringify({
           model: "jev-1.14",
-          answers,
+          // Unreadable answers: what it was billed is read all the same.
+          answers: { wake: { type: "unknown" } },
           usage: { input_tokens: 275, output_tokens: 20, cost: 0.00003 },
         }),
       };
