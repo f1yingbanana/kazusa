@@ -68,6 +68,10 @@ export function openAiEmbedder(options: {
         attempted("invalid-response");
         throw error;
       }
+      if (!Array.isArray(body?.data)) {
+        attempted("invalid-response");
+        throw new Error("Embeddings failed: no data in the response");
+      }
       attempted("ok", body.usage?.prompt_tokens);
       return [...body.data]
         .sort((a, b) => a.index - b.index)
