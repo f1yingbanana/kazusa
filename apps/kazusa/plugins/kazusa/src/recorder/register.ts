@@ -3,7 +3,7 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { parseAgentSessionKey } from "openclaw/plugin-sdk/routing";
 import { turnChats } from "../context-engine/register.ts";
 import { resolveStateDir, resolveUserPath } from "../state-dir.ts";
-import { setCallSink } from "./calls.ts";
+import { setCallSink, setWriteSink } from "./calls.ts";
 import {
   characterMemory,
   createRecorder,
@@ -86,25 +86,43 @@ export function registerRecorder(
   let recorder = holder[RECORDER];
   if (!recorder || recorder.dir !== dir) {
     recorder?.close();
-    recorder = createRecorder({ dir, simTime: deps.clock.time, warn });
-    holder[RECORDER] = recorder;
-    const workspaces = path.resolve("workspaces");
-    const roots: MemoryRoot[] = [
-      { dir: workspaces, label: "workspaces", keep: characterMemory },
-      { dir: deps.worldWiki, label: "world-wiki", keep: markdown },
-    ];
-    recorder.watchMemory(roots);
-    api.logger.info(`Recorder: writing to ${dir}`);
+    delete holder[RECORDER];
+    // A recorder that can't start must not stop the plugin.
+    try {
+      recorder = createRecorder({ dir, simTime: deps.clock.time, warn });
+      holder[RECORDER] = recorder;
+      const roots: MemoryRoot[] = [
+        {
+          dir: path.resolve("workspaces"),
+          label: "workspaces",
+          keep: characterMemory,
+        },
+        { dir: deps.worldWiki, label: "world-wiki", keep: markdown },
+      ];
+      recorder.watchMemory(roots);
+      api.logger.info(`Recorder: writing to ${dir}`);
+    } catch (error: unknown) {
+      setCallSink(undefined);
+      setWriteSink(undefined);
+      warn(`Recorder: off, couldn't start in ${dir}: ${String(error)}`);
+      return undefined;
+    }
   }
   const record = recorder;
   setCallSink((call) => {
     record.call({ ...call, simTime: deps.clock.time() });
   });
+  setWriteSink((file, text) => {
+    record.written(file, text);
+  });
 
   const ownerOf = (sessionKey: string | undefined) =>
     parseAgentSessionKey(sessionKey ?? "");
-  /** Each run's purpose, decided at its first model input. */
-  const purposes = new Map<string, string>();
+  /**
+   * Each run's purpose, decided at its first model input. Set before any await,
+   * so a call ending meanwhile waits for it.
+   */
+  const purposes = new Map<string, Promise<string>>();
   const purposeFor = async (agentId: string, rest: string): Promise<string> => {
     if (rest !== "brain") return rest.split(":")[0] ?? rest;
     const input = await deps.runInput(agentId);
@@ -121,11 +139,16 @@ export function registerRecorder(
     const owner = ownerOf(sessionKey);
     if (!owner) return;
     const simTime = deps.clock.time();
+    // Read now: another turn of theirs would replace it.
+    const turn = owner.rest === "brain" ? turnChats(owner.agentId) : undefined;
+    let pending = purposes.get(event.runId);
+    if (!pending) {
+      pending = purposeFor(owner.agentId, owner.rest);
+      purposes.set(event.runId, pending);
+    }
+    const decided = pending;
     quietly(async () => {
-      const purpose =
-        purposes.get(event.runId) ??
-        (await purposeFor(owner.agentId, owner.rest));
-      purposes.set(event.runId, purpose);
+      const purpose = await decided;
       record.prompt({
         simTime,
         agentId: owner.agentId,
@@ -140,51 +163,64 @@ export function registerRecorder(
         prompt: event.prompt,
         historyMessages: event.historyMessages,
         ...(event.tools ? { tools: event.tools } : {}),
-        ...(owner.rest === "brain" ? { turn: turnChats(owner.agentId) } : {}),
+        ...(turn ? { turn } : {}),
       });
     });
   });
 
+  /** The run's purpose once known; none for a run with no model input. */
+  const purposeOfRun = async (runId: string) =>
+    await (purposes.get(runId) ?? Promise.resolve(undefined)).catch(
+      () => undefined,
+    );
+
   api.on("model_call_ended", (event, ctx) => {
     const sessionKey = ctx.sessionKey ?? event.sessionKey;
     const owner = ownerOf(sessionKey);
-    record.call({
-      kind: "call",
-      simTime: deps.clock.time(),
-      ...(purposes.has(event.runId)
-        ? { purpose: purposes.get(event.runId) }
-        : {}),
-      ...(owner ? { agentId: owner.agentId } : {}),
-      runId: event.runId,
-      callId: event.callId,
-      ...(sessionKey ? { sessionKey } : {}),
-      provider: event.provider,
-      model: event.model,
-      outcome: event.outcome,
-      durationMs: event.durationMs,
-      ...(event.requestPayloadBytes === undefined
-        ? {}
-        : { requestBytes: event.requestPayloadBytes }),
+    const simTime = deps.clock.time();
+    quietly(async () => {
+      const purpose = await purposeOfRun(event.runId);
+      record.call({
+        kind: "call",
+        simTime,
+        ...(purpose ? { purpose } : {}),
+        ...(owner ? { agentId: owner.agentId } : {}),
+        runId: event.runId,
+        callId: event.callId,
+        ...(sessionKey ? { sessionKey } : {}),
+        provider: event.provider,
+        model: event.model,
+        outcome: event.outcome,
+        durationMs: event.durationMs,
+        ...(event.requestPayloadBytes === undefined
+          ? {}
+          : { requestBytes: event.requestPayloadBytes }),
+      });
     });
   });
 
   api.on("llm_output", (event, ctx) => {
     const sessionKey = ctx.sessionKey;
     const owner = ownerOf(sessionKey);
-    record.call({
-      kind: "run",
-      simTime: deps.clock.time(),
-      ...(purposes.has(event.runId)
-        ? { purpose: purposes.get(event.runId) }
-        : {}),
-      ...(owner ? { agentId: owner.agentId } : {}),
-      runId: event.runId,
-      ...(sessionKey ? { sessionKey } : {}),
-      provider: event.provider,
-      model: event.model,
-      ...(event.usage ? { usage: event.usage } : {}),
-    });
+    const simTime = deps.clock.time();
+    const pending = purposes.get(event.runId);
     purposes.delete(event.runId);
+    quietly(async () => {
+      const purpose = await (pending ?? Promise.resolve(undefined)).catch(
+        () => undefined,
+      );
+      record.call({
+        kind: "run",
+        simTime,
+        ...(purpose ? { purpose } : {}),
+        ...(owner ? { agentId: owner.agentId } : {}),
+        runId: event.runId,
+        ...(sessionKey ? { sessionKey } : {}),
+        provider: event.provider,
+        model: event.model,
+        ...(event.usage ? { usage: event.usage } : {}),
+      });
+    });
   });
 
   api.on("after_tool_call", (event, ctx) => {

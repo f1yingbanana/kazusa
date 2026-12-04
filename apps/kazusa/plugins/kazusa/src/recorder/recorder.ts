@@ -5,7 +5,6 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  statSync,
   watch,
   writeFileSync,
   type FSWatcher,
@@ -36,6 +35,8 @@ export interface Recorder {
   reply(record: ReplyRecord): void;
   /** Start watching memory files under each root, after a baseline. */
   watchMemory(roots: readonly MemoryRoot[]): void;
+  /** A memory file Kazusa just wrote, with what it wrote. */
+  written(file: string, text: string): void;
   close(): void;
 }
 
@@ -140,37 +141,32 @@ export function createRecorder(options: {
   const jsonLine = (file: string, value: object): void => {
     append(file, `${JSON.stringify({ wallTime: now(), ...value })}\n`);
   };
-  const writeOnce = (file: string, text: string): void => {
+  /** True once the file is there: a failed write is tried again next time. */
+  const writeOnce = (file: string, text: string): boolean => {
     const target = path.join(dir, file);
-    if (existsSync(target)) return;
+    if (existsSync(target)) return true;
     try {
       writeFileSync(target, gzipSync(text));
+      return true;
     } catch (error: unknown) {
       warn(`Recorder: couldn't write ${file}: ${String(error)}`);
+      return false;
     }
   };
 
   ensure("prompts/system");
   ensure("memory");
 
-  const keepVersion = (label: string, root: string, relative: string): void => {
-    const name = `${label}/${relative.split(path.sep).join("/")}`;
-    let text: string | undefined;
-    try {
-      text = statSync(path.join(root, relative)).isFile()
-        ? readFileSync(path.join(root, relative), "utf8")
-        : undefined;
-    } catch {
-      text = undefined;
-    }
+  /** One version of a memory file, as written; `undefined` when it is gone. */
+  const keepText = (name: string, text: string | undefined): void => {
     const hash = text === undefined ? null : sha256(text);
     if ((memorySeen.get(name) ?? null) === hash) return;
+    if (text !== undefined && hash !== null && !blobsSeen.has(hash)) {
+      if (!writeOnce(`memory/${hash}.md.gz`, text)) return;
+      blobsSeen.add(hash);
+    }
     if (hash === null) memorySeen.delete(name);
     else memorySeen.set(name, hash);
-    if (text !== undefined && hash !== null && !blobsSeen.has(hash)) {
-      blobsSeen.add(hash);
-      writeOnce(`memory/${hash}.md.gz`, text);
-    }
     jsonLine("memory.jsonl", {
       simTime: options.simTime(),
       path: name,
@@ -180,6 +176,26 @@ export function createRecorder(options: {
         : { bytes: Buffer.byteLength(text) }),
     });
   };
+  const nameOf = (label: string, relative: string): string =>
+    `${label}/${relative.split(path.sep).join("/")}`;
+  /** Reads the file as it is now: gone only when it is missing. */
+  const keepVersion = (label: string, root: string, relative: string): void => {
+    let text: string | undefined;
+    try {
+      text = readFileSync(path.join(root, relative), "utf8");
+    } catch (error: unknown) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "ENOENT" && code !== "EISDIR") {
+        warn(`Recorder: couldn't read ${relative}: ${String(error)}`);
+        return;
+      }
+      if (code === "EISDIR") return;
+      text = undefined;
+    }
+    keepText(nameOf(label, relative), text);
+  };
+  const watchedRoots: MemoryRoot[] = [];
+  const pending = new Map<string, () => void>();
 
   const walk = (root: string, at = ""): string[] => {
     let entries;
@@ -202,10 +218,11 @@ export function createRecorder(options: {
       let system: string | undefined;
       if (systemPrompt !== undefined) {
         system = sha256(systemPrompt);
-        if (!systemSeen.has(system)) {
+        if (
+          !systemSeen.has(system) &&
+          writeOnce(`prompts/system/${system}.txt.gz`, systemPrompt)
+        )
           systemSeen.add(system);
-          writeOnce(`prompts/system/${system}.txt.gz`, systemPrompt);
-        }
       }
       const day = new Date(now()).toISOString().slice(0, 10);
       append(
@@ -221,9 +238,18 @@ export function createRecorder(options: {
     reply(record) {
       jsonLine("replies.jsonl", record);
     },
+    written(file, text) {
+      for (const root of watchedRoots) {
+        const relative = path.relative(root.dir, file);
+        if (relative.startsWith("..") || path.isAbsolute(relative)) continue;
+        if (root.keep(relative)) keepText(nameOf(root.label, relative), text);
+        return;
+      }
+    },
     watchMemory(roots) {
       for (const root of roots) {
         if (!existsSync(root.dir)) continue;
+        watchedRoots.push(root);
         for (const relative of walk(root.dir))
           if (root.keep(relative)) keepVersion(root.label, root.dir, relative);
         try {
@@ -234,14 +260,19 @@ export function createRecorder(options: {
               if (!root.keep(relative)) return;
               // Writes land as a temporary file and a rename: read once they
               // settle.
+              // Kazusa's own memory writes are kept as they happen
+              // (`written`); this catches any other writer.
               const key = `${root.label}\u0000${relative}`;
               clearTimeout(timers.get(key));
-              const timer = setTimeout(() => {
+              const settle = () => {
                 timers.delete(key);
+                pending.delete(key);
                 keepVersion(root.label, root.dir, relative);
-              }, DEBOUNCE_MS);
+              };
+              const timer = setTimeout(settle, DEBOUNCE_MS);
               timer.unref();
               timers.set(key, timer);
+              pending.set(key, settle);
             }),
           );
         } catch (error: unknown) {
@@ -253,6 +284,9 @@ export function createRecorder(options: {
       for (const watcher of watchers.splice(0)) watcher.close();
       for (const timer of timers.values()) clearTimeout(timer);
       timers.clear();
+      // What changed just before closing is still kept.
+      for (const settle of [...pending.values()]) settle();
+      pending.clear();
     },
   };
 }

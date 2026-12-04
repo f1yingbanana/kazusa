@@ -27,3 +27,20 @@ export function noteCall(call: OwnCall): void {
     // The recorder reports its own write failures.
   }
 }
+
+const WRITES = Symbol.for("kazusa.recorder.writes");
+
+type WriteSink = (file: string, text: string) => void;
+
+export function setWriteSink(sink: WriteSink | undefined): void {
+  (globalThis as { [WRITES]?: WriteSink })[WRITES] = sink;
+}
+
+/** A memory file was just written with `text`. Never throws. */
+export function noteWrite(file: string, text: string): void {
+  try {
+    (globalThis as { [WRITES]?: WriteSink })[WRITES]?.(file, text);
+  } catch {
+    // The recorder reports its own write failures.
+  }
+}

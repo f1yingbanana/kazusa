@@ -129,6 +129,39 @@ describe("recorder", () => {
   });
 });
 
+describe("memory written by Kazusa", () => {
+  it("keeps each write, however close together, and a change pending at close", async () => {
+    const dir = temp();
+    const world = temp();
+    mkdirSync(path.join(world, "kirara"), { recursive: true });
+    const file = path.join(world, "kirara/MEMORY.md");
+    writeFileSync(file, "a");
+    const recorder = createRecorder({ dir, simTime: () => 1, warn: () => {} });
+    recorder.watchMemory([
+      { dir: world, label: "workspaces", keep: characterMemory },
+    ]);
+    for (const text of ["b", "c"]) {
+      writeFileSync(file, text);
+      recorder.written(file, text);
+    }
+    // Written by someone else, and closed before it settled.
+    writeFileSync(file, "d");
+    recorder.written(path.join(world, "kirara/avatar.txt"), "not memory");
+    // The watcher has heard of it; its 300 ms wait has not run out.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    recorder.close();
+    const log = lines(path.join(dir, "memory.jsonl"));
+    expect(log.map((entry) => entry.bytes)).toEqual([1, 1, 1, 1]);
+    expect(
+      log.map((entry) =>
+        gunzipSync(
+          readFileSync(path.join(dir, `memory/${String(entry.hash)}.md.gz`)),
+        ).toString(),
+      ),
+    ).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
 describe("what counts", () => {
   it("is a character's MEMORY.md and wiki, and world markdown", () => {
     expect(characterMemory("kirara/MEMORY.md")).toBe(true);
