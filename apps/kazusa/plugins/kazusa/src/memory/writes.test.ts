@@ -155,6 +155,30 @@ describe("withViewEdit", () => {
       }).raw,
     ).toContain("她管账。她信我的数。\n");
   });
+  it("edits whole words, lets a list item go with its marker, counts any letter", () => {
+    const tea =
+      "---\nname: Ilse\n---\n\n# Ilse\n\nShe likes teaching. She likes tea.\n";
+    expect(
+      withViewEdit(tea, {
+        replace: "She likes tea.",
+        with: "She prefers coffee.",
+      }).raw,
+    ).toContain("She likes teaching. She prefers coffee.\n");
+    const teaching = "---\nname: Ilse\n---\n\n# Ilse\n\nShe likes teaching.\n";
+    expect(withViewEdit(teaching, { add: "She likes tea." }).raw).toContain(
+      "She likes teaching.\n\nShe likes tea.\n",
+    );
+    const listed =
+      "---\nname: Ilse\n---\n\n# Ilse\n\n- Kind to cats.\n- Hates rain.\n- Sings.\n";
+    expect(
+      withViewEdit(listed, { replace: "Hates rain.", with: "" }).raw,
+    ).toContain("- Kind to cats.\n- Sings.\n");
+    const wide = "---\nname: Ilse\n---\n\n# Ilse\n\n𠮷 is kind. She sings.\n";
+    expect(
+      withViewEdit(wide, { replace: "𠮷 is kind.", with: "𠮷 is generous." })
+        .raw,
+    ).toContain("𠮷 is generous. She sings.\n");
+  });
   it("says where a line is when it isn't in the view, and changes nothing", () => {
     expect(
       withViewEdit(page, { replace: "The dinner I still owe her." }),

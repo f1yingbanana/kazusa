@@ -179,8 +179,9 @@ function matchable(text: string): {
   for (const char of text) {
     const end = at + char.length;
     if (/[\p{L}\p{N}]/u.test(char))
-      for (const lower of char.toLowerCase()) {
-        flat += lower;
+      // One entry per UTF-16 unit, as `indexOf` and `length` count.
+      for (const unit of char.toLowerCase().split("")) {
+        flat += unit;
         from.push(at);
         to.push(end);
       }
@@ -195,6 +196,41 @@ function matchable(text: string): {
 }
 
 const flat = (text: string): string => matchable(text).flat.trim();
+
+/** Letters a word goes on across: not scripts written without spaces. */
+const joined = (a = "", b = ""): boolean =>
+  /[\p{L}\p{N}]/u.test(a) &&
+  /[\p{L}\p{N}]/u.test(b) &&
+  !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(
+    a + b,
+  );
+
+/** Whether `text` has `words` whole, not as part of a longer word. */
+function said(text: string, words: string): boolean {
+  const at = wholeAt(text, words);
+  return (
+    at >= 0 &&
+    !joined(text[at - 1], words[0]) &&
+    !joined(words.at(-1), text[at + words.length])
+  );
+}
+
+/**
+ * Where `words` stand whole in `text` (both matchable): not the start of a
+ * longer word ("tea" in "teaching"); else where they stand at all; -1 for
+ * nowhere.
+ */
+function wholeAt(text: string, words: string): number {
+  if (!words) return -1;
+  const first = text.indexOf(words);
+  for (let at = first; at >= 0; at = text.indexOf(words, at + 1))
+    if (
+      !joined(text[at - 1], words[0]) &&
+      !joined(words.at(-1), text[at + words.length])
+    )
+      return at;
+  return first;
+}
 
 /** The body of one `##` section, or "". */
 function sectionOf(raw: string, title: string): string {
@@ -229,7 +265,7 @@ export function withViewEdit(
   if (edit.replace?.trim()) {
     const target = flat(edit.replace);
     const view = matchable(lead);
-    const at = target ? view.flat.indexOf(target) : -1;
+    const at = wholeAt(view.flat, target);
     if (at < 0) {
       const where = (body: string): boolean =>
         Boolean(target) && flat(body).includes(target.slice(0, 60));
@@ -251,8 +287,12 @@ export function withViewEdit(
         )![0].length;
       if (now) lead = `${lead.slice(0, start)}${now}${lead.slice(end)}`;
       else {
-        const before = lead.slice(0, start).replace(/[ \t]+$/, "");
+        let before = lead.slice(0, start).replace(/[ \t]+$/, "");
         const after = lead.slice(end).replace(/^[ \t]+/, "");
+        // A list item let go whole takes its marker with it.
+        const marker = /(?:^|\n)[ \t]*(?:[-*+]|\d+[.)])$/.exec(before);
+        if (marker && (!after || after.startsWith("\n")))
+          before = before.slice(0, marker.index);
         const joint =
           before && after && !before.endsWith("\n") && !after.startsWith("\n")
             ? " "
@@ -265,7 +305,7 @@ export function withViewEdit(
     }
   }
   const added = edit.add?.trim();
-  if (added && !flat(lead).includes(flat(added)))
+  if (added && !said(flat(lead), flat(added)))
     lead = lead ? `${lead}\n\n${added}` : added;
   return {
     raw: lead === leadOf(raw) ? raw : withLead(raw, lead),
