@@ -2443,6 +2443,43 @@ export class Messaging {
     );
   }
 
+  /**
+   * What a send of theirs into one chat answers, for the recorder: the lines
+   * there that woke or steered the turn (`keys`), and the latest line by
+   * someone else they had read. Reads only.
+   */
+  answering(
+    agentId: string,
+    sessionKey: string,
+    keys: readonly string[],
+  ): { readonly heard: string[]; readonly lastRead?: string } {
+    PARTICIPANT_ID.parse(agentId);
+    let chatId: string;
+    try {
+      chatId = conversationId(agentId, sessionKey);
+    } catch {
+      return { heard: [] };
+    }
+    const turn = new Set(keys);
+    const heard: string[] = [];
+    let lastRead: MessageDelivery | undefined;
+    for (const { value } of this.deps.store.page(chatId, {
+      participant: agentId,
+      limit: RECENT_LINES,
+    }).messages) {
+      if (turn.has(stimulusKey({ id: value.id, sessionKey })))
+        heard.push(value.id);
+      const copy = value.copies.find((item) => item.agentId === agentId);
+      if (
+        value.sender !== agentId &&
+        copy?.readAt !== undefined &&
+        (!lastRead || value.sequence > lastRead.sequence)
+      )
+        lastRead = value;
+    }
+    return lastRead ? { heard, lastRead: lastRead.id } : { heard };
+  }
+
   /** The conversations in person they are in now, by their address. */
   async huddles(agentId: string): Promise<string[]> {
     PARTICIPANT_ID.parse(agentId);

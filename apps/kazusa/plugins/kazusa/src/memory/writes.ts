@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import type { Certainty } from "./page.ts";
+import { noteWrite } from "../recorder/calls.ts";
 
 const MAX_ATTEMPTS = 3;
 
@@ -36,6 +37,7 @@ export function applyOperation(
     );
     writeFileSync(temporary, next, { flag: "wx" });
     renameSync(temporary, file);
+    noteWrite(file, next);
     return;
   }
   throw new Error(`${path.basename(file)} kept changing; try again.`);

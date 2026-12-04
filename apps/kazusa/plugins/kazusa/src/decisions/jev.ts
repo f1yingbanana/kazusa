@@ -14,6 +14,7 @@ import {
 import { modelSelection } from "../models/selection.ts";
 import { authProfileKeys, providerKeyConfigured } from "../providers/keys.ts";
 import { deadlineSignal } from "../deadline.ts";
+import { noteCall } from "../recorder/calls.ts";
 
 /**
  * Jev, as the one decision model OpenClaw is configured with: `kazusa/jev`.
@@ -262,6 +263,17 @@ function parseAnswers(
   }
 }
 
+/** The usage alone, read even when the answers don't parse. */
+function parseUsage(body: string): z.infer<typeof ResponseSchema>["usage"] {
+  try {
+    const value = (JSON.parse(body) as { usage?: unknown } | null)?.usage;
+    const usage = ResponseSchema.shape.usage.safeParse(value);
+    return usage.success ? usage.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
   return {
     id: DECISION_PROVIDER_ID,
@@ -287,6 +299,28 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
           },
         ]),
       );
+      // Every attempt is reported, failed ones with why.
+      const attempted = (
+        outcome: string,
+        usage?: Parameters<typeof billed>[0],
+      ) => {
+        const cost = usage ? billed(usage) : undefined;
+        noteCall({
+          kind: "decision",
+          ...(context.agentId ? { agentId: context.agentId } : {}),
+          provider: route.provider,
+          model: route.model,
+          questions: Object.keys(batch.questions),
+          outcome,
+          ...(usage
+            ? {
+                input: usage.input_tokens ?? 0,
+                output: usage.output_tokens ?? 0,
+              }
+            : {}),
+          ...(cost === undefined ? {} : { cost }),
+        });
+      };
       let response: JevResponse;
       const deadline = deadlineSignal(Math.ceil(remaining), [context.signal]);
       try {
@@ -305,16 +339,30 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
           },
         });
       } catch {
+        attempted(context.signal.aborted ? "aborted" : "transport");
         context.signal.throwIfAborted();
         return { status: "unavailable", reason: "transport" };
       } finally {
         deadline.dispose();
       }
+      // Cancelled after it answered: what it was billed is still kept.
+      if (context.signal.aborted)
+        attempted(
+          "aborted",
+          response.status >= 200 && response.status < 300
+            ? parseUsage(response.body)
+            : undefined,
+        );
       context.signal.throwIfAborted();
-      if (response.status < 200 || response.status >= 300)
+      if (response.status < 200 || response.status >= 300) {
+        attempted(`http-${response.status}`);
         return failure(response);
+      }
       const parsed = parseAnswers(response.body);
-      if (!parsed) return { status: "unavailable", reason: "invalid-response" };
+      if (!parsed) {
+        attempted("invalid-response", parseUsage(response.body));
+        return { status: "unavailable", reason: "invalid-response" };
+      }
       const cost = billed(parsed.usage);
       deps.onUsage?.({
         ...(context.agentId ? { agentId: context.agentId } : {}),
@@ -323,6 +371,19 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
         outputTokens: parsed.usage?.output_tokens ?? 0,
         ...(cost === undefined ? {} : { cost }),
       });
+      // Billed whether or not its answers fit the questions.
+      const answered = (outcome: string) =>
+        noteCall({
+          kind: "decision",
+          ...(context.agentId ? { agentId: context.agentId } : {}),
+          provider: route.provider,
+          model: route.model,
+          questions: Object.keys(batch.questions),
+          outcome,
+          input: parsed.usage?.input_tokens ?? 0,
+          output: parsed.usage?.output_tokens ?? 0,
+          ...(cost === undefined ? {} : { cost }),
+        });
 
       const answers: Record<string, DecisionAnswer> = {};
       for (const [id, answer] of Object.entries(parsed.answers)) {
@@ -335,8 +396,12 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
             (_level, index) => answer.probabilities[String(index)] ?? NaN,
           );
           answers[id] = { ...answer, probabilities };
-        } else return { status: "unavailable", reason: "invalid-response" };
+        } else {
+          answered("invalid-response");
+          return { status: "unavailable", reason: "invalid-response" };
+        }
       }
+      answered("ok");
       return {
         status: "ok",
         result: {
