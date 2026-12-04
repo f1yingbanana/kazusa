@@ -72,6 +72,7 @@ function summaryText(summary: DraftSummary): string {
 export function EditBar({
   summary,
   changes,
+  writes,
   undo,
   redo,
   onUndo,
@@ -84,6 +85,8 @@ export function EditBar({
 }: {
   summary: DraftSummary;
   changes: number;
+  /** Pages a save would write: Save is worth pressing when there are any. */
+  writes: number;
   undo: string | undefined;
   redo: string | undefined;
   onUndo: () => void;
@@ -104,7 +107,7 @@ export function EditBar({
         <ToolbarIconButton
           label={undo ? `Undo ${undo.toLowerCase()}` : "Undo"}
           shortcut={`${MOD}Z`}
-          disabled={!undo}
+          disabled={!undo || saving}
           onClick={onUndo}
         >
           <Undo2Icon aria-hidden />
@@ -112,7 +115,7 @@ export function EditBar({
         <ToolbarIconButton
           label={redo ? `Redo ${redo.toLowerCase()}` : "Redo"}
           shortcut={`${MOD}⇧Z`}
-          disabled={!redo}
+          disabled={!redo || saving}
           onClick={onRedo}
         >
           <Redo2Icon aria-hidden />
@@ -121,6 +124,7 @@ export function EditBar({
         <ToolbarIconButton
           label="Add a place"
           shortcut="N"
+          disabled={saving}
           onClick={onAddPlace}
         >
           <MapPinPlusIcon aria-hidden />
@@ -132,12 +136,14 @@ export function EditBar({
           <LayoutGridIcon aria-hidden />
         </ToolbarIconButton>
       </Toolbar>
-      <Button onClick={onClose}>Close</Button>
+      <Button disabled={saving} onClick={onClose}>
+        Close
+      </Button>
       <Button
         tone="primary"
         pendingAnnouncement="Saving"
         pending={saving}
-        disabled={changes === 0}
+        disabled={writes === 0}
         onClick={onSave}
       >
         Save

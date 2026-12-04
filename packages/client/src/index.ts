@@ -1538,6 +1538,8 @@ export const PlaceEditSchema = z.object({
         parent: PlaceIdSchema.optional(),
         /** Only at the top of a map other than the main one. */
         plane: PlaneSchema.optional(),
+        /** Walking minutes from its area's open space; 1 when left out. */
+        entryMinutes: z.number().finite().min(0).optional(),
       }),
     )
     .default([]),

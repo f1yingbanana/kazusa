@@ -322,4 +322,42 @@ describe("positionsAfter", () => {
       toEdit(now, draft, after.positions).edit.update.dock,
     ).toBeUndefined();
   });
+
+  it("saves the walk-in minutes set on a new place", () => {
+    let draft = createPlace(EMPTY_DRAFT, {
+      id: "new:1",
+      name: "Kiosk",
+      parent: "town",
+      at: { x: 0, y: 0 },
+      plane: "city",
+    });
+    draft = setEntry(draft, "new:1", 6);
+    expect(index(draft).byId.get("new:1")?.entryMinutes).toBe(6);
+    expect(toEdit(base, draft, {}).edit.create[0]).toMatchObject({
+      entryMinutes: 6,
+    });
+  });
+
+  it("counts a write too small to see as worth saving", () => {
+    const { changes, writes } = toEdit(
+      base,
+      EMPTY_DRAFT,
+      {
+        field: { x: 1.0001, y: 1 },
+      },
+      () => false,
+      0,
+    );
+    expect(changes).toBe(0);
+    expect(writes).toBe(1);
+  });
+
+  it("reads only a draft's own entries, whatever a place is called", () => {
+    const named = [...base, place("constructor", { map: { x: 2, y: 2 } })];
+    const placed = buildPlaceIndex(applyDraft(named, EMPTY_DRAFT)).byId.get(
+      "constructor",
+    );
+    expect(placed).toMatchObject({ name: "Constructor", map: { x: 2, y: 2 } });
+    expect(placed?.parent).toBeUndefined();
+  });
 });

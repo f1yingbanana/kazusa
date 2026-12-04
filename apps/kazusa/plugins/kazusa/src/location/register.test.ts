@@ -616,6 +616,18 @@ describe("location registration", () => {
     expect(next.relocated).toEqual([]);
   });
 
+  it("reports a removal whose page went meanwhile, and does the rest", async () => {
+    const { location, wikiDir } = setup();
+    rmSync(path.join(wikiDir, "entities/places/club.md"));
+    const result = await location.pages.edit({
+      remove: ["club", "library"],
+    });
+    expect(result.skipped).toEqual(["club"]);
+    expect(existsSync(path.join(wikiDir, "entities/places/library.md"))).toBe(
+      false,
+    );
+  });
+
   it("gives someone at home a new home when theirs is removed", async () => {
     const { location, wikiDir } = setup();
     const result = await location.pages.remove("room_kazusa");

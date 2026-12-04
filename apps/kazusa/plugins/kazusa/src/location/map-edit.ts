@@ -174,7 +174,8 @@ export function withName(text: string, id: string, name: string): string {
     body.split(/\r?\n## /u)[0] ?? "",
   );
   if (!heading || heading[2] !== old) return next;
-  return `${opening[0]}${body.replace(heading[0], `${heading[1]}${name}${heading[3]}`)}`;
+  // A function, so `$` in a name is written as it is.
+  return `${opening[0]}${body.replace(heading[0], () => `${heading[1]}${name}${heading[3]}`)}`;
 }
 
 /** The page's `connections` with `keep` applied to its raw items. */
@@ -210,7 +211,7 @@ function newPlaceText(place: Parsed["create"][number]): string {
       name: place.name,
       place_id: place.id,
       ...(place.parent === undefined ? {} : { parent: place.parent }),
-      entry_minutes: 1,
+      entry_minutes: place.entryMinutes ?? 1,
     },
     { lineWidth: 0 },
   );
@@ -320,6 +321,13 @@ export function applyPlaceEdit(params: {
     }
   }
 
+  for (const road of edit.roads)
+    if (road.a === road.b || (road.on !== road.a && road.on !== road.b))
+      throw new PlaceEditError(
+        400,
+        `A road joins two places and is written on one of them: ${road.a}, ${road.b}, on ${road.on}.`,
+      );
+
   const fileOf = new Map<string, string>();
   const texts = new Map<string, string>();
   const page = (id: string): { file: string; text: string } => {
@@ -374,7 +382,7 @@ export function applyPlaceEdit(params: {
 
   for (const road of edit.roads) {
     const gone = [road.a, road.b, road.on].filter((id) => !exists(id));
-    if (gone.length || (road.on !== road.a && road.on !== road.b)) {
+    if (gone.length) {
       gone.forEach((id) => skipped.add(id));
       continue;
     }

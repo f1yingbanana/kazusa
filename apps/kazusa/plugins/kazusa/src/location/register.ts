@@ -1126,16 +1126,22 @@ export function registerLocation(
       const earlier = repairing;
       currentWorld.reload();
       const relocated = repairing === earlier ? [] : [...(await repairing)];
+      // One removal that fails (its page gone meanwhile) is reported, and the
+      // rest still go.
+      const skipped = [...written.skipped];
       for (const id of written.remove) {
-        const removed = await pages.remove(id);
-        changed.push(...removed.changed);
-        relocated.push(...removed.relocated);
+        try {
+          const removed = await pages.remove(id);
+          changed.push(...removed.changed);
+          relocated.push(...removed.relocated);
+        } catch (error) {
+          warn(
+            `Location: couldn't remove ${id} in a map edit: ${String(error)}`,
+          );
+          skipped.push(id);
+        }
       }
-      return {
-        changed: [...new Set(changed)],
-        relocated,
-        skipped: written.skipped,
-      };
+      return { changed: [...new Set(changed)], relocated, skipped };
     },
   };
 

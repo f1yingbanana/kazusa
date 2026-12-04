@@ -264,6 +264,42 @@ describe("island shapes", () => {
     [...path.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map((m) =>
       Number(m[1]),
     );
+  /** The drawn outline: each quadratic piece sampled along its curve. */
+  const traced = (path: string) => {
+    const numbers = [...path.matchAll(/-?\d+(?:\.\d+)?/g)].map(Number);
+    const points: { x: number; y: number }[] = [];
+    let from = { x: numbers[0], y: numbers[1] };
+    for (let i = 2; i + 3 < numbers.length; i += 4) {
+      const control = { x: numbers[i], y: numbers[i + 1] };
+      const to = { x: numbers[i + 2], y: numbers[i + 3] };
+      for (let t = 0; t < 1; t += 0.1)
+        points.push({
+          x:
+            (1 - t) ** 2 * from.x + 2 * (1 - t) * t * control.x + t ** 2 * to.x,
+          y:
+            (1 - t) ** 2 * from.y + 2 * (1 - t) * t * control.y + t ** 2 * to.y,
+        });
+      from = to;
+    }
+    return points;
+  };
+  /** Whether a point is inside a closed outline (even-odd ray casting). */
+  const inside = (
+    outline: readonly { x: number; y: number }[],
+    { x, y }: { x: number; y: number },
+  ) => {
+    let hit = false;
+    for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+      const a = outline[i];
+      const b = outline[j];
+      if (
+        a.y > y !== b.y > y &&
+        x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x
+      )
+        hit = !hit;
+    }
+    return hit;
+  };
   const island = (moved: typeof at) =>
     computeRegions(computeMapGeometry(town, moved)).find(
       (region) => region.id === "town",
@@ -283,15 +319,18 @@ describe("island shapes", () => {
     it("holds every place inside, and a sub-area's island inside its area's", () => {
       const geometry = computeMapGeometry(town, at);
       const regions = computeRegions(geometry);
-      const outer = xs(regions.find((r) => r.id === "town")!.path);
-      const inner = xs(regions.find((r) => r.id === "block")!.path);
-      for (const id of ["north", "east", "west", "block", "shop"]) {
-        const node = geometry.nodes.get(id)!;
-        expect(node.x).toBeGreaterThan(Math.min(...outer));
-        expect(node.x).toBeLessThan(Math.max(...outer));
-      }
-      expect(Math.min(...inner)).toBeGreaterThan(Math.min(...outer));
-      expect(Math.max(...inner)).toBeLessThan(Math.max(...outer));
+      const outer = traced(regions.find((r) => r.id === "town")!.path);
+      const inner = traced(regions.find((r) => r.id === "block")!.path);
+      for (const id of ["north", "east", "west", "block", "shop"])
+        expect(inside(outer, geometry.nodes.get(id)!)).toBe(true);
+      for (const point of inner) expect(inside(outer, point)).toBe(true);
+    });
+
+    it("tells a point past the island's top from one in it", () => {
+      const outer = traced(island(at).path);
+      const top = Math.min(...outer.map(({ y }) => y));
+      expect(inside(outer, { x: 0, y: top - 10 })).toBe(false);
+      expect(inside(outer, { x: 0, y: top + 10 })).toBe(true);
     });
   }
 });

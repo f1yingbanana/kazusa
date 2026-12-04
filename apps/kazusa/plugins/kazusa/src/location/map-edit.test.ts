@@ -197,6 +197,57 @@ describe("applyPlaceEdit", () => {
     expect(read("square").name).toBe("Square");
   });
 
+  it("refuses a page it can't edit safely, having written nothing", () => {
+    write(
+      "dock",
+      "parent: town\nconnections: [\n  { to: square, ways: [{ by: walk, minutes: 8 }] }\n]\n",
+      "harbour",
+    );
+    expect(() =>
+      apply({
+        create: [{ id: "cafe", name: "Cafe", parent: "town", x: 0, y: 0 }],
+        update: { square: { name: "Plaza" } },
+        roads: [{ a: "dock", b: "square", on: "square", ways: [] }],
+      }),
+    ).toThrow(PlaceEditError);
+    expect(readdirSync(dir)).not.toContain("cafe.md");
+    expect(read("square").name).toBe("Square");
+  });
+
+  it("refuses a road to itself or written on a third place", () => {
+    for (const road of [
+      { a: "dock", b: "dock", on: "dock" },
+      { a: "dock", b: "square", on: "town" },
+    ])
+      expect(() =>
+        apply({ roads: [{ ...road, ways: [{ by: "walk", minutes: 1 }] }] }),
+      ).toThrow(/joins two places/u);
+  });
+
+  it("writes a name with $ in it as it is, heading too", () => {
+    apply({ update: { square: { name: "Pier $$ & $&" } } });
+    expect(read("square").name).toBe("Pier $$ & $&");
+    expect(readFileSync(path.join(dir, "square.md"), "utf8")).toContain(
+      "# Pier $$ & $&\n",
+    );
+  });
+
+  it("gives a new place the walk-in minutes it was made with", () => {
+    apply({
+      create: [
+        {
+          id: "kiosk",
+          name: "Kiosk",
+          parent: "town",
+          x: 0,
+          y: 0,
+          entryMinutes: 4,
+        },
+      ],
+    });
+    expect(read("kiosk").entryMinutes).toBe(4);
+  });
+
   it("refuses a loop before writing anything", () => {
     expect(() =>
       apply({

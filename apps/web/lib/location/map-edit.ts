@@ -2,6 +2,7 @@ import type { Place, PlaceEdit } from "@kazusa/client";
 import {
   computeMapGeometry,
   coordinatesOf,
+  own,
   positionsToSave,
   roundToMap,
   type MapGeometry,
@@ -70,7 +71,7 @@ export const pairKey = (a: string, b: string) =>
 export const pairOf = (key: string) => key.split("\n") as [string, string];
 
 const without = <T>(record: Readonly<Record<string, T>>, id: string) => {
-  if (!(id in record)) return record;
+  if (!Object.hasOwn(record, id)) return record;
   const { [id]: _gone, ...rest } = record;
   return rest;
 };
@@ -95,9 +96,9 @@ export function applyDraft(base: readonly Place[], draft: MapDraft): Place[] {
   const removed = new Set(draft.removed);
   const byId = new Map(base.map((place) => [place.id, place]));
   const parentOf = (id: string): string | undefined => {
-    const own = id in draft.parents ? draft.parents[id] : undefined;
-    if (own !== undefined) return own ?? undefined;
-    return draft.created[id]?.parent ?? byId.get(id)?.parent;
+    const set = own(draft.parents, id);
+    if (set !== undefined) return set ?? undefined;
+    return own(draft.created, id)?.parent ?? byId.get(id)?.parent;
   };
   // A place inside one that's gone is in that one's area instead.
   const liveParent = (id: string): string | undefined => {
@@ -138,15 +139,16 @@ export function applyDraft(base: readonly Place[], draft: MapDraft): Place[] {
   }
   return places.map((place) => {
     const parent = liveParent(place.id);
-    const plane =
-      place.id in draft.planes ? draft.planes[place.id] : place.map?.plane;
-    const at = draft.positions[place.id] ?? place.map;
+    const plane = Object.hasOwn(draft.planes, place.id)
+      ? own(draft.planes, place.id)
+      : place.map?.plane;
+    const at = own(draft.positions, place.id) ?? place.map;
     const { parent: _parent, map: _map, ...rest } = place;
     return {
       ...rest,
-      name: draft.names[place.id] ?? place.name,
+      name: own(draft.names, place.id) ?? place.name,
       ...(parent === undefined ? {} : { parent }),
-      entryMinutes: draft.entry[place.id] ?? place.entryMinutes,
+      entryMinutes: own(draft.entry, place.id) ?? place.entryMinutes,
       connections: [
         ...place.connections.filter(
           ({ to }) => !removed.has(to) && !edited.has(pairKey(place.id, to)),
@@ -230,7 +232,7 @@ export function renamePlace(
   id: string,
   name: string,
 ): MapDraft {
-  const created = draft.created[id];
+  const created = own(draft.created, id);
   if (created)
     return {
       ...draft,
@@ -258,8 +260,8 @@ export function moveInto(
   at: Point | undefined,
 ): MapDraft {
   const plane = planesOf(working).get(id) ?? "";
-  const own = working.byId.get(id)?.map?.plane;
-  const created = draft.created[id];
+  const ownPlane = working.byId.get(id)?.map?.plane;
+  const created = own(draft.created, id);
   const next: MapDraft = created
     ? {
         ...draft,
@@ -273,12 +275,12 @@ export function moveInto(
         planes: parent ? without(draft.planes, id) : draft.planes,
       }
     : { ...draft, parents: { ...draft.parents, [id]: parent } };
-  if (parent !== null || !plane || own) return next;
+  if (parent !== null || !plane || ownPlane) return next;
   return {
     ...next,
     planes: { ...next.planes, [id]: plane },
     positions:
-      at && !next.positions[id]
+      at && !own(next.positions, id)
         ? { ...next.positions, [id]: at }
         : next.positions,
   };
@@ -320,7 +322,7 @@ export function removePlace(
   if (atTop && plane)
     for (const child of children) {
       if (working.byId.get(child)?.map?.plane) continue;
-      const at = next.positions[child] ?? where(child);
+      const at = own(next.positions, child) ?? where(child);
       next = {
         ...next,
         planes: { ...next.planes, [child]: plane },
@@ -330,14 +332,15 @@ export function removePlace(
   const roads = Object.fromEntries(
     Object.entries(next.roads).filter(([key]) => !pairOf(key).includes(id)),
   );
-  if (draft.created[id]) {
+  if (own(draft.created, id)) {
     const parents = { ...next.parents };
     const created = { ...without(next.created, id) };
     for (const child of children) {
-      if (created[child])
+      const made = own(created, child);
+      if (made)
         created[child] = place.parent
-          ? { ...created[child], parent: place.parent }
-          : { id: created[child].id, name: created[child].name };
+          ? { ...made, parent: place.parent }
+          : { id: made.id, name: made.name };
       else parents[child] = place.parent ?? null;
     }
     return {
@@ -383,7 +386,10 @@ export function toEdit(
 ): {
   edit: Required<PlaceEdit>;
   summary: DraftSummary;
+  /** What the bar counts: edits a creator would see. */
   changes: number;
+  /** Pages a save would write; a save is worth making when there are any. */
+  writes: number;
   /** Each new place's id as it will be saved. */
   ids: ReadonlyMap<string, string>;
 } {
@@ -408,14 +414,16 @@ export function toEdit(
 
   for (const created of Object.values(draft.created)) {
     const place = working.get(created.id);
-    const at = draft.positions[created.id];
+    const at = own(draft.positions, created.id);
     if (!place || !at) continue;
-    const plane = draft.planes[created.id];
+    const plane = own(draft.planes, created.id);
+    const entry = own(draft.entry, created.id);
     edit.create.push({
       id: real(created.id),
       name: place.name,
       ...(place.parent ? { parent: real(place.parent) } : {}),
       ...(plane ? { plane } : {}),
+      ...(entry === undefined ? {} : { entryMinutes: entry }),
       x: roundToMap(at.x),
       y: roundToMap(at.y),
     });
@@ -432,13 +440,13 @@ export function toEdit(
     const was = byId.get(id);
     if (!was || removed.has(id)) continue;
     const update: Required<PlaceEdit>["update"][string] = {};
-    const name = draft.names[id];
+    const name = own(draft.names, id);
     if (name !== undefined && name !== was.name) {
       update.name = name;
       renamed += 1;
     }
-    if (id in draft.parents) {
-      const parent = draft.parents[id];
+    if (Object.hasOwn(draft.parents, id)) {
+      const parent = own(draft.parents, id) ?? null;
       // Into an area this save deletes: written anyway, and the removal,
       // which runs after, moves it up from there.
       if ((parent ?? undefined) !== was.parent) {
@@ -446,17 +454,19 @@ export function toEdit(
         nested += 1;
       }
     }
-    const entry = draft.entry[id];
+    const entry = own(draft.entry, id);
     if (entry !== undefined && entry !== was.entryMinutes) {
       update.entryMinutes = entry;
       other += 1;
     }
-    const at = positions[id];
-    const plane = id in draft.planes ? draft.planes[id] : undefined;
+    const at = own(positions, id);
+    const plane = Object.hasOwn(draft.planes, id)
+      ? own(draft.planes, id)
+      : undefined;
     const planeChanged =
       plane !== undefined && (plane ?? undefined) !== was.map?.plane;
     if (at || planeChanged) {
-      const point = at ?? draft.positions[id] ?? was.map ?? { x: 0, y: 0 };
+      const point = at ?? own(draft.positions, id) ?? was.map ?? { x: 0, y: 0 };
       update.map = {
         x: roundToMap(point.x),
         y: roundToMap(point.y),
@@ -501,7 +511,12 @@ export function toEdit(
     summary.roads +
     summary.moved +
     other;
-  return { edit, summary, changes, ids };
+  const writes =
+    edit.create.length +
+    Object.keys(edit.update).length +
+    edit.roads.length +
+    edit.remove.length;
+  return { edit, summary, changes, writes, ids };
 }
 
 /**
@@ -573,7 +588,7 @@ export function positionsAfter(
       if (
         was &&
         Math.hypot(at.x - was.x, at.y - was.y) > SAME_SPOT &&
-        !draft.created[id]
+        !own(draft.created, id)
       )
         moved += 1;
     }

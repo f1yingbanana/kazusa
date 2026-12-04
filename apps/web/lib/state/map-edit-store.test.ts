@@ -68,6 +68,15 @@ describe("map edit history", () => {
     expect(state().committed).toEqual(named("2"));
   });
 
+  it("numbers each editing session, so a late save can tell it's not its own", () => {
+    startEditing();
+    const first = state().session;
+    stopEditing();
+    expect(state().session).toBe(first);
+    startEditing();
+    expect(state().session).toBe(first + 1);
+  });
+
   it("holds the draft still while a save is under way", () => {
     startEditing();
     commitEdit(named("A"), "A");

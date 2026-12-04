@@ -44,6 +44,8 @@ interface MapEditState {
   readonly seed: Readonly<Record<string, Point>>;
   /** A save is under way: the draft holds still until it's done. */
   readonly saving: boolean;
+  /** Counts editing sessions, so a save ends only the one it began in. */
+  readonly session: number;
   /** Edits run together into one step, like the arrow keys nudging a place. */
   readonly run: { readonly key: string; readonly at: number } | null;
 }
@@ -57,6 +59,7 @@ const CLOSED: MapEditState = {
   run: null,
   seed: {},
   saving: false,
+  session: 0,
 };
 
 /** A run of the same edit within this many ms stays one step. */
@@ -65,7 +68,11 @@ const RUN_MS = 1200;
 export const useMapEditStore = create<MapEditState>()(() => CLOSED);
 
 export function startEditing(): void {
-  useMapEditStore.setState({ ...CLOSED, editing: true });
+  useMapEditStore.setState((state) => ({
+    ...CLOSED,
+    editing: true,
+    session: state.session + 1,
+  }));
 }
 
 /** Holds a plane where it's drawn now; places already held stay. */
@@ -78,7 +85,7 @@ export function seedPositions(at: Readonly<Record<string, Point>>): void {
 }
 
 export function stopEditing(): void {
-  useMapEditStore.setState(CLOSED);
+  useMapEditStore.setState((state) => ({ ...CLOSED, session: state.session }));
 }
 
 /**

@@ -790,10 +790,17 @@ export function WorldMap({
    * place) and it goes inside that one. The handle beside a picked place draws
    * a road to wherever it's let go.
    */
-  const latest = useRef({ geometry, committed, world, places, served });
+  const latest = useRef({
+    geometry,
+    committed,
+    world,
+    places,
+    served,
+    roadIndex,
+  });
   // After commit, so a gesture starts from the markers on screen.
   useLayoutEffect(() => {
-    latest.current = { geometry, committed, world, places, served };
+    latest.current = { geometry, committed, world, places, served, roadIndex };
   });
   // The gesture under way, so a second finger can't start another and Escape
   // or Cancel can end it.
@@ -826,11 +833,8 @@ export function WorldMap({
     (id: string, event: React.PointerEvent<Element>) => {
       if (event.button !== 0 || gesture.current) return;
       event.stopPropagation();
-      const {
-        geometry: start,
-        committed: from,
-        places: index,
-      } = latest.current;
+      if (useMapEditStore.getState().saving) return;
+      const { geometry: start, places: index } = latest.current;
       const pointer = { x: event.clientX, y: event.clientY };
       // Measured on the map, so a zoom or pan mid-drag keeps it under the pointer.
       const grabbed = surfaceAt(event.clientX, event.clientY);
@@ -890,9 +894,11 @@ export function WorldMap({
             if (!keep || !moved) return;
             const { served: base, world: now } = latest.current;
             const name = placeName(now, id);
+            // Onto the draft as it is now, an undo made mid-drag included.
+            const draft = useMapEditStore.getState().committed;
             // Where it was let go, as the preview showed.
             const positions = {
-              ...from.positions,
+              ...draft.positions,
               ...shiftPlace(
                 start,
                 start.coordinates,
@@ -903,16 +909,16 @@ export function WorldMap({
             };
             if (into === parentNow) {
               // Within its area, which grows to hold it; nothing else moves.
-              commitEdit({ ...from, positions }, editLabel.move(name), {
+              commitEdit({ ...draft, positions }, editLabel.move(name), {
                 pick: { kind: "place", id },
               });
               return;
             }
             commitEdit(
               moveInto(
-                { ...from, positions },
+                { ...draft, positions },
                 buildPlaceIndex(
-                  applyDraft(base.places, { ...from, positions }),
+                  applyDraft(base.places, { ...draft, positions }),
                 ),
                 id,
                 into,
@@ -950,7 +956,7 @@ export function WorldMap({
   }, []);
 
   const onRoadHandleDown = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0 || gesture.current) return;
+    if (event.button !== 0 || gesture.current || saving) return;
     if (editPick?.kind !== "place") return;
     event.stopPropagation();
     const from = editPick.id;
@@ -1042,14 +1048,19 @@ export function WorldMap({
   const servedById = served.byId;
   const pickPlace = (id: string, focus?: "name" | "road") =>
     pickInEditor({ kind: "place", id, ...(focus ? { focus } : {}) });
+  // Reads the newest draft: a road drawn by dragging lands after any undo
+  // made while drawing it.
   const addRoad = (from: string, to: string) => {
-    if (roadIndex.has(pairKey(from, to))) {
+    const { roadIndex: roads, world: now } = latest.current;
+    if (roads.has(pairKey(from, to))) {
       pickInEditor({ kind: "road", a: from, b: to });
       return;
     }
     commitEdit(
-      setRoad(committed, from, to, { ways: [{ by: "walk", minutes: 10 }] }),
-      editLabel.road(nameIn(from), nameIn(to)),
+      setRoad(useMapEditStore.getState().committed, from, to, {
+        ways: [{ by: "walk", minutes: 10 }],
+      }),
+      editLabel.road(placeName(now, from), placeName(now, to)),
       { pick: { kind: "road", a: from, b: to, focus: "minutes" } },
     );
   };
@@ -1177,11 +1188,14 @@ export function WorldMap({
     if (!pending || useMapEditStore.getState().saving) return;
     setAsking(null);
     setSaving(true);
+    // Only this session's editor is this save's to close or unlock.
+    const session = useMapEditStore.getState().session;
+    const mine = () => useMapEditStore.getState().session === session;
     try {
       const result = await savePlaceEdit(pending.edit);
       await mutate([PLACES_KEY]);
       void mutate(isLocationsKey);
-      stopEditing();
+      if (mine()) stopEditing();
       const moved = result.relocated.length;
       toast.success("Map saved", {
         description:
@@ -1197,14 +1211,14 @@ export function WorldMap({
             .join(" ") || undefined,
       });
     } catch (error) {
-      setSaving(false);
+      if (mine()) setSaving(false);
       toast.error("Couldn't save the map", {
         description: error instanceof Error ? error.message : undefined,
       });
     }
   };
   const save = async () => {
-    if (!pending || pending.changes === 0) return;
+    if (!pending || pending.writes === 0 || saving || gesture.current) return;
     if (pending.edit.remove.length > 0) {
       setAsking("save");
       return;
@@ -1212,8 +1226,9 @@ export function WorldMap({
     await send();
   };
   const cancel = () => {
+    if (saving) return;
     gesture.current?.stop(false);
-    if (changes > 0) setAsking("discard");
+    if (pending?.writes) setAsking("discard");
     else stopEditing();
   };
 
@@ -1224,13 +1239,23 @@ export function WorldMap({
     pick: editPick,
     asking,
   });
-  keys.current = { save, removePicked, addPlaceInView, pick: editPick, asking };
+  useLayoutEffect(() => {
+    keys.current = {
+      save,
+      removePicked,
+      addPlaceInView,
+      pick: editPick,
+      asking,
+    };
+  });
   useEffect(() => {
     if (!editing) return;
     const onKey = (event: KeyboardEvent) => {
       const { save, removePicked, addPlaceInView, pick, asking } = keys.current;
       const mod = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
+      // A save under way holds the draft still: nothing here would land.
+      if (useMapEditStore.getState().saving) return;
       if (mod && key === "s") {
         event.preventDefault();
         if (!asking) void save();
@@ -1280,7 +1305,9 @@ export function WorldMap({
   // details panel, which would leave the map no room.
   const pickedOutside = selection?.kind === "place" ? selection.id : null;
   const outside = useRef({ flyTo, select });
-  outside.current = { flyTo, select };
+  useLayoutEffect(() => {
+    outside.current = { flyTo, select };
+  });
   // Picked from afar, it's flown to once the card is up, not glided to.
   const flyNext = useRef<string | null>(null);
   useEffect(() => {
@@ -1573,18 +1600,20 @@ export function WorldMap({
     flyTo,
     select,
   });
-  surface.current = {
-    editing,
-    selection,
-    regionAt,
-    regionUnder,
-    pressed,
-    onControl,
-    surfaceAt,
-    addPlaceAt,
-    flyTo,
-    select,
-  };
+  useLayoutEffect(() => {
+    surface.current = {
+      editing,
+      selection,
+      regionAt,
+      regionUnder,
+      pressed,
+      onControl,
+      surfaceAt,
+      addPlaceAt,
+      flyTo,
+      select,
+    };
+  });
   const onSurfacePointerDown = useCallback((event: React.PointerEvent) => {
     press.current = { x: event.clientX, y: event.clientY };
   }, []);
@@ -1761,11 +1790,22 @@ export function WorldMap({
   })();
 
   const nameOfServed = (id: string) => placeName(served, id);
+  // The map with every draft edit but the deletions: where each deleted
+  // place's people go once the save has moved things.
+  const kept = useMemo(
+    () =>
+      editing && committed.removed.length
+        ? buildPlaceIndex(
+            applyDraft(served.places, { ...committed, removed: [] }),
+          )
+        : undefined,
+    [editing, served, committed],
+  );
   // Who is in each place a save would delete, and where they'd go.
   const leaving = (pending?.edit.remove ?? []).flatMap((id) => {
     const people = occupied.at.get(id)?.length ?? 0;
     if (!people) return [];
-    const up = ancestors(served, id).find(
+    const up = ancestors(kept ?? served, id).find(
       (area) => !pending!.edit.remove.includes(area),
     );
     return [{ id, people, to: up ? nameOfServed(up) : "the nearest place" }];
@@ -1866,10 +1906,17 @@ export function WorldMap({
                 <EditBar
                   summary={pending!.summary}
                   changes={changes}
+                  writes={pending?.writes ?? 0}
                   undo={steps.undo}
                   redo={steps.redo}
-                  onUndo={undoEdit}
-                  onRedo={redoEdit}
+                  onUndo={() => {
+                    gesture.current?.stop(false);
+                    undoEdit();
+                  }}
+                  onRedo={() => {
+                    gesture.current?.stop(false);
+                    redoEdit();
+                  }}
                   onAddPlace={addPlaceInView}
                   onAutoArrange={autoArrange}
                   saving={saving}
@@ -1887,6 +1934,7 @@ export function WorldMap({
                 {hasCard && editPick ? (
                   <div
                     ref={cardRef}
+                    inert={saving}
                     data-canvas-overlay=""
                     className="pointer-events-auto flex max-h-full min-h-0 min-w-0"
                   >

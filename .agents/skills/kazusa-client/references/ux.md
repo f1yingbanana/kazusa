@@ -194,7 +194,8 @@ The map, always; the sidebar says who is where.
     the name at save time.
   - **Move:** drag a place (its inside comes along) or arrow keys on a focused
     place. Nothing else ever moves: a place with a position keeps it until
-    someone moves it, so islands may overlap if put there.
+    someone moves it, so islands may overlap if put there. The one exception:
+    places saved on the very same spot are spread so none hides another.
   - **Nest:** let go on another area's island or on a place to put it inside;
     the target lights up in the accent colour and "Into X" says so. Let go
     anywhere else (its own area, open ground past its edge) and it stays in its
@@ -213,7 +214,8 @@ The map, always; the sidebar says who is where.
     area it's in, or would go into, grows to hold it), and what's shown stays as
     it was when picked up, so nothing hides as it passes over.
   - **Delete** (card or Delete key): what was inside moves up, roads to it go;
-    Save asks first and names who'd be moved out.
+    Save asks first and says, for each deleted place with people in it, how many
+    would move and where to.
   - **Find:** ⌘K or the list beside the map picks a place into the editor and
     flies to it; places made in this edit and the pick always show.
   - Close asks before throwing edits away; leaving the page with edits asks too.

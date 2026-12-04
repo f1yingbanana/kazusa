@@ -350,13 +350,15 @@ function outline(
     }
   }
   const hull = convexHull(samples);
-  // Corners closer than this along the hull add nothing but weight.
+  // Corners closer than this along the hull add nothing but weight; never so
+  // far apart that the smoothed curve cuts inside a place's own circle.
   const span = Math.max(
     ...hull.map((point) =>
       Math.hypot(point.x - hull[0].x, point.y - hull[0].y),
     ),
   );
-  return smoothLoop(thin(hull, span / 48));
+  const smallest = Math.min(...circles.map(({ r }) => r)) + padding;
+  return smoothLoop(thin(hull, Math.min(span / 48, smallest / 2)));
 }
 
 /** Every point, less those within `gap` of the last one kept. */
@@ -421,7 +423,8 @@ const OUTLINES_KEPT = 4000;
  * isn't a polygon at any zoom, and one place dragged far barely changes it.
  */
 function spacingOf(points: readonly Point[]): number {
-  if (points.length < 2) return PLACE_RADIUS * 2;
+  // Too few to tell a usual gap from one place dragged far.
+  if (points.length < 3) return PLACE_RADIUS * 2;
   // A sweep across x: each point only looks as far as its nearest so far.
   const byX = [...points].sort((a, b) => a.x - b.x);
   const nearest = byX.map((point, at) => {

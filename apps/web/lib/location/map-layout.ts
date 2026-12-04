@@ -17,6 +17,15 @@ import type { PlaceIndex } from "./places";
  * Pawar & Goodman 2018) with a seeded shuffle: the same map comes out the same.
  */
 
+/**
+ * A record's own value for `key`: place ids are free text, and `constructor`
+ * read from a plain object would be a function.
+ */
+export const own = <T>(
+  record: Readonly<Record<string, T>>,
+  key: string,
+): T | undefined => (Object.hasOwn(record, key) ? record[key] : undefined);
+
 /** Drawing units per map unit: a map 1 wide fits hundreds of places. */
 export const MAP_SCALE = 10000;
 
@@ -365,9 +374,9 @@ export function computeMapGeometry(
       const at = known.get(child);
       if (at) inside.push(at);
     }
-    const own = coordinates[id];
-    if (own) {
-      known.set(id, own);
+    const set = own(coordinates, id);
+    if (set) {
+      known.set(id, set);
     } else if (inside.length > 0) {
       known.set(id, {
         x: inside.reduce((sum, at) => sum + at.x, 0) / inside.length,
@@ -484,13 +493,18 @@ export function computeMapGeometry(
         alignLongSide(items);
       }
     }
-    // What has a coordinate stays; of places stacked on one spot, the first.
+    // What has a coordinate stays; of places saved on one spot, the first.
+    // An area placed amid its places (no coordinate of its own) stays too, but
+    // claims no spot, so it never unpins one of them.
     const spots = new Set<string>();
     const settling = items.map((item) => {
+      if (item.id === frame || !item.pinned)
+        return { ...item, pinned: item.id === frame };
+      if (!own(coordinates, item.id)) return item;
       const spot = `${Math.round(item.x)},${Math.round(item.y)}`;
-      const first = item.pinned && !spots.has(spot);
-      if (item.pinned) spots.add(spot);
-      return { ...item, pinned: item.id === frame || first };
+      const first = !spots.has(spot);
+      spots.add(spot);
+      return { ...item, pinned: first };
     });
     separate(settling);
 
@@ -512,7 +526,7 @@ export function computeMapGeometry(
     depth: number,
     origin: Point,
   ) => {
-    const here = local[id] ?? { x: 0, y: 0 };
+    const here = own(local, id) ?? { x: 0, y: 0 };
     const x = origin.x + here.x;
     const y = origin.y + here.y;
     const children = inFrame(id);
@@ -553,7 +567,7 @@ export function shiftPlace(
     if (parent !== undefined && within.has(parent)) within.add(other);
   }
   for (const other of within) {
-    const at = coordinates[other];
+    const at = own(coordinates, other);
     if (at) next[other] = { x: at.x + dx, y: at.y + dy };
   }
   return next;
@@ -586,7 +600,7 @@ export function positionsToSave({
   const { nodes, order, coordinates } = geometry;
   const frames = new Set<string | undefined>();
   for (const id of order) {
-    if (!differs(coordinates[id], before[id])) continue;
+    if (!differs(coordinates[id], own(before, id))) continue;
     for (
       let at: string | undefined = id;
       at !== undefined;
@@ -600,7 +614,7 @@ export function positionsToSave({
   for (const id of order) {
     if (!frames.has(nodes.get(id)?.parent)) continue;
     const at = coordinates[id];
-    if (at && differs(at, stored[id])) {
+    if (at && differs(at, own(stored, id))) {
       save[id] = { x: roundToMap(at.x), y: roundToMap(at.y) };
     }
   }
@@ -629,8 +643,8 @@ export function freeSpot(
     ...(frame ? [{ x: frame.x, y: frame.y, radius: PLACE_RADIUS }] : []),
   ];
   const room = frame ? frame.radius - AREA_PADDING - size : Infinity;
-  const fits = (x: number, y: number) =>
-    (!frame || Math.hypot(x - frame.x, y - frame.y) <= room) &&
+  const fits = (x: number, y: number, inArea = true) =>
+    (!frame || !inArea || Math.hypot(x - frame.x, y - frame.y) <= room) &&
     blocked.every(
       (other) =>
         Math.hypot(x - other.x, y - other.y) >=
@@ -638,17 +652,21 @@ export function freeSpot(
     );
   if (fits(at.x, at.y)) return at;
   const step = size / 3;
-  for (let ring = 1; ring <= 60; ring += 1) {
-    const r = ring * step;
-    const count = Math.max(8, Math.ceil((2 * Math.PI * r) / step));
-    for (let k = 0; k < count; k += 1) {
-      const angle = (k / count) * Math.PI * 2;
-      const x = at.x + Math.cos(angle) * r;
-      const y = at.y + Math.sin(angle) * r;
-      if (fits(x, y)) return { x, y };
+  const search = (inArea: boolean) => {
+    for (let ring = 1; ring <= 60; ring += 1) {
+      const r = ring * step;
+      const count = Math.max(8, Math.ceil((2 * Math.PI * r) / step));
+      for (let k = 0; k < count; k += 1) {
+        const angle = (k / count) * Math.PI * 2;
+        const x = at.x + Math.cos(angle) * r;
+        const y = at.y + Math.sin(angle) * r;
+        if (fits(x, y, inArea)) return { x, y };
+      }
     }
-  }
-  return at;
+    return undefined;
+  };
+  // Inside the area as it is; else just clear of the rest, and it grows.
+  return search(true) ?? search(false) ?? at;
 }
 
 /** A map coordinate rounded to about a drawing unit: finer than anyone sees. */

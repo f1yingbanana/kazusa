@@ -293,3 +293,24 @@ describe("freeSpot", () => {
     expect(freeSpot(geometry, undefined, far)).toEqual(far);
   });
 });
+
+describe("explicit positions", () => {
+  it("hold for the one place in an area with no position of its own", () => {
+    const index = buildPlaceIndex([place("hall"), place("room", "hall")]);
+    const at = { room: { x: 0.3, y: 0.4 } };
+    expect(computeMapGeometry(index, at).coordinates.room).toEqual(at.room);
+  });
+
+  it("find room past a full area rather than land on its centre", () => {
+    const index = buildPlaceIndex([place("hall"), place("room", "hall")]);
+    const geometry = computeMapGeometry(index, {
+      hall: { x: 0, y: 0 },
+      room: { x: 0.001, y: 0 },
+    });
+    const hall = geometry.nodes.get("hall")!;
+    const spot = freeSpot(geometry, "hall", { x: hall.x, y: hall.y });
+    expect(Math.hypot(spot.x - hall.x, spot.y - hall.y)).toBeGreaterThan(
+      PLACE_RADIUS * 2,
+    );
+  });
+});
