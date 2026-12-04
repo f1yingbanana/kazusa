@@ -2076,6 +2076,31 @@ describe("chats awaiting a reply", () => {
     );
   });
 
+  it("says which lines a send answers: the turn's, and the latest one read", async () => {
+    const h = setup();
+    const first = await h.send();
+    h.setNow(NOW + 60_000);
+    const second = await h.send({
+      requestId: "second",
+      sessionKey: "chat:direct:bob",
+      text: "Still there?",
+    });
+    const turn = [stimulusKey({ id: second.messageId, sessionKey: bobsChat })];
+    // Nothing read yet: the turn's line is known, no line was read.
+    expect(h.messaging.answering("bob", bobsChat, turn)).toEqual({
+      heard: [second.messageId],
+    });
+    await read(h, "bob", bobsChat, first.messageId);
+    expect(h.messaging.answering("bob", bobsChat, [])).toEqual({
+      heard: [],
+      lastRead: first.messageId,
+    });
+    // Their own lines are never what they answer.
+    expect(h.messaging.answering("alice", alicesChat, [])).toEqual({
+      heard: [],
+    });
+  });
+
   it("gives back the lines they took in, leaving out the unread and the turn's own", async () => {
     const h = setup();
     const first = await h.send();

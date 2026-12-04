@@ -74,6 +74,24 @@ time is read as local.
 - `llm-capture.mjs` logs every model request the Gateway sends, exactly as sent:
   `NODE_OPTIONS="--import ./tools/quality/capture/llm-capture.mjs" npm run dev`.
 - `export-chats.mjs` exports a world's chats as text and JSONL for reading.
+- The plugin's recorder (`apps/kazusa/plugins/kazusa/src/recorder/`) keeps what
+  a run needs for measuring it later: `KAZUSA_RECORD=1 npm run dev`. It writes
+  under `.state/recorder/` (or `KAZUSA_RECORD_DIR`) and changes nothing a
+  character sees. OpenClaw's own trace keeps only the newest 10 MB per
+  character, so turn this on before a run you will measure.
+  - `prompts/<day>.jsonl.gz`: every model input of every run (system prompt,
+    history, prompt, tools, the turn's stimuli), with its sim time and purpose.
+    Each distinct system prompt is in `prompts/system/<sha256>.txt.gz`.
+  - `calls.jsonl`: a line per model call (`call`) and per run with its token
+    usage (`run`), each with its purpose (`chat`, `task`, `night`, `idle`), plus
+    every Jev decision (`decision`, with the questions asked) and embedding
+    request (`embed`). Every line has `simTime` and `wallTime`.
+  - `replies.jsonl`: for each send, its message ids, the lines in that chat that
+    woke or steered the turn (`replyTo`), and the latest line by someone else
+    they had read (`lastRead`).
+  - `memory.jsonl` and `memory/<sha256>.md.gz`: every version of every
+    `MEMORY.md`, personal wiki page and World Wiki page, from start-up on,
+    nightly pruning included.
 
 `labs/` replay one part of the simulation offline, from real captured prompts:
 

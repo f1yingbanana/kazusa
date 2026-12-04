@@ -1,5 +1,6 @@
 import { WORLD_SCOPE, personalScope, type MemoryIndex } from "./index.ts";
 import { searchQuery } from "./index.ts";
+import { noteCall } from "../recorder/calls.ts";
 
 export interface Embedder {
   readonly model: string;
@@ -40,9 +41,19 @@ export function openAiEmbedder(options: {
       if (!response.ok) {
         throw new Error(`Embeddings failed: HTTP ${response.status}`);
       }
-      const { data } = (await response.json()) as {
+      const { data, usage } = (await response.json()) as {
         data: Array<{ index: number; embedding: number[] }>;
+        usage?: { prompt_tokens?: number; total_tokens?: number };
       };
+      noteCall({
+        kind: "embed",
+        model: options.model,
+        texts: texts.length,
+        chars: texts.reduce((sum, text) => sum + text.length, 0),
+        ...(usage?.prompt_tokens === undefined
+          ? {}
+          : { input: usage.prompt_tokens }),
+      });
       return [...data]
         .sort((a, b) => a.index - b.index)
         .map(({ embedding }) => embedding);

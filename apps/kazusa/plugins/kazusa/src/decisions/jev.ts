@@ -14,6 +14,7 @@ import {
 import { modelSelection } from "../models/selection.ts";
 import { authProfileKeys, providerKeyConfigured } from "../providers/keys.ts";
 import { deadlineSignal } from "../deadline.ts";
+import { noteCall } from "../recorder/calls.ts";
 
 /**
  * Jev, as the one decision model OpenClaw is configured with: `kazusa/jev`.
@@ -321,6 +322,16 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
         route,
         inputTokens: parsed.usage?.input_tokens ?? 0,
         outputTokens: parsed.usage?.output_tokens ?? 0,
+        ...(cost === undefined ? {} : { cost }),
+      });
+      noteCall({
+        kind: "decision",
+        ...(context.agentId ? { agentId: context.agentId } : {}),
+        provider: route.provider,
+        model: route.model,
+        questions: Object.keys(batch.questions),
+        input: parsed.usage?.input_tokens ?? 0,
+        output: parsed.usage?.output_tokens ?? 0,
         ...(cost === undefined ? {} : { cost }),
       });
 
