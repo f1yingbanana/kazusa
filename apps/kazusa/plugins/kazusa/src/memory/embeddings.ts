@@ -68,9 +68,15 @@ export function openAiEmbedder(options: {
         attempted("invalid-response");
         throw error;
       }
-      if (!Array.isArray(body?.data)) {
+      if (
+        !Array.isArray(body?.data) ||
+        !body.data.every(
+          (item) =>
+            typeof item?.index === "number" && Array.isArray(item.embedding),
+        )
+      ) {
         attempted("invalid-response");
-        throw new Error("Embeddings failed: no data in the response");
+        throw new Error("Embeddings failed: no vectors in the response");
       }
       attempted("ok", body.usage?.prompt_tokens);
       return [...body.data]

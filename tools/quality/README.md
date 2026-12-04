@@ -91,7 +91,10 @@ time is read as local.
     they had read (`lastRead`).
   - `memory.jsonl` and `memory/<sha256>.md.gz`: every version of every
     `MEMORY.md`, personal wiki page and World Wiki page, from start-up on,
-    nightly pruning included.
+    nightly pruning included. Kazusa's own writes (memory tools, nightly
+    pruning, the Wiki editor) are kept as written; a change by anything else is
+    read 300 ms after it settles, so two such writes closer than that keep only
+    the last.
 
 `labs/` replay one part of the simulation offline, from real captured prompts:
 
