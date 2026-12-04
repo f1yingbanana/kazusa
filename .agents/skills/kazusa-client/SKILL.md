@@ -566,8 +566,8 @@ overlays behave.
   `apps/web/features/`. Covers `ui-sdk` primitives, import boundaries, Tailwind
   v4 styling rules, and surface patterns across the client.
 - `references/visual-novel.md`: design, built except rigs and 3D (§9). The Scene
-  view: a huddle drawn as a backdrop, figures and a dialogue box
-  (`chats.as=scene`), why we build it ourselves, its Zustand state and renderer
-  contract, the backend changes (art routes, the line as it is said, `face` on a
-  bubble), reading mode, the asset layout and import plan, and the path to rigs
-  and 3D. Read before building any of it.
+  view: a huddle drawn as a backdrop, figures and a dialogue box (`world.talk`
+  with `world.as=scene`), why we build it ourselves, its Zustand state and
+  renderer contract, the backend changes (art routes, the line as it is said,
+  `face` on a bubble), reading mode, the asset layout and import plan, and the
+  path to rigs and 3D. Read before building any of it.

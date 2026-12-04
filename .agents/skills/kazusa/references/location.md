@@ -225,13 +225,14 @@ replies to an old address land in the new one). See
 [conversations](conversations.md). Speaking into a huddle's address at its place
 walks over to it, leaving the speaker's other one. Location calls `leavePlace`
 on every move, which posts the leave line to those still in it; moving to
-another huddle posts `*moves to another conversation*`. A huddle needs two: when
-one is left it dissolves, and they have already heard the other go. Same
-frozen-audience rule as all chats; `manage_chat` only `leave`s a huddle
-(stepping back while staying at the place). Group chats announce their
-membership changes the same way: each `manage_chat` change posts a line in the
-actor's voice, heard by those going before they go and by those coming once they
-are in.
+another huddle posts `*moves to another conversation*`. A huddle someone leaves
+needs two: when one is left it dissolves, and they have already heard the other
+go. One started alone (`speak` naming nobody, thinking aloud) holds just its
+speaker until someone joins. Same frozen-audience rule as all chats;
+`manage_chat` only `leave`s a huddle (stepping back while staying at the place).
+Group chats announce their membership changes the same way: each `manage_chat`
+change posts a line in the actor's voice, heard by those going before they go
+and by those coming once they are in.
 
 ### 4.7 Module boundaries and read models
 

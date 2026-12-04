@@ -132,16 +132,16 @@ scene show?
 | One person speaks at a time, and it takes time | The floor; `composingMs(…, "speaking")`; the `typing` event with `mode: "speaking"`.                     | The speaker stands out; the line appears as said. | The line's text at its start, not its end (§6.2).                     |
 | Someone cuts in; a sentence breaks off.        | `CUT_IN`; cut-off lines commit up to the word reached, ending in "—".                                    | Two speakers lit; the first line stops.           | Nothing beyond §6.2.                                                  |
 | You see what people do.                        | Action bubbles (`type: "action"`), third person, face to face only.                                      | A narration line.                                 | Nothing.                                                              |
-| You see their faces, and they see each other's | Nothing face to face. Stickers (a picture of a mood, 50 to 84 per character) are dropped in huddles      | The figure's expression.                          | A face on a spoken line, shown to viewers and to listeners (§6.3).    |
-| You see what they wear.                        | Outfits exist only as sticker name prefixes and `stickers.json` `outfits`. No state says who wears what. | The figure's outfit.                              | The `outfit` status ([status](../../kazusa/references/status.md)).    |
+| You see their faces, and they see each other's | A `[face=<mood>]` at a spoken line's start (§6.3); stickers stay out of huddles.                         | The figure's expression.                          | Nothing.                                                              |
+| You see what they wear.                        | The `outfit` status ([status](../../kazusa/references/status.md)), naming a sticker set's outfit (§6.4). | The figure's outfit.                              | Nothing.                                                              |
 | You do not see thoughts.                       | Monologues live on task rows (observer data). Unsaid lines reach no ledger.                              | Nothing in the Player lens.                       | Lens selectors (`lib/lens/`, not built), if the Observer wants minds. |
 
 Two things follow.
 
 **Characters already give stage directions.** An action bubble is one, and the
-`send_message` description already teaches it. We do not need the model to write
-more prose. What is missing is one small categorical fact per line (the face)
-and one piece of slow state (the outfit).
+`speak` description teaches it. We do not need the model to write more prose.
+What was missing was one small categorical fact per line (the face, §6.3) and
+one piece of slow state (the outfit, §6.4); both are built.
 
 **Looks already exist as a vocabulary.** A sticker set names each look
 `[<outfit>-]<mood>` and `stickers.json` describes outfits and faces in words.
@@ -521,8 +521,8 @@ Built (2026-11-12) as described below, with these differences:
   Someone who left while their line waited stays gone: the reader gets the line,
   not its speaker back.
 
-The character chooses the face, in the `send_message` call they are already
-making, and everyone present sees it.
+The character chooses the face, in the `speak` call they are already making, and
+everyone present sees it.
 
 **Which tool.** Face to face is `speak`: lines said where the speaker stands.
 Texting is `send_message`, into a chat by its address. Both take plain text
@@ -530,12 +530,12 @@ bubbles; what else a bubble carries is written into it, as every character reads
 it, never a field beside the text (a field beside the text was filled as well as
 the text, 2026-11-13):
 
-| Written into a bubble | `speak` (and the player's `aloud`)      | `send_message`                   |
-| :-------------------- | :-------------------------------------- | :------------------------------- |
-| words                 | said, takes speaking time and the floor | typed, takes typing time         |
-| `*an action*`         | its own bubble, kept, takes no time     | stays out of texts (the wording) |
-| `[face=<mood>]`       | at a line's start, kept, shown and read | dropped: a phone shows no face   |
-| `[sticker=<name>]`    | refused, nothing said (`speak-sticker`) | its own bubble, kept             |
+| Written into a bubble | `speak` (and the player's `aloud`)                                                 | `send_message`                   |
+| :-------------------- | :--------------------------------------------------------------------------------- | :------------------------------- |
+| words                 | said, takes speaking time and the floor                                            | typed, takes typing time         |
+| `*an action*`         | its own bubble, kept, takes no time                                                | stays out of texts (the wording) |
+| `[face=<mood>]`       | at a line's start, kept, shown and read                                            | dropped: a phone shows no face   |
+| `[sticker=<name>]`    | dropped; the rest is said, and only a call left empty is refused (`speak-sticker`) | its own bubble, kept             |
 
 **The face.**
 

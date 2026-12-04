@@ -236,7 +236,7 @@ bind: (el, part) => {
     part.api.recovery.bind(el, part),
   ];
   return () => cleanups.forEach((cleanup) => cleanup());
-};
+},
 ```
 
 ## Two groups of the same kind
@@ -257,7 +257,7 @@ slots: (slot) => {
       // …
     });
   return { available: option("available"), chosen: option("chosen") /* … */ };
-};
+},
 ```
 
 ## Focus into a field from a grid

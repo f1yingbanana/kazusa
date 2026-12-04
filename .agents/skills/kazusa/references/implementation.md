@@ -421,8 +421,8 @@ connect these modules in process.
   session that was created and deleted. With 145 characters waking together that
   cost 40% of the Gateway's CPU and stalls of seconds, so the schedule moved
   in-process (2026-11). Worlds from before keep a `Wake <id>` job per character
-  until `cron_reconciled` removes them; one firing first only repeats a
-  check-in, which `checkedIn` turns away.
+  until `cron_reconciled` removes them; one firing first is claimed silently in
+  `before_agent_reply`, with no check-in.
 - **Cross-Instance Wakes**: task tools may run on another plugin instance, so
   the schedule and the wake job live in the process-wide `kazusa.taskman.wakes`
   cell. The first registration to call `wakeWith` keeps the wake job until it is
@@ -493,11 +493,12 @@ connect these modules in process.
   ([messaging](messaging.md#chat-search)), unread lines and the turn's own
   stimuli left out by key, the newest contiguous run within 2,000 tokens less
   the stimulus's. Tail and activities group each chat (and `tasks`) whole under
-  its address, the latest last, a line per day, people by id, a time only when
-  the minute changes, all worded in `kazusa-deliveries`. Interleaved by time, a
-  conversation lay scattered through a day of every chat and characters
-  (GLM-5.3-flash, live 2026-11-13) restated what they had said there minutes
-  before.
+  its address, the latest last, a line per day, people by id, a time on a chat's
+  first line, each new day and any line 15 minutes or more after the last
+  (`DIALOGUE.recordGapMinutes`), all worded in `kazusa-deliveries`. Interleaved
+  by time, a conversation lay scattered through a day of every chat and
+  characters (GLM-5.3-flash, live 2026-11-13) restated what they had said there
+  minutes before.
 - **Maximum context and settings**: the host's `tokenBudget` is the model's
   whole window (`contextTokens` on the brain session entry: 1,048,576 for
   GLM-5.3-flash; OpenClaw's only cap is per model in `openclaw.json`, which
