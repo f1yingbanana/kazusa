@@ -791,9 +791,12 @@ describe("the panel", () => {
     expect(direct(state, { type: "history", messages: [live] })).toBe(state);
     // Behind a line waiting, history waits too.
     state = direct(state, said(msg("a", "waiting"), 5_001));
-    const later = msg("a", "read later");
+    const moods = state.moods;
+    const later = msg("a", "read later", { face: { name: "sad" } });
     state = direct(state, { type: "history", messages: [later] });
     expect(state.ahead.map(text)).toEqual(["a:waiting", "a:read later"]);
+    // Its face waits with it, for when it shows.
+    expect(state.moods).toEqual(moods);
   });
 });
 

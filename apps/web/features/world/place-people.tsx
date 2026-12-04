@@ -105,6 +105,9 @@ function TalkGroupOf({
   const who = (id: string | undefined, name: string | undefined) =>
     id && id === self ? "You" : firstName(name ?? "");
   // Thinking aloud, the line is plainly theirs: said with no name before it.
+  // One left by someone who has since gone keeps its name.
+  const theirs =
+    talk.alone && !!last?.senderId && talk.chat.members.includes(last.senderId);
   const line = last
     ? last.type === "action"
       ? (() => {
@@ -114,7 +117,7 @@ function TalkGroupOf({
           );
           return `${told.subject}${told.rest}`;
         })()
-      : talk.alone
+      : theirs
         ? `\u201c${last.text}\u201d`
         : `${who(last.senderId, last.senderName)}: ${last.text}`
     : undefined;

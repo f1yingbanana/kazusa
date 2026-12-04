@@ -231,7 +231,7 @@ function useFollowTalk(talk: ChatInfo | null, watchId: string | null) {
     if (!key || followed.current === key) return;
     followed.current = key;
     if (params.sel && serializeEntityRef(params.sel) === key) return;
-    if (keepsLinkedSelection("world.talk")) return;
+    if (keepsLinkedSelection(watchId ? "world.watch" : "world.talk")) return;
     markQuietSelection(key);
     void setParams({ sel: subject }, { history: "replace" });
     // `sel` is read, not followed: picking someone else afterwards sticks.

@@ -10,6 +10,7 @@ import { groupByNearest, matchesQuery } from "@/lib/state/grouping";
 import { useWatchlist } from "@/lib/state/preferences-store";
 import { AvatarStack } from "@/ui/avatar";
 import { IconButton } from "@/ui/button";
+import { cx } from "@/ui/cx";
 import { SearchInput } from "@/ui/input";
 import { ListPane, ListPaneScroll, ListRow, ListRows } from "@/ui/list";
 import { Note } from "@/ui/note";
@@ -53,6 +54,8 @@ export function TimelineSidebar({ onNavigated }: { onNavigated?: () => void }) {
   // A screenful of groups first, the rest in the background.
   const firstGroups = useMemo(() => groups.slice(0, FIRST_GROUPS), [groups]);
   const shownGroups = useDeferredValue(groups, firstGroups);
+  // Results for an older search, while the new ones render: not to be picked.
+  const stale = useDeferredValue(q) !== q;
 
   const activeGroup = useMemo(() => {
     if (!actors.length) return null;
@@ -244,9 +247,13 @@ export function TimelineSidebar({ onNavigated }: { onNavigated?: () => void }) {
             ) : null}
 
             <div
-              className="flex flex-col gap-1.5"
+              className={cx(
+                "flex flex-col gap-1.5",
+                stale && "pointer-events-none opacity-60",
+              )}
               role="list"
               aria-label="Clubs and groups"
+              aria-busy={stale}
             >
               {shownGroups.map((group) => {
                 const selectedInGroup = group.members.filter((m) =>

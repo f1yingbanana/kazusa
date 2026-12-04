@@ -50,6 +50,7 @@ export function WhosWhere({ onNavigated }: { onNavigated?: () => void }) {
     "world.show": parseAsStringLiteral(SHOWS),
     "world.talk": conversationParsers["world.talk"],
     "world.as": conversationParsers["world.as"],
+    "world.watch": conversationParsers["world.watch"],
   });
   const show: Show = params["world.show"] ?? "all";
   const [query, setQuery] = useState("");
@@ -147,6 +148,7 @@ export function WhosWhere({ onNavigated }: { onNavigated?: () => void }) {
       "world.in": `${PLACE_PREFIX}${placeId}`,
       "world.talk": null,
       "world.as": null,
+      "world.watch": null,
     });
     askToShowOnMap();
   };

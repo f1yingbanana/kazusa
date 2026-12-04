@@ -99,8 +99,11 @@ export function TalkGroup({
   );
 }
 
+// Each dot 160 ms behind the last, as a phase into the 1.2 s loop: a delay
+// before the first frame would leave a moved dot still until it ran out, past
+// `steady.ts` locking the loop to the document's clock.
 const DOTS = [
   "[animation-delay:0ms]",
-  "[animation-delay:160ms]",
-  "[animation-delay:320ms]",
+  "[animation-delay:-1040ms]",
+  "[animation-delay:-880ms]",
 ];

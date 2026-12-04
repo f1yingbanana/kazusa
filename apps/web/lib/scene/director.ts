@@ -835,15 +835,19 @@ function withHistory(
     .sort((a, b) => a.sequence - b.sequence);
   if (!fresh.length)
     return sequence === state.sequence ? state : { ...state, sequence };
-  // Reading mode: they wait for the reader like any line, turns and faces too;
-  // the first shows at once if the reader has asked for it.
-  if (state.reading) {
+  // Reading mode, or lines still waiting: they wait like any line, turns and
+  // faces too (`show` gives each its own); in reading mode the first shows at
+  // once if the reader has asked for it.
+  if (state.reading || state.ahead.length) {
     const waiting: SceneState = {
       ...state,
       sequence,
       ahead: [...state.ahead, ...fresh.slice(-HISTORY_MESSAGES).map(toLine)],
     };
-    return state.wanted && !state.ahead.length && at !== undefined
+    return state.reading &&
+      state.wanted &&
+      !state.ahead.length &&
+      at !== undefined
       ? show(waiting, at)
       : waiting;
   }
@@ -861,13 +865,10 @@ function withHistory(
     (scene, [id, mood]) => wear(scene, id, mood),
     { ...state, sequence, turn, spoke },
   );
-  // Behind lines still waiting, history waits too, in order; else it goes
-  // straight on screen, unpaced.
-  const placed = state.ahead.length
-    ? { ...next, ahead: [...state.ahead, ...lines] }
-    : present(
-        lines.reduce((scene, line) => place(scene, line, undefined), next),
-      );
+  // Nothing waiting: history goes straight on screen, unpaced.
+  const placed = present(
+    lines.reduce((scene, line) => place(scene, line, undefined), next),
+  );
   // As if the lines had come live: the newest one's author, if a member who
   // can be drawn, is shown (the one figure, or in place of whoever spoke
   // longest ago).
