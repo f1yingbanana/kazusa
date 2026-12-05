@@ -191,7 +191,7 @@ describe("going to bed", () => {
     await expect(
       call("reflect", { about: "today", view: "Fine." }),
     ).rejects.toThrow(
-      "You only go over things like this as you fall asleep for the night.",
+      "You only go over things like this as you fall asleep for the night",
     );
   });
 });

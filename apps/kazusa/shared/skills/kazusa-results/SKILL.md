@@ -154,7 +154,8 @@ You looked back on the last hours.
 
 ## reflect-awake
 
-You only go over things like this as you fall asleep for the night.
+You only go over things like this as you fall asleep for the night, so this did
+not run. If something can't wait, note it with `remember`.
 
 ## reflect-unread
 

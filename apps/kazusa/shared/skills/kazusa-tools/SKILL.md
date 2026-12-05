@@ -188,9 +188,10 @@ flavor", "Promise to Ren", "That weird arcade guy".
 
 ## reflect
 
-Use this when winding down and reviewing your day (before sleep or looking back
-on recent hours). Update your personal take on a person, place, yourself or what
-happened today. Focus on people and feelings.
+Only as you fall asleep for the night, going over your day (or when you're asked
+to look back on hours someone else lived as you). Update your personal take on a
+person, place, yourself or what happened today. Focus on people and feelings.
+Awake, it does nothing: note what can't wait with `remember`.
 
 ## reflect.about
 
