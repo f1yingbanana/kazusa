@@ -51,7 +51,9 @@ Then, once those have answered, `reflect` about `today`: `view` is how the day
 was in a few sentences, `summary` is the day in one line, and `dream`, if you
 dream, is one or two strange sentences recombining the day.
 
-Say nothing to anyone, and do nothing else: you are falling asleep.
+Say nothing to anyone, and do nothing else: you are falling asleep. Don't start
+another activity or act out waking up: you sleep through the night, and the
+morning wakes you on its own.
 
 ## looking-back
 
