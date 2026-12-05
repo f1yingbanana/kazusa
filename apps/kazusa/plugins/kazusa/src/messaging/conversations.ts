@@ -22,6 +22,10 @@ export const CHAT_SESSION = z
   .max(512)
   .regex(
     /^(?:agent:(?:user:)?[a-z0-9][a-z0-9_-]*:)?chat:(?:direct|group|huddle):(?:user:)?[a-z0-9][a-z0-9_-]*$/,
+    {
+      message:
+        "Not a chat's address. Use one as shown, like `chat:group:abc123` or `chat:direct:aru-rikuhachima`.",
+    },
   );
 export const TYPING = z.strictObject({
   sessionKey: CHAT_SESSION,
