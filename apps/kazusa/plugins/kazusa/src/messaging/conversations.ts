@@ -149,7 +149,8 @@ export function repairSpeechArguments(args: unknown): unknown {
     !messages.some(
       (item) =>
         Array.isArray(item) ||
-        (typeof item === "string" && item.includes(LEAKED_QUOTE)),
+        (typeof item === "string" &&
+          (item.includes(LEAKED_QUOTE) || item.includes("`"))),
     )
   )
     return args;
@@ -172,8 +173,40 @@ export function repairSpeechArguments(args: unknown): unknown {
     repaired.push(item);
   }
   if (tag) repaired.push(tag.trim());
-  return { ...args, messages: repaired };
+  return { ...args, messages: unquoteBackticks(repaired) ?? repaired };
 }
+
+/**
+ * Lines Gemma quoted with backticks instead of JSON quotes. The provider's
+ * parser then splits each line at its commas and leaves the backticks in, so
+ * characters' texts arrived as `"`@aru Ugh"`, `"here she goes again!!` `NO"`
+ * (3.4% of lines on day 1 of the v6 run, 6.8% by day 3). The pieces go back
+ * together and split again where one backtick-quoted line ends and the next
+ * begins. Only when a line starts or ends with a backtick, or two meet: a
+ * backtick inside a sentence is left alone.
+ */
+function unquoteBackticks(messages: readonly unknown[]): string[] | undefined {
+  if (!messages.every((item) => typeof item === "string")) return undefined;
+  const lines = messages;
+  if (
+    !lines.some(
+      (line) =>
+        /^\s*`/.test(line) || /`\s*$/.test(line) || BACKTICK_SEAM.test(line),
+    )
+  )
+    return undefined;
+  const parts = lines
+    .join(", ")
+    // A swallowed argument after the last line: `...`],sessionKey:"
+    .replace(/`?\]\s*,\s*[A-Za-z]+\s*:\s*"?\s*$/, "")
+    .split(BACKTICK_SEAM)
+    .map((part) => part.replace(/^\s*`+|`+\s*$/g, "").trim())
+    .filter(Boolean);
+  return parts.length ? parts : undefined;
+}
+
+/** Where one backtick-quoted line ends and the next begins. */
+const BACKTICK_SEAM = /`\s*`/;
 
 /**
  * The `speak` tool's arguments: lines said aloud where the speaker is, an

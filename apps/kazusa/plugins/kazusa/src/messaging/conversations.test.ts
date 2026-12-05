@@ -163,6 +163,44 @@ describe("repairSpeechArguments", () => {
     });
   });
 
+  it("puts lines Gemma quoted with backticks back together", () => {
+    // Maki Konuri's delivered text in the v6 run: split at its commas.
+    expect(
+      repairSpeechArguments({
+        messages: [
+          "`@chihiro-kagami Ugh",
+          "here she goes again!! 📉❌` `IT'S NOT A REPORT",
+          "IT'S A JOURNEY!! 🌈✨` `Fine!!",
+        ],
+        sessionKey: "chat:group:lhr47ck3x",
+      }),
+    ).toEqual({
+      messages: [
+        "@chihiro-kagami Ugh, here she goes again!! 📉❌",
+        "IT'S NOT A REPORT, IT'S A JOURNEY!! 🌈✨",
+        "Fine!!",
+      ],
+      sessionKey: "chat:group:lhr47ck3x",
+    });
+    // One string of quoted lines, the chat address swallowed after them.
+    expect(
+      repairSpeechArguments({
+        messages: [
+          '`AFFIRMATIVE!! 🌈`\n`Recharge, Aris!! 🔋`\n`The quest!! 🏆`],sessionKey:"',
+        ],
+      }),
+    ).toEqual({
+      messages: ["AFFIRMATIVE!! 🌈", "Recharge, Aris!! 🔋", "The quest!! 🏆"],
+    });
+    expect(
+      repairSpeechArguments({
+        messages: ["*clicks the keyboard in the locker*`"],
+      }),
+    ).toEqual({ messages: ["*clicks the keyboard in the locker*"] });
+    const inside = { messages: ["Did you see `this`?", "ok"] };
+    expect(repairSpeechArguments(inside)).toEqual(inside);
+  });
+
   it("keeps a tag with nothing after it as its own line, and leaves good calls alone", () => {
     expect(repairSpeechArguments({ messages: ["Hi.", ["face=smug"]] })).toEqual(
       {
