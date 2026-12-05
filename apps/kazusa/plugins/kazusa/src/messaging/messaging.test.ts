@@ -747,7 +747,7 @@ describe("conversation routing and management", () => {
     ).rejects.toThrow("own chat");
     await expect(
       h.send({ requestId: "unknown", sessionKey: "chat:group:missing" }),
-    ).rejects.toThrow("unavailable");
+    ).rejects.toThrow("you aren't in it");
     const outsiderKey = group.sessionKey.replace("agent:alice:", "agent:dave:");
     await expect(
       h.messaging.manageChat("dave", {
@@ -755,7 +755,7 @@ describe("conversation routing and management", () => {
         sessionKey: outsiderKey,
         members: ["dave"],
       }),
-    ).rejects.toThrow("unavailable");
+    ).rejects.toThrow("you aren't in it");
     await h.messaging.manageChat("alice", {
       action: "remove_members",
       sessionKey: group.sessionKey,
@@ -769,7 +769,7 @@ describe("conversation routing and management", () => {
         },
         "carol",
       ),
-    ).rejects.toThrow("unavailable");
+    ).rejects.toThrow("you aren't in it");
     const direct = await h.send({ requestId: "direct" });
     await expect(
       h.messaging.manageChat("bob", {
@@ -795,7 +795,16 @@ describe("conversation routing and management", () => {
       h.messaging.setJoinable("direct:missing", true),
     ).rejects.toThrow("No such group");
 
+    // Sending into it from outside: a closed group is just unavailable.
+    await expect(
+      h.send({ requestId: "closed", sessionKey: address }, "dave"),
+    ).rejects.toThrow("you aren't in it");
+
     await h.messaging.setJoinable(id, true);
+    // An open one says how to join: list_chats can't find it for them.
+    await expect(
+      h.send({ requestId: "open", sessionKey: address }, "dave"),
+    ).rejects.toThrow("join it with `manage_chat` (action `join`) first");
     const joined = await h.messaging.manageChat("dave", {
       action: "join",
       sessionKey: address,
@@ -1403,7 +1412,7 @@ describe("composition presence", () => {
         result.sessionKey.replace("agent:alice:", "agent:carol:"),
         "typing",
       ),
-    ).rejects.toThrow("unavailable");
+    ).rejects.toThrow("you aren't in it");
     h.messaging.clearTyping("alice", "group:elsewhere");
     expect(await h.messaging.getTyping("bob")).toHaveLength(1);
     await h.send({ requestId: "reply", sessionKey: result.sessionKey });

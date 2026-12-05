@@ -106,6 +106,16 @@ message into.
 
 That chat isn't open to join, so this did not run.
 
+## chat-join-first
+
+You aren't in that group, so this did not run. It's open to anyone: join it with
+`manage_chat` (action `join`) first.
+
+## chat-unavailable
+
+That chat is gone or you aren't in it, so this did not run. `list_chats` shows
+the chats you are in.
+
 ## outside-repository
 
 {path} is outside the Kazusa repository, so this did not run.

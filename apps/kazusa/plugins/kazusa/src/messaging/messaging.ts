@@ -723,10 +723,21 @@ export class Messaging {
   private requireChat(agentId: string, sessionKey: string): ChatConversation {
     const chat = this.chats.get(conversationId(agentId, sessionKey));
     if (!chat?.members.includes(agentId))
-      throw new Error(
-        "Chat is unavailable or you are no longer a member. Use list_chats.",
-      );
+      throw new Error(this.notMember(agentId, chat));
     return chat;
+  }
+
+  /**
+   * Why a chat they aren't in refused them. An open group says how to join:
+   * `list_chats` shows only the chats they are in, so it can't find it.
+   */
+  private notMember(agentId: string, chat?: ChatConversation): string {
+    return this.refusal(
+      chat?.kind === "group" && chat.joinable
+        ? "chat-join-first"
+        : "chat-unavailable",
+      agentId,
+    );
   }
 
   /** Reject unknown members against the runtime roster captured by the tool. */
@@ -789,9 +800,7 @@ export class Messaging {
       if (kind === "huddle") return await this.joinHuddle(sender, existing);
       if (existing) {
         if (!existing.members.includes(sender))
-          throw new Error(
-            "Chat is unavailable or you are no longer a member. Use list_chats.",
-          );
+          throw new Error(this.notMember(sender, existing));
         return existing;
       }
       if (kind === "direct") {
@@ -811,9 +820,7 @@ export class Messaging {
         await this.saveChat(chat, assertInvocationCurrent);
         return chat;
       }
-      throw new Error(
-        "Chat is unavailable or you are no longer a member. Use list_chats.",
-      );
+      throw new Error(this.notMember(sender));
     }
     const others = params.members ?? [];
     if (params.aloud)
