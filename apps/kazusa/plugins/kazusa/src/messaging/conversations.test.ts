@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  repairSpeechArguments,
   heardAs,
   readAs,
   speakSchema,
@@ -138,5 +139,42 @@ describe("written", () => {
     });
     expect(sticker).toBe("[sticker=laughing]");
     expect(written(sticker)).toEqual({ sticker: "laughing" });
+  });
+});
+
+describe("repairSpeechArguments", () => {
+  it("puts a face tag sent as a nested array back on the line it starts", () => {
+    // Kei Tendou's call in the v6 run, as Gemma 4 on Venice emitted it.
+    expect(
+      repairSpeechArguments({
+        messages: [
+          ["face=annoyed"],
+          '"*turns to Aris and crosses arms*"',
+          "A 'Grace Period'?<|\"|>",
+        ],
+        to: [],
+      }),
+    ).toEqual({
+      messages: [
+        '[face=annoyed] "*turns to Aris and crosses arms*"',
+        "A 'Grace Period'?",
+      ],
+      to: [],
+    });
+  });
+
+  it("keeps a tag with nothing after it as its own line, and leaves good calls alone", () => {
+    expect(repairSpeechArguments({ messages: ["Hi.", ["face=smug"]] })).toEqual(
+      {
+        messages: ["Hi.", "[face=smug]"],
+      },
+    );
+    const good = { messages: ["[face=happy] Hi."], to: ["bob"] };
+    expect(repairSpeechArguments(good)).toBe(good);
+    expect(repairSpeechArguments("nonsense")).toBe("nonsense");
+    const sticker = { messages: [{ sticker: "smug" }, ["face=sad"], "Oh."] };
+    expect(repairSpeechArguments(sticker)).toEqual({
+      messages: [{ sticker: "smug" }, "[face=sad] Oh."],
+    });
   });
 });

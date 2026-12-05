@@ -127,6 +127,50 @@ export const sendMessageSchema = (maxBubbles: number) =>
     messages: z.array(TEXT(4_000)).min(1).max(maxBubbles),
   });
 
+/** Gemma's own quote token, leaked into an argument by the provider's parser. */
+const LEAKED_QUOTE = '<|"|>';
+
+/**
+ * Speech arguments as a model meant them. Gemma 4 on Venice sometimes emits a
+ * line's leading `[face=angry]` as a nested array (`[["face=angry"], "Line"]`)
+ * and leaks its quote token into the text; the call then failed validation and
+ * the character resent it until the turn ran out (v6 run, 2026-12-05). The tag
+ * goes back onto the line it starts. Anything else is left for validation.
+ */
+export function repairSpeechArguments(args: unknown): unknown {
+  if (!args || typeof args !== "object") return args;
+  const { messages } = args as { messages?: unknown };
+  if (
+    !Array.isArray(messages) ||
+    !messages.some(
+      (item) =>
+        Array.isArray(item) ||
+        (typeof item === "string" && item.includes(LEAKED_QUOTE)),
+    )
+  )
+    return args;
+  const repaired: unknown[] = [];
+  let tag = "";
+  for (const item of messages) {
+    if (
+      Array.isArray(item) &&
+      item.length > 0 &&
+      item.every((part) => typeof part === "string")
+    ) {
+      tag += `[${item.join(" ").trim()}] `;
+      continue;
+    }
+    if (typeof item === "string") {
+      repaired.push(tag + item.replaceAll(LEAKED_QUOTE, ""));
+      tag = "";
+      continue;
+    }
+    repaired.push(item);
+  }
+  if (tag) repaired.push(tag.trim());
+  return { ...args, messages: repaired };
+}
+
 /**
  * The `speak` tool's arguments: lines said aloud where the speaker is, an
  * action or a face written into a line as `send_message`'s sticker is, and who

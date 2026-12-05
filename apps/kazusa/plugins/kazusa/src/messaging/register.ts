@@ -47,6 +47,7 @@ import {
   chatAddress,
   MANAGE_CHAT,
   heardAs,
+  repairSpeechArguments,
   sendMessageSchema,
   speakSchema,
   written,
@@ -567,6 +568,7 @@ export function registerMessaging(
               stickers: names.join(", ") || "none",
             }),
             label: "Send Message",
+            prepareArguments: repairSpeechArguments,
             // Speech is how characters act on most turns; keep its schema
             // visible instead of behind Tool Search.
             catalogMode: "direct-only",
@@ -626,6 +628,7 @@ export function registerMessaging(
               faces: offered.join(", ") || "none",
             }),
             label: "Speak",
+            prepareArguments: repairSpeechArguments,
             // Talking where they are is most turns' action, as texting is.
             catalogMode: "direct-only",
             async execute(_toolCallId, input: unknown, signal?: AbortSignal) {

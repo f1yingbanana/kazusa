@@ -619,6 +619,17 @@ describe("send_message SDK integration", () => {
     ).rejects.toThrow("Say it with `speak`");
   });
 
+  it("repairs a face tag sent as a nested array before OpenClaw validates", async () => {
+    const h = await setup();
+    const tools = h.registerTool.mock.calls[0][0].create({ agentId: "alice" });
+    for (const name of ["speak", "send_message"]) {
+      const tool = tools.find((tool: { name: string }) => tool.name === name);
+      expect(
+        tool.prepareArguments({ messages: [["face=smug"], "Told you."] }),
+      ).toEqual({ messages: ["[face=smug] Told you."] });
+    }
+  });
+
   it("says what an ID looks like when someone is named another way", async () => {
     const h = await setup(
       {},
