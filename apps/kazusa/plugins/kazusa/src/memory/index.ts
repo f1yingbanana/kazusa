@@ -107,6 +107,9 @@ interface EmbeddedChunk {
   readonly vector: Float32Array;
 }
 
+/** Remembered answers before they are all dropped (`MemoryIndex.memo`). */
+const MEMO_LIMIT = 600;
+
 const textHash = (text: string): string =>
   createHash("sha256").update(text).digest("hex");
 
@@ -176,6 +179,45 @@ export class MemoryIndex {
   }
   private worldModel?: WorldModel;
   private worldCheckedAt = 0;
+  /**
+   * Bumps on any chunk written or removed, in any scope: BM25 reads the whole
+   * table's statistics and the speller every wiki's words, so a search or a
+   * word match is the same only while this stands.
+   */
+  private generation = 0;
+  /** Bumps per scope on a chunk of it written or removed. */
+  private readonly scopeGenerations = new Map<string, number>();
+  /** Bumps when the loaded vectors change. */
+  private vectorGeneration = 0;
+  /**
+   * Answers kept while nothing they read has changed (keyed with the
+   * generations they read): under a burst the same texts are searched again and
+   * again, by one character turn after turn and, for the world's passages, by
+   * everyone (perf: 44% of the main thread was retrieval).
+   */
+  private readonly memo = new Map<string, unknown>();
+  private readonly embeddedByScope = new Map<
+    string,
+    { readonly key: string; readonly chunks: EmbeddedChunk[] }
+  >();
+
+  private remembered<T>(key: string, make: () => T): T {
+    if (this.memo.has(key)) return this.memo.get(key) as T;
+    const value = make();
+    // Old generations' keys never come back: drop them all now and then.
+    if (this.memo.size >= MEMO_LIMIT) this.memo.clear();
+    this.memo.set(key, value);
+    return value;
+  }
+
+  private scopeGeneration(scope: string): number {
+    return this.scopeGenerations.get(scope) ?? 0;
+  }
+
+  private changed(scope: string): void {
+    this.generation += 1;
+    this.scopeGenerations.set(scope, this.scopeGeneration(scope) + 1);
+  }
   private readonly vectors: DatabaseSync;
   /** The current model's vectors by chunk text hash. */
   private readonly vectorByHash = new Map<string, Float32Array>();
@@ -263,12 +305,14 @@ export class MemoryIndex {
   }
 
   private remove(scope: string, pageId: string): void {
+    this.changed(scope);
     this.db
       .prepare("DELETE FROM chunks WHERE scope = ? AND page = ?")
       .run(scope, pageId);
   }
 
   private insert(scope: string, page: Page): void {
+    this.changed(scope);
     const statement = this.db.prepare(
       "INSERT INTO chunks (scope, page, layer, date, news, text) VALUES (?, ?, ?, ?, ?, ?)",
     );
@@ -330,6 +374,13 @@ export class MemoryIndex {
    * through another spelling counts less than an exact one.
    */
   search(agentId: string, text: string, limit = 200): SearchHit[] {
+    return this.remembered(
+      `search\u0000${this.generation}\u0000${agentId}\u0000${limit}\u0000${text}`,
+      () => this.searchNow(agentId, text, limit),
+    );
+  }
+
+  private searchNow(agentId: string, text: string, limit: number): SearchHit[] {
     const { tiers } = this.spell(text);
     if (!tiers.length) return [];
     const statement = this.db.prepare(
@@ -378,6 +429,19 @@ export class MemoryIndex {
     text: string,
     pageIds: readonly string[],
   ): Map<string, number> {
+    return new Map(
+      this.remembered(
+        `words\u0000${this.generation}\u0000${agentId}\u0000${pageIds.join("\u0001")}\u0000${text}`,
+        () => this.wordsMatchedNow(agentId, text, pageIds),
+      ),
+    );
+  }
+
+  private wordsMatchedNow(
+    agentId: string,
+    text: string,
+    pageIds: readonly string[],
+  ): Map<string, number> {
     const counts = new Map<string, number>(pageIds.map((id) => [id, 0]));
     if (!pageIds.length) return counts;
     const statement = this.db.prepare(
@@ -404,6 +468,7 @@ export class MemoryIndex {
   useVectors(model: string): void {
     if (model === this.model && this.vectorByHash.size > 0) return;
     this.model = model;
+    this.vectorGeneration += 1;
     this.vectorByHash.clear();
     const rows = this.vectors
       .prepare("SELECT hash, vector FROM vectors WHERE model = ?")
@@ -451,6 +516,7 @@ export class MemoryIndex {
     const statement = this.vectors.prepare(
       "INSERT OR REPLACE INTO vectors (hash, model, vector) VALUES (?, ?, ?)",
     );
+    if (entries.length) this.vectorGeneration += 1;
     for (const [text, values] of entries) {
       const vector = Float32Array.from(values);
       const hash = textHash(text);
@@ -460,6 +526,15 @@ export class MemoryIndex {
   }
 
   private embedded(scope: string): EmbeddedChunk[] {
+    const key = `${this.scopeGeneration(scope)}:${this.vectorGeneration}`;
+    const kept = this.embeddedByScope.get(scope);
+    if (kept?.key === key) return kept.chunks;
+    const chunks = this.embeddedNow(scope);
+    this.embeddedByScope.set(scope, { key, chunks });
+    return chunks;
+  }
+
+  private embeddedNow(scope: string): EmbeddedChunk[] {
     const chunks: EmbeddedChunk[] = [];
     for (const { page } of this.files.get(scope)?.values() ?? []) {
       for (const chunk of chunksOf(page)) {
@@ -516,20 +591,45 @@ export class MemoryIndex {
 
   /** Cosine over the world and this character's pages only, best first. */
   nearest(agentId: string, query: Float32Array, limit = 200): SearchHit[] {
+    // The world's half is the same for everyone: kept per query vector while
+    // the world's chunks and vectors stand. Merging the two sorted halves,
+    // the world's first on a tie, is the stable sort of world-then-own.
+    const queryKey = createHash("sha1")
+      .update(new Uint8Array(query.buffer, query.byteOffset, query.byteLength))
+      .digest("hex");
+    const world = this.remembered(
+      `nearest\u0000${this.scopeGeneration(WORLD_SCOPE)}\u0000${this.vectorGeneration}\u0000${limit}\u0000${queryKey}`,
+      () => this.scored(WORLD_SCOPE, query).slice(0, limit),
+    );
+    const own = this.scored(personalScope(agentId), query);
     const hits: SearchHit[] = [];
-    for (const scope of [WORLD_SCOPE, personalScope(agentId)]) {
-      for (const chunk of this.embedded(scope)) {
-        if (chunk.vector.length !== query.length) continue;
-        hits.push({
-          scope,
-          pageId: chunk.pageId,
-          layer: chunk.layer,
-          text: chunk.text,
-          score: cosine(query, chunk.vector),
-          ...(chunk.date ? { date: chunk.date, news: chunk.news } : {}),
-        });
-      }
+    let w = 0;
+    let o = 0;
+    while (hits.length < limit && (w < world.length || o < own.length)) {
+      if (
+        o >= own.length ||
+        (w < world.length && world[w].score >= own[o].score)
+      )
+        hits.push(world[w++]);
+      else hits.push(own[o++]);
     }
-    return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+    return hits;
+  }
+
+  /** One scope's passages by cosine to `query`, best first (stable). */
+  private scored(scope: string, query: Float32Array): SearchHit[] {
+    const hits: SearchHit[] = [];
+    for (const chunk of this.embedded(scope)) {
+      if (chunk.vector.length !== query.length) continue;
+      hits.push({
+        scope,
+        pageId: chunk.pageId,
+        layer: chunk.layer,
+        text: chunk.text,
+        score: cosine(query, chunk.vector),
+        ...(chunk.date ? { date: chunk.date, news: chunk.news } : {}),
+      });
+    }
+    return hits.sort((a, b) => b.score - a.score);
   }
 }
