@@ -336,8 +336,8 @@ describe("a night gone over", () => {
     await start();
     await call("reflect", { about: "today", view: "A long day." });
     await call("remember", { about: "ilse-dray", note: "Her knee gave out." });
-    expect(await call("reflect", { about: "Tonight", view: "Again." })).toBe(
-      "The day is kept.",
+    expect(await call("reflect", { about: "Tonight", view: "Again." })).toMatch(
+      /^The day is kept\. You're asleep now/,
     );
     await memory.sleep.runEnded(AGENT);
     const runs = await memory.sleep.runs(AGENT);

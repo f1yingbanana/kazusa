@@ -213,7 +213,8 @@ sentences.
 
 ## reflect-day
 
-The day is kept.
+The day is kept. You're asleep now: do nothing more this turn, start nothing,
+and don't act out waking up. The morning wakes you.
 
 ## page-unknown
 
