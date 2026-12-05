@@ -1,6 +1,7 @@
 import {
   mkdirSync,
   mkdtempSync,
+  existsSync,
   readFileSync,
   readdirSync,
   writeFileSync,
@@ -195,15 +196,20 @@ describe("what counts", () => {
 });
 
 describe("registering", () => {
-  it("starts with the plugin's clock, a class that needs its `this`", () => {
+  it("keeps the memory baseline at the clock's saved time, once the Gateway starts", async () => {
     const dir = temp();
     const wiki = path.join(dir, "wiki");
     mkdirSync(wiki);
     writeFileSync(path.join(wiki, "place.md"), "# A place\n");
+    // A class, like the plugin's: it needs its `this`. Its saved time loads
+    // only once the state database is open.
     class Clock {
-      private readonly cell = { simTime: 42 };
+      private readonly cell = { simTime: 1 };
       time(): number {
         return this.cell.simTime;
+      }
+      async init(): Promise<void> {
+        this.cell.simTime = 42;
       }
     }
     vi.stubEnv("KAZUSA_RECORD", "1");
@@ -214,8 +220,11 @@ describe("registering", () => {
         warn: (message: string) => warnings.push(message),
         info: () => {},
       },
-      on: () => {},
+      on: (hook: string, handler: () => Promise<void>) => {
+        if (hook === "gateway_start") starts.push(handler);
+      },
     } as unknown as OpenClawPluginApi;
+    const starts: (() => Promise<void>)[] = [];
     const deps = {
       clock: new Clock(),
       worldWiki: wiki,
@@ -225,8 +234,14 @@ describe("registering", () => {
     } as unknown as RecorderDeps;
     try {
       const recorder = registerRecorder(api, deps);
-      expect(warnings).toEqual([]);
       expect(recorder).toBeDefined();
+      expect(existsSync(path.join(dir, "recorder", "memory.jsonl"))).toBe(
+        false,
+      );
+      // Every registration asks; the baseline is taken once.
+      registerRecorder(api, deps);
+      for (const start of starts) await start();
+      expect(warnings).toEqual([]);
       recorder?.close();
       expect(lines(path.join(dir, "recorder", "memory.jsonl"))).toMatchObject([
         { path: "world-wiki/place.md", simTime: 42 },

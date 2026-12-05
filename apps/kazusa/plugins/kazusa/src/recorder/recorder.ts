@@ -34,7 +34,10 @@ export interface Recorder {
   prompt(record: PromptRecord): void;
   call(record: CallRecord): void;
   reply(record: ReplyRecord): void;
-  /** Start watching memory files under each root, after a baseline. */
+  /**
+   * Start watching memory files under each root, after a baseline. Only the
+   * first call counts.
+   */
   watchMemory(roots: readonly MemoryRoot[]): void;
   /** A memory file Kazusa just wrote, with what it wrote. */
   written(file: string, text: string): void;
@@ -251,6 +254,8 @@ export function createRecorder(options: {
       }
     },
     watchMemory(roots) {
+      // Once per recorder: every registration's `gateway_start` asks.
+      if (watchedRoots.length > 0) return;
       for (const root of roots) {
         if (!existsSync(root.dir)) continue;
         watchedRoots.push(root);

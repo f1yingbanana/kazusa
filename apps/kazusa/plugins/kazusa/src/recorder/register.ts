@@ -18,7 +18,11 @@ const SPEECH_TOOLS = new Set(["speak", "send_message"]);
 const RECORDER = Symbol.for("kazusa.recorder");
 
 export interface RecorderDeps {
-  readonly clock: { readonly time: () => number };
+  readonly clock: {
+    readonly time: () => number;
+    /** Loads the saved time; needs the state database open. */
+    readonly init: () => Promise<void>;
+  };
   /** The stimuli the character's turn was handed (`Perception.runInput`). */
   readonly runInput: (agentId: string) => Promise<{
     readonly keys: readonly string[];
@@ -96,15 +100,6 @@ export function registerRecorder(
         warn,
       });
       holder[RECORDER] = recorder;
-      const roots: MemoryRoot[] = [
-        {
-          dir: path.resolve("workspaces"),
-          label: "workspaces",
-          keep: characterMemory,
-        },
-        { dir: deps.worldWiki, label: "world-wiki", keep: markdown },
-      ];
-      recorder.watchMemory(roots);
       api.logger.info(`Recorder: writing to ${dir}`);
     } catch (error: unknown) {
       setCallSink(undefined);
@@ -114,6 +109,24 @@ export function registerRecorder(
     }
   }
   const record = recorder;
+  // The baseline is stamped with the clock's saved time, which loads once the
+  // state database is open: at registration it is still the world's start.
+  api.on("gateway_start", async () => {
+    try {
+      await deps.clock.init();
+      const roots: MemoryRoot[] = [
+        {
+          dir: path.resolve("workspaces"),
+          label: "workspaces",
+          keep: characterMemory,
+        },
+        { dir: deps.worldWiki, label: "world-wiki", keep: markdown },
+      ];
+      record.watchMemory(roots);
+    } catch (error: unknown) {
+      warn(`Recorder: couldn't watch memory: ${String(error)}`);
+    }
+  });
   setCallSink((call) => {
     record.call({ ...call, simTime: deps.clock.time() });
   });
