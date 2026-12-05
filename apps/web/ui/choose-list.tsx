@@ -7,7 +7,7 @@ import {
   ListboxItem,
   ListboxItemIndicator,
 } from "@ui-sdk/react/listbox";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { cx } from "./cx";
 import { SearchInput } from "./input";
 import { filterPickGroups, type PickGroup } from "./pick-list";
@@ -24,6 +24,8 @@ export function ChooseList({
   onValueChange,
   placeholder,
   empty = "Nobody by that name.",
+  fadeBottom,
+  selectionStyle = "accent",
   autoFocus,
   className,
 }: {
@@ -33,11 +35,36 @@ export function ChooseList({
   onValueChange: (value: string) => void;
   placeholder: string;
   empty?: string;
+  fadeBottom?: boolean;
+  selectionStyle?: "accent" | "tint";
   autoFocus?: boolean;
   className?: string;
 }) {
   const [query, setQuery] = useState("");
   const shown = filterPickGroups(groups, query);
+
+  const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!fadeBottom || !list) return;
+    const update = () =>
+      list.style.setProperty(
+        "--cast-fade",
+        Math.max(
+          0,
+          Math.min(32, list.scrollHeight - list.clientHeight - list.scrollTop),
+        ) + "px",
+      );
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    for (const group of list.children) observer.observe(group);
+    list.addEventListener("scroll", update, { passive: true });
+    update();
+    return () => {
+      observer.disconnect();
+      list.removeEventListener("scroll", update);
+    };
+  }, [fadeBottom, query, groups]);
 
   return (
     <div className={cx("flex min-h-0 flex-col gap-2", className)}>
@@ -53,15 +80,24 @@ export function ChooseList({
         <p className="px-3 py-6 text-center text-sm text-ui-soft">{empty}</p>
       ) : (
         <Listbox
+          ref={listRef}
           aria-label={label}
           value={value}
           onValueChange={(next) => next !== null && onValueChange(next)}
-          className="-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-1 outline-none"
+          className={cx(
+            "-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-1 outline-none",
+            fadeBottom && "cast-scroll",
+          )}
         >
           {shown.map((group) => (
             <ListboxGroup key={group.label} className="flex flex-col">
               {group.label ? (
-                <ListboxGroupLabel className="sticky top-0 z-1 bg-ui-surface px-2 py-1 text-xs font-bold text-ui-soft">
+                <ListboxGroupLabel
+                  className={cx(
+                    "sticky top-0 z-1 bg-ui-surface px-2 py-1 text-xs font-bold text-ui-soft",
+                    selectionStyle === "tint" && "mb-2",
+                  )}
+                >
                   {group.label}
                 </ListboxGroupLabel>
               ) : null}
@@ -71,7 +107,12 @@ export function ChooseList({
                   value={item.value}
                   label={item.label}
                   disabled={item.disabled}
-                  className="group/choose flex min-h-12 cursor-default items-center gap-3 rounded-[0.875rem] px-2 py-1.5 outline-none data-disabled:opacity-55 data-highlighted:bg-ui-tint data-selected:bg-ui-accent-tint"
+                  className={cx(
+                    "group/choose flex min-h-12 items-center gap-3 rounded-[0.875rem] px-2 py-1.5 outline-none data-highlighted:bg-ui-tint data-disabled:opacity-55",
+                    selectionStyle === "tint"
+                      ? "cursor-pointer transition-colors duration-150 hover:bg-ui-tint data-selected:bg-ui-tint data-selected:inset-ring data-selected:inset-ring-ui-line"
+                      : "cursor-default data-selected:bg-ui-accent-tint",
+                  )}
                 >
                   {item.media}
                   <span className="flex min-w-0 flex-1 flex-col">

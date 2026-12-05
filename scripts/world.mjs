@@ -142,6 +142,24 @@ export async function listWorlds(root) {
   const sources = readSources(root);
   const remote = await Promise.all(
     sources.map(async ({ id, url }) => {
+      // The app can ship a lightweight preview template for catalog outages.
+      let previewPackage;
+      if (/^[a-z0-9][a-z0-9-]*$/.test(id)) {
+        const previewFile = path.join(
+          root,
+          "apps/web/public/onboarding/templates",
+          id,
+          "package.json",
+        );
+        if (existsSync(previewFile)) {
+          try {
+            previewPackage = readJson(previewFile);
+          } catch {
+            // The remote catalog still works if the bundled preview is invalid.
+          }
+        }
+      }
+      const preview = previewPackage ? { previewPackage } : {};
       try {
         return here === url
           ? {
@@ -149,10 +167,17 @@ export async function listWorlds(root) {
               url,
               downloaded: true,
               package: readJson(path.join(world, "package.json")),
+              ...preview,
             }
-          : { id, url, downloaded: false, package: await peek(bin, url) };
+          : {
+              id,
+              url,
+              downloaded: false,
+              package: await peek(bin, url),
+              ...preview,
+            };
       } catch (error) {
-        return { id, url, error: error.message.trim() };
+        return { id, url, error: error.message.trim(), ...preview };
       }
     }),
   );

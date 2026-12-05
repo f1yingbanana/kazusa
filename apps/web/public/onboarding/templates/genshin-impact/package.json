@@ -1,0 +1,16 @@
+{
+  "name": "genshin-impact",
+  "displayName": "Genshin Impact",
+  "description": "Teyvat, on the day a stranger wakes at Starfell Lake. 126 characters across eight lands, with Katheryne as your system admin.",
+  "kazusa": {
+    "systemAgent": "katheryne",
+    "coverImage": "shared/onboarding/cover.png",
+    "coverAppearance": {
+      "effect": "parallax",
+      "strength": 0.055,
+      "glow": "#667af9",
+      "shadeStart": "#435293",
+      "shadeEnd": "#435293"
+    }
+  }
+}

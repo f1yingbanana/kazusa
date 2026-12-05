@@ -1,25 +1,47 @@
 "use client";
 
-import { CheckIcon, LoaderCircleIcon, TriangleAlertIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { ExpandWorldCard } from "@/components/ui/skiper-ui/skiper52";
+import ShapeWaves, { WAVE_GLYPHS } from "@/components/ShapeWaves";
+import SplitText from "@/components/SplitText";
+import TextType from "@/components/TextType";
+import { CheckIcon, TriangleAlertIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { useSetupDownload } from "@/hooks/use-setup-download";
 import type { SetupStatus, WorldOption } from "@/lib/setup/setup";
 import { chatsKey } from "@/lib/source/chats/cache";
 import { fetchChats } from "@/lib/source/chats/http";
 import { Button } from "@/ui/button";
-import { cx } from "@/ui/cx";
+import { SetupAction } from "./setup-action";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { PasswordField } from "@/ui/field";
 import { ProviderLogo } from "@/ui/provider-logo";
 import { RadioList, RadioOption } from "@/ui/radio-list";
 import { Callout } from "@/ui/settings";
 import { CastPicker } from "./cast-picker";
-import { DownloadProgress } from "./download-progress";
 import { OBSERVER, PlayAsPicker } from "./play-as-picker";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
+import "@fontsource/ibm-plex-mono/latin-600.css";
+import "@fontsource/m-plus-rounded-1c/latin-400.css";
+import "@fontsource/m-plus-rounded-1c/latin-500.css";
+import "@fontsource/m-plus-rounded-1c/latin-700.css";
+import "./story.css";
+import { DownloadProgress } from "./download-progress";
 import { SetupFrame } from "./setup-frame";
+import { WorldDepthCover } from "./world-depth-cover";
+import { WorldLoadingGlitch } from "./world-loading-glitch";
 
-const SLOW_START_MS = 180_000;
+const entrance = [
+  { text: "Welcome to Kazusa..", duration: 1670 },
+  {
+    text: "create living worlds where AI characters make their own moves.",
+    duration: 3070,
+  },
+  { text: "Start exploring from a world", duration: 1880 },
+];
+
 /**
  * How long to wait for a welcome once the Gateway answers: a world may have
  * none.
@@ -63,21 +85,21 @@ function NoKeyWarning() {
 }
 
 /**
- * Lands in the system agent's chat. The welcome opens that chat as the Gateway
- * starts, so wait for it: a chat opened first would be an empty draft beside
- * it. Without a key nobody could answer there, so it lands where keys go.
+ * Wait for the Gateway to open the welcome chat before navigating to it.
+ * Players without a model key land in Model settings.
  */
 function Starting({
-  paused,
+  configured,
   systemAgent,
   keyless,
+  revealOnMount,
 }: {
-  paused: boolean;
+  configured: boolean;
   systemAgent: string;
   keyless: boolean;
+  revealOnMount: boolean;
 }) {
-  const [slow, setSlow] = useState(false);
-  const { data } = useSWR(chatsKey(), fetchChats, {
+  const { data } = useSWR(configured ? chatsKey() : null, fetchChats, {
     refreshInterval: START_POLL_MS,
     errorRetryInterval: START_POLL_MS,
     dedupingInterval: START_POLL_MS,
@@ -87,11 +109,6 @@ function Starting({
   const chatId = data?.chats.find(
     ({ type, members }) => type === "direct" && members.includes(systemAgent),
   )?.id;
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSlow(true), SLOW_START_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     if (!answered) return;
@@ -117,24 +134,10 @@ function Starting({
     <div
       role="status"
       aria-busy="true"
-      className="flex flex-col items-center gap-4 py-8 text-center motion-safe:animate-ui-enter"
+      className="world-wait"
+      data-reveal-on-mount={revealOnMount || undefined}
     >
-      <LoaderCircleIcon
-        aria-hidden
-        className="size-7 text-ui-primary motion-safe:animate-ui-spin"
-      />
-      <div className="flex flex-col items-center gap-1.5">
-        <p className="text-base font-extrabold tracking-[-0.01em] text-ui-ink">
-          Starting your world
-        </p>
-        <p className="max-w-sm text-sm leading-relaxed text-pretty text-ui-soft">
-          {slow
-            ? "This is taking longer than it should. Check Kazusa's terminal window."
-            : paused
-              ? "Time starts paused, so nothing is spent until you press play."
-              : "This takes a few seconds."}
-        </p>
-      </div>
+      <WorldLoadingGlitch />
     </div>
   );
 }
@@ -143,18 +146,207 @@ function Starting({
  * The first thing a new player sees. It only ever asks what's still missing, so
  * reloading or restarting partway is harmless (`lib/setup/setup.ts`).
  */
+const pickerTitlePrefix = "Start exploring from ";
+function pickerWorldName(world: WorldOption): string {
+  return (
+    world.coverAppearance?.heading ??
+    world.coverAppearance?.label ??
+    world.title
+  );
+}
+
+function PickerTitle({
+  target,
+  candidates,
+}: {
+  target: string;
+  candidates: readonly string[];
+}) {
+  const [shown, setShown] = useState("a world");
+  const previous = useRef("a world");
+  useEffect(() => {
+    const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let timer: number | undefined;
+    const run = () => {
+      window.clearTimeout(timer);
+      let deleting = previous.current !== target;
+      const tick = () => {
+        if (media?.matches) {
+          previous.current = target;
+          setShown(target);
+          return;
+        }
+        if (previous.current === target) return;
+        if (!previous.current.length) deleting = false;
+        timer = window.setTimeout(
+          () => {
+            previous.current = deleting
+              ? previous.current.slice(0, -1)
+              : target.slice(0, previous.current.length + 1);
+            setShown(previous.current);
+            tick();
+          },
+          deleting ? 35 : 40 + Math.random() * 130,
+        );
+      };
+      tick();
+    };
+    run();
+    media?.addEventListener?.("change", run);
+    return () => {
+      window.clearTimeout(timer);
+      media?.removeEventListener?.("change", run);
+    };
+  }, [target]);
+  return (
+    <h1
+      className="story-title text-center"
+      aria-label={pickerTitlePrefix + target}
+    >
+      {candidates.map((name) => (
+        <span
+          key={name}
+          className="picker-size-reference"
+          aria-hidden="true"
+          data-text={pickerTitlePrefix + name + "_"}
+        />
+      ))}
+      <span aria-hidden="true">
+        {pickerTitlePrefix}
+        {Array.from(shown).map((letter, index) => (
+          <span className="picker-letter" key={index + letter}>
+            {letter}
+          </span>
+        ))}
+        <span className="picker-caret">_</span>
+      </span>
+    </h1>
+  );
+}
+
+const setupSteps: readonly StepMeta[] = [
+  { id: "world", short: "World" },
+  { id: "cast", short: "Characters" },
+  { id: "play", short: "Your role" },
+  { id: "keys", short: "Model" },
+];
+
+function SetupSteps({
+  showCastSteps,
+  current,
+  locked,
+  onNavigate,
+}: {
+  showCastSteps: boolean;
+  current: StepId;
+  locked: boolean;
+  onNavigate: (step: StepId) => void;
+}) {
+  const currentIndex = setupSteps.findIndex(({ id }) => id === current);
+  return (
+    <nav
+      className="story-steps"
+      aria-label="Setup steps"
+      data-cast={showCastSteps || undefined}
+    >
+      {setupSteps.map(({ id, short }, index) => {
+        const middle = id === "cast" || id === "play";
+        const hidden = middle && !showCastSteps;
+        const done = !hidden && index < currentIndex;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-current={id === current ? "step" : undefined}
+            aria-hidden={hidden || undefined}
+            data-middle={middle || undefined}
+            data-complete={done || undefined}
+            disabled={!done || locked}
+            onClick={() => onNavigate(id)}
+          >
+            <span>
+              {done && (
+                <CheckIcon aria-hidden="true" size={14} strokeWidth={3} />
+              )}
+              {short}
+            </span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function SetupGuide({ status }: { status: SetupStatus }) {
+  const [beat, setBeat] = useState(0);
+  const [waitingForHeading, setWaitingForHeading] = useState(false);
+  const advanceIntro = useCallback(() => {
+    const next = () => setBeat(beat + 1);
+    if (
+      beat === entrance.length - 1 &&
+      document.startViewTransition &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      const transition = document.startViewTransition(() => {
+        flushSync(() => {
+          setWaitingForHeading(true);
+          next();
+        });
+      });
+      const showCards = () => setWaitingForHeading(false);
+      void transition.finished.then(showCards, showCards);
+    } else {
+      next();
+    }
+  }, [beat]);
+  const line = entrance[beat];
+  const [coverRipple, setCoverRipple] = useState<{
+    x: number;
+    y: number;
+  }>();
+  const rippleCover = (
+    card: HTMLElement,
+    point?: { clientX: number; clientY: number },
+  ) => {
+    const bounds = card.getBoundingClientRect();
+    setCoverRipple(
+      point && bounds.width && bounds.height
+        ? {
+            x: Math.max(
+              0,
+              Math.min(1, (point.clientX - bounds.left) / bounds.width),
+            ),
+            y: Math.max(
+              0,
+              Math.min(1, (point.clientY - bounds.top) / bounds.height),
+            ),
+          }
+        : { x: 0.5, y: 0.5 },
+    );
+  };
+  const [hoveredWorld, setHoveredWorld] = useState<string | null>(null);
+  const [previewWorld, setPreviewWorld] = useState<string | null>(null);
+  const worldGrid = useRef<HTMLDivElement>(null);
+  const [origin, setOrigin] = useState<DOMRect>();
   const [worldId, setWorldId] = useState<string | null>(null);
-  const [cast, setCast] = useState<ReadonlySet<string>>(new Set());
-  const [playAs, setPlayAs] = useState(OBSERVER);
-  // Offered in `models.providers` order (`apps/kazusa/base.json`).
-  const [providerId, setProviderId] = useState(status.providers[0]?.id ?? "");
-  const provider = status.providers.find(({ id }) => id === providerId);
+  const [castDraft, setCastDraft] = useState<ReadonlySet<string>>();
+  const seenCastWorlds = useRef(new Set<string>());
+  const [playAs, setPlayAs] = useState<string>();
+  const [animateCast, setAnimateCast] = useState(false);
+  const [revealing, setRevealing] = useState(false);
+  const revealTimer = useRef<number | undefined>(undefined);
+  const providers = status.providers.filter(
+    ({ id }) => id === "openrouter" || id === "openrp",
+  );
+  const [providerId, setProviderId] = useState<string | null>(null);
+  const provider = providers.find(({ id }) => id === providerId);
   const [key, setKey] = useState("");
   const [skipKey, setSkipKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [starting, setStarting] = useState(false);
+  const building = submitting || starting;
+  const revealOnMount = useRef(true);
 
   // A world is downloaded when picked, which fills in its cast.
   const [worlds, setWorlds] = useState(status.worlds);
@@ -164,62 +356,60 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
   const downloadAbort = useRef<AbortController | null>(null);
   const downloadProgress = useSetupDownload(downloading);
   const world = worlds.find(({ id }) => id === worldId);
+  const previewedWorld = worlds.find(({ id }) => id === previewWorld);
+  const displayedWorld = previewedWorld ?? world;
+  const description = displayedWorld?.description;
   const switchingTo = worlds.find(({ id }) => id === pendingSwitch);
   const pickingCast = Boolean(world?.characters.length);
+  const showCastSteps =
+    pickingCast ||
+    Boolean(
+      world && !world.downloaded && !world.bundled && world.id !== "starter",
+    );
+  const cast = castDraft ?? new Set(world?.defaultCast);
+  const role = playAs ?? world?.defaultUserCharacter ?? OBSERVER;
+  const cover = world?.coverTransitionUrl ?? world?.coverUrl;
 
-  const steps = useMemo<readonly StepMeta[]>(
-    () => [
-      { id: "world", short: "World" },
-      ...(pickingCast
-        ? ([
-            { id: "cast", short: "Characters" },
-            { id: "play", short: "Play as" },
-          ] as const)
-        : []),
-      { id: "keys", short: "Model" },
-    ],
-    [pickingCast],
+  const steps = pickingCast
+    ? setupSteps
+    : setupSteps.filter(({ id }) => id === "world" || id === "keys");
+
+  useEffect(
+    () => () => {
+      downloadAbort.current?.abort();
+      window.clearTimeout(revealTimer.current);
+    },
+    [],
   );
-
-  useEffect(() => () => downloadAbort.current?.abort(), []);
 
   const [activeStep, setActiveStep] = useState<StepId>("world");
   const stepIndex = Math.max(
     0,
     steps.findIndex((s) => s.id === activeStep),
   );
-  const stepsRef = useRef<HTMLElement>(null);
-  const prevStepIndex = useRef(stepIndex);
-  const direction =
-    stepIndex > prevStepIndex.current
-      ? "forward"
-      : stepIndex < prevStepIndex.current
-        ? "back"
-        : "none";
+  const headingRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (direction !== "none") {
-      const reduce = window.matchMedia?.(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-      stepsRef.current
-        ?.querySelector<HTMLElement>('[aria-current="step"]')
-        ?.scrollIntoView({
-          block: "nearest",
-          inline: "center",
-          behavior: reduce ? "auto" : "smooth",
-        });
-    }
-    prevStepIndex.current = stepIndex;
-  }, [direction, stepIndex]);
+    headingRef.current?.focus();
+  }, [activeStep, line]);
 
-  const isFirst = stepIndex === 0;
-  const isLast = stepIndex === steps.length - 1;
-  const canAdvance = Boolean(world?.downloaded) && !downloading;
+  const canAdvance = Boolean(world?.downloaded) && !downloading && !revealing;
+  const canStart =
+    canAdvance &&
+    Boolean(status.savedKey || skipKey || (provider && key.trim()));
+
+  const toggleSkipKey = () => {
+    setProviderId(null);
+    setKey("");
+    setError(null);
+    setSkipKey(!skipKey);
+  };
 
   const startWorld = async (option: WorldOption) => {
     setWorldId(option.id);
-    setCast(new Set(option.defaultCast));
-    setPlayAs(option.defaultUserCharacter ?? OBSERVER);
+    if (option.id !== worldId) {
+      setCastDraft(undefined);
+      setPlayAs(undefined);
+    }
     setWorldError(null);
     if (option.downloaded) return;
     downloadAbort.current?.abort();
@@ -244,7 +434,17 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
       setWorlds((current) =>
         current.map((entry) =>
           entry.id === downloaded.id
-            ? downloaded
+            ? {
+                ...downloaded,
+                description: downloaded.description || entry.description,
+                coverAppearance: downloaded.coverAppearance
+                  ? { ...entry.coverAppearance, ...downloaded.coverAppearance }
+                  : entry.coverAppearance,
+                coverUrl: downloaded.coverUrl ?? entry.coverUrl,
+                coverHoverUrl: downloaded.coverHoverUrl ?? entry.coverHoverUrl,
+                coverTransitionUrl:
+                  downloaded.coverTransitionUrl ?? entry.coverTransitionUrl,
+              }
             : entry.bundled || entry.id === "starter"
               ? entry
               : {
@@ -256,8 +456,6 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
                 },
         ),
       );
-      setCast(new Set(downloaded.defaultCast));
-      setPlayAs(downloaded.defaultUserCharacter ?? OBSERVER);
     } else
       setWorldError(
         body?.error ?? `Couldn't download ${option.title}. Check the terminal.`,
@@ -266,7 +464,7 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
 
   const chooseWorld = (id: string) => {
     const option = worlds.find((entry) => entry.id === id);
-    if (!option || id === worldId) return;
+    if (!option || id === worldId || revealing) return;
     if (downloading) {
       setPendingSwitch(id);
       return;
@@ -291,39 +489,84 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
     setActiveStep(id);
   };
 
-  const goBack = () => {
-    const prev = steps[stepIndex - 1];
-    if (prev) goTo(prev.id);
+  const goBack = (id: StepId) => {
+    setAnimateCast(false);
+    goTo(id);
   };
+  const previousStep = steps[stepIndex - 1];
+  const backButton = previousStep && (
+    <Button tone="ghost" onClick={() => goBack(previousStep.id)}>
+      ← Back
+    </Button>
+  );
 
   const goNext = () => {
     if (!canAdvance) return;
     const next = steps[stepIndex + 1];
-    if (next) goTo(next.id);
+    if (!next) return;
+    if (
+      activeStep === "cast" &&
+      next.id === "play" &&
+      document.startViewTransition &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      document.startViewTransition(() => flushSync(() => goTo(next.id)));
+      return;
+    }
+    if (
+      activeStep !== "world" ||
+      !cover ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      goTo(next.id);
+      return;
+    }
+    setAnimateCast(true);
+    setOrigin(
+      worldGrid.current
+        ?.querySelector('[aria-pressed="true"]')
+        ?.getBoundingClientRect(),
+    );
+    setRevealing(true);
+    revealTimer.current = window.setTimeout(() => {
+      setRevealing(false);
+      goTo(next.id);
+    }, 2667);
   };
 
   const submit = async () => {
-    if (!world || submitting) return;
+    if (!world || !canStart || submitting) return;
     const typed = provider && !skipKey ? key.trim() : "";
-    if (!status.savedKey && !skipKey && !typed) {
-      setError("Paste a key, or skip this for now.");
-      return;
-    }
     setError(null);
-    setSubmitting(true);
+    let dissolveFinished: Promise<void> | undefined;
+    const useViewTransition =
+      Boolean(document.startViewTransition) &&
+      CSS.supports("selector(:active-view-transition-type(world-loading))") &&
+      !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    revealOnMount.current = !useViewTransition;
+    if (useViewTransition) {
+      const dissolve = document.startViewTransition({
+        update: () => flushSync(() => setSubmitting(true)),
+        types: ["world-loading"],
+      });
+      dissolveFinished = dissolve.finished.catch(() => {});
+      await dissolve.updateCallbackDone;
+    } else {
+      setSubmitting(true);
+    }
     const response = await fetch("/setup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         world: world.id,
-        cast: [...cast],
-        ...(pickingCast && playAs !== OBSERVER ? { play: playAs } : {}),
+        cast: pickingCast ? [...cast] : [],
+        ...(pickingCast && role !== OBSERVER ? { play: role } : {}),
         ...(provider && typed
           ? { key: { provider: provider.id, value: typed } }
           : {}),
       }),
     }).catch(() => null);
-    setSubmitting(false);
+    await dissolveFinished;
     if (response?.ok) setStarting(true);
     else
       setError(
@@ -333,58 +576,93 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
           } | null
         )?.error ?? "Setup failed. Check the terminal.",
       );
+    setSubmitting(false);
   };
 
-  const stepMotion =
-    direction === "forward"
-      ? "motion-safe:animate-ui-step-forward"
-      : direction === "back"
-        ? "motion-safe:animate-ui-step-back"
-        : "";
+  if (line)
+    return (
+      <SetupFrame story dark>
+        <div className="kazusa-splash">
+          <iframe
+            title="Interactive Kazusa logo"
+            src="/onboarding/ascii-cat.html"
+          />
+          <div className="splash-logo-slot" aria-hidden="true" />
+          <button
+            type="button"
+            className="story-intro story-title"
+            aria-label="Advance introduction"
+            onClick={advanceIntro}
+          >
+            <span key={beat} aria-live="polite">
+              <span className="sr-only">{line.text}</span>
+              <span
+                className="intro-type"
+                data-text={line.text}
+                data-world-heading={beat === entrance.length - 1 || undefined}
+                aria-hidden="true"
+              >
+                <TextType
+                  text={line.text}
+                  as="span"
+                  pauseDuration={2500}
+                  deletingSpeed={15}
+                  deleteMode="backspace"
+                  typeEffect="fade"
+                  mistakes={0}
+                  cursorCharacter="_"
+                  cursorStyle="character"
+                  cursorGlide
+                  showCursor
+                  cursorBlinkDuration={0.55}
+                  loop={beat < entrance.length - 1}
+                  variableSpeed={{ min: 15, max: 60 }}
+                  onSentenceComplete={advanceIntro}
+                />
+              </span>
+            </span>
+          </button>
+        </div>
+      </SetupFrame>
+    );
 
   return (
     <SetupFrame
-      uniform={!starting}
+      story
+      dark
       headerEnd={
-        !starting ? (
-          <nav
-            ref={stepsRef}
-            aria-label="Setup steps"
-            className="-m-1 flex min-w-0 scrollbar-none items-center gap-1.5 overflow-x-auto p-1 text-xs font-bold [&::-webkit-scrollbar]:hidden"
-          >
-            {steps.map((step, index) => {
-              const current = index === stepIndex;
-              const done = index < stepIndex;
-              const reachable = done && !downloading && !submitting;
-              return (
-                <Button
-                  key={step.id}
-                  size="sm"
-                  tone={current ? "primary" : done ? "soft" : "ghost"}
-                  disabled={!reachable && !current}
-                  aria-current={current ? "step" : undefined}
-                  onClick={() => {
-                    if (reachable) goTo(step.id);
-                  }}
-                  className={cx(
-                    "h-7 px-2.5 text-xs",
-                    !current && !done && "opacity-50",
-                  )}
-                >
-                  {done ? (
-                    <CheckIcon aria-hidden className="size-3" strokeWidth={3} />
-                  ) : null}
-                  {step.short}
-                </Button>
-              );
-            })}
-          </nav>
-        ) : undefined
+        building ? null : (
+          <SetupSteps
+            showCastSteps={showCastSteps}
+            current={activeStep}
+            locked={downloading || revealing}
+            onNavigate={goBack}
+          />
+        )
       }
     >
-      {starting && world ? (
+      {revealing && cover ? (
+        <div className="story-reveal" aria-hidden="true">
+          <img
+            src={cover}
+            alt=""
+            style={
+              origin
+                ? ({
+                    "--origin-top": origin.top + "px",
+                    "--origin-left": origin.left + "px",
+                    "--origin-width": origin.width + "px",
+                    "--origin-height": origin.height + "px",
+                  } as React.CSSProperties)
+                : undefined
+            }
+          />
+        </div>
+      ) : null}
+      {building && world ? (
         <Starting
-          paused={pickingCast}
+          configured={starting}
+          revealOnMount={revealOnMount.current}
           systemAgent={world.systemAgent}
           keyless={!status.savedKey && skipKey}
         />
@@ -392,60 +670,211 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
         <>
           <div
             key={activeStep}
-            className={cx(
-              "flex min-h-0 flex-1 flex-col gap-3 sm:gap-4",
-              stepMotion,
-            )}
+            ref={headingRef}
+            tabIndex={-1}
+            inert={revealing}
+            className="story-step flex min-h-0 flex-1 flex-col gap-5 outline-none"
           >
             {activeStep === "world" ? (
-              <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto sm:gap-4">
-                <div className="flex shrink-0 flex-col gap-1">
-                  <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
-                    Which world do you want?
-                  </h1>
-                  <p className="text-sm leading-relaxed text-pretty text-ui-soft">
-                    This downloads a world for you to play in. You can change
-                    anything in it later.
-                  </p>
-                </div>
-                <RadioList
-                  label="World"
-                  value={worldId}
-                  onValueChange={(id) => chooseWorld(id)}
+              <div
+                className="story-picker flex flex-1 flex-col items-center justify-center gap-4"
+                data-waiting-for-heading={waitingForHeading || undefined}
+              >
+                <PickerTitle
+                  target={
+                    displayedWorld ? pickerWorldName(displayedWorld) : "a world"
+                  }
+                  candidates={[
+                    ...new Set(["a world", ...worlds.map(pickerWorldName)]),
+                  ]}
+                />
+                <div
+                  ref={worldGrid}
+                  role="group"
+                  aria-label="World"
+                  className="story-worlds"
                 >
+                  {worlds.map((option) => {
+                    const appearance = option.coverAppearance;
+                    const artwork = option.coverUrl;
+                    const effect =
+                      appearance?.effect ??
+                      (option.coverHoverUrl ? "hover-image" : "still");
+                    const ripple = effect === "ripple";
+                    const hoverArtwork =
+                      effect === "hover-image"
+                        ? option.coverHoverUrl
+                        : undefined;
+                    const expanded = (previewWorld ?? worldId) === option.id;
+                    const label = appearance?.label ?? option.title;
+                    return (
+                      <ExpandWorldCard
+                        expanded={expanded}
+                        data-world-glow={expanded || undefined}
+                        onPointerEnter={(event) => {
+                          if (event.pointerType === "touch") return;
+                          setHoveredWorld(option.id);
+                          setPreviewWorld(option.id);
+                          if (ripple) rippleCover(event.currentTarget, event);
+                        }}
+                        onPointerLeave={() => {
+                          setHoveredWorld(null);
+                          setPreviewWorld(null);
+                        }}
+                        onFocus={(event) => {
+                          if (event.currentTarget.matches(":focus-visible")) {
+                            setPreviewWorld(option.id);
+                            if (ripple) rippleCover(event.currentTarget);
+                          }
+                        }}
+                        onBlur={() => setPreviewWorld(null)}
+                        key={option.id}
+                        type="button"
+                        className="story-world"
+                        data-world={option.id}
+                        style={
+                          {
+                            "--world-glow": appearance?.glow,
+                            "--world-hover-glow": appearance?.hoverGlow,
+                            "--shade-start": appearance?.shadeStart,
+                            "--shade-end": appearance?.shadeEnd,
+                            "--wave-background": appearance?.background,
+                          } as React.CSSProperties
+                        }
+                        aria-label={label}
+                        aria-pressed={option.id === worldId}
+                        onClick={(event) => {
+                          if (ripple)
+                            rippleCover(
+                              event.currentTarget,
+                              event.detail ? event : undefined,
+                            );
+                          chooseWorld(option.id);
+                        }}
+                      >
+                        <div className="world-cover">
+                          {ripple ? (
+                            <>
+                              <div
+                                className="starter-wave-fallback"
+                                aria-hidden="true"
+                              >
+                                <span className="starter-wave-glyphs">
+                                  {WAVE_GLYPHS.repeat(16)
+                                    .concat("\n")
+                                    .repeat(54)}
+                                </span>
+                                <span>{appearance?.text}</span>
+                              </div>
+                              <ShapeWaves
+                                text={appearance?.text ?? ""}
+                                fontFamily={
+                                  'Geist, "Geist Sans", system-ui, sans-serif'
+                                }
+                                fontWeight={500}
+                                textSize={0.6}
+                                textWidth={0.7}
+                                shapes="glyphs"
+                                cellSize={7}
+                                dotSize={0.68}
+                                color="#ffffff"
+                                hoverColor={appearance?.accent ?? "#63f0f5"}
+                                backgroundColor={
+                                  appearance?.background ?? "#081521"
+                                }
+                                speed={0.5}
+                                scale={2.05}
+                                contrast={1}
+                                brightness={0.4}
+                                flow={0}
+                                direction={0}
+                                fade={0}
+                                interactive
+                                splashRadius={40}
+                                splashStrength={0.45}
+                                glow={0.35}
+                                intro={false}
+                                introDuration={1.4}
+                                paused={previewWorld !== option.id}
+                                ripple={coverRipple}
+                                onError={undefined}
+                              />
+                            </>
+                          ) : artwork ? (
+                            <>
+                              {effect === "parallax" ? (
+                                <WorldDepthCover
+                                  src={artwork}
+                                  worldId={option.id}
+                                  strength={appearance?.strength}
+                                  previewing={previewWorld === option.id}
+                                  hovered={hoveredWorld === option.id}
+                                />
+                              ) : (
+                                <img src={artwork} alt="" />
+                              )}
+                              {hoverArtwork && (
+                                <img
+                                  className="world-hover-cover"
+                                  src={hoverArtwork}
+                                  alt=""
+                                />
+                              )}
+                            </>
+                          ) : null}
+                        </div>
+                        {downloading && option.id === worldId ? (
+                          <div className="card-progress">
+                            <DownloadProgress
+                              title={label}
+                              download={downloadProgress}
+                            />
+                          </div>
+                        ) : !option.bundled && option.downloaded ? (
+                          <span className="world-ready">Ready</span>
+                        ) : null}
+                        <span className="world-name">{label}</span>
+                      </ExpandWorldCard>
+                    );
+                  })}
+                </div>
+                <div className="world-description">
                   {worlds.map((option) => (
-                    <RadioOption
+                    <span
                       key={option.id}
-                      value={option.id}
-                      label={option.title}
-                      hint={option.description}
-                      disabled={submitting}
-                      trailing={
-                        option.downloaded ? (
-                          <span className="rounded-full bg-ui-accent-tint px-2 py-0.5 text-[0.6875rem] font-bold text-ui-accent-ink">
-                            Ready
-                          </span>
-                        ) : undefined
-                      }
-                    >
-                      {downloading && worldId === option.id ? (
-                        <DownloadProgress
-                          title={option.title}
-                          download={downloadProgress}
-                        />
-                      ) : null}
-                    </RadioOption>
+                      className="picker-size-reference"
+                      aria-hidden="true"
+                      data-text={option.description}
+                    />
                   ))}
-                </RadioList>
-                {worldError ? (
+                  {description && (
+                    <SplitText
+                      key={description}
+                      text={description}
+                      tag="div"
+                      splitType="words"
+                      trigger="load"
+                      effect="fade"
+                      duration={0.22}
+                      delay={55}
+                    />
+                  )}
+                </div>
+                {worldError && world ? (
                   <Callout tone="danger" title="Download failed">
                     {worldError}
+                    <Button tone="ghost" onClick={() => void startWorld(world)}>
+                      Retry
+                    </Button>
                   </Callout>
                 ) : null}
                 <AlertDialog
                   open={Boolean(switchingTo)}
                   onOpenChange={(open) => {
-                    if (!open) setPendingSwitch(null);
+                    if (!open) {
+                      setPendingSwitch(null);
+                      setPreviewWorld(null);
+                    }
                   }}
                 >
                   <AlertPanel
@@ -461,54 +890,58 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
               </div>
             ) : null}
 
-            {activeStep === "cast" && world && pickingCast ? (
-              <>
-                <div className="flex shrink-0 flex-col gap-1">
-                  <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
-                    Who starts active?
+            {(activeStep === "cast" || activeStep === "play") &&
+            world &&
+            pickingCast ? (
+              <div
+                className="story-cast grid content-center gap-5 text-center"
+                data-enter={(activeStep === "cast" && animateCast) || undefined}
+              >
+                <header className="cast-heading">
+                  <h1 className="story-title">
+                    {activeStep === "cast"
+                      ? "Who starts active"
+                      : "Choose your role"}
                   </h1>
-                  <p className="text-sm leading-relaxed text-pretty text-ui-soft">
-                    Active characters live and talk on their own. Pick a group
-                    or a few favorites to begin. You can add or pause anyone
-                    later.
+                  <p
+                    aria-hidden={activeStep === "play"}
+                    className={activeStep === "play" ? "invisible" : undefined}
+                  >
+                    You can customize the cast later in Settings.
                   </p>
+                </header>
+                <div className="relative z-10 mx-auto flex h-[min(58dvh,38rem)] w-full max-w-4xl flex-col text-left">
+                  {activeStep === "cast" ? (
+                    <CastPicker
+                      world={world}
+                      cast={cast}
+                      onChange={setCastDraft}
+                      seenWorlds={seenCastWorlds.current}
+                    />
+                  ) : (
+                    <PlayAsPicker
+                      world={world}
+                      value={role}
+                      onChange={setPlayAs}
+                    />
+                  )}
                 </div>
-                <CastPicker world={world} cast={cast} onChange={setCast} />
-              </>
-            ) : null}
-
-            {activeStep === "play" && world && pickingCast ? (
-              <>
-                <div className="flex shrink-0 flex-col gap-1">
-                  <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
-                    Who do you play?
-                  </h1>
-                  <p className="text-sm leading-relaxed text-pretty text-ui-soft">
-                    You talk and act as them. You can switch to anyone at any
-                    time.
-                  </p>
-                </div>
-                <PlayAsPicker
-                  world={world}
-                  value={playAs}
-                  onChange={setPlayAs}
-                />
-              </>
+              </div>
             ) : null}
 
             {activeStep === "keys" ? (
-              <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto sm:gap-4">
-                <div className="flex shrink-0 flex-col gap-1">
-                  <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
+              <div className="provider-step m-auto flex w-full max-w-xl flex-col gap-5 py-6">
+                <div className="flex shrink-0 flex-col gap-3 text-center">
+                  <h1 className="story-title">
                     {status.savedKey
                       ? `Your ${status.savedKey.label} key is saved`
                       : "Connect a model provider"}
                   </h1>
-                  <p className="text-sm leading-relaxed text-pretty text-ui-soft">
-                    {status.savedKey
-                      ? "You are ready to start."
-                      : "Characters need a model to think. Your key is kept with OpenClaw's saved sign-ins on this computer."}
-                  </p>
+                  {status.savedKey && (
+                    <p className="text-sm leading-relaxed text-pretty text-ui-soft">
+                      You are ready to start.
+                    </p>
+                  )}
                 </div>
                 {status.savedKey ? (
                   <Callout tone="info" title="Key ready">
@@ -516,21 +949,25 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
                   </Callout>
                 ) : (
                   <div className="flex flex-col gap-3">
-                    {skipKey || !provider ? null : (
+                    {skipKey ? null : (
                       <>
                         <RadioList
                           label="Model provider"
+                          className="provider-options sm:grid sm:grid-cols-2"
                           value={providerId}
                           onValueChange={(next) => {
                             setProviderId(next);
+                            setKey("");
                             setError(null);
                           }}
                         >
-                          {status.providers.map((option) => (
+                          {providers.map((option) => (
                             <RadioOption
                               key={option.id}
                               value={option.id}
                               label={option.label}
+                              className="story-option"
+                              disabled={submitting}
                               leading={
                                 <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ui-surface text-ui-ink inset-ring inset-ring-ui-line">
                                   <ProviderLogo
@@ -542,92 +979,79 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
                             />
                           ))}
                         </RadioList>
-                        <form
-                          onSubmit={(event) => {
-                            event.preventDefault();
-                            void submit();
-                          }}
-                        >
-                          <PasswordField
-                            label={`${provider.label} API key`}
-                            placeholder="Paste your key"
-                            value={key}
-                            error={error ?? undefined}
-                            onValueChange={(next) => {
-                              setKey(next);
-                              setError(null);
+                        {provider && (
+                          <form
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              void submit();
                             }}
-                            description={
-                              provider.keysUrl ? (
-                                <a
-                                  className="font-semibold text-ui-primary underline underline-offset-2"
-                                  href={provider.keysUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  Get your {provider.label} key
-                                </a>
-                              ) : undefined
-                            }
-                          />
-                        </form>
+                          >
+                            <PasswordField
+                              label={`${provider.label} API key`}
+                              placeholder="Paste your key"
+                              value={key}
+                              error={error ?? undefined}
+                              onValueChange={(next) => {
+                                setKey(next);
+                                setError(null);
+                              }}
+                              description={
+                                provider.keysUrl ? (
+                                  <a
+                                    className="font-semibold text-ui-primary underline underline-offset-2"
+                                    href={provider.keysUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    Get your {provider.label} key
+                                  </a>
+                                ) : undefined
+                              }
+                            />
+                          </form>
+                        )}
                       </>
                     )}
                     {skipKey ? <NoKeyWarning /> : null}
                     {skipKey && error ? (
                       <Callout tone="danger">{error}</Callout>
                     ) : null}
-                    <div className={skipKey ? undefined : "pt-1"}>
-                      <Button
-                        tone="link"
-                        onClick={() => {
-                          setSkipKey(!skipKey);
-                          setError(null);
-                        }}
-                      >
-                        {skipKey
-                          ? "Add a key instead"
-                          : "Skip for now, or use another provider"}
-                      </Button>
-                    </div>
                   </div>
                 )}
+                <div className="flex flex-col items-center gap-3">
+                  {!status.savedKey && (
+                    <Button
+                      tone="link"
+                      disabled={submitting}
+                      onClick={toggleSkipKey}
+                    >
+                      {skipKey ? "Add a key instead" : "Skip for now"}
+                    </Button>
+                  )}
+                </div>
               </div>
             ) : null}
           </div>
 
-          <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-ui-line py-3 sm:pt-4 sm:pb-0">
-            <div>
-              {!isFirst ? (
-                <Button tone="ghost" disabled={submitting} onClick={goBack}>
-                  Previous
-                </Button>
-              ) : null}
-            </div>
-            <div className="flex items-center gap-3">
-              {activeStep === "cast" && pickingCast ? (
-                <span className="text-xs font-semibold text-ui-soft tabular-nums">
-                  {`${cast.size} active`}
-                </span>
-              ) : null}
-              {!isLast ? (
-                <Button
-                  tone="primary"
-                  disabled={!canAdvance}
-                  pending={downloading}
-                  onClick={goNext}
-                >
-                  Next
-                </Button>
-              ) : (
-                <Button
-                  tone="primary"
-                  disabled={!canAdvance}
+          <footer className="story-footer">
+            <div className="story-actions">
+              {backButton}
+              {activeStep === "keys" ? (
+                <SetupAction
+                  disabled={!canStart}
                   pending={submitting}
                   onClick={() => void submit()}
                 >
                   Start
-                </Button>
+                </SetupAction>
+              ) : (
+                <SetupAction
+                  disabled={!canAdvance}
+                  pending={downloading}
+                  onClick={goNext}
+                >
+                  Continue →
+                </SetupAction>
               )}
             </div>
           </footer>

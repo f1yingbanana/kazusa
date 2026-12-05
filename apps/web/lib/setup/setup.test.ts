@@ -201,8 +201,10 @@ describe("sdkScript", () => {
 describe("setup", () => {
   let app: string;
   let store: ReturnType<typeof memoryStore>;
-  const createSetupHere = (dir: string, catalog = folderCatalog(dir)) =>
-    createSetup(dir, store, catalog);
+  const createSetupHere = (
+    dir: string,
+    catalog: Catalog = folderCatalog(dir),
+  ) => createSetup(dir, store, catalog);
   beforeEach(() => {
     app = fixture();
     store = memoryStore();
@@ -238,6 +240,68 @@ describe("setup", () => {
     ]);
     expect(status.worlds[0]?.groupNames).toEqual({ crew: "The Crew" });
     expect(status.worlds[1]?.characters).toEqual([]);
+  });
+
+  it("resolves artwork from an undownloaded template manifest", async () => {
+    const setup = createSetupHere(app, {
+      list: async () => [
+        {
+          id: "cast-world",
+          url: "https://github.com/example/cast-world.git",
+          downloaded: false,
+          package: {
+            name: "cast-world",
+            kazusa: {
+              systemAgent: "admin",
+              coverImage: "shared/onboarding/cover art.png",
+              coverHoverImage: "./shared/onboarding/hover.gif",
+              coverTransitionImage: "../outside.jpeg",
+            },
+          },
+        },
+      ],
+      download: async () => {
+        throw new Error("Unexpected download");
+      },
+    });
+    const { worlds } = await setup.status();
+    expect(worlds[0]).toMatchObject({
+      downloaded: false,
+      coverUrl:
+        "https://raw.githubusercontent.com/example/cast-world/HEAD/shared/onboarding/cover%20art.png",
+      coverHoverUrl:
+        "https://raw.githubusercontent.com/example/cast-world/HEAD/shared/onboarding/hover.gif",
+    });
+    expect(worlds[0]?.coverTransitionUrl).toBeUndefined();
+  });
+
+  it("uses the bundled template's cover, effect and description when the catalog is offline", async () => {
+    const setup = createSetupHere(app, {
+      list: async () => [
+        {
+          id: "cast-world",
+          error: "Offline",
+          previewPackage: {
+            name: "cast-world",
+            description: "Published template description.",
+            kazusa: {
+              systemAgent: "admin",
+              coverImage: "shared/onboarding/cover.png",
+              coverAppearance: { effect: "parallax", glow: "#3daaf2" },
+            },
+          },
+        },
+      ],
+      download: async () => {
+        throw new Error("Unexpected download");
+      },
+    });
+    expect((await setup.status()).worlds[0]).toMatchObject({
+      downloaded: false,
+      description: "Published template description.",
+      coverUrl: "/onboarding/templates/cast-world/shared/onboarding/cover.png",
+      coverAppearance: { effect: "parallax", glow: "#3daaf2" },
+    });
   });
 
   it("lists a world not yet downloaded by its package.json, and downloads it when picked", async () => {
@@ -299,6 +363,9 @@ describe("setup", () => {
     expect(world?.characters.find(({ id }) => id === "ann")?.name).toBe(
       "Ann Lee",
     );
+    expect(world?.startingGroups).toEqual([
+      { name: "The Crew", ids: ["ann", "bo"] },
+    ]);
     expect(world?.defaultCast).toEqual(["ann", "bo"]);
   });
 
@@ -408,7 +475,10 @@ describe("setup", () => {
     const manifest = JSON.parse(readFileSync(source, "utf8"));
     manifest.kazusa.plugins = {
       load: { paths: ["./shared/duty", "./shared/duty"] },
-      entries: { duty: { enabled: true, config: { daysAhead: 2 } } },
+      entries: {
+        duty: { enabled: true, config: { daysAhead: 2 } },
+        kazusa: { config: { user: { defaultCharacter: "bo" } } },
+      },
     };
     write(source, JSON.stringify(manifest));
     const basePath = path.join(app, "base.json");
@@ -443,6 +513,9 @@ describe("setup", () => {
       "admin",
       "ann",
     ]);
+    expect(
+      made.plugins.entries.kazusa.config.user?.defaultCharacter,
+    ).toBeUndefined();
     expect(made.agents.defaults.model).toEqual(
       base.config.agents.defaults.model,
     );
@@ -470,13 +543,19 @@ describe("setup", () => {
     pkg.kazusa.config = {
       ...pkg.kazusa.config,
       user: { id: "user:me", name: "Me", defaultCharacter: "bo" },
+      clock: { speed: 2, startAt: "2027-01-01T06:30:00.000Z" },
     };
     writeFileSync(template, JSON.stringify(pkg));
     await createSetupHere(app, folderCatalog(app)).apply({
       world: "cast-world",
       cast: ["ann"],
     });
-    expect(config().plugins.entries.kazusa.config.user).toEqual({
+    const kazusa = config().plugins.entries.kazusa.config;
+    expect(kazusa.clock).toEqual({
+      speed: 0,
+      startAt: "2027-01-01T06:30:00.000Z",
+    });
+    expect(kazusa.user).toEqual({
       id: "user:me",
       name: "Me",
     });

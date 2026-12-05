@@ -90,8 +90,10 @@ export function PlayAsPicker({
   const chosen = value === OBSERVER ? undefined : byId.get(value);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 sm:grid sm:grid-cols-[20rem_minmax(0,1fr)] sm:gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_19rem] sm:gap-4">
       <ChooseList
+        fadeBottom
+        selectionStyle="tint"
         label="Who to play"
         groups={groups}
         value={value}

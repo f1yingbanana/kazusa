@@ -539,6 +539,47 @@ export const WorldPackageSchema = z.looseObject({
   kazusa: z.looseObject({
     /** How the setup guide lists a template, when not by its `displayName`. */
     title: z.string().optional(),
+    /** Paths relative to the template root for its onboarding artwork. */
+    coverImage: z.string().optional(),
+    coverHoverImage: z.string().optional(),
+    coverTransitionImage: z.string().optional(),
+    coverAppearance: z
+      .looseObject({
+        label: z.string().trim().min(1).optional(),
+        heading: z.string().trim().min(1).optional(),
+        effect: z
+          .enum(["still", "parallax", "hover-image", "ripple"])
+          .optional(),
+        strength: z.number().min(0).max(0.3).optional(),
+        text: z.string().max(80).optional(),
+        glow: z
+          .string()
+          .regex(/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i)
+          .optional(),
+        hoverGlow: z
+          .string()
+          .regex(/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i)
+          .optional(),
+        shadeStart: z
+          .string()
+          .regex(/^#[0-9a-f]{6}$/i)
+          .optional(),
+        shadeEnd: z
+          .string()
+          .regex(/^#[0-9a-f]{6}$/i)
+          .optional(),
+        background: z
+          .string()
+          .regex(/^#[0-9a-f]{6}$/i)
+          .optional(),
+        accent: z
+          .string()
+          .regex(/^#[0-9a-f]{6}$/i)
+          .optional(),
+      })
+      .optional()
+      .catch(undefined),
+
     systemAgent: z.string(),
     /**
      * The group picked to start with: one its characters' pages name in
