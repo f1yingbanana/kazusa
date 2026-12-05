@@ -119,6 +119,16 @@ const MESSAGING_CONFIG = z.strictObject({
  */
 const SHARED_MESSAGING_STATE = Symbol.for("kazusa.messaging.state");
 
+/**
+ * A tool's arguments, or an error a model can read: Zod's own message is a JSON
+ * dump of every issue (characters got the ID pattern back as a regex).
+ */
+function parseArguments<T>(schema: z.ZodType<T>, input: unknown): T {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
+  return parsed.data;
+}
+
 function sharedMessagingState(): MessagingState {
   const scope = globalThis as { [SHARED_MESSAGING_STATE]?: MessagingState };
   const state = (scope[SHARED_MESSAGING_STATE] ??= createMessagingState());
@@ -567,7 +577,7 @@ export function registerMessaging(
                   deps.clock,
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
-              const params = sendMessage.parse(input);
+              const params = parseArguments(sendMessage, input);
               // Texting only: what is said in person is `speak`'s.
               if (/(?:^|:)chat:huddle:/.test(params.sessionKey))
                 throw new Error(
@@ -625,7 +635,7 @@ export function registerMessaging(
                   deps.clock,
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
-              const { messages: lines, to } = speak.parse(input);
+              const { messages: lines, to } = parseArguments(speak, input);
               const senderName = await characterName(api, config, agentId);
               // What each line means, then its face as everyone sees it, only
               // as it changes. Any mood of theirs is taken, offered or not.

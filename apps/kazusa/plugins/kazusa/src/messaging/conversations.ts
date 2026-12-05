@@ -10,7 +10,11 @@ export const AGENT_ID = z
 
 export const PARTICIPANT_ID = z
   .string()
-  .regex(/^(?:user:|guest:)?[a-z0-9][a-z0-9_-]*$/)
+  .regex(/^(?:user:|guest:)?[a-z0-9][a-z0-9_-]*$/, {
+    // A model reads this back: say what an ID looks like, not the pattern.
+    message:
+      "Not someone's ID. Use the ID in backticks next to their name, like `aru-rikuhachima`.",
+  })
   .max(128);
 
 export const CHAT_SESSION = z

@@ -619,6 +619,18 @@ describe("send_message SDK integration", () => {
     ).rejects.toThrow("Say it with `speak`");
   });
 
+  it("says what an ID looks like when someone is named another way", async () => {
+    const h = await setup(
+      {},
+      { placeOf: async () => ({ placeId: "club", title: "Club" }) },
+    );
+    const refused = h.executeTool("speak", { to: ["Bob"], messages: ["Hi."] });
+    await expect(refused).rejects.toThrow(
+      "Not someone's ID. Use the ID in backticks next to their name",
+    );
+    await expect(refused).rejects.not.toThrow('"origin"');
+  });
+
   it("speaks to themselves when they name nobody and are in no conversation", async () => {
     const h = await setup(
       {},
