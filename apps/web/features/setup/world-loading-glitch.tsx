@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { LoadingRipple } from "./loading-ripple";
 
-const title = "start building your world";
+export const WORLD_LOADING_TITLE = "start building your world";
 const gridFont = '"IBM Plex Mono", monospace';
 
 const backgroundColors = ["#ffffff", "#63F0F5"];
@@ -86,10 +86,10 @@ export function WorldLoadingGlitch() {
       )}
       <h1
         className="wait-title"
-        aria-label={title + "..."}
+        aria-label={WORLD_LOADING_TITLE + "..."}
         style={{ fontSize }}
       >
-        {Array.from(title, (character, index) => (
+        {Array.from(WORLD_LOADING_TITLE, (character, index) => (
           <span key={index} aria-hidden="true">
             {character}
           </span>

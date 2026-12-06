@@ -1007,7 +1007,10 @@ const LetterGlitch = ({
         restCarry = 0;
         glitchCarry = 0;
         cursorCarry = 0;
-        for (let i = 0; i < count; i++) data[i * 4 + 1] = restValue(i);
+        for (let i = 0; i < count; i++) {
+          data[i * 4 + 1] = restValue(i);
+          data[i * 4 + 2] = 0;
+        }
         dirty = true;
       }
       wake();

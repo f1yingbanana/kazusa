@@ -320,8 +320,12 @@ describe("SetupGuide", () => {
           : screen.getByRole("region", { name: "Minori Yasumori" }),
       ).toBeTruthy();
       next();
+      const startupStatus = screen.getByRole("status");
+      expect(startupStatus.textContent).toBe("");
       press("Skip for now");
       press("Start");
+      expect(screen.getAllByRole("status")).toContain(startupStatus);
+      expect(startupStatus.textContent).toBe("start building your world...");
 
       await waitFor(() => {
         const setupCall = fetchMock.mock.calls.find(

@@ -31,7 +31,10 @@ import "./story.css";
 import { DownloadProgress } from "./download-progress";
 import { SetupFrame } from "./setup-frame";
 import { WorldDepthCover } from "./world-depth-cover";
-import { WorldLoadingGlitch } from "./world-loading-glitch";
+import {
+  WORLD_LOADING_TITLE,
+  WorldLoadingGlitch,
+} from "./world-loading-glitch";
 
 const entrance = [
   { text: "Welcome to Kazusa..", duration: 1670 },
@@ -666,6 +669,9 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
         )
       }
     >
+      <div className="sr-only" role="status">
+        {building && world ? WORLD_LOADING_TITLE + "..." : ""}
+      </div>
       {revealing && cover ? (
         <div className="story-reveal" aria-hidden="true">
           <img

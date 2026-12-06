@@ -1,7 +1,7 @@
 {
   "name": "cute-and-funny-world-of-kivotos",
   "displayName": "Cute and Funny World of Kivotos",
-  "description": "The students of Kivotos, from Trinity to Millennium. 145 characters, with ARONA as your system admin.",
+  "description": "The students of Kivotos, from Trinity to Millennium, and the people around them. 180 characters, with ARONA as your system admin.",
   "kazusa": {
     "systemAgent": "arona",
     "coverImage": "shared/onboarding/cover.png",
