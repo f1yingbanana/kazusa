@@ -722,6 +722,12 @@ export class Perception {
       timestamp: waiting?.timestamp ?? simNow,
     };
     await this.receive(agentId, stimulus);
+    // The one there is already pending, so receiving it again changes
+    // nothing: drain, so a queue that lost its place in the slot line asks
+    // again. Live, a slot granted under a plugin runtime OpenClaw had retired
+    // threw, was given back, and left its character's queue waiting with
+    // nobody in line for it (v6 run, 2026-12-05).
+    if (waiting) await this.drain(agentId);
     return true;
   }
 
