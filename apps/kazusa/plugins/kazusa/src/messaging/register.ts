@@ -765,6 +765,9 @@ export function registerMessaging(
               additionalProperties: false,
             }),
             label: "Manage Group Chat",
+            // A goodbye written before leaving is sent before leaving: in
+            // parallel the leave could win and the goodbye was refused.
+            executionMode: "sequential",
             async execute(_id, input: unknown) {
               const { agentId, config, agents } = caller(context);
               if (config.agents?.defaults?.systemAgent?.agentId !== agentId)

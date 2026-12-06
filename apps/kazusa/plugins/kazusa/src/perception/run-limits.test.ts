@@ -75,10 +75,14 @@ function setup(
     start: (callId: string) => call("model_call_started", { runId, callId }),
     end: (callId: string, durationMs: number) =>
       call("model_call_ended", { runId, callId, durationMs }),
-    tool: (toolCallId: string, toolName = "read") =>
+    tool: (
+      toolCallId: string,
+      toolName = "read",
+      params: Record<string, unknown> = {},
+    ) =>
       call("before_tool_call", {
         toolName,
-        params: {},
+        params,
         toolCallId,
       }),
   };
@@ -233,6 +237,21 @@ describe("brain run hard budgets", () => {
     expect(h.tool("c")).toMatchObject({ block: true });
     expect(h.tool("d", "start_task")).toBeUndefined();
     expect(h.tool("e", "delay_task")).toBeUndefined();
+  });
+  it("still lets a run that is out of time leave a chat, and nothing else of manage_chat", () => {
+    const h = setup();
+    h.start("m1");
+    h.tool("a");
+    h.tool("b");
+    expect(
+      h.tool("c", "manage_chat", {
+        action: "leave",
+        sessionKey: "chat:group:x",
+      }),
+    ).toBeUndefined();
+    expect(
+      h.tool("d", "manage_chat", { action: "rename", title: "Late" }),
+    ).toMatchObject({ block: true });
   });
   it("gives a run that goes to sleep room to go over the day, once", () => {
     const h = setup();

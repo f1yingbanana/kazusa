@@ -619,6 +619,15 @@ describe("send_message SDK integration", () => {
     ).rejects.toThrow("Say it with `speak`");
   });
 
+  it("runs a reply that leaves a chat in its written order", async () => {
+    const h = await setup();
+    const tools = h.registerTool.mock.calls[0][0].create({ agentId: "alice" });
+    const manage = tools.find(
+      (tool: { name: string }) => tool.name === "manage_chat",
+    );
+    expect(manage.executionMode).toBe("sequential");
+  });
+
   it("repairs a face tag sent as a nested array before OpenClaw validates", async () => {
     const h = await setup();
     const tools = h.registerTool.mock.calls[0][0].create({ agentId: "alice" });
