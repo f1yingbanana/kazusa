@@ -497,6 +497,12 @@
 .story-world {
   overflow: visible;
 }
+.world-card {
+  position: relative;
+}
+.world-card:has(.story-world:is(:hover, :focus-visible)) {
+  z-index: 2;
+}
 .world-cover {
   position: absolute;
   inset: 0;
@@ -720,6 +726,19 @@
   pointer-events: none;
 }
 
+.world-wait-help {
+  position: absolute;
+  top: calc(50% + 3rem);
+  z-index: 1;
+  max-width: min(24rem, calc(100% - 2rem));
+  color: #dce8ee;
+}
+.world-wait-help p {
+  padding: 0.5rem 1rem;
+  border-radius: 0.75rem;
+  background: #081521;
+}
+
 .wait-title span {
   width: var(--cell-width, 1em);
   text-align: center;
@@ -766,8 +785,7 @@
   }
 }
 @media (hover: none) {
-  .story-world {
-    background: transparent;
+  .world-card {
     margin-bottom: 1.8rem;
   }
   .world-cover {
@@ -841,6 +859,8 @@
 }
 .card-progress {
   position: absolute;
+  z-index: 3;
+  pointer-events: none;
   inset: auto 0 0;
   height: 40%;
   border-radius: 0 0 26px 26px;
@@ -911,8 +931,8 @@
     transform: translateX(405%);
   }
 }
-.story-world:has(.card-progress) > .world-name,
-.story-world:has(.card-progress) .world-label-mask {
+.world-card:has(.card-progress) .world-name,
+.world-card:has(.card-progress) .world-label-mask {
   visibility: hidden;
 }
 
@@ -1024,9 +1044,11 @@
   .story-worlds {
     display: flex;
   }
-  .story-world {
+  .world-card {
     flex-basis: 0;
     min-width: 0;
+  }
+  .story-world {
     height: clamp(12rem, 25vw, 23rem);
     aspect-ratio: auto;
   }
@@ -1340,47 +1362,15 @@
 .role-portrait {
   position: absolute;
   z-index: 1;
-  left: 58.47%;
-  top: 26.7%;
-  width: 28.06%;
-  height: 84%;
+  left: var(--role-left, 58.47%);
+  top: var(--role-top, 26.7%);
+  width: var(--role-width, 28.06%);
+  height: var(--role-height, 84%);
   object-fit: contain;
   object-position: top left;
-  filter: drop-shadow(-1.32vw 3.6vh 0 #000);
+  filter: drop-shadow(var(--role-shadow, -1.32vw 3.6vh) 0 #000);
 }
-.role-illustration[data-character="kei-tendou"] {
-  left: 56.94%;
-  width: 57.57%;
-  height: 76%;
-  filter: drop-shadow(-1.94vw 2.83vh 0 #000);
-}
-@media (width > 760px) {
-  .role-illustration[data-character="melina"] {
-    left: 55.8%;
-    width: 49%;
-    height: 88%;
-  }
-
-  .role-illustration:is(
-    [data-character="amber"],
-    [data-character="collei"],
-    [data-character="kaeya"]
-  ) {
-    width: 43%;
-    height: 87%;
-  }
-
-  .role-illustration[data-character="collei"] {
-    top: 24.5%;
-    height: 91%;
-  }
-}
-.role-illustration:is(
-  [data-character="bennett"],
-  [data-character="fischl"],
-  [data-character="collei"]
-) {
-  left: 76%;
+.role-illustration[data-centered] {
   translate: -50%;
   object-position: top center;
 }
@@ -1440,22 +1430,10 @@
 @media (max-width: 760px) {
   .role-illustration,
   .role-portrait {
-    top: 31%;
-    left: 66%;
-    width: 40%;
-    height: 51%;
-  }
-  .role-illustration:is(
-    [data-character="bennett"],
-    [data-character="fischl"],
-    [data-character="collei"]
-  ) {
-    left: 86%;
-  }
-  .role-illustration[data-character="kei-tendou"] {
-    left: 66%;
-    width: 69%;
-    height: 51%;
+    top: var(--role-compact-top, 31%);
+    left: var(--role-compact-left, 66%);
+    width: var(--role-compact-width, 40%);
+    height: var(--role-compact-height, 51%);
   }
   .role-copy {
     padding-right: 33%;
@@ -1616,7 +1594,7 @@
 
 .story-worlds:has(.story-world[aria-pressed="true"])
   .story-world[aria-pressed="false"]:not([data-world-glow])
-  > :is(.world-cover, .world-name, .world-ready) {
+  > .world-cover {
   opacity: 0.2;
 }
 .starter-wave-fallback {

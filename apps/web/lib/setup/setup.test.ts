@@ -275,6 +275,55 @@ describe("setup", () => {
     expect(worlds[0]?.coverTransitionUrl).toBeUndefined();
   });
 
+  it("keeps fork cover URLs during prepare and resolves template role artwork", async () => {
+    const source = path.join(app, "worlds/cast-world/package.json");
+    const manifest = JSON.parse(readFileSync(source, "utf8"));
+    manifest.repository = "https://github.com/original/cast-world.git";
+    manifest.kazusa.coverImage = "shared/onboarding/cover.png";
+    manifest.kazusa.rolePortraits = {
+      ann: { image: "shared/onboarding/ann.png", center: true },
+      cy: { image: "../outside.png" },
+    };
+    write(source, JSON.stringify(manifest));
+    const catalog = folderCatalog(app);
+    const url = "https://github.com/fork/cast-world.git";
+    const previewPackage = {
+      name: manifest.name,
+      kazusa: {
+        systemAgent: "admin",
+        rolePortraits: {
+          bo: { image: "shared/onboarding/bo.webp", position: { left: 75 } },
+        },
+      },
+    };
+    const setup = createSetupHere(app, {
+      ...catalog,
+      download: async (id, progress, signal) => {
+        await catalog.download(id, progress, signal);
+        return { url, previewPackage };
+      },
+    });
+    const world = await setup.prepare("cast-world");
+    expect(world.coverUrl).toBe(
+      "https://raw.githubusercontent.com/fork/cast-world/HEAD/shared/onboarding/cover.png",
+    );
+    expect(
+      world.characters.find(({ id }) => id === "ann")?.rolePortrait,
+    ).toEqual({
+      url: "https://raw.githubusercontent.com/fork/cast-world/HEAD/shared/onboarding/ann.png",
+      center: true,
+    });
+    expect(
+      world.characters.find(({ id }) => id === "bo")?.rolePortrait,
+    ).toEqual({
+      url: "/onboarding/templates/cast-world/shared/onboarding/bo.webp",
+      position: { left: 75 },
+    });
+    expect(
+      world.characters.find(({ id }) => id === "cy")?.rolePortrait,
+    ).toBeUndefined();
+  });
+
   it("uses the bundled template's cover, effect and description when the catalog is offline", async () => {
     const setup = createSetupHere(app, {
       list: async () => [

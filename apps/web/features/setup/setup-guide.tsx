@@ -48,6 +48,7 @@ const entrance = [
  */
 const WELCOME_WAIT_MS = 5_000;
 const START_POLL_MS = 1_000;
+const SLOW_START_MS = 180_000;
 
 type StepId = "world" | "cast" | "play" | "keys";
 
@@ -106,9 +107,15 @@ function Starting({
     revalidateOnFocus: false,
   });
   const answered = Boolean(data);
+  const [slow, setSlow] = useState(false);
   const chatId = data?.chats.find(
     ({ type, members }) => type === "direct" && members.includes(systemAgent),
   )?.id;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_START_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (!answered) return;
@@ -132,12 +139,18 @@ function Starting({
 
   return (
     <div
-      role="status"
-      aria-busy="true"
       className="world-wait"
       data-reveal-on-mount={revealOnMount || undefined}
     >
       <WorldLoadingGlitch />
+      <div className="world-wait-help" role="status">
+        {slow && (
+          <p>
+            This is taking longer than expected. Check Kazusa&apos;s terminal
+            window.
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -301,16 +314,19 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
   }, [beat]);
   const line = entrance[beat];
   const [coverRipple, setCoverRipple] = useState<{
+    worldId: string;
     x: number;
     y: number;
   }>();
   const rippleCover = (
+    worldId: string,
     card: HTMLElement,
     point?: { clientX: number; clientY: number },
   ) => {
     const bounds = card.getBoundingClientRect();
-    setCoverRipple(
-      point && bounds.width && bounds.height
+    setCoverRipple({
+      worldId,
+      ...(point && bounds.width && bounds.height
         ? {
             x: Math.max(
               0,
@@ -321,11 +337,12 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
               Math.min(1, (point.clientY - bounds.top) / bounds.height),
             ),
           }
-        : { x: 0.5, y: 0.5 },
-    );
+        : { x: 0.5, y: 0.5 }),
+    });
   };
   const [hoveredWorld, setHoveredWorld] = useState<string | null>(null);
-  const [previewWorld, setPreviewWorld] = useState<string | null>(null);
+  const [focusedWorld, setFocusedWorld] = useState<string | null>(null);
+  const previewWorld = hoveredWorld ?? focusedWorld;
   const worldGrid = useRef<HTMLDivElement>(null);
   const [origin, setOrigin] = useState<DOMRect>();
   const [worldId, setWorldId] = useState<string | null>(null);
@@ -344,6 +361,7 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
   const [skipKey, setSkipKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submitInFlight = useRef(false);
   const [starting, setStarting] = useState(false);
   const building = submitting || starting;
   const revealOnMount = useRef(true);
@@ -535,48 +553,55 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
   };
 
   const submit = async () => {
-    if (!world || !canStart || submitting) return;
+    if (!world || !canStart || submitInFlight.current) return;
+    submitInFlight.current = true;
     const typed = provider && !skipKey ? key.trim() : "";
     setError(null);
-    let dissolveFinished: Promise<void> | undefined;
-    const useViewTransition =
-      Boolean(document.startViewTransition) &&
-      CSS.supports("selector(:active-view-transition-type(world-loading))") &&
-      !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    revealOnMount.current = !useViewTransition;
-    if (useViewTransition) {
-      const dissolve = document.startViewTransition({
-        update: () => flushSync(() => setSubmitting(true)),
-        types: ["world-loading"],
-      });
-      dissolveFinished = dissolve.finished.catch(() => {});
-      await dissolve.updateCallbackDone;
-    } else {
-      setSubmitting(true);
+    try {
+      let dissolveFinished: Promise<void> | undefined;
+      const useViewTransition =
+        Boolean(document.startViewTransition) &&
+        CSS.supports("selector(:active-view-transition-type(world-loading))") &&
+        !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      revealOnMount.current = !useViewTransition;
+      if (useViewTransition) {
+        const dissolve = document.startViewTransition({
+          update: () => flushSync(() => setSubmitting(true)),
+          types: ["world-loading"],
+        });
+        dissolveFinished = dissolve.finished.catch(() => {});
+        await dissolve.updateCallbackDone;
+      } else {
+        setSubmitting(true);
+      }
+      const response = await fetch("/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          world: world.id,
+          cast: pickingCast ? [...cast] : [],
+          ...(pickingCast && role !== OBSERVER ? { play: role } : {}),
+          ...(provider && typed
+            ? { key: { provider: provider.id, value: typed } }
+            : {}),
+        }),
+      }).catch(() => null);
+      await dissolveFinished;
+      if (response?.ok) setStarting(true);
+      else
+        setError(
+          (
+            (await response?.json().catch(() => null)) as {
+              error?: string;
+            } | null
+          )?.error ?? "Setup failed. Check the terminal.",
+        );
+    } catch {
+      setError("Setup failed. Check the terminal.");
+    } finally {
+      submitInFlight.current = false;
+      setSubmitting(false);
     }
-    const response = await fetch("/setup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        world: world.id,
-        cast: pickingCast ? [...cast] : [],
-        ...(pickingCast && role !== OBSERVER ? { play: role } : {}),
-        ...(provider && typed
-          ? { key: { provider: provider.id, value: typed } }
-          : {}),
-      }),
-    }).catch(() => null);
-    await dissolveFinished;
-    if (response?.ok) setStarting(true);
-    else
-      setError(
-        (
-          (await response?.json().catch(() => null)) as {
-            error?: string;
-          } | null
-        )?.error ?? "Setup failed. Check the terminal.",
-      );
-    setSubmitting(false);
   };
 
   if (line)
@@ -707,27 +732,45 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
                         : undefined;
                     const expanded = (previewWorld ?? worldId) === option.id;
                     const label = appearance?.label ?? option.title;
+                    const showingProgress =
+                      downloading && option.id === worldId;
                     return (
                       <ExpandWorldCard
                         expanded={expanded}
+                        overlay={
+                          showingProgress && (
+                            <div
+                              className="card-progress"
+                              style={
+                                {
+                                  "--shade-start": appearance?.shadeStart,
+                                  "--shade-end": appearance?.shadeEnd,
+                                } as React.CSSProperties
+                              }
+                            >
+                              <DownloadProgress
+                                title={label}
+                                download={downloadProgress}
+                              />
+                            </div>
+                          )
+                        }
                         data-world-glow={expanded || undefined}
                         onPointerEnter={(event) => {
                           if (event.pointerType === "touch") return;
                           setHoveredWorld(option.id);
-                          setPreviewWorld(option.id);
-                          if (ripple) rippleCover(event.currentTarget, event);
+                          if (ripple)
+                            rippleCover(option.id, event.currentTarget, event);
                         }}
-                        onPointerLeave={() => {
-                          setHoveredWorld(null);
-                          setPreviewWorld(null);
-                        }}
+                        onPointerLeave={() => setHoveredWorld(null)}
                         onFocus={(event) => {
                           if (event.currentTarget.matches(":focus-visible")) {
-                            setPreviewWorld(option.id);
-                            if (ripple) rippleCover(event.currentTarget);
+                            setFocusedWorld(option.id);
+                            if (ripple)
+                              rippleCover(option.id, event.currentTarget);
                           }
                         }}
-                        onBlur={() => setPreviewWorld(null)}
+                        onBlur={() => setFocusedWorld(null)}
                         key={option.id}
                         type="button"
                         className="story-world"
@@ -736,8 +779,6 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
                           {
                             "--world-glow": appearance?.glow,
                             "--world-hover-glow": appearance?.hoverGlow,
-                            "--shade-start": appearance?.shadeStart,
-                            "--shade-end": appearance?.shadeEnd,
                             "--wave-background": appearance?.background,
                           } as React.CSSProperties
                         }
@@ -746,6 +787,7 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
                         onClick={(event) => {
                           if (ripple)
                             rippleCover(
+                              option.id,
                               event.currentTarget,
                               event.detail ? event : undefined,
                             );
@@ -796,7 +838,11 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
                                 intro={false}
                                 introDuration={1.4}
                                 paused={previewWorld !== option.id}
-                                ripple={coverRipple}
+                                ripple={
+                                  coverRipple?.worldId === option.id
+                                    ? coverRipple
+                                    : undefined
+                                }
                                 onError={undefined}
                               />
                             </>
@@ -823,14 +869,9 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
                             </>
                           ) : null}
                         </div>
-                        {downloading && option.id === worldId ? (
-                          <div className="card-progress">
-                            <DownloadProgress
-                              title={label}
-                              download={downloadProgress}
-                            />
-                          </div>
-                        ) : !option.bundled && option.downloaded ? (
+                        {!showingProgress &&
+                        !option.bundled &&
+                        option.downloaded ? (
                           <span className="world-ready">Ready</span>
                         ) : null}
                         <span className="world-name">{label}</span>
@@ -873,7 +914,8 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
                   onOpenChange={(open) => {
                     if (!open) {
                       setPendingSwitch(null);
-                      setPreviewWorld(null);
+                      setHoveredWorld(null);
+                      setFocusedWorld(null);
                     }
                   }}
                 >
@@ -1013,11 +1055,11 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
                       </>
                     )}
                     {skipKey ? <NoKeyWarning /> : null}
-                    {skipKey && error ? (
-                      <Callout tone="danger">{error}</Callout>
-                    ) : null}
                   </div>
                 )}
+                {error && (status.savedKey || skipKey) ? (
+                  <Callout tone="danger">{error}</Callout>
+                ) : null}
                 <div className="flex flex-col items-center gap-3">
                   {!status.savedKey && (
                     <Button

@@ -12,6 +12,22 @@
       "glow": "#c1844f",
       "shadeStart": "#0d1915",
       "shadeEnd": "#101d18"
+    },
+    "rolePortraits": {
+      "alexander": {
+        "image": "shared/onboarding/alexander.webp"
+      },
+      "blaidd": {
+        "image": "shared/onboarding/blaidd.avif"
+      },
+      "melina": {
+        "image": "shared/onboarding/melina.webp",
+        "position": {
+          "left": 55.8,
+          "width": 49,
+          "height": 88
+        }
+      }
     }
   }
 }

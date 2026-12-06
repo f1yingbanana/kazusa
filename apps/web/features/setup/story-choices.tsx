@@ -281,19 +281,20 @@ export function StartingGroups({
   );
 }
 
-const roleArtwork: Readonly<Partial<Record<string, string>>> = {
-  "airi-kurimura": "airi.png",
-  "kei-tendou": "kei.png",
-  "minori-yasumori": "minori.png",
-  alexander: "alexander.webp",
-  amber: "amber.webp",
-  bennett: "bennett.webp",
-  blaidd: "blaidd.avif",
-  collei: "collei.webp",
-  fischl: "fischl.webp",
-  kaeya: "kaeya.webp",
-  melina: "melina.webp",
-};
+function portraitStyle(
+  portrait: NonNullable<WorldCharacter["rolePortrait"]>,
+): CSSProperties {
+  const style: Record<string, string> = {};
+  for (const [name, value] of Object.entries(portrait.position ?? {}))
+    style[`--role-${name}`] = `${value}%`;
+  for (const [name, value] of Object.entries(portrait.compactPosition ?? {}))
+    style[`--role-compact-${name}`] = `${value}%`;
+  if (portrait.shadowOffset) {
+    const [x, y] = portrait.shadowOffset;
+    style["--role-shadow"] = `${x}vw ${y}vh`;
+  }
+  return style;
+}
 
 export function StoryRoles({
   recommended,
@@ -306,6 +307,7 @@ export function StoryRoles({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const [failedPortrait, setFailedPortrait] = useState<string>();
   const choices = recommended ? [recommended] : [];
   const selected = choices.find((role) => role.id === value);
   return (
@@ -327,7 +329,7 @@ export function StoryRoles({
         </RadioList>
         <div className="role-artboard">
           {choices.map((role) => {
-            const art = roleArtwork[role.id];
+            const portrait = role.rolePortrait;
             const affiliation = role.groups?.[0]?.replace(/[_-]/g, " ");
             return (
               <div
@@ -336,12 +338,14 @@ export function StoryRoles({
                 aria-hidden={role !== selected}
                 data-visible={role === selected || undefined}
               >
-                {art ? (
+                {portrait && portrait.url !== failedPortrait ? (
                   <img
-                    data-character={role.id}
                     className="role-illustration"
-                    src={`/onboarding/${art}`}
+                    data-centered={portrait.center || undefined}
+                    style={portraitStyle(portrait)}
+                    src={portrait.url}
                     alt=""
+                    onError={() => setFailedPortrait(portrait.url)}
                   />
                 ) : (
                   <div className="role-portrait">

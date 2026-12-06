@@ -130,6 +130,23 @@ async function peek(bin, url) {
   }
 }
 
+/** A lightweight preview template for catalog outages and bundled art. */
+function readPreviewPackage(root, id) {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) return undefined;
+  const file = path.join(
+    root,
+    "apps/web/public/onboarding/templates",
+    id,
+    "package.json",
+  );
+  try {
+    return readJson(file);
+  } catch {
+    // The remote catalog still works if a bundled preview is missing or invalid.
+    return undefined;
+  }
+}
+
 /**
  * Every listed world with its `package.json`: the one cloned into `world/`
  * already reads its own, the rest are peeked at, all at once. One that can't be
@@ -142,23 +159,7 @@ export async function listWorlds(root) {
   const sources = readSources(root);
   const remote = await Promise.all(
     sources.map(async ({ id, url }) => {
-      // The app can ship a lightweight preview template for catalog outages.
-      let previewPackage;
-      if (/^[a-z0-9][a-z0-9-]*$/.test(id)) {
-        const previewFile = path.join(
-          root,
-          "apps/web/public/onboarding/templates",
-          id,
-          "package.json",
-        );
-        if (existsSync(previewFile)) {
-          try {
-            previewPackage = readJson(previewFile);
-          } catch {
-            // The remote catalog still works if the bundled preview is invalid.
-          }
-        }
-      }
+      const previewPackage = readPreviewPackage(root, id);
       const preview = previewPackage ? { previewPackage } : {};
       try {
         return here === url
@@ -235,8 +236,8 @@ export async function cloneWorld(root, id, report, signal) {
   const starter = id === STARTER_ID ? bundledStarter(root) : undefined;
   const source = readSources(root).find((entry) => entry.id === id);
   if (!starter && !source) throw new Error(`No world ${id} is listed.`);
-  if (source && clonedFrom(bin, world) === source.url) return;
-  if (starter && clonedFrom(bin, world) === STARTER_ORIGIN) return;
+  const url = starter ? STARTER_ORIGIN : source.url;
+  if (clonedFrom(bin, world) === url) return url;
   if (existsSync(path.join(world, "openclaw.json")))
     throw new Error("A world is set up already.");
   const partial = `${world}.cloning`;
@@ -246,15 +247,8 @@ export async function cloneWorld(root, id, report, signal) {
     if (starter) {
       initBundledClone(bin, starter, STARTER_ORIGIN, partial);
     } else {
-      const release = newestRemoteRelease(bin, source.url);
-      await cloneRelease(
-        bin,
-        source.url,
-        release?.tag,
-        partial,
-        report,
-        signal,
-      );
+      const release = newestRemoteRelease(bin, url);
+      await cloneRelease(bin, url, release?.tag, partial, report, signal);
     }
   } catch (error) {
     rmSync(partial, { recursive: true, force: true });
@@ -266,6 +260,7 @@ export async function cloneWorld(root, id, report, signal) {
   for (const part of readdirSync(partial))
     move(path.join(partial, part), path.join(world, part));
   rmSync(partial, { recursive: true, force: true });
+  return url;
 }
 
 /** Every file of a commit, `path → { sha, size }`, from GitHub's API. */
@@ -413,10 +408,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.stdout.write(`${JSON.stringify({ progress: value })}\n`);
   const commands = {
     list: async () => ({ worlds: await listWorlds(root) }),
-    clone: async () => (
-      await cloneWorld(root, id, progress, controller.signal),
-      {}
-    ),
+    clone: async () => ({
+      url: await cloneWorld(root, id, progress, controller.signal),
+      previewPackage: readPreviewPackage(root, id),
+    }),
     check: () => checkLiveWorld(root),
     download: async () => (await downloadLiveWorld(root, progress), {}),
     saves: () => liveSaves(root),

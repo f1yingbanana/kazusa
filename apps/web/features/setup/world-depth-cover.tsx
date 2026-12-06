@@ -53,7 +53,8 @@ export function WorldDepthCover({
   return (
     <>
       <img src={src} alt="" />
-      {target &&
+      {previewing &&
+        target &&
         createElement("img-auto-parallax", {
           className: "world-depth-cover",
           "aria-hidden": "true",

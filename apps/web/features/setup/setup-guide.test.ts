@@ -200,6 +200,32 @@ describe("SetupGuide", () => {
     expect(screen.getByText(WORLD_WITH_DEFAULT.description)).toBeTruthy();
   });
 
+  it("restores the keyboard preview after hovering another world", () => {
+    const starter = {
+      ...WORLD_WITH_DEFAULT,
+      id: "starter",
+      title: "Start from scratch",
+      description: "An empty new world.",
+      characters: [],
+      bundled: true,
+    };
+    render(
+      createElement(SetupGuide, {
+        status: makeStatus({ worlds: [WORLD_WITH_DEFAULT, starter] }),
+      }),
+    );
+    for (let beat = 0; beat < 3; beat++) press("Advance introduction");
+
+    const newCard = screen.getByRole("button", { name: starter.title });
+    act(() => newCard.focus());
+    expect(screen.getByText(starter.description)).toBeTruthy();
+    const kivotos = screen.getByRole("button", { name: "Kivotos" });
+    fireEvent.pointerEnter(kivotos);
+    expect(screen.getByText(WORLD_WITH_DEFAULT.description)).toBeTruthy();
+    fireEvent.pointerLeave(kivotos);
+    expect(screen.getByText(starter.description)).toBeTruthy();
+  });
+
   it("renders an undownloaded world's artwork and ripple from its template data", () => {
     const world = {
       ...WORLD_WITH_DEFAULT,
@@ -391,6 +417,12 @@ describe("SetupGuide", () => {
     for (let beat = 0; beat < 3; beat++) press("Advance introduction");
 
     press("Kivotos");
+    const card = screen.getByRole("button", { name: "Kivotos" });
+    const progress = screen.getByRole("progressbar", {
+      name: "Downloading Kivotos",
+    });
+    expect(card.contains(progress)).toBe(false);
+    expect(card.parentElement?.contains(progress)).toBe(true);
     expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Your role" })).toBeTruthy();
     expect(await screen.findByText("Network failed")).toBeTruthy();
@@ -507,6 +539,69 @@ describe("SetupGuide", () => {
           .getAttribute("aria-pressed"),
       ).toBe("true");
     });
+  });
+
+  it("accepts only one Start activation before a deferred view transition begins", async () => {
+    const status = makeStatus({
+      worlds: [
+        {
+          ...WORLD_WITH_DEFAULT,
+          id: "starter",
+          title: "Starter",
+          bundled: true,
+          characters: [],
+        },
+      ],
+    });
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>
+      Response.json({ error: "Try again" }, { status: 500 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("CSS", { ...CSS, supports: () => true });
+    const callbacks: (() => void)[] = [];
+    const startViewTransition = vi.fn((options: { update: () => void }) => {
+      const updateCallbackDone = new Promise<void>((resolve) => {
+        callbacks.push(() => {
+          options.update();
+          resolve();
+        });
+      });
+      return { finished: updateCallbackDone, updateCallbackDone };
+    });
+    const descriptor = Object.getOwnPropertyDescriptor(
+      document,
+      "startViewTransition",
+    );
+    try {
+      render(
+        createElement(SetupGuide, {
+          status: { ...status, savedKey: status.providers[0] },
+        }),
+      );
+      for (let beat = 0; beat < 3; beat++) press("Advance introduction");
+      press("Starter");
+      next();
+      Object.defineProperty(document, "startViewTransition", {
+        configurable: true,
+        value: startViewTransition,
+      });
+      press("Start");
+      press("Start");
+      expect(startViewTransition).toHaveBeenCalledTimes(1);
+      expect(fetchMock).not.toHaveBeenCalled();
+      await act(async () => callbacks[0]?.());
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Try again")).toBeTruthy();
+      press("Start");
+      expect(startViewTransition).toHaveBeenCalledTimes(2);
+      await act(async () => callbacks[1]?.());
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      if (descriptor)
+        Object.defineProperty(document, "startViewTransition", descriptor);
+      else Reflect.deleteProperty(document, "startViewTransition");
+      vi.unstubAllGlobals();
+    }
   });
 
   it.each(["new", "saved"])(

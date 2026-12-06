@@ -490,6 +490,13 @@ export const WorldMetaSchema = z.object({
 });
 export type WorldMeta = z.infer<typeof WorldMetaSchema>;
 
+const RolePortraitPositionSchema = z.object({
+  left: z.number().min(0).max(100).optional(),
+  top: z.number().min(0).max(100).optional(),
+  width: z.number().positive().max(100).optional(),
+  height: z.number().positive().max(100).optional(),
+});
+
 /**
  * A world's `package.json`: what it is, who made it and which version, in npm's
  * own fields, and everything Kazusa needs under `kazusa`, the way tools keep
@@ -543,6 +550,21 @@ export const WorldPackageSchema = z.looseObject({
     coverImage: z.string().optional(),
     coverHoverImage: z.string().optional(),
     coverTransitionImage: z.string().optional(),
+    /** Optional onboarding illustrations and placement, keyed by character id. */
+    rolePortraits: z
+      .record(
+        z.string(),
+        z.object({
+          image: z.string(),
+          position: RolePortraitPositionSchema.optional(),
+          compactPosition: RolePortraitPositionSchema.optional(),
+          center: z.boolean().optional(),
+          shadowOffset: z
+            .tuple([z.number().min(-10).max(10), z.number().min(-10).max(10)])
+            .optional(),
+        }),
+      )
+      .optional(),
     coverAppearance: z
       .looseObject({
         label: z.string().trim().min(1).optional(),

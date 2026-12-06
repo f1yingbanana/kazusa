@@ -18,6 +18,7 @@ const revealColors = ["#68e6f7", "#a2f2ff", "#ffffff"];
 export function WorldLoadingGlitch() {
   const fieldRef = useRef<HTMLDivElement>(null);
   const [fontSize, setFontSize] = useState(14);
+  const [showCat, setShowCat] = useState(false);
 
   useEffect(() => {
     const field = fieldRef.current;
@@ -42,17 +43,16 @@ export function WorldLoadingGlitch() {
     <div
       ref={fieldRef}
       className="world-glitch"
+      data-reveal={showCat || undefined}
       onPointerMove={(event) => {
         if (event.pointerType === "touch") return;
         const field = event.currentTarget;
         const bounds = field.getBoundingClientRect();
         field.style.setProperty("--cat-x", `${event.clientX - bounds.left}px`);
         field.style.setProperty("--cat-y", `${event.clientY - bounds.top}px`);
-        field.dataset.reveal = "true";
+        if (!showCat) setShowCat(true);
       }}
-      onPointerLeave={(event) => {
-        delete event.currentTarget.dataset.reveal;
-      }}
+      onPointerLeave={() => setShowCat(false)}
     >
       <LetterGlitch
         aria-hidden="true"
@@ -67,21 +67,23 @@ export function WorldLoadingGlitch() {
         interactive={false}
         clickEffect="burst"
       />
-      <div className="world-glitch-cat" aria-hidden="true">
-        <LetterGlitch
-          fontFamily={gridFont}
-          fontSize={fontSize}
-          baseColor="#b5f5ff"
-          baseOpacity={0.85}
-          edgeFade={0}
-          centerFade={0}
-          flow={0}
-          glitchColors={revealColors}
-          interactive={false}
-          clickEffect="burst"
-          intro={false}
-        />
-      </div>
+      {showCat && (
+        <div className="world-glitch-cat" aria-hidden="true">
+          <LetterGlitch
+            fontFamily={gridFont}
+            fontSize={fontSize}
+            baseColor="#b5f5ff"
+            baseOpacity={0.85}
+            edgeFade={0}
+            centerFade={0}
+            flow={0}
+            glitchColors={revealColors}
+            interactive={false}
+            clickEffect="burst"
+            intro={false}
+          />
+        </div>
+      )}
       <h1
         className="wait-title"
         aria-label={title + "..."}

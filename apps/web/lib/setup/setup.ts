@@ -199,12 +199,19 @@ export interface CharacterGroup {
   readonly ids: readonly string[];
 }
 
+type RolePortrait = NonNullable<
+  WorldPackage["kazusa"]["rolePortraits"]
+>[string];
+
 export interface WorldCharacter {
   readonly id: string;
   readonly name: string;
   readonly summary?: string;
   readonly aliases?: readonly string[];
   readonly avatarUrl?: string;
+  readonly rolePortrait?: Omit<RolePortrait, "image"> & {
+    readonly url: string;
+  };
   readonly groups?: readonly string[];
 }
 
@@ -289,6 +296,18 @@ function worldArtwork(
       imageUrl(remoteBase, manifest?.coverTransitionImage) ??
       imageUrl(localBase, fallback?.coverTransitionImage),
     coverAppearance,
+    rolePortrait: (agent: string): WorldCharacter["rolePortrait"] => {
+      const published = manifest?.rolePortraits?.[agent];
+      const bundled =
+        world?.name === preview?.world.name
+          ? fallback?.rolePortraits?.[agent]
+          : undefined;
+      const portrait = published ?? bundled;
+      if (!portrait) return undefined;
+      const { image, ...placement } = portrait;
+      const url = imageUrl(published ? remoteBase : localBase, image);
+      return url ? { ...placement, url } : undefined;
+    },
   };
 }
 
@@ -306,6 +325,12 @@ export type ListedWorld = {
   | { readonly error: string }
 );
 
+const DownloadedSourceSchema = z.object({
+  url: z.string().optional(),
+  previewPackage: z.unknown().optional(),
+});
+type DownloadedSource = z.infer<typeof DownloadedSourceSchema>;
+
 /**
  * Which worlds there are and how to get one. `scripts/world.mjs` peeks at each
  * source's `package.json` and clones only the one picked, at its newest
@@ -318,7 +343,7 @@ export interface Catalog {
     id: string,
     onProgress?: (progress: ScriptProgress) => void,
     signal?: AbortSignal,
-  ) => Promise<void>;
+  ) => Promise<DownloadedSource | void>;
 }
 
 const ListedSchema = z.object({
@@ -358,6 +383,7 @@ export const scriptCatalog: Catalog = {
       signal,
     );
     if (!result.ok) throw new Error(result.error);
+    return DownloadedSourceSchema.parse(result.value);
   },
 };
 
@@ -589,10 +615,17 @@ export function createSetup(
   /** The picked world, cloned into `world/` by `prepare`. */
   async function worldOption(
     id: string,
-    source?: string,
+    source?: DownloadedSource,
   ): Promise<WorldOption> {
     const dir = liveDir;
     const world = await readWorld(dir);
+    const bundled = WorldPackageSchema.safeParse(source?.previewPackage).data;
+    const preview = bundled && { id, world: bundled };
+    const { rolePortrait, ...artwork } = worldArtwork(
+      world,
+      source?.url,
+      preview,
+    );
     const workspaces = path.join(dir, "workspaces");
     const wiki = path.join(dir, "shared/wiki");
     const ids = (await directories(workspaces)).filter(
@@ -641,6 +674,7 @@ export function createSetup(
               .filter(Boolean)
           : [];
         const groups = card ? groupsIn(card) : [];
+        const portrait = rolePortrait(agent);
         const avatar = await findAvatar(workspaces, agent);
         const avatarUrl = avatar
           ? `/setup/avatar?id=${encodeURIComponent(agent)}&v=${Math.trunc(avatar.mtimeMs).toString(36)}`
@@ -651,6 +685,7 @@ export function createSetup(
           ...(summary ? { summary } : {}),
           ...(aliases.length ? { aliases } : {}),
           ...(avatarUrl ? { avatarUrl } : {}),
+          ...(portrait ? { rolePortrait: portrait } : {}),
           ...(groups.length ? { groups } : {}),
         };
       }),
@@ -684,7 +719,7 @@ export function createSetup(
       downloaded: true,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
-      ...worldArtwork(world, source),
+      ...artwork,
       systemAgent: world.kazusa.systemAgent,
       characters,
       groups: fields.map(({ field, groups }) => ({
@@ -726,12 +761,16 @@ export function createSetup(
       : WorldPackageSchema.safeParse(listed.package).data;
     const metadata = world ?? bundledPreview;
     if (!metadata && !failed) return undefined;
-    const artwork = worldArtwork(world, listed.url, preview);
+    const { rolePortrait: _portrait, ...artwork } = worldArtwork(
+      world,
+      listed.url,
+      preview,
+    );
     const description = world?.description ?? bundledPreview?.description ?? "";
 
     if (!failed && listed.downloaded && !listed.bundled) {
       return {
-        ...(await worldOption(listed.id, listed.url)),
+        ...(await worldOption(listed.id, listed)),
         ...artwork,
         description,
       };
@@ -762,7 +801,7 @@ export function createSetup(
     | {
         readonly id: string;
         readonly controller: AbortController;
-        readonly done: Promise<void>;
+        readonly done: Promise<DownloadedSource | void>;
       }
     | undefined;
   let progress: WorldDownload | undefined;
@@ -808,11 +847,11 @@ export function createSetup(
     };
     signal?.addEventListener("abort", onAbort, { once: true });
     try {
-      await current.done;
+      const source = await current.done;
+      return await worldOption(id, source ?? undefined);
     } finally {
       signal?.removeEventListener("abort", onAbort);
     }
-    return worldOption(id);
   }
 
   async function status(): Promise<SetupStatus> {

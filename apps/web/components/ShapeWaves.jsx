@@ -1,7 +1,7 @@
 "use client";
 
 // Inspired by https://vercel.com/labs
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   effect,
   frame,
@@ -347,35 +347,37 @@ export default function ShapeWaves({
   const applyMaskRef = useRef(() => {});
   const onErrorRef = useRef(onError);
 
-  settingsRef.current = {
-    text: String(text ?? ""),
-    fontFamily,
-    fontWeight,
-    textSize,
-    textWidth,
-    shapes,
-    cellSize: Math.max(2, cellSize),
-    dotSize,
-    color,
-    hoverColor,
-    backgroundColor,
-    speed,
-    scale: Math.max(0.05, scale),
-    contrast,
-    brightness,
-    flow,
-    direction,
-    fade,
-    interactive,
-    splashRadius,
-    splashStrength,
-    glow,
-    intro,
-    introDuration: Math.max(0.1, introDuration),
-    introKey,
-    paused,
-  };
-  onErrorRef.current = onError;
+  useLayoutEffect(() => {
+    settingsRef.current = {
+      text: String(text ?? ""),
+      fontFamily,
+      fontWeight,
+      textSize,
+      textWidth,
+      shapes,
+      cellSize: Math.max(2, cellSize),
+      dotSize,
+      color,
+      hoverColor,
+      backgroundColor,
+      speed,
+      scale: Math.max(0.05, scale),
+      contrast,
+      brightness,
+      flow,
+      direction,
+      fade,
+      interactive,
+      splashRadius,
+      splashStrength,
+      glow,
+      intro,
+      introDuration: Math.max(0.1, introDuration),
+      introKey,
+      paused,
+    };
+    onErrorRef.current = onError;
+  });
 
   const settingsSignature = [
     shapes,
@@ -411,9 +413,8 @@ export default function ShapeWaves({
   const applyRippleRef = useRef(() => {});
 
   useEffect(() => {
-    if (!ripple) return;
-    pendingRipple.current = ripple;
-    applyRippleRef.current();
+    pendingRipple.current = ripple ?? null;
+    if (ripple) applyRippleRef.current();
   }, [ripple]);
 
   useEffect(() => {
@@ -458,7 +459,6 @@ export default function ShapeWaves({
     let introProgress = INTRO_END;
     let introArmed = false;
     let chargesActive = false;
-    let bounds = null;
     let unsubscribeGpuError;
     let resizeObserver;
     let visibilityObserver;
@@ -469,9 +469,6 @@ export default function ShapeWaves({
     const maskContext = maskCanvas.getContext("2d");
 
     const handleWake = () => wakeRenderer();
-    const invalidateBounds = () => {
-      bounds = null;
-    };
     const splash = (x, y, strength) => {
       const settings = settingsRef.current;
       const sigma = Math.max(
@@ -505,7 +502,7 @@ export default function ShapeWaves({
         reduceMotion.matches
       )
         return;
-      if (!bounds) bounds = root.getBoundingClientRect();
+      const bounds = root.getBoundingClientRect();
       const now = performance.now();
       const x = event.clientX - bounds.left;
       const y = event.clientY - bounds.top;
@@ -531,9 +528,16 @@ export default function ShapeWaves({
       pointer.inside = inside;
     };
 
+    const detachListeners = () => {
+      document.removeEventListener("visibilitychange", handleWake);
+      reduceMotion.removeEventListener("change", handleWake);
+      window.removeEventListener("pointermove", handlePointerMove);
+    };
+
     const reportFailure = (error) => {
       if (disposed || failed) return;
       failed = true;
+      detachListeners();
       if (frameId) cancelAnimationFrame(frameId);
       frameId = 0;
       resizeObserver?.disconnect();
@@ -690,7 +694,7 @@ export default function ShapeWaves({
           blurY.compile(glowB),
           composite.compile({ colors: [outputFormat] }),
         ]);
-        if (disposed) return;
+        if (disposed || failed) return;
 
         const glowEnabled = () => settingsRef.current.glow > 0;
         let lastIntro = false;
@@ -969,7 +973,10 @@ export default function ShapeWaves({
           const settings = settingsRef.current;
           if (!settings.text.trim() || !document.fonts?.load) return;
           document.fonts
-            .load(`${settings.fontWeight} 32px ${settings.fontFamily}`)
+            .load(
+              `${settings.fontWeight} 32px ${settings.fontFamily}`,
+              settings.text.trim(),
+            )
             .then(() => {
               if (disposed || failed) return;
               drawMask();
@@ -980,7 +987,6 @@ export default function ShapeWaves({
 
         const resize = () => {
           if (disposed || failed) return;
-          invalidateBounds();
           const nextSize = measureSurface();
           if (nextSize[0] !== output.size[0] || nextSize[1] !== output.size[1])
             output.resize(nextSize);
@@ -1037,10 +1043,6 @@ export default function ShapeWaves({
         window.addEventListener("pointermove", handlePointerMove, {
           passive: true,
         });
-        window.addEventListener("scroll", invalidateBounds, {
-          capture: true,
-          passive: true,
-        });
 
         resize();
         applyMask();
@@ -1057,10 +1059,7 @@ export default function ShapeWaves({
       applyMaskRef.current = () => {};
       replayRef.current = () => {};
       applyRippleRef.current = () => {};
-      document.removeEventListener("visibilitychange", handleWake);
-      reduceMotion.removeEventListener("change", handleWake);
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("scroll", invalidateBounds, { capture: true });
+      detachListeners();
       resizeObserver?.disconnect();
       visibilityObserver?.disconnect();
       unsubscribeGpuError?.();

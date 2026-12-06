@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type CSSProperties, type HTMLAttributes } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes } from 'react';
 
 export type ClickEffect = 'tear' | 'burst' | 'none';
 
@@ -205,7 +205,12 @@ const link = (gl: WebGL2RenderingContext): Program | null => {
   const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
   const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
   const program = gl.createProgram();
-  if (!vertex || !fragment || !program) return null;
+  if (!vertex || !fragment || !program) {
+    if (vertex) gl.deleteShader(vertex);
+    if (fragment) gl.deleteShader(fragment);
+    if (program) gl.deleteProgram(program);
+    return null;
+  }
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
   gl.linkProgram(program);
@@ -256,7 +261,7 @@ const LetterGlitch = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gridLayoutRef = useRef(onGridLayout);
-  gridLayoutRef.current = onGridLayout;
+  const [generation, setGeneration] = useState(0);
   const wakeRef = useRef<(() => void) | null>(null);
   const customColors = Array.isArray(glitchColors) && glitchColors.length ? glitchColors : null;
   const settings: Settings = {
@@ -282,7 +287,11 @@ const LetterGlitch = ({
     dpr
   };
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  useLayoutEffect(() => {
+    gridLayoutRef.current = onGridLayout;
+    settingsRef.current = settings;
+    wakeRef.current?.();
+  });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -315,7 +324,16 @@ const LetterGlitch = ({
     const atlas = document.createElement('canvas');
     const atlasContext = atlas.getContext('2d');
     const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-    if (!atlasContext) return undefined;
+    const releaseGlObjects = () => {
+      gl.deleteTexture(atlasTexture);
+      gl.deleteTexture(stateTexture);
+      gl.deleteVertexArray(vao);
+      gl.deleteProgram(program.program);
+    };
+    if (!atlasContext) {
+      releaseGlObjects();
+      return undefined;
+    }
 
     const colorCache = new Map<string, number[]>();
     const parse = (value: string): number[] => {
@@ -335,7 +353,9 @@ const LetterGlitch = ({
       return rgb;
     };
 
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    let reduce = motion?.matches ?? false;
+    let contextLost = false;
     const view = { width: 1, height: 1, ratio: 1 };
     const grid = { cols: 0, rows: 0, cellW: 0, cellH: 0, originX: 0, originY: 0, atlasColumns: 1 };
     const pointer = { x: 0, y: 0, sx: 0, sy: 0, inside: false, presence: 0, stir: 0, fresh: true };
@@ -818,6 +838,7 @@ const LetterGlitch = ({
 
     const frame = (now: number) => {
       raf = 0;
+      if (contextLost) return;
       if (resizePending) {
         resizePending = false;
         applyResize();
@@ -898,12 +919,12 @@ const LetterGlitch = ({
         introLeft ||
         (pointer.presence !== 0 && pointer.presence !== 1) ||
         pointer.stir > 0;
-      if (busy) raf = requestAnimationFrame(frame);
+      if (!reduce && busy) raf = requestAnimationFrame(frame);
       else last = 0;
     };
 
     function wake() {
-      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!contextLost && !raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
     }
 
     let resizePending = false;
@@ -969,6 +990,40 @@ const LetterGlitch = ({
       wake();
     };
 
+    const onMotionChange = () => {
+      reduce = motion?.matches ?? false;
+      last = 0;
+      if (reduce) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        activeCount = 0;
+        walkers.length = 0;
+        introLeft = false;
+        born.fill(-1);
+        slot.fill(-1);
+        heat.fill(0);
+        pointer.presence = 0;
+        pointer.stir = 0;
+        restCarry = 0;
+        glitchCarry = 0;
+        cursorCarry = 0;
+        for (let i = 0; i < count; i++) data[i * 4 + 1] = restValue(i);
+        dirty = true;
+      }
+      wake();
+    };
+
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    const onContextRestored = () => setGeneration((current) => current + 1);
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
+    motion?.addEventListener('change', onMotionChange);
+
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(container);
     const intersection = new IntersectionObserver(entries => {
@@ -1002,17 +1057,13 @@ const LetterGlitch = ({
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       document.fonts?.removeEventListener?.('loadingdone', onFonts);
-      gl.deleteTexture(atlasTexture);
-      gl.deleteTexture(stateTexture);
-      gl.deleteVertexArray(vao);
-      gl.deleteProgram(program.program);
+      motion?.removeEventListener('change', onMotionChange);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      if (!contextLost) releaseGlObjects();
       if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
-  }, []);
-
-  useEffect(() => {
-    wakeRef.current?.();
-  });
+  }, [generation]);
 
   return (
     <div

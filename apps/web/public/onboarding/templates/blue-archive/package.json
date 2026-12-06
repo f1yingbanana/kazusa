@@ -12,6 +12,31 @@
       "glow": "#3daaf2",
       "shadeStart": "#499cdb",
       "shadeEnd": "#037ac8"
+    },
+    "rolePortraits": {
+      "airi-kurimura": {
+        "image": "shared/onboarding/airi.png"
+      },
+      "kei-tendou": {
+        "image": "shared/onboarding/kei.png",
+        "position": {
+          "left": 56.94,
+          "width": 57.57,
+          "height": 76
+        },
+        "compactPosition": {
+          "left": 66,
+          "width": 69,
+          "height": 51
+        },
+        "shadowOffset": [
+          -1.94,
+          2.83
+        ]
+      },
+      "minori-yasumori": {
+        "image": "shared/onboarding/minori.png"
+      }
     }
   }
 }
