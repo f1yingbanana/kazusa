@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   repairSpeechArguments,
+  stillWrapped,
   heardAs,
   readAs,
   speakSchema,
@@ -199,6 +200,48 @@ describe("repairSpeechArguments", () => {
     ).toEqual({ messages: ["*clicks the keyboard in the locker*"] });
     const inside = { messages: ["Did you see `this`?", "ok"] };
     expect(repairSpeechArguments(inside)).toEqual(inside);
+  });
+
+  it("unwraps JSON lists written into one line, backtick-comma seams and chat addresses", () => {
+    // Sensei's call to Asuna in the v6 run (day 5).
+    expect(
+      repairSpeechArguments({
+        messages: ['`["ASUNA-CHAN!! 🍬🚀 THE IMPACT COORDINATES ARE FINAL!! 💖💥🌀"'],
+        sessionKey: "`chat:direct:asuna-ichinose`",
+      }),
+    ).toEqual({
+      messages: ["ASUNA-CHAN!! 🍬🚀 THE IMPACT COORDINATES ARE FINAL!! 💖💥🌀"],
+      sessionKey: "chat:direct:asuna-ichinose",
+    });
+    // Kei's delivered text: two JSON lists in one line.
+    expect(
+      repairSpeechArguments({
+        messages: ['["I have arrived. Report."] ["Furthermore, \\"Aris\\" is late."]'],
+      }),
+    ).toEqual({
+      messages: ["I have arrived. Report.", 'Furthermore, "Aris" is late.'],
+    });
+    // Rana's: lines quoted with backticks, joined by commas.
+    expect(
+      repairSpeechArguments({
+        messages: ["`@kei-tendou Look!! [sticker=playful]`, `@Laturnup CUTE?!`"],
+      }),
+    ).toEqual({
+      messages: ["@kei-tendou Look!! [sticker=playful]", "@Laturnup CUTE?!"],
+    });
+    // Aris's: a quoted face tag that lost its bracket.
+    expect(repairSpeechArguments({ messages: ["`[face=excited"] })).toEqual({
+      messages: ["[face=excited]"],
+    });
+    const plain = { messages: ['She said "hi" [twice].'] };
+    expect(repairSpeechArguments(plain)).toBe(plain);
+  });
+
+  it("names lines still wrapped after repair", () => {
+    expect(stillWrapped(['["Hi."'])).toBe(true);
+    expect(stillWrapped(["`Hi."])).toBe(true);
+    expect(stillWrapped(['Hi."] ["Bye.'])).toBe(true);
+    expect(stillWrapped(["Hi.", "[face=happy] Did you see `this`?"])).toBe(false);
   });
 
   it("keeps a tag with nothing after it as its own line, and leaves good calls alone", () => {

@@ -150,8 +150,11 @@ export function repairSpeechArguments(args: unknown): unknown {
       (item) =>
         Array.isArray(item) ||
         (typeof item === "string" &&
-          (item.includes(LEAKED_QUOTE) || item.includes("`"))),
-    )
+          (item.includes(LEAKED_QUOTE) ||
+            item.includes("`") ||
+            JSON_LIST_LINE.test(item))),
+    ) &&
+    !BACKTICKED.test(String((args as { sessionKey?: unknown }).sessionKey ?? ""))
   )
     return args;
   const repaired: unknown[] = [];
@@ -173,7 +176,61 @@ export function repairSpeechArguments(args: unknown): unknown {
     repaired.push(item);
   }
   if (tag) repaired.push(tag.trim());
-  return { ...args, messages: unquoteBackticks(repaired) ?? repaired };
+  const lines = (unquoteBackticks(repaired) ?? repaired).flatMap((line) =>
+    typeof line === "string" ? (unwrapJsonList(line) ?? [closeFaceTag(line)]) : [line],
+  );
+  const { sessionKey } = args as { sessionKey?: unknown };
+  return {
+    ...args,
+    messages: lines,
+    ...(typeof sessionKey === "string" && BACKTICKED.test(sessionKey)
+      ? { sessionKey: sessionKey.replace(/^[\s`"']+|[\s`"']+$/g, "") }
+      : {}),
+  };
+}
+
+/** A chat address the model wrapped in backticks. */
+const BACKTICKED = /^\s*`|`\s*$/;
+
+/**
+ * A line that is a JSON list of lines (`["Hi!"] ["Bye."]`): Gemma's whole
+ * messages array written into one string. Delivered as typed, it rose from
+ * 0.3% of lines on day 1 to 6% on day 5 of the v6 run, copied from the
+ * history by more and more characters.
+ */
+const JSON_LIST_LINE = /^\s*\[\s*"|"\s*\]\s*,?\s*\[\s*"/;
+
+/** The lines inside a JSON-list line, or undefined when it isn't one. */
+function unwrapJsonList(line: string): string[] | undefined {
+  if (!JSON_LIST_LINE.test(line)) return undefined;
+  const parts = [...line.matchAll(/"((?:[^"\\]|\\.)*)"/g)]
+    .map(([, inner]) => {
+      try {
+        return JSON.parse(`"${inner}"`) as string;
+      } catch {
+        return inner;
+      }
+    })
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length ? parts : undefined;
+}
+
+/** `[face=excited` with its bracket lost: closed again. */
+function closeFaceTag(line: string): string {
+  return line.replace(/^(\s*\[face=[\w-]+)(?!\])(\s|$)/, "$1]$2");
+}
+
+/**
+ * Lines still wrapped after repair: refused, so the model learns the shape
+ * instead of delivering markup that others then copy.
+ */
+export function stillWrapped(lines: readonly unknown[]): boolean {
+  return lines.some(
+    (line) =>
+      typeof line === "string" &&
+      (JSON_LIST_LINE.test(line) || /^\s*`|`\s*$/.test(line)),
+  );
 }
 
 /**
@@ -206,7 +263,7 @@ function unquoteBackticks(messages: readonly unknown[]): string[] | undefined {
 }
 
 /** Where one backtick-quoted line ends and the next begins. */
-const BACKTICK_SEAM = /`\s*`/;
+const BACKTICK_SEAM = /`\s*,?\s*`/;
 
 /**
  * The `speak` tool's arguments: lines said aloud where the speaker is, an

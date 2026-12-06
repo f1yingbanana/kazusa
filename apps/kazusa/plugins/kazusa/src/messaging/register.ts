@@ -48,6 +48,7 @@ import {
   MANAGE_CHAT,
   heardAs,
   repairSpeechArguments,
+  stillWrapped,
   sendMessageSchema,
   speakSchema,
   written,
@@ -580,6 +581,10 @@ export function registerMessaging(
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
               const params = parseArguments(sendMessage, input);
+              if (stillWrapped(params.messages))
+                throw new Error(
+                  text("kazusa-results#speech-markup", {}, { agentId }),
+                );
               // Texting only: what is said in person is `speak`'s.
               if (/(?:^|:)chat:huddle:/.test(params.sessionKey))
                 throw new Error(
@@ -639,6 +644,10 @@ export function registerMessaging(
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
               const { messages: lines, to } = parseArguments(speak, input);
+              if (stillWrapped(lines))
+                throw new Error(
+                  text("kazusa-results#speech-markup", {}, { agentId }),
+                );
               const senderName = await characterName(api, config, agentId);
               // What each line means, then its face as everyone sees it, only
               // as it changes. Any mood of theirs is taken, offered or not.
