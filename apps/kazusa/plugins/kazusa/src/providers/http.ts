@@ -38,6 +38,8 @@ export interface ProvidersDeps {
    */
   readonly catalog: () => Promise<unknown>;
   readonly wait: (ms: number) => Promise<void>;
+  /** A monotonic clock in milliseconds. */
+  readonly now: () => number;
 }
 
 /** How long a key check waits for the Gateway to ask the provider for models. */
@@ -137,13 +139,14 @@ export function keyProblem(
   catalog: unknown,
 ): string | undefined {
   const { status, models, pending } = providerInCatalog(catalog, entry.id);
+  // Still being asked: whatever else it says is about the key before.
+  if (pending)
+    return `${entry.label} is taking too long to list its models. Try again in a minute.`;
   if (status === "auth-rejected") return `${entry.label} rejected this key.`;
   if (status === "unavailable")
     return entry.local
       ? `Couldn't reach ${entry.label} on this computer. Is it running?`
       : `Couldn't reach ${entry.label}. Try again later.`;
-  if (pending && models === 0)
-    return `${entry.label} is taking too long to list its models. Try again in a minute.`;
   if (models === 0)
     return entry.local
       ? `${entry.label} has no models yet. Download one in ${entry.label} first.`
@@ -170,6 +173,7 @@ export function registerProvidersHttp(
     // provider would never stop being pending.
     catalog: () => listCatalog({ refresh: false }),
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    now: () => performance.now(),
     ...overrides,
   };
   const route = createRouteRegistrar(api);
@@ -195,14 +199,14 @@ export function registerProvidersHttp(
    * stalling one), so a check right away blamed every new key.
    */
   const settledCatalog = async (provider: string): Promise<unknown> => {
-    for (let waited = 0; ; waited += DISCOVERY_POLL_MS) {
+    // Slow reads count too: every other key change waits behind this one.
+    const deadline = deps.now() + DISCOVERY_WAIT_MS;
+    for (;;) {
       const catalog = await deps.catalog();
-      if (
-        !providerInCatalog(catalog, provider).pending ||
-        waited >= DISCOVERY_WAIT_MS
-      )
+      const left = deadline - deps.now();
+      if (!providerInCatalog(catalog, provider).pending || left <= 0)
         return catalog;
-      await deps.wait(DISCOVERY_POLL_MS);
+      await deps.wait(Math.min(DISCOVERY_POLL_MS, left));
     }
   };
 

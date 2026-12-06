@@ -59,10 +59,15 @@ function setup(
     },
     call: vi.fn(async () => ({ refreshed: true })),
     catalog: vi.fn<() => Promise<unknown>>(async () => catalog()),
-    wait: vi.fn(async () => undefined),
+    /** Waiting only moves the test clock. */
+    wait: vi.fn(async (ms: number) => {
+      clock.ms += ms;
+    }),
+    now: () => clock.ms,
   } satisfies ProvidersDeps;
+  const clock = { ms: 0 };
   registerProvidersHttp(api, deps);
-  return { routes, deps, profiles, down, catalog };
+  return { routes, deps, profiles, down, catalog, clock };
 }
 
 async function call(
@@ -241,6 +246,61 @@ describe("registerProvidersHttp", () => {
     expect(deps.wait).toHaveBeenCalledTimes(60);
     expect(profiles.has("venice")).toBe(false);
   });
+
+  it("counts slow catalog reads against the minute", async () => {
+    const { routes, deps, clock } = setup(WORLD);
+    deps.catalog.mockImplementation(async () => {
+      clock.ms += 5_000;
+      return { models: [], pendingProviders: ["venice"] };
+    });
+    const { status } = await call(routes["/kazusa/providers/key"], "POST", {
+      provider: "venice",
+      key: "new",
+    });
+    expect(status).toBe(422);
+    // 5 s reads and 1 s waits: the last read starts at the minute, not 6 min.
+    expect(deps.catalog).toHaveBeenCalledTimes(11);
+    expect(clock.ms).toBe(65_000);
+  });
+
+  it.each([
+    [
+      "models the old key served",
+      {
+        models: [
+          { id: "m", name: "M", provider: "openrouter", available: true },
+        ],
+        providerOutcomes: [{ provider: "openrouter", status: "ready" }],
+      },
+    ],
+    [
+      "the old key's rejection",
+      {
+        models: [],
+        providerOutcomes: [{ provider: "openrouter", status: "auth-rejected" }],
+      },
+    ],
+  ])(
+    "doesn't judge a new key by %s while the provider is still being asked",
+    async (_, before) => {
+      const { routes, deps, profiles } = setup(WORLD, {}, ["openrouter"]);
+      deps.catalog.mockResolvedValue({
+        ...before,
+        pendingProviders: ["openrouter"],
+      });
+      const { status, body } = await call(
+        routes["/kazusa/providers/key"],
+        "POST",
+        { provider: "openrouter", key: "new" },
+      );
+      expect(status).toBe(422);
+      expect(body).toEqual({
+        error:
+          "OpenRouter is taking too long to list its models. Try again in a minute.",
+      });
+      expect(profiles.get("openrouter")).toBe("k");
+    },
+  );
 
   it("puts the old key back when its replacement fails", async () => {
     const { routes, deps, profiles } = setup(WORLD, {}, ["openrouter"]);
