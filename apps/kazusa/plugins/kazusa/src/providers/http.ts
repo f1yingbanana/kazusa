@@ -32,9 +32,19 @@ export interface ProvidersDeps {
   readonly keys: ProviderKeys;
   /** Calls a Gateway method with the Gateway's own token (admin scope). */
   readonly call: (method: string, params: unknown) => Promise<unknown>;
-  /** The model catalog, asked of every provider again (`models.list`). */
+  /**
+   * The model catalog as the Gateway has it now (`models.list`). After
+   * `models.authRefresh` it asks each provider whose key changed again.
+   */
   readonly catalog: () => Promise<unknown>;
+  readonly wait: (ms: number) => Promise<void>;
+  /** A monotonic clock in milliseconds. */
+  readonly now: () => number;
 }
+
+/** How long a key check waits for the Gateway to ask the provider for models. */
+const DISCOVERY_WAIT_MS = 60_000;
+const DISCOVERY_POLL_MS = 1_000;
 
 /** Providers whose plugin this world allows. No allowlist allows them all. */
 export function availableProviders(config: OpenClawConfig): ProviderEntry[] {
@@ -72,7 +82,12 @@ function summary(
   };
 }
 
-const REQUEST_TIMEOUT_MS = 3_000;
+/**
+ * As long as a catalog refresh may take. A busy Gateway can stall for tens of
+ * seconds, and an auth refresh cut off at 3 s left the catalog check judging
+ * the old keys, so every new key failed (Windows, 180 characters, 2026-12-05).
+ */
+const REQUEST_TIMEOUT_MS = 60_000;
 
 /**
  * What connecting a local provider without a key saves. Not the plugin's own
@@ -123,7 +138,10 @@ export function keyProblem(
   entry: ProviderEntry,
   catalog: unknown,
 ): string | undefined {
-  const { status, models } = providerInCatalog(catalog, entry.id);
+  const { status, models, pending } = providerInCatalog(catalog, entry.id);
+  // Still being asked: whatever else it says is about the key before.
+  if (pending)
+    return `${entry.label} is taking too long to list its models. Try again in a minute.`;
   if (status === "auth-rejected") return `${entry.label} rejected this key.`;
   if (status === "unavailable")
     return entry.local
@@ -151,7 +169,11 @@ export function registerProvidersHttp(
     env: () => process.env,
     keys: authProfileKeys,
     call: adminCall(api),
-    catalog: () => listCatalog({ refresh: true }),
+    // `refresh` would start another round of discovery on every read, so the
+    // provider would never stop being pending.
+    catalog: () => listCatalog({ refresh: false }),
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    now: () => performance.now(),
     ...overrides,
   };
   const route = createRouteRegistrar(api);
@@ -171,6 +193,24 @@ export function registerProvidersHttp(
   };
 
   /**
+   * The catalog once the Gateway has asked `provider` for models with its new
+   * key. `models.authRefresh` returns before that: a busy Gateway then still
+   * lists the provider as pending, with the old key's models (about 15 s on a
+   * stalling one), so a check right away blamed every new key.
+   */
+  const settledCatalog = async (provider: string): Promise<unknown> => {
+    // Slow reads count too: every other key change waits behind this one.
+    const deadline = deps.now() + DISCOVERY_WAIT_MS;
+    for (;;) {
+      const catalog = await deps.catalog();
+      const left = deadline - deps.now();
+      if (!providerInCatalog(catalog, provider).pending || left <= 0)
+        return catalog;
+      await deps.wait(Math.min(DISCOVERY_POLL_MS, left));
+    }
+  };
+
+  /**
    * Saves `key` and keeps it only if the provider then serves models with it:
    * otherwise puts back the key it had before (or none) and says why. A check
    * that can't run counts as a failed one. TypeSafe serves only Jev, which no
@@ -182,24 +222,32 @@ export function registerProvidersHttp(
   ): Promise<string | undefined> => {
     const before = deps.keys.read(entry.id);
     await deps.keys.save(entry.id, key);
-    await refreshAuth(deps.call, warn);
-    if (entry.plugin === "kazusa") return undefined;
+    if (entry.plugin === "kazusa") {
+      await refreshAuth(deps.call, warn);
+      return undefined;
+    }
+    const reason = (error: unknown) =>
+      error instanceof Error ? error.message : String(error);
     let problem: string | undefined;
     try {
-      problem = keyProblem(entry, await deps.catalog());
+      // Until the Gateway reads the new key, its catalog only knows the old one.
+      await deps.call("models.authRefresh", { operation: "login" });
     } catch (error) {
-      problem = `Couldn't check ${entry.label}'s models: ${error instanceof Error ? error.message : String(error)}`;
+      problem = `Couldn't check ${entry.label}'s key: Kazusa is too busy to read it right now (${reason(error)}). Try again in a minute.`;
+    }
+    if (!problem) {
+      try {
+        problem = keyProblem(entry, await settledCatalog(entry.id));
+      } catch (error) {
+        problem = `Couldn't check ${entry.label}'s models: ${reason(error)}`;
+      }
     }
     if (!problem) return undefined;
-    if (before === undefined) {
+    // Reading the old key (or none) again makes the Gateway ask for its models.
+    if (before === undefined)
       await deps.keys.remove(entry.id, deps.readConfig());
-      await refreshAuth(deps.call, warn);
-    } else {
-      await deps.keys.save(entry.id, before);
-      await refreshAuth(deps.call, warn);
-      // The catalog holds the failure; ask again for the old key's models.
-      await deps.catalog().catch(() => undefined);
-    }
+    else await deps.keys.save(entry.id, before);
+    await refreshAuth(deps.call, warn);
     return problem;
   };
 

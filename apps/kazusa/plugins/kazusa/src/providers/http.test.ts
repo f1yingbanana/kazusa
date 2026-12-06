@@ -58,10 +58,16 @@ function setup(
       }),
     },
     call: vi.fn(async () => ({ refreshed: true })),
-    catalog: vi.fn(async () => catalog()),
+    catalog: vi.fn<() => Promise<unknown>>(async () => catalog()),
+    /** Waiting only moves the test clock. */
+    wait: vi.fn(async (ms: number) => {
+      clock.ms += ms;
+    }),
+    now: () => clock.ms,
   } satisfies ProvidersDeps;
+  const clock = { ms: 0 };
   registerProvidersHttp(api, deps);
-  return { routes, deps, profiles, down, catalog };
+  return { routes, deps, profiles, down, catalog, clock };
 }
 
 async function call(
@@ -186,6 +192,116 @@ describe("registerProvidersHttp", () => {
     expect(profiles.has("venice")).toBe(false);
   });
 
+  it("doesn't blame a key the Gateway never read", async () => {
+    const { routes, deps, profiles } = setup(WORLD, {}, ["openrouter"]);
+    deps.call.mockRejectedValueOnce(new Error("gateway timeout after 60000ms"));
+    const { status, body } = await call(
+      routes["/kazusa/providers/key"],
+      "POST",
+      { provider: "openrouter", key: "new" },
+    );
+    expect(status).toBe(422);
+    expect(body).toEqual({
+      error:
+        "Couldn't check OpenRouter's key: Kazusa is too busy to read it right now (gateway timeout after 60000ms). Try again in a minute.",
+    });
+    // The catalog would still list the old key's models: it isn't asked.
+    expect(deps.catalog).not.toHaveBeenCalled();
+    expect(profiles.get("openrouter")).toBe("k");
+  });
+
+  it("waits for a busy Gateway to ask the provider with the new key", async () => {
+    const { routes, deps, profiles, catalog } = setup(WORLD);
+    // What a busy Gateway lists right after reading the key (2026-12-05).
+    const asking = { models: [], pendingProviders: ["venice"] };
+    deps.catalog
+      .mockResolvedValueOnce(asking)
+      .mockResolvedValueOnce(asking)
+      .mockImplementation(async () => catalog());
+    const { status } = await call(routes["/kazusa/providers/key"], "POST", {
+      provider: "venice",
+      key: "new",
+    });
+    expect(status).toBe(200);
+    expect(profiles.get("venice")).toBe("new");
+    expect(deps.wait).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up on a provider that is still being asked after a minute", async () => {
+    const { routes, deps, profiles } = setup(WORLD);
+    deps.catalog.mockResolvedValue({
+      models: [],
+      pendingProviders: ["venice"],
+    });
+    const { status, body } = await call(
+      routes["/kazusa/providers/key"],
+      "POST",
+      { provider: "venice", key: "new" },
+    );
+    expect(status).toBe(422);
+    expect(body).toEqual({
+      error:
+        "Venice AI is taking too long to list its models. Try again in a minute.",
+    });
+    expect(deps.wait).toHaveBeenCalledTimes(60);
+    expect(profiles.has("venice")).toBe(false);
+  });
+
+  it("counts slow catalog reads against the minute", async () => {
+    const { routes, deps, clock } = setup(WORLD);
+    deps.catalog.mockImplementation(async () => {
+      clock.ms += 5_000;
+      return { models: [], pendingProviders: ["venice"] };
+    });
+    const { status } = await call(routes["/kazusa/providers/key"], "POST", {
+      provider: "venice",
+      key: "new",
+    });
+    expect(status).toBe(422);
+    // 5 s reads and 1 s waits: the last read starts at the minute, not 6 min.
+    expect(deps.catalog).toHaveBeenCalledTimes(11);
+    expect(clock.ms).toBe(65_000);
+  });
+
+  it.each([
+    [
+      "models the old key served",
+      {
+        models: [
+          { id: "m", name: "M", provider: "openrouter", available: true },
+        ],
+        providerOutcomes: [{ provider: "openrouter", status: "ready" }],
+      },
+    ],
+    [
+      "the old key's rejection",
+      {
+        models: [],
+        providerOutcomes: [{ provider: "openrouter", status: "auth-rejected" }],
+      },
+    ],
+  ])(
+    "doesn't judge a new key by %s while the provider is still being asked",
+    async (_, before) => {
+      const { routes, deps, profiles } = setup(WORLD, {}, ["openrouter"]);
+      deps.catalog.mockResolvedValue({
+        ...before,
+        pendingProviders: ["openrouter"],
+      });
+      const { status, body } = await call(
+        routes["/kazusa/providers/key"],
+        "POST",
+        { provider: "openrouter", key: "new" },
+      );
+      expect(status).toBe(422);
+      expect(body).toEqual({
+        error:
+          "OpenRouter is taking too long to list its models. Try again in a minute.",
+      });
+      expect(profiles.get("openrouter")).toBe("k");
+    },
+  );
+
   it("puts the old key back when its replacement fails", async () => {
     const { routes, deps, profiles } = setup(WORLD, {}, ["openrouter"]);
     const { status } = await call(routes["/kazusa/providers/key"], "POST", {
@@ -194,8 +310,10 @@ describe("registerProvidersHttp", () => {
     });
     expect(status).toBe(422);
     expect(profiles.get("openrouter")).toBe("k");
-    // Once to check the new key, once to list the old key's models again.
-    expect(deps.catalog).toHaveBeenCalledTimes(2);
+    // The Gateway is made to read the old key again.
+    expect(deps.call).toHaveBeenLastCalledWith("models.authRefresh", {
+      operation: "login",
+    });
   });
 
   it("puts the old key back when the check itself fails", async () => {
@@ -280,19 +398,11 @@ describe("registerProvidersHttp", () => {
     expect(status).toBe(404);
   });
 
-  it("survives Gateway auth refresh timeout or failure when saving or removing a key", async () => {
-    const { routes, deps, profiles } = setup(WORLD);
+  it("removes a key even when the Gateway doesn't read the change in time", async () => {
+    const { routes, deps, profiles } = setup(WORLD, {}, ["venice"]);
     vi.mocked(deps.call).mockRejectedValue(
-      new Error("gateway timeout after 3000ms"),
+      new Error("gateway timeout after 60000ms"),
     );
-    const saved = await call(routes["/kazusa/providers/key"], "POST", {
-      provider: "venice",
-      key: "vapi_x",
-    });
-    expect(saved.status).toBe(200);
-    expect(ProviderSummarySchema.parse(saved.body).key).toBe("profile");
-    expect(profiles.get("venice")).toBe("vapi_x");
-
     const removed = await call(routes["/kazusa/providers/remove"], "POST", {
       provider: "venice",
     });

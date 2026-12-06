@@ -58,6 +58,8 @@ const ModelsListResultSchema = z.object({
       }),
     )
     .optional(),
+  /** Providers OpenClaw is still asking for models; their entries are old. */
+  pendingProviders: z.array(z.string()).optional(),
 });
 
 export interface ModelsDeps {
@@ -140,8 +142,9 @@ export function catalogModels(
 }
 
 /**
- * What a catalog says about one provider: OpenClaw's verdict on it, if any, and
- * how many of its models a character could run now.
+ * What a catalog says about one provider: OpenClaw's verdict on it, if any, how
+ * many of its models a character could run now, and whether OpenClaw is still
+ * asking it (then the rest is from before).
  */
 export function providerInCatalog(
   payload: unknown,
@@ -149,12 +152,15 @@ export function providerInCatalog(
 ): {
   readonly status?: ModelProviderStatus["status"];
   readonly models: number;
+  readonly pending: boolean;
 } {
-  const outcome = ModelsListResultSchema.parse(payload).providerOutcomes?.find(
+  const result = ModelsListResultSchema.parse(payload);
+  const outcome = result.providerOutcomes?.find(
     (entry) => entry.provider === provider,
   );
   return {
     ...(outcome ? { status: outcome.status } : {}),
+    pending: result.pendingProviders?.includes(provider) ?? false,
     models: catalogModels(payload).filter(
       (model) => model.provider === provider && model.available,
     ).length,
