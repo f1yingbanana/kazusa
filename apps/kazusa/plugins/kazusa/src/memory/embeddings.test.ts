@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
-import { embedQueries, type Embedder } from "./embeddings.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setCallSink, type OwnCall } from "../recorder/calls.ts";
+import { embedQueries, openAiEmbedder, type Embedder } from "./embeddings.ts";
 
 const embedderOf = (embed: Embedder["embed"]): Embedder => ({
   model: "text-embedding-3-small",
@@ -51,5 +52,28 @@ describe("a turn's query embeddings", () => {
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("keywords only this turn"),
     );
+  });
+});
+
+describe("an embeddings request, for the recorder", () => {
+  afterEach(() => {
+    setCallSink(undefined);
+    vi.unstubAllGlobals();
+  });
+
+  it("is a failure when an answer has no vector", async () => {
+    const calls: OwnCall[] = [];
+    setCallSink((call) => calls.push(call));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ data: [null] })),
+    );
+    const embedder = openAiEmbedder({
+      baseUrl: "https://example.test/v1",
+      apiKey: async () => "key",
+      model: "e",
+    });
+    await expect(embedder.embed(["hello"])).rejects.toThrow("no vectors");
+    expect(calls.map((call) => call.outcome)).toEqual(["invalid-response"]);
   });
 });

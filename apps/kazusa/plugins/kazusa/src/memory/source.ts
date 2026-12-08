@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import type { WikiKind, WikiSourceResponse } from "@kazusa/client";
+import { noteWrite } from "../recorder/calls.ts";
 
 /** Where a new page of each kind goes, in either wiki. */
 export const PAGE_DIRECTORY: Readonly<Record<WikiKind, string>> = {
@@ -125,6 +126,7 @@ export function saveSource(
   );
   writeFileSync(temporary, text, { flag: "wx" });
   renameSync(temporary, file);
+  noteWrite(file, text);
   return readSource(root, input.id, input.kind);
 }
 
