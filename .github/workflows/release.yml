@@ -39,7 +39,7 @@ jobs:
           name: installers
           path: |
             dist/Kazusa-*.dmg
-            dist/Kazusa-Setup-*.exe
+            dist/Kazusa-*.exe
             dist/Kazusa-*.tar.gz
           compression-level: 0
 
@@ -55,7 +55,7 @@ jobs:
           path: installers
       - shell: pwsh
         run: |
-          $installer = (Get-ChildItem installers/Kazusa-Setup-*.exe).FullName
+          $installer = (Get-ChildItem installers/Kazusa-*.exe).FullName
           ./scripts/verify-installer.ps1 -Installer $installer
 
   publish:
@@ -76,7 +76,7 @@ jobs:
       # A release made on GitHub's page creates the tag that starts this run, so
       # it can already exist: then the installers go onto it, its notes kept.
       - run: |
-          installers=(installers/Kazusa-*.dmg installers/Kazusa-Setup-*.exe installers/Kazusa-*.tar.gz)
+          installers=(installers/Kazusa-*.dmg installers/Kazusa-*.exe installers/Kazusa-*.tar.gz)
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "${installers[@]}" --clobber
           else
@@ -84,5 +84,6 @@ jobs:
               --verify-tag --generate-notes --notes "These builds are unsigned.
           **Windows:** choose More info, then Run anyway. To update, use Settings > Updates, or run the new installer and keep the same folder.
           **Mac (Apple silicon):** drag Kazusa to Applications and open it. If macOS blocks it, go to System Settings > Privacy & Security and choose Open Anyway. To update, use Settings > Updates, or replace the app.
-          To quit, press Ctrl+C in Kazusa's terminal window and wait for it to finish."
+          To quit, press Ctrl+C in Kazusa's terminal window and wait for it to finish.
+          The two in-app-update files are for Settings > Updates; you don't need to download them."
           fi

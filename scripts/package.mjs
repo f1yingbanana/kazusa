@@ -381,7 +381,7 @@ function stageWindowsLauncher(stage) {
 
 function buildInstaller(stage, version) {
   const script = path.join(DIST, "kazusa.nsi");
-  const output = path.join(DIST, `Kazusa-Setup-${version}.exe`);
+  const output = path.join(DIST, `Kazusa-${version}-Windows.exe`);
   const launch = `/d /v:off /s /k ""$INSTDIR\\Kazusa.cmd""`;
   const uninstallKey =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Kazusa";
@@ -557,9 +557,16 @@ open -a Terminal "$command"
 `;
 }
 
-/** What an installed copy updates from: the installer's files, nothing else. */
+/**
+ * What an installed copy updates from: the installer's files, nothing else.
+ * "in-app-update" tells people on the release page it isn't for them. Every
+ * installed updater finds it by the `-${name}.tar.gz` ending, so keep that.
+ */
 function buildArchive(stage, name, version) {
-  const output = path.join(DIST, `Kazusa-${version}-${name}.tar.gz`);
+  const output = path.join(
+    DIST,
+    `Kazusa-${version}-in-app-update-${name}.tar.gz`,
+  );
   // No AppleDouble `._` files or extended attributes, which Windows would unpack.
   run("tar", ["--no-xattrs", "-czf", output, "-C", stage, "."], DIST, {
     ...process.env,
@@ -571,7 +578,7 @@ function buildArchive(stage, name, version) {
 function buildDiskImage(stage, version) {
   const root = path.join(DIST, "dmg-root");
   const contents = path.join(root, "Kazusa.app/Contents");
-  const output = path.join(DIST, `Kazusa-${version}-mac-arm64.dmg`);
+  const output = path.join(DIST, `Kazusa-${version}-Mac.dmg`);
   removeTree(root);
   mkdirSync(path.join(contents, "MacOS"), { recursive: true });
   mkdirSync(path.join(contents, "Resources"));
