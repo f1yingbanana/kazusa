@@ -3061,6 +3061,48 @@ describe("the floor", () => {
     return { h, say, lines, speaking, started };
   }
 
+  it("asks nothing of a line said to nobody, and keeps it out of their conversations", async () => {
+    const judgeSpeech = vi.fn<NonNullable<MessagingDeps["judgeSpeech"]>>(
+      async () => ({ floor: "NEXT", pace: 2 }),
+    );
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      new AbortController().signal,
+      { judgeSpeech },
+    );
+    h.places.set("alice", "club");
+    h.setSpeed(1_000_000);
+    const said = await h.messaging.speak("alice", "ALICE", {
+      requestId: "mutter",
+      aloud: true,
+      messages: ["Where did I put that key?", "*pats her pockets*"],
+    });
+    expect(said).toMatchObject({ status: "delivered" });
+    expect(judgeSpeech).not.toHaveBeenCalled();
+    // Their own huddle, but not a conversation the turn replays.
+    expect(await h.messaging.huddles("alice")).toHaveLength(1);
+    expect(await h.messaging.huddles("alice", { withOthers: true })).toEqual(
+      [],
+    );
+    // Someone joins: now it is a conversation, and a judged one.
+    h.places.set("bob", "club");
+    await h.messaging.speak("bob", "BOB", {
+      requestId: "hi",
+      aloud: true,
+      members: ["alice"],
+      messages: ["Lost something?"],
+    });
+    expect(judgeSpeech).toHaveBeenCalledOnce();
+    expect(
+      await h.messaging.huddles("alice", { withOthers: true }),
+    ).toHaveLength(1);
+  });
+
   it("says even the first line in its speaking time, heard when it ends", async () => {
     const { h, say, lines, speaking, started } = await table();
     const said = say("alice", ["one two three four five"]);

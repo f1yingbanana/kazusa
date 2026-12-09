@@ -69,7 +69,7 @@ interface ContextEngineDeps {
     from: number,
     to: number,
   ) => Promise<readonly Company[]>;
-  /** The conversations in person they are in now. */
+  /** The conversations in person they are in now, with someone else. */
   readonly huddles?: (agentId: string) => Promise<readonly string[]>;
   /**
    * What the turn being built was handed (`Perception.runInput`): its stimulus
