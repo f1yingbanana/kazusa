@@ -49,9 +49,9 @@ export const LOOKUP_NAMES: ReadonlySet<string> = new Set([
  * Records the run's choice of activity: the first `start_task` or `delay_task`
  * of a run is what they do now, and the run ends there. A second choice in the
  * same run was the model reading "until about 05:09" as "it is now 05:09" and
- * playing the hours out (v6 run: 30% of runs that chose chose again, 54% of all
- * activities). The same call may reach this hook through several
- * registrations.
+ * playing the hours out (v6 run: of runs that chose, 30% chose again, and
+ * those held 54% of all activities). The same call may reach this hook through
+ * several registrations.
  */
 export function chooseActivity(
   agentId: string,

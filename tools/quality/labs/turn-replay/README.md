@@ -6,11 +6,11 @@ instead of a run.
 
 A recorded turn is what the recorder (`KAZUSA_RECORD=1`) kept of a brain run's
 first model call: system prompt, context messages, the stimulus and the tools,
-in `.state/recorder/prompts/`. The runner sends it with the world's settings
-(Venice `google-gemma-4-31b-it`, `reasoning_effort: low`, provider-default
-temperature), answers each tool call with the simulator, and asks again until
-the model stops calling tools or `--steps` model calls are spent. Nothing
-reaches a world.
+in `.state/recorder/prompts/`. The runner sends it with the world's model and
+reasoning effort (`replay.py`'s defaults, or `REPLAY_MODEL` and `REPLAY_EFFORT`)
+and the provider's default temperature, answers each tool call with the
+simulator, and asks again until the model stops calling tools or `--steps` model
+calls are spent. Nothing reaches a world.
 
 ## Files
 
@@ -19,9 +19,10 @@ reaches a world.
 - `sim.py`: the tool simulator. Results are worded by the `kazusa-results` and
   `sleep-consolidation` skills of a repo (a variant's `REPO`, else `--repo`), so
   a skill change is tested by pointing at the worktree that has it. It keeps a
-  sim clock per run (each spoken bubble takes 30 sim s, as pacing does), the
-  activity chosen, whether they set off walking, and whether they sleep. Places
-  and walking times come from the situation message.
+  sim clock per run (each spoken bubble advances it by a fixed step in `sim.py`,
+  a rough stand-in for pacing), the activity chosen, whether they set off
+  walking, and whether they sleep. Places and walking times come from the
+  situation message.
 - `variants/`: what changes. `main.py` is main at 55715e54 (the 2-minute gap,
   v6's texts); `pr2.py` is one choice a run with its texts.
 - `sets.py`: builds sets from the v6 recorder. `chain` is 300 activity-choosing
@@ -48,7 +49,7 @@ that world's state database.
 ## Limits
 
 - The recorder kept rendered text, so a change to how context is built is
-  emulated on the text; a real window is the proof.
+  emulated on the text; only a live window confirms it.
 - Only a run's first call was recorded. What happens later in a run comes from
   the simulator, which knows nothing of other characters: nobody answers, nobody
   arrives, no news reaches the run.

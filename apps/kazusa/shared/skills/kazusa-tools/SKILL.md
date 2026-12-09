@@ -14,7 +14,7 @@ field, such as the list of desires.
 ## start_task
 
 Choose what you do next, starting now. Anything counts as a "task", including
-"doing nothing". It's yours until it ends or something new comes up.
+"doing nothing". You stay on it until it ends or something new comes up.
 
 ## start_task.type
 

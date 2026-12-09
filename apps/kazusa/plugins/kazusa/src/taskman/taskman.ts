@@ -132,7 +132,7 @@ export async function executeStartTask(
     notes: extensions.notes,
     until: formatClock(Date.parse(lease.endAt), timestamp),
     minutes: Math.round(lease.duration),
-    // The end is not now: "Until about 05:09" read as the time it was.
+    // Say it's an end time: models read "Until about 05:09" as the current time.
     now: formatClock(timestamp, timestamp),
   });
   const message = !priorTask

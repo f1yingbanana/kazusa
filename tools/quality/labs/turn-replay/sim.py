@@ -1,8 +1,8 @@
 """The tool simulator for turn replay: what a tool call returns, as Kazusa on
 main would word it, from the `kazusa-results` and `sleep-consolidation` skills
 of a repo. Per run it keeps a little state: the sim clock (each spoken bubble
-takes ~30 sim s, as speech pacing does), the activity chosen, whether they set
-off walking, whether they are asleep.
+advances it by BUBBLE_MS, a rough stand-in for pacing), the activity chosen,
+whether they set off walking, whether they are asleep.
 
 It is a sketch of the world, not the world: places come from the situation
 message ("Where you are", "Places you know"), a walk takes the minutes listed

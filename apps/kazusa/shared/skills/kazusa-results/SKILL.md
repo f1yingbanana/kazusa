@@ -46,8 +46,8 @@ only just begun. When it ends, or something new comes up, you'll choose again.
 
 ## out-of-time
 
-This call did not run: this moment is nearly over. You can still speak, and
-choose what you do next if you haven't yet.
+This call did not run: you're nearly out of time to act now. You can still
+speak, and choose what you do next if you haven't yet.
 
 ## hard-limit
 
