@@ -463,6 +463,18 @@ describe("message delivery", () => {
     expect(h.receive.mock.calls[0]).toEqual(h.receive.mock.calls[1]);
   });
 
+  it("doesn't bring a line up again that they read by opening the chat while its notice failed", async () => {
+    const h = setup();
+    h.receive.mockRejectedValueOnce(new Error("inbox unavailable"));
+    await h.send();
+    await vi.waitFor(() => expect(h.warn).toHaveBeenCalled());
+    expect(h.receive).toHaveBeenCalledTimes(1);
+    await h.messaging.readChat("bob", "chat:direct:alice");
+    await h.messaging.resume();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(h.receive).toHaveBeenCalledTimes(1);
+  });
+
   it("blocks only the failing ledger and preserves its order when it recovers", async () => {
     const h = setup();
     const append = h.append.getMockImplementation();
@@ -2238,6 +2250,25 @@ describe("chats awaiting a reply", () => {
       keys: [],
       lines: [{ text: "Hello" }, { text: "Still there?" }],
     });
+  });
+
+  it("reads a long backlog whole when opened, and shows the newest of it", async () => {
+    const h = setup();
+    for (let index = 0; index < 13; index++) {
+      h.setNow(NOW + index * 60_000);
+      await h.send({
+        requestId: `line-${index}`,
+        sessionKey: "chat:direct:bob",
+        text: `Line ${index}`,
+      });
+    }
+    const opened = await h.messaging.readChat("bob", "chat:direct:alice");
+    expect(opened?.unread).toBe(13);
+    expect(opened?.keys).toHaveLength(13);
+    expect(opened?.lines.map((line) => line.text)).toEqual(
+      Array.from({ length: 10 }, (_, index) => `Line ${index + 3}`),
+    );
+    expect((await h.messaging.inbox("bob", NOW, NOW))[0]?.unread).toBe(0);
   });
 
   it("opens only a chat the reader is in, and keeps no speech to read", async () => {

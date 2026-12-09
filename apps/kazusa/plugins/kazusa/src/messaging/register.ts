@@ -279,10 +279,17 @@ export function registerMessaging(
       ),
     );
     return text(
-      opened.unread
-        ? "kazusa-results#chat-read"
-        : "kazusa-results#chat-read-nothing-new",
-      { chat, count: String(opened.unread), rows: rows.join("\n") },
+      !opened.unread
+        ? "kazusa-results#chat-read-nothing-new"
+        : opened.unread > opened.lines.length
+          ? "kazusa-results#chat-read-newest"
+          : "kazusa-results#chat-read",
+      {
+        chat,
+        count: String(opened.unread),
+        shown: String(opened.lines.length),
+        rows: rows.join("\n"),
+      },
       { agentId },
     );
   };

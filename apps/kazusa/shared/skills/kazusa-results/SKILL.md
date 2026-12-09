@@ -91,6 +91,12 @@ No chats found. To text a few people at once, make a group with `create_group`.
 
 {rows}
 
+## chat-read-newest
+
+{count} new in {chat}, the newest {shown}:
+
+{rows}
+
 ## chat-read-nothing-new
 
 Nothing new in {chat} since you last read it. The last lines there:

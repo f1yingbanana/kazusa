@@ -28,7 +28,13 @@
 // not as they were at that moment; what came to mind (personal wiki) is left
 // out; every case is judged as an idle brain (`wake_decision`), since the run
 // did not record whether the brain was busy.
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -65,7 +71,10 @@ const { positionals, values } = parseArgs({
     actions: { type: "string" },
   },
 });
-const [command, world, dbDir, out] = positionals;
+const [command] = positionals;
+// `score <out>` reads only its own folder; the rest read a world.
+const [world, dbDir, out] =
+  command === "score" ? ["", "", positionals[1]] : positionals.slice(1);
 
 interface Line {
   readonly messageId: string;
@@ -87,6 +96,8 @@ interface Case {
   readonly outcome: string;
   readonly lines: readonly Line[];
   readonly activity?: Activity;
+  /** When that activity began, from the run's actions (`cases --actions`). */
+  readonly startedAt?: number;
 }
 interface Message {
   readonly n: number;
@@ -109,11 +120,19 @@ function random(seed: number): () => number {
   };
 }
 
+/** Written whole or not at all: a temporary file beside it, then renamed. */
+function writeAtomic(file: string, text: string): void {
+  const temporary = `${file}.${process.pid}.tmp`;
+  writeFileSync(temporary, text);
+  renameSync(temporary, file);
+}
+
 function open(name: string): DatabaseSync {
   return new DatabaseSync(path.join(dbDir, name), { readOnly: true });
 }
 
 const config = (() => {
+  if (command === "score") return CONTEXT_ENGINE_CONFIG.parse({});
   const json = JSON.parse(
     readFileSync(path.join(world, "openclaw.json"), "utf8"),
   );
@@ -132,7 +151,12 @@ const names = (agentId: string): string[] => {
   return found!;
 };
 
-const messages = open("messages.sqlite");
+const messages =
+  command === "score" ? new DatabaseSync(":memory:") : open("messages.sqlite");
+if (command === "score")
+  messages.exec(
+    "CREATE TABLE chats (n INTEGER, chat_id TEXT); CREATE TABLE messages (n INTEGER, id TEXT, sequence INTEGER, chat INTEGER, sender TEXT, sender_name TEXT, timestamp INTEGER, body TEXT); CREATE TABLE received (participant TEXT, chat INTEGER, sequence INTEGER, n INTEGER, own INTEGER, timestamp INTEGER);",
+  );
 const chatNumber = messages.prepare("SELECT n FROM chats WHERE chat_id = ?");
 const byId = messages.prepare(
   "SELECT n, id, sequence, chat, sender, sender_name AS senderName, timestamp, body FROM messages WHERE id = ?",
@@ -250,8 +274,13 @@ function evidence(item: Case) {
   const cutoff = item.simTime - config.decisionShortTermHours * 3_600_000;
   const sessionsContext: Record<string, unknown[]> = {};
   const chats = [];
-  for (const { head, last, stimulus } of bundle) {
+  for (const { head, stimulus } of bundle) {
     if (sessionsContext[stimulus.sessionKey]) continue;
+    // The chat's last line in the whole bundle bounds its history and counts.
+    const last = bundle
+      .filter((entry) => entry.stimulus.sessionKey === stimulus.sessionKey)
+      .map((entry) => entry.last)
+      .reduce((a, b) => (b.sequence > a.sequence ? b : a));
     const rows = (
       receivedBefore.all(
         item.agentId,
@@ -295,7 +324,7 @@ function evidence(item: Case) {
     });
   }
   const start = item.activity
-    ? (startedAt(item.agentId, item.simTime) ?? item.simTime)
+    ? (item.startedAt ?? startedAt(item.agentId, item.simTime) ?? item.simTime)
     : undefined;
   return {
     bundle,
@@ -387,7 +416,11 @@ function pickCases(): Case[] {
       if ((perAgent.get(item.agentId) ?? 0) >= 3 && stratum !== "guest")
         continue;
       perAgent.set(item.agentId, (perAgent.get(item.agentId) ?? 0) + 1);
-      if (evidence(item)) chosen.push(item);
+      const start = item.activity
+        ? startedAt(item.agentId, item.simTime)
+        : undefined;
+      const kept = start === undefined ? item : { ...item, startedAt: start };
+      if (evidence(kept)) chosen.push(kept);
     }
     console.log(`${stratum}: ${chosen.length} of ${list.length}`);
     picked.push(...chosen);
@@ -483,10 +516,15 @@ async function runVariant(): Promise<void> {
   const done = new Set(
     (() => {
       try {
-        return readFileSync(file, "utf8")
-          .split("\n")
-          .filter(Boolean)
-          .map((line) => JSON.parse(line).id);
+        return (
+          readFileSync(file, "utf8")
+            .split("\n")
+            .filter(Boolean)
+            .map((line) => JSON.parse(line))
+            // A case with no answer (every try refused) is asked again.
+            .filter((row) => row.choice)
+            .map((row) => row.id)
+        );
       } catch {
         return [];
       }
@@ -577,10 +615,15 @@ async function runVariant(): Promise<void> {
         choice: answers?.wake_decision?.choice ?? null,
         probabilities: answers?.wake_decision?.probabilities ?? null,
         latency: answers?.response_latency?.score ?? null,
-        addressed: dc.addressesThem(
-          found.bundle.map(({ stimulus }) => stimulus.text).join("\n"),
-          found.chats[0] ?? { kind: "group", memberCount: 3 },
-          names(item.agentId),
+        // Each line with its own chat's facts: any meant for them counts.
+        addressed: found.bundle.some(({ stimulus }) =>
+          dc.addressesThem(
+            stimulus.text,
+            found.chats.find(
+              (chat) => chat.sessionKey === stimulus.sessionKey,
+            ) ?? { kind: "group", memberCount: 3 },
+            names(item.agentId),
+          ),
         ),
         ...(answers ? {} : { error: answer }),
       });
@@ -631,7 +674,12 @@ function score(): void {
       .split("\n")
       .filter(Boolean)
       .map((line) => JSON.parse(line))
-      .filter((row) => row.choice && cases.has(row.id));
+      .filter((row) => row.choice && cases.has(row.id))
+      // A case asked again after a failure: its answer, once.
+      .filter(
+        (row, index, all) =>
+          all.findIndex((other) => other.id === row.id) === index,
+      );
     const share = (subset: typeof rows, choices: string[]) =>
       subset.length
         ? `${Math.round((100 * subset.filter((row) => choices.includes(row.choice)).length) / subset.length)}% of ${subset.length}`
@@ -686,7 +734,7 @@ function score(): void {
 if (command === "cases") {
   const cases = pickCases();
   mkdirSync(out, { recursive: true });
-  writeFileSync(
+  writeAtomic(
     path.join(out, "cases.jsonl"),
     cases.map((item) => JSON.stringify(item)).join("\n") + "\n",
   );
@@ -699,7 +747,7 @@ if (command === "cases") {
   const size = 40;
   for (let at = 0; at < order.length; at += size) {
     const chunk = order.slice(at, at + size);
-    writeFileSync(
+    writeAtomic(
       path.join(
         out,
         "packets",

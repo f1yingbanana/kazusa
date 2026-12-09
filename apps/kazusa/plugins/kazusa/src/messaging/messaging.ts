@@ -174,7 +174,7 @@ export interface OpenedChat {
   readonly sessionKey: string;
   readonly kind: ChatKind;
   readonly title: string | null;
-  /** How many of `lines` were unread until now. */
+  /** How many lines there were unread until now; `lines` shows the newest. */
   readonly unread: number;
   /** Perception's keys for the lines this read, to drop them from waiting. */
   readonly keys: readonly string[];
@@ -962,12 +962,12 @@ export class Messaging {
   }
 
   /**
-   * A chat of theirs opened, as on a phone: its unread lines, the newest
-   * `OPEN_UNREAD` of them, or with nothing unread its newest `OPEN_READ`,
-   * oldest first, and the unread ones are read from then on. In v6 a line
-   * Perception let pass was gone (recall was used to read chats 58% of the
-   * time). A conversation in person shows nothing: speech is not kept.
-   * `undefined` when it is not a chat they are in.
+   * A chat of theirs opened, as on a phone: all its unread lines are read from
+   * then on, and the newest `OPEN_UNREAD` of them are shown, oldest first, or
+   * with nothing unread its newest `OPEN_READ`. In v6 a line Perception let
+   * pass was gone (recall was used to read chats 58% of the time). A
+   * conversation in person shows nothing: speech is not kept. `undefined` when
+   * it is not a chat they are in.
    */
   async readChat(
     agentId: string,
@@ -992,16 +992,18 @@ export class Messaging {
       );
     // Said aloud is not kept to read again: what went unheard stays unheard.
     const aloud = chat.kind === "huddle";
-    const unread = (aloud ? [] : this.deps.store.unreadFrom(agentId, chatId))
-      .filter(
-        (delivery) =>
-          delivery.sender !== agentId && copyOf(delivery)?.readAt === undefined,
-      )
-      .slice(-OPEN_UNREAD);
+    const unread = (
+      aloud ? [] : this.deps.store.unreadFrom(agentId, chatId)
+    ).filter(
+      (delivery) =>
+        delivery.sender !== agentId && copyOf(delivery)?.readAt === undefined,
+    );
+    // As on a phone, opening the chat reads all of it; the newest are shown,
+    // and the count says how many came.
     const lines = aloud
       ? []
       : unread.length
-        ? unread
+        ? unread.slice(-OPEN_UNREAD)
         : this.deps.store
             .page(chatId, { participant: agentId, limit: OPEN_READ })
             .messages.map(({ value }) => value);
@@ -2877,7 +2879,12 @@ export class Messaging {
       });
     }
     this.assertCurrent();
-    if (copy.role === "user" && !copy.notified) {
+    // A line they already read by opening the chat (`readChat`) is not news.
+    if (copy.role === "user" && !copy.notified && copy.readAt !== undefined)
+      await this.serial.enqueue("messages", async () => {
+        await this.updateCopy(delivery, copy, { notified: true });
+      });
+    else if (copy.role === "user" && !copy.notified) {
       await this.deps.receive(copy.agentId, {
         id: delivery.id,
         sessionKey: copy.sessionKey,
