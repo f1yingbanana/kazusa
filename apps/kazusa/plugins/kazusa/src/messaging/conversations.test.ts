@@ -51,6 +51,20 @@ describe("tidyBubbles", () => {
     ]);
   });
 
+  it("starts a line at a face written inside one", () => {
+    expect(
+      tidyBubbles(["Haha... [face=thinking] *peels one eye open*"], true),
+    ).toEqual(["Haha...", "[face=thinking] *peels one eye open*"]);
+    expect(tidyBubbles(["Morning!! [face=shy]", "Hi."], true)).toEqual([
+      "Morning!!",
+      "[face=shy] Hi.",
+    ]);
+    expect(tidyBubbles(["Fine. [face=annoyed] Whatever."], false)).toEqual([
+      "Fine.",
+      "[face=annoyed] Whatever.",
+    ]);
+  });
+
   it("puts a face on words in brackets", () => {
     expect(
       tidyBubbles(["[face=calm]", "[Knock knock] Anyone there?"], true),

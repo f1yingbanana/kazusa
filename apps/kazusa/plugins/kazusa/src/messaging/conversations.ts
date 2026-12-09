@@ -244,10 +244,10 @@ export function tidyBubble(line: string): string {
 const FACE_ONLY = /^\[face=[^\][]+\]$/;
 
 /**
- * The bubbles as meant: each tidied (`tidyBubble`), a sticker at a line's start
- * or end in a bubble of its own (`stickerBubbles`), and a face written as a
- * bubble of its own put on the bubble after it (`aloud`) or left out (a text
- * shows no face).
+ * The bubbles as meant: each tidied (`tidyBubble`), a face starting a line
+ * wherever it is written (`faceLines`), a sticker at a line's start or end in a
+ * bubble of its own (`stickerBubbles`), and a face written as a bubble of its
+ * own put on the bubble after it (`aloud`) or left out (a text shows no face).
  */
 export function tidyBubbles(
   lines: readonly string[],
@@ -255,7 +255,10 @@ export function tidyBubbles(
 ): string[] {
   const out: string[] = [];
   let face: string | undefined;
-  for (const line of lines.map(tidyBubble).flatMap(stickerBubbles)) {
+  for (const line of lines
+    .map(tidyBubble)
+    .flatMap(faceLines)
+    .flatMap(stickerBubbles)) {
     const whole = line.trim();
     if (FACE_ONLY.test(whole)) {
       if (aloud) face = whole;
@@ -266,6 +269,19 @@ export function tidyBubbles(
     face = undefined;
   }
   return out;
+}
+
+/** A `[face=<mood>]` after the start of a line. */
+const LATER_FACE = /(?<=\S)\s*(?=\[face=[^\][]+\])/;
+
+/**
+ * A line with a face written inside it, as the lines it means: a face starts a
+ * line. Characters wrote `Haha... [face=thinking] *peels one eye open*` in 1%
+ * of spoken lines (one-string replay, 2026-12-09), and everyone then read the
+ * tag as words.
+ */
+export function faceLines(line: string): string[] {
+  return line.split(LATER_FACE);
 }
 
 /** `[sticker=<name>]` opening or closing a line with words beside it. */
