@@ -99,7 +99,7 @@ Your other chats
 
 ## inbox-unread
 
-- {chat}{title} ({members}): {who}, {when}: {count} unread{awaiting}
+- {chat}{title} ({members}): {who}, {when}: {text} ({count} unread){awaiting}
 
 ## inbox-title
 

@@ -10,9 +10,9 @@ import {
 describe("a turn", () => {
   it("starts each run fresh", () => {
     beginTurn("c");
-    turnOf("c").lookups = 2;
+    turnOf("c").lookups.recall = 2;
     beginTurn("c");
-    expect(turnOf("c")).toMatchObject({ lookups: 0 });
+    expect(turnOf("c")).toEqual({ lookups: {} });
   });
 });
 

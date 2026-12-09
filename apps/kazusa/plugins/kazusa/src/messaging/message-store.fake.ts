@@ -49,6 +49,12 @@ export function replayConversation(
     lastSpokeAt,
     unanswered: since.length,
     waitingSince: since[0]?.timestamp ?? null,
+    unansweredBy: Object.fromEntries(
+      [...new Set(since.map((message) => message.sender))].map((sender) => [
+        sender,
+        since.filter((message) => message.sender === sender).length,
+      ]),
+    ),
     ...(read
       ? {
           lastRead: {

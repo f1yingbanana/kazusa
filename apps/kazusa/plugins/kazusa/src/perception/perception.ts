@@ -181,7 +181,7 @@ function worthKeeping(
 }
 
 /** `shared/skills/perception/SKILL.md` `metadata.rubricVersion`. */
-const RUBRIC_VERSION = "19";
+const RUBRIC_VERSION = "20";
 
 const PACE_ANCHORS = z.array(z.looseObject({ pace: z.number().positive() }));
 
@@ -1109,6 +1109,28 @@ export class Perception {
       agentId,
       (state) => {
         state.pending = state.pending.filter((item) => !item.foreseen);
+      },
+      false,
+    );
+  }
+
+  /**
+   * They read these lines themselves (`list_chats` opening a chat): nothing
+   * waiting for them brings them up again. A line already handed to the brain
+   * stays with its turn.
+   */
+  async readElsewhere(agentId: string, keys: readonly string[]): Promise<void> {
+    if (!keys.length) return;
+    const read = new Set(keys);
+    await this.change(
+      agentId,
+      (state) => {
+        const handedOver = inCustody(state);
+        state.pending = state.pending.filter(
+          (item) =>
+            keysOf(item).some((key) => handedOver.has(key)) ||
+            !keysOf(item).every((key) => read.has(key)),
+        );
       },
       false,
     );

@@ -99,7 +99,7 @@ describe("Taskman", () => {
       startedAt: "2026-10-21T08:00:00.000Z",
       endAt: "2026-10-21T08:15:00.000Z",
     });
-    expect(messages).toEqual(['Started eating: "Eating scones and tea".']);
+    expect(messages).toEqual(['Started eating.\n- Now: "Eating scones and tea"']);
     expect(timestamps).toEqual([Date.parse(result.task.startedAt)]);
   });
 
@@ -137,7 +137,7 @@ describe("Taskman", () => {
     expect(asked).toEqual([[Date.parse(first.task.startedAt), now]]);
     expect(noted).toEqual([first.task.id]);
     expect(messages.at(-1)).toBe(
-      'Finished having fun: "Got through the last chapter.". With mira (in person). Started working: "Writing a letter".',
+      'Finished having fun. With mira (in person). Started working.\n- How it went: "Got through the last chapter."\n- Now: "Writing a letter"',
     );
     expect(next).toMatchObject({
       payload: {
@@ -174,7 +174,7 @@ describe("Taskman", () => {
     });
     expect(messages).toHaveLength(2);
     expect(messages.at(-1)).toBe(
-      'Finished having fun: "Finished the final chapter.". Started working: "Writing a letter".',
+      'Finished having fun. Started working.\n- How it went: "Finished the final chapter."\n- Now: "Writing a letter"',
     );
     expect(replacement).toMatchObject({
       payload: {
@@ -303,7 +303,7 @@ describe("Task ledger entries", () => {
       context,
     );
     expect(result.message).toContain("Until");
-    expect(messages).toEqual(['Started having fun: "Reading".']);
+    expect(messages).toEqual(['Started having fun.\n- Now: "Reading"']);
   });
 
   it("log a finish with no summary and the next activity", async () => {
@@ -317,7 +317,7 @@ describe("Task ledger entries", () => {
       context,
     );
     expect(messages.at(-1)).toBe(
-      'Finished having fun. Started eating: "Lunch".',
+      'Finished having fun. Started eating.\n- Now: "Lunch"',
     );
   });
 

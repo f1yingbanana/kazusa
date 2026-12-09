@@ -286,10 +286,21 @@ export interface Focus {
   readonly now: number;
 }
 
+/** Reached notes an entry shows at most, the newest. */
+export const MAX_FOCUS_NOTES = 3;
+
+/** The date a sim time falls on, as day pages are named. */
+const dateOf = (at: number): string => new Date(at).toISOString().slice(0, 10);
+
+/** A day page from yesterday on: shown whole, its dream with it. */
+export const isRecentDay = (entity: Entity, focus: Focus): boolean =>
+  entity.personal?.kind === "day" &&
+  entity.id >= dateOf(focus.now - 86_400_000);
+
 export function inFocus(
   entity: Entity,
   nameOf: RenderOptions["nameOf"],
-  _focus: Focus,
+  focus: Focus,
 ): Set<string> {
   // What bears on the moment, and little else: precision over reach, since
   // `recall` on a topic finds the rest. Labelled live turns (2026-12-01): of
@@ -298,17 +309,39 @@ export function inFocus(
   // what was needed was a note or thread a cue reached, the day's own page, or
   // who someone in front of them is.
   const front = entity.signals.some((signal) => FRONT.includes(signal));
-  const day = entity.personal?.kind === "day";
+  const parts = entityParts(entity, nameOf);
+  if (entity.personal?.kind === "day")
+    // Yesterday whole, dream and all; an older day as its line.
+    return new Set(
+      parts
+        .filter(
+          (part) =>
+            isRecentDay(entity, focus) ||
+            part.kind === "name" ||
+            part.kind === "summary",
+        )
+        .map((part) => part.text),
+    );
+  // The newest notes a cue reached: by day 7 a friend's entry showed a dozen.
+  const notes = new Set(
+    parts
+      .filter((part) => part.kind === "note" && isReached(part, entity, nameOf))
+      .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
+      .slice(0, MAX_FOCUS_NOTES),
+  );
   return new Set(
-    entityParts(entity, nameOf)
+    parts
       .filter(
         (part) =>
-          // The day's own page whole: what they made of it and the dream.
-          day ||
           part.kind === "name" ||
-          ((part.kind === "note" || part.kind === "thread") &&
-            isReached(part, entity, nameOf)) ||
-          (front && (part.kind === "summary" || part.kind === "thread")),
+          notes.has(part) ||
+          (part.kind === "thread" && isReached(part, entity, nameOf)) ||
+          // Someone in front of them: who they are to them, what is open,
+          // and what they think the other makes of them.
+          (front &&
+            (part.kind === "summary" ||
+              part.kind === "thread" ||
+              part.kind === "guess")),
       )
       .map((part) => part.text),
   );
@@ -370,7 +403,20 @@ export function renderOnYourMind(
   const ids: string[] = [];
   let remaining = options.maxTokens;
   let passagesLeft = MAX_PASSAGES;
+  // Of their days, yesterday whole and one older as its line: by day 7 a turn
+  // showed five and a half whole days, each with its dream.
+  let recentDayLeft = 1;
+  let olderDayLeft = 1;
   for (const entity of entities) {
+    if (options.focus && entity.personal?.kind === "day") {
+      if (isRecentDay(entity, options.focus)) {
+        if (recentDayLeft <= 0) continue;
+        recentDayLeft -= 1;
+      } else {
+        if (olderDayLeft <= 0) continue;
+        olderDayLeft -= 1;
+      }
+    }
     const shown = options.focus
       ? inFocus(entity, options.nameOf, options.focus)
       : undefined;
@@ -439,4 +485,45 @@ export function renderRoster(
       return `${name} \`${id}\`${page.relation ? ` (${page.relation})` : ""}`;
     })
     .join("; ");
+}
+
+/** Words an entry `recall` shows unless it is what they asked for by name. */
+export const RECALL_ENTRY_WORDS = 120;
+
+/**
+ * An entry as `recall` shows it: whole when they named it, else its first
+ * `RECALL_ENTRY_WORDS` words, with `more` saying how much is left and how to
+ * get it. Five whole pages led every recall, ahead of what was said.
+ */
+export function recallEntry(
+  entity: Entity,
+  nameOf: RenderOptions["nameOf"],
+  query: string,
+  more: (words: number) => string | undefined,
+): string {
+  const whole = renderEntity(entity, nameOf);
+  const page = entity.world ?? entity.personal;
+  const asked = query.toLowerCase();
+  const named = [page?.name, ...(page?.aliases ?? []), entity.id].some(
+    (name) => name && name.length > 1 && asked.includes(name.toLowerCase()),
+  );
+  if (named) return whole;
+  let count = 0;
+  const kept: string[] = [];
+  for (const line of whole.split("\n")) {
+    const words = line.split(/\s+/).filter(Boolean);
+    if (count + words.length > RECALL_ENTRY_WORDS) {
+      if (!kept.length) kept.push(words.slice(0, RECALL_ENTRY_WORDS).join(" "));
+      break;
+    }
+    kept.push(line);
+    count += words.length;
+  }
+  const shown = kept.join("\n");
+  const held = heldWords(whole, shown);
+  if (held < MORE_WORDS_MIN) return whole;
+  const marker = more(held);
+  if (!marker) return shown;
+  const [first, ...rest] = shown.split("\n");
+  return [`${first} ${marker}`, ...rest].join("\n");
 }

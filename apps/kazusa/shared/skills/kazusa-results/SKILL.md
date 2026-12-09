@@ -13,8 +13,9 @@ runtime (`{until}` is a clock time, with the day only when it isn't today;
 `{notes}` adds location/travel details).
 
 The `ledger-*` sections are what the activity log keeps of each change, which a
-character reads back under Recent activities: what they did and who with,
-nothing else. `{with}` is `ledger-with` after a space, or nothing. An extension
+character reads back under Recent activities: what they did and who with on
+the first line, their own words for it on the lines after, which only the last
+few hours' rows show. `{with}` is `ledger-with` after a space, or nothing. An extension
 is logged with no text. The `task-*` sections are the tool's result, read once.
 
 ## lookup-limit
@@ -97,6 +98,44 @@ That's a conversation in person, so this did not run. Say it with `speak`.
 ## chats-none
 
 No chats found. To text a few people at once, make a group with `create_group`.
+
+## chat-read
+
+{count} new in {chat}:
+
+{rows}
+
+## chat-read-newest
+
+{count} new in {chat}, the newest {shown}:
+
+{rows}
+
+## chat-read-nothing-new
+
+Nothing new in {chat} since you last read it. The last lines there:
+
+{rows}
+
+## chat-read-row
+
+{who}, {time}: {text}
+
+## chat-read-you
+
+You
+
+## chat-read-empty
+
+Nothing has been said in {chat} yet.
+
+## chat-read-aloud
+
+{chat} is a conversation in person: what was said there is not kept to read.
+
+## chat-read-none
+
+You are not in that chat. `list_chats` without an address lists the ones you are in.
 
 ## speak-empty
 
@@ -269,15 +308,19 @@ Carrying on until about {until}. {reason}{notes}
 
 ## ledger-started
 
-Started {type}: "{description}".
+Started {type}.
+- Now: "{description}"
 
 ## ledger-finished
 
-Finished {type}.{with} Started {next}: "{description}".
+Finished {type}.{with} Started {next}.
+- Now: "{description}"
 
 ## ledger-finished-summary
 
-Finished {type}: "{summary}".{with} Started {next}: "{description}".
+Finished {type}.{with} Started {next}.
+- How it went: "{summary}"
+- Now: "{description}"
 
 ## ledger-with
 

@@ -2,8 +2,10 @@ import { z } from "zod";
 import { describe, expect, it } from "vitest";
 import { CONTEXT_ENGINE_CONFIG } from "./config.ts";
 import {
+  addressesThem,
   assembleDecisionBatch,
   assembleDecisionContext,
+  namesOf,
   buildDecisionQuestions,
   parsePerceptionSkill,
   quietConversationOf,
@@ -168,6 +170,80 @@ describe("Bounded decision evidence", () => {
     });
   });
 
+  it("says which lines are meant for them, and how often the sender has tried", () => {
+    const office = {
+      sessionKey: "agent:kazusa:chat:group:office",
+      kind: "group" as const,
+      title: "Office",
+      memberCount: 6,
+      lastSpokeAt: null,
+      unanswered: 4,
+      waitingSince: NOW - 60_000,
+      unansweredBy: { "guest:discord-1": 3, reisa: 1 },
+    };
+    const line = (id: string, sender: string, text: string): Stimulus => ({
+      id,
+      sender,
+      sessionKey: office.sessionKey,
+      timestamp: NOW,
+      text,
+    });
+    const result = assemble({
+      agentId: "kazusa",
+      names: namesOf("kazusa", {
+        name: "Kazusa Kyouyama",
+        aliases: ["Cath Palug"],
+      }),
+      chats: [office],
+      incomingBundle: [
+        line("1", "guest:discord-1", "hello kazusa"),
+        line("2", "guest:discord-1", "Hiiiiiiii"),
+        line("3", "reisa", "Anyone up for cake?"),
+      ],
+    });
+    expect(result).toMatchObject({
+      incomingBundle: [
+        { addressesYou: true, linesFromThemSinceYouSpoke: 3 },
+        { addressesYou: false, linesFromThemSinceYouSpoke: 3 },
+        { addressesYou: false, linesFromThemSinceYouSpoke: 1 },
+      ],
+    });
+    // A chat without facts (a check-in, a sighting) says neither.
+    expect(JSON.stringify(assemble())).not.toContain("addressesYou");
+  });
+
+  it("tells a line meant for someone by name, mention or a chat of two", () => {
+    const names = namesOf("anna-niki", {
+      name: "Anna Niki",
+      aliases: ["杏奈"],
+    });
+    expect(names).toEqual(["anna-niki", "Anna Niki", "杏奈", "Anna"]);
+    const group = { kind: "group" as const, memberCount: 5 };
+    const to = (text: string) => addressesThem(text, group, names);
+    expect(to("ANNA, come here")).toBe(true);
+    expect(to("@Anna Niki what's up")).toBe(true);
+    expect(to("@anna-niki hi")).toBe(true);
+    expect(to("ねえ杏奈さん")).toBe(true);
+    // Whole words only: another name that starts the same is not hers.
+    expect(to("Annabelle is late")).toBe(false);
+    expect(to("@anna-nikita hi")).toBe(false);
+    expect(to("Who has the keys?")).toBe(false);
+    expect(
+      addressesThem(
+        "Who has the keys?",
+        { kind: "direct", memberCount: 2 },
+        names,
+      ),
+    ).toBe(true);
+    expect(
+      addressesThem(
+        "Who has the keys?",
+        { kind: "huddle", memberCount: 2 },
+        names,
+      ),
+    ).toBe(true);
+  });
+
   it("shows what the character is still in the middle of saying", () => {
     expect(assemble()).toMatchObject({ currentSpeech: null });
     expect(
@@ -265,6 +341,9 @@ describe("Bounded decision evidence", () => {
       "wake_decision",
     ]);
     expect(rubric.instructions).toContain("currentSpeech.unsaid is a plan");
+    // The facts the code adds are the ones the rubric names.
+    expect(rubric.instructions).toContain("addressesYou");
+    expect(rubric.instructions).toContain("linesFromThemSinceYouSpoke");
     expect(assemble({ queuedReview: true })).toMatchObject({
       queuedReview: true,
     });

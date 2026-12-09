@@ -93,6 +93,18 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 describe("brain run hard budgets", () => {
+  it("gives each lookup its own budget: reading chats leaves recall alone", () => {
+    const h = setup();
+    Object.assign(h.ctx, { agentId: "lookups" });
+    beginTurn("lookups");
+    expect(h.tool("c1", "list_chats")).toBeUndefined();
+    expect(h.tool("c2", "list_chats")).toBeUndefined();
+    expect(h.tool("c3", "list_chats")).toMatchObject({ block: true });
+    expect(h.tool("r1", "recall")).toBeUndefined();
+    expect(h.tool("r2", "recall")).toBeUndefined();
+    expect(h.tool("r3", "recall")).toMatchObject({ block: true });
+  });
+
   it("releases only a natively rejected activity so its arguments can be corrected", () => {
     const h = setup();
     Object.assign(h.ctx, { agentId: "rejected-activity" });

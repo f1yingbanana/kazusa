@@ -1,4 +1,6 @@
-import { isOutsider } from "../identity.ts";
+import { isGuest, isOutsider } from "../identity.ts";
+import { personLabel } from "../person-label.ts";
+import { formatClock } from "../context-engine/format.ts";
 import { currentConfig } from "../current-config.ts";
 import { inBackground } from "../background.ts";
 import path from "node:path";
@@ -37,6 +39,7 @@ import {
   messageJournal,
   type MessagingState,
   type MessagingDeps,
+  type OpenedChat,
   type OutboxPlan,
   type SpeechResult,
 } from "./messaging.ts";
@@ -208,6 +211,7 @@ export function registerMessaging(
           | "attachConversations"
           | "judgeSpeech"
           | "speaking"
+          | "readElsewhere"
         >
       >;
     readonly broadcaster?: KazusaRealtimeBroadcaster;
@@ -252,6 +256,49 @@ export function registerMessaging(
     api.pluginConfig?.messaging ?? {},
   );
   const text = pluginSkillText(api);
+  /** A chat opened with `list_chats`, as its reader sees it. */
+  const readChatText = (
+    opened: OpenedChat | undefined,
+    agentId: string,
+  ): string => {
+    if (!opened) return text("kazusa-results#chat-read-none", {}, { agentId });
+    const chat = chatAddress(opened.sessionKey);
+    if (opened.kind === "huddle")
+      return text("kazusa-results#chat-read-aloud", { chat }, { agentId });
+    if (!opened.lines.length)
+      return text("kazusa-results#chat-read-empty", { chat }, { agentId });
+    const now = deps.clock.time();
+    const rows = opened.lines.map((line) =>
+      text(
+        "kazusa-results#chat-read-row",
+        {
+          who:
+            line.sender === agentId
+              ? text("kazusa-results#chat-read-you", {}, { agentId })
+              : isGuest(line.sender)
+                ? personLabel(line.senderName, line.sender)
+                : line.sender,
+          time: formatClock(line.timestamp, now),
+          text: line.text,
+        },
+        { agentId },
+      ),
+    );
+    return text(
+      !opened.unread
+        ? "kazusa-results#chat-read-nothing-new"
+        : opened.unread > opened.lines.length
+          ? "kazusa-results#chat-read-newest"
+          : "kazusa-results#chat-read",
+      {
+        chat,
+        count: String(opened.unread),
+        shown: String(opened.lines.length),
+        rows: rows.join("\n"),
+      },
+      { agentId },
+    );
+  };
   const appendLedger =
     deps.appendLedger ?? ((entry) => appendLedgerEntry(api, entry));
   const store =
@@ -731,9 +778,36 @@ export function registerMessaging(
             label: "List Chats",
             async execute(_id, input: unknown) {
               const { agentId } = caller(context);
+              const { sessionKey, query } = LIST_CHATS.parse(input);
+              if (sessionKey) {
+                const opened = await messaging.readChat(
+                  agentId,
+                  sessionKey,
+                  context.assertInvocationCurrent,
+                );
+                // What they read is no longer waiting to come up. Never holds
+                // the tool up behind a decision being made for them.
+                if (opened?.keys.length)
+                  void deps.perception
+                    .readElsewhere?.(agentId, opened.keys)
+                    ?.catch((error: unknown) =>
+                      api.logger.warn(
+                        `Messaging: ${agentId} read a chat: ${String(error)}`,
+                      ),
+                    );
+                return {
+                  content: [
+                    {
+                      type: "text",
+                      text: readChatText(opened, agentId),
+                    },
+                  ],
+                  details: { chat: opened ?? null },
+                };
+              }
               const result = await messaging.listChats(
                 agentId,
-                LIST_CHATS.parse(input),
+                query ? { query } : {},
                 context.assertInvocationCurrent,
               );
               const chats = result.map((chat) => ({

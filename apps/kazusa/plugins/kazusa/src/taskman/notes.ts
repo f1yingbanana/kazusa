@@ -56,10 +56,15 @@ const textOf = (content: unknown): string =>
       : "";
 
 /**
- * The note a run's messages end on: the text of its last assistant message,
- * without `NO_REPLY`, cut to a line's length. None when that is empty.
+ * Speech written into the closing text instead of said with a tool: a face or
+ * sticker tag, a tool's name with its arguments, or the model's own control
+ * tokens. What they meant to say was never said, and it isn't a note.
  */
-export function noteOf(messages: readonly unknown[]): string | undefined {
+const SPEECH_MARKUP =
+  /\[(?:face|sticker)\s*=|`(?:speak|send_message)`|\b(?:speak|send_message)[({]|<\|?[\w"]*\|>/u;
+
+/** The text of a run's last assistant message, without `NO_REPLY`. */
+function closingText(messages: readonly unknown[]): string | undefined {
   const last = [...messages]
     .reverse()
     .find(
@@ -69,10 +74,23 @@ export function noteOf(messages: readonly unknown[]): string | undefined {
         (message as { role?: unknown }).role === "assistant",
     ) as { content?: unknown } | undefined;
   if (!last) return undefined;
-  const text = textOf(last.content).replace(SILENT, "").replace(/\s+/g, " ");
-  const note = text.trim();
+  return textOf(last.content).replace(SILENT, "").replace(/\s+/g, " ").trim();
+}
+
+/** Whether a run ended on speech that was written out but never said. */
+export const endedOnUnsaidSpeech = (messages: readonly unknown[]): boolean =>
+  SPEECH_MARKUP.test(closingText(messages) ?? "");
+
+/**
+ * The note a run's messages end on: the text of its last assistant message,
+ * without `NO_REPLY`, cut to a line's length. None when that is empty or is
+ * speech that was never said.
+ */
+export function noteOf(messages: readonly unknown[]): string | undefined {
+  const note = closingText(messages);
   // `"NO_REPLY"` in quotes leaves only the quotes: nothing to note.
-  if (!/[\p{L}\p{N}]/u.test(note)) return undefined;
+  if (!note || !/[\p{L}\p{N}]/u.test(note) || SPEECH_MARKUP.test(note))
+    return undefined;
   return note.length > NOTE_CHARS
     ? `${note.slice(0, NOTE_CHARS - 1).trimEnd()}…`
     : note;
