@@ -250,8 +250,8 @@ I'm careless after today; fairly sure."
 
 With `me`: what you want in the long run, to do, get, or avoid. It replaces
 your whole long-term goals list, so give every goal you still hold, e.g. "Save
-up for a new bike", "Make the regional team". Hopes your memory keeps under
-another heading stay as they are; no need to repeat them here.
+up for a new bike", "Make the regional team". Goals your memory keeps under
+other headings stay; you don't need to repeat them here.
 
 ## reflect.dream
 

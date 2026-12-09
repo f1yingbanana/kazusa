@@ -398,14 +398,13 @@ export async function prepareContext(params: {
       }
     : undefined;
 
-  // Last before the turn, where it weighs most: their own card's words for who
-  // they are and how they sound, after everything else they read.
+  // Last before the turn, where it weighs most: their card's own-eyes layer,
+  // after everything else they read.
   const anchorText =
     params.voice && templates.get("voice-anchor")
       ? deliveries("voice-anchor", {
           name: params.voice.name,
           who: renderAuthoredPage(params.voice.who, nameOf),
-          lines: params.voice.lines,
         })
       : "";
   const anchor: Message | undefined = anchorText

@@ -17,8 +17,9 @@ or nothing; `with-you` follows the current activity once they've talked with
 someone during it, then `noted`, the lines their turns ended on in it
 (`noted-row`, the first and the newest that fit, timed only after 15 minutes as
 records are, else `noted-row-same`); `voice-anchor` comes last before the turn,
-with the card's name, inner voice and quoted voice lines; `mind-entry-more` ends
-the first line of an On your mind entry that shows less than they know of it,
+with the card's name and every part of it only they know, each under its title;
+`mind-entry-more` ends the first line of an On your mind entry that shows less
+than they know of it,
 `{words}` held back and `{name}` the page's name; `plans-day` heads each day of
 plans in their memories, `{when}` like `today`, `tomorrow` or `in 3 days` and
 `{date}` like `Sun 2026-11-22`). A section cannot hold a line starting `## `, so
@@ -136,13 +137,9 @@ unknown
 ## voice-anchor
 
 With everything above in mind, think and act as {name}. A reminder of who {name}
-is:
+is, in their own eyes:
 
 {who}
-
-How {name} speaks:
-
-{lines}
 
 ## operator-playing
 
