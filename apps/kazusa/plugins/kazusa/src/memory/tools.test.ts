@@ -106,7 +106,7 @@ describe("recall", () => {
     ).toBe("Nothing comes to mind.");
   });
 
-  it("brings up what was said after the wiki, as the chat tail reads", async () => {
+  it("brings up what was said before the wiki, as the chat tail reads", async () => {
     const asked: unknown[] = [];
     const at = Date.parse("2026-11-20T09:00:00Z");
     registerMemory(api as never, {
@@ -143,8 +143,8 @@ describe("recall", () => {
       query: "what did I promise Hope about the night ledger?",
     });
     expect(text).toContain("You remember: My night ledger");
-    expect(text.indexOf("You remember: My night ledger")).toBeLessThan(
-      text.indexOf("What was said, from your chats:"),
+    expect(text.indexOf("What was said, from your chats:")).toBeLessThan(
+      text.indexOf("You remember: My night ledger"),
     );
     expect(text).toContain(
       [

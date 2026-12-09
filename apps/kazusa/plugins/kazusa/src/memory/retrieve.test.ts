@@ -14,6 +14,8 @@ import { recollect, type ChatReader } from "./recollect.ts";
 import {
   entityParts,
   isReached,
+  RECALL_ENTRY_WORDS,
+  recallEntry,
   renderOnYourMind,
   renderRoster,
 } from "./render.ts";
@@ -520,8 +522,47 @@ describe("one recall", () => {
   it("shows who is in front of them with what is still open, not every note or their long view", () => {
     const text = focusOn("hello", ["natsu"]);
     expect(text).toContain("Stop her saying Cath Palug.");
+    // What they think the other makes of them, written each night for this.
+    expect(text).toContain("Enjoys needling me.");
     expect(text).not.toContain("Old note.");
     expect(text).not.toContain("Philosophical troublemaker.");
+  });
+
+  it("recalls an entry whole when named, else its opening and how much is left", () => {
+    write(
+      "agents/kazusa/wiki/concepts/ledger.md",
+      `---\nname: Night ledger\n---\n${"The ledger keeps the night's counts. ".repeat(40)}\n`,
+    );
+    const [entity] = retrieve(index, {
+      agentId: "kazusa",
+      stimulus: "the night ledger counts",
+      now: NOW,
+    }).filter((found) => found.id === "ledger");
+    const more = (words: number) => `(+${words} more)`;
+    expect(
+      recallEntry(entity!, nameOf, "the night ledger", more),
+    ).not.toContain("more)");
+    const capped = recallEntry(entity!, nameOf, "counts at night", more);
+    expect(capped).toMatch(/\(\+\d+ more\)/u);
+    expect(capped.split(/\s+/u).length).toBeLessThan(RECALL_ENTRY_WORDS + 20);
+  });
+
+  it("shows at most the newest few notes a cue reached", () => {
+    write(
+      "agents/kazusa/wiki/concepts/claw.md",
+      `---\nname: Claw machine\n---\nThe arcade's claw machine.\n\n## Notes\n\n${[
+        1, 2, 3, 4, 5,
+      ]
+        .map(
+          (day) =>
+            `- 2026-10-0${day} (seen it, sure): Lost at the claw machine, round ${day}.`,
+        )
+        .join("\n")}\n`,
+    );
+    const text = focusOn("the claw machine rounds I lost");
+    expect(text).toContain("round 5");
+    expect(text).toContain("round 3");
+    expect(text).not.toContain("round 2");
   });
 
   it("shows of anything else only the notes and threads the cues reached", () => {
@@ -535,14 +576,34 @@ describe("one recall", () => {
     expect(today).not.toContain("Kivotos");
   });
 
-  it("shows a day's own page whole when the day comes to mind", () => {
-    write(
-      "agents/kazusa/wiki/days/2026-10-23.md",
-      "---\nname: 2026-10-23\nsummary: Arcade day.\n---\nWe lost every round of the claw machine at the arcade and laughed anyway.\n\n## Dream\n\nThe claw picked me up instead.\n",
+  it("shows yesterday's page whole, an older day as its line, and no more days", () => {
+    const day = (date: string, summary: string, gist: string) =>
+      write(
+        `agents/kazusa/wiki/days/${date}.md`,
+        `---\nname: ${date}\nsummary: ${summary}\n---\n${gist}\n\n## Dream\n\nThe claw machine picked me up on ${date}.\n`,
+      );
+    day(
+      "2026-10-24",
+      "Arcade day.",
+      "We lost every round of the claw machine at the arcade and laughed anyway.",
+    );
+    day(
+      "2026-10-21",
+      "Arcade again.",
+      "Back at the arcade claw machine, still no luck with the claw.",
+    );
+    day(
+      "2026-10-19",
+      "First arcade trip.",
+      "First time at the arcade; the claw machine ate my coins.",
     );
     const text = focusOn("the claw machine at the arcade");
     expect(text).toContain("lost every round of the claw machine");
-    expect(text).toContain("The claw picked me up instead.");
+    expect(text).toContain("picked me up on 2026-10-24");
+    // One older day, as its line: no dream, no gist.
+    expect(text.match(/2026-10-(?:21|19) `/gu)).toHaveLength(1);
+    expect(text).not.toMatch(/picked me up on 2026-10-(?:21|19)/u);
+    expect(text).not.toContain("still no luck");
   });
 
   it("sends a note the cues reached to find the conversation it came from", () => {

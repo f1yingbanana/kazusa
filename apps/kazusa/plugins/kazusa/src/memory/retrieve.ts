@@ -567,7 +567,9 @@ export function retrieve(
     const kept = ids
       .filter(
         (id) =>
-          personal.has(id) ||
+          // Their own pages on one shared word, but a day: every day shares
+          // a word with any moment, so a day needs what the world's need.
+          (personal.has(id) && personal.get(id)!.kind !== "day") ||
           (lists.get("seed") ?? []).includes(id) ||
           (lists.get("mention") ?? []).includes(id) ||
           (words.get(id) ?? 0) >=
