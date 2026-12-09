@@ -266,11 +266,10 @@ export interface Conversations {
   ): Promise<void>;
 }
 
-
 /**
- * When each walk over to do something arrives, shared by every instance of
- * this plugin in the Gateway process like Taskman's wakes: a turn may run the
- * task tools on another instance. The newest instance to register settles.
+ * When each walk over to do something arrives, shared by every instance of this
+ * plugin in the Gateway process like Taskman's wakes: a turn may run the task
+ * tools on another instance. The newest instance to register settles.
  */
 interface Arrivals {
   schedule?: WakeSchedule;
@@ -1347,8 +1346,8 @@ export function registerLocation(
 
   /**
    * Settles a finished trip: where they are now, seen by whoever is there.
-   * Returns the line for the check-in at a trip's end; a walk over settles
-   * on its own timer, when nobody is woken (its activity goes on).
+   * Returns the line for the check-in at a trip's end; a walk over settles on
+   * its own timer, when nobody is woken (its activity goes on).
    */
   const arriveNow = async (agentId: string): Promise<string | undefined> => {
     const stored = await store.lookup(agentId);

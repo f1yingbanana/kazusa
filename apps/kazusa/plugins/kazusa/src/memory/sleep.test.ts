@@ -478,7 +478,9 @@ describe("a night gone over", () => {
     expect(await start()).toContain("Before sleep takes you");
     await call("reflect", { about: "tobin-vell", states: { trust: "up" } });
     // A second sleep in the same run: the night they are going over stands.
-    expect(await start()).toContain("You went over the day when you last slept");
+    expect(await start()).toContain(
+      "You went over the day when you last slept",
+    );
     await call("reflect", { about: "today", view: "Quiet." });
     await memory.sleep.runEnded(AGENT);
     expect(await memory.sleep.runs(AGENT)).toHaveLength(1);
@@ -497,7 +499,9 @@ describe("a night gone over", () => {
     await goOver();
     // Woken at one, back to bed: the same night, and they are told so.
     now = BEDTIME + 3 * HOUR;
-    expect(await start()).toContain("You went over the day when you last slept");
+    expect(await start()).toContain(
+      "You went over the day when you last slept",
+    );
     now = BEDTIME + 24 * HOUR;
     expect(await start()).toContain("Before sleep takes you");
   });
