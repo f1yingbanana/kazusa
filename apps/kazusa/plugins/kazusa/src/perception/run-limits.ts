@@ -287,9 +287,9 @@ export function registerBrainRunLimits(
     if (ctx.agentId) {
       const turn = turnOf(ctx.agentId);
       if (LOOKUP_NAMES.has(event.toolName)) {
-        if (turn.lookups >= MAX_LOOKUPS)
-          return refuse("lookup-limit", ctx.agentId);
-        turn.lookups++;
+        const used = turn.lookups[event.toolName] ?? 0;
+        if (used >= MAX_LOOKUPS) return refuse("lookup-limit", ctx.agentId);
+        turn.lookups[event.toolName] = used + 1;
       }
       if (ACTIVITY_TOOLS.has(event.toolName)) {
         const now = { wall: Date.now(), sim: clock.time() };

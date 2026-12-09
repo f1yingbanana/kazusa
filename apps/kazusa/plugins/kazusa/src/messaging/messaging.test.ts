@@ -2015,6 +2015,8 @@ describe("chats awaiting a reply", () => {
           sender: "alice",
           senderName: "ALICE",
           timestamp: NOW,
+          // A preview, as a phone shows one: seeing it reads nothing.
+          text: "Hello",
         },
         unread: 1,
       },
@@ -2062,7 +2064,7 @@ describe("chats awaiting a reply", () => {
     ).toHaveLength(1);
   });
 
-  it("names the newest message they read, not one they have yet to read", async () => {
+  it("previews the newest line, and names the newest message they read as awaiting", async () => {
     const h = setup();
     const first = await h.send();
     h.setNow(NOW + 60_000);
@@ -2081,7 +2083,7 @@ describe("chats awaiting a reply", () => {
       },
     ]);
     expect((await h.messaging.inbox("bob", NOW, NOW))[0]?.last.text).toBe(
-      undefined,
+      "Still there?",
     );
   });
 
@@ -2207,6 +2209,51 @@ describe("chats awaiting a reply", () => {
     ).toEqual([second.messageId]);
   });
 
+  it("opens a chat to read: its unread lines, newest last, read from then on", async () => {
+    const h = setup();
+    const first = await h.send();
+    h.setNow(NOW + 60_000);
+    await h.send({
+      requestId: "second",
+      sessionKey: "chat:direct:bob",
+      text: "Still there?",
+    });
+    const opened = await h.messaging.readChat("bob", "chat:direct:alice");
+    expect(opened).toMatchObject({
+      sessionKey: bobsChat,
+      kind: "direct",
+      unread: 2,
+      lines: [
+        { id: first.messageId, sender: "alice", text: "Hello" },
+        { sender: "alice", text: "Still there?" },
+      ],
+    });
+    expect(opened?.keys).toHaveLength(2);
+    expect((await h.messaging.inbox("bob", NOW, NOW))[0]?.unread).toBe(0);
+    // Nothing new: the last lines, none of them counted as new.
+    expect(
+      await h.messaging.readChat("bob", "chat:direct:alice"),
+    ).toMatchObject({
+      unread: 0,
+      keys: [],
+      lines: [{ text: "Hello" }, { text: "Still there?" }],
+    });
+  });
+
+  it("opens only a chat the reader is in, and keeps no speech to read", async () => {
+    const h = setup();
+    await h.send();
+    expect(
+      await h.messaging.readChat("carol", "chat:direct:alice"),
+    ).toBeUndefined();
+    expect(
+      await h.messaging.readChat("bob", "agent:alice:chat:direct:bob"),
+    ).toBeUndefined();
+    expect(
+      await h.messaging.readChat("bob", "chat:group:nowhere"),
+    ).toBeUndefined();
+  });
+
   it("describes where each conversation stands for the reader", async () => {
     const h = setup();
     await h.send();
@@ -2235,6 +2282,7 @@ describe("chats awaiting a reply", () => {
         joinedAt: null,
         unanswered: 2,
         waitingSince: NOW + 10 * 60_000,
+        unansweredBy: { bob: 2 },
       },
     ]);
     expect(

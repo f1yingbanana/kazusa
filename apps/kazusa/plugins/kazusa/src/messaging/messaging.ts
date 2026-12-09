@@ -164,6 +164,24 @@ export interface ChatLine {
 /** Lines read to tell who someone talked with during one activity. */
 const COMPANY_LINES = 2_000;
 
+/** Unread lines shown when a chat is opened, the newest. */
+const OPEN_UNREAD = 10;
+/** Lines shown when a chat with nothing unread is opened, the newest. */
+const OPEN_READ = 5;
+
+/** A chat opened to read by `readChat`. */
+export interface OpenedChat {
+  readonly sessionKey: string;
+  readonly kind: ChatKind;
+  readonly title: string | null;
+  /** How many of `lines` were unread until now. */
+  readonly unread: number;
+  /** Perception's keys for the lines this read, to drop them from waiting. */
+  readonly keys: readonly string[];
+  /** Oldest first. */
+  readonly lines: readonly ChatLine[];
+}
+
 /** One chat in a participant's inbox: where it stands, at a glance. */
 export interface InboxRow {
   readonly sessionKey: string;
@@ -172,10 +190,11 @@ export interface InboxRow {
   readonly title: string | null;
   /** Everyone else in it, by id. */
   readonly others: readonly string[];
-  /** Its latest message they received; `text` only once they have read it. */
-  readonly last: Omit<ChatLine, "sessionKey" | "text"> & {
-    readonly text?: string;
-  };
+  /**
+   * Its latest message they received, read or not: a preview, as a phone's chat
+   * list shows one. Seeing it reads nothing.
+   */
+  readonly last: Omit<ChatLine, "sessionKey">;
   /** Messages there they have not read. */
   readonly unread: number;
   /**
@@ -202,6 +221,8 @@ export interface ChatFacts {
   readonly unanswered: number;
   /** Simulation time of the oldest of those messages. */
   readonly waitingSince: number | null;
+  /** Those messages, counted by sender: someone trying again and again. */
+  readonly unansweredBy?: Readonly<Record<string, number>>;
 }
 
 interface Speech {
@@ -938,6 +959,74 @@ export class Messaging {
             .toLowerCase()
             .includes(query.toLowerCase()),
       );
+  }
+
+  /**
+   * A chat of theirs opened, as on a phone: its unread lines, the newest
+   * `OPEN_UNREAD` of them, or with nothing unread its newest `OPEN_READ`,
+   * oldest first, and the unread ones are read from then on. In v6 a line
+   * Perception let pass was gone (recall was used to read chats 58% of the
+   * time). A conversation in person shows nothing: speech is not kept.
+   * `undefined` when it is not a chat they are in.
+   */
+  async readChat(
+    agentId: string,
+    sessionKey: string,
+    assertInvocationCurrent?: () => void,
+  ): Promise<OpenedChat | undefined> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    assertInvocationCurrent?.();
+    let chatId: string;
+    try {
+      chatId = conversationId(agentId, sessionKey);
+    } catch {
+      return undefined;
+    }
+    const chat = this.chats.get(chatId);
+    if (!chat?.members.includes(agentId)) return undefined;
+    const ledger = chatSummary(chat, agentId).sessionKey;
+    const copyOf = (delivery: MessageDelivery) =>
+      delivery.copies.find(
+        (copy) => copy.agentId === agentId && copy.role === "user",
+      );
+    // Said aloud is not kept to read again: what went unheard stays unheard.
+    const aloud = chat.kind === "huddle";
+    const unread = (aloud ? [] : this.deps.store.unreadFrom(agentId, chatId))
+      .filter(
+        (delivery) =>
+          delivery.sender !== agentId && copyOf(delivery)?.readAt === undefined,
+      )
+      .slice(-OPEN_UNREAD);
+    const lines = aloud
+      ? []
+      : unread.length
+        ? unread
+        : this.deps.store
+            .page(chatId, { participant: agentId, limit: OPEN_READ })
+            .messages.map(({ value }) => value);
+    const keys = unread.flatMap((delivery) => {
+      const copy = copyOf(delivery);
+      return copy
+        ? [stimulusKey({ id: delivery.id, sessionKey: copy.sessionKey })]
+        : [];
+    });
+    if (keys.length) await this.markRead(agentId, keys, [ledger]);
+    return {
+      sessionKey: ledger,
+      kind: chat.kind,
+      title: chat.kind === "group" ? chat.title : null,
+      unread: unread.length,
+      keys,
+      lines: lines.map((delivery) => ({
+        id: delivery.id,
+        sessionKey: ledger,
+        sender: delivery.sender,
+        senderName: delivery.senderName,
+        timestamp: delivery.timestamp,
+        text: heardAs(delivery.params),
+      })),
+    };
   }
 
   /**
@@ -2270,11 +2359,11 @@ export class Messaging {
 
   /**
    * The chats they are in whose latest message came at or after `since`, or
-   * `ownSince` when they sent it, newest first. A message they have not read
-   * shows only that it is there: its words reach them through Perception, not a
-   * glance at the inbox. `awaiting` is the newest message from someone else
-   * after their own latest line that they have read (`markRead`): one never
-   * shown to their brain is not read.
+   * `ownSince` when they sent it, newest first, each with its latest line. In
+   * v6 a hidden unread line was gone for good once Perception let it pass ("7
+   * unread" and no way to read them); `list_chats` opens one. `awaiting` is the
+   * newest message from someone else after their own latest line that they have
+   * read (`markRead`): one never shown to their brain is not read.
    */
   async inbox(
     agentId: string,
@@ -2313,7 +2402,7 @@ export class Messaging {
           sender: latest.sender,
           senderName: latest.senderName,
           timestamp: latest.timestamp,
-          ...(read(latest) ? { text: heardAs(latest.params) } : {}),
+          text: heardAs(latest.params),
         },
         unread,
         ...(waiting
@@ -2599,7 +2688,7 @@ export class Messaging {
     return [...new Set(sessionKeys)].flatMap((sessionKey) => {
       const chat = this.chats.get(conversationId(agentId, sessionKey));
       if (!chat?.members.includes(agentId)) return [];
-      const { lastSpokeAt, unanswered, waitingSince } =
+      const { lastSpokeAt, unanswered, waitingSince, unansweredBy } =
         this.deps.store.conversation(agentId, chat.id);
       return [
         {
@@ -2611,6 +2700,7 @@ export class Messaging {
           joinedAt: chat.joinedAt?.[agentId] ?? null,
           unanswered,
           waitingSince,
+          unansweredBy,
         },
       ];
     });

@@ -290,12 +290,11 @@ export async function prepareContext(params: {
         count: String(row.unread),
         awaiting: row.awaiting ? ` ${deliveries("inbox-awaiting")}` : "",
       };
-      return row.last.text === undefined
-        ? deliveries("inbox-unread", values)
-        : deliveries("inbox-row", {
-            ...values,
-            text: clip(row.last.text, DIALOGUE.inboxLineTokens),
-          });
+      // The newest line shows as a preview whether read or not.
+      return deliveries(row.unread > 0 ? "inbox-unread" : "inbox-row", {
+        ...values,
+        text: clip(row.last.text, DIALOGUE.inboxLineTokens),
+      });
     });
   const inbox: Message | undefined = rows.length
     ? {

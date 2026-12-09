@@ -164,11 +164,15 @@ Optional name for the group, e.g. "Emergency Ramen Council", "Band Practice
 
 ## list_chats
 
-Look up your current DMs and group chats
+Look up your DMs and group chats, or open one to read what is new there
 
 ## list_chats.query
 
 Optional search filter
+
+## list_chats.sessionKey
+
+The address of a chat to open and read, like one in Your other chats
 
 ## manage_chat
 

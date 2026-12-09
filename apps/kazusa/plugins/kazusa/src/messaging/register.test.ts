@@ -705,6 +705,28 @@ describe("send_message SDK integration", () => {
     expect(sessionKey).toBe(
       first.details.sessionKey.replace("agent:alice:", "agent:bob:"),
     );
+    // Opened, as on a phone: what is new there, then read.
+    const address = sessionKey.replace("agent:bob:", "");
+    const opened = await h.executeTool(
+      "list_chats",
+      { sessionKey: address },
+      bob,
+    );
+    expect(opened.content[0].text).toMatch(
+      new RegExp(`^1 new in ${address}:\\n\\nalice, \\d\\d:\\d\\d: Hello$`),
+    );
+    const again = await h.executeTool(
+      "list_chats",
+      { sessionKey: address },
+      bob,
+    );
+    expect(again.content[0].text).toContain(`Nothing new in ${address}.`);
+    const stranger = await h.executeTool(
+      "list_chats",
+      { sessionKey: "chat:group:elsewhere" },
+      bob,
+    );
+    expect(stranger.content[0].text).toContain("You are not in that chat.");
     await h.executeTool(
       "manage_chat",
       { action: "rename", sessionKey, title: "Lunch" },

@@ -11,6 +11,7 @@ import type { MemoryService } from "../memory/register.ts";
 import { CONTEXT_ENGINE_CONFIG } from "./config.ts";
 import {
   assembleDecisionBatch,
+  namesOf,
   type CharacterFiles,
   type DecisionContextAssembler,
 } from "./decision-context.ts";
@@ -107,6 +108,7 @@ export function createDecisionContextAssembler(
       getConfig(),
       agentId,
     );
+    const card = readCharacterCard(wikiDir, agentId);
     const storePath = api.runtime.agent.session.resolveStorePath(
       getConfig().session?.store,
       { agentId },
@@ -159,11 +161,7 @@ export function createDecisionContextAssembler(
             return [sessionKey, items.reverse()] as const;
           }),
         ),
-        readCharacterFiles(
-          workspace,
-          readCharacterCard(wikiDir, agentId)?.text,
-          request.signal,
-        ),
+        readCharacterFiles(workspace, card?.text, request.signal),
         Promise.resolve(
           deps.recollections?.(
             {
@@ -207,6 +205,7 @@ export function createDecisionContextAssembler(
       characterFiles,
       wiki,
       chats,
+      names: namesOf(agentId, card?.page),
       rubric: skillMarkdown,
       sessionsContext: Object.fromEntries(streams),
     });
