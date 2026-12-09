@@ -320,8 +320,8 @@ and by those coming once they are in.
     the paused moment.
 14. **Actions** are bubbles written `*like this*`, face to face only (sent as
     typed in text chats), stored plain for the client and read as `*text*`; up
-    to `messaging.maxBubbles` (9) per send. One speaker says one thing at a
-    time: parallel sends queue.
+    to `messaging.maxBubbles` per send. One speaker says one thing at a time:
+    parallel sends queue.
 
 ## 7. Review against the principles
 

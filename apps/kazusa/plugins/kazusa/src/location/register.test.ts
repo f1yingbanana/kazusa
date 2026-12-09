@@ -24,7 +24,7 @@ import { executeDelayTask, executeStartTask } from "../taskman/taskman.ts";
 import type { ActiveTask, ToolExecutionContext } from "../taskman/types.ts";
 import type { Stimulus } from "../stimulus.ts";
 import type { LocationRecord } from "./location.ts";
-import { forgetDepartures, registerLocation } from "./register.ts";
+import { registerLocation } from "./register.ts";
 import { createStage, type Stage, type StageRecord } from "../stage/stage.ts";
 import { bundledSkillText } from "../skill-text.ts";
 
@@ -125,7 +125,6 @@ function setup(
     ) => readonly { readonly id: string; readonly byName: boolean }[];
   } = {},
 ) {
-  forgetDepartures();
   const wikiDir = temporary("kazusa-wiki-");
   for (const [file, text] of Object.entries(PAGES)) {
     const target = path.join(wikiDir, "entities", file);
@@ -327,7 +326,7 @@ describe("location registration", () => {
     );
     expect(result.success).toBe(true);
     expect(result.message).toContain(
-      'Started traveling: "Walking to the club". Traveling from Kazusa\'s Room to Club Room (usually 14 min on foot, 8 by bike); arriving Tue 2026-10-27 16:14. Until',
+      "It's 16:00, and you've started traveling: \"Walking to the club\". Traveling from Kazusa's Room to Club Room (usually 14 min on foot, 8 by bike); arriving Tue 2026-10-27 16:14. It lasts until",
     );
     expect(ledger.at(-1)?.metadata).toMatchObject({
       kind: "task.started",
@@ -378,7 +377,7 @@ describe("location registration", () => {
     );
     expect(result.success).toBe(true);
     expect(result.message).toContain(
-      "You walk over from Kazusa's Room first (usually 14 min on foot, 8 by bike), arriving Tue 2026-10-27 16:14. You'll check in when you get there. Until about 16:14.",
+      "You walk over from Kazusa's Room first (usually 14 min on foot, 8 by bike), arriving Tue 2026-10-27 16:14. You'll check in when you get there. It lasts until about 16:14.",
     );
     // The lease checks in on arrival; what she came for travels with the trip.
     expect(
@@ -930,17 +929,12 @@ describe("location registration", () => {
       placeId: "club",
       toward: "School",
     });
-    // Seen, not a wake: it shows in Where you are for a few minutes.
-    expect(received.filter(({ id }) => id.startsWith("departure"))).toEqual([]);
-    expect(
-      await location.whereabouts("kurimura-airi", minutes(17), ""),
-    ).toContain("Just left: `kazusa` 3 min ago, heading toward School.");
-    expect(await location.nearby("kurimura-airi", minutes(17))).toMatchObject({
-      left: [{ id: "kazusa", toward: "School", at: minutes(14) }],
-    });
-    expect(
-      await location.whereabouts("kurimura-airi", minutes(25), ""),
-    ).not.toContain("Just left");
+    expect(received).toContainEqual(
+      expect.objectContaining({
+        id: `departure|kazusa|club|${minutes(14)}`,
+        text: "`kazusa` leaves, heading toward School.",
+      }),
+    );
   });
 
   it("takes an offstage character out of the world, seen leaving", async () => {
@@ -985,10 +979,9 @@ describe("location registration", () => {
     await location.exit("kurimura-airi", T0);
 
     expect(left).toEqual([{ who: "kurimura-airi", placeId: "club" }]);
-    expect(received).toEqual([]);
-    expect(await location.whereabouts("yutori-natsu", T0, "")).toContain(
-      "Just left: `kurimura-airi` a moment ago.",
-    );
+    expect(received.map(({ id }) => id)).toEqual([
+      `departure|kurimura-airi|club|${T0}`,
+    ]);
     expect((await location.record("yutori-natsu"))?.noticed).toEqual([]);
     expect(await location.participants()).not.toContain("kurimura-airi");
     expect(await location.placeOf("kurimura-airi")).toBeUndefined();

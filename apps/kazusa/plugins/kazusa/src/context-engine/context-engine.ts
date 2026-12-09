@@ -127,13 +127,6 @@ export async function prepareContext(params: {
   readonly roster?: string;
   /** Their chats at a glance (`Messaging.inbox`), newest first. */
   readonly inbox?: readonly InboxRow[];
-  /**
-   * Who is with them now and awake: a direct chat with one of them says so, in
-   * the inbox and the tail, as they are better told aloud.
-   */
-  readonly beside?: readonly string[];
-  /** Members of their chats who are out of the world now: not around. */
-  readonly away?: readonly string[];
   /** The chats this turn is about: listed in the tail, not the inbox. */
   readonly tailChats?: readonly string[];
   /**
@@ -193,8 +186,6 @@ export async function prepareContext(params: {
       "inbox-unread",
       "inbox-title",
       "inbox-awaiting",
-      "here-now",
-      "not-around",
       "mind-chats",
       "mind-more",
       "records-day",
@@ -271,26 +262,6 @@ export async function prepareContext(params: {
       : isGuest(id)
         ? personLabel(name, id)
         : id;
-  const beside = new Set(params.beside ?? []);
-  const away = new Set(params.away ?? []);
-  const marked = (section: string): string =>
-    templates.get(section) ? ` (${deliveries(section)})` : "";
-  /**
-   * A chat member as the inbox lists them: here beside them, or gone. A direct
-   * chat lists one, so its mark follows after a comma, not in more brackets.
-   */
-  const member = (id: string, direct: boolean): string => {
-    const section =
-      direct && beside.has(id)
-        ? "here-now"
-        : away.has(id)
-          ? "not-around"
-          : undefined;
-    if (!section || !templates.get(section)) return who(id);
-    return direct
-      ? `${who(id)}, ${deliveries(section)}`
-      : `${who(id)}${marked(section)}`;
-  };
   const tailChats = new Set(params.tailChats ?? []);
   // A chat whose latest line already came to mind in a recalled excerpt: the
   // row would say it again (a third of v4's turns), unless it is waiting on a
@@ -312,9 +283,7 @@ export async function prepareContext(params: {
         title: row.title
           ? ` ${deliveries("inbox-title", { title: row.title })}`
           : "",
-        members: row.others
-          .map((id) => member(id, row.kind === "direct"))
-          .join(", "),
+        members: row.others.map((id) => who(id)).join(", "),
         who: who(row.last.sender, row.last.senderName),
         time: formatSimTime(row.last.timestamp),
         when: formatAgo(row.last.timestamp, params.simTime),
@@ -394,16 +363,6 @@ export async function prepareContext(params: {
     timestamp: params.simTime,
   };
   const render = ledgerRenderer(deliveries);
-  // The tail's direct chats with someone beside them say so in their heading.
-  const renderTail = ledgerRenderer(
-    deliveries,
-    Number.NEGATIVE_INFINITY,
-    (header) =>
-      beside.has(header.replace(/^chat:direct:/u, "")) &&
-      header.startsWith("chat:direct:")
-        ? marked("here-now")
-        : "",
-  );
   const episodes = params.episodes ?? [];
   const recalled = [
     ...(params.onYourMind ? [params.onYourMind] : []),
@@ -439,14 +398,13 @@ export async function prepareContext(params: {
       }
     : undefined;
 
-  // Last before the turn, where it weighs most: their own card's words for who
-  // they are and how they sound, after everything else they read.
+  // Last before the turn, where it weighs most: their card's own-eyes layer,
+  // after everything else they read.
   const anchorText =
     params.voice && templates.get("voice-anchor")
       ? deliveries("voice-anchor", {
           name: params.voice.name,
           who: renderAuthoredPage(params.voice.who, nameOf),
-          lines: params.voice.lines,
         })
       : "";
   const anchor: Message | undefined = anchorText
@@ -517,7 +475,7 @@ export async function prepareContext(params: {
     const tailText = newestWithin(
       tailLines,
       Math.min(tailRoom, remaining),
-      renderTail,
+      render,
     );
     const tail: Message | undefined = tailText
       ? {
@@ -756,8 +714,6 @@ export function ledgerRenderer(
    * the activity they are in, shows whole.
    */
   wordsFrom = Number.NEGATIVE_INFINITY,
-  /** Added to a chat's heading (`chat:direct:…`), such as who is here. */
-  note: (header: string) => string = () => "",
 ): (records: readonly RecordLine[]) => string {
   const format = {
     day: text("records-day"),
@@ -785,7 +741,7 @@ export function ledgerRenderer(
     const lines: string[] = [];
     for (const [sessionKey, stream] of streams) {
       const header = formatSessionHeader(sessionKey);
-      lines.push(fill(format.chat, { chat: `${header}${note(header)}` }));
+      lines.push(fill(format.chat, { chat: header }));
       let day = "";
       let previous = Number.NEGATIVE_INFINITY;
       let lastDay = "";

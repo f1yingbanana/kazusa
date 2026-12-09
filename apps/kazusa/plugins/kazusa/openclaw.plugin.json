@@ -524,8 +524,8 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 32,
-            "default": 9,
-            "description": "Bubbles (said or done) one send_message may carry (default: 9)."
+            "default": 15,
+            "description": "Lines, each a bubble (said or done), one speak or send_message may carry."
           },
           "rates": {
             "type": "object",

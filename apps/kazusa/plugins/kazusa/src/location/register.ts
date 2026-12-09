@@ -187,11 +187,6 @@ export interface LocationService {
     agentId: string,
     at: number,
   ) => Promise<readonly string[]>;
-  /**
-   * Who is with them now as `With you` shows it, and who they saw go from here
-   * in the last few minutes (`Just left`).
-   */
-  readonly nearby: (agentId: string, at: number) => Promise<Nearby>;
   /** Where a participant stands now, or `undefined` while traveling. */
   readonly placeOf: (
     id: string,
@@ -220,52 +215,6 @@ export interface LocationService {
     agentId: string,
     item: Stimulus,
   ) => Promise<Stimulus | undefined>;
-}
-
-/** Who is with someone, and who has just gone (`LocationService.nearby`). */
-export interface Nearby {
-  readonly here: readonly Companion[];
-  readonly left: readonly Departed[];
-}
-
-/** Someone seen going from where they stand, a few minutes ago at most. */
-export interface Departed {
-  readonly id: string;
-  readonly name: string;
-  readonly at: number;
-  /** The place they were heading for, by name. */
-  readonly toward?: string;
-}
-
-/** "a moment ago", "4 min ago": how long since someone was seen going. */
-function ago(ms: number): string {
-  const minutes = Math.round(ms / 60_000);
-  return minutes < 1 ? "a moment ago" : `${minutes} min ago`;
-}
-
-/** How long someone seen going still shows as `Just left`, in sim minutes. */
-const JUST_LEFT_MINUTES = 10;
-
-interface Departure {
-  readonly who: string;
-  readonly placeId: string;
-  readonly at: number;
-  readonly toward?: string;
-}
-
-/**
- * Who each character saw go, newest last. In memory and shared by every
- * registration: it shows for minutes only, and a restart forgets it.
- */
-const DEPARTURES = Symbol.for("kazusa.location.departures");
-function departuresSeen(): Map<string, Departure[]> {
-  const scope = globalThis as { [DEPARTURES]?: Map<string, Departure[]> };
-  return (scope[DEPARTURES] ??= new Map<string, Departure[]>());
-}
-
-/** Forgets who was seen going: for tests, which reuse ids and times. */
-export function forgetDepartures(): void {
-  departuresSeen().clear();
 }
 
 /** The part of Messaging that Location reads and drives. */
@@ -595,11 +544,8 @@ export function registerLocation(
   };
 
   /**
-   * Someone goes from a place: out of its huddles (a line to those in them,
-   * heard without waking anyone), and seen going by anyone who had noticed them
-   * or was talking with them. Nobody is woken for it: they see it in `Just
-   * left` the next time something else brings them to think (v6: a departure
-   * woke the one left behind into goodbye chains).
+   * Someone goes from a place: out of its huddles (a line to those in them),
+   * and seen going by anyone who had noticed them.
    */
   const leave = async (
     who: string,
@@ -612,22 +558,19 @@ export function registerLocation(
         .filter(({ members }) => members.includes(who))
         .flatMap(({ members }) => members),
     );
-    const seen = departuresSeen();
     for (const other of await occupants(placeId, at)) {
-      if (other === who) continue;
       const theirs = await record(other);
-      const noticed = theirs?.noticed?.includes(who) ?? false;
-      if (!noticed && !huddled.has(other)) continue;
-      if (noticed)
-        await setNoticed(other, (ids) => ids.filter((id) => id !== who));
-      const recent = (seen.get(other) ?? []).filter(
-        (item) =>
-          item.who !== who && at - item.at <= JUST_LEFT_MINUTES * 60_000,
-      );
-      seen.set(other, [
-        ...recent,
-        { who, placeId, at, ...(toward ? { toward } : {}) },
-      ]);
+      if (other === who || !theirs?.noticed?.includes(who)) continue;
+      await setNoticed(other, (noticed) => noticed.filter((id) => id !== who));
+      // Those talking with them hear them go in the huddle itself.
+      if (huddled.has(other) || !perception) continue;
+      await perception.receive(other, {
+        id: ["departure", who, placeId, at].join("|"),
+        sessionKey: `agent:${other}:tasks`,
+        sender: who,
+        text: `${await label(who)} leaves${toward ? `, heading toward ${toward}` : ""}.`,
+        timestamp: at,
+      });
     }
     await conversations
       ?.leavePlace(who, await displayName(who), placeId, {
@@ -885,72 +828,6 @@ export function registerLocation(
       }),
     });
     return { ...item, text };
-  };
-
-  /**
-   * With you: who they have noticed here, and anyone talking with them, with
-   * what they are seen doing.
-   */
-  const companions = async (agentId: string, at: number) => {
-    const current = await record(agentId);
-    const position = current && positionAt(current, at);
-    let company: Companion[] = [];
-    let ownHuddle: string | undefined;
-    if (position?.kind === "at") {
-      const here = await occupants(position.placeId, at);
-      const huddles = await huddlesAt(position.placeId);
-      ownHuddle = huddles.find(({ members }) =>
-        members.includes(agentId),
-      )?.address;
-      const huddleOf = (id: string) =>
-        huddles.find(({ members }) => members.includes(id))?.address;
-      const known = new Set([
-        ...(current?.noticed ?? []),
-        ...(huddles.find(({ address }) => address === ownHuddle)?.members ??
-          []),
-      ]);
-      company = await Promise.all(
-        here
-          .filter((id) => id !== agentId && known.has(id))
-          .map(async (id) => {
-            const task = await activityOf(id);
-            const huddle = huddleOf(id);
-            return {
-              id,
-              name: await displayName(id),
-              ...(task ? { activity: task.type } : {}),
-              ...(huddle ? { huddle } : {}),
-            };
-          }),
-      );
-    }
-    return { current, position, company, ownHuddle };
-  };
-
-  /** Who they saw go from where they stand now, and who isn't back. */
-  const departed = async (
-    agentId: string,
-    at: number,
-    position: ReturnType<typeof positionAt> | undefined,
-    company: readonly Companion[],
-  ): Promise<Departed[]> => {
-    if (position?.kind !== "at") return [];
-    const back = new Set(company.map(({ id }) => id));
-    const recent = (departuresSeen().get(agentId) ?? []).filter(
-      (item) =>
-        item.placeId === position.placeId &&
-        item.at <= at &&
-        at - item.at <= JUST_LEFT_MINUTES * 60_000 &&
-        !back.has(item.who),
-    );
-    return await Promise.all(
-      recent.map(async (item) => ({
-        id: item.who,
-        name: await displayName(item.who),
-        at: item.at,
-        ...(item.toward ? { toward: item.toward } : {}),
-      })),
-    );
   };
 
   const skillText = pluginSkillText(api);
@@ -1425,10 +1302,39 @@ export function registerLocation(
     whereabouts: async (agentId, at, evidence, options) => {
       const world = currentWorld();
       if (!world) return undefined;
-      const { current, position, company, ownHuddle } = await companions(
-        agentId,
-        at,
-      );
+      const current = await record(agentId);
+      const position = current && positionAt(current, at);
+      // With you: who they have noticed here, and anyone talking with them.
+      let company: Companion[] = [];
+      let ownHuddle: string | undefined;
+      if (position?.kind === "at") {
+        const here = await occupants(position.placeId, at);
+        const huddles = await huddlesAt(position.placeId);
+        ownHuddle = huddles.find(({ members }) =>
+          members.includes(agentId),
+        )?.address;
+        const huddleOf = (id: string) =>
+          huddles.find(({ members }) => members.includes(id))?.address;
+        const known = new Set([
+          ...(current?.noticed ?? []),
+          ...(huddles.find(({ address }) => address === ownHuddle)?.members ??
+            []),
+        ]);
+        company = await Promise.all(
+          here
+            .filter((id) => id !== agentId && known.has(id))
+            .map(async (id) => {
+              const task = await activityOf(id);
+              const huddle = huddleOf(id);
+              return {
+                id,
+                name: await displayName(id),
+                ...(task ? { activity: task.type } : {}),
+                ...(huddle ? { huddle } : {}),
+              };
+            }),
+        );
+      }
       const rendered = renderWhereabouts(
         world.map,
         current,
@@ -1439,44 +1345,13 @@ export function registerLocation(
         ownHuddle,
         new Set(options?.exclude ?? []),
       );
-      const left = await departed(agentId, at, position, company);
       const changes =
         position?.kind === "at"
           ? (deps.placeChanges?.(agentId, position.placeId, at) ?? [])
           : [];
-      return [
-        rendered,
-        ...(left.length
-          ? [
-              skillText(
-                "kazusa-deliveries#just-left",
-                {
-                  people: left
-                    .map((item) =>
-                      [
-                        `${personLabel(item.name, item.id)} ${ago(at - item.at)}`,
-                        ...(item.toward
-                          ? [`heading toward ${item.toward}`]
-                          : []),
-                      ].join(", "),
-                    )
-                    .join("; "),
-                },
-                { agentId },
-              ),
-            ]
-          : []),
-        ...(changes.length
-          ? [`Since you were last here: ${changes.join(" ")}`]
-          : []),
-      ].join("\n");
-    },
-    nearby: async (agentId, at) => {
-      const { position, company } = await companions(agentId, at);
-      return {
-        here: company,
-        left: await departed(agentId, at, position, company),
-      };
+      return changes.length
+        ? `${rendered}\nSince you were last here: ${changes.join(" ")}`
+        : rendered;
     },
     settle: async (agentId) => {
       const stored = await store.lookup(agentId);

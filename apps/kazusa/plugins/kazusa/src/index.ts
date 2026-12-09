@@ -235,11 +235,6 @@ export default definePluginEntry({
       states: stats.situation,
       whereabouts: location.whereabouts,
       presence: location.presence,
-      beside: async (agentId, at) =>
-        (await location.nearby(agentId, at)).here
-          .filter(({ activity }) => activity !== "sleeping")
-          .map(({ id }) => id),
-      onstage: async (ids) => await stage.onstage(ids),
       memory: memory.prefetch,
       // Only what the character read shows its words: an ignored message was
       // never shown, and a deferred one has not been yet.
@@ -257,8 +252,11 @@ export default definePluginEntry({
             maxTokens: DIALOGUE.tailTokens,
           },
         )) ?? [],
+      // Only conversations with someone else: lines said to nobody are not
+      // replayed as "the conversation so far".
       huddles: async (agentId) =>
-        (await messagingRef.current?.huddles(agentId)) ?? [],
+        (await messagingRef.current?.huddles(agentId, { withOthers: true })) ??
+        [],
       company: async (agentId, from, to) =>
         (await messagingRef.current?.company(agentId, from, to)) ?? [],
       runInput: async (agentId) =>
@@ -289,12 +287,6 @@ export default definePluginEntry({
       confirm: location.confirm,
       onstage: (agentId) => stage.isOnstage(agentId),
       played: (agentId) => stage.isPlayed(agentId),
-      beside: async (agentId) => {
-        await clock.init();
-        return (await location.nearby(agentId, clock.time())).here
-          .filter(({ activity }) => activity !== "sleeping")
-          .map(({ id }) => id);
-      },
       realtime: async (agentId, item) =>
         item.sessionKey.includes(":chat:") &&
         ((await messagingRef.current?.isHuddle(agentId, item.sessionKey)) ??
@@ -399,12 +391,6 @@ export default definePluginEntry({
       perception,
       placeOf: location.placeOf,
       wayOf: location.wayOf,
-      nearby: async (id) => {
-        await clock.init();
-        return await location.nearby(id, clock.time());
-      },
-      onstage: async (id) => await stage.isOnstage(id),
-      played: async (id) => await stage.isPlayed(id),
       broadcaster,
       getStatuses,
       observer,

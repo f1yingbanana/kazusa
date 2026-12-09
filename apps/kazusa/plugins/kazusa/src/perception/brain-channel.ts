@@ -1,4 +1,5 @@
 import { beginBrainRun } from "./run-limits.ts";
+import { reopenActivityChoice } from "../turn.ts";
 import { currentConfig } from "../current-config.ts";
 import { noteShutdown } from "../shutdown.ts";
 import type { ChannelPlugin } from "openclaw/plugin-sdk/channel-core";
@@ -221,6 +222,8 @@ export function registerBrainChannel(
     if (model && delivery.mode === "followup")
       await applyModel(api, delivery.agentId, await model(delivery.agentId));
     const budget = beginBrainRun(api, delivery.agentId, delivery.id, signal);
+    // News for the run under way: they may change what they chose (`turn.ts`).
+    if (delivery.mode === "steer") reopenActivityChoice(delivery.agentId);
     // Perception takes back a steer the running turn refused (`ended`).
     const abortSignal = lifecycle.abortSignal
       ? AbortSignal.any([budget.signal, lifecycle.abortSignal])

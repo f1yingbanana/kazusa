@@ -928,7 +928,7 @@ survive restarts; `recover()` and the next drain re-arm the timer.
 
 ### 12.4 Paced speech and steering
 
-`send_message({ messages: [...] })` keeps the tool call open while Messaging
+`send_message({ sessionKey, text })` keeps the tool call open while Messaging
 delivers each bubble as its own canonical message, each one, the first included,
 after its simulated typing or speaking time (thinking is not typing; see
 [messaging](messaging.md), Paced speech). While the call is open the brain is

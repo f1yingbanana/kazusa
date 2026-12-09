@@ -1,5 +1,4 @@
 import { isGuest, isOutsider, isUser } from "../identity.ts";
-import { personLabel } from "../person-label.ts";
 import { inBackground } from "../background.ts";
 import { bundledSkillText, type SkillText } from "../skill-text.ts";
 import type {
@@ -20,7 +19,6 @@ import {
   type MessageStore,
 } from "./message-database.ts";
 import { stimulusKey, type Stimulus } from "../stimulus.ts";
-import type { Nearby } from "../location/register.ts";
 import { tailOf, tailStart, type TailShape } from "./chunks.ts";
 import { companyIn, type Company } from "./company.ts";
 import { findEpisodes, type Episode, type EpisodeQuery } from "./episodes.ts";
@@ -142,10 +140,7 @@ export interface SpeechResult {
   readonly heard?: string;
   /** What reached them meanwhile and stopped them, as a delivery reads. */
   readonly meanwhile?: string;
-  /**
-   * Who they named but didn't reach (in another conversation), and whether
-   * nobody else in the chat is around to read it.
-   */
+  /** Who they named but didn't reach: in another conversation. */
   readonly unheard?: string;
 }
 
@@ -369,16 +364,6 @@ export interface MessagingDeps {
   >;
   /** A participant's display name, for membership lines; defaults to the id. */
   readonly nameOf?: (participantId: string) => Promise<string>;
-  /**
-   * Who is with them now as `With you` shows it, and who they saw go from there
-   * just now (`LocationService.nearby`). A text to someone awake beside them is
-   * said aloud instead; a line to someone not there says who is.
-   */
-  readonly nearby?: (participantId: string) => Promise<Nearby>;
-  /** Whether someone is in the world now (`Stage.isOnstage`). */
-  readonly onstage?: (participantId: string) => Promise<boolean>;
-  /** Whether a person plays them (`Stage.isPlayed`): texted as they like. */
-  readonly played?: (participantId: string) => Promise<boolean>;
   /** Shared by every instance in the process; each test gets its own. */
   readonly state?: MessagingState;
   /**
@@ -501,13 +486,6 @@ export class Messaging {
    * in another conversation than the one they went to.
    */
   private readonly unheardBy = new Map<string, readonly string[]>();
-  /** Who just texted a chat with nobody else in the world, told so after. */
-  private readonly nobodyAround = new Set<string>();
-  /**
-   * Who was with each sender as their send started (`deps.nearby`), for the
-   * checks inside the `messages` queue, which can't ask Location themselves.
-   */
-  private readonly nearNow = new Map<string, Nearby>();
 
   /** A refusal as the speaker's skills word it (`kazusa-results`). */
   private refusal(
@@ -1318,65 +1296,6 @@ export class Messaging {
   }
 
   /**
-   * Whether a send may need who is with the sender: a direct text (someone
-   * beside them is told aloud), or words aloud to people named (who is here, if
-   * one isn't).
-   */
-  private mayNeedNearby(sender: string, params: SendMessageParams): boolean {
-    if (!this.deps.nearby) return false;
-    if (params.aloud) return Boolean(params.members?.length);
-    if (params.sessionKey) {
-      try {
-        return parseChatSession(params.sessionKey).kind === "direct";
-      } catch {
-        return false;
-      }
-    }
-    return params.members?.filter((id) => id !== sender).length === 1;
-  }
-
-  /**
-   * A text goes to someone who can only be reached by text: someone awake
-   * beside you, in With you, is told aloud (v6: one direct message in thirty
-   * went to someone the sender was told was there), unless a person plays them.
-   * Returns whether nobody else in the chat is in the world now: it still goes,
-   * and the sender is told (v6: a character pinged two who were never in it a
-   * hundred times). An open chat may have readers outside.
-   */
-  private async checkReach(
-    sender: string,
-    chat: ChatConversation,
-  ): Promise<boolean> {
-    if (chat.kind === "huddle") return false;
-    const others = chat.members.filter((member) => member !== sender);
-    const peer = chat.kind === "direct" ? others[0] : undefined;
-    if (
-      peer !== undefined &&
-      !isOutsider(peer) &&
-      this.nearNow.has(sender) &&
-      !(await this.deps.played?.(peer))
-    ) {
-      const beside = this.nearNow
-        .get(sender)
-        ?.here.find(
-          (companion) =>
-            companion.id === peer && companion.activity !== "sleeping",
-        );
-      if (beside)
-        throw new Error(
-          this.refusal("aloud-here", sender, {
-            who: personLabel(beside.name, beside.id),
-          }),
-        );
-    }
-    const onstage = this.deps.onstage;
-    if (!onstage || chat.joinable || others.length === 0) return false;
-    for (const other of others)
-      if (isOutsider(other) || (await onstage(other))) return false;
-    return true;
-  }
-
-  /**
    * Where someone stands, required for anything said aloud. On the way, only to
    * themselves (`alone`): said on the trip, where nobody else is.
    */
@@ -1425,17 +1344,7 @@ export class Messaging {
     key: readonly string[],
     text: string,
   ): Promise<void> {
-    // Seen, not a call to answer: it wakes nobody (v6: the one left behind
-    // woke to it and called after them). It is in the conversation they read
-    // next time, and Location shows them as `Just left`. Someone still saying
-    // something there hears it as any line, so it can stop them mid-sentence
-    // (lab: a turn under way talked on to the one who had gone).
-    const seenBy = new Set(
-      chat.members.filter(
-        (member) => member !== who && !(this.speeches.get(member)?.length ?? 0),
-      ),
-    );
-    await this.announce(chat, who, key, text, seenBy);
+    await this.announce(chat, who, key, text);
     const members = chat.members.filter((member) => member !== who);
     await this.saveChat({
       ...chat,
@@ -1470,7 +1379,7 @@ export class Messaging {
     const place = await this.standingPlace(sender, others.length === 0);
     for (const other of others) {
       if ((await this.deps.placeOf?.(other))?.placeId !== place.placeId)
-        throw new Error(this.notHere(sender, other));
+        throw new Error(this.refusal("aloud-not-here", sender, { who: other }));
     }
     const huddleOf = (who: string) =>
       [...this.chats.values()].find(
@@ -1520,24 +1429,6 @@ export class Messaging {
     // conversation they started to themselves on the way.
     for (const other of free) await this.leaveOtherHuddles(other, joined.id);
     return joined;
-  }
-
-  /**
-   * Someone named isn't where the speaker stands: who is, as their With you
-   * says it now (the turn's may be minutes old), and whether the one named was
-   * just seen going.
-   */
-  private notHere(sender: string, other: string): string {
-    const near = this.nearNow.get(sender);
-    const gone = near?.left.find(({ id }) => id === other);
-    const here = near?.here ?? [];
-    return this.refusal(gone ? "aloud-gone" : "aloud-not-here", sender, {
-      who: other,
-      ...(gone?.toward ? { toward: gone.toward } : {}),
-      here: here.length
-        ? here.map(({ id, name }) => personLabel(name, id)).join(", ")
-        : this.refusal("aloud-nobody", sender),
-    });
   }
 
   /** Members by when they joined, with `joining` joining now. */
@@ -1705,11 +1596,6 @@ export class Messaging {
     params: SendMessageParams,
     assertInvocationCurrent?: () => void,
     byPlayer?: boolean,
-    /**
-     * Those who took it in as it happened: read, and never handed to
-     * Perception, so it wakes none of them.
-     */
-    seenBy: ReadonlySet<string> = new Set(),
   ): Promise<MessageDelivery> {
     const timestamp = this.deps.clock.time();
     const owners = [
@@ -1722,9 +1608,6 @@ export class Messaging {
         agentId,
         sessionKey: chatSummary(chat, agentId).sessionKey,
         role: agentId === sender ? "assistant" : "user",
-        ...(seenBy.has(agentId) && agentId !== sender
-          ? { notified: true, readAt: timestamp }
-          : {}),
       }));
     const delivery: MessageDelivery = {
       id,
@@ -1767,8 +1650,6 @@ export class Messaging {
     actor: string,
     key: readonly string[],
     text: string,
-    /** Who takes it in as it happens, without a turn of its own (`accept`). */
-    seenBy?: ReadonlySet<string>,
   ): Promise<void> {
     // Alone in a chat, nobody hears it, unless it is open: someone outside
     // may be reading (a linked Discord channel).
@@ -1778,22 +1659,13 @@ export class Messaging {
     const id = messagingId([actor, requestId]);
     if (this.deliveries.has(id) || (await this.deps.store.lookup(id))) return;
     // Something the actor does, not says: told as an action.
-    await this.accept(
-      actor,
-      await this.nameOf(actor),
-      chat,
-      id,
-      {
-        sessionKey: chatSummary(chat, actor).sessionKey,
-        text,
-        type: "action",
-        requestId,
-        title: null,
-      },
-      undefined,
-      undefined,
-      seenBy,
-    );
+    await this.accept(actor, await this.nameOf(actor), chat, id, {
+      sessionKey: chatSummary(chat, actor).sessionKey,
+      text,
+      type: "action",
+      requestId,
+      title: null,
+    });
   }
 
   /** "Natsu", "Airi and Natsu", "Airi, Natsu and Yoshimi". */
@@ -1852,20 +1724,10 @@ export class Messaging {
   ): Promise<SendMessageResult> {
     const params = deliveryParams(sender, input);
     const id = messagingId([sender, params.requestId]);
-    // Who is with them, read before the queue: Location reads huddles through
-    // it, so asking from inside would wait on itself.
-    const near = this.mayNeedNearby(sender, params)
-      ? await this.deps.nearby?.(sender).catch((error: unknown) => {
-          this.warn(error);
-          return undefined;
-        })
-      : undefined;
     const result = await this.serial.enqueue("messages", async () => {
       await this.init();
       this.assertCurrent();
       assertInvocationCurrent?.();
-      if (near) this.nearNow.set(sender, near);
-      else this.nearNow.delete(sender);
       // Settled messages leave RAM, not history. Always consult the canonical
       // record before retrying a delivery with today's membership/time.
       let delivery =
@@ -1884,9 +1746,6 @@ export class Messaging {
           configuredAgents,
         );
         this.validateMembers(chat.members, configuredAgents);
-        // A person playing them texts whom they like.
-        if (!byPlayer && (await this.checkReach(sender, chat)))
-          this.nobodyAround.add(sender);
         delivery = await this.accept(
           sender,
           senderName,
@@ -2162,6 +2021,10 @@ export class Messaging {
               : undefined;
           if (!judged && speech.hurry.signal.aborted)
             judged = { floor: "CUT_IN", pace: 1 };
+          // Talking to themselves: nobody to take the floor from or to keep
+          // pace with, so nothing to judge.
+          if (!judged && medium === "speaking" && chat.members.length === 1)
+            judged = { floor: "NEXT", pace: 1 };
           if (!judged) {
             judged = await this.judgeSpeech(sender, {
               sessionKey,
@@ -2327,20 +2190,14 @@ export class Messaging {
     const unsaid = bubbles.slice(whole).map(readAs);
     const unheard = this.unheardBy.get(sender) ?? [];
     this.unheardBy.delete(sender);
-    const notes = [
+    return {
       ...(unheard.length
-        ? [
-            this.refusal("aloud-unheard", sender, {
+        ? {
+            unheard: this.refusal("aloud-unheard", sender, {
               who: await this.namesOf(unheard),
             }),
-          ]
-        : []),
-      ...(this.nobodyAround.delete(sender)
-        ? [this.refusal("chat-away", sender)]
-        : []),
-    ];
-    return {
-      ...(notes.length ? { unheard: notes.join("\n") } : {}),
+          }
+        : {}),
       status: unsaid.length
         ? "interrupted"
         : sent.every((result) => result.status === "delivered")
@@ -2725,13 +2582,23 @@ export class Messaging {
     return lastRead ? { heard, lastRead: lastRead.id } : { heard };
   }
 
-  /** The conversations in person they are in now, by their address. */
-  async huddles(agentId: string): Promise<string[]> {
+  /**
+   * The conversations in person they are in now, by their address. With
+   * `withOthers`, only those someone else is in: talking to themselves is not a
+   * conversation to show them again.
+   */
+  async huddles(
+    agentId: string,
+    { withOthers = false }: { readonly withOthers?: boolean } = {},
+  ): Promise<string[]> {
     PARTICIPANT_ID.parse(agentId);
     await this.ready();
     return [...this.chats.values()]
       .filter(
-        (chat) => chat.kind === "huddle" && chat.members.includes(agentId),
+        (chat) =>
+          chat.kind === "huddle" &&
+          chat.members.includes(agentId) &&
+          (!withOthers || chat.members.length > 1),
       )
       .map((chat) => chatSummary(chat, agentId).sessionKey);
   }

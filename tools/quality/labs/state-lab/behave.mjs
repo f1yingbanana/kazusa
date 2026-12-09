@@ -177,7 +177,11 @@ async function run(character, probe, arm, catalog) {
       let said = '{"status":"ok"}';
       if (input.unparsed !== undefined) said = MALFORMED;
       else if (name === "send_message") {
-        out.said.push(...[input.messages ?? []].flat().map(String));
+        out.said.push(
+          ...String(input.text ?? "")
+            .split("\n")
+            .filter((line) => line.trim()),
+        );
         said = '{"status":"delivered"}';
         acted = true;
       } else if (name === "start_task" || name === "delay_task") {

@@ -107,7 +107,8 @@ describe("brain run hard budgets", () => {
 
   it("releases only a natively rejected activity so its arguments can be corrected", () => {
     const h = setup();
-    Object.assign(h.ctx, { agentId: "rejected-activity" });
+    Object.assign(h.ctx, { agentId: "alice" });
+    beginTurn("alice");
     expect(h.tool("first", "start_task")).toBeUndefined();
     expect(h.tool("blocked", "start_task")).toMatchObject({ block: true });
     h.call("after_tool_call", {
@@ -130,6 +131,32 @@ describe("brain run hard budgets", () => {
       result: { details: { success: true } },
     });
     expect(h.tool("too-soon", "start_task")).toMatchObject({ block: true });
+  });
+  it("refuses a second choice of activity in one run, whatever the clocks say", () => {
+    const h = setup({
+      maxModelCalls: 20,
+      maxToolCalls: 20,
+      maxThinkingSeconds: 60,
+    });
+    Object.assign(h.ctx, { agentId: "alice" });
+    beginTurn("alice");
+    h.start("m1");
+    expect(h.tool("start", "start_task")).toBeUndefined();
+    expect(h.tool("say", "speak")).toBeUndefined();
+    expect(h.tool("again", "start_task")).toMatchObject({
+      block: true,
+      blockReason: expect.stringContaining("already chosen"),
+    });
+    expect(h.tool("longer", "delay_task")).toMatchObject({ block: true });
+    beginTurn("alice");
+    expect(h.tool("next-run", "delay_task")).toBeUndefined();
+  });
+  it("leaves the system agent's activity tools outside its brain alone", () => {
+    const h = setup();
+    Object.assign(h.ctx, { agentId: "arona", sessionKey: "agent:arona:main" });
+    beginTurn("arona");
+    expect(h.tool("a", "start_task")).toBeUndefined();
+    expect(h.tool("b", "start_task")).toBeUndefined();
   });
   it("cancels OpenClaw's run of a turn handed over just before a takeover that starts after it", () => {
     const h = setup(
@@ -196,9 +223,7 @@ describe("brain run hard budgets", () => {
     h.tool("a");
     h.tool("b");
     expect(h.tool("c")).toMatchObject({
-      blockReason: expect.stringContaining(
-        "You can still speak or choose your next activity.",
-      ),
+      blockReason: expect.stringContaining("You can still speak"),
     });
     expect(h.tool("d", "send_message")).toBeUndefined();
     // Speaking in person, and opening a chat to text in, still run too.

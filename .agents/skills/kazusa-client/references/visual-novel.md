@@ -546,7 +546,7 @@ the text, 2026-11-13):
 - The list changes only when they change outfit, so the tool definition stays in
   the cached prefix from turn to turn. A character with no portraits in usual
   clothes (no `default`, so not drawn) is offered none.
-- It applies from that line on. The wording (`kazusa-tools#speak.messages`) asks
+- It applies from that line on. The wording (`kazusa-tools#speak.text`) asks
   for a face on the first line and on each line where it changes.
 - Bubbles are tidied as meant (`tidyBubbles`): a tag written loose
   (`` `[face=calm` `` from a broken call) is closed, a face alone in a bubble

@@ -1,4 +1,3 @@
-import { isOutsider } from "../identity.ts";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -70,7 +69,7 @@ interface ContextEngineDeps {
     from: number,
     to: number,
   ) => Promise<readonly Company[]>;
-  /** The conversations in person they are in now. */
+  /** The conversations in person they are in now, with someone else. */
   readonly huddles?: (agentId: string) => Promise<readonly string[]>;
   /**
    * What the turn being built was handed (`Perception.runInput`): its stimulus
@@ -106,10 +105,6 @@ interface ContextEngineDeps {
     agentId: string,
     at: number,
   ) => Promise<readonly string[]>;
-  /** Who is with them now and awake (`LocationService.nearby`). */
-  readonly beside?: (agentId: string, at: number) => Promise<readonly string[]>;
-  /** Those of `ids` in the world now (`Stage.onstage`). */
-  readonly onstage?: (ids: readonly string[]) => Promise<readonly string[]>;
   /** What comes to mind this turn; absent means no memory module. */
   readonly memory?: (
     request: RetrievalRequest,
@@ -256,8 +251,6 @@ function createContextEngine(
     states,
     whereabouts,
     presence,
-    beside,
-    onstage,
     memory,
     runOf = currentBrainRun,
     player,
@@ -348,15 +341,6 @@ function createContextEngine(
         return undefined;
       }),
     ]);
-    // Who a text would reach: someone beside them is told aloud, and members
-    // out of the world are not around.
-    const members = [...new Set(rows.flatMap((row) => row.others))];
-    const [besideNow, inWorld] = await Promise.all([
-      beside?.(brainAgentId, now) ?? [],
-      onstage?.(members) ?? members,
-    ]);
-    const present = new Set(inWorld);
-    const away = members.filter((id) => !present.has(id) && !isOutsider(id));
     const noted = activeTask
       ? await notesOf(notesStore, brainAgentId, activeTask.id)
       : [];
@@ -469,8 +453,6 @@ function createContextEngine(
       episodes: recollection?.episodes,
       roster: recollection?.roster,
       inbox: rows,
-      ...(besideNow.length ? { beside: besideNow } : {}),
-      ...(away.length ? { away } : {}),
       tailChats,
       tail,
       feelings: feeling,

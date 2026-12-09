@@ -249,39 +249,6 @@ describe("Context assembly", () => {
     expect(JSON.stringify(result.messages)).not.toMatch(/BOB|CAROL/);
   });
 
-  it("marks a texting partner who is beside them, and chat members who are not around", async () => {
-    const result = await assemble({
-      beside: ["bob"],
-      away: ["dave"],
-      tail: [line("Where are you?", "bob")],
-      inbox: [
-        row({
-          sessionKey: "agent:alice:chat:direct:bob",
-          others: ["bob"],
-        }),
-        row({
-          sessionKey: "agent:alice:chat:group:club",
-          kind: "group",
-          title: "Club",
-          others: ["bob", "dave"],
-        }),
-      ],
-    });
-    expect(contentOf(result.messages, "The conversation so far")).toContain(
-      "### chat:direct:bob (here with you now)",
-    );
-    const inbox = contentOf(result.messages, "Your other chats");
-    // In a group, someone beside you is texted as usual: only the gone show.
-    expect(inbox).toContain('chat:group:club "Club" (bob, dave (not around))');
-    const glance = await assemble({
-      beside: ["bob"],
-      inbox: [row({ sessionKey: "agent:alice:chat:direct:bob" })],
-    });
-    expect(contentOf(glance.messages, "Your other chats")).toContain(
-      "chat:direct:bob (bob, here with you now)",
-    );
-  });
-
   it("keeps each chat of the tail whole, the latest last, and names a guest beside their id", async () => {
     const club = "agent:alice:chat:group:club";
     const result = await assemble({
@@ -487,7 +454,6 @@ describe("Context assembly", () => {
       voice: {
         name: "Alice",
         who: "Alice is calm and dry.",
-        lines: "> Morning. Tea first.",
       },
       authoredMemory: "My plans.",
       activities: { "agent:alice:tasks": [event("A record.", NOW - 60_000)] },
@@ -524,9 +490,6 @@ describe("Context assembly", () => {
     expect(JSON.stringify(result.messages.at(-1))).toContain(
       "Alice is calm and dry.",
     );
-    expect(JSON.stringify(result.messages.at(-1))).toContain(
-      "> Morning. Tea first.",
-    );
     expect(result.sections).toEqual({
       system: expect.any(Number),
       memory: expect.any(Number),
@@ -549,7 +512,6 @@ describe("Context assembly", () => {
     const voice = {
       name: "Alice",
       who: "Alice is calm and dry.",
-      lines: "> Morning. Tea first.",
     };
     const summary: Message = {
       role: "compactionSummary",

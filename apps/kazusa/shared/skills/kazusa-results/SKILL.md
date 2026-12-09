@@ -13,11 +13,11 @@ runtime (`{until}` is a clock time, with the day only when it isn't today;
 `{notes}` adds location/travel details).
 
 The `ledger-*` sections are what the activity log keeps of each change, which a
-character reads back under Recent activities: what they did and who with on the
-first line, their own words for it on the lines after, which only recent rows
-show (`DIALOGUE.activityWordsHours`). `{with}` is `ledger-with` after a space,
-or nothing. An extension is logged with no text. The `task-*` sections are the
-tool's result, read once.
+character reads back under Recent activities: what they did and who with on
+the first line, their own words for it on the lines after, which only recent
+rows show (`DIALOGUE.activityWordsHours`). `{with}` is `ledger-with` after a
+space, or nothing. An extension is logged with no text. The `task-*` sections
+are the tool's result, read once.
 
 ## lookup-limit
 
@@ -41,12 +41,13 @@ Nothing comes to mind.
 
 ## second-activity
 
-You chose your activity moments ago, so this did not run. Wait a couple of
-minutes before switching again.
+This did not run: you've already chosen what you're doing, and at {now} it has
+only just begun. When it ends, or something new comes up, you'll choose again.
 
 ## out-of-time
 
-This call did not run. You can still speak or choose your next activity.
+This call did not run: you're nearly out of time to act now. You can still
+speak, and choose what you do next if you haven't yet.
 
 ## hard-limit
 
@@ -54,26 +55,12 @@ This reaction turn is over, so this call did not run.
 
 ## aloud-on-the-way
 
-You're on your way, so nobody is close enough to hear. To reach someone, text
-them with `send_message`.
+You've set off, so nobody is close enough to hear you until you get there.
 
 ## aloud-not-here
 
-{who} isn't here with you, so they can't hear you. With you now: {here}. To talk
-with {who} in person, go where they are first.
-
-## aloud-gone
-
-{who} just left, so they can't hear you. With you now: {here}.
-
-## aloud-nobody
-
-nobody you've noticed
-
-## aloud-here
-
-{who} is right here with you, so this wasn't sent as a text. Say it to them
-with `speak`.
+{who} isn't here with you, so they can't hear you. Text them with
+`send_message`, or go where they are.
 
 ## aloud-not-there
 
@@ -147,9 +134,10 @@ There was nothing to say in that, so nothing was said.
 
 Stickers are for texting, so nothing was said.
 
-## speech-markup
+## speech-lines
 
-Nothing was sent: a line was wrapped in brackets, quotes or backticks. Give each line as its own plain item in `messages`, like `["Morning!", "[face=happy] Coffee?"]`, with no quotes or backticks inside a line.
+That's more than {maxBubbles} lines at once, so none of it went out. Say the
+part that matters now; the rest can follow once they've answered.
 
 ## conversation-leave-only
 
@@ -169,10 +157,6 @@ That chat isn't open to join, so this did not run.
 You aren't in that group, so this did not run. It's open to anyone: join it with
 `manage_chat` (action `join`) first.
 
-## chat-away
-
-Sent, but nobody else in that chat is around right now to read it.
-
 ## chat-unavailable
 
 That chat is gone or you aren't in it, so this did not run. `list_chats` shows
@@ -188,7 +172,8 @@ the chats you are in.
 
 ## task-started
 
-Started {type}: "{description}".{notes} Until about {until}.
+It's {now}, and you've started {type}: "{description}".{notes} It lasts until
+about {until}.
 
 ## state-changed
 
@@ -302,11 +287,11 @@ Finished {type}: "{summary}". {started}
 
 ## task-delayed
 
-Carrying on until about {until}.{notes}
+It's {now}; you carry on until about {until}.{notes}
 
 ## task-delayed-reason
 
-Carrying on until about {until}. {reason}{notes}
+It's {now}; you carry on until about {until}. {reason}{notes}
 
 ## ledger-started
 

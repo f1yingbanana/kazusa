@@ -191,35 +191,6 @@ afterEach(() => {
   for (const messaging of active.splice(0)) messaging.dispose();
 });
 
-/**
- * Someone going from a conversation in person: the line is in the ledger of
- * whoever is still in it, read, and handed to nobody's Perception, so it wakes
- * nobody.
- */
-async function seenQuietly(
-  h: ReturnType<typeof setup>,
-  who: string,
-  text: string,
-): Promise<void> {
-  await vi.waitFor(() =>
-    expect(
-      [...h.committed].some(
-        ([key, line]) => key.endsWith(`:${who}`) && line.text === text,
-      ),
-    ).toBe(true),
-  );
-  expect(h.receive).not.toHaveBeenCalledWith(
-    who,
-    expect.objectContaining({ text: `*${text}*` }),
-  );
-  const line = [...h.retained.values()].find(
-    (delivery) => delivery.params.text === text,
-  );
-  expect(
-    line?.copies.find((copy) => copy.agentId === who)?.readAt,
-  ).toBeDefined();
-}
-
 describe("message delivery", () => {
   it("writes private direct views before notifying with unchanged text, sender and time", async () => {
     const h = setup();
@@ -2682,199 +2653,7 @@ describe("huddles", () => {
     h.places.delete("alice");
     await expect(
       aloud(h, "alice", { members: ["bob"], aloud: true }, "walking"),
-    ).rejects.toThrow("You're on your way, so nobody is close enough to hear.");
-  });
-
-  it("says who is here when someone named is not, and who just left", async () => {
-    const places = new Map([
-      ["alice", "club"],
-      ["carol", "club"],
-    ]);
-    const h = setup(
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      places,
-      undefined,
-      undefined,
-      {
-        nearby: async () => ({
-          here: [{ id: "carol", name: "Carol", activity: "reading" }],
-          left: [{ id: "bob", name: "Bob", at: NOW, toward: "Main Gate" }],
-        }),
-      },
-    );
-    await expect(
-      aloud(h, "alice", { members: ["bob"], aloud: true }, "gone"),
-    ).rejects.toThrow(
-      "bob just left, so they can't hear you. With you now: Carol `carol`.",
-    );
-    await expect(
-      aloud(h, "alice", { members: ["dave"], aloud: true }, "far"),
-    ).rejects.toThrow(
-      "dave isn't here with you, so they can't hear you. With you now: Carol `carol`.",
-    );
-  });
-
-  it("tells someone awake beside you aloud, not by text", async () => {
-    const here = [
-      { id: "bob", name: "Bob", activity: "reading" },
-      { id: "carol", name: "Carol", activity: "sleeping" },
-    ];
-    const h = setup(
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { nearby: async () => ({ here, left: [] }) },
-    );
-    await expect(h.send()).rejects.toThrow(
-      "Bob `bob` is right here with you, so this wasn't sent as a text. Say it to them with `speak`.",
-    );
-    expect(h.retained.size).toBe(0);
-    // Asleep beside you, a text waits for them.
-    await expect(
-      h.send({ members: ["carol"], requestId: "asleep" }),
-    ).resolves.toMatchObject({ recipients: ["carol"] });
-    // A group with them in it is texted as usual.
-    await expect(
-      h.send({ members: ["bob", "carol"], requestId: "group" }),
-    ).resolves.toMatchObject({ status: expect.any(String) });
-    // Someone a person plays is texted as they like.
-    const played = setup(
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      {
-        nearby: async () => ({ here, left: [] }),
-        played: async (id) => id === "bob",
-      },
-    );
-    await expect(played.send()).resolves.toMatchObject({
-      recipients: ["bob"],
-    });
-    // A person playing Alice texts whom they like.
-    await expect(
-      h.messaging.send(
-        "alice",
-        "ALICE",
-        { members: ["bob"], text: "psst", requestId: "played" },
-        undefined,
-        undefined,
-        true,
-      ),
-    ).resolves.toMatchObject({ recipients: ["bob"] });
-  });
-
-  it("tells someone still talking that their listener left, so it can stop them", async () => {
-    const stopping = new AbortController();
-    const places = new Map([
-      ["alice", "club"],
-      ["bob", "club"],
-    ]);
-    const h = setup(
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      places,
-      undefined,
-      stopping.signal,
-    );
-    h.setSpeed(1_000_000);
-    await aloud(h, "alice", { members: ["bob"], aloud: true }, "start");
-    h.setSpeed(0);
-    // Paused after the first bubble: Alice is still talking when Bob goes.
-    const talking = h.messaging.speak("alice", "ALICE", {
-      requestId: "on-and-on",
-      members: ["bob"],
-      aloud: true,
-      messages: ["One", "Two", "Three"],
-    });
-    await h.finishBubble();
-    await h.messaging.leavePlace("bob", "BOB", "club", { at: NOW });
-    await vi.waitFor(() =>
-      expect(h.receive).toHaveBeenCalledWith(
-        "alice",
-        expect.objectContaining({ text: "*leaves*" }),
-      ),
-    );
-    h.setSpeed(1_000_000);
-    // What was left to say goes where it can; it may find nobody to say it to.
-    await talking.catch(() => undefined);
-  });
-
-  it("asks who is near before its queue, as Location reads huddles through it", async () => {
-    // Live: asking from inside the queue held every speaker for good.
-    const holder: { h?: ReturnType<typeof setup> } = {};
-    const places = new Map([
-      ["alice", "club"],
-      ["bob", "club"],
-    ]);
-    const h = setup(
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      places,
-      undefined,
-      undefined,
-      {
-        nearby: async () => {
-          await holder.h?.messaging.huddlesAt("club");
-          return {
-            here: [{ id: "bob", name: "Bob", activity: "reading" }],
-            left: [],
-          };
-        },
-      },
-    );
-    holder.h = h;
-    await expect(h.send()).rejects.toThrow("is right here with you");
-    await expect(
-      aloud(h, "alice", { members: ["carol"], aloud: true }, "far"),
-    ).rejects.toThrow("With you now: Bob `bob`.");
-    await expect(
-      aloud(h, "alice", { members: ["bob"], aloud: true }, "near"),
-    ).resolves.toMatchObject({ recipients: ["bob"] });
-  });
-
-  it("says so when nobody else in a chat is in the world, and sends it anyway", async () => {
-    const inWorld = new Set(["alice"]);
-    const h = setup(
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { onstage: async (id) => inWorld.has(id) },
-    );
-    const nobody = await h.messaging.speak("alice", "ALICE", {
-      requestId: "ghosts",
-      members: ["bob", "carol"],
-      messages: ["Anyone?"],
-    });
-    expect(nobody.recipients).toEqual(["bob", "carol"]);
-    expect(nobody.unheard).toBe(
-      "Sent, but nobody else in that chat is around right now to read it.",
-    );
-    inWorld.add("carol");
-    const someone = await h.messaging.speak("alice", "ALICE", {
-      requestId: "one-there",
-      members: ["bob", "carol"],
-      messages: ["Carol?"],
-    });
-    expect(someone.unheard).toBeUndefined();
+    ).rejects.toThrow("You've set off, so nobody is close enough to hear you");
   });
 
   it("turns to people one move at a time: joins, never splits or merges", async () => {
@@ -2882,7 +2661,13 @@ describe("huddles", () => {
     const h = setup();
     for (const who of ["alice", "bob", "carol", "dave", "erin"])
       h.places.set(who, "club");
-    const heard = (who: string, text: string) => seenQuietly(h, who, text);
+    const heard = (who: string, text: string) =>
+      vi.waitFor(() =>
+        expect(h.receive).toHaveBeenCalledWith(
+          who,
+          expect.objectContaining({ text: `*${text}*` }),
+        ),
+      );
     const ab = await aloud(h, "alice", { members: ["bob"], aloud: true }, "ab");
     const cd = await aloud(
       h,
@@ -3002,7 +2787,14 @@ describe("huddles", () => {
     await aloud(h, "bob", { sessionKey: cdAddress }, "over");
     expect(h.chats.get(cd.chatId)?.members).toEqual(["bob", "carol", "dave"]);
     expect(h.chats.get(ab.chatId)?.members).toEqual([]);
-    await seenQuietly(h, "alice", "moves to another conversation");
+    await vi.waitFor(() =>
+      expect(h.receive).toHaveBeenCalledWith(
+        "alice",
+        expect.objectContaining({
+          text: "*moves to another conversation*",
+        }),
+      ),
+    );
     await expect(
       aloud(
         h,
@@ -3058,7 +2850,7 @@ describe("huddles", () => {
         members: ["bob"],
         text: "Bob!",
       }),
-    ).rejects.toThrow("You're on your way");
+    ).rejects.toThrow("You've set off");
     // Arrived: talking here ends what they said to themselves on the way,
     // without a line nobody would hear.
     ways.delete("alice");
@@ -3268,6 +3060,48 @@ describe("the floor", () => {
       );
     return { h, say, lines, speaking, started };
   }
+
+  it("asks nothing of a line said to nobody, and keeps it out of their conversations", async () => {
+    const judgeSpeech = vi.fn<NonNullable<MessagingDeps["judgeSpeech"]>>(
+      async () => ({ floor: "NEXT", pace: 2 }),
+    );
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      new AbortController().signal,
+      { judgeSpeech },
+    );
+    h.places.set("alice", "club");
+    h.setSpeed(1_000_000);
+    const said = await h.messaging.speak("alice", "ALICE", {
+      requestId: "mutter",
+      aloud: true,
+      messages: ["Where did I put that key?", "*pats her pockets*"],
+    });
+    expect(said).toMatchObject({ status: "delivered" });
+    expect(judgeSpeech).not.toHaveBeenCalled();
+    // Their own huddle, but not a conversation the turn replays.
+    expect(await h.messaging.huddles("alice")).toHaveLength(1);
+    expect(await h.messaging.huddles("alice", { withOthers: true })).toEqual(
+      [],
+    );
+    // Someone joins: now it is a conversation, and a judged one.
+    h.places.set("bob", "club");
+    await h.messaging.speak("bob", "BOB", {
+      requestId: "hi",
+      aloud: true,
+      members: ["alice"],
+      messages: ["Lost something?"],
+    });
+    expect(judgeSpeech).toHaveBeenCalledOnce();
+    expect(
+      await h.messaging.huddles("alice", { withOthers: true }),
+    ).toHaveLength(1);
+  });
 
   it("says even the first line in its speaking time, heard when it ends", async () => {
     const { h, say, lines, speaking, started } = await table();

@@ -99,7 +99,9 @@ describe("Taskman", () => {
       startedAt: "2026-10-21T08:00:00.000Z",
       endAt: "2026-10-21T08:15:00.000Z",
     });
-    expect(messages).toEqual(['Started eating.\n- Now: "Eating scones and tea"']);
+    expect(messages).toEqual([
+      'Started eating.\n- Now: "Eating scones and tea"',
+    ]);
     expect(timestamps).toEqual([Date.parse(result.task.startedAt)]);
   });
 
@@ -211,7 +213,7 @@ describe("Taskman", () => {
     });
     expect(messages.at(-1)).toBe("");
     expect(delayed.message).toBe(
-      "Carrying on until about 09:15. The last exercise needs more work.",
+      "It's 08:00; you carry on until about 09:15. The last exercise needs more work.",
     );
     expect(delayed.message).not.toContain("I can hear the melody");
   });
@@ -232,7 +234,7 @@ describe("Taskman", () => {
       endAt: "2026-10-21T08:20:00.000Z",
       duration: 140,
     });
-    expect(delayed.message).toBe("Carrying on until about 08:20.");
+    expect(delayed.message).toBe("It's 08:00; you carry on until about 08:20.");
   });
 
   it("never brings an activity's end forward", async () => {
@@ -243,7 +245,7 @@ describe("Taskman", () => {
     );
     const delayed = await executeDelayTask({ minutesLeft: 10 }, context);
     expect(delayed.task?.endAt).toBe("2026-10-21T09:00:00.000Z");
-    expect(delayed.message).toBe("Carrying on until about 09:00.");
+    expect(delayed.message).toBe("It's 08:00; you carry on until about 09:00.");
   });
 
   it("refuses an extension with no estimate, writing nothing", async () => {
@@ -302,7 +304,7 @@ describe("Task ledger entries", () => {
       },
       context,
     );
-    expect(result.message).toContain("Until");
+    expect(result.message).toContain("until about 08:30");
     expect(messages).toEqual(['Started having fun.\n- Now: "Reading"']);
   });
 
@@ -472,7 +474,9 @@ describe("Taskman check-ins", () => {
       "2026-10-21T08:12:00.000Z",
       "2026-10-21T08:12:00.000Z",
     ]);
-    expect(result.message).toContain("You walk over first. Until about 08:12.");
+    expect(result.message).toContain(
+      "You walk over first. It lasts until about 08:12.",
+    );
   });
 
   it("reports what a commit wrote in place of what was prepared", async () => {

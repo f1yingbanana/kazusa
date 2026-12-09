@@ -73,7 +73,6 @@ export function registerPerception(
     /** Whether a person plays them; their input goes to that person. */
     readonly played?: PerceptionDeps["played"];
     readonly realtime?: PerceptionDeps["realtime"];
-    readonly beside?: PerceptionDeps["beside"];
     /** Starts a turn's memory embedding at handoff (Memory). */
     readonly warm?: PerceptionDeps["warm"];
     /** The reasoning level each brain turn runs at (Models). */
@@ -124,7 +123,6 @@ export function registerPerception(
     ...(deps.onstage ? { onstage: deps.onstage } : {}),
     ...(deps.played ? { played: deps.played } : {}),
     ...(deps.realtime ? { realtime: deps.realtime } : {}),
-    ...(deps.beside ? { beside: deps.beside } : {}),
     ...(deps.warm ? { warm: deps.warm } : {}),
   });
   // =========================================================================
