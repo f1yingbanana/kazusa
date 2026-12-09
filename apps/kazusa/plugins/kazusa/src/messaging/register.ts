@@ -544,8 +544,25 @@ export function registerMessaging(
             ).map(({ name }) => name)
           : [];
         const offered = moodsOf(context.agentId);
-        const sendMessage = sendMessageSchema(messagingConfig.maxBubbles);
-        const speak = speakSchema(messagingConfig.maxBubbles);
+        const sendMessage = sendMessageSchema;
+        const speak = speakSchema;
+        /**
+         * The lines of what was said or texted, at most `maxBubbles`: more is a
+         * speech, refused so it is said in parts (one string, 2026-12-09: 3% of
+         * calls with lines half as long as before).
+         */
+        const linesOf = (said: string, agentId: string): string[] => {
+          const all = lines(said);
+          if (all.length > messagingConfig.maxBubbles)
+            throw new Error(
+              text(
+                "kazusa-results#speech-lines",
+                { maxBubbles: messagingConfig.maxBubbles },
+                { agentId },
+              ),
+            );
+          return all;
+        };
         /** What a call to `send_message` or `speak` returns. */
         const replied = (details: SpeechResult) => ({
           content: [
@@ -593,20 +610,21 @@ export function registerMessaging(
               // one of other clothes is not refused. Nothing else in a text is
               // read: `*sighs*` goes as typed.
               const own = stickersOf(agentId);
-              const messages = tidyBubbles(lines(params.text), false).map(
-                (line) => {
-                  const bubble = written(line, [], false);
-                  if (!("sticker" in bubble)) return bubble.text;
-                  const sticker = own?.stickers.get(bubble.sticker);
-                  if (!sticker)
-                    throw new Error(`You have no sticker "${bubble.sticker}".`);
-                  return {
-                    text: stickerText(senderName, sticker),
-                    type: "sticker" as const,
-                    sticker: { name: sticker.name, v: sticker.version },
-                  };
-                },
-              );
+              const messages = tidyBubbles(
+                linesOf(params.text, agentId),
+                false,
+              ).map((line) => {
+                const bubble = written(line, [], false);
+                if (!("sticker" in bubble)) return bubble.text;
+                const sticker = own?.stickers.get(bubble.sticker);
+                if (!sticker)
+                  throw new Error(`You have no sticker "${bubble.sticker}".`);
+                return {
+                  text: stickerText(senderName, sticker),
+                  type: "sticker" as const,
+                  sticker: { name: sticker.name, v: sticker.version },
+                };
+              });
               // Provider call IDs can repeat within one brain session. Each
               // execution accepts a new send; retained delivery/outbox records
               // own retries without another model call.
@@ -646,7 +664,7 @@ export function registerMessaging(
               const moods = knownMoods(portraitsOf(agentId));
               const [here] = await messaging.huddles(agentId);
               const bubbles = sayFaces(
-                tidyBubbles(lines(said), true).map((line) =>
+                tidyBubbles(linesOf(said, agentId), true).map((line) =>
                   written(line, moods, true),
                 ),
                 here ? messaging.shownFace(agentId, here) : undefined,

@@ -129,26 +129,21 @@ const shown = <T extends z.ZodType>(schema: T) =>
   );
 
 /**
- * What a character says or texts in one call: one string, a bubble per line, at
- * most `maxLines` lines with words in them. A list of lines was the one shape
- * Gemma 4 kept getting wrong (v6 run, 2026-12-05): nested lists, lines quoted
- * with backticks that its parser split at the commas, the whole list written
- * into one string, an address swallowed after it. Each was repaired in turn and
- * the next appeared.
+ * What a character says or texts in one call: one string, a bubble per line
+ * (how many is the tool's to judge: `maxBubbles`). A list of lines was the one
+ * shape Gemma 4 kept getting wrong (v6 run, 2026-12-05): nested lists, lines
+ * quoted with backticks that its parser split at the commas, the whole list
+ * written into one string, an address swallowed after it. Each was repaired in
+ * turn and the next appeared.
  */
-const SAID = (maxLines: number) =>
-  z
-    .string()
-    .max(32_000)
-    .refine((text) => lines(text).length > 0, "Nothing was written.")
-    .refine(
-      (text) => lines(text).length <= maxLines,
-      `At most ${maxLines} lines at a time.`,
-    )
-    .refine(
-      (text) => lines(text).every((line) => line.length <= 4_000),
-      "A line is at most 4,000 characters.",
-    );
+const SAID = z
+  .string()
+  .max(32_000)
+  .refine((text) => lines(text).length > 0, "Nothing was written.")
+  .refine(
+    (text) => lines(text).every((line) => line.length <= 4_000),
+    "A line is at most 4,000 characters.",
+  );
 
 /** The bubbles a said or texted string means: its lines with words in them. */
 export function lines(text: string): string[] {
@@ -165,11 +160,10 @@ export function lines(text: string): string[] {
  * optional one was left out on 41% of follow-up sends, 2026-11-05). What is
  * said in person is `speak`'s.
  */
-export const sendMessageSchema = (maxLines: number) =>
-  z.strictObject({
-    sessionKey: shown(CHAT_SESSION),
-    text: SAID(maxLines),
-  });
+export const sendMessageSchema = z.strictObject({
+  sessionKey: shown(CHAT_SESSION),
+  text: SAID,
+});
 
 /**
  * The `speak` tool's arguments: lines said aloud where the speaker is, an
@@ -179,19 +173,18 @@ export const sendMessageSchema = (maxLines: number) =>
  * talking shared `send_message` and its addresses, and characters wrote
  * in-person scenes into their group texts (2026-12-02, 7-11% of chat lines).
  */
-export const speakSchema = (maxLines: number) =>
-  z.strictObject({
-    text: SAID(maxLines),
-    // An empty list is no `to`: models send `[]` for "nobody in particular".
-    to: z
-      .array(shown(PARTICIPANT_ID))
-      .max(99)
-      .refine(
-        (members) => new Set(members).size === members.length,
-        "Members must be distinct.",
-      )
-      .optional(),
-  });
+export const speakSchema = z.strictObject({
+  text: SAID,
+  // An empty list is no `to`: models send `[]` for "nobody in particular".
+  to: z
+    .array(shown(PARTICIPANT_ID))
+    .max(99)
+    .refine(
+      (members) => new Set(members).size === members.length,
+      "Members must be distinct.",
+    )
+    .optional(),
+});
 /** A paced multi-bubble send; the host adapter supplies its identity. */
 export const SPEECH_REQUEST = CHAT_TARGET.extend({
   messages: z

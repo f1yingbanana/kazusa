@@ -90,30 +90,27 @@ describe("lines", () => {
 
 describe("speakSchema", () => {
   it("takes an empty `to` as none", () => {
-    expect(speakSchema(9).parse({ text: "hi", to: [] }).to).toEqual([]);
+    expect(speakSchema.parse({ text: "hi", to: [] }).to).toEqual([]);
   });
 
   it("takes IDs as the prompt shows them, in backticks or quotes", () => {
     expect(
-      speakSchema(9).parse({ text: "hi", to: ["`aru-rikuhachima`", '"bob"'] })
-        .to,
+      speakSchema.parse({ text: "hi", to: ["`aru-rikuhachima`", '"bob"'] }).to,
     ).toEqual(["aru-rikuhachima", "bob"]);
-    expect(speakSchema(9).safeParse({ text: "hi", to: ["Aru"] }).success).toBe(
+    expect(speakSchema.safeParse({ text: "hi", to: ["Aru"] }).success).toBe(
       false,
     );
   });
 
-  it("refuses nothing written, and more lines than allowed", () => {
-    expect(speakSchema(9).safeParse({ text: "\n  \n" }).success).toBe(false);
-    expect(speakSchema(2).safeParse({ text: "a\nb\nc" }).success).toBe(false);
-    expect(speakSchema(2).safeParse({ text: "a\n\nb" }).success).toBe(true);
+  it("refuses nothing written", () => {
+    expect(speakSchema.safeParse({ text: "\n  \n" }).success).toBe(false);
   });
 });
 
 describe("sendMessageSchema", () => {
   it("takes a chat address as the prompt shows it", () => {
     expect(
-      sendMessageSchema(9).parse({
+      sendMessageSchema.parse({
         sessionKey: "`chat:direct:asuna-ichinose`",
         text: "hi",
       }).sessionKey,
@@ -121,7 +118,7 @@ describe("sendMessageSchema", () => {
   });
 
   it("offers one string and an address, both required", () => {
-    const schema = z.toJSONSchema(sendMessageSchema(9)) as {
+    const schema = z.toJSONSchema(sendMessageSchema) as {
       properties: Record<string, { type?: string }>;
       required: string[];
     };

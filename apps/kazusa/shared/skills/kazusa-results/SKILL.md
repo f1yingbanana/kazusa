@@ -93,6 +93,11 @@ There was nothing to say in that, so nothing was said.
 
 Stickers are for texting, so nothing was said.
 
+## speech-lines
+
+That's more than {maxBubbles} lines at once, so none of it went out. Say the
+part that matters now; the rest can follow once the others have answered.
+
 ## conversation-leave-only
 
 An in-person conversation can only be left, so this did not run.

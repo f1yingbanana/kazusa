@@ -685,13 +685,13 @@ describe("send_message SDK integration", () => {
         sessionKey: "chat:direct:bob",
         text: "1\n2\n3\n4\n5\n6\n7\n8\n9\n10",
       }),
-    ).rejects.toThrow("At most 9 lines at a time.");
+    ).rejects.toThrow("more than 9 lines at once");
     await expect(
       (await setup({ messaging: { maxBubbles: 3 } })).execute({
         sessionKey: "chat:direct:bob",
         text: "a\nb\nc\nd",
       }),
-    ).rejects.toThrow("At most 3 lines at a time.");
+    ).rejects.toThrow("more than 3 lines at once");
   });
 
   it("registers discovery, send and group management as guarded tools", async () => {
