@@ -133,7 +133,11 @@ describe("brain run hard budgets", () => {
     expect(h.tool("too-soon", "start_task")).toMatchObject({ block: true });
   });
   it("refuses a second choice of activity in one run, whatever the clocks say", () => {
-    const h = setup({ maxModelCalls: 20, maxToolCalls: 20, maxThinkingSeconds: 60 });
+    const h = setup({
+      maxModelCalls: 20,
+      maxToolCalls: 20,
+      maxThinkingSeconds: 60,
+    });
     Object.assign(h.ctx, { agentId: "alice" });
     beginTurn("alice");
     h.start("m1");
@@ -219,9 +223,7 @@ describe("brain run hard budgets", () => {
     h.tool("a");
     h.tool("b");
     expect(h.tool("c")).toMatchObject({
-      blockReason: expect.stringContaining(
-        "You can still speak",
-      ),
+      blockReason: expect.stringContaining("You can still speak"),
     });
     expect(h.tool("d", "send_message")).toBeUndefined();
     // Speaking in person, and opening a chat to text in, still run too.

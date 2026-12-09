@@ -135,7 +135,10 @@ Stickers are for texting, so nothing was said.
 
 ## speech-markup
 
-Nothing was sent: a line was wrapped in brackets, quotes or backticks. Give each line as its own plain item in `messages`, like `["Morning!", "[face=happy] Coffee?"]`, with no quotes or backticks inside a line.
+Nothing was sent: a line was wrapped in brackets, quotes or backticks. Give each
+line as its own plain item in `messages`, like
+`["Morning!", "[face=happy] Coffee?"]`, with no quotes or backticks inside a
+line.
 
 ## conversation-leave-only
 

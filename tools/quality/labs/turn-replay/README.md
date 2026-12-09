@@ -20,19 +20,18 @@ reaches a world.
   `sleep-consolidation` skills of a repo (a variant's `REPO`, else `--repo`), so
   a skill change is tested by pointing at the worktree that has it. It keeps a
   sim clock per run (each spoken bubble takes 30 sim s, as pacing does), the
-  activity chosen, whether they set off walking, and whether they sleep.
-  Places and walking times come from the situation message.
+  activity chosen, whether they set off walking, and whether they sleep. Places
+  and walking times come from the situation message.
 - `variants/`: what changes. `main.py` is main at 55715e54 (the 2-minute gap,
   v6's texts); `pr2.py` is one choice a run with its texts.
-- `sets.py`: builds sets from the v6 recorder. `chain` is 300
-  activity-choosing turns: 150 check-ins, 90 arrivals and 60 bedtime check-ins
-  (20:00 to 02:00), spread over characters, each tagged with whether v6 chose
-  again in that run.
+- `sets.py`: builds sets from the v6 recorder. `chain` is 300 activity-choosing
+  turns: 150 check-ins, 90 arrivals and 60 bedtime check-ins (20:00 to 02:00),
+  spread over characters, each tagged with whether v6 chose again in that run.
 - `score_chain.py`: per variant and kind, the share that chose, chose again
   after a success, refusals per 100 turns, speech refused as on the way, model
   calls, and runs that hit the step cap.
-- `provider-key.mjs`: prints the Venice key from a world's auth profiles for
-  the runner (`--key-world`); never printed or written by the runner.
+- `provider-key.mjs`: prints the Venice key from a world's auth profiles for the
+  runner (`--key-world`); never printed or written by the runner.
 
 ## Run
 
@@ -51,8 +50,8 @@ that world's state database.
 - The recorder kept rendered text, so a change to how context is built is
   emulated on the text; a real window is the proof.
 - Only a run's first call was recorded. What happens later in a run comes from
-  the simulator, which knows nothing of other characters: nobody answers,
-  nobody arrives, no news reaches the run.
+  the simulator, which knows nothing of other characters: nobody answers, nobody
+  arrives, no news reaches the run.
 - A variant writes its own `tool_result` for anything the simulator doesn't
   model.
 
