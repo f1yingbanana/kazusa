@@ -482,6 +482,11 @@ export class Messaging {
   private readonly unheardBy = new Map<string, readonly string[]>();
   /** Who just texted a chat with nobody else in the world, told so after. */
   private readonly nobodyAround = new Set<string>();
+  /**
+   * Who was with each sender as their send started (`deps.nearby`), for the
+   * checks inside the `messages` queue, which can't ask Location themselves.
+   */
+  private readonly nearNow = new Map<string, Nearby>();
 
   /** A refusal as the speaker's skills word it (`kazusa-results`). */
   private refusal(
@@ -1222,6 +1227,24 @@ export class Messaging {
   }
 
   /**
+   * Whether a send may need who is with the sender: a direct text (someone
+   * beside them is told aloud), or words aloud to people named (who is here, if
+   * one isn't).
+   */
+  private mayNeedNearby(sender: string, params: SendMessageParams): boolean {
+    if (!this.deps.nearby) return false;
+    if (params.aloud) return Boolean(params.members?.length);
+    if (params.sessionKey) {
+      try {
+        return parseChatSession(params.sessionKey).kind === "direct";
+      } catch {
+        return false;
+      }
+    }
+    return params.members?.filter((id) => id !== sender).length === 1;
+  }
+
+  /**
    * A text goes to someone who can only be reached by text: someone awake
    * beside you, in With you, is told aloud (v6: one direct message in thirty
    * went to someone the sender was told was there), unless a person plays them.
@@ -1239,13 +1262,15 @@ export class Messaging {
     if (
       peer !== undefined &&
       !isOutsider(peer) &&
-      this.deps.nearby &&
+      this.nearNow.has(sender) &&
       !(await this.deps.played?.(peer))
     ) {
-      const beside = (await this.deps.nearby(sender)).here.find(
-        (companion) =>
-          companion.id === peer && companion.activity !== "sleeping",
-      );
+      const beside = this.nearNow
+        .get(sender)
+        ?.here.find(
+          (companion) =>
+            companion.id === peer && companion.activity !== "sleeping",
+        );
       if (beside)
         throw new Error(
           this.refusal("aloud-here", sender, {
@@ -1347,7 +1372,7 @@ export class Messaging {
     const place = await this.standingPlace(sender, others.length === 0);
     for (const other of others) {
       if ((await this.deps.placeOf?.(other))?.placeId !== place.placeId)
-        throw new Error(await this.notHere(sender, other));
+        throw new Error(this.notHere(sender, other));
     }
     const huddleOf = (who: string) =>
       [...this.chats.values()].find(
@@ -1404,8 +1429,8 @@ export class Messaging {
    * says it now (the turn's may be minutes old), and whether the one named was
    * just seen going.
    */
-  private async notHere(sender: string, other: string): Promise<string> {
-    const near = await this.deps.nearby?.(sender);
+  private notHere(sender: string, other: string): string {
+    const near = this.nearNow.get(sender);
     const gone = near?.left.find(({ id }) => id === other);
     const here = near?.here ?? [];
     return this.refusal(gone ? "aloud-gone" : "aloud-not-here", sender, {
@@ -1729,10 +1754,20 @@ export class Messaging {
   ): Promise<SendMessageResult> {
     const params = deliveryParams(sender, input);
     const id = messagingId([sender, params.requestId]);
+    // Who is with them, read before the queue: Location reads huddles through
+    // it, so asking from inside would wait on itself.
+    const near = this.mayNeedNearby(sender, params)
+      ? await this.deps.nearby?.(sender).catch((error: unknown) => {
+          this.warn(error);
+          return undefined;
+        })
+      : undefined;
     const result = await this.serial.enqueue("messages", async () => {
       await this.init();
       this.assertCurrent();
       assertInvocationCurrent?.();
+      if (near) this.nearNow.set(sender, near);
+      else this.nearNow.delete(sender);
       // Settled messages leave RAM, not history. Always consult the canonical
       // record before retrying a delivery with today's membership/time.
       let delivery =

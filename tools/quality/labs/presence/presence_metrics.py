@@ -22,6 +22,7 @@ Usage: presence_metrics.py <world dir> [--cast cast.json] [--from MS] [--to MS]
 """
 import argparse
 import collections
+import datetime
 import glob
 import json
 import os
@@ -98,12 +99,52 @@ def runs_of(world, cast, start, end):
             if run["sim"] is None:
                 continue
             if start or end:
-                import datetime
                 at = int(datetime.datetime.strptime(run["sim"][4:], "%Y-%m-%d %H:%M")
                          .replace(tzinfo=datetime.timezone.utc).timestamp() * 1000)
                 if (start and at < start) or (end and at >= end):
                     continue
             yield run
+
+
+def transcript_runs(world, cast, start, end):
+    """Tool calls and results from `transcript_events`, one pseudo-run per agent.
+
+    A released OpenClaw keeps few runs in its trace, so a lab is read from the
+    transcript instead. There is no With you per call here: a text to someone
+    beside them is the refusal saying so (this branch), judged on who is there
+    at the moment of the call."""
+    try:
+        from compression import zstd
+    except ImportError:
+        zstd = None
+    for path in sorted(glob.glob(os.path.join(world, ".state/agents/*/agent/openclaw-agent.sqlite"))):
+        agent = path.split("/agents/")[1].split("/")[0]
+        if cast and agent not in cast:
+            continue
+        try:
+            rows = ro(path).execute(
+                "SELECT event_json, event_zstd, created_at FROM transcript_events ORDER BY created_at, seq").fetchall()
+        except sqlite3.Error:
+            continue
+        calls, order = {}, []
+        for raw, packed, _ in rows:
+            try:
+                event = json.loads(raw if raw else zstd.decompress(packed).decode())
+            except Exception:
+                continue
+            message = event.get("message") or {}
+            if message.get("role") == "assistant":
+                for part in message.get("content") or []:
+                    if part.get("type") == "toolCall":
+                        call = {"name": part.get("name"), "args": part.get("arguments") or {}, "result": None,
+                                "at": message.get("timestamp")}
+                        calls[part.get("id")] = call
+                        order.append(call)
+            elif message.get("role") == "toolResult":
+                call = calls.get(message.get("toolCallId"))
+                if call is not None:
+                    call["result"] = text_of(message.get("content"))
+        yield {"run": agent, "agent": agent, "here": None, "sim": None, "calls": calls, "order": order}
 
 
 def direct_peer(session_key):
@@ -119,12 +160,16 @@ def main():
     ap.add_argument("--to", dest="end", type=int, default=0)
     ap.add_argument("--json")
     ap.add_argument("--examples", type=int, default=0)
+    ap.add_argument("--transcript", action="store_true",
+                    help="read tool calls from transcripts (a lab on released OpenClaw); "
+                         "--from/--to then apply only to the messages")
     a = ap.parse_args()
     cast = set(json.load(open(a.cast))) if a.cast else None
 
     n = collections.Counter()
     examples = collections.defaultdict(list)
-    for run in runs_of(a.world, cast, a.start, a.end):
+    source = transcript_runs if a.transcript else runs_of
+    for run in source(a.world, cast, a.start, a.end):
         here = run["here"] or {}
         awake = {who for who, note in here.items() if "sleeping" not in note}
         n["runs"] += 1
@@ -138,15 +183,15 @@ def main():
                 if peer:
                     n["dm"] += 1
                     n["dm_bubbles"] += count
-                    if peer in awake:
+                    if peer in awake or "is right here with you" in result:
                         n["dm_present"] += 1
                         n["dm_present_bubbles"] += count
                         examples["dm_present"].append((run["agent"], run["sim"], peer))
-                if "nobody" in result.lower() and "reach" in result.lower():
-                    n["send_unreachable_refused"] += 1
+                if "nobody else in that chat is around" in result:
+                    n["send_nobody_around"] += 1
             elif name == "speak":
                 n["speak"] += 1
-                if "isn't here" in result or "aren't here" in result or "not here with you" in result:
+                if "isn't here" in result or "just left, so they can't hear" in result:
                     n["speak_absent"] += 1
                     examples["speak_absent"].append((run["agent"], run["sim"], result[:120]))
                 if "on your way" in result.lower():
@@ -225,7 +270,7 @@ def main():
         "text_lines": n["text_lines"],
         "unreachable_lines": n["unreachable_lines"],
         "unreachable_per_100": pct("unreachable_lines", "text_lines"),
-        "send_unreachable_refused": n["send_unreachable_refused"],
+        "send_nobody_around": n["send_nobody_around"],
     }
     print(json.dumps(report, indent=2))
     for kind, found in examples.items():

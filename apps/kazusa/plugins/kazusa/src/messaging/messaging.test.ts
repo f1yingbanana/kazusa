@@ -2695,6 +2695,41 @@ describe("huddles", () => {
     ).resolves.toMatchObject({ recipients: ["bob"] });
   });
 
+  it("asks who is near before its queue, as Location reads huddles through it", async () => {
+    // Live: asking from inside the queue held every speaker for good.
+    const holder: { h?: ReturnType<typeof setup> } = {};
+    const places = new Map([
+      ["alice", "club"],
+      ["bob", "club"],
+    ]);
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      places,
+      undefined,
+      undefined,
+      {
+        nearby: async () => {
+          await holder.h?.messaging.huddlesAt("club");
+          return {
+            here: [{ id: "bob", name: "Bob", activity: "reading" }],
+            left: [],
+          };
+        },
+      },
+    );
+    holder.h = h;
+    await expect(h.send()).rejects.toThrow("is right here with you");
+    await expect(
+      aloud(h, "alice", { members: ["carol"], aloud: true }, "far"),
+    ).rejects.toThrow("With you now: Bob `bob`.");
+    await expect(
+      aloud(h, "alice", { members: ["bob"], aloud: true }, "near"),
+    ).resolves.toMatchObject({ recipients: ["bob"] });
+  });
+
   it("says so when nobody else in a chat is in the world, and sends it anyway", async () => {
     const inWorld = new Set(["alice"]);
     const h = setup(
