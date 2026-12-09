@@ -228,6 +228,8 @@ export function registerMessaging(
     readonly placeOf?: MessagingDeps["placeOf"];
     /** The trip someone is on, for what they say to themselves on the way. */
     readonly wayOf?: MessagingDeps["wayOf"];
+    /** Who someone saw go just now, for a line that comes too late. */
+    readonly justLeft?: MessagingDeps["justLeft"];
     /** Lets go of anything frozen on a paused clock; the process's shutdown. */
     readonly release?: AbortSignal;
     /**
@@ -433,6 +435,7 @@ export function registerMessaging(
     warn: (message) => api.logger.warn(message),
     ...(deps.placeOf ? { placeOf: deps.placeOf } : {}),
     ...(deps.wayOf ? { wayOf: deps.wayOf } : {}),
+    ...(deps.justLeft ? { justLeft: deps.justLeft } : {}),
   });
   api.lifecycle.onDispose?.(() => messaging.dispose());
   // Steering lands at the next tool boundary; an open send_message is that

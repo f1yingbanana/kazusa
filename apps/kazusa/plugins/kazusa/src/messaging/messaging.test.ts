@@ -1765,7 +1765,7 @@ describe("paced speech", () => {
     expect(texts(h.retained).slice(1)).toEqual([
       "Sorry, I have to run. See you!",
       "Bye, Bob.",
-      "leaves, heading toward Main Gate",
+      "has left, heading toward Main Gate",
     ]);
     expect(h.messaging.interrupt("carol")).toBe(true);
     await carol;
@@ -2656,6 +2656,30 @@ describe("huddles", () => {
     ).rejects.toThrow("You've set off, so nobody is close enough to hear you");
   });
 
+  it("tells a line to someone just gone that it came too late", async () => {
+    const places = new Map([["alice", "club"]]);
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      places,
+      undefined,
+      undefined,
+      {
+        justLeft: async () => [{ id: "bob", at: NOW, toward: "Main Gate" }],
+      },
+    );
+    await expect(
+      aloud(h, "alice", { members: ["bob"], aloud: true }, "bye"),
+    ).rejects.toThrow(
+      "bob has already left, heading toward Main Gate, so they can't hear you. Text them with `send_message`, or go after them.",
+    );
+    await expect(
+      aloud(h, "alice", { members: ["carol"], aloud: true }, "far"),
+    ).rejects.toThrow("carol isn't here with you, so they can't hear you.");
+  });
+
   it("turns to people one move at a time: joins, never splits or merges", async () => {
     // Live, turning to one person merged both groups, and a huddle grew to 17.
     const h = setup();
@@ -2731,7 +2755,7 @@ describe("huddles", () => {
       toward: "Main Gate",
       at: NOW,
     });
-    await heard("alice", "leaves, heading toward Main Gate");
+    await heard("alice", "has left, heading toward Main Gate");
     expect(h.chats.get(side.chatId)?.members).toEqual(["alice", "carol"]);
 
     // Stepping back leaves the conversation without leaving the place.

@@ -24,7 +24,7 @@ import { executeDelayTask, executeStartTask } from "../taskman/taskman.ts";
 import type { ActiveTask, ToolExecutionContext } from "../taskman/types.ts";
 import type { Stimulus } from "../stimulus.ts";
 import type { LocationRecord } from "./location.ts";
-import { registerLocation } from "./register.ts";
+import { forgetDepartures, registerLocation } from "./register.ts";
 import { createStage, type Stage, type StageRecord } from "../stage/stage.ts";
 import { bundledSkillText } from "../skill-text.ts";
 
@@ -125,6 +125,7 @@ function setup(
     ) => readonly { readonly id: string; readonly byName: boolean }[];
   } = {},
 ) {
+  forgetDepartures();
   const wikiDir = temporary("kazusa-wiki-");
   for (const [file, text] of Object.entries(PAGES)) {
     const target = path.join(wikiDir, "entities", file);
@@ -932,9 +933,14 @@ describe("location registration", () => {
     expect(received).toContainEqual(
       expect.objectContaining({
         id: `departure|kazusa|club|${minutes(14)}`,
-        text: "`kazusa` leaves, heading toward School.",
+        text: "`kazusa` has left, heading toward School.",
       }),
     );
+    // For a few minutes, Airi knows she has gone: a line after her is late.
+    expect(await location.justLeft("kurimura-airi", minutes(17))).toEqual([
+      { id: "kazusa", at: minutes(14), toward: "School" },
+    ]);
+    expect(await location.justLeft("kurimura-airi", minutes(25))).toEqual([]);
   });
 
   it("takes an offstage character out of the world, seen leaving", async () => {
