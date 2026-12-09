@@ -35,6 +35,8 @@ export interface Conversation {
   readonly unanswered: number;
   /** When the first of those arrived. */
   readonly waitingSince: number | null;
+  /** Those messages, counted by sender. */
+  readonly unansweredBy: Readonly<Record<string, number>>;
   /**
    * The newest of those sent at or after `from` that they have read, as their
    * read receipts say; none without `from`.
@@ -807,6 +809,12 @@ function createStore({
         ORDER BY sequence LIMIT 1) AS waitingSince
      FROM received WHERE participant = ?1 AND chat = ?2 AND sequence > ?3`,
   );
+  const afterBy = db.prepare(
+    `SELECT m.sender AS sender, count(*) AS n
+     FROM received r JOIN messages m ON m.n = r.n
+     WHERE r.participant = ? AND r.chat = ? AND r.sequence > ?
+     GROUP BY m.sender`,
+  );
   // An unread copy has an `unread` row; any other they received is read.
   const lastRead = db.prepare(
     `SELECT m.id, m.sender, m.sender_name AS senderName, r.timestamp
@@ -1384,10 +1392,18 @@ function createStore({
           ? undefined
           : (lastRead.get(participant, chat, since, from) as
               ReceivedMessage | undefined);
+      const by =
+        chat === undefined
+          ? []
+          : (afterBy.all(participant, chat, since) as unknown as {
+              sender: string;
+              n: number;
+            }[]);
       return {
         lastSpokeAt: own?.timestamp ?? null,
         unanswered: tail.unanswered,
         waitingSince: tail.waitingSince,
+        unansweredBy: Object.fromEntries(by.map((row) => [row.sender, row.n])),
         ...(read ? { lastRead: read } : {}),
       };
     },

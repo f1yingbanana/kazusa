@@ -86,6 +86,44 @@ That's a conversation in person, so this did not run. Say it with `speak`.
 
 No chats found. To text a few people at once, make a group with `create_group`.
 
+## chat-read
+
+{count} new in {chat}:
+
+{rows}
+
+## chat-read-newest
+
+{count} new in {chat}, the newest {shown}:
+
+{rows}
+
+## chat-read-nothing-new
+
+Nothing new in {chat} since you last read it. The last lines there:
+
+{rows}
+
+## chat-read-row
+
+{who}, {time}: {text}
+
+## chat-read-you
+
+You
+
+## chat-read-empty
+
+Nothing has been said in {chat} yet.
+
+## chat-read-aloud
+
+{chat} is a conversation in person: what was said there is not kept to read.
+
+## chat-read-none
+
+You are not in that chat. `list_chats` without an address lists the ones you are in.
+
 ## speak-empty
 
 There was nothing to say in that, so nothing was said.

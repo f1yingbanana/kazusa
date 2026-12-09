@@ -137,7 +137,7 @@ function line(
   };
 }
 
-/** One inbox row, the latest line read unless `text` is left out. */
+/** One inbox row, its latest line read unless `unread` says otherwise. */
 function row(overrides: Partial<InboxRow> & { sessionKey: string }): InboxRow {
   return {
     kind: "direct",
@@ -369,7 +369,7 @@ describe("Context assembly", () => {
     );
   });
 
-  it("glances at the other chats: newest first, read lines only, the tail's chats left out", async () => {
+  it("glances at the other chats: newest first, a preview of each, the tail's chats left out", async () => {
     const result = await assemble({
       tailChats: ["agent:alice:chat:direct:bob"],
       inbox: [
@@ -395,6 +395,7 @@ describe("Context assembly", () => {
             sender: "carol",
             senderName: "Carol",
             timestamp: NOW - 120_000,
+            text: "Are you coming?",
           },
           unread: 3,
         }),
@@ -422,7 +423,7 @@ describe("Context assembly", () => {
       expect.stringMatching(
         /^- chat:group:club "Music Club" \(bob, `guest:discord-21iy4g9bqg`\): you, just now: Practice moved to Friday (and so on )+.*…$/,
       ),
-      "- chat:direct:carol (carol): carol, 2 min ago: 3 unread",
+      "- chat:direct:carol (carol): carol, 2 min ago: Are you coming? (3 unread)",
       "- chat:direct:user:sensei (user:sensei): user:sensei, 3 min ago: Come by later? (unreplied)",
     ]);
     expect(

@@ -577,6 +577,7 @@ describe("Native context-engine registration", () => {
           sender: "bob",
           senderName: "Bob",
           timestamp: SIM_TIME,
+          text: "Hello?",
         },
         unread: 1,
       },

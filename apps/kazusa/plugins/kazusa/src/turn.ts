@@ -4,12 +4,12 @@
  * key.
  */
 export interface Turn {
-  /** Lookups so far: `recall`, `list_chats`. */
-  lookups: number;
+  /** Lookups so far, by tool: `recall`, `list_chats`. */
+  lookups: Record<string, number>;
 }
 
 const CELL = Symbol.for("kazusa.turn");
-const FRESH = (): Turn => ({ lookups: 0 });
+const FRESH = (): Turn => ({ lookups: {} });
 
 function turns(): Map<string, Turn> {
   const holder = globalThis as unknown as Record<
@@ -32,7 +32,11 @@ export function turnOf(agentId: string): Turn {
   return turn;
 }
 
-/** Trying harder doesn't bring it back, and each try is a whole model call. */
+/**
+ * Each lookup's own: trying harder doesn't bring it back, and each try is a
+ * whole model call. Shared, `list_chats` used up `recall` (95% of v6's
+ * refusals).
+ */
 export const MAX_LOOKUPS = 2;
 export const LOOKUP_NAMES: ReadonlySet<string> = new Set([
   "recall",

@@ -81,6 +81,8 @@ export function assembleDecisionContext(
     readonly chats?: readonly ChatFacts[];
     /** The conversation asked about by `still_following`, if any. */
     readonly quietIn?: QuietConversation;
+    /** Every name they answer to (`namesOf`), to tell a line meant for them. */
+    readonly names?: readonly string[];
     readonly config?: ContextEngineConfig;
   },
 ): DecisionEntry {
@@ -115,20 +117,42 @@ export function assembleDecisionContext(
   });
   const minutesAgo = (time: number) =>
     Math.max(0, Math.round((params.simTime - time) / 60_000));
-  const formatStimuli = (items: readonly Stimulus[]) =>
-    items.map((item) => ({
-      kind: item.deadline ? "task_deadline" : "message",
-      sender: item.sender,
-      channel: formatSessionHeader(item.sessionKey),
-      time: formatSimTime(item.timestamp),
-      text: truncateText(
-        item.text,
-        Math.min(
-          config.decisionStimulusMaxTokens,
-          Math.floor(budget / 4 / Math.max(1, incomingBundle.length)),
+  const factsOf = new Map(
+    (params.chats ?? []).map((chat) => [chat.sessionKey, chat]),
+  );
+  const formatStimuli = (items: readonly Stimulus[], incoming = false) =>
+    items.map((item) => {
+      const chat = factsOf.get(item.sessionKey);
+      return {
+        kind: item.deadline ? "task_deadline" : "message",
+        sender: item.sender,
+        channel: formatSessionHeader(item.sessionKey),
+        time: formatSimTime(item.timestamp),
+        text: truncateText(
+          item.text,
+          Math.min(
+            config.decisionStimulusMaxTokens,
+            Math.floor(budget / 4 / Math.max(1, incomingBundle.length)),
+          ),
         ),
-      ),
-    }));
+        // Two facts a judge can't be relied on to work out: whether the line
+        // is meant for them, and how often this person has tried since they
+        // last said anything there (v6: three greetings, three ignores).
+        ...(incoming && chat
+          ? {
+              addressesYou: addressesThem(item.text, chat, params.names ?? []),
+              ...(chat.unansweredBy
+                ? {
+                    linesFromThemSinceYouSpoke: Math.max(
+                      1,
+                      chat.unansweredBy[item.sender] ?? 0,
+                    ),
+                  }
+                : {}),
+            }
+          : {}),
+      };
+    });
   const result = {
     character: {
       id: params.agentId,
@@ -221,7 +245,7 @@ export function assembleDecisionContext(
       ),
     ),
     pendingQueue: formatStimuli(pendingQueue.slice(-16)),
-    incomingBundle: formatStimuli(incomingBundle),
+    incomingBundle: formatStimuli(incomingBundle, true),
     speech: params.speech
       ? {
           conversation: formatSessionHeader(params.speech.sessionKey),
@@ -250,6 +274,55 @@ export function assembleDecisionContext(
       );
   }
   return result;
+}
+
+/** Who else is there, for a chat of two: it is always to them. */
+const PAIR = 2;
+
+/**
+ * The names someone answers to, from their World Wiki page: the id, the full
+ * name, the first word of it and every alias.
+ */
+export function namesOf(
+  id: string,
+  page?: { readonly name: string; readonly aliases: readonly string[] },
+): string[] {
+  const names = [id, ...(page ? [page.name, ...page.aliases] : [])];
+  const given = page?.name.trim().split(/\s+/)[0];
+  if (given && given.length >= 3) names.push(given);
+  return [...new Set(names.map((name) => name.trim()).filter(Boolean))];
+}
+
+/**
+ * Whether a chat line is meant for them: anything in a direct chat or a chat of
+ * two, and elsewhere a line naming them (`@` or not; a Discord reply arrives as
+ * `@Name`). Latin names match as whole words ("Ann" is not in "Anna"); other
+ * scripts have no spaces to go by, so they match anywhere.
+ */
+export function addressesThem(
+  text: string,
+  chat: Pick<ChatFacts, "kind" | "memberCount">,
+  names: readonly string[],
+): boolean {
+  if (chat.kind === "direct" || chat.memberCount <= PAIR) return true;
+  const lower = text.toLowerCase();
+  return names.some((name) => {
+    const wanted = name.toLowerCase();
+    if (!/^[\p{Script=Latin}\p{N}\s._'-]+$/u.test(wanted))
+      return lower.includes(wanted);
+    let at = lower.indexOf(wanted);
+    while (at >= 0) {
+      const before = lower[at - 1];
+      const after = lower[at + wanted.length];
+      if (
+        (before === undefined || !/[\p{L}\p{N}_-]/u.test(before)) &&
+        (after === undefined || !/[\p{L}\p{N}_-]/u.test(after))
+      )
+        return true;
+      at = lower.indexOf(wanted, at + 1);
+    }
+    return false;
+  });
 }
 
 export const PerceptionRubricSchema = z.object({
