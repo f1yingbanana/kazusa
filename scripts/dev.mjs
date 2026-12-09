@@ -75,10 +75,6 @@ const POLL_MS = 500;
 // The installer ships a built frontend and its own Node (`scripts/package.mjs`).
 const PACKAGED = process.argv.includes("--packaged");
 const PUBLIC = process.argv.includes("--public");
-/** `KAZUSA_RECORD`, read as the plugin's recorder reads it (`recordingEnabled`). */
-const RECORDING = /^(1|true|yes|on)$/i.test(
-  process.env.KAZUSA_RECORD?.trim() ?? "",
-);
 // `--public --hot`: public sign-in on the dev server, for working on the
 // frontend while a world runs in public mode. The dev server serves source and
 // dev endpoints: never put it behind a tunnel.
@@ -614,10 +610,6 @@ function startGateway({ paused = false } = {}) {
       OPENCLAW_STATE_DIR: "./.state",
       OPENCLAW_GATEWAY_HOST_LIFELINE: "stdin",
       ...(paused ? { KAZUSA_START_PAUSED: "1" } : {}),
-      // A recorded run keeps OpenClaw's whole run trace (full prompts, tool
-      // calls, replies) instead of its rolling 10 MiB per session, so the
-      // recorder needn't copy what the trace holds (NakedClaw 0.2.5+).
-      ...(RECORDING ? { OPENCLAW_TRAJECTORY_KEEP_ALL: "1" } : {}),
     },
   });
 }
