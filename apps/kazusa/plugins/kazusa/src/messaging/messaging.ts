@@ -1336,8 +1336,15 @@ export class Messaging {
   ): Promise<void> {
     // Seen, not a call to answer: it wakes nobody (v6: the one left behind
     // woke to it and called after them). It is in the conversation they read
-    // next time, and Location shows them as `Just left`.
-    await this.announce(chat, who, key, text, true);
+    // next time, and Location shows them as `Just left`. Someone still saying
+    // something there hears it as any line, so it can stop them mid-sentence
+    // (lab: a turn under way talked on to the one who had gone).
+    const seenBy = new Set(
+      chat.members.filter(
+        (member) => member !== who && !(this.speeches.get(member)?.length ?? 0),
+      ),
+    );
+    await this.announce(chat, who, key, text, seenBy);
     const members = chat.members.filter((member) => member !== who);
     await this.saveChat({
       ...chat,
@@ -1608,10 +1615,10 @@ export class Messaging {
     assertInvocationCurrent?: () => void,
     byPlayer?: boolean,
     /**
-     * Its audience took it in as it happened: read, and never handed to
-     * Perception, so it wakes nobody.
+     * Those who took it in as it happened: read, and never handed to
+     * Perception, so it wakes none of them.
      */
-    seen = false,
+    seenBy: ReadonlySet<string> = new Set(),
   ): Promise<MessageDelivery> {
     const timestamp = this.deps.clock.time();
     const owners = [
@@ -1624,7 +1631,7 @@ export class Messaging {
         agentId,
         sessionKey: chatSummary(chat, agentId).sessionKey,
         role: agentId === sender ? "assistant" : "user",
-        ...(seen && agentId !== sender
+        ...(seenBy.has(agentId) && agentId !== sender
           ? { notified: true, readAt: timestamp }
           : {}),
       }));
@@ -1669,8 +1676,8 @@ export class Messaging {
     actor: string,
     key: readonly string[],
     text: string,
-    /** Taken in as it happens, without a turn of its own (`accept`). */
-    seen = false,
+    /** Who takes it in as it happens, without a turn of its own (`accept`). */
+    seenBy?: ReadonlySet<string>,
   ): Promise<void> {
     // Alone in a chat, nobody hears it, unless it is open: someone outside
     // may be reading (a linked Discord channel).
@@ -1694,7 +1701,7 @@ export class Messaging {
       },
       undefined,
       undefined,
-      seen,
+      seenBy,
     );
   }
 

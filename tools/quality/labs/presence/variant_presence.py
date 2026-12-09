@@ -43,7 +43,8 @@ def tool_result(name, args, state):
             just = {i for i, _, _ in p.LEFT.get(row.get("runId"), [])}
             if gone[0] in just:
                 return f"{gone[0]} just left, so they can't hear you. With you now: {here}."
-            return f"{gone[0]} isn't here with you, so they can't hear you. With you now: {here}."
+            return (f"{gone[0]} isn't here with you, so they can't hear you. With you now: {here}. "
+                    f"To talk with {gone[0]} in person, go where they are first.")
     return None
 
 

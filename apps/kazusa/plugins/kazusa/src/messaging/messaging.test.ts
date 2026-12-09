@@ -2695,6 +2695,44 @@ describe("huddles", () => {
     ).resolves.toMatchObject({ recipients: ["bob"] });
   });
 
+  it("tells someone still talking that their listener left, so it can stop them", async () => {
+    const stopping = new AbortController();
+    const places = new Map([
+      ["alice", "club"],
+      ["bob", "club"],
+    ]);
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      places,
+      undefined,
+      stopping.signal,
+    );
+    h.setSpeed(1_000_000);
+    await aloud(h, "alice", { members: ["bob"], aloud: true }, "start");
+    h.setSpeed(0);
+    // Paused after the first bubble: Alice is still talking when Bob goes.
+    const talking = h.messaging.speak("alice", "ALICE", {
+      requestId: "on-and-on",
+      members: ["bob"],
+      aloud: true,
+      messages: ["One", "Two", "Three"],
+    });
+    await h.finishBubble();
+    await h.messaging.leavePlace("bob", "BOB", "club", { at: NOW });
+    await vi.waitFor(() =>
+      expect(h.receive).toHaveBeenCalledWith(
+        "alice",
+        expect.objectContaining({ text: "*leaves*" }),
+      ),
+    );
+    h.setSpeed(1_000_000);
+    // What was left to say goes where it can; it may find nobody to say it to.
+    await talking.catch(() => undefined);
+  });
+
   it("asks who is near before its queue, as Location reads huddles through it", async () => {
     // Live: asking from inside the queue held every speaker for good.
     const holder: { h?: ReturnType<typeof setup> } = {};

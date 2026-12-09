@@ -231,8 +231,14 @@ def main():
             1 for other in said if [w for w in other["audience"] if w != other["sender"]] == [])
         n["departures_answered"] += 1 if said else 0
         name = line["sender"].split("-")[0]
-        n["after_departure_naming"] += sum(
-            1 for other in said if line["sender"] in other["to"] or re.search(rf"\b{name}", other["text"], re.I))
+        naming = [other for other in said
+                  if line["sender"] in other["to"] or re.search(rf"\b{name}", other["text"], re.I)]
+        n["after_departure_naming"] += len(naming)
+        # Called after them aloud: said in person, naming the one who went.
+        n["after_departure_called_after"] += sum(1 for other in naming if other["chat"].startswith("huddle:"))
+        if len(stayers) == 1:
+            n["pair_departures"] += 1
+            n["pair_departures_answered"] += 1 if said else 0
 
     if cast:
         chats = collections.defaultdict(set)
@@ -267,6 +273,9 @@ def main():
         "departures_answered_pct": pct("departures_answered", "departures"),
         "after_departure_solo_lines": n["after_departure_solo"],
         "after_departure_naming_leaver": n["after_departure_naming"],
+        "after_departure_called_after_aloud": n["after_departure_called_after"],
+        "pair_departures": n["pair_departures"],
+        "pair_departures_answered_pct": pct("pair_departures_answered", "pair_departures"),
         "text_lines": n["text_lines"],
         "unreachable_lines": n["unreachable_lines"],
         "unreachable_per_100": pct("unreachable_lines", "text_lines"),

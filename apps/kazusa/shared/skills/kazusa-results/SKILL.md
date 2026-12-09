@@ -57,7 +57,8 @@ them with `send_message`.
 
 ## aloud-not-here
 
-{who} isn't here with you, so they can't hear you. With you now: {here}.
+{who} isn't here with you, so they can't hear you. With you now: {here}. To talk
+with {who} in person, go where they are first.
 
 ## aloud-gone
 
