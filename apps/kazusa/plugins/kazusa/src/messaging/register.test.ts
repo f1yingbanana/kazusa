@@ -720,7 +720,7 @@ describe("send_message SDK integration", () => {
       { sessionKey: address },
       bob,
     );
-    expect(again.content[0].text).toContain(`Nothing new in ${address}.`);
+    expect(again.content[0].text).toContain(`Nothing new in ${address} since`);
     const stranger = await h.executeTool(
       "list_chats",
       { sessionKey: "chat:group:elsewhere" },
