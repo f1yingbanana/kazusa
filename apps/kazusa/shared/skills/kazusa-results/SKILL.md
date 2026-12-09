@@ -62,6 +62,15 @@ You've set off, so nobody is close enough to hear you until you get there.
 {who} isn't here with you, so they can't hear you. Text them with
 `send_message`, or go where they are.
 
+## aloud-gone
+
+{who} has already left{toward}, so they can't hear you. Text them with
+`send_message`, or go after them.
+
+## aloud-gone-toward
+
+, heading toward {place}
+
 ## aloud-not-there
 
 You aren't there, so nobody in it can hear you.

@@ -19,6 +19,7 @@ import {
   type MessageStore,
 } from "./message-database.ts";
 import { stimulusKey, type Stimulus } from "../stimulus.ts";
+import type { Departed } from "../location/register.ts";
 import { tailOf, tailStart, type TailShape } from "./chunks.ts";
 import { companyIn, type Company } from "./company.ts";
 import { findEpisodes, type Episode, type EpisodeQuery } from "./episodes.ts";
@@ -364,6 +365,12 @@ export interface MessagingDeps {
   >;
   /** A participant's display name, for membership lines; defaults to the id. */
   readonly nameOf?: (participantId: string) => Promise<string>;
+  /**
+   * Who they saw go from where they stand just now
+   * (`LocationService.justLeft`): a line to one of them is told it came too
+   * late.
+   */
+  readonly justLeft?: (participantId: string) => Promise<readonly Departed[]>;
   /** Shared by every instance in the process; each test gets its own. */
   readonly state?: MessagingState;
   /**
@@ -486,6 +493,11 @@ export class Messaging {
    * in another conversation than the one they went to.
    */
   private readonly unheardBy = new Map<string, readonly string[]>();
+  /**
+   * Who each sender saw go just before their send (`deps.justLeft`), read
+   * before the `messages` queue: Location reads huddles through it.
+   */
+  private readonly goneNow = new Map<string, readonly Departed[]>();
 
   /** A refusal as the speaker's skills word it (`kazusa-results`). */
   private refusal(
@@ -1379,7 +1391,7 @@ export class Messaging {
     const place = await this.standingPlace(sender, others.length === 0);
     for (const other of others) {
       if ((await this.deps.placeOf?.(other))?.placeId !== place.placeId)
-        throw new Error(this.refusal("aloud-not-here", sender, { who: other }));
+        throw new Error(this.notHere(sender, other));
     }
     const huddleOf = (who: string) =>
       [...this.chats.values()].find(
@@ -1429,6 +1441,21 @@ export class Messaging {
     // conversation they started to themselves on the way.
     for (const other of free) await this.leaveOtherHuddles(other, joined.id);
     return joined;
+  }
+
+  /**
+   * Someone named isn't where the speaker stands: if they were just seen going,
+   * the line comes too late; otherwise they aren't here.
+   */
+  private notHere(sender: string, other: string): string {
+    const gone = this.goneNow.get(sender)?.find(({ id }) => id === other);
+    if (!gone) return this.refusal("aloud-not-here", sender, { who: other });
+    return this.refusal("aloud-gone", sender, {
+      who: other,
+      toward: gone.toward
+        ? this.refusal("aloud-gone-toward", sender, { place: gone.toward })
+        : "",
+    });
   }
 
   /** Members by when they joined, with `joining` joining now. */
@@ -1546,8 +1573,9 @@ export class Messaging {
 
   /**
    * Someone left a place: they leave every huddle there with a line to those
-   * still in it ("_leaves, heading toward …_"). The last one out dissolves it;
-   * its history stays in each member's ledger.
+   * still in it ("_has left, heading toward …_"), told as done: a goodbye
+   * called after them comes too late. The last one out dissolves it; its
+   * history stays in each member's ledger.
    */
   async leavePlace(
     who: string,
@@ -1573,8 +1601,8 @@ export class Messaging {
           who,
           ["leave", who, chat.id, String(options.at)],
           options.toward
-            ? `leaves, heading toward ${options.toward}`
-            : "leaves",
+            ? `has left, heading toward ${options.toward}`
+            : "has left",
         );
       }
       await this.projectChats();
@@ -1724,10 +1752,19 @@ export class Messaging {
   ): Promise<SendMessageResult> {
     const params = deliveryParams(sender, input);
     const id = messagingId([sender, params.requestId]);
+    // Only words aloud to people named can find one of them gone.
+    const gone =
+      params.aloud && params.members?.length && this.deps.justLeft
+        ? await this.deps.justLeft(sender).catch((error: unknown) => {
+            this.warn(error);
+            return [];
+          })
+        : [];
     const result = await this.serial.enqueue("messages", async () => {
       await this.init();
       this.assertCurrent();
       assertInvocationCurrent?.();
+      this.goneNow.set(sender, gone);
       // Settled messages leave RAM, not history. Always consult the canonical
       // record before retrying a delivery with today's membership/time.
       let delivery =

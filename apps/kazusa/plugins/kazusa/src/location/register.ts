@@ -187,6 +187,11 @@ export interface LocationService {
     agentId: string,
     at: number,
   ) => Promise<readonly string[]>;
+  /**
+   * Who they saw go from where they stand, a few minutes ago at most, and not
+   * back: a line to one of them is too late to be heard.
+   */
+  readonly justLeft: (agentId: string, at: number) => Promise<Departed[]>;
   /** Where a participant stands now, or `undefined` while traveling. */
   readonly placeOf: (
     id: string,
@@ -215,6 +220,36 @@ export interface LocationService {
     agentId: string,
     item: Stimulus,
   ) => Promise<Stimulus | undefined>;
+}
+
+/** Someone seen going from where they stand (`LocationService.justLeft`). */
+export interface Departed {
+  readonly id: string;
+  readonly at: number;
+  /** The place they were heading for, by name. */
+  readonly toward?: string;
+}
+
+/** How long, in sim minutes, someone seen going counts as just gone. */
+const JUST_LEFT_MINUTES = 10;
+
+interface Departure extends Departed {
+  readonly placeId: string;
+}
+
+/**
+ * Who each character saw go, newest last. In memory and shared by every
+ * registration: it matters for minutes only, and a restart forgets it.
+ */
+const DEPARTURES = Symbol.for("kazusa.location.departures");
+function departuresSeen(): Map<string, Departure[]> {
+  const scope = globalThis as { [DEPARTURES]?: Map<string, Departure[]> };
+  return (scope[DEPARTURES] ??= new Map<string, Departure[]>());
+}
+
+/** Forgets who was seen going: for tests, which reuse ids and times. */
+export function forgetDepartures(): void {
+  departuresSeen().clear();
 }
 
 /** The part of Messaging that Location reads and drives. */
@@ -545,7 +580,8 @@ export function registerLocation(
 
   /**
    * Someone goes from a place: out of its huddles (a line to those in them),
-   * and seen going by anyone who had noticed them.
+   * and seen going by anyone who had noticed them. Told as done, "has left": a
+   * goodbye called after them comes too late to be heard.
    */
   const leave = async (
     who: string,
@@ -558,17 +594,28 @@ export function registerLocation(
         .filter(({ members }) => members.includes(who))
         .flatMap(({ members }) => members),
     );
+    const seen = departuresSeen();
     for (const other of await occupants(placeId, at)) {
+      if (other === who) continue;
       const theirs = await record(other);
-      if (other === who || !theirs?.noticed?.includes(who)) continue;
-      await setNoticed(other, (noticed) => noticed.filter((id) => id !== who));
+      const noticed = theirs?.noticed?.includes(who) ?? false;
+      if (!noticed && !huddled.has(other)) continue;
+      seen.set(other, [
+        ...(seen.get(other) ?? []).filter(
+          (item) =>
+            item.id !== who && at - item.at <= JUST_LEFT_MINUTES * 60_000,
+        ),
+        { id: who, placeId, at, ...(toward ? { toward } : {}) },
+      ]);
+      if (!noticed) continue;
+      await setNoticed(other, (ids) => ids.filter((id) => id !== who));
       // Those talking with them hear them go in the huddle itself.
       if (huddled.has(other) || !perception) continue;
       await perception.receive(other, {
         id: ["departure", who, placeId, at].join("|"),
         sessionKey: `agent:${other}:tasks`,
         sender: who,
-        text: `${await label(who)} leaves${toward ? `, heading toward ${toward}` : ""}.`,
+        text: `${await label(who)} has left${toward ? `, heading toward ${toward}` : ""}.`,
         timestamp: at,
       });
     }
@@ -1379,6 +1426,25 @@ export function registerLocation(
         ...here.filter((id) => id !== agentId && known.has(id)),
         position.placeId,
       ];
+    },
+    justLeft: async (agentId, at) => {
+      const current = await record(agentId);
+      const position = current && positionAt(current, at);
+      if (position?.kind !== "at") return [];
+      const here = new Set(await occupants(position.placeId, at));
+      return (departuresSeen().get(agentId) ?? [])
+        .filter(
+          (item) =>
+            item.placeId === position.placeId &&
+            item.at <= at &&
+            at - item.at <= JUST_LEFT_MINUTES * 60_000 &&
+            !here.has(item.id),
+        )
+        .map(({ id, at: when, toward }) => ({
+          id,
+          at: when,
+          ...(toward ? { toward } : {}),
+        }));
     },
     placeOf: async (id) => {
       const world = currentWorld();

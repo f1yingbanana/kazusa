@@ -391,6 +391,10 @@ export default definePluginEntry({
       perception,
       placeOf: location.placeOf,
       wayOf: location.wayOf,
+      justLeft: async (id) => {
+        await clock.init();
+        return await location.justLeft(id, clock.time());
+      },
       broadcaster,
       getStatuses,
       observer,
