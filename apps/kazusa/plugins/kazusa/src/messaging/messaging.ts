@@ -2022,7 +2022,7 @@ export class Messaging {
           if (!judged && speech.hurry.signal.aborted)
             judged = { floor: "CUT_IN", pace: 1 };
           // Talking to themselves: nobody to take the floor from or to keep
-          // pace with, so nothing to judge (v6: 30% of all speech judgments).
+          // pace with, so nothing to judge.
           if (!judged && medium === "speaking" && chat.members.length === 1)
             judged = { floor: "NEXT", pace: 1 };
           if (!judged) {
