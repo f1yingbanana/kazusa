@@ -60,39 +60,89 @@ export function readCharacterCard(
 /** Who a character is and how they sound, read again at the end of a turn. */
 export interface CharacterVoice {
   readonly name: string;
-  /** Their inner voice (older pages: their core traits), else the lead. */
+  /** Their inner voice, else the lead. */
   readonly who: string;
-  /** The quoted lines of their voice examples, one quote a paragraph. */
+  /**
+   * How they talk: the quoted lines of their voice examples, one quote a
+   * paragraph, else the card's prose on how they speak.
+   */
   readonly lines: string;
 }
 
-const WHO = [/^inner voice$/i, /^core personality traits$/i];
-const SOUNDS = /^(?:voice examples|speaking style)/i;
+/** Where a card quotes them: "Voice examples", "Speaking style and voice lines". */
+const QUOTES = /\b(?:voice examples|voice lines)\b/i;
+/** Where a card says in prose how they talk: "Voice & Mannerisms", "How I talk". */
+const TALK = /\b(?:mannerisms|talks?|speaks?|speaking)\b/i;
 
-/**
- * Their card's own words for who they are and how they sound, for the reminder
- * before a turn ends; nothing when the page has no voice lines.
- */
-export function characterVoice(page: Page): CharacterVoice | undefined {
-  const sounds = page.sections.find((section) => SOUNDS.test(section.title));
-  // Only the quotes: the section ends with the template's "You are …" line.
-  const lines = (sounds?.text ?? "")
+const isSounds = (title: string): boolean =>
+  QUOTES.test(title) || TALK.test(title);
+
+/** The quoted lines of a section, one quote a paragraph, whatever their indent. */
+function quotes(text: string): string {
+  return text
     .split(/\n\s*\n/)
     .map((paragraph) =>
       paragraph
         .split("\n")
+        .map((line) => line.trim())
         .filter((line) => line.startsWith(">"))
         .join("\n"),
     )
     .filter(Boolean)
     .join("\n\n");
+}
+
+/**
+ * Their inner voice: the first part of their card only they know (`Known by:`
+ * them) that isn't about how they talk, whatever the card calls it ("Inside
+ * Kazusa's Head", "Being the Adult").
+ */
+const innerVoice = (page: Page) =>
+  page.sections.find(
+    (section) =>
+      section.knownBy.length > 0 &&
+      section.knownBy.every((id) => id === page.id) &&
+      !isSounds(section.title),
+  );
+
+/**
+ * Their card's own words for who they are and how they sound, for the reminder
+ * before a turn ends: their inner voice, else the lead; their quoted lines,
+ * else the prose on how they talk. Nothing when the card has neither.
+ */
+export function characterVoice(page: Page): CharacterVoice | undefined {
+  const lines =
+    quotes(
+      page.sections
+        .filter((section) => QUOTES.test(section.title))
+        .map((section) => section.text)
+        .join("\n\n"),
+    ) ||
+    (
+      page.sections.find(
+        (section) => TALK.test(section.title) && section.text.trim(),
+      )?.text ?? ""
+    ).trim();
   if (!lines) return undefined;
-  const who =
-    WHO.map(
-      (title) =>
-        page.sections.find((section) => title.test(section.title))?.text,
-    ).find(Boolean) ?? page.lead;
+  const who = innerVoice(page)?.text ?? page.lead;
   return { name: page.name, who: who.trim(), lines };
+}
+
+/**
+ * What a card lacks for the reminder before a turn ends, worded for the
+ * person who writes it; nothing when it has both.
+ */
+export function voiceGaps(page: Page): string[] {
+  const gaps: string[] = [];
+  if (!innerVoice(page))
+    gaps.push(
+      `no inner voice: add a section in their own eyes, \`Known by: ${page.id}\`, for the reminder at the end of their turns`,
+    );
+  if (!characterVoice(page))
+    gaps.push(
+      'no voice lines: add "Voice examples" with quoted lines (`> …`), or "Voice & Mannerisms" on how they talk, for the reminder at the end of their turns',
+    );
+  return gaps;
 }
 
 /** The system agent keeps her own workspace files: she isn't in the world. */
