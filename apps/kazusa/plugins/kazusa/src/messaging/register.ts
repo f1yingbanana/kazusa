@@ -47,6 +47,8 @@ import {
   chatAddress,
   MANAGE_CHAT,
   heardAs,
+  repairSpeechArguments,
+  stillWrapped,
   sendMessageSchema,
   speakSchema,
   written,
@@ -118,6 +120,16 @@ const MESSAGING_CONFIG = z.strictObject({
  * active deliveries and their queue (like the clock cell).
  */
 const SHARED_MESSAGING_STATE = Symbol.for("kazusa.messaging.state");
+
+/**
+ * A tool's arguments, or an error a model can read: Zod's own message is a JSON
+ * dump of every issue (characters got the ID pattern back as a regex).
+ */
+function parseArguments<T>(schema: z.ZodType<T>, input: unknown): T {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
+  return parsed.data;
+}
 
 function sharedMessagingState(): MessagingState {
   const scope = globalThis as { [SHARED_MESSAGING_STATE]?: MessagingState };
@@ -557,6 +569,7 @@ export function registerMessaging(
               stickers: names.join(", ") || "none",
             }),
             label: "Send Message",
+            prepareArguments: repairSpeechArguments,
             // Speech is how characters act on most turns; keep its schema
             // visible instead of behind Tool Search.
             catalogMode: "direct-only",
@@ -567,7 +580,11 @@ export function registerMessaging(
                   deps.clock,
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
-              const params = sendMessage.parse(input);
+              const params = parseArguments(sendMessage, input);
+              if (stillWrapped(params.messages))
+                throw new Error(
+                  text("kazusa-results#speech-markup", {}, { agentId }),
+                );
               // Texting only: what is said in person is `speak`'s.
               if (/(?:^|:)chat:huddle:/.test(params.sessionKey))
                 throw new Error(
@@ -616,6 +633,7 @@ export function registerMessaging(
               faces: offered.join(", ") || "none",
             }),
             label: "Speak",
+            prepareArguments: repairSpeechArguments,
             // Talking where they are is most turns' action, as texting is.
             catalogMode: "direct-only",
             async execute(_toolCallId, input: unknown, signal?: AbortSignal) {
@@ -625,7 +643,11 @@ export function registerMessaging(
                   deps.clock,
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
-              const { messages: lines, to } = speak.parse(input);
+              const { messages: lines, to } = parseArguments(speak, input);
+              if (stillWrapped(lines))
+                throw new Error(
+                  text("kazusa-results#speech-markup", {}, { agentId }),
+                );
               const senderName = await characterName(api, config, agentId);
               // What each line means, then its face as everyone sees it, only
               // as it changes. Any mood of theirs is taken, offered or not.
@@ -752,6 +774,9 @@ export function registerMessaging(
               additionalProperties: false,
             }),
             label: "Manage Group Chat",
+            // A goodbye written before leaving is sent before leaving: in
+            // parallel the leave could win and the goodbye was refused.
+            executionMode: "sequential",
             async execute(_id, input: unknown) {
               const { agentId, config, agents } = caller(context);
               if (config.agents?.defaults?.systemAgent?.agentId !== agentId)

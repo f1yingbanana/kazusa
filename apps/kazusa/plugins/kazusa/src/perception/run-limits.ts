@@ -311,9 +311,14 @@ export function registerBrainRunLimits(
     // run is never cut off without the chance to report or move on. The
     // model-call limit bounds what follows.
     const { maxModelCalls, maxToolCalls, maxThinkingSeconds } = state.limits;
+    // Leaving a chat is moving on too: refused, a duty student stayed in the
+    // office chat after their shift (v6 run).
+    const leaving =
+      event.toolName === "manage_chat" && event.params?.action === "leave";
     if (
       !SPEECH_TOOLS.has(event.toolName) &&
       !ACTIVITY_TOOLS.has(event.toolName) &&
+      !leaving &&
       (state.tools.size >= maxToolCalls ||
         state.models.size >= maxModelCalls - WRAP_UP_MODEL_CALLS ||
         thinkingMs(state) >= maxThinkingSeconds * 1000 * WRAP_UP_TIME_SHARE)

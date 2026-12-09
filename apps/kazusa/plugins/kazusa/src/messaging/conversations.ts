@@ -10,7 +10,11 @@ export const AGENT_ID = z
 
 export const PARTICIPANT_ID = z
   .string()
-  .regex(/^(?:user:|guest:)?[a-z0-9][a-z0-9_-]*$/)
+  .regex(/^(?:user:|guest:)?[a-z0-9][a-z0-9_-]*$/, {
+    // A model reads this back: say what an ID looks like, not the pattern.
+    message:
+      "Not someone's ID. Use the ID in backticks next to their name, like `aru-rikuhachima`.",
+  })
   .max(128);
 
 export const CHAT_SESSION = z
@@ -18,6 +22,10 @@ export const CHAT_SESSION = z
   .max(512)
   .regex(
     /^(?:agent:(?:user:)?[a-z0-9][a-z0-9_-]*:)?chat:(?:direct|group|huddle):(?:user:)?[a-z0-9][a-z0-9_-]*$/,
+    {
+      message:
+        "Not a chat's address. Use one as shown, like `chat:group:abc123` or `chat:direct:aru-rikuhachima`.",
+    },
   );
 export const TYPING = z.strictObject({
   sessionKey: CHAT_SESSION,
@@ -122,6 +130,140 @@ export const sendMessageSchema = (maxBubbles: number) =>
     sessionKey: CHAT_SESSION,
     messages: z.array(TEXT(4_000)).min(1).max(maxBubbles),
   });
+
+/** Gemma's own quote token, leaked into an argument by the provider's parser. */
+const LEAKED_QUOTE = '<|"|>';
+
+/**
+ * Speech arguments as a model meant them. Gemma 4 on Venice sometimes emits a
+ * line's leading `[face=angry]` as a nested array (`[["face=angry"], "Line"]`)
+ * and leaks its quote token into the text; the call then failed validation and
+ * the character resent it until the turn ran out (v6 run, 2026-12-05). The tag
+ * goes back onto the line it starts. Anything else is left for validation.
+ */
+export function repairSpeechArguments(args: unknown): unknown {
+  if (!args || typeof args !== "object") return args;
+  const { messages } = args as { messages?: unknown };
+  if (
+    !Array.isArray(messages) ||
+    !messages.some(
+      (item) =>
+        Array.isArray(item) ||
+        (typeof item === "string" &&
+          (item.includes(LEAKED_QUOTE) ||
+            item.includes("`") ||
+            JSON_LIST_LINE.test(item))),
+    ) &&
+    !BACKTICKED.test(String((args as { sessionKey?: unknown }).sessionKey ?? ""))
+  )
+    return args;
+  const repaired: unknown[] = [];
+  let tag = "";
+  for (const item of messages) {
+    if (
+      Array.isArray(item) &&
+      item.length > 0 &&
+      item.every((part) => typeof part === "string")
+    ) {
+      tag += `[${item.join(" ").trim()}] `;
+      continue;
+    }
+    if (typeof item === "string") {
+      repaired.push(tag + item.replaceAll(LEAKED_QUOTE, ""));
+      tag = "";
+      continue;
+    }
+    repaired.push(item);
+  }
+  if (tag) repaired.push(tag.trim());
+  const lines = (unquoteBackticks(repaired) ?? repaired).flatMap((line) =>
+    typeof line === "string" ? (unwrapJsonList(line) ?? [closeFaceTag(line)]) : [line],
+  );
+  const { sessionKey } = args as { sessionKey?: unknown };
+  return {
+    ...args,
+    messages: lines,
+    ...(typeof sessionKey === "string" && BACKTICKED.test(sessionKey)
+      ? { sessionKey: sessionKey.replace(/^[\s`"']+|[\s`"']+$/g, "") }
+      : {}),
+  };
+}
+
+/** A chat address the model wrapped in backticks. */
+const BACKTICKED = /^\s*`|`\s*$/;
+
+/**
+ * A line that is a JSON list of lines (`["Hi!"] ["Bye."]`): Gemma's whole
+ * messages array written into one string. Delivered as typed, it rose from
+ * 0.3% of lines on day 1 to 6% on day 5 of the v6 run, copied from the
+ * history by more and more characters.
+ */
+const JSON_LIST_LINE = /^\s*\[\s*"|"\s*\]\s*,?\s*\[\s*"/;
+
+/** The lines inside a JSON-list line, or undefined when it isn't one. */
+function unwrapJsonList(line: string): string[] | undefined {
+  if (!JSON_LIST_LINE.test(line)) return undefined;
+  const parts = [...line.matchAll(/"((?:[^"\\]|\\.)*)"/g)]
+    .map(([, inner]) => {
+      try {
+        return JSON.parse(`"${inner}"`) as string;
+      } catch {
+        return inner;
+      }
+    })
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length ? parts : undefined;
+}
+
+/** `[face=excited` with its bracket lost: closed again. */
+function closeFaceTag(line: string): string {
+  return line.replace(/^(\s*\[face=[\w-]+)(?!\])(\s|$)/, "$1]$2");
+}
+
+/**
+ * Lines still wrapped after repair: refused, so the model learns the shape
+ * instead of delivering markup that others then copy.
+ */
+export function stillWrapped(lines: readonly unknown[]): boolean {
+  return lines.some(
+    (line) =>
+      typeof line === "string" &&
+      (JSON_LIST_LINE.test(line) || /^\s*`|`\s*$/.test(line)),
+  );
+}
+
+/**
+ * Lines Gemma quoted with backticks instead of JSON quotes. The provider's
+ * parser then splits each line at its commas and leaves the backticks in, so
+ * characters' texts arrived as `"`@aru Ugh"`, `"here she goes again!!` `NO"`
+ * (3.4% of lines on day 1 of the v6 run, 6.8% by day 3). The pieces go back
+ * together and split again where one backtick-quoted line ends and the next
+ * begins. Only when a line starts or ends with a backtick, or two meet: a
+ * backtick inside a sentence is left alone.
+ */
+function unquoteBackticks(messages: readonly unknown[]): string[] | undefined {
+  if (!messages.every((item) => typeof item === "string")) return undefined;
+  const lines = messages;
+  if (
+    !lines.some(
+      (line) =>
+        /^\s*`/.test(line) || /`\s*$/.test(line) || BACKTICK_SEAM.test(line),
+    )
+  )
+    return undefined;
+  const parts = lines
+    .join(", ")
+    // A swallowed argument after the last line: `...`],sessionKey:"
+    .replace(/`?\]\s*,\s*[A-Za-z]+\s*:\s*"?\s*$/, "")
+    .split(BACKTICK_SEAM)
+    .map((part) => part.replace(/^\s*`+|`+\s*$/g, "").trim())
+    .filter(Boolean);
+  return parts.length ? parts : undefined;
+}
+
+/** Where one backtick-quoted line ends and the next begins. */
+const BACKTICK_SEAM = /`\s*,?\s*`/;
 
 /**
  * The `speak` tool's arguments: lines said aloud where the speaker is, an

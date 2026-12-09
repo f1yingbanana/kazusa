@@ -321,6 +321,10 @@ export function registerTaskman(
     // its parameter descriptions (including extensions' `effects`).
     catalogMode: "direct-only",
     label: "Start or Transition Task",
+    // What was said in the same reply is said first, where the character
+    // still is: in parallel, a speak written before a trip ran after it had
+    // begun, and 10.6% of those were refused as said on the way (v6 run).
+    executionMode: "sequential",
     async execute(_id, params: TaskToolArguments<StartTaskParams>) {
       await clock.init();
       if (
@@ -382,6 +386,10 @@ export function registerTaskman(
     ),
     catalogMode: "direct-only",
     label: "Delay Task",
+    // What was said in the same reply is said first, where the character
+    // still is: in parallel, a speak written before a trip ran after it had
+    // begun, and 10.6% of those were refused as said on the way (v6 run).
+    executionMode: "sequential",
     async execute(_id, params: TaskToolArguments<DelayTaskParams>) {
       await clock.init();
       if (

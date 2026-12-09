@@ -93,6 +93,10 @@ There was nothing to say in that, so nothing was said.
 
 Stickers are for texting, so nothing was said.
 
+## speech-markup
+
+Nothing was sent: a line was wrapped in brackets, quotes or backticks. Give each line as its own plain item in `messages`, like `["Morning!", "[face=happy] Coffee?"]`, with no quotes or backticks inside a line.
+
 ## conversation-leave-only
 
 An in-person conversation can only be left, so this did not run.
@@ -105,6 +109,16 @@ message into.
 ## chat-not-joinable
 
 That chat isn't open to join, so this did not run.
+
+## chat-join-first
+
+You aren't in that group, so this did not run. It's open to anyone: join it with
+`manage_chat` (action `join`) first.
+
+## chat-unavailable
+
+That chat is gone or you aren't in it, so this did not run. `list_chats` shows
+the chats you are in.
 
 ## outside-repository
 
@@ -144,7 +158,8 @@ You looked back on the last hours.
 
 ## reflect-awake
 
-You only go over things like this as you fall asleep for the night.
+You only go over things like this as you fall asleep for the night, so this did
+not run. If something can't wait, note it with `remember`.
 
 ## reflect-unread
 
@@ -202,7 +217,9 @@ sentences.
 
 ## reflect-day
 
-The day is kept.
+The day is kept. You're asleep now, and it's still night even if the date has
+turned over: do nothing more this turn, start nothing, and don't act out waking
+up. The morning wakes you.
 
 ## page-unknown
 

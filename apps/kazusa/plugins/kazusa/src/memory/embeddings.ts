@@ -1,5 +1,6 @@
 import { WORLD_SCOPE, personalScope, type MemoryIndex } from "./index.ts";
 import { searchQuery } from "./index.ts";
+import { noteCall } from "../recorder/calls.ts";
 
 export interface Embedder {
   readonly model: string;
@@ -27,23 +28,58 @@ export function openAiEmbedder(options: {
     embed: async (texts, signal) => {
       const apiKey = await options.apiKey();
       if (!apiKey) throw new Error("Embeddings have no key.");
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-          "api-key": apiKey,
-        },
-        body: JSON.stringify({ model: options.model, input: texts }),
-        ...(signal ? { signal } : {}),
-      });
+      // Every request is reported, a failed one with why.
+      const attempted = (outcome: string, input?: number) =>
+        noteCall({
+          kind: "embed",
+          model: options.model,
+          texts: texts.length,
+          chars: texts.reduce((sum, text) => sum + text.length, 0),
+          outcome,
+          ...(input === undefined ? {} : { input }),
+        });
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+            "api-key": apiKey,
+          },
+          body: JSON.stringify({ model: options.model, input: texts }),
+          ...(signal ? { signal } : {}),
+        });
+      } catch (error: unknown) {
+        attempted(signal?.aborted ? "aborted" : "transport");
+        throw error;
+      }
       if (!response.ok) {
+        attempted(`http-${response.status}`);
         throw new Error(`Embeddings failed: HTTP ${response.status}`);
       }
-      const { data } = (await response.json()) as {
+      let body: {
         data: Array<{ index: number; embedding: number[] }>;
+        usage?: { prompt_tokens?: number; total_tokens?: number };
       };
-      return [...data]
+      try {
+        body = (await response.json()) as typeof body;
+      } catch (error: unknown) {
+        attempted("invalid-response");
+        throw error;
+      }
+      if (
+        !Array.isArray(body?.data) ||
+        !body.data.every(
+          (item) =>
+            typeof item?.index === "number" && Array.isArray(item.embedding),
+        )
+      ) {
+        attempted("invalid-response");
+        throw new Error("Embeddings failed: no vectors in the response");
+      }
+      attempted("ok", body.usage?.prompt_tokens);
+      return [...body.data]
         .sort((a, b) => a.index - b.index)
         .map(({ embedding }) => embedding);
     },

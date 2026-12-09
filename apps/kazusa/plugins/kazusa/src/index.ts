@@ -78,6 +78,7 @@ import { registerStickerHttp } from "./stickers/http.ts";
 import { registerScene } from "./scene/http.ts";
 import { createRouteRegistrar } from "./http/helpers.ts";
 import { usesOfMessage } from "./memory/familiarity.ts";
+import { registerRecorder } from "./recorder/register.ts";
 
 export default definePluginEntry({
   id: "kazusa",
@@ -395,6 +396,16 @@ export default definePluginEntry({
       embedder: memory.embedder,
     });
     messagingRef.current = messaging;
+    // Off unless KAZUSA_RECORD=1: keeps prompts, calls, replies and memory
+    // versions for measuring a run (`recorder/register.ts`).
+    registerRecorder(api, {
+      clock,
+      runInput: perception.runInput.bind(perception),
+      night: memory.sleep.day,
+      answering: (agentId, sessionKey, keys) =>
+        messaging.answering(agentId, sessionKey, keys),
+      worldWiki: worldWikiDir(api),
+    });
     // Talking with someone is what makes them familiar (`usesOfMessage`).
     api.lifecycle.onDispose?.(
       messaging.onEvent((event) => {

@@ -106,7 +106,8 @@ longer, written as `current→afterwards`.
 
 ## send_message
 
-Text someone on your phone.
+Text someone on your phone. Typing takes a moment: you have to still be in the chat
+while it sends, so leave a chat only after your last text to it.
 
 ## send_message.sessionKey
 
@@ -127,7 +128,9 @@ You only need to write the body of your chat messages here.
 
 ## speak
 
-Say something out loud or perform an action to the people you're with.
+Say something out loud or perform an action to the people you're with. Saying
+it takes a moment, and only people still with you hear it: say goodbye before
+you set off, not on the way.
 
 ## speak.messages
 
@@ -170,7 +173,7 @@ Optional search filter
 ## manage_chat
 
 Rename a group chat, add or kick members, join an open group, or leave a group
-chat or a conversation in person
+chat or a conversation in person. Leave after your goodbye has gone out.
 
 ## manage_chat.sessionKey
 
@@ -188,9 +191,10 @@ flavor", "Promise to Ren", "That weird arcade guy".
 
 ## reflect
 
-Use this when winding down and reviewing your day (before sleep or looking back
-on recent hours). Update your personal take on a person, place, yourself or what
-happened today. Focus on people and feelings.
+Only as you fall asleep for the night, going over your day (or when you're asked
+to look back on hours someone else lived as you). Update your personal take on a
+person, place, yourself or what happened today. Focus on people and feelings.
+Awake, it does nothing: note what can't wait with `remember`.
 
 ## reflect.about
 

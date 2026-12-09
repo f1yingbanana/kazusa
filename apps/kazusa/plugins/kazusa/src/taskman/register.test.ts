@@ -61,6 +61,13 @@ describe("taskman journal events", () => {
       broadcaster: { broadcast } as unknown as KazusaRealtimeBroadcaster,
     });
 
+    // What a reply says before changing activity is said first.
+    for (const name of ["start_task", "delay_task"])
+      expect(
+        (tools.get(name) as { executionMode?: string } | undefined)
+          ?.executionMode,
+      ).toBe("sequential");
+
     await tools.get("start_task")?.execute("call-1", {
       type: "studying",
       description: "Reading",

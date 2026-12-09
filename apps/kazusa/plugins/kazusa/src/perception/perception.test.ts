@@ -3329,6 +3329,36 @@ describe("Foreseen stimuli", () => {
     expect(h.deliveries[0]?.ids).toEqual([`task-idle:alice:${NOW}`, "waiting"]);
   });
 
+  it("puts a queue that lost its place in the slot line back in it on the next check-in", async () => {
+    // Live: the slot was granted under a retired plugin runtime, whose drain
+    // threw; the slot went back and the queue waited with nobody in line.
+    const h = setup();
+    h.tasks.set("alice", {
+      id: "nap",
+      type: "sleeping",
+      description: "Nap",
+      duration: 30,
+      startedAt: new Date(NOW - 3_600_000).toISOString(),
+      endAt: new Date(NOW - 1_800_000).toISOString(),
+    });
+    h.states.set("alice", {
+      pending: [
+        { ...stimulus("deadline"), action: "QUEUE_NEXT" },
+        {
+          ...stimulus(`task-idle:alice:${NOW - 60_000}`),
+          sessionKey: "agent:alice:tasks",
+          idle: true,
+          action: "QUEUE_NEXT",
+        },
+      ],
+    });
+    await h.router.idleWake("alice");
+    expect(h.deliveries).toHaveLength(1);
+    expect(h.deliveries[0]?.ids).toEqual(
+      expect.arrayContaining([`task-idle:alice:${NOW - 60_000}`]),
+    );
+  });
+
   it("keeps one check-in waiting however often the supervisor asks", async () => {
     const h = setup();
     // A handoff nobody confirmed holds the queue until a restart settles it.

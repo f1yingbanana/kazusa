@@ -8,6 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { setWriteSink } from "../recorder/calls.ts";
 import {
   EditConflict,
   pictureType,
@@ -38,6 +39,23 @@ describe("a text the Wiki saves", () => {
     writeFileSync(file, "Slept on it\n");
     expect(() => writeTextOver(file, "Two", first.hash)).toThrow(EditConflict);
     expect(readFileSync(file, "utf8")).toBe("Slept on it\n");
+  });
+});
+
+describe("a text the Wiki saves, for the recorder", () => {
+  it("reports every save, however close together", () => {
+    const file = path.join(dir(), "MEMORY.md");
+    const kept: string[] = [];
+    setWriteSink((written, text) => {
+      if (written === file) kept.push(text);
+    });
+    try {
+      const first = writeTextOver(file, "One", null);
+      writeTextOver(file, "Two", first.hash);
+    } finally {
+      setWriteSink(undefined);
+    }
+    expect(kept).toEqual(["One\n", "Two\n"]);
   });
 });
 

@@ -279,6 +279,42 @@ describe("startIdleSupervisor", () => {
     }
   });
 
+  it("wakes more per tick as the clock runs faster, keeping pace in sim time", async () => {
+    vi.useFakeTimers();
+    try {
+      const clock = createMockClock(1_000_000, 3);
+      const store = createMockTaskStore();
+      const idleWake = vi.fn().mockResolvedValue(undefined);
+      const perception = {
+        getBrainState: vi.fn().mockResolvedValue({ brain: "idle", queued: 0 }),
+        idleWake,
+      } as unknown as Perception;
+      const ids = Array.from({ length: 10 }, (_, i) => ({ id: `a${i}` }));
+      const api = {
+        config: { agents: { list: ids } },
+        logger: { warn: vi.fn() },
+      } as unknown as OpenClawPluginApi;
+      Object.assign(api, {
+        runtime: { ...api.runtime, config: { current: () => api.config } },
+      });
+
+      const dispose = startIdleSupervisor(api, {
+        clock,
+        store,
+        perception,
+        intervalMs: 10_000,
+        maxAgentsPerTick: 2,
+      });
+
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(idleWake).toHaveBeenCalledTimes(6);
+
+      dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("cleans up timers on dispose", async () => {
     vi.useFakeTimers();
     try {

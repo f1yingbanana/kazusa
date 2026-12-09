@@ -90,9 +90,13 @@ export function startIdleSupervisor(
 
       if (!idleCandidates.length) return;
 
-      // Sample randomly up to maxAgentsPerTick
+      // Up to maxAgentsPerTick at 1x, times the clock's speed: the tick is
+      // real time, and at 5x a fixed two a minute left an idle character
+      // waiting ~50 sim minutes (v6 run, 2026-12-05). Who waits longest is
+      // still chance; brain slots stay the limit on how many think at once.
+      const perTick = Math.ceil(maxAgentsPerTick * Math.max(1, snapshot.speed));
       const shuffled = [...idleCandidates].sort(() => Math.random() - 0.5);
-      const selected = shuffled.slice(0, maxAgentsPerTick);
+      const selected = shuffled.slice(0, perTick);
 
       for (const agentId of selected) {
         try {
