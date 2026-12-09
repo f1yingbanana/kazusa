@@ -326,7 +326,7 @@ describe("location registration", () => {
     );
     expect(result.success).toBe(true);
     expect(result.message).toContain(
-      'Started traveling: "Walking to the club". Traveling from Kazusa\'s Room to Club Room (usually 14 min on foot, 8 by bike); arriving Tue 2026-10-27 16:14. Until',
+      'It\'s 16:00, and you\'ve started traveling: "Walking to the club". Traveling from Kazusa\'s Room to Club Room (usually 14 min on foot, 8 by bike); arriving Tue 2026-10-27 16:14. It lasts until',
     );
     expect(ledger.at(-1)?.metadata).toMatchObject({
       kind: "task.started",
@@ -377,7 +377,7 @@ describe("location registration", () => {
     );
     expect(result.success).toBe(true);
     expect(result.message).toContain(
-      "You walk over from Kazusa's Room first (usually 14 min on foot, 8 by bike), arriving Tue 2026-10-27 16:14. You'll check in when you get there. Until about 16:14.",
+      "You walk over from Kazusa's Room first (usually 14 min on foot, 8 by bike), arriving Tue 2026-10-27 16:14. You'll check in when you get there. It lasts until about 16:14.",
     );
     // The lease checks in on arrival; what she came for travels with the trip.
     expect(

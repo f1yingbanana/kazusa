@@ -132,6 +132,8 @@ export async function executeStartTask(
     notes: extensions.notes,
     until: formatClock(Date.parse(lease.endAt), timestamp),
     minutes: Math.round(lease.duration),
+    // The end is not now: "Until about 05:09" read as the time it was.
+    now: formatClock(timestamp, timestamp),
   });
   const message = !priorTask
     ? started
@@ -232,6 +234,7 @@ export async function executeDelayTask(
   const delayed = {
     minutes: Math.round((Date.parse(lease.endAt) - timestamp) / 60_000),
     until: formatClock(Date.parse(lease.endAt), timestamp),
+    now: formatClock(timestamp, timestamp),
     notes: extensions.notes,
   };
   const message = reason

@@ -5,6 +5,7 @@ import {
 } from "openclaw/plugin-sdk/agent-harness-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import type { Clock } from "../clock/clock.ts";
+import { formatClock } from "../context-engine/format.ts";
 import { currentConfig } from "../current-config.ts";
 import { pluginSkillText } from "../skill-text.ts";
 import {
@@ -28,8 +29,9 @@ const SPEECH_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Never refused near the end either: a run that can't choose what comes next
- * leaves its character on an activity that is already over.
+ * One of these is a run's choice of what to do (`chooseActivity`); until it is
+ * made, never refused near the end either: a run that can't choose what comes
+ * next leaves its character on an activity that is already over.
  */
 const ACTIVITY_TOOLS: ReadonlySet<string> = new Set([
   "start_task",
@@ -253,11 +255,15 @@ export function registerBrainRunLimits(
 ): (runId: string) => void {
   // What a refused call says is the `kazusa-results` skill's.
   const text = pluginSkillText(api);
-  const refuse = (result: string, agentId?: string) => ({
+  const refuse = (
+    result: string,
+    agentId?: string,
+    values: Readonly<Record<string, string>> = {},
+  ) => ({
     block: true,
     blockReason: text(
       `kazusa-results#${result}`,
-      {},
+      values,
       agentId ? { agentId } : {},
     ),
   });
@@ -291,11 +297,16 @@ export function registerBrainRunLimits(
         if (used >= MAX_LOOKUPS) return refuse("lookup-limit", ctx.agentId);
         turn.lookups[event.toolName] = used + 1;
       }
-      if (ACTIVITY_TOOLS.has(event.toolName)) {
-        const now = { wall: Date.now(), sim: clock.time() };
-        const callId = ctx.toolCallId ?? event.toolCallId;
-        if (!chooseActivity(ctx.agentId, now, callId))
-          return refuse("second-activity", ctx.agentId);
+      // One choice a run, in a character's own brain turns (`turn.ts`).
+      if (
+        ACTIVITY_TOOLS.has(event.toolName) &&
+        ctx.sessionKey === `agent:${ctx.agentId}:brain` &&
+        !chooseActivity(ctx.agentId, ctx.toolCallId ?? event.toolCallId)
+      ) {
+        const now = clock.time();
+        return refuse("second-activity", ctx.agentId, {
+          now: formatClock(now, now),
+        });
       }
     }
     const runId = ctx.runId ?? event.runId;
@@ -308,8 +319,8 @@ export function registerBrainRunLimits(
     // A host can invoke a hook through multiple registrations; count once.
     if (key && state.tools.has(key)) return;
     // Near the end only speech and choosing what comes next still run, so a
-    // run is never cut off without the chance to report or move on. The
-    // model-call limit bounds what follows.
+    // run is never cut off without the chance to report or move on (a second
+    // choice never gets here). The model-call limit bounds what follows.
     const { maxModelCalls, maxToolCalls, maxThinkingSeconds } = state.limits;
     // Leaving a chat is moving on too: refused, a duty student stayed in the
     // office chat after their shift (v6 run).
@@ -328,7 +339,7 @@ export function registerBrainRunLimits(
   });
   api.on("after_tool_call", (event, ctx) => {
     // Only an explicit native rejection proves no activity was chosen. An
-    // exception can follow a committed change, so it must retain the gap.
+    // exception can follow a committed change, so it keeps the choice.
     if (!ctx.agentId || !ACTIVITY_TOOLS.has(event.toolName)) return;
     const result = event.result as
       { readonly details?: { readonly success?: boolean } } | undefined;
