@@ -269,8 +269,9 @@ sentences.
 
 ## reflect-day
 
-The day is kept. You're asleep now, and it stays night, even past midnight, until
-the morning wakes you.
+The day is kept. You're asleep now, and it's still night even if the date has
+turned over: do nothing more this turn, start nothing, and don't act out waking
+up. The morning wakes you.
 
 ## page-unknown
 
