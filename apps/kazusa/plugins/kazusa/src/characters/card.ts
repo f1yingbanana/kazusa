@@ -57,42 +57,28 @@ export function readCharacterCard(
   };
 }
 
-/** Who a character is and how they sound, read again at the end of a turn. */
+/** Who a character is in their own eyes, read again at the end of a turn. */
 export interface CharacterVoice {
   readonly name: string;
-  /** Their inner voice (older pages: their core traits), else the lead. */
+  /**
+   * Every part of their card only they know (`Known by:` them alone), each
+   * under its title, in the card's order; the lead when there is none.
+   */
   readonly who: string;
-  /** The quoted lines of their voice examples, one quote a paragraph. */
-  readonly lines: string;
 }
 
-const WHO = [/^inner voice$/i, /^core personality traits$/i];
-const SOUNDS = /^(?:voice examples|speaking style)/i;
-
-/**
- * Their card's own words for who they are and how they sound, for the reminder
- * before a turn ends; nothing when the page has no voice lines.
- */
+/** Their card's own-eyes layer, for the reminder before a turn ends. */
 export function characterVoice(page: Page): CharacterVoice | undefined {
-  const sounds = page.sections.find((section) => SOUNDS.test(section.title));
-  // Only the quotes: the section ends with the template's "You are …" line.
-  const lines = (sounds?.text ?? "")
-    .split(/\n\s*\n/)
-    .map((paragraph) =>
-      paragraph
-        .split("\n")
-        .filter((line) => line.startsWith(">"))
-        .join("\n"),
-    )
-    .filter(Boolean)
-    .join("\n\n");
-  if (!lines) return undefined;
   const who =
-    WHO.map(
-      (title) =>
-        page.sections.find((section) => title.test(section.title))?.text,
-    ).find(Boolean) ?? page.lead;
-  return { name: page.name, who: who.trim(), lines };
+    page.sections
+      .filter(
+        (section) =>
+          section.knownBy.length > 0 &&
+          section.knownBy.every((id) => id === page.id),
+      )
+      .map((section) => `${section.title}\n\n${section.text.trim()}`)
+      .join("\n\n") || page.lead.trim();
+  return who ? { name: page.name, who } : undefined;
 }
 
 /** The system agent keeps her own workspace files: she isn't in the world. */

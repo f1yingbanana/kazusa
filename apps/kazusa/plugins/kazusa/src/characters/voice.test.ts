@@ -9,36 +9,35 @@ const page = (body: string) =>
   );
 
 describe("characterVoice", () => {
-  it("takes the inner voice and only the quoted voice lines", () => {
+  it("takes every part only they know, under its title, in the card's order", () => {
     const voice = characterVoice(
       page(
         [
-          "## Inner voice\n\nKnown by: akane-murokasa\n\nGentle, composed, fond of explosives.",
-          "## Voice examples\n\nKnown by: akane-murokasa\n\n> Good morning, Master.\n> Heehee.\n\n> Shall I pour you a cup?\n\nYou are Akane Murokasa, a student living in Kivotos. Respond as yourself.",
+          "## Profile\n\n- Age: 17",
+          "## Inside Akane's Head\n\nKnown by: akane-murokasa\n\nYou tidy.",
+          "## With the club\n\nKnown by: c-and-c\n\nThey trust her.",
+          "## Voice examples\n\nKnown by: akane-murokasa\n\n1. At breakfast.\n\n   > Good morning, Master.",
         ].join("\n\n"),
       ),
     );
     expect(voice).toEqual({
       name: "Akane Murokasa",
-      who: "Gentle, composed, fond of explosives.",
-      lines: "> Good morning, Master.\n> Heehee.\n\n> Shall I pour you a cup?",
+      who: "Inside Akane's Head\n\nYou tidy.\n\nVoice examples\n\n1. At breakfast.\n\n   > Good morning, Master.",
     });
   });
 
-  it("reads the older layout, and the lead when there is no inner voice", () => {
+  it("matches no section title: any part marked as theirs counts", () => {
     expect(
       characterVoice(
-        page(
-          "## Core personality traits\n\nCheerful and kind.\n\n## Speaking style and voice lines\n\n> Yay!",
-        ),
+        page("## Being a Maid\n\nKnown by: akane-murokasa\n\nYou serve."),
       ),
-    ).toMatchObject({ who: "Cheerful and kind.", lines: "> Yay!" });
-    expect(characterVoice(page("## Voice examples\n\n> Hello."))).toMatchObject(
-      { who: "A C&C maid.", lines: "> Hello." },
-    );
+    ).toMatchObject({ who: "Being a Maid\n\nYou serve." });
   });
 
-  it("is nothing without voice lines", () => {
-    expect(characterVoice(page("## Inner voice\n\nQuiet."))).toBeUndefined();
+  it("is the lead when no part is theirs alone", () => {
+    expect(characterVoice(page("## Voice examples\n\n> Hello."))).toEqual({
+      name: "Akane Murokasa",
+      who: "A C&C maid.",
+    });
   });
 });

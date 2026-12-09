@@ -252,8 +252,11 @@ export default definePluginEntry({
             maxTokens: DIALOGUE.tailTokens,
           },
         )) ?? [],
+      // Only conversations with someone else: lines said to nobody are not
+      // replayed as "the conversation so far".
       huddles: async (agentId) =>
-        (await messagingRef.current?.huddles(agentId)) ?? [],
+        (await messagingRef.current?.huddles(agentId, { withOthers: true })) ??
+        [],
       company: async (agentId, from, to) =>
         (await messagingRef.current?.company(agentId, from, to)) ?? [],
       runInput: async (agentId) =>
