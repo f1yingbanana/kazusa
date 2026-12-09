@@ -45,3 +45,10 @@ def tool_result(name, args, state):
                 return f"{gone[0]} just left, so they can't hear you. With you now: {here}."
             return f"{gone[0]} isn't here with you, so they can't hear you. With you now: {here}."
     return None
+
+
+def prompt(text, row):
+    """The incoming line of a direct message from someone beside them."""
+    near = p.awake(row)
+    return re.sub(r"\(chat:direct:([a-z0-9_-]+)\):",
+                  lambda x: f"(chat:direct:{x.group(1)}, {HERE}):" if x.group(1) in near else x.group(0), text)

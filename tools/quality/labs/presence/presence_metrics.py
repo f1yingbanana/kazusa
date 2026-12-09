@@ -12,7 +12,8 @@ Opens everything read-only.
   `speak` calls; `speak_on_way` the same for speaking while walking.
 - after_departure: someone leaves a huddle; the lines the people left in it say
   (anywhere in person) in the next two sim minutes, per departure, and how many
-  of those still name the one who left.
+  of those still name the one who left, and how many were said to nobody
+  (solo: the one left behind talking on alone).
 - unreachable: `send_message` calls into a chat where no other member is on
   stage (a ghost roster), per 100 `send_message` calls.
 
@@ -180,6 +181,9 @@ def main():
         said = [other for who in stayers for other in by_sender[who]
                 if line["at"] < other["at"] <= line["at"] + 120_000 and not other["action"]]
         n["after_departure_lines"] += len(said)
+        # Said to nobody: the one left behind talking on alone.
+        n["after_departure_solo"] += sum(
+            1 for other in said if [w for w in other["audience"] if w != other["sender"]] == [])
         n["departures_answered"] += 1 if said else 0
         name = line["sender"].split("-")[0]
         n["after_departure_naming"] += sum(
@@ -216,6 +220,7 @@ def main():
         "departures": n["departures"],
         "after_departure_lines_per_departure": round(n["after_departure_lines"] / n["departures"], 2) if n["departures"] else None,
         "departures_answered_pct": pct("departures_answered", "departures"),
+        "after_departure_solo_lines": n["after_departure_solo"],
         "after_departure_naming_leaver": n["after_departure_naming"],
         "text_lines": n["text_lines"],
         "unreachable_lines": n["unreachable_lines"],
