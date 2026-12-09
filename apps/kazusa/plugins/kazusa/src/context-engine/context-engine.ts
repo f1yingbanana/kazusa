@@ -290,12 +290,11 @@ export async function prepareContext(params: {
         count: String(row.unread),
         awaiting: row.awaiting ? ` ${deliveries("inbox-awaiting")}` : "",
       };
-      return row.last.text === undefined
-        ? deliveries("inbox-unread", values)
-        : deliveries("inbox-row", {
-            ...values,
-            text: clip(row.last.text, DIALOGUE.inboxLineTokens),
-          });
+      // The newest line shows as a preview whether read or not.
+      return deliveries(row.unread > 0 ? "inbox-unread" : "inbox-row", {
+        ...values,
+        text: clip(row.last.text, DIALOGUE.inboxLineTokens),
+      });
     });
   const inbox: Message | undefined = rows.length
     ? {
@@ -497,6 +496,12 @@ export async function prepareContext(params: {
       trimTo: DIALOGUE.activityTrimTo,
       ...(recordsFrom === undefined ? {} : { keepFrom: recordsFrom }),
       text: deliveries,
+      // On the same grid as the start, so the block changes once a step.
+      wordsFrom: ledgerCutoff(
+        params.simTime,
+        DIALOGUE.activityWordsHours,
+        DIALOGUE.activityGridHours,
+      ),
     });
     // Stamped with the day it starts, not now: an unchanging first line keeps
     // the whole block in the provider's cache.
@@ -704,6 +709,12 @@ function ledgerRecords(
  */
 export function ledgerRenderer(
   text: (section: string) => string,
+  /**
+   * Activity rows before this show their first line only, what happened, and
+   * not the words they wrote about it on the lines after; the newest such row,
+   * the activity they are in, shows whole.
+   */
+  wordsFrom = Number.NEGATIVE_INFINITY,
 ): (records: readonly RecordLine[]) => string {
   const format = {
     day: text("records-day"),
@@ -715,6 +726,10 @@ export function ledgerRenderer(
     unknown: text("record-unknown"),
   };
   return (records) => {
+    const current = records.findLast(
+      (record) =>
+        record.sessionKey.endsWith(":tasks") && record.text.includes("\n"),
+    );
     // Records come oldest first, so a group's place is its last record's.
     const streams = new Map<string, RecordLine[]>();
     for (const record of records) {
@@ -731,7 +746,8 @@ export function ledgerRenderer(
       let day = "";
       let previous = Number.NEGATIVE_INFINITY;
       let lastDay = "";
-      for (const { text: words, timestamp, sender, senderName } of stream) {
+      for (const record of stream) {
+        const { text: words, timestamp, sender, senderName } = record;
         const at = formatSimTime(timestamp);
         const date = at.slice(0, 14);
         const time = at.slice(15);
@@ -740,7 +756,15 @@ export function ledgerRenderer(
           day = date;
         }
         if (header === "tasks")
-          lines.push(fill(format.seen, { time, text: words }));
+          lines.push(
+            fill(format.seen, {
+              time,
+              text:
+                timestamp < wordsFrom && record !== current
+                  ? (words.split("\n")[0] ?? words)
+                  : words,
+            }),
+          );
         else {
           // A guest has no page anyone could look their id up in, so their
           // name comes with it, as Discord gave it.
@@ -814,6 +838,8 @@ export function renderLedgerRecords(params: {
   readonly keepFrom?: number;
   /** A `kazusa-deliveries` section, by name. */
   readonly text: (section: string) => string;
+  /** Activity rows before this show what happened only (`ledgerRenderer`). */
+  readonly wordsFrom?: number;
 }): { readonly text: string; readonly from?: number } {
   const { simTime, tokenBudget } = params;
   const records = ledgerRecords(
@@ -822,7 +848,7 @@ export function renderLedgerRecords(params: {
     simTime,
   );
   if (records.length === 0) return { text: "" };
-  const render = ledgerRenderer(params.text);
+  const render = ledgerRenderer(params.text, params.wordsFrom);
   const tokens = (from: readonly RecordLine[]): number =>
     estimateTokens({ role: "user", content: render(from), timestamp: simTime });
   // A record that could never fit is skipped, not cut, and hides nothing older.

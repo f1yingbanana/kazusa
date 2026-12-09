@@ -3254,6 +3254,26 @@ describe("Foreseen stimuli", () => {
     expect(h.snapshot().pending.map(({ id }) => id)).toEqual(["text"]);
   });
 
+  it("lets go of lines read by opening their chat, keeping the rest", async () => {
+    const h = setupWake();
+    const read = stimulus("read");
+    const burst = { ...stimulus("burst"), burstKeys: [stimulusKey(read)] };
+    h.states.set("alice", {
+      pending: [
+        { ...read, action: "QUEUE_NEXT" },
+        { ...stimulus("later"), action: "QUEUE_NEXT" },
+        // Partly read: the unread part still comes up.
+        { ...burst, action: "QUEUE_NEXT" },
+      ],
+    });
+    await h.router.readElsewhere("alice", [stimulusKey(read)]);
+    expect(h.snapshot().pending.map(({ id }) => id)).toEqual([
+      "later",
+      "burst",
+    ]);
+    expect(h.deliveries).toEqual([]);
+  });
+
   it("never holds a sighting for someone offstage", async () => {
     const h = setupWake({ onstage: async () => false });
     await h.router.receive("alice", {

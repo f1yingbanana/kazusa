@@ -137,7 +137,7 @@ function line(
   };
 }
 
-/** One inbox row, the latest line read unless `text` is left out. */
+/** One inbox row, its latest line read unless `unread` says otherwise. */
 function row(overrides: Partial<InboxRow> & { sessionKey: string }): InboxRow {
   return {
     kind: "direct",
@@ -369,7 +369,7 @@ describe("Context assembly", () => {
     );
   });
 
-  it("glances at the other chats: newest first, read lines only, the tail's chats left out", async () => {
+  it("glances at the other chats: newest first, a preview of each, the tail's chats left out", async () => {
     const result = await assemble({
       tailChats: ["agent:alice:chat:direct:bob"],
       inbox: [
@@ -395,6 +395,7 @@ describe("Context assembly", () => {
             sender: "carol",
             senderName: "Carol",
             timestamp: NOW - 120_000,
+            text: "Are you coming?",
           },
           unread: 3,
         }),
@@ -422,7 +423,7 @@ describe("Context assembly", () => {
       expect.stringMatching(
         /^- chat:group:club "Music Club" \(bob, `guest:discord-21iy4g9bqg`\): you, just now: Practice moved to Friday (and so on )+.*…$/,
       ),
-      "- chat:direct:carol (carol): carol, 2 min ago: 3 unread",
+      "- chat:direct:carol (carol): carol, 2 min ago: Are you coming? (3 unread)",
       "- chat:direct:user:sensei (user:sensei): user:sensei, 3 min ago: Come by later? (unreplied)",
     ]);
     expect(
@@ -660,6 +661,57 @@ describe("Context assembly", () => {
       );
       expect(records.text).toContain("bob");
       expect(records.text).not.toContain("Display name");
+    });
+
+    it("shows older activities as what happened, recent ones and the current one with their words", () => {
+      const row = (text: string, at: number) => ({ ...event(text, at) });
+      const records = renderLedgerRecords({
+        sessionsContext: {
+          "agent:alice:tasks": [
+            row('Started reading.\n- Now: "Chapter one"', NOW - 9 * 3_600_000),
+            row(
+              'Finished reading. Started eating.\n- Now: "Lunch"',
+              NOW - 7 * 3_600_000,
+            ),
+            row("Bob comes in.", NOW - 6 * 3_600_000),
+            row(
+              'Finished eating. Started working.\n- Now: "Letters"',
+              NOW - 3_600_000,
+            ),
+          ],
+        },
+        simTime: NOW,
+        cutoff: NOW - 86_400_000,
+        tokenBudget: 10_000,
+        trimTo: 0.75,
+        text,
+        wordsFrom: NOW - 2 * 3_600_000,
+      });
+      expect(records.text).toContain("Started reading.");
+      expect(records.text).not.toContain("Chapter one");
+      expect(records.text).not.toContain('"Lunch"');
+      expect(records.text).toContain("Bob comes in.");
+      expect(records.text).toContain('- Now: "Letters"');
+      // The activity they are in shows whole, however long ago it began.
+      const long = renderLedgerRecords({
+        sessionsContext: {
+          "agent:alice:tasks": [
+            row('Started reading.\n- Now: "Chapter one"', NOW - 9 * 3_600_000),
+            row(
+              'Finished reading. Started sleeping.\n- Now: "Bed"',
+              NOW - 7 * 3_600_000,
+            ),
+          ],
+        },
+        simTime: NOW,
+        cutoff: NOW - 86_400_000,
+        tokenBudget: 10_000,
+        trimTo: 0.75,
+        text,
+        wordsFrom: NOW - 2 * 3_600_000,
+      });
+      expect(long.text).not.toContain("Chapter one");
+      expect(long.text).toContain('- Now: "Bed"');
     });
 
     it("shows everything since the cutoff when it fits, whatever was kept", () => {

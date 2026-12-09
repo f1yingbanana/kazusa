@@ -80,6 +80,7 @@ import {
   entityName,
   renderEntity,
   renderOnYourMind,
+  recallEntry,
   renderRoster,
 } from "./render.ts";
 import { ACTIVE_RECALL, recollect, type ChatReader } from "./recollect.ts";
@@ -915,18 +916,26 @@ export function registerMemory(
       const render = ledgerRenderer((section) =>
         text(`kazusa-deliveries#${section}`, {}, { agentId }),
       );
+      // What was said first, then what they know: each entry whole when
+      // they named it, else its opening and how to ask for the rest.
       const parts = [
-        ...found.map((entity) =>
-          said(entity.personal ? "recall-yours" : "recall-everyone", {
-            entry: renderEntity(entity, nameOf),
-          }),
-        ),
         ...(episodes.length
           ? [
               said("recall-chats"),
               ...episodes.map((episode) => render(episode.lines)),
             ]
           : []),
+        ...found.map((entity) =>
+          said(entity.personal ? "recall-yours" : "recall-everyone", {
+            entry: recallEntry(entity, nameOf, query, (words) =>
+              text.maybe(
+                "kazusa-deliveries#mind-entry-more",
+                { words, name: entityName(entity) },
+                { agentId },
+              ),
+            ),
+          }),
+        ),
       ];
       return plain(parts.length ? parts.join("\n") : said("recall-nothing"));
     },

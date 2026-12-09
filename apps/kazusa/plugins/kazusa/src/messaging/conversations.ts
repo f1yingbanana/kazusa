@@ -409,6 +409,8 @@ export const CREATE_GROUP = z.strictObject({
 });
 export const LIST_CHATS = z.strictObject({
   query: z.string().trim().min(1).max(256).optional(),
+  /** Open this chat and read what is new there. */
+  sessionKey: CHAT_SESSION.optional(),
 });
 export const MANAGE_CHAT = z.discriminatedUnion("action", [
   z.strictObject({
