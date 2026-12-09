@@ -14,33 +14,13 @@ import type {
 } from "./types.ts";
 
 interface CommittedExtensions {
-  /** The lease as written: an extension may have brought its end forward. */
+  /** The lease as written. */
   readonly task: ActiveTask;
   /** Extension sentences, each prefixed with a space, or empty. */
   readonly notes: string;
   /** What extensions say with the result alone, or empty. */
   readonly aside: string;
   readonly payload: Readonly<Record<string, unknown>>;
-}
-
-/** The lease ending at the earliest check-in an extension asked for. */
-function checkedIn(
-  task: ActiveTask,
-  prepared: readonly PreparedTaskCommit[],
-): ActiveTask {
-  const startedAt = Date.parse(task.startedAt);
-  const end = Math.min(
-    Date.parse(task.endAt),
-    ...prepared.flatMap(({ checkInAt }) =>
-      checkInAt === undefined ? [] : [Math.max(startedAt, checkInAt)],
-    ),
-  );
-  if (end === Date.parse(task.endAt)) return task;
-  return {
-    ...task,
-    endAt: new Date(end).toISOString(),
-    duration: task.duration - (Date.parse(task.endAt) - end) / 60_000,
-  };
 }
 
 /**
@@ -58,7 +38,7 @@ async function commitExtensions(
   } catch (error: unknown) {
     return { refusal: error instanceof Error ? error.message : String(error) };
   }
-  const task = checkedIn(transition.task, prepared);
+  const { task } = transition;
   const reports: TaskCommitReport[] = [];
   for (const extension of prepared)
     reports.push((await extension.commit(task)) ?? extension);

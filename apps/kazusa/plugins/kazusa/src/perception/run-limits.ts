@@ -38,6 +38,9 @@ const ACTIVITY_TOOLS: ReadonlySet<string> = new Set([
   "delay_task",
 ]);
 
+/** What going over the day at bedtime takes (`memory/sleep.ts`). */
+const NIGHT_TOOLS: ReadonlySet<string> = new Set(["reflect", "remember"]);
+
 /** Model calls kept back so a run can still say where things stand. */
 const WRAP_UP_MODEL_CALLS = 2;
 /** Share of a run's thinking time after which it is told to wrap up. */
@@ -326,10 +329,15 @@ export function registerBrainRunLimits(
     // office chat after their shift (v6 run).
     const leaving =
       event.toolName === "manage_chat" && event.params?.action === "leave";
+    // Going over the day is what a night is for: refused, sleepers were told
+    // they could still speak or choose their next activity (v6: 295 times).
+    const nightWork =
+      NIGHT_TOOLS.has(event.toolName) && sleptRuns().has(state);
     if (
       !SPEECH_TOOLS.has(event.toolName) &&
       !ACTIVITY_TOOLS.has(event.toolName) &&
       !leaving &&
+      !nightWork &&
       (state.tools.size >= maxToolCalls ||
         state.models.size >= maxModelCalls - WRAP_UP_MODEL_CALLS ||
         thinkingMs(state) >= maxThinkingSeconds * 1000 * WRAP_UP_TIME_SHARE)

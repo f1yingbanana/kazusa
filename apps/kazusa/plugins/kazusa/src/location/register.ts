@@ -26,6 +26,7 @@ import type { Stage } from "../stage/stage.ts";
 import { withJournalSeq, type KazusaRealtimeBroadcaster } from "../realtime.ts";
 import type { Stimulus } from "../stimulus.ts";
 import type { TaskExtension } from "../taskman/types.ts";
+import { createWakeSchedule, type WakeSchedule } from "../taskman/wakes.ts";
 import type { Huddle } from "../messaging/messaging.ts";
 import { crossings } from "./encounters.ts";
 import { clientRecord } from "./http.ts";
@@ -265,6 +266,32 @@ export interface Conversations {
   ): Promise<void>;
 }
 
+
+/**
+ * When each walk over to do something arrives, shared by every instance of
+ * this plugin in the Gateway process like Taskman's wakes: a turn may run the
+ * task tools on another instance. The newest instance to register settles.
+ */
+interface Arrivals {
+  schedule?: WakeSchedule;
+  readonly handlers: ((agentId: string) => void)[];
+}
+
+const SHARED_ARRIVALS = Symbol.for("kazusa.location.arrivals");
+
+function sharedArrivals(): Arrivals {
+  const scope = globalThis as { [SHARED_ARRIVALS]?: Arrivals };
+  return (scope[SHARED_ARRIVALS] ??= { handlers: [] });
+}
+
+/** Forgets every arrival and who settles them; each test starts fresh. */
+export function resetArrivals(): void {
+  const arrivals = sharedArrivals();
+  arrivals.schedule?.close();
+  arrivals.schedule = undefined;
+  arrivals.handlers.length = 0;
+}
+
 /**
  * Registers the `"location"` store, the `where` task extension and the
  * `location.*` RPCs. Position changes only through task leases; nothing is
@@ -273,7 +300,7 @@ export interface Conversations {
 export function registerLocation(
   api: OpenClawPluginApi,
   deps: {
-    readonly clock: Pick<Clock, "time" | "init">;
+    readonly clock: Pick<Clock, "time" | "init" | "now" | "onClockChange">;
     /** Writes a row to a character's `:tasks` ledger; defaults to the SDK's. */
     readonly appendLedger?: (entry: {
       readonly agentId: string;
@@ -333,9 +360,22 @@ export function registerLocation(
       retention: "retained",
     }),
   );
+  // A walk over to do something settles when it arrives, on a timer of its
+  // own: the activity it is for goes on, so no check-in wakes them then.
+  const arrivals = sharedArrivals();
+  const arrivalSchedule = (arrivals.schedule ??= createWakeSchedule({
+    clock,
+    wake: (agentId) => arrivals.handlers.at(-1)?.(agentId),
+  }));
+  const arriving = (id: string, next: LocationRecord | undefined): void =>
+    arrivalSchedule.set(
+      id,
+      next?.trip?.purpose ? next.trip.arriveAt : undefined,
+    );
   /** Every write goes through here, so observers see each one. */
   const save = async (id: string, next: LocationRecord): Promise<void> => {
     await store.register(id, next);
+    arriving(id, next);
     broadcaster?.broadcast({
       type: "location",
       characterId: id,
@@ -372,9 +412,11 @@ export function registerLocation(
       else settle(change);
     },
   });
-  api.on("gateway_start", () => {
+  api.on("gateway_start", async () => {
     if (atStart) settle(atStart);
     atStart = undefined;
+    await clock.init();
+    for (const { key, value } of await store.entries()) arriving(key, value);
   });
   const skillLoader = pluginSkillLoader(api);
   /** Configured characters, onstage or not. */
@@ -949,9 +991,6 @@ export function registerLocation(
       return {
         ...(move.note === undefined ? {} : { note: move.note }),
         ...(move.payload === undefined ? {} : { payload: move.payload }),
-        // Every arrival is a lease's end: a trip's own, or the check-in a walk
-        // over asks for. One wake per arrival.
-        ...(move.checkInAt === undefined ? {} : { checkInAt: move.checkInAt }),
         async commit(): Promise<void> {
           if (!move.record) return;
           const before = standing?.kind === "at" ? standing.placeId : undefined;
@@ -1306,6 +1345,38 @@ export function registerLocation(
     );
   });
 
+  /**
+   * Settles a finished trip: where they are now, seen by whoever is there.
+   * Returns the line for the check-in at a trip's end; a walk over settles
+   * on its own timer, when nobody is woken (its activity goes on).
+   */
+  const arriveNow = async (agentId: string): Promise<string | undefined> => {
+    const stored = await store.lookup(agentId);
+    const world = currentWorld();
+    const arrival = stored && world && arrive(world.map, stored, clock.time());
+    if (!arrival) return undefined;
+    await save(agentId, arrival.record);
+    await moved(agentId, arrival.record, undefined, arrival.record.since);
+    return arrival.note;
+  };
+  const onArrival = (agentId: string): void =>
+    inBackground(
+      api,
+      async () => {
+        await arriveNow(agentId);
+      },
+      (error) => warn(`Location: ${agentId} didn't arrive: ${String(error)}`),
+    );
+  arrivals.handlers.push(onArrival);
+  const unsubscribeArrivals = clock.onClockChange(() =>
+    arrivalSchedule.rearm(),
+  );
+  api.lifecycle.onDispose?.(() => {
+    unsubscribeArrivals();
+    const at = arrivals.handlers.lastIndexOf(onArrival);
+    if (at >= 0) arrivals.handlers.splice(at, 1);
+  });
+
   return {
     get world() {
       return currentWorld();
@@ -1400,16 +1471,7 @@ export function registerLocation(
         ? `${rendered}\nSince you were last here: ${changes.join(" ")}`
         : rendered;
     },
-    settle: async (agentId) => {
-      const stored = await store.lookup(agentId);
-      const world = currentWorld();
-      const arrival =
-        stored && world && arrive(world.map, stored, clock.time());
-      if (!arrival) return undefined;
-      await save(agentId, arrival.record);
-      await moved(agentId, arrival.record, undefined, arrival.record.since);
-      return arrival.note;
-    },
+    settle: arriveNow,
     presence: async (agentId, at) => {
       const current = await record(agentId);
       const position = current && positionAt(current, at);

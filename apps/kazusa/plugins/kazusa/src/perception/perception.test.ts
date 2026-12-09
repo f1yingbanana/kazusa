@@ -2816,6 +2816,37 @@ describe("Human reply timing and task boundaries", () => {
     expect([...h.deliveries[0].ids].sort()).toEqual(["emergency", "homework"]);
   });
 
+  it("keeps a delayed wake waiting until a sleep ends", async () => {
+    const h = setup({ assembleDecisionContext });
+    const night = {
+      ...study("night", NOW + 8 * HOUR),
+      type: "sleeping" as const,
+    };
+    h.tasks.set("alice", night);
+    h.evaluateDecision.mockResolvedValue(answer("WAKE", 180));
+    await h.router.receive("alice", stimulus("text"));
+    h.setTime(NOW + 3 * HOUR + 1);
+    await h.router.deadline("alice");
+    expect(h.deliver).not.toHaveBeenCalled();
+    h.setTime(NOW + 8 * HOUR);
+    await h.router.deadline("alice");
+    expect(h.deliveries[0].ids).toContain("text");
+  });
+
+  it("wakes a sleeper only with what woke them", async () => {
+    const h = setup({ assembleDecisionContext });
+    h.tasks.set("alice", {
+      ...study("night", NOW + 8 * HOUR),
+      type: "sleeping" as const,
+    });
+    h.evaluateDecision.mockResolvedValueOnce(answer("DEFER"));
+    await h.router.receive("alice", stimulus("homework"));
+    h.evaluateDecision.mockResolvedValueOnce(answer("WAKE", 0));
+    await h.router.receive("alice", stimulus("emergency"));
+    expect(h.deliveries).toHaveLength(1);
+    expect([...h.deliveries[0].ids]).toEqual(["emergency"]);
+  });
+
   it("lets a busy brain defer to the activity boundary instead of the next thought", async () => {
     const h = setup({ assembleDecisionContext });
     h.tasks.set("alice", study());

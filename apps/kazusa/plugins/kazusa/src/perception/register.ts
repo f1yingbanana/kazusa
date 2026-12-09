@@ -1,3 +1,4 @@
+import { MEMORY_CONFIG } from "../memory/config.ts";
 import { beginTurn } from "../turn.ts";
 import { inBackground } from "../background.ts";
 import { createHash, randomUUID } from "node:crypto";
@@ -102,9 +103,13 @@ export function registerPerception(
         event: withJournalSeq(decisionEvent(agentId, record)),
       });
   };
+  const sleepTypes = new Set(
+    MEMORY_CONFIG.parse(api.pluginConfig?.memory ?? {}).sleep.categories,
+  );
   const perception = new Perception({
     api,
     clock: deps.clock,
+    asleep: (task) => sleepTypes.has(task.type),
     assertCurrent: () => lifetime.signal.throwIfAborted(),
     deliver: registerBrainChannel(api, lifetime.signal, {
       ...(deps.thinking ? { thinking: deps.thinking } : {}),

@@ -24,7 +24,11 @@ import { executeDelayTask, executeStartTask } from "../taskman/taskman.ts";
 import type { ActiveTask, ToolExecutionContext } from "../taskman/types.ts";
 import type { Stimulus } from "../stimulus.ts";
 import type { LocationRecord } from "./location.ts";
-import { forgetDepartures, registerLocation } from "./register.ts";
+import {
+  forgetDepartures,
+  registerLocation,
+  resetArrivals,
+} from "./register.ts";
 import { createStage, type Stage, type StageRecord } from "../stage/stage.ts";
 import { bundledSkillText } from "../skill-text.ts";
 
@@ -208,6 +212,8 @@ function setup(
   const clock = {
     init: vi.fn(async () => {}),
     time: () => now,
+    // Paused: arrivals are settled by hand (`settle`) in these tests.
+    now: () => ({ simTime: now, speed: 0 }),
     onClockChange: () => () => {},
   } as unknown as Clock;
   // Taskman's store, shared: Location reads the current activity from it.
@@ -285,7 +291,13 @@ function setup(
   };
 }
 
-beforeEach(resetStateCaches);
+beforeEach(() => {
+  resetStateCaches();
+  resetArrivals();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("location registration", () => {
   it("adds a short, required `where` to start_task only", () => {
@@ -378,13 +390,49 @@ describe("location registration", () => {
     );
     expect(result.success).toBe(true);
     expect(result.message).toContain(
-      "You walk over from Kazusa's Room first (usually 14 min on foot, 8 by bike), arriving Tue 2026-10-27 16:14. You'll check in when you get there. It lasts until about 16:14.",
+      "You walk over from Kazusa's Room first (usually 14 min on foot, 8 by bike), arriving Tue 2026-10-27 16:14. It lasts until about 16:30.",
     );
-    // The lease checks in on arrival; what she came for travels with the trip.
+    // The activity goes on past the arrival; what she came for travels with
+    // the trip.
     expect(
       (stores.get("location")?.values.get("kazusa") as LocationRecord).trip
         ?.purpose,
     ).toEqual({ description: "Cake at the club", minutes: 16 });
+  });
+
+  it("settles a walk over when it gets there, and the activity goes on", async () => {
+    vi.useFakeTimers();
+    const h = setup();
+    // The clock runs: the arrival has a timer of its own.
+    Object.assign(h.clock, {
+      now: () => ({ simTime: h.clock.time(), speed: 1 }),
+    });
+    await executeStartTask(
+      {
+        type: "eating",
+        description: "Cake at the club",
+        duration: 30,
+        afterwards: {},
+        where: "club",
+      },
+      h.context(),
+    );
+    expect(await h.location.record("kazusa")).toMatchObject({
+      placeId: "room_kazusa",
+      trip: { to: "club" },
+    });
+    h.setNow(minutes(14));
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.waitFor(async () =>
+      expect(await h.location.record("kazusa")).toEqual({
+        placeId: "club",
+        since: minutes(14),
+      }),
+    );
+    // Still eating: the lease runs to its planned end.
+    expect(await h.tasks.lookup("kazusa")).toMatchObject({
+      endAt: new Date(minutes(30)).toISOString(),
+    });
   });
 
   it("goes to a place they know by their own words, and notes they went", async () => {
@@ -508,9 +556,8 @@ describe("location registration", () => {
       h.context("kurimura-airi"),
     );
     h.setNow(minutes(1));
-    expect(await h.location.settle("kurimura-airi")).toBe(
-      "You've arrived at Kazusa's Room `room_kazusa` (Dorm), with about 19 min planned here.",
-    );
+    // A walk over arrives with no check-in line: the visit goes on.
+    expect(await h.location.settle("kurimura-airi")).toBeUndefined();
     expect(await h.location.record("kurimura-airi")).toEqual({
       placeId: "room_kazusa",
       since: minutes(1),

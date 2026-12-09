@@ -56,11 +56,6 @@ export interface TaskCommitReport {
 /** What an extension will do once every extension accepted a transition. */
 export interface PreparedTaskCommit extends TaskCommitReport {
   /**
-   * Sim ms by which this lease needs a check-in (an arrival). The earliest one
-   * brings the lease's end forward; its one wake is the check-in.
-   */
-  readonly checkInAt?: number;
-  /**
    * Writes the extension's own state against the final lease, before it is
    * written. What it returns is reported in place of what was prepared: an
    * extension whose write is worked out as it lands (another change may have

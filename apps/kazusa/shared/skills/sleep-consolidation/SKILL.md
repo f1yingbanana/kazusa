@@ -51,9 +51,13 @@ Then, once those have answered, `reflect` about `today`: `view` is how the day
 was in a few sentences, `summary` is the day in one line, and `dream`, if you
 dream, is one or two strange sentences recombining the day.
 
-Say nothing to anyone, and do nothing else: you are falling asleep. Don't start
-another activity or act out waking up: you sleep through the night, and the
-morning wakes you on its own.
+Once those are kept, you fall asleep: the night passes, and the morning wakes
+you.
+
+## asleep-again
+
+You went over the day when you last slept, so now you simply sleep until the
+morning wakes you.
 
 ## looking-back
 

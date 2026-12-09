@@ -792,6 +792,10 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
           ) {
             night = begin(at, await lastNight(agentId), Date.parse(task.endAt));
             aside = await offer(agentId, night);
+          } else {
+            // Back to bed: the day was gone over already. Said, so the bare
+            // "until about 05:09" isn't all they are told.
+            aside = deps.text("sleep-consolidation#asleep-again", {}, agentId);
           }
         }
       } catch (error: unknown) {
