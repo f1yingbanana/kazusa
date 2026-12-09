@@ -53,6 +53,7 @@ type SetupOptions = Partial<PerceptionConfig> & {
   onstage?: PerceptionDeps["onstage"];
   played?: PerceptionDeps["played"];
   realtime?: PerceptionDeps["realtime"];
+  beside?: PerceptionDeps["beside"];
   systemAgentId?: string;
 };
 
@@ -122,6 +123,7 @@ function setup(options: SetupOptions = {}) {
     onstage,
     played,
     realtime,
+    beside,
     systemAgentId,
     ...configOptions
   } = options;
@@ -191,6 +193,7 @@ function setup(options: SetupOptions = {}) {
     ...(onstage ? { onstage } : {}),
     ...(played ? { played } : {}),
     ...(realtime ? { realtime } : {}),
+    ...(beside ? { beside } : {}),
     api: {
       lifecycle: { runInBackgroundContext: backgroundWork },
       runtime: {
@@ -2390,6 +2393,17 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       expect(state.pending).toHaveLength(3);
       expect(state.pending.every((item) => item.action === "QUEUE_NEXT")).toBe(
         true,
+      );
+    });
+
+    it("says a direct message comes from someone beside them", async () => {
+      const h = setup({ beside: async () => ["bob"] });
+      await h.router.receive("alice", {
+        ...stimulus("chat-msg", "alice", "Where are you?"),
+        sender: "bob",
+      });
+      expect(h.deliveries[0].message).toContain(
+        "- [`bob` Sat 2026-10-24 12:00] (chat:direct:bob, here with you now): Where are you?",
       );
     });
 

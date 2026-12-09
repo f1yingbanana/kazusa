@@ -226,6 +226,8 @@ export function registerMessaging(
     readonly nearby?: MessagingDeps["nearby"];
     /** Whether someone is in the world, for a chat nobody can read. */
     readonly onstage?: MessagingDeps["onstage"];
+    /** Whether a person plays someone, who may be texted beside you. */
+    readonly played?: MessagingDeps["played"];
     /** Lets go of anything frozen on a paused clock; the process's shutdown. */
     readonly release?: AbortSignal;
     /**
@@ -390,6 +392,7 @@ export function registerMessaging(
     ...(deps.wayOf ? { wayOf: deps.wayOf } : {}),
     ...(deps.nearby ? { nearby: deps.nearby } : {}),
     ...(deps.onstage ? { onstage: deps.onstage } : {}),
+    ...(deps.played ? { played: deps.played } : {}),
   });
   api.lifecycle.onDispose?.(() => messaging.dispose());
   // Steering lands at the next tool boundary; an open send_message is that

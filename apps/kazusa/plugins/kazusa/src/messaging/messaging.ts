@@ -142,7 +142,10 @@ export interface SpeechResult {
   readonly heard?: string;
   /** What reached them meanwhile and stopped them, as a delivery reads. */
   readonly meanwhile?: string;
-  /** Who they named but didn't reach: in another conversation. */
+  /**
+   * Who they named but didn't reach (in another conversation), and whether
+   * nobody else in the chat is around to read it.
+   */
   readonly unheard?: string;
 }
 
@@ -353,6 +356,8 @@ export interface MessagingDeps {
   readonly nearby?: (participantId: string) => Promise<Nearby>;
   /** Whether someone is in the world now (`Stage.isOnstage`). */
   readonly onstage?: (participantId: string) => Promise<boolean>;
+  /** Whether a person plays them (`Stage.isPlayed`): texted as they like. */
+  readonly played?: (participantId: string) => Promise<boolean>;
   /** Shared by every instance in the process; each test gets its own. */
   readonly state?: MessagingState;
   /**
@@ -475,6 +480,8 @@ export class Messaging {
    * in another conversation than the one they went to.
    */
   private readonly unheardBy = new Map<string, readonly string[]>();
+  /** Who just texted a chat with nobody else in the world, told so after. */
+  private readonly nobodyAround = new Set<string>();
 
   /** A refusal as the speaker's skills word it (`kazusa-results`). */
   private refusal(
@@ -1215,20 +1222,26 @@ export class Messaging {
   }
 
   /**
-   * A text goes to someone who can only be reached by text. Someone awake
+   * A text goes to someone who can only be reached by text: someone awake
    * beside you, in With you, is told aloud (v6: one direct message in thirty
-   * went to someone the sender was told was there). A chat whose every other
-   * member is out of the world reaches nobody (v6: a character pinged two who
-   * were never in it a hundred times). An open chat may have readers outside.
+   * went to someone the sender was told was there), unless a person plays them.
+   * Returns whether nobody else in the chat is in the world now: it still goes,
+   * and the sender is told (v6: a character pinged two who were never in it a
+   * hundred times). An open chat may have readers outside.
    */
   private async checkReach(
     sender: string,
     chat: ChatConversation,
-  ): Promise<void> {
-    if (chat.kind === "huddle") return;
+  ): Promise<boolean> {
+    if (chat.kind === "huddle") return false;
     const others = chat.members.filter((member) => member !== sender);
     const peer = chat.kind === "direct" ? others[0] : undefined;
-    if (peer !== undefined && this.deps.nearby) {
+    if (
+      peer !== undefined &&
+      !isOutsider(peer) &&
+      this.deps.nearby &&
+      !(await this.deps.played?.(peer))
+    ) {
       const beside = (await this.deps.nearby(sender)).here.find(
         (companion) =>
           companion.id === peer && companion.activity !== "sleeping",
@@ -1241,10 +1254,10 @@ export class Messaging {
         );
     }
     const onstage = this.deps.onstage;
-    if (!onstage || chat.joinable || others.length === 0) return;
+    if (!onstage || chat.joinable || others.length === 0) return false;
     for (const other of others)
-      if (isOutsider(other) || (await onstage(other))) return;
-    throw new Error(this.refusal("chat-unreachable", sender));
+      if (isOutsider(other) || (await onstage(other))) return false;
+    return true;
   }
 
   /**
@@ -1739,7 +1752,8 @@ export class Messaging {
         );
         this.validateMembers(chat.members, configuredAgents);
         // A person playing them texts whom they like.
-        if (!byPlayer) await this.checkReach(sender, chat);
+        if (!byPlayer && (await this.checkReach(sender, chat)))
+          this.nobodyAround.add(sender);
         delivery = await this.accept(
           sender,
           senderName,
@@ -2180,14 +2194,20 @@ export class Messaging {
     const unsaid = bubbles.slice(whole).map(readAs);
     const unheard = this.unheardBy.get(sender) ?? [];
     this.unheardBy.delete(sender);
-    return {
+    const notes = [
       ...(unheard.length
-        ? {
-            unheard: this.refusal("aloud-unheard", sender, {
+        ? [
+            this.refusal("aloud-unheard", sender, {
               who: await this.namesOf(unheard),
             }),
-          }
-        : {}),
+          ]
+        : []),
+      ...(this.nobodyAround.delete(sender)
+        ? [this.refusal("chat-away", sender)]
+        : []),
+    ];
+    return {
+      ...(notes.length ? { unheard: notes.join("\n") } : {}),
       status: unsaid.length
         ? "interrupted"
         : sent.every((result) => result.status === "delivered")

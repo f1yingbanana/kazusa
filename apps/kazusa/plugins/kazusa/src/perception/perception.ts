@@ -382,6 +382,12 @@ export interface PerceptionDeps {
   /** Live in-person conversation, validated against current membership. */
   readonly realtime?: (agentId: string, item: Stimulus) => Promise<boolean>;
   /**
+   * Who is with them now and awake (`LocationService.nearby`): a direct message
+   * from one of them says they are here, as a text is the wrong way to answer
+   * someone beside you.
+   */
+  readonly beside?: (agentId: string) => Promise<readonly string[]>;
+  /**
    * A brain is about to be handed this message to start a turn on: begin what
    * its first build will wait for (the memory embedding). Must not block.
    */
@@ -404,6 +410,8 @@ function formatDeliveryMessage(
   bundle: PendingItem[],
   simTime: number,
   guidance?: string,
+  /** Senders beside them now, and how that reads (`here-now`). */
+  here?: { readonly ids: ReadonlySet<string>; readonly mark: string },
 ): string {
   const chatItems = bundle.filter(
     (item) =>
@@ -423,7 +431,12 @@ function formatDeliveryMessage(
       chatItems
         .map(
           (item) =>
-            `- [${personLabel(item.senderName, item.sender)} ${formatSimTime(item.timestamp)}] (${formatSessionHeader(item.sessionKey)}): ${item.text}`,
+            `- [${personLabel(item.senderName, item.sender)} ${formatSimTime(item.timestamp)}] (${formatSessionHeader(item.sessionKey)}${
+              here?.ids.has(item.sender) &&
+              item.sessionKey.includes(":chat:direct:")
+                ? `, ${here.mark}`
+                : ""
+            }): ${item.text}`,
         )
         .join("\n"),
     );
@@ -1927,11 +1940,34 @@ export class Perception {
     };
   }
 
+  /** Who is beside them now, for marking their direct messages. */
+  private async besideNow(
+    agentId: string,
+  ): Promise<
+    { readonly ids: ReadonlySet<string>; readonly mark: string } | undefined
+  > {
+    if (!this.deps.beside) return undefined;
+    try {
+      const ids = new Set(await this.deps.beside(agentId));
+      if (!ids.size) return undefined;
+      const mark = this.text(
+        "kazusa-deliveries#here-now",
+        {},
+        { agentId },
+      ).trim();
+      return mark ? { ids, mark } : undefined;
+    } catch (error: unknown) {
+      this.warn(error);
+      return undefined;
+    }
+  }
+
   private deliveryOf(
     agentId: string,
     bundle: PendingItem[],
     mode: PerceptionDelivery["mode"],
     guidance?: Guidance,
+    here?: { readonly ids: ReadonlySet<string>; readonly mark: string },
   ): PerceptionDelivery {
     const keys = bundle.flatMap(keysOf);
     const sessionKeys = [
@@ -1957,6 +1993,7 @@ export class Perception {
         bundle,
         this.deps.clock.time(),
         guidance?.text,
+        here,
       ),
     };
   }
@@ -2071,6 +2108,7 @@ export class Perception {
         bundle,
         mode,
         await this.guidanceFor(agentId, state, mode),
+        await this.besideNow(agentId),
       );
       if (mode === "followup") {
         // A new turn: its first build needs this message's embedding, so start

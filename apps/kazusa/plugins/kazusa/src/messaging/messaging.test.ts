@@ -2665,6 +2665,23 @@ describe("huddles", () => {
     await expect(
       h.send({ members: ["bob", "carol"], requestId: "group" }),
     ).resolves.toMatchObject({ status: expect.any(String) });
+    // Someone a person plays is texted as they like.
+    const played = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        nearby: async () => ({ here, left: [] }),
+        played: async (id) => id === "bob",
+      },
+    );
+    await expect(played.send()).resolves.toMatchObject({
+      recipients: ["bob"],
+    });
     // A person playing Alice texts whom they like.
     await expect(
       h.messaging.send(
@@ -2678,7 +2695,7 @@ describe("huddles", () => {
     ).resolves.toMatchObject({ recipients: ["bob"] });
   });
 
-  it("sends nothing into a chat nobody in the world can read", async () => {
+  it("says so when nobody else in a chat is in the world, and sends it anyway", async () => {
     const inWorld = new Set(["alice"]);
     const h = setup(
       undefined,
@@ -2690,15 +2707,22 @@ describe("huddles", () => {
       undefined,
       { onstage: async (id) => inWorld.has(id) },
     );
-    await expect(
-      h.send({ members: ["bob", "carol"], requestId: "ghosts" }),
-    ).rejects.toThrow(
-      "Nobody else in that chat is around to read it, so this wasn't sent.",
+    const nobody = await h.messaging.speak("alice", "ALICE", {
+      requestId: "ghosts",
+      members: ["bob", "carol"],
+      messages: ["Anyone?"],
+    });
+    expect(nobody.recipients).toEqual(["bob", "carol"]);
+    expect(nobody.unheard).toBe(
+      "Sent, but nobody else in that chat is around right now to read it.",
     );
     inWorld.add("carol");
-    await expect(
-      h.send({ members: ["bob", "carol"], requestId: "one-there" }),
-    ).resolves.toMatchObject({ recipients: ["bob", "carol"] });
+    const someone = await h.messaging.speak("alice", "ALICE", {
+      requestId: "one-there",
+      members: ["bob", "carol"],
+      messages: ["Carol?"],
+    });
+    expect(someone.unheard).toBeUndefined();
   });
 
   it("turns to people one move at a time: joins, never splits or merges", async () => {

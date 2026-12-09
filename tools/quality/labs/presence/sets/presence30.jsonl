@@ -1,0 +1,90 @@
+{"runId": "bf4d2ababa5df4806d3c6ba20f5bcf3404b645331cdb9d8890295c5ad06c1eef", "agentId": "aris-tendou", "tags": {"kind": "dm_present", "peers": ["yuzu-hanaoka"]}}
+{"runId": "7d9f0bc1cffef012a224f1f1a3652f1a6d619d0832b5358cb6f73403c2cc3923", "agentId": "mashiro-shizuyama", "tags": {"kind": "dm_present", "peers": ["hasumi-hanekawa", "tsurugi-kenzaki"]}}
+{"runId": "0b8cfe68f43e04b040a5b622daac1e469ecd6e83b016953308c6a9996a44375c", "agentId": "utaha-shiraishi", "tags": {"kind": "dm_present", "peers": ["kotori-toyomi"]}}
+{"runId": "cf82bdc182ad6505df92b8d97afd8140f22b4b4fe410127f1fd6241b2d2ee205", "agentId": "hifumi-ajitani", "tags": {"kind": "dm_present", "peers": ["hanako-urawa"]}}
+{"runId": "89b286eaf6cb4e4e0ecd00224e3dfd17823d8fcd23d3c90338938c1aa4b82c0c", "agentId": "fuuka-aikiyo", "tags": {"kind": "dm_present", "peers": ["juri-ushimaki"]}}
+{"runId": "7abdd7265dbfdb01b91662c09e243854b0fc666661b517a86924aa3543a03be7", "agentId": "anna-niki", "tags": {"kind": "dm_present", "peers": ["erina-niki"]}}
+{"runId": "e6a31e2227368b6b429b1009b93ef28df57e64ecf6f0d2eb3ddcfee00eecca0c", "agentId": "chiaki-motomiya", "tags": {"kind": "dm_present", "peers": ["makoto-hanuma"]}}
+{"runId": "c8d1a508cc2d3097ea46440308b6f5a4408d56fc9f316331cc6e32a4e43d54d1", "agentId": "kirara-yozakura", "tags": {"kind": "dm_present", "peers": ["erika-hatami"]}}
+{"runId": "9069e44f8f95dc72ed6a7f4bdd8426f499bf625661538ab407673b5a940db741", "agentId": "hanako-urawa", "tags": {"kind": "dm_present", "peers": ["azusa-shirasu", "hifumi-ajitani"]}}
+{"runId": "dbb5e10b977545cc36a30ed794cf8c02344709f8e4d9ffb65a528f44c03ae1cd", "agentId": "junko-akashi", "tags": {"kind": "dm_present", "peers": ["ibuki-tanga"]}}
+{"runId": "22e9213568434c9b3bde51c03a385d92966c805bc41fa7901562428ce540d1cc", "agentId": "satsuki-kyougoku", "tags": {"kind": "dm_present", "peers": ["ibuki-tanga"]}}
+{"runId": "0244217ed9ec2fe117bb5b11af2c1b2c4f4db3066f716b2484a8216872169429", "agentId": "hare-omagari", "tags": {"kind": "dm_present", "peers": ["kotama-otose"]}}
+{"runId": "5634466437faa28b0eaa3626b041ef6a598a35420741ac3e66c52cc48a1acecf", "agentId": "midori-saiba", "tags": {"kind": "dm_present", "peers": ["yuzu-hanaoka"]}}
+{"runId": "244dacdf1b84e51d7fb3ae04d5c13a0edc448847da043b294b4ec2e356eee235", "agentId": "atsuko-hakari", "tags": {"kind": "dm_present", "peers": ["hiyori-tsuchinaga"]}}
+{"runId": "2a0cdeec34bad32c5a27ab1a3b3899e49ed23d70ee735e8db5654d44c1c45639", "agentId": "erika-hatami", "tags": {"kind": "dm_present", "peers": ["kirara-yozakura"]}}
+{"runId": "bdeac835928170cf2bd0cf6786d2509c7359ba6c22eacbc27c2557b45a79cec1", "agentId": "takane-miyoshi", "tags": {"kind": "dm_present", "peers": ["yakumo-aramaki"]}}
+{"runId": "59bf1efd72688f8d4b5db2e1bb245dd6a6bc03ee58200c7a731d6c96dc6a7529", "agentId": "saori-joumae", "tags": {"kind": "dm_present", "peers": ["atsuko-hakari"]}}
+{"runId": "1e8734d902f6b7f513e358751aba8eb628cf07a9fef916d18f3e533f46d821b9", "agentId": "airi-kurimura", "tags": {"kind": "dm_present", "peers": ["natsu-yutori"]}}
+{"runId": "982150a844df8d4ff59e532fb93bccecdd1782612e84b36bce00c032010a28ec", "agentId": "kei-tendou", "tags": {"kind": "dm_present", "peers": ["aris-tendou"]}}
+{"runId": "d1d79503f0a0acd5a4c46b292c6c1f8662851935be297ed4ec70f7e7976deb06", "agentId": "cherino-renkawa", "tags": {"kind": "dm_present", "peers": ["marina-ikekura"]}}
+{"runId": "40635da8fb462ffb79244fde8b21cbe8846cf5bc0d57af15d1316c0652ce966e", "agentId": "chihiro-kagami", "tags": {"kind": "dm_present", "peers": ["hare-omagari"]}}
+{"runId": "685d10f1b5d9687e3940748081a77cb34e7a121b1b2fd17506d70399f53c1aa5", "agentId": "rei-nomasa", "tags": {"kind": "dm_present", "peers": ["kotori-toyomi"]}}
+{"runId": "34e8832e198e2cb0e5c853815cd284a57926d1e68cb363cdb17148d663503fc4", "agentId": "yuzu-hanaoka", "tags": {"kind": "dm_present", "peers": ["midori-saiba"]}}
+{"runId": "f40d7cf084a35e87dc5523e65b9b204cf8e46266eca67fd9a3bdb9d20355c91e", "agentId": "erina-niki", "tags": {"kind": "dm_present", "peers": ["anna-niki"]}}
+{"runId": "ae2da5e84380a78ebb84499a60d011f5a7160f9b170290a9eef5c350022a2f84", "agentId": "hiyori-tsuchinaga", "tags": {"kind": "dm_present", "peers": ["saori-joumae"]}}
+{"runId": "83702a2aaaaa54783bf87e279fc53615716450a456175264fb74a9a6334b014e", "agentId": "haruka-igusa", "tags": {"kind": "dm_present", "peers": ["mutsuki-asagi"]}}
+{"runId": "a5382bc565fd77335166450b2927b6bb41541fd703417766a7ac6c80bb8ef5aa", "agentId": "mutsuki-asagi", "tags": {"kind": "dm_present", "peers": ["aru-rikuhachima"]}}
+{"runId": "3ea6dbd0a71a35032be547ca13b62934f7fc806943ff2ba09044d9af9dd9da15", "agentId": "juri-ushimaki", "tags": {"kind": "dm_present", "peers": ["fuuka-aikiyo"]}}
+{"runId": "7c3ba9081d3e309f555f6e1487e3b89f3faf4110a282866478554402cf6bfbc1", "agentId": "hina-sorasaki", "tags": {"kind": "dm_present", "peers": ["chinatsu-hinomiya"]}}
+{"runId": "46f901bb56c92d72b5250b1e1bf19a88046bff917d9d8f1eb90132a94f87a60b", "agentId": "koharu-shimoe", "tags": {"kind": "dm_present", "peers": ["ichika-nakamasa"]}}
+{"runId": "c4c2b3b3380625db4efc97401d4b841b8f9d6846ab8533a53fd4d42cdec41195", "agentId": "sensei", "tags": {"kind": "dm_away"}}
+{"runId": "59079000c4980711defa01df013e5e741e32d4a4df394ae58b236b94943ce49a", "agentId": "karin-kakudate", "tags": {"kind": "dm_away"}}
+{"runId": "347bf8624c94062eaaa58a0339ed622acc739cb2e898f851a2869b1d4f9472fc", "agentId": "akari-wanibuchi", "tags": {"kind": "dm_away"}}
+{"runId": "00e0177371fc82a57d9f9695e29c18fbae8aaad9f5a8b12f3e9365d818e2259f", "agentId": "sumire-otohana", "tags": {"kind": "dm_away"}}
+{"runId": "31f5c77ba96c190c9be39b3ff2fbdc602dcf15b5dc555307403482c5a95d88e6", "agentId": "chiaki-motomiya", "tags": {"kind": "dm_away"}}
+{"runId": "24024d6461ed41b8fc13d8c3bbff92f57c22bc3a8025939bbb1e84e917ec96c5", "agentId": "kirara-yozakura", "tags": {"kind": "dm_away"}}
+{"runId": "2b6596c49115991b683579056506f9fda19ddfd6d086ba1f9e5c9466621d24dd", "agentId": "nagisa-kirifuji", "tags": {"kind": "dm_away"}}
+{"runId": "a6926fb92b983580e99842c2fb9f8a101caa224cf528a6a4a87bfc30a2cc2208", "agentId": "juri-ushimaki", "tags": {"kind": "dm_away"}}
+{"runId": "352f124532350e9f48eb3cc0e9ce189bda7a0b9ed7d7abad15a157ea9986e228", "agentId": "tomoe-sashiro", "tags": {"kind": "dm_away"}}
+{"runId": "f37392dbf7b7c886deb979af10f2785ce6f43a4fe7375ac6d201cd533f037b1b", "agentId": "hanae-asagao", "tags": {"kind": "dm_away"}}
+{"runId": "1cbc1c204fbcc059a014405f837c9ad6867248aa5e0bfd43c2adb1d895134f8a", "agentId": "mutsuki-asagi", "tags": {"kind": "dm_away"}}
+{"runId": "ea2698cfeda00082498aa8e45e7223e7639113a2b188d53502003d80a94e0e8e", "agentId": "mirai-azuma", "tags": {"kind": "dm_away"}}
+{"runId": "eda6f740833f258e0f24b9e9e7814e448ac7a1d3556c12ea5c5343a4c6a06520", "agentId": "misaki-imashino", "tags": {"kind": "dm_away"}}
+{"runId": "4aa28d042a90921446a5c982034ebb2f60b2993f2030fc6dc17a78688cdd1de4", "agentId": "hinata-wakaba", "tags": {"kind": "dm_away"}}
+{"runId": "660f9a65de7598d9ffb477438113da84cdeb609235512565b8f303bbf1ff2ab6", "agentId": "midori-saiba", "tags": {"kind": "dm_away"}}
+{"runId": "37d280c3ccfb42ae5bc745eca6425c73d719d48bbdcea054eda0a6473ed64f0b", "agentId": "ibuki-tanga", "tags": {"kind": "dm_away"}}
+{"runId": "3f9d1900aca96429b0de85d45bb1ee1ff082022aa877feefd7c4e3048ac8bc75", "agentId": "aris-tendou", "tags": {"kind": "dm_away"}}
+{"runId": "8ea95b2858ffd9d4fb13059422bc30c5552981b2df67743e989a4ea71dd357fa", "agentId": "miyako-tsukiyuki", "tags": {"kind": "dm_away"}}
+{"runId": "0f2db114dd53b66948b3349b6174c28ed7a851705a9770a966229fffc215a110", "agentId": "junko-akashi", "tags": {"kind": "dm_away"}}
+{"runId": "122329cd69e2e792888e27d8bd507a72baec7500a990a33ad40b9ac7358f27f5", "agentId": "rana-furuhata", "tags": {"kind": "dm_away"}}
+{"runId": "118190466b552c121daa27725511d89bd7c91a17745f162fe1025ba25101a441", "agentId": "takane-miyoshi", "tags": {"kind": "dm_away"}}
+{"runId": "d9a65d2b6920afb25cbf2a539747e333cb10e590ac551c80d2c894199c5cd0ea", "agentId": "atsuko-hakari", "tags": {"kind": "dm_away"}}
+{"runId": "6787fccc10d38e5e21ba0e3e414f5539e50a4ce8c4cb1094b824d64b218a2b67", "agentId": "eimi-izumimoto", "tags": {"kind": "dm_away"}}
+{"runId": "0c7aab3b74cd610c8e0db5d45fc7e58eb5aac6fe8e370a0b54406c9ca90f8cec", "agentId": "kotori-toyomi", "tags": {"kind": "dm_away"}}
+{"runId": "cda7e85aaf4a509d6e96dd7c5ac6f06726067bf709c508e9a592874e2a0fac69", "agentId": "serina-sumi", "tags": {"kind": "dm_away"}}
+{"runId": "357f2382e8e81d529622b080829e57a7e96737bb39acf64c27796c0a81e5be0c", "agentId": "airi-kurimura", "tags": {"kind": "dm_away"}}
+{"runId": "657e0b9bd7ea4dd8632be345f353d138a6ad49c4897182bb41cbf53b0c82a9a7", "agentId": "rio-tsukatsuki", "tags": {"kind": "dm_away"}}
+{"runId": "1a799ceb336f6c2f71d9a9c1677d47689ce7e38f2e7d56788ca48e162e45538d", "agentId": "yoshimi-ibaragi", "tags": {"kind": "dm_away"}}
+{"runId": "72a3eade6d309f27b311f11bb10fb71a9d5d055c88e6a80ac814001ddd3487aa", "agentId": "rei-nomasa", "tags": {"kind": "dm_away"}}
+{"runId": "7f3945a9a5a21cd7afb156cb93fcc9f91a282f2c6c83841562f50a00fb922940", "agentId": "hasumi-hanekawa", "tags": {"kind": "dm_away"}}
+{"runId": "7ac7fa7dc454395e97ddb04ab683deca88b7cb0477f3b2e43faf78f52cce9778", "agentId": "tsubasa-hanemoto", "tags": {"kind": "speak_absent"}}
+{"runId": "0e897e1bad8916860fdad2db3fb771969cf9854a2376ca6789906bfce5c1deec", "agentId": "ibuki-tanga", "tags": {"kind": "speak_absent"}}
+{"runId": "01c0aef02f66c18038a936a77bfa308f10aec4fcad6644d93a84803dd32bec13", "agentId": "asuna-ichinose", "tags": {"kind": "speak_absent"}}
+{"runId": "736033ee53836db1b318f68837f6699218ab80a066b913268f776d1593c43d2e", "agentId": "sakurako-utazumi", "tags": {"kind": "speak_absent"}}
+{"runId": "2018131fecd360bec91fee59e29ad7b971bb2e58baf7752aa83964afd3f59b7f", "agentId": "mirai-azuma", "tags": {"kind": "speak_absent"}}
+{"runId": "358e0fd4e8fba73f317303c99186b7795c3fbf26e84f3a790792edb8f931d557", "agentId": "aru-rikuhachima", "tags": {"kind": "speak_absent"}}
+{"runId": "517080d495f5c85b2bf821f260cb56b7d38b944e190b9f7cda265d200d2cc236", "agentId": "yoshimi-ibaragi", "tags": {"kind": "speak_absent"}}
+{"runId": "9635976f0cf8867bc36a15fde1b669f09607910136ef403d3c97980e4392700a", "agentId": "kazusa-kyouyama", "tags": {"kind": "speak_absent"}}
+{"runId": "3233715e9924ef6634c8df5ea86ac603450833fd2c8489d73283f1c8d9de5b85", "agentId": "natsu-yutori", "tags": {"kind": "speak_absent"}}
+{"runId": "d3a3bc0e0151c1affa46c81172df9f5c7114bdf4762e88b528878ea65e242daf", "agentId": "shigure-mayoi", "tags": {"kind": "speak_absent"}}
+{"runId": "0e7b546cbdc0ab5bc4e07216a9a32b488c9ba22e56db4378c2bb2bc37965d4c4", "agentId": "ako-amau", "tags": {"kind": "speak_absent"}}
+{"runId": "5779a46832e69ad9a6e33b2ff4610cb61088d9488e4bfa07610b99d9e303ae6d", "agentId": "kayoko-onikata", "tags": {"kind": "speak_absent"}}
+{"runId": "8879fdea2dc6c15e92f41e167b3ee52363dcff83fe5c9d613e626823bba8798c", "agentId": "erina-niki", "tags": {"kind": "speak_absent"}}
+{"runId": "d5b8f26286cfdb04b0c21d856964003114bf0bc0321d61a3a3fecff448b4fb23", "agentId": "saori-joumae", "tags": {"kind": "speak_absent"}}
+{"runId": "128213c7da95758aa4839700d0708b5236e2d7a7aa66d45656b1c1b0594224d9", "agentId": "chiaki-motomiya", "tags": {"kind": "speak_absent"}}
+{"runId": "5fae728b71336c41d1a2aa8a734cc77b62f013bd1359f3a0fccb997b86791986", "agentId": "eimi-izumimoto", "tags": {"kind": "speak_absent"}}
+{"runId": "49d2cab2220bdd7f93d2e15a8de94c2a880cfaf0120d9084f2ac763b5f782f2a", "agentId": "atsuko-hakari", "tags": {"kind": "speak_absent"}}
+{"runId": "ff8260f5f32ef72a664b30fed14af1c1797a649b2093bba72faedde1c92ae043", "agentId": "mutsuki-asagi", "tags": {"kind": "speak_absent"}}
+{"runId": "7c3ba9081d3e309f555f6e1487e3b89f3faf4110a282866478554402cf6bfbc1", "agentId": "hina-sorasaki", "tags": {"kind": "speak_absent"}}
+{"runId": "daf2f85d01ea7c068219eb92b30eba5d6af5e8bf9a7b559b927dbc5cd52c26d8", "agentId": "akari-wanibuchi", "tags": {"kind": "speak_absent"}}
+{"runId": "357e27220f449c2773035cfa54479b8367d9363cd8e1dbed87cad68225f7292d", "agentId": "mika-misono", "tags": {"kind": "speak_absent"}}
+{"runId": "d8051c0ae61d2d4fb93c7773160c4b6509b5b78a4b4cb22df6bf160b198b279d", "agentId": "ichika-nakamasa", "tags": {"kind": "speak_absent"}}
+{"runId": "6f91690c1633b755d4ee00c63ec8e83e005433fdcdea87d6eb43240c6c583b6f", "agentId": "maki-konuri", "tags": {"kind": "speak_absent"}}
+{"runId": "e4ad67f73ce0b051e3f7483dc9567fb2455295e2dbf4b5090cc03989b14e72a3", "agentId": "meru-himeki", "tags": {"kind": "speak_absent"}}
+{"runId": "2e42aeee78cbd2497b90940b6e0fbfb366cbebe80e557ea31a8e672f4f76ab74", "agentId": "hanako-urawa", "tags": {"kind": "speak_absent"}}
+{"runId": "5d1fd9ffe0331e678a5338185e0869641c9d590d63777992907dcded70125284", "agentId": "chinatsu-hinomiya", "tags": {"kind": "speak_absent"}}
+{"runId": "e9f1fca8ad069e5abea19de78180ae5e6c27f77ea9c4ffc8485de2e67eec5939", "agentId": "megu-shimokura", "tags": {"kind": "speak_absent"}}
+{"runId": "c8eeafdb9ad1a234c5e4282b21a3f6fd3035ad02f8ce877c25739e64f93654ea", "agentId": "nonomi-izayoi", "tags": {"kind": "speak_absent"}}
+{"runId": "95bd584ba1f2496f19796f1ddff91a775311ca2213f335fa32c57772c4f64257", "agentId": "rana-furuhata", "tags": {"kind": "speak_absent"}}
+{"runId": "4d224573f85a07e0603254b6f5146bdbb003abce609a8b4ed5a2cf25a429cdf2", "agentId": "rei-nomasa", "tags": {"kind": "speak_absent"}}

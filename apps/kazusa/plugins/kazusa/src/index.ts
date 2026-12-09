@@ -289,6 +289,12 @@ export default definePluginEntry({
       confirm: location.confirm,
       onstage: (agentId) => stage.isOnstage(agentId),
       played: (agentId) => stage.isPlayed(agentId),
+      beside: async (agentId) => {
+        await clock.init();
+        return (await location.nearby(agentId, clock.time())).here
+          .filter(({ activity }) => activity !== "sleeping")
+          .map(({ id }) => id);
+      },
       realtime: async (agentId, item) =>
         item.sessionKey.includes(":chat:") &&
         ((await messagingRef.current?.isHuddle(agentId, item.sessionKey)) ??
@@ -398,6 +404,7 @@ export default definePluginEntry({
         return await location.nearby(id, clock.time());
       },
       onstage: async (id) => await stage.isOnstage(id),
+      played: async (id) => await stage.isPlayed(id),
       broadcaster,
       getStatuses,
       observer,

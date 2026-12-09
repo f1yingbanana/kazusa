@@ -127,9 +127,9 @@ That chat isn't open to join, so this did not run.
 You aren't in that group, so this did not run. It's open to anyone: join it with
 `manage_chat` (action `join`) first.
 
-## chat-unreachable
+## chat-away
 
-Nobody else in that chat is around to read it, so this wasn't sent.
+Sent, but nobody else in that chat is around right now to read it.
 
 ## chat-unavailable
 

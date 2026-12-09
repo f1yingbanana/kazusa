@@ -73,7 +73,7 @@ def runs_of(world, cast, start, end):
         runs = collections.OrderedDict()
         for run_id, raw in rows:
             event = json.loads(raw)
-            run = runs.setdefault(run_id, {"agent": agent, "here": None, "sim": None, "calls": {}, "order": []})
+            run = runs.setdefault(run_id, {"run": run_id, "agent": agent, "here": None, "sim": None, "calls": {}, "order": []})
             kind = event.get("type")
             data = event.get("data") or {}
             if kind == "context.compiled":
