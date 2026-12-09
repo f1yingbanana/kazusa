@@ -21,8 +21,12 @@ with the card's name, inner voice and quoted voice lines; `mind-entry-more` ends
 the first line of an On your mind entry that shows less than they know of it,
 `{words}` held back and `{name}` the page's name; `plans-day` heads each day of
 plans in their memories, `{when}` like `today`, `tomorrow` or `in 3 days` and
-`{date}` like `Sun 2026-11-22`). A section cannot hold a line starting `## `, so
-days use `# `.
+`{date}` like `Sun 2026-11-22`; `just-left` ends Where you are for ten minutes
+after someone they saw goes, `{people}` like "Kazusa `kazusa-kyouyama` 2 min
+ago, heading toward Trinity Square"; `here-now` follows, in brackets, someone
+awake beside them in a direct chat's inbox row and tail heading, `not-around` a
+chat member out of the world in an inbox row). A section cannot hold a line
+starting `## `, so days use `# `.
 
 ## tuned-out
 
@@ -36,6 +40,10 @@ Around now you should be wrapping up.
 ## idle-check-in
 
 You have no scheduled activity right now and should pick something to do.
+
+## just-left
+
+Just left: {people}.
 
 ## with-you
 
@@ -100,6 +108,14 @@ Your other chats
 ## inbox-awaiting
 
 (unreplied)
+
+## here-now
+
+here with you now
+
+## not-around
+
+not around
 
 ## plans-day
 

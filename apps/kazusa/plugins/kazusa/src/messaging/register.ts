@@ -222,6 +222,10 @@ export function registerMessaging(
     readonly placeOf?: MessagingDeps["placeOf"];
     /** The trip someone is on, for what they say to themselves on the way. */
     readonly wayOf?: MessagingDeps["wayOf"];
+    /** Who is with someone and who just left, for where a line can go. */
+    readonly nearby?: MessagingDeps["nearby"];
+    /** Whether someone is in the world, for a chat nobody can read. */
+    readonly onstage?: MessagingDeps["onstage"];
     /** Lets go of anything frozen on a paused clock; the process's shutdown. */
     readonly release?: AbortSignal;
     /**
@@ -384,6 +388,8 @@ export function registerMessaging(
     warn: (message) => api.logger.warn(message),
     ...(deps.placeOf ? { placeOf: deps.placeOf } : {}),
     ...(deps.wayOf ? { wayOf: deps.wayOf } : {}),
+    ...(deps.nearby ? { nearby: deps.nearby } : {}),
+    ...(deps.onstage ? { onstage: deps.onstage } : {}),
   });
   api.lifecycle.onDispose?.(() => messaging.dispose());
   // Steering lands at the next tool boundary; an open send_message is that

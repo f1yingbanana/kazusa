@@ -235,6 +235,11 @@ export default definePluginEntry({
       states: stats.situation,
       whereabouts: location.whereabouts,
       presence: location.presence,
+      beside: async (agentId, at) =>
+        (await location.nearby(agentId, at)).here
+          .filter(({ activity }) => activity !== "sleeping")
+          .map(({ id }) => id),
+      onstage: async (ids) => await stage.onstage(ids),
       memory: memory.prefetch,
       // Only what the character read shows its words: an ignored message was
       // never shown, and a deferred one has not been yet.
@@ -388,6 +393,11 @@ export default definePluginEntry({
       perception,
       placeOf: location.placeOf,
       wayOf: location.wayOf,
+      nearby: async (id) => {
+        await clock.init();
+        return await location.nearby(id, clock.time());
+      },
+      onstage: async (id) => await stage.isOnstage(id),
       broadcaster,
       getStatuses,
       observer,

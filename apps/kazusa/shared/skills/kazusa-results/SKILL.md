@@ -57,8 +57,20 @@ them with `send_message`.
 
 ## aloud-not-here
 
-{who} isn't here with you, so they can't hear you. Text them with
-`send_message`, or go where they are.
+{who} isn't here with you, so they can't hear you. With you now: {here}.
+
+## aloud-gone
+
+{who} just left, so they can't hear you. With you now: {here}.
+
+## aloud-nobody
+
+nobody you've noticed
+
+## aloud-here
+
+{who} is right here with you, so this wasn't sent as a text. Say it to them
+with `speak`.
 
 ## aloud-not-there
 
@@ -114,6 +126,10 @@ That chat isn't open to join, so this did not run.
 
 You aren't in that group, so this did not run. It's open to anyone: join it with
 `manage_chat` (action `join`) first.
+
+## chat-unreachable
+
+Nobody else in that chat is around to read it, so this wasn't sent.
 
 ## chat-unavailable
 
