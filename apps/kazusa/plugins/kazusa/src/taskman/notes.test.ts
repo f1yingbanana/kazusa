@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StateStore } from "../state.ts";
 import {
+  endedOnUnsaidSpeech,
   keepNote,
   noteOf,
   notesOf,
@@ -50,6 +51,28 @@ describe("turn notes", () => {
     expect(
       noteOf([{ role: "assistant", content: "x".repeat(900) }]),
     ).toHaveLength(400);
+  });
+
+  it("is no note when it is speech written out instead of said", () => {
+    const ended = (text: string) => [{ role: "assistant", content: text }];
+    for (const text of [
+      '[face=annoyed] *sighs* "Fine, I\'ll do it."',
+      "`speak` [face=cheerful] There you are!!",
+      'call:speak{messages:[<|"|>Hello<|"|>]}',
+      'speak({"messages": ["Hi!"]})',
+      "<turn|>",
+      "[sticker=happy]",
+    ]) {
+      expect(noteOf(ended(text))).toBeUndefined();
+      expect(endedOnUnsaidSpeech(ended(text))).toBe(true);
+    }
+    for (const text of [
+      "Told Haruka I'd speak to the president (tomorrow).",
+      "Sensei said the speech went well.",
+    ]) {
+      expect(noteOf(ended(text))).toBe(text);
+      expect(endedOnUnsaidSpeech(ended(text))).toBe(false);
+    }
   });
 
   it("keeps the current activity's notes, a retried run replacing its own", async () => {

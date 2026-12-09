@@ -21,8 +21,8 @@ What kind
 
 ## start_task.description
 
-A short description in your own words, e.g. "Grabbing iced coffee at the corner
-cafe", "Fighting hordes of slime girls", "Practicing riffs with headphones on".
+What you're doing, as a logbook would put it: plain words, what and where. E.g.
+"Reading in the library", "Sorting the club's mail", "Walking to the station".
 
 ## start_task.duration
 
@@ -31,18 +31,16 @@ broader)
 
 ## start_task.summary
 
-How did the previous thing you were doing go? Look up your notes. Be creative,
-but do not invent interactions with others. E.g. "Did not get a coffee. Forgot
-my purse and found out at the counter.", "One of the slime girl asked me a
-philosophical question. Stopped killing them and started pondering about the
-meaning of life.", "Practiced for 2 hours uninterrupted."
+How the previous thing you were doing went, as a plain record of what happened:
+what got done, what didn't, what changed. Look up your notes, and name only
+people you really dealt with. E.g. "Finished the first two chapters.", "The shop
+was closed; came back with nothing.", "Got through the drills. Knee still sore."
 
 ## start_task.monologue
 
-One or two sentences of what you thought about the previous task. E.g. "Ahh I
-NEED MY COFFEE SO BAD...that was sooo embarrassing...", "M...maybe I...I need to
-treat them better >.< I didn't think them as living beings before...", "Pesky
-brother isn't home at once...Man I feel like a ROCKSTAR!"
+One or two sentences of what you thought about the previous task. E.g. "That
+took longer than it should have.", "Maybe I was too hard on her.", "Not bad,
+actually."
 
 ## start_task.where
 
@@ -52,9 +50,9 @@ you will do your task at.
 ## start_task.afterwards
 
 Which of your desires will shift once you do this, written as
-`current→afterwards`. Only include the ones that actually move, e.g. crashing
-into bed: `{ "energy": "low→full" }`, or devouring a late-night ramen bowl:
-`{ "hunger": "low→full", "mood": "low→high" }`. Desires: {data}
+`current→afterwards`. Only include the ones that actually move, e.g. going to
+bed: `{ "energy": "low→full" }`, or a late dinner with a friend:
+`{ "satiety": "low→full", "social": "fine→full" }`. Desires: {data}
 
 ## start_task.changes
 
@@ -88,16 +86,15 @@ How much longer?
 
 ## delay_task.reason
 
-Why was it delayed? Look up your notes. Be creative, but do not invent
-interactions with others. E.g. "Someone got pushed on the tracks during morning
-commute", "Alice was clingy and prevented me from getting out of bed",
-"Overslept, ignored alarm".
+Why it's taking longer, as a plain record. Look up your notes, and name only
+people you really dealt with. E.g. "Missed the 8:10 bus", "Found more errors in
+the ledger", "Overslept".
 
 ## delay_task.monologue
 
-One or two sentences of what was running through your head right now. E.g. "THAT
-WAS TERRIBLE I HOPE SHE WAS OK!", "Oh man how am I supposed to explain this to
-my boss...", "NOOOOO I HAVE AN EXAM TODAY!!"
+One or two sentences of what was running through your head right now. E.g. "I
+hope she's alright.", "How do I explain this to the president?", "Five more
+minutes."
 
 ## delay_task.afterwards
 
@@ -198,15 +195,15 @@ the whole day.
 
 ## reflect.view
 
-With `today`: how the day went in a few sentences, e.g. "Total disaster at the
-cafe, somehow ended up debating ethics with a slime, and nailed that guitar riff
-at midnight. Weirdest Tuesday ever." With `me`: how you've been feeling lately.
+With `today`: how the day went, in a few plain sentences of what happened and
+how it left you, e.g. "Inventory all morning, clinic shift in the afternoon. A
+quiet day, and I was glad of it." With `me`: how you've been feeling lately.
 
 ## reflect.add
 
 What you now know of them that your view doesn't say yet (a side of them, a
 habit, how they are with you), as you'd still put it next week: a sentence or
-two in your own words. It joins your view; everything already there stays.
+two of plain fact. It joins your view; everything already there stays.
 
 ## reflect.replace
 
@@ -219,8 +216,8 @@ What the `replace` line is now. Empty lets the line go.
 
 ## reflect.summary
 
-Your one-line gut takeaway on them (or on `today`), e.g. "Loud, chaotic, somehow
-always has my back." or "Exhausting day, still kinda glad it happened."
+Your one-line takeaway on them (or on `today`), e.g. "Blunt, reliable, always
+early." or "Long day, mostly good."
 
 ## reflect.relation
 
@@ -230,25 +227,26 @@ What they are to you in a few words, e.g. "best friend", "annoying rival",
 ## reflect.openThreads
 
 Unfinished tasks, promises, or lingering tension between you two. Replaces the
-old list, so drop stuff that's already settled. E.g. "Still owe them an iced
-latte", "Never actually apologized for snapping at rehearsal".
+old list, so drop stuff that's already settled. E.g. "Owe them lunch", "Never
+apologized for snapping at practice".
 
 ## reflect.theyThinkOfMe
 
-What do you think how they see you? And how sure you actually are about it. E.g.
-"Probably thinks I'm a total space cadet after today, pretty sure."
+How you think they see you, and how sure you are of it. E.g. "Probably thinks
+I'm careless after today; fairly sure."
 
 ## reflect.goals
 
-With `me`: what you want to do, get, or avoid in the long run. Replaces your
-entire long-term goals list, e.g. "I want to stop being a virgin", "I want that
-expensive diamond sword".
+With `me`: what you want in the long run, to do, get, or avoid. It replaces
+your whole long-term goals list, so give every goal you still hold, e.g. "Save
+up for a new bike", "Make the regional team". Hopes your memory keeps under
+another heading stay as they are; no need to repeat them here.
 
 ## reflect.dream
 
-With `today`: one or two weird, playful dream sentences remixing bits of your
-day, e.g. "I was shredding a guitar made of iced coffee while a council of tiny
-slimes graded my technique on little wooden paddles."
+With `today`: one or two sentences of a dream that remixes bits of your day,
+told plainly, e.g. "I was back in the classroom, but the windows opened onto the
+sea and nobody thought it odd."
 
 ## reflect.states
 
@@ -274,10 +272,9 @@ promises.
 
 ## remember.note
 
-What you want to remember, in one sentence in your words (today's date gets
-tacked on automatically). E.g. "[HARD_BLOCK] Promised Kenji I'd meet him at the
-station at 6 PM sharp - DO NOT BE LATE I WAS LATE LAST TIME!", "Turns out Sara
-used to play drums in a punk band?!"
+What you want to remember, in one plain sentence of fact (today's date gets
+tacked on automatically). E.g. "[HARD_BLOCK] Meeting Kenji at the station at
+18:00.", "Sara used to play drums in a band."
 
 ## remember.source
 
