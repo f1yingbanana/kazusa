@@ -57,92 +57,50 @@ export function readCharacterCard(
   };
 }
 
-/** Who a character is and how they sound, read again at the end of a turn. */
+/** Who a character is in their own eyes, read again at the end of a turn. */
 export interface CharacterVoice {
   readonly name: string;
-  /** Their inner voice, else the lead. */
-  readonly who: string;
   /**
-   * How they talk: the quoted lines of their voice examples, one quote a
-   * paragraph, else the card's prose on how they speak.
+   * Every part of their card only they know (`Known by:` them alone), each
+   * under its title, in the card's order; the lead when there is none.
    */
-  readonly lines: string;
+  readonly who: string;
 }
 
-/** Where a card quotes them: "Voice examples", "Speaking style and voice lines". */
-const QUOTES = /\b(?:voice examples|voice lines)\b/i;
-/** Where a card says in prose how they talk: "Voice & Mannerisms", "How I talk". */
-const TALK = /\b(?:mannerisms|talks?|speaks?|speaking)\b/i;
-
-const isSounds = (title: string): boolean =>
-  QUOTES.test(title) || TALK.test(title);
-
-/** The quoted lines of a section, one quote a paragraph, whatever their indent. */
-function quotes(text: string): string {
-  return text
-    .split(/\n\s*\n/)
-    .map((paragraph) =>
-      paragraph
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line.startsWith(">"))
-        .join("\n"),
-    )
-    .filter(Boolean)
-    .join("\n\n");
-}
-
-/**
- * Their inner voice: the first part of their card only they know (`Known by:`
- * them) that isn't about how they talk, whatever the card calls it ("Inside
- * Kazusa's Head", "Being the Adult").
- */
-const innerVoice = (page: Page) =>
-  page.sections.find(
+/** The parts of a card only its character knows: their own-eyes layer. */
+const ownParts = (page: Page) =>
+  page.sections.filter(
     (section) =>
       section.knownBy.length > 0 &&
       section.knownBy.every((id) => id === page.id) &&
-      !isSounds(section.title),
+      section.text.trim(),
   );
 
 /**
- * Their card's own words for who they are and how they sound, for the reminder
- * before a turn ends: their inner voice, else the lead; their quoted lines,
- * else the prose on how they talk. Nothing when the card has neither.
+ * Their card's own-eyes layer, for the reminder before a turn ends. What is in
+ * it is the card author's choice, by what they mark `Known by:` the character:
+ * no section title is looked for.
  */
 export function characterVoice(page: Page): CharacterVoice | undefined {
-  const lines =
-    quotes(
-      page.sections
-        .filter((section) => QUOTES.test(section.title))
-        .map((section) => section.text)
-        .join("\n\n"),
-    ) ||
-    (
-      page.sections.find(
-        (section) => TALK.test(section.title) && section.text.trim(),
-      )?.text ?? ""
-    ).trim();
-  if (!lines) return undefined;
-  const who = innerVoice(page)?.text ?? page.lead;
-  return { name: page.name, who: who.trim(), lines };
+  const parts = ownParts(page);
+  const who = parts.length
+    ? parts
+        .map((section) => `${section.title}\n\n${section.text.trim()}`)
+        .join("\n\n")
+    : page.lead.trim();
+  return who ? { name: page.name, who } : undefined;
 }
 
 /**
- * What a card lacks for the reminder before a turn ends, worded for the
- * person who writes it; nothing when it has both.
+ * What a card lacks for the reminder before a turn ends, worded for the person
+ * who writes it; nothing when it has what the reminder reads.
  */
 export function voiceGaps(page: Page): string[] {
-  const gaps: string[] = [];
-  if (!innerVoice(page))
-    gaps.push(
-      `no inner voice: add a section in their own eyes, \`Known by: ${page.id}\`, for the reminder at the end of their turns`,
-    );
-  if (!characterVoice(page))
-    gaps.push(
-      'no voice lines: add "Voice examples" with quoted lines (`> …`), or "Voice & Mannerisms" on how they talk, for the reminder at the end of their turns',
-    );
-  return gaps;
+  return ownParts(page).length
+    ? []
+    : [
+        `no part \`Known by: ${page.id}\` alone, so the end-of-turn reminder repeats only the lead`,
+      ];
 }
 
 /** The system agent keeps her own workspace files: she isn't in the world. */

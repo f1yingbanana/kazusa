@@ -454,7 +454,6 @@ describe("Context assembly", () => {
       voice: {
         name: "Alice",
         who: "Alice is calm and dry.",
-        lines: "> Morning. Tea first.",
       },
       authoredMemory: "My plans.",
       activities: { "agent:alice:tasks": [event("A record.", NOW - 60_000)] },
@@ -491,9 +490,6 @@ describe("Context assembly", () => {
     expect(JSON.stringify(result.messages.at(-1))).toContain(
       "Alice is calm and dry.",
     );
-    expect(JSON.stringify(result.messages.at(-1))).toContain(
-      "> Morning. Tea first.",
-    );
     expect(result.sections).toEqual({
       system: expect.any(Number),
       memory: expect.any(Number),
@@ -516,7 +512,6 @@ describe("Context assembly", () => {
     const voice = {
       name: "Alice",
       who: "Alice is calm and dry.",
-      lines: "> Morning. Tea first.",
     };
     const summary: Message = {
       role: "compactionSummary",

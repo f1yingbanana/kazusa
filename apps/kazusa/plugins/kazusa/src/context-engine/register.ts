@@ -273,15 +273,17 @@ function createContextEngine(
   const recordsStarts = api.runtime.state.openKeyedStore<{
     readonly from: number;
   }>({ namespace: "records", retention: "retained" });
-  // Once per character per start: a card the reminder can't read is the
-  // world's to fix, and a turn without it drifts into its own writing.
+  // Once per character per start: a card with no part only the character
+  // knows gives the end-of-turn reminder only its lead.
   const voiceWarned = new Set<string>();
   const warnVoiceGaps = (agentId: string, page: Page): void => {
     if (voiceWarned.has(agentId)) return;
     voiceWarned.add(agentId);
     const gaps = voiceGaps(page);
     if (gaps.length)
-      api.logger.warn(`Context engine: ${agentId}'s card has ${gaps.join("; ")}`);
+      api.logger.warn(
+        `Context engine: ${agentId}'s card has ${gaps.join("; ")}`,
+      );
   };
   async function prepareTurn(
     params: Parameters<ContextEngine["assemble"]>[0],
