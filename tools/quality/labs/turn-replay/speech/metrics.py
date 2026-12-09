@@ -5,7 +5,8 @@ variant answered (pass --all to use every row).
   shape failures   speech calls the code refused, by reason
   lost speech      runs with no speech call whose closing text is speech or a
                    speech tool call written out as text
-  words per bubble median and p75, by text and aloud (actions left out)
+  words per bubble median and p75, by text and aloud (actions left out);
+                   bubbles and words per speech call
   markup           delivered lines that start or end with a backtick, hold a
                    JSON list, a tag left mid-line, or a literal backslash-n
   stickers         share of text bubbles, and the same sticker twice in a call
@@ -39,8 +40,10 @@ def main():
         as_text = sum(1 for r in silent if (r.get("closing") or "").strip() and "NO_REPLY" not in r["closing"]
                       and not CALL_AS_TEXT.search(r["closing"].strip()))
         words, n, marked, stickers, texts, repeats = collections.defaultdict(list), collections.Counter(), collections.Counter(), 0, 0, 0
+        per_call = collections.defaultdict(list)
         for r in ok:
             mode = "aloud" if r["name"] == "speak" else "text"
+            per_call[mode].append((len(r["bubbles"]), sum(len(b.get("text", "").split()) for b in r["bubbles"] if "sticker" not in b)))
             last = None
             for b in r["bubbles"]:
                 if mode == "text":
@@ -63,6 +66,8 @@ def main():
             "runs_without_speech_pct": pct(len(silent), runs),
             "lost_as_tool_call_text_pct": pct(as_call, runs), "lost_as_plain_text_pct": pct(as_text, runs),
             "words_median": {m: statistics.median(x) for m, x in words.items()},
+            "bubbles_per_call_median": {m: statistics.median(b for b, _ in x) for m, x in per_call.items()},
+            "words_per_call_median": {m: statistics.median(w for _, w in x) for m, x in per_call.items()},
             "words_p75": {m: statistics.quantiles(x, n=4)[2] for m, x in words.items() if len(x) > 3},
             "markup_pct": {m: pct(marked[m], n[m]) for m in n},
             "stickers_pct_of_text_bubbles": pct(stickers, texts), "sticker_repeats_in_a_call": repeats,
