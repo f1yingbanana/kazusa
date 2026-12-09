@@ -165,6 +165,37 @@ describe("chat search", () => {
     ]);
   });
 
+  it("never brings up what they said to an empty room", async () => {
+    const store = await storeOf([
+      said(
+        "alice",
+        "huddle:solo",
+        ["alice"],
+        0,
+        "the sandwiches for the picnic",
+      ),
+      said(
+        "alice",
+        "huddle:solo",
+        ["alice"],
+        1,
+        "sandwiches, sandwiches, la la",
+      ),
+      // Forty minutes later, someone to talk to.
+      said(
+        "alice",
+        "huddle:h",
+        ["alice", "bob"],
+        40,
+        "sandwiches for the picnic?",
+      ),
+      said("bob", "huddle:h", ["alice", "bob"], 41, "yes please"),
+    ]);
+    expect(texts(store, "alice", "picnic sandwiches")).toEqual([
+      ["sandwiches for the picnic?", "yes please"],
+    ]);
+  });
+
   it("allows a text an hour to be answered, but not a huddle a quarter hour", async () => {
     const pair = ["alice", "bob"];
     const store = await storeOf([

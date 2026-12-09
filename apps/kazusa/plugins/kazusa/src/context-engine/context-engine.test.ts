@@ -662,6 +662,57 @@ describe("Context assembly", () => {
       expect(records.text).not.toContain("Display name");
     });
 
+    it("shows older activities as what happened, recent ones and the current one with their words", () => {
+      const row = (text: string, at: number) => ({ ...event(text, at) });
+      const records = renderLedgerRecords({
+        sessionsContext: {
+          "agent:alice:tasks": [
+            row('Started reading.\n- Now: "Chapter one"', NOW - 9 * 3_600_000),
+            row(
+              'Finished reading. Started eating.\n- Now: "Lunch"',
+              NOW - 7 * 3_600_000,
+            ),
+            row("Bob comes in.", NOW - 6 * 3_600_000),
+            row(
+              'Finished eating. Started working.\n- Now: "Letters"',
+              NOW - 3_600_000,
+            ),
+          ],
+        },
+        simTime: NOW,
+        cutoff: NOW - 86_400_000,
+        tokenBudget: 10_000,
+        trimTo: 0.75,
+        text,
+        wordsFrom: NOW - 2 * 3_600_000,
+      });
+      expect(records.text).toContain("Started reading.");
+      expect(records.text).not.toContain("Chapter one");
+      expect(records.text).not.toContain('"Lunch"');
+      expect(records.text).toContain("Bob comes in.");
+      expect(records.text).toContain('- Now: "Letters"');
+      // The activity they are in shows whole, however long ago it began.
+      const long = renderLedgerRecords({
+        sessionsContext: {
+          "agent:alice:tasks": [
+            row('Started reading.\n- Now: "Chapter one"', NOW - 9 * 3_600_000),
+            row(
+              'Finished reading. Started sleeping.\n- Now: "Bed"',
+              NOW - 7 * 3_600_000,
+            ),
+          ],
+        },
+        simTime: NOW,
+        cutoff: NOW - 86_400_000,
+        tokenBudget: 10_000,
+        trimTo: 0.75,
+        text,
+        wordsFrom: NOW - 2 * 3_600_000,
+      });
+      expect(long.text).not.toContain("Chapter one");
+      expect(long.text).toContain('- Now: "Bed"');
+    });
+
     it("shows everything since the cutoff when it fits, whatever was kept", () => {
       const all = render(10, NOW);
       expect(all.text).toContain("step 0");

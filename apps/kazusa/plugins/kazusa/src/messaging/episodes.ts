@@ -586,7 +586,13 @@ export function rankChunks(
       (found.source ? weights.source : 0)
     );
   };
+  // Talk to an empty room is their own text read back, the loop that sets a
+  // voice: it never comes to mind as a conversation.
+  const alone = (chunk: Chunk): boolean =>
+    chunk.chatId.startsWith("huddle:") &&
+    chunk.audience.every((id) => id === agentId);
   return [...cues.values()]
+    .filter(({ chunk }) => !alone(chunk))
     .map((found) => ({
       chunk: found.chunk,
       score: scoreOf(found),
