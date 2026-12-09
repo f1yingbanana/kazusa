@@ -67,40 +67,18 @@ export interface CharacterVoice {
   readonly who: string;
 }
 
-/** The parts of a card only its character knows: their own-eyes layer. */
-const ownParts = (page: Page) =>
-  page.sections.filter(
-    (section) =>
-      section.knownBy.length > 0 &&
-      section.knownBy.every((id) => id === page.id) &&
-      section.text.trim(),
-  );
-
-/**
- * Their card's own-eyes layer, for the reminder before a turn ends. What is in
- * it is the card author's choice, by what they mark `Known by:` the character:
- * no section title is looked for.
- */
+/** Their card's own-eyes layer, for the reminder before a turn ends. */
 export function characterVoice(page: Page): CharacterVoice | undefined {
-  const parts = ownParts(page);
-  const who = parts.length
-    ? parts
-        .map((section) => `${section.title}\n\n${section.text.trim()}`)
-        .join("\n\n")
-    : page.lead.trim();
+  const who =
+    page.sections
+      .filter(
+        (section) =>
+          section.knownBy.length > 0 &&
+          section.knownBy.every((id) => id === page.id),
+      )
+      .map((section) => `${section.title}\n\n${section.text.trim()}`)
+      .join("\n\n") || page.lead.trim();
   return who ? { name: page.name, who } : undefined;
-}
-
-/**
- * What a card lacks for the reminder before a turn ends, worded for the person
- * who writes it; nothing when it has what the reminder reads.
- */
-export function voiceGaps(page: Page): string[] {
-  return ownParts(page).length
-    ? []
-    : [
-        `no part \`Known by: ${page.id}\` alone, so the end-of-turn reminder repeats only the lead`,
-      ];
 }
 
 /** The system agent keeps her own workspace files: she isn't in the world. */

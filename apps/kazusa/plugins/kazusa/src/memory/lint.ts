@@ -1,5 +1,4 @@
 import { estimateTokens } from "openclaw/plugin-sdk/agent-core";
-import { voiceGaps } from "../characters/card.ts";
 import { WorldModel } from "./knowledge.ts";
 import type { Page } from "./page.ts";
 
@@ -53,14 +52,11 @@ export interface LintFinding {
 /**
  * `heldPersonally`: ids of pages some character has a personal page of. A
  * concept with no `known` is still known to those characters: that is how a
- * secret world page is shared with only the few who know it. `cast`: the
- * characters who live in the world (not its system agent), whose cards are read
- * back to them at the end of every turn.
+ * secret world page is shared with only the few who know it.
  */
 export function lintWorld(
   world: WorldModel,
   heldPersonally: ReadonlySet<string> = new Set(),
-  cast: ReadonlySet<string> = new Set(),
 ): LintFinding[] {
   const findings: LintFinding[] = [];
   const add = (
@@ -151,8 +147,6 @@ export function lintWorld(
       );
     if (!page.lead && !page.summary)
       add("warning", page.id, "no summary or lead");
-    if (cast.has(page.id))
-      for (const gap of voiceGaps(page)) add("warning", page.id, gap);
   }
   if (!world.upgraded && world.pages.size)
     findings.push({

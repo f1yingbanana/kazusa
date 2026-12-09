@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { characterVoice, voiceGaps } from "./card.ts";
+import { characterVoice } from "./card.ts";
 import { parsePage } from "../memory/page.ts";
 
 const page = (body: string) =>
@@ -39,14 +39,5 @@ describe("characterVoice", () => {
       name: "Akane Murokasa",
       who: "A C&C maid.",
     });
-  });
-
-  it("says what a card lacks for the reminder", () => {
-    expect(
-      voiceGaps(page("## Inside\n\nKnown by: akane-murokasa\n\nYou tidy.")),
-    ).toEqual([]);
-    expect(voiceGaps(page("## Profile\n\n- Age: 17"))).toEqual([
-      expect.stringContaining("Known by: akane-murokasa"),
-    ]);
   });
 });

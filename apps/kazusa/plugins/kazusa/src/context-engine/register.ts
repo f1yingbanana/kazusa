@@ -5,12 +5,10 @@ import {
   characterPagePath,
   characterVoice,
   readCharacterCard,
-  voiceGaps,
   worldWikiDir,
   systemAgentOf,
 } from "../characters/card.ts";
 import { currentConfig } from "../current-config.ts";
-import type { Page } from "../memory/page.ts";
 import { estimateTokens } from "openclaw/plugin-sdk/agent-core";
 import {
   buildMemorySystemPromptAddition,
@@ -273,18 +271,6 @@ function createContextEngine(
   const recordsStarts = api.runtime.state.openKeyedStore<{
     readonly from: number;
   }>({ namespace: "records", retention: "retained" });
-  // Once per character per start: a card with no part only the character
-  // knows gives the end-of-turn reminder only its lead.
-  const voiceWarned = new Set<string>();
-  const warnVoiceGaps = (agentId: string, page: Page): void => {
-    if (voiceWarned.has(agentId)) return;
-    voiceWarned.add(agentId);
-    const gaps = voiceGaps(page);
-    if (gaps.length)
-      api.logger.warn(
-        `Context engine: ${agentId}'s card has ${gaps.join("; ")}`,
-      );
-  };
   async function prepareTurn(
     params: Parameters<ContextEngine["assemble"]>[0],
     brainAgentId: string,
@@ -446,7 +432,6 @@ function createContextEngine(
     ]);
     // ARONA keeps her own SOUL.md; a world character hears their card again.
     const voice = card && !systemAgent ? characterVoice(card.page) : undefined;
-    if (card && !systemAgent) warnVoiceGaps(brainAgentId, card.page);
     const compose = await prepareContext({
       run: params,
       ...(card

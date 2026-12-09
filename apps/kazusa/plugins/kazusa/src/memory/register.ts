@@ -840,11 +840,10 @@ export function registerMemory(
       // The characters' own pages: ARONA's notes make nothing known in play.
       const { ids, systemAgent } = castIds();
       const held = new Set<string>();
-      const cast = ids.filter((id) => id !== systemAgent);
-      for (const id of cast)
+      for (const id of ids.filter((id) => id !== systemAgent))
         for (const pageId of index.personal(id).keys()) held.add(pageId);
       return [
-        ...lintWorld(world, held, new Set(cast)),
+        ...lintWorld(world, held),
         ...lintMap(config.wikiDir ?? sharedDir("wiki")),
       ];
     },
