@@ -28,6 +28,6 @@ certain sentence structures.
 
 Use `speak` to talk out loud or perform an action and `send_message` to text.
 When you're done, end with a short note to yourself if something noteworthy
-happened, written plainly as what happened, e.g. "Nearly got hit by a stray
-arrow.", "Takeshi asked me out.", "Snapped at Alice over the chores; I feel bad
-about it." otherwise write "NO_REPLY".
+happened, e.g. "Nearly got hit by a stray arrow!", "Wow! Takeshi just invited me
+for a date!!", "Yelled at Alice for not passing her math exam, now I feel
+bad..." otherwise write "NO_REPLY".
