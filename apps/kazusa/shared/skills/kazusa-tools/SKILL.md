@@ -242,9 +242,10 @@ I'm careless after today; fairly sure."
 
 ## reflect.goals
 
-With `me`: what you want now in the long run, beyond the hopes your memory
-already lists: to do, get, or avoid. Replaces this list each night, e.g. "Save
-up for a new bike", "Make the regional team".
+With `me`: what you want in the long run, to do, get, or avoid. It replaces
+your whole long-term goals list, so give every goal you still hold, e.g. "Save
+up for a new bike", "Make the regional team". Hopes your memory keeps under
+another heading stay as they are; no need to repeat them here.
 
 ## reflect.dream
 
