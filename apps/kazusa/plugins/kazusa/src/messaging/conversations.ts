@@ -116,154 +116,60 @@ export type Bubble =
 const MAX_BUBBLES = 32;
 
 /**
- * The `send_message` tool's arguments, with at most `maxBubbles` bubbles, each
- * plain text. There is nothing else to fill in: a sticker is written into the
- * text the way every character reads it (`written`, `readAs`), and the field's
- * wording lists which stickers this character has. A field beside the text was
- * filled as well as the text (2026-11-13). It only ever writes into a chat: one
- * is started by `create_group`, so the address is always required (an optional
- * one was left out on 41% of follow-up sends, 2026-11-05). What is said in
- * person is `speak`'s.
+ * An ID or chat address as the prompt shows it: in backticks, or in the quotes
+ * a model puts round a value. The marks are not part of it.
  */
-export const sendMessageSchema = (maxBubbles: number) =>
-  z.strictObject({
-    sessionKey: CHAT_SESSION,
-    messages: z.array(TEXT(4_000)).min(1).max(maxBubbles),
-  });
-
-/** Gemma's own quote token, leaked into an argument by the provider's parser. */
-const LEAKED_QUOTE = '<|"|>';
-
-/**
- * Speech arguments as a model meant them. Gemma 4 on Venice sometimes emits a
- * line's leading `[face=angry]` as a nested array (`[["face=angry"], "Line"]`)
- * and leaks its quote token into the text; the call then failed validation and
- * the character resent it until the turn ran out (v6 run, 2026-12-05). The tag
- * goes back onto the line it starts. Anything else is left for validation.
- */
-export function repairSpeechArguments(args: unknown): unknown {
-  if (!args || typeof args !== "object") return args;
-  const { messages } = args as { messages?: unknown };
-  if (
-    !Array.isArray(messages) ||
-    !messages.some(
-      (item) =>
-        Array.isArray(item) ||
-        (typeof item === "string" &&
-          (item.includes(LEAKED_QUOTE) ||
-            item.includes("`") ||
-            JSON_LIST_LINE.test(item))),
-    ) &&
-    !BACKTICKED.test(String((args as { sessionKey?: unknown }).sessionKey ?? ""))
-  )
-    return args;
-  const repaired: unknown[] = [];
-  let tag = "";
-  for (const item of messages) {
-    if (
-      Array.isArray(item) &&
-      item.length > 0 &&
-      item.every((part) => typeof part === "string")
-    ) {
-      tag += `[${item.join(" ").trim()}] `;
-      continue;
-    }
-    if (typeof item === "string") {
-      repaired.push(tag + item.replaceAll(LEAKED_QUOTE, ""));
-      tag = "";
-      continue;
-    }
-    repaired.push(item);
-  }
-  if (tag) repaired.push(tag.trim());
-  const lines = (unquoteBackticks(repaired) ?? repaired).flatMap((line) =>
-    typeof line === "string" ? (unwrapJsonList(line) ?? [closeFaceTag(line)]) : [line],
+const shown = <T extends z.ZodType>(schema: T) =>
+  z.preprocess(
+    (value) =>
+      typeof value === "string"
+        ? value.trim().replace(/^[`"']+|[`"']+$/g, "")
+        : value,
+    schema,
   );
-  const { sessionKey } = args as { sessionKey?: unknown };
-  return {
-    ...args,
-    messages: lines,
-    ...(typeof sessionKey === "string" && BACKTICKED.test(sessionKey)
-      ? { sessionKey: sessionKey.replace(/^[\s`"']+|[\s`"']+$/g, "") }
-      : {}),
-  };
-}
-
-/** A chat address the model wrapped in backticks. */
-const BACKTICKED = /^\s*`|`\s*$/;
 
 /**
- * A line that is a JSON list of lines (`["Hi!"] ["Bye."]`): Gemma's whole
- * messages array written into one string. Delivered as typed, it rose from
- * 0.3% of lines on day 1 to 6% on day 5 of the v6 run, copied from the
- * history by more and more characters.
+ * What a character says or texts in one call: one string, a bubble per line, at
+ * most `maxLines` lines with words in them. A list of lines was the one shape
+ * Gemma 4 kept getting wrong (v6 run, 2026-12-05): nested lists, lines quoted
+ * with backticks that its parser split at the commas, the whole list written
+ * into one string, an address swallowed after it. Each was repaired in turn and
+ * the next appeared.
  */
-const JSON_LIST_LINE = /^\s*\[\s*"|"\s*\]\s*,?\s*\[\s*"/;
-
-/** The lines inside a JSON-list line, or undefined when it isn't one. */
-function unwrapJsonList(line: string): string[] | undefined {
-  if (!JSON_LIST_LINE.test(line)) return undefined;
-  const parts = [...line.matchAll(/"((?:[^"\\]|\\.)*)"/g)]
-    .map(([, inner]) => {
-      try {
-        return JSON.parse(`"${inner}"`) as string;
-      } catch {
-        return inner;
-      }
-    })
-    .map((part) => part.trim())
-    .filter(Boolean);
-  return parts.length ? parts : undefined;
-}
-
-/** `[face=excited` with its bracket lost: closed again. */
-function closeFaceTag(line: string): string {
-  return line.replace(/^(\s*\[face=[\w-]+)(?!\])(\s|$)/, "$1]$2");
-}
-
-/**
- * Lines still wrapped after repair: refused, so the model learns the shape
- * instead of delivering markup that others then copy.
- */
-export function stillWrapped(lines: readonly unknown[]): boolean {
-  return lines.some(
-    (line) =>
-      typeof line === "string" &&
-      (JSON_LIST_LINE.test(line) || /^\s*`|`\s*$/.test(line)),
-  );
-}
-
-/**
- * Lines Gemma quoted with backticks instead of JSON quotes. The provider's
- * parser then splits each line at its commas and leaves the backticks in, so
- * characters' texts arrived as `"`@aru Ugh"`, `"here she goes again!!` `NO"`
- * (3.4% of lines on day 1 of the v6 run, 6.8% by day 3). The pieces go back
- * together and split again where one backtick-quoted line ends and the next
- * begins. Only when a line starts or ends with a backtick, or two meet: a
- * backtick inside a sentence is left alone.
- */
-function unquoteBackticks(messages: readonly unknown[]): string[] | undefined {
-  if (!messages.every((item) => typeof item === "string")) return undefined;
-  const lines = messages;
-  if (
-    !lines.some(
-      (line) =>
-        /^\s*`/.test(line) || /`\s*$/.test(line) || BACKTICK_SEAM.test(line),
+const SAID = (maxLines: number) =>
+  z
+    .string()
+    .max(32_000)
+    .refine((text) => lines(text).length > 0, "Nothing was written.")
+    .refine(
+      (text) => lines(text).length <= maxLines,
+      `At most ${maxLines} lines at a time.`,
     )
-  )
-    return undefined;
-  const parts = lines
-    .join(", ")
-    // A swallowed argument after the last line: `...`],sessionKey:"
-    .replace(/`?\]\s*,\s*[A-Za-z]+\s*:\s*"?\s*$/, "")
-    .split(BACKTICK_SEAM)
-    .map((part) => part.replace(/^\s*`+|`+\s*$/g, "").trim())
-    .filter(Boolean);
-  return parts.length ? parts : undefined;
+    .refine(
+      (text) => lines(text).every((line) => line.length <= 4_000),
+      "A line is at most 4,000 characters.",
+    );
+
+/** The bubbles a said or texted string means: its lines with words in them. */
+export function lines(text: string): string[] {
+  return text.split(/\r?\n/).filter((line) => line.trim().length > 0);
 }
 
-/** Where one backtick-quoted line ends and the next begins. */
-const BACKTICK_SEAM = /`\s*,?\s*`/;
+/**
+ * The `send_message` tool's arguments: where it goes and what is typed, a
+ * bubble per line. There is nothing else to fill in: a sticker is written into
+ * the text the way every character reads it (`written`, `readAs`), and the
+ * field's wording lists which stickers this character has. A field beside the
+ * text was filled as well as the text (2026-11-13). It only ever writes into a
+ * chat: one is started by `create_group`, so the address is always required (an
+ * optional one was left out on 41% of follow-up sends, 2026-11-05). What is
+ * said in person is `speak`'s.
+ */
+export const sendMessageSchema = (maxLines: number) =>
+  z.strictObject({
+    sessionKey: shown(CHAT_SESSION),
+    text: SAID(maxLines),
+  });
 
 /**
  * The `speak` tool's arguments: lines said aloud where the speaker is, an
@@ -273,12 +179,12 @@ const BACKTICK_SEAM = /`\s*,?\s*`/;
  * talking shared `send_message` and its addresses, and characters wrote
  * in-person scenes into their group texts (2026-12-02, 7-11% of chat lines).
  */
-export const speakSchema = (maxBubbles: number) =>
+export const speakSchema = (maxLines: number) =>
   z.strictObject({
-    messages: z.array(TEXT(4_000)).min(1).max(maxBubbles),
+    text: SAID(maxLines),
     // An empty list is no `to`: models send `[]` for "nobody in particular".
     to: z
-      .array(PARTICIPANT_ID)
+      .array(shown(PARTICIPANT_ID))
       .max(99)
       .refine(
         (members) => new Set(members).size === members.length,
@@ -321,28 +227,17 @@ const FACE = /^\[face=([^\][]+)\]\s*/;
 /** A bubble that is only `[sticker=maid-happy]`. */
 const STICKER = /^\[sticker=([^\][]+)\]$/;
 
-/** A whole tag wrapped in backticks, as if it were code. */
-const TICKED_TAG = /`\[(face|sticker)=([^\]`[]+)\]`/g;
-/**
- * A tag as Gemma 4 sometimes writes it: unclosed, perhaps in a backtick. Only a
- * one-word name with no `]` after it: `[face=wide eyed]` is whole already.
- */
-const LOOSE_TAG = /`?\[(face|sticker)=([^\s\]`[]+)`?(?=\s|$)(?![^[\]]*\])/g;
 /** A line that opens with a tag of ours, not words in brackets. */
 const OWN_TAG = /^\[(?:face|sticker)=/;
 
 /**
- * A bubble as it was meant: a `[face=…]` or `[sticker=…]` tag written loose
- * (``[face=calm` from a broken tool call) made whole, and quote marks around
- * the whole bubble, with none inside, taken off (`"Good morning, Sensei."`):
- * models wrap lines in quotes as if writing dialogue.
+ * A bubble as it was meant: quote marks around the whole bubble, with none
+ * inside, taken off (`"Good morning, Sensei."`): models wrap lines in quotes as
+ * if writing dialogue.
  */
 export function tidyBubble(line: string): string {
-  const tag = (_whole: string, kind: string, name: string) =>
-    `[${kind}=${name.trim()}]`;
-  const tagged = line.replace(TICKED_TAG, tag).replace(LOOSE_TAG, tag);
-  const quoted = /^\s*["“]([^"“”]+)["”]\s*$/.exec(tagged);
-  return quoted ? quoted[1] : tagged;
+  const quoted = /^\s*["“]([^"“”]+)["”]\s*$/.exec(line);
+  return quoted ? quoted[1] : line;
 }
 
 /** A bubble that is only `[face=<mood>]`. */

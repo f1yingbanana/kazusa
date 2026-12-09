@@ -47,8 +47,7 @@ import {
   chatAddress,
   MANAGE_CHAT,
   heardAs,
-  repairSpeechArguments,
-  stillWrapped,
+  lines,
   sendMessageSchema,
   speakSchema,
   written,
@@ -62,7 +61,10 @@ import { appendToLedger } from "../ledger-reads.ts";
 
 /** `plugins.entries.kazusa.config.messaging`. */
 const MESSAGING_CONFIG = z.strictObject({
-  /** Bubbles (said or done) one `send_message` may carry. */
+  /**
+   * Lines, each a bubble (said or done), one `send_message` or `speak` may
+   * carry.
+   */
   maxBubbles: z.number().int().min(1).max(32).default(9),
   /**
    * What each writing system's characters take per second at an ordinary pace,
@@ -569,7 +571,6 @@ export function registerMessaging(
               stickers: names.join(", ") || "none",
             }),
             label: "Send Message",
-            prepareArguments: repairSpeechArguments,
             // Speech is how characters act on most turns; keep its schema
             // visible instead of behind Tool Search.
             catalogMode: "direct-only",
@@ -581,10 +582,6 @@ export function registerMessaging(
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
               const params = parseArguments(sendMessage, input);
-              if (stillWrapped(params.messages))
-                throw new Error(
-                  text("kazusa-results#speech-markup", {}, { agentId }),
-                );
               // Texting only: what is said in person is `speak`'s.
               if (/(?:^|:)chat:huddle:/.test(params.sessionKey))
                 throw new Error(
@@ -596,7 +593,7 @@ export function registerMessaging(
               // one of other clothes is not refused. Nothing else in a text is
               // read: `*sighs*` goes as typed.
               const own = stickersOf(agentId);
-              const messages = tidyBubbles(params.messages, false).map(
+              const messages = tidyBubbles(lines(params.text), false).map(
                 (line) => {
                   const bubble = written(line, [], false);
                   if (!("sticker" in bubble)) return bubble.text;
@@ -618,7 +615,7 @@ export function registerMessaging(
                 await messaging.speak(
                   agentId,
                   senderName,
-                  { ...params, messages, requestId },
+                  { sessionKey: params.sessionKey, messages, requestId },
                   context.assertInvocationCurrent,
                   agents,
                   config.agents?.defaults?.systemAgent?.agentId,
@@ -633,7 +630,6 @@ export function registerMessaging(
               faces: offered.join(", ") || "none",
             }),
             label: "Speak",
-            prepareArguments: repairSpeechArguments,
             // Talking where they are is most turns' action, as texting is.
             catalogMode: "direct-only",
             async execute(_toolCallId, input: unknown, signal?: AbortSignal) {
@@ -643,24 +639,20 @@ export function registerMessaging(
                   deps.clock,
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
-              const { messages: lines, to } = parseArguments(speak, input);
-              if (stillWrapped(lines))
-                throw new Error(
-                  text("kazusa-results#speech-markup", {}, { agentId }),
-                );
+              const { text: said, to } = parseArguments(speak, input);
               const senderName = await characterName(api, config, agentId);
               // What each line means, then its face as everyone sees it, only
               // as it changes. Any mood of theirs is taken, offered or not.
               const moods = knownMoods(portraitsOf(agentId));
               const [here] = await messaging.huddles(agentId);
-              const said = sayFaces(
-                tidyBubbles(lines, true).map((line) =>
+              const bubbles = sayFaces(
+                tidyBubbles(lines(said), true).map((line) =>
                   written(line, moods, true),
                 ),
                 here ? messaging.shownFace(agentId, here) : undefined,
               );
               // Stickers are a phone thing: one written here isn't shown.
-              const messages = said.filter(
+              const messages = bubbles.filter(
                 (
                   bubble,
                 ): bubble is Exclude<typeof bubble, { sticker: string }> =>
@@ -671,7 +663,7 @@ export function registerMessaging(
                   text(
                     // Only a face, or nothing, left: nothing said (Gemma 4
                     // sends a lone broken `[face=` tag).
-                    said.length
+                    bubbles.length
                       ? "kazusa-results#speak-sticker"
                       : "kazusa-results#speak-empty",
                     {},
