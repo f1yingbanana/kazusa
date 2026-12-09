@@ -13,8 +13,9 @@ runtime (`{until}` is a clock time, with the day only when it isn't today;
 `{notes}` adds location/travel details).
 
 The `ledger-*` sections are what the activity log keeps of each change, which a
-character reads back under Recent activities: what they did and who with,
-nothing else. `{with}` is `ledger-with` after a space, or nothing. An extension
+character reads back under Recent activities: what they did and who with on
+the first line, their own words for it on the lines after, which only the last
+few hours' rows show. `{with}` is `ledger-with` after a space, or nothing. An extension
 is logged with no text. The `task-*` sections are the tool's result, read once.
 
 ## lookup-limit
@@ -252,15 +253,19 @@ Carrying on until about {until}. {reason}{notes}
 
 ## ledger-started
 
-Started {type}: "{description}".
+Started {type}.
+- Now: "{description}"
 
 ## ledger-finished
 
-Finished {type}.{with} Started {next}: "{description}".
+Finished {type}.{with} Started {next}.
+- Now: "{description}"
 
 ## ledger-finished-summary
 
-Finished {type}: "{summary}".{with} Started {next}: "{description}".
+Finished {type}.{with} Started {next}.
+- How it went: "{summary}"
+- Now: "{description}"
 
 ## ledger-with
 
