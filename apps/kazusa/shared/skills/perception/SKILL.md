@@ -30,7 +30,7 @@ rubric:
         DEFER:
           "Answer when the current activity ends (after work, after a nap, or in
           the morning): meant for them, but it can wait and they are absorbed or
-          asleep."
+          asleep (someone asleep wakes for nothing that can wait)."
     attention_allocation:
       description:
         "The character is mid-thought or mid-sentence. Do they let this incoming
@@ -114,7 +114,7 @@ rubric:
         - minutes: 60
           description: "Around an hour: absorbed or deliberately unhurried."
         - minutes: 180
-          description: "A few hours: asleep, avoiding it, or low priority."
+          description: "A few hours: avoiding it, or low priority."
 ---
 
 # Perception Attention Gate Rubrics
