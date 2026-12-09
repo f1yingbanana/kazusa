@@ -540,9 +540,9 @@ describe("one recall", () => {
     }).filter((found) => found.id === "ledger");
     const more = (words: number) => `(+${words} more)`;
     expect(
-      recallEntry(entity!, nameOf, "the night ledger", more),
+      recallEntry(entity, nameOf, "the night ledger", more),
     ).not.toContain("more)");
-    const capped = recallEntry(entity!, nameOf, "counts at night", more);
+    const capped = recallEntry(entity, nameOf, "counts at night", more);
     expect(capped).toMatch(/\(\+\d+ more\)/u);
     expect(capped.split(/\s+/u).length).toBeLessThan(RECALL_ENTRY_WORDS + 20);
   });
