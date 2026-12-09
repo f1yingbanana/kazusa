@@ -93,7 +93,7 @@ No chats found. To text a few people at once, make a group with `create_group`.
 
 ## chat-read-nothing-new
 
-Nothing new in {chat}. The last lines there:
+Nothing new in {chat} since you last read it. The last lines there:
 
 {rows}
 
