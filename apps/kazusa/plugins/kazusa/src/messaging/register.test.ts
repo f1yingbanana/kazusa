@@ -679,13 +679,13 @@ describe("send_message SDK integration", () => {
     expect(await h.messaging.membersOf(line.chatId)).toEqual(["alice", "bob"]);
   });
 
-  it("takes up to the configured number of lines, nine by default", async () => {
+  it("takes up to the configured number of lines, fifteen by default", async () => {
     await expect(
       (await setup()).execute({
         sessionKey: "chat:direct:bob",
-        text: "1\n2\n3\n4\n5\n6\n7\n8\n9\n10",
+        text: Array.from({ length: 16 }, (_, i) => `${i + 1}`).join("\n"),
       }),
-    ).rejects.toThrow("more than 9 lines at once");
+    ).rejects.toThrow("more than 15 lines at once");
     await expect(
       (await setup({ messaging: { maxBubbles: 3 } })).execute({
         sessionKey: "chat:direct:bob",

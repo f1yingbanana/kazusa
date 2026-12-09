@@ -14,9 +14,9 @@ runtime (`{until}` is a clock time, with the day only when it isn't today;
 
 The `ledger-*` sections are what the activity log keeps of each change, which a
 character reads back under Recent activities: what they did and who with on
-the first line, their own words for it on the lines after, which only the last
-few hours' rows show. `{with}` is `ledger-with` after a space, or nothing. An extension
-is logged with no text. The `task-*` sections are the tool's result, read once.
+the first line, their own words for it on the lines after, which only recent
+rows show (`activityWordsHours`). `{with}` is `ledger-with` after a space, or
+nothing. An extension is logged with no text. The `task-*` sections are the tool's result, read once.
 
 ## lookup-limit
 
@@ -122,7 +122,8 @@ Nothing has been said in {chat} yet.
 
 ## chat-read-none
 
-You are not in that chat. `list_chats` without an address lists the ones you are in.
+You are not in that chat. `list_chats` without an address lists the ones you are
+in.
 
 ## speak-empty
 
@@ -135,7 +136,7 @@ Stickers are for texting, so nothing was said.
 ## speech-lines
 
 That's more than {maxBubbles} lines at once, so none of it went out. Say the
-part that matters now; the rest can follow once the others have answered.
+part that matters now; the rest can follow once they've answered.
 
 ## conversation-leave-only
 

@@ -115,9 +115,8 @@ Which chat it goes to, e.g. `chat:direct:bob` or `chat:group:k3x9p2m0qa`
 What you type, a bubble per line, the way people text: a few words each, now and
 then a short sentence, like `wait really??` or `running late, save me a seat`.
 They only get your words, so put how you feel into them. A sticker of yours goes
-on a line of its own as `[sticker=<name>]`, now and then, when something truly
-moves you; most texts go without one. Yours: {stickers}. In a group, `@Name`
-gets someone's attention.
+on a line of its own as `[sticker=<name>]`, when something moves you; most texts
+go without one. Yours: {stickers}. In a group, `@Name` gets someone's attention.
 
 ## speak
 
@@ -165,8 +164,8 @@ Optional search filter
 
 ## list_chats.sessionKey
 
-A chat to open, like one in Your other chats, to read its unread lines. New
-lines meant for you come to you without it.
+A chat to open, like one in your chat list, to read its unread lines. New lines
+meant for you come to you without it.
 
 ## manage_chat
 
@@ -245,8 +244,8 @@ I'm careless after today; fairly sure."
 
 With `me`: what you want in the long run, to do, get, or avoid. It replaces
 your whole long-term goals list, so give every goal you still hold, e.g. "Save
-up for a new bike", "Make the regional team". Hopes your memory keeps under
-another heading stay as they are; no need to repeat them here.
+up for a new bike", "Make the regional team". Goals your memory keeps under
+other headings stay; you don't need to repeat them here.
 
 ## reflect.dream
 

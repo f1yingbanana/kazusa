@@ -90,15 +90,18 @@ export const FACE_REF = z.strictObject({
 });
 export type FaceRef = z.infer<typeof FACE_REF>;
 
+/** The longest one bubble may be, in characters. */
+const MAX_LINE = 4_000;
+
 const TEXT_BUBBLE = z.strictObject({
-  text: TEXT(4_000),
+  text: TEXT(MAX_LINE),
   type: MESSAGE_TYPE.optional(),
 });
 /** A bubble as the speaker sends it, its face (if any) already resolved. */
 const SAID_BUBBLE = TEXT_BUBBLE.extend({ face: FACE_REF.optional() });
 /** A sticker as delivered: what everyone reads, frozen when it is sent. */
 const STICKER_BUBBLE = z.strictObject({
-  text: TEXT(4_000),
+  text: TEXT(MAX_LINE),
   type: z.literal("sticker"),
   sticker: STICKER_REF,
 });
@@ -130,19 +133,20 @@ const shown = <T extends z.ZodType>(schema: T) =>
 
 /**
  * What a character says or texts in one call: one string, a bubble per line
- * (how many is the tool's to judge: `maxBubbles`). A list of lines was the one
- * shape Gemma 4 kept getting wrong (v6 run, 2026-12-05): nested lists, lines
- * quoted with backticks that its parser split at the commas, the whole list
- * written into one string, an address swallowed after it. Each was repaired in
- * turn and the next appeared.
+ * (the tool caps how many: `maxBubbles`). A list of lines was the one shape
+ * Gemma 4 kept getting wrong (v6 run, 2026-12-05): nested lists, lines quoted
+ * with backticks that its parser split at the commas, the whole list written
+ * into one string, an address swallowed after it. Each was repaired in turn and
+ * the next appeared.
  */
 const SAID = z
   .string()
-  .max(32_000)
+  // Room for every bubble a send can hold, at their longest.
+  .max(MAX_BUBBLES * MAX_LINE)
   .refine((text) => lines(text).length > 0, "Nothing was written.")
   .refine(
-    (text) => lines(text).every((line) => line.length <= 4_000),
-    "A line is at most 4,000 characters.",
+    (text) => lines(text).every((line) => line.length <= MAX_LINE),
+    `A line is at most ${MAX_LINE.toLocaleString("en")} characters.`,
   );
 
 /** The bubbles a said or texted string means: its lines with words in them. */
@@ -188,7 +192,7 @@ export const speakSchema = z.strictObject({
 /** A paced multi-bubble send; the host adapter supplies its identity. */
 export const SPEECH_REQUEST = CHAT_TARGET.extend({
   messages: z
-    .array(z.union([TEXT(4_000), SAID_BUBBLE, STICKER_BUBBLE]))
+    .array(z.union([TEXT(MAX_LINE), SAID_BUBBLE, STICKER_BUBBLE]))
     .min(1)
     .max(MAX_BUBBLES),
   requestId: z.string().trim().min(1).max(128),

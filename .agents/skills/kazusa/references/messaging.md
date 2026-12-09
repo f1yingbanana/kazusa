@@ -157,15 +157,13 @@ because, sharing one, characters standing together ran in-person scenes in their
 group texts. A direct chat needs neither: `chat:direct:<id>` works on first
 contact. The address is required: an optional one was left out on 41% of
 follow-up sends. `text` is one plain string, a bubble per line: 1 to
-`messaging.maxBubbles` (default 9) lines with words in them, each up to 4,000
-characters; blank lines are skipped. It was a list of strings until the v6 run,
-where nearly every malformed call was that list written wrongly (nested lists,
-lines quoted in backticks and split at their commas by the provider's parser,
-the whole list in one string, the address swallowed after it); each repair
-removed one variant and the next appeared. An ID in `to` and a `sessionKey` are
-taken with the backticks or quotes the prompt shows them in. **What a character
-reads is exactly what it writes**, and one function is the inverse of the other
-(`readAs`/`heardAs` and `written` in `conversations.ts`):
+`messaging.maxBubbles` lines with words in them, each within the per-line limit
+in `SAID` (`conversations.ts`); blank lines are skipped, and more lines than the
+cap are refused (`kazusa-results#speech-lines`). (A list of strings broke in a
+new way each time it was repaired; see `SAID`.) Backticks or quotes around an ID
+in `to` or a `sessionKey` are stripped. **What a character reads is exactly what
+it writes**, and one function is the inverse of the other (`readAs`/`heardAs`
+and `written` in `conversations.ts`):
 
 | Written and read      | Is                                                    |
 | :-------------------- | :---------------------------------------------------- |

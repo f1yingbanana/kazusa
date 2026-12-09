@@ -68,7 +68,7 @@ const MESSAGING_CONFIG = z.strictObject({
    * Lines, each a bubble (said or done), one `send_message` or `speak` may
    * carry.
    */
-  maxBubbles: z.number().int().min(1).max(32).default(9),
+  maxBubbles: z.number().int().min(1).max(32).default(15),
   /**
    * What each writing system's characters take per second at an ordinary pace,
    * typed into a chat or said face to face; each person's judged pace scales
@@ -591,12 +591,10 @@ export function registerMessaging(
             ).map(({ name }) => name)
           : [];
         const offered = moodsOf(context.agentId);
-        const sendMessage = sendMessageSchema;
-        const speak = speakSchema;
         /**
          * The lines of what was said or texted, at most `maxBubbles`: more is a
-         * speech, refused so it is said in parts (one string, 2026-12-09: 3% of
-         * calls with lines half as long as before).
+         * speech, refused so it is said in parts (with one string, 3% of calls
+         * ran over, 2026-12-09).
          */
         const linesOf = (said: string, agentId: string): string[] => {
           const all = lines(said);
@@ -630,7 +628,7 @@ export function registerMessaging(
         });
         return [
           {
-            ...worded("send_message", z.toJSONSchema(sendMessage), {
+            ...worded("send_message", z.toJSONSchema(sendMessageSchema), {
               maxBubbles: messagingConfig.maxBubbles,
               stickers: names.join(", ") || "none",
             }),
@@ -645,7 +643,7 @@ export function registerMessaging(
                   deps.clock,
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
-              const params = parseArguments(sendMessage, input);
+              const params = parseArguments(sendMessageSchema, input);
               // Texting only: what is said in person is `speak`'s.
               if (/(?:^|:)chat:huddle:/.test(params.sessionKey))
                 throw new Error(
@@ -690,7 +688,7 @@ export function registerMessaging(
             },
           },
           {
-            ...worded("speak", z.toJSONSchema(speak), {
+            ...worded("speak", z.toJSONSchema(speakSchema), {
               maxBubbles: messagingConfig.maxBubbles,
               faces: offered.join(", ") || "none",
             }),
@@ -704,7 +702,7 @@ export function registerMessaging(
                   deps.clock,
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
-              const { text: said, to } = parseArguments(speak, input);
+              const { text: said, to } = parseArguments(speakSchema, input);
               const senderName = await characterName(api, config, agentId);
               // What each line means, then its face as everyone sees it, only
               // as it changes. Any mood of theirs is taken, offered or not.

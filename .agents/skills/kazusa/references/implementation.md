@@ -609,8 +609,8 @@ connect these modules in process.
   face, typed as it is in a text chat), `[face=annoyed]` before a line its face,
   `[sticker=laughing]` a sticker. The tool has no other fields
   ([messaging](messaging.md)). Stored plain with `type: "action"` for the
-  client. System lines are actions. `messaging.maxBubbles` (default 9) caps a
-  send; the guidance never names that number (GLM fills any number it reads).
+  client. System lines are actions. `messaging.maxBubbles` caps a send; the
+  guidance never names that number (GLM fills any number it reads).
   `manage_chat` only `leave`s a huddle (`*steps back from the conversation*`,
   still at the place); speaking to one you are not at fails in-world. Humans
   have no brain or native agent session. Shared acceptance fans human messages
