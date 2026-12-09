@@ -2021,6 +2021,10 @@ export class Messaging {
               : undefined;
           if (!judged && speech.hurry.signal.aborted)
             judged = { floor: "CUT_IN", pace: 1 };
+          // Talking to themselves: nobody to take the floor from or to keep
+          // pace with, so nothing to judge (v6: 30% of all speech judgments).
+          if (!judged && medium === "speaking" && chat.members.length === 1)
+            judged = { floor: "NEXT", pace: 1 };
           if (!judged) {
             judged = await this.judgeSpeech(sender, {
               sessionKey,
@@ -2578,13 +2582,23 @@ export class Messaging {
     return lastRead ? { heard, lastRead: lastRead.id } : { heard };
   }
 
-  /** The conversations in person they are in now, by their address. */
-  async huddles(agentId: string): Promise<string[]> {
+  /**
+   * The conversations in person they are in now, by their address. With
+   * `withOthers`, only those someone else is in: talking to themselves is not a
+   * conversation to show them again.
+   */
+  async huddles(
+    agentId: string,
+    { withOthers = false }: { readonly withOthers?: boolean } = {},
+  ): Promise<string[]> {
     PARTICIPANT_ID.parse(agentId);
     await this.ready();
     return [...this.chats.values()]
       .filter(
-        (chat) => chat.kind === "huddle" && chat.members.includes(agentId),
+        (chat) =>
+          chat.kind === "huddle" &&
+          chat.members.includes(agentId) &&
+          (!withOthers || chat.members.length > 1),
       )
       .map((chat) => chatSummary(chat, agentId).sessionKey);
   }
