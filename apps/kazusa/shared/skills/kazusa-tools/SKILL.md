@@ -115,18 +115,12 @@ Which chat it goes to, e.g. `chat:direct:bob` or `chat:group:k3x9p2m0qa`
 
 ## send_message.text
 
-What you type, a bubble per line, the way people text: a few words or a short
-sentence each.
-
-```
-wait really??
-running late, save me a seat
-```
-
+What you type, a bubble per line, the way people text: a few words each, now and
+then a short sentence, like `wait really??` or `running late, save me a seat`.
 They only get your words, so put how you feel into them. A sticker of yours goes
 on a line of its own as `[sticker=<name>]`, now and then, when something truly
 moves you; most texts go without one. Yours: {stickers}. In a group, `@Name`
-gets someone's attention. Type it as you'd send it, without quotes.
+gets someone's attention.
 
 ## speak
 
@@ -136,17 +130,11 @@ set off, not on the way.
 
 ## speak.text
 
-What you say or do here, a line at a time: short spoken lines, the way people
-talk face to face. Something you do is a line of its own between asterisks.
-Begin your first line, and any line where your expression changes, with
-`[face=<mood>]`.
-
-```
-[face=smug] Told you I'd win.
-*sets the controller down*
-```
-
-Your moods: {faces}
+What you say or do here, a line at a time, the way people talk face to face: a
+few words or a short sentence, then the next line. Something you do is a short
+line of its own between asterisks, like `*sets the controller down*`. Begin your
+first line, and any line where your expression changes, with `[face=<mood>]`,
+like `[face=smug] Told you I'd win.` Your moods: {faces}
 
 ## speak.to
 
