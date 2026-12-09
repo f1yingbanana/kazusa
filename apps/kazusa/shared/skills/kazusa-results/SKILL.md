@@ -123,7 +123,8 @@ Nothing has been said in {chat} yet.
 
 ## chat-read-none
 
-You are not in that chat. `list_chats` without an address lists the ones you are in.
+You are not in that chat. `list_chats` without an address lists the ones you are
+in.
 
 ## speak-empty
 
@@ -133,9 +134,10 @@ There was nothing to say in that, so nothing was said.
 
 Stickers are for texting, so nothing was said.
 
-## speech-markup
+## speech-lines
 
-Nothing was sent: a line was wrapped in brackets, quotes or backticks. Give each line as its own plain item in `messages`, like `["Morning!", "[face=happy] Coffee?"]`, with no quotes or backticks inside a line.
+That's more than {maxBubbles} lines at once, so none of it went out. Say the
+part that matters now; the rest can follow once they've answered.
 
 ## conversation-leave-only
 

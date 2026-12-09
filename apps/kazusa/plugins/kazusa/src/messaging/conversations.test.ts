@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import {
-  repairSpeechArguments,
-  stillWrapped,
   heardAs,
+  lines,
   readAs,
+  sendMessageSchema,
   speakSchema,
   stickerBubbles,
   tidyBubbles,
@@ -37,22 +38,34 @@ describe("stickerBubbles", () => {
 });
 
 describe("tidyBubbles", () => {
-  it("makes loose tags whole, unwraps quoted bubbles, and moves a lone face onto the next", () => {
+  it("unwraps quoted bubbles and moves a lone face onto the next", () => {
     expect(
-      tidyBubbles(["`[face=calm", "*bursts in*", "F-Fuuka-senpai!!"], true),
+      tidyBubbles(["[face=calm]", "*bursts in*", "F-Fuuka-senpai!!"], true),
     ).toEqual(["[face=calm] *bursts in*", "F-Fuuka-senpai!!"]);
     expect(
       tidyBubbles(['"Good morning, Sensei."', 'He said "hi" to me'], false),
     ).toEqual(["Good morning, Sensei.", 'He said "hi" to me']);
-    expect(
-      tidyBubbles(["Thanks!! [sticker=happy]", "`[sticker=annoyed"], false),
-    ).toEqual(["Thanks!!", "[sticker=happy]", "[sticker=annoyed]"]);
+    expect(tidyBubbles(["Thanks!! [sticker=happy]"], false)).toEqual([
+      "Thanks!!",
+      "[sticker=happy]",
+    ]);
   });
 
-  it("keeps whole tags with spaces whole, and puts a face on words in brackets", () => {
+  it("starts a line at a face written inside one", () => {
     expect(
-      tidyBubbles(["[face=wide eyed] Hello", "`[sticker=maid happy]`"], true),
-    ).toEqual(["[face=wide eyed] Hello", "[sticker=maid happy]"]);
+      tidyBubbles(["Haha... [face=thinking] *peels one eye open*"], true),
+    ).toEqual(["Haha...", "[face=thinking] *peels one eye open*"]);
+    expect(tidyBubbles(["Morning!! [face=shy]", "Hi."], true)).toEqual([
+      "Morning!!",
+      "[face=shy] Hi.",
+    ]);
+    expect(tidyBubbles(["Fine. [face=annoyed] Whatever."], false)).toEqual([
+      "Fine.",
+      "[face=annoyed] Whatever.",
+    ]);
+  });
+
+  it("puts a face on words in brackets", () => {
     expect(
       tidyBubbles(["[face=calm]", "[Knock knock] Anyone there?"], true),
     ).toEqual(["[face=calm] [Knock knock] Anyone there?"]);
@@ -65,9 +78,53 @@ describe("tidyBubbles", () => {
   });
 });
 
+describe("lines", () => {
+  it("is a bubble per line with words in it", () => {
+    expect(lines("wait really??\n\n running late\r\n  \n")).toEqual([
+      "wait really??",
+      " running late",
+    ]);
+    expect(lines("")).toEqual([]);
+  });
+});
+
 describe("speakSchema", () => {
   it("takes an empty `to` as none", () => {
-    expect(speakSchema(9).parse({ messages: ["hi"], to: [] }).to).toEqual([]);
+    expect(speakSchema.parse({ text: "hi", to: [] }).to).toEqual([]);
+  });
+
+  it("takes IDs as the prompt shows them, in backticks or quotes", () => {
+    expect(
+      speakSchema.parse({ text: "hi", to: ["`aru-rikuhachima`", '"bob"'] }).to,
+    ).toEqual(["aru-rikuhachima", "bob"]);
+    expect(speakSchema.safeParse({ text: "hi", to: ["Aru"] }).success).toBe(
+      false,
+    );
+  });
+
+  it("refuses nothing written", () => {
+    expect(speakSchema.safeParse({ text: "\n  \n" }).success).toBe(false);
+  });
+});
+
+describe("sendMessageSchema", () => {
+  it("takes a chat address as the prompt shows it", () => {
+    expect(
+      sendMessageSchema.parse({
+        sessionKey: "`chat:direct:asuna-ichinose`",
+        text: "hi",
+      }).sessionKey,
+    ).toBe("chat:direct:asuna-ichinose");
+  });
+
+  it("offers one string and an address, both required", () => {
+    const schema = z.toJSONSchema(sendMessageSchema) as {
+      properties: Record<string, { type?: string }>;
+      required: string[];
+    };
+    expect(schema.properties.text?.type).toBe("string");
+    expect(schema.properties.sessionKey?.type).toBe("string");
+    expect(schema.required).toEqual(["sessionKey", "text"]);
   });
 });
 
@@ -140,122 +197,5 @@ describe("written", () => {
     });
     expect(sticker).toBe("[sticker=laughing]");
     expect(written(sticker)).toEqual({ sticker: "laughing" });
-  });
-});
-
-describe("repairSpeechArguments", () => {
-  it("puts a face tag sent as a nested array back on the line it starts", () => {
-    // Kei Tendou's call in the v6 run, as Gemma 4 on Venice emitted it.
-    expect(
-      repairSpeechArguments({
-        messages: [
-          ["face=annoyed"],
-          '"*turns to Aris and crosses arms*"',
-          "A 'Grace Period'?<|\"|>",
-        ],
-        to: [],
-      }),
-    ).toEqual({
-      messages: [
-        '[face=annoyed] "*turns to Aris and crosses arms*"',
-        "A 'Grace Period'?",
-      ],
-      to: [],
-    });
-  });
-
-  it("puts lines Gemma quoted with backticks back together", () => {
-    // Maki Konuri's delivered text in the v6 run: split at its commas.
-    expect(
-      repairSpeechArguments({
-        messages: [
-          "`@chihiro-kagami Ugh",
-          "here she goes again!! 📉❌` `IT'S NOT A REPORT",
-          "IT'S A JOURNEY!! 🌈✨` `Fine!!",
-        ],
-        sessionKey: "chat:group:lhr47ck3x",
-      }),
-    ).toEqual({
-      messages: [
-        "@chihiro-kagami Ugh, here she goes again!! 📉❌",
-        "IT'S NOT A REPORT, IT'S A JOURNEY!! 🌈✨",
-        "Fine!!",
-      ],
-      sessionKey: "chat:group:lhr47ck3x",
-    });
-    // One string of quoted lines, the chat address swallowed after them.
-    expect(
-      repairSpeechArguments({
-        messages: [
-          '`AFFIRMATIVE!! 🌈`\n`Recharge, Aris!! 🔋`\n`The quest!! 🏆`],sessionKey:"',
-        ],
-      }),
-    ).toEqual({
-      messages: ["AFFIRMATIVE!! 🌈", "Recharge, Aris!! 🔋", "The quest!! 🏆"],
-    });
-    expect(
-      repairSpeechArguments({
-        messages: ["*clicks the keyboard in the locker*`"],
-      }),
-    ).toEqual({ messages: ["*clicks the keyboard in the locker*"] });
-    const inside = { messages: ["Did you see `this`?", "ok"] };
-    expect(repairSpeechArguments(inside)).toEqual(inside);
-  });
-
-  it("unwraps JSON lists written into one line, backtick-comma seams and chat addresses", () => {
-    // Sensei's call to Asuna in the v6 run (day 5).
-    expect(
-      repairSpeechArguments({
-        messages: ['`["ASUNA-CHAN!! 🍬🚀 THE IMPACT COORDINATES ARE FINAL!! 💖💥🌀"'],
-        sessionKey: "`chat:direct:asuna-ichinose`",
-      }),
-    ).toEqual({
-      messages: ["ASUNA-CHAN!! 🍬🚀 THE IMPACT COORDINATES ARE FINAL!! 💖💥🌀"],
-      sessionKey: "chat:direct:asuna-ichinose",
-    });
-    // Kei's delivered text: two JSON lists in one line.
-    expect(
-      repairSpeechArguments({
-        messages: ['["I have arrived. Report."] ["Furthermore, \\"Aris\\" is late."]'],
-      }),
-    ).toEqual({
-      messages: ["I have arrived. Report.", 'Furthermore, "Aris" is late.'],
-    });
-    // Rana's: lines quoted with backticks, joined by commas.
-    expect(
-      repairSpeechArguments({
-        messages: ["`@kei-tendou Look!! [sticker=playful]`, `@Laturnup CUTE?!`"],
-      }),
-    ).toEqual({
-      messages: ["@kei-tendou Look!! [sticker=playful]", "@Laturnup CUTE?!"],
-    });
-    // Aris's: a quoted face tag that lost its bracket.
-    expect(repairSpeechArguments({ messages: ["`[face=excited"] })).toEqual({
-      messages: ["[face=excited]"],
-    });
-    const plain = { messages: ['She said "hi" [twice].'] };
-    expect(repairSpeechArguments(plain)).toBe(plain);
-  });
-
-  it("names lines still wrapped after repair", () => {
-    expect(stillWrapped(['["Hi."'])).toBe(true);
-    expect(stillWrapped(["`Hi."])).toBe(true);
-    expect(stillWrapped(['Hi."] ["Bye.'])).toBe(true);
-    expect(stillWrapped(["Hi.", "[face=happy] Did you see `this`?"])).toBe(false);
-  });
-
-  it("keeps a tag with nothing after it as its own line, and leaves good calls alone", () => {
-    expect(repairSpeechArguments({ messages: ["Hi.", ["face=smug"]] })).toEqual(
-      {
-        messages: ["Hi.", "[face=smug]"],
-      },
-    );
-    const good = { messages: ["[face=happy] Hi."], to: ["bob"] };
-    expect(repairSpeechArguments(good)).toBe(good);
-    expect(repairSpeechArguments("nonsense")).toBe("nonsense");
-    const sticker = { messages: [{ sticker: "smug" }, ["face=sad"], "Oh."] };
-    expect(repairSpeechArguments(sticker)).toEqual({
-      messages: [{ sticker: "smug" }, "[face=sad] Oh."],
-    });
   });
 });

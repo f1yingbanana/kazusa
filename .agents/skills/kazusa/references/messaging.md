@@ -145,21 +145,25 @@ in the installed SDK is distinct from conformance to the latest rolling docs.
 
 ## Conversation tools and routing metadata
 
-`send_message` takes a required `sessionKey` and `messages`: it only ever writes
+`send_message` takes a required `sessionKey` and `text`: it only ever writes
 into a chat, and refuses a huddle's address (`kazusa-results#text-only`). The
 caller supplies its own full key or the `chat:...` shorthand; the registry
 resolves the current members. Starting a chat is its own tool:
 `create_group({ members, title? })` for a text group (one other member is the
 canonical direct pair, and its title is ignored), which returns the address.
-What is said in person is `speak({ messages, to? })`, with no address: one
-person talks in one conversation at a time. Talking and texting are separate
-tools because, sharing one, characters standing together ran in-person scenes in
-their group texts. A direct chat needs neither: `chat:direct:<id>` works on
-first contact. The address is required: an optional one was left out on 41% of
-follow-up sends. `messages` holds 1 to `messaging.maxBubbles` (default 9)
-bubbles, each a plain string of up to 4,000 characters and nothing else. **What
-a character reads is exactly what it writes**, and one function is the inverse
-of the other (`readAs`/`heardAs` and `written` in `conversations.ts`):
+What is said in person is `speak({ text, to? })`, with no address: one person
+talks in one conversation at a time. Talking and texting are separate tools
+because, sharing one, characters standing together ran in-person scenes in their
+group texts. A direct chat needs neither: `chat:direct:<id>` works on first
+contact. The address is required: an optional one was left out on 41% of
+follow-up sends. `text` is one plain string, a bubble per line: 1 to
+`messaging.maxBubbles` lines with words in them, each within the per-line limit
+in `SAID` (`conversations.ts`); blank lines are skipped, and more lines than the
+cap are refused (`kazusa-results#speech-lines`). (A list of strings broke in a
+new way each time it was repaired; see `SAID`.) Backticks or quotes around an ID
+in `to` or a `sessionKey` are stripped. **What a character reads is exactly what
+it writes**, and one function is the inverse of the other (`readAs`/`heardAs`
+and `written` in `conversations.ts`):
 
 | Written and read      | Is                                                    |
 | :-------------------- | :---------------------------------------------------- |
@@ -685,8 +689,8 @@ it arrives. Humans have no copies, so no receipts. `clientMessage` projects
 
 ## Paced speech (outbox)
 
-A person types bubble by bubble, and can be cut off. Each bubble in `messages`
-becomes its own canonical message with
+A person types bubble by bubble, and can be cut off. Each bubble (line of
+`text`) becomes its own canonical message with
 `requestId = messagingId([toolRequestId, index])`, so history, ordering, frozen
 audiences, ledger copies and notifications are unchanged per bubble.
 
@@ -762,13 +766,13 @@ audiences, ledger copies and notifications are unchanged per bubble.
 ## Stickers
 
 A sticker is a picture of the sender from their own sticker set, sent as a
-bubble of its own: `[sticker=maid-laughing]` beside speech in `messages`. In
+bubble of its own: `[sticker=maid-laughing]` on a line of its own in `text`. In
 this kind of roleplay it adds imagery to a chat rather than copying how often a
 real person sends one, so the wording asks for good taste: a sticker marks a
 change of mood and doesn't repeat the last one, unless a strong feeling deserves
 the emphasis. That is a hint only. Code never rejects a repeated mood or limits
 how many a send has, and a world overrides the wording in its own
-`kazusa-tools#send_message.messages`.
+`kazusa-tools#send_message.text`.
 
 **Files.** `workspaces/<id>/stickers/<name>.<webp|png|gif|jpg|avif>`, raster
 only, about 256 px square with a transparent background. A name is lowercase
@@ -797,13 +801,13 @@ where none fits. Each name is distinct, so there is no `-2`. The optional
 
 **Sending.** `src/stickers/` reads a character's set from disk each time its
 tools are built, so an edit applies from the next turn. The names are listed in
-the `messages` description (`kazusa-tools#send_message.messages`, its
-`{stickers}`; `none` for a character without any). The face moods are listed the
-same way in `speak.messages` (`{faces}`): neither has a section of its own that
-reads like a field (2026-12-02). `send_message` resolves the name before pacing:
-the retained bubble is `{ type: "sticker", text, sticker: { name, v } }`, where
-`text` describes the picture, frozen at send, and `v` is the file's mtime in
-base 36. A name they don't have fails the call.
+the `text` description (`kazusa-tools#send_message.text`, its `{stickers}`;
+`none` for a character without any). The face moods are listed the same way in
+`speak.text` (`{faces}`): neither has a section of its own that reads like a
+field (2026-12-02). `send_message` resolves the name before pacing: the retained
+bubble is `{ type: "sticker", text, sticker: { name, v } }`, where `text`
+describes the picture, frozen at send, and `v` is the file's mtime in base 36. A
+name they don't have fails the call.
 
 **What everyone reads.** Ledgers, notifications, Jev and `said` read
 `[sticker=<name>]`, the tag as it was written: the name says the mood and the
@@ -847,10 +851,10 @@ message of its own, so it adds no stimulus and no attention decision
 - **The moods.** Only a character with portraits is told of faces: the distinct
   moods of their pictures in the usual clothes (`faceMoods` in
   `messaging/faces.ts`, from `readPortraits`; none when the figure isn't drawn),
-  listed in the `messages` description, the same from turn to turn, so the
-  schema stays in the cached prefix. A tag naming none of them is dropped and
-  the line is still said. In a text chat the face is dropped.
-- **Wording.** `kazusa-tools#speak.messages` gives the form and the moods
+  listed in the `text` description, the same from turn to turn, so the schema
+  stays in the cached prefix. A tag naming none of them is dropped and the line
+  is still said. In a text chat the face is dropped.
+- **Wording.** `kazusa-tools#speak.text` gives the form and the moods
   (`{faces}`, or `none`), and asks for a face on the first line in a
   conversation and on each line where it changes.
 - **Frozen at send** (`sayFaces`): the bubble becomes `face: { name, seen? }`.

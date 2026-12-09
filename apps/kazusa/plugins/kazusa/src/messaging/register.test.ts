@@ -174,14 +174,14 @@ async function setup(
   const execute = (
     input: unknown = {
       sessionKey: "chat:direct:bob",
-      messages: ["Hello Bob"],
+      text: "Hello Bob",
     },
     overrides: Partial<OpenClawPluginToolContext<2>> = {},
   ) => executeTool("send_message", input, overrides);
   /** Start a group of Alice, Bob and Carol, then say something in it. */
   const inGroup = async (
     title: string,
-    messages: unknown[],
+    lines: readonly string[],
     overrides: Partial<OpenClawPluginToolContext<2>> = {},
   ) => {
     const group = await executeTool(
@@ -190,7 +190,7 @@ async function setup(
       overrides,
     );
     return execute(
-      { sessionKey: group.details.sessionKey, messages },
+      { sessionKey: group.details.sessionKey, text: lines.join("\n") },
       overrides,
     );
   };
@@ -261,7 +261,7 @@ describe("send_message SDK integration", () => {
     });
     const peer = h
       .execute(
-        { sessionKey: "chat:direct:alice", messages: ["Waiting"] },
+        { sessionKey: "chat:direct:alice", text: "Waiting" },
         {
           agentId: "bob",
           sessionKey: "agent:bob:brain",
@@ -283,7 +283,7 @@ describe("send_message SDK integration", () => {
       members: ["bob", "carol"],
       title: "Tea",
     });
-    const input = { sessionKey: group.details.sessionKey, messages: ["Hello"] };
+    const input = { sessionKey: group.details.sessionKey, text: "Hello" };
     const tool = h.registerTool.mock.calls[0][0].create({
       agentId: "alice",
       sessionKey: "agent:alice:brain",
@@ -293,7 +293,7 @@ describe("send_message SDK integration", () => {
     const first = await tool.execute("call_0", input);
     const changed = await tool.execute("call_0", {
       ...input,
-      messages: ["Changed"],
+      text: "Changed",
     });
     const repeated = await tool.execute("call_0", input);
     expect(first.details.said).toEqual(["Hello"]);
@@ -328,7 +328,7 @@ describe("send_message SDK integration", () => {
     );
     await h.executeTool("speak", {
       to: ["bob", "carol"],
-      messages: ["Lunch?"],
+      text: "Lunch?",
     });
     const [address] = (await h.messaging.huddles("alice")).map((key) =>
       key.replace("agent:alice:", ""),
@@ -369,7 +369,7 @@ describe("send_message SDK integration", () => {
       text(
         await h.execute({
           sessionKey: text(group).sessionKey,
-          messages: ["Hi"],
+          text: "Hi",
         }),
       ),
     ).toEqual({ status: "delivered" });
@@ -403,7 +403,7 @@ describe("send_message SDK integration", () => {
 
   it("owns send identity without requiring a brain UUID or model-supplied ID", async () => {
     const h = await setup();
-    const input = { sessionKey: "chat:direct:bob", messages: ["Hello"] };
+    const input = { sessionKey: "chat:direct:bob", text: "Hello" };
     const result = await h.execute(input, { sessionId: undefined });
     expect(result.details.status).toBe("delivered");
     expect(result.details).not.toHaveProperty("requestId");
@@ -421,8 +421,8 @@ describe("send_message SDK integration", () => {
     const tool = () =>
       h.registerTool.mock.calls[0][0].create({ agentId: "alice" })[0];
     // No stickers: nothing to pick.
-    expect(tool().parameters.properties.messages.description).toMatch(
-      /Available stickers:\s+none\./,
+    expect(tool().parameters.properties.text.description).toMatch(
+      /Yours:\s+none\./,
     );
 
     const dir = path.join(h.workspace, "stickers");
@@ -439,18 +439,18 @@ describe("send_message SDK integration", () => {
         stickers: { laughing: { look: "laughing with eyes shut" } },
       }),
     );
-    // Bubbles are plain text and nothing else; what they have is listed.
-    const messages = () => tool().parameters.properties.messages;
-    expect(messages().items).toEqual({ type: "string" });
+    // One plain string, a bubble per line; what they have is listed.
+    const field = () => tool().parameters.properties.text;
+    expect(field().type).toBe("string");
     // Only those of what they are wearing: their usual clothes here.
-    expect(messages().description).toMatch(/Available stickers:\s+laughing\./);
-    expect(messages().description).not.toContain("maid");
+    expect(field().description).toMatch(/Yours:\s+laughing\./);
+    expect(field().description).not.toContain("maid");
 
     // One of an outfit they are not wearing is not offered, and is sent all
     // the same when they use it.
     const sent = await h.execute({
       sessionKey: "chat:direct:bob",
-      messages: ["So funny", "[sticker=laughing]", "[sticker=maid_happy]"],
+      text: "So funny\n[sticker=laughing]\n[sticker=maid_happy]",
     });
     // Written and read the same way.
     expect(sent.details.said).toEqual([
@@ -459,9 +459,7 @@ describe("send_message SDK integration", () => {
       "[sticker=maid-happy]",
     ]);
     worn = "maid";
-    expect(messages().description).toMatch(
-      /Available stickers:\s+maid-happy\./,
-    );
+    expect(field().description).toMatch(/Yours:\s+maid-happy\./);
     worn = undefined;
     const stored = [...h.retained.values()].find(
       ({ params }) => params.sticker?.name === "maid-happy",
@@ -474,16 +472,16 @@ describe("send_message SDK integration", () => {
     await expect(
       h.execute({
         sessionKey: "chat:direct:bob",
-        messages: ["[sticker=crying]"],
+        text: "[sticker=crying]",
       }),
     ).rejects.toThrow('You have no sticker "crying".');
 
     // One added while running is offered and sendable on the next turn.
     await writeFile(path.join(dir, "crying.webp"), "RIFF");
-    expect(messages().description).toContain("crying");
+    expect(field().description).toContain("crying");
     const cried = await h.execute({
       sessionKey: "chat:direct:bob",
-      messages: ["[sticker=crying]"],
+      text: "[sticker=crying]",
     });
     expect(cried.details.said).toEqual(["[sticker=crying]"]);
   });
@@ -498,8 +496,8 @@ describe("send_message SDK integration", () => {
         .create({ agentId: "alice" })
         .find((tool: { name: string }) => tool.name === "speak");
     // No portraits: no face to give.
-    expect(tool().parameters.properties.messages.description).toMatch(
-      /Available moods:\s+none\b/,
+    expect(tool().parameters.properties.text.description).toMatch(
+      /Your moods:\s+none\b/,
     );
 
     const portraits = path.join(h.workspace, "portraits");
@@ -526,29 +524,22 @@ describe("send_message SDK integration", () => {
     // Moods, not names, of the usual clothes only: nobody wears an outfit
     // yet, so a mood only an outfit has (smug) is not offered. Texting has no
     // faces, so send_message offers none, and speaking no stickers.
-    const messages = tool().parameters.properties.messages;
-    expect(messages.items).toEqual({ type: "string" });
-    expect(messages.description).toMatch(
-      /Available moods:\s+annoyed, happy, neutral\b/,
+    const field = tool().parameters.properties.text;
+    expect(field.type).toBe("string");
+    expect(field.description).toMatch(
+      /Your moods:\s+annoyed, happy, neutral\b/,
     );
-    expect(messages.description).not.toContain("sticker");
+    expect(field.description).not.toContain("sticker");
     const texting = h.registerTool.mock.calls[0][0].create({
       agentId: "alice",
     })[0];
-    expect(texting.parameters.properties.messages.description).not.toContain(
-      "Available moods",
+    expect(texting.parameters.properties.text.description).not.toContain(
+      "Your moods",
     );
 
     const sent = await h.executeTool("speak", {
       to: ["bob", "carol"],
-      messages: [
-        "[face=annoyed] I said no.",
-        "[face=annoyed] Really.",
-        "[face=sulking] *looks away*",
-        "[face=smug] Told you.",
-        "[sticker=annoyed]",
-        "[face=happy] Fine.",
-      ],
+      text: "[face=annoyed] I said no.\n[face=annoyed] Really.\n[face=sulking] *looks away*\n[face=smug] Told you.\n[sticker=annoyed]\n[face=happy] Fine.",
     });
     // A mood they don't have is dropped and the line is still said; a sticker
     // isn't shown face to face.
@@ -577,7 +568,7 @@ describe("send_message SDK integration", () => {
     expect(said[2]?.type).toBe("action");
     // Nobody named: the conversation they are in, remembering the face they
     // last showed there.
-    await h.executeTool("speak", { messages: ["[face=happy] Anyway."] });
+    await h.executeTool("speak", { text: "[face=happy] Anyway." });
     const last = [...h.retained.values()].find(
       ({ params }) => params.text === "Anyway.",
     );
@@ -588,13 +579,13 @@ describe("send_message SDK integration", () => {
     expect(last?.chatId).toBe(first?.chatId);
     // Only a sticker: nothing to say.
     await expect(
-      h.executeTool("speak", { messages: ["[sticker=annoyed]"] }),
+      h.executeTool("speak", { text: "[sticker=annoyed]" }),
     ).rejects.toThrow("Stickers are for texting");
     // By text nobody sees a face or an action: the tag is not said, nothing is
     // kept, and an action goes as typed.
     await h.execute({
       sessionKey: "chat:direct:bob",
-      messages: ["[face=annoyed] No.", "*sighs*"],
+      text: "[face=annoyed] No.\n*sighs*",
     });
     const texted = [...h.retained.values()].filter(({ chatId }) =>
       chatId.startsWith("direct:"),
@@ -609,12 +600,12 @@ describe("send_message SDK integration", () => {
       {},
       { placeOf: async () => ({ placeId: "club", title: "Club" }) },
     );
-    await h.executeTool("speak", { to: ["bob"], messages: ["Hi."] });
+    await h.executeTool("speak", { to: ["bob"], text: "Hi." });
     const [here] = await h.messaging.huddles("alice");
     await expect(
       h.execute({
         sessionKey: here.replace("agent:alice:", ""),
-        messages: ["Hello again"],
+        text: "Hello again",
       }),
     ).rejects.toThrow("Say it with `speak`");
   });
@@ -628,15 +619,33 @@ describe("send_message SDK integration", () => {
     expect(manage.executionMode).toBe("sequential");
   });
 
-  it("repairs a face tag sent as a nested array before OpenClaw validates", async () => {
+  it("takes IDs and chat addresses as the prompt shows them, in backticks", async () => {
+    const h = await setup(
+      {},
+      { placeOf: async () => ({ placeId: "club", title: "Club" }) },
+    );
+    await h.executeTool("speak", { to: ["`bob`"], text: "Hi." });
+    expect(await h.messaging.huddles("bob")).toHaveLength(1);
+    const sent = await h.execute({
+      sessionKey: "`chat:direct:carol`",
+      text: "On my way",
+    });
+    expect(sent.details).toMatchObject({ status: "delivered" });
+  });
+
+  it("sends a bubble per line and skips blank lines", async () => {
     const h = await setup();
-    const tools = h.registerTool.mock.calls[0][0].create({ agentId: "alice" });
-    for (const name of ["speak", "send_message"]) {
-      const tool = tools.find((tool: { name: string }) => tool.name === name);
-      expect(
-        tool.prepareArguments({ messages: [["face=smug"], "Told you."] }),
-      ).toEqual({ messages: ["[face=smug] Told you."] });
-    }
+    const sent = await h.execute({
+      sessionKey: "chat:direct:bob",
+      text: "wait really??\n\n  running late, save me a seat\r\n",
+    });
+    expect(sent.details.said).toEqual([
+      "wait really??",
+      "  running late, save me a seat",
+    ]);
+    await expect(
+      h.execute({ sessionKey: "chat:direct:bob", text: " \n " }),
+    ).rejects.toThrow("Nothing was written.");
   });
 
   it("says what an ID looks like when someone is named another way", async () => {
@@ -644,7 +653,7 @@ describe("send_message SDK integration", () => {
       {},
       { placeOf: async () => ({ placeId: "club", title: "Club" }) },
     );
-    const refused = h.executeTool("speak", { to: ["Bob"], messages: ["Hi."] });
+    const refused = h.executeTool("speak", { to: ["Bob"], text: "Hi." });
     await expect(refused).rejects.toThrow(
       "Not someone's ID. Use the ID in backticks next to their name",
     );
@@ -656,32 +665,33 @@ describe("send_message SDK integration", () => {
       {},
       { placeOf: async () => ({ placeId: "club", title: "Club" }) },
     );
-    const said = await h.executeTool("speak", { messages: ["Hm. Locked."] });
+    const said = await h.executeTool("speak", { text: "Hm. Locked." });
     expect(said.details).toMatchObject({ status: "delivered" });
     const [line] = [...h.retained.values()];
     expect(line?.audience).toEqual(["alice"]);
     // Someone turning to them joins them.
     await h.executeTool(
       "speak",
-      { to: ["alice"], messages: ["Locked out?"] },
+      { to: ["alice"], text: "Locked out?" },
       { agentId: "bob", sessionKey: "agent:bob:brain" },
     );
     expect(await h.messaging.huddles("alice")).toHaveLength(1);
     expect(await h.messaging.membersOf(line.chatId)).toEqual(["alice", "bob"]);
   });
 
-  it("offers up to the configured number of bubbles, nine by default", async () => {
-    const maxItems = (h: Awaited<ReturnType<typeof setup>>) =>
-      h.registerTool.mock.calls[0][0].create({})[0].parameters.properties
-        .messages.maxItems;
-    expect(maxItems(await setup())).toBe(9);
-    expect(maxItems(await setup({ messaging: { maxBubbles: 3 } }))).toBe(3);
+  it("takes up to the configured number of lines, fifteen by default", async () => {
+    await expect(
+      (await setup()).execute({
+        sessionKey: "chat:direct:bob",
+        text: Array.from({ length: 16 }, (_, i) => `${i + 1}`).join("\n"),
+      }),
+    ).rejects.toThrow("more than 15 lines at once");
     await expect(
       (await setup({ messaging: { maxBubbles: 3 } })).execute({
         sessionKey: "chat:direct:bob",
-        messages: ["a", "b", "c", "d"],
+        text: "a\nb\nc\nd",
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow("more than 3 lines at once");
   });
 
   it("registers discovery, send and group management as guarded tools", async () => {
@@ -748,10 +758,7 @@ describe("send_message SDK integration", () => {
     vi.spyOn(h.api.runtime.agent, "resolveAgentIdentity").mockReturnValue({
       name: "Bob",
     });
-    const reply = await h.execute(
-      { sessionKey, messages: ["See you there"] },
-      bob,
-    );
+    const reply = await h.execute({ sessionKey, text: "See you there" }, bob);
     expect(reply.details.recipients).toEqual(["alice", "carol"]);
     expect(
       append.mock.calls
@@ -856,12 +863,12 @@ describe("send_message SDK integration", () => {
     await expect(
       h.execute({
         sessionKey: "chat:direct:bob",
-        messages: ["Hi"],
+        text: "Hi",
         sender: "carol",
       }),
     ).rejects.toThrow();
     await expect(
-      h.execute({ sessionKey: "chat:direct:missing", messages: ["Hi"] }),
+      h.execute({ sessionKey: "chat:direct:missing", text: "Hi" }),
     ).rejects.toThrow("Unknown character");
     expect(append).not.toHaveBeenCalled();
   });

@@ -2,8 +2,8 @@
 name: kazusa-tools
 description:
   "What each character tool and its fields say to the model. Each section is one
-  tool (`## send_message`) or field (`## send_message.messages`). Override only
-  the sections you change."
+  tool (`## send_message`) or field (`## send_message.text`). Override only the
+  sections you change."
 user-invocable: false
 disable-model-invocation: true
 ---
@@ -103,40 +103,34 @@ longer, written as `current→afterwards`.
 
 ## send_message
 
-Text someone on your phone. Typing takes a moment: you have to still be in the chat
-while it sends, so leave a chat only after your last text to it.
+Text someone on your phone. Typing takes a moment: you have to still be in the
+chat while it sends, so leave a chat only after your last text to it.
 
 ## send_message.sessionKey
 
 Which chat it goes to, e.g. `chat:direct:bob` or `chat:group:k3x9p2m0qa`
 
-## send_message.messages
+## send_message.text
 
-What you want to text, as short phone bubbles of a few words or a sentence
-(`["wait really??", "running 5 min late, save me a seat"]`). Nobody can see you
-over the phone, so express yourself in words or send a sticker. Stickers need to
-be in a separate message item, and send them ONLY when you feel strongly towards
-something, e.g. `["Wait, seriously?!", "[sticker=surprised]"]`. DO NOT SPAM
-STICKERS. Most messages don't need one, send at MOST one per call, UNLESS you
-feel VERY STRONGLY about something! Available stickers: {stickers}. In a group,
-`@Name` gets someone's attention (`["@bob wait for me!!"]`) and may be used when
-multiple people are speaking at once. Do not enclose your messages in quotes.
-You only need to write the body of your chat messages here.
+What you type, a bubble per line, the way people text: a few words each, now and
+then a short sentence, like `wait really??` or `running late, save me a seat`.
+They only get your words, so put how you feel into them. A sticker of yours goes
+on a line of its own as `[sticker=<name>]`, when something moves you; most texts
+go without one. Yours: {stickers}. In a group, `@Name` gets someone's attention.
 
 ## speak
 
-Say something out loud or perform an action to the people you're with. Saying
-it takes a moment, and only people still with you hear it: say goodbye before
-you set off, not on the way.
+Say something out loud or perform an action to the people you're with. Saying it
+takes a moment, and only people still with you hear it: say goodbye before you
+set off, not on the way.
 
-## speak.messages
+## speak.text
 
-What you say or do, as natural spoken lines of a sentence or two. Separate
-actions and speech into separate items. Wrap actions in asterisks, e.g.
-(`["*drops onto the couch*", "My feet are killing me."]`,
-`["Over here!", "*waves from across the room*"]`). Start your first line (and
-any line where your expression changes) with `[face=<mood>]`, e.g.
-`"[face=smug] Told you I'd beat your high score."`. Available moods: {faces}
+What you say or do here, a line at a time, the way people talk face to face: a
+few words or a short sentence, then the next line. Something you do is a short
+line of its own between asterisks, like `*sets the controller down*`. Begin your
+first line, and any line where your expression changes, with `[face=<mood>]`,
+like `[face=smug] Told you I'd win.` Your moods: {faces}
 
 ## speak.to
 
@@ -170,8 +164,8 @@ Optional search filter
 
 ## list_chats.sessionKey
 
-A chat to open, like one in Your other chats, to read its unread lines. New
-lines meant for you come to you without it.
+A chat to open, like one in your chat list, to read its unread lines. New lines
+meant for you come to you without it.
 
 ## manage_chat
 
