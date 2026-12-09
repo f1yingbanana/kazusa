@@ -252,8 +252,8 @@ export async function planStart(params: {
   // Walking over to do something: the activity goes on to its planned end
   // once they get there; arriving is seen by whoever is there, and wakes
   // nobody by itself (v6: ending the lease at the door forced a second choice
-  // 5,197 times, and went to bed twice). It always fits: a walk longer than
-  // the activity was refused above.
+  // 5,197 times, 398 of them on the way to bed). It always fits: a walk longer
+  // than the activity was refused above.
   const trip: Trip = !travel
     ? {
         ...walk,

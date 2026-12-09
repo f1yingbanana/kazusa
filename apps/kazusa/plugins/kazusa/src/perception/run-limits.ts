@@ -329,8 +329,8 @@ export function registerBrainRunLimits(
     // office chat after their shift (v6 run).
     const leaving =
       event.toolName === "manage_chat" && event.params?.action === "leave";
-    // Going over the day is what a night is for: refused, sleepers were told
-    // they could still speak or choose their next activity (v6: 295 times).
+    // Never refuse going over the day: in v6, 295 refusals told sleepers they
+    // could still speak or choose an activity.
     const nightWork = NIGHT_TOOLS.has(event.toolName) && sleptRuns().has(state);
     if (
       !SPEECH_TOOLS.has(event.toolName) &&

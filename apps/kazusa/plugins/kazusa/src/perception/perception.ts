@@ -338,7 +338,7 @@ export interface PerceptionDeps {
   readonly decisionStore?: DecisionStore;
   readonly tasks?: Pick<TaskStore, "lookup">;
   /**
-   * Whether an activity is sleep (memory's sleep categories); absent:
+   * Whether an activity is sleep (memory's sleep categories); defaults to
    * `sleeping`.
    */
   readonly asleep?: (task: ActiveTask) => boolean;
