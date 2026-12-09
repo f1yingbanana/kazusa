@@ -303,22 +303,14 @@ describe("brain run hard budgets", () => {
     expect(h.tool("t28")).toMatchObject({ block: true });
   });
 
-  it("lets a run going over its night note and reflect past the wrap-up", () => {
-    const h = setup();
-    h.start("m1");
-    roomForSleep("alice");
-    for (let at = 0; at < 26; at++) h.tool(`t${at}`);
-    expect(h.tool("other")).toMatchObject({ block: true });
-    expect(h.tool("note", "remember")).toBeUndefined();
-    expect(h.tool("view", "reflect")).toBeUndefined();
-  });
-
-  it("wraps up note and reflect like anything else without a night", () => {
+  it("lets a run near its end still note and reflect", () => {
     const h = setup();
     h.start("m1");
     h.tool("a");
     h.tool("b");
-    expect(h.tool("note", "remember")).toMatchObject({ block: true });
+    expect(h.tool("other")).toMatchObject({ block: true });
+    expect(h.tool("note", "remember")).toBeUndefined();
+    expect(h.tool("view", "reflect")).toBeUndefined();
   });
 
   it("spends none of its time waiting on tools", () => {

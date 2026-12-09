@@ -337,11 +337,6 @@ export interface PerceptionDeps {
   /** Attention decisions, for the timeline (`decisions.sqlite`). */
   readonly decisionStore?: DecisionStore;
   readonly tasks?: Pick<TaskStore, "lookup">;
-  /**
-   * Whether an activity is sleep (memory's sleep categories); defaults to
-   * `sleeping`.
-   */
-  readonly asleep?: (task: ActiveTask) => boolean;
   readonly deliver?: (
     delivery: PerceptionDelivery,
     lifecycle: NonNullable<GetReplyOptions["turnAdoptionLifecycle"]>,
@@ -1262,29 +1257,13 @@ export class Perception {
     );
   }
 
-  /** Asleep now: their activity is a sleep that hasn't ended. */
-  private sleeping(task: ActiveTask | undefined): boolean {
-    if (!task || Date.parse(task.endAt) <= this.deps.clock.time()) return false;
-    return this.deps.asleep ? this.deps.asleep(task) : task.type === "sleeping";
-  }
-
-  /**
-   * Approved attention waits until its delay passes or its activity ends. A
-   * delay doesn't end a sleep: what was left "for a few hours" waits for the
-   * morning (v6: most lines sent mid-sleep came from such a wake).
-   */
+  /** Approved attention waits until its delay passes or its activity ends. */
   private isReady(item: PendingItem, task?: ActiveTask): boolean {
     const now = this.deps.clock.time();
     // A foreseen stimulus has not happened yet.
     if (item.timestamp > now) return false;
     const until = item.until;
     if (!until) return true;
-    if (
-      until.taskId !== undefined &&
-      task?.id === until.taskId &&
-      this.sleeping(task)
-    )
-      return false;
     if (until.notBefore !== undefined && until.notBefore <= now) return true;
     if (until.taskId === undefined) return until.notBefore === undefined;
     return !task || task.id !== until.taskId || Date.parse(task.endAt) <= now;
@@ -1444,14 +1423,9 @@ export class Perception {
           return;
         }
         // Picking up the phone shows everything that was waiting, but not
-        // what has not happened yet. Woken from sleep, only what woke them:
-        // the rest still waits for the morning.
-        const asleep = this.sleeping(task);
+        // what has not happened yet.
         const waiting = this.batchUrgentFirst(
-          available.filter(
-            (item) =>
-              item.timestamp <= now && (!asleep || this.isReady(item, task)),
-          ),
+          available.filter((item) => item.timestamp <= now),
         );
         if (!systemAgent && !this.takeSlot(agentId, waiting)) {
           await this.save(agentId, state);
@@ -1538,14 +1512,11 @@ export class Perception {
         continue;
       }
       if (action === "STEER" && current.length) {
-        // Woken from sleep, only what woke them: the rest waits for morning.
-        const asleep = this.sleeping(currentTask);
         const approved = available.filter(
           (item) =>
             this.isCurrent(item, currentTask) &&
             item.action &&
             !item.reviewAfterRun &&
-            (!asleep || this.isReady(item, currentTask)) &&
             !current.some((entry) => stimulusKey(entry) === stimulusKey(item)),
         );
         const admitted = this.batch([

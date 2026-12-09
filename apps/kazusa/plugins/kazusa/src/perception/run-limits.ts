@@ -38,8 +38,11 @@ const ACTIVITY_TOOLS: ReadonlySet<string> = new Set([
   "delay_task",
 ]);
 
-/** What going over the day at bedtime takes (`memory/sleep.ts`). */
-const NIGHT_TOOLS: ReadonlySet<string> = new Set(["reflect", "remember"]);
+/**
+ * Never refused near the end either: keeping what they learned. A daytime
+ * `reflect` refuses itself, and the hard limits still end the run.
+ */
+const MEMORY_TOOLS: ReadonlySet<string> = new Set(["reflect", "remember"]);
 
 /** Model calls kept back so a run can still say where things stand. */
 const WRAP_UP_MODEL_CALLS = 2;
@@ -329,14 +332,12 @@ export function registerBrainRunLimits(
     // office chat after their shift (v6 run).
     const leaving =
       event.toolName === "manage_chat" && event.params?.action === "leave";
-    // Never refuse going over the day: in v6, 295 refusals told sleepers they
-    // could still speak or choose an activity.
-    const nightWork = NIGHT_TOOLS.has(event.toolName) && sleptRuns().has(state);
     if (
       !SPEECH_TOOLS.has(event.toolName) &&
       !ACTIVITY_TOOLS.has(event.toolName) &&
       !leaving &&
-      !nightWork &&
+      // v6: 295 refused night notes told sleepers they could still speak.
+      !MEMORY_TOOLS.has(event.toolName) &&
       (state.tools.size >= maxToolCalls ||
         state.models.size >= maxModelCalls - WRAP_UP_MODEL_CALLS ||
         thinkingMs(state) >= maxThinkingSeconds * 1000 * WRAP_UP_TIME_SHARE)

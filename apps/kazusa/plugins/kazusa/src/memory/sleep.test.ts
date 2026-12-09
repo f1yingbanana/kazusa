@@ -451,7 +451,7 @@ describe("a night gone over", () => {
     expect(await memory.sleep.runs(AGENT)).toHaveLength(1);
     // Back to bed later the same night: the day is not gone over again.
     now = BEDTIME + 3 * HOUR;
-    expect(await start()).not.toContain("Before sleep takes you");
+    expect(await start()).toBeUndefined();
   });
 
   it("is still their night, and kept later, when it could not be kept", async () => {
@@ -463,7 +463,7 @@ describe("a night gone over", () => {
     expect(night()).toMatchObject({ text: "You slept on it." });
     // Back to bed with the store still down: the day is not gone over again.
     now = BEDTIME + 3 * HOUR;
-    expect(await start()).not.toContain("Before sleep takes you");
+    expect(await start()).toBeUndefined();
     storeDown = false;
     const runs = await memory.sleep.runs(AGENT);
     expect(runs).toHaveLength(1);
@@ -478,9 +478,7 @@ describe("a night gone over", () => {
     expect(await start()).toContain("Before sleep takes you");
     await call("reflect", { about: "tobin-vell", states: { trust: "up" } });
     // A second sleep in the same run: the night they are going over stands.
-    expect(await start()).toContain(
-      "You went over the day when you last slept",
-    );
+    expect(await start()).toBeUndefined();
     await call("reflect", { about: "today", view: "Quiet." });
     await memory.sleep.runEnded(AGENT);
     expect(await memory.sleep.runs(AGENT)).toHaveLength(1);
@@ -497,11 +495,9 @@ describe("a night gone over", () => {
 
   it("is not gone over twice in one night's sleep", async () => {
     await goOver();
-    // Woken at one, back to bed: the same night, and they are told so.
+    // Woken at one, back to bed: the same night.
     now = BEDTIME + 3 * HOUR;
-    expect(await start()).toContain(
-      "You went over the day when you last slept",
-    );
+    expect(await start()).toBeUndefined();
     now = BEDTIME + 24 * HOUR;
     expect(await start()).toContain("Before sleep takes you");
   });

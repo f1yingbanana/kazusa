@@ -55,11 +55,6 @@ Say nothing to anyone, and do nothing else: you are falling asleep. Don't start
 another activity or act out waking up: you sleep through the night, and the
 morning wakes you on its own.
 
-## asleep-again
-
-You went over the day when you last slept, so you sleep on. Do nothing more this
-turn and don't act out waking up: the morning wakes you on its own.
-
 ## looking-back
 
 Look back over the last hours: everything in your records since you last went
