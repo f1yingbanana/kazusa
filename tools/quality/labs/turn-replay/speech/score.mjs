@@ -18,6 +18,7 @@ for (const pair of pairs) {
 /** Every mood a portrait set may have: a face is taken off a line either way. */
 const MOODS = (process.env.MOODS ?? "happy,sad,angry,annoyed,smug,neutral,calm,excited,surprised,worried,flustered,laughing,shy,sleepy,determined,teasing,panicked,pouting,scared,mischievous,content").split(",");
 const SPEECH = new Set(["speak", "send_message"]);
+const MAX_LINES = Number(process.env.MAX_LINES ?? 9);
 
 function reason(error, args) {
   const issues = error.issues.map((i) => `${i.path.join(".")}:${i.code}`);
@@ -43,6 +44,8 @@ function score(C, name, argumentsText) {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: reason(parsed.error, input) };
   const raw = listShape ? parsed.data.messages : C.lines(parsed.data.text);
+  // The tool's cap on lines (`messaging.maxBubbles`, 9 by default).
+  if (!listShape && raw.length > MAX_LINES) return { ok: false, reason: "too-many-lines" };
   if (listShape && C.stillWrapped(raw)) return { ok: false, reason: "speech-markup" };
   const bubbles = C.tidyBubbles(raw, aloud).map((line) => C.written(line, MOODS, aloud));
   const kept = aloud ? bubbles.filter((b) => !("sticker" in b)) : bubbles;
