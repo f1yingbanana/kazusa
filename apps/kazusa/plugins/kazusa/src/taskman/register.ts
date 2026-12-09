@@ -12,6 +12,7 @@ import { shutdownSignal } from "../shutdown.ts";
 import { openTaskStore } from "./store.ts";
 import {
   dropNote,
+  endedOnUnsaidSpeech,
   keepNote,
   noteOf,
   notesOf,
@@ -233,13 +234,19 @@ export function registerTaskman(
 
   // Each brain turn ends on a line to themselves (`roleplay-conventions`):
   // kept with the activity it happened in. A retry of the
-  // run replaces its note; a turn that ended on `NO_REPLY` keeps none.
+  // run replaces its note; a turn that ended on `NO_REPLY`, or on speech
+  // written out instead of said, keeps none.
   const notes = openNotesStore(api);
   api.on("agent_end", async (event, ctx): Promise<void> => {
     const owner = parseAgentSessionKey(ctx.sessionKey ?? "");
     const runId = event.runId ?? ctx.runId;
     if (owner?.rest !== "brain" || !event.success || !runId) return;
     const text = noteOf(event.messages);
+    // Counted in the log: speech they wrote out and never said.
+    if (endedOnUnsaidSpeech(event.messages))
+      api.logger.info(
+        `Taskman: ${owner.agentId} ended a turn on speech never said; not kept as a note`,
+      );
     try {
       // A retry that ended on nothing takes back what the run first noted.
       if (!text) return await dropNote(notes, owner.agentId, runId);
