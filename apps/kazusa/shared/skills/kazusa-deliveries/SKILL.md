@@ -10,23 +10,33 @@ disable-model-invocation: true
 
 `{placeholders}` are filled by code (`{who}` is an ID or
 `record-you`/`record-unknown`; `{time}` is `HH:mm` in records, shown only on a
-chat's first line, a new day or after 15 quiet minutes (`record-same-minute`
-otherwise); `{when}` is how long ago in the inbox, like a chat app's list;
-`{title}` and `{awaiting}` are `inbox-title` and `inbox-awaiting` after a space,
-or nothing; `with-you` follows the current activity once they've talked with
-someone during it, then `noted`, the lines their turns ended on in it
-(`noted-row`, the first and the newest that fit, timed only after 15 minutes as
-records are, else `noted-row-same`); `voice-anchor` comes last before the turn,
-with the card's name, inner voice and quoted voice lines; `mind-entry-more` ends
-the first line of an On your mind entry that shows less than they know of it,
-`{words}` held back and `{name}` the page's name; `plans-day` heads each day of
-plans in their memories, `{when}` like `today`, `tomorrow` or `in 3 days` and
-`{date}` like `Sun 2026-11-22`; `just-left` ends Where you are for ten minutes
-after someone they saw goes, `{people}` like "Kazusa `kazusa-kyouyama` 2 min
-ago, heading toward Trinity Square"; `here-now` follows, in brackets, someone
-awake beside them in a direct chat's inbox row and tail heading, `not-around` a
-chat member out of the world in an inbox row). A section cannot hold a line
+chat's first line, a new day or after a quiet gap (`DIALOGUE.recordGapMinutes`;
+`record-same-minute` otherwise); `{when}` is how long ago in the inbox, like a
+chat app's list; `{title}` and `{awaiting}` are `inbox-title` and
+`inbox-awaiting` after a space, or nothing). A section cannot hold a line
 starting `## `, so days use `# `.
+
+`with-you` follows the current activity once they've talked with someone during
+it, then `noted`, the lines their turns ended on in it: `noted-row` for the
+first and the newest that fit, timed only after the same quiet gap as records,
+else `noted-row-same`.
+
+`voice-anchor` comes last before the turn, with the card's name, inner voice and
+quoted voice lines.
+
+`mind-entry-more` ends the first line of an On your mind entry that shows less
+than they know of it, with `{words}` held back and `{name}` the page's name.
+
+`plans-day` heads each day of plans in their memories, `{when}` like `today`,
+`tomorrow` or `in 3 days` and `{date}` like `Sun 2026-11-22`.
+
+`just-left` ends Where you are for a short while after someone they saw goes
+(`JUST_LEFT_MINUTES` in `location/register.ts`), `{people}` like "Kazusa
+`kazusa-kyouyama` 2 min ago, heading toward Trinity Square".
+
+`here-now` marks someone awake beside them in a direct chat: in its inbox row,
+tail heading and incoming line. `not-around` follows a chat member who is out of
+the world in an inbox row.
 
 ## tuned-out
 

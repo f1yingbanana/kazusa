@@ -13,10 +13,11 @@ runtime (`{until}` is a clock time, with the day only when it isn't today;
 `{notes}` adds location/travel details).
 
 The `ledger-*` sections are what the activity log keeps of each change, which a
-character reads back under Recent activities: what they did and who with on
-the first line, their own words for it on the lines after, which only the last
-few hours' rows show. `{with}` is `ledger-with` after a space, or nothing. An extension
-is logged with no text. The `task-*` sections are the tool's result, read once.
+character reads back under Recent activities: what they did and who with on the
+first line, their own words for it on the lines after, which only recent rows
+show (`DIALOGUE.activityWordsHours`). `{with}` is `ledger-with` after a space,
+or nothing. An extension is logged with no text. The `task-*` sections are the
+tool's result, read once.
 
 ## lookup-limit
 
@@ -135,7 +136,8 @@ Nothing has been said in {chat} yet.
 
 ## chat-read-none
 
-You are not in that chat. `list_chats` without an address lists the ones you are in.
+You are not in that chat. `list_chats` without an address lists the ones you are
+in.
 
 ## speak-empty
 
