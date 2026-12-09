@@ -13,7 +13,8 @@ field, such as the list of desires.
 
 ## start_task
 
-Do something. Anything you do counts as a "task", including "doing nothing".
+Choose what you do next, starting now. Anything counts as a "task", including
+"doing nothing". You stay on it until it ends or something new comes up.
 
 ## start_task.type
 
@@ -26,8 +27,8 @@ What you're doing, as a logbook would put it: plain words, what and where. E.g.
 
 ## start_task.duration
 
-How long you think it'll take, at least {minDuration} (otherwise make your plan
-broader)
+How long it'll take from now, in minutes: at least {minDuration} (otherwise make
+your plan broader)
 
 ## start_task.summary
 

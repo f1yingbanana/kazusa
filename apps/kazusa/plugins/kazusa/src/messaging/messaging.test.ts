@@ -2653,7 +2653,7 @@ describe("huddles", () => {
     h.places.delete("alice");
     await expect(
       aloud(h, "alice", { members: ["bob"], aloud: true }, "walking"),
-    ).rejects.toThrow("You're on your way, so nobody is close enough to hear.");
+    ).rejects.toThrow("You've set off, so nobody is close enough to hear you");
   });
 
   it("turns to people one move at a time: joins, never splits or merges", async () => {
@@ -2850,7 +2850,7 @@ describe("huddles", () => {
         members: ["bob"],
         text: "Bob!",
       }),
-    ).rejects.toThrow("You're on your way");
+    ).rejects.toThrow("You've set off");
     // Arrived: talking here ends what they said to themselves on the way,
     // without a line nobody would hear.
     ways.delete("alice");

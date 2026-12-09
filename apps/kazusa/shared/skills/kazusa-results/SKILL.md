@@ -41,12 +41,13 @@ Nothing comes to mind.
 
 ## second-activity
 
-You chose your activity moments ago, so this did not run. Wait a couple of
-minutes before switching again.
+This did not run: you've already chosen what you're doing, and at {now} it has
+only just begun. When it ends, or something new comes up, you'll choose again.
 
 ## out-of-time
 
-This call did not run. You can still speak or choose your next activity.
+This call did not run: you're nearly out of time to act now. You can still
+speak, and choose what you do next if you haven't yet.
 
 ## hard-limit
 
@@ -54,8 +55,7 @@ This reaction turn is over, so this call did not run.
 
 ## aloud-on-the-way
 
-You're on your way, so nobody is close enough to hear. To reach someone, text
-them with `send_message`.
+You've set off, so nobody is close enough to hear you until you get there.
 
 ## aloud-not-here
 
@@ -172,7 +172,8 @@ the chats you are in.
 
 ## task-started
 
-Started {type}: "{description}".{notes} Until about {until}.
+It's {now}, and you've started {type}: "{description}".{notes} It lasts until
+about {until}.
 
 ## state-changed
 
@@ -286,11 +287,11 @@ Finished {type}: "{summary}". {started}
 
 ## task-delayed
 
-Carrying on until about {until}.{notes}
+It's {now}; you carry on until about {until}.{notes}
 
 ## task-delayed-reason
 
-Carrying on until about {until}. {reason}{notes}
+It's {now}; you carry on until about {until}. {reason}{notes}
 
 ## ledger-started
 
