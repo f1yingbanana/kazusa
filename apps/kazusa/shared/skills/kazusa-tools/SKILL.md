@@ -104,8 +104,8 @@ longer, written as `current→afterwards`.
 
 ## send_message
 
-Text someone on your phone. Typing takes a moment: you have to still be in the
-chat while it sends, so leave a chat only after your last text to it.
+Text someone on your phone. Typing takes a moment: you have to still be in the chat
+while it sends, so leave a chat only after your last text to it.
 
 ## send_message.sessionKey
 
@@ -126,9 +126,9 @@ You only need to write the body of your chat messages here.
 
 ## speak
 
-Say something out loud or perform an action to the people you're with. Saying it
-takes a moment, and only people still with you hear it: say goodbye before you
-set off, not on the way.
+Say something out loud or perform an action to the people you're with. Saying
+it takes a moment, and only people still with you hear it: say goodbye before
+you set off, not on the way.
 
 ## speak.messages
 
