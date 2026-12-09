@@ -305,9 +305,9 @@
             "maximum": 20
           },
           "decisionQuietMinutes": {
-            "default": 10,
             "type": "number",
-            "exclusiveMinimum": 0
+            "exclusiveMinimum": 0,
+            "description": "Sim minutes someone can say nothing in a conversation in person before the attention decision asks whether they still follow it. deprecated: asked on every decision about a conversation in person; read and ignored."
           },
           "skills": {
             "type": "object",

@@ -228,6 +228,9 @@ export function assembleDecisionContext(
           quietIn: {
             conversation: formatSessionHeader(params.quietIn.sessionKey),
             quietMinutes: params.quietIn.quietMinutes,
+            ...(params.quietIn.minutesIn === undefined
+              ? {}
+              : { minutesIn: params.quietIn.minutesIn }),
           },
         }
       : {}),
@@ -505,41 +508,43 @@ export function buildDecisionQuestions(
   return questions;
 }
 
-/** A conversation in person someone has said nothing in for a while. */
+/** A conversation in person someone is in, and how it stands for them. */
 export interface QuietConversation {
   readonly sessionKey: string;
+  /** Since their last line there, their joining, or the first line heard. */
   readonly quietMinutes: number;
+  /** Since they joined it, when known. */
+  readonly minutesIn?: number;
 }
 
-/** A pair can't drift apart unnoticed: the other is talking to you. */
-const DRIFT_MIN_MEMBERS = 3;
-
 /**
- * The conversation in person the incoming lines come from, when it has three or
- * more people and the character has said nothing there for `quietMinutes`:
- * since their last line, or the first line they heard if they have none. They
- * are in at most one.
+ * The conversation in person the incoming lines come from, a pair included,
+ * with how long they have said nothing there (since their last line, or their
+ * joining if later, or else the first line they heard) and how long they have
+ * been in it. Asked on every decision about it: when talk has run its course is
+ * the rubric's to judge, not a timer's (v6: half the arguments ended only when
+ * an activity timer pulled someone away). They are in at most one.
  */
 export function quietConversation(
   chats: readonly ChatFacts[],
   incoming: readonly Stimulus[],
   simTime: number,
-  quietMinutes: number,
 ): QuietConversation | undefined {
   for (const chat of chats) {
-    if (chat.kind !== "huddle" || chat.memberCount < DRIFT_MIN_MEMBERS)
-      continue;
+    if (chat.kind !== "huddle" || chat.memberCount < 2) continue;
     if (!incoming.some((item) => item.sessionKey === chat.sessionKey)) continue;
-    // From their last line, or their joining if later (coming back resets
-    // it); with neither known, the first line they heard.
     const since =
       chat.lastSpokeAt === null && !chat.joinedAt
         ? chat.waitingSince
         : Math.max(chat.lastSpokeAt ?? 0, chat.joinedAt ?? 0);
     if (since === null) continue;
-    const quiet = Math.floor((simTime - since) / 60_000);
-    if (quiet >= quietMinutes)
-      return { sessionKey: chat.sessionKey, quietMinutes: quiet };
+    const minutes = (from: number) =>
+      Math.max(0, Math.floor((simTime - from) / 60_000));
+    return {
+      sessionKey: chat.sessionKey,
+      quietMinutes: minutes(since),
+      ...(chat.joinedAt ? { minutesIn: minutes(chat.joinedAt) } : {}),
+    };
   }
   return undefined;
 }
@@ -560,7 +565,6 @@ export function assembleDecisionBatch(
     typeof params.rubric === "object" && "instructions" in params.rubric
       ? params.rubric
       : parsePerceptionSkill(params.rubric);
-  const config = params.config ?? CONTEXT_ENGINE_CONFIG.parse({});
   // Asked only while they hear it with nothing on their mind: a busy brain may
   // be answering that very conversation, or waiting for its turn to speak.
   const quietIn =
@@ -571,7 +575,6 @@ export function assembleDecisionBatch(
           params.chats ?? [],
           params.incomingBundle,
           params.simTime,
-          config.decisionQuietMinutes,
         )
       : undefined;
   const state = assembleDecisionContext({

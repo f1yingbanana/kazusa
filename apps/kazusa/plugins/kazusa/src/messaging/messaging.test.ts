@@ -2925,7 +2925,7 @@ describe("huddles", () => {
     expect(await h.messaging.huddlesAt("club")).toHaveLength(1);
   });
 
-  it("lets someone tune out of a conversation without a word", async () => {
+  it("lets someone tune out: silently from a group, in the open from one other", async () => {
     const h = setup();
     for (const who of ["alice", "bob", "carol"]) h.places.set(who, "club");
     const lunch = await turnTo(h.messaging, "alice", ["bob", "carol"]);
@@ -2939,9 +2939,17 @@ describe("huddles", () => {
     expect(h.retained.size).toBe(lines);
     // Not in it any more, so nothing to leave.
     expect(await h.messaging.tuneOut("carol", address)).toBeUndefined();
-    // One of a pair can't drift off unnoticed: the other is talking to them.
-    expect(await h.messaging.tuneOut("bob", address)).toBeUndefined();
-    expect(chat && h.chats.get(chat.id)?.members).toEqual(["alice", "bob"]);
+    // One of a pair turns away in the open, and the conversation is over.
+    expect(await h.messaging.tuneOut("bob", address)).toBeDefined();
+    expect(chat && h.chats.get(chat.id)?.members).toEqual([]);
+    expect([...h.retained.values()].at(-1)).toMatchObject({
+      sender: "bob",
+      audience: ["bob", "alice"],
+      params: {
+        type: "action",
+        text: "lets the talk drop and turns back to other things",
+      },
+    });
   });
 
   it("starts a group with createGroup and nobody hears of it until a send", async () => {

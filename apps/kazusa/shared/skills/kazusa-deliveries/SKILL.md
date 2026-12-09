@@ -30,6 +30,10 @@ days use `# `.
 You stopped following the conversation with {people} ({address}) and no longer
 hear it.
 
+## tuned-out-aside
+
+lets the talk drop and turns back to other things
+
 ## check-in
 
 Around now you should be wrapping up.
