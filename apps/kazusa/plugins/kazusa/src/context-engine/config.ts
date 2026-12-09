@@ -63,11 +63,12 @@ export const DIALOGUE = {
   activityHours: 16,
   activityGridHours: 4,
   /**
-   * Of those, the rows from this many hours back (on the same grid, so 4 to 8)
-   * show their words too; older ones what happened only. Read back whole for
-   * 16 hours, their own words were 30% of a turn and set its voice.
+   * Of those, the rows from this many hours back, floored to the same grid
+   * (0: since this step began, 0 to 4 hours), show their words too; older ones
+   * what happened only. Read back whole for 16 hours, their own words were 30%
+   * of a turn and set its voice; on recorded v6 turns this halves the log.
    */
-  activityWordsHours: 4,
+  activityWordsHours: 0,
   /** When activities outgrow their room, they are cut back to this share. */
   activityTrimTo: 0.75,
   /**
