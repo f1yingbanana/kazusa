@@ -55,8 +55,7 @@ This reaction turn is over, so this call did not run.
 
 ## aloud-on-the-way
 
-You've set off, so nobody is close enough to hear you. You'll have a moment when
-you arrive.
+You've set off, so nobody is close enough to hear you until you get there.
 
 ## aloud-not-here
 

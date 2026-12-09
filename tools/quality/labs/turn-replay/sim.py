@@ -85,14 +85,14 @@ def _situation(row):
     return ""
 
 
-def new_state(row, rule="gap", repo=None):
+def new_state(row, rule="gap", repo=None, walk_keeps=False):
     sit = _situation(row)
     act = re.search(r'### Current activity\n(?:Status: [^\n]*\n)?Activity: "([^"]+)"', sit)
     where = re.search(r"### Where you are\n([^`\n]+) `([^`]+)`", sit)
     known = {pid: (name.strip(" ;:"), int(mins))
              for name, pid, mins in re.findall(r"([^;:`]+) `([^`]+)` (\d+) min", sit)}
     return {
-        "row": row, "rule": rule, "repo": repo, "now": row["simTime"],
+        "row": row, "rule": rule, "repo": repo, "now": row["simTime"], "walk_keeps": walk_keeps,
         "task": act.group(1) if act else None,
         "place": (where.group(2), where.group(1).strip()) if where else None,
         "known": known, "chosen_at": None, "chosen_call": 0, "walking_until": None,
@@ -139,8 +139,8 @@ def _activity(name, args, state):
         notes = (f" You walk over from {here_name} first (usually {mins} min), arriving {stamp(arrive)}."
                  " You'll check in when you get there.")
         s["walking_until"] = arrive
-        s["walk_end"] = arrive
-        until = arrive  # main: the lease ends at the door (checkedIn)
+        if not s.get("walk_keeps"):
+            until = arrive  # main: the lease ends at the door (checkedIn)
     elif args.get("type") == "traveling" and where:
         name_, mins = s["known"].get(where, (where, 10))
         notes = f" Traveling from {here_name} to {name_} (usually {mins} min); arriving {stamp(until)}."
@@ -158,10 +158,10 @@ def _activity(name, args, state):
                if summary else text(s, "kazusa-results", "task-finished", type=prior, started=started))
     else:
         msg = started
-    if args["type"] == "sleeping" and duration >= SLEEP_MIN and not s["walking_until"]:
+    if args["type"] == "sleeping" and duration >= SLEEP_MIN:
+        # The night opens with the sleep, walk to bed or not (main and since).
         s["asleep"] = s["night"] = True
-        night = skill(s["repo"], "sleep-consolidation", "night") or ""
-        msg += "\n\n" + night
+        msg += "\n\n" + (skill(s["repo"], "sleep-consolidation", "night") or "")
     elif args["type"] == "sleeping":
         s["asleep"] = True
     return msg

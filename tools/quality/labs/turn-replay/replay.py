@@ -17,6 +17,8 @@ A variant is a Python file that may define any of:
   tool_result(name, args, state) -> str | None   overrides the simulator
   RULE = "gap" | "turn"                how a second activity choice is judged
                                        ("gap": main's 2-minute gap; "turn": one per run)
+  WALK_KEEPS = True                    a walk over keeps its activity's full length
+                                       (main: the lease ends at the door)
   REPO = "/path"                       whose skills word the results (else --repo)
 
 Each output row is one sample: the set row, every call (name, arguments as sent,
@@ -139,7 +141,8 @@ def call(key, msgs, tools, max_tokens):
 def run_one(key, world, row, set_row, sample, variant, a):
     msgs, tools = build(world, row, variant)
     state = sim.new_state(row, rule=getattr(variant, "RULE", "gap"),
-                          repo=getattr(variant, "REPO", None) or a.repo)
+                          repo=getattr(variant, "REPO", None) or a.repo,
+                          walk_keeps=getattr(variant, "WALK_KEEPS", False))
     usage = {"prompt": 0, "output": 0}
     calls, closing, ended = [], None, "steps"
     for step in range(1, a.steps + 1):

@@ -3,11 +3,16 @@
 spread over characters and days, and tags each with what v6 did in it (from a
 runs.jsonl written by exports/quality/runs/v6/tools/v6_slice.py, if given).
 
-Kinds of activity-choosing turns (purpose idle):
+chain: activity-choosing turns (purpose idle), by kind
   arrival   "You've arrived at ..." (a walk-over's check-in)
   checkin   an activity ended or none is scheduled
   bedtime   a check-in between 20:00 and 02:00 world time
-Usage: sets.py chain OUT.jsonl [--n 300] [--world W] [--runs runs.jsonl] [--seed 6]
+bedtime (needs --runs): turns in which v6 started a night's sleep (180+ min), by kind
+  walk      the sleep began with a walk over to bed
+  door      the second "go to sleep", at the bedroom door after such a walk
+  late      went to bed between 00:00 and 06:00
+  here      the rest
+Usage: sets.py chain|bedtime OUT.jsonl [--n 300] [--world W] [--runs runs.jsonl] [--seed 6]
 """
 import argparse, collections, glob, gzip, json, os, random, re, time
 
@@ -41,9 +46,60 @@ def v6_outcome(run):
     return False
 
 
+def num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def bedtime(a, runs):
+    """Runs where v6 started a night's sleep, tagged with what followed it."""
+    wanted = {}
+    for r in runs.values():
+        for i, c in enumerate(r["calls"]):
+            args = c.get("args") if isinstance(c.get("args"), dict) else {}
+            t = c.get("text") or ""
+            if (c["name"] == "start_task" and args.get("type") == "sleeping" and num(args.get("duration")) >= 180
+                    and not t.startswith(("Task not", "Validation")) and "moments ago" not in t and c.get("dsuccess") is not False):
+                rest = r["calls"][i + 1:]
+                wanted[r["run"]] = {
+                    "walk": "You walk over" in t, "door": "You've arrived" in (r.get("prompt") or ""),
+                    "v6_after_act": any(x["name"] in ACT for x in rest),
+                    "v6_after_speech": any(x["name"] in ("speak", "send_message") for x in rest),
+                }
+                break
+    pool = collections.defaultdict(list)
+    for f in sorted(glob.glob(os.path.join(a.world, ".state/recorder/prompts/*.jsonl.gz"))):
+        with gzip.open(f, "rt") as fh:
+            for line in fh:
+                head = line[:300]
+                rid = json.loads(line)["runId"] if '"runId"' in head else None
+                if rid not in wanted:
+                    continue
+                r = json.loads(line)
+                w = wanted[rid]
+                hour = time.gmtime(r["simTime"] / 1000).tm_hour
+                kind = "walk" if w["walk"] else "door" if w["door"] else "late" if hour < 6 else "here"
+                day = int((r["simTime"] - 1795219200000) // 86_400_000) + 1
+                pool[kind].append({"runId": rid, "agentId": r["agentId"], "simTime": r["simTime"],
+                                   "tags": {"kind": kind, "day": day, **{k: v for k, v in w.items() if k.startswith("v6")}}})
+    rng = random.Random(a.seed)
+    share = {"walk": 0.3, "door": 0.25, "late": 0.25, "here": 0.2}
+    picked = []
+    for k, frac in share.items():
+        rows = pool[k]
+        rng.shuffle(rows)
+        picked += rows[: round(a.n * frac)]
+    with open(a.out, "w") as f:
+        for r in picked:
+            f.write(json.dumps(r) + "\n")
+    print({k: len(v) for k, v in pool.items()}, "->", collections.Counter(r["tags"]["kind"] for r in picked))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("set", choices=["chain"])
+    ap.add_argument("set", choices=["chain", "bedtime"])
     ap.add_argument("out")
     ap.add_argument("--n", type=int, default=300)
     ap.add_argument("--world", default=V6_WORLD)
@@ -55,6 +111,8 @@ def main():
         for l in open(a.runs):
             r = json.loads(l)
             runs[r["run"]] = r
+    if a.set == "bedtime":
+        return bedtime(a, runs)
     pool = collections.defaultdict(list)
     for f in sorted(glob.glob(os.path.join(a.world, ".state/recorder/prompts/*.jsonl.gz"))):
         with gzip.open(f, "rt") as fh:

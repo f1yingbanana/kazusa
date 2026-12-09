@@ -2653,7 +2653,7 @@ describe("huddles", () => {
     h.places.delete("alice");
     await expect(
       aloud(h, "alice", { members: ["bob"], aloud: true }, "walking"),
-    ).rejects.toThrow("You've set off, so nobody is close enough to hear you.");
+    ).rejects.toThrow("You've set off, so nobody is close enough to hear you");
   });
 
   it("turns to people one move at a time: joins, never splits or merges", async () => {

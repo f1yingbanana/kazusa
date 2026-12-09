@@ -24,7 +24,7 @@ def score(r):
     first = next((i for i, c in enumerate(calls) if ok(c)), None)
     after = [c for c in calls[first + 1:] if c["name"] in ACT] if first is not None else []
     walked = next((i for i, c in enumerate(calls) if ok(c) and "walk over" in (c["result"] or "")), None)
-    on_way = sum(1 for c in calls if c["name"] == "speak" and "on your way" in (c["result"] or "").lower())
+    on_way = sum(1 for c in calls if c["name"] == "speak" and any(w in (c["result"] or "").lower() for w in ("on your way", "you've set off")))
     spoke_after = sum(1 for c in calls[(first or 0) + 1:] if c["name"] in ("speak", "send_message")) if first is not None else 0
     return {
         "chose": first is not None,
