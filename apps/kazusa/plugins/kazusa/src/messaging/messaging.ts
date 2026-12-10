@@ -1518,11 +1518,11 @@ export class Messaging {
   }
 
   /**
-   * Stop following a conversation in person: out of it without a word, since
-   * drifting off isn't announced and a line would wake everyone in it. One of a
-   * pair can't drift off unnoticed (the other is talking to them), so they
-   * stay. Returns it as it was, for who was in it, or `undefined` when they
-   * didn't leave.
+   * Stop following a conversation in person. In a group, out of it without a
+   * word, since drifting off isn't announced and a line would wake everyone in
+   * it. One of a pair turns away in the open, and the conversation is over.
+   * Returns it as it was, for who was in it, or `undefined` when they didn't
+   * leave.
    */
   async tuneOut(
     agentId: string,
@@ -1535,8 +1535,21 @@ export class Messaging {
       if (chat?.kind !== "huddle" || !chat.members.includes(agentId))
         return undefined;
       const members = chat.members.filter((member) => member !== agentId);
-      if (members.length < 2) return undefined;
-      await this.saveChat({ ...chat, members });
+      if (!members.length) return undefined;
+      // Of two, the other is talking to them: they see them turn away, and the
+      // conversation is over.
+      if (members.length === 1)
+        await this.leaveHuddle(
+          chat,
+          agentId,
+          ["tune-out", agentId, chat.id, String(this.deps.clock.time())],
+          (this.deps.text ?? bundledSkillText())(
+            "kazusa-deliveries#tuned-out-aside",
+            {},
+            { agentId },
+          ),
+        );
+      else await this.saveChat({ ...chat, members });
       return chatSummary(chat, agentId);
     });
   }

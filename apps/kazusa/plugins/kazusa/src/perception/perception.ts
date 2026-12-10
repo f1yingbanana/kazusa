@@ -181,7 +181,7 @@ function worthKeeping(
 }
 
 /** `shared/skills/perception/SKILL.md` `metadata.rubricVersion`. */
-const RUBRIC_VERSION = "20";
+const RUBRIC_VERSION = "21";
 
 const PACE_ANCHORS = z.array(z.looseObject({ pace: z.number().positive() }));
 
@@ -1557,9 +1557,8 @@ export class Perception {
    * They stopped following a conversation in person: out of it, and everything
    * said there so far goes unheard, as ignored lines do: this batch's, and any
    * still waiting, unless already handed to the brain. Returns what they still
-   * heard, or the same batch when they couldn't leave (no longer in it, or a
-   * pair: the other is talking to them). Attention routing never fails over
-   * it.
+   * heard, or the same batch when they couldn't leave (no longer in it).
+   * Attention routing never fails over it.
    */
   private async stopFollowing(
     agentId: string,

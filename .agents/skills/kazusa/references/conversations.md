@@ -99,16 +99,17 @@ are hearing a line of a conversation they have stopped taking part in.
   question, so no extra call), only when:
   - their brain is idle: a busy one may be answering that very conversation, or
     waiting for its turn to speak there,
-  - the incoming lines include their own conversation in person,
-  - it has three or more members (a pair can't drift: the other is talking to
-    you), and
-  - they have said nothing there for `contextEngine.decisionQuietMinutes`
-    (default 10) sim minutes, counted from their last line there or their
-    (re)joining, whichever is later, or else the first line they heard.
-- **Tuned out**: they leave the conversation silently. No line goes to the
-  others, because drifting off is not announced and a line would wake everyone.
-  One of a pair stays (the conversation may have shrunk while the decision ran),
-  and nothing else happens.
+  - the incoming lines include their own conversation in person, a pair
+    included.
+  No timer gates it: the state says how long they have said nothing there
+  (`quietMinutes`, from their last line or their (re)joining, whichever is
+  later, or else the first line they heard) and how long they have been in it
+  (`minutesIn`), and the rubric judges when talk has run its course.
+  `contextEngine.decisionQuietMinutes` is deprecated and ignored.
+- **Tuned out**: in a group they leave silently. No line goes to the others,
+  because drifting off is not announced and a line would wake everyone. One of a
+  pair turns away in the open (`kazusa-deliveries#tuned-out-aside`), and the
+  conversation is over.
 - **Everything said there until then goes unheard.** The lines in the batch,
   lines still waiting from there, and lines from before the moment they left
   that arrive later are discarded like ignored lines, unless already handed to

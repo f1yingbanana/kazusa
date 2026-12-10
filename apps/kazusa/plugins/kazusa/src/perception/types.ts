@@ -139,8 +139,9 @@ export interface SpeechSource {
 /** Conversations attention can take someone out of. */
 export interface ConversationSource {
   /**
-   * Stop following a conversation in person: out of it, without a word. Whether
-   * they left (not when no longer in it, or one of a pair).
+   * Stop following a conversation in person: out of it, without a word in a
+   * group, turning away in the open from one other. Whether they left (not when
+   * no longer in it).
    */
   readonly tuneOut: (agentId: string, conversation: string) => Promise<boolean>;
 }

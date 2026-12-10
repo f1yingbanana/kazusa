@@ -858,10 +858,10 @@ One `DecisionBatch` carries every question; this adds no Jev latency.
   applies ±20% jitter so characters with the same score do not reply in
   lockstep. It is used only when the choice is `WAKE`.
 - `still_following` (`FOLLOWING`, `TUNED_OUT`) is asked only of an idle brain,
-  when the incoming lines include the character's own conversation in person of
-  three or more and they have said nothing there for
-  `contextEngine.decisionQuietMinutes` (10); the state then carries `quietIn`.
-  `TUNED_OUT` takes them out of it silently and discards what was said there as
+  whenever the incoming lines include the character's own conversation in
+  person, a pair included; the state then carries `quietIn` (how long quiet
+  there, how long in it). `TUNED_OUT` takes them out of it (silently from a
+  group, in the open from one other) and discards what was said there as
   ignored, unless the main answer wakes them for lines all from there; see
   [conversations](conversations.md) §4.
 - A failed or missing latency answer means zero delay, matching the fail-open

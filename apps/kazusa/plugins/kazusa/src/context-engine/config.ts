@@ -39,9 +39,12 @@ export const CONTEXT_ENGINE_CONFIG = z.strictObject({
   decisionWikiMaxArticles: z.number().int().min(0).max(20).default(4),
   /**
    * Sim minutes someone can say nothing in a conversation in person before the
-   * attention decision asks whether they still follow it.
+   * attention decision asks whether they still follow it. deprecated: the
+   * question is asked on every decision about a conversation in person, and the
+   * rubric judges how long is enough; read and ignored, since worlds made
+   * before have it.
    */
-  decisionQuietMinutes: z.number().positive().default(10),
+  decisionQuietMinutes: z.number().positive().optional(),
   skills: z
     .object({
       roleplay: z.string().default("roleplay-conventions"),
@@ -63,10 +66,10 @@ export const DIALOGUE = {
   activityHours: 16,
   activityGridHours: 4,
   /**
-   * Of those, the rows from this many hours back, floored to the same grid
-   * (0: since this step began, 0 to 4 hours), show their words too; older ones
-   * what happened only. Read back whole for 16 hours, their own words were 30%
-   * of a turn and set its voice; on recorded v6 turns this halves the log.
+   * Of those, the rows from this many hours back, floored to the same grid (0:
+   * since this step began, 0 to 4 hours), show their words too; older ones what
+   * happened only. Read back whole for 16 hours, their own words were 30% of a
+   * turn and set its voice; on recorded v6 turns this halves the log.
    */
   activityWordsHours: 0,
   /** When activities outgrow their room, they are cut back to this share. */

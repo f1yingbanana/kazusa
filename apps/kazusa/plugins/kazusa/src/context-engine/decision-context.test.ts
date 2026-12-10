@@ -393,7 +393,7 @@ describe("Bounded decision evidence", () => {
     ).toEqual(["pace"]);
   });
 
-  it("asks someone quiet in a conversation of three or more whether they still follow it", async () => {
+  it("asks everyone in a conversation in person whether they still follow it, a pair too", async () => {
     const { readFile } = await import("node:fs/promises");
     const rubric = await readFile(
       new URL("../../../../shared/skills/perception/SKILL.md", import.meta.url),
@@ -447,13 +447,22 @@ describe("Bounded decision evidence", () => {
       batch({ chats: [{ ...lunch, lastSpokeAt: null }] }).state,
     ).toMatchObject({ quietIn: { quietMinutes: 11 } });
 
+    // No timer decides: just after their own line, and in a pair, too, with
+    // how long they have been quiet and in it.
+    expect(
+      batch({
+        chats: [
+          {
+            ...lunch,
+            memberCount: 2,
+            lastSpokeAt: NOW - 60_000,
+            joinedAt: NOW - 50 * 60_000,
+          },
+        ],
+      }).state,
+    ).toMatchObject({ quietIn: { quietMinutes: 1, minutesIn: 50 } });
+
     const notAsked = [
-      // Spoke a moment ago.
-      batch({ chats: [{ ...lunch, lastSpokeAt: NOW - 3 * 60_000 }] }),
-      // Just came back to it: silence counts from rejoining.
-      batch({ chats: [{ ...lunch, joinedAt: NOW - 2 * 60_000 }] }),
-      // A pair can't drift: the other is talking to you.
-      batch({ chats: [{ ...lunch, memberCount: 2 }] }),
       // A group text isn't a conversation in person.
       batch({ chats: [{ ...lunch, kind: "group" }] }),
       // Nothing of it in what they are hearing now.
@@ -462,10 +471,6 @@ describe("Bounded decision evidence", () => {
       batch({ speech: { sessionKey: lunch.sessionKey, medium: "speaking" } }),
       // Thinking: maybe answering that very conversation, or waiting to speak.
       batch({ brainStatus: "busy_thinking" }),
-      // The setting allows longer silences.
-      batch({
-        config: CONTEXT_ENGINE_CONFIG.parse({ decisionQuietMinutes: 20 }),
-      }),
     ];
     for (const result of notAsked) {
       expect(result.questions.still_following).toBeUndefined();
