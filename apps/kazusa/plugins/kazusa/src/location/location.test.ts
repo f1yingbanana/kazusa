@@ -71,7 +71,6 @@ describe("location", () => {
     expect(move.record?.trip).toMatchObject({ to: "dorm" });
     // The trip is the activity, so it has no separate purpose or check-in.
     expect(move.record?.trip?.purpose).toBeUndefined();
-    expect(move.checkInAt).toBeUndefined();
     expect(move.record?.trip?.legs).toEqual([
       { placeId: "club", at: T0 },
       { placeId: "annex", at: minutes(2) },
@@ -114,10 +113,10 @@ describe("location", () => {
       arriveAt: minutes(13),
       purpose: { description: "Heading out", minutes: 47 },
     });
-    // The lease checks in on arrival: its one wake is the arrival.
-    expect(move.checkInAt).toBe(minutes(13));
+    // The activity goes on past the arrival: nothing checks in at the door.
+    expect(move).not.toHaveProperty("checkInAt");
     expect(move.note).toBe(
-      "You walk over from Club first (usually 13 min), arriving Tue 2026-10-27 16:13. You'll check in when you get there.",
+      "You walk over from Club first (usually 13 min), arriving Tue 2026-10-27 16:13.",
     );
   });
 
@@ -135,14 +134,14 @@ describe("location", () => {
     );
   });
 
-  it("arrives without a judgment, reminded what they came for", async () => {
-    // Getting in is the character's to play out from the place's description.
+  it("arrives from a walk over without a judgment or a check-in line", async () => {
+    // Getting in is the character's to play out from the place's description;
+    // the activity they came for goes on.
     const record = (
       await start({ task: task(30, { type: "eating" }), travel: false })
     ).record!;
     expect(arrive(map, record, record.trip!.arriveAt)).toEqual({
       record: { placeId: "dorm", since: minutes(13) },
-      note: "You've arrived at Dorm `dorm`, with about 17 min planned here.",
     });
   });
 

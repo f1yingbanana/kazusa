@@ -81,8 +81,11 @@ export function positionAt(record: LocationRecord, at: number): Position {
 
 export interface Arrival {
   readonly record: LocationRecord;
-  /** The arrival check-in's line: where they are and what they came for. */
-  readonly note: string;
+  /**
+   * The check-in's line, for a trip that was the activity itself. A walk over
+   * to do something has none: it arrives while that activity goes on.
+   */
+  readonly note?: string;
 }
 
 /**
@@ -97,15 +100,13 @@ export function arrive(
 ): Arrival | undefined {
   const { trip } = record;
   if (!trip || at < trip.arriveAt) return undefined;
-  // What they came for is the current activity, shown with the turn; only how
-  // long they meant to spend on it is news.
-  const came = trip.purpose
-    ? `, with about ${trip.purpose.minutes} min planned here`
-    : "";
-  return {
-    record: { placeId: trip.to, since: trip.arriveAt },
-    note: `You've arrived at ${placeLabel(map, trip.to)}${came}.`,
-  };
+  const settled = { placeId: trip.to, since: trip.arriveAt };
+  return trip.purpose
+    ? { record: settled }
+    : {
+        record: settled,
+        note: `You've arrived at ${placeLabel(map, trip.to)}.`,
+      };
 }
 
 /** Where someone stands for a new activity: a trip in progress stops nearby. */
@@ -119,8 +120,6 @@ function standing(record: LocationRecord, at: number): LocationRecord {
 export interface PlannedMove {
   /** Absent when nothing changes. */
   readonly record?: LocationRecord;
-  /** The arrival, when the lease should check in then rather than later. */
-  readonly checkInAt?: number;
   readonly note?: string;
   readonly payload?: Readonly<Record<string, unknown>>;
 }
@@ -250,11 +249,13 @@ export async function planStart(params: {
     departAt: at,
     ...(travel ? { arriveAt: endAt } : {}),
   });
-  // Walking over to do something: arrival is the check-in, so the one wake
-  // of the lease is the moment they get there. It always fits: a walk longer
-  // than the activity was refused above.
-  const checkIn = !travel;
-  const trip: Trip = checkIn
+  // Walking over to do something: the activity goes on to its planned end
+  // once they get there, with no check-in at the door (v6: ending the lease
+  // there forced a second choice 5,197 times, 398 of them on the way to bed).
+  // Arriving is an ordinary sighting both ways: the gate decides whether it
+  // wakes anyone, arriver included. It always fits: a walk longer than the
+  // activity was refused above.
+  const trip: Trip = !travel
     ? {
         ...walk,
         purpose: {
@@ -272,11 +273,9 @@ export async function planStart(params: {
     notes.push(
       `You walk over from ${nameOf(map, here.placeId)} first (usually ${usual}), arriving ${formatSimTime(trip.arriveAt)}.`,
     );
-    notes.push("You'll check in when you get there.");
   }
   return {
     record: { ...here, trip },
-    ...(checkIn ? { checkInAt: trip.arriveAt } : {}),
     note: notes.join(" "),
     payload: {
       ...payload,
@@ -296,7 +295,15 @@ export function planDelay(params: {
 }): PlannedMove {
   const { map, record, at, task } = params;
   const trip = record?.trip;
-  if (!record || !trip || trip.taskId !== task.id || at >= trip.arriveAt) {
+  // A walk over to do something arrives when it arrives: only the activity
+  // after it is extended.
+  if (
+    !record ||
+    !trip ||
+    trip.purpose ||
+    trip.taskId !== task.id ||
+    at >= trip.arriveAt
+  ) {
     return {};
   }
   const arriveAt = Date.parse(task.endAt);
