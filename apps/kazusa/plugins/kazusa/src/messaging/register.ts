@@ -461,6 +461,7 @@ export function registerMessaging(
         names.length <= 1
           ? (names[0] ?? "")
           : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+      // They are out of it whether or not the note to themselves is kept.
       await appendLedger({
         agentId,
         stream: "tasks",
@@ -470,7 +471,9 @@ export function registerMessaging(
           { agentId },
         ),
         timestamp: deps.clock.time(),
-      });
+      }).catch((error: unknown) =>
+        api.logger.warn(`Messaging: ${agentId} tuned out: ${String(error)}`),
+      );
       return true;
     },
   });
