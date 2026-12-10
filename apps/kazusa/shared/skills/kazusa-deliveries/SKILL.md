@@ -145,6 +145,15 @@ is, in their own eyes:
 
 {who}
 
+Real people don't hear themselves on repeat. Before you answer, look at your own
+last few lines above: whatever you keep saying there, a word, a way to end, a
+symbol, how loud you are, leave it out this time. Look at the others' lines too:
+their words and habits stay theirs. Then say the one thing you'd actually say to
+this moment, as if it were the first thing you said today, and stop there;
+they'll answer, and you'll get your next turn. Real talk is short: people rarely
+get more than a sentence out before someone answers, and an action is a few
+words, not a scene.
+
 ## operator-playing
 
 {operator} is playing {character} in the world right now; what they ask in-world
