@@ -250,10 +250,11 @@ export async function planStart(params: {
     ...(travel ? { arriveAt: endAt } : {}),
   });
   // Walking over to do something: the activity goes on to its planned end
-  // once they get there; arriving is seen by whoever is there, and wakes
-  // nobody by itself (v6: ending the lease at the door forced a second choice
-  // 5,197 times, 398 of them on the way to bed). It always fits: a walk longer
-  // than the activity was refused above.
+  // once they get there, with no check-in at the door (v6: ending the lease
+  // there forced a second choice 5,197 times, 398 of them on the way to bed).
+  // Arriving is an ordinary sighting both ways: the gate decides whether it
+  // wakes anyone, arriver included. It always fits: a walk longer than the
+  // activity was refused above.
   const trip: Trip = !travel
     ? {
         ...walk,
