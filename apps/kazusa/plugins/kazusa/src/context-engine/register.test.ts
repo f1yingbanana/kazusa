@@ -565,6 +565,14 @@ describe("Native context-engine registration", () => {
         timestamp: SIM_TIME - 60_000,
         text: "Are you coming?",
       },
+      {
+        id: "m3",
+        sessionKey: "agent:alice:chat:direct:carol",
+        sender: "carol",
+        senderName: "Carol",
+        timestamp: SIM_TIME - 120_000,
+        text: "Lunch tomorrow?",
+      },
     ]);
     const inbox = vi.fn(async () => [
       {
@@ -617,9 +625,14 @@ describe("Native context-engine registration", () => {
       messages: [],
       prompt: "- [Bob `bob` Fri 2026-10-23 08:00] (chat:direct:bob): Hello?",
     });
+    // The chats it is about, then any other with a line in the last hour.
     expect(chatTail).toHaveBeenCalledWith(
       "alice",
-      ["agent:alice:chat:direct:bob", "agent:alice:chat:huddle:club-1"],
+      [
+        "agent:alice:chat:direct:bob",
+        "agent:alice:chat:huddle:club-1",
+        "agent:alice:chat:direct:carol",
+      ],
       SIM_TIME,
       [handed],
     );
@@ -628,9 +641,10 @@ describe("Native context-engine registration", () => {
       sessionKeys: [
         "agent:alice:chat:direct:bob",
         "agent:alice:chat:huddle:club-1",
+        "agent:alice:chat:direct:carol",
       ],
       keys: [handed],
-      shown: ["m1"],
+      shown: ["m1", "m3"],
     });
     expect(inbox).toHaveBeenCalledWith(
       "alice",
@@ -644,9 +658,10 @@ describe("Native context-engine registration", () => {
     );
     const text = JSON.stringify(result.messages);
     expect(text).toContain("[bob 07:59] Are you coming?");
-    expect(text).toContain("chat:direct:carol (carol)");
-    expect(text).toContain("Lunch tomorrow? (unreplied)");
-    // The chat in the tail is not listed again.
+    // A chat with a line lately shows in the tail, read lines and all, and
+    // is not listed again.
+    expect(text).toContain("Lunch tomorrow?");
+    expect(text).not.toContain("chat:direct:carol (carol)");
     expect(text).not.toContain("chat:direct:bob (bob)");
   });
 
@@ -992,7 +1007,7 @@ describe("A turn's builds", () => {
               timestamp: SIM_TIME,
               text: inboxText,
             },
-            unread: 0,
+            unread: 1,
           },
         ],
       },

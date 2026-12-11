@@ -350,8 +350,15 @@ function createContextEngine(
           [])
       : [];
     // The chats this turn is about: what reached them, and where they are
-    // talking in person, even when a check-in wakes them.
-    const tailChats = [...new Set([...input.sessionKeys, ...inPerson])];
+    // talking in person, even when a check-in wakes them. Then every other
+    // chat with a line in the last hour: what was said there lately is part
+    // of what they know when they answer anyone.
+    const about = new Set([...input.sessionKeys, ...inPerson]);
+    const since = now - DIALOGUE.tailOtherChatsMinutes * 60_000;
+    const lately = rows
+      .filter((row) => row.last.timestamp >= since && !about.has(row.sessionKey))
+      .map((row) => row.sessionKey);
+    const tailChats = [...about, ...lately];
     const tail = tailChats.length
       ? await (chatTail?.(brainAgentId, tailChats, now, input.keys) ?? [])
       : [];
@@ -453,7 +460,8 @@ function createContextEngine(
       episodes: recollection?.episodes,
       roster: recollection?.roster,
       inbox: rows,
-      tailChats,
+      tailChats: [...about],
+      latelyChats: lately,
       tail,
       feelings: feeling,
       states: state,

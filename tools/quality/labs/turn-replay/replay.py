@@ -13,6 +13,7 @@ A variant is a Python file that may define any of:
   system(text) -> text                 the system prompt
   tools(list) -> list                  tool schemas (OpenAI function format)
   messages(list, row) -> list          the context messages (role/content dicts)
+  SAMPLER = {...}                      extra request fields (frequency_penalty, ...)
   prompt(text, row) -> text            the stimulus
   tool_result(name, args, state) -> str | None   overrides the simulator
   RULE = "gap" | "turn"                how a second activity choice is judged
@@ -120,8 +121,8 @@ def build(world, row, variant):
     return msgs, tools
 
 
-def call(key, msgs, tools, max_tokens):
-    body = {"model": MODEL, "messages": msgs, "max_tokens": max_tokens, "reasoning_effort": EFFORT}
+def call(key, msgs, tools, max_tokens, sampler=None):
+    body = {"model": MODEL, "messages": msgs, "max_tokens": max_tokens, "reasoning_effort": EFFORT, **(sampler or {})}
     if tools:
         body["tools"], body["tool_choice"] = tools, "auto"
     data = json.dumps(body).encode()
@@ -146,7 +147,7 @@ def run_one(key, world, row, set_row, sample, variant, a):
     usage = {"prompt": 0, "output": 0}
     calls, closing, ended = [], None, "steps"
     for step in range(1, a.steps + 1):
-        r = call(key, msgs, tools, a.max_tokens)
+        r = call(key, msgs, tools, a.max_tokens, getattr(variant, "SAMPLER", None))
         u = r.get("usage") or {}
         usage["prompt"] += u.get("prompt_tokens", 0)
         usage["output"] += u.get("completion_tokens", 0)
