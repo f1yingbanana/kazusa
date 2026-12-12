@@ -21,8 +21,15 @@ import type { SetupStatus, WorldOption } from "@/lib/setup/setup";
 import { resetPreferences } from "@/lib/state/preferences-store";
 import { createAgent } from "@/ui/agent";
 import { OwnerGate } from "./owner-gate";
+import { DownloadProgress } from "./download-progress";
 import { SetupGuide } from "./setup-guide";
 import { StartOver } from "./start-over";
+
+// The browser handles GSAP layout and word animation. Keep the description
+// present in jsdom so the tests can exercise the picker state.
+vi.mock("@/components/SplitText", () => ({
+  default: ({ text }: { text: string }) => createElement("div", null, text),
+}));
 
 declare global {
   var __UI_SDK_STRICT__: boolean | undefined;
@@ -59,49 +66,47 @@ afterEach(() => {
   cleanup();
 });
 
+const FORECLOSURE = [
+  "hoshino-takanashi",
+  "shiroko-sunaookami",
+  "nonomi-izayoi",
+  "serika-kuromi",
+  "ayane-okusora",
+];
+const GAME_DEVELOPMENT = [
+  "yuzu-hanaoka",
+  "momoi-saiba",
+  "midori-saiba",
+  "aris-tendou",
+];
 const WORLD_WITH_DEFAULT: WorldOption = {
-  id: "kivotos",
+  id: "blue-archive",
   downloaded: true,
   title: "Kivotos",
   description: "Students and clubs.",
   systemAgent: "arona",
-  groupNames: {
-    sweets: "After-School Sweets Club",
-    trinity: "Trinity General School",
-  },
-  groups: [
-    {
-      field: "groups",
-      groups: [
-        { name: "After-School Sweets Club", ids: ["airi", "kazusa"] },
-        { name: "Trinity General School", ids: ["airi", "kazusa", "hifumi"] },
-      ],
-    },
+  groups: [],
+  startingGroups: [
+    { name: "Foreclosure Task Force", ids: FORECLOSURE },
+    { name: "Game Development Department", ids: GAME_DEVELOPMENT },
   ],
-  defaultCast: ["airi", "kazusa"],
-  defaultUserCharacter: "kazusa",
+  defaultUserCharacter: "airi-kurimura",
+  defaultCast: [],
   characters: [
-    {
-      id: "airi",
-      name: "Airi Kurimura",
-      summary: "Loves mint-chocolate ice cream.",
-      groups: ["sweets", "trinity"],
-      aliases: ["mint"],
-    },
-    {
-      id: "hifumi",
-      name: "Hifumi Ajitani",
-      summary: "Admires Peroro-sama.",
-      groups: ["trinity"],
-    },
-    {
-      id: "kazusa",
-      name: "Kazusa Kyouyama",
-      summary: "Cool and aloof sweets club member.",
-      groups: ["sweets", "trinity"],
-    },
+    ...[...FORECLOSURE, ...GAME_DEVELOPMENT].map((id) => ({ id, name: id })),
+    { id: "airi-kurimura", name: "Airi Kurimura" },
+    { id: "kei-tendou", name: "Kei Tendou" },
+    { id: "minori-yasumori", name: "Minori Yasumori" },
   ],
 };
+
+function press(name: string | RegExp) {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+
+function next() {
+  press("Continue →");
+}
 
 function makeStatus(overrides: Partial<SetupStatus> = {}): SetupStatus {
   return {
@@ -134,245 +139,310 @@ function bodyJson<T>(init: RequestInit | undefined): T {
   return JSON.parse(init.body) as T;
 }
 
-describe("SetupGuide", () => {
-  it("removes the time step, pre-selects defaultUserCharacter, and submits play as defaultUserCharacter", async () => {
-    const fetchMock = vi.fn(
-      async (input: RequestInfo | URL, _init?: RequestInit) => {
-        if (urlOf(input) === "/setup") {
-          return Response.json({ ok: true });
-        }
-        return Response.json({ chats: [] });
-      },
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    render(createElement(SetupGuide, { status: makeStatus() }));
-
-    // Step 1: World (initially 2 steps until a world with a cast is chosen)
-    expect(
-      screen
-        .getByRole("button", { name: "World" })
-        .getAttribute("aria-current"),
-    ).toBe("step");
-    expect(screen.queryByRole("button", { name: "Onstage" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Time" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
-    expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-
-    // Step 2: Characters (CastPicker with shared ClubGroupItem + Character Card)
-    expect(screen.getByText("Who starts active?")).toBeTruthy();
-    expect(
-      screen.getByRole("button", {
-        name: "Show people in After-School Sweets Club",
-      }),
-    ).toBeTruthy();
-    expect(screen.queryByText("2/2")).toBeNull();
-    expect(
-      screen.getByRole("region", { name: "Airi Kurimura" }).textContent,
-    ).toContain("Loves mint-chocolate ice cream.");
-
-    // Preview Hifumi by expanding Trinity General School and clicking her row, then toggle via card button.
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Show people in Trinity General School",
-      }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Hifumi Ajitani" }));
-    expect(
-      screen.getByRole("region", { name: "Hifumi Ajitani" }).textContent,
-    ).toContain("Admires Peroro-sama.");
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(screen.getByText("3 active")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.getByText("0 active")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Recommended" }));
-    expect(screen.getByText("2 active")).toBeTruthy();
-
-    // Toggle Trinity General School group via its + button.
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Select Trinity General School",
-      }),
-    );
-    expect(screen.getByText("3 active")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-
-    // Step 3: Play as (pre-selected to world.defaultUserCharacter = kazusa)
-    expect(screen.getByText("Who do you play?")).toBeTruthy();
-    const kazusaCard = screen.getByRole("region", {
-      name: "Kazusa Kyouyama",
-    });
-    expect(kazusaCard.textContent).toContain(
-      "Cool and aloof sweets club member.",
-    );
-    expect(kazusaCard.textContent).toContain(
-      "After-School Sweets Club · Trinity General School",
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-
-    // Step 4: Connect a model provider (skip key)
-    expect(screen.getByText("Connect a model provider")).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Skip for now, or use another provider",
-      }),
-    );
-    expect(screen.getByText("Characters can't think yet")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
-
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        "/setup",
-        expect.objectContaining({ method: "POST" }),
+describe("DownloadProgress", () => {
+  it.each([
+    [undefined, "Starting…"],
+    [
+      { stage: "preparing", percent: 0, startedAt: 0, updatedAt: 0 },
+      "Getting ready…",
+    ],
+    [{ stage: "receiving", percent: 4, startedAt: 0, updatedAt: 1000 }, "4%"],
+    [
+      { stage: "receiving", percent: 25, startedAt: 0, updatedAt: 40000 },
+      "25% · about 2 minutes left",
+    ],
+    [
+      { stage: "checking", percent: 99, startedAt: 0, updatedAt: 40000 },
+      "Unpacking…",
+    ],
+  ] as const)(
+    "displays the upstream transfer status for %j",
+    (download, expected) => {
+      render(createElement(DownloadProgress, { title: "Kivotos", download }));
+      expect(screen.getByRole("status").textContent).toContain(expected);
+      const bar = screen.getByRole("progressbar", {
+        name: "Downloading Kivotos",
+      });
+      expect(bar.getAttribute("aria-valuenow")).toBe(
+        download && download.stage !== "preparing"
+          ? String(download.percent)
+          : null,
       );
-    });
-    const setupCall = fetchMock.mock.calls.find(
-      ([url]) => urlOf(url) === "/setup",
+    },
+  );
+});
+
+describe("SetupGuide", () => {
+  it("previews the hovered description and restores the selected one on exit", () => {
+    const starter = {
+      ...WORLD_WITH_DEFAULT,
+      id: "starter",
+      title: "Start from scratch",
+      description: "An empty new world.",
+      characters: [],
+      bundled: true,
+    };
+    render(
+      createElement(SetupGuide, {
+        status: makeStatus({ worlds: [WORLD_WITH_DEFAULT, starter] }),
+      }),
     );
-    const body = bodyJson<{
-      world: string;
-      cast: string[];
-      play?: string;
-      startAt?: string;
-    }>(setupCall?.[1]);
-    expect(body.world).toBe("kivotos");
-    expect(body.cast.sort()).toEqual(["airi", "hifumi", "kazusa"]);
-    expect(body.play).toBe("kazusa");
-    expect(body.startAt).toBeUndefined();
+    for (let beat = 0; beat < 3; beat++) press("Advance introduction");
+    const newCard = screen.getByRole("button", { name: starter.title });
+    fireEvent.pointerEnter(newCard);
+    expect(screen.getByText(starter.description)).toBeTruthy();
+    fireEvent.pointerLeave(newCard);
+    expect(screen.queryByText(starter.description)).toBeNull();
+    press("Kivotos");
+    fireEvent.pointerEnter(newCard);
+    expect(screen.getByText(starter.description)).toBeTruthy();
+    fireEvent.pointerLeave(newCard);
+    expect(screen.getByText(WORLD_WITH_DEFAULT.description)).toBeTruthy();
   });
 
-  it("applies defaultUserCharacter after downloading a fresh world", async () => {
-    const undownloaded: WorldOption = {
-      id: "kivotos",
-      downloaded: false,
-      title: "Kivotos",
-      description: "Students and clubs.",
-      systemAgent: "arona",
+  it("restores the keyboard preview after hovering another world", () => {
+    const starter = {
+      ...WORLD_WITH_DEFAULT,
+      id: "starter",
+      title: "Start from scratch",
+      description: "An empty new world.",
       characters: [],
-      groups: [],
-      defaultCast: [],
+      bundled: true,
     };
+    render(
+      createElement(SetupGuide, {
+        status: makeStatus({ worlds: [WORLD_WITH_DEFAULT, starter] }),
+      }),
+    );
+    for (let beat = 0; beat < 3; beat++) press("Advance introduction");
+
+    const newCard = screen.getByRole("button", { name: starter.title });
+    act(() => newCard.focus());
+    expect(screen.getByText(starter.description)).toBeTruthy();
+    const kivotos = screen.getByRole("button", { name: "Kivotos" });
+    fireEvent.pointerEnter(kivotos);
+    expect(screen.getByText(WORLD_WITH_DEFAULT.description)).toBeTruthy();
+    fireEvent.pointerLeave(kivotos);
+    expect(screen.getByText(starter.description)).toBeTruthy();
+  });
+
+  it("renders an undownloaded world's artwork and ripple from its template data", () => {
+    const world = {
+      ...WORLD_WITH_DEFAULT,
+      id: "custom-world",
+      title: "Custom world",
+      description: "A custom world preview.",
+      downloaded: false,
+      coverAppearance: {
+        label: "Custom cover",
+        effect: "ripple" as const,
+        text: "[custom]",
+        glow: "#aa5533",
+      },
+    };
+    render(
+      createElement(SetupGuide, { status: makeStatus({ worlds: [world] }) }),
+    );
+    for (let beat = 0; beat < 3; beat++) press("Advance introduction");
+    const card = screen.getByRole("button", { name: "Custom cover" });
+    expect(card.querySelector(".starter-wave-fallback")?.textContent).toContain(
+      "[custom]",
+    );
+    expect(card.style.getPropertyValue("--world-glow")).toBe("#aa5533");
+    fireEvent.pointerEnter(card);
+    expect(screen.getByText(world.description)).toBeTruthy();
+    expect(card.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.pointerLeave(card);
+    expect(screen.queryByText(world.description)).toBeNull();
+  });
+
+  it.each([false, true])(
+    "submits a fixed cast and handles observation (%s)",
+    async (observe) => {
+      const fetchMock = vi.fn(
+        async (input: RequestInfo | URL, _init?: RequestInit) =>
+          urlOf(input) === "/setup"
+            ? Response.json({ ok: true })
+            : Response.json({ chats: [] }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      render(createElement(SetupGuide, { status: makeStatus() }));
+      for (let beat = 0; beat < 3; beat++) press("Advance introduction");
+      press("Kivotos");
+      expect(screen.getByText(WORLD_WITH_DEFAULT.description)).toBeTruthy();
+      expect(screen.getByText("Ready")).toBeTruthy();
+      expect(
+        screen
+          .getByRole("button", { name: "World" })
+          .getAttribute("aria-current"),
+      ).toBe("step");
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", { name: "Your role" })
+          .disabled,
+      ).toBe(true);
+      next();
+      await screen.findByRole(
+        "heading",
+        { name: "Who starts active" },
+        { timeout: 4800 },
+      );
+      for (const id of FORECLOSURE) press("Add " + id);
+      next();
+      expect(
+        screen.getByRole("option", { name: /Airi Kurimura/, selected: true }),
+      ).toBeTruthy();
+      if (observe) {
+        fireEvent.click(screen.getByRole("option", { name: /Observer/ }));
+      } else {
+        fireEvent.click(
+          screen.getByRole("option", { name: /Minori Yasumori/ }),
+        );
+      }
+      expect(
+        screen
+          .getByRole("button", { name: "Your role" })
+          .getAttribute("aria-current"),
+      ).toBe("step");
+      const completedCast = screen.getByRole("button", { name: "Characters" });
+      expect(completedCast.querySelector("svg")).toBeTruthy();
+      press("Characters");
+      expect(
+        screen.getByRole("button", { name: "← Back" }).parentElement
+          ?.lastElementChild,
+      ).toBe(screen.getByRole("button", { name: "Continue →" }));
+      press("Clear");
+      for (const id of GAME_DEVELOPMENT) press("Add " + id);
+      next();
+      expect(
+        observe
+          ? screen.getByRole("option", { name: /Observer/, selected: true })
+          : screen.getByRole("region", { name: "Minori Yasumori" }),
+      ).toBeTruthy();
+      next();
+      const startupStatus = screen.getByRole("status");
+      expect(startupStatus.textContent).toBe("");
+      press("Skip for now");
+      press("Start");
+      expect(screen.getAllByRole("status")).toContain(startupStatus);
+      expect(startupStatus.textContent).toBe("start building your world...");
+
+      await waitFor(() => {
+        const setupCall = fetchMock.mock.calls.find(
+          ([url]) => urlOf(url) === "/setup",
+        );
+        expect(bodyJson(setupCall?.[1])).toEqual({
+          world: "blue-archive",
+          cast: GAME_DEVELOPMENT,
+          ...(observe ? {} : { play: "minori-yasumori" }),
+        });
+      });
+      expect(
+        await screen.findByRole("heading", {
+          name: "start building your world...",
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole("navigation", { name: "Setup steps" }),
+      ).toBeNull();
+    },
+  );
+
+  it.each([true, false])(
+    "keeps a custom cast on back navigation, with presets: %s",
+    async (hasPresets) => {
+      const world = {
+        ...WORLD_WITH_DEFAULT,
+        id: "another-world",
+        startingGroups: hasPresets ? WORLD_WITH_DEFAULT.startingGroups : [],
+        defaultCast: FORECLOSURE,
+      };
+      const fetchMock = vi.fn(
+        async (_input: RequestInfo | URL, _init?: RequestInit) =>
+          Response.json({ ok: true }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      render(
+        createElement(SetupGuide, { status: makeStatus({ worlds: [world] }) }),
+      );
+      for (let beat = 0; beat < 3; beat++) press("Advance introduction");
+      press("Kivotos");
+      next();
+      expect(
+        screen
+          .getByRole("button", { name: "Recommended" })
+          .getAttribute("aria-pressed"),
+      ).toBe("true");
+      press("All");
+      next();
+      fireEvent.click(screen.getByRole("option", { name: /Observer/ }));
+      press("← Back");
+      expect(
+        screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled"),
+      ).toBe(false);
+      next();
+      expect(
+        screen.getByRole("option", { name: /Observer/, selected: true }),
+      ).toBeTruthy();
+      next();
+      press("Skip for now");
+      press("Start");
+      await waitFor(() =>
+        expect(
+          bodyJson(
+            fetchMock.mock.calls.find(([url]) => urlOf(url) === "/setup")?.[1],
+          ),
+        ).toEqual({ world: world.id, cast: world.characters.map((c) => c.id) }),
+      );
+    },
+  );
+
+  it("shows a download error, retries the same world, and waits for readiness", async () => {
+    let attempts = 0;
     const fetchMock = vi.fn(
-      async (input: RequestInfo | URL, _init?: RequestInit) => {
-        if (urlOf(input) === "/setup/world") {
-          return Response.json(WORLD_WITH_DEFAULT);
-        }
-        if (urlOf(input) === "/setup") {
-          return Response.json({ ok: true });
-        }
-        return Response.json({ progress: null });
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (urlOf(input) !== "/setup/world" || init?.method !== "POST")
+          return Response.json({ progress: null });
+        return ++attempts === 1
+          ? Response.json({ error: "Network failed" }, { status: 500 })
+          : Response.json(WORLD_WITH_DEFAULT);
       },
     );
     vi.stubGlobal("fetch", fetchMock);
-
     render(
       createElement(SetupGuide, {
         status: makeStatus({
-          worlds: [undownloaded],
-          savedKey: { id: "openrp", label: "OpenRP" },
+          worlds: [
+            { ...WORLD_WITH_DEFAULT, downloaded: false, characters: [] },
+          ],
         }),
       }),
     );
+    for (let beat = 0; beat < 3; beat++) press("Advance introduction");
 
-    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
-    await waitFor(() => {
+    press("Kivotos");
+    const card = screen.getByRole("button", { name: "Kivotos" });
+    const progress = screen.getByRole("progressbar", {
+      name: "Downloading Kivotos",
+    });
+    expect(card.contains(progress)).toBe(false);
+    expect(card.parentElement?.contains(progress)).toBe(true);
+    expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Your role" })).toBeTruthy();
+    expect(await screen.findByText("Network failed")).toBeTruthy();
+    expect(screen.queryByText("Ready")).toBeNull();
+    press("Retry");
+    expect(await screen.findByText("Ready")).toBeTruthy();
+    await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Next" }).hasAttribute("disabled"),
-      ).toBe(false);
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-
+        screen.getByRole<HTMLButtonElement>("button", { name: "Continue →" })
+          .disabled,
+      ).toBe(false),
+    );
+    next();
     expect(
-      screen.getByRole("region", { name: "Kazusa Kyouyama" }),
+      await screen.findByRole("button", { name: "All" }, { timeout: 4800 }),
     ).toBeTruthy();
-
-    // Switch to Observer and verify play is omitted on submit.
-    fireEvent.click(screen.getByRole("option", { name: /Observer/ }));
-    expect(screen.getByRole("region", { name: "Observer" })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
-
-    await waitFor(() => {
-      const setupCall = fetchMock.mock.calls.find(
-        ([url]) => urlOf(url) === "/setup",
-      );
-      expect(setupCall).toBeTruthy();
-      const body = bodyJson<{ play?: string }>(setupCall?.[1]);
-      expect(body.play).toBeUndefined();
-    });
-  });
-
-  it("lets an agent inspect and operate SetupGuide controls", async () => {
-    const agent = createAgent();
-    render(createElement(SetupGuide, { status: makeStatus() }));
-
-    const checkLabels = () => {
-      const entries = agent
-        .snapshot()
-        .filter((entry) => !entry.offPage && entry.component !== "more");
-      for (const entry of entries) {
-        expect(entry.label).toBeTruthy();
-      }
-      return entries.map((entry) => entry.label);
-    };
-
-    expect(checkLabels()).toContain("World");
-    const chooseWorld = await agent.act({
-      steps: [
-        { ref: "World", action: "setValue", args: ["kivotos"] },
-        { ref: "Next", action: "press" },
-      ],
-    });
-    expect(chooseWorld.error).toBeUndefined();
-    expect(chooseWorld.ok).toBe(true);
-
-    const castLabels = checkLabels();
-    expect(castLabels).toContain("Search characters and groups");
-    expect(castLabels).toContain("Remove After-School Sweets Club");
-    expect(castLabels).toContain("Remove Airi Kurimura");
-
-    const toggleMember = await agent.act({
-      steps: [
-        { ref: "Remove Airi Kurimura", action: "press" },
-        { ref: "Next", action: "press" },
-      ],
-    });
-    expect(toggleMember.error).toBeUndefined();
-    expect(toggleMember.ok).toBe(true);
-
-    const playLabels = checkLabels();
-    expect(playLabels).toContain("Who to play");
-    const pickObserver = await agent.act({
-      steps: [
-        { ref: "Who to play", action: "setValue", args: [":observer"] },
-        { ref: "Next", action: "press" },
-      ],
-    });
-    expect(pickObserver.error).toBeUndefined();
-    expect(pickObserver.ok).toBe(true);
-
-    const keyLabels = checkLabels();
-    expect(keyLabels).toContain("Model provider");
-    expect(keyLabels).toContain("OpenRP API key");
-    const enterKey = await agent.act({
-      steps: [
-        { ref: "Model provider", action: "setValue", args: ["openrouter"] },
-        { ref: "OpenRouter API key", action: "setValue", args: ["sk-or-test"] },
-      ],
-    });
-    expect(enterKey.error).toBeUndefined();
-    expect(enterKey.ok).toBe(true);
-    expect(
-      screen.getByLabelText<HTMLInputElement>("OpenRouter API key").value,
-    ).toBe("sk-or-test");
   });
 
   it("renders StartOver and OwnerGate with accessible controls", async () => {
@@ -451,15 +521,16 @@ describe("SetupGuide", () => {
         status: makeStatus({ worlds: [remote, starter] }),
       }),
     );
+    for (let beat = 0; beat < 3; beat++) press("Advance introduction");
 
-    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Kivotos/ }));
     expect(
       screen
-        .getByRole("radio", { name: /Start from scratch/ })
+        .getByRole("button", { name: /Start from scratch/ })
         .getAttribute("aria-disabled"),
     ).not.toBe("true");
 
-    fireEvent.click(screen.getByRole("radio", { name: /Start from scratch/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Start from scratch/ }));
     expect(screen.getByText("Switch world?")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
@@ -468,65 +539,164 @@ describe("SetupGuide", () => {
       expect(deleted).toEqual(["DELETE"]);
       expect(
         screen
-          .getByRole("radio", { name: /Start from scratch/ })
-          .getAttribute("aria-checked"),
+          .getByRole("button", { name: /Start from scratch/ })
+          .getAttribute("aria-pressed"),
       ).toBe("true");
     });
   });
 
-  it("scrolls the step pills horizontally and keeps the active step in view", () => {
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
-
-    render(createElement(SetupGuide, { status: makeStatus() }));
-
-    const nav = screen.getByRole("navigation", { name: "Setup steps" });
-    expect(nav.className).toContain("overflow-x-auto");
-    expect(nav.className).toContain("min-w-0");
-
-    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
-    scrollIntoView.mockClear();
-
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(scrollIntoView.mock.instances[0]).toBe(
-      screen.getByRole("button", { name: "Characters" }),
-    );
-    expect(scrollIntoView).toHaveBeenCalledWith({
-      block: "nearest",
-      inline: "center",
-      behavior: "smooth",
+  it("accepts only one Start activation before a deferred view transition begins", async () => {
+    const status = makeStatus({
+      worlds: [
+        {
+          ...WORLD_WITH_DEFAULT,
+          id: "starter",
+          title: "Starter",
+          bundled: true,
+          characters: [],
+        },
+      ],
     });
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>
+      Response.json({ error: "Try again" }, { status: 500 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("CSS", { ...CSS, supports: () => true });
+    const callbacks: (() => void)[] = [];
+    const startViewTransition = vi.fn((options: { update: () => void }) => {
+      const updateCallbackDone = new Promise<void>((resolve) => {
+        callbacks.push(() => {
+          options.update();
+          resolve();
+        });
+      });
+      return { finished: updateCallbackDone, updateCallbackDone };
+    });
+    const descriptor = Object.getOwnPropertyDescriptor(
+      document,
+      "startViewTransition",
+    );
+    try {
+      render(
+        createElement(SetupGuide, {
+          status: { ...status, savedKey: status.providers[0] },
+        }),
+      );
+      for (let beat = 0; beat < 3; beat++) press("Advance introduction");
+      press("Starter");
+      next();
+      Object.defineProperty(document, "startViewTransition", {
+        configurable: true,
+        value: startViewTransition,
+      });
+      press("Start");
+      press("Start");
+      expect(startViewTransition).toHaveBeenCalledTimes(1);
+      expect(fetchMock).not.toHaveBeenCalled();
+      await act(async () => callbacks[0]?.());
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Try again")).toBeTruthy();
+      press("Start");
+      expect(startViewTransition).toHaveBeenCalledTimes(2);
+      await act(async () => callbacks[1]?.());
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      if (descriptor)
+        Object.defineProperty(document, "startViewTransition", descriptor);
+      else Reflect.deleteProperty(document, "startViewTransition");
+      vi.unstubAllGlobals();
+    }
   });
 
-  it("shows a spinner status instead of an indeterminate progress bar while starting", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => Promise.resolve(Response.json({ ok: true }))),
-    );
-
-    render(createElement(SetupGuide, { status: makeStatus() }));
-
-    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Skip for now, or use another provider",
-      }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
-
-    await waitFor(() => {
-      expect(screen.getByText("Starting your world")).toBeTruthy();
-    });
-    expect(screen.queryByRole("progressbar")).toBeNull();
-    const status = screen.getByRole("status");
-    expect(status.getAttribute("aria-busy")).toBe("true");
-    expect(status.querySelector("svg")?.getAttribute("class")).toContain(
-      "animate-ui-spin",
-    );
-  });
+  it.each(["new", "saved"])(
+    "takes the bundled starter directly to provider setup with a %s key",
+    async (keyMode) => {
+      const fetchMock = vi.fn(
+        async (_input: RequestInfo | URL, _init?: RequestInit) =>
+          Response.json({ ok: true }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      const status = makeStatus({
+        worlds: [
+          {
+            ...WORLD_WITH_DEFAULT,
+            id: "starter",
+            title: "Starter",
+            bundled: true,
+            characters: [],
+          },
+        ],
+      });
+      render(
+        createElement(SetupGuide, {
+          status:
+            keyMode === "saved"
+              ? { ...status, savedKey: status.providers[0] }
+              : status,
+        }),
+      );
+      for (let beat = 0; beat < 3; beat++) press("Advance introduction");
+      press("Starter");
+      expect(screen.queryByText("Ready")).toBeNull();
+      expect(screen.getByText(WORLD_WITH_DEFAULT.description)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "World" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Model" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Characters" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Your role" })).toBeNull();
+      next();
+      expect(
+        screen
+          .getByRole("button", { name: "Model" })
+          .getAttribute("aria-current"),
+      ).toBe("step");
+      expect(
+        screen.getByRole("button", { name: "← Back" }).parentElement
+          ?.lastElementChild,
+      ).toBe(screen.getByRole("button", { name: "Start" }));
+      if (keyMode === "new") {
+        expect(screen.queryByLabelText(/API key/)).toBeNull();
+        expect(
+          screen
+            .getByRole("button", { name: "Start" })
+            .hasAttribute("disabled"),
+        ).toBe(true);
+        press("Skip for now");
+        expect(screen.getByText("Characters can't think yet")).toBeTruthy();
+        press("Add a key instead");
+        const openRouter = screen.getByRole("radio", { name: "OpenRouter" });
+        const openRP = screen.getByRole("radio", { name: "OpenRP" });
+        expect(openRouter.getAttribute("aria-checked")).toBe("false");
+        expect(openRP.getAttribute("aria-checked")).toBe("false");
+        fireEvent.click(openRouter);
+        fireEvent.change(screen.getByLabelText("OpenRouter API key"), {
+          target: { value: "router-key" },
+        });
+        fireEvent.click(openRP);
+        expect(
+          (screen.getByLabelText("OpenRP API key") as HTMLInputElement).value,
+        ).toBe("");
+        const result = await createAgent().act({
+          steps: [
+            { ref: "OpenRP API key", action: "setValue", args: ["test-key"] },
+          ],
+        });
+        expect(result.ok).toBe(true);
+      } else {
+        expect(screen.getByText("Your OpenRP key is saved")).toBeTruthy();
+      }
+      press("Start");
+      await waitFor(() => {
+        const setupCall = fetchMock.mock.calls.find(
+          ([url]) => urlOf(url) === "/setup",
+        );
+        expect(bodyJson(setupCall?.[1])).toEqual({
+          world: "starter",
+          cast: [],
+          ...(keyMode === "new"
+            ? { key: { provider: "openrp", value: "test-key" } }
+            : {}),
+        });
+      });
+    },
+  );
 });

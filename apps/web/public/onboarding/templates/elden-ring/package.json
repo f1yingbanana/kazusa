@@ -1,0 +1,33 @@
+{
+  "name": "elden-ring",
+  "displayName": "Elden Ring",
+  "description": "The Lands Between, at the moment the Tarnished return. 114 characters, with The Scribe as your system admin.",
+  "kazusa": {
+    "systemAgent": "scribe",
+    "coverImage": "shared/onboarding/cover.png",
+    "coverTransitionImage": "shared/onboarding/cover-transition.jpeg",
+    "coverAppearance": {
+      "effect": "parallax",
+      "strength": 0.055,
+      "glow": "#c1844f",
+      "shadeStart": "#0d1915",
+      "shadeEnd": "#101d18"
+    },
+    "rolePortraits": {
+      "alexander": {
+        "image": "shared/onboarding/alexander.webp"
+      },
+      "blaidd": {
+        "image": "shared/onboarding/blaidd.avif"
+      },
+      "melina": {
+        "image": "shared/onboarding/melina.webp",
+        "position": {
+          "left": 55.8,
+          "width": 49,
+          "height": 88
+        }
+      }
+    }
+  }
+}

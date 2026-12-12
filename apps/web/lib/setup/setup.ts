@@ -16,6 +16,7 @@ import {
   PROVIDERS,
   WorldPackageSchema,
   type ProviderEntry,
+  type WorldPackage,
 } from "@kazusa/client";
 import { z } from "zod";
 import { mergeWorldPlugins } from "./world-plugins";
@@ -198,12 +199,19 @@ export interface CharacterGroup {
   readonly ids: readonly string[];
 }
 
+type RolePortrait = NonNullable<
+  WorldPackage["kazusa"]["rolePortraits"]
+>[string];
+
 export interface WorldCharacter {
   readonly id: string;
   readonly name: string;
   readonly summary?: string;
   readonly aliases?: readonly string[];
   readonly avatarUrl?: string;
+  readonly rolePortrait?: Omit<RolePortrait, "image"> & {
+    readonly url: string;
+  };
   readonly groups?: readonly string[];
 }
 
@@ -215,6 +223,10 @@ export interface WorldOption {
   readonly bundled?: boolean;
   readonly title: string;
   readonly description: string;
+  readonly coverUrl?: string;
+  readonly coverHoverUrl?: string;
+  readonly coverTransitionUrl?: string;
+  readonly coverAppearance?: WorldPackage["kazusa"]["coverAppearance"];
   readonly systemAgent: string;
   /** Everyone but the system agent; none means there's no cast to choose. */
   readonly characters: readonly WorldCharacter[];
@@ -225,20 +237,99 @@ export interface WorldOption {
   }[];
   /** Group id -> display name from `shared/wiki/concepts/<id>.md`. */
   readonly groupNames?: Readonly<Record<string, string>>;
+  readonly startingGroups?: readonly CharacterGroup[];
   readonly defaultCast: readonly string[];
   /** The template's `defaultUserCharacter`, when it is one of `characters`. */
   readonly defaultUserCharacter?: string;
 }
 
+/** The setup picker only needs the images, even while the world is uncloned. */
+function worldArtwork(
+  world: WorldPackage | undefined,
+  source?: string,
+  preview?: { id: string; world: WorldPackage },
+) {
+  const repository =
+    typeof world?.repository === "string"
+      ? world.repository
+      : world?.repository?.url;
+  const repo =
+    /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i.exec(
+      source ?? repository ?? "",
+    )?.[1];
+
+  function imageUrl(base: string | undefined, relativePath?: string) {
+    if (!base || !relativePath) return undefined;
+    const segments = relativePath.replace(/^\.\//, "").split("/");
+    if (
+      !segments.every(
+        (segment) =>
+          segment &&
+          segment !== "." &&
+          segment !== ".." &&
+          !/[\\?#]/.test(segment),
+      )
+    )
+      return undefined;
+    if (!/\.(avif|gif|jpe?g|png|webp)$/i.test(segments.at(-1) ?? ""))
+      return undefined;
+    return base + segments.map(encodeURIComponent).join("/");
+  }
+
+  const remoteBase = repo && `https://raw.githubusercontent.com/${repo}/HEAD/`;
+  const localBase =
+    preview && `/onboarding/templates/${encodeURIComponent(preview.id)}/`;
+  const manifest = world?.kazusa;
+  const fallback = preview?.world.kazusa;
+  const coverAppearance =
+    manifest?.coverAppearance || fallback?.coverAppearance
+      ? { ...fallback?.coverAppearance, ...manifest?.coverAppearance }
+      : undefined;
+  return {
+    coverUrl:
+      imageUrl(remoteBase, manifest?.coverImage) ??
+      imageUrl(localBase, fallback?.coverImage),
+    coverHoverUrl:
+      imageUrl(remoteBase, manifest?.coverHoverImage) ??
+      imageUrl(localBase, fallback?.coverHoverImage),
+    coverTransitionUrl:
+      imageUrl(remoteBase, manifest?.coverTransitionImage) ??
+      imageUrl(localBase, fallback?.coverTransitionImage),
+    coverAppearance,
+    rolePortrait: (agent: string): WorldCharacter["rolePortrait"] => {
+      const published = manifest?.rolePortraits?.[agent];
+      const bundled =
+        world?.name === preview?.world.name
+          ? fallback?.rolePortraits?.[agent]
+          : undefined;
+      const portrait = published ?? bundled;
+      if (!portrait) return undefined;
+      const { image, ...placement } = portrait;
+      const url = imageUrl(published ? remoteBase : localBase, image);
+      return url ? { ...placement, url } : undefined;
+    },
+  };
+}
+
 /** A world on offer: `scripts/world.mjs list` gives one per source. */
-export type ListedWorld =
+export type ListedWorld = {
+  readonly id: string;
+  readonly url?: string;
+  readonly previewPackage?: unknown;
+} & (
   | {
-      readonly id: string;
       readonly downloaded: boolean;
       readonly bundled?: boolean;
       readonly package: unknown;
     }
-  | { readonly id: string; readonly error: string };
+  | { readonly error: string }
+);
+
+const DownloadedSourceSchema = z.object({
+  url: z.string().optional(),
+  previewPackage: z.unknown().optional(),
+});
+type DownloadedSource = z.infer<typeof DownloadedSourceSchema>;
 
 /**
  * Which worlds there are and how to get one. `scripts/world.mjs` peeks at each
@@ -252,7 +343,7 @@ export interface Catalog {
     id: string,
     onProgress?: (progress: ScriptProgress) => void,
     signal?: AbortSignal,
-  ) => Promise<void>;
+  ) => Promise<DownloadedSource | void>;
 }
 
 const ListedSchema = z.object({
@@ -263,8 +354,15 @@ const ListedSchema = z.object({
         downloaded: z.boolean(),
         bundled: z.boolean().optional(),
         package: z.unknown(),
+        url: z.string().optional(),
+        previewPackage: z.unknown().optional(),
       }),
-      z.object({ id: z.string(), error: z.string() }),
+      z.object({
+        id: z.string(),
+        error: z.string(),
+        url: z.string().optional(),
+        previewPackage: z.unknown().optional(),
+      }),
     ]),
   ),
 });
@@ -285,6 +383,7 @@ export const scriptCatalog: Catalog = {
       signal,
     );
     if (!result.ok) throw new Error(result.error);
+    return DownloadedSourceSchema.parse(result.value);
   },
 };
 
@@ -514,9 +613,19 @@ export function createSetup(
     );
 
   /** The picked world, cloned into `world/` by `prepare`. */
-  async function worldOption(id: string): Promise<WorldOption> {
+  async function worldOption(
+    id: string,
+    source?: DownloadedSource,
+  ): Promise<WorldOption> {
     const dir = liveDir;
     const world = await readWorld(dir);
+    const bundled = WorldPackageSchema.safeParse(source?.previewPackage).data;
+    const preview = bundled && { id, world: bundled };
+    const { rolePortrait, ...artwork } = worldArtwork(
+      world,
+      source?.url,
+      preview,
+    );
     const workspaces = path.join(dir, "workspaces");
     const wiki = path.join(dir, "shared/wiki");
     const ids = (await directories(workspaces)).filter(
@@ -565,6 +674,7 @@ export function createSetup(
               .filter(Boolean)
           : [];
         const groups = card ? groupsIn(card) : [];
+        const portrait = rolePortrait(agent);
         const avatar = await findAvatar(workspaces, agent);
         const avatarUrl = avatar
           ? `/setup/avatar?id=${encodeURIComponent(agent)}&v=${Math.trunc(avatar.mtimeMs).toString(36)}`
@@ -575,6 +685,7 @@ export function createSetup(
           ...(summary ? { summary } : {}),
           ...(aliases.length ? { aliases } : {}),
           ...(avatarUrl ? { avatarUrl } : {}),
+          ...(portrait ? { rolePortrait: portrait } : {}),
           ...(groups.length ? { groups } : {}),
         };
       }),
@@ -586,6 +697,10 @@ export function createSetup(
       ...(world.kazusa.defaultGroups ?? []),
     ];
     const allGroups = fields.flatMap(({ groups }) => groups);
+    const startingGroups = allGroups.filter(
+      ({ value, name }) =>
+        defaultGroupKeys.includes(value) || defaultGroupKeys.includes(name),
+    );
     const defaultCast = [
       ...new Set([
         ...defaultGroupKeys.flatMap(
@@ -604,6 +719,7 @@ export function createSetup(
       downloaded: true,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
+      ...artwork,
       systemAgent: world.kazusa.systemAgent,
       characters,
       groups: fields.map(({ field, groups }) => ({
@@ -614,6 +730,14 @@ export function createSetup(
         })),
       })),
       ...(Object.keys(groupNames).length ? { groupNames } : {}),
+      ...(startingGroups.length
+        ? {
+            startingGroups: startingGroups.map(({ name, ids }) => ({
+              name,
+              ids,
+            })),
+          }
+        : {}),
       defaultCast,
       ...(playAs && characters.some(({ id: one }) => one === playAs)
         ? { defaultUserCharacter: playAs }
@@ -625,20 +749,48 @@ export function createSetup(
   async function listedOption(
     listed: ListedWorld,
   ): Promise<WorldOption | undefined> {
-    if ("error" in listed) {
+    const bundledPreview = WorldPackageSchema.safeParse(
+      listed.previewPackage,
+    ).data;
+    const preview = bundledPreview && { id: listed.id, world: bundledPreview };
+    const failed = "error" in listed;
+    if (failed)
       console.warn(`Couldn't list the ${listed.id} world: ${listed.error}`);
-      return undefined;
+    const world = failed
+      ? undefined
+      : WorldPackageSchema.safeParse(listed.package).data;
+    const metadata = world ?? bundledPreview;
+    if (!metadata && !failed) return undefined;
+    const { rolePortrait: _portrait, ...artwork } = worldArtwork(
+      world,
+      listed.url,
+      preview,
+    );
+    const description = world?.description ?? bundledPreview?.description ?? "";
+
+    if (!failed && listed.downloaded && !listed.bundled) {
+      return {
+        ...(await worldOption(listed.id, listed)),
+        ...artwork,
+        description,
+      };
     }
-    if (listed.downloaded && !listed.bundled) return worldOption(listed.id);
-    const world = WorldPackageSchema.safeParse(listed.package).data;
-    if (!world) return undefined;
+
     return {
       id: listed.id,
-      downloaded: listed.downloaded,
-      ...(listed.bundled ? { bundled: true } : {}),
-      title: world.kazusa.title ?? world.displayName ?? world.name,
-      description: world.description ?? "",
-      systemAgent: world.kazusa.systemAgent,
+      downloaded: failed ? false : listed.downloaded,
+      ...(!failed && listed.bundled ? { bundled: true } : {}),
+      title:
+        metadata?.kazusa.title ??
+        metadata?.displayName ??
+        metadata?.name ??
+        listed.id
+          .split("-")
+          .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+          .join(" "),
+      description,
+      ...artwork,
+      systemAgent: metadata?.kazusa.systemAgent ?? "",
       characters: [],
       groups: [],
       defaultCast: [],
@@ -649,7 +801,7 @@ export function createSetup(
     | {
         readonly id: string;
         readonly controller: AbortController;
-        readonly done: Promise<void>;
+        readonly done: Promise<DownloadedSource | void>;
       }
     | undefined;
   let progress: WorldDownload | undefined;
@@ -695,11 +847,11 @@ export function createSetup(
     };
     signal?.addEventListener("abort", onAbort, { once: true });
     try {
-      await current.done;
+      const source = await current.done;
+      return await worldOption(id, source ?? undefined);
     } finally {
       signal?.removeEventListener("abort", onAbort);
     }
-    return worldOption(id);
   }
 
   async function status(): Promise<SetupStatus> {
@@ -797,6 +949,8 @@ export function createSetup(
               ],
             },
             clock: {
+              ...(kazusa.clock as object | undefined),
+              ...(world.config.clock as object | undefined),
               speed: 0,
               ...(request.startAt
                 ? { startAt: `${request.startAt}:00.000Z` }
@@ -827,9 +981,10 @@ export function createSetup(
               ...chosen,
               // Who is played comes from the pick alone: nobody clears any
               // the template's config named.
-              ...(world.config.user || played
+              ...(kazusa.user || world.config.user || played
                 ? {
                     user: {
+                      ...withoutDefaultCharacter(kazusa.user),
                       ...withoutDefaultCharacter(world.config.user),
                       ...(played ? { defaultCharacter: played } : {}),
                     },

@@ -11,6 +11,15 @@
   "private": true,
   "kazusa": {
     "title": "Start from scratch",
+    "coverAppearance": {
+      "heading": "a new world",
+      "effect": "ripple",
+      "text": "[new]",
+      "glow": "#63f0f5cc",
+      "hoverGlow": "#63f0f54d",
+      "background": "#081521",
+      "accent": "#63f0f5"
+    },
     "systemAgent": "arona",
     "config": {
       "welcome": [

@@ -1,0 +1,42 @@
+{
+  "name": "cute-and-funny-world-of-kivotos",
+  "displayName": "Cute and Funny World of Kivotos",
+  "description": "The students of Kivotos, from Trinity to Millennium, and the people around them. 180 characters, with ARONA as your system admin.",
+  "kazusa": {
+    "systemAgent": "arona",
+    "coverImage": "shared/onboarding/cover.png",
+    "coverAppearance": {
+      "label": "Kivotos",
+      "effect": "parallax",
+      "strength": 0.055,
+      "glow": "#3daaf2",
+      "shadeStart": "#499cdb",
+      "shadeEnd": "#037ac8"
+    },
+    "rolePortraits": {
+      "airi-kurimura": {
+        "image": "shared/onboarding/airi.png"
+      },
+      "kei-tendou": {
+        "image": "shared/onboarding/kei.png",
+        "position": {
+          "left": 56.94,
+          "width": 57.57,
+          "height": 76
+        },
+        "compactPosition": {
+          "left": 66,
+          "width": 69,
+          "height": 51
+        },
+        "shadowOffset": [
+          -1.94,
+          2.83
+        ]
+      },
+      "minori-yasumori": {
+        "image": "shared/onboarding/minori.png"
+      }
+    }
+  }
+}

@@ -10,12 +10,18 @@
     "lint": "eslint . --fix"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/m-plus-rounded-1c": "^5.3.0",
+    "@gsap/react": "^2.1.2",
     "@kazusa/client": "*",
     "@tanstack/react-virtual": "^3.14.23",
     "@ui-sdk/core": "^0.1.0-beta.17",
     "@ui-sdk/react": "^0.1.0-beta.17",
     "@vercel/analytics": "1.6.1",
     "date-fns": "^4.4.0",
+    "framer-motion": "^14.14.0",
+    "gsap": "^3.15.1",
+    "img-auto-parallax": "0.3.2",
     "lucide-react": "^1.16.0",
     "modern-screenshot": "^4.7.0",
     "next": "16.4.6",
@@ -25,6 +31,7 @@
     "react-dom": "^19",
     "swr": "^2.5.1",
     "tailwind-merge": "^3.3.1",
+    "vgpu": "^0.3.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
