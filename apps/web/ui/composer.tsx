@@ -38,6 +38,8 @@ export function ComposerBox({
   closes,
   morph,
   before,
+  attachment,
+  dragging = false,
   className,
 }: {
   value: string;
@@ -56,6 +58,10 @@ export function ComposerBox({
   morph?: string;
   /** Beside the text, before it: a hint or a mode. */
   before?: ReactNode;
+  /** Over the text: what goes with it, such as a picture. */
+  attachment?: ReactNode;
+  /** A file is held over it, to be dropped in. */
+  dragging?: boolean;
   className?: string;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
@@ -99,6 +105,8 @@ export function ComposerBox({
         flat
           ? "p-1.5 ps-4.5 focus-within:bg-[color-mix(in_oklch,var(--ui-ink),transparent_96%)]"
           : "rounded-[1.5rem] bg-ui-surface p-1.5 ps-4.5 shadow-ui inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary",
+        before ? "ps-1.5" : undefined,
+        dragging && "inset-ring-2 inset-ring-ui-primary",
         className,
       )}
       onSubmit={(event) => {
@@ -107,24 +115,27 @@ export function ComposerBox({
       }}
     >
       {before}
-      <Textarea
-        ref={field}
-        onKeyDown={pair}
-        autoResize
-        rows={1}
-        value={value}
-        onValueChange={(next) => onValueChange(next)}
-        submitShortcut="enter"
-        onSubmit={() => onSubmit()}
-        onBlur={onBlur}
-        disabled={disabled}
-        placeholder={placeholder}
-        aria-label={label}
-        className={cx(
-          "max-h-[9.5rem] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base leading-6 text-ui-ink outline-none placeholder:text-ui-soft data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 md:text-[0.9375rem]",
-          emphasis && "text-ui-soft italic",
-        )}
-      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        {attachment}
+        <Textarea
+          ref={field}
+          onKeyDown={pair}
+          autoResize
+          rows={1}
+          value={value}
+          onValueChange={(next) => onValueChange(next)}
+          submitShortcut="enter"
+          onSubmit={() => onSubmit()}
+          onBlur={onBlur}
+          disabled={disabled}
+          placeholder={placeholder}
+          aria-label={label}
+          className={cx(
+            "max-h-[9.5rem] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base leading-6 text-ui-ink outline-none placeholder:text-ui-soft data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 md:text-[0.9375rem]",
+            emphasis && "text-ui-soft italic",
+          )}
+        />
+      </div>
       <Button
         type="submit"
         disabled={!canSend}

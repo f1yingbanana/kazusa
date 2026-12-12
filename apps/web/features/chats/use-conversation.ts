@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/ui/toast";
 import { useAccess } from "@/hooks/use-access";
 import { readSimNow } from "@/hooks/use-clock";
@@ -18,6 +18,8 @@ export interface ReplyProps {
   readonly chatId: string;
   readonly canAct: boolean;
   readonly onSend: (text: string, type: MessageType) => void;
+  /** In a text chat: a picture, and any words written with it. */
+  readonly onSendPicture?: (file: File, caption: string) => void;
   readonly onTyping: (isTyping: boolean) => void;
   readonly disabled: boolean;
 }
@@ -43,7 +45,8 @@ export function useConversation(
   },
 ) {
   const { canPlay } = useAccess();
-  const { player, send, commitSentMessage, refreshChats } = useChatActions();
+  const { player, send, sendPicture, commitSentMessage, refreshChats } =
+    useChatActions();
   const { operator } = useSources();
   const selfOf = useSelfIn();
   const history = useMessages(chat.draft ? null : chat.id);
@@ -56,16 +59,31 @@ export function useConversation(
     [chat.members, self],
   );
 
+  // A picture on its way: its file, and the words sent with it, which go
+  // only once it has landed, so they never arrive before it.
+  const pictures = useRef(
+    new Map<string, { file: File; caption?: PendingMessage }>(),
+  );
+  useEffect(() => {
+    const kept = pictures.current;
+    return () => {
+      for (const [id] of kept) URL.revokeObjectURL(id);
+    };
+  }, []);
+
   const deliver = useCallback(
-    async (message: PendingMessage) => {
-      if (!canPlay) return;
+    async (message: PendingMessage): Promise<boolean> => {
+      if (!canPlay) return false;
+      const picture = pictures.current.get(message.id);
       try {
-        const response = await send(
-          chat,
-          message.text,
-          message.requestId,
-          message.type,
-        );
+        const response = picture
+          ? await sendPicture(
+              chat,
+              picture.file,
+              message.requestId,
+              picture.caption?.text,
+            )
+          : await send(chat, message.text, message.requestId, message.type);
         commitSentMessage(response.chatId, response.message);
         if (chat.draft) {
           onSent({
@@ -77,22 +95,44 @@ export function useConversation(
           void refreshChats();
         }
         setPending((current) => current.filter((m) => m.id !== message.id));
+        return true;
       } catch (error) {
+        const failed = new Set([message.id]);
+        if (picture?.caption) failed.add(picture.caption.id);
         setPending((current) =>
           current.map((m) =>
-            m.id === message.id ? { ...m, status: "failed" } : m,
+            failed.has(m.id) ? { ...m, status: "failed" } : m,
           ),
         );
-        toast.error("Message not delivered", {
+        toast.error(picture ? "Picture not sent" : "Message not delivered", {
           description: error instanceof Error ? error.message : undefined,
           ...(onFailed
             ? { action: { label: onFailed.label, onAction: onFailed.run } }
             : {}),
         });
+        return false;
       }
     },
-    [canPlay, chat, send, commitSentMessage, onSent, refreshChats, onFailed],
+    [
+      canPlay,
+      chat,
+      send,
+      sendPicture,
+      commitSentMessage,
+      onSent,
+      refreshChats,
+      onFailed,
+    ],
   );
+
+  /** Sends a picture, then the words with it once the picture is there. */
+  const deliverPicture = async (message: PendingMessage) => {
+    const caption = pictures.current.get(message.id)?.caption;
+    if (!(await deliver(message))) return;
+    pictures.current.delete(message.id);
+    URL.revokeObjectURL(message.id);
+    if (caption) await deliver({ ...caption, status: "sending" });
+  };
 
   const sendLine = (text: string, type: MessageType) => {
     if (!canPlay) return;
@@ -112,16 +152,66 @@ export function useConversation(
     void deliver(message).finally(landed);
   };
 
-  const retry = (message: PendingMessage) => {
+  const sendPictureLine = (file: File, caption: string) => {
+    if (!canPlay) return;
+    const requestId = crypto.randomUUID();
+    const url = URL.createObjectURL(file);
+    const now = readSimNow();
+    const message: PendingMessage = {
+      id: url,
+      requestId,
+      senderId: self,
+      senderName: selfName,
+      text: "",
+      type: "picture",
+      picture: { url },
+      timestamp: now,
+      status: "sending",
+    };
+    const words = caption.trim();
+    const captionId = crypto.randomUUID();
+    const line: PendingMessage | undefined = words
+      ? {
+          id: captionId,
+          requestId: captionId,
+          senderId: self,
+          senderName: selfName,
+          text: words,
+          timestamp: now,
+          status: "sending",
+        }
+      : undefined;
+    pictures.current.set(url, { file, ...(line ? { caption: line } : {}) });
+    setPending((current) => [...current, message, ...(line ? [line] : [])]);
+    const landed = beforeSend?.();
+    void deliverPicture(message).finally(landed);
+  };
+
+  const retry = (line: PendingMessage) => {
     // Never sent as someone else: a line written as another character stays
     // theirs, even when the talk stays open across the switch.
-    if (!canPlay || message.senderId !== self) return;
-    const retried: PendingMessage = { ...message, status: "sending" };
+    if (!canPlay || line.senderId !== self) return;
+    // The words of a picture that didn't go go again with it, after it.
+    const owner = [...pictures.current].find(
+      ([, picture]) => picture.caption?.id === line.id,
+    )?.[0];
+    const message = owner
+      ? pending.find((candidate) => candidate.id === owner)
+      : line;
+    if (!message) return;
+    const again = new Set([message.id, line.id]);
+    const caption = pictures.current.get(message.id)?.caption;
+    if (caption) again.add(caption.id);
     setPending((current) =>
-      current.map((m) => (m.id === message.id ? retried : m)),
+      current.map((m) => (again.has(m.id) ? { ...m, status: "sending" } : m)),
     );
+    const retried: PendingMessage = { ...message, status: "sending" };
     const landed = beforeSend?.();
-    void deliver(retried).finally(landed);
+    void (
+      pictures.current.has(message.id)
+        ? deliverPicture(retried)
+        : deliver(retried)
+    ).finally(landed);
   };
 
   const onTyping = useCallback(
@@ -148,6 +238,7 @@ export function useConversation(
     chatId: chat.id,
     canAct: canPlay && chat.type === "huddle",
     onSend: sendLine,
+    ...(chat.type === "huddle" ? {} : { onSendPicture: sendPictureLine }),
     onTyping,
     disabled: !canPlay || (Boolean(chat.draft) && pending.length > 0),
   };

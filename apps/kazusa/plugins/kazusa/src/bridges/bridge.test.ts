@@ -9,7 +9,9 @@ import {
   MISSING_CHAT,
   NO_MANAGE_MESSAGES,
   NotDelivered,
+  PICTURE_UNSEEN,
   WATCHING,
+  lineOf,
   type BridgeDeps,
   type BridgeTransport,
   type ChannelCheck,
@@ -735,5 +737,161 @@ describe("guestName", () => {
     expect(guestName("Flying_Banana*~|")).toBe("Flying_Banana*~|");
     expect(guestName("```")).toBe("Someone");
     expect(guestName("x".repeat(40))).toHaveLength(32);
+  });
+});
+
+describe("Bridge pictures", () => {
+  const ref = (n: number) => ({
+    id: String(n).repeat(64),
+    ext: "png" as const,
+  });
+  const withPictures = (h: ReturnType<typeof setup>) => {
+    const takePicture = vi.fn<NonNullable<BridgeDeps["takePicture"]>>(
+      async (picture) => {
+        const n = Number(picture.url.slice(-1));
+        if (n === 9) throw new Error("not a picture");
+        return { picture: ref(n), text: `picture ${n}` };
+      },
+    );
+    const bridge = new Bridge({ ...h.deps, takePicture });
+    bridge.setLinks(
+      new Map([["group:office", { platform: "discord", channelId: "111" }]]),
+    );
+    return { bridge, takePicture };
+  };
+  const line = (pictures: string[], text = "") => ({
+    channelId: "111",
+    messageId: "900",
+    author: { id: "42", name: "Fan" },
+    text,
+    pictures: pictures.map((url) => ({ url, contentType: "image/png" })),
+  });
+
+  it("takes in a guest's pictures before their words, leaving out one it can't see", async () => {
+    const h = setup();
+    const { bridge, takePicture } = withPictures(h);
+    const discord = fakeTransport();
+    await bridge.connect(discord.transport);
+    discord.write(line(["https://x/1", "https://x/9", "https://x/2"], "mine"));
+    await vi.waitFor(() => expect(h.postAsGuest).toHaveBeenCalledTimes(3));
+    expect(takePicture).toHaveBeenCalledWith(
+      { url: "https://x/1", contentType: "image/png" },
+      "mine",
+    );
+    expect(
+      h.postAsGuest.mock.calls.map(([input]) => [
+        input.requestId,
+        input.text,
+        input.picture?.id[0],
+      ]),
+    ).toEqual([
+      ["discord:900:0", "picture 1", "1"],
+      ["discord:900:2", "picture 2", "2"],
+      ["discord:900", "mine", undefined],
+    ]);
+    expect(h.warn).toHaveBeenCalledWith(
+      expect.stringContaining("not a picture"),
+    );
+  });
+
+  it("takes in a picture with no words, and none without a describer", async () => {
+    const h = setup();
+    const { bridge } = withPictures(h);
+    const discord = fakeTransport();
+    await bridge.connect(discord.transport);
+    discord.write(line(["https://x/3"]));
+    await vi.waitFor(() => expect(h.postAsGuest).toHaveBeenCalledTimes(1));
+    expect(h.postAsGuest.mock.calls[0][0].picture).toEqual(ref(3));
+
+    const plain = setup();
+    const other = fakeTransport();
+    await plain.bridge.connect(other.transport);
+    other.write(line(["https://x/3"]));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(plain.postAsGuest).not.toHaveBeenCalled();
+  });
+
+  it("says a linked person's pictures as their character, then takes theirs down", async () => {
+    const h = setup();
+    const { bridge } = withPictures(h);
+    const discord = fakeTransport();
+    await bridge.connect(discord.transport);
+    // The fake says each line as a message event to the bridge in `setup`;
+    // this bridge needs them too, to know they were posted.
+    h.postAsCharacter.mockImplementation(async (input) => {
+      const id = `said-${input.requestId}`;
+      bridge.outgoing({
+        type: "message",
+        delivery: delivery({
+          id,
+          sender: input.actor.id,
+          senderName: input.actor.name,
+          params: {
+            text: input.text,
+            ...(input.picture
+              ? { type: "picture", picture: input.picture }
+              : {}),
+          },
+        }),
+      });
+      return id;
+    });
+    h.people.set("42", {
+      person: "user:sensei",
+      actor: { id: "sensei", name: "Sensei" },
+    });
+    discord.write(line(["https://x/1"], "look"));
+    await vi.waitFor(() =>
+      expect(discord.transport.remove).toHaveBeenCalledWith("111", "900"),
+    );
+    expect(
+      h.postAsCharacter.mock.calls.map(([input]) => [
+        input.requestId,
+        input.text,
+        input.picture?.id[0],
+      ]),
+    ).toEqual([
+      ["discord:900:0", "picture 1", "1"],
+      ["discord:900", "look", undefined],
+    ]);
+    // The picture goes up as the picture, not its description.
+    expect(discord.posts[0][1]).toMatchObject({
+      name: "Sensei",
+      text: "",
+      file: { name: `${"1".repeat(64)}.png` },
+    });
+
+    // One picture it can't see: nothing of it is said, and they're told.
+    const unseen = { ...line(["https://x/9"], "and this"), messageId: "901" };
+    discord.write(unseen);
+    await vi.waitFor(() =>
+      expect(discord.transport.markUndelivered).toHaveBeenCalledWith(
+        unseen,
+        PICTURE_UNSEEN,
+      ),
+    );
+    expect(h.postAsCharacter).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a sent picture on the platform as its file", () => {
+    expect(
+      lineOf(
+        delivery({
+          params: {
+            type: "picture",
+            picture: ref(4),
+            text: "A cat.",
+          },
+        }),
+        { avatarOf: () => undefined, stickerOf: () => undefined },
+      ),
+    ).toMatchObject({
+      name: "Hina",
+      text: "",
+      file: {
+        name: `${"4".repeat(64)}.png`,
+        path: expect.stringContaining(`sent-pictures/${"4".repeat(64)}.png`),
+      },
+    });
   });
 });

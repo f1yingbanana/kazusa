@@ -1,6 +1,13 @@
-import { CheckCheckIcon, CheckIcon } from "lucide-react";
+import { CheckCheckIcon, CheckIcon, LoaderCircleIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cx } from "./cx";
+import {
+  Popover,
+  PopoverContent,
+  PopoverText,
+  PopoverTitle,
+  PopoverTrigger,
+} from "./popover";
 import { VisuallyHidden } from "./visually-hidden";
 
 export type Side = "start" | "end";
@@ -207,6 +214,98 @@ export function Sticker({
         draggable={false}
         className="size-32 object-contain"
       />
+      {actions ? <ActionsSlot>{actions}</ActionsSlot> : null}
+    </div>
+  );
+}
+
+/**
+ * A picture a person sent, as everyone in the chat sees it: the picture itself,
+ * rounded like a bubble in its run. Characters only ever read `description`;
+ * the picture opens it, under `title`, so whoever sent it can check what they
+ * were told. On its way, it is faded and says it's being looked at.
+ */
+export function Photo({
+  src,
+  description,
+  title,
+  side,
+  position = "single",
+  sending = false,
+  failed = false,
+  still = false,
+  enter = false,
+  actions,
+  className,
+  ...props
+}: Omit<ComponentProps<"div">, "children"> & {
+  src: string;
+  description: string;
+  title: string;
+  /** Only the picture, loaded at once: for a screenshot. */
+  still?: boolean;
+  side: Side;
+  position?: RunPosition;
+  sending?: boolean;
+  failed?: boolean;
+  enter?: boolean;
+  actions?: ReactNode;
+}) {
+  const picture = (
+    <img
+      src={src}
+      alt={description}
+      draggable={false}
+      loading={still ? "eager" : "lazy"}
+      className={cx(
+        "block max-h-80 w-auto max-w-full object-contain transition-opacity duration-300",
+        sending && "opacity-60",
+      )}
+    />
+  );
+  return (
+    <div
+      {...props}
+      data-side={side}
+      className={cx(
+        "group/line relative w-fit max-w-[min(70%,20rem)]",
+        enter && ENTER,
+        className,
+      )}
+    >
+      <figure
+        className={cx(
+          "relative overflow-hidden rounded-[1.25rem] bg-ui-tint inset-ring",
+          failed ? "inset-ring-2 inset-ring-ui-danger" : "inset-ring-ui-line",
+          CORNERS[side][position],
+        )}
+      >
+        {description && !still ? (
+          <Popover>
+            <PopoverTrigger className="block cursor-zoom-in outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary">
+              {picture}
+            </PopoverTrigger>
+            <PopoverContent
+              side="top"
+              className="w-[min(22rem,calc(100vw-2rem))]"
+            >
+              <PopoverTitle>{title}</PopoverTitle>
+              <PopoverText>{description}</PopoverText>
+            </PopoverContent>
+          </Popover>
+        ) : (
+          picture
+        )}
+        {sending ? (
+          <figcaption className="absolute inset-s-2 bottom-2 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-xs font-bold text-white">
+            <LoaderCircleIcon
+              aria-hidden
+              className="size-3.5 motion-safe:animate-ui-spin"
+            />
+            Looking…
+          </figcaption>
+        ) : null}
+      </figure>
       {actions ? <ActionsSlot>{actions}</ActionsSlot> : null}
     </div>
   );

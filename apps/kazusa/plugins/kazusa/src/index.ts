@@ -57,6 +57,7 @@ import { registerProvidersHttp } from "./providers/http.ts";
 import { registerSkills } from "./skills/register.ts";
 import { registerTaskman } from "./taskman/register.ts";
 import { registerMessaging } from "./messaging/register.ts";
+import { registerSentPictures } from "./sent-pictures/register.ts";
 import { registerWelcome } from "./messaging/welcome.ts";
 import { registerBridges } from "./bridges/register.ts";
 import {
@@ -386,6 +387,10 @@ export default definePluginEntry({
       return statuses;
     };
 
+    const sentPictures = registerSentPictures(api, {
+      selection: models,
+      worldModel: models.worldModel,
+    });
     const messaging = registerMessaging(api, {
       clock,
       perception,
@@ -401,6 +406,7 @@ export default definePluginEntry({
       wearing: stats.wearing,
       player,
       embedder: memory.embedder,
+      pictures: sentPictures,
     });
     messagingRef.current = messaging;
     // Off unless KAZUSA_RECORD=1: keeps prompts, calls, replies and memory
@@ -428,7 +434,7 @@ export default definePluginEntry({
     );
     registerWelcome(api, messaging);
     // Groups linked to Discord channels: guests in, the group's lines out.
-    registerBridges(api, { messaging, player });
+    registerBridges(api, { messaging, player, pictures: sentPictures });
 
     // A world character lives by their World Wiki page, which the Wiki edits
     // with their memory, looks, stickers and the world's backdrops.

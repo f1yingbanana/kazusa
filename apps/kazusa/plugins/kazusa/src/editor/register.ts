@@ -16,6 +16,7 @@ import { localAvatarUrl } from "../characters/avatar.ts";
 import { currentConfig } from "../current-config.ts";
 import {
   createRouteRegistrar,
+  readBytes,
   readJsonBody,
   TEXT_BODY_BYTES,
   sendJson,
@@ -44,18 +45,6 @@ import {
 } from "./files.ts";
 
 /** A request's bytes, refused past `limit`. */
-async function readBytes(req: IncomingMessage, limit: number): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    const piece = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
-    size += piece.length;
-    if (size > limit) throw new RangeError("too large");
-    chunks.push(piece);
-  }
-  return Buffer.concat(chunks);
-}
-
 const queryOf = (url: string | undefined): Record<string, string> =>
   Object.fromEntries(new URL(url ?? "/", "http://localhost").searchParams);
 

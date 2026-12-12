@@ -45,6 +45,7 @@ import {
   Narration,
   Receipt,
   type RunPosition,
+  Photo,
   Sticker,
   TypingBubble,
 } from "@/ui/message";
@@ -329,6 +330,23 @@ export function Transcript({
                             title={formatTime(message.timestamp)}
                             failed={pend?.status === "failed"}
                             sending={pend?.status === "sending"}
+                            enter={enter}
+                            actions={actionsFor(message)}
+                            {...lineProps(message)}
+                          />
+                        );
+                      }
+                      if (message.type === "picture" && message.picture) {
+                        return (
+                          <Photo
+                            key={key}
+                            side={side}
+                            src={message.picture.url}
+                            description={message.text}
+                            title="What characters see"
+                            position={positionOf(index, run.messages.length)}
+                            sending={pend?.status === "sending"}
+                            failed={pend?.status === "failed"}
                             enter={enter}
                             actions={actionsFor(message)}
                             {...lineProps(message)}

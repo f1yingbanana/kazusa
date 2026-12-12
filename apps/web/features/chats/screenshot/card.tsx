@@ -14,6 +14,7 @@ import {
   MessageRun,
   Narration,
   type RunPosition,
+  Photo,
   Sticker,
 } from "@/ui/message";
 import { ChatSubtitle } from "../conversation-header";
@@ -114,6 +115,18 @@ export function ScreenshotCard({
                       />
                     );
                   }
+                  if (message.type === "picture" && message.picture)
+                    return (
+                      <Photo
+                        key={message.id}
+                        side={side}
+                        src={message.picture.url}
+                        description={message.text}
+                        title=""
+                        position={positionOf(index, run.messages.length)}
+                        still
+                      />
+                    );
                   if (message.type === "sticker" && message.sticker)
                     return (
                       <Sticker

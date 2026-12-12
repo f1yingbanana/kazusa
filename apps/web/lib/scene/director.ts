@@ -774,8 +774,8 @@ function withMessage(
   at: number,
 ): SceneState {
   const sequence = Math.max(state.sequence, message.sequence);
-  // Stickers are not shown face to face.
-  if (message.type === "sticker")
+  // Stickers and pictures are not shown face to face.
+  if (message.type === "sticker" || message.type === "picture")
     return sequence === state.sequence ? state : { ...state, sequence };
   if (known(state, message.id)) return state;
   let next: SceneState = { ...state, sequence };
@@ -830,6 +830,7 @@ function withHistory(
       (message) =>
         message.sequence > state.sequence &&
         message.type !== "sticker" &&
+        message.type !== "picture" &&
         !known(state, message.id),
     )
     .sort((a, b) => a.sequence - b.sequence);

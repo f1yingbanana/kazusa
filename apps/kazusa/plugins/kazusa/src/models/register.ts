@@ -37,6 +37,8 @@ export interface Models extends ModelSelectionStore {
    * `openclaw.json`) the starting model. Undefined leaves it to OpenClaw.
    */
   readonly model: (agentId: string) => Promise<string | undefined>;
+  /** The world's chat model: picked, else the starting model. */
+  readonly worldModel: () => Promise<string | undefined>;
 }
 
 /**
@@ -159,5 +161,10 @@ export function registerModels(
   });
 
   registerModelsHttp(api, { selection, starting });
-  return { ...selection, model };
+  return {
+    ...selection,
+    model,
+    worldModel: async () =>
+      (await selection.read()).model ?? (await starting.current()),
+  };
 }

@@ -8,7 +8,7 @@ import { cachedStore, type StateStore } from "../state.ts";
 /**
  * Every model choice, sparse, for the world or one agent: chat model and
  * reasoning (agents inherit the world's, then OpenClaw's defaults), and the
- * world's decision and memory search models.
+ * world's decision, memory search and picture models.
  *
  * This lives in plugin state rather than `openclaw.json` because OpenClaw
  * reloads every plugin (Kazusa included) on a change to a configured model, the
@@ -23,6 +23,8 @@ export interface ModelSelection {
   readonly decision?: string;
   /** World only: `provider/model` from `memory/embedding-models.ts`. */
   readonly embedding?: string;
+  /** World only: `provider/model` that describes sent pictures. */
+  readonly picture?: string;
 }
 
 const WORLD_KEY = "world";
@@ -70,6 +72,7 @@ export function createModelSelection(
           ...(merged.thinking ? { thinking: merged.thinking } : {}),
           ...(merged.decision ? { decision: merged.decision } : {}),
           ...(merged.embedding ? { embedding: merged.embedding } : {}),
+          ...(merged.picture ? { picture: merged.picture } : {}),
         };
         await store.register(scopeKey(agentId), next);
         return next;

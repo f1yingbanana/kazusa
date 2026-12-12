@@ -16,7 +16,13 @@ import {
   sendJson,
 } from "../http/helpers.ts";
 import { inBackground } from "../background.ts";
+import type { PictureRef } from "../messaging/conversations.ts";
 import type { Messaging } from "../messaging/messaging.ts";
+import type { SentPictures } from "../sent-pictures/register.ts";
+import {
+  keepSentPicture,
+  SENT_PICTURE_MAX_BYTES,
+} from "../sent-pictures/store.ts";
 import type { Player } from "../player.ts";
 import { openUserSettings, type UserSettingsStore } from "../user-settings.ts";
 import { authProfileKeys, type ProviderKeys } from "../providers/keys.ts";
@@ -28,6 +34,7 @@ import {
   type BridgeDeps,
   type BridgeLink,
   type BridgeTransport,
+  type IncomingPicture,
 } from "./bridge.ts";
 import { discordTransport } from "./discord.ts";
 import { publicPictures } from "./pictures.ts";
@@ -74,6 +81,32 @@ export interface BridgeRegistration {
   readonly bridge: Bridge;
 }
 
+/** Where Discord keeps attachments: the only hosts a picture is fetched from. */
+const DISCORD_CDN = new Set(["cdn.discordapp.com", "media.discordapp.net"]);
+
+/** Fetches a picture attached on Discord and keeps it as a sent picture. */
+export async function fetchDiscordPicture(
+  picture: IncomingPicture,
+  get: typeof fetch,
+): Promise<PictureRef> {
+  const url = new URL(picture.url);
+  if (url.protocol !== "https:" || !DISCORD_CDN.has(url.hostname))
+    throw new Error(`Not a Discord attachment: ${url.hostname}`);
+  const response = await get(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) throw new Error(`Discord answered ${response.status}.`);
+  const size = Number(response.headers.get("content-length") ?? 0);
+  if (size > SENT_PICTURE_MAX_BYTES) throw new Error("The picture is too big.");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length > SENT_PICTURE_MAX_BYTES)
+    throw new Error("The picture is too big.");
+  const ref = keepSentPicture(bytes, picture.contentType);
+  if (!ref) throw new Error("That isn't a picture Kazusa takes.");
+  return ref;
+}
+
 /**
  * Links group and direct chats to Discord channels (`bridges/`): a bot token
  * kept as an auth profile beside the provider keys, the links in the retained
@@ -99,6 +132,10 @@ export function registerBridges(
     readonly store?: RemovableStateStore<BridgeLink>;
     /** The live world, where its git clone is: the Gateway's cwd. */
     readonly world?: string;
+    /** Describes pictures people send; without it, theirs are left out. */
+    readonly pictures?: SentPictures;
+    /** Fetches a picture from the platform; `fetch` unless a test fakes it. */
+    readonly fetch?: typeof fetch;
   },
 ): BridgeRegistration {
   const keys = deps.keys ?? authProfileKeys;
@@ -146,7 +183,21 @@ export function registerBridges(
           person === player.operator.id ? await player.playing() : undefined;
         return { person, ...(actor ? { actor } : {}) };
       },
-      postAsCharacter: async ({ chatId, actor, text, requestId }) => {
+      ...(deps.pictures
+        ? {
+            takePicture: async (picture, caption) => {
+              const ref = await fetchDiscordPicture(
+                picture,
+                deps.fetch ?? fetch,
+              );
+              return {
+                picture: ref,
+                text: await deps.pictures!.describe(ref, caption),
+              };
+            },
+          }
+        : {}),
+      postAsCharacter: async ({ chatId, actor, text, requestId, picture }) => {
         const members = await messaging.membersOf(chatId);
         let sessionKey: string;
         if (chatId.startsWith("direct:")) {
@@ -177,7 +228,12 @@ export function registerBridges(
         const { messageId } = await messaging.send(
           actor.id,
           actor.name,
-          { sessionKey, text, requestId },
+          {
+            sessionKey,
+            text,
+            requestId,
+            ...(picture ? { type: "picture" as const, picture } : {}),
+          },
           undefined,
           roster(),
           true,

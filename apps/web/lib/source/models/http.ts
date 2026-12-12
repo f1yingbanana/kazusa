@@ -1,6 +1,7 @@
 import {
   DecisionModelsResponseSchema,
   EmbeddingModelsResponseSchema,
+  PictureModelsResponseSchema,
   ModelSelectResponseSchema,
   ModelsResponseSchema,
   ProviderSummarySchema,
@@ -11,6 +12,7 @@ import {
   ThinkingSelectResponseSchema,
   type DecisionModelsResponse,
   type EmbeddingModelsResponse,
+  type PictureModelsResponse,
   type ModelSelectResponse,
   type ModelsResponse,
   type ThinkingLevel,
@@ -22,6 +24,7 @@ export const MODELS_KEY = "kazusa/models";
 export const PROVIDERS_KEY = "kazusa/providers";
 export const DECISION_MODELS_KEY = "kazusa/models/decision";
 export const EMBEDDING_MODELS_KEY = "kazusa/models/embedding";
+export const PICTURE_MODELS_KEY = "kazusa/models/picture";
 
 /**
  * Every read and write takes a scope: omit `agentId` for the world defaults, or
@@ -124,4 +127,20 @@ export async function selectEmbeddingModel(
     { ref },
   );
   return EmbeddingModelsResponseSchema.parse(data);
+}
+
+export async function fetchPictureModels(): Promise<PictureModelsResponse> {
+  const data = await request<unknown>(buildUrl("/kazusa/models/picture"));
+  return PictureModelsResponseSchema.parse(data);
+}
+
+/** `null` goes back to the first of `models.picture` a provider serves. */
+export async function selectPictureModel(
+  ref: string | null,
+): Promise<PictureModelsResponse> {
+  const data = await postJson<unknown>(
+    buildUrl("/kazusa/models/picture/select"),
+    { ref },
+  );
+  return PictureModelsResponseSchema.parse(data);
 }

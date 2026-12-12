@@ -65,8 +65,11 @@ const TEXT = (max: number) =>
 
 /** What a message is: words, or something done where others can see it. */
 export const MESSAGE_TYPE = z.enum(["speech", "action"]);
-/** ...or, sent by a character, a sticker from its own set. */
-const DELIVERED_TYPE = z.enum(["speech", "action", "sticker"]);
+/**
+ * ...or, sent by a character, a sticker from its own set; or, sent by a person,
+ * a picture, which everyone reads as its description.
+ */
+const DELIVERED_TYPE = z.enum(["speech", "action", "sticker", "picture"]);
 export type MessageType = z.infer<typeof DELIVERED_TYPE>;
 
 /** A sent sticker: its name in the sender's set and that file's version. */
@@ -78,6 +81,13 @@ export const STICKER_REF = z.strictObject({
     .max(16),
 });
 export type StickerRef = z.infer<typeof STICKER_REF>;
+
+/** A sent picture: the hash of its bytes, which names its file, and its type. */
+export const PICTURE_REF = z.strictObject({
+  id: z.string().regex(/^[a-f0-9]{64}$/),
+  ext: z.enum(["webp", "png", "jpg", "gif", "avif"]),
+});
+export type PictureRef = z.infer<typeof PICTURE_REF>;
 
 /**
  * The face a line was said with, face to face only (§6.3): the picture's name
@@ -350,7 +360,9 @@ export function written(
 /**
  * A line as characters read it, which is exactly how they write one: an action
  * as `*text*`, a sticker as `[sticker=<name>]`. Characters copy what they read,
- * so nothing is shown that `written` would not take back as the same thing.
+ * so nothing is shown that `written` would not take back as the same thing. The
+ * one exception is a person's picture, `[picture: <description>]`: no character
+ * can send one, and `written` keeps that wording as plain words.
  */
 export function readAs(params: {
   readonly text: string;
@@ -360,6 +372,7 @@ export function readAs(params: {
   if (params.type === "action") return `*${params.text}*`;
   if (params.type === "sticker")
     return `[sticker=${params.sticker?.name ?? params.text}]`;
+  if (params.type === "picture") return `[picture: ${params.text}]`;
   return params.text;
 }
 /** A face as it is read and written, before the line it is shown with. */
@@ -395,6 +408,7 @@ export const DELIVERY_REQUEST = MESSAGE.refine(...HAS_TARGET);
 export const DELIVERY = MESSAGE.extend({
   type: DELIVERED_TYPE.optional(),
   sticker: STICKER_REF.optional(),
+  picture: PICTURE_REF.optional(),
   face: FACE_REF.optional(),
 })
   .refine(...HAS_TARGET)
@@ -403,6 +417,9 @@ export const DELIVERY = MESSAGE.extend({
   })
   .refine((params) => params.type !== "sticker" || !params.face, {
     message: "A sticker has no face of its own.",
+  })
+  .refine((params) => (params.type === "picture") === Boolean(params.picture), {
+    message: "A picture message carries its picture, and only it does.",
   });
 export type SendMessageParams = z.infer<typeof DELIVERY>;
 

@@ -189,6 +189,21 @@ describe("saves", () => {
     ]);
   });
 
+  it("saves the pictures people sent with the chats that show them", () => {
+    sharedDb(1_000, "keys");
+    const picture = `.state/kazusa/sent-pictures/${"a".repeat(64)}.webp`;
+    put(picture, "picture bytes");
+    put(".state/kazusa/sent-pictures/.half-written.tmp", "partial");
+    const ref = newSaveRef(git, new Date("2026-11-23T10:00:00Z"));
+    saveGame(git, live, ref, { kind: "save" });
+    expect(
+      run("ls-tree", "-r", "--name-only", ref, ".state/kazusa/sent-pictures"),
+    ).toBe(picture);
+    rmSync(path.join(live, picture));
+    loadGame(git, live, ref);
+    expect(get(picture)).toBe("picture bytes");
+  });
+
   it("keeps no name the player didn't give, and deletes saves", () => {
     sharedDb(5, "k");
     saveGame(git, live, AUTOSAVE, { kind: "autosave" });

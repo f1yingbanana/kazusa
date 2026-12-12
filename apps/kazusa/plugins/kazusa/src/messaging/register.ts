@@ -14,6 +14,7 @@ import {
 import { publishSessionTranscriptUpdateByIdentity } from "openclaw/plugin-sdk/session-transcript-runtime";
 import type { Agent } from "@kazusa/client";
 import { registerMessagingHttp } from "./http.ts";
+import type { SentPictures } from "../sent-pictures/register.ts";
 import type { Player } from "../player.ts";
 import { characterName, personName } from "../identity.ts";
 import { localAvatarUrl } from "../characters/avatar.ts";
@@ -222,6 +223,8 @@ export function registerMessaging(
     readonly player: Player;
     /** Let the player read chats they aren't in (`observer.enabled`). */
     readonly observer?: boolean;
+    /** Lets people send pictures, described by the world's picture model. */
+    readonly pictures?: SentPictures;
     /** The outfit word a character wears, or nothing in the usual clothes. */
     readonly wearing?: (agentId: string) => string | undefined;
     /** Where a participant stands, for speaking aloud. */
@@ -908,6 +911,7 @@ export function registerMessaging(
       broadcaster: deps.broadcaster,
       getStatuses: deps.getStatuses,
       ...(deps.observer ? { observer: true } : {}),
+      ...(deps.pictures ? { pictures: deps.pictures } : {}),
     },
   );
   return messaging;

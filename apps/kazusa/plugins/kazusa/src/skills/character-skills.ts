@@ -27,6 +27,7 @@ export function engineSkills(
     "kazusa-tools",
     "kazusa-results",
     "kazusa-deliveries",
+    "picture-description",
   ]);
 }
 

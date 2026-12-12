@@ -40,16 +40,20 @@ export const ChatMessageSchema = z.object({
   senderName: z.string(),
   /**
    * Plain text; for an action, what the sender does (render as done); for a
-   * sticker, what it shows, as everyone in the chat reads it (its alt text).
+   * sticker, what it shows, as everyone in the chat reads it (its alt text);
+   * for a picture, its description, all that characters ever see of it.
    */
   text: z.string(),
   /**
    * Absent: speech. An action is done where the sender is, in third person. A
-   * sticker is a picture from a character's own set, shown without a bubble.
+   * sticker is a picture from a character's own set, shown without a bubble. A
+   * picture is one a person sent (`POST /kazusa/sent-picture/send`).
    */
-  type: z.enum(["speech", "action", "sticker"]).optional(),
+  type: z.enum(["speech", "action", "sticker", "picture"]).optional(),
   /** Stickers only: its name in the sender's set and where to load it. */
   sticker: z.object({ name: z.string(), url: z.string() }).optional(),
+  /** Pictures only: where to load it. */
+  picture: z.object({ url: z.string() }).optional(),
   /**
    * Face to face only: the face the line was said or done with, a picture's
    * name in the sender's portrait set (`[<outfit>-]<mood>`), frozen when it was
@@ -182,6 +186,41 @@ export const SendPayloadSchema = z
     { message: "Must provide sessionKey, members, or aloud." },
   );
 export type SendPayload = z.infer<typeof SendPayloadSchema>;
+
+/**
+ * POST /kazusa/sent-picture/send: a picture the person uploaded
+ * (`sent-picture/upload`), into a chat as `send` addresses one. It is described
+ * first by the world's picture model, and the answer is the picture message.
+ * `caption`, what they wrote with it, only helps describe it: send it as its
+ * own line.
+ */
+export const SentPictureSendPayloadSchema = z
+  .object({
+    requestId: z.string().trim().min(1),
+    /** `<hash>.<ext>`, as the upload answered. */
+    picture: z.string().min(1),
+    caption: z.string().max(4_000).optional(),
+    aloud: z.boolean().optional(),
+    sessionKey: z.string().optional(),
+    members: z.array(z.string()).optional(),
+    title: z.string().nullable().optional(),
+  })
+  .refine(
+    (data) =>
+      Boolean(data.sessionKey) ||
+      Boolean(data.members?.length) ||
+      data.aloud === true,
+    { message: "Must provide sessionKey, members, or aloud." },
+  );
+export type SentPictureSendPayload = z.infer<
+  typeof SentPictureSendPayloadSchema
+>;
+
+/** POST /kazusa/sent-picture/upload: the picture's bytes, kept by their hash. */
+export const SentPictureUploadResponseSchema = z.object({ id: z.string() });
+export type SentPictureUploadResponse = z.infer<
+  typeof SentPictureUploadResponseSchema
+>;
 
 export const SendResponseSchema = z.object({
   chatId: z.string(),
@@ -949,6 +988,30 @@ export const DecisionModelSelectPayloadSchema = z.object({
 });
 export type DecisionModelSelectPayload = z.infer<
   typeof DecisionModelSelectPayloadSchema
+>;
+
+/**
+ * GET /kazusa/models/picture: who describes the pictures people send, among the
+ * catalog's models that take pictures. Without `current`, nobody can send one.
+ * Kept in Kazusa's selection, not `openclaw.json`.
+ */
+export const PictureModelsResponseSchema = z.object({
+  current: z.string().optional(),
+  /**
+   * What runs unpicked: the first of `models.picture` served, else the chat
+   * model if it takes pictures.
+   */
+  configured: z.string().optional(),
+  options: z.array(RoleModelOptionSchema),
+});
+export type PictureModelsResponse = z.infer<typeof PictureModelsResponseSchema>;
+
+/** POST /kazusa/models/picture/select. `null` goes back to `configured`. */
+export const PictureModelSelectPayloadSchema = z.object({
+  ref: z.string().min(1).nullable(),
+});
+export type PictureModelSelectPayload = z.infer<
+  typeof PictureModelSelectPayloadSchema
 >;
 
 export const EmbeddingModelOptionSchema = RoleModelOptionSchema.extend({

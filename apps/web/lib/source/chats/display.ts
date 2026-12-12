@@ -119,8 +119,13 @@ export function messagePreview(
     const line = actionLine(name, message.text);
     return line.subject + line.rest;
   }
-  // A sticker's text describes the picture; a preview just says what it is.
-  const text = message.type === "sticker" ? "Sticker" : message.text;
+  // A sticker's or picture's text describes it; a preview just says what it is.
+  const text =
+    message.type === "sticker"
+      ? "Sticker"
+      : message.type === "picture"
+        ? "Picture"
+        : message.text;
   if (message.senderId === userId) return `You: ${text}`;
   return isOneOnOne(chat, userId) ? text : `${name}: ${text}`;
 }
