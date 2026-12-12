@@ -196,7 +196,7 @@ export function Gallery({
             A–Z
           </SegmentedItem>
         </Segmented>
-        {canManage || canStage || canPlay ? (
+        {canManage || canPlay ? (
           <Menu>
             <MenuTrigger
               render={<IconButton label="More" tone="soft" size="md" />}

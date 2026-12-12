@@ -149,12 +149,7 @@ export function CharacterActions({
     resolved.brain === "live" &&
     (!character.isSystemAgent || canManage);
   const showChats = canMessage && canObserve;
-  const canStage =
-    canManage &&
-    isAgent &&
-    !character.isSystemAgent &&
-    stageLive &&
-    !status?.playedBy;
+  const canStage = isAgent && stageLive && !status?.playedBy;
   const onProfile = params.view === "characters" && params.character === id;
 
   useEffect(() => {
