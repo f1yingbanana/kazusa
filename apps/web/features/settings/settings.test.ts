@@ -232,6 +232,22 @@ vi.mock("@/hooks/use-model-roles", () => ({
     error: undefined,
     select: vi.fn(),
   }),
+  usePictureModels: () => ({
+    data: {
+      current: "venice/gemini-3-8-flash",
+      configured: "venice/gemini-3-8-flash",
+      options: [
+        {
+          ref: "venice/gemini-3-8-flash",
+          name: "Gemini 3.8 Flash",
+          provider: "venice",
+          available: true,
+        },
+      ],
+    },
+    error: undefined,
+    select: vi.fn(),
+  }),
 }));
 
 vi.mock("@/hooks/use-providers", () => ({

@@ -2523,6 +2523,32 @@ describe("huddles", () => {
     ).not.toHaveProperty("type");
   });
 
+  it("reads a sent picture as its description, and shows the picture itself", async () => {
+    const h = setup();
+    const picture = { id: "a".repeat(64), ext: "webp" as const };
+    const result = await h.send({
+      type: "picture",
+      picture,
+      text: "A photo of a grey cat asleep on a keyboard.",
+    });
+    await vi.waitFor(() =>
+      expect(h.receive).toHaveBeenCalledWith(
+        "bob",
+        expect.objectContaining({
+          text: "[picture: A photo of a grey cat asleep on a keyboard.]",
+        }),
+      ),
+    );
+    expect(result.message).toMatchObject({
+      text: "A photo of a grey cat asleep on a keyboard.",
+      type: "picture",
+      picture: { url: `/kazusa/sent-picture?id=${"a".repeat(64)}.webp` },
+    });
+    await expect(
+      h.send({ type: "picture", text: "no picture" }),
+    ).rejects.toThrow("carries its picture");
+  });
+
   it("sends stickers by text, read as they are written, and drops them face to face", async () => {
     const h = setup();
     const sticker = {

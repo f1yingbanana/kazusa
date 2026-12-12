@@ -7,11 +7,11 @@ const preferences = (defaults: readonly string[]) =>
  * `plugins.entries.kazusa.config.models`: which providers the setup guide
  * offers, and what each model role runs until someone picks for it.
  *
- * `chat`, `decision` and `embedding` list models best first. A role runs the
- * first one that some provider with a working key serves (`preferred`), matched
- * by name or by the last part of a model's id, ignoring case, spaces and
- * punctuation, so `"GLM 5.3 Flash"` matches OpenRouter's `z-ai/glm-5.3-flash`
- * and Z.AI's `glm-5.3-flash`.
+ * `chat`, `decision`, `embedding` and `picture` list models best first. A role
+ * runs the first one that some provider with a working key serves
+ * (`preferred`), matched by name or by the last part of a model's id, ignoring
+ * case, spaces and punctuation, so `"GLM 5.3 Flash"` matches OpenRouter's
+ * `z-ai/glm-5.3-flash` and Z.AI's `glm-5.3-flash`.
  */
 export const MODELS_CONFIG = z.strictObject({
   /**
@@ -33,6 +33,15 @@ export const MODELS_CONFIG = z.strictObject({
    * comes first; with none served, recall uses keywords.
    */
   embedding: preferences(["text-embedding-3-small"]),
+  /**
+   * From the Gateway's catalog, among models that take pictures. With none
+   * served, the world's chat model if it takes them; else nobody can send one.
+   */
+  picture: preferences([
+    "Gemini 3.8 Flash",
+    "GPT-5.4 Mini",
+    "Claude Haiku 5.5",
+  ]),
 });
 export type ModelsConfig = z.infer<typeof MODELS_CONFIG>;
 

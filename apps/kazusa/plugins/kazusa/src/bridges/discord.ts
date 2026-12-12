@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import type { OpenClawConfig } from "openclaw/plugin-sdk/core";
 import type { PluginCommandRuntime } from "openclaw/plugin-sdk/plugin-command-runtime";
 import {
@@ -16,6 +17,7 @@ import { WebSocketManager, WebSocketShardEvents } from "@discordjs/ws";
 import {
   MissingPermission,
   type BridgeTransport,
+  type IncomingPicture,
   type TransportHandlers,
 } from "./bridge.ts";
 
@@ -144,6 +146,29 @@ export function withMentions(
   }
   return { text: out, users: [...users] };
 }
+
+/**
+ * Where Discord keeps a message's attached pictures, if they're ones Kazusa
+ * takes.
+ */
+export function picturesOf(
+  data: Pick<GatewayMessageCreateDispatchData, "attachments">,
+): IncomingPicture[] {
+  return data.attachments.flatMap((attachment) => {
+    const type = attachment.content_type?.split(";")[0]?.trim();
+    return type && PICTURE_TYPES.has(type)
+      ? [{ url: attachment.url, contentType: type }]
+      : [];
+  });
+}
+
+const PICTURE_TYPES = new Set([
+  "image/webp",
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/avif",
+]);
 
 /**
  * A message's text as people read it: mentions by name, not by number, and a
@@ -439,6 +464,7 @@ export function discordTransport(
               data.author.username,
           },
           text: readable(data),
+          pictures: picturesOf(data),
         });
       });
       // An emitter's unheard error is thrown; a connection's is only told.
@@ -493,7 +519,17 @@ export function discordTransport(
           // Answered once Discord has kept the message, so a line it didn't
           // keep fails here rather than passing for posted.
           wait: true,
-          content: text,
+          ...(text ? { content: text } : {}),
+          ...(line.file
+            ? {
+                files: [
+                  {
+                    name: line.file.name,
+                    data: await readFile(line.file.path),
+                  },
+                ],
+              }
+            : {}),
           username: webhookName(line.name),
           ...(line.avatarUrl ? { avatar_url: line.avatarUrl } : {}),
           // A character pings only who it names, never @everyone or a role.

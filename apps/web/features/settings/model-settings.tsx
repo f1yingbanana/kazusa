@@ -5,7 +5,11 @@ import { FolderOpenIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "@/ui/toast";
 import { useAccess } from "@/hooks/use-access";
-import { useDecisionModels, useEmbeddingModels } from "@/hooks/use-model-roles";
+import {
+  useDecisionModels,
+  useEmbeddingModels,
+  usePictureModels,
+} from "@/hooks/use-model-roles";
 import { useModels } from "@/hooks/use-models";
 import { useProviderLabel } from "@/hooks/use-providers";
 import { Button } from "@/ui/button";
@@ -185,6 +189,33 @@ function MemorySearchSettings() {
   );
 }
 
+function PictureSettings() {
+  const { data, error, select } = usePictureModels();
+  const providerLabel = useProviderLabel();
+  const options = data?.options ?? [];
+  const current = options.find((option) => option.ref === data?.current);
+  const note = !data
+    ? undefined
+    : !data.current
+      ? "No model here can look at pictures, so none can be sent. Add a key for a provider whose models do."
+      : current && !current.available
+        ? `Add a ${providerLabel(current.provider)} key under Providers to use this.`
+        : undefined;
+
+  return (
+    <RoleField
+      title="Picture model"
+      description="Describes each picture you send. Characters only ever read its description."
+      options={options}
+      current={data?.current}
+      loading={!data}
+      error={error}
+      onSelect={(ref) => void select(ref)}
+      note={note ? <p className="text-xs text-ui-soft">{note}</p> : null}
+    />
+  );
+}
+
 export function ModelSettings() {
   const { enabled, data, error } = useModels();
   const current = data?.models.find((model) => model.ref === data.current);
@@ -229,11 +260,12 @@ export function ModelSettings() {
 
           <SettingsSection
             title="Background models"
-            description="Optional helper models that reduce unnecessary replies and improve memory recall."
+            description="Optional helper models that reduce unnecessary replies, improve memory recall and let you send pictures."
           >
             <div className="flex flex-col gap-5">
               <DecisionSettings />
               <MemorySearchSettings />
+              <PictureSettings />
             </div>
           </SettingsSection>
 

@@ -31,6 +31,22 @@ export async function readJsonBody(
   return result.value;
 }
 
+/** A request's whole body as bytes; a `RangeError` past `limit`. */
+export async function readBytes(
+  req: IncomingMessage,
+  limit: number,
+): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const piece = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
+    size += piece.length;
+    if (size > limit) throw new RangeError("too large");
+    chunks.push(piece);
+  }
+  return Buffer.concat(chunks);
+}
+
 export function sendJson(
   res: ServerResponse,
   status: number,

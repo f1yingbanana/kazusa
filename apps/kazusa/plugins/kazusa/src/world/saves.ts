@@ -11,6 +11,7 @@ import {
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { GameSave, SaveKind, SaveRequest } from "@kazusa/client";
+import { SENT_PICTURES } from "../sent-pictures/place.ts";
 import { text, type Git } from "./git.ts";
 import {
   commitOf,
@@ -94,6 +95,21 @@ export function stateDatabases(world: string): string[] {
   };
   walk(path.join(world, ".state"), ".state");
   return found.sort();
+}
+
+/**
+ * The pictures people sent, relative to the world with `/`: kept apart from the
+ * databases that show them, and saved with them.
+ */
+export function sentPictureFiles(world: string): string[] {
+  try {
+    return readdirSync(path.join(world, SENT_PICTURES), { withFileTypes: true })
+      .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
+      .map((entry) => `${SENT_PICTURES}/${entry.name}`)
+      .sort();
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -344,7 +360,11 @@ export function saveGame(
     // What the clone ignores, added by hand.
     git(["add", "--force", "--pathspec-from-file=-", "--pathspec-file-nul"], {
       index,
-      input: ["openclaw.json", ...stateDatabases(world)].join("\0"),
+      input: [
+        "openclaw.json",
+        ...stateDatabases(world),
+        ...sentPictureFiles(world),
+      ].join("\0"),
     });
     tree = text(git, ["write-tree"], { index });
   } finally {

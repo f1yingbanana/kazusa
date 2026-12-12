@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   ChatSettingsPayloadSchema,
   OpenGroupPayloadSchema,
+  SentPictureSendPayloadSchema,
   type Agent,
   type AgentsResponse,
   type CharacterStatus,
@@ -42,6 +43,8 @@ import {
 } from "./messaging.ts";
 import { WatchingError, type Actor, type Player } from "../player.ts";
 import { shutdownSignal } from "../shutdown.ts";
+import type { SentPictures } from "../sent-pictures/register.ts";
+import { parseSentPictureName } from "../sent-pictures/store.ts";
 
 const HISTORY = z.object({
   chatId: z.string().min(1),
@@ -117,6 +120,8 @@ export function registerMessagingHttp(
     readonly getStatuses?: () => Promise<Record<string, CharacterStatus>>;
     /** Serve `/kazusa/observe/*`: reading chats the player isn't in. */
     readonly observer?: boolean;
+    /** Serve `/kazusa/sent-picture/send`, describing each picture first. */
+    readonly pictures?: SentPictures;
   },
 ): void {
   const getConfig = () => currentConfig(api);
@@ -327,6 +332,35 @@ export function registerMessagingHttp(
       status: result.status,
     } satisfies SendResponse);
   });
+  const pictures = options?.pictures;
+  if (pictures)
+    route("sent-picture/send", "POST", async (req, res) => {
+      const { picture, caption, requestId, ...where } =
+        SentPictureSendPayloadSchema.parse(await readJsonBody(req));
+      const ref = parseSentPictureName(picture);
+      if (!ref) throw new Error("No such picture.");
+      const { actor, target } = await actorFor(where);
+      const result = await messaging.send(
+        actor.id,
+        actor.name,
+        {
+          ...target,
+          requestId,
+          type: "picture",
+          picture: ref,
+          text: await pictures.describe(ref, caption),
+        },
+        undefined,
+        roster(),
+        actor.id !== operator.id,
+      );
+      sendJson(res, 200, {
+        chatId: result.chatId,
+        sessionKey: result.sessionKey,
+        message: result.message,
+        status: result.status,
+      } satisfies SendResponse);
+    });
   route("chats/manage", "POST", async (req, res) => {
     const params = MANAGE_CHAT.parse(await readJsonBody(req));
     const actor = await player.playing();

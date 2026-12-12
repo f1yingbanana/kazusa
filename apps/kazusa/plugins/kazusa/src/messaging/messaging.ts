@@ -10,6 +10,7 @@ import type {
 import { KeyedAsyncQueue, OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { sleepSim, type Clock } from "../clock/clock.ts";
 import { shutdownSignal } from "../shutdown.ts";
+import { sentPictureUrl } from "../sent-pictures/store.ts";
 import { stickerUrl } from "../stickers/stickers.ts";
 import type { CurrentSpeech, SpeechHandoff } from "../perception/types.ts";
 import type { RemovableStateStore, StateStore } from "../state.ts";
@@ -52,6 +53,7 @@ import {
   type ChatSummary,
   type ManageChatParams,
   type FaceRef,
+  type PictureRef,
   type SendMessageParams,
   type SpeechParams,
 } from "./conversations.ts";
@@ -294,6 +296,12 @@ export function clientMessage(
             name: delivery.params.sticker.name,
             url: stickerUrl(delivery.sender, delivery.params.sticker),
           },
+        }
+      : {}),
+    ...(delivery.params.type === "picture" && delivery.params.picture
+      ? {
+          type: "picture",
+          picture: { url: sentPictureUrl(delivery.params.picture) },
         }
       : {}),
     ...(delivery.params.face
@@ -1841,6 +1849,8 @@ export class Messaging {
     readonly name: string;
     readonly text: string;
     readonly requestId: string;
+    /** A picture they sent, which `text` describes. */
+    readonly picture?: PictureRef;
   }): Promise<string> {
     if (!isGuest(PARTICIPANT_ID.parse(input.guest)))
       throw new Error(`Not a guest: ${input.guest}.`);
@@ -1850,6 +1860,7 @@ export class Messaging {
       sessionKey: `chat:group:${input.chatId.slice("group:".length)}`,
       text: input.text,
       requestId: input.requestId,
+      ...(input.picture ? { type: "picture", picture: input.picture } : {}),
     });
     const id = messagingId([input.guest, params.requestId]);
     await this.serial.enqueue("messages", async () => {

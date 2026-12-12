@@ -44,6 +44,8 @@ const ModelsListResultSchema = z.object({
       contextWindow: z.number().int().optional(),
       reasoning: z.boolean().optional(),
       supportsTools: z.boolean().optional(),
+      /** What it takes in, with `includeDetails` only: `text`, `image`... */
+      input: z.array(z.string()).optional(),
       thinkingLevels: z
         .array(z.object({ id: z.string(), label: z.string() }))
         .optional(),
@@ -139,6 +141,34 @@ export function catalogModels(
           .data,
       };
     });
+}
+
+/** A model that takes pictures, as `pictureModels` lists it. */
+export interface PictureModel {
+  /** `provider/model`. */
+  readonly ref: string;
+  readonly provider: string;
+  readonly id: string;
+  readonly name: string;
+  readonly available: boolean;
+}
+
+/**
+ * The models in a `models.list` payload asked `includeDetails` that take
+ * pictures, tools or not: describing one calls no tool. A provider with no key
+ * isn't a choice.
+ */
+export function pictureModels(payload: unknown): PictureModel[] {
+  return ModelsListResultSchema.parse(payload)
+    .models.filter((model) => model.input?.includes("image"))
+    .filter((model) => model.unavailableReason !== "missing-auth")
+    .map((model) => ({
+      ref: `${model.provider}/${model.id}`,
+      provider: model.provider,
+      id: model.id,
+      name: model.alias ?? model.name,
+      available: model.available !== false,
+    }));
 }
 
 /**

@@ -9,6 +9,11 @@ import {
   manageChat,
   sendMessage,
 } from "@/lib/source/chats/http";
+import {
+  sendPicture,
+  shrinkPicture,
+  uploadSentPicture,
+} from "@/lib/source/chats/pictures";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { chatTitle, selfIn } from "@/lib/source/chats/display";
@@ -172,6 +177,33 @@ export function useChatActions() {
     );
   }
 
+  /**
+   * A picture into a text chat: shrunk and uploaded, then described by the
+   * picture model before it lands. `caption` only helps describe it.
+   */
+  async function sendPictureTo(
+    chat: Chat,
+    file: Blob,
+    requestId: string,
+    caption?: string,
+  ) {
+    if (!canPlay) {
+      throw new Error("You do not have permission to send pictures.");
+    }
+    const picture = await uploadSentPicture(await shrinkPicture(file));
+    return sendPicture({
+      requestId,
+      picture,
+      ...(caption ? { caption } : {}),
+      ...(chat.draft
+        ? {
+            members: chat.members.filter((id) => id !== player.id),
+            ...(chat.title ? { title: chat.title } : {}),
+          }
+        : { sessionKey: chat.sessionKey }),
+    });
+  }
+
   function commitSentMessage(chatId: string, message: ChatMessage) {
     applySceneEvent(chatId, { type: "message", message, at: Date.now() });
     void appendCachedMessage(mutate, chatId, message);
@@ -261,6 +293,7 @@ export function useChatActions() {
   return {
     player,
     send,
+    sendPicture: sendPictureTo,
     commitSentMessage,
     createChat,
     manage,

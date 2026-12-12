@@ -218,6 +218,17 @@ describe("messagePreview", () => {
       ),
     ).toBe("Sticker");
   });
+
+  it("says a picture is one rather than describing it", () => {
+    const picture = {
+      text: "A grey cat asleep on a keyboard.",
+      senderId: "user:me",
+      type: "picture" as const,
+    };
+    expect(messagePreview(picture, group, "user:me", nameOf)).toBe(
+      "You: Picture",
+    );
+  });
 });
 
 describe("messageReceipt", () => {

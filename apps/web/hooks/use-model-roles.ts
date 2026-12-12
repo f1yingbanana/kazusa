@@ -6,14 +6,18 @@ import { toast } from "@/ui/toast";
 import type {
   DecisionModelsResponse,
   EmbeddingModelsResponse,
+  PictureModelsResponse,
 } from "@kazusa/client";
 import {
   DECISION_MODELS_KEY,
   EMBEDDING_MODELS_KEY,
+  PICTURE_MODELS_KEY,
   fetchDecisionModels,
   fetchEmbeddingModels,
+  fetchPictureModels,
   selectDecisionModel,
   selectEmbeddingModel,
+  selectPictureModel,
 } from "@/lib/source/models/http";
 import { useAccess } from "@/hooks/use-access";
 import { useSources } from "@/lib/source/provider";
@@ -22,11 +26,13 @@ function describe(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Matches either role's cached read, so a new key can refresh both. */
+/** Matches any role's cached read, so a new key can refresh them all. */
 export function isRoleModelsKey(key: unknown): boolean {
   return (
     Array.isArray(key) &&
-    (key[0] === DECISION_MODELS_KEY || key[0] === EMBEDDING_MODELS_KEY)
+    (key[0] === DECISION_MODELS_KEY ||
+      key[0] === EMBEDDING_MODELS_KEY ||
+      key[0] === PICTURE_MODELS_KEY)
   );
 }
 
@@ -90,5 +96,15 @@ export function useEmbeddingModels() {
     fetchEmbeddingModels,
     selectEmbeddingModel,
     "Couldn't change the memory search model",
+  );
+}
+
+/** The picture model: who describes the pictures people send. */
+export function usePictureModels() {
+  return useRole<PictureModelsResponse>(
+    PICTURE_MODELS_KEY,
+    fetchPictureModels,
+    selectPictureModel,
+    "Couldn't change the picture model",
   );
 }

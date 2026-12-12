@@ -2,6 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import type { BridgeStatus, TypingStreamEvent } from "@kazusa/client";
 import { z } from "zod";
 import { isGuest } from "../identity.ts";
+import { readAs, type PictureRef } from "../messaging/conversations.ts";
+import { sentPictureFile, sentPictureName } from "../sent-pictures/store.ts";
 import type {
   MessageDelivery,
   MessagingEvent,
@@ -27,6 +29,14 @@ export interface IncomingLine {
   readonly messageId: string;
   readonly author: { readonly id: string; readonly name: string };
   readonly text: string;
+  /** Pictures sent with it, where the platform keeps them, in order. */
+  readonly pictures?: readonly IncomingPicture[];
+}
+
+/** A picture attached to a platform message. */
+export interface IncomingPicture {
+  readonly url: string;
+  readonly contentType?: string;
 }
 
 /** A line said in a linked group, to show on the platform as its speaker. */
@@ -35,6 +45,8 @@ export interface OutgoingLine {
   /** A picture anyone on the internet can fetch, or none. */
   readonly avatarUrl?: string;
   readonly text: string;
+  /** A picture a person sent, uploaded with the line: its file on disk. */
+  readonly file?: { readonly name: string; readonly path: string };
 }
 
 /** A platform account, by the platform's id and its name there. */
@@ -120,6 +132,13 @@ export class NotDelivered extends Error {
 export const WATCHING =
   "You're only watching in Kazusa, so nobody said that. Play as someone there to speak here.";
 
+/** What a linked person is told when a picture of theirs couldn't be seen. */
+export const PICTURE_UNSEEN =
+  "A picture in that couldn't be looked at, so nobody saw any of it. Try it again, or another picture.";
+
+/** The most pictures taken from one platform message. */
+const MAX_PICTURES = 4;
+
 /** What a link says when the bot can't take a linked person's message down. */
 export const NO_MANAGE_MESSAGES =
   "The bot can't take your own messages down after saying them as your character. In Discord, allow it Manage Messages in the channel's permissions.";
@@ -150,6 +169,7 @@ export interface BridgeDeps {
     readonly actor: { readonly id: string; readonly name: string };
     readonly text: string;
     readonly requestId: string;
+    readonly picture?: PictureRef;
   }) => Promise<string>;
   /** Keeps an account as this person's: no one else's any more. */
   readonly linkAccount: (
@@ -163,7 +183,17 @@ export interface BridgeDeps {
     readonly name: string;
     readonly text: string;
     readonly requestId: string;
+    readonly picture?: PictureRef;
   }) => Promise<unknown>;
+  /**
+   * A platform picture, kept and described, as a picture message reads it;
+   * throws when it can't be fetched, isn't a picture or can't be described.
+   * Absent: pictures are left out.
+   */
+  readonly takePicture?: (
+    picture: IncomingPicture,
+    caption: string,
+  ) => Promise<{ readonly picture: PictureRef; readonly text: string }>;
   /** A public picture of a character, wearing a face, or none. */
   readonly avatarOf: (agentId: string, face?: string) => string | undefined;
   /** A sticker as a public picture, or none. */
@@ -221,11 +251,21 @@ export function lineOf(
 ): OutgoingLine | undefined {
   const { params, sender, senderName } = delivery;
   const avatarUrl = deps.avatarOf(sender, params.face?.name);
+  if (params.type === "picture" && params.picture)
+    return {
+      name: senderName,
+      ...(avatarUrl ? { avatarUrl } : {}),
+      text: "",
+      file: {
+        name: sentPictureName(params.picture),
+        path: sentPictureFile(params.picture),
+      },
+    };
   const text =
     params.type === "sticker" && params.sticker
       ? deps.stickerOf(sender, params.sticker.name)
       : params.type === "action"
-        ? `*${params.text}*`
+        ? readAs(params)
         : params.text;
   if (!text?.trim()) return undefined;
   return {
@@ -483,13 +523,19 @@ export class Bridge {
     });
   }
 
-  /** A line from the platform, into the chat its channel is linked to. */
+  /**
+   * A line from the platform, into the chat its channel is linked to: its
+   * pictures first, each kept and described (`takePicture`), then its words.
+   */
   async incoming(line: IncomingLine): Promise<void> {
     const chatId = [...this.links].find(
       ([, link]) => link.channelId === line.channelId,
     )?.[0];
     const text = line.text.trim();
-    if (!chatId || !text) return;
+    const pictures = this.deps.takePicture
+      ? (line.pictures ?? []).slice(0, MAX_PICTURES)
+      : [];
+    if (!chatId || (!text && !pictures.length)) return;
     const transport = this.transport;
     // Unlinked, relinked or disconnected while looking things up: dropped,
     // never carried into the chat the channel used to be.
@@ -501,7 +547,7 @@ export class Bridge {
     const linked = await this.deps.personOf(line.author.id);
     if (!routed()) return;
     if (linked) {
-      await this.asCharacter(chatId, line, linked, text);
+      await this.asCharacter(chatId, line, linked, text, pictures);
       return;
     }
     // A direct chat is two people's: only a linked account speaks into it.
@@ -509,10 +555,24 @@ export class Bridge {
       await this.transport?.markUndelivered(line);
       return;
     }
+    const guest = guestId("discord", line.author.id);
+    const name = guestName(line.author.name);
+    for (const [index, picture] of pictures.entries()) {
+      const taken = await this.take(picture, text);
+      if (!taken || !routed()) continue;
+      await this.deps.postAsGuest({
+        chatId,
+        guest,
+        name,
+        ...taken,
+        requestId: `discord:${line.messageId}:${index}`,
+      });
+    }
+    if (!text || !routed()) return;
     await this.deps.postAsGuest({
       chatId,
-      guest: guestId("discord", line.author.id),
-      name: guestName(line.author.name),
+      guest,
+      name,
       // One line: a guest's own line break could start what reads as someone
       // else's record (`[kazusa 10:31] …`) in every character's memory.
       text: text.replace(/\s*\n\s*/g, " "),
@@ -520,37 +580,71 @@ export class Bridge {
     });
   }
 
+  /** A platform picture kept and described, or nothing, said in the log. */
+  private async take(
+    picture: IncomingPicture,
+    caption: string,
+  ): Promise<
+    { readonly picture: PictureRef; readonly text: string } | undefined
+  > {
+    try {
+      return await this.deps.takePicture?.(picture, caption);
+    } catch (error) {
+      this.deps.warn(`Bridge: couldn't take in a picture: ${String(error)}`);
+      return undefined;
+    }
+  }
+
   /**
-   * A linked person's line, said as the character they play. Their own message
-   * then comes down, since the character's copy is posted in its place, as
-   * PluralKit does. One that can't be said is marked, and they are told why.
+   * A linked person's line, said as the character they play: its pictures, then
+   * its words. Their own message then comes down, since the character's copies
+   * are posted in its place, as PluralKit does. One that can't be said whole is
+   * marked, and they are told why.
    */
   private async asCharacter(
     chatId: string,
     line: IncomingLine,
     linked: LinkedPerson,
     text: string,
+    pictures: readonly IncomingPicture[],
   ): Promise<void> {
-    if (!linked.actor) {
+    const actor = linked.actor;
+    if (!actor) {
       await this.transport?.markUndelivered(line, WATCHING);
       return;
     }
-    let messageId: string;
+    const parts: {
+      readonly text: string;
+      readonly requestId: string;
+      readonly picture?: PictureRef;
+    }[] = [];
+    for (const [index, picture] of pictures.entries()) {
+      const taken = await this.take(picture, text);
+      if (!taken) {
+        await this.transport?.markUndelivered(line, PICTURE_UNSEEN);
+        return;
+      }
+      parts.push({ ...taken, requestId: `discord:${line.messageId}:${index}` });
+    }
+    if (text) parts.push({ text, requestId: `discord:${line.messageId}` });
+    const postings: Promise<boolean>[] = [];
     try {
-      messageId = await this.deps.postAsCharacter({
-        chatId,
-        actor: linked.actor,
-        text,
-        requestId: `discord:${line.messageId}`,
-      });
+      for (const part of parts) {
+        const messageId = await this.deps.postAsCharacter({
+          chatId,
+          actor,
+          ...part,
+        });
+        postings.push(this.postings.get(messageId) ?? Promise.resolve(false));
+      }
     } catch (error) {
       if (!(error instanceof NotDelivered)) throw error;
       await this.transport?.markUndelivered(line, error.message);
       return;
     }
-    // Theirs comes down only once the character's copy is up in its place:
+    // Theirs comes down only once the character's copies are up in its place:
     // a failed post leaves their own words showing.
-    if (!(await this.postings.get(messageId))) return;
+    if (!(await Promise.all(postings)).every(Boolean)) return;
     try {
       await this.transport?.remove(line.channelId, line.messageId);
       this.notes.delete(chatId);

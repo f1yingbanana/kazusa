@@ -27,6 +27,7 @@ const PASSED_THROUGH: ReadonlySet<string> = new Set([
   "events",
   "avatar",
   "sticker",
+  "sent-picture",
   "portrait",
   "backdrop",
   "world",
