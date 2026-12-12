@@ -558,6 +558,14 @@ describe("Native context-engine registration", () => {
     });
     const chatTail = vi.fn(async () => [
       {
+        id: "m0",
+        sessionKey: "agent:alice:chat:direct:carol",
+        sender: "carol",
+        senderName: "Carol",
+        timestamp: SIM_TIME - 50 * 60_000,
+        text: "An essay. ".repeat(4_000),
+      },
+      {
         id: "m1",
         sessionKey: "agent:alice:chat:direct:bob",
         sender: "bob",
@@ -644,6 +652,7 @@ describe("Native context-engine registration", () => {
         "agent:alice:chat:direct:carol",
       ],
       keys: [handed],
+      // A line with no room in the conversation block stays recallable.
       shown: ["m1", "m3"],
     });
     expect(inbox).toHaveBeenCalledWith(
@@ -658,10 +667,11 @@ describe("Native context-engine registration", () => {
     );
     const text = JSON.stringify(result.messages);
     expect(text).toContain("[bob 07:59] Are you coming?");
-    // A chat with a line lately shows in the tail, read lines and all, and
-    // is not listed again.
+    // A chat with a line lately shows in the tail, read lines and all; its
+    // row stays only because Carol waits on a reply.
     expect(text).toContain("Lunch tomorrow?");
-    expect(text).not.toContain("chat:direct:carol (carol)");
+    expect(text).not.toContain("An essay.");
+    expect(text).toContain("chat:direct:carol (carol)");
     expect(text).not.toContain("chat:direct:bob (bob)");
   });
 

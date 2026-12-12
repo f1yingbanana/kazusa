@@ -279,7 +279,12 @@ export async function prepareContext(params: {
   const latelyChats = new Set(params.latelyChats ?? []);
   const rows = (params.inbox ?? [])
     .filter((row) => !tailChats.has(row.sessionKey))
-    .filter((row) => !latelyChats.has(row.sessionKey) || row.unread > 0)
+    // A chat shown only for its last hour keeps its row while something
+    // there is new or waits on them: the tail doesn't say so.
+    .filter(
+      (row) =>
+        !latelyChats.has(row.sessionKey) || row.unread > 0 || row.awaiting,
+    )
     .filter(
       (row) => row.awaiting || row.unread > 0 || !recalledIds.has(row.last.id),
     )

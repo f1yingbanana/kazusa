@@ -308,7 +308,7 @@ export async function runScenario(
     T0,
     {
       minutes: config.hotMinutes ?? DIALOGUE.tailMinutes,
-      maxTokens: config.hotTokens ?? DIALOGUE.tailTokens,
+      maxTokens: config.hotTokens ?? DIALOGUE.tailChatTokens,
     },
   );
   // As passive recall runs in the brain prefetch (`recollect`): the wiki and

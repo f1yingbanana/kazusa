@@ -26,12 +26,12 @@ def main():
     if "--all" not in sys.argv:
         seen = collections.defaultdict(set)
         for r in rows:
-            seen[(r["runId"], r["sample"])].add(r["variant"])
+            seen[(r.get("key", r["runId"]), r["sample"])].add(r["variant"])
         both = {k for k, v in seen.items() if len(v) == len(variants)}
-        rows = [r for r in rows if (r["runId"], r["sample"]) in both]
+        rows = [r for r in rows if (r.get("key", r["runId"]), r["sample"]) in both]
     for v in variants:
         R = [r for r in rows if r["variant"] == v]
-        runs = len({(r["runId"], r["sample"]) for r in R})
+        runs = len({(r.get("key", r["runId"]), r["sample"]) for r in R})
         calls = [r for r in R if r.get("name")]
         ok = [r for r in calls if r["ok"]]
         fails = collections.Counter(r["reason"] for r in calls if not r["ok"])

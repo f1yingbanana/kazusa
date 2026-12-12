@@ -359,9 +359,23 @@ function createContextEngine(
       .filter((row) => row.last.timestamp >= since && !about.has(row.sessionKey))
       .map((row) => row.sessionKey);
     const tailChats = [...about, ...lately];
-    const tail = tailChats.length
+    const fetched = tailChats.length
       ? await (chatTail?.(brainAgentId, tailChats, now, input.keys) ?? [])
       : [];
+    // Only the newest lines the conversation block has room for: a line left
+    // out of it stays recallable. About as the block counts them (the
+    // stimulus takes its share first); the block may still drop a few more
+    // when the host leaves less room.
+    const tailRoom =
+      DIALOGUE.tailTokens -
+      estimateTokens({ role: "user", content: prompt, timestamp: 0 });
+    let tailStart = fetched.length;
+    for (let spent = 0; tailStart > 0; tailStart--) {
+      const line = fetched[tailStart - 1];
+      spent += Math.ceil((line.sender.length + line.text.length + 9) / 4);
+      if (spent > tailRoom) break;
+    }
+    const tail = fetched.slice(tailStart);
     turnChatsByAgent().set(brainAgentId, {
       sessionKeys: tailChats,
       keys: input.keys,

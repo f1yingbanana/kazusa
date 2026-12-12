@@ -147,9 +147,10 @@ def run_one(key, world, row, set_row, sample, variant, a):
                           repo=getattr(variant, "REPO", None) or a.repo,
                           walk_keeps=getattr(variant, "WALK_KEEPS", False))
     usage = {"prompt": 0, "output": 0}
+    sampler = getattr(variant, "SAMPLER", None) or {}
     calls, closing, ended = [], None, "steps"
     for step in range(1, a.steps + 1):
-        r = call(key, msgs, tools, a.max_tokens, getattr(variant, "SAMPLER", None))
+        r = call(key, msgs, tools, a.max_tokens, sampler)
         u = r.get("usage") or {}
         usage["prompt"] += u.get("prompt_tokens", 0)
         usage["output"] += u.get("completion_tokens", 0)
@@ -180,7 +181,8 @@ def run_one(key, world, row, set_row, sample, variant, a):
             ended = "over"
             break
     return {**set_row, "sample": sample, "variant": a.variant_name, "calls": calls, "closing": closing,
-            "ended": ended, "steps": step, "usage": usage, "model": MODEL, "effort": EFFORT}
+            "ended": ended, "steps": step, "usage": usage,
+            "model": sampler.get("model", MODEL), "effort": sampler.get("reasoning_effort", EFFORT)}
 
 
 def key_from(world, repo):
