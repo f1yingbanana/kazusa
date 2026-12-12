@@ -14,7 +14,9 @@ A variant is a Python file that may define any of:
   tools(list) -> list                  tool schemas (OpenAI function format)
   messages(list, row) -> list          the context messages (role/content dicts)
   SAMPLER = {...}                      extra request fields (frequency_penalty, ...)
-  prompt(text, row) -> text            the stimulus
+  prompt(text, row) -> text            the stimulus (row["set"] is the set row,
+                                       so one recorded turn can carry several probes:
+                                       give each set row its own "key")
   tool_result(name, args, state) -> str | None   overrides the simulator
   RULE = "gap" | "turn"                how a second activity choice is judged
                                        ("gap": main's 2-minute gap; "turn": one per run)
@@ -140,7 +142,7 @@ def call(key, msgs, tools, max_tokens, sampler=None):
 
 
 def run_one(key, world, row, set_row, sample, variant, a):
-    msgs, tools = build(world, row, variant)
+    msgs, tools = build(world, {**row, "set": set_row}, variant)
     state = sim.new_state(row, rule=getattr(variant, "RULE", "gap"),
                           repo=getattr(variant, "REPO", None) or a.repo,
                           walk_keeps=getattr(variant, "WALK_KEEPS", False))
@@ -216,13 +218,13 @@ def main():
     if os.path.exists(a.out):
         for l in open(a.out):
             r = json.loads(l)
-            done.add((r["runId"], r["sample"]))
-    jobs = [(s, k) for s in set_rows if s["runId"] in rows for k in range(a.samples) if (s["runId"], k) not in done]
+            done.add((r.get("key", r["runId"]), r["sample"]))
+    jobs = [(s, k) for s in set_rows if s["runId"] in rows for k in range(a.samples) if (s.get("key", s["runId"]), k) not in done]
     if a.dry_run:
-        sizes = [len(json.dumps(build(a.world, rows[s["runId"]], variant))) for s, _ in jobs]
+        sizes = [len(json.dumps(build(a.world, {**rows[s["runId"]], "set": s}, variant))) for s, _ in jobs]
         print(f"{len(jobs)} samples; request chars mean {sum(sizes) / max(1, len(sizes)):.0f}; "
               f"~{sum(sizes) / 4 / 1e6:.2f}M prompt tokens for the first calls")
-        msgs, tools = build(a.world, rows[jobs[0][0]["runId"]], variant)
+        msgs, tools = build(a.world, {**rows[jobs[0][0]["runId"]], "set": jobs[0][0]}, variant)
         print(msgs[-1]["content"][:1500])
         return
     key = os.environ.get("VENICE_API_KEY") or (a.key_world and key_from(a.key_world, a.repo))
