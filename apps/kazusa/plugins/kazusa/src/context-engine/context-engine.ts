@@ -130,6 +130,11 @@ export async function prepareContext(params: {
   /** The chats this turn is about: listed in the tail, not the inbox. */
   readonly tailChats?: readonly string[];
   /**
+   * Other chats with a line lately: their read lines are in the tail too, so
+   * their row stays in the inbox only for what they haven't read yet.
+   */
+  readonly latelyChats?: readonly string[];
+  /**
    * What they took in of those chats that no closed chunk holds yet, oldest
    * first.
    */
@@ -271,8 +276,15 @@ export async function prepareContext(params: {
       episode.lines.map((line) => line.id),
     ),
   );
+  const latelyChats = new Set(params.latelyChats ?? []);
   const rows = (params.inbox ?? [])
     .filter((row) => !tailChats.has(row.sessionKey))
+    // A chat shown only for its last hour keeps its row while something
+    // there is new or waits on them: the tail doesn't say so.
+    .filter(
+      (row) =>
+        !latelyChats.has(row.sessionKey) || row.unread > 0 || row.awaiting,
+    )
     .filter(
       (row) => row.awaiting || row.unread > 0 || !recalledIds.has(row.last.id),
     )

@@ -350,11 +350,32 @@ function createContextEngine(
           [])
       : [];
     // The chats this turn is about: what reached them, and where they are
-    // talking in person, even when a check-in wakes them.
-    const tailChats = [...new Set([...input.sessionKeys, ...inPerson])];
-    const tail = tailChats.length
+    // talking in person, even when a check-in wakes them. Then every other
+    // chat with a line in the last hour: what was said there lately is part
+    // of what they know when they answer anyone.
+    const about = new Set([...input.sessionKeys, ...inPerson]);
+    const since = now - DIALOGUE.tailOtherChatsMinutes * 60_000;
+    const lately = rows
+      .filter((row) => row.last.timestamp >= since && !about.has(row.sessionKey))
+      .map((row) => row.sessionKey);
+    const tailChats = [...about, ...lately];
+    const fetched = tailChats.length
       ? await (chatTail?.(brainAgentId, tailChats, now, input.keys) ?? [])
       : [];
+    // Only the newest lines the conversation block has room for: a line left
+    // out of it stays recallable. About as the block counts them (the
+    // stimulus takes its share first); the block may still drop a few more
+    // when the host leaves less room.
+    const tailRoom =
+      DIALOGUE.tailTokens -
+      estimateTokens({ role: "user", content: prompt, timestamp: 0 });
+    let tailStart = fetched.length;
+    for (let spent = 0; tailStart > 0; tailStart--) {
+      const line = fetched[tailStart - 1];
+      spent += Math.ceil((line.sender.length + line.text.length + 9) / 4);
+      if (spent > tailRoom) break;
+    }
+    const tail = fetched.slice(tailStart);
     turnChatsByAgent().set(brainAgentId, {
       sessionKeys: tailChats,
       keys: input.keys,
@@ -453,7 +474,8 @@ function createContextEngine(
       episodes: recollection?.episodes,
       roster: recollection?.roster,
       inbox: rows,
-      tailChats,
+      tailChats: [...about],
+      latelyChats: lately,
       tail,
       feelings: feeling,
       states: state,

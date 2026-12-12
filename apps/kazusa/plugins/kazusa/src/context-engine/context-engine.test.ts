@@ -315,7 +315,7 @@ describe("Context assembly", () => {
   it("drops the tail for an oversized stimulus, which still arrives whole", async () => {
     const result = await assemble({
       tail: [line("Earlier", "bob", NOW - 1_000)],
-      prompt: "An essay. ".repeat(2_000),
+      prompt: "An essay. ".repeat(10_000),
     });
     expect(JSON.stringify(result.messages)).not.toContain(
       "The conversation so far",

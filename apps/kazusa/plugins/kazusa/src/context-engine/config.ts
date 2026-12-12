@@ -75,9 +75,11 @@ export const DIALOGUE = {
   /** When activities outgrow their room, they are cut back to this share. */
   activityTrimTo: 0.75,
   /**
-   * The chat a turn is about: its open chunk, up to `tailClosedChunks` closed
-   * chunks of the same conversation before it, and its lines from the last
-   * `tailMinutes`, newest first within `tailTokens`, the stimulus counted in
+   * The chats a turn shows (the ones it is about, and any other with a line
+   * from the last `tailOtherChatsMinutes`): each its open chunk, up to
+   * `tailClosedChunks` closed chunks of the same conversation before it, and
+   * its lines from the last `tailMinutes`, newest first within
+   * `tailChatTokens` a chat and `tailTokens` in all, the stimulus counted in
    * it.
    */
   tailClosedChunks: 2,
@@ -86,8 +88,17 @@ export const DIALOGUE = {
    * chat's first line, a new day, or after this many minutes of quiet.
    */
   recordGapMinutes: 15,
-  tailMinutes: 10,
-  tailTokens: 2_000,
+  tailMinutes: 60,
+  /** One chat's tail, at most (`TailShape.maxTokens`). */
+  tailChatTokens: 2_000,
+  /** All the chats a turn shows, together. */
+  tailTokens: 6_000,
+  /**
+   * Besides the chats a turn is about, every other chat of theirs with a line
+   * this recent shows its tail too: a person sees what was said lately in all
+   * their chats, not only the one that pinged them.
+   */
+  tailOtherChatsMinutes: 60,
   /**
    * The current activity's turn notes shown under it: the first and the newest
    * that fit.

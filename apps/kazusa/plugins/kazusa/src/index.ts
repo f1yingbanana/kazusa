@@ -249,7 +249,7 @@ export default definePluginEntry({
           {
             closedChunks: DIALOGUE.tailClosedChunks,
             minutes: DIALOGUE.tailMinutes,
-            maxTokens: DIALOGUE.tailTokens,
+            maxTokens: DIALOGUE.tailChatTokens,
           },
         )) ?? [],
       // Only conversations with someone else: lines said to nobody are not

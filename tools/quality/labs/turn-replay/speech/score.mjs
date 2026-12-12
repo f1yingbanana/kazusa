@@ -60,7 +60,7 @@ for (const line of fs.readFileSync(rowsPath, "utf8").split("\n")) {
   const row = JSON.parse(line);
   const C = code[row.variant];
   if (!C) continue;
-  const head = { runId: row.runId, agentId: row.agentId, variant: row.variant, sample: row.sample };
+  const head = { runId: row.runId, ...(row.key ? { key: row.key } : {}), agentId: row.agentId, variant: row.variant, sample: row.sample };
   const calls = row.calls.filter((c) => SPEECH.has(c.name));
   for (const c of calls)
     out.write(
