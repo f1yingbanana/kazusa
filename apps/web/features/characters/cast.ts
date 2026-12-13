@@ -3,7 +3,7 @@
 import type { CharacterSummary } from "@kazusa/client";
 import { useQueryStates } from "nuqs";
 import { useEffect, useMemo, useState } from "react";
-import { useCast } from "@/hooks/use-characters";
+import { useCharacters } from "@/hooks/use-characters";
 import { useOffstage } from "@/hooks/use-stage";
 import { usePageName } from "@/hooks/use-wiki";
 import {
@@ -44,12 +44,27 @@ function useHanInitial(
 }
 
 /**
- * The cast as the gallery shows it: found by name, alias or group, narrowed by
- * Show, grouped by their nearest group or by first letter. `order` is the same
- * people in reading order, which a profile turns through.
+ * Everyone simulated, the system agent among them, by name: she can be made
+ * active or inactive like anyone else, so she's listed with them.
+ */
+function useSimulated(): readonly CharacterSummary[] {
+  const { characters } = useCharacters();
+  return useMemo(
+    () =>
+      characters
+        .filter((one) => one.kind === "agent")
+        .toSorted((a, b) => a.name.localeCompare(b.name)),
+    [characters],
+  );
+}
+
+/**
+ * Everyone simulated as the gallery shows them: found by name, alias or group,
+ * narrowed by Show, grouped by their nearest group or by first letter. `order`
+ * is the same people in reading order, which a profile turns through.
  */
 export function useCastBook() {
-  const cast = useCast();
+  const cast = useSimulated();
   const offstage = useOffstage();
   const watchlist = useWatchlist();
   const pageName = usePageName();
