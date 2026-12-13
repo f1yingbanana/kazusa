@@ -1,7 +1,11 @@
-import type { IncomingMessage } from "node:http";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer, get, type IncomingMessage } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkAuth, resolveAuthToken } from "./helpers.ts";
+import { checkAuth, resolveAuthToken, sendFile } from "./helpers.ts";
 
 const apiWith = (token?: string) =>
   ({
@@ -36,5 +40,34 @@ describe("Gateway token", () => {
         "secret",
       ),
     ).toBe(false);
+  });
+});
+
+describe("sendFile", () => {
+  it("lets go of the file when the reader leaves partway", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "send-file-"));
+    const file = join(dir, "big.bin");
+    await writeFile(file, Buffer.alloc(20_000_000));
+    let sent: Promise<void> | undefined;
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { "Content-Length": 20_000_000 });
+      sent = sendFile(res, file);
+    });
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      await new Promise<void>((resolve) => {
+        get({ port }, (res) => {
+          res.once("data", () => {
+            res.destroy();
+            resolve();
+          });
+        });
+      });
+      await expect(sent).rejects.toThrow();
+    } finally {
+      server.close();
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -45,8 +45,8 @@ function setup(
       },
     },
   } as unknown as OpenClawPluginApi;
-  registerModels(api, { call });
-  return Object.assign(hooks.before_model_resolve, { hooks, logger });
+  const models = registerModels(api, { call });
+  return Object.assign(hooks.before_model_resolve, { hooks, logger, models });
 }
 
 beforeEach(resetStateCaches);
@@ -85,6 +85,27 @@ describe("registerModels", () => {
       modelOverride: "zai/glm-5.3-flash",
     });
     expect(await hook({}, { sessionKey: "agent:airi:brain" })).toBeUndefined();
+  });
+
+  it("says the world's model: picked, else starting, else OpenClaw's primary", async () => {
+    const primary = {
+      agents: { defaults: { model: { primary: "venice/qwen3" } } },
+    };
+    expect(await setup({}, {}, primary).models.worldModel()).toBe(
+      "venice/qwen3",
+    );
+    resetStateCaches();
+    expect(
+      await setup(
+        {},
+        { starting: { model: "openrp/zai/glm-5.3-flash" } },
+        primary,
+      ).models.worldModel(),
+    ).toBe("openrp/zai/glm-5.3-flash");
+    resetStateCaches();
+    expect(
+      await setup({ model: "openai/gpt-5.4" }, {}, primary).models.worldModel(),
+    ).toBe("openai/gpt-5.4");
   });
 
   it("works out the starting model at start, waiting out a catalog not ready yet", async () => {

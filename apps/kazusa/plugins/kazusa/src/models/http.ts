@@ -149,7 +149,10 @@ export interface PictureModel {
   readonly ref: string;
   readonly provider: string;
   readonly id: string;
+  /** The model's own name, which `models.picture` names it by. */
   readonly name: string;
+  /** What it is shown as, when the catalog gives it another name. */
+  readonly alias?: string;
   readonly available: boolean;
 }
 
@@ -166,7 +169,8 @@ export function pictureModels(payload: unknown): PictureModel[] {
       ref: `${model.provider}/${model.id}`,
       provider: model.provider,
       id: model.id,
-      name: model.alias ?? model.name,
+      name: model.name,
+      ...(model.alias ? { alias: model.alias } : {}),
       available: model.available !== false,
     }));
 }

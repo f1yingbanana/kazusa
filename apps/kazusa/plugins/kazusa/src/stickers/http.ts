@@ -1,9 +1,8 @@
-import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { currentConfig } from "../current-config.ts";
-import { sendJson, type RouteRegistrar } from "../http/helpers.ts";
+import { sendFile, sendJson, type RouteRegistrar } from "../http/helpers.ts";
 import { readStickers } from "./stickers.ts";
 
 /**
@@ -39,11 +38,6 @@ export function registerStickerHttp(
       "Cache-Control": "public, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
     });
-    await new Promise<void>((resolve, reject) => {
-      createReadStream(sticker.file)
-        .on("error", reject)
-        .on("end", resolve)
-        .pipe(res);
-    });
+    await sendFile(res, sticker.file);
   });
 }

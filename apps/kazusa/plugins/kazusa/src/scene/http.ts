@@ -1,4 +1,3 @@
-import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
@@ -11,7 +10,7 @@ import {
   type TimeOfDay,
 } from "@kazusa/client";
 import { currentConfig } from "../current-config.ts";
-import { sendJson, type RouteRegistrar } from "../http/helpers.ts";
+import { sendFile, sendJson, type RouteRegistrar } from "../http/helpers.ts";
 import { LOCATION_CONFIG } from "../location/config.ts";
 import { backdropsBeside, readBackdropSet } from "./backdrops.ts";
 import { SCENE_CONFIG } from "./config.ts";
@@ -37,12 +36,7 @@ async function sendPicture(
     "Cache-Control": "public, max-age=31536000, immutable",
     "X-Content-Type-Options": "nosniff",
   });
-  await new Promise<void>((resolve, reject) => {
-    createReadStream(picture.file)
-      .on("error", reject)
-      .on("end", resolve)
-      .pipe(res);
-  });
+  await sendFile(res, picture.file);
   return true;
 }
 

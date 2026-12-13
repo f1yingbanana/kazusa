@@ -1,13 +1,12 @@
 import {
-  SendResponseSchema,
+  SentPictureSendResponseSchema,
   SentPictureUploadResponseSchema,
-  type SendResponse,
+  type SentPictureSendResponse,
   type SentPictureSendPayload,
 } from "@kazusa/client";
 import { buildUrl, postJson, request } from "../http";
 
 /** What the Gateway keeps and its describer takes. */
-export const SENT_PICTURE_MAX_BYTES = 10_000_000;
 export const SENT_PICTURE_TYPES = [
   "image/webp",
   "image/png",
@@ -66,10 +65,10 @@ export async function uploadSentPicture(file: Blob): Promise<string> {
 /** Sends an uploaded picture once the picture model has described it. */
 export async function sendPicture(
   payload: SentPictureSendPayload,
-): Promise<SendResponse> {
+): Promise<SentPictureSendResponse> {
   const data = await postJson<unknown>(
     buildUrl("/kazusa/sent-picture/send"),
     payload,
   );
-  return SendResponseSchema.parse(data);
+  return SentPictureSendResponseSchema.parse(data);
 }

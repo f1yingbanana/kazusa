@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WIKI_MAX_PICTURE_BYTES } from "./wiki-editor.ts";
 
 export const RoleSchema = z.enum(["owner", "collaborator", "visitor"]);
 export type Role = z.infer<typeof RoleSchema>;
@@ -62,8 +63,11 @@ export interface RoutePolicy {
   readonly permission: Permission;
   /** Whether the browser's Next proxy exposes this plugin route. */
   readonly proxy: boolean;
-  /** The body is a picture's bytes, sent on with its own `Content-Type`. */
-  readonly upload?: boolean;
+  /**
+   * The body is a picture's bytes, at most this many, sent on with its own
+   * `Content-Type`.
+   */
+  readonly upload?: number;
 }
 
 function policy(
@@ -74,9 +78,12 @@ function policy(
   return { method, permission, proxy };
 }
 
-const upload = (permission: Permission): RoutePolicy => ({
+/** The most bytes a picture sent into a chat may have. */
+export const SENT_PICTURE_MAX_BYTES = 10_000_000;
+
+const upload = (permission: Permission, maxBytes: number): RoutePolicy => ({
   ...policy("POST", permission),
-  upload: true,
+  upload: maxBytes,
 });
 
 /** Every plugin HTTP route needs an explicit policy, including private routes. */
@@ -92,7 +99,7 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["observe/messages", policy("GET", "observe")],
   ["events", policy("GET", "observe")],
   ["send", policy("POST", "play")],
-  ["sent-picture/upload", upload("play")],
+  ["sent-picture/upload", upload("play", SENT_PICTURE_MAX_BYTES)],
   ["sent-picture/send", policy("POST", "play")],
   ["sent-picture", policy("GET", "observe")],
   ["chats/manage", policy("POST", "play")],
@@ -157,7 +164,7 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   // Memory, looks and stickers: read like the rest of a character's wiki.
   ["wiki/character", policy("GET", "observe")],
   ["wiki/memory/save", policy("POST", "manage")],
-  ["wiki/picture", upload("manage")],
+  ["wiki/picture", upload("manage", WIKI_MAX_PICTURE_BYTES)],
   ["wiki/picture/remove", policy("POST", "manage")],
   ["wiki/stickers/save", policy("POST", "manage")],
   ["wiki/backdrops", policy("GET", "manage")],

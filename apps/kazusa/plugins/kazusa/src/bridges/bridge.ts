@@ -136,6 +136,10 @@ export const WATCHING =
 export const PICTURE_UNSEEN =
   "A picture in that couldn't be looked at, so nobody saw any of it. Try it again, or another picture.";
 
+/** What a linked person is told when only the first parts of theirs were said. */
+export const PARTLY_SAID =
+  "Only part of that was said in Kazusa; the rest couldn't be. Say the rest again.";
+
 /** The most pictures taken from one platform message. */
 const MAX_PICTURES = 4;
 
@@ -547,7 +551,7 @@ export class Bridge {
     const linked = await this.deps.personOf(line.author.id);
     if (!routed()) return;
     if (linked) {
-      await this.asCharacter(chatId, line, linked, text, pictures);
+      await this.asCharacter(chatId, line, linked, text, pictures, routed);
       return;
     }
     // A direct chat is two people's: only a linked account speaks into it.
@@ -607,6 +611,7 @@ export class Bridge {
     linked: LinkedPerson,
     text: string,
     pictures: readonly IncomingPicture[],
+    routed: () => boolean,
   ): Promise<void> {
     const actor = linked.actor;
     if (!actor) {
@@ -630,6 +635,8 @@ export class Bridge {
     const postings: Promise<boolean>[] = [];
     try {
       for (const part of parts) {
+        // Describing takes a while: a channel relinked meanwhile gets none of it.
+        if (!routed()) return;
         const messageId = await this.deps.postAsCharacter({
           chatId,
           actor,
@@ -639,7 +646,10 @@ export class Bridge {
       }
     } catch (error) {
       if (!(error instanceof NotDelivered)) throw error;
-      await this.transport?.markUndelivered(line, error.message);
+      await this.transport?.markUndelivered(
+        line,
+        postings.length ? PARTLY_SAID : error.message,
+      );
       return;
     }
     // Theirs comes down only once the character's copies are up in its place:

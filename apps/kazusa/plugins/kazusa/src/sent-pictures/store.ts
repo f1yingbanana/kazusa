@@ -5,9 +5,6 @@ import { pictureType, writeWhole } from "../editor/files.ts";
 import type { PictureRef } from "../messaging/conversations.ts";
 import { sentPicturesDir } from "./place.ts";
 
-/** The largest picture a person may send, as OpenClaw's describer takes it. */
-export const SENT_PICTURE_MAX_BYTES = 10_000_000;
-
 const CONTENT_TYPES: Readonly<Record<PictureRef["ext"], string>> = {
   webp: "image/webp",
   png: "image/png",

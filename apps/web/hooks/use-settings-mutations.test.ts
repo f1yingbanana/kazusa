@@ -4,11 +4,12 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useModels } from "./use-models";
-import { useDecisionModels } from "./use-model-roles";
+import { useDecisionModels, usePictureModels } from "./use-model-roles";
 import { useContextSettings } from "./use-context-settings";
 import {
   fetchModels,
   fetchDecisionModels,
+  fetchPictureModels,
   selectModel,
   selectDecisionModel,
 } from "../lib/source/models/http";
@@ -27,6 +28,7 @@ vi.mock("../lib/source/models/http", async (original) => ({
   ...(await original<typeof import("../lib/source/models/http")>()),
   fetchModels: vi.fn(),
   fetchDecisionModels: vi.fn(),
+  fetchPictureModels: vi.fn(),
   selectModel: vi.fn(),
   selectDecisionModel: vi.fn(),
 }));
@@ -58,6 +60,7 @@ beforeEach(() => {
     current: "judge",
     options: [],
   });
+  vi.mocked(fetchPictureModels).mockResolvedValue({ options: [] });
   vi.mocked(selectModel).mockResolvedValue({ current: "model" });
   vi.mocked(selectDecisionModel).mockResolvedValue({
     current: "judge",
@@ -113,5 +116,19 @@ describe("settings mutation access", () => {
     expect(selectModel).toHaveBeenCalledOnce();
     expect(selectDecisionModel).toHaveBeenCalledOnce();
     expect(saveContextSettings).toHaveBeenCalledOnce();
+  });
+
+  it("reads the picture model again when the world's chat model changes", async () => {
+    access.canManage = true;
+    const { result } = renderHook(
+      () => ({ models: useModels(), pictures: usePictureModels() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.pictures.data).toBeDefined());
+    expect(fetchPictureModels).toHaveBeenCalledOnce();
+    await act(async () => {
+      expect(await result.current.models.select("model")).toBe(true);
+    });
+    await waitFor(() => expect(fetchPictureModels).toHaveBeenCalledTimes(2));
   });
 });

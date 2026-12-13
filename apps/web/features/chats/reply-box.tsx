@@ -2,11 +2,9 @@
 
 import { PlusIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { SENT_PICTURE_MAX_BYTES } from "@kazusa/client";
 import { useComposer, type ComposerProps } from "@/hooks/use-composer";
-import {
-  SENT_PICTURE_MAX_BYTES,
-  SENT_PICTURE_TYPES,
-} from "@/lib/source/chats/pictures";
+import { SENT_PICTURE_TYPES } from "@/lib/source/chats/pictures";
 import { ComposerBox } from "@/ui/composer";
 import { FileDrop, FileDropTrigger } from "@/ui/file-drop";
 import { toast } from "@/ui/toast";

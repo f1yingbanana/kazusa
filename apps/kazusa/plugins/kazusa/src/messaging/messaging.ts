@@ -2353,8 +2353,17 @@ export class Messaging {
   }
 
   private async accepted(sender: string, requestId: string): Promise<boolean> {
+    return Boolean(await this.acceptedSend(sender, requestId));
+  }
+
+  /** What `sender` already sent under `requestId`, as stored; none if nothing. */
+  async acceptedSend(
+    sender: string,
+    requestId: string,
+  ): Promise<SendMessageParams | undefined> {
     const id = messagingId([sender, requestId]);
-    return this.deliveries.has(id) || Boolean(await this.deps.store.lookup(id));
+    return (this.deliveries.get(id) ?? (await this.deps.store.lookup(id)))
+      ?.params;
   }
 
   /**

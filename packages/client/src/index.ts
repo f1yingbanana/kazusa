@@ -196,9 +196,11 @@ export type SendPayload = z.infer<typeof SendPayloadSchema>;
  */
 export const SentPictureSendPayloadSchema = z
   .object({
-    requestId: z.string().trim().min(1),
+    /** The picture's; its caption goes as `<requestId>:caption`. */
+    requestId: z.string().trim().min(1).max(100),
     /** `<hash>.<ext>`, as the upload answered. */
     picture: z.string().min(1),
+    /** Said after the picture, by the same sender in the same chat. */
     caption: z.string().max(4_000).optional(),
     aloud: z.boolean().optional(),
     sessionKey: z.string().optional(),
@@ -229,6 +231,14 @@ export const SendResponseSchema = z.object({
   status: z.enum(["delivered", "pending"]),
 });
 export type SendResponse = z.infer<typeof SendResponseSchema>;
+
+/** POST /kazusa/sent-picture/send: the picture, and its caption when it had one. */
+export const SentPictureSendResponseSchema = SendResponseSchema.extend({
+  caption: ChatMessageSchema.optional(),
+});
+export type SentPictureSendResponse = z.infer<
+  typeof SentPictureSendResponseSchema
+>;
 
 /** POST /kazusa/chats/manage */
 export const ManageChatPayloadSchema = z.discriminatedUnion("action", [

@@ -2547,6 +2547,13 @@ describe("huddles", () => {
     await expect(
       h.send({ type: "picture", text: "no picture" }),
     ).rejects.toThrow("carries its picture");
+    // A retry finds the words it was first sent with, by sender and request.
+    expect(await h.messaging.acceptedSend("alice", "hello-1")).toMatchObject({
+      type: "picture",
+      picture,
+      text: "A photo of a grey cat asleep on a keyboard.",
+    });
+    expect(await h.messaging.acceptedSend("bob", "hello-1")).toBeUndefined();
   });
 
   it("sends stickers by text, read as they are written, and drops them face to face", async () => {

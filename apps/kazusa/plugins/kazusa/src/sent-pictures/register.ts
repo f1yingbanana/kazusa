@@ -1,9 +1,9 @@
-import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import {
   PictureModelSelectPayloadSchema,
   type PictureModelsResponse,
   type SentPictureUploadResponse,
+  SENT_PICTURE_MAX_BYTES,
 } from "@kazusa/client";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { currentConfig } from "../current-config.ts";
@@ -11,6 +11,7 @@ import {
   createRouteRegistrar,
   readBytes,
   readJsonBody,
+  sendFile,
   sendJson,
 } from "../http/helpers.ts";
 import type { PictureRef } from "../messaging/conversations.ts";
@@ -25,7 +26,6 @@ import {
   sentPictureFile,
   sentPictureName,
   sentPictureType,
-  SENT_PICTURE_MAX_BYTES,
 } from "./store.ts";
 
 /** How long a catalog read answers for the picture model, so sends don't wait. */
@@ -140,7 +140,7 @@ export function registerSentPictures(
       options: models.map((model) => ({
         ref: model.ref,
         provider: model.provider,
-        name: model.name,
+        name: model.alias ?? model.name,
         available: model.available,
       })),
     };
@@ -175,7 +175,9 @@ export function registerSentPictures(
         });
       const description = plainDescription(result.text ?? "");
       if (!description)
-        throw new Error(`${current.name} said nothing about the picture.`);
+        throw new Error(
+          `${current.alias ?? current.name} said nothing about the picture.`,
+        );
       return description;
     })();
     kept.set(key, work);
@@ -216,16 +218,13 @@ export function registerSentPictures(
       "Cache-Control": "private, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
     });
-    await new Promise<void>((resolve, reject) => {
-      createReadStream(file).on("error", reject).on("end", resolve).pipe(res);
-    });
+    await sendFile(res, file);
   });
 
-  route("models/picture", "GET", async (req, res) => {
-    const fresh = new URL(req.url ?? "/", "http://localhost").searchParams.has(
-      "refresh",
-    );
-    sendJson(res, 200, (await state(fresh)) satisfies PictureModelsResponse);
+  // Settings always reads the catalog as it is now, so a key just added shows;
+  // only sends reuse the catalog for a minute.
+  route("models/picture", "GET", async (_req, res) => {
+    sendJson(res, 200, (await state(true)) satisfies PictureModelsResponse);
   });
 
   route("models/picture/select", "POST", async (req, res) => {
@@ -240,7 +239,7 @@ export function registerSentPictures(
       }
       if (!model.available) {
         sendJson(res, 409, {
-          error: `${model.name} through ${model.provider} needs its key first.`,
+          error: `${model.alias ?? model.name} through ${model.provider} needs its key first.`,
         });
         return;
       }

@@ -12,7 +12,7 @@ import { characterName } from "../identity.ts";
 import { adminCall } from "../providers/http.ts";
 import { providerKeyConfigured } from "../providers/keys.ts";
 import { modelsConfig } from "./config.ts";
-import { catalogModels, registerModelsHttp } from "./http.ts";
+import { catalogModels, registerModelsHttp, unpickedModel } from "./http.ts";
 import {
   createModelSelection,
   openModelStore,
@@ -165,6 +165,7 @@ export function registerModels(
     ...selection,
     model,
     worldModel: async () =>
-      (await selection.read()).model ?? (await starting.current()),
+      (await selection.read()).model ??
+      unpickedModel(currentConfig(api), undefined, await starting.current()),
   };
 }

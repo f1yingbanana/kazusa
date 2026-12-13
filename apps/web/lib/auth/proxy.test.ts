@@ -1,4 +1,4 @@
-import { KAZUSA_ROUTES } from "@kazusa/client";
+import { KAZUSA_ROUTES, SENT_PICTURE_MAX_BYTES } from "@kazusa/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "../../app/kazusa/[...path]/route";
 import { readShared } from "../proxy/visitor-read";
@@ -216,6 +216,41 @@ describe("Kazusa browser proxy", () => {
         )
       ).status,
     ).toBe(403);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops reading an upload past its limit, length or not, and never forwards it", async () => {
+    vi.stubEnv("KAZUSA_AUTH_MODE", "local");
+    const local = "http://localhost:3000";
+    upstream.mockResolvedValue(new Response("{}"));
+    const upload = (body: BodyInit, headers: HeadersInit = {}) =>
+      POST(
+        new Request(`${local}/kazusa/sent-picture/upload`, {
+          method: "POST",
+          headers: { Origin: local, "Content-Type": "image/png", ...headers },
+          body,
+          duplex: "half",
+        } as RequestInit),
+        { params: Promise.resolve({ path: ["sent-picture", "upload"] }) },
+      );
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(1_000_000));
+      },
+    });
+    expect((await upload(endless)).status).toBe(413);
+    expect(pulled).toBeLessThan(20);
+    expect(
+      (
+        await upload("x", {
+          "Content-Length": String(SENT_PICTURE_MAX_BYTES + 1),
+        })
+      ).status,
+    ).toBe(413);
+    expect(upstream).not.toHaveBeenCalled();
+    expect((await upload(new Uint8Array(1_000))).status).toBe(200);
     expect(upstream).toHaveBeenCalledTimes(1);
   });
 

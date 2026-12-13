@@ -17,6 +17,7 @@ import {
   type ObservedChatsResponse,
   type OpenGroupResponse,
   type SendResponse,
+  type SentPictureSendResponse,
   type StreamEvent,
 } from "@kazusa/client";
 import {
@@ -340,26 +341,48 @@ export function registerMessagingHttp(
       const ref = parseSentPictureName(picture);
       if (!ref) throw new Error("No such picture.");
       const { actor, target } = await actorFor(where);
+      // A retry keeps the words it was sent with: described again, they could
+      // differ, and the retry would no longer match what was sent.
+      const earlier = await messaging.acceptedSend(actor.id, requestId);
+      const text =
+        earlier?.type === "picture" &&
+        earlier.picture?.id === ref.id &&
+        earlier.picture.ext === ref.ext
+          ? earlier.text
+          : await pictures.describe(ref, caption);
+      const byPlayer = actor.id !== operator.id;
       const result = await messaging.send(
         actor.id,
         actor.name,
-        {
-          ...target,
-          requestId,
-          type: "picture",
-          picture: ref,
-          text: await pictures.describe(ref, caption),
-        },
+        { ...target, requestId, type: "picture", picture: ref, text },
         undefined,
         roster(),
-        actor.id !== operator.id,
+        byPlayer,
       );
+      // Its words go in the same request, so they follow it into the chat it
+      // went to, said by whoever sent it, even if the player switches meanwhile.
+      const words = caption?.trim();
+      const said = words
+        ? await messaging.send(
+            actor.id,
+            actor.name,
+            {
+              sessionKey: result.sessionKey,
+              requestId: `${requestId}:caption`,
+              text: words,
+            },
+            undefined,
+            roster(),
+            byPlayer,
+          )
+        : undefined;
       sendJson(res, 200, {
         chatId: result.chatId,
         sessionKey: result.sessionKey,
         message: result.message,
         status: result.status,
-      } satisfies SendResponse);
+        ...(said ? { caption: said.message } : {}),
+      } satisfies SentPictureSendResponse);
     });
   route("chats/manage", "POST", async (req, res) => {
     const params = MANAGE_CHAT.parse(await readJsonBody(req));

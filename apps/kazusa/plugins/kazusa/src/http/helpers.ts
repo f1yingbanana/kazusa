@@ -1,4 +1,6 @@
+import { createReadStream } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { pipeline } from "node:stream/promises";
 import { timingSafeEqual } from "node:crypto";
 import {
   deploymentRole,
@@ -45,6 +47,14 @@ export async function readBytes(
     chunks.push(piece);
   }
   return Buffer.concat(chunks);
+}
+
+/**
+ * A file into a response whose head is written. One closed early stops the read
+ * and frees the file, which `.pipe` alone leaves open.
+ */
+export function sendFile(res: ServerResponse, file: string): Promise<void> {
+  return pipeline(createReadStream(file), res);
 }
 
 export function sendJson(

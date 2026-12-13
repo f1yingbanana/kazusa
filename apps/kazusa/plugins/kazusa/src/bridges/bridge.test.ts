@@ -9,6 +9,7 @@ import {
   MISSING_CHAT,
   NO_MANAGE_MESSAGES,
   NotDelivered,
+  PARTLY_SAID,
   PICTURE_UNSEEN,
   WATCHING,
   lineOf,
@@ -871,6 +872,50 @@ describe("Bridge pictures", () => {
       ),
     );
     expect(h.postAsCharacter).toHaveBeenCalledTimes(2);
+  });
+
+  it("says nothing of a linked person's pictures once the channel is relinked", async () => {
+    const h = setup();
+    const { bridge, takePicture } = withPictures(h);
+    const discord = fakeTransport();
+    await bridge.connect(discord.transport);
+    h.people.set("42", {
+      person: "user:sensei",
+      actor: { id: "sensei", name: "Sensei" },
+    });
+    takePicture.mockImplementationOnce(async () => {
+      bridge.setLinks(
+        new Map([["group:office", { platform: "discord", channelId: "222" }]]),
+      );
+      return { picture: ref(1), text: "picture 1" };
+    });
+    discord.write(line(["https://x/1"], "look"));
+    await vi.waitFor(() => expect(takePicture).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(h.postAsCharacter).not.toHaveBeenCalled();
+  });
+
+  it("tells a linked person when only their picture was said", async () => {
+    const h = setup();
+    const { bridge } = withPictures(h);
+    const discord = fakeTransport();
+    await bridge.connect(discord.transport);
+    h.people.set("42", {
+      person: "user:sensei",
+      actor: { id: "sensei", name: "Sensei" },
+    });
+    h.postAsCharacter
+      .mockResolvedValueOnce("said-picture")
+      .mockRejectedValueOnce(new NotDelivered("Not in it."));
+    const both = line(["https://x/1"], "look");
+    discord.write(both);
+    await vi.waitFor(() =>
+      expect(discord.transport.markUndelivered).toHaveBeenCalledWith(
+        both,
+        PARTLY_SAID,
+      ),
+    );
+    expect(discord.transport.remove).not.toHaveBeenCalled();
   });
 
   it("shows a sent picture on the platform as its file", () => {

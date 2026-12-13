@@ -5,6 +5,7 @@ import {
   type BridgeLinkCodeResponse,
   type BridgeLinkEntry,
   type BridgesResponse,
+  SENT_PICTURE_MAX_BYTES,
 } from "@kazusa/client";
 import { createPluginCommandRuntime } from "openclaw/plugin-sdk/plugin-command-runtime";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
@@ -19,10 +20,7 @@ import { inBackground } from "../background.ts";
 import type { PictureRef } from "../messaging/conversations.ts";
 import type { Messaging } from "../messaging/messaging.ts";
 import type { SentPictures } from "../sent-pictures/register.ts";
-import {
-  keepSentPicture,
-  SENT_PICTURE_MAX_BYTES,
-} from "../sent-pictures/store.ts";
+import { keepSentPicture } from "../sent-pictures/store.ts";
 import type { Player } from "../player.ts";
 import { openUserSettings, type UserSettingsStore } from "../user-settings.ts";
 import { authProfileKeys, type ProviderKeys } from "../providers/keys.ts";

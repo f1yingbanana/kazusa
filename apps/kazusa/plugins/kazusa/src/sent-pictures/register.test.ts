@@ -78,6 +78,25 @@ describe("pictureModelFor", () => {
     );
   });
 
+  it("finds a preferred model by its own name when the catalog renames it", () => {
+    const [fast] = pictureModels({
+      models: [
+        {
+          id: "gemini-3-8-flash",
+          name: "Gemini 3.8 Flash",
+          alias: "Fast",
+          provider: "venice",
+          input: ["text", "image"],
+        },
+      ],
+    });
+    expect(fast).toMatchObject({ name: "Gemini 3.8 Flash", alias: "Fast" });
+    expect(pictureModelFor([fast], undefined, undefined, CONFIG)).toEqual({
+      current: fast,
+      configured: fast,
+    });
+  });
+
   it("passes over a pick or preference whose key is gone", () => {
     const keyless = { ...gemini, available: false };
     expect(

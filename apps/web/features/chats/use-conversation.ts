@@ -59,8 +59,8 @@ export function useConversation(
     [chat.members, self],
   );
 
-  // A picture on its way: its file, and the words sent with it, which go
-  // only once it has landed, so they never arrive before it.
+  // A picture on its way: its file, and the words sent with it, which the
+  // server says right after it in the same request.
   const pictures = useRef(
     new Map<string, { file: File; caption?: PendingMessage }>(),
   );
@@ -75,16 +75,22 @@ export function useConversation(
     async (message: PendingMessage): Promise<boolean> => {
       if (!canPlay) return false;
       const picture = pictures.current.get(message.id);
+      const lines = new Set([message.id]);
+      if (picture?.caption) lines.add(picture.caption.id);
       try {
-        const response = picture
+        const sent = picture
           ? await sendPicture(
               chat,
               picture.file,
               message.requestId,
               picture.caption?.text,
             )
-          : await send(chat, message.text, message.requestId, message.type);
+          : undefined;
+        const response =
+          sent ??
+          (await send(chat, message.text, message.requestId, message.type));
         commitSentMessage(response.chatId, response.message);
+        if (sent?.caption) commitSentMessage(response.chatId, sent.caption);
         if (chat.draft) {
           onSent({
             ...chat,
@@ -94,14 +100,12 @@ export function useConversation(
           });
           void refreshChats();
         }
-        setPending((current) => current.filter((m) => m.id !== message.id));
+        setPending((current) => current.filter((m) => !lines.has(m.id)));
         return true;
       } catch (error) {
-        const failed = new Set([message.id]);
-        if (picture?.caption) failed.add(picture.caption.id);
         setPending((current) =>
           current.map((m) =>
-            failed.has(m.id) ? { ...m, status: "failed" } : m,
+            lines.has(m.id) ? { ...m, status: "failed" } : m,
           ),
         );
         toast.error(picture ? "Picture not sent" : "Message not delivered", {
@@ -125,13 +129,11 @@ export function useConversation(
     ],
   );
 
-  /** Sends a picture, then the words with it once the picture is there. */
+  /** Sends a picture and the words with it, letting go of its file once sent. */
   const deliverPicture = async (message: PendingMessage) => {
-    const caption = pictures.current.get(message.id)?.caption;
     if (!(await deliver(message))) return;
     pictures.current.delete(message.id);
     URL.revokeObjectURL(message.id);
-    if (caption) await deliver({ ...caption, status: "sending" });
   };
 
   const sendLine = (text: string, type: MessageType) => {
@@ -169,7 +171,7 @@ export function useConversation(
       status: "sending",
     };
     const words = caption.trim();
-    const captionId = crypto.randomUUID();
+    const captionId = `${requestId}:caption`;
     const line: PendingMessage | undefined = words
       ? {
           id: captionId,

@@ -6,6 +6,7 @@ import { toast } from "@/ui/toast";
 import type { ModelsResponse, ThinkingLevel } from "@kazusa/client";
 import {
   MODELS_KEY,
+  PICTURE_MODELS_KEY,
   fetchModels,
   selectModel,
   selectThinking,
@@ -18,6 +19,17 @@ const EMPTY: ModelsResponse = { models: [], providers: [] };
 
 function isAgentModelsKey(key: unknown): boolean {
   return Array.isArray(key) && key[0] === MODELS_KEY && key[1] !== "";
+}
+
+/**
+ * What follows the world's chat model: characters without their own, and the
+ * picture model when it falls back to the world's.
+ */
+function followsWorldKey(key: unknown): boolean {
+  return (
+    isAgentModelsKey(key) ||
+    (Array.isArray(key) && key[0] === PICTURE_MODELS_KEY)
+  );
 }
 
 function describe(error: unknown) {
@@ -70,7 +82,7 @@ export function useModels(agentId?: string) {
             revalidate: false,
           },
         );
-        if (agentId === undefined) void mutateMatching(isAgentModelsKey);
+        if (agentId === undefined) void mutateMatching(followsWorldKey);
         return true;
       } catch (error) {
         toast.error(failure, { description: describe(error) });

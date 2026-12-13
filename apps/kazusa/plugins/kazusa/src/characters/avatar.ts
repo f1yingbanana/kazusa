@@ -1,5 +1,4 @@
 import { currentConfig } from "../current-config.ts";
-import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
@@ -7,7 +6,7 @@ import type {
   OpenClawConfig,
   OpenClawPluginApi,
 } from "openclaw/plugin-sdk/core";
-import { sendJson, type RouteRegistrar } from "../http/helpers.ts";
+import { sendFile, sendJson, type RouteRegistrar } from "../http/helpers.ts";
 
 /** Raster formats only: an SVG opened directly could run script on our origin. */
 const AVATAR_TYPES: ReadonlyArray<readonly [string, string]> = [
@@ -89,11 +88,6 @@ export function registerAvatarHttp(
       "Cache-Control": "public, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
     });
-    await new Promise<void>((resolve, reject) => {
-      createReadStream(avatar.file)
-        .on("error", reject)
-        .on("end", resolve)
-        .pipe(res);
-    });
+    await sendFile(res, avatar.file);
   });
 }
