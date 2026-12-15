@@ -36,6 +36,7 @@ const FormSchema = z
     onYourMindTokens: whole(0, 32_000, "tokens"),
     peopleLimit: whole(0, 200, "characters"),
     placesLimit: whole(0, 50, "places"),
+    maxConcurrentBrains: whole(1, 200, "characters"),
   })
   .superRefine((values, ctx) => {
     if (!values.contextUnlimited) {
@@ -64,6 +65,7 @@ const SETTING_OF: Record<FieldName, SettingKey> = {
   onYourMindTokens: "onYourMindTokens",
   peopleLimit: "peopleLimit",
   placesLimit: "placesLimit",
+  maxConcurrentBrains: "maxConcurrentBrains",
 };
 
 export const SETTING_LABELS: Record<SettingKey, string> = {
@@ -71,6 +73,7 @@ export const SETTING_LABELS: Record<SettingKey, string> = {
   onYourMindTokens: "Wiki memories",
   peopleLimit: "Characters",
   placesLimit: "Places",
+  maxConcurrentBrains: "Thinking at once",
 };
 
 const NUMBERS: Record<
@@ -110,6 +113,13 @@ const NUMBERS: Record<
     max: 50,
     description: "Maximum familiar and nearby places listed each turn.",
   },
+  maxConcurrentBrains: {
+    unit: "characters",
+    min: 1,
+    max: 200,
+    description:
+      "Raising it lets waiting characters start now. Lowering it lets turns already running finish first.",
+  },
 };
 
 export function describeSetting(
@@ -121,6 +131,8 @@ export function describeSetting(
       return `${value} people`;
     case "placesLimit":
       return `${value} places`;
+    case "maxConcurrentBrains":
+      return `${value} at once`;
     case "maxContextTokens":
       if (value === "unlimited") return "The model's whole window";
       return `${numbers.format(Number(value))} tokens`;
@@ -140,6 +152,7 @@ function valuesOf(settings: ContextConfig): FormValues {
     onYourMindTokens: settings.onYourMindTokens,
     peopleLimit: settings.peopleLimit,
     placesLimit: settings.placesLimit,
+    maxConcurrentBrains: settings.maxConcurrentBrains,
   };
 }
 
@@ -151,6 +164,7 @@ function settingsOf(values: FormValues): ContextConfig {
     onYourMindTokens: values.onYourMindTokens,
     peopleLimit: values.peopleLimit,
     placesLimit: values.placesLimit,
+    maxConcurrentBrains: values.maxConcurrentBrains,
   };
 }
 
@@ -408,6 +422,15 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
           <NumberSetting draft={draft} name="placesLimit" />
         </div>
       </SettingsSection>
+
+      {draft.character ? null : (
+        <SettingsSection
+          title="Model requests"
+          description="Each thinking character waits on one chat model request at a time, so this limits requests in flight. When every place is taken, characters line up in the order they asked, and what reaches them while they wait joins the turn they then take. Quick checks on whether to respond aren't counted."
+        >
+          <NumberSetting draft={draft} name="maxConcurrentBrains" />
+        </SettingsSection>
+      )}
     </>
   );
 }

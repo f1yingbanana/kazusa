@@ -27,7 +27,11 @@ import type { ThinkingLevel } from "@kazusa/client";
 import { adoptedByBrain, registerBrainChannel } from "./brain-channel.ts";
 import { registerBrainRunLimits } from "./run-limits.ts";
 import { requestContinuation, takeContinuation } from "./continue.ts";
-import { BrainSlots } from "./brain-slots.ts";
+import {
+  contextSettings,
+  contextSettingsBase,
+} from "../context-engine/settings.ts";
+import { sharedBrainSlots } from "./brain-slots.ts";
 
 const LIFECYCLE = z.object({
   phase: z.enum(["start", "finishing", "end", "error"]),
@@ -38,13 +42,6 @@ const LIFECYCLE = z.object({
 
 /** One lock per character for the whole process, like the clock cell. */
 const SHARED_PERCEPTION_QUEUE = Symbol.for("kazusa.perception.serial");
-
-// Every plugin registration in the process shares one limit.
-const SLOTS = Symbol.for("kazusa.brain.slots.v2");
-function sharedBrainSlots(): BrainSlots {
-  const scope = globalThis as { [SLOTS]?: BrainSlots };
-  return (scope[SLOTS] ??= new BrainSlots());
-}
 
 // One count of failing brain runs, whichever registration hears of them.
 const OUTAGE = Symbol.for("kazusa.perception.outage");
@@ -59,6 +56,22 @@ function sharedPerceptionQueue(): KeyedAsyncQueue {
 }
 
 const PERCEPTION_RESUME = Symbol.for("kazusa.perception.resume");
+
+/** The world's choice in Settings, before recovery asks for any slot. */
+async function chooseBrainLimit(api: OpenClawPluginApi): Promise<void> {
+  const base = contextSettingsBase(api.pluginConfig);
+  try {
+    const { overrides } = await contextSettings(api).resolve(base);
+    sharedBrainSlots().choose(
+      overrides.maxConcurrentBrains,
+      base.maxConcurrentBrains,
+    );
+  } catch (error) {
+    api.logger.warn(
+      `Perception: can't read how many may think at once; using the config's ${base.maxConcurrentBrains}: ${String(error)}`,
+    );
+  }
+}
 
 export function registerPerception(
   api: OpenClawPluginApi,
@@ -458,6 +471,7 @@ export function registerPerception(
     try {
       await deps.clock.init();
       if (lifetime.signal.aborted) return;
+      await chooseBrainLimit(api);
       await perception.recover();
     } catch (error) {
       if (lifetime.signal.aborted) return;

@@ -71,6 +71,7 @@ beforeEach(() => {
     onYourMindTokens: 100,
     peopleLimit: 10,
     placesLimit: 10,
+    maxConcurrentBrains: 16,
   };
   vi.mocked(fetchContextSettings).mockResolvedValue({
     inherited: settings,

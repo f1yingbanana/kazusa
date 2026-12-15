@@ -7,6 +7,7 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { cachedStore, type StateStore } from "../state.ts";
 import { LOCATION_CONFIG } from "../location/config.ts";
 import { MEMORY_CONFIG } from "../memory/config.ts";
+import { PERCEPTION_CONFIG } from "../perception/types.ts";
 import { CONTEXT_ENGINE_CONFIG } from "./config.ts";
 
 /**
@@ -19,9 +20,13 @@ const WORLD_KEY = "world";
 const scopeKey = (agentId?: string): string =>
   agentId === undefined ? WORLD_KEY : `agent:${agentId}`;
 
+/** The world's alone: one queue for the whole cast. */
+const WORLD_ONLY = ["maxConcurrentBrains"] as const;
+
 /**
  * The settings a scope can choose, as the plugin config sets them: the context
- * engine's, memory's and location's parts of a turn.
+ * engine's, memory's and location's parts of a turn, and Perception's limit on
+ * brains thinking at once.
  */
 export function contextSettingsBase(
   pluginConfig: OpenClawPluginApi["pluginConfig"],
@@ -35,6 +40,8 @@ export function contextSettingsBase(
     onYourMindTokens: memory.maxTokens,
     peopleLimit: memory.rosterLimit,
     placesLimit: location.listLimit,
+    maxConcurrentBrains: PERCEPTION_CONFIG.parse(config.perception ?? {})
+      .maxConcurrentBrains,
   };
 }
 
@@ -58,10 +65,21 @@ interface ContextSettingsStore {
   ) => Promise<ContextOverrides>;
 }
 
-/** Only what was chosen: a field set to `undefined` is no choice. */
-const chosen = (overrides: ContextOverrides): ContextOverrides =>
+/**
+ * Only what was chosen: a field set to `undefined` is no choice, and neither is
+ * a character's choice of a world-only setting.
+ */
+const chosen = (
+  overrides: ContextOverrides,
+  agentId?: string,
+): ContextOverrides =>
   Object.fromEntries(
-    Object.entries(overrides).filter(([, value]) => value !== undefined),
+    Object.entries(overrides).filter(
+      ([key, value]) =>
+        value !== undefined &&
+        (agentId === undefined ||
+          !(WORLD_ONLY as readonly string[]).includes(key)),
+    ),
   );
 
 function createContextSettings(
@@ -72,7 +90,7 @@ function createContextSettings(
     const parsed = ContextOverridesSchema.safeParse(
       await store.lookup(scopeKey(agentId)),
     );
-    return parsed.success ? chosen(parsed.data) : {};
+    return parsed.success ? chosen(parsed.data, agentId) : {};
   };
   return {
     resolve: async (base, agentId) => {
@@ -87,7 +105,7 @@ function createContextSettings(
       };
     },
     save: async (overrides, agentId) => {
-      const next = chosen(ContextOverridesSchema.parse(overrides));
+      const next = chosen(ContextOverridesSchema.parse(overrides), agentId);
       await store.register(scopeKey(agentId), next);
       return next;
     },

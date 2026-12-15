@@ -1390,6 +1390,11 @@ export const ContextSettingsSchema = z.object({
   peopleLimit: z.number().int().min(0).max(200),
   /** `Where you are`: places around them and places they know, each. */
   placesLimit: z.number().int().min(0).max(50),
+  /**
+   * World only: characters thinking at once, so chat model requests in flight.
+   * Others wait in line; a character's own choice is ignored.
+   */
+  maxConcurrentBrains: z.number().int().min(1).max(200),
 });
 export type ContextSettings = z.infer<typeof ContextSettingsSchema>;
 

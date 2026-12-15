@@ -294,8 +294,9 @@ at the front, so only the new end costs full price.
 
 ### The settings
 
-They are grouped as on the page: the size of a turn and what comes to mind. How
-much of the last while a turn shows is fixed (see above).
+They are grouped as on the page: the size of a turn, what comes to mind, and how
+many characters think at once. How much of the last while a turn shows is fixed
+(see above).
 
 #### Turn size: maximum context
 
@@ -340,18 +341,37 @@ recall, isn't repeated among the people they know, and the same goes for places.
 To start an activity somewhere, a character can name a place, or use their own
 words for one they know; if the words could mean several, they are asked which.
 
+#### Model requests: thinking at once
+
+How many characters may think at the same time, across the cast (default 16, or
+the plugin config's `perception.maxConcurrentBrains`). A thinking character
+waits on one chat model request at a time, so this is the most chat model
+requests in flight. The quick decision-model checks on whether to respond, and
+memory embeddings, are not counted.
+
+When every place is taken, characters wait in line in the order they first
+asked; asking again keeps their place. A waiting character holds nothing: what
+reaches them meanwhile joins the one turn they take when their place opens. A
+line said to a character who is already thinking steers that turn and needs no
+place.
+
+A change applies at once. Raising it lets those waiting start now; lowering it
+lets turns already thinking finish, and nobody new starts until fewer than the
+new limit are thinking.
+
 ### World and character settings
 
 The world's settings apply to everyone. Any character can override any of them
-(Customize in their inspector); each override is independent, and **Use world
-default** puts it back. Settings are saved in the world's state, not in
-OpenClaw's config file, so changing them never restarts anything; the next turn
-uses them.
+but **Thinking at once**, which is the world's alone (Customize in their
+inspector); each override is independent, and **Use world default** puts it
+back. Settings are saved in the world's state, not in OpenClaw's config file, so
+changing them never restarts anything; the next turn uses them.
 
 The plugin config in `openclaw.json` can set the starting values the world's
 settings fall back to: under `plugins.entries.kazusa.config`, `contextEngine`
 (`maxContextTokens`; `shortTermHours` is deprecated, read and ignored), `memory`
-(`maxTokens`, `rosterLimit`) and `location` (`listLimit`).
+(`maxTokens`, `rosterLimit`), `location` (`listLimit`) and `perception`
+(`maxConcurrentBrains`).
 
 ## Skill resolution (SkillLoader)
 

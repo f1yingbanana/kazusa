@@ -257,6 +257,33 @@ function setupWake(options: SetupOptions = {}) {
 }
 
 describe("Brain slots", () => {
+  it("lets a waiting character start as soon as Settings raises the limit", async () => {
+    const h = setupWake({ maxConcurrentBrains: 1 });
+    const slots = new BrainSlots();
+    const router = h.restart({ slots });
+    h.deliver.mockImplementationOnce(async (delivery, lifecycle) => {
+      h.deliveries.push(structuredClone(delivery));
+      await lifecycle.onAdopted();
+      await new Promise<void>(() => {});
+    });
+    await router.receive("bob", {
+      ...stimulus("bob-1"),
+      sessionKey: "agent:bob:tasks",
+    });
+    await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
+    await router.receive("alice", stimulus("first"));
+    await vi.waitFor(() =>
+      expect(h.snapshot().pending.map((item) => item.id)).toEqual(["first"]),
+    );
+    expect(h.deliveries).toHaveLength(1);
+
+    // Bob is still thinking; no restart.
+    slots.choose(2, 1);
+    expect(slots.limit(1)).toBe(2);
+    await vi.waitFor(() => expect(h.deliveries).toHaveLength(2));
+    expect(h.deliveries[1].agentId).toBe("alice");
+  });
+
   it("merges what arrives while waiting into one turn when a slot opens", async () => {
     const h = setupWake({ maxConcurrentBrains: 1 });
     let finishBob = (): void => {};

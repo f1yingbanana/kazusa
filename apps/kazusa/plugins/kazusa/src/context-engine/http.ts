@@ -10,11 +10,13 @@ import {
   readJsonBody,
   sendJson,
 } from "../http/helpers.ts";
+import { sharedBrainSlots } from "../perception/brain-slots.ts";
 import { contextSettings, contextSettingsBase } from "./settings.ts";
 
 /**
  * Serves the world's and each character's context settings (`GET
  * /kazusa/context/settings[?agentId=]`, `POST /kazusa/context/settings/save`).
+ * A world save of how many think at once applies to the queue at once.
  */
 export function registerContextHttp(api: OpenClawPluginApi): void {
   const route = createRouteRegistrar(api);
@@ -64,7 +66,13 @@ export function registerContextHttp(api: OpenClawPluginApi): void {
       sendJson(res, 404, { error: `Unknown agent: ${agentId}.` });
       return;
     }
-    await settings.save(overrides, agentId);
+    const saved = await settings.save(overrides, agentId);
+    // Those waiting for a turn get one now if the limit went up.
+    if (agentId === undefined)
+      sharedBrainSlots().choose(
+        saved.maxConcurrentBrains,
+        base().maxConcurrentBrains,
+      );
     sendJson(res, 200, await read(agentId));
   });
 }

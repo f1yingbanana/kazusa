@@ -1867,13 +1867,17 @@ export class Perception {
     return last;
   }
 
+  /** Read each time: Settings can change it while characters wait. */
+  private brainLimit(): number {
+    return this.slots.limit(this.config.maxConcurrentBrains);
+  }
+
   /**
    * False when every brain slot is taken. What was admitted stays approved and
    * unreserved, so the turn built when their slot opens can include it.
    */
   private takeSlot(agentId: string, admitted: PendingItem[]): boolean {
-    const limit = this.config.maxConcurrentBrains;
-    const held = this.slots.acquire(agentId, limit, () => {
+    const held = this.slots.acquire(agentId, this.brainLimit(), () => {
       inBackground(
         this.deps.api,
         async () => {
@@ -1882,7 +1886,7 @@ export class Perception {
           } finally {
             // Nothing to hand over after all: stale, paused or sent offstage.
             if (!this.slots.isDispatching(agentId))
-              this.slots.release(agentId, limit);
+              this.slots.release(agentId, this.brainLimit());
           }
         },
         (error) => {
@@ -2110,8 +2114,7 @@ export class Perception {
       // `submit` gives a new turn's slot back; it never runs now. A new turn
       // only starts with no other dispatch of theirs, so the slot is this
       // one's (a steer holds none).
-      if (mode === "followup")
-        this.slots.release(agentId, this.config.maxConcurrentBrains);
+      if (mode === "followup") this.slots.release(agentId, this.brainLimit());
       throw error;
     }
   }
@@ -2233,10 +2236,7 @@ export class Perception {
             await this.deps.deliver(delivery, lifecycle);
           } finally {
             if (delivery.mode === "followup")
-              this.slots.release(
-                delivery.agentId,
-                this.config.maxConcurrentBrains,
-              );
+              this.slots.release(delivery.agentId, this.brainLimit());
           }
           if (!adopted && !deferred && !failed) {
             reportFailure(

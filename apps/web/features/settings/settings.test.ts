@@ -146,6 +146,7 @@ vi.mock("@/hooks/use-context-settings", () => {
     onYourMindTokens: 3000,
     peopleLimit: 20,
     placesLimit: 10,
+    maxConcurrentBrains: 16,
   };
   return {
     useContextSettings: (agentId?: string) => {
@@ -746,6 +747,30 @@ describe("ProfileSettings and ContextSettings", () => {
       peopleLimit: 25,
     });
   });
+  it("lets an agent change how many characters think at once", async () => {
+    mocks.saveContext.mockResolvedValue(true);
+    render(wrapSWR(createElement(ContextSettings)));
+    expect(screen.getByText(/line up in the order they asked/)).toBeTruthy();
+
+    let result = await agent.act({
+      steps: [
+        { ref: "Thinking at once", action: "setValue", args: [0] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(result.error?.message).toMatch(/from 1 to 200/);
+    expect(mocks.saveContext).not.toHaveBeenCalled();
+
+    result = await agent.act({
+      steps: [
+        { ref: "Thinking at once", action: "setValue", args: [6] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.ok).toBe(true);
+    expect(mocks.saveContext).toHaveBeenCalledWith({ maxConcurrentBrains: 6 });
+  });
   it("validates cleared numeric fields in ContextSettings and ignores hidden limits when unlimited", async () => {
     mocks.saveContext.mockResolvedValue(true);
     render(wrapSWR(createElement(ContextSettings)));
@@ -917,6 +942,8 @@ describe("settings a character overrides", () => {
     const labels = assertEveryControlNamed();
     expect(labels).toContain("Use world default (20 people)");
     expect(labels).not.toContain("Use world default (10 places)");
+    // One queue for the whole cast: the world's alone.
+    expect(labels).not.toContain("Thinking at once");
 
     result = await agent.act({
       steps: [

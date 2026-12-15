@@ -3,7 +3,8 @@ import { Socket } from "node:net";
 import { Readable } from "node:stream";
 import { ContextSettingsResponseSchema } from "@kazusa/client";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { sharedBrainSlots } from "../perception/brain-slots.ts";
 import { registerContextHttp } from "./http.ts";
 
 type Handler = (req: unknown, res: unknown) => Promise<boolean>;
@@ -67,9 +68,12 @@ const BUILT_IN = {
   onYourMindTokens: 8000,
   peopleLimit: 20,
   placesLimit: 16,
+  maxConcurrentBrains: 16,
 };
 
 describe("context settings routes", () => {
+  afterEach(() => sharedBrainSlots().choose(undefined, 16));
+
   it("reports the world's settings over the plugin config", async () => {
     const { call } = setup({ maxContextTokens: 32_000 });
     const { body } = await call("/kazusa/context/settings");
@@ -129,6 +133,26 @@ describe("context settings routes", () => {
     expect(ContextSettingsResponseSchema.parse(body).overrides).toEqual({
       peopleLimit: 30,
     });
+  });
+
+  it("applies the world's limit on characters thinking at once right away, and never a character's", async () => {
+    const { call } = setup();
+    await call("/kazusa/context/settings/save", {
+      overrides: { maxConcurrentBrains: 4 },
+    });
+    expect(sharedBrainSlots().limit(16)).toBe(4);
+
+    const alice = await call("/kazusa/context/settings/save", {
+      agentId: "alice",
+      overrides: { maxConcurrentBrains: 50, peopleLimit: 5 },
+    });
+    const parsed = ContextSettingsResponseSchema.parse(alice.body);
+    expect(parsed.overrides).toEqual({ peopleLimit: 5 });
+    expect(parsed.effective.maxConcurrentBrains).toBe(4);
+    expect(sharedBrainSlots().limit(16)).toBe(4);
+
+    await call("/kazusa/context/settings/save", { overrides: {} });
+    expect(sharedBrainSlots().limit(16)).toBe(16);
   });
 
   it("refuses unknown characters and settings out of range", async () => {
