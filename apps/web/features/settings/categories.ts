@@ -70,7 +70,7 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     id: "general",
     group: "world",
     label: "General",
-    description: "Name, system agent and new games",
+    description: "Name, console and new games",
     icon: GlobeIcon,
     requiresPermission: "manage",
     component: GeneralSettings,

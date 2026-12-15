@@ -114,7 +114,7 @@ const OBSERVER: Nobody = {
 
 /**
  * A setting picked in a dialog: the row says what it is now, Change opens the
- * picker on a copy, and Choose keeps it.
+ * picker on a copy, and Confirm keeps it.
  */
 function DialogRow<T>({
   label,
@@ -185,7 +185,7 @@ function DialogRow<T>({
                     setPicked(null);
                   }}
                 >
-                  Choose
+                  Confirm
                 </Button>
               </>
             }
@@ -406,47 +406,51 @@ function GeneralForm({
       </SettingsSection>
 
       <SettingsSection
-        title="System agent"
-        description="You talk with the system agent in the console, outside the world. It makes the changes you ask for, even while time is paused."
+        title="System console"
+        description="The console lets you create a new world or make broad changes to an existing world."
       >
-        <CharacterRow
-          label="System agent"
-          description="Who answers you in the console."
-          nobody={CONSOLE}
-          value={draft.systemAgent}
-          disabled={!canManage}
-          detail={(chosen) =>
-            chosen
-              ? `The same ${nameOf(chosen)} who lives in the world.`
-              : "Remembers only your talks with it."
-          }
-          you={playing}
-          blocked={(chosen) =>
-            chosen !== undefined &&
-            (chosen.id === playing || chosen.id === draft.defaultUserCharacter)
-          }
-          outcome={(chosen) => {
-            if (chosen && chosen.id === playing)
-              return `You play ${nameOf(chosen)}. Play someone else first.`;
-            if (chosen && chosen.id === draft.defaultUserCharacter)
-              return `New games play ${nameOf(chosen)}. Change that below first.`;
-            const unknown = "Nobody in the world knows of your talks with it.";
-            if ((chosen?.id ?? null) === saved.systemAgent)
-              return chosen
-                ? `The same ${nameOf(chosen)} who lives in the world answers you here.`
-                : unknown;
-            const from = face ? ` from ${nameOf(face)}` : "";
-            return [
+        <div className="flex flex-col gap-1.5">
+          <span className={LABEL}>Console operator</span>
+          <CharacterRow
+            label="Console operator"
+            description="Who you talk with in the console."
+            nobody={CONSOLE}
+            value={draft.systemAgent}
+            disabled={!canManage}
+            detail={(chosen) =>
               chosen
-                ? `${nameOf(chosen)} takes over the console${from}. It's the same ${nameOf(chosen)} who lives in the world.`
-                : `A plain console takes over${from}. ${unknown}`,
-              face
-                ? `Your console chat with ${nameOf(face)} stays with ${nameOf(face)}, read-only.`
-                : "Your chat with the plain console stays with it, read-only.",
-            ].join(" ");
-          }}
-          onChoose={(systemAgent) => set({ systemAgent })}
-        />
+                ? `The same ${nameOf(chosen)} who lives in the world.`
+                : "No character. It remembers only its console chats."
+            }
+            you={playing}
+            blocked={(chosen) =>
+              chosen !== undefined &&
+              (chosen.id === playing ||
+                chosen.id === draft.defaultUserCharacter)
+            }
+            outcome={(chosen) => {
+              if (chosen && chosen.id === playing)
+                return `You're already playing as ${nameOf(chosen)}.`;
+              if (chosen && chosen.id === draft.defaultUserCharacter)
+                return `New games play ${nameOf(chosen)}. Change that below first.`;
+              const unknown = "Nobody in the world knows what you say to it.";
+              if ((chosen?.id ?? null) === saved.systemAgent)
+                return chosen
+                  ? `${nameOf(chosen)} already has console access.`
+                  : "The plain console already has console access.";
+              const from = face ? ` from ${nameOf(face)}` : "";
+              return [
+                chosen
+                  ? `${nameOf(chosen)} takes over the console${from}. It's the same ${nameOf(chosen)} who lives in the world.`
+                  : `A plain console takes over${from}. ${unknown}`,
+                face
+                  ? `Your console chat with ${nameOf(face)} stays with ${nameOf(face)}, read-only.`
+                  : "Your chat with the plain console stays with it, read-only.",
+              ].join(" ");
+            }}
+            onChoose={(systemAgent) => set({ systemAgent })}
+          />
+        </div>
       </SettingsSection>
 
       <SettingsSection
@@ -470,7 +474,7 @@ function GeneralForm({
             }
             outcome={(chosen) =>
               chosen && chosen.id === draft.systemAgent
-                ? `${nameOf(chosen)} is the system agent. Pick someone else for that above first.`
+                ? `${nameOf(chosen)} is the console operator. Pick someone else for that above first.`
                 : chosen
                   ? `New games start with you as ${nameOf(chosen)}.`
                   : "New games start with you watching."

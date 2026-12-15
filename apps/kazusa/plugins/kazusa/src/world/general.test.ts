@@ -46,7 +46,7 @@ describe("applyGeneral", () => {
         { systemAgent: "hoshino" },
         { cast: CAST, playing: "hoshino" },
       ),
-    ).toThrow(/You're playing them/);
+    ).toThrow(/You're already playing as them/);
     expect(() =>
       applyGeneral(RAW, { systemAgent: "sensei" }, { cast: CAST }),
     ).toThrow(/A new game plays them/);

@@ -77,12 +77,12 @@ function PlayAsForm({
       : {};
   const outcome = (next: CharacterSummary | undefined) =>
     next && next.id === systemAgent
-      ? `${firstName(next.name)} is the system agent. Pick someone else for that in Settings first.`
+      ? `${firstName(next.name)} is the console operator. Pick someone else for that in Settings first.`
       : next && playedElsewhere(next)
-        ? `${firstName(next.name)} is already being played by someone else.`
+        ? `Someone else is already playing as ${firstName(next.name)}.`
         : (next?.id ?? NOBODY) === (current?.id ?? NOBODY)
           ? next
-            ? `You play ${firstName(next.name)} now.`
+            ? `You're already playing as ${firstName(next.name)}.`
             : "You're watching now."
           : [
               next

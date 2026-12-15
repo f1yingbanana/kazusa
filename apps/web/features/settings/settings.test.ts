@@ -709,7 +709,7 @@ describe("GeneralSettings and ContextSettings", () => {
 
     const labels = assertEveryControlNamed();
     expect(labels).toContain("Name");
-    expect(labels).toContain("Change system agent");
+    expect(labels).toContain("Change console operator");
     expect(labels).toContain("Change play as");
     expect(labels).toContain("Change starts active");
 

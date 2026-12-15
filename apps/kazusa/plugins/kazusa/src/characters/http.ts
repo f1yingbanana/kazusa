@@ -312,7 +312,8 @@ export function registerCharactersHttp(
       // The console wears them: one person can't be both.
       if (characterId === systemConsole.face()) {
         sendJson(res, 400, {
-          error: "They're the system agent. Pick someone else to be it first.",
+          error:
+            "They're the console operator. Pick someone else for that first.",
         });
         return;
       }

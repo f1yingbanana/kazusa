@@ -66,7 +66,7 @@ function SystemAgentModel({ agentId }: { agentId: string }) {
   const { data, select } = useModels(agentId);
   return (
     <SettingsSection
-      title="System agent"
+      title="System console"
       action={
         data?.overrides?.model ? (
           <Button tone="link" size="sm" onClick={() => void select(null)}>
@@ -80,13 +80,13 @@ function SystemAgentModel({ agentId }: { agentId: string }) {
           <span className="text-sm font-bold text-ui-ink">Model</span>
           <ModelPicker
             agentId={agentId}
-            label="System agent model"
+            label="Console model"
             className="max-w-md"
           />
         </div>
         <ThinkingPicker
           agentId={agentId}
-          label="System agent reasoning"
+          label="Console reasoning"
           className="max-w-md"
         />
       </div>

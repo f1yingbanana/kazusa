@@ -93,11 +93,11 @@ export function applyGeneral(
   const face = kazusa.systemAgent;
   if (face !== undefined && face === context.playing)
     throw new Error(
-      "You're playing them. Play someone else, or nobody, to make them the system agent.",
+      "You're already playing as them. Play someone else, or nobody, to make them the console operator.",
     );
   if (face !== undefined && face === kazusa.defaultUserCharacter)
     throw new Error(
-      "A new game plays them, so they can't be the system agent too.",
+      "A new game plays them, so they can't be the console operator too.",
     );
   return next;
 }
