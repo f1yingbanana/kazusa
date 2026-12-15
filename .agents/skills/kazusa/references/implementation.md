@@ -1132,10 +1132,9 @@ connect these modules in process.
   06:00, dusk 17:00, night 19:00.
 - Names everywhere follow `PICTURE_NAME` (`src/pictures.ts`, shared with
   stickers): lowercase words joined by `-`. Raster only; capability `scene`.
-- Importers: `scripts/portraits.mjs` (`stage`, `place`) and
-  `scripts/backdrops.mjs` (`list`, `stage`, `place`, `assign`, `check`). Design,
-  art layout and the import:
-  [visual novel](../../kazusa-client/references/visual-novel.md) §6 and §8.
+- Design and art layout:
+  [visual novel](../../kazusa-client/references/visual-novel.md) §6 and §8. The
+  art is imported by each world's own tools ([importing](importing.md)).
 
 ### 3.9 `src/stats/` — States
 

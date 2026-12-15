@@ -23,9 +23,9 @@ export const BACKDROP_POSITION = "50% 40%";
  * A picture this many pixels tall, at scale 1, is drawn `FIGURE_HEIGHT` of the
  * scene's height (`BUST_HEIGHT` in the one-slot scene); every other at the same
  * pixels-per-pixel, never fitted to a box. The reference is a standard picture
- * as the importer writes it: a 1920-high source canvas at its 0.8 scale
- * (`scripts/portraits.mjs`). Each outfit's own `scale` then draws the character
- * as tall as they are (`standFigure`).
+ * as a world's importer writes it: a 1920-high source canvas at its 0.8 scale
+ * (the kazusa skill's `references/importing.md`). Each outfit's own `scale`
+ * then draws the character as tall as they are (`standFigure`).
  */
 export const REFERENCE_PX = 1_536;
 /**

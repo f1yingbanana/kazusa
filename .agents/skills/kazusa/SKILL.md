@@ -126,6 +126,7 @@ instructions. Knowledge eligibility does not guarantee retrieval.
 | Map, travel, presence, place knowledge and arrival context                                 | [Location](references/location.md)                                                                                  |
 | Clock/desire math and task horizons                                                        | [Mathematics](references/mathematics.md), [runtime module contracts](references/implementation.md#module-contracts) |
 | Characters' voices: speech.cpp worker, profiles, who hears lines                           | [Voices](references/voices.md)                                                                                      |
+| A world's art and voices from a game or wiki: the files, the world's own `tools/`, lessons | [Importing](references/importing.md)                                                                                |
 | Stats, mood, outfit and character/pair/world state                                         | [States](references/status.md)                                                                                      |
 | Template manifests/plugins, setup, updates, saves, publishing and migrations               | [Worlds](references/worlds.md)                                                                                      |
 | Browser auth, roles, server modes, wrapper boundary and recorded acceptance                | [Auth](references/auth.md)                                                                                          |

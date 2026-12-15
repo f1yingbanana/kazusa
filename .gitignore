@@ -15,7 +15,7 @@ build/
 # Updates staged from Settings (`scripts/update.mjs`)
 .update/
 
-# Downloaded art originals (`scripts/portraits.mjs`)
+# Local caches (labs and the like)
 .cache/
 
 # Logs

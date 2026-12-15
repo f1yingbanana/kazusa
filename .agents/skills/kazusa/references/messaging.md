@@ -825,21 +825,8 @@ messages; old ones load whatever the name holds now. The chat shows the image
 without a bubble at about 128 px, and the chat list previews it as "Sticker".
 The player can't send stickers yet.
 
-**Importing.** `scripts/stickers.mjs` stages a set from a MediaWiki gallery and
-places a labelled set into a workspace:
-
-- Blue Archive expression portraits are full-body pictures where only the face
-  changes. `stage` finds the face from where the expressions differ and crops
-  one square for the whole set.
-- Genshin Impact's "Paimon's Paintings" are stickers already; `stage` trims and
-  resizes them.
-- Labelling is by eye from the staged contact sheet. `place` writes the files
-  and `stickers.json`.
-- `scripts/portraits.mjs` imports the same pictures whole into `portraits/`,
-  keeping originals in `.cache/art/`. It names each one by matching the sticker
-  `stage` would cut from it against the existing stickers, and `place` writes
-  `portraits.json` (see
-  [visual novel](../../kazusa-client/references/visual-novel.md) §8).
+**Importing.** Kazusa has no importer: a world builds its stickers from its
+source with tools of its own ([importing](importing.md)).
 
 ## Faces
 
