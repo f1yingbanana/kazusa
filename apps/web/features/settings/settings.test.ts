@@ -23,7 +23,7 @@ import { ChatAppsSettings } from "./chat-apps-settings";
 import { ConnectionSettings } from "./connection-settings";
 import { ContextSettings } from "./context-settings";
 import { ModelSettings } from "./model-settings";
-import { ProfileSettings } from "./profile-settings";
+import { GeneralSettings } from "./general-settings";
 import { StateSettings } from "./state-settings";
 import { UpdateSettings } from "./update-settings";
 import { UsageSettings } from "./usage-settings";
@@ -51,7 +51,7 @@ declare global {
 
 const mocks = vi.hoisted(() => ({
   releaseStatus: "current",
-  saveProfile: vi.fn(),
+  saveGeneral: vi.fn(),
   saveContext: vi.fn(),
   saveCatalog: vi.fn(),
   saveVoiceSettings: vi.fn(),
@@ -101,7 +101,7 @@ vi.mock("@/lib/source/provider", () => ({
     resolved: {
       world: "live",
       clock: "live",
-      profile: "live",
+      general: "live",
       context: "live",
       models: "live",
       stats: "live",
@@ -131,12 +131,19 @@ vi.mock("@/hooks/use-clock", () => ({
   useClockActions: () => ({ apply: vi.fn(), enabled: false }),
 }));
 
-vi.mock("@/hooks/use-profile", () => ({
-  useProfile: () => ({
+vi.mock("@/hooks/use-general", () => ({
+  useGeneral: () => ({
     enabled: true,
-    data: { id: "user:sensei", name: "Sensei", about: "Initial notes" },
+    data: {
+      displayName: "Kivotos",
+      description: "",
+      version: "0.6.0",
+      systemAgent: "arona",
+      defaultUserCharacter: "sensei",
+      defaultCharacters: [],
+    },
     error: undefined,
-    save: mocks.saveProfile,
+    save: mocks.saveGeneral,
   }),
 }));
 
@@ -562,7 +569,7 @@ describe("settings categories", () => {
     expect(owner).toEqual([
       "connection",
       "appearance",
-      "profile",
+      "general",
       "models",
       "voice",
       "context",
@@ -694,28 +701,27 @@ describe("ConnectionSettings", () => {
   });
 });
 
-describe("ProfileSettings and ContextSettings", () => {
-  it("lets an agent update profile description", async () => {
-    mocks.saveProfile.mockResolvedValue(undefined);
-    render(wrapSWR(createElement(ProfileSettings)));
+describe("GeneralSettings and ContextSettings", () => {
+  it("lets an agent rename the world and save only that", async () => {
+    mocks.saveGeneral.mockResolvedValue(undefined);
+    render(wrapSWR(createElement(GeneralSettings)));
 
     const labels = assertEveryControlNamed();
-    expect(labels).toContain("What the system agent knows about you");
-    expect(labels).toContain("Save");
+    expect(labels).toContain("Name");
+    expect(labels).toContain("Appears as");
+    expect(labels).toContain("Play as");
 
     const result = await agent.act({
       steps: [
-        {
-          ref: "What the system agent knows about you",
-          action: "setValue",
-          args: ["Updated operator bio"],
-        },
-        { ref: "Save", action: "press" },
+        { ref: "Name", action: "setValue", args: ["Kivotos Nights"] },
+        { ref: "Save changes", action: "press" },
       ],
     });
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);
-    expect(mocks.saveProfile).toHaveBeenCalledWith("Updated operator bio");
+    expect(mocks.saveGeneral).toHaveBeenCalledWith({
+      displayName: "Kivotos Nights",
+    });
   });
 
   it("lets an agent change context settings and save", async () => {

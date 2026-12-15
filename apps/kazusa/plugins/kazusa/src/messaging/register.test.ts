@@ -213,7 +213,23 @@ async function setup(
   };
 }
 
+/** The console is the system agent, wearing `face` in a world of its own. */
+async function wearing(h: Awaited<ReturnType<typeof setup>>, face: string) {
+  const world = path.join(h.workspace, "world");
+  await mkdir(world, { recursive: true });
+  await writeFile(
+    path.join(world, "package.json"),
+    JSON.stringify({ name: "test", kazusa: { systemAgent: face } }),
+  );
+  vi.spyOn(process, "cwd").mockReturnValue(world);
+  Object.assign(h.api.config.agents ?? {}, {
+    defaults: { systemAgent: { agentId: "console" } },
+    entries: { ...h.api.config.agents?.entries, console: {} },
+  });
+}
+
 beforeEach(() => {
+  vi.restoreAllMocks();
   vi.clearAllMocks();
   // Each test is a fresh process: no world state left from the last one.
   delete (globalThis as Record<symbol, unknown>)[
@@ -235,48 +251,79 @@ afterEach(async () => {
 });
 
 describe("send_message SDK integration", () => {
-  it("lets the system agent send and manage chats while a peer waits for resume", async () => {
+  it("routes the console's chat to its brain, where it speaks as who it wears, paused or not", async () => {
     const release = new AbortController();
-    const h = await setup(
-      {},
-      {
-        release: release.signal,
-      },
+    const h = await setup({}, { release: release.signal });
+    await wearing(h, "alice");
+    const console = {
+      agentId: "console",
+      sessionKey: "agent:console:brain",
+      sessionId: "console-brain",
+    };
+    // The operator writes first: their line reaches the console, not Alice.
+    // Unpaced: the test's clock is paused, and pacing isn't what this is about.
+    await h.messaging.speak(
+      "user:sensei",
+      "Sensei",
+      { members: ["alice"], messages: ["Hi"], requestId: "operator" },
+      undefined,
+      undefined,
+      true,
     );
-    Object.assign(h.api.config, {
-      agents: {
-        ...h.api.config.agents,
-        defaults: { systemAgent: { agentId: "alice" } },
-      },
-    });
-    const sent = await h.inGroup("Console", ["Ready"]);
-    await h.executeTool("manage_chat", {
-      action: "rename",
-      sessionKey: sent.details.sessionKey,
-      title: "Admin",
-    });
-    let finished = false;
-    vi.mocked(h.api.runtime.agent.resolveAgentIdentity).mockReturnValue({
-      name: "Bob",
-    });
-    const peer = h
-      .execute(
-        { sessionKey: "chat:direct:alice", text: "Waiting" },
-        {
-          agentId: "bob",
-          sessionKey: "agent:bob:brain",
-          sessionId: "bob-brain",
-        },
-      )
-      .then(() => {
-        finished = true;
-      });
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(finished).toBe(false);
+    await vi.waitFor(() =>
+      expect(h.receive).toHaveBeenCalledWith(
+        "console",
+        expect.objectContaining({
+          sessionKey: "agent:alice:chat:direct:user:sensei",
+        }),
+      ),
+    );
+    // A character's line to Alice reaches Alice.
+    await h.messaging.speak(
+      "bob",
+      "Bob",
+      { members: ["alice"], messages: ["Hey"], requestId: "bob" },
+      undefined,
+      undefined,
+      true,
+    );
+    await vi.waitFor(() =>
+      expect(h.receive).toHaveBeenCalledWith(
+        "alice",
+        expect.objectContaining({ sessionKey: "agent:alice:chat:direct:bob" }),
+      ),
+    );
+    // Paused, the console still answers, and as Alice.
+    const sent = await h.execute(
+      { sessionKey: "chat:direct:user:sensei", text: "Hello" },
+      console,
+    );
+    expect(sent.details.said).toEqual(["Hello"]);
+    expect(
+      [...h.retained.values()]
+        .filter((delivery) => JSON.stringify(delivery).includes("Hello"))
+        .map(({ sender }) => sender),
+    ).toEqual(["alice"]);
+    // Nowhere else.
+    await expect(
+      h.execute({ sessionKey: "chat:direct:bob", text: "Psst" }, console),
+    ).rejects.toThrow(/talk only with the operator/);
+    await expect(
+      h.executeTool(
+        "create_group",
+        { members: ["bob", "carol"], title: "Admin" },
+        console,
+      ),
+    ).rejects.toThrow(/talk only with the operator/);
+    const listed = await h.executeTool("list_chats", {}, console);
+    expect(
+      listed.details.chats.map(({ members }: { members: string[] }) =>
+        members.toSorted(),
+      ),
+    ).toEqual([["alice", "user:sensei"]]);
     release.abort();
-    await peer;
-    expect(finished).toBe(true);
   });
+
   it("accepts new sends when the same tool instance receives a reused provider call ID", async () => {
     const h = await setup();
     const group = await h.executeTool("create_group", {
@@ -1266,9 +1313,7 @@ describe("send_message SDK integration", () => {
 
   it("registers Gateway HTTP routes and handles chats, messages, and send", async () => {
     const h = await setup();
-    Object.assign(h.api.config.agents ?? {}, {
-      defaults: { systemAgent: { agentId: "alice" } },
-    });
+    await wearing(h, "alice");
     async function invoke(routePath: string, body?: unknown, url = routePath) {
       const route = h.routes.get(routePath);
       if (!route) throw new Error(`Missing route: ${routePath}`);
@@ -1313,12 +1358,9 @@ describe("send_message SDK integration", () => {
     }
 
     const roster = await invoke("/kazusa/agents");
+    // The console wears Alice: it is no one of its own.
     expect(roster.body).toMatchObject({
-      agents: [
-        { id: "alice", isSystemAgent: true },
-        { id: "bob", isSystemAgent: false },
-        { id: "carol", isSystemAgent: false },
-      ],
+      agents: [{ id: "alice" }, { id: "bob" }, { id: "carol" }],
     });
     const sent = await invoke("/kazusa/send", {
       requestId: "browser-submit",

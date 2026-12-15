@@ -33,6 +33,7 @@ beforeEach(() => {
   resetLedgerReads();
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all(
     workspaces
       .splice(0)
@@ -46,6 +47,8 @@ async function setup(
   workspace = "/test/workspace",
   deps: Partial<Parameters<typeof registerContextEngine>[1]> = {},
   systemAgent?: string,
+  /** The configured cast, besides the system agent. */
+  cast: readonly string[] = [],
 ) {
   const lookupTask = vi.fn(async () => activeTask);
   // Every store but tasks, by namespace.
@@ -92,7 +95,14 @@ async function setup(
   const api = {
     id: "kazusa",
     config: systemAgent
-      ? { agents: { defaults: { systemAgent: { agentId: systemAgent } } } }
+      ? {
+          agents: {
+            defaults: { systemAgent: { agentId: systemAgent } },
+            entries: Object.fromEntries(
+              [...cast, systemAgent].map((id) => [id, {}]),
+            ),
+          },
+        }
       : {},
     pluginConfig: {
       contextEngine,
@@ -152,22 +162,25 @@ async function setup(
 }
 
 describe("Native context-engine registration", () => {
-  it("uses the authored roleplay prompt for every card-backed brain", async () => {
+  it("uses the authored roleplay prompt for every card-backed brain, and the console's as who it wears", async () => {
     const workspace = await fs.mkdtemp(path.join(tmpdir(), "kazusa-policy-"));
     workspaces.push(workspace);
     const cards = path.join(workspace, "world-wiki", "characters");
     await fs.mkdir(cards, { recursive: true });
     await fs.writeFile(path.join(cards, "alice.md"), "# Alice");
-    await fs.writeFile(path.join(cards, "admin.md"), "# Admin");
-    await fs.writeFile(
-      path.join(workspace, "SOUL.md"),
-      "Authored operator guidance",
-    );
     await fs.writeFile(
       path.join(workspace, "MEMORY.md"),
       "Authored lasting memory",
     );
-    const { engine } = await setup({}, undefined, workspace, {}, "admin");
+    await fs.writeFile(
+      path.join(workspace, "package.json"),
+      JSON.stringify({ name: "test", kazusa: { systemAgent: "alice" } }),
+    );
+    vi.spyOn(process, "cwd").mockReturnValue(workspace);
+    const { engine } = await setup({}, undefined, workspace, {}, "console", [
+      "alice",
+      "bob",
+    ]);
     const policy = (sessionKey: string) =>
       engine.getSystemPromptPolicy?.({ sessionId: "brain", sessionKey });
 
@@ -176,24 +189,24 @@ describe("Native context-engine registration", () => {
       suppressWallClock: true,
     });
     expect(policy("agent:bob:brain")).toEqual({ suppressWallClock: true });
-    expect(policy("agent:admin:brain")).toEqual({
+    expect(policy("agent:console:brain")).toEqual({
       mode: "owned",
       suppressWallClock: true,
     });
     expect(policy("agent:alice:chat:direct:bob")).toBeUndefined();
-    const admin = await engine.assemble({
-      sessionId: "admin-brain",
-      sessionKey: "agent:admin:brain",
+    const console = await engine.assemble({
+      sessionId: "console-brain",
+      sessionKey: "agent:console:brain",
       messages: [],
     });
-    expect(admin.systemPrompt).toContain(
+    expect(console.systemPrompt).toContain(
       "You are the character described below",
     );
-    expect(admin.systemPrompt).toContain("# Admin");
-    expect(admin.systemPrompt).toContain("Authored operator guidance");
-    expect(admin.systemPrompt).not.toContain("Authored lasting memory");
-    expect(admin.systemPromptAddition).toBeUndefined();
-    expect(admin.messages[0]).toMatchObject({
+    expect(console.systemPrompt).toContain("# Alice");
+    expect(console.systemPrompt).toContain("this world's system admin");
+    expect(console.systemPrompt).toContain("What you remember is Alice's");
+    expect(console.systemPrompt).not.toContain("Authored lasting memory");
+    expect(console.messages[0]).toMatchObject({
       role: "user",
       content: expect.stringContaining("Authored lasting memory"),
     });
@@ -202,8 +215,36 @@ describe("Native context-engine registration", () => {
       sessionKey: "agent:alice:brain",
       messages: [],
     });
-    expect(alice.systemPrompt).not.toContain("Authored operator guidance");
+    expect(alice.systemPrompt).toContain("# Alice");
+    expect(alice.systemPrompt).not.toContain("system admin");
   });
+
+  it("gives the console wearing nobody its own page and no character to play", async () => {
+    const workspace = await fs.mkdtemp(path.join(tmpdir(), "kazusa-policy-"));
+    workspaces.push(workspace);
+    await fs.mkdir(path.join(workspace, "world-wiki", "characters"), {
+      recursive: true,
+    });
+    await fs.writeFile(
+      path.join(workspace, "package.json"),
+      JSON.stringify({ name: "test", kazusa: {} }),
+    );
+    vi.spyOn(process, "cwd").mockReturnValue(workspace);
+    const { engine } = await setup({}, undefined, workspace, {}, "console", [
+      "alice",
+    ]);
+    const console = await engine.assemble({
+      sessionId: "console-brain",
+      sessionKey: "agent:console:brain",
+      messages: [],
+    });
+    expect(console.systemPrompt).toContain("You wear no character's face");
+    expect(console.systemPrompt).toContain("Never end a job silently");
+    expect(console.systemPrompt).not.toContain(
+      "You are the character described below",
+    );
+  });
+
   it.each(["preflight_required", "manual", "context_overflow"])(
     "owns context management and skips %s compaction without accessing ledgers",
     async (forceReason) => {

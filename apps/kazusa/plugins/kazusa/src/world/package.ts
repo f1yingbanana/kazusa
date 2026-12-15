@@ -117,6 +117,5 @@ function readAvailableUpdate(live: string): WorldMeta["update"] {
     version: release.version,
     ...(release.notes ? { notes: release.notes } : {}),
     ...(release.url ? { url: release.url } : {}),
-    systemAgent: world.kazusa.systemAgent,
   };
 }

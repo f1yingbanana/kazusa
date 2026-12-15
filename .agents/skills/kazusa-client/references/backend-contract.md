@@ -179,13 +179,14 @@ pushed as SSE `desires`. The timeline route skips reading chat ledgers when
   `backdrop` naming no set is a `wiki_lint` problem and the place uses its
   area's.
 
-### Built: profile, playing
+### Built: general, playing
 
-- `GET /kazusa/profile` returns `{ id, name, about }`;
-  `POST /kazusa/profile/save` takes `{ about }` and returns the same (`manage`).
-  `about` is the system agent's `USER.md`: who the person at the keyboard is to
-  her. `id` and `name` are the operator's, from
-  `plugins.entries.kazusa.config.user`, read-only.
+- `GET /kazusa/general` returns the world's `package.json` as Settings → General
+  edits it: `displayName`, `description`, `version` (read-only), `systemAgent`
+  (who the console wears, `null` for nobody), `defaultUserCharacter` and
+  `defaultCharacters`. `POST /kazusa/general/save` takes any of them but
+  `version` and returns the same (`manage`); it refuses the played character as
+  the system agent, and the other way round.
 - `POST /kazusa/player { characterId | null }` → `{ player }`: who the person
   plays, or `null` to watch (`play`). SSE `player { player }`; the world
   response and `GET /kazusa/chats` carry `operator` and `player`.

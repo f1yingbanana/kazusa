@@ -75,7 +75,7 @@ export function castPickItem(pick: CastPick, sub?: string): PickItem {
 
 /**
  * Character options with avatars and alias keywords for dropdowns and row
- * pickers, sorted by name. Excludes system agents by default.
+ * pickers, sorted by name.
  */
 export function useCharacterOptions({
   exclude = [],
@@ -93,12 +93,7 @@ export function useCharacterOptions({
   const options = useMemo(() => {
     const skip = new Set(excludedKey ? excludedKey.split("\0") : []);
     return characters
-      .filter(
-        (c) =>
-          !c.isSystemAgent &&
-          !skip.has(c.id) &&
-          (!agentOnly || c.kind === "agent"),
-      )
+      .filter((c) => !skip.has(c.id) && (!agentOnly || c.kind === "agent"))
       .toSorted((a, b) => a.name.localeCompare(b.name))
       .map(personPickOption);
   }, [characters, excludedKey, agentOnly]);

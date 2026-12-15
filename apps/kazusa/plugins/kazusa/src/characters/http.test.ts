@@ -132,25 +132,22 @@ describe("registerCharactersHttp", () => {
     );
     expect(charactersStatus).toBe(200);
     const parsed = JSON.parse(charactersJson ?? "{}");
-    expect(
-      CharactersResponseSchema.parse(parsed).characters.find(
-        (c) => c.id === "kazusa",
-      )?.isSystemAgent,
-    ).toBe(true);
+    // The system agent is the console: nobody in the world.
+    expect(CharactersResponseSchema.parse(parsed).characters).toEqual([]);
     // The person at the keyboard is nobody in the world: not on the roster.
     expect(
       parsed.characters.some((c: { id: string }) => c.id.startsWith("user:")),
     ).toBe(false);
-    expect(
-      parsed.characters.some((c: { id: string }) => c.id === "kazusa"),
-    ).toBe(true);
 
     // Native roster updates replace the runtime snapshot; the registered API
     // object still carries its original configuration.
     const updated = {
       agents: {
-        defaults: { systemAgent: { agentId: "arona" } },
-        entries: { arona: { workspace: "/tmp/new-arona-workspace" } },
+        defaults: { systemAgent: { agentId: "console" } },
+        entries: {
+          arona: { workspace: "/tmp/new-arona-workspace" },
+          console: {},
+        },
       },
     };
     current = updated;
@@ -176,11 +173,10 @@ describe("registerCharactersHttp", () => {
       charactersRes,
     );
     expect(charactersStatus).toBe(200);
-    expect(JSON.parse(charactersJson ?? "{}").character.id).toBe("arona");
     expect(
       CharacterDetailResponseSchema.parse(JSON.parse(charactersJson ?? "{}"))
-        .character.isSystemAgent,
-    ).toBe(true);
+        .character.id,
+    ).toBe("arona");
     expect(api.runtime.agent.resolveAgentWorkspaceDir).toHaveBeenCalledWith(
       updated,
       "arona",
@@ -197,8 +193,8 @@ describe("registerCharactersHttp", () => {
     expect(
       CharactersResponseSchema.parse(
         JSON.parse(charactersJson ?? "{}"),
-      ).characters.find((c) => c.id === "arona")?.isSystemAgent,
-    ).toBe(false);
+      ).characters.map(({ id }) => id),
+    ).toContain("arona");
     await routes["/kazusa/character"]?.(
       {
         method: "GET",
@@ -208,6 +204,89 @@ describe("registerCharactersHttp", () => {
       charactersRes,
     );
     expect(charactersStatus).toBe(404);
+  });
+
+  it("won't play the character the system agent wears", async () => {
+    const world = await mkdtemp(path.join(tmpdir(), "kazusa-face-"));
+    await writeFile(
+      path.join(world, "package.json"),
+      JSON.stringify({ name: "w", kazusa: { systemAgent: "arona" } }),
+    );
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(world);
+    const routes = new Map<
+      string,
+      (req: IncomingMessage, res: ServerResponse) => Promise<boolean>
+    >();
+    const api = {
+      config: {
+        gateway: { auth: { token: "test-service-token" } },
+        agents: {
+          defaults: { systemAgent: { agentId: "console" } },
+          entries: { console: {}, arona: {}, airi: {} },
+        },
+      },
+      pluginConfig: {},
+      registerHttpRoute: vi.fn((opts) => routes.set(opts.path, opts.handler)),
+    } as unknown as OpenClawPluginApi;
+    Object.assign(api, {
+      runtime: { ...api.runtime, config: { current: () => api.config } },
+    });
+    const play = vi.fn(async () => {});
+    registerCharactersHttp(api, {
+      taskman: {
+        store: { lookup: vi.fn(async () => undefined) },
+        onTaskChange: vi.fn(() => () => {}),
+      } as never,
+      perception: {
+        getBrainState: vi.fn(async () => ({ brain: "idle", queued: 0 })),
+        onBrainStateChange: vi.fn(() => () => {}),
+      } as never,
+      messaging: {
+        getComposingChats: vi.fn(() => []),
+        onEvent: vi.fn(() => () => {}),
+      } as never,
+      broadcaster: new KazusaRealtimeBroadcaster(),
+      stage: {
+        isOnstage: async () => true,
+        lookup: async () => undefined,
+      },
+      setOnstage: vi.fn(async () => {}),
+      player: watching,
+      play,
+    });
+    const post = async (characterId: string) => {
+      const req = Object.assign(
+        Readable.from([Buffer.from(JSON.stringify({ characterId }))]),
+        {
+          method: "POST",
+          url: "/kazusa/player",
+          headers: { authorization: "Bearer test-service-token" },
+          socket: new Socket(),
+        },
+      );
+      const res = {
+        statusCode: 0,
+        writeHead(status: number) {
+          this.statusCode = status;
+        },
+        setHeader: vi.fn(),
+        end() {},
+      };
+      await routes.get("/kazusa/player")!(
+        req as unknown as IncomingMessage,
+        res as unknown as ServerResponse,
+      );
+      return res.statusCode;
+    };
+    try {
+      expect(await post("arona")).toBe(400);
+      expect(await post("console")).toBe(404);
+      expect(play).not.toHaveBeenCalled();
+      expect(await post("airi")).toBe(200);
+      expect(play).toHaveBeenCalledWith("user:sensei", "airi");
+    } finally {
+      cwd.mockRestore();
+    }
   });
 
   it("sends a character offstage through POST /kazusa/character/stage", async () => {
@@ -470,9 +549,10 @@ describe("making and deleting a character", () => {
         $include: "./.state/system-agent.json",
       });
 
+      // The console isn't in the cast to delete.
       expect(
         (await post("/kazusa/character/delete", { id: "amy" })).status,
-      ).toBe(400);
+      ).toBe(404);
       expect(
         await post("/kazusa/character/delete", { id: "cleo-day" }),
       ).toEqual({ status: 200, json: { id: "cleo-day" } });

@@ -231,7 +231,9 @@ describe("setup", () => {
       "cast-world",
       "starter",
     ]);
+    // The system agent's face is in the cast like anyone.
     expect(status.worlds[0]?.characters).toEqual([
+      { id: "admin", name: "ADMIN" },
       { id: "ann", name: "Ann Lee", groups: ["crew", "Port"] },
       { id: "bo", name: "bo", groups: ["crew", "Port"] },
       { id: "cy", name: "cy", groups: ["lone", "Port"] },
@@ -260,7 +262,12 @@ describe("setup", () => {
       downloaded: true,
       defaultCast: ["ann", "bo"],
     });
-    expect(picked.characters.map(({ id }) => id)).toEqual(["ann", "bo", "cy"]);
+    expect(picked.characters.map(({ id }) => id)).toEqual([
+      "admin",
+      "ann",
+      "bo",
+      "cy",
+    ]);
     // Picked again (a reload): already there.
     await setup.prepare("cast-world");
     expect(catalog.cloned).toEqual(["cast-world"]);
@@ -365,26 +372,31 @@ describe("setup", () => {
       "admin",
       "ann",
       "bo",
+      "console",
       "cy",
     ]);
-    expect(made.agents.defaults.systemAgent.agentId).toBe("admin");
-    expect(made.agents.entries.admin).toEqual({
+    // The console is the system agent, its entry the include alone; who it
+    // wears is a character like the rest.
+    expect(made.agents.defaults.systemAgent.agentId).toBe("console");
+    expect(made.agents.entries.console).toEqual({
       $include: SYSTEM_AGENT_INCLUDE,
+    });
+    expect(made.agents.entries.admin).toEqual({
       workspace: "./workspaces/admin",
-      cwd: path.join(app, "world"),
-      identity: { name: "ADMIN" },
     });
     expect(
       JSON.parse(
         readFileSync(path.join(app, "world", SYSTEM_AGENT_INCLUDE), "utf8"),
       ),
-    ).toEqual({ skills: ["kazusa"] });
+    ).toEqual({
+      workspace: "./.state/kazusa/console",
+      identity: { name: "Console" },
+      cwd: path.join(app, "world"),
+      skills: ["kazusa"],
+    });
     expect(SYSTEM_AGENT_INCLUDE).toBe(SCRIPT_INCLUDE);
     const kazusa = made.plugins.entries.kazusa.config;
-    expect(kazusa.stage).toEqual({
-      defaultOnstage: false,
-      cast: ["admin", "ann"],
-    });
+    expect(kazusa.stage).toEqual({ defaultOnstage: false, cast: ["ann"] });
     expect(kazusa.clock).toEqual({
       speed: 0,
       startAt: "2027-01-01T06:30:00.000Z",
@@ -395,7 +407,7 @@ describe("setup", () => {
       primary: "openrouter/z-ai/glm-5.3-flash",
     });
     expect(existsSync(path.join(app, "world/.state/.env"))).toBe(false);
-    // Every start copies the system agent's skills in; setup links nothing.
+    // Every start copies the console's skills in; setup links nothing.
     expect(existsSync(path.join(app, "world/workspaces/admin/.agents"))).toBe(
       false,
     );
@@ -439,10 +451,7 @@ describe("setup", () => {
     expect(made.plugins.entries.provider).toEqual(
       base.config.plugins.entries.provider,
     );
-    expect(made.plugins.entries.kazusa.config.stage.cast).toEqual([
-      "admin",
-      "ann",
-    ]);
+    expect(made.plugins.entries.kazusa.config.stage.cast).toEqual(["ann"]);
     expect(made.agents.defaults.model).toEqual(
       base.config.agents.defaults.model,
     );
@@ -457,7 +466,7 @@ describe("setup", () => {
     const kazusa = config().plugins.entries.kazusa.config;
     expect(kazusa.stage).toEqual({
       defaultOnstage: false,
-      cast: ["admin", "ann", "bo"],
+      cast: ["ann", "bo"],
     });
     expect(kazusa.user).toMatchObject({ defaultCharacter: "bo" });
   });

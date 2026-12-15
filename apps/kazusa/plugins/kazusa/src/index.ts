@@ -1,3 +1,4 @@
+import { castOf, createConsole } from "./console.ts";
 import { createHandBack } from "./stage/hand-back.ts";
 import { inBackground, rememberRegistration } from "./background.ts";
 import { currentConfig } from "./current-config.ts";
@@ -6,7 +7,8 @@ import path from "node:path";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import { runMigrations, type MigrationRecord } from "./migrations/index.ts";
 import { playAsMigration } from "./migrations/0082-play-as.ts";
-import { systemAgentOf, worldWikiDir } from "./characters/card.ts";
+import { aronaInWorldMigration } from "./migrations/0151-arona-in-world.ts";
+import { readCharacterCard, worldWikiDir } from "./characters/card.ts";
 import { cachedStore } from "./state.ts";
 import type { StatRecord } from "@kazusa/client";
 import type { LocationRecord } from "./location/location.ts";
@@ -50,7 +52,7 @@ import { registerRepoSearch } from "./repo-search/register.ts";
 import { registerMemory } from "./memory/register.ts";
 import { OFFER_CHARS } from "./memory/sleep.ts";
 import { registerModels } from "./models/register.ts";
-import { registerProfile } from "./profile/register.ts";
+import { registerGeneral } from "./world/general.ts";
 import { registerWikiEditor } from "./editor/register.ts";
 import { registerCharacterCard } from "./characters/card.ts";
 import { registerProvidersHttp } from "./providers/http.ts";
@@ -119,6 +121,7 @@ export default definePluginEntry({
       config: modelsConfig(api.pluginConfig),
     });
     const getConfig = () => currentConfig(api);
+    const systemConsole = createConsole(api);
     const broadcaster = sharedBroadcaster();
     const clock = registerClock(api);
 
@@ -215,6 +218,11 @@ export default definePluginEntry({
     // A world without places has no positions to serve.
     registerClockHttp(api, clock, {
       player,
+      console: () => {
+        const agent = systemConsole.agent();
+        const member = systemConsole.member();
+        return agent && member ? { member, agent } : undefined;
+      },
       getCapabilities: () => ({
         ...DEFAULT_CAPABILITIES,
         ...(observer ? {} : ({ observe: "unavailable" } as const)),
@@ -300,7 +308,10 @@ export default definePluginEntry({
       played: (agentId) => stage.isPlayed(agentId),
       realtime: async (agentId, item) =>
         item.sessionKey.includes(":chat:") &&
-        ((await messagingRef.current?.isHuddle(agentId, item.sessionKey)) ??
+        ((await messagingRef.current?.isHuddle(
+          systemConsole.speaksAs(agentId),
+          item.sessionKey,
+        )) ??
           false),
       thinking: async (agentId) => (await models.read(agentId)).thinking,
       model: models.model,
@@ -311,7 +322,7 @@ export default definePluginEntry({
           .then((task) => {
             memory.warm(
               brainRequest({
-                agentId,
+                agentId: systemConsole.speaksAs(agentId),
                 prompt: message,
                 ...(task ? { task: task.description } : {}),
                 now: clock.time(),
@@ -378,7 +389,7 @@ export default definePluginEntry({
 
     const getStatuses = async (): Promise<Record<string, CharacterStatus>> => {
       if (!messagingRef.current) return {};
-      const roster = [...new Set(listAgentIds(getConfig()))];
+      const roster = castOf(getConfig());
       const statuses: Record<string, CharacterStatus> = {};
       await Promise.all(
         roster.map(async (id) => {
@@ -457,7 +468,13 @@ export default definePluginEntry({
     // `With you`, and takes people out of them when they walk away.
     location.attachConversations(messaging);
 
-    registerProfile(api);
+    registerGeneral(api, {
+      playing: () => player.playing(),
+      restartConsole: async (agentId) => {
+        stopBrainRuns(agentId, "the system agent wears someone else now");
+        await perception.takeOver(agentId);
+      },
+    });
     const setOnstage = stageControl({
       stage,
       clock,
@@ -527,8 +544,7 @@ export default definePluginEntry({
     // What this world's data needs from earlier releases, once each, in order
     // (`migrations/`, one file per pull request).
     api.on("gateway_start", () => {
-      const config = getConfig();
-      const console = systemAgentOf(config);
+      const console = systemConsole.member();
       void runMigrations(
         [
           playAsMigration({
@@ -579,6 +595,13 @@ export default definePluginEntry({
               ).length,
             playing: () => stage.playing(player.operator.id),
             play: (id) => play(player.operator.id, id),
+          }),
+          aronaInWorldMigration({
+            face: () => systemConsole.face(),
+            workspaceOf: (id) =>
+              api.runtime.agent.resolveAgentWorkspaceDir(getConfig(), id),
+            hasPage: (id) =>
+              readCharacterCard(worldWikiDir(api), id) !== undefined,
           }),
         ],
         api.runtime.state.openKeyedStore<MigrationRecord>({

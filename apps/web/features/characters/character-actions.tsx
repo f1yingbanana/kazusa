@@ -65,8 +65,8 @@ export function CharacterActions({
   const id = character.id;
   const isAgent = character.kind === "agent";
   const status = useCharacterStatus(isAgent ? id : undefined);
-  const { canPlay, canManage } = useAccess();
-  const { resolved, watching, operator } = useSources();
+  const { canPlay } = useAccess();
+  const { resolved, watching, operator, world } = useSources();
   const player = usePlayer();
   const position = usePosition(id);
   const standing = position?.kind === "at" ? position.placeId : undefined;
@@ -122,7 +122,7 @@ export function CharacterActions({
     isAgent &&
     resolved.chats === "live" &&
     !yourself &&
-    (!watching || Boolean(character.isSystemAgent));
+    (!watching || id === world?.console?.member);
   const together = standing !== undefined && standing === player.placeId;
   const canTalk = canMessage && together && !inTheirHuddle;
   // Only someone playing can walk anywhere; an observer watches instead.
@@ -135,19 +135,12 @@ export function CharacterActions({
     !watching &&
     canPlay;
   const canWatch =
-    isAgent &&
-    !yourself &&
-    !offstage &&
-    !character.isSystemAgent &&
-    resolved.location !== "unavailable";
+    isAgent && !yourself && !offstage && resolved.location !== "unavailable";
   const watchingThem = params.view === "world" && params["world.watch"] === id;
   // Their memory is a tab of their profile: one place to read and edit it.
   const openMemory = () =>
     void setParams({ ...profilePatch(id), "wiki.part": "memory" });
-  const showBrain =
-    isAgent &&
-    resolved.brain === "live" &&
-    (!character.isSystemAgent || canManage);
+  const showBrain = isAgent && resolved.brain === "live";
   const showChats = canMessage && canObserve;
   const canStage = isAgent && stageLive && !status?.playedBy;
   const onProfile = params.view === "characters" && params.character === id;

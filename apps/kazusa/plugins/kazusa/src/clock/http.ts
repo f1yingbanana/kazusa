@@ -51,7 +51,7 @@ export const DEFAULT_CAPABILITIES: Readonly<
   stage: "live",
   models: "live",
   context: "live",
-  profile: "live",
+  general: "live",
   wiki: "live",
   brain: "live",
   usage: "live",
@@ -77,6 +77,8 @@ export function registerClockHttp(
     readonly worldDir?: string;
     /** The person at the keyboard and who they play; else nobody's played. */
     readonly player?: Player;
+    /** The system agent: who it is in its chat, and its own agent. */
+    readonly console?: () => WorldMeta["console"];
   },
 ): void {
   const operator = options?.player?.operator ?? operatorOf(api);
@@ -103,6 +105,7 @@ export function registerClockHttp(
         ? options.getCapabilities()
         : DEFAULT_CAPABILITIES;
 
+    const console = watchesOnly(role) ? undefined : options?.console?.();
     sendJson(res, 200, {
       operator,
       // Who the operator plays is theirs: someone watching plays nobody.
@@ -112,7 +115,7 @@ export function registerClockHttp(
       serverNow: Date.now(),
       clock: clockState,
       capabilities,
-      world: worldMeta,
+      world: console ? { ...worldMeta, console } : worldMeta,
     } satisfies WorldResponse);
   });
 

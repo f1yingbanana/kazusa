@@ -1,4 +1,4 @@
-import { systemAgentOf } from "../characters/card.ts";
+import { castOf, createConsole } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
@@ -129,7 +129,7 @@ export function registerMessagingHttp(
   const { operator } = player;
   const roster = (): ReadonlySet<string> => new Set(listAgentIds(getConfig()));
   const route = createRouteRegistrar(api);
-  const systemAgent = () => systemAgentOf(getConfig());
+  const systemConsole = createConsole(api);
   /**
    * Who a request acts as, and the members it names besides them. The operator
    * in their console with the system agent: its session, a new one naming them
@@ -154,7 +154,7 @@ export function registerMessagingHttp(
     if (!target.sessionKey && target.members) {
       const named = target.members.includes(operator.id);
       const others = target.members.filter((id) => id !== operator.id);
-      const console = systemAgent();
+      const console = systemConsole.member();
       if (
         console &&
         others.length === 1 &&
@@ -172,16 +172,12 @@ export function registerMessagingHttp(
     const members = await messaging.membersOf(chatId);
     return (await player.actorIn(members))?.id ?? operator.id;
   };
-  /** The operator's console: them and the system agent, alone. */
-  const isConsole = (members: readonly string[]): boolean => {
-    const console = systemAgent();
-    return (
-      members.length === 2 &&
-      members.includes(operator.id) &&
-      console !== undefined &&
-      members.includes(console)
-    );
-  };
+  /**
+   * The operator's console: them and who the console is now, alone. One with
+   * someone it wore before is history, read with the rest.
+   */
+  const isConsole = (members: readonly string[]): boolean =>
+    members.includes(operator.id) && systemConsole.isChat(members);
   /** The people whose chats the person sees as their own, given who they play. */
   const viewersOf = (playing: Actor | undefined): string[] =>
     playing ? [operator.id, playing.id] : [operator.id];
@@ -414,21 +410,23 @@ export function registerMessagingHttp(
     await messaging.setJoinable(chatId, joinable);
     sendJson(res, 200, { ok: true });
   });
-  route("agents", "GET", async (_req, res) => {
+  // Everyone a chat can show: the cast, and the console when it wears nobody,
+  // for the operator alone.
+  route("agents", "GET", async (_req, res, role) => {
     const config = getConfig();
+    const console = systemConsole.agent();
+    const ids = [
+      ...castOf(config),
+      ...(console && !systemConsole.face() && !watchesOnly(role)
+        ? [console]
+        : []),
+    ];
     const agents = await Promise.all(
-      listAgentIds(config).map(async (id) => {
+      ids.map(async (id) => {
         try {
-          return {
-            ...(await agent(id)),
-            isSystemAgent: id === config.agents?.defaults?.systemAgent?.agentId,
-          };
+          return await agent(id);
         } catch {
-          return {
-            id,
-            name: id,
-            isSystemAgent: id === config.agents?.defaults?.systemAgent?.agentId,
-          };
+          return { id, name: id };
         }
       }),
     );

@@ -34,7 +34,8 @@ import type { TaskStore } from "../taskman/types.ts";
 import type { Messaging } from "../messaging/messaging.ts";
 import type { KazusaRealtimeBroadcaster } from "../realtime.ts";
 import type { TaskmanService } from "../taskman/register.ts";
-import { readCharacterCard, systemAgentOf, worldWikiDir } from "./card.ts";
+import { readCharacterCard, worldWikiDir } from "./card.ts";
+import { castOf, createConsole } from "../console.ts";
 import { characterFile } from "../wiki-layout.ts";
 import { localAvatarUrl, registerAvatarHttp } from "./avatar.ts";
 import { defaultPortraitUrl } from "../scene/portraits.ts";
@@ -203,6 +204,7 @@ export function registerCharactersHttp(
   },
 ): void {
   const getConfig = () => currentConfig(api);
+  const systemConsole = createConsole(api);
   const route = createRouteRegistrar(api);
   registerAvatarHttp(api, route);
   const statusDeps = {
@@ -240,7 +242,7 @@ export function registerCharactersHttp(
 
   route("characters", "GET", async (_req, res) => {
     const config = getConfig();
-    const agentIds = [...new Set(listAgentIds(config))];
+    const agentIds = castOf(config);
     const characters: CharacterSummary[] = await Promise.all(
       agentIds.map(async (id) => {
         const data = await loadCharacterData(api, id, config);
@@ -249,7 +251,6 @@ export function registerCharactersHttp(
           id,
           name: data.name,
           kind: "agent",
-          isSystemAgent: id === config.agents?.defaults?.systemAgent?.agentId,
           avatarUrl: data.avatarUrl,
           portraitUrl: data.portraitUrl,
           ...(data.summary ? { summary: data.summary } : {}),
@@ -265,7 +266,7 @@ export function registerCharactersHttp(
 
   route("character/stage", "POST", async (req, res) => {
     const { ids, onstage } = StagePayloadSchema.parse(await readJsonBody(req));
-    const roster = new Set(listAgentIds(getConfig()));
+    const roster = new Set(castOf(getConfig()));
     const unknown = ids.filter((id) => !roster.has(id));
     if (unknown.length) {
       sendJson(res, 404, {
@@ -304,12 +305,15 @@ export function registerCharactersHttp(
     const { characterId } = PlayPayloadSchema.parse(await readJsonBody(req));
     const config = getConfig();
     if (characterId !== null) {
-      if (!listAgentIds(config).includes(characterId)) {
+      if (!castOf(config).includes(characterId)) {
         sendJson(res, 404, { error: `Character not found: ${characterId}` });
         return;
       }
-      if (characterId === systemAgentOf(config)) {
-        sendJson(res, 400, { error: "The system agent isn't in the world." });
+      // The console wears them: one person can't be both.
+      if (characterId === systemConsole.face()) {
+        sendJson(res, 400, {
+          error: "They're the system agent. Pick someone else to be it first.",
+        });
         return;
       }
     }
@@ -330,8 +334,8 @@ export function registerCharactersHttp(
     const wikiDir = worldWikiDir(api);
     // Characters, places and concepts share one namespace of ids.
     const taken = cast.includes(id) || wikiPageIds(wikiDir).has(id);
-    const someone = cast.find((one) => one !== systemAgentOf(config));
-    const anchorAgent = someone ?? cast[0];
+    // The console's workspace is apart from everyone's.
+    const anchorAgent = castOf(config)[0];
     const workspaces = anchorAgent
       ? path.dirname(
           api.runtime.agent.resolveAgentWorkspaceDir(config, anchorAgent),
@@ -355,7 +359,9 @@ export function registerCharactersHttp(
     writeFileSync(path.join(workspace, "MEMORY.md"), `# ${name}\n`, {
       flag: "wx",
     });
-    const like = someone ? config.agents?.entries?.[someone] : undefined;
+    const like = anchorAgent
+      ? config.agents?.entries?.[anchorAgent]
+      : undefined;
     try {
       // Offstage until someone brings them on: a new character costs nothing yet.
       await deps.setOnstage(id, false, [id]);
@@ -384,12 +390,8 @@ export function registerCharactersHttp(
   route("character/delete", "POST", async (req, res) => {
     const { id } = CharacterDeletePayloadSchema.parse(await readJsonBody(req));
     const config = getConfig();
-    if (!listAgentIds(config).includes(id)) {
+    if (!castOf(config).includes(id)) {
       sendJson(res, 404, { error: `Character not found: ${id}` });
-      return;
-    }
-    if (id === systemAgentOf(config)) {
-      sendJson(res, 400, { error: "The system agent can't be deleted." });
       return;
     }
     const workspace = api.runtime.agent.resolveAgentWorkspaceDir(config, id);
@@ -414,7 +416,7 @@ export function registerCharactersHttp(
     }
 
     const config = getConfig();
-    const agentIds = new Set(listAgentIds(config));
+    const agentIds = new Set(castOf(config));
     if (!agentIds.has(id)) {
       sendJson(res, 404, { error: `Character not found: ${id}` });
       return;
@@ -426,7 +428,6 @@ export function registerCharactersHttp(
       id,
       name: data.name,
       kind: "agent",
-      isSystemAgent: id === config.agents?.defaults?.systemAgent?.agentId,
       avatarUrl: data.avatarUrl,
       portraitUrl: data.portraitUrl,
       ...(data.summary ? { summary: data.summary } : {}),

@@ -33,6 +33,10 @@ import {
  */
 export const SYSTEM_AGENT_INCLUDE = "./.state/kazusa/system-agent.json";
 
+/** The console: the system agent's own agent, and where its workspace is. */
+export const CONSOLE_ID = "console";
+export const CONSOLE_WORKSPACE = "./.state/kazusa/console";
+
 /** A provider the setup guide offers a key for, from the shared catalog. */
 export type SetupProvider = Pick<ProviderEntry, "id" | "label" | "keysUrl">;
 
@@ -215,8 +219,9 @@ export interface WorldOption {
   readonly bundled?: boolean;
   readonly title: string;
   readonly description: string;
+  /** Who the console is in its chat: who it wears, or itself. */
   readonly systemAgent: string;
-  /** Everyone but the system agent; none means there's no cast to choose. */
+  /** The cast; none means there's no cast to choose. */
   readonly characters: readonly WorldCharacter[];
   /** One list per anchor (Schools, Clubs), broadest first. */
   readonly groups: readonly {
@@ -346,22 +351,6 @@ async function readCard(wiki: string, id: string): Promise<string | undefined> {
   return (
     (await readIfPresent(path.join(wiki, "characters", `${id}.md`))) ??
     (await readIfPresent(path.join(wiki, "entities/characters", `${id}.md`)))
-  );
-}
-
-/**
- * A character's name: their World Wiki page's, else (for the system agent, who
- * keeps her own files) their `IDENTITY.md`'s, else their id.
- */
-async function characterName(workspaces: string, id: string): Promise<string> {
-  const page = await readCard(path.join(workspaces, "..", "shared/wiki"), id);
-  const identity = page
-    ? undefined
-    : await readIfPresent(path.join(workspaces, id, "IDENTITY.md"));
-  return (
-    (page && frontmatterField(page, "name")) ??
-    (identity && frontmatterField(identity, "name")) ??
-    id
   );
 }
 
@@ -519,9 +508,7 @@ export function createSetup(
     const world = await readWorld(dir);
     const workspaces = path.join(dir, "workspaces");
     const wiki = path.join(dir, "shared/wiki");
-    const ids = (await directories(workspaces)).filter(
-      (agent) => agent !== world.kazusa.systemAgent,
-    );
+    const ids = await directories(workspaces);
     const cards = new Map<string, string | undefined>();
     await Promise.all(
       ids.map(async (agent) => {
@@ -604,7 +591,11 @@ export function createSetup(
       downloaded: true,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
-      systemAgent: world.kazusa.systemAgent,
+      systemAgent:
+        world.kazusa.systemAgent &&
+        characters.some(({ id: one }) => one === world.kazusa.systemAgent)
+          ? world.kazusa.systemAgent
+          : CONSOLE_ID,
       characters,
       groups: fields.map(({ field, groups }) => ({
         field,
@@ -638,7 +629,7 @@ export function createSetup(
       ...(listed.bundled ? { bundled: true } : {}),
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
-      systemAgent: world.kazusa.systemAgent,
+      systemAgent: world.kazusa.systemAgent ?? CONSOLE_ID,
       characters: [],
       groups: [],
       defaultCast: [],
@@ -753,23 +744,27 @@ export function createSetup(
     const { kazusa: world } = await readWorld(liveDir);
     const base = await readBase();
     const agents = await directories(path.join(liveDir, "workspaces"));
-    const name = await characterName(
-      path.join(liveDir, "workspaces"),
-      world.systemAgent,
-    );
     const entries: Record<string, unknown> = Object.fromEntries(
       agents.map((id) => [id, { workspace: `./workspaces/${id}` }]),
     );
-    // Its tools come with Kazusa, so they update with it.
+    // The console: its entry is the include alone, and what it includes comes
+    // with Kazusa, so it updates with it (`scripts/system-agent.mjs`).
     const included = path.join(liveDir, SYSTEM_AGENT_INCLUDE);
     await mkdir(path.dirname(included), { recursive: true });
-    await writeFile(included, `${JSON.stringify(base.systemAgent, null, 2)}\n`);
-    entries[world.systemAgent] = {
-      $include: SYSTEM_AGENT_INCLUDE,
-      workspace: `./workspaces/${world.systemAgent}`,
-      identity: { name },
-      cwd: liveDir,
-    };
+    await writeFile(
+      included,
+      `${JSON.stringify(
+        {
+          workspace: CONSOLE_WORKSPACE,
+          identity: { name: "Console" },
+          cwd: liveDir,
+          ...base.systemAgent,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    entries[CONSOLE_ID] = { $include: SYSTEM_AGENT_INCLUDE };
     const plugins = mergeWorldPlugins(base.config.plugins, world.plugins);
     const kazusa = {
       ...base.config.plugins.entries.kazusa.config,
@@ -789,11 +784,7 @@ export function createSetup(
             stage: {
               defaultOnstage: false,
               cast: [
-                ...new Set([
-                  world.systemAgent,
-                  ...request.cast,
-                  ...(played ? [played] : []),
-                ]),
+                ...new Set([...request.cast, ...(played ? [played] : [])]),
               ],
             },
             clock: {
@@ -810,7 +801,7 @@ export function createSetup(
         ...base.config.agents,
         defaults: {
           ...base.config.agents.defaults,
-          systemAgent: { agentId: world.systemAgent },
+          systemAgent: { agentId: CONSOLE_ID },
         },
         entries,
       },

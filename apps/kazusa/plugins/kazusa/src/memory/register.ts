@@ -1,3 +1,4 @@
+import { castOf, createConsole } from "../console.ts";
 import { existsSync, readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
@@ -646,9 +647,10 @@ export function registerMemory(
   const castIds = (): { ids: string[]; systemAgent?: string } => {
     const live = currentConfig(api);
     const systemAgent = live.agents?.defaults?.systemAgent?.agentId;
-    const onDisk = systemAgent
-      ? workspacesBeside(workspaceOf(systemAgent))
-      : [];
+    // The console's workspace is outside `workspaces/`: anyone in the cast's
+    // is beside everyone else's.
+    const anchor = castOf(live)[0];
+    const onDisk = anchor ? workspacesBeside(workspaceOf(anchor)) : [];
     return {
       ids: [
         ...new Set([...Object.keys(live.agents?.entries ?? {}), ...onDisk]),
@@ -862,9 +864,11 @@ export function registerMemory(
     },
   };
 
+  const systemConsole = createConsole(api);
+  /** Who calls: the console remembers as who it wears. */
   const toolAgent = (context: { agentId?: string }): string => {
     if (!context.agentId) throw new Error("No character is calling this.");
-    return context.agentId;
+    return systemConsole.speaksAs(context.agentId);
   };
   const simDate = (): string =>
     new Date(deps.clock.time()).toISOString().slice(0, 10);

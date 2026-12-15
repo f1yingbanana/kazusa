@@ -76,7 +76,6 @@ const ARONA: CharacterSummary = {
   id: "arona",
   name: "ARONA",
   kind: "agent",
-  isSystemAgent: true,
   groups: [],
   aliases: [],
 };
@@ -94,7 +93,7 @@ async function more(): Promise<string[]> {
 }
 
 describe("CharacterActions staging", () => {
-  it("lets a manager make the system agent inactive like anyone else", async () => {
+  it("lets a manager make ARONA inactive like anyone else", async () => {
     canManage = true;
     expect(await more()).toContain("Make inactive");
   });

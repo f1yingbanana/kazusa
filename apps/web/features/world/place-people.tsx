@@ -51,8 +51,7 @@ export function PlacePeople({
         character={c}
         current={selectedId === c.id}
         onPick={() => onPick(c)}
-        // Not yourself, nor the world's console.
-        {...(c.id === player.id || c.isSystemAgent
+        {...(c.id === player.id
           ? {}
           : {
               onWatch: (from: Element) => {

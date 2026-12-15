@@ -1,6 +1,7 @@
 import { isGuest, isOutsider } from "../identity.ts";
 import { personLabel } from "../person-label.ts";
 import { formatClock } from "../context-engine/format.ts";
+import { createConsole } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
 import { inBackground } from "../background.ts";
 import path from "node:path";
@@ -317,7 +318,9 @@ export function registerMessaging(
       },
       release,
     );
+  const systemConsole = createConsole(api);
   const messaging = new Messaging({
+    consoleMember: () => systemConsole.member(),
     api,
     text,
     state: sharedMessagingState(),
@@ -416,7 +419,13 @@ export function registerMessaging(
         update: { messageId: copy.messageId },
       });
     },
-    receive: (agentId, stimulus) => deps.perception.receive(agentId, stimulus),
+    // The console's chat reaches the console's brain; every other line the
+    // character it wears hears reaches their own.
+    receive: (agentId, stimulus) =>
+      deps.perception.receive(
+        systemConsole.brainFor(agentId, stimulus.sessionKey),
+        stimulus,
+      ),
     ...(deps.perception.judgeSpeech
       ? {
           judgeSpeech: deps.perception.judgeSpeech.bind(deps.perception),
@@ -523,17 +532,23 @@ export function registerMessaging(
     start: () => messaging.resume(),
     stop: () => messaging.dispose(),
   });
-  /** Capture the runtime's caller and roster, never model-supplied authorship. */
+  /**
+   * Capture the runtime's caller and roster, never model-supplied authorship.
+   * The console acts as who it wears (`agentId`), its brain (`brain`) apart.
+   */
   const caller = (
     context: OpenClawPluginToolContext<2>,
   ): {
     agentId: string;
+    brain: string;
+    /** The console's turn: in its chat only, outside the world's time. */
+    console: boolean;
     config: OpenClawConfig;
     agents: ReadonlySet<string>;
   } => {
     context.assertInvocationCurrent();
-    const agentId = AGENT_ID.parse(context.agentId);
-    if (context.sessionKey !== `agent:${agentId}:brain`)
+    const brain = AGENT_ID.parse(context.agentId);
+    if (context.sessionKey !== `agent:${brain}:brain`)
       throw new Error(
         "Messaging tools require the caller's brain execution context.",
       );
@@ -543,16 +558,31 @@ export function registerMessaging(
       context.config ??
       getConfig();
     const agents = new Set(listAgentIds(config));
-    if (!agents.has(agentId))
-      throw new Error(`Unknown character agent: ${agentId}.`);
-    return { agentId, config, agents };
+    if (!agents.has(brain))
+      throw new Error(`Unknown character agent: ${brain}.`);
+    const agentId = systemConsole.speaksAs(brain);
+    return {
+      agentId,
+      brain,
+      console: brain === config.agents?.defaults?.systemAgent?.agentId,
+      config,
+      agents,
+    };
+  };
+  /** The console's chat, as its member's ledger has it; refused elsewhere. */
+  const consoleChat = async (agentId: string): Promise<string> => {
+    const chat = (await messaging.listChats(agentId)).find((one) =>
+      systemConsole.isChat(one.members),
+    );
+    if (!chat) throw new Error("You have no chat with the operator yet.");
+    return chat.sessionKey;
   };
 
   // What the brain was shown is read: the sender sees a read receipt.
   deps.perception.onRead?.(async (delivery) => {
     try {
       await messaging.markRead(
-        delivery.agentId,
+        systemConsole.speaksAs(delivery.agentId),
         delivery.keys,
         delivery.sessionKeys ?? [],
       );
@@ -646,13 +676,22 @@ export function registerMessaging(
             // visible instead of behind Tool Search.
             catalogMode: "direct-only",
             async execute(_toolCallId, input: unknown, signal?: AbortSignal) {
-              const { agentId, config, agents } = caller(context);
-              if (config.agents?.defaults?.systemAgent?.agentId !== agentId)
+              const { agentId, config, agents, console } = caller(context);
+              if (!console)
                 await untilRunning(
                   deps.clock,
                   signal ? AbortSignal.any([release, signal]) : release,
                 );
               const params = parseArguments(sendMessageSchema, input);
+              // The console speaks as who it wears in its chat alone.
+              if (
+                console &&
+                chatAddress(params.sessionKey) !==
+                  chatAddress(await consoleChat(agentId))
+              )
+                throw new Error(
+                  text("kazusa-results#console-elsewhere", {}, { agentId }),
+                );
               // Texting only: what is said in person is `speak`'s.
               if (/(?:^|:)chat:huddle:/.test(params.sessionKey))
                 throw new Error(
@@ -690,7 +729,7 @@ export function registerMessaging(
                   { sessionKey: params.sessionKey, messages, requestId },
                   context.assertInvocationCurrent,
                   agents,
-                  config.agents?.defaults?.systemAgent?.agentId,
+                  console,
                   signal,
                 ),
               );
@@ -705,12 +744,15 @@ export function registerMessaging(
             // Talking where they are is most turns' action, as texting is.
             catalogMode: "direct-only",
             async execute(_toolCallId, input: unknown, signal?: AbortSignal) {
-              const { agentId, config, agents } = caller(context);
-              if (config.agents?.defaults?.systemAgent?.agentId !== agentId)
-                await untilRunning(
-                  deps.clock,
-                  signal ? AbortSignal.any([release, signal]) : release,
+              const { agentId, config, agents, console } = caller(context);
+              if (console)
+                throw new Error(
+                  text("kazusa-results#console-elsewhere", {}, { agentId }),
                 );
+              await untilRunning(
+                deps.clock,
+                signal ? AbortSignal.any([release, signal]) : release,
+              );
               const { text: said, to } = parseArguments(speakSchema, input);
               const senderName = await characterName(api, config, agentId);
               // What each line means, then its face as everyone sees it, only
@@ -756,7 +798,7 @@ export function registerMessaging(
                   },
                   context.assertInvocationCurrent,
                   agents,
-                  config.agents?.defaults?.systemAgent?.agentId,
+                  console,
                   signal,
                 ),
               );
@@ -766,9 +808,12 @@ export function registerMessaging(
             ...worded("create_group", z.toJSONSchema(CREATE_GROUP)),
             label: "Create Group Chat",
             async execute(_id, input: unknown) {
-              const { agentId, config, agents } = caller(context);
-              if (config.agents?.defaults?.systemAgent?.agentId !== agentId)
-                await untilRunning(deps.clock, release);
+              const { agentId, agents, console } = caller(context);
+              if (console)
+                throw new Error(
+                  text("kazusa-results#console-elsewhere", {}, { agentId }),
+                );
+              await untilRunning(deps.clock, release);
               const { members, title } = CREATE_GROUP.parse(input);
               return opened(
                 await messaging.createGroup(
@@ -785,8 +830,17 @@ export function registerMessaging(
             ...worded("list_chats", z.toJSONSchema(LIST_CHATS)),
             label: "List Chats",
             async execute(_id, input: unknown) {
-              const { agentId } = caller(context);
+              const { agentId, brain, console } = caller(context);
               const { sessionKey, query } = LIST_CHATS.parse(input);
+              const own = console ? await consoleChat(agentId) : undefined;
+              if (
+                own &&
+                sessionKey &&
+                chatAddress(sessionKey) !== chatAddress(own)
+              )
+                throw new Error(
+                  text("kazusa-results#console-elsewhere", {}, { agentId }),
+                );
               if (sessionKey) {
                 const opened = await messaging.readChat(
                   agentId,
@@ -797,7 +851,7 @@ export function registerMessaging(
                 // the tool up behind a decision being made for them.
                 if (opened?.keys.length)
                   void deps.perception
-                    .readElsewhere?.(agentId, opened.keys)
+                    .readElsewhere?.(brain, opened.keys)
                     ?.catch((error: unknown) =>
                       api.logger.warn(
                         `Messaging: ${agentId} read a chat: ${String(error)}`,
@@ -813,11 +867,13 @@ export function registerMessaging(
                   details: { chat: opened ?? null },
                 };
               }
-              const result = await messaging.listChats(
-                agentId,
-                query ? { query } : {},
-                context.assertInvocationCurrent,
-              );
+              const result = (
+                await messaging.listChats(
+                  agentId,
+                  query ? { query } : {},
+                  context.assertInvocationCurrent,
+                )
+              ).filter((chat) => !own || chat.sessionKey === own);
               const chats = result.map((chat) => ({
                 ...chat,
                 sessionKey: chatAddress(chat.sessionKey),
@@ -869,9 +925,12 @@ export function registerMessaging(
             // parallel the leave could win and the goodbye was refused.
             executionMode: "sequential",
             async execute(_id, input: unknown) {
-              const { agentId, config, agents } = caller(context);
-              if (config.agents?.defaults?.systemAgent?.agentId !== agentId)
-                await untilRunning(deps.clock, release);
+              const { agentId, agents, console } = caller(context);
+              if (console)
+                throw new Error(
+                  text("kazusa-results#console-elsewhere", {}, { agentId }),
+                );
+              await untilRunning(deps.clock, release);
               const result = await messaging.manageChat(
                 agentId,
                 MANAGE_CHAT.parse(input),

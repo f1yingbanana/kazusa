@@ -1,4 +1,4 @@
-import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
+import { castOf } from "../console.ts";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import {
   StatCatalogSavePayloadSchema,
@@ -34,7 +34,7 @@ export function registerStatsHttp(
   const { stats, clock } = deps;
 
   const read = async (): Promise<StatsResponse> => {
-    const ids = [...new Set(listAgentIds(currentConfig(api)))];
+    const ids = castOf(currentConfig(api));
     const records: Record<string, StatRecord> = {};
     await Promise.all(
       ids.map(async (id) => {

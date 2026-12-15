@@ -13,11 +13,11 @@ import { WIKI_KEY } from "@/lib/source/wiki/http";
 
 const EMPTY_CHARACTERS: readonly CharacterSummary[] = [];
 
-/** One of the world's cast: a character, not an NPC or the system agent. */
+/** One of the world's cast: a character, not an NPC. */
 export function isCast(
-  character: Pick<CharacterSummary, "kind" | "isSystemAgent"> | undefined,
+  character: Pick<CharacterSummary, "kind"> | undefined,
 ): boolean {
-  return character?.kind === "agent" && !character.isSystemAgent;
+  return character?.kind === "agent";
 }
 
 /** The cast by name. */

@@ -53,7 +53,6 @@ export function PeopleTab({ character }: { character: CharacterSummary }) {
           characters.filter((c) => c.kind === "agent").map((c) => c.id),
         ),
         toward: stats?.records[character.id]?.toward ?? {},
-        exclude: characters.filter((c) => c.isSystemAgent).map((c) => c.id),
       }),
     [character.id, isAgent, list, characters, stats],
   );
@@ -264,7 +263,7 @@ function Mirror({
           face={<Face id={one.id} name={one.name} other={other} size="sm" />}
         />
       </div>
-      {other && other.kind === "agent" && !other.isSystemAgent ? (
+      {other && other.kind === "agent" ? (
         <Button
           tone="ghost"
           size="sm"

@@ -29,10 +29,9 @@ export function useWorldUpdate(): {
 } {
   const { world } = useSources();
   const update = world?.update;
-  const { characters } = useCharacters();
-  const character = update
-    ? characters.find(({ id }) => id === update.systemAgent)
-    : characters.find(({ isSystemAgent }) => isSystemAgent);
+  const systemAgent = world?.console?.member;
+  const { byId } = useCharacters();
+  const character = systemAgent ? byId.get(systemAgent) : undefined;
   const admin = character?.name ?? "your admin";
   const { canMaintain } = useAccess();
   const { mutate } = useSWRConfig();
@@ -43,16 +42,16 @@ export function useWorldUpdate(): {
   const [asking, setAsking] = useState(false);
 
   async function ask() {
-    if (!update) return;
+    if (!update || !systemAgent) return;
     setAsking(true);
     try {
       await sendMessage({
         requestId: crypto.randomUUID(),
-        members: [update.systemAgent],
+        members: [systemAgent],
         text: `${world?.package?.name ?? "Our world"} ${update.version ?? "has a new version"}${update.version ? " is" : ","} downloaded. Could you update our world to it?`,
       });
       await mutate(chatsKey());
-      await setParams({ view: "chats", "chats.dm": update.systemAgent });
+      await setParams({ view: "chats", "chats.dm": systemAgent });
     } finally {
       setAsking(false);
     }

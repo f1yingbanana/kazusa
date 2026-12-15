@@ -5,7 +5,6 @@ import useSWR from "swr";
 import type { BrainTraceResponse, UsageResponse } from "@kazusa/client";
 import { fetchBrainTrace, fetchUsage } from "@/lib/source/brain/http";
 import { useAccess } from "@/hooks/use-access";
-import { useCharacters } from "@/hooks/use-characters";
 import { useSources } from "@/lib/source/provider";
 
 const THINKING_POLL_MS = 1500;
@@ -22,10 +21,9 @@ export function useBrainTrace(
   limit: number,
   thinking: boolean,
 ) {
-  const { resolved } = useSources();
-  const { byId } = useCharacters();
+  const { resolved, world } = useSources();
   const { canManage } = useAccess();
-  const isSystem = id ? Boolean(byId.get(id)?.isSystemAgent) : false;
+  const isSystem = id !== undefined && id === world?.console?.agent;
   const allowed = !isSystem || canManage;
 
   return useSWR<BrainTraceResponse, Error>(

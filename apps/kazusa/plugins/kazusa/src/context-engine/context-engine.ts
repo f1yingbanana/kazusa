@@ -93,6 +93,8 @@ export async function prepareContext(params: {
    */
   readonly run: Parameters<ContextEngine["assemble"]>[0];
   readonly characterPage?: string;
+  /** Whether the page is a character to play (`config.skills.roleplay`). */
+  readonly roleplay?: boolean;
   readonly authoredGuidance?: string;
   readonly authoredMemory?: string;
   readonly pageName?: (id: string) => string | undefined;
@@ -169,10 +171,12 @@ export async function prepareContext(params: {
     card === undefined
       ? undefined
       : [
-          await skillLoader.loadSkill(
-            config.skills.roleplay,
-            resolutionContext,
-          ),
+          params.roleplay === false
+            ? undefined
+            : await skillLoader.loadSkill(
+                config.skills.roleplay,
+                resolutionContext,
+              ),
           card,
           params.authoredGuidance &&
             renderAuthoredPage(params.authoredGuidance, nameOf),

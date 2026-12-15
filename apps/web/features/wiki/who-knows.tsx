@@ -231,8 +231,7 @@ export function WhoKnows({ id }: { id: string }) {
     const list: ReachLookupEntry[] = [];
     const seen = new Set<string>();
     for (const other of characters) {
-      if (other.isSystemAgent || other.kind !== "agent" || other.id === id)
-        continue;
+      if (other.kind !== "agent" || other.id === id) continue;
       seen.add(other.id);
       const hit = reached.get(other.id);
       list.push({

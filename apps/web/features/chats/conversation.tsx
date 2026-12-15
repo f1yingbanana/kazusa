@@ -4,7 +4,7 @@ import { EyeIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useAccess } from "@/hooks/use-access";
 import { useBrainTrace } from "@/hooks/use-brain";
-import { useCharacterStatus, useCharacters } from "@/hooks/use-characters";
+import { useCharacterStatus } from "@/hooks/use-characters";
 import { useObservedMessages } from "@/hooks/use-observed-chats";
 import { useParticipantResolver } from "@/hooks/use-participants";
 import { useTyping } from "@/lib/live/realtime-state";
@@ -36,15 +36,21 @@ export function Conversation({
   onSent: (chat: Chat) => void;
   onTalkInPerson: (id: string) => void;
 }) {
-  const { byId } = useCharacters();
+  const { world } = useSources();
   const typists = useTyping(chat.id);
   const resolve = useParticipantResolver();
   const { history, pending, retry, reply, self, others, canPlay } =
     useConversation(chat, { onSent });
 
+  // The operator's console: what its own brain is doing shows here.
+  const console = world?.console;
   const admin =
-    chat.type === "direct" && !chat.draft
-      ? chat.members.find((id) => byId.get(id)?.isSystemAgent)
+    console &&
+    chat.type === "direct" &&
+    !chat.draft &&
+    chat.members.includes(console.member) &&
+    chat.members.some((id) => id.startsWith("user:"))
+      ? console.agent
       : undefined;
   const adminThinking = useCharacterStatus(admin)?.brain === "thinking";
   const { data: trace } = useBrainTrace(admin, ADMIN_TURNS, adminThinking);

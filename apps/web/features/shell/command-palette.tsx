@@ -388,7 +388,7 @@ function CharacterActions({
   go: Go;
   onOpenedChat?: () => void;
 }) {
-  const { resolved, watching, player } = useSources();
+  const { resolved, watching, player, world } = useSources();
   const { canPlay } = useAccess();
   const { available: canObserve } = useObservedChats();
   const places = usePlaces();
@@ -402,7 +402,7 @@ function CharacterActions({
     resolved.chats === "live" &&
     canPlay &&
     !yourself &&
-    (!watching || Boolean(character.isSystemAgent));
+    (!watching || character.id === world?.console?.member);
   const key = (action: string) => `action:${action}:${character.id}`;
   return (
     <>

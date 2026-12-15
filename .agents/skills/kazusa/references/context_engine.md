@@ -23,17 +23,18 @@ preserves it at the native model boundary: no host system boilerplate, late
 model identity, generic inbound metadata or automatic timezone stamps. The old
 `host-prompt.ts` regex handler is removed. The per-run prompt policy keeps
 native composition and fallback for cardless brain turns, with the host clock
-suppressed. Card-backed characters, including the system agent, require owned
-assembly. The host leaves space for the replacement system text, and Kazusa
-charges it once when packing the prompt.
+suppressed. Card-backed characters, and the console, require owned assembly. The
+host leaves space for the replacement system text, and Kazusa charges it once
+when packing the prompt.
 
 The system text contains the stable `roleplay-conventions` skill and the full
-authored character wiki page. For the system agent it also includes authored
-operator guidance from the workspace `SOUL.md`. The first context message
-contains the full authored `MEMORY.md`, including its dated plans. Only
-wiki-link markup is replaced with resolved page names. Frontmatter, private
-sections, and custom authored text stay in place. Character/world skill
-overrides still take precedence over base defaults.
+authored character wiki page. For the console it is the page of who it wears (or
+`kazusa-deliveries#console-nobody`, with no roleplay skill), then
+`#console-wearing` and `#console`. The first context message contains the full
+authored `MEMORY.md`, including its dated plans. Only wiki-link markup is
+replaced with resolved page names. Frontmatter, private sections, and custom
+authored text stay in place. Character/world skill overrides still take
+precedence over base defaults.
 
 After `MEMORY.md`, from slower to faster changing: recent activities (the task
 ledger), other chats (an inbox glance), the active chat's tail, the situation,

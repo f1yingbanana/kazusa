@@ -81,7 +81,7 @@ vi.mock("@/hooks/use-access", () => ({
 }));
 
 vi.mock("@/hooks/use-characters", () => ({
-  isCast: (c: CharacterSummary | undefined) => Boolean(c && !c.isSystemAgent),
+  isCast: (c: CharacterSummary | undefined) => c?.kind === "agent",
   useCharacter: (id: string) => mocks.characters.find((c) => c.id === id),
   useCharacterStatus: () => undefined,
   useCharacters: () => ({

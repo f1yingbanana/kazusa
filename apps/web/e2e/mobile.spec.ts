@@ -68,9 +68,7 @@ test("character More opens Details, and Brain is a square full-height right shee
   const response = await page.request.get("/kazusa/characters");
   expect(response.ok()).toBe(true);
   const { characters } = CharactersResponseSchema.parse(await response.json());
-  const character = characters.find(
-    (entry) => entry.kind === "agent" && !entry.isSystemAgent,
-  );
+  const character = characters.find((entry) => entry.kind === "agent");
   expect(character).toBeDefined();
   if (!character) return;
   await page.goto(

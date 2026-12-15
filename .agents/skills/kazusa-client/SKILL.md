@@ -97,7 +97,8 @@ on top.
 diary, night diffs, lint, Markdown editing (`features/wiki/*`).
 
 **Settings**: Connection, Models (chat, decision, memory search), Context,
-States, Profile, Usage, Updates (Kazusa and the world).
+States, General (the world's `package.json`: name, who the system agent appears
+as, new games), Usage, Updates (Kazusa and the world).
 
 **Visitors** (no `play`): always observers, told once what this is
 (`shell/visitor-welcome.tsx`).
@@ -195,10 +196,10 @@ character.
 
 **D8. Extend through registries, not shell edits.**
 
-World character rows and direct-chat rows show `ADMIN` from structured
-`isSystemAgent` roster metadata. The backend derives this from the current
-native system-agent selection; names and biography text never grant or imply the
-role.
+The system agent is the console, outside the cast: `world.console` in
+`GET /kazusa/world` (`member`, who it is in its chat; `agent`, its brain) is how
+the client finds its chat and brain trace. Names and biography text never grant
+or imply the role.
 
 - Stage views, inspector sections, status-bar items, timeline event kinds,
   entity kinds and live-event handlers are all registry entries (§4).
@@ -300,7 +301,7 @@ type Domain =
   | "wiki"
   | "brain"
   | "usage"
-  | "profile"
+  | "general"
   | "context"
   | "scene"
   | "stats";

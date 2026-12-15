@@ -1674,7 +1674,7 @@ describe("paced speech", () => {
       speech(["One", "Two"]),
       undefined,
       undefined,
-      "alice",
+      true,
     );
     // No typing, though the world is paused: both go out at once.
     expect((await result).status).toBe("delivered");

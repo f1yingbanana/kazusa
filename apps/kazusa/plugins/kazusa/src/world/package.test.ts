@@ -112,7 +112,6 @@ describe("availableUpdate", () => {
       version: "0.5.0",
       notes: "New lore.",
       url: "https://github.com/someone/demo-world/releases/tag/v0.5.0",
-      systemAgent: "arona",
     });
     // Asked again with nothing changed: the kept answer, without git.
     const offered = availableUpdate(live);

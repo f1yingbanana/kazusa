@@ -13,7 +13,18 @@
         "web_fetch",
         "web_search"
       ],
-      "deny": ["exec", "process", "code_execution", "openclaw"],
+      "deny": [
+        "exec",
+        "process",
+        "code_execution",
+        "openclaw",
+        "start_task",
+        "delay_task",
+        "speak",
+        "create_group",
+        "manage_chat",
+        "change_state"
+      ],
       "exec": {
         "security": "deny",
         "applyPatch": {

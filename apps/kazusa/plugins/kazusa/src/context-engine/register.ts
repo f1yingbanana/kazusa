@@ -8,6 +8,7 @@ import {
   worldWikiDir,
   systemAgentOf,
 } from "../characters/card.ts";
+import { createConsole } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
 import { estimateTokens } from "openclaw/plugin-sdk/agent-core";
 import {
@@ -263,6 +264,7 @@ function createContextEngine(
   );
   const skillLoader = pluginSkillLoader(api);
   const text = pluginSkillText(api);
+  const systemConsole = createConsole(api);
   const tasks = openTaskStore(api);
   const notesStore = openNotesStore(api);
   const settings = contextSettings(api);
@@ -278,6 +280,12 @@ function createContextEngine(
     const prompt = params.prompt ?? "";
     await clock.init();
     const now = clock.time();
+    // The console's turns are who it wears (`self`): their page, memories and
+    // chats. Not their life in the world: where they are, what they are doing
+    // and who waits on them are their own brain's.
+    const consoleTurn = systemAgentOf(getConfig()) === brainAgentId;
+    const self = systemConsole.speaksAs(brainAgentId);
+    const worn = consoleTurn && self !== brainAgentId;
     // The world's and this character's choices in Settings, over the config.
     const chosen = await settings
       .resolve(contextSettingsBase(api.pluginConfig), brainAgentId)
@@ -297,14 +305,10 @@ function createContextEngine(
       DIALOGUE.activityHours,
       DIALOGUE.activityGridHours,
     );
-    const { storePath, streams } = await ownLedgers(
-      api,
-      getConfig,
-      brainAgentId,
-    );
+    const { storePath, streams } = await ownLedgers(api, getConfig, self);
     const workspaceDir = api.runtime.agent.resolveAgentWorkspaceDir(
       getConfig(),
-      brainAgentId,
+      self,
     );
     const [
       activities,
@@ -316,24 +320,28 @@ function createContextEngine(
       feeling,
       recordsStart,
     ] = await Promise.all([
-      readSessionStreams({
-        agentId: brainAgentId,
-        streams,
-        storePath,
-        pluginId: api.id,
-        now,
-        cutoff,
-      }),
-      tasks.lookup(brainAgentId),
-      presence?.(brainAgentId, now) ?? [],
-      inbox?.(
-        brainAgentId,
-        now - DIALOGUE.inboxHours * HOUR_MS,
-        now - DIALOGUE.inboxOwnHours * HOUR_MS,
-      ) ?? [],
+      consoleTurn
+        ? {}
+        : readSessionStreams({
+            agentId: self,
+            streams,
+            storePath,
+            pluginId: api.id,
+            now,
+            cutoff,
+          }),
+      consoleTurn ? undefined : tasks.lookup(self),
+      consoleTurn ? [] : (presence?.(self, now) ?? []),
+      consoleTurn
+        ? []
+        : (inbox?.(
+            self,
+            now - DIALOGUE.inboxHours * HOUR_MS,
+            now - DIALOGUE.inboxOwnHours * HOUR_MS,
+          ) ?? []),
       runInput?.(brainAgentId) ?? { keys: [], sessionKeys: [] },
-      huddles?.(brainAgentId) ?? [],
-      feelings?.(brainAgentId, now),
+      consoleTurn ? [] : (huddles?.(self) ?? []),
+      feelings?.(self, now),
       recordsStarts.lookup(brainAgentId).catch((error: unknown) => {
         api.logger.warn(
           `Context engine: can't read where ${brainAgentId}'s records start: ${String(error)}`,
@@ -356,11 +364,13 @@ function createContextEngine(
     const about = new Set([...input.sessionKeys, ...inPerson]);
     const since = now - DIALOGUE.tailOtherChatsMinutes * 60_000;
     const lately = rows
-      .filter((row) => row.last.timestamp >= since && !about.has(row.sessionKey))
+      .filter(
+        (row) => row.last.timestamp >= since && !about.has(row.sessionKey),
+      )
       .map((row) => row.sessionKey);
     const tailChats = [...about, ...lately];
     const fetched = tailChats.length
-      ? await (chatTail?.(brainAgentId, tailChats, now, input.keys) ?? [])
+      ? await (chatTail?.(self, tailChats, now, input.keys) ?? [])
       : [];
     // Only the newest lines the conversation block has room for: a line left
     // out of it stays recallable. About as the block counts them (the
@@ -388,7 +398,7 @@ function createContextEngine(
     const recallStart = performance.now();
     const recollection = await memory?.(
       brainRequest({
-        agentId: brainAgentId,
+        agentId: self,
         prompt,
         ...(activeTask ? { task: activeTask.description } : {}),
         here,
@@ -412,16 +422,17 @@ function createContextEngine(
     );
     const recallMs = Math.round(performance.now() - recallStart);
     // After memory: Places you know leaves out what On your mind shows.
-    const place = await whereabouts?.(brainAgentId, now, prompt, {
-      listLimit: chosen.placesLimit,
-      exclude: recollection?.ids ?? [],
-    });
-    const state = await states?.(brainAgentId, here, prompt);
-    const systemAgent = systemAgentOf(getConfig()) === brainAgentId;
-    // She talks with the person, never with who they play; she needs to know
-    // who that is to do what they ask for themselves in the world.
+    const place = consoleTurn
+      ? undefined
+      : await whereabouts?.(self, now, prompt, {
+          listLimit: chosen.placesLimit,
+          exclude: recollection?.ids ?? [],
+        });
+    const state = await states?.(self, here, prompt);
+    // The console talks with the person, never with who they play; it needs
+    // to know who that is to do what they ask for themselves in the world.
     const operator =
-      systemAgent && player
+      consoleTurn && player
         ? await player.playing().then(
             (playing) =>
               text(
@@ -434,7 +445,7 @@ function createContextEngine(
                     ? { character: personLabel(playing.name, playing.id) }
                     : {}),
                 },
-                { agentId: brainAgentId },
+                { agentId: self },
               ),
             (error: unknown) => {
               api.logger.warn(
@@ -444,27 +455,57 @@ function createContextEngine(
             },
           )
         : undefined;
-    const card = readCharacterCard(worldWikiDir(api), brainAgentId);
-    const [authoredMemory, authoredGuidance] = await Promise.all([
-      card ? readOptionalWorkspaceFile(workspaceDir, "MEMORY.md") : undefined,
-      card && systemAgent
-        ? readOptionalWorkspaceFile(workspaceDir, "SOUL.md")
-        : undefined,
-    ]);
-    // ARONA keeps her own SOUL.md; a world character hears their card again.
-    const voice = card && !systemAgent ? characterVoice(card.page) : undefined;
+    const card =
+      consoleTurn && !worn
+        ? undefined
+        : readCharacterCard(worldWikiDir(api), self);
+    const authoredMemory = card
+      ? await readOptionalWorkspaceFile(workspaceDir, "MEMORY.md")
+      : undefined;
+    const voice = card ? characterVoice(card.page) : undefined;
+    // The console's standing rules, as who it wears or as itself.
+    const operatorName = player?.operator.name ?? "the operator";
+    const consoleRules = consoleTurn
+      ? [
+          ...(card
+            ? [
+                text(
+                  "kazusa-deliveries#console-wearing",
+                  { operator: operatorName, name: card.page.name },
+                  { agentId: self },
+                ),
+              ]
+            : []),
+          text(
+            "kazusa-deliveries#console",
+            { operator: operatorName },
+            { agentId: self },
+          ),
+        ].join("\n\n")
+      : undefined;
+    const page = card
+      ? card.text
+      : consoleTurn
+        ? text(
+            "kazusa-deliveries#console-nobody",
+            { operator: operatorName },
+            { agentId: self },
+          )
+        : undefined;
     const compose = await prepareContext({
       run: params,
-      ...(card
+      ...(page !== undefined
         ? {
-            characterPage: card.text,
+            characterPage: page,
             ...(voice ? { voice } : {}),
             authoredMemory: authoredMemory ?? "",
-            ...(authoredGuidance ? { authoredGuidance } : {}),
+            ...(consoleRules ? { authoredGuidance: consoleRules } : {}),
+            // Wearing nobody, the console plays no one.
+            ...(consoleTurn && !card ? { roleplay: false } : {}),
             pageName,
           }
         : {}),
-      agentId: brainAgentId,
+      agentId: self,
       workspaceDir,
       activities,
       activeTask: activeTask ?? null,
@@ -509,9 +550,10 @@ function createContextEngine(
     getSystemPromptPolicy({ sessionKey }) {
       const owner = parseAgentSessionKey(sessionKey ?? "");
       if (owner?.rest !== "brain") return undefined;
-      const owns = existsSync(
-        characterPagePath(worldWikiDir(api), owner.agentId),
-      );
+      // The console's turns are always Kazusa's, wearing someone or not.
+      const owns =
+        systemAgentOf(getConfig()) === owner.agentId ||
+        existsSync(characterPagePath(worldWikiDir(api), owner.agentId));
       return owns
         ? { mode: "owned", suppressWallClock: true }
         : { suppressWallClock: true };

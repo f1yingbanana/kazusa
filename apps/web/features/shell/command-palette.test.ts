@@ -67,8 +67,7 @@ const CHARACTERS = [
 ];
 
 vi.mock("@/hooks/use-characters", () => ({
-  isCast: (c?: { kind: string; isSystemAgent?: boolean }) =>
-    c?.kind === "agent" && !c.isSystemAgent,
+  isCast: (c?: { kind: string }) => c?.kind === "agent",
   useCharacters: () => ({
     characters: CHARACTERS,
     byId: new Map(CHARACTERS.map((c) => [c.id, c])),

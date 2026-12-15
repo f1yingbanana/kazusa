@@ -1167,16 +1167,16 @@ connect these modules in process.
   included: a `workspaces/sensei/` makes them one). The person at the keyboard
   is the **operator**, `user:<id>` from `config.user` (`operatorOf`, with
   `isUser` and `personName`, in `identity.ts`), outside the world: they talk
-  only to the system agent, one to one, in their **console** (`validateMembers`
+  only to the console, one to one, in their **console chat** (`validateMembers`
   refuses any other chat with a `user:` id), and nobody in the world reads or
   reaches them. Everywhere else, groups included, they take part as the
-  character they play, by design. A character may still have a chat of their own
-  with the system agent (someone talking to the admin), apart from the console.
-  Auth still knows only a role; the operator id becomes per-person with the
-  collaborator PR (auth §PR 4).
+  character they play, by design. A character's own chat with the one the
+  console wears is an ordinary in-world chat (§3.11). Auth still knows only a
+  role; the operator id becomes per-person with the collaborator PR (auth §PR
+  4).
 - **Who plays whom** is the Stage record (`playedBy`), one character per person
-  and one person per character, never the system agent. `createPlayer` reads it
-  (`playing()`; `playingNow()` and `owns(audience)` synchronously, from
+  and one person per character, never the one the console wears. `createPlayer`
+  reads it (`playing()`; `playingNow()` and `owns(audience)` synchronously, from
   `stage.playingNow`, for stream filtering, warmed at `gateway_start`).
   `POST /kazusa/player { characterId | null }` (permission `play`) switches; SSE
   `player` follows; `GET /kazusa/world` and `GET /kazusa/chats` carry `operator`
@@ -1199,11 +1199,11 @@ connect these modules in process.
   (`simulated`). Desires hold still. HTTP sends go out as the character
   (`messaging.send(..., byPlayer)`), unpaced, into their own ledgers as if their
   model had said them. `actorFor` decides who a request acts as: the operator
-  for their console (its session key, which has no owner; or a new chat naming
-  them among its members; or one to the system agent alone while watching), else
-  the character played, whose own `members: [system agent]` is their own chat
-  with her. `byPlayer` rides on the delivery and the stimulus (what Perception
-  keeps for the timeline).
+  for their console chat (its session key, which has no owner; or a new chat
+  naming them among its members; or one to the console's member alone while
+  watching), else the character played, whose own `members: [arona]` is their
+  own in-world chat with her. `byPlayer` rides on the delivery and the stimulus
+  (what Perception keeps for the timeline).
 - **Handing back** (`release`): desires resume from `playedSince`, the wake
   returns, and `handBack` (`stage/hand-back.ts`): when the person said or moved
   something as them, a turn to look back (`sleep.lookBack`, the by-hand night
@@ -1218,10 +1218,40 @@ connect these modules in process.
 - **No states of the player**: `on: "player"` entries in `shared/stats.json` are
   skipped with a warning (status.md §6), and a file that doesn't read refuses a
   save from the States page rather than erase it.
-- **The system agent** knows the operator from her own `USER.md` (Settings →
-  Profile, `GET/POST /kazusa/profile`, `manage`), OpenClaw's file for who the
-  user is, and who they play from one situation line
-  (`kazusa-deliveries#operator-playing` / `#operator-watching`).
+- **The console** knows the operator from the chats of who it wears, and who
+  they play from one situation line (`kazusa-deliveries#operator-playing` /
+  `#operator-watching`).
+
+### 3.11 The console (`src/console.ts`)
+
+- **Two brains, one member.** OpenClaw's `agents.defaults.systemAgent.agentId`
+  is `console`, a hidden agent outside the cast (`castOf` leaves it out of every
+  roster, wake, desire and night). It wears a cast character, the one the
+  world's `package.json` names in `kazusa.systemAgent` (Settings → General), or
+  nobody, when it is its own member. The console chat is that member and the
+  operator; recall and nights read it by member id, so the worn character
+  remembers it and the console recalls their memories.
+- **Routing** (`brainFor`, in Messaging's `receive`): a line reaching the
+  console's member in their direct chat with a person goes to
+  `agent:console:brain`; every other line they hear goes to their own brain. A
+  person is in no other chat, so no character's or guest's line reaches the
+  console.
+- **Acting as them** (`speaksAs`): the console's turns read the worn character's
+  page, `MEMORY.md`, ledgers and recall, not their place, activity or inbox,
+  plus `kazusa-deliveries#console-wearing` and `#console`; wearing nobody,
+  `#console-nobody` is its page and no roleplay prompt is loaded. Its tools act
+  as them: `send_message` and `list_chats` only in the console chat,
+  `recall`/`remember`/`reflect` on their memory. `start_task`, `delay_task`,
+  `speak`, `create_group`, `manage_chat` and `change_state` are denied in
+  `base.json`, and the messaging ones refused in code too.
+- **Exclusion**: the played character is never the console's face, and the other
+  way round (`POST /kazusa/player` refuses, `general/save` refuses, the pickers
+  leave them out). A changed face stops the console's run and drops its queue;
+  the old console chat stays, read-only, in that character's memory.
+- **Migration**: `scripts/system-agent.mjs` turns an old system agent's entry
+  into a plain character entry and adds `console` before OpenClaw reads the
+  config; `migrations/0151-arona-in-world.ts` removes her `IDENTITY.md`,
+  `SOUL.md` and `USER.md`, which her in-world turns would otherwise read.
 
 ## Engineering and runtime operation
 
@@ -1302,22 +1332,23 @@ deferred OpenRP PR.
   deployment widens the surface in its own `openclaw.json` (global profile plus
   `alsoAllow`, or a per-agent profile/allowlist); a tool from a new plugin is
   unavailable until allowed there.
-- **System console**: this deployment selects ARONA with native
-  `agents.defaults.systemAgent.agentId`. Ordinary characters inherit the common
+- **System console**: native `agents.defaults.systemAgent.agentId` is `console`
+  (§3.11). Ordinary characters, the one it wears included, inherit the common
   global policy and workspace-only file access, without per-agent tool entries.
-  Only the system console selects `full`. Her tools belong to the app, not the
-  world: `systemAgent` in `apps/kazusa/base.json`, which a world's config
-  `$include`s from `world/.state/kazusa/system-agent.json`, rewritten by
+  Only the console selects `full`. Its tools belong to the app, not the world:
+  `systemAgent` in `apps/kazusa/base.json`, which a world's config `$include`s
+  from `world/.state/kazusa/system-agent.json`, rewritten by
   `scripts/system-agent.mjs` before every Gateway start (`npm run dev` and
-  `npm run gateway`). Her entry in `openclaw.json` keeps only workspace, name
-  and `cwd`; keys beside the include override it. Her allowlist names the
-  `kazusa` plugin, so every Kazusa tool, including any added later, is hers with
-  no config change, plus the file and web built-ins. Characters stay on
-  `minimal` with an explicit `alsoAllow`, so a new tool reaches none of them
-  unless it is listed there. Her runs have their own limits
-  (`perception.systemAgent`). For every character, near the limits only
-  `send_message`, `speak`, `create_group` and `continue_work` still run, so a
-  run can report before it ends, and `start_task` and `delay_task`, so it can
+  `npm run gateway`) with its workspace (`.state/kazusa/console`), name and
+  `cwd`. Its entry in `openclaw.json` is the include alone: OpenClaw refuses
+  every write under `agents.entries` while an entry has keys beside an
+  `$include`. Its allowlist names the `kazusa` plugin, so every Kazusa tool,
+  including any added later, is hers with no config change, plus the file and
+  web built-ins. Characters stay on `minimal` with an explicit `alsoAllow`, so a
+  new tool reaches none of them unless it is listed there. Her runs have their
+  own limits (`perception.systemAgent`). For every character, near the limits
+  only `send_message`, `speak`, `create_group` and `continue_work` still run, so
+  a run can report before it ends, and `start_task` and `delay_task`, so it can
   always move on. A run's time limit (`maxThinkingSeconds`) counts only its
   model calls, summed from OpenClaw's `model_call_started`/`model_call_ended`
   hooks; waiting on a tool (typing, the floor, a paused world) spends none of
@@ -1331,18 +1362,18 @@ deferred OpenRP PR.
   paused; her messages go out at once, unpaced, and her message, chat-management
   and task tools skip the pause wait. Simulation time, task deadlines and
   ordinary characters remain frozen. Offstage and custody gates still apply. How
-  she works is in her `SOUL.md`; the common jobs (characters, wikis, places) are
-  the `world-building` skill, and whole worlds are `world-project`. Both live in
-  `.agents/skills/`, so coding agents working in this repo get them as well as
-  every world's system agent, whose workspace `.agents` is a copy of the repo's.
-  Long jobs survive the run limits through a project file and `continue_work`,
-  which starts a fresh run once this one ends (`perception/continue.ts`), up to
-  `perception.systemAgent.maxContinuations` runs without the user speaking.
-  Retained consumers use the host-injected `api.runtime.config.current()` rather
-  than retaining `api.config` for live agent/identity/workspace lookups.
-  Character and agent roster responses expose `isSystemAgent` from that
-  snapshot; the client renders it as `ADMIN` in World rows and direct-chat rows.
-  Never infer administrator status from a name or biography.
+  it works is `kazusa-deliveries#console`; the common jobs (characters, wikis,
+  places) are the `world-building` skill, and whole worlds are `world-project`.
+  Both live in `.agents/skills/`, so coding agents working in this repo get them
+  as well as every world's system agent, whose workspace `.agents` is a copy of
+  the repo's. Long jobs survive the run limits through a project file and
+  `continue_work`, which starts a fresh run once this one ends
+  (`perception/continue.ts`), up to `perception.systemAgent.maxContinuations`
+  runs without the user speaking. Retained consumers use the host-injected
+  `api.runtime.config.current()` rather than retaining `api.config` for live
+  agent/identity/workspace lookups. `GET /kazusa/world` carries `world.console`
+  (`member`, `agent`) for the operator alone. Never infer administrator status
+  from a name or biography.
 - **Time Shown to Characters**: one format everywhere, `formatSimTime` in
   brackets. Every assembled user message (the background message, deliveries,
   the situation message) opens with `[<sim time>]`, which stops OpenClaw from

@@ -23,9 +23,7 @@ describe("sendWelcome", () => {
   it("opens the direct chat with the world's words", async () => {
     const messaging = fakeMessaging([]);
     await sendWelcome(messaging, welcome);
-    expect(messaging.listChats).toHaveBeenCalledWith("arona", {
-      query: "user:player",
-    });
+    expect(messaging.listChats).toHaveBeenCalledWith("user:player");
     expect(messaging.speak).toHaveBeenCalledWith(
       "arona",
       "ARONA",
@@ -36,19 +34,15 @@ describe("sendWelcome", () => {
       },
       undefined,
       welcome.agents,
-      "arona",
+      true,
     );
   });
 
-  it("says nothing once that chat exists", async () => {
+  it("says nothing once the operator has any chat", async () => {
+    // One with someone the console wore before counts: the words are for the
+    // world's first start.
     const messaging = fakeMessaging([{ kind: "direct" }]);
     await sendWelcome(messaging, welcome);
     expect(messaging.speak).not.toHaveBeenCalled();
-  });
-
-  it("isn't put off by a group the player shares", async () => {
-    const messaging = fakeMessaging([{ kind: "group" }]);
-    await sendWelcome(messaging, welcome);
-    expect(messaging.speak).toHaveBeenCalledOnce();
   });
 });

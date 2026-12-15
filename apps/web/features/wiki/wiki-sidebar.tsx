@@ -222,7 +222,7 @@ function WhoseWiki({
     () => [
       { value: WORLD, label: "World Wiki" },
       ...characters
-        .filter((c) => c.kind === "agent" && !c.isSystemAgent)
+        .filter((c) => c.kind === "agent")
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((c) => ({ value: c.id, label: c.name })),
     ],

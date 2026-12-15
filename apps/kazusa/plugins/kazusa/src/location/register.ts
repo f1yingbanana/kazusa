@@ -1,8 +1,8 @@
+import { castOf } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { characterFile } from "../wiki-layout.ts";
-import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { z } from "zod";
 import type { Clock } from "../clock/clock.ts";
@@ -419,7 +419,7 @@ export function registerLocation(
   });
   const skillLoader = pluginSkillLoader(api);
   /** Configured characters, onstage or not. */
-  const everyone = (): string[] => [...new Set(listAgentIds(getConfig()))];
+  const everyone = (): string[] => castOf(getConfig());
   const participants = async (): Promise<string[]> =>
     deps.stage ? await deps.stage.onstage(everyone()) : everyone();
   const workspaceOf = (id: string): string | undefined =>
@@ -1152,7 +1152,7 @@ export function registerLocation(
   };
 
   const workspaces = (): string[] =>
-    listAgentIds(getConfig())
+    castOf(getConfig())
       .map(workspaceOf)
       .filter((dir): dir is string => dir !== undefined);
   const pages: PlaceEdits = {

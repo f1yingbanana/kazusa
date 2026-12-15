@@ -379,6 +379,12 @@ export interface MessagingDeps {
    * late.
    */
   readonly justLeft?: (participantId: string) => Promise<readonly Departed[]>;
+  /**
+   * Who the console is in its chat, the one chat a person is in: the character
+   * it wears, or itself. Absent: a world with no console, whose people talk
+   * with anyone.
+   */
+  readonly consoleMember?: () => string | undefined;
   /** Shared by every instance in the process; each test gets its own. */
   readonly state?: MessagingState;
   /**
@@ -805,12 +811,10 @@ export class Messaging {
           throw new Error(`Unknown character agent: ${member}.`);
       }
     }
-    // A person is outside the world: only the system agent talks with them,
-    // one to one. Nobody in the world can reach them, or be reached as them.
+    // A person is outside the world: only the console talks with them, one
+    // to one. Nobody else in the world can reach them, or be reached as them.
     const people = members.filter(isUser);
-    const console =
-      this.deps.api.runtime?.config?.current?.().agents?.defaults?.systemAgent
-        ?.agentId;
+    const console = this.deps.consoleMember?.();
     if (
       people.length &&
       console &&
@@ -1890,7 +1894,8 @@ export class Messaging {
     input: SpeechParams,
     assertInvocationCurrent?: () => void,
     configuredAgents?: ReadonlySet<string>,
-    systemAgentId?: string,
+    /** The console's: outside the world's time, sent at once. */
+    unpaced = false,
     abortSignal?: AbortSignal,
   ): Promise<SpeechResult> {
     PARTICIPANT_ID.parse(sender);
@@ -1905,7 +1910,7 @@ export class Messaging {
       true,
       assertInvocationCurrent,
       configuredAgents,
-      systemAgentId,
+      unpaced,
       abortSignal,
     );
   }
@@ -1920,7 +1925,7 @@ export class Messaging {
     live: boolean,
     assertInvocationCurrent?: () => void,
     configuredAgents?: ReadonlySet<string>,
-    systemAgentId?: string,
+    unpaced = false,
     abortSignal?: AbortSignal,
   ): Promise<SpeechResult> {
     const { sender, senderName, params } = plan;
@@ -1975,9 +1980,9 @@ export class Messaging {
     ]);
     const sent: SendMessageResult[] = [];
     // Every bubble takes its time to type, or face to face to say, the first
-    // included: thinking is not typing. The system agent is outside the
-    // world's time and sends at once, as does a recovered plan.
-    let paced = live && sender !== systemAgentId;
+    // included: thinking is not typing. The console is outside the world's
+    // time and sends at once, as does a recovered plan.
+    let paced = live && !unpaced;
     /** How this send is said (how badly they want in, how fast), asked once. */
     let judged: SpeechJudgment | undefined;
     /** Huddles this send has spoken in, whose turn it may hold. */

@@ -16,8 +16,7 @@ until `world_update` to a release in the two-folder layout folds them into the
 pages (`characters/fold.ts`). The roster takes `name`, `aliases`, `summary` and
 the groups they are in (`groups` at `knows` or `close`) from it; the avatar is
 `avatar.{webp,png,jpg,jpeg,gif,avif}` in the workspace, served at
-`/kazusa/avatar?id=<id>&v=<mtime>`. The system agent keeps her own `IDENTITY.md`
-and `SOUL.md`.
+`/kazusa/avatar?id=<id>&v=<mtime>`.
 
 ## 2. Working Machine State (OpenClaw Plugin State Stores)
 

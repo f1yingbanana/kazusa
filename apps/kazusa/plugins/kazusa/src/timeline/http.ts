@@ -1,5 +1,5 @@
+import { castOf } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
-import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { readVisibleSessionTranscriptMessageEntries } from "openclaw/plugin-sdk/session-transcript-runtime";
 import { parseAgentSessionKey } from "openclaw/plugin-sdk/routing";
@@ -103,7 +103,7 @@ export function registerTimelineHttp(
       !kindsFilter?.length || kindsFilter.includes(kind);
     const wantsMessages = wants("message.sent");
 
-    const allAgentIds = [...new Set(listAgentIds(getConfig()))];
+    const allAgentIds = castOf(getConfig());
     const targetAgents = actorsFilter
       ? allAgentIds.filter((id) => actorsFilter.includes(id))
       : allAgentIds;

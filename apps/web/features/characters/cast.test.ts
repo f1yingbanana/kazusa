@@ -8,14 +8,7 @@ import { useCastBook } from "./cast";
 
 const CHARACTERS: CharacterSummary[] = [
   { id: "hoshino", name: "Hoshino", kind: "agent", groups: [], aliases: [] },
-  {
-    id: "arona",
-    name: "ARONA",
-    kind: "agent",
-    isSystemAgent: true,
-    groups: [],
-    aliases: [],
-  },
+  { id: "arona", name: "ARONA", kind: "agent", groups: [], aliases: [] },
   { id: "clerk", name: "Clerk", kind: "npc", groups: [], aliases: [] },
 ];
 
@@ -28,7 +21,7 @@ vi.mock("@/hooks/use-wiki", () => ({ usePageName: () => (id: string) => id }));
 afterEach(cleanup);
 
 describe("useCastBook", () => {
-  it("lists the system agent with everyone who can be made active, NPCs left out", () => {
+  it("lists everyone who can be made active, NPCs left out", () => {
     const { result } = renderHook(() => useCastBook(), {
       wrapper: withNuqsTestingAdapter(),
     });
@@ -36,8 +29,10 @@ describe("useCastBook", () => {
       "arona",
       "hoshino",
     ]);
-    // Who plays or is asked for still leaves her out.
-    expect(CHARACTERS.filter(isCast).map(({ id }) => id)).toEqual(["hoshino"]);
+    expect(CHARACTERS.filter(isCast).map(({ id }) => id)).toEqual([
+      "hoshino",
+      "arona",
+    ]);
   });
 
   it("shows her among the inactive when she is", () => {

@@ -1,3 +1,4 @@
+import { createConsole } from "../console.ts";
 import { beginTurn } from "../turn.ts";
 import { inBackground } from "../background.ts";
 import { createHash, randomUUID } from "node:crypto";
@@ -102,6 +103,7 @@ export function registerPerception(
         event: withJournalSeq(decisionEvent(agentId, record)),
       });
   };
+  const systemConsole = createConsole(api);
   const perception = new Perception({
     api,
     clock: deps.clock,
@@ -122,6 +124,7 @@ export function registerPerception(
     ...(deps.confirm ? { confirm: deps.confirm } : {}),
     ...(deps.onstage ? { onstage: deps.onstage } : {}),
     ...(deps.played ? { played: deps.played } : {}),
+    speaksAs: (agentId) => systemConsole.speaksAs(agentId),
     ...(deps.realtime ? { realtime: deps.realtime } : {}),
     ...(deps.warm ? { warm: deps.warm } : {}),
   });

@@ -379,6 +379,11 @@ export interface PerceptionDeps {
    * who sees it in their client; their model is handed nothing.
    */
   readonly played?: (agentId: string) => Promise<boolean>;
+  /**
+   * Whose ledgers a brain hears from: the console's are who it wears
+   * (`console.ts`). Absent: their own.
+   */
+  readonly speaksAs?: (agentId: string) => string;
   /** Live in-person conversation, validated against current membership. */
   readonly realtime?: (agentId: string, item: Stimulus) => Promise<boolean>;
   /**
@@ -520,8 +525,9 @@ export class Perception {
   async receive(agentId: string, input: Stimulus): Promise<void> {
     const stimulus = STIMULUS.parse(input);
     if (isUser(stimulus.sender)) resetContinuations(agentId);
+    const self = this.deps.speaksAs?.(agentId) ?? agentId;
     if (
-      !stimulus.sessionKey.startsWith(`agent:${agentId}:chat:`) &&
+      !stimulus.sessionKey.startsWith(`agent:${self}:chat:`) &&
       stimulus.sessionKey !== `agent:${agentId}:tasks`
     ) {
       throw new Error(

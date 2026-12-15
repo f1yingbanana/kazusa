@@ -2,6 +2,7 @@ import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { z } from "zod";
 import { inBackground } from "../background.ts";
+import { createConsole } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
 import { characterName, operatorOf } from "../identity.ts";
 import type { Messaging } from "./messaging.ts";
@@ -10,9 +11,10 @@ import type { Messaging } from "./messaging.ts";
 const WELCOME = z.array(z.string().trim().min(1)).min(1).max(9).optional();
 
 /**
- * The system agent's first message, once. It is written, not generated, so it
- * costs nothing and arrives before any provider has been tried. A world that
- * already has this chat keeps it as it is.
+ * The console's first message, once. It is written, not generated, so it costs
+ * nothing and arrives before any provider has been tried. Only into a world
+ * where the operator has no chat yet: the words are the template's, for who the
+ * console first wears.
  */
 export async function sendWelcome(
   messaging: Pick<Messaging, "listChats" | "speak">,
@@ -25,15 +27,14 @@ export async function sendWelcome(
   },
 ): Promise<void> {
   const { agentId, agentName, userId, messages, agents } = welcome;
-  const chats = await messaging.listChats(agentId, { query: userId });
-  if (chats.some((chat) => chat.kind === "direct")) return;
+  if ((await messaging.listChats(userId)).length) return;
   await messaging.speak(
     agentId,
     agentName,
     { members: [userId], messages: [...messages], requestId: "welcome" },
     undefined,
     agents,
-    agentId,
+    true,
   );
 }
 
@@ -51,7 +52,7 @@ export function registerWelcome(
         api,
         async () => {
           const config = currentConfig(api);
-          const agentId = config.agents?.defaults?.systemAgent?.agentId;
+          const agentId = createConsole(api).member();
           if (!agentId) return;
           await sendWelcome(messaging, {
             agentId,

@@ -566,7 +566,7 @@ while (!stopping && !(existsSync(CONFIG) && isClone(WORLD)))
 function startGateway({ paused = false } = {}) {
   gatewayStarted = true;
   try {
-    syncSystemAgent(ROOT);
+    for (const line of syncSystemAgent(ROOT)) console.log(line);
   } catch (error) {
     console.warn(`Couldn't update the system agent's tools: ${error.message}`);
   }
