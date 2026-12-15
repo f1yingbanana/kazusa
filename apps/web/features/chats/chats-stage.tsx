@@ -17,7 +17,7 @@ import { setDraftChat, useDraftChat } from "@/lib/state/chat-draft";
 import { serializeEntityRef } from "@/lib/state/entity-ref";
 import { keepsLinkedSelection, markQuietSelection } from "@/lib/state/ui-store";
 import { Note } from "@/ui/note";
-import { chatsParsers } from "./search-params";
+import { CONSOLE_DM, chatsParsers } from "./search-params";
 import { Conversation, ObservedConversation } from "./conversation";
 import { conversationParsers } from "./open";
 
@@ -29,7 +29,8 @@ import { conversationParsers } from "./open";
  */
 export function ChatsStage() {
   const docked = useMediaQuery("(min-width: 1024px)");
-  const { player, operator, watching } = useSources();
+  const { player, operator, watching, world } = useSources();
+  const consoleMember = world?.console?.member;
   const selfOf = useSelfIn();
   const playing = useRef(player.id);
   useEffect(() => {
@@ -110,13 +111,19 @@ export function ChatsStage() {
     if (accessLoading || chatsLoading || handledDm.current === dmTarget) return;
     handledDm.current = dmTarget;
     // You and them: the one you play, or you yourself while playing nobody (to
-    // the system agent: your console).
-    const self = player.id || operator.id;
+    // the console operator: your console). The console always is you.
+    const toConsole = dmTarget === CONSOLE_DM;
+    const target = toConsole ? consoleMember : dmTarget;
+    if (!target) {
+      void setParams({ "chats.dm": null }, { history: "replace" });
+      return;
+    }
+    const self = toConsole ? operator.id : player.id || operator.id;
     const existing = chats.find(
       (chat) =>
         chat.type === "direct" &&
         chat.members.length === 2 &&
-        chat.members.includes(dmTarget) &&
+        chat.members.includes(target) &&
         chat.members.includes(self),
     );
     if (existing) {
@@ -133,8 +140,8 @@ export function ChatsStage() {
     const next = createChat(
       {
         type: "direct",
-        name: byId.get(dmTarget)?.name ?? dmTarget,
-        members: [dmTarget],
+        name: byId.get(target)?.name ?? (toConsole ? "Console" : target),
+        members: [target],
       },
       self,
     );
@@ -148,6 +155,7 @@ export function ChatsStage() {
     chats,
     player.id,
     operator.id,
+    consoleMember,
     byId,
     createChat,
     setParams,

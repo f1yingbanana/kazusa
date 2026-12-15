@@ -3,6 +3,7 @@ import {
   castGroups,
   generalChanges,
   groupRef,
+  namedGroups,
   splitStart,
   startingCast,
 } from "./general-settings";
@@ -45,6 +46,19 @@ describe("starting groups", () => {
     expect(groupRef("Sweets Club", groups, nameOf)).toBe("club");
     expect(groupRef("club", groups, nameOf)).toBe("club");
     expect(groupRef("Gone Club", groups, nameOf)).toBe("Gone Club");
+  });
+
+  it("keeps a group under the name a template gives it", () => {
+    const groups = namedGroups(castGroups(CAST), ["Sweets Club"], (ref) =>
+      ref === "club" ? "Sweets Club" : ref,
+    );
+    expect(groups.get("Sweets Club")).toEqual(["airi", "kazusa"]);
+    expect(
+      splitStart(new Set(["airi", "kazusa"]), groups, {
+        defaultGroups: ["Sweets Club"],
+        defaultCharacters: [],
+      }),
+    ).toEqual({ defaultGroups: ["Sweets Club"], defaultCharacters: [] });
   });
 
   it("starts the groups' members and the others, once each", () => {

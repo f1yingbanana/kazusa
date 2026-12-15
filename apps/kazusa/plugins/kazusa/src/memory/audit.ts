@@ -21,7 +21,11 @@ export interface WorldAudit {
 
 /** The characters written next to this workspace, registered or not. */
 export function workspacesBeside(workspace: string): string[] {
-  const root = path.dirname(workspace);
+  return workspacesIn(path.dirname(workspace));
+}
+
+/** The characters written in this folder of workspaces, registered or not. */
+export function workspacesIn(root: string): string[] {
   if (!existsSync(root)) return [];
   return readdirSync(root, { withFileTypes: true })
     .filter(

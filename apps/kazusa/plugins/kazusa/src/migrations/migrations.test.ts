@@ -199,7 +199,7 @@ describe("0151-arona-in-world", () => {
     expect(readdirSync(dir)).toEqual(["MEMORY.md"]);
   });
 
-  it("leaves a character with no page of theirs their card", async () => {
+  it("leaves a character with no page of theirs their card, not their model", async () => {
     const dir = workspace();
     expect(
       await aronaInWorldMigration({
@@ -208,7 +208,7 @@ describe("0151-arona-in-world", () => {
         hasPage: () => false,
         keepModel: async () => true,
       }).run(),
-    ).toBeUndefined();
+    ).toBe("arona lives in the world: the console keeps their model");
     expect(readdirSync(dir)).toHaveLength(5);
   });
 

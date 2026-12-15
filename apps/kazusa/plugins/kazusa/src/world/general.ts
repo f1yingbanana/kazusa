@@ -135,6 +135,9 @@ export function registerGeneral(
     const change = GeneralSettingsSavePayloadSchema.parse(
       await readJsonBody(req),
     );
+    // Asked first: from reading the manifest to writing it, nothing waits, so
+    // two saves never write over each other with a stale copy.
+    const playing = (await deps.playing())?.id;
     const before = systemConsole.member();
     const raw = JSON.parse(readFileSync(file, "utf8")) as Record<
       string,
@@ -142,7 +145,7 @@ export function registerGeneral(
     >;
     const next = applyGeneral(raw, change, {
       cast: castOf(currentConfig(api)),
-      playing: (await deps.playing())?.id,
+      ...(playing ? { playing } : {}),
     });
     writeWhole(file, `${JSON.stringify(next, null, 2)}\n`);
     const agent = systemConsole.agent();

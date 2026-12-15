@@ -10,6 +10,7 @@ import { useCharacters } from "@/hooks/use-characters";
 import { chatsKey } from "@/lib/source/chats/cache";
 import { sendMessage } from "@/lib/source/chats/http";
 import { useSources } from "@/lib/source/provider";
+import { CONSOLE_DM } from "@/features/chats/search-params";
 
 /**
  * A newer version of the world's template, downloaded by Kazusa on start, and
@@ -27,7 +28,7 @@ export function useWorldUpdate(): {
   readonly asking: boolean;
   readonly ask: () => Promise<void>;
 } {
-  const { world } = useSources();
+  const { world, operator } = useSources();
   const update = world?.update;
   const systemAgent = world?.console?.member;
   const { byId } = useCharacters();
@@ -47,11 +48,12 @@ export function useWorldUpdate(): {
     try {
       await sendMessage({
         requestId: crypto.randomUUID(),
-        members: [systemAgent],
+        // Named: from you at the console, never as who you play.
+        members: [operator.id, systemAgent],
         text: `${world?.package?.name ?? "Our world"} ${update.version ?? "has a new version"}${update.version ? " is" : ","} downloaded. Could you update our world to it?`,
       });
       await mutate(chatsKey());
-      await setParams({ view: "chats", "chats.dm": systemAgent });
+      await setParams({ view: "chats", "chats.dm": CONSOLE_DM });
     } finally {
       setAsking(false);
     }
@@ -60,7 +62,8 @@ export function useWorldUpdate(): {
   return {
     update,
     admin,
-    known: Boolean(character),
+    // Wearing nobody, the console has no name to wait for.
+    known: Boolean(character) || systemAgent === world?.console?.agent,
     // Whoever may change this machine, as for Kazusa's own updates.
     canAsk: canMaintain,
     asking,

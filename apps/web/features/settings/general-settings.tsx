@@ -85,6 +85,23 @@ export function groupRef(
   );
 }
 
+/**
+ * `groups`, also under each entry a template names one by: the form keeps what
+ * the manifest says, so a late wiki or cast load never changes the draft.
+ */
+export function namedGroups(
+  groups: ReadonlyMap<string, readonly string[]>,
+  entries: readonly string[],
+  nameOf: (ref: string) => string,
+): Map<string, readonly string[]> {
+  const out = new Map<string, readonly string[]>(groups);
+  for (const entry of entries) {
+    const members = groups.get(groupRef(entry, groups, nameOf));
+    if (members) out.set(entry, members);
+  }
+  return out;
+}
+
 /** Everyone a new game starts active: its groups' members and the others. */
 export function startingCast(
   draft: Pick<General, "defaultGroups" | "defaultCharacters">,
@@ -305,7 +322,7 @@ function StartsActive({
 }) {
   const cast = useCast();
   const nameOf = usePageName();
-  const groups = castGroups(cast);
+  const groups = namedGroups(castGroups(cast), draft.defaultGroups, nameOf);
   const active = startingCast(draft, groups);
   const groupNames = Object.fromEntries(
     [...new Set(cast.flatMap((one) => one.groups ?? []))].map((ref) => [
@@ -350,6 +367,8 @@ function GeneralForm({
   const { player, watching } = useSources();
   const [draft, setDraft] = useState(saved);
   const [saving, setSaving] = useState(false);
+  // Nothing changes while a save is out: its answer replaces the form.
+  const locked = !canManage || saving;
   const change = generalChanges(saved, draft);
   const dirty = Object.keys(change).length > 0;
   const playing = watching ? undefined : player.id;
@@ -393,14 +412,14 @@ function GeneralForm({
         <TextField
           label="Name"
           value={draft.displayName}
-          disabled={!canManage}
+          disabled={locked}
           onValueChange={(displayName) => set({ displayName })}
         />
         <TextareaField
           label="Description"
           rows={3}
           value={draft.description}
-          disabled={!canManage}
+          disabled={locked}
           onValueChange={(description) => set({ description })}
         />
       </SettingsSection>
@@ -416,7 +435,7 @@ function GeneralForm({
             description="Who you talk with in the console."
             nobody={CONSOLE}
             value={draft.systemAgent}
-            disabled={!canManage}
+            disabled={locked}
             detail={(chosen) =>
               chosen
                 ? `The same ${nameOf(chosen)} who lives in the world.`
@@ -464,7 +483,7 @@ function GeneralForm({
             description="Who you are when a new game starts."
             nobody={OBSERVER}
             value={draft.defaultUserCharacter}
-            disabled={!canManage}
+            disabled={locked}
             detail={(chosen) =>
               chosen ? `You start as ${nameOf(chosen)}.` : "You start watching."
             }
@@ -484,7 +503,7 @@ function GeneralForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <span className={LABEL}>Starts active</span>
-          <StartsActive draft={draft} disabled={!canManage} set={set} />
+          <StartsActive draft={draft} disabled={locked} set={set} />
         </div>
       </SettingsSection>
 
@@ -499,18 +518,6 @@ function GeneralForm({
 
 export function GeneralSettings() {
   const { enabled, data, error, save } = useGeneral();
-  const cast = useCast();
-  const nameOf = usePageName();
-  const groups = castGroups(cast);
-  // Templates may name a group; the form works in page ids.
-  const saved = data && {
-    ...data,
-    defaultGroups: [
-      ...new Set(
-        data.defaultGroups.map((one) => groupRef(one, groups, nameOf)),
-      ),
-    ],
-  };
   return (
     <SettingsPage
       title="General"
@@ -521,8 +528,8 @@ export function GeneralSettings() {
           requires={["general"]}
           title="General settings need a live Gateway"
         />
-      ) : saved ? (
-        <GeneralForm key={JSON.stringify(saved)} saved={saved} onSave={save} />
+      ) : data ? (
+        <GeneralForm key={JSON.stringify(data)} saved={data} onSave={save} />
       ) : error ? (
         <Callout tone="danger" title="Couldn't load these settings">
           {error.message}

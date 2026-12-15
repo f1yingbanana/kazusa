@@ -395,6 +395,13 @@ export function registerCharactersHttp(
       sendJson(res, 404, { error: `Character not found: ${id}` });
       return;
     }
+    if (id === systemConsole.face()) {
+      sendJson(res, 400, {
+        error:
+          "They're the console operator. Pick someone else for that first.",
+      });
+      return;
+    }
     const workspace = api.runtime.agent.resolveAgentWorkspaceDir(config, id);
     // Stopped first: nothing they were doing goes on half done.
     await deps.setOnstage(id, false, [id]);

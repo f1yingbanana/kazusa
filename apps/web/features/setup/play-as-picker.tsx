@@ -25,9 +25,11 @@ export function PlayAsPicker({
     () => new Map(world.characters.map((c) => [c.id, c])),
     [world.characters],
   );
-  const suggested = world.defaultUserCharacter
-    ? byId.get(world.defaultUserCharacter)
-    : undefined;
+  const suggested =
+    world.defaultUserCharacter &&
+    world.defaultUserCharacter !== world.systemAgent
+      ? byId.get(world.defaultUserCharacter)
+      : undefined;
 
   const groups = useMemo<PickGroup[]>(() => {
     const itemFor = (
@@ -51,8 +53,9 @@ export function PlayAsPicker({
       };
     };
 
+    // The console operator is the console's: nobody plays them.
     const rest = world.characters
-      .filter((c) => c.id !== suggested?.id)
+      .filter((c) => c.id !== suggested?.id && c.id !== world.systemAgent)
       .map((c) => itemFor(c));
 
     return [

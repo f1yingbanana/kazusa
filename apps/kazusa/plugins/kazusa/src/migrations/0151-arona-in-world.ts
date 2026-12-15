@@ -16,9 +16,9 @@ import type { Migration } from "./index.ts";
  * - `.agents/`: Kazusa's own guides, copied for the system agent; the console has
  *   its own copy now (`scripts/system-agent.mjs`).
  *
- * Only with a page of hers, so she is never left with no card at all. The
- * console thinks with the model and reasoning she was given as the system
- * agent, unless it has its own.
+ * Her files go only with a page of hers, so she is never left with no card at
+ * all. Either way the console thinks with the model and reasoning she was given
+ * as the system agent, unless it has its own.
  */
 export interface AronaInWorldDeps {
   /** Who the console wears: the world's system agent until now. */
@@ -44,10 +44,11 @@ export function aronaInWorldMigration(deps: AronaInWorldDeps): Migration {
     id: "0151-arona-in-world",
     run: async () => {
       const id = deps.face();
-      if (!id || !deps.hasPage(id)) return undefined;
+      if (!id) return undefined;
       const kept = await deps.keepModel(id);
       const workspace = deps.workspaceOf(id);
-      const gone = OLD_FILES.filter((name) => {
+      // Their card stays until a page of theirs can take its place.
+      const gone = (deps.hasPage(id) ? OLD_FILES : []).filter((name) => {
         const file = path.join(workspace, name);
         if (!existsSync(file)) return false;
         rmSync(file, { recursive: true, force: true });

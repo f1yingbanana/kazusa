@@ -206,7 +206,7 @@ describe("registerCharactersHttp", () => {
     expect(charactersStatus).toBe(404);
   });
 
-  it("won't play the character the system agent wears", async () => {
+  it("won't play or delete the character the console wears", async () => {
     const world = await mkdtemp(path.join(tmpdir(), "kazusa-face-"));
     await writeFile(
       path.join(world, "package.json"),
@@ -232,6 +232,7 @@ describe("registerCharactersHttp", () => {
       runtime: { ...api.runtime, config: { current: () => api.config } },
     });
     const play = vi.fn(async () => {});
+    const setOnstage = vi.fn(async () => {});
     registerCharactersHttp(api, {
       taskman: {
         store: { lookup: vi.fn(async () => undefined) },
@@ -250,16 +251,20 @@ describe("registerCharactersHttp", () => {
         isOnstage: async () => true,
         lookup: async () => undefined,
       },
-      setOnstage: vi.fn(async () => {}),
+      setOnstage,
       player: watching,
       play,
     });
-    const post = async (characterId: string) => {
+    const post = async (
+      characterId: string,
+      route = "/kazusa/player",
+      body: object = { characterId },
+    ) => {
       const req = Object.assign(
-        Readable.from([Buffer.from(JSON.stringify({ characterId }))]),
+        Readable.from([Buffer.from(JSON.stringify(body))]),
         {
           method: "POST",
-          url: "/kazusa/player",
+          url: route,
           headers: { authorization: "Bearer test-service-token" },
           socket: new Socket(),
         },
@@ -272,13 +277,17 @@ describe("registerCharactersHttp", () => {
         setHeader: vi.fn(),
         end() {},
       };
-      await routes.get("/kazusa/player")!(
+      await routes.get(route)!(
         req as unknown as IncomingMessage,
         res as unknown as ServerResponse,
       );
       return res.statusCode;
     };
     try {
+      expect(
+        await post("arona", "/kazusa/character/delete", { id: "arona" }),
+      ).toBe(400);
+      expect(setOnstage).not.toHaveBeenCalled();
       expect(await post("arona")).toBe(400);
       expect(await post("console")).toBe(404);
       expect(play).not.toHaveBeenCalled();

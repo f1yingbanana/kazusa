@@ -190,7 +190,7 @@ export default definePluginEntry({
         return messaging.episodes(
           agentId,
           query,
-          turnChats(agentId),
+          turnChats(options?.brain ?? agentId),
           options?.budget,
         );
       },

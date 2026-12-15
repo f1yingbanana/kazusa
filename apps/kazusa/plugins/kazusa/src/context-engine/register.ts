@@ -426,6 +426,7 @@ function createContextEngine(
           context: tail
             .slice(-DIALOGUE.episodeContextLines)
             .map((line) => `${line.senderName}: ${line.text}`),
+          ...(self !== brainAgentId ? { brain: brainAgentId } : {}),
         },
       },
     );

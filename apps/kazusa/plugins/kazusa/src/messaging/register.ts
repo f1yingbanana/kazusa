@@ -621,15 +621,18 @@ export function registerMessaging(
         ) => describeTool(text, { name, parameters }, values, skillContext);
         // Bubbles are plain text. What this character can write into one, a
         // face or a sticker of theirs, is the `{data}` of its wording.
-        // Only in what they are wearing: a change of outfit changes both.
-        const stickers = stickersOf(context.agentId);
+        // Only in what they are wearing: a change of outfit changes both. The
+        // console's are those of who it wears.
+        const self = context.agentId
+          ? systemConsole.speaksAs(context.agentId)
+          : undefined;
+        const stickers = stickersOf(self);
         const names = stickers
-          ? wornStickers(
-              stickers,
-              context.agentId ? deps.wearing?.(context.agentId) : undefined,
-            ).map(({ name }) => name)
+          ? wornStickers(stickers, self ? deps.wearing?.(self) : undefined).map(
+              ({ name }) => name,
+            )
           : [];
-        const offered = moodsOf(context.agentId);
+        const offered = moodsOf(self);
         /**
          * The lines of what was said or texted, at most `maxBubbles`: more is a
          * speech, refused so it is said in parts (with one string, 3% of calls

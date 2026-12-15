@@ -2009,7 +2009,9 @@ export class Messaging {
     ]);
     const hurry = speech.hurry.signal;
     try {
-      if (live) {
+      // The console's sends wait on nobody: the face it wears may be typing
+      // in the world, held by a paused clock.
+      if (live && !unpaced) {
         // One thing after another: live, a later send cut off an earlier one
         // from the same message before it said a word.
         const queue = this.speeches.get(sender) ?? [];
