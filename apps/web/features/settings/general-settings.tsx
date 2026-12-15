@@ -124,7 +124,8 @@ function ChoiceRow({
   nobody,
   value,
   detail,
-  rowOf,
+  you,
+  blocked,
   outcome,
   disabled,
   onChoose,
@@ -134,10 +135,10 @@ function ChoiceRow({
   nobody: Nobody;
   value: string | null;
   detail: (chosen: CharacterSummary | undefined) => string;
-  rowOf: (one: CharacterSummary) => {
-    readonly sub?: string | undefined;
-    readonly disabled?: boolean;
-  };
+  /** Who the person plays now, marked You. */
+  you: string | undefined;
+  /** Whether they can't be chosen here; `outcome` says why. */
+  blocked: (chosen: CharacterSummary | undefined) => boolean;
   outcome: (chosen: CharacterSummary | undefined) => string;
   disabled: boolean;
   onChoose: (id: string | null) => void;
@@ -147,7 +148,7 @@ function ChoiceRow({
   const [picked, setPicked] = useState(NOBODY);
   const chosen = cast.find((one) => one.id === value);
   const next = cast.find((one) => one.id === picked);
-  const blocked = Boolean(next && rowOf(next).disabled);
+  const refused = blocked(next);
 
   return (
     <>
@@ -199,7 +200,7 @@ function ChoiceRow({
                 </DialogClose>
                 <Button
                   tone="primary"
-                  disabled={blocked}
+                  disabled={refused}
                   onClick={() => {
                     onChoose(picked === NOBODY ? null : picked);
                     setOpen(false);
@@ -217,7 +218,7 @@ function ChoiceRow({
               cast={cast}
               value={picked}
               onValueChange={setPicked}
-              rowOf={rowOf}
+              you={you}
               outcome={outcome}
             />
           </DialogPanel>
@@ -380,7 +381,9 @@ function GeneralForm({
   const dirty = Object.keys(change).length > 0;
   const playing = watching ? undefined : player.id;
   const set = (next: Partial<General>) => setDraft({ ...draft, ...next });
+  const cast = useCast();
   const nameOf = (one: CharacterSummary) => firstName(one.name);
+  const face = cast.find((one) => one.id === saved.systemAgent);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -444,32 +447,30 @@ function GeneralForm({
               ? `Answers as ${nameOf(chosen)}, who also lives in the world and remembers your talks.`
               : "Remembers only your talks with it."
           }
-          rowOf={(one) =>
-            one.id === playing
-              ? { sub: "You play them now", disabled: true }
-              : one.id === draft.defaultUserCharacter
-                ? { sub: "New games play them", disabled: true }
-                : one.id === saved.systemAgent
-                  ? { sub: "The system agent now" }
-                  : {}
+          you={playing}
+          blocked={(chosen) =>
+            chosen !== undefined &&
+            (chosen.id === playing || chosen.id === draft.defaultUserCharacter)
           }
           outcome={(chosen) => {
-            if (chosen?.id === playing)
-              return `You play ${nameOf(chosen!)}. Play someone else first.`;
+            if (chosen && chosen.id === playing)
+              return `You play ${nameOf(chosen)}. Play someone else first.`;
             if (chosen && chosen.id === draft.defaultUserCharacter)
               return `New games play ${nameOf(chosen)}. Change that below first.`;
-            const old =
-              saved.systemAgent && saved.systemAgent !== chosen?.id
-                ? saved.systemAgent
-                : undefined;
+            const unknown = "Nobody in the world knows of your talks with it.";
+            if ((chosen?.id ?? null) === saved.systemAgent)
+              return chosen
+                ? `${nameOf(chosen)} answers you with their own memories and remembers your talks in the world.`
+                : unknown;
+            const from = face ? ` from ${nameOf(face)}` : "";
             return [
               chosen
-                ? `${nameOf(chosen)} answers you in the console with their own memories, and remembers your talks in the world. You can't play them while they are the system agent.`
-                : "Nobody in the world knows of your talks with it.",
-              old ? "Your earlier console chat stays, read-only." : "",
-            ]
-              .filter(Boolean)
-              .join(" ");
+                ? `${nameOf(chosen)} takes over the console${from}. They answer you with their own memories and remember your talks in the world.`
+                : `A plain console takes over${from}. ${unknown}`,
+              face
+                ? `Your console chat with ${nameOf(face)} stays with ${nameOf(face)}, read-only.`
+                : "Your chat with the plain console stays with it, read-only.",
+            ].join(" ");
           }}
           onChoose={(systemAgent) => set({ systemAgent })}
         />
@@ -490,13 +491,12 @@ function GeneralForm({
             detail={(chosen) =>
               chosen ? `You start as ${nameOf(chosen)}.` : "You start watching."
             }
-            rowOf={(one) =>
-              one.id === draft.systemAgent
-                ? { sub: "The system agent", disabled: true }
-                : {}
+            you={playing}
+            blocked={(chosen) =>
+              chosen !== undefined && chosen.id === draft.systemAgent
             }
             outcome={(chosen) =>
-              chosen?.id === draft.systemAgent
+              chosen && chosen.id === draft.systemAgent
                 ? `${nameOf(chosen)} is the system agent. Pick someone else for that above first.`
                 : chosen
                   ? `New games start with you as ${nameOf(chosen)}.`

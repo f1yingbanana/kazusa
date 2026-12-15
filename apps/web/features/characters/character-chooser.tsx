@@ -56,6 +56,7 @@ export function CharacterChooser({
   cast,
   value,
   onValueChange,
+  you,
   rowOf,
   outcome,
 }: {
@@ -67,6 +68,8 @@ export function CharacterChooser({
   cast: readonly CharacterSummary[];
   value: string;
   onValueChange: (value: string) => void;
+  /** Who the person plays now, marked You. */
+  you?: string | undefined;
   /** A row's line under the name, and whether it can be picked. */
   rowOf?: (one: CharacterSummary) => {
     readonly sub?: string | undefined;
@@ -106,6 +109,7 @@ export function CharacterChooser({
               row?.sub ??
               (one.groups?.[0] ? pageName(one.groups[0]) : undefined),
             disabled: Boolean(row?.disabled),
+            ...(one.id === you ? { tag: "You" } : {}),
             media: (
               <CharacterAvatar
                 id={one.id}
@@ -120,7 +124,7 @@ export function CharacterChooser({
         }),
       },
     ],
-    [cast, group, nobody, pageName, rowOf],
+    [cast, group, nobody, pageName, rowOf, you],
   );
 
   const chosen = cast.find((one) => one.id === value);

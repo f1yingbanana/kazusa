@@ -75,13 +75,20 @@ export function ChooseList({
                 >
                   {item.media}
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span
-                      className={cx(
-                        "truncate text-[0.9375rem] font-bold",
-                        item.muted && "text-ui-soft",
-                      )}
-                    >
-                      {item.label}
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className={cx(
+                          "truncate text-[0.9375rem] font-bold",
+                          item.muted && "text-ui-soft",
+                        )}
+                      >
+                        {item.label}
+                      </span>
+                      {item.tag ? (
+                        <span className="shrink-0 rounded-full bg-ui-primary px-1.5 py-px text-[0.6875rem] font-bold text-ui-on-primary">
+                          {item.tag}
+                        </span>
+                      ) : null}
                     </span>
                     {item.sub ? (
                       <span className="truncate text-[0.8125rem] text-ui-soft">

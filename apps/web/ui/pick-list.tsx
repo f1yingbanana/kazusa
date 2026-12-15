@@ -24,6 +24,8 @@ export interface PickItem {
   readonly disabled?: boolean;
   /** Quieter: there but not around, like someone offstage. */
   readonly muted?: boolean;
+  /** A short mark after the name, like You on who you play. */
+  readonly tag?: string;
 }
 
 export interface PickGroup {

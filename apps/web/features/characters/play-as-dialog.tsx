@@ -72,13 +72,9 @@ function PlayAsForm({
   const isSystemAgent = next !== undefined && next.id === systemAgent;
   const unchanged = (next?.id ?? NOBODY) === (current?.id ?? NOBODY);
   const rowOf = (one: CharacterSummary) =>
-    one.id === systemAgent
-      ? { sub: "The system agent", disabled: true }
-      : playedElsewhere(one)
-        ? { sub: "Played by someone else", disabled: true }
-        : one.id === current?.id
-          ? { sub: "You play them now" }
-          : {};
+    playedElsewhere(one)
+      ? { sub: "Played by someone else", disabled: true }
+      : {};
   const outcome = (next: CharacterSummary | undefined) =>
     next && next.id === systemAgent
       ? `${firstName(next.name)} is the system agent. Pick someone else for that in Settings first.`
@@ -144,6 +140,7 @@ function PlayAsForm({
         cast={cast}
         value={chosen}
         onValueChange={setChosen}
+        you={current?.id}
         rowOf={rowOf}
         outcome={outcome}
       />
