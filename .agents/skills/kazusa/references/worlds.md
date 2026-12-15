@@ -53,7 +53,7 @@ npm's own fields say what the world is; everything Kazusa needs sits under one
 | `homepage`                    | Where the world lives; the screenshot credit's link.                                                                                                                              |
 | `private`                     | Always `true`: a world is never published to the npm registry.                                                                                                                    |
 | `kazusa.title`                | The setup guide's label when it shouldn't be `displayName` (the starter: "Start from scratch").                                                                                   |
-| `kazusa.systemAgent`          | The system admin's agent id.                                                                                                                                                      |
+| `kazusa.systemAgent`          | Who the console wears (Settings → General): a cast id; absent, nobody.                                                                                                            |
 | `kazusa.defaultGroup`         | The group the setup guide picks to start with: a value of one of the world's anchors.                                                                                             |
 | `kazusa.defaultUserCharacter` | The character the setup guide picks for the person to play (they can pick another, or nobody).                                                                                    |
 | `kazusa.renames`              | Place and concept ids the creator renamed, `{ "old_id": "new_id" }`, so copies follow on update.                                                                                  |
@@ -152,8 +152,8 @@ them that way: a plain Node script can't import a package's TypeScript.
   keeping anything else there, such as `.state/`). The cast is read from the
   clone. `apply` then writes `openclaw.json` (merging `kazusa.config` and the
   native plugin declarations in `kazusa.plugins`): the world is set up once that
-  exists. Kazusa's guides reach the system agent as a copy in
-  `workspaces/<agent>/.agents`, rewritten before every Gateway start
+  exists. Kazusa's guides reach the console as a copy in
+  `.state/kazusa/console/.agents`, rewritten before every Gateway start
   (`scripts/system-agent.mjs`), never a link: a link broke when the folder
   moved, and FAT32/exFAT drives can't hold one. Git's progress comes back as
   JSON lines (`runScript`'s `onProgress`) and is kept in memory for the guide's
@@ -177,9 +177,9 @@ them that way: a plain Node script can't import a package's TypeScript.
   Nothing in the world changes.
 - **Ready** (`availableUpdate` in `src/world/package.ts`, `downloadedRelease` in
   `src/world/repo.ts`, on each request): `GET /kazusa/world` carries
-  `world.update` (`{ commit, date, version, notes, url, systemAgent }`) while
-  the highest local version tag isn't in `play`'s history. The client announces
-  it once and Settings offers Ask <system agent>.
+  `world.update` (`{ commit, date, version, notes, url }`) while the highest
+  local version tag isn't in `play`'s history. The client announces it once and
+  Settings offers Ask <system agent>.
 - **Updating** (`src/world-update/`, the system agent's `world_update`: `check`,
   `apply`, `conflicts`, `show`, `finish`). The release and the base (`play`'s
   commit) are read straight from git (`commitTree`, text in one

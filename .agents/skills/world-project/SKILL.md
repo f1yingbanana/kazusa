@@ -388,8 +388,9 @@ curl -s -X POST http://127.0.0.1:3000/setup -H 'content-type: application/json' 
 If it already exists, that's the user's world: a clone of its creator's
 repository, with everything play wrote as uncommitted changes. Don't delete it
 or build on top of it without asking. Setup does nothing to an existing world.
-The system agent is named by `kazusa.systemAgent` in the world's `package.json`;
-`starter` uses `arona`.
+Who the system agent appears as is `kazusa.systemAgent` in the world's
+`package.json` (a character of the cast, or absent for nobody); `starter` uses
+`arona`.
 
 **The tools are still there.** Call `wiki_lint`, `world_audit`, `map_route`,
 `memory_preview` and `knowledge_explain` over HTTP, once the Gateway is on port

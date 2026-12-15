@@ -668,7 +668,7 @@ describe("WorldPage tabs", () => {
     expect(await screen.findByText("Keep order.")).toBeTruthy();
   });
 
-  it("gives the system agent a Voice tab, though she isn't cast", async () => {
+  it("gives ARONA a Voice tab like anyone in the cast", async () => {
     mocks.characters = [
       {
         id: "arona",
@@ -676,7 +676,6 @@ describe("WorldPage tabs", () => {
         kind: "agent",
         aliases: [],
         groups: [],
-        isSystemAgent: true,
       },
     ];
     mocks.pageData = {
@@ -694,7 +693,7 @@ describe("WorldPage tabs", () => {
     render(createElement(WorldPage, { id: "arona" }));
     const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
     expect(tabs).toContain("Voice");
-    expect(tabs).not.toContain("Looks");
+    expect(tabs).toContain("Memory");
   });
 
   it("shows Characters tab with cast notes and Who knows for places and concepts", async () => {
