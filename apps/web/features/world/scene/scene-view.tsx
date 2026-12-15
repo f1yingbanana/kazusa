@@ -51,6 +51,8 @@ export function SceneView({
   morph,
   cast,
   idle,
+  voice = true,
+  time,
 }: {
   chat: Pick<ChatInfo, "id" | "name" | "placeId">;
   /** Who stands in a scene that is no chat (one character watched). */
@@ -77,6 +79,10 @@ export function SceneView({
   morph?: string;
   /** An advance would do something now. */
   advanceable?: boolean;
+  /** Says each new line aloud; off when whoever drives the scene does. */
+  voice?: boolean;
+  /** The sim time the place is shown at, when that is not now (a replay). */
+  time?: number;
 }) {
   const chatId = chat.id;
   const ref = useRef<HTMLDivElement>(null);
@@ -111,7 +117,7 @@ export function SceneView({
     cast,
   );
 
-  useSceneVoice(chatId);
+  useSceneVoice(voice ? chatId : null);
 
   // Lines waiting their turn (catching up): show each when it comes.
   const nextShowAt = useSceneNextShowAt(chatId);
@@ -188,6 +194,7 @@ export function SceneView({
           reading={reading}
           morph={morph}
           idle={idle}
+          time={time}
         />
       )}
     </div>

@@ -1,7 +1,13 @@
 "use client";
 
 import type { ChatMessage } from "@kazusa/client";
-import { CopyIcon, CropIcon, SparklesIcon, Volume2Icon } from "lucide-react";
+import {
+  CopyIcon,
+  CropIcon,
+  PlayIcon,
+  SparklesIcon,
+  Volume2Icon,
+} from "lucide-react";
 import {
   Fragment,
   useEffect,
@@ -106,6 +112,7 @@ export function Transcript({
   activityRunning = false,
   after,
   onShooting,
+  onReplay,
   className,
 }: {
   chat: ChatInfo;
@@ -128,6 +135,8 @@ export function Transcript({
   after?: ReactNode;
   /** Choosing a screenshot began or ended: the reply box gives way to its bar. */
   onShooting?: (shooting: boolean) => void;
+  /** A talk that can be played again as a scene, from the line given. */
+  onReplay?: (messageId: string) => void;
   className?: string;
 }) {
   const simNow = useSimNow();
@@ -195,6 +204,16 @@ export function Transcript({
                       text: message.text,
                       ...(message.face ? { face: message.face.name } : {}),
                     }),
+                },
+              ]
+            : []),
+          ...(onReplay && inPerson
+            ? [
+                {
+                  key: "replay",
+                  label: "Replay from here",
+                  icon: <PlayIcon aria-hidden />,
+                  run: () => onReplay(message.id),
                 },
               ]
             : []),

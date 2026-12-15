@@ -6,9 +6,17 @@ import {
   ImageIcon,
   ListIcon,
   Maximize2Icon,
+  PlayIcon,
+  SquareIcon,
 } from "lucide-react";
 import { useQueryState } from "nuqs";
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { flushSync } from "react-dom";
 import { useAccess } from "@/hooks/use-access";
 import { useClockActions } from "@/hooks/use-clock";
@@ -42,6 +50,7 @@ import { useConversation } from "../chats/use-conversation";
 import { useReadingMode } from "@/hooks/use-reading-mode";
 import { useSceneBehind } from "@/lib/live/scene-state";
 import { useSceneFullscreen } from "@/hooks/use-scene-fullscreen";
+import { useSceneReplay } from "@/hooks/use-scene-replay";
 import { Backlog } from "./scene/backlog";
 import { FullscreenControls, READING_HINT } from "./scene/fullscreen-controls";
 import { SceneView } from "./scene/scene-view";
@@ -97,21 +106,55 @@ function useTalkRendering(chat: Pick<ChatInfo, "type" | "draft">) {
 /**
  * What a talk shares, yours or watched: the scene and its full screen, reading
  * mode and the backlog, with the header's tools. `body` draws what's left: the
- * scene's panel foot, or the transcript and what goes under it.
+ * scene's panel foot, or the transcript and what goes under it. `watched`: a
+ * talk seen from outside, which can be played again once it has ended.
  */
-function useTalkStage(chat: ChatInfo, members: readonly string[]) {
+function useTalkStage(
+  chat: ChatInfo,
+  members: readonly string[],
+  watched = false,
+) {
   const rendering = useTalkRendering(chat);
   const scene = rendering.as === "scene";
   const canLive = rendering.canScene && !chat.draft && !chat.ended;
   const live = scene && canLive;
+  // From its first line once it has ended; from a line of the transcript
+  // ("Replay from here") while it is still going, too.
+  const canReplay = watched && rendering.canScene && !chat.draft;
+  const replay = useSceneReplay(chat);
+  const replaying = scene && canReplay && replay.on;
+  // Switched to the transcript, or no longer a talk that has ended: it stops.
+  const stopReplay = replay.stop;
+  useEffect(() => {
+    if (replay.on && !(scene && canReplay)) stopReplay();
+  }, [replay.on, scene, canReplay, stopReplay]);
+  // Asked for from the transcript: the scene comes first, then it starts.
+  const [wanted, setWanted] = useState<{ from?: string } | undefined>(
+    undefined,
+  );
+  const startReplay = replay.start;
+  useEffect(() => {
+    if (!wanted || !scene) return;
+    setWanted(undefined);
+    startReplay(wanted.from);
+  }, [wanted, scene, startReplay]);
   const clock = useClockActions();
   const stage = useRef<HTMLDivElement>(null);
-  const fullscreen = useSceneFullscreen(stage, live);
+  const fullscreen = useSceneFullscreen(stage, live || replaying);
   const reading = useReadingMode(chat.id, live, members);
   const [backlog, setBacklog] = useState(false);
   if (backlog && !scene) setBacklog(false);
   const openBacklog = useCallback(() => setBacklog(true), []);
   const closeBacklog = useCallback(() => setBacklog(false), []);
+  const setAs = rendering.setAs;
+  const replayFrom = useCallback(
+    (from?: string) => {
+      setBacklog(false);
+      if (!scene) setAs("scene");
+      setWanted({ from });
+    },
+    [scene, setAs],
+  );
   const toggle = reading.available
     ? { on: reading.on, onToggle: reading.toggle }
     : undefined;
@@ -119,11 +162,15 @@ function useTalkStage(chat: ChatInfo, members: readonly string[]) {
   // in reading mode always, live when lines wait (behind).
   const behind = useSceneBehind(chat.id);
   // Only when it would do something: a key it doesn't use stays the page's.
-  const advance =
-    scene && !backlog && (reading.on || behind > 0)
+  const advance = replaying
+    ? backlog
+      ? undefined
+      : replay.next
+    : scene && !backlog && (reading.on || behind > 0)
       ? reading.advance
       : undefined;
-  const advanceable = reading.on ? reading.canAdvance : behind > 0;
+  const advanceable =
+    replaying || (reading.on ? reading.canAdvance : behind > 0);
 
   // The scene's own tools, in full screen's order: they shrink away with the
   // scene, and swell back when it returns.
@@ -150,6 +197,28 @@ function useTalkStage(chat: ChatInfo, members: readonly string[]) {
           <IconButton label="Full screen" size="md" onClick={fullscreen.enter}>
             <Maximize2Icon aria-hidden />
           </IconButton>
+        </Reveal>
+      ) : null}
+      {canReplay && (chat.ended === true || replay.on) ? (
+        <Reveal shown={scene} className="-me-1 data-shown:me-1">
+          <IconButton
+            label={replay.on ? "Stop the replay" : "Replay"}
+            size="md"
+            aria-pressed={replay.on}
+            className={cx(replay.on && "bg-ui-tint text-ui-ink")}
+            onClick={replay.on ? replay.stop : () => replayFrom()}
+          >
+            {replay.on ? <SquareIcon aria-hidden /> : <PlayIcon aria-hidden />}
+          </IconButton>
+          {replay.on && !canLive ? (
+            <IconButton
+              label="Full screen"
+              size="md"
+              onClick={fullscreen.enter}
+            >
+              <Maximize2Icon aria-hidden />
+            </IconButton>
+          ) : null}
         </Reveal>
       ) : null}
       {rendering.canScene ? (
@@ -182,6 +251,9 @@ function useTalkStage(chat: ChatInfo, members: readonly string[]) {
     stage,
     fullscreen,
     reading,
+    replay,
+    replaying,
+    replayFrom: canReplay ? replayFrom : undefined,
     toggle,
     advance,
     advanceable,
@@ -347,6 +419,16 @@ export function OwnTalk({
   );
 }
 
+/** The scene panel's foot while a talk that has ended is played again. */
+function ReplayNote() {
+  return (
+    <footer className="flex shrink-0 items-center gap-1.5 px-5 pb-2.5 text-xs font-semibold text-ui-soft">
+      <PlayIcon aria-hidden className="size-3.5 shrink-0" />
+      <span>Replaying. Click for the next line.</span>
+    </footer>
+  );
+}
+
 /** Someone else's talk, watched from outside. */
 export function WatchedTalk({
   chat,
@@ -356,7 +438,7 @@ export function WatchedTalk({
   onBack: () => void;
 }) {
   const { player } = useSources();
-  const stage = useTalkStage(chat, chat.members);
+  const stage = useTalkStage(chat, chat.members, true);
   const messages = useObservedMessages(chat.id);
   const resolve = useParticipantResolver();
   const typists = useTyping(chat.id);
@@ -376,6 +458,7 @@ export function WatchedTalk({
       onLoadOlder={messages.loadOlder}
       resolve={resolve}
       userId={player.id}
+      onReplay={stage.replayFrom}
     />
   );
 
@@ -393,8 +476,25 @@ export function WatchedTalk({
         inert={stage.fullscreen.mode === "window"}
       />
       <StageBox stage={stage} transcript={transcript}>
-        {stage.scene ? (
+        {stage.replaying ? (
           <SceneView
+            key="replay"
+            chat={{
+              id: stage.replay.sceneId,
+              name: chat.name,
+              placeId: chat.placeId,
+            }}
+            cast={{ members: [], placeId: chat.placeId }}
+            voice={false}
+            time={stage.replay.time}
+            // The height of the line to come, while its voice is made.
+            idle={<p aria-hidden className="h-7" />}
+            footer={<ReplayNote />}
+            onAdvance={stage.advance}
+          />
+        ) : stage.scene ? (
+          <SceneView
+            key="scene"
             chat={chat}
             loading={messages.isLoading}
             notice={empty ? <EmptyRoom slim /> : undefined}

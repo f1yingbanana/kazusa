@@ -58,11 +58,12 @@ const MAX_WAITING = 1;
 /**
  * Says each new line of an open scene aloud in its speaker's voice, one after
  * another, for whoever plays (never a visitor). Fetching starts as the line
- * goes on screen, while the one before it may still be heard.
+ * goes on screen, while the one before it may still be heard. `null`: a scene
+ * whose lines something else says (a replay, which waits for each).
  */
-export function useSceneVoice(chatId: string): void {
+export function useSceneVoice(chatId: string | null): void {
   const { player } = useSources();
-  const line = useSceneLine(chatId);
+  const line = useSceneLine(chatId ?? "");
   const cast = useVoiceCast();
   const last = useRef<Heard | undefined>(undefined);
   const queue = useRef<Promise<Blob | undefined>[]>([]);

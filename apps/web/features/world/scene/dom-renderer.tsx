@@ -25,6 +25,7 @@ export function DomRenderer({
   reading,
   morph,
   idle,
+  time,
 }: {
   chatId: string;
   /** What the panel says while nobody has said anything. */
@@ -44,6 +45,8 @@ export function DomRenderer({
   reading?: ReadingStatus;
   /** A view transition name for the dialogue panel. */
   morph?: string;
+  /** The sim time the place is shown at, when that is not now (a replay). */
+  time?: number;
 }) {
   const figures = useSceneFigures(chatId);
   const lit = useSceneLit(chatId);
@@ -51,7 +54,7 @@ export function DomRenderer({
   const framing: Framing = slots === NARROW_SLOTS ? "bust" : "full";
   return (
     <>
-      <Backdrop placeId={placeId} />
+      <Backdrop placeId={placeId} at={time} />
       <div className="absolute inset-0 overflow-hidden">
         {figures.map((figure) => (
           // By id: a figure keeps its element as it slides to a new column,

@@ -16,10 +16,17 @@ const SURFACE = "bg-ui-ink/6";
  * The place behind the people: its set's picture for the sim time of day,
  * covering the scene (cropped about `BACKDROP_POSITION`), the new one fading in
  * over the old when the hour turns. A place without a set has no picture, only
- * the surface; the header names it.
+ * the surface; the header names it. `at`: the sim time to show it at, when that
+ * is not now.
  */
-export function Backdrop({ placeId }: { placeId: string | undefined }) {
-  const url = useBackdrop(placeId)?.url;
+export function Backdrop({
+  placeId,
+  at,
+}: {
+  placeId: string | undefined;
+  at?: number;
+}) {
+  const url = useBackdrop(placeId, at)?.url;
   // The picture being replaced stays under the new one until the new one has
   // arrived and faded in: a fade over a picture still loading would end on the
   // bare surface.

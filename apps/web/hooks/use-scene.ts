@@ -134,10 +134,11 @@ export function usePortraits(
 /**
  * The picture behind a place now: its set's file for the sim time of day, if
  * the world has a set for it. Re-renders only when the picture changes, not
- * with each clock sample.
+ * with each clock sample. `at`: another sim time to show it at (a replay's).
  */
 export function useBackdrop(
   placeId: string | undefined,
+  at?: number,
 ): BackdropFile | undefined {
   const { resolved } = useSources();
   const { data } = usePlacesResource();
@@ -149,7 +150,7 @@ export function useBackdrop(
   const times = data?.times;
   return useClockStore((state) =>
     set && times
-      ? pickBackdrop(set, times, bucket(state.simNow, MINUTE))
+      ? pickBackdrop(set, times, bucket(at ?? state.simNow, MINUTE))
       : undefined,
   );
 }
