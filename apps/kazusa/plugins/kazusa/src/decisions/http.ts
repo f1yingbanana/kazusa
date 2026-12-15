@@ -1,6 +1,7 @@
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import {
   DecisionModelSelectPayloadSchema,
+  MODEL_OFF,
   type DecisionModelsResponse,
 } from "@kazusa/client";
 import {
@@ -15,9 +16,9 @@ import { JEV_ROUTES, jevRoute, routeRef } from "./jev.ts";
 /**
  * The decision model, picked like the chat model: the same Jev under each
  * provider whose key can run it, kept in Kazusa's selection; unpicked, or once
- * its key is gone, the first of `models.decision` with a key (`jevRoute`). A
- * pick takes effect on the next decision, with nothing written to
- * `openclaw.json`.
+ * its key is gone, the first of `models.decision` with a key (`jevRoute`).
+ * `MODEL_OFF` picks none: nobody is asked, and characters react to all. A pick
+ * takes effect on the next decision, with nothing written to `openclaw.json`.
  */
 export function registerDecisionModelsHttp(
   api: OpenClawPluginApi,
@@ -31,9 +32,12 @@ export function registerDecisionModelsHttp(
 
   const state = async (): Promise<DecisionModelsResponse> => {
     const { decision } = await deps.selection.read();
-    const current = jevRoute(decision, deps.keyConfigured, deps.config);
+    const current =
+      decision === MODEL_OFF
+        ? undefined
+        : jevRoute(decision, deps.keyConfigured, deps.config);
     return {
-      current: routeRef(current),
+      ...(current ? { current: routeRef(current) } : {}),
       options: JEV_ROUTES.map((option) => {
         const available = deps.keyConfigured(option.provider);
         return {
@@ -55,6 +59,11 @@ export function registerDecisionModelsHttp(
     const { ref } = DecisionModelSelectPayloadSchema.parse(
       await readJsonBody(req),
     );
+    if (ref === MODEL_OFF) {
+      await deps.selection.update({ decision: MODEL_OFF });
+      sendJson(res, 200, (await state()) satisfies DecisionModelsResponse);
+      return;
+    }
     const option = JEV_ROUTES.find((candidate) => routeRef(candidate) === ref);
     if (!option) {
       sendJson(res, 404, { error: `${ref} isn't a decision model.` });

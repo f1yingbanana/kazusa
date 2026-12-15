@@ -122,7 +122,7 @@ describe("embedding models", () => {
       { ref: "openai/text-embedding-3-small" },
     );
     expect(status).toBe(200);
-    expect((await models.current()).provider).toBe("openai");
+    expect((await models.current())?.provider).toBe("openai");
     expect(deps.useVectors).toHaveBeenLastCalledWith(OPENROUTER_SMALL.vectors);
     expect(deps.fillIn).toHaveBeenCalled();
   });
@@ -142,7 +142,7 @@ describe("embedding models", () => {
       const { deps, models } = setup(keys);
       if (picked) await deps.selection.update({ embedding: picked });
       const choice = await models.current();
-      return `${choice.provider}/${choice.model}`;
+      return choice ? `${choice.provider}/${choice.model}` : "none";
     };
     expect(await ref(["openrouter", "openai"])).toBe(
       "openrouter/openai/text-embedding-3-small",
@@ -169,10 +169,10 @@ describe("embedding models", () => {
       provider: "openai",
       model: "my-embed",
     });
-    expect((await setup(["openai"], custom).models.current()).model).toBe(
+    expect((await setup(["openai"], custom).models.current())?.model).toBe(
       "my-embed",
     );
-    expect((await setup(["openrouter"], custom).models.current()).model).toBe(
+    expect((await setup(["openrouter"], custom).models.current())?.model).toBe(
       "openai/text-embedding-3-small",
     );
   });
@@ -187,6 +187,16 @@ describe("embedding models", () => {
     expect(body.current).toBe("openrouter/openai/text-embedding-3-small");
     expect(body.configured).toBe("openrouter/openai/text-embedding-3-small");
     expect((await deps.selection.read()).embedding).toBeUndefined();
+  });
+
+  it("can pick none, so memories are found by keywords", async () => {
+    const { routes, deps, models } = setup(["openrouter", "openai"]);
+    const select = routes["/kazusa/models/embedding/select"];
+    const { status, body: raw } = await call(select, "POST", { ref: "off" });
+    expect(status).toBe(200);
+    expect(EmbeddingModelsResponseSchema.parse(raw).current).toBeUndefined();
+    expect(await models.current()).toBeUndefined();
+    expect((await deps.selection.read()).embedding).toBe("off");
   });
 
   it("keeps a hand-configured endpoint as its own choice", () => {

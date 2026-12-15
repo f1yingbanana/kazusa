@@ -1,8 +1,8 @@
 "use client";
 
-import type { EmbeddingModelOption, RoleModelOption } from "@kazusa/client";
+import { MODEL_OFF, type EmbeddingModelOption } from "@kazusa/client";
 import { FolderOpenIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { toast } from "@/ui/toast";
 import { useAccess } from "@/hooks/use-access";
 import {
@@ -15,9 +15,10 @@ import { useProviderLabel } from "@/hooks/use-providers";
 import { Button } from "@/ui/button";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { Callout, SettingsPage, SettingsSection } from "@/ui/settings";
-import { ModelPicker, RolePicker, ThinkingPicker } from "./model-pickers";
+import { ModelPicker, RoleField, ThinkingPicker } from "./model-pickers";
 import { ProviderSettings } from "./provider-settings";
 import { Unavailable } from "./unavailable";
+import { VoiceModelSettings } from "./voice-settings";
 
 const count = new Intl.NumberFormat("en");
 
@@ -60,49 +61,6 @@ function ConfigFiles() {
   );
 }
 
-function RoleField({
-  title,
-  description,
-  options,
-  current,
-  loading,
-  error,
-  onSelect,
-  note,
-}: {
-  title: string;
-  description: string;
-  options: readonly RoleModelOption[];
-  current: string | undefined;
-  loading: boolean;
-  error?: Error;
-  onSelect: (ref: string) => void;
-  note?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-col gap-0.5">
-        <span className="text-sm font-bold text-ui-ink">{title}</span>
-        <span className="text-xs leading-normal text-ui-soft">
-          {description}
-        </span>
-      </div>
-      {error && loading ? (
-        <Callout tone="danger">{error.message}</Callout>
-      ) : null}
-      <RolePicker
-        title={title}
-        options={options}
-        current={current}
-        loading={loading && !error}
-        onSelect={onSelect}
-        className="max-w-md"
-      />
-      {note}
-    </div>
-  );
-}
-
 function DecisionSettings() {
   const { data, error, select } = useDecisionModels();
   const providerLabel = useProviderLabel();
@@ -122,6 +80,7 @@ function DecisionSettings() {
       loading={!data}
       error={error}
       onSelect={(ref) => void select(ref)}
+      none={{ label: "None", hint: "Characters react to everything" }}
       note={
         missing ? <p className="text-xs text-ui-danger">{missing}</p> : null
       }
@@ -137,6 +96,7 @@ function MemorySearchSettings() {
   const current = options.find((option) => option.ref === data?.current);
 
   const choose = (ref: string) => {
+    if (ref === MODEL_OFF) return void select(ref);
     const next = options.find((option) => option.ref === ref);
     if (!next) return;
     if (current && next.vectors !== current.vectors) setPending(next);
@@ -162,6 +122,7 @@ function MemorySearchSettings() {
         loading={!data}
         error={error}
         onSelect={choose}
+        none={{ label: "None", hint: "Memories are found by keywords" }}
         note={status ? <p className="text-xs text-ui-soft">{status}</p> : null}
       />
 
@@ -196,11 +157,13 @@ function PictureSettings() {
   const current = options.find((option) => option.ref === data?.current);
   const note = !data
     ? undefined
-    : !data.current
-      ? "No model here can look at pictures, so none can be sent. Add a key for a provider whose models do."
-      : current && !current.available
-        ? `Add a ${providerLabel(current.provider)} key under Providers to use this.`
-        : undefined;
+    : !data.current && data.configured
+      ? "None picked, so nobody can send a picture."
+      : !data.current
+        ? "No model here can look at pictures, so none can be sent. Add a key for a provider whose models do."
+        : current && !current.available
+          ? `Add a ${providerLabel(current.provider)} key under Providers to use this.`
+          : undefined;
 
   return (
     <RoleField
@@ -211,6 +174,7 @@ function PictureSettings() {
       loading={!data}
       error={error}
       onSelect={(ref) => void select(ref)}
+      none={{ label: "None", hint: "Nobody can send pictures" }}
       note={note ? <p className="text-xs text-ui-soft">{note}</p> : null}
     />
   );
@@ -268,6 +232,8 @@ export function ModelSettings() {
               <PictureSettings />
             </div>
           </SettingsSection>
+
+          <VoiceModelSettings />
 
           <ProviderSettings />
 

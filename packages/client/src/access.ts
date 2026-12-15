@@ -81,6 +81,9 @@ function policy(
 /** The most bytes a picture sent into a chat may have. */
 export const SENT_PICTURE_MAX_BYTES = 10_000_000;
 
+/** The most bytes a voice's recording may have: a minute of 48 kHz WAVE. */
+export const VOICE_MAX_BYTES = 12_000_000;
+
 const upload = (permission: Permission, maxBytes: number): RoutePolicy => ({
   ...policy("POST", permission),
   upload: maxBytes,
@@ -144,6 +147,19 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["models/embedding/select", policy("POST", "manage")],
   ["models/picture", policy("GET", "manage")],
   ["models/picture/select", policy("POST", "manage")],
+  ["models/voice", policy("GET", "manage")],
+  ["models/voice/select", policy("POST", "manage")],
+  ["voice", policy("GET", "manage")],
+  ["voice/record", upload("manage", VOICE_MAX_BYTES)],
+  ["voice/pick", policy("POST", "manage")],
+  ["voice/describe", policy("POST", "manage")],
+  ["voice/style", policy("POST", "manage")],
+  ["voice/delete", policy("POST", "manage")],
+  ["voice/settings", policy("GET", "manage")],
+  ["voice/settings/save", policy("POST", "manage")],
+  // Lines are spoken for whoever plays, never for visitors.
+  ["voice/speak", policy("POST", "observe")],
+  ["voice/cast", policy("GET", "observe")],
   ["providers", policy("GET", "manage")],
   ["providers/key", policy("POST", "manage")],
   ["providers/remove", policy("POST", "manage")],

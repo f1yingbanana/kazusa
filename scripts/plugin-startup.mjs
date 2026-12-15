@@ -294,6 +294,23 @@ export function raiseDecisionLimits(root) {
   ];
 }
 
+/**
+ * Kazusa calls a chat model on its own for small jobs, such as translating a
+ * line before it is spoken, with the model picked in Settings. OpenClaw lets a
+ * plugin name the model only with `llm.allowModelOverride`, which `base.json`
+ * gives new worlds; older worlds get it here, unless their owner set it.
+ */
+export function allowKazusaModelCalls(root) {
+  const configFile = path.join(root, "apps/kazusa/world/openclaw.json");
+  if (!existsSync(configFile)) return [];
+  const config = JSON.parse(readFileSync(configFile, "utf8"));
+  const kazusa = config.plugins?.entries?.kazusa;
+  if (!kazusa || kazusa.llm?.allowModelOverride !== undefined) return [];
+  (kazusa.llm ??= {}).allowModelOverride = true;
+  writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
+  return ["Kazusa can now ask the chat model you pick for small jobs."];
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   for (const line of loadNewPlugins(root)) console.log(line);
@@ -303,4 +320,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const line of allowNewCharacterTools(root)) console.log(line);
   for (const line of skipUnusedStartupWork(root)) console.log(line);
   for (const line of raiseDecisionLimits(root)) console.log(line);
+  for (const line of allowKazusaModelCalls(root)) console.log(line);
 }

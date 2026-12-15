@@ -7,6 +7,7 @@ export const PAGE_PARTS = [
   "people",
   "looks",
   "memory",
+  "voice",
   "backdrop",
 ] as const;
 export type PagePart = (typeof PAGE_PARTS)[number];

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { usePlace } from "@/hooks/use-location";
 import { useSceneSession, type SceneCast } from "@/hooks/use-scene";
+import { useSceneVoice } from "@/hooks/use-scene-voice";
 import {
   applySceneEvent,
   useSceneNextShowAt,
@@ -109,6 +110,8 @@ export function SceneView({
     slots ?? NARROW_SLOTS,
     cast,
   );
+
+  useSceneVoice(chatId);
 
   // Lines waiting their turn (catching up): show each when it comes.
   const nextShowAt = useSceneNextShowAt(chatId);

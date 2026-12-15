@@ -1,15 +1,15 @@
 ---
 name: world-building
 description:
-  "Create or edit characters and their stickers, seed the World Wiki or a
-  character's personal wiki, create or change places, define the world's states
-  (a mood, health, how one person regards another, a chapter) and set their
-  values, write skills every character can use, and give yourself new skills or
-  tools. Use when the user asks to add someone to the world, change who a
-  character is or what they remember, label or fix stickers, write lore, add to
-  the map, track a value on characters or change what someone is wearing, teach
-  characters how to do something, have you learn something or use a tool you
-  lack."
+  "Create or edit characters, their stickers and voices, seed the World Wiki or
+  a character's personal wiki, create or change places, define the world's
+  states (a mood, health, how one person regards another, a chapter) and set
+  their values, write skills every character can use, and give yourself new
+  skills or tools. Use when the user asks to add someone to the world, change
+  who a character is or what they remember, label or fix stickers, write lore,
+  add to the map, track a value on characters or change what someone is wearing,
+  give someone a voice, teach characters how to do something, have you learn
+  something or use a tool you lack."
 ---
 
 # Building the World
@@ -233,6 +233,61 @@ label. You can't download, crop, rename or delete pictures yourself. When a name
 must change, or the user wants new stickers, ask them to put or rename the files
 in the folder, then label them. A character's sticker habit, such as rarely
 using them or favoring one, belongs in their page's inner voice.
+
+## A character's voice
+
+When a voice model is picked (Settings → Models), whoever plays hears each
+character's lines in the scenes they watch, in that character's voice. The model
+is a hosted provider's (with its key under Providers) or speech.cpp's, which the
+user runs on their computer and connects under Providers. Settings → Voice says
+whether anyone can be heard and why not, and can have lines translated into the
+language the voice speaks before they are spoken (what is read stays as
+written). The mood of the face a line is said with goes with it, on models that
+take words for how to speak.
+
+A voice is a provider's voice (picked by id, good on all its models), their
+recording (heard on any model that clones), or one made from words (which
+becomes their recording). `show` says which of these the model in force takes
+(`presets`, `clone`, `describe`). A character can have voices from several
+providers; on a model with none it takes, they are silent.
+
+```text
+workspaces/<id>/voice/
+  reference.wav     # their recording, which any model that clones can take
+  voice.json        # { "style", "recording", "voices": { "<model>": … } }
+```
+
+Use `character_voice`; never write these files yourself. Start with `show`: it
+says the model in force, the languages it speaks, whether it can clone (`clone`)
+or make a voice from words (`describe`), their voice on it, and the model's own
+`voices`.
+
+- **`search`**, on a model with a `library` (ElevenLabs' Voice Library), finds
+  its most used voices in the language lines are spoken in that match `query`:
+  English words for how they sound (`cute anime girl`, `calm deep man`). Read
+  the gender, age and description of each, and search again with other words
+  rather than settle.
+- **`pick`** a voice by id: one of the model's `voices`, or one `search` found.
+  Choose by what their page says of how they sound, and by the voice's language
+  when it gives one. Give each character their own voice where you can. The user
+  can also paste one they found in the library on the Voice tab.
+- **`describe`** makes a new voice from `description`, only on a model with
+  `describe: true`. Write it in the model's language, about the voice itself:
+  age, pitch, texture, how near it feels (`落ち着いた低めの声の大人の女性`). It
+  replaces their recording. Make one, then let the user hear it before you try
+  again.
+- **`style`** is how they speak: a few English words that open every line as a
+  cue with the face's mood (`cheerful, energetic` makes
+  `[cheerful, energetic, shy]`), which the voice follows and doesn't say. Keep
+  it to the manner of speaking, and short.
+- **`remove`** takes their voice on the model in force away: the one picked
+  there, else, on a model that clones, their recording, which every model that
+  clones uses. Voices picked on other models stay.
+
+You can't hear a voice: tell the user to listen on the character's page, Voice
+tab, where they can play any line with any face. A recording of the character is
+the best voice on a model that clones; the user gives one there (5 to 30 seconds
+of them speaking alone). Every agent can have a voice, you too.
 
 ## Seeding the World Wiki
 

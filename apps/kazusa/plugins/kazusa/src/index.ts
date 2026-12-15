@@ -58,6 +58,11 @@ import { registerSkills } from "./skills/register.ts";
 import { registerTaskman } from "./taskman/register.ts";
 import { registerMessaging } from "./messaging/register.ts";
 import { registerSentPictures } from "./sent-pictures/register.ts";
+import {
+  registerVoices,
+  SPEECH_CPP,
+  speechCppProblem,
+} from "./voices/register.ts";
 import { registerWelcome } from "./messaging/welcome.ts";
 import { registerBridges } from "./bridges/register.ts";
 import {
@@ -151,7 +156,12 @@ export default definePluginEntry({
       });
     });
     const models = registerModels(api);
-    registerProvidersHttp(api);
+    registerProvidersHttp(api, {
+      checkOwn: (entry, address, key) =>
+        entry.id === SPEECH_CPP
+          ? speechCppProblem(address, key)
+          : Promise.resolve(undefined),
+    });
     const desires = registerDesires(api, { clock });
     registerDesiresHttp(api, { desires, broadcaster });
     const stats = registerStats(api, { clock, broadcaster });
@@ -391,6 +401,7 @@ export default definePluginEntry({
       selection: models,
       worldModel: models.worldModel,
     });
+    const voices = registerVoices(api, { selection: models });
     const messaging = registerMessaging(api, {
       clock,
       perception,
@@ -408,6 +419,7 @@ export default definePluginEntry({
       embedder: memory.embedder,
       pictures: sentPictures,
     });
+    voices.follow(messaging);
     messagingRef.current = messaging;
     // Off unless KAZUSA_RECORD=1: keeps prompts, calls, replies and memory
     // versions for measuring a run (`recorder/register.ts`).

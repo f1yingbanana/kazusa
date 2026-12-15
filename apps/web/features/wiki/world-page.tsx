@@ -25,6 +25,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@/ui/tabs";
 import { LooksTab } from "../characters/looks-tab";
 import { MemoryTab } from "../characters/memory-tab";
 import { PeopleTab } from "../characters/people-tab";
+import { VoiceTab } from "../characters/voice-tab";
 import { PageArticle } from "./article";
 import { BackdropPanel } from "./backdrop";
 import { NewPageDialog } from "./new-page-dialog";
@@ -44,6 +45,7 @@ const PART_LABEL: Readonly<Record<PagePart, string>> = {
   people: "Characters",
   looks: "Looks",
   memory: "Memory",
+  voice: "Voice",
   backdrop: "Backdrop",
 };
 
@@ -83,6 +85,9 @@ export function WorldPage({
   const [creating, setCreating] = useState(false);
   const character = byId.get(id);
   const cast = isCast(character) ? character : undefined;
+  // Every agent speaks in scenes, the system agent too, so each can have a voice.
+  const speaker =
+    character?.kind === "agent" && canManage ? character : undefined;
   const listed = lookup(id);
   const page = read.data?.world;
   const paramEditing = canManage && params["wiki.edit"] === "world";
@@ -141,6 +146,7 @@ export function WorldPage({
           ...(cast.kind === "agent" ? (["memory"] as const) : []),
         ] as const)
       : []),
+    ...(speaker ? (["voice"] as const) : []),
     ...(head?.place ? (["backdrop"] as const) : []),
   ];
   const part: PagePart =
@@ -370,6 +376,11 @@ export function WorldPage({
                 </div>
               </TabsPanel>
             )}
+            {speaker ? (
+              <TabsPanel value="voice">
+                <VoiceTab character={speaker} />
+              </TabsPanel>
+            ) : null}
           </div>
           {showFacts ? (
             <PageFacts

@@ -65,6 +65,7 @@
         "chutes",
         "deepinfra",
         "deepseek",
+        "elevenlabs",
         "fireworks",
         "google",
         "groq",
@@ -121,6 +122,9 @@
             "allowConversationAccess": true
           },
           "subagent": {
+            "allowModelOverride": true
+          },
+          "llm": {
             "allowModelOverride": true
           },
           "config": {
@@ -284,6 +288,12 @@
           }
         },
         "deepseek": {
+          "enabled": true,
+          "hooks": {
+            "allowPromptInjection": true
+          }
+        },
+        "elevenlabs": {
           "enabled": true,
           "hooks": {
             "allowPromptInjection": true

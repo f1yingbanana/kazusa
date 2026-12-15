@@ -64,10 +64,19 @@ function setup(
       clock.ms += ms;
     }),
     now: () => clock.ms,
+    addresses: {
+      read: async (entry) => addresses.get(entry.id),
+      write: vi.fn(async (entry, address) => {
+        if (address) addresses.set(entry.id, address);
+        else addresses.delete(entry.id);
+      }),
+    },
+    checkOwn: vi.fn(async () => undefined as string | undefined),
   } satisfies ProvidersDeps;
+  const addresses = new Map<string, string>();
   const clock = { ms: 0 };
   registerProvidersHttp(api, deps);
-  return { routes, deps, profiles, down, catalog, clock };
+  return { routes, deps, profiles, down, catalog, clock, addresses };
 }
 
 async function call(
@@ -119,6 +128,7 @@ describe("registerProvidersHttp", () => {
     const { providers } = ProvidersResponseSchema.parse(body);
     expect(providers.map(({ id, key }) => [id, key])).toEqual([
       ["openrouter", "profile"],
+      ["speechcpp", "none"],
       ["typesafe", "none"],
       ["venice", "env"],
       ["zai", "config"],
@@ -376,6 +386,69 @@ describe("registerProvidersHttp", () => {
       error: "Couldn't reach Ollama on this computer. Is it running?",
     });
     expect(profiles.has("ollama")).toBe(false);
+  });
+
+  it("moves a server to another address, and back when nothing answers there", async () => {
+    const { routes, profiles, down, addresses } = setup({
+      plugins: { allow: ["kazusa", "ollama"] },
+    });
+    const save = (body: object) =>
+      call(routes["/kazusa/providers/key"], "POST", {
+        provider: "ollama",
+        ...body,
+      });
+    const moved = await save({ address: "192.168.1.5:11434/" });
+    expect(ProviderSummarySchema.parse(moved.body)).toMatchObject({
+      address: "http://192.168.1.5:11434",
+      defaultAddress: "http://127.0.0.1:11434",
+    });
+    expect(addresses.get("ollama")).toBe("http://192.168.1.5:11434");
+
+    down.add("ollama");
+    expect(await save({ address: "10.0.0.9:11434" })).toEqual({
+      status: 422,
+      body: {
+        error: "Couldn't reach Ollama at 10.0.0.9:11434. Is it running there?",
+      },
+    });
+    expect(addresses.get("ollama")).toBe("http://192.168.1.5:11434");
+    expect(profiles.get("ollama")).toBe("local");
+
+    down.delete("ollama");
+    expect((await save({ address: "" })).status).toBe(200);
+    expect(addresses.has("ollama")).toBe(false);
+    expect((await save({ address: "nonsense address" })).status).toBe(400);
+  });
+
+  it("checks speech.cpp itself where it is said to run", async () => {
+    const { routes, profiles, deps, addresses } = setup({
+      plugins: { allow: ["kazusa"] },
+    });
+    const save = (address: string) =>
+      call(routes["/kazusa/providers/key"], "POST", {
+        provider: "speechcpp",
+        address,
+      });
+    deps.checkOwn.mockResolvedValueOnce("Nothing answers there.");
+    const refused = await save("127.0.0.1:8090");
+    expect(refused).toEqual({
+      status: 422,
+      body: { error: "Nothing answers there." },
+    });
+    expect(profiles.has("speechcpp")).toBe(false);
+    expect(addresses.has("speechcpp")).toBe(false);
+
+    const { body } = await save("127.0.0.1:8090");
+    expect(deps.checkOwn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "speechcpp" }),
+      "http://127.0.0.1:8090",
+      "local",
+    );
+    expect(ProviderSummarySchema.parse(body)).toMatchObject({
+      key: "profile",
+      speech: true,
+      address: "http://127.0.0.1:8090",
+    });
   });
 
   it("leaves a key set by hand in openclaw.json alone", async () => {

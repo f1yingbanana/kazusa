@@ -1,4 +1,4 @@
-import type { ThinkingLevel } from "@kazusa/client";
+import type { ThinkingLevel, VoiceWhen } from "@kazusa/client";
 import {
   KeyedAsyncQueue,
   type OpenClawPluginApi,
@@ -25,7 +25,31 @@ export interface ModelSelection {
   readonly embedding?: string;
   /** World only: `provider/model` that describes sent pictures. */
   readonly picture?: string;
+  /** World only: `<provider>/<model>` that speaks lines, or `off`. */
+  readonly voice?: string;
+  /** World only: the chat model that translates lines before they're spoken. */
+  readonly translation?: string;
+  /** World only: when lines are made into voices; unset, `players`. */
+  readonly voiceWhen?: VoiceWhen;
+  /** World only: the language lines are translated into before speaking. */
+  readonly voiceLanguage?: string;
+  /**
+   * World only: where a provider Kazusa speaks to itself runs (speech.cpp), by
+   * provider id. OpenClaw's own providers keep theirs in `openclaw.json`.
+   */
+  readonly addresses?: Readonly<Record<string, string>>;
 }
+
+/** What a pick says when it says nothing: cleared fields are left out. */
+const said = (value: unknown): boolean =>
+  value !== undefined &&
+  value !== "" &&
+  value !== false &&
+  !(
+    typeof value === "object" &&
+    value !== null &&
+    Object.keys(value).length === 0
+  );
 
 const WORLD_KEY = "world";
 const scopeKey = (agentId?: string): string =>
@@ -67,13 +91,9 @@ export function createModelSelection(
       sharedQueue().enqueue(scopeKey(agentId), async () => {
         const merged = { ...(await own(agentId)), ...patch };
         // Drop cleared fields so the record says only what was chosen.
-        const next: ModelSelection = {
-          ...(merged.model ? { model: merged.model } : {}),
-          ...(merged.thinking ? { thinking: merged.thinking } : {}),
-          ...(merged.decision ? { decision: merged.decision } : {}),
-          ...(merged.embedding ? { embedding: merged.embedding } : {}),
-          ...(merged.picture ? { picture: merged.picture } : {}),
-        };
+        const next = Object.fromEntries(
+          Object.entries(merged).filter(([, value]) => said(value)),
+        ) as ModelSelection;
         await store.register(scopeKey(agentId), next);
         return next;
       }),

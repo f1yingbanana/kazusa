@@ -34,9 +34,13 @@ describe("viewer access", () => {
     for (const path of ["providers", "models", "context/settings", "usage"]) {
       expect(KAZUSA_ROUTES.get(path)?.permission).toBe("manage");
     }
-    const mutations = [...KAZUSA_ROUTES.values()].filter(
-      (policy) => policy.method === "POST",
-    );
+    // Speaking a line makes audio and changes nothing in the world; the
+    // route itself lets visitors in only when the voice setting does.
+    const mutations = [...KAZUSA_ROUTES]
+      .filter(
+        ([path, policy]) => policy.method === "POST" && path !== "voice/speak",
+      )
+      .map(([, policy]) => policy);
     expect(mutations.every((policy) => policy.permission !== "observe")).toBe(
       true,
     );

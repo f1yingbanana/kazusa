@@ -1,5 +1,6 @@
 import type { Permission } from "@kazusa/client";
 import {
+  AudioLinesIcon,
   BoxesIcon,
   ChartColumnIcon,
   CircleArrowUpIcon,
@@ -21,6 +22,7 @@ import { ProfileSettings } from "./profile-settings";
 import { StateSettings } from "./state-settings";
 import { UpdateSettings } from "./update-settings";
 import { UsageSettings } from "./usage-settings";
+import { VoiceSettings } from "./voice-settings";
 
 export type SettingsGroupId = "app" | "world" | "system";
 
@@ -81,6 +83,15 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     icon: BoxesIcon,
     requiresPermission: "manage",
     component: ModelSettings,
+  },
+  {
+    id: "voice",
+    group: "world",
+    label: "Voice",
+    description: "Voice model and spoken language",
+    icon: AudioLinesIcon,
+    requiresPermission: "manage",
+    component: VoiceSettings,
   },
   {
     id: "context",

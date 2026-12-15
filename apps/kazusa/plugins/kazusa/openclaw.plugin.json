@@ -683,6 +683,7 @@
       "memory_restore",
       "refresh_skills",
       "world_update",
+      "character_voice",
       "grep"
     ],
     "gatewayMethodDispatch": ["authenticated-request"]

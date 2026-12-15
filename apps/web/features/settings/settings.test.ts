@@ -27,6 +27,7 @@ import { ProfileSettings } from "./profile-settings";
 import { StateSettings } from "./state-settings";
 import { UpdateSettings } from "./update-settings";
 import { UsageSettings } from "./usage-settings";
+import { VoiceSettings } from "./voice-settings";
 import {
   withNuqsTestingAdapter,
   type UrlUpdateEvent,
@@ -53,6 +54,7 @@ const mocks = vi.hoisted(() => ({
   saveProfile: vi.fn(),
   saveContext: vi.fn(),
   saveCatalog: vi.fn(),
+  saveVoiceSettings: vi.fn(),
   selectModel: vi.fn(),
   selectCharacter: vi.fn(),
   modelsError: undefined as Error | undefined,
@@ -247,6 +249,34 @@ vi.mock("@/hooks/use-model-roles", () => ({
     },
     error: undefined,
     select: vi.fn(),
+  }),
+  useVoiceModels: () => ({
+    enabled: true,
+    data: {
+      current: "speechcpp/irodori-tts-v5-mf",
+      picked: "speechcpp/irodori-tts-v5-mf",
+      options: [
+        {
+          ref: "speechcpp/irodori-tts-v5-mf",
+          name: "irodori-tts-v5-mf",
+          provider: "speechcpp",
+          available: true,
+          languages: ["ja"],
+          clone: true,
+          describe: false,
+        },
+      ],
+      voiced: { "speechcpp/irodori-tts-v5-mf": 2 },
+      withVoice: 3,
+    },
+    error: undefined,
+    select: vi.fn(),
+  }),
+  useVoiceSettings: () => ({
+    enabled: true,
+    data: {},
+    error: undefined,
+    save: mocks.saveVoiceSettings,
   }),
 }));
 
@@ -534,6 +564,7 @@ describe("settings categories", () => {
       "appearance",
       "profile",
       "models",
+      "voice",
       "context",
       "states",
       "chat-apps",
@@ -755,6 +786,51 @@ describe("remaining settings sections", () => {
     expect(labels).toContain("Chat model");
     expect(labels).toContain("Reasoning");
     expect(screen.getAllByText("Claude Sonnet 4").length).toBeGreaterThan(0);
+  });
+
+  it("shows the voice and translation models and picks a language to translate into", async () => {
+    // Pending, as the mocked hook's data never changes after a save.
+    mocks.saveVoiceSettings.mockReturnValue(new Promise(() => {}));
+    const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
+    render(
+      wrapSWR(
+        createElement(
+          withNuqsTestingAdapter({ onUrlUpdate }),
+          null,
+          createElement(VoiceSettings),
+        ),
+      ),
+    );
+    const labels = assertEveryControlNamed();
+    expect(labels).toContain("Change");
+    expect(labels).toContain("Target language");
+    expect(screen.getByText("irodori-tts-v5-mf · speechcpp")).toBeTruthy();
+    expect(screen.getByText(/^World chat model/)).toBeTruthy();
+
+    const result = await agent.act({
+      steps: [
+        { ref: "Target language", action: "setValue", args: ["Japanese"] },
+      ],
+    });
+    expect(result.error).toBeUndefined();
+    expect(mocks.saveVoiceSettings).toHaveBeenCalledWith({ language: "ja" });
+
+    const widened = await agent.act({
+      steps: [
+        {
+          ref: "Make voices",
+          action: "setValue",
+          args: ["As anyone watches, visitors too"],
+        },
+      ],
+    });
+    expect(widened.error).toBeUndefined();
+    expect(mocks.saveVoiceSettings).toHaveBeenCalledWith({ when: "anyone" });
+
+    await agent.act({ steps: [{ ref: "Change", action: "press" }] });
+    expect(onUrlUpdate.mock.lastCall?.[0].queryString).toContain(
+      "settings.tab=models",
+    );
   });
 
   it("renders StateSettings and lets an agent open, edit, and confirm deleting a state", async () => {

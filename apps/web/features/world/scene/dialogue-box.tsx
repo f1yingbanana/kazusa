@@ -1,8 +1,9 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { ChevronDownIcon } from "lucide-react";
-import { Button } from "@/ui/button";
+import { ChevronDownIcon, Volume2Icon } from "lucide-react";
+import { Button, IconButton } from "@/ui/button";
+import { useHearLine } from "@/hooks/use-voice";
 import { useCharacters } from "@/hooks/use-characters";
 import {
   applySceneEvent,
@@ -75,6 +76,9 @@ export function DialogueBox({
   const behind = useSceneBehind(chatId);
   const nameOf = useSpeakerName();
   const plated = line !== undefined && line.kind === "speech";
+  const voices = useHearLine();
+  const replay = plated && voices.cast.ids.has(line.speakerId);
+  const replayKey = line ? lineKey(line, "replay") : "";
 
   // A new line is read from its start.
   const text = useRef<HTMLDivElement>(null);
@@ -134,6 +138,23 @@ export function DialogueBox({
             </Button>
           ) : null}
           <div className="relative flex min-h-[max(3.5rem,min(5.5rem,20cqh))] flex-1 flex-col">
+            {replay ? (
+              <IconButton
+                label="Hear it again"
+                size="sm"
+                className="absolute inset-e-2 top-2 z-10"
+                pending={voices.hearing === replayKey}
+                onClick={() =>
+                  void voices.hear(replayKey, {
+                    speakerId: line.speakerId,
+                    text: line.text,
+                    ...(line.face ? { face: line.face } : {}),
+                  })
+                }
+              >
+                <Volume2Icon aria-hidden />
+              </IconButton>
+            ) : null}
             <div
               ref={text}
               role="log"
@@ -142,6 +163,7 @@ export function DialogueBox({
               className={cx(
                 "min-h-0 flex-1 overflow-y-auto px-5 pb-3",
                 plated ? "pt-5" : "pt-3.5",
+                replay && "pe-12",
               )}
             >
               {line === undefined ? (

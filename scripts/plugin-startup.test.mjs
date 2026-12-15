@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   allowNewBundledPlugins,
+  allowKazusaModelCalls,
   allowNewCharacterTools,
   CHARACTER_DENIED_TOOLS,
   denyImpliedTools,
@@ -408,5 +409,32 @@ describe("raiseDecisionLimits", () => {
 
   it("does nothing before a world exists", () => {
     expect(raiseDecisionLimits(repo().root)).toEqual([]);
+  });
+});
+
+describe("allowKazusaModelCalls", () => {
+  it("lets Kazusa name the model of its own calls, once", () => {
+    const { root, read } = repo({
+      plugins: { entries: { kazusa: { enabled: true } } },
+    });
+    expect(allowKazusaModelCalls(root)).toHaveLength(1);
+    expect(read().plugins.entries.kazusa.llm).toEqual({
+      allowModelOverride: true,
+    });
+    expect(allowKazusaModelCalls(root)).toEqual([]);
+  });
+
+  it("keeps what the world's owner chose", () => {
+    const { root, read } = repo({
+      plugins: {
+        entries: { kazusa: { llm: { allowModelOverride: false } } },
+      },
+    });
+    expect(allowKazusaModelCalls(root)).toEqual([]);
+    expect(read().plugins.entries.kazusa.llm.allowModelOverride).toBe(false);
+  });
+
+  it("does nothing before a world exists", () => {
+    expect(allowKazusaModelCalls(repo().root)).toEqual([]);
   });
 });

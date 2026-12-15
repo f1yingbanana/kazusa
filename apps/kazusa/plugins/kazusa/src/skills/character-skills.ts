@@ -28,6 +28,7 @@ export function engineSkills(
     "kazusa-results",
     "kazusa-deliveries",
     "picture-description",
+    "voice-translation",
   ]);
 }
 

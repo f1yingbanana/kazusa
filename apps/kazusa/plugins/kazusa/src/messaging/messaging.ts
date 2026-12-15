@@ -2792,6 +2792,12 @@ export class Messaging {
     });
   }
 
+  /** A chat's kind; undefined when there is no such chat. */
+  async kindOf(chatId: string): Promise<ChatKind | undefined> {
+    await this.ready();
+    return this.chats.get(chatId)?.kind;
+  }
+
   /** Whether this chat of the participant's is a huddle: said face to face. */
   async isHuddle(agentId: string, sessionKey: string): Promise<boolean> {
     PARTICIPANT_ID.parse(agentId);

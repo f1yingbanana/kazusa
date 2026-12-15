@@ -110,5 +110,11 @@ describe("decision model routes", () => {
       "typesafe/jev-latest",
     );
     expect((await both.selection.read()).decision).toBe("typesafe/jev-latest");
+
+    const none = DecisionModelsResponseSchema.parse(
+      (await both.pick("off")).body,
+    );
+    expect(none.current).toBeUndefined();
+    expect((await both.selection.read()).decision).toBe("off");
   });
 });

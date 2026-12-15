@@ -1,8 +1,17 @@
 "use client";
 
-import { ThinkingLevelSchema, type RoleModelOption } from "@kazusa/client";
-import { BrainIcon, RefreshCwIcon, Undo2Icon } from "lucide-react";
-import { useMemo, useState } from "react";
+import {
+  MODEL_OFF,
+  ThinkingLevelSchema,
+  type RoleModelOption,
+} from "@kazusa/client";
+import {
+  BrainIcon,
+  CircleOffIcon,
+  RefreshCwIcon,
+  Undo2Icon,
+} from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useModels } from "@/hooks/use-models";
 import { useProviderLabel } from "@/hooks/use-providers";
 import { Button } from "@/ui/button";
@@ -13,6 +22,7 @@ import {
   CommandTrigger,
 } from "@/ui/command";
 import { ProviderLogo } from "@/ui/provider-logo";
+import { Callout } from "@/ui/settings";
 import {
   Select,
   SelectContent,
@@ -303,16 +313,27 @@ export function RolePicker({
   loading,
   onSelect,
   className,
+  none,
+  trailing,
 }: {
   title: string;
   options: readonly RoleModelOption[];
   current: string | undefined;
   loading: boolean;
+  /** `MODEL_OFF` for `none`. */
   onSelect: (ref: string) => void;
   className?: string;
+  /** The choice of no model, first: what it's called and what it means. */
+  none?: { readonly label: string; readonly hint?: string };
+  /** Said beside a model, after why it can't be picked. */
+  trailing?: (option: RoleModelOption) => string | undefined;
 }) {
   const providerLabel = useProviderLabel();
   const [open, setOpen] = useState(false);
+  const noteOf = (option: RoleModelOption) =>
+    option.unavailableReason
+      ? ROLE_REASONS[option.unavailableReason]
+      : trailing?.(option);
 
   const byProvider = useMemo(() => groupByProvider(options), [options]);
 
@@ -330,7 +351,7 @@ export function RolePicker({
         }
         hint={selected ? providerLabel(selected.provider) : undefined}
       >
-        {selected?.name ?? current ?? "None"}
+        {selected?.name ?? current ?? none?.label ?? "None"}
       </CommandTrigger>
 
       <CommandDialog
@@ -341,6 +362,24 @@ export function RolePicker({
         placeholder="Search models…"
         empty="No models match."
       >
+        {none ? (
+          <CommandGroup label="None">
+            <CommandItem
+              value={MODEL_OFF}
+              label={none.label}
+              keywords={["none", "off", none.label]}
+              hint={none.hint}
+              checked={current === undefined}
+              icon={<CircleOffIcon aria-hidden />}
+              onSelect={() => {
+                setOpen(false);
+                if (current !== undefined) onSelect(MODEL_OFF);
+              }}
+            >
+              {none.label}
+            </CommandItem>
+          </CommandGroup>
+        ) : null}
         {[...byProvider].map(([provider, group]) => (
           <CommandGroup key={provider} label={providerLabel(provider)}>
             {group.map((option) => (
@@ -358,9 +397,9 @@ export function RolePicker({
                   />
                 }
                 trailing={
-                  option.unavailableReason ? (
+                  noteOf(option) ? (
                     <span className="text-xs text-ui-soft">
-                      {ROLE_REASONS[option.unavailableReason]}
+                      {noteOf(option)}
                     </span>
                   ) : null
                 }
@@ -376,5 +415,55 @@ export function RolePicker({
         ))}
       </CommandDialog>
     </>
+  );
+}
+
+/** A model role besides chat: its name, what it does, and its picker. */
+export function RoleField({
+  title,
+  description,
+  options,
+  current,
+  loading,
+  error,
+  onSelect,
+  note,
+  none,
+  trailing,
+}: {
+  title: string;
+  description: string;
+  options: readonly RoleModelOption[];
+  current: string | undefined;
+  loading: boolean;
+  error?: Error;
+  onSelect: (ref: string) => void;
+  note?: ReactNode;
+  none?: { readonly label: string; readonly hint?: string };
+  trailing?: (option: RoleModelOption) => string | undefined;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-0.5">
+        <span className="text-sm font-bold text-ui-ink">{title}</span>
+        <span className="text-xs leading-normal text-ui-soft">
+          {description}
+        </span>
+      </div>
+      {error && loading ? (
+        <Callout tone="danger">{error.message}</Callout>
+      ) : null}
+      <RolePicker
+        title={title}
+        options={options}
+        current={current}
+        loading={loading && !error}
+        onSelect={onSelect}
+        none={none}
+        trailing={trailing}
+        className="max-w-md"
+      />
+      {note}
+    </div>
   );
 }

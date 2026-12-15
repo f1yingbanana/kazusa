@@ -22,6 +22,8 @@ import { POPUP } from "./popup";
 
 export {
   Combobox,
+  ComboboxClear,
+  ComboboxCreate,
   ComboboxInput,
   ComboboxTrigger,
 } from "@ui-sdk/react/combobox";

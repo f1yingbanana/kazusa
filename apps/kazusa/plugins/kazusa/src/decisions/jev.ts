@@ -6,6 +6,7 @@ import type {
 } from "openclaw/plugin-sdk/decisions";
 import { fetchWithSsrFGuard } from "openclaw/plugin-sdk/ssrf-runtime";
 import { z } from "zod";
+import { MODEL_OFF } from "@kazusa/client";
 import {
   modelsConfig,
   preferred,
@@ -153,8 +154,8 @@ interface JevResponse {
 }
 
 export interface JevDeps {
-  /** The picked route, else the first. */
-  readonly route: () => Promise<JevRoute>;
+  /** The picked route, else the first; none when none is picked. */
+  readonly route: () => Promise<JevRoute | undefined>;
   /** Whether a provider has a key now; synchronous and offline. */
   readonly keyConfigured: (provider: string) => boolean;
   readonly resolveKey: (provider: string) => Promise<string | undefined>;
@@ -217,8 +218,12 @@ export function gatewayJevDeps(api: OpenClawPluginApi): JevDeps {
       ? authProfileKeys.has(provider)
       : providerKeyConfigured(api, provider);
   return {
-    route: async () =>
-      jevRoute((await selection.read()).decision, keyConfigured, config),
+    route: async () => {
+      const { decision } = await selection.read();
+      return decision === MODEL_OFF
+        ? undefined
+        : jevRoute(decision, keyConfigured, config);
+    },
     keyConfigured,
     resolveKey: async (provider) =>
       (await api.runtime.modelAuth.resolveApiKeyForProvider({ provider }))
@@ -283,6 +288,9 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
       JEV_ROUTES.some((route) => deps.keyConfigured(route.provider)),
     async evaluate(batch, context) {
       const route = await deps.route();
+      // None picked: nobody is asked, as without a key.
+      if (!route)
+        return { status: "unavailable", reason: "credentials-unavailable" };
       const apiKey = await apiKeyFor(deps, route);
       if (!apiKey)
         return { status: "unavailable", reason: "credentials-unavailable" };

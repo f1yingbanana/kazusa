@@ -120,10 +120,7 @@ async function forward(request: Request, context: Context): Promise<Response> {
   if (method === "POST" && policy.upload) {
     const bytes = await readCapped(request, policy.upload);
     if (!bytes)
-      return Response.json(
-        { error: "That picture is too big." },
-        { status: 413 },
-      );
+      return Response.json({ error: "That file is too big." }, { status: 413 });
     body = bytes;
   } else if (method === "POST") body = await request.text();
   try {

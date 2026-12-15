@@ -4,12 +4,16 @@ import type { ModelProviderStatus, ProviderSummary } from "@kazusa/client";
 import { ArrowUpRightIcon, EllipsisIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "@/ui/toast";
-import { useDecisionModels, useEmbeddingModels } from "@/hooks/use-model-roles";
+import {
+  useDecisionModels,
+  useEmbeddingModels,
+  useVoiceModels,
+} from "@/hooks/use-model-roles";
 import { useModels } from "@/hooks/use-models";
 import { useProviders } from "@/hooks/use-providers";
 import { Button, IconButton } from "@/ui/button";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
-import { PasswordField } from "@/ui/field";
+import { PasswordField, TextField } from "@/ui/field";
 import { SearchInput } from "@/ui/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/ui/menu";
 import { Note } from "@/ui/note";
@@ -45,17 +49,35 @@ function keyLine(provider: ProviderSummary): string {
   }
 }
 
+/** `http://127.0.0.1:8090` → `127.0.0.1:8090`. */
+const shortAddress = (address: string) => address.replace(/^https?:\/\//, "");
+
+interface Connection {
+  readonly key?: string;
+  /** Empty goes back to the provider's default. */
+  readonly address?: string;
+}
+
 function KeyForm({
   provider,
+  connected = false,
   onSave,
   onCancel,
 }: {
   provider: ProviderSummary;
-  onSave: (key?: string) => Promise<void>;
+  /** Its key is kept unless a new one is pasted. */
+  connected?: boolean;
+  onSave: (connection: Connection) => Promise<void>;
   onCancel: () => void;
 }) {
-  const optional = provider.local === true;
+  const addressable = provider.defaultAddress !== undefined;
+  const optional = provider.local === true || (connected && addressable);
   const [key, setKey] = useState("");
+  const [address, setAddress] = useState(
+    provider.address && provider.address !== provider.defaultAddress
+      ? shortAddress(provider.address)
+      : "",
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -65,7 +87,10 @@ function KeyForm({
     setSaving(true);
     setError(undefined);
     try {
-      await onSave(key.trim() || undefined);
+      await onSave({
+        ...(key.trim() ? { key: key.trim() } : {}),
+        ...(addressable ? { address: address.trim() } : {}),
+      });
     } catch (failure) {
       setError(failureText(failure));
       setSaving(false);
@@ -80,11 +105,31 @@ function KeyForm({
       }}
       className="flex flex-col gap-2.5"
     >
+      {addressable ? (
+        <TextField
+          label={`${provider.label} address`}
+          autoFocus
+          mono
+          placeholder={shortAddress(provider.defaultAddress ?? "")}
+          value={address}
+          disabled={saving}
+          onChange={(event) => {
+            setAddress(event.target.value);
+            setError(undefined);
+          }}
+        />
+      ) : null}
       <PasswordField
         label={`${provider.label} API key`}
-        labelHidden
-        autoFocus
-        placeholder={optional ? "API key (optional)" : "Paste your API key"}
+        labelHidden={!addressable}
+        autoFocus={!addressable}
+        placeholder={
+          connected && addressable
+            ? "Keep the key it has"
+            : optional
+              ? "API key (optional)"
+              : "Paste your API key"
+        }
         value={key}
         disabled={saving}
         error={error}
@@ -101,7 +146,7 @@ function KeyForm({
           pending={saving}
           disabled={!key.trim() && !optional}
         >
-          {key.trim() ? "Save key" : "Connect"}
+          {key.trim() ? "Save key" : connected ? "Save" : "Connect"}
         </Button>
         <Button
           type="button"
@@ -142,7 +187,7 @@ function ConnectedRow({
   fresh: boolean;
   onEdit: () => void;
   onCancel: () => void;
-  onSave: (key?: string) => Promise<void>;
+  onSave: (connection: Connection) => Promise<void>;
   onRemove: () => void;
 }) {
   const { provider, models, status } = row;
@@ -159,10 +204,14 @@ function ConnectedRow({
       title={provider.label}
       detail={
         !empty ? (
-          keyLine(provider)
+          provider.address ? (
+            `${keyLine(provider)} · ${shortAddress(provider.address)}`
+          ) : (
+            keyLine(provider)
+          )
         ) : local ? (
           <>
-            {`No models found. Is ${provider.label} running? `}
+            {`No models found. Is ${provider.label} running${provider.address ? ` at ${shortAddress(provider.address)}` : ""}? `}
             {provider.keysUrl ? (
               <a
                 href={provider.keysUrl}
@@ -194,7 +243,7 @@ function ConnectedRow({
             </span>
           ) : (
             <span className="font-[ui-monospace,monospace] text-xs text-ui-soft tabular-nums">
-              {models === 1 ? "1 model" : `${models} models`}
+              {`${models} ${provider.speech ? "voice " : ""}${models === 1 ? "model" : "models"}`}
             </span>
           )}
           {provider.key === "profile" ? (
@@ -211,7 +260,11 @@ function ConnectedRow({
               </MenuTrigger>
               <MenuContent align="end">
                 <MenuItem onClick={onEdit}>
-                  {local ? "Set a key" : "Replace key"}
+                  {provider.defaultAddress
+                    ? "Change address or key"
+                    : local
+                      ? "Set a key"
+                      : "Replace key"}
                 </MenuItem>
                 <MenuItem danger onClick={onRemove}>
                   {local ? "Disconnect" : "Remove key"}
@@ -223,7 +276,12 @@ function ConnectedRow({
       }
     >
       {editing ? (
-        <KeyForm provider={provider} onSave={onSave} onCancel={onCancel} />
+        <KeyForm
+          provider={provider}
+          connected
+          onSave={onSave}
+          onCancel={onCancel}
+        />
       ) : null}
     </SettingsRow>
   );
@@ -234,6 +292,7 @@ export function ProviderSettings() {
   const { data: catalog, refreshing, refresh } = useModels();
   const decision = useDecisionModels();
   const embedding = useEmbeddingModels();
+  const voice = useVoiceModels();
   const [editing, setEditing] = useState<string>();
   const [fresh, setFresh] = useState<string>();
   const [removing, setRemoving] = useState<ProviderSummary>();
@@ -251,6 +310,7 @@ export function ProviderSettings() {
       ...(catalog?.models ?? []),
       ...(decision.data?.options ?? []),
       ...(embedding.data?.options ?? []),
+      ...(voice.data?.options ?? []),
     ]) {
       if (!model.available) continue;
       let refs = counts.get(model.provider);
@@ -268,7 +328,7 @@ export function ProviderSettings() {
       models: counts.get(provider.id)?.size ?? 0,
       status: statuses.get(provider.id),
     }));
-  }, [catalog, decision.data, embedding.data, providers.data]);
+  }, [catalog, decision.data, embedding.data, voice.data, providers.data]);
 
   const connected = rows.filter(
     (row) => row.provider.key !== "none" || row.models > 0,
@@ -285,11 +345,12 @@ export function ProviderSettings() {
         ),
     );
 
-  const save = (provider: ProviderSummary) => async (key?: string) => {
-    await providers.saveKey({ provider: provider.id, ...(key ? { key } : {}) });
-    setEditing((current) => (current === provider.id ? undefined : current));
-    setFresh(provider.id);
-  };
+  const save =
+    (provider: ProviderSummary) => async (connection: Connection) => {
+      await providers.saveKey({ provider: provider.id, ...connection });
+      setEditing((current) => (current === provider.id ? undefined : current));
+      setFresh(provider.id);
+    };
 
   const remove = async (provider: ProviderSummary) => {
     setRemoving(undefined);

@@ -1,5 +1,6 @@
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import {
+  MODEL_OFF,
   EmbeddingModelSelectPayloadSchema,
   type EmbeddingModelOption,
   type EmbeddingModelsResponse,
@@ -118,9 +119,10 @@ export function configuredChoice(embedding: {
 export interface EmbeddingModels {
   /**
    * The choice in force: the pick while its key works, else the unpicked
-   * default. With no key for either, recall uses keywords.
+   * default; none when none is picked. With no key for either, recall uses
+   * keywords.
    */
-  readonly current: () => Promise<EmbeddingChoice>;
+  readonly current: () => Promise<EmbeddingChoice | undefined>;
   /** Whether the provider has a key right now. */
   readonly usable: (choice: EmbeddingChoice) => boolean;
 }
@@ -171,8 +173,9 @@ export function registerEmbeddingModels(
       ) ?? configured
     );
   };
-  const current = async (): Promise<EmbeddingChoice> => {
+  const current = async (): Promise<EmbeddingChoice | undefined> => {
     const { embedding } = await deps.selection.read();
+    if (embedding === MODEL_OFF) return undefined;
     const picked = choices().find((choice) => refOf(choice) === embedding);
     if (picked && usable(picked)) return picked;
     const fallback = unpicked();
@@ -181,9 +184,9 @@ export function registerEmbeddingModels(
 
   const state = async (): Promise<EmbeddingModelsResponse> => {
     const choice = await current();
-    deps.useVectors(choice.vectors);
+    if (choice) deps.useVectors(choice.vectors);
     return {
-      current: refOf(choice),
+      ...(choice ? { current: refOf(choice) } : {}),
       configured: refOf(unpicked()),
       options: choices().map((option): EmbeddingModelOption => {
         const available = usable(option);
@@ -208,6 +211,11 @@ export function registerEmbeddingModels(
     const { ref } = EmbeddingModelSelectPayloadSchema.parse(
       await readJsonBody(req),
     );
+    if (ref === MODEL_OFF) {
+      await deps.selection.update({ embedding: MODEL_OFF });
+      sendJson(res, 200, (await state()) satisfies EmbeddingModelsResponse);
+      return;
+    }
     const choice = ref
       ? choices().find((option) => refOf(option) === ref)
       : unpicked();

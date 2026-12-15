@@ -1,7 +1,7 @@
 "use client";
 
 import type { ChatMessage } from "@kazusa/client";
-import { CopyIcon, CropIcon, SparklesIcon } from "lucide-react";
+import { CopyIcon, CropIcon, SparklesIcon, Volume2Icon } from "lucide-react";
 import {
   Fragment,
   useEffect,
@@ -15,6 +15,7 @@ import { useCharacters } from "@/hooks/use-characters";
 import { useSimNow } from "@/hooks/use-clock";
 import type { useParticipantResolver } from "@/hooks/use-participants";
 import { useSelection } from "@/hooks/use-selection";
+import { useHearLine } from "@/hooks/use-voice";
 import { formatDayLabel, formatTime } from "@/lib/format";
 import type { Typist } from "@/lib/live/realtime-state";
 import type { BrainActivity } from "@/lib/source/brain/activity";
@@ -152,6 +153,7 @@ export function Transcript({
   const pendingById = new Map(pending.map((m) => [m.id, m]));
   const fresh = useArrivals(messages, isLoading, userId);
   const shot = useScreenshot(chat.id, messages, onShooting);
+  const voices = useHearLine();
   const nameOf = (id: string) => resolve(id).name;
   const byId = new Map<string, DisplayMessage>(
     [...messages, ...pending].map((message) => [message.id, message]),
@@ -178,6 +180,24 @@ export function Transcript({
                   ),
               ),
           },
+          // Said face to face by someone with a voice: heard again, or made now.
+          ...(inPerson &&
+          (message.type ?? "speech") === "speech" &&
+          voices.cast.ids.has(message.senderId)
+            ? [
+                {
+                  key: "hear",
+                  label: "Read aloud",
+                  icon: <Volume2Icon aria-hidden />,
+                  run: () =>
+                    void voices.hear(message.id, {
+                      speakerId: message.senderId,
+                      text: message.text,
+                      ...(message.face ? { face: message.face.name } : {}),
+                    }),
+                },
+              ]
+            : []),
           {
             key: "screenshot",
             label: "Screenshot",

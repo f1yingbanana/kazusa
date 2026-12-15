@@ -771,6 +771,12 @@ export const ProviderSummarySchema = z.object({
   key: ProviderKeySourceSchema,
   /** A server on the user's own computer, which connects without a key. */
   local: z.boolean().optional(),
+  /** Where Kazusa reaches it, for one whose address can change. */
+  address: z.string().optional(),
+  /** Where it is when no address is set. */
+  defaultAddress: z.string().optional(),
+  /** It only speaks lines: its models are voice models. */
+  speech: z.boolean().optional(),
 });
 export type ProviderSummary = z.infer<typeof ProviderSummarySchema>;
 
@@ -789,6 +795,11 @@ export type ProvidersResponse = z.infer<typeof ProvidersResponseSchema>;
 export const ProviderKeyPayloadSchema = z.object({
   provider: z.string().min(1),
   key: z.string().trim().optional(),
+  /**
+   * Where it runs, for one with a `defaultAddress`; empty goes back to that.
+   * Absent keeps the address it has.
+   */
+  address: z.string().trim().max(500).optional(),
 });
 export type ProviderKeyPayload = z.infer<typeof ProviderKeyPayloadSchema>;
 
@@ -819,6 +830,13 @@ export interface ProviderEntry {
    * server at a local address.
    */
   readonly local?: boolean;
+  /**
+   * Where it is unless someone says otherwise; its address can then change in
+   * Settings, with the key.
+   */
+  readonly address?: string;
+  /** It only speaks lines (`voices/`), so it has no chat models. */
+  readonly speech?: boolean;
   /** The variable OpenClaw reads first when no auth profile holds a key. */
   readonly keyName: string;
   /** Every variable the plugin reads a key from, `keyName` included. */
@@ -881,11 +899,19 @@ export const PROVIDERS: readonly ProviderEntry[] = [
   }),
   entry("litellm", "LiteLLM", {
     keyName: "LITELLM_API_KEY",
+    address: "http://localhost:4000",
+  }),
+  entry("elevenlabs", "ElevenLabs", {
+    keysUrl: "https://elevenlabs.io/app/settings/api-keys",
+    keyName: "ELEVENLABS_API_KEY",
+    envVars: ["ELEVENLABS_API_KEY", "XI_API_KEY"],
+    speech: true,
   }),
   entry("lmstudio", "LM Studio", {
     keysUrl: "https://lmstudio.ai/download",
     keyName: "LM_API_TOKEN",
     local: true,
+    address: "http://localhost:1234",
   }),
   entry("mistral", "Mistral AI", {
     keysUrl: "https://console.mistral.ai/api-keys",
@@ -908,6 +934,7 @@ export const PROVIDERS: readonly ProviderEntry[] = [
     keysUrl: "https://ollama.com/download",
     keyName: "OLLAMA_API_KEY",
     local: true,
+    address: "http://127.0.0.1:11434",
   }),
   entry("ollama-cloud", "Ollama Cloud", {
     plugin: "ollama",
@@ -934,6 +961,15 @@ export const PROVIDERS: readonly ProviderEntry[] = [
     keysUrl: "https://home.qwencloud.com/api-keys",
     keyName: "QWEN_API_KEY",
     envVars: ["QWEN_API_KEY", "MODELSTUDIO_API_KEY", "DASHSCOPE_API_KEY"],
+  }),
+  entry("speechcpp", "speech.cpp", {
+    plugin: "kazusa",
+    keyName: "SPEECHCPP_API_KEY",
+    // Kazusa speaks to it itself (`voices/speech-cpp.ts`).
+    envVars: [],
+    local: true,
+    address: "http://127.0.0.1:8080",
+    speech: true,
   }),
   entry("synthetic", "Synthetic", {
     keyName: "SYNTHETIC_API_KEY",
@@ -985,14 +1021,22 @@ export type RoleModelOption = z.infer<typeof RoleModelOptionSchema>;
  * character. Kept in Kazusa's selection, not `openclaw.json`.
  */
 export const DecisionModelsResponseSchema = z.object({
-  current: z.string(),
+  /** Absent when none is picked: characters then react to everything. */
+  current: z.string().optional(),
   options: z.array(RoleModelOptionSchema),
 });
 export type DecisionModelsResponse = z.infer<
   typeof DecisionModelsResponseSchema
 >;
 
-/** POST /kazusa/models/decision/select. */
+/**
+ * A model role's pick of no model at all, in a select payload's `ref` and in
+ * Kazusa's selection: no decisions, memory search by keywords, no pictures, no
+ * voices.
+ */
+export const MODEL_OFF = "off";
+
+/** POST /kazusa/models/decision/select. `MODEL_OFF` picks none. */
 export const DecisionModelSelectPayloadSchema = z.object({
   ref: z.string().min(1),
 });
@@ -1016,13 +1060,228 @@ export const PictureModelsResponseSchema = z.object({
 });
 export type PictureModelsResponse = z.infer<typeof PictureModelsResponseSchema>;
 
-/** POST /kazusa/models/picture/select. `null` goes back to `configured`. */
+/**
+ * POST /kazusa/models/picture/select. `null` goes back to `configured`;
+ * `MODEL_OFF` picks none, so nobody can send a picture.
+ */
 export const PictureModelSelectPayloadSchema = z.object({
   ref: z.string().min(1).nullable(),
 });
 export type PictureModelSelectPayload = z.infer<
   typeof PictureModelSelectPayloadSchema
 >;
+
+/** A voice a voice model offers, by its id at the provider or server. */
+export const VoiceOptionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** `ja-JP`, `zh-CN`, … when the provider says. */
+  language: z.string().optional(),
+  description: z.string().optional(),
+});
+export type VoiceOption = z.infer<typeof VoiceOptionSchema>;
+
+/**
+ * A model that speaks lines: a hosted provider's (OpenClaw's speech providers,
+ * with the provider's key) or one speech.cpp serves. A voice is any of three
+ * things, and these say which the model takes, as a chat model's say whether it
+ * sees pictures: what it can do is what its provider or server says of it.
+ */
+export const VoiceModelOptionSchema = RoleModelOptionSchema.extend({
+  /** The languages it speaks; absent when its server doesn't say. */
+  languages: z.array(z.string()).optional(),
+  /** It speaks in its provider's voices, picked by id. */
+  presets: z.boolean(),
+  /** It takes a recording as a voice. */
+  clone: z.boolean(),
+  /** It makes a voice from words. */
+  describe: z.boolean(),
+  /**
+   * Where its voices are found and heard for free, on its provider's site; a
+   * voice's id from there can be picked (`voice/pick`).
+   */
+  library: z.string().url().optional(),
+  /**
+   * Where a character's voice on it is kept, when not its provider: a
+   * provider whose models are other makers' (OpenRP) keeps one per maker,
+   * `openrp/elevenlabs`.
+   */
+  keptAs: z.string().optional(),
+});
+export type VoiceModelOption = z.infer<typeof VoiceModelOptionSchema>;
+
+/**
+ * GET /kazusa/models/voice: what speaks lines aloud. Without `current`, nobody
+ * is heard. Kept in Kazusa's selection, not `openclaw.json`.
+ */
+export const VoiceModelsResponseSchema = z.object({
+  current: z.string().optional(),
+  /** The pick, kept while it can't speak; absent when voices are off. */
+  picked: z.string().optional(),
+  /** Why the pick can't speak now: its server is down, its key is gone. */
+  problem: z.string().optional(),
+  options: z.array(VoiceModelOptionSchema),
+  /**
+   * How many characters each model would voice now: a voice picked for it, or a
+   * recording it can take. A voice belongs to one model, so switching may leave
+   * characters silent until they get one there.
+   */
+  voiced: z.record(z.string(), z.number()),
+  /** Characters with a voice for any model, or a recording. */
+  withVoice: z.number(),
+});
+export type VoiceModelsResponse = z.infer<typeof VoiceModelsResponseSchema>;
+
+/** POST /kazusa/models/voice/select. `MODEL_OFF` turns voices off. */
+export const VoiceModelSelectPayloadSchema = z.object({
+  ref: z.string().min(1),
+});
+export type VoiceModelSelectPayload = z.infer<
+  typeof VoiceModelSelectPayloadSchema
+>;
+
+/**
+ * GET /kazusa/voice/settings: how lines are spoken, whatever the model. POST
+ * /kazusa/voice/settings/save changes the fields it has and answers with them
+ * all; an empty `language` or `translationModel` clears it.
+ */
+/**
+ * When lines are made into voices, each widening the one before: only when
+ * someone asks to hear a line; as players watch a scene; as anyone watches,
+ * visitors too; or every line said face to face, watched or not. Visitors hear
+ * lines, and may ask to, from `anyone` on. A voice is made once and kept.
+ */
+export const VoiceWhenSchema = z.enum(["asked", "players", "anyone", "always"]);
+export type VoiceWhen = z.infer<typeof VoiceWhenSchema>;
+
+export const VoiceSettingsSchema = z.object({
+  when: VoiceWhenSchema,
+  /**
+   * The language lines are translated into before they are spoken, `ja`, `en`,
+   * …; absent, they are spoken as written.
+   */
+  language: z.string().optional(),
+  /**
+   * The chat model that translates, `provider/model`; absent, the world's chat
+   * model.
+   */
+  translationModel: z.string().optional(),
+});
+export type VoiceSettings = z.infer<typeof VoiceSettingsSchema>;
+
+export const VoiceSettingsPayloadSchema = z.object({
+  when: VoiceWhenSchema.optional(),
+  language: z.string().max(20).optional(),
+  translationModel: z.string().max(300).optional(),
+});
+export type VoiceSettingsPayload = z.infer<typeof VoiceSettingsPayloadSchema>;
+
+/** A character's voice on one model. */
+export const CharacterVoiceSchema = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+  /** One of the model's own voices, their recording, or words. */
+  source: z.enum(["preset", "recording", "description"]),
+  description: z.string().optional(),
+});
+export type CharacterVoice = z.infer<typeof CharacterVoiceSchema>;
+
+/** GET /kazusa/voice?id=: their voice on the voice model in force. */
+export const VoiceResponseSchema = z.object({
+  /** The voice model in force; absent, voices are off. */
+  model: VoiceModelOptionSchema.optional(),
+  /** Their voice on it; absent, they are silent on it. */
+  voice: CharacterVoiceSchema.optional(),
+  /** Its voices to pick from. */
+  voices: z.array(VoiceOptionSchema),
+  /** Their recording, which any model that clones takes. */
+  recording: z
+    .object({
+      /** Recorded or uploaded, or designed from `description`. */
+      source: z.enum(["recording", "description"]),
+      description: z.string().optional(),
+      /** The name of the file it was uploaded as. */
+      file: z.string().optional(),
+      seconds: z.number(),
+      /** When it was saved, ISO 8601. */
+      saved: z.string(),
+    })
+    .optional(),
+  /** How they speak, in words, given with every line where a model takes it. */
+  style: z.string().optional(),
+  /** Their picked voices, by where each is kept (a model's `keptAs`). */
+  picks: z.array(
+    z.object({ kept: z.string(), voice: CharacterVoiceSchema }),
+  ),
+});
+export type VoiceResponse = z.infer<typeof VoiceResponseSchema>;
+
+/**
+ * POST /kazusa/voice/pick: one of the model's own voices, or where the model
+ * has a `library`, a voice's id there or a link to it.
+ */
+export const VoicePickPayloadSchema = z.object({
+  id: z.string().min(1),
+  voice: z.string().min(1),
+});
+export type VoicePickPayload = z.infer<typeof VoicePickPayloadSchema>;
+
+/** In `VoiceRemovePayload.remove`: their recording, not a provider's pick. */
+export const RECORDING = "recording";
+
+/**
+ * POST /kazusa/voice/delete: one of their voices, by where the pick is kept,
+ * or `RECORDING`.
+ */
+export const VoiceRemovePayloadSchema = z.object({
+  id: z.string().min(1),
+  remove: z.string().min(1),
+});
+export type VoiceRemovePayload = z.infer<typeof VoiceRemovePayloadSchema>;
+
+/**
+ * POST /kazusa/voice/describe: a new voice made from words, saying `sample` so
+ * it has something to be heard in; it becomes their recording too.
+ */
+export const VoiceDescribePayloadSchema = z.object({
+  id: z.string().min(1),
+  description: z.string().trim().min(1).max(500),
+  sample: z.string().trim().max(200).optional(),
+});
+export type VoiceDescribePayload = z.infer<typeof VoiceDescribePayloadSchema>;
+
+/** POST /kazusa/voice/style. Empty clears it. */
+export const VoiceStylePayloadSchema = z.object({
+  id: z.string().min(1),
+  style: z.string().max(500),
+});
+export type VoiceStylePayload = z.infer<typeof VoiceStylePayloadSchema>;
+
+/**
+ * POST /kazusa/voice/speak: a line in someone's voice, as audio; 204 when it
+ * isn't spoken (voices off, or no voice for them on the model in force).
+ */
+export const VoiceSpeakPayloadSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().min(1).max(2_000),
+  /** The face it is said with, a portrait's name: its mood is said. */
+  face: z.string().optional(),
+  /** A mood to say it with, without a face: `shy`. */
+  mood: z.string().max(40).optional(),
+});
+export type VoiceSpeakPayload = z.infer<typeof VoiceSpeakPayloadSchema>;
+
+/**
+ * GET /kazusa/voice/cast: who this viewer can hear on the voice model in force,
+ * so a line offers to be heard only where it can be; empty while voices are
+ * off, or for a visitor while only players hear. `auto`: new lines in a scene
+ * they watch are heard without asking.
+ */
+export const VoiceCastResponseSchema = z.object({
+  ids: z.array(z.string()),
+  auto: z.boolean(),
+});
+export type VoiceCastResponse = z.infer<typeof VoiceCastResponseSchema>;
 
 export const EmbeddingModelOptionSchema = RoleModelOptionSchema.extend({
   /** Choices with the same value make the same vectors, so they share them. */
@@ -1032,7 +1291,8 @@ export type EmbeddingModelOption = z.infer<typeof EmbeddingModelOptionSchema>;
 
 /** GET /kazusa/models/embedding: the memory search model and its progress. */
 export const EmbeddingModelsResponseSchema = z.object({
-  current: z.string(),
+  /** Absent when none is picked: memories are found by keywords alone. */
+  current: z.string().optional(),
   /**
    * What runs unpicked: a hand-configured `memory.embedding` endpoint, else the
    * first of Kazusa's `models.embedding` a provider with a key serves.
@@ -1049,7 +1309,10 @@ export type EmbeddingModelsResponse = z.infer<
   typeof EmbeddingModelsResponseSchema
 >;
 
-/** POST /kazusa/models/embedding/select. `null` goes back to `configured`. */
+/**
+ * POST /kazusa/models/embedding/select. `null` goes back to `configured`;
+ * `MODEL_OFF` picks none.
+ */
 export const EmbeddingModelSelectPayloadSchema = z.object({
   ref: z.string().min(1).nullable(),
 });

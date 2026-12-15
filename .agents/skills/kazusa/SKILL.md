@@ -125,6 +125,7 @@ instructions. Knowledge eligibility does not guarantee retrieval.
 | Spoken floor and interruptions; forming/leaving in-person conversations                    | [Floor](references/floor.md), [conversations](references/conversations.md)                                          |
 | Map, travel, presence, place knowledge and arrival context                                 | [Location](references/location.md)                                                                                  |
 | Clock/desire math and task horizons                                                        | [Mathematics](references/mathematics.md), [runtime module contracts](references/implementation.md#module-contracts) |
+| Characters' voices: speech.cpp worker, profiles, who hears lines                           | [Voices](references/voices.md)                                                                                      |
 | Stats, mood, outfit and character/pair/world state                                         | [States](references/status.md)                                                                                      |
 | Template manifests/plugins, setup, updates, saves, publishing and migrations               | [Worlds](references/worlds.md)                                                                                      |
 | Browser auth, roles, server modes, wrapper boundary and recorded acceptance                | [Auth](references/auth.md)                                                                                          |

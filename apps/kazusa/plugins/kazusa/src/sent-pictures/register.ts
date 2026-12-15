@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
 import {
+  MODEL_OFF,
   PictureModelSelectPayloadSchema,
   type PictureModelsResponse,
   type SentPictureUploadResponse,
@@ -58,6 +59,7 @@ export function pictureModelFor(
   },
 ): { readonly current?: PictureModel; readonly configured?: PictureModel } {
   const usable = options.filter((option) => option.available);
+  if (picked === MODEL_OFF) return {};
   const configured =
     preferred(usable, config.picture, config.providers, (option) => option) ??
     usable.find((option) => option.ref === worldModel);
@@ -231,7 +233,7 @@ export function registerSentPictures(
     const { ref } = PictureModelSelectPayloadSchema.parse(
       await readJsonBody(req),
     );
-    if (ref !== null) {
+    if (ref !== null && ref !== MODEL_OFF) {
       const model = (await options(true)).find((option) => option.ref === ref);
       if (!model) {
         sendJson(res, 404, { error: `${ref} can't look at pictures.` });

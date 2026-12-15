@@ -35,6 +35,7 @@ import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import {
   allowNewBundledPlugins,
+  allowKazusaModelCalls,
   allowNewCharacterTools,
   denyImpliedTools,
   loadNewPlugins,
@@ -597,6 +598,13 @@ function startGateway({ paused = false } = {}) {
     for (const line of skipUnusedStartupWork(ROOT)) console.log(line);
   } catch (error) {
     console.warn(`Couldn't turn off unused start-up work: ${error.message}`);
+  }
+  try {
+    for (const line of allowKazusaModelCalls(ROOT)) console.log(line);
+  } catch (error) {
+    console.warn(
+      `Couldn't let Kazusa pick models for its calls: ${error.message}`,
+    );
   }
   start("gateway", process.execPath, [OPENCLAW, "gateway"], {
     cwd: WORLD,

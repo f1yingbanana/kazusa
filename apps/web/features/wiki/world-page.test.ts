@@ -619,7 +619,7 @@ describe("WhoKnows lookup filter", () => {
 });
 
 describe("WorldPage tabs", () => {
-  it("shows Page, Relationships, Looks, and Memory tabs for a cast character", async () => {
+  it("shows Page, Relationships, Looks, Memory and Voice tabs for a cast character", async () => {
     mocks.characters = [
       {
         id: "hina",
@@ -655,7 +655,7 @@ describe("WorldPage tabs", () => {
     render(createElement(WorldPage, { id: "hina" }));
 
     const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
-    expect(tabs).toEqual(["Page", "Relationships", "Looks", "Memory"]);
+    expect(tabs).toEqual(["Page", "Relationships", "Looks", "Memory", "Voice"]);
 
     const res = await agent.act({
       steps: [{ ref: "Memory", action: "press" }],
@@ -666,6 +666,35 @@ describe("WorldPage tabs", () => {
       { history: "replace" },
     );
     expect(await screen.findByText("Keep order.")).toBeTruthy();
+  });
+
+  it("gives the system agent a Voice tab, though she isn't cast", async () => {
+    mocks.characters = [
+      {
+        id: "arona",
+        name: "ARONA",
+        kind: "agent",
+        aliases: [],
+        groups: [],
+        isSystemAgent: true,
+      },
+    ];
+    mocks.pageData = {
+      id: "arona",
+      kind: "person",
+      name: "ARONA",
+      aliases: [],
+      summary: "The system agent.",
+      lead: "Runs the world.",
+      sections: [],
+      notes: [],
+      history: [],
+      openThreads: [],
+    };
+    render(createElement(WorldPage, { id: "arona" }));
+    const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
+    expect(tabs).toContain("Voice");
+    expect(tabs).not.toContain("Looks");
   });
 
   it("shows Characters tab with cast notes and Who knows for places and concepts", async () => {
