@@ -181,6 +181,7 @@ describe("0151-arona-in-world", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "kazusa-arona-"));
     for (const file of ["IDENTITY.md", "SOUL.md", "USER.md", "MEMORY.md"])
       writeFileSync(path.join(dir, file), file);
+    mkdirSync(path.join(dir, ".agents/skills/kazusa"), { recursive: true });
     return dir;
   };
 
@@ -190,9 +191,10 @@ describe("0151-arona-in-world", () => {
       face: () => "arona",
       workspaceOf: () => dir,
       hasPage: () => true,
+      keepModel: async (id) => id === "arona",
     }).run();
     expect(did).toBe(
-      "arona lives in the world: their IDENTITY.md, SOUL.md, USER.md went",
+      "arona lives in the world: their IDENTITY.md, SOUL.md, USER.md, .agents went; the console keeps their model",
     );
     expect(readdirSync(dir)).toEqual(["MEMORY.md"]);
   });
@@ -204,9 +206,10 @@ describe("0151-arona-in-world", () => {
         face: () => "arona",
         workspaceOf: () => dir,
         hasPage: () => false,
+        keepModel: async () => true,
       }).run(),
     ).toBeUndefined();
-    expect(readdirSync(dir)).toHaveLength(4);
+    expect(readdirSync(dir)).toHaveLength(5);
   });
 
   it("does nothing while the console wears nobody", async () => {
@@ -217,6 +220,7 @@ describe("0151-arona-in-world", () => {
           throw new Error("not asked");
         },
         hasPage: () => true,
+        keepModel: async () => true,
       }).run(),
     ).toBeUndefined();
   });

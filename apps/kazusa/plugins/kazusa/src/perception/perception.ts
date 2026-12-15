@@ -1930,6 +1930,12 @@ export class Perception {
     state: PerceptionState,
     mode: PerceptionDelivery["mode"],
   ): Promise<Guidance | undefined> {
+    // The console has no activity in the world to choose.
+    if (
+      this.deps.api?.runtime.config.current().agents?.defaults?.systemAgent
+        ?.agentId === agentId
+    )
+      return undefined;
     const skills = GUIDANCE;
     const now = this.deps.clock.time();
     const task = await this.taskStore.lookup(agentId);

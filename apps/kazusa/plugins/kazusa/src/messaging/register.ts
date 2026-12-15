@@ -677,12 +677,16 @@ export function registerMessaging(
             catalogMode: "direct-only",
             async execute(_toolCallId, input: unknown, signal?: AbortSignal) {
               const { agentId, config, agents, console } = caller(context);
-              if (!console)
-                await untilRunning(
-                  deps.clock,
-                  signal ? AbortSignal.any([release, signal]) : release,
-                );
               const params = parseArguments(sendMessageSchema, input);
+              // A chat with a person is the console's alone: who it wears
+              // remembers it, but never writes there from the world.
+              if (
+                !console &&
+                /(?:^|:)chat:direct:user:/.test(params.sessionKey)
+              )
+                throw new Error(
+                  text("kazusa-results#persons-chat", {}, { agentId }),
+                );
               // The console speaks as who it wears in its chat alone.
               if (
                 console &&
@@ -691,6 +695,11 @@ export function registerMessaging(
               )
                 throw new Error(
                   text("kazusa-results#console-elsewhere", {}, { agentId }),
+                );
+              if (!console)
+                await untilRunning(
+                  deps.clock,
+                  signal ? AbortSignal.any([release, signal]) : release,
                 );
               // Texting only: what is said in person is `speak`'s.
               if (/(?:^|:)chat:huddle:/.test(params.sessionKey))
@@ -841,6 +850,14 @@ export function registerMessaging(
                 throw new Error(
                   text("kazusa-results#console-elsewhere", {}, { agentId }),
                 );
+              if (
+                !own &&
+                sessionKey &&
+                /(?:^|:)chat:direct:user:/.test(sessionKey)
+              )
+                throw new Error(
+                  text("kazusa-results#persons-chat", {}, { agentId }),
+                );
               if (sessionKey) {
                 const opened = await messaging.readChat(
                   agentId,
@@ -873,7 +890,11 @@ export function registerMessaging(
                   query ? { query } : {},
                   context.assertInvocationCurrent,
                 )
-              ).filter((chat) => !own || chat.sessionKey === own);
+              ).filter((chat) =>
+                own
+                  ? chat.sessionKey === own
+                  : !chat.members.some((id) => id.startsWith("user:")),
+              );
               const chats = result.map((chat) => ({
                 ...chat,
                 sessionKey: chatAddress(chat.sessionKey),

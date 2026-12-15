@@ -304,7 +304,9 @@ export default definePluginEntry({
       onRunStarted: memory.sleep.runStarted,
       onRunEnded: memory.sleep.runEnded,
       confirm: location.confirm,
-      onstage: (agentId) => stage.isOnstage(agentId),
+      // The console is outside the world: never offstage.
+      onstage: async (agentId) =>
+        agentId === systemConsole.agent() || (await stage.isOnstage(agentId)),
       played: (agentId) => stage.isPlayed(agentId),
       realtime: async (agentId, item) =>
         item.sessionKey.includes(":chat:") &&
@@ -602,6 +604,22 @@ export default definePluginEntry({
               api.runtime.agent.resolveAgentWorkspaceDir(getConfig(), id),
             hasPage: (id) =>
               readCharacterCard(worldWikiDir(api), id) !== undefined,
+            keepModel: async (id) => {
+              const agent = systemConsole.agent();
+              if (!agent) return false;
+              const own = await models.overrides(agent);
+              if (own.model || own.thinking) return false;
+              const { model, thinking } = await models.overrides(id);
+              if (!model && !thinking) return false;
+              await models.update(
+                {
+                  ...(model ? { model } : {}),
+                  ...(thinking ? { thinking } : {}),
+                },
+                agent,
+              );
+              return true;
+            },
           }),
         ],
         api.runtime.state.openKeyedStore<MigrationRecord>({

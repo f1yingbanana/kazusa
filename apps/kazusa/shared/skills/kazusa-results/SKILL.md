@@ -97,6 +97,11 @@ That's a conversation in person, so this did not run. Say it with `speak`.
 As the system admin you talk only with the operator, in your chat with them, so
 this did not run.
 
+## persons-chat
+
+That chat isn't one you write in, so nothing was sent. Answer people where they
+wrote to you.
+
 ## chats-none
 
 No chats found. To text a few people at once, make a group with `create_group`.

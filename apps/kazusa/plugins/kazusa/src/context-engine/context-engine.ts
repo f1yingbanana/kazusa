@@ -95,6 +95,8 @@ export async function prepareContext(params: {
   readonly characterPage?: string;
   /** Whether the page is a character to play (`config.skills.roleplay`). */
   readonly roleplay?: boolean;
+  /** The console's turn: it has no activity in the world. */
+  readonly outsideWorld?: boolean;
   readonly authoredGuidance?: string;
   readonly authoredMemory?: string;
   readonly pageName?: (id: string) => string | undefined;
@@ -355,20 +357,24 @@ export async function prepareContext(params: {
       // A leading sim-time stamp also stops the host from stamping this
       // message with its own clock and time zone.
       `[${formatSimTime(params.simTime)}] Current simulation time`,
-      "",
-      "### Current activity",
-      task
-        ? [
-            `Status: ${needsActivity ? "time to decide what's next" : "under way"}`,
-            `Activity: ${JSON.stringify(task.type)}`,
-            `Description: ${JSON.stringify(task.description)}`,
-            `Since ${formatClock(Date.parse(task.startedAt), params.simTime)}, until about ${formatClock(Date.parse(task.endAt), params.simTime)}`,
-            ...(params.company && templates.get("with-you")
-              ? [deliveries("with-you", { people: params.company })]
-              : []),
-            ...noted,
-          ].join("\n")
-        : "No activity has been chosen yet.",
+      ...(params.outsideWorld
+        ? []
+        : [
+            "",
+            "### Current activity",
+            task
+              ? [
+                  `Status: ${needsActivity ? "time to decide what's next" : "under way"}`,
+                  `Activity: ${JSON.stringify(task.type)}`,
+                  `Description: ${JSON.stringify(task.description)}`,
+                  `Since ${formatClock(Date.parse(task.startedAt), params.simTime)}, until about ${formatClock(Date.parse(task.endAt), params.simTime)}`,
+                  ...(params.company && templates.get("with-you")
+                    ? [deliveries("with-you", { people: params.company })]
+                    : []),
+                  ...noted,
+                ].join("\n")
+              : "No activity has been chosen yet.",
+          ]),
       ...(params.operator ? ["", params.operator] : []),
       ...(params.whereabouts
         ? ["", "### Where you are", params.whereabouts]

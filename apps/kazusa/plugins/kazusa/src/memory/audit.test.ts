@@ -41,7 +41,9 @@ describe("auditWorld", () => {
     expect(audit.knowNobody).toEqual(["bo", "cy", "ghost"]);
     expect(audit.knownByNobody).toEqual(["ann", "cy", "ghost"]);
     expect(audit.socialGroups).toEqual([["ann", "bo"], ["cy"], ["ghost"]]);
-    expect(audit.agentsWithoutCard).toEqual(["ghost", "admin"]);
+    // The console is no one in the world: it has no card to miss.
+    expect(audit.agentsWithoutCard).toEqual(["ghost"]);
+    expect(audit.counts.agents).toBe(4);
     expect(audit.mapRoots).toEqual({ hall: 2 });
   });
 

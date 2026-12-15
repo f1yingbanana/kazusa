@@ -12,6 +12,7 @@ import {
 } from "@/hooks/use-model-roles";
 import { useModels } from "@/hooks/use-models";
 import { useProviderLabel } from "@/hooks/use-providers";
+import { useSources } from "@/lib/source/provider";
 import { Button } from "@/ui/button";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { Callout, SettingsPage, SettingsSection } from "@/ui/settings";
@@ -58,6 +59,38 @@ function ConfigFiles() {
         </Button>
       }
     />
+  );
+}
+
+function SystemAgentModel({ agentId }: { agentId: string }) {
+  const { data, select } = useModels(agentId);
+  return (
+    <SettingsSection
+      title="System agent"
+      action={
+        data?.overrides?.model ? (
+          <Button tone="link" size="sm" onClick={() => void select(null)}>
+            Use world default
+          </Button>
+        ) : undefined
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-bold text-ui-ink">Model</span>
+          <ModelPicker
+            agentId={agentId}
+            label="System agent model"
+            className="max-w-md"
+          />
+        </div>
+        <ThinkingPicker
+          agentId={agentId}
+          label="System agent reasoning"
+          className="max-w-md"
+        />
+      </div>
+    </SettingsSection>
   );
 }
 
@@ -182,6 +215,8 @@ function PictureSettings() {
 
 export function ModelSettings() {
   const { enabled, data, error } = useModels();
+  const { world } = useSources();
+  const console = world?.console?.agent;
   const current = data?.models.find((model) => model.ref === data.current);
 
   return (
@@ -221,6 +256,8 @@ export function ModelSettings() {
               ) : null}
             </div>
           </SettingsSection>
+
+          {console ? <SystemAgentModel agentId={console} /> : null}
 
           <SettingsSection
             title="Background models"

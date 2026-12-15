@@ -321,6 +321,17 @@ describe("send_message SDK integration", () => {
         members.toSorted(),
       ),
     ).toEqual([["alice", "user:sensei"]]);
+    // Alice's own brain remembers that chat but never writes in it, nor
+    // lists it among her chats.
+    await expect(
+      h.execute({ sessionKey: "chat:direct:user:sensei", text: "Me too" }),
+    ).rejects.toThrow(/isn't one you write in/);
+    const hers = await h.executeTool("list_chats", {});
+    expect(
+      hers.details.chats.map(({ members }: { members: string[] }) =>
+        members.toSorted(),
+      ),
+    ).toEqual([["alice", "bob"]]);
     release.abort();
   });
 

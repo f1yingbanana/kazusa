@@ -1244,6 +1244,12 @@ connect these modules in process.
   `recall`/`remember`/`reflect` on their memory. `start_task`, `delay_task`,
   `speak`, `create_group`, `manage_chat` and `change_state` are denied in
   `base.json`, and the messaging ones refused in code too.
+- **A person's chat is the console's.** Every other brain, the worn character's
+  own included, never sees a direct chat with a `user:` member in its inbox,
+  recent chats or `list_chats`, and can't write in one
+  (`kazusa-results#persons-chat`); it reaches it through recall and nights only.
+  The console is never offstage, and has its own model and reasoning (Settings →
+  Models, System agent), so a change of face never changes them.
 - **Exclusion**: the played character is never the console's face, and the other
   way round (`POST /kazusa/player` refuses, `general/save` refuses, the pickers
   leave them out). A changed face stops the console's run and drops its queue;

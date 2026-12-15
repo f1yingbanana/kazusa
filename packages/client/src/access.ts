@@ -134,8 +134,8 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["portrait", policy("GET", "observe")],
   ["backdrop", policy("GET", "observe")],
   // What the system agent knows of the person: hers, so the owner's.
-  ["profile", policy("GET", "manage")],
-  ["profile/save", policy("POST", "manage")],
+  ["general", policy("GET", "manage")],
+  ["general/save", policy("POST", "manage")],
   ["context/settings", policy("GET", "manage")],
   ["context/settings/save", policy("POST", "manage")],
   ["models", policy("GET", "manage")],

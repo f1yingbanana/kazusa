@@ -201,6 +201,9 @@ async function readOptionalWorkspaceFile(
  * Wire host lifecycle and session I/O; selection and skill expansion stay in
  * the engine.
  */
+/** A ledger of a direct chat with a person (`user:`): the console's. */
+const PERSONS_CHAT = /:chat:direct:user:/;
+
 export function registerContextEngine(
   api: OpenClawPluginApi,
   deps: ContextEngineDeps,
@@ -332,13 +335,19 @@ function createContextEngine(
           }),
       consoleTurn ? undefined : tasks.lookup(self),
       consoleTurn ? [] : (presence?.(self, now) ?? []),
+      // A chat with a person is the console's: in the world it is only
+      // remembered (recall, nights), never one to answer.
       consoleTurn
         ? []
-        : (inbox?.(
-            self,
-            now - DIALOGUE.inboxHours * HOUR_MS,
-            now - DIALOGUE.inboxOwnHours * HOUR_MS,
-          ) ?? []),
+        : Promise.resolve(
+            inbox?.(
+              self,
+              now - DIALOGUE.inboxHours * HOUR_MS,
+              now - DIALOGUE.inboxOwnHours * HOUR_MS,
+            ) ?? [],
+          ).then((all) =>
+            all.filter((row) => !PERSONS_CHAT.test(row.sessionKey)),
+          ),
       runInput?.(brainAgentId) ?? { keys: [], sessionKeys: [] },
       consoleTurn ? [] : (huddles?.(self) ?? []),
       feelings?.(self, now),
@@ -502,6 +511,7 @@ function createContextEngine(
             ...(consoleRules ? { authoredGuidance: consoleRules } : {}),
             // Wearing nobody, the console plays no one.
             ...(consoleTurn && !card ? { roleplay: false } : {}),
+            ...(consoleTurn ? { outsideWorld: true } : {}),
             pageName,
           }
         : {}),

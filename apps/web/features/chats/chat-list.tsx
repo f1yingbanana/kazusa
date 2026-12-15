@@ -318,6 +318,11 @@ function ChatRow({
       title={
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate">{chat.name}</span>
+          {chat.members.some((id) => id.startsWith("user:")) ? (
+            <span className="shrink-0 rounded-full bg-ui-tint px-1.5 py-px text-[0.625rem] font-extrabold tracking-wide text-ui-soft uppercase">
+              Admin
+            </span>
+          ) : null}
           {last && now ? (
             <span className="shrink-0 text-xs font-semibold text-ui-soft tabular-nums">
               {formatListTimestamp(last.timestamp, now)}
