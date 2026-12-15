@@ -5,7 +5,7 @@ import type {
   GeneralSettings as General,
   GeneralSettingsSavePayload,
 } from "@kazusa/client";
-import { EyeIcon, TerminalIcon, UsersIcon, XIcon } from "lucide-react";
+import { EyeIcon, TerminalIcon, UsersIcon } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useAccess } from "@/hooks/use-access";
 import { useCast } from "@/hooks/use-characters";
@@ -13,8 +13,7 @@ import { useGeneral } from "@/hooks/use-general";
 import { usePageName } from "@/hooks/use-wiki";
 import { firstName } from "@/lib/format";
 import { useSources } from "@/lib/source/provider";
-import { Button, IconButton } from "@/ui/button";
-import { AddPicker, type PickOption } from "@/ui/combobox";
+import { Button } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
 import { TextareaField, TextField } from "@/ui/field";
 import { Note } from "@/ui/note";
@@ -34,11 +33,10 @@ import {
   NobodyMark,
   type Nobody,
 } from "../characters/character-chooser";
+import { CastPicker } from "../setup/cast-picker";
 import { Unavailable } from "./unavailable";
 
 const LABEL = "text-sm font-bold text-ui-ink";
-/** A group in the Starts active picker; no character id has a colon. */
-const GROUP = "group:";
 
 /** What `draft` changes of `saved`, under the payload's names. */
 export function generalChanges(
@@ -115,11 +113,94 @@ const OBSERVER: Nobody = {
 };
 
 /**
- * A choice of one of the cast, or nobody, shown as who it is now; Change opens
- * the chooser Play as uses.
+ * A setting picked in a dialog: the row says what it is now, Change opens the
+ * picker on a copy, and Choose keeps it.
  */
-function ChoiceRow({
+function DialogRow<T>({
+  label,
+  icon,
   title,
+  detail,
+  value,
+  disabled,
+  dialog,
+  blocked = () => false,
+  onChoose,
+  children,
+}: {
+  label: string;
+  icon: ReactNode;
+  title: string;
+  detail: string;
+  value: T;
+  disabled: boolean;
+  dialog: { readonly title: string; readonly description: string };
+  blocked?: (picked: T) => boolean;
+  onChoose: (picked: T) => void;
+  children: (picked: T, pick: (next: T) => void) => ReactNode;
+}) {
+  const [picked, setPicked] = useState<{ readonly value: T } | null>(null);
+  return (
+    <>
+      <SettingsGroup>
+        <SettingsRow
+          icon={icon}
+          title={title}
+          detail={detail}
+          action={
+            <Button
+              size="sm"
+              disabled={disabled}
+              aria-label={`Change ${label.toLowerCase()}`}
+              onClick={() => setPicked({ value })}
+            >
+              Change
+            </Button>
+          }
+        />
+      </SettingsGroup>
+      <Dialog
+        open={picked !== null}
+        onOpenChange={(open) => {
+          if (!open) setPicked(null);
+        }}
+      >
+        {picked ? (
+          <DialogPanel
+            title={dialog.title}
+            description={dialog.description}
+            size="lg"
+            full
+            className="sm:h-[min(34rem,90dvh)]"
+            footer={
+              <>
+                <DialogClose render={<Button tone="ghost" />}>
+                  Cancel
+                </DialogClose>
+                <Button
+                  tone="primary"
+                  disabled={blocked(picked.value)}
+                  onClick={() => {
+                    onChoose(picked.value);
+                    setPicked(null);
+                  }}
+                >
+                  Choose
+                </Button>
+              </>
+            }
+          >
+            {children(picked.value, (next) => setPicked({ value: next }))}
+          </DialogPanel>
+        ) : null}
+      </Dialog>
+    </>
+  );
+}
+
+/** One of the cast, or nobody, in the chooser Play as uses. */
+function CharacterRow({
+  label,
   description,
   nobody,
   value,
@@ -130,7 +211,7 @@ function ChoiceRow({
   disabled,
   onChoose,
 }: {
-  title: string;
+  label: string;
   description: string;
   nobody: Nobody;
   value: string | null;
@@ -144,91 +225,76 @@ function ChoiceRow({
   onChoose: (id: string | null) => void;
 }) {
   const cast = useCast();
-  const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState(NOBODY);
-  const chosen = cast.find((one) => one.id === value);
-  const next = cast.find((one) => one.id === picked);
-  const refused = blocked(next);
-
+  const find = (id: string) => cast.find((one) => one.id === id);
+  const chosen = value === null ? undefined : find(value);
   return (
-    <>
-      <SettingsGroup>
-        <SettingsRow
-          icon={
-            chosen ? (
-              <CharacterAvatar
-                id={chosen.id}
-                name={chosen.name}
-                avatarUrl={chosen.avatarUrl}
-                kind={chosen.kind}
-                size="sm"
-                decorative
-              />
-            ) : (
-              <NobodyMark icon={nobody.icon} />
-            )
-          }
-          title={chosen ? chosen.name : nobody.label}
-          detail={detail(chosen)}
-          action={
-            <Button
-              size="sm"
-              disabled={disabled}
-              aria-label={`Change ${title.toLowerCase()}`}
-              onClick={() => {
-                setPicked(chosen?.id ?? NOBODY);
-                setOpen(true);
-              }}
-            >
-              Change
-            </Button>
-          }
+    <DialogRow
+      label={label}
+      icon={
+        chosen ? (
+          <CharacterAvatar
+            id={chosen.id}
+            name={chosen.name}
+            avatarUrl={chosen.avatarUrl}
+            kind={chosen.kind}
+            size="sm"
+            decorative
+          />
+        ) : (
+          <NobodyMark icon={nobody.icon} />
+        )
+      }
+      title={chosen ? chosen.name : nobody.label}
+      detail={detail(chosen)}
+      value={chosen?.id ?? NOBODY}
+      disabled={disabled}
+      dialog={{ title: label, description }}
+      blocked={(id) => blocked(find(id))}
+      onChoose={(id) => onChoose(id === NOBODY ? null : id)}
+    >
+      {(picked, pick) => (
+        <CharacterChooser
+          label={label}
+          group="Characters"
+          nobody={nobody}
+          cast={cast}
+          value={picked}
+          onValueChange={pick}
+          you={you}
+          outcome={outcome}
         />
-      </SettingsGroup>
-      <Dialog open={open} onOpenChange={setOpen}>
-        {open ? (
-          <DialogPanel
-            title={title}
-            description={description}
-            size="lg"
-            full
-            className="sm:h-[min(34rem,90dvh)]"
-            footer={
-              <>
-                <DialogClose render={<Button tone="ghost" />}>
-                  Cancel
-                </DialogClose>
-                <Button
-                  tone="primary"
-                  disabled={refused}
-                  onClick={() => {
-                    onChoose(picked === NOBODY ? null : picked);
-                    setOpen(false);
-                  }}
-                >
-                  Choose
-                </Button>
-              </>
-            }
-          >
-            <CharacterChooser
-              label={title}
-              group="Characters"
-              nobody={nobody}
-              cast={cast}
-              value={picked}
-              onValueChange={setPicked}
-              you={you}
-              outcome={outcome}
-            />
-          </DialogPanel>
-        ) : null}
-      </Dialog>
-    </>
+      )}
+    </DialogRow>
   );
 }
 
-function Starting({
+/**
+ * Who a new game starts active as `package.json` keeps it: the groups it had
+ * that are still whole, then everyone else by name.
+ */
+export function splitStart(
+  cast: ReadonlySet<string>,
+  groups: ReadonlyMap<string, readonly string[]>,
+  before: Pick<General, "defaultGroups" | "defaultCharacters">,
+): Pick<General, "defaultGroups" | "defaultCharacters"> {
+  const defaultGroups = before.defaultGroups.filter((ref) => {
+    const members = groups.get(ref);
+    return members !== undefined && members.every((id) => cast.has(id));
+  });
+  const inGroups = new Set(
+    defaultGroups.flatMap((ref) => groups.get(ref) ?? []),
+  );
+  const rest = [...cast].filter((id) => !inGroups.has(id));
+  return {
+    defaultGroups,
+    defaultCharacters: [
+      ...before.defaultCharacters.filter((id) => rest.includes(id)),
+      ...rest.filter((id) => !before.defaultCharacters.includes(id)),
+    ],
+  };
+}
+
+function StartsActive({
   draft,
   disabled,
   set,
@@ -240,129 +306,36 @@ function Starting({
   const cast = useCast();
   const nameOf = usePageName();
   const groups = castGroups(cast);
-  const byId = new Map(cast.map((one) => [one.id, one]));
   const active = startingCast(draft, groups);
-  const options: PickOption[] = [
-    ...[...groups]
-      .filter(([ref]) => !draft.defaultGroups.includes(ref))
-      .map(([ref, ids]) => ({
-        value: `${GROUP}${ref}`,
-        label: nameOf(ref),
-        hint: `Group of ${ids.length}`,
-        media: <NobodyMark icon={<UsersIcon />} />,
-      })),
-    ...cast
-      .filter((one) => !draft.defaultCharacters.includes(one.id))
-      .map((one) => ({
-        value: one.id,
-        label: one.name,
-        keywords: one.aliases,
-        media: (
-          <CharacterAvatar
-            id={one.id}
-            name={one.name}
-            avatarUrl={one.avatarUrl}
-            kind={one.kind}
-            size="xs"
-            decorative
-          />
-        ),
-      })),
-  ].toSorted((a, b) => a.label.localeCompare(b.label));
-  const item = (
-    key: string,
-    media: ReactNode,
-    label: string,
-    hint: string | undefined,
-    remove: () => void,
-  ) => (
-    <li
-      key={key}
-      className="flex items-center gap-2.5 rounded-[0.875rem] bg-ui-ground py-1 ps-3 pe-1"
-    >
-      {media}
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-bold">{label}</span>
-        {hint ? (
-          <span className="truncate text-xs text-ui-soft">{hint}</span>
-        ) : null}
-      </span>
-      <IconButton
-        label={`Take out ${label}`}
-        size="sm"
-        disabled={disabled}
-        onClick={remove}
-      >
-        <XIcon aria-hidden />
-      </IconButton>
-    </li>
+  const groupNames = Object.fromEntries(
+    [...new Set(cast.flatMap((one) => one.groups ?? []))].map((ref) => [
+      ref,
+      nameOf(ref),
+    ]),
   );
-
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className={LABEL}>Starts active</span>
-      <p className="text-sm text-ui-soft">
-        {active.size === 1 ? "1 character" : `${active.size} characters`} start
-        active. The rest stay inactive until you make them active.
-      </p>
-      {draft.defaultGroups.length || draft.defaultCharacters.length ? (
-        <ul className="flex flex-col gap-1.5">
-          {draft.defaultGroups.map((ref) =>
-            item(
-              `${GROUP}${ref}`,
-              <NobodyMark icon={<UsersIcon />} />,
-              nameOf(ref),
-              groups.has(ref)
-                ? `Group of ${groups.get(ref)!.length}`
-                : "Nobody in the cast is in it",
-              () =>
-                set({
-                  defaultGroups: draft.defaultGroups.filter(
-                    (one) => one !== ref,
-                  ),
-                }),
-            ),
-          )}
-          {draft.defaultCharacters.map((id) => {
-            const one = byId.get(id);
-            return item(
-              id,
-              <CharacterAvatar
-                id={id}
-                name={one?.name ?? id}
-                avatarUrl={one?.avatarUrl}
-                kind={one?.kind}
-                size="sm"
-                decorative
-              />,
-              one?.name ?? id,
-              undefined,
-              () =>
-                set({
-                  defaultCharacters: draft.defaultCharacters.filter(
-                    (other) => other !== id,
-                  ),
-                }),
-            );
-          })}
-        </ul>
-      ) : null}
-      <AddPicker
-        label="Add a group or someone who starts active"
-        placeholder="Add a group or someone"
-        options={options}
-        onAdd={(value) =>
-          value.startsWith(GROUP)
-            ? set({
-                defaultGroups: [
-                  ...draft.defaultGroups,
-                  value.slice(GROUP.length),
-                ],
-              })
-            : set({ defaultCharacters: [...draft.defaultCharacters, value] })
-        }
-      />
-    </div>
+    <DialogRow<ReadonlySet<string>>
+      label="Starts active"
+      icon={<NobodyMark icon={<UsersIcon />} />}
+      title={active.size === 1 ? "1 character" : `${active.size} characters`}
+      detail="The rest stay inactive until you make them active."
+      value={active}
+      disabled={disabled}
+      dialog={{
+        title: "Starts active",
+        description: "Who lives and talks on their own when a new game starts.",
+      }}
+      onChoose={(picked) => set(splitStart(picked, groups, draft))}
+    >
+      {(picked, pick) => (
+        <CastPicker
+          characters={cast}
+          groupNames={groupNames}
+          cast={picked}
+          onChange={pick}
+        />
+      )}
+    </DialogRow>
   );
 }
 
@@ -436,15 +409,15 @@ function GeneralForm({
         title="System agent"
         description="You talk with the system agent in the console, outside the world. It makes the changes you ask for, even while time is paused."
       >
-        <ChoiceRow
-          title="System agent"
+        <CharacterRow
+          label="System agent"
           description="Who answers you in the console."
           nobody={CONSOLE}
           value={draft.systemAgent}
           disabled={!canManage}
           detail={(chosen) =>
             chosen
-              ? `Answers as ${nameOf(chosen)}, who also lives in the world and remembers your talks.`
+              ? `The same ${nameOf(chosen)} who lives in the world.`
               : "Remembers only your talks with it."
           }
           you={playing}
@@ -460,12 +433,12 @@ function GeneralForm({
             const unknown = "Nobody in the world knows of your talks with it.";
             if ((chosen?.id ?? null) === saved.systemAgent)
               return chosen
-                ? `${nameOf(chosen)} answers you with their own memories and remembers your talks in the world.`
+                ? `The same ${nameOf(chosen)} who lives in the world answers you here.`
                 : unknown;
             const from = face ? ` from ${nameOf(face)}` : "";
             return [
               chosen
-                ? `${nameOf(chosen)} takes over the console${from}. They answer you with their own memories and remember your talks in the world.`
+                ? `${nameOf(chosen)} takes over the console${from}. It's the same ${nameOf(chosen)} who lives in the world.`
                 : `A plain console takes over${from}. ${unknown}`,
               face
                 ? `Your console chat with ${nameOf(face)} stays with ${nameOf(face)}, read-only.`
@@ -482,8 +455,8 @@ function GeneralForm({
       >
         <div className="flex flex-col gap-1.5">
           <span className={LABEL}>Play as</span>
-          <ChoiceRow
-            title="Play as"
+          <CharacterRow
+            label="Play as"
             description="Who you are when a new game starts."
             nobody={OBSERVER}
             value={draft.defaultUserCharacter}
@@ -505,7 +478,10 @@ function GeneralForm({
             onChoose={(defaultUserCharacter) => set({ defaultUserCharacter })}
           />
         </div>
-        <Starting draft={draft} disabled={!canManage} set={set} />
+        <div className="flex flex-col gap-1.5">
+          <span className={LABEL}>Starts active</span>
+          <StartsActive draft={draft} disabled={!canManage} set={set} />
+        </div>
       </SettingsSection>
 
       <SaveBar

@@ -711,7 +711,7 @@ describe("GeneralSettings and ContextSettings", () => {
     expect(labels).toContain("Name");
     expect(labels).toContain("Change system agent");
     expect(labels).toContain("Change play as");
-    expect(labels).toContain("Add a group or someone who starts active");
+    expect(labels).toContain("Change starts active");
 
     const result = await agent.act({
       steps: [

@@ -2,7 +2,7 @@
 
 import type { CharacterSummary } from "@kazusa/client";
 import { useMemo, useState } from "react";
-import type { WorldCharacter, WorldOption } from "@/lib/setup/setup";
+import type { WorldCharacter } from "@/lib/setup/setup";
 import { groupByNearest, matchesQuery } from "@/lib/state/grouping";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
@@ -28,28 +28,30 @@ function setsEqual(a: ReadonlySet<string>, b: readonly string[]): boolean {
 }
 
 /**
- * Who starts active when the world first opens: grouped by club/circle (reusing
- * Timeline's `ClubGroupItem` and FLIP avatar stacks) beside a preview card.
+ * Who starts active in a new game: grouped by club/circle (reusing Timeline's
+ * `ClubGroupItem` and FLIP avatar stacks) beside a preview card. Setup and
+ * Settings → General share it.
  */
 export function CastPicker({
-  world,
+  characters,
+  groupNames,
+  recommended = [],
   cast,
   onChange,
 }: {
-  world: WorldOption;
+  characters: readonly WorldCharacter[];
+  groupNames: Readonly<Record<string, string>>;
+  /** The world's own pick, offered back as Recommended. */
+  recommended?: readonly string[];
   cast: ReadonlySet<string>;
   onChange: (cast: ReadonlySet<string>) => void;
 }) {
   const [search, setSearch] = useState("");
-  const groupNames = useMemo(() => world.groupNames ?? {}, [world.groupNames]);
 
-  const summaries = useMemo(
-    () => world.characters.map(toSummary),
-    [world.characters],
-  );
+  const summaries = useMemo(() => characters.map(toSummary), [characters]);
   const byId = useMemo(
-    () => new Map(world.characters.map((c) => [c.id, c])),
-    [world.characters],
+    () => new Map(characters.map((c) => [c.id, c])),
+    [characters],
   );
 
   const q = search.trim().toLowerCase();
@@ -65,27 +67,22 @@ export function CastPicker({
     return groupByNearest(filtered, (id) => groupNames[id] ?? id);
   }, [summaries, groupNames, q]);
 
+  // Opens on who is picked: setup starts from the world's own pick.
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
-    if (world.defaultCast.length > 0) {
-      const defaults = new Set(world.defaultCast);
-      for (const group of groups) {
-        if (group.members.some((m) => defaults.has(m.id)))
-          initial[group.key] = true;
-      }
+    for (const group of groups) {
+      if (group.members.some((m) => cast.has(m.id))) initial[group.key] = true;
     }
     if (Object.keys(initial).length === 0 && groups[0])
       initial[groups[0].key] = true;
     return initial;
   });
 
+  const first = characters.find(({ id }) => cast.has(id)) ?? characters[0];
   const [inspectedId, setInspectedId] = useState<string | undefined>(
-    () => world.defaultCast[0] ?? world.characters[0]?.id,
+    () => first?.id,
   );
-  const inspected =
-    (inspectedId ? byId.get(inspectedId) : undefined) ??
-    (world.defaultCast[0] ? byId.get(world.defaultCast[0]) : undefined) ??
-    world.characters[0];
+  const inspected = (inspectedId ? byId.get(inspectedId) : undefined) ?? first;
 
   const toggle = (ids: readonly string[], on: boolean) => {
     const next = new Set(cast);
@@ -96,12 +93,8 @@ export function CastPicker({
     onChange(next);
   };
 
-  const allIds = useMemo(
-    () => world.characters.map(({ id }) => id),
-    [world.characters],
-  );
-  const isDefault =
-    world.defaultCast.length > 0 && setsEqual(cast, world.defaultCast);
+  const allIds = useMemo(() => characters.map(({ id }) => id), [characters]);
+  const isDefault = recommended.length > 0 && setsEqual(cast, recommended);
   const isAll = allIds.length > 0 && cast.size === allIds.length;
   const inspectedOn = inspected ? cast.has(inspected.id) : false;
 
@@ -111,18 +104,18 @@ export function CastPicker({
         <div className="w-full min-w-0 sm:flex-1">
           <SearchInput
             aria-label="Search characters and groups"
-            placeholder={`Search ${world.characters.length} characters & groups`}
+            placeholder={`Search ${characters.length} characters & groups`}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="w-full bg-ui-ground"
           />
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {world.defaultCast.length > 0 ? (
+          {recommended.length > 0 ? (
             <Button
               size="sm"
               tone={isDefault ? "primary" : "soft"}
-              onClick={() => onChange(new Set(world.defaultCast))}
+              onClick={() => onChange(new Set(recommended))}
             >
               Recommended
             </Button>

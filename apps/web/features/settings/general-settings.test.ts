@@ -3,6 +3,7 @@ import {
   castGroups,
   generalChanges,
   groupRef,
+  splitStart,
   startingCast,
 } from "./general-settings";
 
@@ -53,5 +54,29 @@ describe("starting groups", () => {
         castGroups(CAST),
       ),
     ]).toEqual(["airi", "kazusa", "hoshino"]);
+  });
+});
+
+describe("splitStart", () => {
+  const groups = castGroups(CAST);
+
+  it("keeps a group that is still whole, and names the rest", () => {
+    expect(
+      splitStart(new Set(["airi", "kazusa", "sensei"]), groups, SAVED),
+    ).toEqual({ defaultGroups: ["club"], defaultCharacters: ["sensei"] });
+  });
+
+  it("names the members left when a group is broken up", () => {
+    expect(splitStart(new Set(["airi", "hoshino"]), groups, SAVED)).toEqual({
+      defaultGroups: [],
+      defaultCharacters: ["hoshino", "airi"],
+    });
+  });
+
+  it("changes nothing when the same people are picked", () => {
+    const before = { defaultGroups: ["club"], defaultCharacters: ["hoshino"] };
+    expect(splitStart(startingCast(before, groups), groups, before)).toEqual(
+      before,
+    );
   });
 });

@@ -473,7 +473,13 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
                     later.
                   </p>
                 </div>
-                <CastPicker world={world} cast={cast} onChange={setCast} />
+                <CastPicker
+                  characters={world.characters}
+                  groupNames={world.groupNames ?? {}}
+                  recommended={world.defaultCast}
+                  cast={cast}
+                  onChange={setCast}
+                />
               </>
             ) : null}
 
