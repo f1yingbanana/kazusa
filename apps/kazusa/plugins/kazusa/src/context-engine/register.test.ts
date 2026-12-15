@@ -162,7 +162,7 @@ async function setup(
 }
 
 describe("Native context-engine registration", () => {
-  it("uses the authored roleplay prompt for every card-backed brain, and the console's as who it wears", async () => {
+  it("uses the authored roleplay prompt for every card-backed brain, the console's as who it wears, and tells who it wears of the console", async () => {
     const workspace = await fs.mkdtemp(path.join(tmpdir(), "kazusa-policy-"));
     workspaces.push(workspace);
     const cards = path.join(workspace, "world-wiki", "characters");
@@ -217,6 +217,10 @@ describe("Native context-engine registration", () => {
     });
     expect(alice.systemPrompt).toContain("# Alice");
     expect(alice.systemPrompt).not.toContain("system admin");
+    expect(alice.systemPrompt).toContain("You also run this world's console");
+    expect(console.systemPrompt).not.toContain(
+      "You also run this world's console",
+    );
   });
 
   it("gives the console wearing nobody its own page and no character to play", async () => {

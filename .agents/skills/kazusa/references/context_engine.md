@@ -30,7 +30,8 @@ when packing the prompt.
 The system text contains the stable `roleplay-conventions` skill and the full
 authored character wiki page. For the console it is the page of who it wears (or
 `kazusa-deliveries#console-nobody`, with no roleplay skill), then
-`#console-wearing` and `#console`. The first context message contains the full
+`#console-wearing` and `#console`. The worn character's own brain gets
+`#console-face` after their page. The first context message contains the full
 authored `MEMORY.md`, including its dated plans. Only wiki-link markup is
 replaced with resolved page names. Frontmatter, private sections, and custom
 authored text stay in place. Character/world skill overrides still take

@@ -1248,6 +1248,8 @@ connect these modules in process.
   own included, never sees a direct chat with a `user:` member in its inbox,
   recent chats or `list_chats`, and can't write in one
   (`kazusa-results#persons-chat`); it reaches it through recall and nights only.
+  The worn character's system prompt gets `kazusa-deliveries#console-face` after
+  their page, so they know the console is theirs and send world changes there.
   The console is never offstage, and has its own model and reasoning (Settings →
   Models, System agent), so a change of face never changes them.
 - **Exclusion**: the played character is never the console's face, and the other

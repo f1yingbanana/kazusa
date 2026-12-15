@@ -491,7 +491,13 @@ function createContextEngine(
             { agentId: self },
           ),
         ].join("\n\n")
-      : undefined;
+      : self === systemConsole.member()
+        ? text(
+            "kazusa-deliveries#console-face",
+            { operator: operatorName },
+            { agentId: self },
+          )
+        : undefined;
     const page = card
       ? card.text
       : consoleTurn
