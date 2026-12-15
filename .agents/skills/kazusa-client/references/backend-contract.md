@@ -183,10 +183,13 @@ pushed as SSE `desires`. The timeline route skips reading chat ledgers when
 
 - `GET /kazusa/general` returns the world's `package.json` as Settings → General
   edits it: `displayName`, `description`, `version` (read-only), `systemAgent`
-  (who the console wears, `null` for nobody), `defaultUserCharacter` and
-  `defaultCharacters`. `POST /kazusa/general/save` takes any of them but
-  `version` and returns the same (`manage`); it refuses the played character as
-  the system agent, and the other way round.
+  (who the console wears, `null` for nobody), `defaultUserCharacter`,
+  `defaultGroups` (`defaultGroup` and `defaultGroups` together, as written: a
+  group's page id or name) and `defaultCharacters`. `POST /kazusa/general/save`
+  takes any of them but `version` and returns the same (`manage`); saving groups
+  writes `defaultGroups` alone. It refuses the played character as the system
+  agent, and the other way round. General picks the system agent and who new
+  games play with the Play as chooser (`character-chooser.tsx`).
 - `POST /kazusa/player { characterId | null }` → `{ player }`: who the person
   plays, or `null` to watch (`play`). SSE `player { player }`; the world
   response and `GET /kazusa/chats` carry `operator` and `player`.

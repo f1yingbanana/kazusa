@@ -55,6 +55,22 @@ describe("applyGeneral", () => {
     ).toThrow(/A new game plays them/);
   });
 
+  it("keeps starting groups in one field", () => {
+    const next = applyGeneral(
+      RAW,
+      { defaultGroups: ["club", "prefect_team"] },
+      { cast: CAST },
+    );
+    expect(next.kazusa).not.toHaveProperty("defaultGroup");
+    expect(next.kazusa).toHaveProperty("defaultGroups", [
+      "club",
+      "prefect_team",
+    ]);
+    expect(
+      applyGeneral(RAW, { defaultGroups: [] }, { cast: CAST }).kazusa,
+    ).not.toHaveProperty("defaultGroups");
+  });
+
   it("refuses anyone outside the cast", () => {
     expect(() =>
       applyGeneral(RAW, { defaultCharacters: ["console"] }, { cast: CAST }),
@@ -81,7 +97,24 @@ describe("generalOf", () => {
       description: "",
       systemAgent: null,
       defaultUserCharacter: null,
+      defaultGroups: [],
       defaultCharacters: ["hoshino"],
     });
+  });
+
+  it("starts groups from both of the manifest's fields", () => {
+    expect(
+      generalOf(
+        {
+          name: "kivotos",
+          kazusa: {
+            defaultGroup: "Club",
+            defaultGroups: ["Club", "Prefect Team"],
+            config: {},
+          },
+        },
+        CAST,
+      ).defaultGroups,
+    ).toEqual(["Club", "Prefect Team"]);
   });
 });

@@ -1113,8 +1113,8 @@ export const VoiceModelOptionSchema = RoleModelOptionSchema.extend({
    */
   library: z.string().url().optional(),
   /**
-   * Where a character's voice on it is kept, when not its provider: a
-   * provider whose models are other makers' (OpenRP) keeps one per maker,
+   * Where a character's voice on it is kept, when not its provider: a provider
+   * whose models are other makers' (OpenRP) keeps one per maker,
    * `openrp/elevenlabs`.
    */
   keptAs: z.string().optional(),
@@ -1221,9 +1221,7 @@ export const VoiceResponseSchema = z.object({
   /** How they speak, in words, given with every line where a model takes it. */
   style: z.string().optional(),
   /** Their picked voices, by where each is kept (a model's `keptAs`). */
-  picks: z.array(
-    z.object({ kept: z.string(), voice: CharacterVoiceSchema }),
-  ),
+  picks: z.array(z.object({ kept: z.string(), voice: CharacterVoiceSchema })),
 });
 export type VoiceResponse = z.infer<typeof VoiceResponseSchema>;
 
@@ -1241,8 +1239,8 @@ export type VoicePickPayload = z.infer<typeof VoicePickPayloadSchema>;
 export const RECORDING = "recording";
 
 /**
- * POST /kazusa/voice/delete: one of their voices, by where the pick is kept,
- * or `RECORDING`.
+ * POST /kazusa/voice/delete: one of their voices, by where the pick is kept, or
+ * `RECORDING`.
  */
 export const VoiceRemovePayloadSchema = z.object({
   id: z.string().min(1),
@@ -1345,7 +1343,12 @@ export const GeneralSettingsSchema = z.object({
   systemAgent: z.string().nullable(),
   /** Who a new game plays at first; `null`, nobody. */
   defaultUserCharacter: z.string().nullable(),
-  /** Who starts active in a new game, besides `defaultGroups`' members. */
+  /**
+   * Groups whose members start active in a new game: `defaultGroup` and
+   * `defaultGroups` together, as a page id or name.
+   */
+  defaultGroups: z.array(z.string()),
+  /** Who else starts active in a new game. */
   defaultCharacters: z.array(z.string()),
 });
 export type GeneralSettings = z.infer<typeof GeneralSettingsSchema>;
@@ -1357,6 +1360,7 @@ export const GeneralSettingsSavePayloadSchema = GeneralSettingsSchema.omit({
   .extend({
     displayName: z.string().trim().min(1).max(120),
     description: z.string().max(2_000),
+    defaultGroups: z.array(z.string().trim().min(1)),
   })
   .partial();
 export type GeneralSettingsSavePayload = z.infer<

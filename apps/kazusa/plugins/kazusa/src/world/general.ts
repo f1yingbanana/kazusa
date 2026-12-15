@@ -31,6 +31,12 @@ export function generalOf(
     ...(world.version ? { version: world.version } : {}),
     systemAgent: inCast(kazusa.systemAgent),
     defaultUserCharacter: inCast(kazusa.defaultUserCharacter),
+    defaultGroups: [
+      ...new Set([
+        ...(kazusa.defaultGroup ? [kazusa.defaultGroup] : []),
+        ...(kazusa.defaultGroups ?? []),
+      ]),
+    ],
     defaultCharacters: (kazusa.defaultCharacters ?? []).filter((id) =>
       cast.includes(id),
     ),
@@ -74,6 +80,14 @@ export function applyGeneral(
       "defaultUserCharacter",
       change.defaultUserCharacter && known(change.defaultUserCharacter),
     );
+  if (change.defaultGroups !== undefined) {
+    delete kazusa.defaultGroup;
+    set(
+      kazusa,
+      "defaultGroups",
+      change.defaultGroups.length ? change.defaultGroups : undefined,
+    );
+  }
   if (change.defaultCharacters !== undefined)
     set(kazusa, "defaultCharacters", change.defaultCharacters.map(known));
   const face = kazusa.systemAgent;

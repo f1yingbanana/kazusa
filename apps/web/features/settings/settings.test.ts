@@ -140,6 +140,7 @@ vi.mock("@/hooks/use-general", () => ({
       version: "0.6.0",
       systemAgent: "arona",
       defaultUserCharacter: "sensei",
+      defaultGroups: [],
       defaultCharacters: [],
     },
     error: undefined,
@@ -708,8 +709,9 @@ describe("GeneralSettings and ContextSettings", () => {
 
     const labels = assertEveryControlNamed();
     expect(labels).toContain("Name");
-    expect(labels).toContain("Appears as");
-    expect(labels).toContain("Play as");
+    expect(labels).toContain("Change system agent");
+    expect(labels).toContain("Change play as");
+    expect(labels).toContain("Add a group or someone who starts active");
 
     const result = await agent.act({
       steps: [
