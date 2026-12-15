@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { toast } from "@/ui/toast";
 import type {
   DecisionModelsResponse,
@@ -27,6 +27,7 @@ import {
   fetchVoiceSettings,
   saveVoiceSettings,
   selectVoiceModel,
+  VOICE_CAST_KEY,
   VOICE_MODELS_KEY,
   VOICE_SETTINGS_KEY,
 } from "@/lib/source/voice/http";
@@ -142,10 +143,13 @@ export function useVoiceSettings() {
     { revalidateOnFocus: false },
   );
   const { mutate } = resource;
+  const { mutate: refresh } = useSWRConfig();
   const save = useCallback(
     async (patch: VoiceSettingsPayload): Promise<boolean> => {
       try {
         await mutate(saveVoiceSettings(patch), { revalidate: false });
+        // Whether lines are said unasked comes with the cast.
+        await refresh([VOICE_CAST_KEY]);
         return true;
       } catch (error) {
         toast.error("Couldn't change how lines are spoken", {
@@ -154,7 +158,7 @@ export function useVoiceSettings() {
         return false;
       }
     },
-    [mutate],
+    [mutate, refresh],
   );
   return { enabled, data: resource.data, error: resource.error, save };
 }

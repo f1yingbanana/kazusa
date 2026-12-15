@@ -8,17 +8,33 @@ import { speakLine } from "@/lib/source/voice/http";
 import { playVoice, stopVoice } from "@/lib/voice/player";
 import { useVoiceCast } from "./use-voice";
 
-/** What a line is heard as: who says it, and its words. */
+/** What a line is heard as: who says it, its words, and its message once sent. */
 export interface Heard {
   readonly speakerId: string;
   readonly text: string;
+  readonly messageId?: string;
+}
+
+/** A cut-off line's words end in a dash. */
+const uncut = (text: string) => text.replace(/—$/, "");
+
+/**
+ * Whether `line` is the line last heard: the same message, or, while it had
+ * none yet (heard as it was being said), the same speaker's words, or the start
+ * of them when it was cut off.
+ */
+export function isHeard(line: SceneLine, last: Heard | undefined): boolean {
+  if (last?.speakerId !== line.speakerId) return false;
+  if (line.messageId && last.messageId)
+    return line.messageId === last.messageId;
+  const [was, now] = [uncut(last.text), uncut(line.text)];
+  return was.startsWith(now) || now.startsWith(was);
 }
 
 /**
  * The line to say aloud now, if any: speech that just went on screen (not read
- * from history), by someone other than the player, and not the line last heard.
- * A line being said and its commit are one line: the commit's words are the
- * same, or the start of them when it was cut off.
+ * from history), by someone other than the player, and not the line last
+ * heard.
  */
 export function lineToHear(
   line: SceneLine | undefined,
@@ -28,12 +44,12 @@ export function lineToHear(
   if (!line || line.kind !== "speech" || line.shownAt === undefined)
     return undefined;
   if (line.speakerId === playerId || !line.text.trim()) return undefined;
-  if (
-    last?.speakerId === line.speakerId &&
-    (last.text.startsWith(line.text) || line.text.startsWith(last.text))
-  )
-    return undefined;
-  return { speakerId: line.speakerId, text: line.text };
+  if (isHeard(line, last)) return undefined;
+  return {
+    speakerId: line.speakerId,
+    text: line.text,
+    ...(line.messageId ? { messageId: line.messageId } : {}),
+  };
 }
 
 /** Lines waiting past this many are dropped: the scene has moved on. */
@@ -66,6 +82,10 @@ export function useSceneVoice(chatId: string): void {
   useEffect(() => {
     if (!cast.auto) return;
     const heard = lineToHear(line, player.id, last.current);
+    // The commit of a line heard as it was said: its message is now known.
+    if (!heard && line?.messageId && last.current && !last.current.messageId)
+      if (isHeard(line, last.current))
+        last.current = { ...last.current, messageId: line.messageId };
     if (!heard || !line || !cast.ids.has(heard.speakerId)) return;
     last.current = heard;
     const signal = aborts.current?.signal;
@@ -80,7 +100,9 @@ export function useSceneVoice(chatId: string): void {
     void (async () => {
       while (queue.current.length > 0) {
         const next = await queue.current.shift();
-        if (next && !signal?.aborted) await playVoice(next);
+        if (!next || signal?.aborted) continue;
+        // Cut off by a line played on request: what waited is dropped too.
+        if (!(await playVoice(next))) queue.current = [];
       }
       busy.current = false;
     })();

@@ -75,7 +75,7 @@ function KeyForm({
   const [key, setKey] = useState("");
   const [address, setAddress] = useState(
     provider.address && provider.address !== provider.defaultAddress
-      ? shortAddress(provider.address)
+      ? provider.address
       : "",
   );
   const [saving, setSaving] = useState(false);

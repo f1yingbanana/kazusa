@@ -321,7 +321,12 @@ export function registerProvidersHttp(
       : undefined;
     const moved = entry.address !== undefined && address !== beforeAddress;
     if (moved) await deps.addresses.write(entry, address);
-    await deps.keys.save(entry.id, key);
+    try {
+      await deps.keys.save(entry.id, key);
+    } catch (error) {
+      if (moved) await deps.addresses.write(entry, beforeAddress);
+      throw error;
+    }
     const putBack = async () => {
       if (moved) await deps.addresses.write(entry, beforeAddress);
       if (before === undefined)

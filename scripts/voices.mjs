@@ -87,7 +87,7 @@ export function voiceLines(text) {
       .map((cell) => cell.trim());
     const at = cells.findIndex((cell) => /\[\[File:[^\]]+\.(ogg|mp3|wav)/i.test(cell));
     if (at < 1) continue;
-    const file = cells[at].match(/\[\[File:([^\]|]+)/)[1].trim();
+    const file = cells[at].match(/\[\[File:([^\]|]+)/i)[1].trim();
     lines.push({
       line: cells[at - 1],
       file,

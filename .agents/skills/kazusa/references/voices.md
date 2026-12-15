@@ -162,8 +162,3 @@ the default. OpenClaw's own keep it in `openclaw.json`
 without reloading plugins); speech.cpp's is in Kazusa's selection. A save is
 checked like a key (OpenClaw's catalog, or `speechCppProblem`) and the old
 address and key go back when it fails.
-
-## Hosting
-
-Research on serving Irodori and Drama-3 elsewhere (Modal), ElevenLabs, and
-routing speech through LiteLLM and OpenRP: `exports/voice-hosting-research.md`.

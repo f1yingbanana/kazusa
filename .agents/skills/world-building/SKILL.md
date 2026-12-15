@@ -254,7 +254,8 @@ providers; on a model with none it takes, they are silent.
 ```text
 workspaces/<id>/voice/
   reference.wav     # their recording, which any model that clones can take
-  voice.json        # { "style", "recording", "voices": { "<model>": … } }
+  voice.json        # { "style", "recording", "voices": { "<provider>": … } }
+                    # keyed by provider, or maker on OpenRP: "elevenlabs", "openrp/fish-audio"
 ```
 
 Use `character_voice`; never write these files yourself. Start with `show`: it

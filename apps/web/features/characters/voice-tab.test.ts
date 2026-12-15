@@ -115,7 +115,7 @@ describe("VoiceTab", () => {
     ).toBeTruthy();
   });
 
-  it("picks one of the model's own voices and plays it at once", async () => {
+  it("picks one of the model's own voices without playing it", async () => {
     mocks.voice = answer({
       model: openai,
       voices: [
@@ -123,7 +123,6 @@ describe("VoiceTab", () => {
         { id: "sage", name: "sage" },
       ],
     });
-    const clip = new Blob(["mp3"]);
     mocks.pickVoice.mockResolvedValue(
       answer({
         model: openai,
@@ -131,7 +130,6 @@ describe("VoiceTab", () => {
         voice: { id: "sage", name: "sage", source: "preset" },
       }),
     );
-    mocks.speakLine.mockResolvedValue(clip);
     renderTab();
     await screen.findByText("Voice");
     expect(screen.queryByRole("button", { name: "Record" })).toBeNull();
@@ -143,7 +141,8 @@ describe("VoiceTab", () => {
     expect(res.error?.message ?? "ok").toBe("ok");
     await screen.findByLabelText("Test voice");
     expect(mocks.pickVoice).toHaveBeenCalledWith("akane", "sage");
-    expect(mocks.playVoice).toHaveBeenCalledWith(clip);
+    // Hearing it may cost money: that is the Test voice's to ask for.
+    expect(mocks.speakLine).not.toHaveBeenCalled();
   });
 
   it("takes a pasted id from the library it links to", async () => {

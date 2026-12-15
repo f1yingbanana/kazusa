@@ -43,11 +43,28 @@ describe("lineToHear", () => {
     expect(lineToHear(line({ messageId: "m1" }), "x", heard)).toBe(undefined);
     expect(
       lineToHear(
-        line({ messageId: "m1", text: "おはよう", cutOff: true }),
+        line({ messageId: "m1", text: "おはよう—", cutOff: true }),
         "x",
         heard,
       ),
     ).toBe(undefined);
+  });
+
+  it("tells two sent lines apart by their message, not their words", () => {
+    const yes = lineToHear(
+      line({ messageId: "m1", text: "Yes." }),
+      "x",
+      undefined,
+    );
+    expect(
+      lineToHear(line({ messageId: "m2", text: "Yes. I agree." }), "x", yes),
+    ).toBeDefined();
+    expect(
+      lineToHear(line({ messageId: "m3", text: "Yes." }), "x", yes),
+    ).toBeDefined();
+    expect(lineToHear(line({ messageId: "m1", text: "Yes." }), "x", yes)).toBe(
+      undefined,
+    );
   });
 
   it("hears the next line, and the same words from someone else", () => {

@@ -373,7 +373,9 @@ export function RolePicker({
               icon={<CircleOffIcon aria-hidden />}
               onSelect={() => {
                 setOpen(false);
-                if (current !== undefined) onSelect(MODEL_OFF);
+                // Also with nothing running: a key added later can't turn
+                // the default on over it.
+                onSelect(MODEL_OFF);
               }}
             >
               {none.label}

@@ -311,6 +311,14 @@ export function registerVoices(
     };
   };
 
+  /** A provider's key wherever it is kept: Providers, `openclaw.json` or env. */
+  const keyFor = async (provider: string): Promise<string | undefined> =>
+    authProfileKeys.read(provider) ??
+    (await api.runtime.modelAuth.resolveApiKeyForProvider({ provider }).then(
+      (resolved) => resolved?.apiKey,
+      () => undefined,
+    ));
+
   const readings = keptFor<SpeechCppReading>(SERVER_READ_MS);
   const read = (at: Server, fresh = false) =>
     readings(at.address, () => readSpeechCpp(at.address, at.key), fresh);
@@ -324,7 +332,7 @@ export function registerVoices(
           const provider = getSpeechProvider(id, currentConfig(api));
           if (!provider) return [];
           const available = providerKeyConfigured(api, id);
-          const key = authProfileKeys.read(id);
+          const key = await keyFor(id);
           // Their plugins list a fixed few; ElevenLabs and OpenRP say what they
           // have now, with names.
           const list =
@@ -617,6 +625,17 @@ export function registerVoices(
   };
 
   const speaking = new Map<string, Promise<Clip | undefined>>();
+  /** Each kept clip's format by key: the folder is read once, not per line. */
+  let clipFormats: Map<string, string> | undefined;
+  const keptFormat = (key: string): string | undefined => {
+    clipFormats ??= new Map(
+      (existsSync(clipsDir()) ? readdirSync(clipsDir()) : []).map((name) => {
+        const dot = name.indexOf(".");
+        return [name.slice(0, dot), name.slice(dot + 1)];
+      }),
+    );
+    return clipFormats.get(key);
+  };
   const speak = async (
     id: string,
     workspace: string,
@@ -653,13 +672,11 @@ export function registerVoices(
         ]),
       )
       .digest("hex");
-    const kept = existsSync(clipsDir())
-      ? readdirSync(clipsDir()).find((name) => name.startsWith(`${key}.`))
-      : undefined;
+    const kept = keptFormat(key);
     if (kept)
       return {
-        audio: readFileSync(path.join(clipsDir(), kept)),
-        format: kept.slice(key.length + 1),
+        audio: readFileSync(path.join(clipsDir(), `${key}.${kept}`)),
+        format: kept,
       };
     const known = speaking.get(key);
     if (known) return await known;
@@ -689,6 +706,7 @@ export function registerVoices(
         },
       );
       writeWhole(path.join(clipsDir(), `${key}.${clip.format}`), clip.audio);
+      clipFormats?.set(key, clip.format);
       return clip;
     })();
     speaking.set(key, work);
@@ -906,7 +924,7 @@ export function registerVoices(
     const model = await needModel();
     const voices = await voicesOf(model);
     const own = voices.find((one) => one.id === pasted.trim());
-    const key = authProfileKeys.read(model.option.provider);
+    const key = await keyFor(model.option.provider);
     const id = own ? undefined : voiceIdIn(pasted);
     // ElevenLabs says if an id is wrong; OpenRP only names those it knows,
     // and the provider says if one is wrong when it speaks.
@@ -1083,7 +1101,7 @@ export function registerVoices(
         await pickFor(workspace, params.voice);
       } else if (params.action === "search") {
         const model = await needModel();
-        const key = authProfileKeys.read(model.option.provider);
+        const key = await keyFor(model.option.provider);
         if (model.option.provider !== ELEVENLABS || !key)
           throw new Error(
             `${model.option.name} has no library to search: pick from \`voices\` in \`show\`.`,

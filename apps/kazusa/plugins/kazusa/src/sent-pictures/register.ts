@@ -59,10 +59,10 @@ export function pictureModelFor(
   },
 ): { readonly current?: PictureModel; readonly configured?: PictureModel } {
   const usable = options.filter((option) => option.available);
-  if (picked === MODEL_OFF) return {};
   const configured =
     preferred(usable, config.picture, config.providers, (option) => option) ??
     usable.find((option) => option.ref === worldModel);
+  if (picked === MODEL_OFF) return configured ? { configured } : {};
   const chosen = usable.find((option) => option.ref === picked);
   return {
     ...((chosen ?? configured) ? { current: chosen ?? configured } : {}),

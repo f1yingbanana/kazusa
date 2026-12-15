@@ -73,10 +73,29 @@ function useRecorder(onDone: (recording: Blob) => void) {
     return () => clearTimeout(timer);
   }, [seconds]);
 
-  useEffect(() => () => recorder.current?.stop(), []);
+  // Asking for the microphone: one ask at a time, and none kept once gone.
+  const asking = useRef(false);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      recorder.current?.stop();
+    };
+  }, []);
 
   const start = async () => {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (asking.current || recorder.current) return;
+    asking.current = true;
+    const stream = await navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .finally(() => {
+        asking.current = false;
+      });
+    if (gone.current) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
     const chunks: Blob[] = [];
     const next = new MediaRecorder(stream);
     next.addEventListener("dataavailable", (event) => chunks.push(event.data));
@@ -277,10 +296,19 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
   /** The mood being heard now: `""` for none. */
   const [hearing, setHearing] = useState<string | undefined>(undefined);
 
-  useEffect(() => () => stopVoice(), []);
+  // Only the last line asked for plays, and none once the tab is gone.
+  const latest = useRef(0);
+  useEffect(
+    () => () => {
+      latest.current++;
+      stopVoice();
+    },
+    [],
+  );
 
   const said = line ?? "";
   const hear = async (mood = "") => {
+    const asked = ++latest.current;
     setHearing(mood);
     try {
       const clip = await speakLine({
@@ -288,8 +316,9 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
         text: said,
         ...(mood ? { mood } : {}),
       });
-      if (clip) await playVoice(clip);
+      if (clip && asked === latest.current) await playVoice(clip);
     } catch (failure) {
+      if (asked !== latest.current) return;
       toast.error(`Couldn't hear ${called}`, {
         description: describe(failure),
       });
@@ -301,10 +330,9 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
   const make = async (work: () => Promise<VoiceResponse>) => {
     setMaking(true);
     try {
-      const saved = await mutate(work(), { revalidate: false });
+      await mutate(work(), { revalidate: false });
       changed();
       setDescribing(false);
-      if (saved?.voice) await hear();
       return true;
     } catch (failure) {
       toast.error(`Couldn't give ${called} that voice`, {
@@ -395,9 +423,7 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
             {data.picks.map((one) => (
               <VoiceRow
                 key={one.kept}
-                icon={
-                  <ProviderLogo provider={one.kept.split("/")[0] ?? ""} />
-                }
+                icon={<ProviderLogo provider={one.kept.split("/")[0] ?? ""} />}
                 title={one.voice.name ?? one.voice.id}
                 detail={keptLabel(one.kept)}
                 inUse={inUse === one.kept}

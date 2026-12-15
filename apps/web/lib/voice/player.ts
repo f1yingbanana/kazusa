@@ -1,7 +1,7 @@
 /**
  * One voice heard at a time, in the whole app: a new line or a preview stops
- * whatever was playing. Resolves when it ends, is stopped, or can't play (a
- * browser that hasn't been clicked yet refuses sound).
+ * whatever was playing. Resolves when it ends (true), is stopped, or can't play
+ * (a browser that hasn't been clicked yet refuses sound).
  */
 let playing: { audio: HTMLAudioElement; done: () => void } | undefined;
 
@@ -13,19 +13,19 @@ export function stopVoice(): void {
   current.done();
 }
 
-export function playVoice(clip: Blob): Promise<void> {
+export function playVoice(clip: Blob): Promise<boolean> {
   stopVoice();
   const url = URL.createObjectURL(clip);
   const audio = new Audio(url);
-  return new Promise<void>((resolve) => {
-    const done = () => {
+  return new Promise<boolean>((resolve) => {
+    const done = (ended = false) => {
       URL.revokeObjectURL(url);
       if (playing?.audio === audio) playing = undefined;
-      resolve();
+      resolve(ended);
     };
     playing = { audio, done };
-    audio.addEventListener("ended", done, { once: true });
-    audio.addEventListener("error", done, { once: true });
-    audio.play().catch(done);
+    audio.addEventListener("ended", () => done(true), { once: true });
+    audio.addEventListener("error", () => done(), { once: true });
+    audio.play().catch(() => done());
   });
 }

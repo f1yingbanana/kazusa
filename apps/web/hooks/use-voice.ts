@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import {
   fetchVoiceCast,
@@ -40,7 +40,16 @@ export function useHearLine(): {
 } {
   const cast = useVoiceCast();
   const [hearing, setHearing] = useState<string | undefined>(undefined);
+  // Only the last line asked for plays: one made sooner never cuts it off.
+  const latest = useRef(0);
+  useEffect(
+    () => () => {
+      latest.current++;
+    },
+    [],
+  );
   const hear = async (key: string, line: HeardLine) => {
+    const asked = ++latest.current;
     setHearing(key);
     try {
       const clip = await speakLine({
@@ -48,9 +57,11 @@ export function useHearLine(): {
         text: line.text,
         ...(line.face ? { face: line.face } : {}),
       });
+      if (asked !== latest.current) return;
       if (clip) await playVoice(clip);
       else toast.error("This line has no voice to be heard in.");
     } catch (failure) {
+      if (asked !== latest.current) return;
       toast.error("Couldn't play the line", {
         description:
           failure instanceof Error ? failure.message : String(failure),

@@ -420,6 +420,20 @@ describe("registerProvidersHttp", () => {
     expect((await save({ address: "nonsense address" })).status).toBe(400);
   });
 
+  it("puts the address back when the key can't be saved", async () => {
+    const { routes, deps, addresses } = setup({
+      plugins: { allow: ["kazusa", "ollama"] },
+    });
+    deps.keys.save.mockRejectedValueOnce(
+      new Error("The key store is busy. Try again."),
+    );
+    await call(routes["/kazusa/providers/key"], "POST", {
+      provider: "ollama",
+      address: "192.168.1.5:11434",
+    }).catch(() => undefined);
+    expect(addresses.has("ollama")).toBe(false);
+  });
+
   it("checks speech.cpp itself where it is said to run", async () => {
     const { routes, profiles, deps, addresses } = setup({
       plugins: { allow: ["kazusa"] },

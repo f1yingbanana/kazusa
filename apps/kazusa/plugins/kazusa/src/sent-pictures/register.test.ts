@@ -1,3 +1,4 @@
+import { MODEL_OFF } from "@kazusa/client";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -66,6 +67,12 @@ describe("pictureModelFor", () => {
     expect(
       pictureModelFor([mini, gemini, kimi], undefined, undefined, CONFIG),
     ).toEqual({ current: gemini, configured: gemini });
+  });
+
+  it("runs nothing when None is picked, but still says what would run", () => {
+    expect(
+      pictureModelFor([mini, gemini, kimi], MODEL_OFF, undefined, CONFIG),
+    ).toEqual({ configured: gemini });
   });
 
   it("falls back to the world's chat model only when it takes pictures", () => {
