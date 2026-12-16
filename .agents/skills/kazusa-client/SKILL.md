@@ -237,14 +237,14 @@ fixes, and a paid registry's files must not land in this public repository.
 
 Weighed and declined (the onboarding refresh, 2026-12):
 
-| Asked for                    | For                                                         | Instead                                                           |
-| ---------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- |
-| framer-motion                | one card growing                                            | a `flex-grow` transition                                          |
-| gsap, @gsap/react, SplitText | typing, words fading in                                     | `hooks/use-typewriter.ts` on `sayingOf`, `animate-ui-fade-in` per word                 |
-| vgpu (WebGPU), WebGL shaders | glyph waves, a letter glitch                                | `ui/glyph-field.tsx`, canvas 2D                                   |
-| img-auto-parallax            | a slight sway on hover, via an 18.7 MB depth model          | nothing: not worth the download                                   |
-| @fontsource/*                | monospace and rounded faces                                 | `ui-monospace`; the rounded face is already loaded by `next/font` |
-| hand-built FLIP code         | faces flying into the cast list, a cover into the next step | view transitions                                                  |
+| Asked for                    | For                                                         | Instead                                                                |
+| ---------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
+| framer-motion                | one card growing                                            | a `flex-grow` transition                                               |
+| gsap, @gsap/react, SplitText | typing, words fading in                                     | `hooks/use-typewriter.ts` on `sayingOf`, `animate-ui-fade-in` per word |
+| vgpu (WebGPU), WebGL shaders | glyph waves, a letter glitch                                | `ui/glyph-field.tsx`, canvas 2D                                        |
+| img-auto-parallax            | a slight sway on hover, via an 18.7 MB depth model          | nothing: not worth the download                                        |
+| @fontsource/*                | monospace and rounded faces                                 | `ui-monospace`; the rounded face is already loaded by `next/font`      |
+| hand-built FLIP code         | faces flying into the cast list, a cover into the next step | view transitions                                                       |
 
 ## 3. Shell layout
 
