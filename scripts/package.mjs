@@ -161,6 +161,36 @@ function installForTarget(stage, target) {
   );
 }
 
+/**
+ * Files in the installed packages that nothing runs: source maps, type
+ * declarations, and READMEs and changelogs. A third of `node_modules`'s files,
+ * and on Windows every file costs the installer, and Defender's scan of it,
+ * time. OpenClaw's Markdown stays: it reads its docs.
+ */
+function pruneModules(stage) {
+  const modules = path.join(stage, "node_modules");
+  const unused = (relative) => {
+    const name = path.basename(relative).toLowerCase();
+    if (name.endsWith(".map") || /\.d\.[cm]?ts$/.test(name)) return true;
+    return (
+      /^(readme|changelog|history)([.-].*)?\.md$/.test(name) &&
+      !relative.startsWith(`openclaw${path.sep}`)
+    );
+  };
+  let removed = 0;
+  for (const entry of readdirSync(modules, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    if (!unused(path.relative(modules, file))) continue;
+    rmSync(file);
+    removed++;
+  }
+  console.log(`Pruned ${removed} files nothing runs from node_modules`);
+}
+
 async function download(url, file) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
@@ -607,6 +637,9 @@ function buildDiskImage(stage, version) {
   writeFileSync(launcher, launcherScript());
   chmodSync(launcher, 0o755);
   symlinkSync("/Applications", path.join(root, "Applications"));
+  // Made plain, then converted: `create` straight to LZMA keeps the empty
+  // space it sized the volume with, twice the size of the converted image.
+  const plain = path.join(DIST, "Kazusa-plain.dmg");
   run(
     "hdiutil",
     [
@@ -616,14 +649,20 @@ function buildDiskImage(stage, version) {
       "-srcfolder",
       root,
       "-ov",
-      // LZMA: 266 MB where zlib (UDZO) made 616, for a copy about 9 s slower.
-      // Every Mac it runs on (Apple silicon, macOS 11 on) opens it.
       "-format",
-      "ULMO",
-      output,
+      "UDRO",
+      plain,
     ],
     DIST,
   );
+  // LZMA: a third of zlib's (UDZO) size, for a copy into Applications about
+  // 9 s slower. Every Mac it runs on (Apple silicon, macOS 11 on) opens it.
+  run(
+    "hdiutil",
+    ["convert", plain, "-format", "ULMO", "-ov", "-o", output],
+    DIST,
+  );
+  rmSync(plain, { force: true });
   removeTree(root);
   return output;
 }
@@ -644,6 +683,7 @@ mkdirSync(stage, { recursive: true });
 stageTrackedFiles(stage);
 buildFrontend(stage);
 installForTarget(stage, target);
+pruneModules(stage);
 await stageNode(stage, target);
 await stageGit(stage, target);
 stageAppIcon(stage, target);
