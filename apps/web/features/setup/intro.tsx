@@ -15,9 +15,9 @@ const LINES = [
 const HOLD_MS = 2200;
 
 /**
- * Before the guide: the cat, and three lines typed one after another, each
- * backspaced for the next. A click moves on a line; the last one becomes the
- * world picker's heading (`onDone`).
+ * Before the guide: the cat, and three lines typed one after another, each in
+ * place of the last. A click moves on a line; the last one becomes the world
+ * picker's heading (`onDone`).
  */
 export function Intro({ onDone }: { onDone: () => void }) {
   useAppearance();
