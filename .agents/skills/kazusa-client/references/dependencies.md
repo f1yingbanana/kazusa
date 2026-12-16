@@ -9,9 +9,10 @@ Before adding a package, look for what already does the job:
 - the platform: canvas 2D, CSS animations, view transitions, `Element.animate`;
 - React: `<ViewTransition>`;
 - ui-sdk;
-- what `ui/` and `apps/web/package.json` already have. `ui/tailwind.css` holds
-  the app's keyframes; `features/wiki/motion.ts` wraps view transitions;
-  `sayingOf` in `@kazusa/client` types text out.
+- what `apps/web/ui/` and `apps/web/package.json` already have.
+  `apps/web/ui/tailwind.css` holds the app's keyframes;
+  `apps/web/features/wiki/motion.ts` wraps view transitions; `sayingOf` in
+  `@kazusa/client` types text out.
 
 A new dependency must do something these can't, be used in more than one place
 or for something central, and not ship a second copy of what we have. Record
@@ -29,11 +30,11 @@ None yet.
 
 The onboarding refresh, 2026-12:
 
-| Asked for                    | For                                                         | Instead                                                                |
-| ---------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
-| framer-motion                | one card growing                                            | a `flex-grow` transition                                               |
-| gsap, @gsap/react, SplitText | typing, words fading in                                     | `hooks/use-typewriter.ts` on `sayingOf`, `animate-ui-fade-in` per word |
-| vgpu (WebGPU), WebGL shaders | glyph waves, a letter glitch                                | `ui/glyph-field.tsx`, canvas 2D                                        |
-| img-auto-parallax            | a slight sway on hover, via an 18.7 MB depth model          | nothing: not worth the download                                        |
-| @fontsource/*                | monospace and rounded faces                                 | `ui-monospace`; the rounded face is already loaded by `next/font`      |
-| hand-built FLIP code         | faces flying into the cast list, a cover into the next step | view transitions                                                       |
+| Asked for                    | For                                                         | Instead                                                                         |
+| ---------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| framer-motion                | one card growing                                            | a `flex-grow` transition                                                        |
+| gsap, @gsap/react, SplitText | typing, words fading in                                     | `apps/web/hooks/use-typewriter.ts` on `sayingOf`, `animate-ui-fade-in` per word |
+| vgpu (WebGPU), WebGL shaders | glyph waves, a letter glitch                                | `apps/web/ui/glyph-field.tsx`, canvas 2D                                        |
+| img-auto-parallax            | a slight sway on hover, via an 18.7 MB depth model          | nothing: not worth the download                                                 |
+| @fontsource/*                | monospace and rounded faces                                 | `ui-monospace`; the rounded face is already loaded by `next/font`               |
+| hand-built FLIP code         | faces flying into the cast list, a cover into the next step | view transitions                                                                |

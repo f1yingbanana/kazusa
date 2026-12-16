@@ -278,8 +278,8 @@ export function SetupGuide({
       (WorldOption & { error?: undefined }) | { error: string } | null;
     if (response?.ok && body && !body.error) {
       const downloaded = body as WorldOption;
-      setWorlds((current) =>
-        current.map((entry) =>
+      setWorlds((current) => {
+        const next = current.map((entry) =>
           entry.id === downloaded.id
             ? { ...entry, ...downloaded }
             : entry.bundled || entry.id === "starter"
@@ -291,8 +291,12 @@ export function SetupGuide({
                   groups: [],
                   defaultCast: [],
                 },
-        ),
-      );
+        );
+        // One the list left out (it couldn't be reached then) joins it now.
+        return current.some(({ id }) => id === downloaded.id)
+          ? next
+          : [...next, downloaded];
+      });
       // A pasted URL may be a listed world's: it goes by that world's id.
       setWorldId(downloaded.id);
       setCast(new Set(downloaded.defaultCast));

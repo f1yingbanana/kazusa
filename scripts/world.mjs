@@ -36,6 +36,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { kazusaVersion } from "./update.mjs";
+import { WorldPackageSchema } from "../packages/client/src/index.ts";
 import {
   findGit,
   repoGit,
@@ -317,9 +318,17 @@ export async function cloneWorld(root, picked, report, signal) {
       } catch {
         // None, or not JSON: said below.
       }
-      if (typeof pkg?.name !== "string" || typeof pkg.kazusa !== "object")
+      if (!WorldPackageSchema.safeParse(pkg).success)
         throw new Error(
-          `${source.url} isn't a Kazusa world: it needs a package.json with a name and a "kazusa" section.`,
+          `${source.url} isn't a Kazusa world: its package.json doesn't describe one.`,
+        );
+      // This machine's own config and state are never a world's to bring.
+      const local = readdirSync(partial).find(
+        (part) => part === ".state" || part.startsWith("openclaw.json"),
+      );
+      if (local)
+        throw new Error(
+          `${source.url} can't be installed: it carries ${local}, which is this machine's own.`,
         );
     }
   } catch (error) {

@@ -92,13 +92,13 @@ export function WorldPicker({
         onPointerEnter={() => setHovered(id)}
         onPointerLeave={() => setHovered(null)}
         data-open={open || undefined}
-        className="motion-reduce:transition-none max-sm:aspect-3/4 sm:h-full sm:grow sm:basis-0 sm:transition-[flex-grow] sm:duration-500 sm:ease-[cubic-bezier(0.2,0.9,0.3,1)] sm:data-open:grow-3"
-        frameClassName="shadow-[0_0_90px_-12px_transparent] transition-shadow duration-500 group-data-[open]/card:shadow-[0_0_90px_-12px_var(--ui-primary)]"
+        className="motion-reduce:transition-none max-sm:aspect-3/4 sm:h-full sm:grow sm:basis-0 sm:transition-[flex-grow] sm:duration-500 sm:ease-[cubic-bezier(0.2,0.9,0.3,1)] sm:data-open:grow-3 sm:motion-reduce:transition-none"
+        frameClassName="shadow-[0_0_90px_-12px_transparent] transition-shadow duration-500 motion-reduce:transition-none group-data-[open]/card:shadow-[0_0_90px_-12px_var(--ui-primary)]"
         labelClassName="sm:sr-only"
       >
         <span
           className={cx(
-            "absolute inset-0 transition-opacity duration-300",
+            "absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none",
             value && value !== id && !open && "opacity-20",
           )}
         >

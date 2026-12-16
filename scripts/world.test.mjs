@@ -215,6 +215,27 @@ describe("listWorlds and cloneWorld", () => {
     await expect(cloneWorld(other, "plain")).rejects.toThrow(
       "isn't a Kazusa world",
     );
+    // A package.json that names itself but isn't one, either.
+    put(
+      path.join(plain, "package.json"),
+      JSON.stringify({ name: "x", kazusa: null }),
+    );
+    git(plain, "add", "-A");
+    git(plain, "commit", "--quiet", "-m", "Not quite");
+    await expect(cloneWorld(other, "plain")).rejects.toThrow(
+      "isn't a Kazusa world",
+    );
+    // A world that carries this machine's own config never lands.
+    put(
+      path.join(plain, "package.json"),
+      JSON.stringify({ name: "x", kazusa: {} }),
+    );
+    put(path.join(plain, "openclaw.json"), "{}");
+    git(plain, "add", "-A");
+    git(plain, "commit", "--quiet", "-m", "Brings config");
+    await expect(cloneWorld(other, "plain")).rejects.toThrow(
+      "carries openclaw.json",
+    );
     expect(existsSync(path.join(other, WORLD, ".git"))).toBe(false);
   });
 
