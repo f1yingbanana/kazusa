@@ -1,8 +1,9 @@
 "use client";
 
-import { CheckIcon, LoaderCircleIcon, TriangleAlertIcon } from "lucide-react";
+import { CheckIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
+import { withTransition } from "@/features/wiki/motion";
 import { useSetupDownload } from "@/hooks/use-setup-download";
 import type { SetupStatus, WorldOption } from "@/lib/setup/setup";
 import { chatsKey } from "@/lib/source/chats/cache";
@@ -11,13 +12,17 @@ import { Button } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { PasswordField } from "@/ui/field";
+import { GlyphField } from "@/ui/glyph-field";
 import { ProviderLogo } from "@/ui/provider-logo";
 import { RadioList, RadioOption } from "@/ui/radio-list";
 import { Callout } from "@/ui/settings";
 import { CastPicker } from "./cast-picker";
+import { CastReveal } from "./cast-reveal";
 import { DownloadProgress } from "./download-progress";
+import { Intro } from "./intro";
 import { OBSERVER, PlayAsPicker } from "./play-as-picker";
 import { SetupFrame } from "./setup-frame";
+import { COVER_TRANSITION, REPO, WorldPicker } from "./world-picker";
 
 const SLOW_START_MS = 180_000;
 /**
@@ -117,13 +122,10 @@ function Starting({
     <div
       role="status"
       aria-busy="true"
-      className="flex flex-col items-center gap-4 py-8 text-center motion-safe:animate-ui-enter"
+      className="relative isolate grid h-72 place-items-center overflow-hidden rounded-2xl text-center motion-safe:animate-ui-enter"
     >
-      <LoaderCircleIcon
-        aria-hidden
-        className="size-7 text-ui-primary motion-safe:animate-ui-spin"
-      />
-      <div className="flex flex-col items-center gap-1.5">
+      <GlyphField glitch className="absolute inset-0 -z-10 text-ui-soft" />
+      <div className="flex flex-col items-center gap-1.5 rounded-2xl bg-ui-surface/90 px-5 py-4 shadow-ui">
         <p className="text-base font-extrabold tracking-[-0.01em] text-ui-ink">
           Starting your world
         </p>
@@ -143,7 +145,16 @@ function Starting({
  * The first thing a new player sees. It only ever asks what's still missing, so
  * reloading or restarting partway is harmless (`lib/setup/setup.ts`).
  */
-export function SetupGuide({ status }: { status: SetupStatus }) {
+export function SetupGuide({
+  status,
+  intro = true,
+}: {
+  status: SetupStatus;
+  /** The cat and her three lines first; tests go straight to the guide. */
+  intro?: boolean;
+}) {
+  const [introDone, setIntroDone] = useState(!intro);
+  const [revealed, setRevealed] = useState<string | null>(null);
   const [worldId, setWorldId] = useState<string | null>(null);
   const [cast, setCast] = useState<ReadonlySet<string>>(new Set());
   const [playAs, setPlayAs] = useState(OBSERVER);
@@ -244,7 +255,7 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
       setWorlds((current) =>
         current.map((entry) =>
           entry.id === downloaded.id
-            ? downloaded
+            ? { ...entry, ...downloaded }
             : entry.bundled || entry.id === "starter"
               ? entry
               : {
@@ -265,6 +276,10 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
   };
 
   const chooseWorld = (id: string) => {
+    if (id === REPO) {
+      if (!downloading) setWorldId(REPO);
+      return;
+    }
     const option = worlds.find((entry) => entry.id === id);
     if (!option || id === worldId) return;
     if (downloading) {
@@ -272,6 +287,25 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
       return;
     }
     void startWorld(option);
+  };
+
+  /** A world nobody listed: a card for it while it downloads, kept if it does. */
+  const fromRepo = async (url: string) => {
+    const option: WorldOption = {
+      id: url,
+      downloaded: false,
+      title: url,
+      description: "",
+      systemAgent: "",
+      characters: [],
+      groups: [],
+      defaultCast: [],
+    };
+    setWorlds((current) => [...current.filter(({ id }) => id !== url), option]);
+    await startWorld(option);
+    setWorlds((current) =>
+      current.filter(({ id, downloaded }) => id !== url || downloaded),
+    );
   };
 
   const confirmSwitch = async () => {
@@ -299,7 +333,11 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
   const goNext = () => {
     if (!canAdvance) return;
     const next = steps[stepIndex + 1];
-    if (next) goTo(next.id);
+    if (!next) return;
+    // The picked world's cover flies from its card into the next step.
+    if (activeStep === "world" && world?.cover)
+      withTransition(() => goTo(next.id));
+    else goTo(next.id);
   };
 
   const submit = async () => {
@@ -341,6 +379,9 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
       : direction === "back"
         ? "motion-safe:animate-ui-step-back"
         : "";
+
+  if (!introDone)
+    return <Intro onDone={() => withTransition(() => setIntroDone(true))} />;
 
   return (
     <SetupFrame
@@ -399,44 +440,19 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
           >
             {activeStep === "world" ? (
               <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto sm:gap-4">
-                <div className="flex shrink-0 flex-col gap-1">
-                  <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
-                    Which world do you want?
-                  </h1>
-                  <p className="text-sm leading-relaxed text-pretty text-ui-soft">
-                    This downloads a world for you to play in. You can change
-                    anything in it later.
-                  </p>
-                </div>
-                <RadioList
-                  label="World"
+                <WorldPicker
+                  worlds={worlds}
                   value={worldId}
-                  onValueChange={(id) => chooseWorld(id)}
-                >
-                  {worlds.map((option) => (
-                    <RadioOption
-                      key={option.id}
-                      value={option.id}
-                      label={option.title}
-                      hint={option.description}
-                      disabled={submitting}
-                      trailing={
-                        option.downloaded ? (
-                          <span className="rounded-full bg-ui-accent-tint px-2 py-0.5 text-[0.6875rem] font-bold text-ui-accent-ink">
-                            Ready
-                          </span>
-                        ) : undefined
-                      }
-                    >
-                      {downloading && worldId === option.id ? (
-                        <DownloadProgress
-                          title={option.title}
-                          download={downloadProgress}
-                        />
-                      ) : null}
-                    </RadioOption>
-                  ))}
-                </RadioList>
+                  onValueChange={chooseWorld}
+                  onRepo={(url) => void fromRepo(url)}
+                  disabled={submitting}
+                />
+                {downloading && world ? (
+                  <DownloadProgress
+                    title={world.title}
+                    download={downloadProgress}
+                  />
+                ) : null}
                 {worldError ? (
                   <Callout tone="danger" title="Download failed">
                     {worldError}
@@ -462,8 +478,27 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
             ) : null}
 
             {activeStep === "cast" && world && pickingCast ? (
-              <>
-                <div className="flex shrink-0 flex-col gap-1">
+              <div className="relative isolate flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
+                {revealed !== world.id ? (
+                  <CastReveal
+                    cast={world.characters.filter(({ id }) => cast.has(id))}
+                    onDone={() => setRevealed(world.id)}
+                  />
+                ) : null}
+                <div
+                  className={cx(
+                    "relative isolate flex shrink-0 flex-col gap-1 overflow-hidden rounded-2xl",
+                    world.cover && "p-4",
+                  )}
+                >
+                  {world.cover ? (
+                    <img
+                      src={world.cover}
+                      alt=""
+                      style={COVER_TRANSITION}
+                      className="absolute inset-0 -z-10 size-full mask-r-from-30% object-cover opacity-20"
+                    />
+                  ) : null}
                   <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
                     Who starts active?
                   </h1>
@@ -480,7 +515,7 @@ export function SetupGuide({ status }: { status: SetupStatus }) {
                   cast={cast}
                   onChange={setCast}
                 />
-              </>
+              </div>
             ) : null}
 
             {activeStep === "play" && world && pickingCast ? (

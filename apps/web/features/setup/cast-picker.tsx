@@ -194,12 +194,15 @@ export function CastPicker({
                     };
                   }}
                   renderAvatar={(member, size) => (
-                    <Avatar
-                      name={member.name}
-                      src={member.avatarUrl}
-                      size={size}
-                      decorative
-                    />
+                    // Where the setup guide's cast reveal lands each face.
+                    <span data-cast-id={member.id} className="inline-grid">
+                      <Avatar
+                        name={member.name}
+                        src={member.avatarUrl}
+                        size={size}
+                        decorative
+                      />
+                    </span>
                   )}
                 />
               );

@@ -146,7 +146,7 @@ describe("SetupGuide", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    render(createElement(SetupGuide, { status: makeStatus() }));
+    render(createElement(SetupGuide, { status: makeStatus(), intro: false }));
 
     // Step 1: World (initially 2 steps until a world with a cast is chosen)
     expect(
@@ -272,6 +272,7 @@ describe("SetupGuide", () => {
 
     render(
       createElement(SetupGuide, {
+        intro: false,
         status: makeStatus({
           worlds: [undownloaded],
           savedKey: { id: "openrp", label: "OpenRP" },
@@ -312,7 +313,7 @@ describe("SetupGuide", () => {
 
   it("lets an agent inspect and operate SetupGuide controls", async () => {
     const agent = createAgent();
-    render(createElement(SetupGuide, { status: makeStatus() }));
+    render(createElement(SetupGuide, { status: makeStatus(), intro: false }));
 
     const checkLabels = () => {
       const entries = agent
@@ -448,6 +449,7 @@ describe("SetupGuide", () => {
 
     render(
       createElement(SetupGuide, {
+        intro: false,
         status: makeStatus({ worlds: [remote, starter] }),
       }),
     );
@@ -478,7 +480,7 @@ describe("SetupGuide", () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
 
-    render(createElement(SetupGuide, { status: makeStatus() }));
+    render(createElement(SetupGuide, { status: makeStatus(), intro: false }));
 
     const nav = screen.getByRole("navigation", { name: "Setup steps" });
     expect(nav.className).toContain("overflow-x-auto");
@@ -500,13 +502,13 @@ describe("SetupGuide", () => {
     });
   });
 
-  it("shows a spinner status instead of an indeterminate progress bar while starting", async () => {
+  it("shows a busy status instead of an indeterminate progress bar while starting", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() => Promise.resolve(Response.json({ ok: true }))),
     );
 
-    render(createElement(SetupGuide, { status: makeStatus() }));
+    render(createElement(SetupGuide, { status: makeStatus(), intro: false }));
 
     fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -525,8 +527,6 @@ describe("SetupGuide", () => {
     expect(screen.queryByRole("progressbar")).toBeNull();
     const status = screen.getByRole("status");
     expect(status.getAttribute("aria-busy")).toBe("true");
-    expect(status.querySelector("svg")?.getAttribute("class")).toContain(
-      "animate-ui-spin",
-    );
+    expect(status.querySelector("canvas")).toBeTruthy();
   });
 });

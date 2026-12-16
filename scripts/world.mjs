@@ -5,7 +5,8 @@
  * - `list`: the worlds `apps/kazusa/world-sources.json` offers, each peeked at
  *   for its `package.json` without downloading it.
  * - `clone <id>`: setup's download of the picked world, its newest release cloned
- *   into `apps/kazusa/world/`.
+ *   into `apps/kazusa/world/`. An `https://` git URL in place of an id clones a
+ *   world nobody listed.
  * - `check`: whether the creator released something newer than the world stands
  *   on, nothing fetched.
  * - `download`: that release's tag fetched, once the player says so. The system
@@ -86,7 +87,7 @@ function bundledStarter(root) {
   return undefined;
 }
 
-/** `[{ id, provider, url }]`: the worlds this copy offers. */
+/** `[{ id, provider, url, cover? }]`: the worlds this copy offers. */
 export function readSources(root) {
   const file = path.join(appDir(root), "world-sources.json");
   return existsSync(file) ? (readJson(file).worlds ?? []) : [];
@@ -141,21 +142,36 @@ export async function listWorlds(root) {
   const here = clonedFrom(bin, world);
   const sources = readSources(root);
   const remote = await Promise.all(
-    sources.map(async ({ id, url }) => {
+    sources.map(async ({ id, url, cover }) => {
       try {
         return here === url
           ? {
               id,
               url,
+              cover,
               downloaded: true,
               package: readJson(path.join(world, "package.json")),
             }
-          : { id, url, downloaded: false, package: await peek(bin, url) };
+          : {
+              id,
+              url,
+              cover,
+              downloaded: false,
+              package: await peek(bin, url),
+            };
       } catch (error) {
         return { id, url, error: error.message.trim() };
       }
     }),
   );
+  // A world cloned from a repository nobody listed goes by its URL.
+  if (here && here !== STARTER_ORIGIN && !sources.some((s) => s.url === here))
+    remote.push({
+      id: here,
+      url: here,
+      downloaded: true,
+      package: readJson(path.join(world, "package.json")),
+    });
   const starter = bundledStarter(root);
   if (starter && !sources.some((entry) => entry.id === STARTER_ID)) {
     remote.push({
@@ -208,7 +224,9 @@ export async function cloneWorld(root, id, report, signal) {
   const bin = gitOrFail(root);
   const world = path.join(appDir(root), "world");
   const starter = id === STARTER_ID ? bundledStarter(root) : undefined;
-  const source = readSources(root).find((entry) => entry.id === id);
+  const source =
+    readSources(root).find((entry) => entry.id === id) ??
+    (/^https:\/\/\S+$/.test(id) ? { id, url: id } : undefined);
   if (!starter && !source) throw new Error(`No world ${id} is listed.`);
   if (source && clonedFrom(bin, world) === source.url) return;
   if (starter && clonedFrom(bin, world) === STARTER_ORIGIN) return;

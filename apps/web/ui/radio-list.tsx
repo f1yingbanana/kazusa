@@ -1,7 +1,7 @@
 "use client";
 
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio";
-import { useId, type ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import { cx } from "./cx";
 
 /** One choice from a short list, each option a full-width row. */
@@ -89,6 +89,55 @@ export function RadioOption({
         </Radio>
       </span>
       {children}
+    </label>
+  );
+}
+
+/**
+ * One choice from a few, as a picture card: `children` fill it, and `label`
+ * (with an optional `badge`) sits on a scrim along its foot. Taller or wider as
+ * its own `className` says, so a row of them can grow the one in focus.
+ */
+export function RadioCard({
+  value,
+  label,
+  badge,
+  disabled,
+  className,
+  children,
+  ...rest
+}: Omit<ComponentProps<"label">, "children"> & {
+  value: string;
+  label: ReactNode;
+  badge?: ReactNode;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <label
+      {...rest}
+      className={cx(
+        "relative isolate flex min-h-0 min-w-0 cursor-pointer overflow-hidden rounded-[1.25rem] bg-ui-tint inset-ring inset-ring-ui-line has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ui-primary has-data-checked:inset-ring-2 has-data-checked:inset-ring-ui-primary has-data-[disabled]:cursor-not-allowed has-data-[disabled]:opacity-55",
+        className,
+      )}
+    >
+      <span className="absolute inset-0 -z-10">{children}</span>
+      <span className="mt-auto flex w-full items-end justify-between gap-2 bg-linear-to-t from-ui-ink/75 to-transparent p-3 pt-10">
+        <span
+          id={`${id}-label`}
+          className="truncate text-[0.9375rem] font-extrabold text-ui-surface"
+        >
+          {label}
+        </span>
+        {badge}
+      </span>
+      <Radio
+        value={value}
+        disabled={disabled}
+        aria-labelledby={`${id}-label`}
+        className="sr-only"
+      />
     </label>
   );
 }

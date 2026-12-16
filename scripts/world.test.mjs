@@ -141,6 +141,18 @@ describe("listWorlds and cloneWorld", () => {
     await expect(cloneWorld(root, "demo")).rejects.toThrow(/set up already/);
   });
 
+  it("lists a world cloned from a repository nobody listed, by its URL", async () => {
+    const { root, source } = kazusa();
+    await cloneWorld(root, "demo");
+    put(path.join(root, SOURCES), JSON.stringify({ worlds: [] }));
+    expect(await listWorlds(root)).toMatchObject([
+      { id: source, downloaded: true, package: { name: "demo-world" } },
+    ]);
+    await expect(
+      cloneWorld(root, "http://plain.example/w.git"),
+    ).rejects.toThrow("No world http://plain.example/w.git is listed.");
+  });
+
   it("keeps what the machine already has in world/, such as the Gateway's token", async () => {
     const { root, live } = kazusa();
     put(path.join(live, ".state/.env"), "OPENCLAW_GATEWAY_TOKEN=t\n");

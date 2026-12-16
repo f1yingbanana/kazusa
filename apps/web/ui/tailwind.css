@@ -428,3 +428,20 @@ html[data-slide="back"]::view-transition-old(pane) {
     translate: 100% 0;
   }
 }
+
+/*
+  The setup guide (features/setup): the intro's last line glides into the
+  world picker's heading; the picked world's cover flies from its card into
+  the next step's banner, cropped rather than stretched on the way; the
+  starting cast's faces fly from their scatter into the list.
+*/
+::view-transition-group(setup-title),
+::view-transition-group(world-cover) {
+  animation-duration: 700ms;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+::view-transition-old(world-cover),
+::view-transition-new(world-cover) {
+  height: 100%;
+  object-fit: cover;
+}
