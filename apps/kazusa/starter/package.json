@@ -10,7 +10,6 @@
   },
   "private": true,
   "kazusa": {
-    "title": "Start from scratch",
     "systemAgent": "arona",
     "config": {
       "welcome": [

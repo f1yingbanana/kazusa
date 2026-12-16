@@ -16,7 +16,6 @@ import {
   PROVIDERS,
   WorldPackageSchema,
   type ProviderEntry,
-  type WorldPackage,
 } from "@kazusa/client";
 import { z } from "zod";
 import { mergeWorldPlugins } from "./world-plugins";
@@ -220,12 +219,7 @@ export interface WorldOption {
   readonly bundled?: boolean;
   readonly title: string;
   readonly description: string;
-  /**
-   * The world's own name (`config.world.title`), as the picker's heading says
-   * it.
-   */
-  readonly heading?: string;
-  /** Cover art, from the world's listing in `world-sources.json`. */
+  /** Cover art: the picture its `package.json`'s `kazusa.cover` names. */
   readonly cover?: string;
   /** Who the console is in its chat: who it wears, or itself. */
   readonly systemAgent: string;
@@ -600,7 +594,6 @@ export function createSetup(
       id,
       downloaded: true,
       title: world.kazusa.title ?? world.displayName ?? world.name,
-      ...heading(world),
       description: world.description ?? "",
       systemAgent:
         world.kazusa.systemAgent &&
@@ -642,7 +635,6 @@ export function createSetup(
       ...(listed.bundled ? { bundled: true } : {}),
       ...cover,
       title: world.kazusa.title ?? world.displayName ?? world.name,
-      ...heading(world),
       description: world.description ?? "",
       systemAgent: world.kazusa.systemAgent ?? CONSOLE_ID,
       characters: [],
@@ -937,11 +929,6 @@ export const setup = createSetup(
     ? path.resolve(/* turbopackIgnore: true */ process.env.KAZUSA_APP_DIR)
     : path.resolve(/* turbopackIgnore: true */ process.cwd(), "../kazusa"),
 );
-
-function heading({ kazusa }: WorldPackage): { heading?: string } {
-  const title = (kazusa.config.world as { title?: unknown } | undefined)?.title;
-  return typeof title === "string" && title.trim() ? { heading: title } : {};
-}
 
 /** The template's `config.user`, less any character it would start as. */
 function withoutDefaultCharacter(user: unknown): Record<string, unknown> {

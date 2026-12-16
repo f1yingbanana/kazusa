@@ -123,10 +123,10 @@ export function RadioCard({
       )}
     >
       <span className="absolute inset-0 -z-10">{children}</span>
-      <span className="mt-auto flex w-full items-end justify-between gap-2 bg-linear-to-t from-ui-ink/75 to-transparent p-3 pt-10">
+      <span className="mt-auto flex w-full items-end justify-between gap-2 bg-linear-to-t from-black/75 to-transparent p-3 pt-10">
         <span
           id={`${id}-label`}
-          className="truncate text-[0.9375rem] font-extrabold text-ui-surface"
+          className="truncate text-[0.9375rem] font-extrabold text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.5)]"
         >
           {label}
         </span>

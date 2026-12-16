@@ -41,11 +41,7 @@ export function WorldPicker({
   const inView = hovered ?? value;
   const world = worlds.find(({ id }) => id === inView);
   const heading = `Start exploring from ${
-    world
-      ? (world.heading ?? world.title)
-      : inView === REPO
-        ? "a repo"
-        : "a world"
+    world ? world.title : inView === REPO ? "a repo" : "a world"
   }`;
   const { shown } = useTypewriter(heading);
   const description = world?.description ?? (inView === REPO ? REPO_HINT : "");
@@ -83,7 +79,7 @@ export function WorldPicker({
           <RadioCard
             key={option.id}
             {...card(option.id)}
-            label={option.heading ?? option.title}
+            label={option.title}
             badge={
               option.downloaded && !option.bundled ? (
                 <span className="shrink-0 rounded-full bg-ui-accent-tint px-2 py-0.5 text-[0.6875rem] font-bold text-ui-accent-ink">
@@ -101,16 +97,14 @@ export function WorldPicker({
               />
             ) : (
               <GlyphField
-                text={
-                  option.bundled ? "[new]" : (option.heading ?? option.title)
-                }
                 paused={inView !== option.id}
+                className="text-ui-primary"
               />
             )}
           </RadioCard>
         ))}
         <RadioCard {...card(REPO)} label="From a repo">
-          <GlyphField text="git://" paused={inView !== REPO} />
+          <GlyphField paused={inView !== REPO} className="text-ui-soft" />
         </RadioCard>
       </RadioList>
       <p
