@@ -378,14 +378,15 @@ export async function cloneWorld(root, picked, report, signal) {
     throw error;
   }
   mkdirSync(world, { recursive: true });
-  // A listed world picked before, never set up, goes back to the library.
+  // A listed world picked before, never set up, goes back to the library
+  // whole; only this machine's config and state stay.
   const before = clonedFrom(bin, world);
   const shelf = sources.find((entry) => entry.url === before);
   if (shelf && !existsSync(libraryOf(root, shelf.id))) {
     const into = libraryOf(root, shelf.id);
     mkdirSync(into, { recursive: true });
-    for (const part of CLONED)
-      if (existsSync(path.join(world, part)))
+    for (const part of readdirSync(world))
+      if (part !== ".state" && !part.startsWith("openclaw.json"))
         move(path.join(world, part), path.join(into, part));
   }
   for (const part of CLONED)

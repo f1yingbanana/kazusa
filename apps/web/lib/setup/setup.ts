@@ -679,7 +679,8 @@ export function createSetup(
     progress?: WorldDownload;
   };
   let ahead: Ahead | undefined;
-  let waitingOnAhead = false;
+  /** Picks waiting on `ahead`, each stoppable without stopping the fetch. */
+  const waitingOnAhead = new Set<AbortController>();
 
   /** Off when the installer was told not to (`install.json`), else on. */
   function fetchingAhead(): boolean {
@@ -722,6 +723,7 @@ export function createSetup(
   }
 
   async function cancelDownload(): Promise<void> {
+    for (const wait of waitingOnAhead) wait.abort();
     const running = active;
     if (!running) return;
     running.controller.abort();
@@ -740,18 +742,22 @@ export function createSetup(
     if (ahead?.id === id) {
       // Already on its way: its progress is this download's. Stopping the wait
       // leaves the fetch running.
-      waitingOnAhead = true;
+      const wait = new AbortController();
+      const stop = () => wait.abort();
+      signal?.addEventListener("abort", stop, { once: true });
+      waitingOnAhead.add(wait);
       try {
         await Promise.race([
           ahead.done,
           new Promise((resolve) =>
-            signal?.addEventListener("abort", resolve, { once: true }),
+            wait.signal.addEventListener("abort", resolve, { once: true }),
           ),
         ]);
       } finally {
-        waitingOnAhead = false;
+        waitingOnAhead.delete(wait);
+        signal?.removeEventListener("abort", stop);
       }
-      signal?.throwIfAborted();
+      wait.signal.throwIfAborted();
     }
     let current = active;
     if (!current || current.id !== id || current.controller.signal.aborted) {
@@ -953,7 +959,7 @@ export function createSetup(
   function downloads(): { readonly progress: WorldDownload | null } {
     return {
       progress:
-        progress ?? (waitingOnAhead ? ahead?.progress : undefined) ?? null,
+        progress ?? (waitingOnAhead.size ? ahead?.progress : undefined) ?? null,
     };
   }
 

@@ -305,6 +305,22 @@ describe("setup", () => {
     expect(setup.downloads().progress).toBe(null);
   });
 
+  it("stops a pick that waits on the fetch ahead when the download is cancelled", async () => {
+    const catalog = folderCatalog(app);
+    const setup = createSetupHere(app, {
+      ...catalog,
+      prefetch: () => new Promise<void>(() => {}),
+    });
+    await setup.status();
+    const [first] = (await catalog.list()).filter(
+      (world) => !("error" in world) && !world.downloaded,
+    );
+    const picking = setup.prepare(first.id);
+    await setup.cancelDownload();
+    await expect(picking).rejects.toThrow();
+    expect(catalog.cloned).toEqual([]);
+  });
+
   it("fetches nothing ahead when the installer was told not to", async () => {
     writeFileSync(
       path.join(app, "install.json"),

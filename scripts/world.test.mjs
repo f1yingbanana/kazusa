@@ -264,7 +264,10 @@ describe("listWorlds and cloneWorld", () => {
     expect(
       readFileSync(path.join(live, "shared/wiki/concepts/lore.md"), "utf8"),
     ).toBe("New lore.\n");
-    // Picking the starter instead puts it back.
+    // Picking the starter instead puts it back, whole, leaving this
+    // machine's state behind.
+    put(path.join(live, "assets/cover.webp"), "cover");
+    put(path.join(live, ".state/kept.txt"), "mine");
     put(
       path.join(root, "apps/kazusa/starter/package.json"),
       JSON.stringify({ name: "starter", kazusa: {} }),
@@ -272,6 +275,9 @@ describe("listWorlds and cloneWorld", () => {
     await cloneWorld(root, "starter");
     expect(existsSync(path.join(shelf, "package.json"))).toBe(true);
     expect(existsSync(path.join(shelf, ".git"))).toBe(true);
+    expect(existsSync(path.join(shelf, "assets/cover.webp"))).toBe(true);
+    expect(existsSync(path.join(live, "assets"))).toBe(false);
+    expect(existsSync(path.join(live, ".state/kept.txt"))).toBe(true);
   });
 
   it("keeps what the machine already has in world/, such as the Gateway's token", async () => {
