@@ -1360,12 +1360,29 @@ export const GeneralSettingsSchema = z.object({
   defaultGroups: z.array(z.string()),
   /** Who else starts active in a new game. */
   defaultCharacters: z.array(z.string()),
+  /**
+   * The world's pictures that exist, each by its version, for `GET
+   * /kazusa/general/picture?kind=&v=`: `kazusa.cover` and `kazusa.avatar`.
+   */
+  pictures: z
+    .object({ cover: z.string().optional(), avatar: z.string().optional() })
+    .default({}),
 });
 export type GeneralSettings = z.infer<typeof GeneralSettingsSchema>;
+
+/**
+ * A world's own pictures: `cover`, what setup shows it by, and `avatar`, its
+ * square display picture. Uploaded to `POST
+ * /kazusa/general/picture/upload?kind=` as the picture's bytes; removed with
+ * `POST /kazusa/general/picture/remove`.
+ */
+export const WorldPictureKindSchema = z.enum(["cover", "avatar"]);
+export type WorldPictureKind = z.infer<typeof WorldPictureKindSchema>;
 
 /** POST /kazusa/general/save: what changes. Answers with all of it. */
 export const GeneralSettingsSavePayloadSchema = GeneralSettingsSchema.omit({
   version: true,
+  pictures: true,
 })
   .extend({
     displayName: z.string().trim().min(1).max(120),

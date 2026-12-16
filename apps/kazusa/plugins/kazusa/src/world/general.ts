@@ -1,26 +1,72 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
+import type { ServerResponse } from "node:http";
 import path from "node:path";
 import {
   GeneralSettingsSavePayloadSchema,
+  WORLD_MAX_PICTURE_BYTES,
+  WorldPictureKindSchema,
   type GeneralSettings,
   type GeneralSettingsSavePayload,
   type WorldPackage,
+  type WorldPictureKind,
 } from "@kazusa/client";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { castOf, createConsole } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
-import { writeWhole } from "../editor/files.ts";
+import {
+  pictureType,
+  putPicture,
+  removePicture,
+  writeWhole,
+} from "../editor/files.ts";
 import {
   createRouteRegistrar,
+  readBytes,
   readJsonBody,
+  sendFile,
   sendJson,
 } from "../http/helpers.ts";
+import { pictureVersion } from "../pictures.ts";
 import { readWorldPackage, WORLD_PACKAGE } from "./package.ts";
+
+const PICTURE_TYPES: Readonly<Record<string, string>> = {
+  ".avif": "image/avif",
+  ".jpeg": "image/jpeg",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+};
+
+/**
+ * The picture a world's `kazusa.cover` or `kazusa.avatar` names, when it is one
+ * inside the world (links resolved): its file and type.
+ */
+export function worldPicture(
+  dir: string,
+  world: WorldPackage,
+  kind: WorldPictureKind,
+): { readonly file: string; readonly type: string } | undefined {
+  const named = world.kazusa[kind];
+  const type =
+    typeof named === "string"
+      ? PICTURE_TYPES[path.extname(named).toLowerCase()]
+      : undefined;
+  if (!type || typeof named !== "string") return undefined;
+  try {
+    const file = realpathSync(path.join(dir, named));
+    const inside = path.relative(realpathSync(dir), file);
+    if (inside.startsWith("..") || path.isAbsolute(inside)) return undefined;
+    return statSync(file).isFile() ? { file, type } : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** What General shows of a world's `package.json`. */
 export function generalOf(
   world: WorldPackage,
   cast: readonly string[],
+  dir?: string,
 ): GeneralSettings {
   const { kazusa } = world;
   const inCast = (id: string | undefined) =>
@@ -39,6 +85,14 @@ export function generalOf(
     ],
     defaultCharacters: (kazusa.defaultCharacters ?? []).filter((id) =>
       cast.includes(id),
+    ),
+    pictures: Object.fromEntries(
+      WorldPictureKindSchema.options.flatMap((kind) => {
+        const picture = dir ? worldPicture(dir, world, kind) : undefined;
+        return picture
+          ? [[kind, pictureVersion(statSync(picture.file).mtimeMs)]]
+          : [];
+      }),
     ),
   };
 }
@@ -124,10 +178,72 @@ export function registerGeneral(
   const read = (): GeneralSettings => {
     const world = readWorldPackage(dir);
     if (!world) throw new Error(`This world has no ${WORLD_PACKAGE}.`);
-    return generalOf(world, castOf(currentConfig(api)));
+    return generalOf(world, castOf(currentConfig(api)), dir);
   };
+  const rawPackage = () =>
+    JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+  const writePackage = (next: Record<string, unknown>) =>
+    writeWhole(file, `${JSON.stringify(next, null, 2)}\n`);
+  const kindOf = (url: string | undefined) =>
+    WorldPictureKindSchema.parse(
+      new URL(url ?? "/", "http://localhost").searchParams.get("kind"),
+    );
+  /** Where an uploaded picture of `kind` lives: `shared/<kind>.<ext>`. */
+  const shared = path.join(dir, "shared");
 
   route("general", "GET", async (_req, res) => {
+    sendJson(res, 200, read());
+  });
+
+  // `GET /kazusa/general/picture?kind=&v=`: the world's cover or display picture.
+  route("general/picture", "GET", async (req, res: ServerResponse) => {
+    const world = readWorldPackage(dir);
+    const picture = world && worldPicture(dir, world, kindOf(req.url));
+    if (!picture) {
+      sendJson(res, 404, { error: "This world has no such picture." });
+      return;
+    }
+    res.writeHead(200, {
+      "Content-Type": picture.type,
+      "Cache-Control": "private, max-age=31536000, immutable",
+      "X-Content-Type-Options": "nosniff",
+    });
+    await sendFile(res, picture.file);
+  });
+
+  // The picture's bytes become `shared/<kind>.<ext>`, which the manifest names.
+  route("general/picture/upload", "POST", async (req, res) => {
+    const kind = kindOf(req.url);
+    let bytes: Buffer;
+    try {
+      bytes = await readBytes(req, WORLD_MAX_PICTURE_BYTES);
+    } catch {
+      throw new Error("That picture is larger than 1 MB.");
+    }
+    const type = pictureType(bytes, req.headers["content-type"]);
+    if (!type || type.ext === "gif")
+      throw new Error("Use a WebP, PNG, JPEG or AVIF picture.");
+    const entry = putPicture(shared, kind, bytes, type.ext);
+    const raw = rawPackage();
+    writePackage({
+      ...raw,
+      kazusa: {
+        ...(raw.kazusa as Record<string, unknown>),
+        [kind]: `shared/${entry}`,
+      },
+    });
+    sendJson(res, 200, read());
+  });
+
+  // The manifest stops naming it; a picture uploaded here is deleted too, one
+  // the creator keeps elsewhere (a backdrop, say) stays.
+  route("general/picture/remove", "POST", async (req, res) => {
+    const kind = kindOf(req.url);
+    const raw = rawPackage();
+    const { [kind]: named, ...kazusa } = raw.kazusa as Record<string, unknown>;
+    writePackage({ ...raw, kazusa });
+    if (typeof named === "string" && path.dirname(named) === "shared")
+      removePicture(shared, kind);
     sendJson(res, 200, read());
   });
 

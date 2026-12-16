@@ -190,6 +190,14 @@ pushed as SSE `desires`. The timeline route skips reading chat ledgers when
   writes `defaultGroups` alone. It refuses the played character as the system
   agent, and the other way round. General picks the system agent and who new
   games play with the Play as chooser (`character-chooser.tsx`).
+- `pictures` in the same answer gives the version of the world's cover and
+  display picture (`kazusa.cover`, `kazusa.avatar`) when they name one inside
+  the world. `GET /kazusa/general/picture?kind=cover|avatar&v=` serves it.
+  `POST /kazusa/general/picture/upload?kind=` takes a picture's bytes (WebP,
+  PNG, JPEG or AVIF, at most 1 MB), writes `shared/<kind>.<ext>` and points the
+  field at it; `POST /kazusa/general/picture/remove?kind=` clears the field and
+  deletes that file, leaving a picture the creator keeps elsewhere. All
+  `manage`. General shows them with the Wiki's `PictureTile` and `DropTile`.
 - `POST /kazusa/player { characterId | null }` → `{ player }`: who the person
   plays, or `null` to watch (`play`). SSE `player { player }`; the world
   response and `GET /kazusa/chats` carry `operator` and `player`.

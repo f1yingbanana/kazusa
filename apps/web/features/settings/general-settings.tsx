@@ -1,9 +1,11 @@
 "use client";
 
-import type {
-  CharacterSummary,
-  GeneralSettings as General,
-  GeneralSettingsSavePayload,
+import {
+  WORLD_MAX_PICTURE_BYTES,
+  type CharacterSummary,
+  type GeneralSettings as General,
+  type GeneralSettingsSavePayload,
+  type WorldPictureKind,
 } from "@kazusa/client";
 import { EyeIcon, TerminalIcon, UsersIcon } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -12,6 +14,7 @@ import { useCast } from "@/hooks/use-characters";
 import { useGeneral } from "@/hooks/use-general";
 import { usePageName } from "@/hooks/use-wiki";
 import { firstName } from "@/lib/format";
+import { worldPictureUrl } from "@/lib/source/general/http";
 import { useSources } from "@/lib/source/provider";
 import { Button } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
@@ -34,9 +37,63 @@ import {
   type Nobody,
 } from "../characters/character-chooser";
 import { CastPicker } from "../setup/cast-picker";
+import { DropTile, PictureTile } from "../wiki/pictures";
 import { Unavailable } from "./unavailable";
 
 const LABEL = "text-sm font-bold text-ui-ink";
+
+const PICTURES = [
+  { kind: "cover", name: "Cover", aspect: "aspect-video" },
+  { kind: "avatar", name: "Display picture", aspect: "aspect-square" },
+] as const;
+
+/**
+ * The world's cover, which setup shows it by, and its square display picture:
+ * each replaced or removed in place, or dropped into an empty slot.
+ */
+function WorldPictures({
+  pictures,
+  onChange,
+}: {
+  pictures: General["pictures"];
+  onChange: (kind: WorldPictureKind, file: Blob | null) => Promise<void>;
+}) {
+  const { canManage } = useAccess();
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_7rem] items-start gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
+        {PICTURES.map(({ kind, name, aspect }) => {
+          const version = pictures[kind];
+          return version ? (
+            <PictureTile
+              key={kind}
+              url={worldPictureUrl(kind, version)}
+              name={name}
+              what={`the world's ${name.toLowerCase()}`}
+              aspect={aspect}
+              editable={canManage}
+              maxBytes={WORLD_MAX_PICTURE_BYTES}
+              onReplace={(file) => onChange(kind, file)}
+              onRemove={() => onChange(kind, null)}
+            />
+          ) : canManage ? (
+            <DropTile
+              key={kind}
+              label={`Add a ${name.toLowerCase()}`}
+              aspect={aspect}
+              maxBytes={WORLD_MAX_PICTURE_BYTES}
+              onFile={(file) => onChange(kind, file)}
+            />
+          ) : null;
+        })}
+      </div>
+      <p className="text-xs leading-relaxed text-pretty text-ui-soft">
+        Setup shows the cover before the world is downloaded. A WebP, PNG, JPEG
+        or AVIF of at most 1 MB.
+      </p>
+    </div>
+  );
+}
 
 /** What `draft` changes of `saved`, under the payload's names. */
 export function generalChanges(
@@ -359,9 +416,12 @@ function StartsActive({
 function GeneralForm({
   saved,
   onSave,
+  pictures,
 }: {
   saved: General;
   onSave: (change: GeneralSettingsSavePayload) => Promise<void>;
+  /** The world's pictures, saved on their own as they change. */
+  pictures?: ReactNode;
 }) {
   const { canManage } = useAccess();
   const { player, watching } = useSources();
@@ -422,6 +482,7 @@ function GeneralForm({
           disabled={locked}
           onValueChange={(description) => set({ description })}
         />
+        {pictures}
       </SettingsSection>
 
       <SettingsSection
@@ -517,7 +578,7 @@ function GeneralForm({
 }
 
 export function GeneralSettings() {
-  const { enabled, data, error, save } = useGeneral();
+  const { enabled, data, error, save, setPicture } = useGeneral();
   return (
     <SettingsPage
       title="General"
@@ -529,7 +590,15 @@ export function GeneralSettings() {
           title="General settings need a live Gateway"
         />
       ) : data ? (
-        <GeneralForm key={JSON.stringify(data)} saved={data} onSave={save} />
+        <GeneralForm
+          // A new picture leaves the form's unsaved edits alone.
+          key={JSON.stringify({ ...data, pictures: undefined })}
+          saved={data}
+          onSave={save}
+          pictures={
+            <WorldPictures pictures={data.pictures} onChange={setPicture} />
+          }
+        />
       ) : error ? (
         <Callout tone="danger" title="Couldn't load these settings">
           {error.message}

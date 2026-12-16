@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { applyGeneral, generalOf } from "./general.ts";
+import { applyGeneral, generalOf, worldPicture } from "./general.ts";
 
 const CAST = ["arona", "hoshino", "sensei"];
 const RAW = {
@@ -99,6 +102,7 @@ describe("generalOf", () => {
       defaultUserCharacter: null,
       defaultGroups: [],
       defaultCharacters: ["hoshino"],
+      pictures: {},
     });
   });
 
@@ -116,5 +120,38 @@ describe("generalOf", () => {
         CAST,
       ).defaultGroups,
     ).toEqual(["Club", "Prefect Team"]);
+  });
+});
+
+describe("worldPicture", () => {
+  it("finds a cover or display picture only inside the world", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "kazusa-general-"));
+    const dir = path.join(root, "world");
+    mkdirSync(path.join(dir, "shared"), { recursive: true });
+    writeFileSync(path.join(dir, "shared/cover.webp"), "RIFF");
+    writeFileSync(path.join(root, "secret.webp"), "secret");
+    symlinkSync(
+      path.join(root, "secret.webp"),
+      path.join(dir, "shared/link.webp"),
+    );
+    const world = (kazusa: Record<string, unknown>) => ({
+      name: "w",
+      kazusa: { config: {}, ...kazusa },
+    });
+    expect(
+      worldPicture(dir, world({ cover: "shared/cover.webp" }), "cover"),
+    ).toMatchObject({ type: "image/webp" });
+    expect(
+      generalOf(world({ cover: "shared/cover.webp" }), [], dir).pictures,
+    ).toHaveProperty("cover");
+    for (const named of [
+      "shared/link.webp",
+      "../secret.webp",
+      "shared/missing.webp",
+      "package.json",
+    ])
+      expect(worldPicture(dir, world({ avatar: named }), "avatar")).toBe(
+        undefined,
+      );
   });
 });

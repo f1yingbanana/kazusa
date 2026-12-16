@@ -81,6 +81,12 @@ function policy(
 /** The most bytes a picture sent into a chat may have. */
 export const SENT_PICTURE_MAX_BYTES = 10_000_000;
 
+/**
+ * The most bytes a world's cover or display picture may have: setup shows a
+ * world's cover before it is downloaded, and skips a larger one.
+ */
+export const WORLD_MAX_PICTURE_BYTES = 1024 * 1024;
+
 /** The most bytes a voice's recording may have: a minute of 48 kHz WAVE. */
 export const VOICE_MAX_BYTES = 12_000_000;
 
@@ -136,6 +142,9 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   // What the system agent knows of the person: hers, so the owner's.
   ["general", policy("GET", "manage")],
   ["general/save", policy("POST", "manage")],
+  ["general/picture", policy("GET", "manage")],
+  ["general/picture/upload", upload("manage", WORLD_MAX_PICTURE_BYTES)],
+  ["general/picture/remove", policy("POST", "manage")],
   ["context/settings", policy("GET", "manage")],
   ["context/settings/save", policy("POST", "manage")],
   ["models", policy("GET", "manage")],

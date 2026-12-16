@@ -15,6 +15,7 @@ const SAVED = {
   defaultUserCharacter: "sensei",
   defaultGroups: ["club"],
   defaultCharacters: ["hoshino"],
+  pictures: {},
 };
 const CAST = [
   { id: "airi", groups: ["club", "trinity"] },

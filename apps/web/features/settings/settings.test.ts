@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  act as settle,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { createAgent } from "@/ui/agent";
 import { createElement } from "react";
 import { SWRConfig } from "swr";
@@ -52,6 +58,8 @@ declare global {
 const mocks = vi.hoisted(() => ({
   releaseStatus: "current",
   saveGeneral: vi.fn(),
+  setPicture: vi.fn(),
+  pictures: {} as { cover?: string; avatar?: string },
   saveContext: vi.fn(),
   saveCatalog: vi.fn(),
   saveVoiceSettings: vi.fn(),
@@ -142,9 +150,11 @@ vi.mock("@/hooks/use-general", () => ({
       defaultUserCharacter: "sensei",
       defaultGroups: [],
       defaultCharacters: [],
+      pictures: mocks.pictures,
     },
     error: undefined,
     save: mocks.saveGeneral,
+    setPicture: mocks.setPicture,
   }),
 }));
 
@@ -725,6 +735,29 @@ describe("GeneralSettings and ContextSettings", () => {
     expect(mocks.saveGeneral).toHaveBeenCalledWith({
       displayName: "Kivotos Nights",
     });
+  });
+
+  it("shows the world's cover and takes a display picture dropped in", async () => {
+    mocks.pictures = { cover: "v1" };
+    mocks.setPicture.mockResolvedValue(undefined);
+    render(wrapSWR(createElement(GeneralSettings)));
+
+    const cover = screen.getByRole("img", { name: "the world's cover" });
+    expect(cover.getAttribute("src")).toContain(
+      "/kazusa/general/picture?kind=cover&v=v1",
+    );
+    expect(assertEveryControlNamed()).toContain("Replace the world's cover");
+
+    const file = new File(["png"], "face.png", { type: "image/png" });
+    const inputs =
+      document.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    await settle(async () => {
+      fireEvent.change(inputs[inputs.length - 1], {
+        target: { files: [file] },
+      });
+    });
+    expect(mocks.setPicture).toHaveBeenCalledWith("avatar", file);
+    mocks.pictures = {};
   });
 
   it("lets an agent change context settings and save", async () => {

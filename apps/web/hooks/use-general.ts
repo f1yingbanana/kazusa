@@ -5,11 +5,14 @@ import useSWR, { useSWRConfig } from "swr";
 import type {
   GeneralSettings,
   GeneralSettingsSavePayload,
+  WorldPictureKind,
 } from "@kazusa/client";
 import {
   GENERAL_KEY,
   fetchGeneral,
+  removeWorldPicture,
   saveGeneral,
+  uploadWorldPicture,
 } from "@/lib/source/general/http";
 import { chatsKey } from "@/lib/source/chats/cache";
 import { useSources, WORLD_KEY } from "@/lib/source/provider";
@@ -39,5 +42,22 @@ export function useGeneral() {
     [mutate, mutateAny],
   );
 
-  return { enabled, data: resource.data, error: resource.error, save };
+  /** The world's cover or display picture: a new one, or `null` for none. */
+  const setPicture = useCallback(
+    async (kind: WorldPictureKind, file: Blob | null): Promise<void> => {
+      const saved = file
+        ? await uploadWorldPicture(kind, file)
+        : await removeWorldPicture(kind);
+      await mutate(saved, { revalidate: false });
+    },
+    [mutate],
+  );
+
+  return {
+    enabled,
+    data: resource.data,
+    error: resource.error,
+    save,
+    setPicture,
+  };
 }
