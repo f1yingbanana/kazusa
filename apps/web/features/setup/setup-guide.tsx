@@ -3,7 +3,6 @@
 import { CheckIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
-import { useAppearance } from "@/features/shell/use-palette";
 import { withTransition } from "@/features/wiki/motion";
 import { useSetupDownload } from "@/hooks/use-setup-download";
 import type { SetupStatus, WorldOption } from "@/lib/setup/setup";
@@ -84,7 +83,6 @@ function Starting({
 }) {
   const [slow, setSlow] = useState(false);
   const [spot, setSpot] = useState<{ x: number; y: number } | null>(null);
-  useAppearance();
   const { data } = useSWR(chatsKey(), fetchChats, {
     refreshInterval: START_POLL_MS,
     errorRetryInterval: START_POLL_MS,
@@ -130,7 +128,7 @@ function Starting({
           setSpot({ x: event.clientX, y: event.clientY });
       }}
       onPointerLeave={() => setSpot(null)}
-      className="fixed inset-0 grid place-items-center overflow-hidden bg-ui-ground text-center motion-safe:animate-ui-iris-in"
+      className="fixed inset-0 z-10 grid place-items-center overflow-hidden bg-ui-ground text-center motion-safe:animate-ui-iris-in"
     >
       <GlyphField glitch className="absolute inset-0 text-ui-soft" />
       {spot ? (
@@ -411,18 +409,9 @@ export function SetupGuide({
   if (!introDone)
     return <Intro onDone={() => withTransition(() => setIntroDone(true))} />;
 
-  if (starting && world)
-    return (
-      <Starting
-        paused={pickingCast}
-        systemAgent={world.systemAgent}
-        keyless={!status.savedKey && skipKey}
-      />
-    );
-
   return (
     <SetupFrame
-      uniform
+      uniform={!starting}
       headerEnd={
         !starting ? (
           <nav
@@ -460,241 +449,257 @@ export function SetupGuide({
         ) : undefined
       }
     >
-      <div
-        key={activeStep}
-        className={cx(
-          "flex min-h-0 flex-1 flex-col gap-3 sm:gap-4",
-          stepMotion,
-        )}
-      >
-        {activeStep === "world" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto sm:gap-4">
-            <WorldPicker
-              worlds={worlds}
-              value={worldId}
-              onValueChange={chooseWorld}
-              onRepo={(url) => void fromRepo(url)}
-              disabled={submitting}
-            />
-            {downloading && world ? (
-              <DownloadProgress
-                title={world.title}
-                download={downloadProgress}
-              />
-            ) : null}
-            {worldError ? (
-              <Callout tone="danger" title="Download failed">
-                {worldError}
-              </Callout>
-            ) : null}
-            <AlertDialog
-              open={Boolean(switchingTo)}
-              onOpenChange={(open) => {
-                if (!open) setPendingSwitch(null);
-              }}
-            >
-              <AlertPanel
-                title="Switch world?"
-                description={
-                  world && switchingTo
-                    ? `Downloading ${world.title} will stop, and we'll switch to ${switchingTo.title}.`
-                    : "Current download will stop."
-                }
-                onConfirm={() => void confirmSwitch()}
-              />
-            </AlertDialog>
-          </div>
-        ) : null}
-
-        {activeStep === "cast" && world && pickingCast ? (
-          <div className="relative isolate flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
-            {revealed !== world.id ? (
-              <CastReveal
-                cast={world.characters.filter(({ id }) => cast.has(id))}
-                onDone={() => setRevealed(world.id)}
-              />
-            ) : null}
-            <div
-              className={cx(
-                "relative isolate flex shrink-0 flex-col gap-1 overflow-hidden rounded-2xl",
-                world.cover && "p-4",
-              )}
-            >
-              {world.cover ? (
-                <img
-                  src={world.cover}
-                  alt=""
-                  style={COVER_TRANSITION}
-                  className="absolute inset-0 -z-10 size-full mask-r-from-30% object-cover opacity-20"
+      {starting && world ? (
+        <Starting
+          paused={pickingCast}
+          systemAgent={world.systemAgent}
+          keyless={!status.savedKey && skipKey}
+        />
+      ) : (
+        <>
+          <div
+            key={activeStep}
+            className={cx(
+              "flex min-h-0 flex-1 flex-col gap-3 sm:gap-4",
+              stepMotion,
+            )}
+          >
+            {activeStep === "world" ? (
+              <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto sm:gap-4">
+                <WorldPicker
+                  worlds={worlds}
+                  value={worldId}
+                  onValueChange={chooseWorld}
+                  onRepo={(url) => void fromRepo(url)}
+                  disabled={submitting}
                 />
-              ) : null}
-              <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
-                Who starts active?
-              </h1>
-              <p className="text-sm leading-relaxed text-pretty text-ui-soft">
-                Active characters live and talk on their own. Pick a group or a
-                few favorites to begin. You can add or pause anyone later.
-              </p>
-            </div>
-            <CastPicker
-              characters={world.characters}
-              groupNames={world.groupNames ?? {}}
-              recommended={world.defaultCast}
-              cast={cast}
-              onChange={setCast}
-            />
-          </div>
-        ) : null}
+                {downloading && world ? (
+                  <DownloadProgress
+                    title={world.title}
+                    download={downloadProgress}
+                  />
+                ) : null}
+                {worldError ? (
+                  <Callout tone="danger" title="Download failed">
+                    {worldError}
+                  </Callout>
+                ) : null}
+                <AlertDialog
+                  open={Boolean(switchingTo)}
+                  onOpenChange={(open) => {
+                    if (!open) setPendingSwitch(null);
+                  }}
+                >
+                  <AlertPanel
+                    title="Switch world?"
+                    description={
+                      world && switchingTo
+                        ? `Downloading ${world.title} will stop, and we'll switch to ${switchingTo.title}.`
+                        : "Current download will stop."
+                    }
+                    onConfirm={() => void confirmSwitch()}
+                  />
+                </AlertDialog>
+              </div>
+            ) : null}
 
-        {activeStep === "play" && world && pickingCast ? (
-          <>
-            <div className="flex shrink-0 flex-col gap-1">
-              <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
-                Who do you play?
-              </h1>
-              <p className="text-sm leading-relaxed text-pretty text-ui-soft">
-                You talk and act as them. You can switch to anyone at any time.
-              </p>
-            </div>
-            <PlayAsPicker world={world} value={playAs} onChange={setPlayAs} />
-          </>
-        ) : null}
+            {activeStep === "cast" && world && pickingCast ? (
+              <div className="relative isolate flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
+                {revealed !== world.id ? (
+                  <CastReveal
+                    cast={world.characters.filter(({ id }) => cast.has(id))}
+                    onDone={() => setRevealed(world.id)}
+                  />
+                ) : null}
+                <div
+                  className={cx(
+                    "relative isolate flex shrink-0 flex-col gap-1 overflow-hidden rounded-2xl",
+                    world.cover && "p-4",
+                  )}
+                >
+                  {world.cover ? (
+                    <img
+                      src={world.cover}
+                      alt=""
+                      style={COVER_TRANSITION}
+                      className="absolute inset-0 -z-10 size-full mask-r-from-30% object-cover opacity-20"
+                    />
+                  ) : null}
+                  <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
+                    Who starts active?
+                  </h1>
+                  <p className="text-sm leading-relaxed text-pretty text-ui-soft">
+                    Active characters live and talk on their own. Pick a group
+                    or a few favorites to begin. You can add or pause anyone
+                    later.
+                  </p>
+                </div>
+                <CastPicker
+                  characters={world.characters}
+                  groupNames={world.groupNames ?? {}}
+                  recommended={world.defaultCast}
+                  cast={cast}
+                  onChange={setCast}
+                />
+              </div>
+            ) : null}
 
-        {activeStep === "keys" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto sm:gap-4">
-            <div className="flex shrink-0 flex-col gap-1">
-              <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
-                {status.savedKey
-                  ? `Your ${status.savedKey.label} key is saved`
-                  : "Connect a model provider"}
-              </h1>
-              <p className="text-sm leading-relaxed text-pretty text-ui-soft">
-                {status.savedKey
-                  ? "You are ready to start."
-                  : "Characters need a model to think. Your key is kept with OpenClaw's saved sign-ins on this computer."}
-              </p>
-            </div>
-            {status.savedKey ? (
-              <Callout tone="info" title="Key ready">
-                {`Using your saved ${status.savedKey.label} key.`}
-              </Callout>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {skipKey || !provider ? null : (
-                  <>
-                    <RadioList
-                      label="Model provider"
-                      value={providerId}
-                      onValueChange={(next) => {
-                        setProviderId(next);
-                        setError(null);
-                      }}
-                    >
-                      {status.providers.map((option) => (
-                        <RadioOption
-                          key={option.id}
-                          value={option.id}
-                          label={option.label}
-                          leading={
-                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ui-surface text-ui-ink inset-ring inset-ring-ui-line">
-                              <ProviderLogo
-                                provider={option.id}
-                                className="size-4"
-                              />
-                            </span>
-                          }
-                        />
-                      ))}
-                    </RadioList>
-                    <form
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void submit();
-                      }}
-                    >
-                      <PasswordField
-                        label={`${provider.label} API key`}
-                        placeholder="Paste your key"
-                        value={key}
-                        error={error ?? undefined}
-                        onValueChange={(next) => {
-                          setKey(next);
+            {activeStep === "play" && world && pickingCast ? (
+              <>
+                <div className="flex shrink-0 flex-col gap-1">
+                  <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
+                    Who do you play?
+                  </h1>
+                  <p className="text-sm leading-relaxed text-pretty text-ui-soft">
+                    You talk and act as them. You can switch to anyone at any
+                    time.
+                  </p>
+                </div>
+                <PlayAsPicker
+                  world={world}
+                  value={playAs}
+                  onChange={setPlayAs}
+                />
+              </>
+            ) : null}
+
+            {activeStep === "keys" ? (
+              <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto sm:gap-4">
+                <div className="flex shrink-0 flex-col gap-1">
+                  <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
+                    {status.savedKey
+                      ? `Your ${status.savedKey.label} key is saved`
+                      : "Connect a model provider"}
+                  </h1>
+                  <p className="text-sm leading-relaxed text-pretty text-ui-soft">
+                    {status.savedKey
+                      ? "You are ready to start."
+                      : "Characters need a model to think. Your key is kept with OpenClaw's saved sign-ins on this computer."}
+                  </p>
+                </div>
+                {status.savedKey ? (
+                  <Callout tone="info" title="Key ready">
+                    {`Using your saved ${status.savedKey.label} key.`}
+                  </Callout>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {skipKey || !provider ? null : (
+                      <>
+                        <RadioList
+                          label="Model provider"
+                          value={providerId}
+                          onValueChange={(next) => {
+                            setProviderId(next);
+                            setError(null);
+                          }}
+                        >
+                          {status.providers.map((option) => (
+                            <RadioOption
+                              key={option.id}
+                              value={option.id}
+                              label={option.label}
+                              leading={
+                                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ui-surface text-ui-ink inset-ring inset-ring-ui-line">
+                                  <ProviderLogo
+                                    provider={option.id}
+                                    className="size-4"
+                                  />
+                                </span>
+                              }
+                            />
+                          ))}
+                        </RadioList>
+                        <form
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            void submit();
+                          }}
+                        >
+                          <PasswordField
+                            label={`${provider.label} API key`}
+                            placeholder="Paste your key"
+                            value={key}
+                            error={error ?? undefined}
+                            onValueChange={(next) => {
+                              setKey(next);
+                              setError(null);
+                            }}
+                            description={
+                              provider.keysUrl ? (
+                                <a
+                                  className="font-semibold text-ui-primary underline underline-offset-2"
+                                  href={provider.keysUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  Get your {provider.label} key
+                                </a>
+                              ) : undefined
+                            }
+                          />
+                        </form>
+                      </>
+                    )}
+                    {skipKey ? <NoKeyWarning /> : null}
+                    {skipKey && error ? (
+                      <Callout tone="danger">{error}</Callout>
+                    ) : null}
+                    <div className={skipKey ? undefined : "pt-1"}>
+                      <Button
+                        tone="link"
+                        onClick={() => {
+                          setSkipKey(!skipKey);
                           setError(null);
                         }}
-                        description={
-                          provider.keysUrl ? (
-                            <a
-                              className="font-semibold text-ui-primary underline underline-offset-2"
-                              href={provider.keysUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Get your {provider.label} key
-                            </a>
-                          ) : undefined
-                        }
-                      />
-                    </form>
-                  </>
+                      >
+                        {skipKey
+                          ? "Add a key instead"
+                          : "Skip for now, or use another provider"}
+                      </Button>
+                    </div>
+                  </div>
                 )}
-                {skipKey ? <NoKeyWarning /> : null}
-                {skipKey && error ? (
-                  <Callout tone="danger">{error}</Callout>
-                ) : null}
-                <div className={skipKey ? undefined : "pt-1"}>
-                  <Button
-                    tone="link"
-                    onClick={() => {
-                      setSkipKey(!skipKey);
-                      setError(null);
-                    }}
-                  >
-                    {skipKey
-                      ? "Add a key instead"
-                      : "Skip for now, or use another provider"}
-                  </Button>
-                </div>
               </div>
-            )}
+            ) : null}
           </div>
-        ) : null}
-      </div>
 
-      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-ui-line py-3 sm:pt-4 sm:pb-0">
-        <div>
-          {!isFirst ? (
-            <Button tone="ghost" disabled={submitting} onClick={goBack}>
-              Previous
-            </Button>
-          ) : null}
-        </div>
-        <div className="flex items-center gap-3">
-          {activeStep === "cast" && pickingCast ? (
-            <span className="text-xs font-semibold text-ui-soft tabular-nums">
-              {`${cast.size} active`}
-            </span>
-          ) : null}
-          {!isLast ? (
-            <Button
-              tone="primary"
-              disabled={!canAdvance}
-              pending={downloading}
-              onClick={goNext}
-            >
-              Next
-            </Button>
-          ) : (
-            <Button
-              tone="primary"
-              disabled={!canAdvance}
-              pending={submitting}
-              onClick={() => void submit()}
-            >
-              Start
-            </Button>
-          )}
-        </div>
-      </footer>
+          <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-ui-line py-3 sm:pt-4 sm:pb-0">
+            <div>
+              {!isFirst ? (
+                <Button tone="ghost" disabled={submitting} onClick={goBack}>
+                  Previous
+                </Button>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-3">
+              {activeStep === "cast" && pickingCast ? (
+                <span className="text-xs font-semibold text-ui-soft tabular-nums">
+                  {`${cast.size} active`}
+                </span>
+              ) : null}
+              {!isLast ? (
+                <Button
+                  tone="primary"
+                  disabled={!canAdvance}
+                  pending={downloading}
+                  onClick={goNext}
+                >
+                  Next
+                </Button>
+              ) : (
+                <Button
+                  tone="primary"
+                  disabled={!canAdvance}
+                  pending={submitting}
+                  onClick={() => void submit()}
+                >
+                  Start
+                </Button>
+              )}
+            </div>
+          </footer>
+        </>
+      )}
     </SetupFrame>
   );
 }
