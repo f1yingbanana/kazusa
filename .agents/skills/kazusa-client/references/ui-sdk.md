@@ -97,8 +97,9 @@ app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, Nu
 - `CastPicker` shares `ClubGroupItem` with Timeline (showing `+` / `✓` / `−`
   actions, defaulting from the world package's `defaultGroups` +
   `defaultCharacters`), `PlayAsPicker` pre-selects `defaultUserCharacter` when
-  provided, and `Starting` renders a `GlyphField` glitch behind its status until
-  the Gateway answers.
+  provided, and `Starting` takes the whole screen (an iris in) until the Gateway
+  answers: a `GlyphField` glitch, its title on a cleared band, and her face in
+  brighter letters under the pointer.
 - The guide opens with `Intro` (the logo as a turning ASCII sculpture, three
   typed lines, "Skip intro"); its last line glides into `WorldPicker`'s heading.
   Worlds are `RadioCard`s (a real radio group) showing their `cover` (the
