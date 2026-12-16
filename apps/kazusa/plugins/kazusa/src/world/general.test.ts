@@ -1,8 +1,23 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { applyGeneral, generalOf, worldPicture } from "./general.ts";
+import { Readable } from "node:stream";
+import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import { describe, expect, it, vi } from "vitest";
+import {
+  applyGeneral,
+  generalOf,
+  registerGeneral,
+  worldPicture,
+} from "./general.ts";
 
 const CAST = ["arona", "hoshino", "sensei"];
 const RAW = {
@@ -153,5 +168,101 @@ describe("worldPicture", () => {
       expect(worldPicture(dir, world({ avatar: named }), "avatar")).toBe(
         undefined,
       );
+  });
+});
+
+type Handler = (req: unknown, res: unknown) => Promise<boolean>;
+
+const PNG = Buffer.concat([
+  Buffer.from("89504e470d0a1a0a", "hex"),
+  Buffer.from("png"),
+]);
+const WEBP = Buffer.concat([
+  Buffer.from("RIFF"),
+  Buffer.alloc(4),
+  Buffer.from("WEBPVP8 "),
+]);
+
+/** A world on disk, its General routes, and a way to call them. */
+function pictureRoutes(kazusa: Record<string, unknown> = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), "kazusa-general-routes-"));
+  const manifest = path.join(dir, "package.json");
+  writeFileSync(
+    manifest,
+    JSON.stringify({ name: "w", kazusa: { config: {}, ...kazusa } }),
+  );
+  const routes: Record<string, Handler> = {};
+  const api = {
+    config: { gateway: { auth: { token: "t" } } },
+    registerHttpRoute: (opts: { path: string; handler: Handler }) => {
+      routes[opts.path] = opts.handler;
+    },
+    runtime: { config: { current: () => ({}) } },
+  } as unknown as OpenClawPluginApi;
+  registerGeneral(api, {
+    playing: async () => undefined,
+    restartConsole: async () => {},
+    worldDir: dir,
+  });
+  const call = async (route: string, kind: string, body?: Buffer) => {
+    const req = Object.assign(Readable.from(body ? [body] : []), {
+      method: "POST",
+      url: `/kazusa/${route}?kind=${kind}`,
+      headers: { authorization: "Bearer t" },
+      socket: new Socket(),
+    });
+    let status = 0;
+    const res = {
+      headersSent: false,
+      setHeader: vi.fn(),
+      writeHead: (code: number) => {
+        status = code;
+      },
+      end: () => {},
+    };
+    await routes[`/kazusa/${route}`]?.(req, res);
+    return status;
+  };
+  const named = () =>
+    (JSON.parse(readFileSync(manifest, "utf8")) as { kazusa: object })
+      .kazusa as Record<string, unknown>;
+  return { dir, manifest, call, named };
+}
+
+describe("General's picture routes", () => {
+  it("names an uploaded picture, keeping one name to one picture", async () => {
+    const world = pictureRoutes();
+    expect(await world.call("general/picture/upload", "cover", PNG)).toBe(200);
+    expect(world.named().cover).toBe("shared/cover.png");
+    expect(await world.call("general/picture/upload", "cover", WEBP)).toBe(200);
+    expect(world.named().cover).toBe("shared/cover.webp");
+    expect(existsSync(path.join(world.dir, "shared/cover.png"))).toBe(false);
+  });
+
+  it("keeps the old picture when the manifest can't be saved", async () => {
+    const world = pictureRoutes();
+    await world.call("general/picture/upload", "cover", PNG);
+    const old = readFileSync(path.join(world.dir, "shared/cover.png"));
+    writeFileSync(world.manifest, "{");
+    const changed = Buffer.concat([PNG, Buffer.from("new")]);
+    expect(await world.call("general/picture/upload", "cover", changed)).toBe(
+      400,
+    );
+    expect(readFileSync(path.join(world.dir, "shared/cover.png"))).toEqual(old);
+  });
+
+  it("deletes only a picture uploaded here when one is removed", async () => {
+    const world = pictureRoutes({ cover: "shared/custom.webp" });
+    mkdirSync(path.join(world.dir, "shared"), { recursive: true });
+    writeFileSync(path.join(world.dir, "shared/custom.webp"), WEBP);
+    writeFileSync(path.join(world.dir, "shared/cover.webp"), WEBP);
+    expect(await world.call("general/picture/remove", "cover")).toBe(200);
+    expect(world.named()).not.toHaveProperty("cover");
+    expect(existsSync(path.join(world.dir, "shared/custom.webp"))).toBe(true);
+    expect(existsSync(path.join(world.dir, "shared/cover.webp"))).toBe(true);
+
+    await world.call("general/picture/upload", "avatar", PNG);
+    expect(await world.call("general/picture/remove", "avatar")).toBe(200);
+    expect(existsSync(path.join(world.dir, "shared/avatar.png"))).toBe(false);
   });
 });

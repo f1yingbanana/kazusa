@@ -87,6 +87,14 @@ export const SENT_PICTURE_MAX_BYTES = 10_000_000;
  */
 export const WORLD_MAX_PICTURE_BYTES = 1024 * 1024;
 
+/** The types a world's cover or display picture may be: what setup can show. */
+export const WORLD_PICTURE_TYPES = [
+  "image/webp",
+  "image/png",
+  "image/jpeg",
+  "image/avif",
+] as const;
+
 /** The most bytes a voice's recording may have: a minute of 48 kHz WAVE. */
 export const VOICE_MAX_BYTES = 12_000_000;
 

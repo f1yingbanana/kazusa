@@ -2,6 +2,7 @@
 
 import {
   WORLD_MAX_PICTURE_BYTES,
+  WORLD_PICTURE_TYPES,
   type CharacterSummary,
   type GeneralSettings as General,
   type GeneralSettingsSavePayload,
@@ -42,6 +43,11 @@ import { Unavailable } from "./unavailable";
 
 const LABEL = "text-sm font-bold text-ui-ink";
 
+const WORLD_PICTURES = {
+  types: WORLD_PICTURE_TYPES,
+  maxBytes: WORLD_MAX_PICTURE_BYTES,
+};
+
 const PICTURES = [
   { kind: "cover", name: "Cover", aspect: "aspect-video" },
   { kind: "avatar", name: "Display picture", aspect: "aspect-square" },
@@ -72,7 +78,7 @@ function WorldPictures({
               what={`the world's ${name.toLowerCase()}`}
               aspect={aspect}
               editable={canManage}
-              maxBytes={WORLD_MAX_PICTURE_BYTES}
+              limits={WORLD_PICTURES}
               onReplace={(file) => onChange(kind, file)}
               onRemove={() => onChange(kind, null)}
             />
@@ -81,7 +87,7 @@ function WorldPictures({
               key={kind}
               label={`Add a ${name.toLowerCase()}`}
               aspect={aspect}
-              maxBytes={WORLD_MAX_PICTURE_BYTES}
+              limits={WORLD_PICTURES}
               onFile={(file) => onChange(kind, file)}
             />
           ) : null;

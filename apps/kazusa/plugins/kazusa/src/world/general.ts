@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import path from "node:path";
 import {
@@ -13,12 +13,7 @@ import {
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { castOf, createConsole } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
-import {
-  pictureType,
-  putPicture,
-  removePicture,
-  writeWhole,
-} from "../editor/files.ts";
+import { pictureType, putPicture, writeWhole } from "../editor/files.ts";
 import {
   createRouteRegistrar,
   readBytes,
@@ -223,27 +218,50 @@ export function registerGeneral(
     const type = pictureType(bytes, req.headers["content-type"]);
     if (!type || type.ext === "gif")
       throw new Error("Use a WebP, PNG, JPEG or AVIF picture.");
-    const entry = putPicture(shared, kind, bytes, type.ext);
-    const raw = rawPackage();
-    writePackage({
-      ...raw,
-      kazusa: {
-        ...(raw.kazusa as Record<string, unknown>),
-        [kind]: `shared/${entry}`,
-      },
-    });
+    const entry = `${kind}.${type.ext}`;
+    const target = path.join(shared, entry);
+    let before: Buffer | undefined;
+    try {
+      before = readFileSync(target);
+    } catch {
+      before = undefined;
+    }
+    writeWhole(target, bytes);
+    try {
+      const raw = rawPackage();
+      writePackage({
+        ...raw,
+        kazusa: {
+          ...(raw.kazusa as Record<string, unknown>),
+          [kind]: `shared/${entry}`,
+        },
+      });
+    } catch (error) {
+      // The manifest didn't take it: the old picture comes back as it was.
+      if (before) writeWhole(target, before);
+      else rmSync(target, { force: true });
+      throw error;
+    }
+    // Saved: the name now means this picture alone, in whatever type.
+    putPicture(shared, kind, bytes, type.ext);
     sendJson(res, 200, read());
   });
 
-  // The manifest stops naming it; a picture uploaded here is deleted too, one
-  // the creator keeps elsewhere (a backdrop, say) stays.
+  // The manifest stops naming it; a picture uploaded here is deleted too, and
+  // one the creator keeps elsewhere (a backdrop, say) stays.
   route("general/picture/remove", "POST", async (req, res) => {
     const kind = kindOf(req.url);
     const raw = rawPackage();
     const { [kind]: named, ...kazusa } = raw.kazusa as Record<string, unknown>;
     writePackage({ ...raw, kazusa });
-    if (typeof named === "string" && path.dirname(named) === "shared")
-      removePicture(shared, kind);
+    // Only the file uploaded here, by its exact name.
+    if (
+      typeof named === "string" &&
+      path.dirname(named) === "shared" &&
+      path.parse(named).name === kind &&
+      PICTURE_TYPES[path.extname(named).toLowerCase()]
+    )
+      rmSync(path.join(dir, named), { force: true });
     sendJson(res, 200, read());
   });
 
