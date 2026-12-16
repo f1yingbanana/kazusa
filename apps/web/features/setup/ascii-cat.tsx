@@ -195,6 +195,7 @@ export function AsciiCat({ className }: { className?: string }) {
       drag = null;
     };
     return () => {
+      logo.onload = null;
       resize.disconnect();
       cancelAnimationFrame(frame);
     };

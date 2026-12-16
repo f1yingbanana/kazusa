@@ -10,6 +10,8 @@ import { useTypewriter } from "@/hooks/use-typewriter";
 
 /** The picker's own choice: a world from a git URL nobody listed. */
 export const REPO = "repo";
+/** The picker's heading before a world is in view: the intro's last line. */
+export const PICK_HEADING = "Start exploring from a world";
 /** The intro's last line, which glides into the picker's heading. */
 export const TITLE_TRANSITION = { viewTransitionName: "setup-title" } as const;
 /** The picked world's cover, which flies from its card to the next step. */
@@ -40,10 +42,13 @@ export function WorldPicker({
   const [url, setUrl] = useState("");
   const inView = hovered ?? value;
   const world = worlds.find(({ id }) => id === inView);
-  const heading = `Start exploring from ${
-    world ? world.title : inView === REPO ? "a repo" : "a world"
-  }`;
-  const { shown } = useTypewriter(heading);
+  const heading = world
+    ? `Start exploring from ${world.title}`
+    : inView === REPO
+      ? "Start exploring from a repo"
+      : PICK_HEADING;
+  // Arriving from the intro, its last line is already typed.
+  const { shown } = useTypewriter(heading, PICK_HEADING);
   const description = world?.description ?? (inView === REPO ? REPO_HINT : "");
   const card = (id: string) => ({
     value: id,

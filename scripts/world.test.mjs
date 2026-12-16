@@ -49,7 +49,12 @@ function published() {
   const release = (version, lore) => {
     put(
       path.join(repo, "package.json"),
-      JSON.stringify({ name: "demo-world", displayName: "Demo", version }),
+      JSON.stringify({
+        name: "demo-world",
+        displayName: "Demo",
+        version,
+        kazusa: {},
+      }),
     );
     put(path.join(repo, "shared/wiki/concepts/lore.md"), lore);
     put(path.join(repo, "workspaces/ami/SOUL.md"), "Ami.\n");
@@ -173,12 +178,53 @@ describe("listWorlds and cloneWorld", () => {
     ]);
     await cloneWorld(root, "demo");
     expect(await listWorlds(root)).toMatchObject([{ downloaded: true, cover }]);
-    // Only a picture inside the repository.
-    for (const outside of ["../cover.webp", "package.json"]) {
+    // Only a picture inside the repository, links resolved.
+    put(path.join(root, "secret.webp"), "secret");
+    symlinkSync(
+      path.join(root, "secret.webp"),
+      path.join(root, WORLD, "shared/link.webp"),
+    );
+    const pkgFile = path.join(root, WORLD, "package.json");
+    put(
+      pkgFile,
+      JSON.stringify({ ...pkg, kazusa: { cover: "shared/link.webp" } }),
+    );
+    expect((await listWorlds(root))[0]).not.toHaveProperty("cover");
+    for (const outside of ["../cover.webp", "..\\cover.webp", "package.json"]) {
       named(outside);
       const [peeked] = await listWorlds(kazusa(source).root);
       expect(peeked).not.toHaveProperty("cover");
     }
+  });
+
+  it("clones a pasted URL of a listed world as that world, and refuses a repository that isn't one", async () => {
+    const { root, source } = kazusa();
+    expect(await cloneWorld(root, `${source}/`)).toBe("demo");
+    const { root: other } = kazusa();
+    const plain = mkdtempSync(path.join(tmpdir(), "kazusa-not-a-world-"));
+    git(plain, "init", "--quiet", "--initial-branch=main");
+    put(path.join(plain, "README.md"), "Not a world.\n");
+    git(plain, "add", "-A");
+    git(plain, "commit", "--quiet", "-m", "Readme");
+    put(
+      path.join(other, SOURCES),
+      JSON.stringify({
+        worlds: [{ id: "plain", provider: "git", url: plain }],
+      }),
+    );
+    await expect(cloneWorld(other, "plain")).rejects.toThrow(
+      "isn't a Kazusa world",
+    );
+    expect(existsSync(path.join(other, WORLD, ".git"))).toBe(false);
+  });
+
+  it("lists a world whose package.json can't be read with why, and the rest still", async () => {
+    const { root } = kazusa();
+    await cloneWorld(root, "demo");
+    put(path.join(root, SOURCES), JSON.stringify({ worlds: [] }));
+    put(path.join(root, WORLD, "package.json"), "{ not json");
+    const [entry] = await listWorlds(root);
+    expect(entry).toHaveProperty("error");
   });
 
   it("keeps what the machine already has in world/, such as the Gateway's token", async () => {

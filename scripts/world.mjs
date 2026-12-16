@@ -28,6 +28,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
 } from "node:fs";
@@ -137,14 +138,38 @@ async function peek(bin, url) {
   }
 }
 
-/** A world on disk: its `package.json`, and the cover that names. */
+/**
+ * A world on disk: its `package.json`, and the cover that names, read only
+ * where it resolves inside the world (a link can point anywhere).
+ */
 function readWorld(dir) {
   const pkg = readJson(path.join(dir, "package.json"));
+  const root = realpathSync(dir);
   return {
     package: pkg,
-    ...coverOf(pkg, (file) => readFileSync(path.join(dir, file))),
+    ...coverOf(pkg, (file) => {
+      const real = realpathSync(path.join(dir, file));
+      const inside = path.relative(root, real);
+      if (inside.startsWith("..") || path.isAbsolute(inside))
+        throw new Error(`${file} is outside the world.`);
+      return readFileSync(real);
+    }),
   };
 }
+
+/** An entry of the list, or why it can't be read. */
+function listed(id, url, read) {
+  try {
+    return { id, url, ...read() };
+  } catch (error) {
+    return { id, url, error: error.message.trim() };
+  }
+}
+
+/** Two URLs of one repository: `.git` and a trailing slash are optional. */
+const sameRepo = (a, b) =>
+  a.replace(/\/+$/, "").replace(/\.git$/, "") ===
+  b.replace(/\/+$/, "").replace(/\.git$/, "");
 
 const PICTURES = {
   ".avif": "image/avif",
@@ -164,7 +189,13 @@ function coverOf(pkg, read) {
   if (typeof file !== "string") return {};
   const type = PICTURES[path.extname(file).toLowerCase()];
   const inside = path.posix.normalize(file);
-  if (!type || inside.startsWith("../") || path.isAbsolute(inside)) return {};
+  if (
+    !type ||
+    file.includes("\\") ||
+    inside.startsWith("../") ||
+    path.isAbsolute(inside)
+  )
+    return {};
   try {
     const bytes = read(inside);
     return bytes.length > 1 << 20
@@ -198,20 +229,23 @@ export async function listWorlds(root) {
   );
   // A world cloned from a repository nobody listed goes by its URL.
   if (here && here !== STARTER_ORIGIN && !sources.some((s) => s.url === here))
-    remote.push({ id: here, url: here, downloaded: true, ...readWorld(world) });
+    remote.push(
+      listed(here, here, () => ({ downloaded: true, ...readWorld(world) })),
+    );
   const starter = bundledStarter(root);
   if (starter && !sources.some((entry) => entry.id === STARTER_ID)) {
-    remote.push({
-      id: STARTER_ID,
-      url: STARTER_ORIGIN,
-      downloaded: true,
-      bundled: true,
-      ...readWorld(
-        here === STARTER_ORIGIN && existsSync(path.join(world, "package.json"))
-          ? world
-          : starter,
-      ),
-    });
+    remote.push(
+      listed(STARTER_ID, STARTER_ORIGIN, () => ({
+        downloaded: true,
+        bundled: true,
+        ...readWorld(
+          here === STARTER_ORIGIN &&
+            existsSync(path.join(world, "package.json"))
+            ? world
+            : starter,
+        ),
+      })),
+    );
   }
   return remote;
 }
@@ -241,18 +275,24 @@ const CLONED = [".git", "package.json", "shared", "workspaces"];
  * `world/`, branch `play` at that commit. Cloned beside and moved in whole, so
  * a failed clone leaves nothing; only the world's own parts are replaced, so
  * what this machine already keeps there (`.state/`, the Gateway's token) stays.
- * A world already set up is never replaced; another pick that wasn't is.
+ * A world already set up is never replaced; another pick that wasn't is. An
+ * `https://` URL clones a world nobody listed, or the listed one it names.
+ * Returns the id the world is listed by.
  */
-export async function cloneWorld(root, id, report, signal) {
+export async function cloneWorld(root, picked, report, signal) {
   const bin = gitOrFail(root);
   const world = path.join(appDir(root), "world");
+  const sources = readSources(root);
+  const id =
+    sources.find((entry) => entry.id === picked || sameRepo(entry.url, picked))
+      ?.id ?? (sameRepo(picked, STARTER_ORIGIN) ? STARTER_ID : picked);
   const starter = id === STARTER_ID ? bundledStarter(root) : undefined;
   const source =
-    readSources(root).find((entry) => entry.id === id) ??
+    sources.find((entry) => entry.id === id) ??
     (/^https:\/\/\S+$/.test(id) ? { id, url: id } : undefined);
   if (!starter && !source) throw new Error(`No world ${id} is listed.`);
-  if (source && clonedFrom(bin, world) === source.url) return;
-  if (starter && clonedFrom(bin, world) === STARTER_ORIGIN) return;
+  if (source && clonedFrom(bin, world) === source.url) return id;
+  if (starter && clonedFrom(bin, world) === STARTER_ORIGIN) return id;
   if (existsSync(path.join(world, "openclaw.json")))
     throw new Error("A world is set up already.");
   const partial = `${world}.cloning`;
@@ -271,6 +311,16 @@ export async function cloneWorld(root, id, report, signal) {
         report,
         signal,
       );
+      let pkg;
+      try {
+        pkg = readJson(path.join(partial, "package.json"));
+      } catch {
+        // None, or not JSON: said below.
+      }
+      if (typeof pkg?.name !== "string" || typeof pkg.kazusa !== "object")
+        throw new Error(
+          `${source.url} isn't a Kazusa world: it needs a package.json with a name and a "kazusa" section.`,
+        );
     }
   } catch (error) {
     rmSync(partial, { recursive: true, force: true });
@@ -282,6 +332,7 @@ export async function cloneWorld(root, id, report, signal) {
   for (const part of readdirSync(partial))
     move(path.join(partial, part), path.join(world, part));
   rmSync(partial, { recursive: true, force: true });
+  return id;
 }
 
 /** Every file of a commit, `path → { sha, size }`, from GitHub's API. */
@@ -429,10 +480,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.stdout.write(`${JSON.stringify({ progress: value })}\n`);
   const commands = {
     list: async () => ({ worlds: await listWorlds(root) }),
-    clone: async () => (
-      await cloneWorld(root, id, progress, controller.signal),
-      {}
-    ),
+    clone: async () => ({
+      id: await cloneWorld(root, id, progress, controller.signal),
+    }),
     check: () => checkLiveWorld(root),
     download: async () => (await downloadLiveWorld(root, progress), {}),
     saves: () => liveSaves(root),

@@ -5,12 +5,12 @@ import { useAppearance } from "@/features/shell/use-palette";
 import { Button } from "@/ui/button";
 import { useTypewriter } from "@/hooks/use-typewriter";
 import { AsciiCat } from "./ascii-cat";
-import { TITLE_TRANSITION } from "./world-picker";
+import { PICK_HEADING, TITLE_TRANSITION } from "./world-picker";
 
 const LINES = [
   "Welcome to Kazusa.",
   "Create living worlds where AI characters make their own moves.",
-  "Start exploring from a world",
+  PICK_HEADING,
 ];
 const HOLD_MS = 2200;
 

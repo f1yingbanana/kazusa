@@ -256,11 +256,12 @@ export type ListedWorld =
  */
 export interface Catalog {
   readonly list: () => Promise<readonly ListedWorld[]>;
+  /** Resolves to the id the world is listed by (a pasted URL may be one). */
   readonly download: (
     id: string,
     onProgress?: (progress: ScriptProgress) => void,
     signal?: AbortSignal,
-  ) => Promise<void>;
+  ) => Promise<string | void>;
 }
 
 const ListedSchema = z.object({
@@ -294,6 +295,7 @@ export const scriptCatalog: Catalog = {
       signal,
     );
     if (!result.ok) throw new Error(result.error);
+    return z.object({ id: z.string() }).parse(result.value).id;
   },
 };
 
@@ -647,7 +649,7 @@ export function createSetup(
     | {
         readonly id: string;
         readonly controller: AbortController;
-        readonly done: Promise<void>;
+        readonly done: Promise<string | void>;
       }
     | undefined;
   let progress: WorldDownload | undefined;
@@ -692,12 +694,13 @@ export function createSetup(
       if (active === current) current.controller.abort();
     };
     signal?.addEventListener("abort", onAbort, { once: true });
+    let listedAs: string | void;
     try {
-      await current.done;
+      listedAs = await current.done;
     } finally {
       signal?.removeEventListener("abort", onAbort);
     }
-    return worldOption(id);
+    return worldOption(listedAs || id);
   }
 
   async function status(): Promise<SetupStatus> {

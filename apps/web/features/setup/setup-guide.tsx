@@ -267,6 +267,8 @@ export function SetupGuide({
                 },
         ),
       );
+      // A pasted URL may be a listed world's: it goes by that world's id.
+      setWorldId(downloaded.id);
       setCast(new Set(downloaded.defaultCast));
       setPlayAs(downloaded.defaultUserCharacter ?? OBSERVER);
     } else

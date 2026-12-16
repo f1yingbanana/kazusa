@@ -225,26 +225,10 @@ or imply the role.
   real on its own as its backend lands.
 
 **D11. A dependency earns its place, in writing.** Before adding a package, look
-for what already does the job: the platform (canvas 2D, CSS animations, view
-transitions, `Element.animate`), React (`<ViewTransition>`), ui-sdk, and what
-`ui/` and `apps/web/package.json` already have (`ui/tailwind.css` holds the
-app's keyframes; `features/wiki/motion.ts` wraps view transitions). A new one
-must do something these can't, be used in more than one place or for something
-central, and not ship a second copy of what we have. Record each addition here,
-with its reason. Copied-in component code (shadcn registries, React Bits, Skiper
-UI) counts as a dependency too: it is code we maintain without the upstream's
-fixes, and a paid registry's files must not land in this public repository.
-
-Weighed and declined (the onboarding refresh, 2026-12):
-
-| Asked for                    | For                                                         | Instead                                                                |
-| ---------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
-| framer-motion                | one card growing                                            | a `flex-grow` transition                                               |
-| gsap, @gsap/react, SplitText | typing, words fading in                                     | `hooks/use-typewriter.ts` on `sayingOf`, `animate-ui-fade-in` per word |
-| vgpu (WebGPU), WebGL shaders | glyph waves, a letter glitch                                | `ui/glyph-field.tsx`, canvas 2D                                        |
-| img-auto-parallax            | a slight sway on hover, via an 18.7 MB depth model          | nothing: not worth the download                                        |
-| @fontsource/*                | monospace and rounded faces                                 | `ui-monospace`; the rounded face is already loaded by `next/font`      |
-| hand-built FLIP code         | faces flying into the cast list, a cover into the next step | view transitions                                                       |
+for what already does the job: the platform, React, ui-sdk, and `ui/`. A new one
+must do something those can't and be used widely or centrally; copied-in
+component code counts too. Read `references/dependencies.md` before adding one,
+and record it there with its reason.
 
 ## 3. Shell layout
 

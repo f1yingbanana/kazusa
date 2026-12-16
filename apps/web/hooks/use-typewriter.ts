@@ -8,14 +8,18 @@ const TYPE_MS = 45;
 /**
  * Text that types itself toward `target`: it keeps what the two share and types
  * the rest at a scene line's pace (`sayingOf`, which lingers on punctuation).
- * Someone who prefers reduced motion gets `target` at once.
+ * It starts from `from` (text already on screen, typed elsewhere). Someone who
+ * prefers reduced motion gets `target` at once.
  */
-export function useTypewriter(target: string): {
+export function useTypewriter(
+  target: string,
+  from = "",
+): {
   shown: string;
   done: boolean;
 } {
-  const [shown, setShown] = useState("");
-  const typed = useRef("");
+  const [shown, setShown] = useState(from);
+  const typed = useRef(from);
   useEffect(() => {
     const show = (text: string) => {
       typed.current = text;
