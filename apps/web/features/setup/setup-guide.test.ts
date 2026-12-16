@@ -159,7 +159,7 @@ describe("SetupGuide", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
     expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     // Step 2: Characters (CastPicker with shared ClubGroupItem + Character Card)
     expect(screen.getByText("Who starts active?")).toBeTruthy();
@@ -184,11 +184,11 @@ describe("SetupGuide", () => {
       screen.getByRole("region", { name: "Hifumi Ajitani" }).textContent,
     ).toContain("Admires Peroro-sama.");
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(screen.getByText("3 active")).toBeTruthy();
+    expect(screen.getByText("3 characters selected")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.getByText("0 active")).toBeTruthy();
+    expect(screen.getByText("0 characters selected")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Recommended" }));
-    expect(screen.getByText("2 active")).toBeTruthy();
+    expect(screen.getByText("2 characters selected")).toBeTruthy();
 
     // Toggle Trinity General School group via its + button.
     fireEvent.click(
@@ -196,12 +196,12 @@ describe("SetupGuide", () => {
         name: "Select Trinity General School",
       }),
     );
-    expect(screen.getByText("3 active")).toBeTruthy();
+    expect(screen.getByText("3 characters selected")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    // Step 3: Play as (pre-selected to world.defaultUserCharacter = kazusa)
-    expect(screen.getByText("Who do you play?")).toBeTruthy();
+    // Step 3: Your role (pre-selected to world.defaultUserCharacter = kazusa)
+    expect(screen.getByText("Choose your role")).toBeTruthy();
     const kazusaCard = screen.getByRole("region", {
       name: "Kazusa Kyouyama",
     });
@@ -212,13 +212,13 @@ describe("SetupGuide", () => {
       "After-School Sweets Club · Trinity General School",
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     // Step 4: Connect a model provider (skip key)
     expect(screen.getByText("Connect a model provider")).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Skip for now, or use another provider",
+        name: "Skip for now",
       }),
     );
     expect(screen.getByText("Characters can't think yet")).toBeTruthy();
@@ -283,12 +283,14 @@ describe("SetupGuide", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
     await waitFor(() => {
       expect(
-        screen.getByRole("button", { name: "Next" }).hasAttribute("disabled"),
+        screen
+          .getByRole("button", { name: "Continue" })
+          .hasAttribute("disabled"),
       ).toBe(false);
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(
       screen.getByRole("region", { name: "Kazusa Kyouyama" }),
@@ -298,7 +300,7 @@ describe("SetupGuide", () => {
     fireEvent.click(screen.getByRole("option", { name: /Observer/ }));
     expect(screen.getByRole("region", { name: "Observer" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
     await waitFor(() => {
@@ -329,7 +331,7 @@ describe("SetupGuide", () => {
     const chooseWorld = await agent.act({
       steps: [
         { ref: "World", action: "setValue", args: ["kivotos"] },
-        { ref: "Next", action: "press" },
+        { ref: "Continue", action: "press" },
       ],
     });
     expect(chooseWorld.error).toBeUndefined();
@@ -343,7 +345,7 @@ describe("SetupGuide", () => {
     const toggleMember = await agent.act({
       steps: [
         { ref: "Remove Airi Kurimura", action: "press" },
-        { ref: "Next", action: "press" },
+        { ref: "Continue", action: "press" },
       ],
     });
     expect(toggleMember.error).toBeUndefined();
@@ -354,7 +356,7 @@ describe("SetupGuide", () => {
     const pickObserver = await agent.act({
       steps: [
         { ref: "Who to play", action: "setValue", args: [":observer"] },
-        { ref: "Next", action: "press" },
+        { ref: "Continue", action: "press" },
       ],
     });
     expect(pickObserver.error).toBeUndefined();
@@ -476,32 +478,6 @@ describe("SetupGuide", () => {
     });
   });
 
-  it("scrolls the step pills horizontally and keeps the active step in view", () => {
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
-
-    render(createElement(SetupGuide, { status: makeStatus(), intro: false }));
-
-    const nav = screen.getByRole("navigation", { name: "Setup steps" });
-    expect(nav.className).toContain("overflow-x-auto");
-    expect(nav.className).toContain("min-w-0");
-
-    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
-    scrollIntoView.mockClear();
-
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(scrollIntoView.mock.instances[0]).toBe(
-      screen.getByRole("button", { name: "Characters" }),
-    );
-    expect(scrollIntoView).toHaveBeenCalledWith({
-      block: "nearest",
-      inline: "center",
-      behavior: "smooth",
-    });
-  });
-
   it("shows a busy status instead of an indeterminate progress bar while starting", async () => {
     vi.stubGlobal(
       "fetch",
@@ -511,18 +487,18 @@ describe("SetupGuide", () => {
     render(createElement(SetupGuide, { status: makeStatus(), intro: false }));
 
     fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Skip for now, or use another provider",
+        name: "Skip for now",
       }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Starting your world")).toBeTruthy();
+      expect(screen.getByText("Start building your world")).toBeTruthy();
     });
     expect(screen.queryByRole("progressbar")).toBeNull();
     const status = screen.getByRole("status");

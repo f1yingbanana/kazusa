@@ -94,9 +94,9 @@ export function RadioOption({
 }
 
 /**
- * One choice from a few, as a picture card: `children` fill it, and `label`
- * (with an optional `badge`) sits on a scrim along its foot. Taller or wider as
- * its own `className` says, so a row of them can grow the one in focus.
+ * A picture card in a radio group: `children` fill a rounded frame (the picked
+ * one outlined), `badge` sits in its corner, and `label` names it underneath.
+ * `labelClassName` can hide the name where something else already says it.
  */
 export function RadioCard({
   value,
@@ -104,6 +104,8 @@ export function RadioCard({
   badge,
   disabled,
   className,
+  frameClassName,
+  labelClassName,
   children,
   ...rest
 }: Omit<ComponentProps<"label">, "children"> & {
@@ -111,6 +113,8 @@ export function RadioCard({
   label: ReactNode;
   badge?: ReactNode;
   disabled?: boolean;
+  frameClassName?: string;
+  labelClassName?: string;
   children: ReactNode;
 }) {
   const id = useId();
@@ -118,19 +122,27 @@ export function RadioCard({
     <label
       {...rest}
       className={cx(
-        "relative isolate flex min-h-0 min-w-0 cursor-pointer overflow-hidden rounded-[1.25rem] bg-ui-tint inset-ring inset-ring-ui-line has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ui-primary has-data-checked:inset-ring-2 has-data-checked:inset-ring-ui-primary has-data-[disabled]:cursor-not-allowed has-data-[disabled]:opacity-55",
+        "group/card flex min-h-0 min-w-0 cursor-pointer flex-col gap-2 has-data-[disabled]:cursor-not-allowed has-data-[disabled]:opacity-55",
         className,
       )}
     >
-      <span className="absolute inset-0 -z-10">{children}</span>
-      <span className="mt-auto flex w-full items-end justify-between gap-2 bg-linear-to-t from-black/75 to-transparent p-3 pt-10">
-        <span
-          id={`${id}-label`}
-          className="truncate text-[0.9375rem] font-extrabold text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.5)]"
-        >
-          {label}
-        </span>
-        {badge}
+      <span
+        className={cx(
+          "relative isolate min-h-0 flex-1 overflow-hidden rounded-[1.625rem] bg-ui-tint group-has-focus-visible/card:outline-2 group-has-focus-visible/card:outline-offset-2 group-has-focus-visible/card:outline-ui-primary group-has-data-checked/card:ring-2 group-has-data-checked/card:ring-ui-primary",
+          frameClassName,
+        )}
+      >
+        {children}
+        {badge ? <span className="absolute top-3 right-3">{badge}</span> : null}
+      </span>
+      <span
+        id={`${id}-label`}
+        className={cx(
+          "truncate text-center text-sm text-ui-ink",
+          labelClassName,
+        )}
+      >
+        {label}
       </span>
       <Radio
         value={value}

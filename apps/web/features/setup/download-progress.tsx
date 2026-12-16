@@ -19,9 +19,11 @@ function remaining(download: WorldDownload): string | null {
 export function DownloadProgress({
   title,
   download,
+  className,
 }: {
   title: string;
   download: WorldDownload | undefined;
+  className?: string;
 }) {
   const percent = download?.percent ?? 0;
   const indeterminate = !download || download.stage === "preparing";
@@ -34,7 +36,7 @@ export function DownloadProgress({
         : [`${percent}%`, remaining(download)].filter(Boolean).join(" · ");
 
   return (
-    <div role="status" className="pt-1">
+    <div role="status" className={className}>
       <ProgressBar
         label={`Downloading ${title}`}
         value={indeterminate ? null : percent}

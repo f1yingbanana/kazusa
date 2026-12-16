@@ -90,10 +90,12 @@ app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, Nu
 
 ### Setup (`features/setup/`)
 
-- `SetupFrame` renders uniform desktop sizing (`896×624`) when `uniform` is set,
-  and full-bleed full-height mobile sheets (`max-sm:h-dvh`) with a horizontally
-  scrollable step pill header (`overflow-x-auto`) whose active
-  `[aria-current="step"]` pill smooth-scrolls into view on step changes.
+- `SetupFrame` frames the owner sign-in and outdated-world screens: uniform
+  desktop sizing (`896×624`) when `uniform` is set, full-height mobile sheets.
+- The first-run `SetupGuide` is the designer's own full screen instead: a line
+  per step across the top (`Button`s with `before:` bars), a centred monospace
+  heading per step (`STORY_TITLE`), and "← Back / Continue →" centred at the
+  bottom. It follows the palette in light and dark.
 - `CastPicker` shares `ClubGroupItem` with Timeline (showing `+` / `✓` / `−`
   actions, defaulting from the world package's `defaultGroups` +
   `defaultCharacters`), `PlayAsPicker` pre-selects `defaultUserCharacter` when
@@ -102,12 +104,15 @@ app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, Nu
   brighter letters under the pointer.
 - The guide opens with `Intro` (the logo as a turning ASCII sculpture, three
   typed lines, "Skip intro"); its last line glides into `WorldPicker`'s heading.
-  Worlds are `RadioCard`s (a real radio group) showing their `cover` (the
-  picture their `package.json`'s `kazusa.cover` names), or a `GlyphField` when
-  they have none; "From a repo" takes any `https://` git URL. The picked cover
-  flies into the cast step's banner, and the starting cast's faces scatter and
-  then fly into the list (`CastReveal`). Every motion is a view transition or
-  CSS, and none plays when motion is reduced.
+  Worlds are portrait `RadioCard`s (a real radio group; two to a row on a phone,
+  names under them) showing their `cover` (the picture their `package.json`'s
+  `kazusa.cover` names), or a `GlyphField` with their name on a band. The one
+  hovered or picked grows over a glow in `--ui-primary`; once one is picked the
+  rest dim and its download runs inside its card. "From a repo" takes any
+  `https://` git URL. Continuing flies the picked cover to fill the screen,
+  holds it, and dissolves into the cast step, where the starting cast's faces
+  scatter and then fly into the list (`CastReveal`). Every motion is a view
+  transition or CSS, and none plays when the system asks for reduced motion.
 
 ### Dialogs, Buttons, and Feedback
 

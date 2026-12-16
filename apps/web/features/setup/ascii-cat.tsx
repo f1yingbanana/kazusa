@@ -72,6 +72,14 @@ export function AsciiCat({ className }: { className?: string }) {
     let drag: { x: number; y: number; tap: boolean } | null = null;
 
     const draw = () => {
+      // On a light page the ink is dark, so the dense glyphs draw her dark
+      // lines rather than her pale fur: shade by darkness there.
+      const root = document.documentElement.classList;
+      const onLight = !(
+        root.contains("dark") ||
+        (!root.contains("light") &&
+          window.matchMedia?.("(prefers-color-scheme: dark)").matches)
+      );
       const { width, height } = canvas.getBoundingClientRect();
       const size = Math.min(width, height);
       cell = Math.max(4, size / 105) * 0.59;
@@ -110,13 +118,12 @@ export function AsciiCat({ className }: { className?: string }) {
             ny * 0.4 +
             (nz * cy - nx * sy) * 0.55) /
           Math.hypot(nx, ny, nz);
-        shades[at] =
-          ink < 0.13
+        const tone = onLight
+          ? 0.9 * (1 - ink) ** 1.5 + 0.12 * (1 - light)
+          : ink < 0.13
             ? 0
-            : Math.max(
-                1,
-                Math.min(9, Math.round((0.23 + 0.53 * ink + 0.24 * light) * 9)),
-              );
+            : 0.23 + 0.53 * ink + 0.24 * light;
+        shades[at] = tone && Math.max(1, Math.min(9, Math.round(tone * 9)));
       }
       ctx.clearRect(0, 0, width, height);
       ctx.font = `bold ${cell / 0.602}px ui-monospace, monospace`;

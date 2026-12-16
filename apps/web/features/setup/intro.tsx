@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useAppearance } from "@/features/shell/use-palette";
 import { Button } from "@/ui/button";
+import { cx } from "@/ui/cx";
 import { useTypewriter } from "@/hooks/use-typewriter";
 import { AsciiCat } from "./ascii-cat";
-import { PICK_HEADING, TITLE_TRANSITION } from "./world-picker";
+import { PICK_HEADING, STORY_TITLE, TITLE_TRANSITION } from "./world-picker";
 
 const LINES = [
   "Welcome to Kazusa.",
-  "Create living worlds where AI characters make their own moves.",
+  "create living worlds where AI characters make their own moves.",
   PICK_HEADING,
 ];
 const HOLD_MS = 2200;
@@ -20,7 +20,6 @@ const HOLD_MS = 2200;
  * picker's heading (`onDone`).
  */
 export function Intro({ onDone }: { onDone: () => void }) {
-  useAppearance();
   const [beat, setBeat] = useState(0);
   const { shown, done } = useTypewriter(LINES[beat]);
   const last = beat === LINES.length - 1;
@@ -38,7 +37,10 @@ export function Intro({ onDone }: { onDone: () => void }) {
         type="button"
         onClick={next}
         style={last ? TITLE_TRANSITION : undefined}
-        className="min-h-[3lh] max-w-xl cursor-pointer rounded-xl text-center text-xl font-extrabold tracking-[-0.015em] text-balance focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ui-primary"
+        className={cx(
+          STORY_TITLE,
+          "min-h-[3lh] max-w-3xl cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ui-primary",
+        )}
       >
         <span className="sr-only" aria-live="polite">
           {LINES[beat]}
