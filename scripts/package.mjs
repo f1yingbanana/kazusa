@@ -419,6 +419,17 @@ function buildInstaller(stage, version) {
   // use. A chosen folder may hold other things, so only what's installed is ever
   // removed. `cmd /k` keeps the window open to show any error; /d skips the
   // user's shell AutoRun, and /v:off preserves exclamation marks in the path.
+  //
+  // The files go in as one tar that Windows' own tar.exe unpacks: Defender
+  // scans each file an unsigned installer creates hard (0.9.0's 68,610 took
+  // 222 s at 3.6 cores of scanning), and Microsoft-signed tar.exe's lightly
+  // (57 s), even when the installer starts it. Uncompressed, so the installer's
+  // LZMA still compresses it.
+  const tarball = path.join(DIST, "kazusa.tar");
+  run("tar", ["--no-xattrs", "-cf", tarball, "-C", stage, "."], DIST, {
+    ...process.env,
+    COPYFILE_DISABLE: "1",
+  });
   writeFileSync(
     script,
     `Unicode true
@@ -518,7 +529,21 @@ Section
   !insertmacro WaitUntilStopped
   !insertmacro RemoveAppFiles
   SetOutPath "$INSTDIR"
-  File /r "${stage}/*.*"
+  IfFileExists "$SYSDIR\\tar.exe" haveTar
+  MessageBox MB_ICONEXCLAMATION "Kazusa needs Windows 10 version 1803 or later, which comes with tar. Update Windows, then run this again." /SD IDOK
+  Abort "Windows has no tar."
+  haveTar:
+  DetailPrint "Unpacking Kazusa's files..."
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\\kazusa.tar" "${tarball}"
+  nsExec::ExecToStack '"$SYSDIR\\tar.exe" -xf "$PLUGINSDIR\\kazusa.tar" -C "$INSTDIR"'
+  Pop $0
+  Pop $1
+  Delete "$PLUGINSDIR\\kazusa.tar"
+  StrCmp $0 "0" unpacked
+  MessageBox MB_ICONEXCLAMATION "Kazusa couldn't unpack its files: $1" /SD IDOK
+  Abort "tar failed."
+  unpacked:
   WriteUninstaller "$INSTDIR\\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\\Kazusa.lnk" "$SYSDIR\\cmd.exe" '${launch}' "$INSTDIR\\Kazusa.ico" 0
   CreateShortcut "$DESKTOP\\Kazusa.lnk" "$SYSDIR\\cmd.exe" '${launch}' "$INSTDIR\\Kazusa.ico" 0
@@ -552,6 +577,7 @@ SectionEnd
     ...process.env,
     LC_ALL: "en_US.UTF-8",
   });
+  rmSync(tarball, { force: true });
   return output;
 }
 
