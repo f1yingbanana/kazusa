@@ -559,7 +559,7 @@ Section "Kazusa" SecKazusa
   WriteRegStr HKCU "${uninstallKey}" "UninstallString" '"$INSTDIR\\Uninstall.exe"'
 SectionEnd
 
-; Off writes it down, so setup leaves the world for the player's pick.
+; Every install writes the choice afresh; off leaves the world for the pick.
 Section "Download Kivotos, the example world, while you set up (over 1 GB)" SecFetch
 SectionEnd
 
@@ -576,17 +576,6 @@ Section "-Remember the download choice"
   fetchWritten:
   FileClose $1
 SectionEnd
-
-Function .onInit
-  ; A reinstall keeps the last answer.
-  IfFileExists "$INSTDIR\\apps\\kazusa\\install.json" 0 keepDefault
-  FileOpen $1 "$INSTDIR\\apps\\kazusa\\install.json" r
-  FileRead $1 $2
-  FileClose $1
-  StrCmp $2 '{"fetchAhead":false}' 0 keepDefault
-  !insertmacro UnselectSection \${SecFetch}
-  keepDefault:
-FunctionEnd
 
 Section Uninstall
   !insertmacro WaitUntilStopped
