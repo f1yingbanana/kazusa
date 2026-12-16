@@ -78,19 +78,20 @@ try {
   Invoke-RestMethod "$Web/setup" -Method Post -ContentType 'application/json' -Body '{"world":"starter"}' | Out-Null
   Assert (Test-Path (Join-Path $World '.git\config')) 'setup cloned the starter world'
   Wait-Until { (Invoke-WebRequest "$Web/kazusa/world" -UseBasicParsing).StatusCode -eq 200 } 'the Gateway starts'
-  # Every start copies the guides into her workspace: a folder, never a link.
-  $guides = Get-Item (Join-Path $World 'workspaces\arona\.agents')
-  Assert (-not $guides.LinkType) 'her guides are a copy, not a link'
+  # Every start copies the guides into the console's workspace (in its chat it
+  # wears ARONA): a folder, never a link.
+  $guides = Get-Item (Join-Path $World '.state\kazusa\console\.agents')
+  Assert (-not $guides.LinkType) 'the guides are a copy, not a link'
   Assert (Test-Path (Join-Path $guides.FullName 'skills\world-building\SKILL.md')) 'starting copies the guides'
-  # The copy is only half of it: OpenClaw has to find it when it scans her
-  # workspace, and offer what it finds to her.
+  # The copy is only half of it: OpenClaw has to find it when it scans the
+  # console's workspace, and offer what it finds to it.
   $env:OPENCLAW_CONFIG_PATH = Join-Path $World 'openclaw.json'
   $env:OPENCLAW_STATE_DIR = Join-Path $World '.state'
   Wait-Until {
     $status = & (Join-Path $Folder 'node\node.exe') (Join-Path $Folder 'node_modules\openclaw\openclaw.mjs') `
-      gateway call skills.status --params '{"agentId":"arona"}' --json 2>$null | ConvertFrom-Json
+      gateway call skills.status --params '{"agentId":"console"}' --json 2>$null | ConvertFrom-Json
     $status.skills | Where-Object { $_.name -eq 'world-building' -and $_.eligible -and $_.modelVisible }
-  } 'ARONA is offered the guides' 60
+  } 'the console is offered the guides' 60
   Wait-Until {
     $chat = (Invoke-RestMethod "$Web/kazusa/chats").chats | Where-Object { $_.members -contains 'arona' }
     $chat.lastMessage.senderId -eq 'arona'
