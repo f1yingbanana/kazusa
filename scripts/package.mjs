@@ -634,17 +634,6 @@ fi
 exec ./node/node scripts/dev.mjs --packaged
 EOF
 chmod +x "$command"
-# What the Windows installer asks, asked on the first launch instead.
-choices="$home/apps/kazusa/install.json"
-if [ ! -f "$choices" ] && [ ! -d "$home/apps/kazusa/world" ]; then
-  mkdir -p "$home/apps/kazusa"
-  answer="$(osascript -e 'button returned of (display dialog "While you set up, Kazusa can download Kivotos, its example world (over 1 GB). Picking it is then instant, and if you build a world of your own, Kazusa learns from it." with title "Kazusa" buttons {"Not now", "Download"} default button "Download")' 2>/dev/null || true)"
-  if [ "$answer" = "Not now" ]; then
-    echo '{"fetchAhead":false}' > "$choices"
-  else
-    echo '{"fetchAhead":true}' > "$choices"
-  fi
-fi
 open -a Terminal "$command"
 `;
 }

@@ -99,13 +99,12 @@ apps/kazusa/
   in, a pick of it mid-fetch waits on that fetch, and a listed world picked and
   then swapped goes back there. Whatever stays is a finished world the system
   agent reads while building another (`world-project`). It is on unless the
-  player turned it off: the Windows installer's "Download Kivotos" component, or
-  the Mac app's question on first launch, writes `{ "fetchAhead": false }` to
-  `apps/kazusa/install.json`, which updates keep. **Nothing from an older Kazusa
-  is migrated**: a set-up world that isn't a clone never starts, and the
-  frontend offers Start a new world, which moves it to `old-worlds/` (worlds
-  §3). A new world, or a change to one, goes in its own repository; worlds hold
-  no SQLite.
+  player unticked the Windows installer's "Download Kivotos" component, which
+  writes `{ "fetchAhead": false }` to `apps/kazusa/install.json` (updates keep
+  it). **Nothing from an older Kazusa is migrated**: a set-up world that isn't a
+  clone never starts, and the frontend offers Start a new world, which moves it
+  to `old-worlds/` (worlds §3). A new world, or a change to one, goes in its own
+  repository; worlds hold no SQLite.
 - **Canon, play, checkpoints, saves and updates** (design agreed 2026-11-05,
   repositories, saves and updates redesigned 2026-11-14; worlds as clones and
   updates built for `main`, the rest not: [worlds](worlds.md) §2, §4, status in
