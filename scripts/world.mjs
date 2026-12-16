@@ -7,6 +7,8 @@
  * - `clone <id>`: setup's download of the picked world, its newest release cloned
  *   into `apps/kazusa/world/`. An `https://` git URL in place of an id clones a
  *   world nobody listed.
+ * - `prefetch <id>`: the same into `apps/kazusa/library/<id>/` ahead of the pick,
+ *   while setup's intro plays. `clone` moves it in from there.
  * - `check`: whether the creator released something newer than the world stands
  *   on, nothing fetched.
  * - `download`: that release's tag fetched, once the player says so. The system
@@ -17,7 +19,7 @@
  *   (`src/world/saves.ts`). The save before an update goes in its own slot.
  * - `delete-save <ref>`: deletes a save, freeing what only it held.
  *
- * `clone` and `download` print git's progress as JSON lines
+ * `clone`, `prefetch` and `download` print git's progress as JSON lines
  * (`{"progress":{stage,percent}}`); every command ends with one JSON object, `{
  * error }` when it fails. The git work itself is the plugin's
  * (`src/world/repo.ts`), which this imports as it is: Node runs TypeScript.
@@ -271,14 +273,69 @@ function move(from, to) {
 /** What a clone puts in `world/`; everything else there (`.state/`) is kept. */
 const CLONED = [".git", "package.json", "shared", "workspaces"];
 
+/** Where setup keeps a whole listed world it fetched ahead or set back. */
+const libraryOf = (root, id) => path.join(appDir(root), "library", id);
+
+/**
+ * Refuses a clone at `dir` that isn't a Kazusa world, or that would bring this
+ * machine's own config or state with it.
+ */
+function checkWorld(dir, url) {
+  let pkg;
+  try {
+    pkg = readJson(path.join(dir, "package.json"));
+  } catch {
+    // None, or not JSON: said below.
+  }
+  if (!WorldPackageSchema.safeParse(pkg).success)
+    throw new Error(
+      `${url} isn't a Kazusa world: its package.json doesn't describe one.`,
+    );
+  const local = readdirSync(dir).find(
+    (part) => part === ".state" || part.startsWith("openclaw.json"),
+  );
+  if (local)
+    throw new Error(
+      `${url} can't be installed: it carries ${local}, which is this machine's own.`,
+    );
+}
+
+/**
+ * Setup's head start: listed world `id` cloned at its newest release into
+ * `library/<id>` while the player is still reading, so picking it is a move.
+ * One already there stays. Picked or not, it is a finished world the system
+ * agent can read while building another.
+ */
+export async function fetchWorld(root, id, report, signal) {
+  const bin = gitOrFail(root);
+  const source = readSources(root).find((entry) => entry.id === id);
+  if (!source) throw new Error(`No world ${id} is listed.`);
+  const into = libraryOf(root, id);
+  if (clonedFrom(bin, into) === source.url) return;
+  const partial = `${into}.cloning`;
+  rmSync(partial, { recursive: true, force: true });
+  mkdirSync(path.dirname(into), { recursive: true });
+  try {
+    const release = newestRemoteRelease(bin, source.url);
+    await cloneRelease(bin, source.url, release?.tag, partial, report, signal);
+    checkWorld(partial, source.url);
+  } catch (error) {
+    rmSync(partial, { recursive: true, force: true });
+    throw error;
+  }
+  rmSync(into, { recursive: true, force: true });
+  move(partial, into);
+}
+
 /**
  * Setup's download: the picked world cloned at its newest release into
  * `world/`, branch `play` at that commit. Cloned beside and moved in whole, so
  * a failed clone leaves nothing; only the world's own parts are replaced, so
  * what this machine already keeps there (`.state/`, the Gateway's token) stays.
  * A world already set up is never replaced; another pick that wasn't is. An
- * `https://` URL clones a world nobody listed, or the listed one it names.
- * Returns the id the world is listed by.
+ * `https://` URL clones a world nobody listed, or the listed one it names. One
+ * fetched ahead (`fetchWorld`) moves in from `library/`, and a listed one it
+ * replaces goes back there. Returns the id the world is listed by.
  */
 export async function cloneWorld(root, picked, report, signal) {
   const bin = gitOrFail(root);
@@ -302,6 +359,8 @@ export async function cloneWorld(root, picked, report, signal) {
   try {
     if (starter) {
       initBundledClone(bin, starter, STARTER_ORIGIN, partial);
+    } else if (clonedFrom(bin, libraryOf(root, id)) === source.url) {
+      move(libraryOf(root, id), partial);
     } else {
       const release = newestRemoteRelease(bin, source.url);
       await cloneRelease(
@@ -312,30 +371,23 @@ export async function cloneWorld(root, picked, report, signal) {
         report,
         signal,
       );
-      let pkg;
-      try {
-        pkg = readJson(path.join(partial, "package.json"));
-      } catch {
-        // None, or not JSON: said below.
-      }
-      if (!WorldPackageSchema.safeParse(pkg).success)
-        throw new Error(
-          `${source.url} isn't a Kazusa world: its package.json doesn't describe one.`,
-        );
-      // This machine's own config and state are never a world's to bring.
-      const local = readdirSync(partial).find(
-        (part) => part === ".state" || part.startsWith("openclaw.json"),
-      );
-      if (local)
-        throw new Error(
-          `${source.url} can't be installed: it carries ${local}, which is this machine's own.`,
-        );
+      checkWorld(partial, source.url);
     }
   } catch (error) {
     rmSync(partial, { recursive: true, force: true });
     throw error;
   }
   mkdirSync(world, { recursive: true });
+  // A listed world picked before, never set up, goes back to the library.
+  const before = clonedFrom(bin, world);
+  const shelf = sources.find((entry) => entry.url === before);
+  if (shelf && !existsSync(libraryOf(root, shelf.id))) {
+    const into = libraryOf(root, shelf.id);
+    mkdirSync(into, { recursive: true });
+    for (const part of CLONED)
+      if (existsSync(path.join(world, part)))
+        move(path.join(world, part), path.join(into, part));
+  }
   for (const part of CLONED)
     rmSync(path.join(world, part), { recursive: true, force: true });
   for (const part of readdirSync(partial))
@@ -492,6 +544,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     clone: async () => ({
       id: await cloneWorld(root, id, progress, controller.signal),
     }),
+    prefetch: async () => (
+      await fetchWorld(root, id, progress, controller.signal),
+      {}
+    ),
     check: () => checkLiveWorld(root),
     download: async () => (await downloadLiveWorld(root, progress), {}),
     saves: () => liveSaves(root),

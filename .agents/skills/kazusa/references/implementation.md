@@ -93,11 +93,16 @@ apps/kazusa/
   [worlds](worlds.md). The setup guide (`apps/web/lib/setup/setup.ts`) clones
   the picked world's newest release into the git-ignored `world/`
   (`scripts/world.mjs clone`, over `src/world/repo.ts`; git shipped in `git/`),
-  which is the Gateway's cwd, so playing never touches the Kazusa repo.
-  **Nothing from an older Kazusa is migrated**: a set-up world that isn't a
-  clone never starts, and the frontend offers Start a new world, which moves it
-  to `old-worlds/` (worlds §3). A new world, or a change to one, goes in its own
-  repository; worlds hold no SQLite.
+  which is the Gateway's cwd, so playing never touches the Kazusa repo. From the
+  moment setup is first shown it also fetches the first listed world ahead into
+  the git-ignored `library/<id>/` (`world.mjs prefetch`): picking it moves it
+  in, a pick of it mid-fetch waits on that fetch, and a listed world picked and
+  then swapped goes back there. Whatever stays is a finished world the system
+  agent reads while building another (`world-project`). **Nothing from an older
+  Kazusa is migrated**: a set-up world that isn't a clone never starts, and the
+  frontend offers Start a new world, which moves it to `old-worlds/` (worlds
+  §3). A new world, or a change to one, goes in its own repository; worlds hold
+  no SQLite.
 - **Canon, play, checkpoints, saves and updates** (design agreed 2026-11-05,
   repositories, saves and updates redesigned 2026-11-14; worlds as clones and
   updates built for `main`, the rest not: [worlds](worlds.md) §2, §4, status in

@@ -249,8 +249,8 @@ repository (no `origin` in `.git/config`) is an older Kazusa's:
   starting it.
 - An in-app update from an older Kazusa lands here: its updater keeps `world/`
   and swaps the rest, and the page that asked for it reloads into this screen.
-  The macOS app's `rsync` and the Windows uninstaller keep `old-worlds/` with
-  the world.
+  The macOS app's `rsync` and the Windows uninstaller keep `old-worlds/` and
+  `library/` with the world.
 
 ## 4. Design: canon, play, checkpoints and saves
 

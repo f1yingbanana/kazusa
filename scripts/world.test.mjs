@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   symlinkSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +18,7 @@ import {
   cloneWorld,
   downloadLiveWorld,
   downloadSize,
+  fetchWorld,
   listWorlds,
   SOURCES,
   WORLD,
@@ -246,6 +248,30 @@ describe("listWorlds and cloneWorld", () => {
     put(path.join(root, WORLD, "package.json"), "{ not json");
     const [entry] = await listWorlds(root);
     expect(entry).toHaveProperty("error");
+  });
+
+  it("fetches a listed world ahead into library/, moves it in when picked, and shelves it when another is", async () => {
+    const { root, source, live } = kazusa();
+    await fetchWorld(root, "demo");
+    const shelf = path.join(root, "apps/kazusa/library/demo");
+    expect(git(shelf, "rev-parse", PLAY)).toBe(
+      git(source, "rev-parse", "v0.2.0^{commit}"),
+    );
+    // Picking it is a move: nothing is fetched.
+    rmSync(source, { recursive: true, force: true });
+    expect(await cloneWorld(root, "demo")).toBe("demo");
+    expect(existsSync(shelf)).toBe(false);
+    expect(
+      readFileSync(path.join(live, "shared/wiki/concepts/lore.md"), "utf8"),
+    ).toBe("New lore.\n");
+    // Picking the starter instead puts it back.
+    put(
+      path.join(root, "apps/kazusa/starter/package.json"),
+      JSON.stringify({ name: "starter", kazusa: {} }),
+    );
+    await cloneWorld(root, "starter");
+    expect(existsSync(path.join(shelf, "package.json"))).toBe(true);
+    expect(existsSync(path.join(shelf, ".git"))).toBe(true);
   });
 
   it("keeps what the machine already has in world/, such as the Gateway's token", async () => {

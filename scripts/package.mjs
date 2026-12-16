@@ -560,6 +560,7 @@ Section Uninstall
   MessageBox MB_YESNO|MB_ICONQUESTION "Also delete your world, any worlds set aside, and its API keys? This can't be undone." /SD IDNO IDNO keepWorld
   RMDir /r "$INSTDIR\\apps\\kazusa\\world"
   RMDir /r "$INSTDIR\\apps\\kazusa\\old-worlds"
+  RMDir /r "$INSTDIR\\apps\\kazusa\\library"
   keepWorld:
   Delete "$SMPROGRAMS\\Kazusa.lnk"
   Delete "$DESKTOP\\Kazusa.lnk"
@@ -602,7 +603,7 @@ set -e
 cd "$home"
 if [ -f "$bundle/VERSION" ] && ! cmp -s "$bundle/VERSION" .bundle-version; then
   echo "Setting up Kazusa. This takes a minute, once per version."
-  rsync -a --delete --exclude /apps/kazusa/world/ --exclude /apps/kazusa/old-worlds/ --exclude /.update/ --exclude /.bundle-version --exclude /Kazusa.command "$bundle/" ./
+  rsync -a --delete --exclude /apps/kazusa/world/ --exclude /apps/kazusa/old-worlds/ --exclude /apps/kazusa/library/ --exclude /.update/ --exclude /.bundle-version --exclude /Kazusa.command "$bundle/" ./
   xattr -dr com.apple.quarantine . 2>/dev/null || true
   cp "$bundle/VERSION" .bundle-version
 fi
