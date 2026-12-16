@@ -6,7 +6,7 @@ import { Button } from "@/ui/button";
 import { TextField } from "@/ui/field";
 import { GlyphField } from "@/ui/glyph-field";
 import { RadioCard, RadioList } from "@/ui/radio-list";
-import { useTypewriter } from "@/ui/typewriter";
+import { useTypewriter } from "@/hooks/use-typewriter";
 
 /** The picker's own choice: a world from a git URL nobody listed. */
 export const REPO = "repo";

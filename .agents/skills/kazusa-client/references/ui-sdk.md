@@ -101,12 +101,12 @@ app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, Nu
   the Gateway answers.
 - The guide opens with `Intro` (the logo as a turning ASCII sculpture, three
   typed lines, "Skip intro"); its last line glides into `WorldPicker`'s heading.
-  Worlds are `RadioCard`s (a real radio group) showing their `cover` from
-  `world-sources.json`, or a `GlyphField` when they have none; "From a repo"
-  takes any `https://` git URL. The picked cover flies into the cast step's
-  banner, and the starting cast's faces scatter and then fly into the list
-  (`CastReveal`). Every motion is a view transition or CSS, and none plays when
-  motion is reduced.
+  Worlds are `RadioCard`s (a real radio group) showing their `cover` (the
+  picture their `package.json`'s `kazusa.cover` names), or a `GlyphField` when
+  they have none; "From a repo" takes any `https://` git URL. The picked cover
+  flies into the cast step's banner, and the starting cast's faces scatter and
+  then fly into the list (`CastReveal`). Every motion is a view transition or
+  CSS, and none plays when motion is reduced.
 
 ### Dialogs, Buttons, and Feedback
 

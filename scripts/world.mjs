@@ -87,7 +87,7 @@ function bundledStarter(root) {
   return undefined;
 }
 
-/** `[{ id, provider, url, cover? }]`: the worlds this copy offers. */
+/** `[{ id, provider, url }]`: the worlds this copy offers. */
 export function readSources(root) {
   const file = path.join(appDir(root), "world-sources.json");
   return existsSync(file) ? (readJson(file).worlds ?? []) : [];
@@ -106,7 +106,8 @@ function clonedFrom(bin, world) {
 
 /**
  * What a world says about itself, without downloading it: a shallow clone with
- * no file contents, from which only `package.json` is read. About a second.
+ * no file contents, from which only `package.json` (and the cover it names) is
+ * read. About a second.
  */
 async function peek(bin, url) {
   const scratch = mkdtempSync(path.join(tmpdir(), "kazusa-peek-"));
@@ -125,9 +126,52 @@ async function peek(bin, url) {
       ],
       { cwd: scratch },
     );
-    return JSON.parse(text(repoGit(bin, dir), ["show", "HEAD:package.json"]));
+    const git = repoGit(bin, dir);
+    const pkg = JSON.parse(text(git, ["show", "HEAD:package.json"]));
+    return {
+      package: pkg,
+      ...coverOf(pkg, (file) => git(["show", `HEAD:${file}`])),
+    };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/** A world on disk: its `package.json`, and the cover that names. */
+function readWorld(dir) {
+  const pkg = readJson(path.join(dir, "package.json"));
+  return {
+    package: pkg,
+    ...coverOf(pkg, (file) => readFileSync(path.join(dir, file))),
+  };
+}
+
+const PICTURES = {
+  ".avif": "image/avif",
+  ".jpeg": "image/jpeg",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+};
+
+/**
+ * `{ cover }`: the picture a world's `kazusa.cover` names in its repository, as
+ * a data URL, so a world shows itself before it's downloaded. Left out when it
+ * isn't a picture inside the repository, can't be read, or passes 1 MB.
+ */
+function coverOf(pkg, read) {
+  const file = pkg?.kazusa?.cover;
+  if (typeof file !== "string") return {};
+  const type = PICTURES[path.extname(file).toLowerCase()];
+  const inside = path.posix.normalize(file);
+  if (!type || inside.startsWith("../") || path.isAbsolute(inside)) return {};
+  try {
+    const bytes = read(inside);
+    return bytes.length > 1 << 20
+      ? {}
+      : { cover: `data:${type};base64,${bytes.toString("base64")}` };
+  } catch {
+    return {};
   }
 }
 
@@ -142,23 +186,11 @@ export async function listWorlds(root) {
   const here = clonedFrom(bin, world);
   const sources = readSources(root);
   const remote = await Promise.all(
-    sources.map(async ({ id, url, cover }) => {
+    sources.map(async ({ id, url }) => {
       try {
         return here === url
-          ? {
-              id,
-              url,
-              cover,
-              downloaded: true,
-              package: readJson(path.join(world, "package.json")),
-            }
-          : {
-              id,
-              url,
-              cover,
-              downloaded: false,
-              package: await peek(bin, url),
-            };
+          ? { id, url, downloaded: true, ...readWorld(world) }
+          : { id, url, downloaded: false, ...(await peek(bin, url)) };
       } catch (error) {
         return { id, url, error: error.message.trim() };
       }
@@ -166,12 +198,7 @@ export async function listWorlds(root) {
   );
   // A world cloned from a repository nobody listed goes by its URL.
   if (here && here !== STARTER_ORIGIN && !sources.some((s) => s.url === here))
-    remote.push({
-      id: here,
-      url: here,
-      downloaded: true,
-      package: readJson(path.join(world, "package.json")),
-    });
+    remote.push({ id: here, url: here, downloaded: true, ...readWorld(world) });
   const starter = bundledStarter(root);
   if (starter && !sources.some((entry) => entry.id === STARTER_ID)) {
     remote.push({
@@ -179,14 +206,10 @@ export async function listWorlds(root) {
       url: STARTER_ORIGIN,
       downloaded: true,
       bundled: true,
-      package: readJson(
-        path.join(
-          here === STARTER_ORIGIN &&
-            existsSync(path.join(world, "package.json"))
-            ? world
-            : starter,
-          "package.json",
-        ),
+      ...readWorld(
+        here === STARTER_ORIGIN && existsSync(path.join(world, "package.json"))
+          ? world
+          : starter,
       ),
     });
   }

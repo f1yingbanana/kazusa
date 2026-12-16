@@ -12,15 +12,17 @@ const NEIGHBOURS = [
   [0, -1],
 ] as const;
 
-/** Her head's depth at a point of the logo: a crown, and a muzzle. */
-const depth = (x: number, y: number) =>
-  0.1 +
-  0.68 *
-    Math.sqrt(Math.max(0.025, 1 - (x / 0.91) ** 2 - ((y - 0.13) / 0.87) ** 2)) +
-  0.18 * Math.exp(-((x / 0.32) ** 2 + ((y - 0.38) / 0.22) ** 2));
+/** The logo's depth at a point: a thin badge, or her head (crown, muzzle). */
+function depth(x: number, y: number, head: boolean) {
+  const crown = Math.sqrt(
+    Math.max(0.025, 1 - (x / 0.91) ** 2 - ((y - 0.13) / 0.87) ** 2),
+  );
+  const muzzle = Math.exp(-((x / 0.32) ** 2 + ((y - 0.38) / 0.22) ** 2));
+  return head ? 0.1 + 0.68 * crown + 0.18 * muzzle : 0.085 + 0.035 * crown;
+}
 
 /** `[x, y, z, nx, ny, nz, ink]` over her face, the back, and the rim between. */
-function sculpt(pixels: Uint8ClampedArray): number[][] {
+function sculpt(pixels: Uint8ClampedArray, head: boolean): number[][] {
   const points: number[][] = [];
   const solid = (i: number, j: number) =>
     i >= 0 && j >= 0 && i < N && j < N && pixels[(j * N + i) * 4 + 3] > 100;
@@ -28,13 +30,16 @@ function sculpt(pixels: Uint8ClampedArray): number[][] {
     for (let i = 0; i < N; i++) {
       if (!solid(i, j)) continue;
       const [x, y, k] = [(i - 63.5) / 64, (j - 63.5) / 64, (j * N + i) * 4];
-      const z = depth(x, y);
-      const back = -0.83 * (z - 0.04);
+      const z = depth(x, y, head);
+      const back = head ? -0.83 * (z - 0.04) : -0.09;
       const ink =
         (pixels[k] * 0.3 + pixels[k + 1] * 0.59 + pixels[k + 2] * 0.11) / 255;
-      const nx = (z - depth(x + 0.016, y)) / 0.016;
-      const ny = (z - depth(x, y + 0.016)) / 0.016;
-      points.push([x, y, z, nx, ny, 1, ink], [x, y, back, nx, ny, -1, 0.72]);
+      const nx = (z - depth(x + 0.016, y, head)) / 0.016;
+      const ny = (z - depth(x, y + 0.016, head)) / 0.016;
+      points.push(
+        [x, y, z, nx, ny, 1, ink],
+        [x, y, back, nx * 0.8, ny * 0.8, -1, 0.72],
+      );
       for (const [dx, dy] of NEIGHBOURS)
         if (!solid(i + dx, j + dy))
           for (let d = back; d < z; d += 0.015)
@@ -44,8 +49,9 @@ function sculpt(pixels: Uint8ClampedArray): number[][] {
 }
 
 /**
- * The logo as a turning ASCII sculpture in the text colour: drag to turn her,
- * tap her for a "Nya~". She turns on her own unless motion is reduced.
+ * The logo as a turning ASCII badge in the text colour: drag to turn it, tap
+ * her for a "Nya~", tap beside her to swap the badge for her sculpted head. It
+ * turns on its own unless motion is reduced.
  */
 export function AsciiCat({ className }: { className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -59,7 +65,8 @@ export function AsciiCat({ className }: { className?: string }) {
     const still = window.matchMedia?.(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    let model: number[][] = [];
+    let models: number[][][] = [];
+    let head = 0;
     let [yaw, pitch, cell, frame, last] = [-0.5, 0, 1, 0, 0];
     let spans: { first: number; last: number }[] = [];
     let drag: { x: number; y: number; tap: boolean } | null = null;
@@ -80,7 +87,7 @@ export function AsciiCat({ className }: { className?: string }) {
         Math.cos(pitch),
         Math.sin(pitch),
       ];
-      for (const [x, y, z, nx, ny, nz, ink] of model) {
+      for (const [x, y, z, nx, ny, nz, ink] of models[head] ?? []) {
         const [rx, rz] = [x * cy + z * sy, z * cy - x * sy];
         const zz = rz * cp - y * sp;
         const scale = (size * 1.56) / (4 - zz);
@@ -140,7 +147,8 @@ export function AsciiCat({ className }: { className?: string }) {
         height: N,
       }).getContext("2d");
       c?.drawImage(logo, 0, 0, N, N);
-      model = c ? sculpt(c.getImageData(0, 0, N, N).data) : [];
+      const pixels = c?.getImageData(0, 0, N, N).data;
+      models = pixels ? [sculpt(pixels, false), sculpt(pixels, true)] : [];
       frame = requestAnimationFrame(loop);
     };
     logo.src = "/logo.png";
@@ -180,6 +188,10 @@ export function AsciiCat({ className }: { className?: string }) {
           ...shown.slice(-4),
           { id: event.timeStamp, x, y },
         ]);
+      else if (drag?.tap) {
+        head = 1 - head;
+        draw();
+      }
       drag = null;
     };
     return () => {

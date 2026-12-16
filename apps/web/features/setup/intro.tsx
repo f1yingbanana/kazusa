@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAppearance } from "@/features/shell/use-palette";
 import { Button } from "@/ui/button";
-import { useTypewriter } from "@/ui/typewriter";
+import { useTypewriter } from "@/hooks/use-typewriter";
 import { AsciiCat } from "./ascii-cat";
 import { TITLE_TRANSITION } from "./world-picker";
 
