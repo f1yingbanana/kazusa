@@ -98,8 +98,11 @@ apps/kazusa/
   the git-ignored `library/<id>/` (`world.mjs prefetch`): picking it moves it
   in, a pick of it mid-fetch waits on that fetch, and a listed world picked and
   then swapped goes back there. Whatever stays is a finished world the system
-  agent reads while building another (`world-project`). **Nothing from an older
-  Kazusa is migrated**: a set-up world that isn't a clone never starts, and the
+  agent reads while building another (`world-project`). It is on unless the
+  player turned it off: the Windows installer's "Download Kivotos" component, or
+  the Mac app's question on first launch, writes `{ "fetchAhead": false }` to
+  `apps/kazusa/install.json`, which updates keep. **Nothing from an older Kazusa
+  is migrated**: a set-up world that isn't a clone never starts, and the
   frontend offers Start a new world, which moves it to `old-worlds/` (worlds
   §3). A new world, or a change to one, goes in its own repository; worlds hold
   no SQLite.

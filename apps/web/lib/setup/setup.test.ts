@@ -305,6 +305,22 @@ describe("setup", () => {
     expect(setup.downloads().progress).toBe(null);
   });
 
+  it("fetches nothing ahead when the installer was told not to", async () => {
+    writeFileSync(
+      path.join(app, "install.json"),
+      JSON.stringify({ fetchAhead: false }),
+    );
+    const fetched: string[] = [];
+    const setup = createSetupHere(app, {
+      ...folderCatalog(app),
+      prefetch: async (id) => {
+        fetched.push(id);
+      },
+    });
+    await setup.status();
+    expect(fetched).toEqual([]);
+  });
+
   it("downloads a world chosen without picking it first", async () => {
     const elsewhere = mkdtempSync(path.join(tmpdir(), "kazusa-remote-"));
     renameSync(

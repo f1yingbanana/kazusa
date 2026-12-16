@@ -8,7 +8,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -681,8 +681,21 @@ export function createSetup(
   let ahead: Ahead | undefined;
   let waitingOnAhead = false;
 
+  /** Off when the installer was told not to (`install.json`), else on. */
+  function fetchingAhead(): boolean {
+    try {
+      const choices = JSON.parse(
+        readFileSync(path.join(appDir, "install.json"), "utf8"),
+      ) as { fetchAhead?: unknown };
+      return choices.fetchAhead !== false;
+    } catch {
+      return true;
+    }
+  }
+
   function fetchAhead(listed: readonly ListedWorld[]): void {
     if (ahead || !catalog.prefetch || existsSync(configFile)) return;
+    if (!fetchingAhead()) return;
     const first = listed.find(
       (world) => !("error" in world) && !world.downloaded && !world.bundled,
     );
