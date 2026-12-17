@@ -26,6 +26,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { PLUGIN } from "./build-plugin.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -72,6 +73,7 @@ const GIT_RELEASE =
 const INCLUDED = [
   "package.json",
   "package-lock.json",
+  "scripts/build-plugin.mjs",
   "scripts/dev.mjs",
   "scripts/plugin-startup.mjs",
   "scripts/system-agent.mjs",
@@ -81,7 +83,12 @@ const INCLUDED = [
   "packages/",
   ".agents/skills/",
 ];
-const EXCLUDED = [/\.test\.tsx?$/, /\.env\.example$/];
+const EXCLUDED = [
+  /\.test\.tsx?$/,
+  /\.env\.example$/,
+  // The recall bench and its 7 MB of vectors: a measuring tool, not the app.
+  /^apps\/kazusa\/plugins\/kazusa\/src\/messaging\/recall-bench\//,
+];
 const WORKSPACE_LINKS = ["@kazusa/plugin", "@kazusa/web", "@openrp-ai/kazusa"];
 // Windows refuses paths over 260 characters, and the install folder takes up to 70.
 const LONGEST_PATH = 190;
@@ -116,9 +123,14 @@ function stageTrackedFiles(stage) {
   }
 }
 
-/** The web build needs dev tools and runs here, so it gets its own host install. */
+/**
+ * The web build and the plugin's bundle need dev tools and run here, so they
+ * get their own host install.
+ */
 function buildFrontend(stage) {
   run("npm", ["ci", "--no-audit", "--no-fund"], stage);
+  // OpenClaw runs `dist/index.js` when there is one, not the TypeScript.
+  run("node", [path.join(ROOT, "scripts/build-plugin.mjs"), stage], ROOT);
   run(
     "node",
     [path.join(stage, "node_modules/next/dist/bin/next"), "build"],
@@ -303,6 +315,8 @@ function verify(stage, target) {
     throw new Error(
       `Symlinks left: ${links.map((link) => path.join(link.parentPath, link.name)).join(", ")}`,
     );
+  if (!existsSync(path.join(stage, PLUGIN, "dist/index.js")))
+    throw new Error("The Kazusa plugin isn't bundled.");
   const missing = target.natives.filter(
     (name) => !existsSync(path.join(stage, "node_modules", name)),
   );

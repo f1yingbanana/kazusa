@@ -56,6 +56,7 @@ import {
   saveGame,
   writeRequest,
 } from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
+import { PLUGIN } from "./build-plugin.mjs";
 import { syncSystemAgent, syncSystemAgentSkills } from "./system-agent.mjs";
 import {
   applyPending,
@@ -92,11 +93,35 @@ const PLUGINS = Object.keys(
 )
   .filter((name) => name !== "openclaw")
   .map((name) => path.join(ROOT, "node_modules", name));
+// A checkout runs the plugin's TypeScript; an installer ships it bundled.
+const PLUGIN_BUNDLE = path.join(ROOT, PLUGIN, "dist/index.js");
 const BROWSER_OPENERS = {
   darwin: ["open"],
   linux: ["xdg-open"],
   win32: ["cmd", "/c", "start", ""],
 };
+
+/**
+ * OpenClaw runs the plugin's bundle when there is one. In a checkout where it
+ * was built (`scripts/build-plugin.mjs`), it's built again before each start,
+ * so it never runs older code than the source; if that fails it's removed and
+ * the source runs.
+ */
+function refreshPluginBundle() {
+  if (PACKAGED || !existsSync(PLUGIN_BUNDLE)) return;
+  try {
+    execFileSync(
+      process.execPath,
+      [path.join(ROOT, "scripts/build-plugin.mjs"), ROOT],
+      { stdio: "inherit" },
+    );
+  } catch (error) {
+    console.warn(
+      `Couldn't bundle the Kazusa plugin, so its source runs: ${error.message}`,
+    );
+    rmSync(path.dirname(PLUGIN_BUNDLE), { recursive: true, force: true });
+  }
+}
 
 /** The environment with our Node first, for anything the Gateway's agents run. */
 function withBundledNode(env) {
@@ -565,6 +590,7 @@ while (!stopping && !(existsSync(CONFIG) && isClone(WORLD)))
  */
 function startGateway({ paused = false } = {}) {
   gatewayStarted = true;
+  refreshPluginBundle();
   try {
     for (const line of syncSystemAgent(ROOT)) console.log(line);
   } catch (error) {
