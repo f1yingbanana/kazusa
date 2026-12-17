@@ -8,8 +8,11 @@ import {
 } from "./embeddings.ts";
 import type { MemoryIndex } from "./index.ts";
 
-const embedderOf = (embed: Embedder["embed"]): Embedder => ({
+const embedderOf = (
+  embed: Embedder["embed"],
+): Embedder & { readonly vectors: string } => ({
   model: "text-embedding-3-small",
+  vectors: "openai/text-embedding-3-small",
   embed: vi.fn(embed),
 });
 
@@ -90,6 +93,7 @@ describe("the background embed", () => {
     const texts = Array.from({ length: count }, (_, i) => `passage ${i}`);
     const added = new Map<string, readonly number[]>();
     const index = {
+      vectorsModel: "openai/text-embedding-3-small",
       unembedded: (_scopes: readonly string[], limit: number) =>
         texts.filter((text) => !added.has(text)).slice(0, limit),
       addVectors: vi.fn(
@@ -130,6 +134,21 @@ describe("the background embed", () => {
     await expect(embedPending(index, embedder)).rejects.toThrow("HTTP 429");
     expect(calls).toBe(3);
     expect(added.size).toBe(2 * 96);
+  });
+
+  it("stops when the index switches to another model, filing what was sent under its own", async () => {
+    const { index } = pending(1_000);
+    const mutable = index as { vectorsModel: string };
+    // Switched while the first three batches are out.
+    const embedder = embedderOf(async (texts) => {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      mutable.vectorsModel = "mistral/mistral-embed";
+      return texts.map(() => [1, 0]);
+    });
+    expect(await embedPending(index, embedder)).toBe(3 * 96);
+    expect(embedder.embed).toHaveBeenCalledTimes(3);
+    for (const [, model] of vi.mocked(index.addVectors).mock.calls)
+      expect(model).toBe("openai/text-embedding-3-small");
   });
 });
 

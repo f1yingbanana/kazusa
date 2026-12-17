@@ -234,4 +234,19 @@ describe("MemoryIndex.useVectors", () => {
       { model: "b", n: 1 },
     ]);
   });
+
+  it("files vectors embedded before a switch under the model that made them", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "kazusa-vectors-"));
+    const index = new MemoryIndex({
+      worldDir: dir,
+      vectorsPath: path.join(dir, "vectors.sqlite"),
+      model: "a",
+      workspaceDir: () => undefined,
+    });
+    index.useVectors("b");
+    index.addVectors([["hello", [1, 0]]], "a");
+    expect(index.vectorOf("hello")).toBeUndefined();
+    index.useVectors("a");
+    expect(index.vectorOf("hello")).toEqual(Float32Array.from([1, 0]));
+  });
 });

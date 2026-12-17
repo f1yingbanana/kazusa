@@ -255,7 +255,7 @@ export class MemoryIndex {
     // A batch is one transaction (`addVectors`): with WAL its commit appends
     // instead of rewriting the journal, and NORMAL skips the fsync per commit.
     this.vectors.exec(
-      "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;",
+      "PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;",
     );
     this.vectors.exec(
       "CREATE TABLE IF NOT EXISTS vectors (hash TEXT, model TEXT, vector BLOB, PRIMARY KEY (hash, model))",
@@ -537,13 +537,21 @@ export class MemoryIndex {
     return [...pending];
   }
 
+  /** Which model's vectors are loaded: `useVectors`'s last. */
+  get vectorsModel(): string {
+    return this.model;
+  }
+
   /**
    * Stores a batch in one transaction: a commit per row held the main thread
    * 0.6-1.3 s per 96 vectors, long enough for turns' query embeddings to time
-   * out; one commit takes about 5 ms. Stored as sent, used at unit length.
+   * out; one commit takes about 5 ms. Stored as sent, used at unit length. Kept
+   * under `model`, the one they were embedded with: once another is loaded,
+   * they are only stored.
    */
   addVectors(
     entries: ReadonlyArray<readonly [string, readonly number[]]>,
+    model = this.model,
   ): void {
     if (!entries.length) return;
     const statement = this.vectors.prepare(
@@ -556,12 +564,19 @@ export class MemoryIndex {
     this.vectors.exec("BEGIN");
     try {
       for (const { hash, sent } of rows)
-        statement.run(hash, this.model, new Uint8Array(sent.buffer));
+        statement.run(hash, model, new Uint8Array(sent.buffer));
       this.vectors.exec("COMMIT");
     } catch (error) {
-      this.vectors.exec("ROLLBACK");
+      // SQLite may have rolled back already (a full disk): the first error is
+      // the one to report.
+      try {
+        this.vectors.exec("ROLLBACK");
+      } catch {
+        // No transaction left to roll back.
+      }
       throw error;
     }
+    if (model !== this.model) return;
     this.vectorGeneration += 1;
     for (const { hash, sent } of rows) this.vectorByHash.set(hash, unit(sent));
   }

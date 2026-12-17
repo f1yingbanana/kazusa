@@ -373,6 +373,25 @@ function sharedIndex(
   return index;
 }
 
+const EMBEDDING_CELL = Symbol.for("kazusa.memory.embedding");
+interface Embedding {
+  running: boolean;
+  again: boolean;
+}
+
+/** Whether a background embed runs for this index, in this process. */
+function embeddingOf(index: MemoryIndex): Embedding {
+  const holder = globalThis as unknown as Record<
+    symbol,
+    WeakMap<MemoryIndex, Embedding> | undefined
+  >;
+  const states = holder[EMBEDDING_CELL] ?? new WeakMap();
+  holder[EMBEDDING_CELL] = states;
+  const state = states.get(index) ?? { running: false, again: false };
+  states.set(index, state);
+  return state;
+}
+
 /** A rough estimate is enough here: entities are dropped whole, never cut. */
 const estimate = (text: string): number => Math.ceil(text.length / 4);
 
@@ -494,14 +513,20 @@ export function registerMemory(
     };
   };
   /**
-   * One background embed at a time; a turn never waits for it. Without a
-   * character, the world wiki: at start, after a key is saved and on a switch
-   * of model, so the first turns don't find it unembedded.
+   * One background embed per world at a time, however many registrations share
+   * its index; a turn never waits for it. Without a character, the world wiki:
+   * at start, after a key is saved and on a switch of model, so the first turns
+   * don't find it unembedded. Asked again while one runs (a new key, the model
+   * it was embedding switched away), the world is looked at once more when it
+   * ends.
    */
-  let embedding = false;
   function embedInBackground(agentId?: string): void {
-    if (embedding) return;
-    embedding = true;
+    const state = embeddingOf(index);
+    if (state.running) {
+      if (!agentId) state.again = true;
+      return;
+    }
+    state.running = true;
     void currentEmbedder()
       .then((embedder) => {
         if (embedder) index.world(); // loads the world wiki if no turn has yet
@@ -512,7 +537,10 @@ export function registerMemory(
         warn(`Memory: embedding failed: ${String(error)}`);
       })
       .finally(() => {
-        embedding = false;
+        state.running = false;
+        if (!state.again) return;
+        state.again = false;
+        embedInBackground();
       });
   }
   /**

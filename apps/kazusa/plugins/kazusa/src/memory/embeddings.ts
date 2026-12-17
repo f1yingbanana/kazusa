@@ -49,7 +49,9 @@ export function openAiEmbedder(options: {
           timeoutMs,
         );
       const release = () => limited?.abort(given?.reason);
-      if (limited) given?.addEventListener("abort", release, { once: true });
+      if (limited && given?.aborted) release();
+      else if (limited)
+        given?.addEventListener("abort", release, { once: true });
       const signal = limited?.signal ?? given;
       try {
         // Every request is reported, a failed one with why.
@@ -115,26 +117,36 @@ export function openAiEmbedder(options: {
 }
 
 /**
- * Embeds what has no vector yet, `IN_FLIGHT` batches at a time. What is written
- * meanwhile waits for the next call. The first failure stops it, once the
- * batches already sent have settled.
+ * Embeds what has no vector yet with `embedder`, whose vectors are kept under
+ * `vectors`, `IN_FLIGHT` batches at a time. What is written meanwhile waits for
+ * the next call, and a switch to another model stops it: what was sent is still
+ * stored under its own. The first failure stops it too, once the batches
+ * already sent have settled.
  */
 export async function embedPending(
   index: MemoryIndex,
-  embedder: Embedder,
+  embedder: Embedder & { readonly vectors: string },
   agentId?: string,
 ): Promise<number> {
   const scopes = [WORLD_SCOPE, ...(agentId ? [personalScope(agentId)] : [])];
+  if (index.vectorsModel !== embedder.vectors) return 0;
   const texts = index.unembedded(scopes, Number.POSITIVE_INFINITY);
   let next = 0;
   let embedded = 0;
   let failure: { readonly error: unknown } | undefined;
   const sending = async (): Promise<void> => {
-    while (!failure && next < texts.length) {
+    while (
+      !failure &&
+      next < texts.length &&
+      index.vectorsModel === embedder.vectors
+    ) {
       const batch = texts.slice(next, (next += BATCH));
       try {
         const vectors = await embedder.embed(batch);
-        index.addVectors(batch.map((text, i) => [text, vectors[i]] as const));
+        index.addVectors(
+          batch.map((text, i) => [text, vectors[i]] as const),
+          embedder.vectors,
+        );
         embedded += batch.length;
       } catch (error: unknown) {
         failure ??= { error };
