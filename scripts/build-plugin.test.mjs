@@ -5,8 +5,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { buildPlugin, PLUGIN } from "./build-plugin.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// Beside the real bundle, so `openclaw` resolves from it as it would.
-const OUT = path.join(ROOT, PLUGIN, `.dist-test-${process.pid}`);
+// Inside the plugin, so `openclaw` resolves from it as it would.
+const OUT = path.join(ROOT, PLUGIN, "dist", `test-${process.pid}`);
 
 describe("the plugin bundle", () => {
   afterAll(() => {
@@ -14,13 +14,18 @@ describe("the plugin bundle", () => {
   });
 
   it("loads as the plugin, and finds its files where the source does", async () => {
-    const { outfile } = await buildPlugin(ROOT, OUT);
+    const { outfile, rewritten } = await buildPlugin(ROOT, OUT);
+    expect(rewritten.sort()).toEqual([
+      "src/context-engine/skill-loader.ts",
+      "src/repo-search/register.ts",
+      "src/shared-dir.ts",
+    ]);
     const bundle = readFileSync(outfile, "utf8");
     // Every file that finds its own place does it through the bundle's place.
     const places = [
       ...bundle.matchAll(/new URL\("([^"]+)", import\.meta\.url\)\.href/g),
     ].map(([, relative]) => relative);
-    expect(places).toContain("../src/shared-dir.ts");
+    expect(places).toHaveLength(3);
     for (const relative of places)
       expect(
         existsSync(fileURLToPath(new URL(relative, pathToFileURL(outfile)))),

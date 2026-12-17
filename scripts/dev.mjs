@@ -119,7 +119,11 @@ function refreshPluginBundle() {
     console.warn(
       `Couldn't bundle the Kazusa plugin, so its source runs: ${error.message}`,
     );
-    rmSync(path.dirname(PLUGIN_BUNDLE), { recursive: true, force: true });
+    try {
+      rmSync(path.dirname(PLUGIN_BUNDLE), { recursive: true, force: true });
+    } catch (removing) {
+      console.warn(`Couldn't remove the old bundle: ${removing.message}`);
+    }
   }
 }
 

@@ -10,6 +10,7 @@
  * installer's staging folder, the current one by default. esbuild comes with
  * OpenClaw, so every install has it.
  */
+import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -27,21 +28,35 @@ export async function buildPlugin(
   root = process.cwd(),
   outdir = path.join(root, PLUGIN, "dist"),
 ) {
-  const plugin = path.join(root, PLUGIN);
+  // As esbuild names files: links resolved (a linked checkout, macOS `/tmp`).
+  const plugin = realpathSync(path.join(root, PLUGIN));
+  const rewritten = [];
   const require = createRequire(path.join(root, "package.json"));
   const { build } = await import(
     pathToFileURL(require.resolve("esbuild")).href
   );
   const outfile = path.join(outdir, "index.js");
+  // The bundle's folder as esbuild sees the plugin's, for relative paths.
+  const realOutdir = path.join(
+    plugin,
+    path.relative(path.join(root, PLUGIN), outdir),
+  );
   const ownUrl = {
     name: "kazusa-own-url",
     setup(context) {
       context.onLoad({ filter: /\.ts$/ }, async ({ path: file }) => {
-        if (!file.startsWith(plugin + path.sep)) return undefined;
         const source = await readFile(file, "utf8");
-        if (!source.includes("import.meta.url"))
-          return { contents: source, loader: "ts" };
-        const relative = path.relative(outdir, file).split(path.sep).join("/");
+        if (!source.includes("import.meta.url")) return undefined;
+        // Another package's own place (a workspace link) would need the same.
+        if (path.relative(plugin, file).startsWith(".."))
+          throw new Error(
+            `${file} finds files from import.meta.url, outside the plugin.`,
+          );
+        rewritten.push(path.relative(plugin, file).split(path.sep).join("/"));
+        const relative = path
+          .relative(realOutdir, file)
+          .split(path.sep)
+          .join("/");
         return {
           contents: source.replaceAll(
             "import.meta.url",
@@ -75,13 +90,17 @@ export async function buildPlugin(
   const bytes = Object.values(result.metafile.outputs)[0]?.bytes ?? 0;
   return {
     outfile,
+    rewritten,
     bytes,
     inputs: Object.keys(result.metafile.inputs).length,
     ms: Math.round(performance.now() - started),
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const root = path.resolve(process.argv[2] ?? process.cwd());
   const built = await buildPlugin(root);
   console.log(
