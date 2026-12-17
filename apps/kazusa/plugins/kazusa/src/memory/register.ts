@@ -365,6 +365,11 @@ function sharedIndex(
         "kazusa",
         "memory-vectors.sqlite",
       ),
+      // Beside the wiki in `shared/`: the template's, so a clone has them.
+      sharedVectorsPath: path.join(
+        path.dirname(worldDir),
+        "memory-vectors.sqlite",
+      ),
       workspaceDir: (agentId) =>
         api.runtime.agent.resolveAgentWorkspaceDir(currentConfig(api), agentId),
     });

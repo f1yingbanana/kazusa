@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { WorldModel } from "./knowledge.ts";
@@ -151,6 +157,11 @@ export interface MemoryIndexOptions {
   readonly worldDir: string;
   /** Where vectors persist, since they cost money to rebuild. */
   readonly vectorsPath?: string;
+  /**
+   * Vectors that came with the world, from its template (`shared/`), so a new
+   * world's wiki needs no embedding. Read only; the world's own win.
+   */
+  readonly sharedVectorsPath?: string;
   readonly model?: string;
   readonly workspaceDir: (agentId: string) => string | undefined;
   /** How stale the world may be, so a busy cast doesn't rescan per turn. */
@@ -497,14 +508,36 @@ export class MemoryIndex {
     this.model = model;
     this.vectorGeneration += 1;
     this.vectorByHash.clear();
-    const rows = this.vectors
-      .prepare("SELECT hash, vector FROM vectors WHERE model = ?")
-      .all(model) as Array<{ hash: string; vector: Uint8Array }>;
-    for (const row of rows) {
-      this.vectorByHash.set(
-        row.hash,
-        unit(new Float32Array(row.vector.slice().buffer)),
-      );
+    const load = (db: DatabaseSync): void => {
+      const rows = db
+        .prepare("SELECT hash, vector FROM vectors WHERE model = ?")
+        .all(model) as Array<{ hash: string; vector: Uint8Array }>;
+      for (const row of rows)
+        this.vectorByHash.set(
+          row.hash,
+          unit(new Float32Array(row.vector.slice().buffer)),
+        );
+    };
+    this.loadSharedVectors(load);
+    load(this.vectors);
+  }
+
+  /**
+   * The world's shipped vectors, opened only to read them: a world update
+   * replaces the file, which Windows refuses while it is open. One that can't
+   * be read leaves the world to embed its wiki itself.
+   */
+  private loadSharedVectors(load: (db: DatabaseSync) => void): void {
+    const file = this.options.sharedVectorsPath;
+    if (!file || !existsSync(file)) return;
+    let db: DatabaseSync | undefined;
+    try {
+      db = new DatabaseSync(file, { readOnly: true });
+      load(db);
+    } catch {
+      // Not a vectors database: embedded as if it weren't there.
+    } finally {
+      db?.close();
     }
   }
 
