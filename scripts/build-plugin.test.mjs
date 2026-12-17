@@ -1,8 +1,16 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { buildPlugin, PLUGIN } from "./build-plugin.mjs";
+import { buildPlugin, PLUGIN, refreshBundle } from "./build-plugin.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // Inside the plugin, so `openclaw` resolves from it as it would.
@@ -35,5 +43,22 @@ describe("the plugin bundle", () => {
     const { default: entry } = await import(pathToFileURL(outfile).href);
     expect(entry).toMatchObject({ id: "kazusa" });
     expect(typeof entry.register).toBe("function");
+  });
+});
+
+describe("a checkout's bundle at launch", () => {
+  it("stays the source when nobody built one", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "kazusa-bundle-"));
+    expect(await refreshBundle(root)).toBe("source");
+    expect(existsSync(path.join(root, PLUGIN, "dist"))).toBe(false);
+  });
+
+  it("is removed when it can't be built again, so the source runs", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "kazusa-bundle-"));
+    const dist = path.join(root, PLUGIN, "dist");
+    mkdirSync(dist, { recursive: true });
+    writeFileSync(path.join(dist, "index.js"), "old code");
+    expect(await refreshBundle(root)).toBe("source");
+    expect(existsSync(dist)).toBe(false);
   });
 });

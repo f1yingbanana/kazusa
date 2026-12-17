@@ -6,11 +6,12 @@
  * plugin and transforms every file on each start, 7.9 s of a 181-character
  * world's start-up against 1.8 s for one bundled file.
  *
- * `node scripts/build-plugin.mjs [root]`: root is a Kazusa checkout or an
- * installer's staging folder, the current one by default. esbuild comes with
- * OpenClaw, so every install has it.
+ * `node scripts/build-plugin.mjs [root] [--refresh]`: root is a Kazusa checkout
+ * or an installer's staging folder, the current one by default. `--refresh`
+ * builds only over a bundle already there (`refreshBundle`), as every launcher
+ * does first. esbuild comes with OpenClaw, so every install has it.
  */
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -97,13 +98,40 @@ export async function buildPlugin(
   };
 }
 
+/**
+ * In a checkout the bundle is current or gone, since OpenClaw runs it over the
+ * source: one already there is built again, and one that can't be is removed,
+ * so the source runs. Throws when it can be neither, and then nothing may start
+ * the Gateway. Returns what will run.
+ */
+export async function refreshBundle(root) {
+  const dist = path.join(root, PLUGIN, "dist");
+  if (!existsSync(path.join(dist, "index.js"))) return "source";
+  try {
+    await buildPlugin(root);
+    return "bundle";
+  } catch (error) {
+    rmSync(dist, { recursive: true, force: true });
+    console.warn(
+      `Couldn't bundle the Kazusa plugin, so its source runs: ${error.message}`,
+    );
+    return "source";
+  }
+}
+
 if (
   process.argv[1] &&
   realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  const root = path.resolve(process.argv[2] ?? process.cwd());
-  const built = await buildPlugin(root);
-  console.log(
-    `Kazusa plugin: ${path.relative(root, built.outfile)}, ${(built.bytes / 1048576).toFixed(1)} MB from ${built.inputs} files in ${built.ms} ms`,
+  const args = process.argv.slice(2);
+  const root = path.resolve(
+    args.find((arg) => !arg.startsWith("--")) ?? process.cwd(),
   );
+  if (args.includes("--refresh")) await refreshBundle(root);
+  else {
+    const built = await buildPlugin(root);
+    console.log(
+      `Kazusa plugin: ${path.relative(root, built.outfile)}, ${(built.bytes / 1048576).toFixed(1)} MB from ${built.inputs} files in ${built.ms} ms`,
+    );
+  }
 }

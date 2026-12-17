@@ -105,25 +105,20 @@ const BROWSER_OPENERS = {
  * OpenClaw runs the plugin's bundle when there is one. In a checkout where it
  * was built (`scripts/build-plugin.mjs`), it's built again before each start,
  * so it never runs older code than the source; if that fails it's removed and
- * the source runs.
+ * the source runs. One that can't be removed either stops the start.
  */
 function refreshPluginBundle() {
   if (PACKAGED || !existsSync(PLUGIN_BUNDLE)) return;
   try {
     execFileSync(
       process.execPath,
-      [path.join(ROOT, "scripts/build-plugin.mjs"), ROOT],
+      [path.join(ROOT, "scripts/build-plugin.mjs"), ROOT, "--refresh"],
       { stdio: "inherit" },
     );
-  } catch (error) {
-    console.warn(
-      `Couldn't bundle the Kazusa plugin, so its source runs: ${error.message}`,
+  } catch {
+    fail(
+      `The Kazusa plugin's bundle couldn't be built again or removed, so the Gateway would run old code. Delete ${path.dirname(PLUGIN_BUNDLE)} and start again.`,
     );
-    try {
-      rmSync(path.dirname(PLUGIN_BUNDLE), { recursive: true, force: true });
-    } catch (removing) {
-      console.warn(`Couldn't remove the old bundle: ${removing.message}`);
-    }
   }
 }
 

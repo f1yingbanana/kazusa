@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -174,6 +175,47 @@ describe("applyPending", () => {
     expect(existsSync(updatePaths(root).failed)).toBe(false);
     // The download's folder goes once it's applied.
     expect(existsSync(download)).toBe(false);
+  });
+
+  it("removes a checkout's plugin bundle before it moves to another version", () => {
+    const root = tree({ "package.json": "{}", "a.txt": "old" });
+    const git = (...args) =>
+      execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
+    git("init", "--quiet", "-b", "main");
+    git(
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@t",
+      "commit",
+      "-qam",
+      "x",
+      "--allow-empty",
+    );
+    git("add", "-A");
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "old");
+    writeFileSync(path.join(root, "a.txt"), "new");
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "new");
+    const commit = git("rev-parse", "HEAD~1");
+    // Ignored, so git leaves it: built for the version being left.
+    tree({ "apps/kazusa/plugins/kazusa/dist/index.js": "bundle" }, root);
+    tree(
+      {
+        ".update/pending.json": JSON.stringify({
+          kind: "git",
+          to: "release",
+          version: "0.1.0",
+          commit,
+        }),
+      },
+      root,
+    );
+    writeFileSync(path.join(root, ".git/info/exclude"), ".update/\ndist/\n");
+    expect(applyPending(root)).toEqual({ ok: true, version: "0.1.0" });
+    expect(read(root, "a.txt")).toBe("old");
+    expect(existsSync(path.join(root, "apps/kazusa/plugins/kazusa/dist"))).toBe(
+      false,
+    );
   });
 
   it("keeps an update whose install failed, and leaves the install for next start", () => {
