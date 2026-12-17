@@ -10,6 +10,9 @@
  * and the clock starts paused, as the guide leaves it: nothing is spent until
  * the owner presses play. The key comes from the environment, never the command
  * line: `KAZUSA_PROVIDER_KEY`, for `KAZUSA_PROVIDER` (default `openrp`).
+ *
+ * `KAZUSA_CAST` (comma-separated agent ids) replaces the default cast; then
+ * nobody is played unless `KAZUSA_PLAY` names one of them.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,14 +32,22 @@ const world = process.argv[2] ?? "blue-archive";
 const value = process.env.KAZUSA_PROVIDER_KEY?.trim();
 const provider = process.env.KAZUSA_PROVIDER?.trim() || "openrp";
 
+const chosen = process.env.KAZUSA_CAST?.split(",")
+  .map((id) => id.trim())
+  .filter(Boolean);
+
 console.log(`Downloading ${world}.`);
 const option = await setup.prepare(world);
+const cast = chosen?.length ? chosen : [...option.defaultCast];
+const play = chosen?.length
+  ? process.env.KAZUSA_PLAY?.trim() || undefined
+  : option.defaultUserCharacter;
 await setup.apply({
   world,
-  cast: [...option.defaultCast],
-  ...(option.defaultUserCharacter ? { play: option.defaultUserCharacter } : {}),
+  cast,
+  ...(play ? { play } : {}),
   ...(value ? { key: { provider, value } } : {}),
 });
 console.log(
-  `Set up ${option.title}: ${option.defaultCast.length} characters, clock paused${value ? "" : ", no model key yet"}.`,
+  `Set up ${option.title}: ${cast.length} characters, clock paused${value ? "" : ", no model key yet"}.`,
 );
