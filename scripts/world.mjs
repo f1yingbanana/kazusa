@@ -25,6 +25,7 @@
  * (`src/world/repo.ts`), which this imports as it is: Node runs TypeScript.
  */
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -255,7 +256,8 @@ export async function listWorlds(root) {
 
 /**
  * Renames, waiting out a file another program holds for a moment: on Windows,
- * antivirus and the search indexer open what a clone just wrote.
+ * antivirus and the search indexer open what a clone just wrote. Across disks
+ * (a hosted world's `world/` is a volume of its own) it copies instead.
  */
 function move(from, to) {
   for (let wait = 100; ; wait *= 2) {
@@ -263,6 +265,11 @@ function move(from, to) {
       renameSync(from, to);
       return;
     } catch (error) {
+      if (error.code === "EXDEV") {
+        cpSync(from, to, { recursive: true, verbatimSymlinks: true });
+        rmSync(from, { recursive: true, force: true });
+        return;
+      }
       if (!["EPERM", "EACCES", "EBUSY"].includes(error.code) || wait > 6400)
         throw error;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait);

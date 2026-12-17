@@ -18,14 +18,14 @@ import {
   type ProviderEntry,
 } from "@kazusa/client";
 import { z } from "zod";
-import { mergeWorldPlugins } from "./world-plugins";
+import { mergeWorldPlugins } from "./world-plugins.ts";
 import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   runScript,
   tracking,
   type ScriptProgress,
   type WorldDownload,
-} from "../run-script";
+} from "../run-script.ts";
 
 /**
  * Where a world's config includes its system agent's tools from;

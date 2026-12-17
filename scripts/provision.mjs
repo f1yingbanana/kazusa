@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+/**
+ * Sets a world up with nobody at the setup guide: what the guide's last step
+ * does (`apps/web/lib/setup/setup.ts`), for a hosted world's first start (see
+ * `Dockerfile`). Once a world is set up it does nothing, so every start can run
+ * it.
+ *
+ * `node scripts/provision.mjs [world id]`, `blue-archive` when none is given.
+ * The cast is the world's default cast, the player plays its default character,
+ * and the clock starts paused, as the guide leaves it: nothing is spent until
+ * the owner presses play. The key comes from the environment, never the command
+ * line: `KAZUSA_PROVIDER_KEY`, for `KAZUSA_PROVIDER` (default `openrp`).
+ */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// The setup module finds `scripts/` from the frontend's folder, as it runs.
+process.chdir(path.join(ROOT, "apps/web"));
+const { createSetup } = await import("../apps/web/lib/setup/setup.ts");
+
+const setup = createSetup(path.join(ROOT, "apps/kazusa"));
+if (setup.configured()) {
+  console.log("The world is set up already.");
+  process.exit(0);
+}
+
+const world = process.argv[2] ?? "blue-archive";
+const value = process.env.KAZUSA_PROVIDER_KEY?.trim();
+const provider = process.env.KAZUSA_PROVIDER?.trim() || "openrp";
+
+console.log(`Downloading ${world}.`);
+const option = await setup.prepare(world);
+await setup.apply({
+  world,
+  cast: [...option.defaultCast],
+  ...(option.defaultUserCharacter ? { play: option.defaultUserCharacter } : {}),
+  ...(value ? { key: { provider, value } } : {}),
+});
+console.log(
+  `Set up ${option.title}: ${option.defaultCast.length} characters, clock paused${value ? "" : ", no model key yet"}.`,
+);
