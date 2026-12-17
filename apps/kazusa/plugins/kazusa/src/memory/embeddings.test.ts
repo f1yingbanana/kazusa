@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setCallSink, type OwnCall } from "../recorder/calls.ts";
-import { embedQueries, openAiEmbedder, type Embedder } from "./embeddings.ts";
+import {
+  embedPending,
+  embedQueries,
+  openAiEmbedder,
+  type Embedder,
+} from "./embeddings.ts";
+import type { MemoryIndex } from "./index.ts";
 
 const embedderOf = (embed: Embedder["embed"]): Embedder => ({
   model: "text-embedding-3-small",
@@ -75,5 +81,105 @@ describe("an embeddings request, for the recorder", () => {
     });
     await expect(embedder.embed(["hello"])).rejects.toThrow("no vectors");
     expect(calls.map((call) => call.outcome)).toEqual(["invalid-response"]);
+  });
+});
+
+describe("the background embed", () => {
+  /** An index whose `count` passages have no vector until added. */
+  const pending = (count: number) => {
+    const texts = Array.from({ length: count }, (_, i) => `passage ${i}`);
+    const added = new Map<string, readonly number[]>();
+    const index = {
+      unembedded: (_scopes: readonly string[], limit: number) =>
+        texts.filter((text) => !added.has(text)).slice(0, limit),
+      addVectors: vi.fn(
+        (entries: ReadonlyArray<readonly [string, readonly number[]]>) => {
+          for (const [text, vector] of entries) added.set(text, vector);
+        },
+      ),
+    } as unknown as MemoryIndex;
+    return { index, added };
+  };
+
+  it("sends three batches at once and stores each as it comes", async () => {
+    const { index, added } = pending(500);
+    let open = 0;
+    let most = 0;
+    const embedder = embedderOf(async (texts) => {
+      most = Math.max(most, ++open);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      open -= 1;
+      return texts.map(() => [1, 0]);
+    });
+    expect(await embedPending(index, embedder)).toBe(500);
+    expect(added.size).toBe(500);
+    expect(embedder.embed).toHaveBeenCalledTimes(6);
+    expect(most).toBe(3);
+    expect(vi.mocked(index.addVectors)).toHaveBeenCalledTimes(6);
+  });
+
+  it("stops at the first failure, keeping what the other batches brought", async () => {
+    const { index, added } = pending(1_000);
+    let calls = 0;
+    const embedder = embedderOf(async (texts) => {
+      calls += 1;
+      if (calls === 2) throw new Error("HTTP 429");
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      return texts.map(() => [1, 0]);
+    });
+    await expect(embedPending(index, embedder)).rejects.toThrow("HTTP 429");
+    expect(calls).toBe(3);
+    expect(added.size).toBe(2 * 96);
+  });
+});
+
+describe("a query embedding's time limit", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("starts once the key is known", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ data: [{ index: 0, embedding: [1, 0] }] }),
+      ),
+    );
+    const embedder = openAiEmbedder({
+      baseUrl: "https://example.test/v1",
+      apiKey: () =>
+        new Promise((resolve) => setTimeout(() => resolve("key"), 5_000)),
+      model: "e",
+    });
+    const vectors = embedQueries(embedder, ["Want cake?"], vi.fn());
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await vectors).toEqual([Float32Array.from([1, 0])]);
+  });
+
+  it("gives up on a provider that never answers", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () =>
+              reject(new Error(String(init.signal?.reason))),
+            );
+          }),
+      ),
+    );
+    const embedder = openAiEmbedder({
+      baseUrl: "https://example.test/v1",
+      apiKey: async () => "key",
+      model: "e",
+    });
+    const warn = vi.fn();
+    const vectors = embedQueries(embedder, ["Want cake?"], warn);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await vectors).toEqual([undefined]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("timed out"));
   });
 });

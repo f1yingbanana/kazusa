@@ -305,6 +305,8 @@ export interface MemoryService {
    * none: what saved chat chunks embed with.
    */
   readonly embedder: () => Promise<ChunkEmbedder | undefined>;
+  /** Embeds the world wiki's passages that have no vector, without waiting. */
+  readonly fillIn: () => void;
   /** They did something with these at `at`: familiarity (`familiarity.ts`). */
   readonly use: FamiliarityService["use"];
   /** How familiar each person and place is to them now, by page id. */
@@ -491,12 +493,20 @@ export function registerMemory(
       ),
     };
   };
-  /** One background embed at a time; a turn never waits for it. */
+  /**
+   * One background embed at a time; a turn never waits for it. Without a
+   * character, the world wiki: at start, after a key is saved and on a switch
+   * of model, so the first turns don't find it unembedded.
+   */
   let embedding = false;
   function embedInBackground(agentId?: string): void {
     if (embedding) return;
     embedding = true;
     void currentEmbedder()
+      .then((embedder) => {
+        if (embedder) index.world(); // loads the world wiki if no turn has yet
+        return embedder;
+      })
       .then((embedder) => embedder && embedPending(index, embedder, agentId))
       .catch((error: unknown) => {
         warn(`Memory: embedding failed: ${String(error)}`);
@@ -791,6 +801,7 @@ export function registerMemory(
       return id ? world.pages.get(id)?.name : undefined;
     },
     embedder: currentEmbedder,
+    fillIn: () => embedInBackground(),
     use: familiarity.use,
     familiarity: familiarTo,
     placeChanges: (agentId, placeId, now) =>

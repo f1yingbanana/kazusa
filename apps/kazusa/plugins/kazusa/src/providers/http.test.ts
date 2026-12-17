@@ -72,6 +72,7 @@ function setup(
       }),
     },
     checkOwn: vi.fn(async () => undefined as string | undefined),
+    saved: vi.fn(),
   } satisfies ProvidersDeps;
   const addresses = new Map<string, string>();
   const clock = { ms: 0 };
@@ -144,6 +145,7 @@ describe("registerProvidersHttp", () => {
     });
     expect(ProviderSummarySchema.parse(saved.body).key).toBe("profile");
     expect(profiles.get("venice")).toBe("vapi_x");
+    expect(deps.saved).toHaveBeenCalledWith("venice");
     expect(deps.call).toHaveBeenCalledWith("models.authRefresh", {
       operation: "login",
     });
@@ -188,7 +190,7 @@ describe("registerProvidersHttp", () => {
   });
 
   it("takes back a new key the provider rejects, and says why", async () => {
-    const { routes, profiles } = setup(WORLD);
+    const { routes, deps, profiles } = setup(WORLD);
     const { status, body } = await call(
       routes["/kazusa/providers/key"],
       "POST",
@@ -200,6 +202,7 @@ describe("registerProvidersHttp", () => {
     expect(status).toBe(422);
     expect(body).toEqual({ error: "Venice AI rejected this key." });
     expect(profiles.has("venice")).toBe(false);
+    expect(deps.saved).not.toHaveBeenCalled();
   });
 
   it("doesn't blame a key the Gateway never read", async () => {

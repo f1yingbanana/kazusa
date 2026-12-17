@@ -131,6 +131,22 @@ describe("the wiki index's kept answers", () => {
     ).toBe(true);
   });
 
+  it("nearest scores by cosine, whatever length a provider's vectors have", () => {
+    const { index } = world();
+    const [first, second] = index.passages("ann", "harbor");
+    index.addVectors([
+      [first.text, [3, 4]],
+      [second.text, [-8, 6]],
+    ]);
+    const query = vector(6, 8);
+    const hits = index.nearest("ann", query);
+    expect(hits.map((hit) => hit.text)).toEqual([first.text, second.text]);
+    expect(hits[0].score).toBeCloseTo(1, 6);
+    expect(hits[1].score).toBeCloseTo(0, 6);
+    // The query asked with is left as it was.
+    expect([...query]).toEqual([6, 8]);
+  });
+
   it("nearest's world half is shared by everyone and dropped when a world page changes", () => {
     const { index, write } = world();
     const harbor = index.passages("ann", "harbor");

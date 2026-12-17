@@ -159,12 +159,6 @@ export default definePluginEntry({
       });
     });
     const models = registerModels(api);
-    registerProvidersHttp(api, {
-      checkOwn: (entry, address, key) =>
-        entry.id === SPEECH_CPP
-          ? speechCppProblem(address, key)
-          : Promise.resolve(undefined),
-    });
     const desires = registerDesires(api, { clock });
     registerDesiresHttp(api, { desires, broadcaster });
     const stats = registerStats(api, { clock, broadcaster });
@@ -194,6 +188,18 @@ export default definePluginEntry({
           options?.budget,
         );
       },
+    });
+    // With a key already saved, the world is embedded before the first turns.
+    api.on("gateway_start", () => {
+      memory.fillIn();
+    });
+    registerProvidersHttp(api, {
+      checkOwn: (entry, address, key) =>
+        entry.id === SPEECH_CPP
+          ? speechCppProblem(address, key)
+          : Promise.resolve(undefined),
+      // A new key may be the one memory search waits for.
+      saved: () => memory.fillIn(),
     });
     const location = registerLocation(api, {
       clock,

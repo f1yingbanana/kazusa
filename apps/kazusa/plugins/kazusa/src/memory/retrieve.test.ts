@@ -439,7 +439,7 @@ describe("vectors", () => {
 });
 
 describe("pages followed to their chats", () => {
-  /** Every passage a vector of its own: its position in this list. */
+  /** Every passage a vector of its own, from its position in this list. */
   const passages: string[] = [];
   const embedAll = (): void => {
     index.world();
@@ -452,8 +452,12 @@ describe("pages followed to their chats", () => {
     passages.push(...texts);
     index.addVectors(texts.map((text, i) => [text, [i + 1, 1]] as const));
   };
+  // The index keeps vectors at unit length: a passage is found by its own.
   const textsOf = (vectors: readonly Float32Array[] = []): string[] =>
-    vectors.map((vector) => passages[vector[0] - 1]);
+    vectors.map(
+      (vector) =>
+        passages.find((text) => index.vectorOf(text) === vector) ?? "",
+    );
   const link = (text: string, agentId = "kazusa", skip?: Set<string>) =>
     linkedPages(index, { agentId, now: NOW }, text, skip);
 
@@ -539,9 +543,9 @@ describe("one recall", () => {
       now: NOW,
     }).filter((found) => found.id === "ledger");
     const more = (words: number) => `(+${words} more)`;
-    expect(
-      recallEntry(entity, nameOf, "the night ledger", more),
-    ).not.toContain("more)");
+    expect(recallEntry(entity, nameOf, "the night ledger", more)).not.toContain(
+      "more)",
+    );
     const capped = recallEntry(entity, nameOf, "counts at night", more);
     expect(capped).toMatch(/\(\+\d+ more\)/u);
     expect(capped.split(/\s+/u).length).toBeLessThan(RECALL_ENTRY_WORDS + 20);

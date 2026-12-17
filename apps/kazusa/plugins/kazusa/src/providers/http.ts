@@ -52,6 +52,8 @@ export interface ProvidersDeps {
     address: string,
     key: string,
   ) => Promise<string | undefined>;
+  /** A key for `provider` was saved and kept. */
+  readonly saved: (provider: string) => void;
 }
 
 /**
@@ -266,6 +268,7 @@ export function registerProvidersHttp(
     addresses:
       overrides.addresses ?? gatewayAddresses(api, () => deps.readConfig()),
     checkOwn: async () => undefined,
+    saved: () => undefined,
     ...overrides,
   };
   const route = createRouteRegistrar(api);
@@ -440,6 +443,7 @@ export function registerProvidersHttp(
       sendJson(res, 422, { error: problem });
       return;
     }
+    deps.saved(entry.id);
     await respond(res, entry);
   });
 
