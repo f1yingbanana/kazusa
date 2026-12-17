@@ -376,7 +376,10 @@ function sharedIndex(
 const EMBEDDING_CELL = Symbol.for("kazusa.memory.embedding");
 interface Embedding {
   running: boolean;
+  /** The world asked for since the run began. */
   again: boolean;
+  /** Characters whose own wiki was asked for since the run began. */
+  readonly waiting: Set<string>;
 }
 
 /** Whether a background embed runs for this index, in this process. */
@@ -387,7 +390,11 @@ function embeddingOf(index: MemoryIndex): Embedding {
   >;
   const states = holder[EMBEDDING_CELL] ?? new WeakMap();
   holder[EMBEDDING_CELL] = states;
-  const state = states.get(index) ?? { running: false, again: false };
+  const state = states.get(index) ?? {
+    running: false,
+    again: false,
+    waiting: new Set<string>(),
+  };
   states.set(index, state);
   return state;
 }
@@ -516,31 +523,32 @@ export function registerMemory(
    * One background embed per world at a time, however many registrations share
    * its index; a turn never waits for it. Without a character, the world wiki:
    * at start, after a key is saved and on a switch of model, so the first turns
-   * don't find it unembedded. Asked again while one runs (a new key, the model
-   * it was embedding switched away), the world is looked at once more when it
-   * ends.
+   * don't find it unembedded. What is asked for while one runs (a new key,
+   * characters' own wikis) runs next, all in one.
    */
   function embedInBackground(agentId?: string): void {
     const state = embeddingOf(index);
-    if (state.running) {
-      if (!agentId) state.again = true;
-      return;
-    }
+    if (agentId) state.waiting.add(agentId);
+    else state.again = true;
+    if (!state.running) embedAsked(state);
+  }
+  function embedAsked(state: Embedding): void {
+    const agentIds = [...state.waiting];
+    state.waiting.clear();
+    state.again = false;
     state.running = true;
     void currentEmbedder()
       .then((embedder) => {
         if (embedder) index.world(); // loads the world wiki if no turn has yet
         return embedder;
       })
-      .then((embedder) => embedder && embedPending(index, embedder, agentId))
+      .then((embedder) => embedder && embedPending(index, embedder, agentIds))
       .catch((error: unknown) => {
         warn(`Memory: embedding failed: ${String(error)}`);
       })
       .finally(() => {
         state.running = false;
-        if (!state.again) return;
-        state.again = false;
-        embedInBackground();
+        if (state.again || state.waiting.size) embedAsked(state);
       });
   }
   /**

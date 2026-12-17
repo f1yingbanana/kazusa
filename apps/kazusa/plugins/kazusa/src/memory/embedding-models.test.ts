@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
-import { EmbeddingModelsResponseSchema } from "@kazusa/client";
+import { EmbeddingModelsResponseSchema, MODEL_OFF } from "@kazusa/client";
 import { MODELS_CONFIG } from "../models/config.ts";
 import {
   configuredChoice,
@@ -125,6 +125,18 @@ describe("embedding models", () => {
     expect((await models.current())?.provider).toBe("openai");
     expect(deps.useVectors).toHaveBeenLastCalledWith(OPENROUTER_SMALL.vectors);
     expect(deps.fillIn).toHaveBeenCalled();
+  });
+
+  it("unloads every model's vectors when turned off, so a background embed stops", async () => {
+    const { routes, deps, models } = setup(["openrouter"]);
+    const { status } = await call(
+      routes["/kazusa/models/embedding/select"],
+      "POST",
+      { ref: MODEL_OFF },
+    );
+    expect(status).toBe(200);
+    expect(await models.current()).toBeUndefined();
+    expect(deps.useVectors).toHaveBeenLastCalledWith("");
   });
 
   it("refuses a model whose provider has no key", async () => {

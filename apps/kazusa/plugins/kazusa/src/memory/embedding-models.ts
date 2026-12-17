@@ -213,6 +213,8 @@ export function registerEmbeddingModels(
     );
     if (ref === MODEL_OFF) {
       await deps.selection.update({ embedding: MODEL_OFF });
+      // No model's vectors: a background embed sends no more batches.
+      deps.useVectors("");
       sendJson(res, 200, (await state()) satisfies EmbeddingModelsResponse);
       return;
     }

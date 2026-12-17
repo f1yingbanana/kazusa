@@ -22,6 +22,8 @@ const BATCH = 96;
  */
 const IN_FLIGHT = 3;
 const QUERY_TIMEOUT_MS = 3_000;
+/** A background batch: long enough for 96 passages, short of a stuck answer. */
+const BATCH_TIMEOUT_MS = 60_000;
 
 /**
  * The OpenAI-compatible `/embeddings` call. The key is asked for on every call,
@@ -126,9 +128,9 @@ export function openAiEmbedder(options: {
 export async function embedPending(
   index: MemoryIndex,
   embedder: Embedder & { readonly vectors: string },
-  agentId?: string,
+  agentIds: readonly string[] = [],
 ): Promise<number> {
-  const scopes = [WORLD_SCOPE, ...(agentId ? [personalScope(agentId)] : [])];
+  const scopes = [WORLD_SCOPE, ...agentIds.map(personalScope)];
   if (index.vectorsModel !== embedder.vectors) return 0;
   const texts = index.unembedded(scopes, Number.POSITIVE_INFINITY);
   let next = 0;
@@ -142,7 +144,11 @@ export async function embedPending(
     ) {
       const batch = texts.slice(next, (next += BATCH));
       try {
-        const vectors = await embedder.embed(batch);
+        const vectors = await embedder.embed(
+          batch,
+          undefined,
+          BATCH_TIMEOUT_MS,
+        );
         index.addVectors(
           batch.map((text, i) => [text, vectors[i]] as const),
           embedder.vectors,

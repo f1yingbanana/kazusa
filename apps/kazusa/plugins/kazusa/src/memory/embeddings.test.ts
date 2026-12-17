@@ -119,6 +119,8 @@ describe("the background embed", () => {
     expect(added.size).toBe(500);
     expect(embedder.embed).toHaveBeenCalledTimes(6);
     expect(most).toBe(3);
+    // Each batch has a deadline: a stuck answer can't hold the next run.
+    expect(vi.mocked(embedder.embed).mock.calls[0][2]).toBe(60_000);
     expect(vi.mocked(index.addVectors)).toHaveBeenCalledTimes(6);
   });
 
