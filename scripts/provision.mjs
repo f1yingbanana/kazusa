@@ -12,7 +12,8 @@
  * line: `KAZUSA_PROVIDER_KEY`, for `KAZUSA_PROVIDER` (default `openrp`).
  *
  * `KAZUSA_CAST` (comma-separated agent ids) replaces the default cast; then
- * nobody is played unless `KAZUSA_PLAY` names one of them.
+ * nobody is played unless `KAZUSA_PLAY` names one of them. `KAZUSA_START_AT`
+ * (`YYYY-MM-DDTHH:MM`, world time) is where the clock starts.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +47,9 @@ await setup.apply({
   world,
   cast,
   ...(play ? { play } : {}),
+  ...(process.env.KAZUSA_START_AT?.trim()
+    ? { startAt: process.env.KAZUSA_START_AT.trim() }
+    : {}),
   ...(value ? { key: { provider, value } } : {}),
 });
 console.log(
