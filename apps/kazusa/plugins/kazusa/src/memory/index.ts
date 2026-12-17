@@ -104,6 +104,16 @@ export function chunksOf(page: Page): Array<{
   ];
 }
 
+interface VectorRow {
+  readonly hash: string;
+  readonly vector: Uint8Array;
+}
+
+const vectorRows = (db: DatabaseSync, model: string): VectorRow[] =>
+  db
+    .prepare("SELECT hash, vector FROM vectors WHERE model = ?")
+    .all(model) as unknown as VectorRow[];
+
 interface EmbeddedChunk {
   readonly date?: string;
   readonly news?: boolean;
@@ -501,44 +511,80 @@ export class MemoryIndex {
   /**
    * Switches to another model's vectors. Each model's stay stored, so going
    * back to one costs nothing; a new one starts empty and fills in as pages are
-   * embedded.
+   * embedded. The same model loads again when the world's shipped vectors
+   * changed (a world update).
    */
   useVectors(model: string): void {
-    if (model === this.model && this.vectorByHash.size > 0) return;
+    const shipped = this.shippedStamp();
+    if (
+      model === this.model &&
+      this.vectorByHash.size > 0 &&
+      shipped === this.shipped
+    )
+      return;
     this.model = model;
+    this.shipped = shipped;
     this.vectorGeneration += 1;
     this.vectorByHash.clear();
-    const load = (db: DatabaseSync): void => {
-      const rows = db
-        .prepare("SELECT hash, vector FROM vectors WHERE model = ?")
-        .all(model) as Array<{ hash: string; vector: Uint8Array }>;
+    const install = (rows: ReadonlyArray<VectorRow>): void => {
       for (const row of rows)
         this.vectorByHash.set(
           row.hash,
           unit(new Float32Array(row.vector.slice().buffer)),
         );
     };
-    this.loadSharedVectors(load);
-    load(this.vectors);
+    install(this.loadSharedVectors(model));
+    install(vectorRows(this.vectors, model));
+  }
+
+  /** Which shipped vectors file the loaded ones came from. */
+  private shipped = "";
+
+  private shippedStamp(): string {
+    const file = this.options.sharedVectorsPath;
+    if (!file) return "";
+    try {
+      const { mtimeMs, size } = statSync(file);
+      return `${mtimeMs}:${size}`;
+    } catch {
+      return "";
+    }
   }
 
   /**
-   * The world's shipped vectors, opened only to read them: a world update
-   * replaces the file, which Windows refuses while it is open. One that can't
-   * be read leaves the world to embed its wiki itself.
+   * The world's shipped vectors for `model`, opened only to read them: a world
+   * update replaces the file, which Windows refuses while it is open. All or
+   * none: a file that can't be read, or whose vectors aren't all one size,
+   * leaves the world to embed its wiki itself.
    */
-  private loadSharedVectors(load: (db: DatabaseSync) => void): void {
+  private loadSharedVectors(model: string): VectorRow[] {
     const file = this.options.sharedVectorsPath;
-    if (!file || !existsSync(file)) return;
+    if (!file || !existsSync(file)) return [];
     let db: DatabaseSync | undefined;
     try {
       db = new DatabaseSync(file, { readOnly: true });
-      load(db);
+      const rows = vectorRows(db, model);
+      const size = rows[0]?.vector.byteLength ?? 0;
+      return rows.every(
+        (row) =>
+          typeof row.hash === "string" &&
+          row.vector instanceof Uint8Array &&
+          row.vector.byteLength === size &&
+          size > 0 &&
+          size % 4 === 0,
+      )
+        ? rows
+        : [];
     } catch {
-      // Not a vectors database: embedded as if it weren't there.
+      return [];
     } finally {
       db?.close();
     }
+  }
+
+  /** Bumps when any wiki's passages change: a run's snapshot is then stale. */
+  get chunkGeneration(): number {
+    return this.generation;
   }
 
   /**

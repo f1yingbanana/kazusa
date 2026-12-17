@@ -84,6 +84,8 @@ export function openAiEmbedder(options: {
         }
         if (!response.ok) {
           attempted(`http-${response.status}`);
+          // Unread, the body would hold the connection once the timer is gone.
+          response.body?.cancel().catch(() => undefined);
           throw new Error(`Embeddings failed: HTTP ${response.status}`);
         }
         let body: {
@@ -132,7 +134,10 @@ export async function embedPending(
 ): Promise<number> {
   const scopes = [WORLD_SCOPE, ...agentIds.map(personalScope)];
   if (index.vectorsModel !== embedder.vectors) return 0;
-  const texts = index.unembedded(scopes, Number.POSITIVE_INFINITY);
+  let texts = index.unembedded(scopes, Number.POSITIVE_INFINITY);
+  let seen = index.chunkGeneration;
+  /** Sent already, or on its way. */
+  const sent = new Set<string>();
   let next = 0;
   let embedded = 0;
   let failure: { readonly error: unknown } | undefined;
@@ -142,7 +147,17 @@ export async function embedPending(
       next < texts.length &&
       index.vectorsModel === embedder.vectors
     ) {
+      // A page changed meanwhile: what it no longer says is never sent.
+      if (index.chunkGeneration !== seen) {
+        seen = index.chunkGeneration;
+        texts = index
+          .unembedded(scopes, Number.POSITIVE_INFINITY)
+          .filter((text) => !sent.has(text));
+        next = 0;
+        if (!texts.length) break;
+      }
       const batch = texts.slice(next, (next += BATCH));
+      for (const text of batch) sent.add(text);
       try {
         const vectors = await embedder.embed(
           batch,

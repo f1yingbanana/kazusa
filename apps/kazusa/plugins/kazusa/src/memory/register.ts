@@ -544,7 +544,11 @@ export function registerMemory(
     state.running = true;
     void currentEmbedder()
       .then((embedder) => {
-        if (embedder) index.world(); // loads the world wiki if no turn has yet
+        if (embedder) {
+          index.world(); // loads the world wiki if no turn has yet
+          // Asked for during an earlier run: as their wikis are now.
+          for (const id of agentIds) index.personal(id);
+        }
         return embedder;
       })
       .then((embedder) => embedder && embedPending(index, embedder, agentIds))

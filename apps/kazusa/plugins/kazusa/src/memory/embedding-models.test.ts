@@ -1,7 +1,7 @@
 import { Socket } from "node:net";
 import { Readable } from "node:stream";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -285,6 +285,47 @@ describe("MemoryIndex.useVectors", () => {
     // Another model reads only its own rows.
     index.useVectors("b");
     expect(index.vectorOf("hello")).toEqual(Float32Array.from([0, 1]));
+    expect(index.vectorOf("world")).toBeUndefined();
+  });
+
+  it("loads the shipped vectors again when a world update replaces them, and ignores a file of mixed sizes", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "kazusa-vectors-"));
+    const sharedVectorsPath = path.join(dir, "shipped.sqlite");
+    const ship = (rows: Array<[string, number[]]>) => {
+      rmSync(sharedVectorsPath, { force: true });
+      const db = new DatabaseSync(sharedVectorsPath);
+      db.exec(
+        "CREATE TABLE vectors (hash TEXT, model TEXT, vector BLOB, PRIMARY KEY (hash, model))",
+      );
+      const insert = db.prepare("INSERT INTO vectors VALUES (?, 'a', ?)");
+      for (const [text, values] of rows)
+        insert.run(
+          createHash("sha256").update(text).digest("hex"),
+          new Uint8Array(Float32Array.from(values).buffer),
+        );
+      db.close();
+    };
+    ship([["hello", [1, 0]]]);
+    const index = new MemoryIndex({
+      worldDir: dir,
+      vectorsPath: path.join(dir, "own.sqlite"),
+      sharedVectorsPath,
+      model: "a",
+      workspaceDir: () => undefined,
+    });
+    expect(index.vectorOf("hello")).toEqual(Float32Array.from([1, 0]));
+    ship([
+      ["hello", [0, 1]],
+      ["world", [1, 0]],
+    ]);
+    index.useVectors("a");
+    expect(index.vectorOf("hello")).toEqual(Float32Array.from([0, 1]));
+    ship([
+      ["hello", [0, 1]],
+      ["world", [1, 0, 0]],
+    ]);
+    index.useVectors("a");
+    expect(index.vectorOf("hello")).toBeUndefined();
     expect(index.vectorOf("world")).toBeUndefined();
   });
 

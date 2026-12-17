@@ -93,6 +93,7 @@ describe("the background embed", () => {
     const texts = Array.from({ length: count }, (_, i) => `passage ${i}`);
     const added = new Map<string, readonly number[]>();
     const index = {
+      chunkGeneration: 0,
       vectorsModel: "openai/text-embedding-3-small",
       unembedded: (_scopes: readonly string[], limit: number) =>
         texts.filter((text) => !added.has(text)).slice(0, limit),
@@ -102,7 +103,7 @@ describe("the background embed", () => {
         },
       ),
     } as unknown as MemoryIndex;
-    return { index, added };
+    return { index, added, texts };
   };
 
   it("sends three batches at once and stores each as it comes", async () => {
@@ -138,6 +139,25 @@ describe("the background embed", () => {
     expect(added.size).toBe(2 * 96);
   });
 
+  it("never sends a passage a page stopped saying during the run", async () => {
+    const { index, texts } = pending(1_000);
+    const mutable = index as { chunkGeneration: number };
+    const asked: string[] = [];
+    const embedder = embedderOf(async (batch) => {
+      asked.push(...batch);
+      if (asked.length === 96) {
+        // A page is rewritten: everything not yet sent is gone from it.
+        texts.splice(3 * 96);
+        mutable.chunkGeneration += 1;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      return batch.map(() => [1, 0]);
+    });
+    await embedPending(index, embedder);
+    expect(asked).toHaveLength(3 * 96);
+    expect(new Set(asked).size).toBe(3 * 96);
+  });
+
   it("stops when the index switches to another model, filing what was sent under its own", async () => {
     const { index } = pending(1_000);
     const mutable = index as { vectorsModel: string };
@@ -151,6 +171,38 @@ describe("the background embed", () => {
     expect(embedder.embed).toHaveBeenCalledTimes(3);
     for (const [, model] of vi.mocked(index.addVectors).mock.calls)
       expect(model).toBe("openai/text-embedding-3-small");
+  });
+});
+
+describe("a refused embeddings request", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("lets go of its connection", async () => {
+    let cancelled = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            new ReadableStream({
+              cancel: () => {
+                cancelled = true;
+              },
+            }),
+            { status: 429 },
+          ),
+      ),
+    );
+    const embedder = openAiEmbedder({
+      baseUrl: "https://example.test/v1",
+      apiKey: async () => "key",
+      model: "e",
+    });
+    await expect(embedder.embed(["hello"])).rejects.toThrow("HTTP 429");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(cancelled).toBe(true);
   });
 });
 
