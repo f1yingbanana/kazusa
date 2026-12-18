@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { characterFile } from "../wiki-layout.ts";
 import type {
@@ -42,20 +42,36 @@ export function readCharacterCard(
   wikiDir: string,
   id: string,
 ): CharacterCard | undefined {
-  let text: string;
+  const file = characterPagePath(wikiDir, id);
+  let stamp: string;
   try {
-    text = readFileSync(characterPagePath(wikiDir, id), "utf8");
+    const stat = statSync(file);
+    stamp = `${stat.ino}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
   } catch {
+    cards.delete(file);
     return undefined;
   }
-  return {
-    text,
-    page: parsePage(
-      text,
-      path.relative(wikiDir, characterPagePath(wikiDir, id)),
-    ),
-  };
+  const kept = cards.get(file);
+  if (kept?.stamp === stamp) return kept.card;
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    cards.delete(file);
+    return undefined;
+  }
+  const card = { text, page: parsePage(text, path.relative(wikiDir, file)) };
+  cards.set(file, { stamp, card });
+  return card;
 }
+
+/**
+ * Cards read, by file, kept while the file is unchanged (its modified time and
+ * size): the roster, every decision and every turn read cards, and parsing them
+ * again each time was a fifth of the Gateway's main thread with the site open
+ * (2026-12-18). About 2-3 times a page's text each.
+ */
+const cards = new Map<string, { stamp: string; card: CharacterCard }>();
 
 /** Who a character is in their own eyes, read again at the end of a turn. */
 export interface CharacterVoice {

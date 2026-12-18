@@ -1,9 +1,19 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { describe, expect, it, vi } from "vitest";
-import { registerCharacterCard } from "./card.ts";
+import {
+  characterPagePath,
+  readCharacterCard,
+  registerCharacterCard,
+} from "./card.ts";
 
 type Handler = (event: { context: Record<string, unknown> }) => void;
 
@@ -98,5 +108,29 @@ describe("a world character's card", () => {
       "IDENTITY.md",
       "MEMORY.md",
     ]);
+  });
+});
+
+describe("readCharacterCard", () => {
+  it("parses a page once, and again only when the file changes or goes", () => {
+    const wiki = mkdtempSync(path.join(tmpdir(), "card-cache-"));
+    const file = characterPagePath(wiki, "yuuka");
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, "---\nname: Yuuka\n---\n\n# Yuuka\n\nThe treasurer.\n");
+    const first = readCharacterCard(wiki, "yuuka");
+    expect(first?.page.name).toBe("Yuuka");
+    // Unchanged: the same card, not read again.
+    expect(readCharacterCard(wiki, "yuuka")).toBe(first);
+    // Edited (a later time, a new size): read again.
+    writeFileSync(
+      file,
+      "---\nname: Yuuka Hayase\n---\n\n# Yuuka Hayase\n\nThe treasurer.\n",
+    );
+    const later = new Date(Date.now() + 5_000);
+    utimesSync(file, later, later);
+    expect(readCharacterCard(wiki, "yuuka")?.page.name).toBe("Yuuka Hayase");
+    // Gone: nothing.
+    rmSync(file);
+    expect(readCharacterCard(wiki, "yuuka")).toBeUndefined();
   });
 });
