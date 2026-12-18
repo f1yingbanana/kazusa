@@ -32,7 +32,7 @@ export const CONTEXT_ENGINE_CONFIG = z.strictObject({
   decisionSoulMaxTokens: allowance(4_000),
   decisionMemoryMaxTokens: allowance(1_000),
   decisionBrainMaxTokens: allowance(800),
-  decisionHistoryMaxTokens: allowance(1_600),
+  decisionHistoryMaxTokens: allowance(800),
   decisionWikiMaxTokens: allowance(800),
   decisionStimulusMaxTokens: z.number().int().min(32).max(8_000).default(512),
   decisionHistoryItems: z.number().int().min(1).max(200).default(60),

@@ -146,7 +146,7 @@
               "decisionSoulMaxTokens": 4000,
               "decisionMemoryMaxTokens": 1000,
               "decisionBrainMaxTokens": 800,
-              "decisionHistoryMaxTokens": 1600,
+              "decisionHistoryMaxTokens": 800,
               "decisionWikiMaxTokens": 800,
               "decisionStimulusMaxTokens": 512,
               "decisionHistoryItems": 60,

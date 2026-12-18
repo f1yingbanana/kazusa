@@ -11,7 +11,7 @@ import {
   IMPLIED_TOOLS,
   loadNewPlugins,
   MEDIA_GENERATION_TOOLS,
-  raiseDecisionLimits,
+  updateDecisionLimits,
   skipUnusedStartupWork,
   startProviderPlugins,
 } from "./plugin-startup.mjs";
@@ -36,6 +36,7 @@ function repo(world) {
                   decisionMaxTokens: 24000,
                   decisionIdentityMaxTokens: 1000,
                   decisionSoulMaxTokens: 4000,
+                  decisionHistoryMaxTokens: 800,
                 },
               },
             },
@@ -371,7 +372,7 @@ describe("allowNewCharacterTools", () => {
   });
 });
 
-describe("raiseDecisionLimits", () => {
+describe("updateDecisionLimits", () => {
   const world = (contextEngine) => ({
     plugins: { entries: { kazusa: { config: { contextEngine } } } },
   });
@@ -386,29 +387,41 @@ describe("raiseDecisionLimits", () => {
         decisionMemoryMaxTokens: 1000,
       }),
     );
-    expect(raiseDecisionLimits(root)).toHaveLength(1);
+    expect(updateDecisionLimits(root)).toHaveLength(1);
     expect(engine(read)).toEqual({
       decisionMaxTokens: 24000,
       decisionIdentityMaxTokens: 1000,
       decisionSoulMaxTokens: 4000,
       decisionMemoryMaxTokens: 1000,
     });
-    expect(raiseDecisionLimits(root)).toEqual([]);
+    expect(updateDecisionLimits(root)).toEqual([]);
   });
 
   it("keeps a number the world's owner chose", () => {
     const { root, read } = repo(
       world({ decisionMaxTokens: 12000, decisionSoulMaxTokens: 1000 }),
     );
-    raiseDecisionLimits(root);
+    updateDecisionLimits(root);
     expect(engine(read)).toEqual({
       decisionMaxTokens: 12000,
       decisionSoulMaxTokens: 4000,
     });
   });
 
+  it("lowers a limit base.json has lowered, once", () => {
+    const { root, read } = repo(
+      world({ decisionHistoryMaxTokens: 1600, decisionSoulMaxTokens: 4000 }),
+    );
+    expect(updateDecisionLimits(root)).toHaveLength(1);
+    expect(engine(read)).toEqual({
+      decisionHistoryMaxTokens: 800,
+      decisionSoulMaxTokens: 4000,
+    });
+    expect(updateDecisionLimits(root)).toEqual([]);
+  });
+
   it("does nothing before a world exists", () => {
-    expect(raiseDecisionLimits(repo().root)).toEqual([]);
+    expect(updateDecisionLimits(repo().root)).toEqual([]);
   });
 });
 

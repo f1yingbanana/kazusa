@@ -275,7 +275,7 @@
             "maximum": 32000
           },
           "decisionHistoryMaxTokens": {
-            "default": 1600,
+            "default": 800,
             "type": "integer",
             "minimum": 0,
             "maximum": 32000

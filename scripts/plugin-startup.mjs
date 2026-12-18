@@ -256,18 +256,22 @@ export function skipUnusedStartupWork(root) {
 }
 
 /**
- * Attention decisions once took 8,000 tokens and cut a character's page to
- * 1,600, losing the personality and inner voice at its end now that a character
- * is one page. A world still on exactly those old `base.json` numbers gets the
- * new ones; a number its owner changed stays.
+ * Attention decision limits `base.json` once shipped. A world still on exactly
+ * one of them gets `base.json`'s number now; a number its owner changed stays.
+ *
+ * - 8,000 tokens a decision cut a character's page to 1,600, losing the
+ *   personality and inner voice at its end now that a character is one page.
+ * - 1,600 tokens of recent chat, almost a fifth of every decision: with 800,
+ *   replays of the Haiku bench kept the same mix of choices.
  */
 export const OLD_DECISION_LIMITS = {
-  decisionMaxTokens: 8000,
-  decisionIdentityMaxTokens: 600,
-  decisionSoulMaxTokens: 1000,
+  decisionMaxTokens: [8000],
+  decisionIdentityMaxTokens: [600],
+  decisionSoulMaxTokens: [1000],
+  decisionHistoryMaxTokens: [1600],
 };
 
-export function raiseDecisionLimits(root) {
+export function updateDecisionLimits(root) {
   const configFile = path.join(root, "apps/kazusa/world/openclaw.json");
   if (!existsSync(configFile)) return [];
   const base = JSON.parse(
@@ -277,21 +281,19 @@ export function raiseDecisionLimits(root) {
   const config = JSON.parse(readFileSync(configFile, "utf8"));
   const engine = config.plugins?.entries?.kazusa?.config?.contextEngine;
   if (!wanted || !engine) return [];
-  let raised = false;
+  let updated = false;
   for (const [key, old] of Object.entries(OLD_DECISION_LIMITS))
     if (
-      engine[key] === old &&
+      old.includes(engine[key]) &&
       typeof wanted[key] === "number" &&
-      wanted[key] > old
+      wanted[key] !== engine[key]
     ) {
       engine[key] = wanted[key];
-      raised = true;
+      updated = true;
     }
-  if (!raised) return [];
+  if (!updated) return [];
   writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
-  return [
-    "Attention decisions now read a character's whole page, inner voice included.",
-  ];
+  return ["Attention decisions now use this version's limits."];
 }
 
 /**
@@ -319,6 +321,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const line of denyImpliedTools(root)) console.log(line);
   for (const line of allowNewCharacterTools(root)) console.log(line);
   for (const line of skipUnusedStartupWork(root)) console.log(line);
-  for (const line of raiseDecisionLimits(root)) console.log(line);
+  for (const line of updateDecisionLimits(root)) console.log(line);
   for (const line of allowKazusaModelCalls(root)) console.log(line);
 }
