@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SceneLine } from "@/lib/scene/state";
 
 const mocks = vi.hoisted(() => ({
-  lines: {} as Record<string, SceneLine | undefined>,
+  lines: {},
   events: [] as { chatId: string; on: boolean }[],
   speak: vi.fn(),
   play: vi.fn(),
