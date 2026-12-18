@@ -359,53 +359,34 @@ describe("Decision fallback", () => {
   });
 });
 
-describe("How they say it", () => {
+describe("Wanting the floor", () => {
   const facts = {
     sessionKey: "agent:alice:chat:huddle:club",
     medium: "speaking" as const,
     floor: { speaking: ["bob"], turn: "bob", waiting: 0 },
   };
-  const paces = [0.6, 0.8, 1, 1.25, 1.6].map((pace) => ({
-    pace,
-    description: String(pace),
-  }));
-  /** The real assembler's questions, without its file reads. */
-  const withSpeechQuestions = (floor: boolean) =>
+  /** The real assembler's question, without its file reads. */
+  const withFloorQuestion = () =>
     vi.fn(async (_id: string, params: DecisionContextRequest) => ({
       state: { brainStatus: params.brainStatus, incomingBundle: [] },
       questions: {
-        pace: {
-          type: "score" as const,
-          instructions: "How fast?",
-          criteria: paces,
+        floor: {
+          type: "choice" as const,
+          instructions: "How badly?",
+          criteria: { CUT_IN: "c", NEXT: "n", WAIT: "w" },
         },
-        ...(floor
-          ? {
-              floor: {
-                type: "choice" as const,
-                instructions: "How badly?",
-                criteria: { CUT_IN: "c", NEXT: "n", WAIT: "w" },
-              },
-            }
-          : {}),
       },
     }));
 
-  it("asks how fast they talk and how badly they want in, in one call", async () => {
-    const assembleDecisionContext = withSpeechQuestions(true);
+  it("asks how badly they want in", async () => {
+    const assembleDecisionContext = withFloorQuestion();
     const h = setup({ assembleDecisionContext });
     h.evaluateDecision.mockResolvedValue({
       status: "ok",
-      result: {
-        answers: {
-          floor: { type: "choice", choice: "CUT_IN" },
-          pace: { type: "score", score: 3 },
-        },
-      },
+      result: { answers: { floor: { type: "choice", choice: "CUT_IN" } } },
     });
     expect(await h.router.judgeSpeech("alice", facts)).toEqual({
       floor: "CUT_IN",
-      pace: 1.25,
     });
     expect(h.evaluateDecision).toHaveBeenCalledOnce();
     expect(h.evaluateDecision.mock.calls[0][1]).toMatchObject({
@@ -422,15 +403,14 @@ describe("How they say it", () => {
     expect(h.states.size).toBe(0);
   });
 
-  it("takes the next pause at an ordinary pace when the answer is unusable", async () => {
-    const h = setup({ assembleDecisionContext: withSpeechQuestions(true) });
+  it("takes the next pause when the answer is unusable", async () => {
+    const h = setup({ assembleDecisionContext: withFloorQuestion() });
     h.evaluateDecision.mockResolvedValueOnce({
       status: "ok",
       result: { answers: { floor: { type: "choice", choice: "SHOUT" } } },
     });
     expect(await h.router.judgeSpeech("alice", facts)).toEqual({
       floor: "NEXT",
-      pace: 1,
     });
     h.evaluateDecision.mockResolvedValueOnce({
       status: "unavailable",
@@ -438,12 +418,10 @@ describe("How they say it", () => {
     });
     expect(await h.router.judgeSpeech("alice", facts)).toEqual({
       floor: "NEXT",
-      pace: 1,
     });
     h.evaluateDecision.mockRejectedValueOnce(new Error("timeout"));
     expect(await h.router.judgeSpeech("alice", facts)).toEqual({
       floor: "NEXT",
-      pace: 1,
     });
   });
 });

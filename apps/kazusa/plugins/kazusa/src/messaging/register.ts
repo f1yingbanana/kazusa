@@ -72,9 +72,8 @@ const MESSAGING_CONFIG = z.strictObject({
    */
   maxBubbles: z.number().int().min(1).max(32).default(15),
   /**
-   * What each writing system's characters take per second at an ordinary pace,
-   * typed into a chat or said face to face; each person's judged pace scales
-   * it.
+   * What each writing system's characters take per second, typed into a chat or
+   * said face to face.
    */
   rates: z
     .strictObject({

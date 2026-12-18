@@ -30,8 +30,8 @@ export interface DecisionContextRequest {
   readonly incomingBundle: readonly Stimulus[];
   readonly pendingQueue: readonly Stimulus[];
   /**
-   * Asks only how they type or say what they are about to: how fast, and, when
-   * someone else has the floor, how badly they want in.
+   * Asks only whether, face to face with someone else holding the floor, they
+   * cut in, take the next pause or wait.
    */
   readonly speech?: SpeechFacts;
   readonly signal?: AbortSignal;
@@ -370,31 +370,6 @@ export const PerceptionRubricSchema = z.object({
         }),
       })
       .optional(),
-    /**
-     * Absent in a world's older override: everyone types and talks at an
-     * ordinary pace.
-     */
-    pace: z
-      .object({
-        description: z.string().optional(),
-        criteria: z
-          .array(
-            z.strictObject({
-              pace: z.number().positive(),
-              description: z.string().min(1),
-            }),
-          )
-          .min(2)
-          .refine(
-            (levels) =>
-              levels.every(
-                (level, index) =>
-                  index === 0 || level.pace >= levels[index - 1].pace,
-              ),
-            "pace criteria must be ordered by pace",
-          ),
-      })
-      .optional(),
     response_latency: z.object({
       description: z.string().optional(),
       criteria: z
@@ -442,32 +417,18 @@ export function buildDecisionQuestions(
   quiet = false,
 ): Record<string, DecisionQuestion> {
   if (speech) {
-    const instructions = (description?: string) =>
-      [rubric.instructions, description].filter(Boolean).join("\n\n");
-    const { floor, pace } = rubric.questions;
-    const questions: Record<string, DecisionQuestion> = {
-      ...(pace
-        ? {
-            pace: {
-              type: "score",
-              instructions: instructions(pace.description),
-              criteria: pace.criteria,
-            },
-          }
-        : {}),
-      ...(floor && speech.floor
-        ? {
-            floor: {
-              type: "choice",
-              instructions: instructions(floor.description),
-              criteria: floor.criteria,
-            },
-          }
-        : {}),
+    const { floor } = rubric.questions;
+    if (!floor || !speech.floor)
+      throw new Error("Nothing to judge: nobody else has the floor");
+    return {
+      floor: {
+        type: "choice",
+        instructions: [rubric.instructions, floor.description]
+          .filter(Boolean)
+          .join("\n\n"),
+        criteria: floor.criteria,
+      },
     };
-    if (!Object.keys(questions).length)
-      throw new Error("The perception rubric has no speech questions");
-    return questions;
   }
   const busy = brainStatus === "busy_thinking";
   const questionKey = busy ? "attention_allocation" : "wake_decision";

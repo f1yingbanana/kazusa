@@ -5,7 +5,7 @@ description:
   incoming stimuli."
 user-invocable: false
 metadata:
-  rubricVersion: "21"
+  rubricVersion: "22"
 rubric:
   instructions: |
     Judge what this person wants to attend to from their identity, temperament, relationships, and current activity. Warmth, amusement, irritation, boredom, and affection can motivate attention as much as information.
@@ -77,26 +77,6 @@ rubric:
         WAIT:
           "Let the current speaker finish completely and let more eager people
           speak first out of deference, shyness, laziness, or low urgency."
-    pace:
-      description:
-        "About to type or say currentSpeech.unsaid. How fast do they type or say
-        it? Excitement, nerves, or eagerness speed up; tiredness, sadness, or
-        care slow down."
-      criteria:
-        - pace: 0.6
-          description:
-            "Slow: sleepy, hesitant, exhausted, sad, or choosing words with
-            care."
-        - pace: 0.8
-          description: "Unhurried: calm, relaxed, deadpan, or laid-back."
-        - pace: 1
-          description: "Ordinary conversational pace."
-        - pace: 1.25
-          description:
-            "Quick: lively, excited, teasing, or a fast talker/typist."
-        - pace: 1.6
-          description:
-            "Rapid-fire: panicked, hyped up, flustered babbling, or ranting."
     response_latency:
       description:
         "When WAKE is selected, how soon do they check and react? Use 0 for

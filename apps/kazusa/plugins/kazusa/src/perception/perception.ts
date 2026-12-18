@@ -22,7 +22,6 @@ import {
   quietConversationOf,
   type DecisionContextAssembler,
 } from "../context-engine/decision-context.ts";
-import { paceAt } from "../messaging/composing.ts";
 import { conversationId } from "../messaging/conversations.ts";
 import {
   FLOOR_CHOICES,
@@ -181,9 +180,7 @@ function worthKeeping(
 }
 
 /** `shared/skills/perception/SKILL.md` `metadata.rubricVersion`. */
-const RUBRIC_VERSION = "21";
-
-const PACE_ANCHORS = z.array(z.looseObject({ pace: z.number().positive() }));
+const RUBRIC_VERSION = "22";
 
 /*
  * A way to take back each steer in custody, by delivery id. A run's end may
@@ -1760,11 +1757,10 @@ export class Perception {
   }
 
   /**
-   * How a character types or says what they are about to: how fast, and, when
-   * someone else has the floor, how badly they want in. Their own impulse, not
-   * a stimulus: asked outside the attention lock, and never recorded as
-   * attention. Anything unusable is the next pause at an ordinary pace, never a
-   * cut-in.
+   * How badly a character wants in, about to speak while someone else has the
+   * floor. Their own impulse, not a stimulus: asked outside the attention lock,
+   * and never recorded as attention. Anything unusable is the next pause, never
+   * a cut-in.
    */
   async judgeSpeech(
     agentId: string,
@@ -1776,11 +1772,11 @@ export class Perception {
       note?: string,
     ): SpeechJudgment => {
       this.api?.logger.info(
-        `Perception ${agentId}: speech -> ${facts.floor ? `${judgment.floor} ` : ""}pace=${judgment.pace.toFixed(2)} (${source})${note ? ` note=${JSON.stringify(note)}` : ""}`,
+        `Perception ${agentId}: speech -> ${judgment.floor} (${source})${note ? ` note=${JSON.stringify(note)}` : ""}`,
       );
       return judgment;
     };
-    const ordinary: SpeechJudgment = { floor: "NEXT", pace: 1 };
+    const ordinary: SpeechJudgment = { floor: "NEXT" };
     const assemble = this.deps.assembleDecisionContext;
     const api = this.api;
     const evaluate =
@@ -1813,7 +1809,6 @@ export class Perception {
         speech: facts,
         signal,
       });
-      const anchors = PACE_ANCHORS.safeParse(batch.questions.pace?.criteria);
       const outcome = await evaluate(batch, {
         agentId,
         purpose: "perception.speech",
@@ -1823,27 +1818,14 @@ export class Perception {
       });
       if (outcome.status !== "ok")
         return decide(ordinary, "fallback", outcome.reason);
-      const { floor, pace } = outcome.result.answers;
+      const { floor } = outcome.result.answers;
       const choice =
         floor?.type === "choice"
           ? FLOOR_CHOICES.find((option) => option === floor.choice)
           : undefined;
-      const judgment: SpeechJudgment = {
-        floor: choice ?? "NEXT",
-        pace:
-          pace?.type === "score" && anchors.success
-            ? paceAt(
-                pace.score,
-                anchors.data.map((level) => level.pace),
-              )
-            : 1,
-      };
-      const usable =
-        (!batch.questions.floor || choice !== undefined) &&
-        (!batch.questions.pace || pace?.type === "score");
-      return usable
-        ? decide(judgment, "model")
-        : decide(judgment, "fallback", "unusable answer");
+      return choice
+        ? decide({ floor: choice }, "model")
+        : decide(ordinary, "fallback", "unusable answer");
     } catch (error) {
       this.assertCurrent();
       return decide(ordinary, "fallback", String(error));
