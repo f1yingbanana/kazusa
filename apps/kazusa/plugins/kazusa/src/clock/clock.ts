@@ -86,11 +86,16 @@ export class Clock {
           if (loaded) {
             cell.simTime = loaded.simTime;
             cell.speed = loaded.speed;
-            cell.hold = loaded.speed === 0 ? loaded.hold : undefined;
+            // A loaded save's reason is stale: the provider may be fine now.
+            cell.hold =
+              loaded.speed === 0 && !this.startPaused ? loaded.hold : undefined;
             cell.anchorTime = Date.now();
           }
           if (this.startPaused) cell.speed = 0;
-          if (!loaded || (this.startPaused && loaded.speed !== 0))
+          if (
+            !loaded ||
+            (this.startPaused && (loaded.speed !== 0 || loaded.hold))
+          )
             await this.persist();
         } catch (error) {
           cell.initPromise = undefined;
@@ -142,11 +147,12 @@ export class Clock {
 
   /**
    * Pauses the world for a reason the owner has to act on, kept with the clock
-   * until time runs again. A hold already there stays: the first reason is the
-   * one to show. Does nothing while already paused without one.
+   * until time runs again. A clock already paused for something else (the
+   * owner, reading mode) keeps still and takes the reason, so resuming shows it
+   * first. A hold already there stays: the first reason is the one to show.
    */
   async hold(hold: ClockHold): Promise<ClockSnapshot | undefined> {
-    if (this.cell.hold || this.cell.speed === 0) return undefined;
+    if (this.cell.hold) return undefined;
     const previous = this.now();
     this.cell.simTime = this.time();
     this.cell.anchorTime = Date.now();

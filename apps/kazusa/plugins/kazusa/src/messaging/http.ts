@@ -512,6 +512,12 @@ export function registerMessagingHttp(
         ? (event) => {
             if (event.type === "player") return;
             if (event.type === "journal" && involvesUser(event.event)) return;
+            // Why the world paused itself is the owner's business.
+            if (event.type === "clock" && event.clock.hold) {
+              const { hold: _hold, ...clock } = event.clock;
+              write({ ...event, clock });
+              return;
+            }
             write(event);
           }
         : write,

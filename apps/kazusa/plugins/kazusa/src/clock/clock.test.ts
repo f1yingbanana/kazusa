@@ -75,12 +75,20 @@ describe("Clock", () => {
     expect((await store.lookup("primary"))?.hold).toBeUndefined();
   });
 
-  it("doesn't hold a clock the owner already paused", async () => {
+  it("gives a clock already paused the reason, and keeps it still", async () => {
     const clock = new Clock({ store: createInMemoryStore(), defaultSpeed: 0 });
-    expect(
-      await clock.hold({ provider: "openrp", problem: "credit", at: 1 }),
-    ).toBeUndefined();
+    const hold = { provider: "openrp", problem: "credit", at: 1 } as const;
+    expect(await clock.hold(hold)).toMatchObject({ speed: 0, hold });
+  });
+
+  it("drops a hold that comes with a loaded save", async () => {
+    const store = createInMemoryStore();
+    const hold = { provider: "openrp", problem: "credit", at: 1 } as const;
+    await store.register("primary", { simTime: 1_000, speed: 0, hold });
+    const clock = new Clock({ store, startPaused: true });
+    await clock.init();
     expect(clock.now().hold).toBeUndefined();
+    expect((await store.lookup("primary"))?.hold).toBeUndefined();
   });
 
   it("only advances simulated time forward", async () => {

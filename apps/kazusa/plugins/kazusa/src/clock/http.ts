@@ -107,6 +107,8 @@ export function registerClockHttp(
         : DEFAULT_CAPABILITIES;
 
     const console = watchesOnly(role) ? undefined : options?.console?.();
+    // Why the world paused itself is the owner's business.
+    if (watchesOnly(role)) delete clockState.hold;
     sendJson(res, 200, {
       operator,
       // Who the operator plays is theirs: someone watching plays nobody.

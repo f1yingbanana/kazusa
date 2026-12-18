@@ -88,8 +88,12 @@ export function providerProblem(
   return fresh;
 }
 
-/** Waits after a failed call before reading the key's profile (ms). */
-export const CHECK_DELAYS_MS: readonly number[] = [1_500, 6_000];
+/**
+ * Waits after a failed call before reading the key's profile (ms). The mark
+ * lands within a second when the Gateway is idle; the last look is for a busy
+ * one, since a key set aside unseen fails every turn after it without a call.
+ */
+export const CHECK_DELAYS_MS: readonly number[] = [1_500, 6_000, 20_000];
 /** Slack for the profile's failure time against the call's own (ms). */
 const SINCE_SLACK_MS = 1_000;
 
@@ -99,8 +103,8 @@ export interface ProviderPauseDeps {
   readonly enabled: () => Promise<boolean>;
   readonly store?: () => AuthStoreView;
   readonly profiles?: (store: AuthStoreView, provider: string) => string[];
-  /** Puts a provider's keys back in use, once the owner resumes. */
-  readonly reset?: (provider: string) => Promise<void>;
+  /** Puts every key set aside for credit or a rejection back in use. */
+  readonly reset?: () => Promise<void>;
   readonly now?: () => number;
   readonly schedule?: (run: () => void, ms: number) => void;
   readonly warn?: (message: string) => void;
@@ -117,17 +121,25 @@ export function clearFailures<T extends ProfileStats>(stats: T): T {
 }
 
 /**
- * Puts each of a provider's keys back in use. OpenClaw benches a key for ten
- * minutes after its first billing failure, doubling up to a day, and skips it
- * meanwhile without asking the provider. An owner who topped up and resumed
- * would see nothing happen; asked again, a key still out of credit fails again
- * and pauses the world again.
+ * Puts every key OpenClaw set aside for credit or a rejection back in use, for
+ * any provider. OpenClaw benches a key for ten minutes after its first billing
+ * failure, doubling up to a day, and skips it meanwhile without asking the
+ * provider, so nothing would show it again: an owner who topped up and resumed
+ * would see turns go on failing. Asked again, a key still out of credit fails
+ * again and pauses the world again. Every key, not only the one the world
+ * paused for: another may have failed while time stood still, or the pause may
+ * be gone with a loaded save while the bench stays.
  */
-async function resetProvider(provider: string): Promise<void> {
-  const store = ensureAuthProfileStore();
-  const ids = listProfilesForProvider(store, provider);
-  for (const profileId of ids.length ? ids : [inlineKeyId(provider)]) {
-    await updateAuthProfileStoreWithLock({
+async function resetBenchedKeys(): Promise<void> {
+  const now = Date.now();
+  const benched = Object.entries(ensureAuthProfileStore().usageStats ?? {})
+    .filter(([, stats]) => problemOf(stats, now))
+    .map(([profileId]) => profileId);
+  const failed: string[] = [];
+  for (const profileId of benched) {
+    // The SDK's writer answers null where the write didn't happen (a busy
+    // store or a lock it couldn't take) instead of throwing.
+    const written = await updateAuthProfileStoreWithLock({
       profileId,
       updater: (current) => {
         const stats = current.usageStats?.[profileId];
@@ -137,7 +149,12 @@ async function resetProvider(provider: string): Promise<void> {
         return true;
       },
     });
+    if (!written) failed.push(profileId);
   }
+  if (failed.length)
+    throw new Error(
+      `the key store didn't take the change (${failed.join(", ")})`,
+    );
 }
 
 const LISTENING = Symbol.for("kazusa.providerPause.listening");
@@ -154,7 +171,7 @@ export function registerProviderPause(
         view as Parameters<typeof listProfilesForProvider>[0],
         provider,
       ));
-  const reset = deps.reset ?? resetProvider;
+  const reset = deps.reset ?? resetBenchedKeys;
   const now = deps.now ?? Date.now;
   const schedule =
     deps.schedule ??
@@ -165,7 +182,6 @@ export function registerProviderPause(
 
   const check = async (provider: string, since: number): Promise<void> => {
     try {
-      if (deps.clock.now().speed === 0) return;
       const view = store();
       const problem = providerProblem(
         view,
@@ -193,30 +209,35 @@ export function registerProviderPause(
   });
 
   // The clock is shared by every copy of the plugin in the process: one
-  // listener puts the keys back when time runs again.
-  const scope = globalThis as { [LISTENING]?: boolean };
+  // listener puts the keys back when time runs again, owned by the first
+  // registration until it's disposed.
+  const scope = globalThis as { [LISTENING]?: () => void };
   if (scope[LISTENING]) return;
-  scope[LISTENING] = true;
-  resetOnResume(deps.clock, reset, warn);
+  const stop = resetOnResume(deps.clock, reset, warn);
+  scope[LISTENING] = stop;
+  api.lifecycle?.onDispose?.(() => {
+    if (scope[LISTENING] !== stop) return;
+    stop();
+    delete scope[LISTENING];
+  });
 }
 
 /**
- * Puts a held provider's keys back in use when time runs again, whoever ran it.
- * Returns how to stop listening.
+ * Puts benched keys back in use whenever time runs again, whoever ran it: the
+ * owner after a pause for credit, or anything else that paused the world while
+ * a key failed. Returns how to stop listening.
  */
 export function resetOnResume(
   clock: Clock,
-  reset: (provider: string) => Promise<void>,
+  reset: () => Promise<void>,
   warn: (message: string) => void,
 ): () => void {
   return clock.onClockChange(async (snapshot, previous) => {
-    if (!previous.hold || snapshot.hold || snapshot.speed === 0) return;
+    if (previous.speed > 0 || snapshot.speed === 0) return;
     try {
-      await reset(previous.hold.provider);
+      await reset();
     } catch (error) {
-      warn(
-        `Couldn't put ${previous.hold.provider}'s key back in use: ${String(error)}`,
-      );
+      warn(`Couldn't put a provider's key back in use: ${String(error)}`);
     }
   });
 }

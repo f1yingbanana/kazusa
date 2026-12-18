@@ -153,5 +153,32 @@ describe("registerClockHttp", () => {
     expect(await playerSeenBy("owner")).toEqual(played);
     // A visitor watches: nobody is "you" to them.
     expect(await playerSeenBy("visitor")).toBeNull();
+
+    // Nor why the world paused itself.
+    await clock.hold({ provider: "openrp", problem: "credit", at: 1 });
+    const holdSeenBy = async (role?: string): Promise<unknown> => {
+      let json: string | undefined;
+      await routes["/kazusa/world"]?.(
+        {
+          method: "GET",
+          url: "/kazusa/world",
+          headers: {
+            authorization: "Bearer test-service-token",
+            ...(role ? { "x-kazusa-role": role } : {}),
+          },
+        },
+        {
+          writeHead: vi.fn(),
+          setHeader: vi.fn(),
+          end: (data?: string) => {
+            json = data;
+          },
+        },
+      );
+      return (JSON.parse(json ?? "{}") as { clock: { hold?: unknown } }).clock
+        .hold;
+    };
+    expect(await holdSeenBy("owner")).toMatchObject({ problem: "credit" });
+    expect(await holdSeenBy("visitor")).toBeUndefined();
   });
 });
