@@ -1,16 +1,19 @@
-# One hosted Kazusa world per container: `scripts/dev.mjs --hosted`.
+# Kazusa in a container: `scripts/dev.mjs --container`.
 #
-#   docker build -t kazusa-world .
-#   docker run -d --init --stop-timeout 300 --name kz-<name> \
-#     -v kz-<name>:/app/apps/kazusa/world \
-#     -e KAZUSA_PROVIDER_KEY=<an OpenRP API key> kazusa-world
+#   docker build -t kazusa .
+#   docker run -d --init --stop-timeout 300 -p 3000:3000 \
+#     -v kazusa-world:/app/apps/kazusa/world kazusa
 #
-# The first start downloads the world (`KAZUSA_WORLD`, default `blue-archive`)
-# into the volume and sets it up with the key (`scripts/provision.mjs`); later
-# starts find it there. The frontend answers on port 3000 in public mode:
-# whoever reaches it watches, and the owner signs in with the Gateway token in
-# the world's `.state/.env`. A clean stop lets turns finish and autosaves, which
-# can take minutes, hence the long stop timeout.
+# The world lives in the volume, so it outlives the container. The frontend
+# answers on port 3000 in public mode: whoever reaches it watches, and the
+# owner signs in with the Gateway token in the world's `.state/.env`. The first
+# visit is the setup guide: pick or make a world, its cast and your role.
+#
+# A model key can come with the container (`-e KAZUSA_PROVIDER_KEY=...`, for
+# `KAZUSA_PROVIDER`, default `openrp`): it is saved before setup
+# (`scripts/provider-key.mjs`) and the guide skips its key step. A clean stop
+# lets turns finish and autosaves, which can take minutes, hence the long stop
+# timeout.
 FROM node:24-bookworm-slim
 
 RUN apt-get update \
@@ -32,4 +35,4 @@ RUN cd apps/web && for try in 1 2 3 4 5 6; do \
   done; tail -5 /tmp/next-build.log
 
 EXPOSE 3000
-CMD ["sh", "-c", "node scripts/provision.mjs \"${KAZUSA_WORLD:-blue-archive}\" && exec node scripts/dev.mjs --hosted"]
+CMD ["sh", "-c", "node scripts/provider-key.mjs && exec node scripts/dev.mjs --container"]

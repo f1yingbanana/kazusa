@@ -300,7 +300,8 @@ describe("SetupGuide", () => {
     fireEvent.click(screen.getByRole("option", { name: /Observer/ }));
     expect(screen.getByRole("region", { name: "Observer" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    // The key is saved: no model step, the role is the last.
+    expect(screen.queryByRole("button", { name: /Model/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
     await waitFor(() => {
@@ -308,8 +309,9 @@ describe("SetupGuide", () => {
         ([url]) => urlOf(url) === "/setup",
       );
       expect(setupCall).toBeTruthy();
-      const body = bodyJson<{ play?: string }>(setupCall?.[1]);
+      const body = bodyJson<{ play?: string; key?: unknown }>(setupCall?.[1]);
       expect(body.play).toBeUndefined();
+      expect(body.key).toBeUndefined();
     });
   });
 

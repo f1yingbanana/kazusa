@@ -623,6 +623,25 @@ describe("setup", () => {
     });
   });
 
+  it("saves a key given before the guide, once, for an offered provider", async () => {
+    const setup = createSetupHere(app);
+    await expect(
+      setup.presetKey({ provider: "nobody", value: "k" }),
+    ).rejects.toThrow("Unknown provider");
+    await setup.presetKey({ provider: "openrp", value: "given" });
+    expect(await setup.status()).toMatchObject({
+      savedKey: expect.objectContaining({ id: "openrp" }),
+    });
+    // A key saved already stays, as the guide keeps it.
+    await setup.presetKey({ provider: "openrp", value: "again" });
+    expect(store.entries.get("openrp")).toBe("given");
+    // Once set up, the world's Gateway owns its keys.
+    await setup.apply({ world: "starter", cast: [] });
+    store.entries.clear();
+    await setup.presetKey({ provider: "openrp", value: "late" });
+    expect(store.entries.size).toBe(0);
+  });
+
   it("sets an older Kazusa's world aside, never a clone, and starts over", async () => {
     const setup = createSetupHere(app);
     // An older Kazusa's world: set up, no clone of its creator's repository.

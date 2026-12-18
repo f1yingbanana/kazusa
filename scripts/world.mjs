@@ -255,9 +255,17 @@ export async function listWorlds(root) {
 }
 
 /**
+ * A world's parts with `.git` last: its origin is what marks a folder as that
+ * world (`clonedFrom`), so one moved part by part counts only once whole.
+ */
+const gitLast = (parts) =>
+  parts.toSorted((a, b) => Number(a === ".git") - Number(b === ".git"));
+
+/**
  * Renames, waiting out a file another program holds for a moment: on Windows,
  * antivirus and the search indexer open what a clone just wrote. Across disks
- * (a hosted world's `world/` is a volume of its own) it copies instead.
+ * (in a container, `world/` is a volume of its own) it copies beside the
+ * target, then renames, so an interrupted copy never leaves half of it there.
  */
 function move(from, to) {
   for (let wait = 100; ; wait *= 2) {
@@ -266,7 +274,10 @@ function move(from, to) {
       return;
     } catch (error) {
       if (error.code === "EXDEV") {
-        cpSync(from, to, { recursive: true, verbatimSymlinks: true });
+        const copying = `${to}.copying`;
+        rmSync(copying, { recursive: true, force: true });
+        cpSync(from, copying, { recursive: true, verbatimSymlinks: true });
+        renameSync(copying, to);
         rmSync(from, { recursive: true, force: true });
         return;
       }
@@ -392,13 +403,13 @@ export async function cloneWorld(root, picked, report, signal) {
   if (shelf && !existsSync(libraryOf(root, shelf.id))) {
     const into = libraryOf(root, shelf.id);
     mkdirSync(into, { recursive: true });
-    for (const part of readdirSync(world))
+    for (const part of gitLast(readdirSync(world)))
       if (part !== ".state" && !part.startsWith("openclaw.json"))
         move(path.join(world, part), path.join(into, part));
   }
   for (const part of CLONED)
     rmSync(path.join(world, part), { recursive: true, force: true });
-  for (const part of readdirSync(partial))
+  for (const part of gitLast(readdirSync(partial)))
     move(path.join(partial, part), path.join(world, part));
   rmSync(partial, { recursive: true, force: true });
   return id;

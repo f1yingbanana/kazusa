@@ -1007,6 +1007,18 @@ export function createSetup(
   return {
     /** Cheap: no catalog, subprocess or network, unlike `status()`. */
     configured: () => existsSync(configFile),
+    /**
+     * A key given before the guide runs, such as a container's environment
+     * (`scripts/provider-key.mjs`): saved as the guide's key step saves it, so
+     * the guide skips that step. Nothing once a world is set up or a key is
+     * saved.
+     */
+    presetKey: async (key: NonNullable<SetupRequest["key"]>) => {
+      if (existsSync(configFile)) return;
+      if (!(await offered()).some(({ id }) => id === key.provider))
+        throw new Error(`Unknown provider: ${key.provider}`);
+      await saveKey(key);
+    },
     outdated,
     startOver,
     status,

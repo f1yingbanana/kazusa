@@ -220,9 +220,11 @@ export function SetupGuide({
             { id: "play", short: "Your role" },
           ] as const)
         : []),
-      { id: "keys", short: "Model" },
+      // A key saved already, by an earlier run or given with a container
+      // (`scripts/provider-key.mjs`), leaves nothing to ask.
+      ...(status.savedKey ? [] : ([{ id: "keys", short: "Model" }] as const)),
     ],
-    [pickingCast],
+    [pickingCast, status.savedKey],
   );
 
   useEffect(
@@ -568,93 +570,83 @@ export function SetupGuide({
 
         {activeStep === "keys" ? (
           <div className="m-auto flex w-full max-w-xl flex-col gap-5">
-            <h1 className={STORY_TITLE}>
-              {status.savedKey
-                ? `Your ${status.savedKey.label} key is saved`
-                : "Connect a model provider"}
-            </h1>
-            {status.savedKey ? (
-              <Callout tone="info" title="Key ready">
-                {`Using your saved ${status.savedKey.label} key.`}
-              </Callout>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {skipKey || !provider ? null : (
-                  <>
-                    <RadioList
-                      label="Model provider"
-                      className="sm:grid sm:grid-cols-2"
-                      value={providerId}
-                      onValueChange={(next) => {
-                        setProviderId(next);
-                        setError(null);
-                      }}
-                    >
-                      {status.providers.map((option) => (
-                        <RadioOption
-                          key={option.id}
-                          className="inset-ring inset-ring-ui-line"
-                          value={option.id}
-                          label={option.label}
-                          leading={
-                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ui-surface text-ui-ink inset-ring inset-ring-ui-line">
-                              <ProviderLogo
-                                provider={option.id}
-                                className="size-4"
-                              />
-                            </span>
-                          }
-                        />
-                      ))}
-                    </RadioList>
-                    <form
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void submit();
-                      }}
-                    >
-                      <PasswordField
-                        label={`${provider.label} API key`}
-                        placeholder="Paste your key"
-                        value={key}
-                        error={error ?? undefined}
-                        onValueChange={(next) => {
-                          setKey(next);
-                          setError(null);
-                        }}
-                        description={
-                          provider.keysUrl ? (
-                            <a
-                              className="font-semibold text-ui-primary underline underline-offset-2"
-                              href={provider.keysUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Get your {provider.label} key
-                            </a>
-                          ) : undefined
-                        }
-                      />
-                    </form>
-                  </>
-                )}
-                {skipKey ? <NoKeyWarning /> : null}
-                {skipKey && error ? (
-                  <Callout tone="danger">{error}</Callout>
-                ) : null}
-                <div className="flex justify-center pt-1">
-                  <Button
-                    tone="link"
-                    onClick={() => {
-                      setSkipKey(!skipKey);
+            <h1 className={STORY_TITLE}>Connect a model provider</h1>
+            <div className="flex flex-col gap-3">
+              {skipKey || !provider ? null : (
+                <>
+                  <RadioList
+                    label="Model provider"
+                    className="sm:grid sm:grid-cols-2"
+                    value={providerId}
+                    onValueChange={(next) => {
+                      setProviderId(next);
                       setError(null);
                     }}
                   >
-                    {skipKey ? "Add a key instead" : "Skip for now"}
-                  </Button>
-                </div>
+                    {status.providers.map((option) => (
+                      <RadioOption
+                        key={option.id}
+                        className="inset-ring inset-ring-ui-line"
+                        value={option.id}
+                        label={option.label}
+                        leading={
+                          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ui-surface text-ui-ink inset-ring inset-ring-ui-line">
+                            <ProviderLogo
+                              provider={option.id}
+                              className="size-4"
+                            />
+                          </span>
+                        }
+                      />
+                    ))}
+                  </RadioList>
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void submit();
+                    }}
+                  >
+                    <PasswordField
+                      label={`${provider.label} API key`}
+                      placeholder="Paste your key"
+                      value={key}
+                      error={error ?? undefined}
+                      onValueChange={(next) => {
+                        setKey(next);
+                        setError(null);
+                      }}
+                      description={
+                        provider.keysUrl ? (
+                          <a
+                            className="font-semibold text-ui-primary underline underline-offset-2"
+                            href={provider.keysUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Get your {provider.label} key
+                          </a>
+                        ) : undefined
+                      }
+                    />
+                  </form>
+                </>
+              )}
+              {skipKey ? <NoKeyWarning /> : null}
+              {skipKey && error ? (
+                <Callout tone="danger">{error}</Callout>
+              ) : null}
+              <div className="flex justify-center pt-1">
+                <Button
+                  tone="link"
+                  onClick={() => {
+                    setSkipKey(!skipKey);
+                    setError(null);
+                  }}
+                >
+                  {skipKey ? "Add a key instead" : "Skip for now"}
+                </Button>
               </div>
-            )}
+            </div>
           </div>
         ) : null}
       </div>
