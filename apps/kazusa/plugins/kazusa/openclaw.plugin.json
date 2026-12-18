@@ -68,6 +68,13 @@
             "minimum": 0,
             "maximum": 60000
           },
+          "midTurnGatherMs": {
+            "description": "Sim time a line heard mid-turn waits for more of its conversation, then is judged together with it. 0 judges each as it comes.",
+            "default": 10000,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60000
+          },
           "maxBatchSize": {
             "default": 16,
             "type": "integer",
@@ -530,7 +537,7 @@
           "rates": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Characters per second at an ordinary pace, per writing system, typed into a chat or said face to face; each person's judged pace scales it.",
+            "description": "Characters per second at an ordinary pace, per writing system, typed into a chat or said face to face.",
             "properties": {
               "typing": {
                 "type": "object",

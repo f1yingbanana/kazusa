@@ -1386,34 +1386,42 @@ export class Perception {
         await this.save(agentId, state);
         continue;
       }
-      const review = !busy
-        ? this.batch(
-            available.filter(
-              (item) =>
-                item.reviewAfterRun &&
-                item.timestamp <= now &&
-                this.isReady(item, task),
-            ),
+      const reviewed = !busy
+        ? available.filter(
+            (item) =>
+              item.reviewAfterRun &&
+              item.timestamp <= now &&
+              this.isReady(item, task),
           )
         : [];
-      const queuedReview = review.length > 0;
-      // Mid-turn, what is heard close together is judged together: the first
-      // line waits `midTurnGatherMs` for what follows it (most often the rest
-      // of one person's bubbles), and everything heard by then is one
-      // decision instead of one each. Lines in the chat they are typing into
-      // are judged at once, on their own, so they can still stop what they
-      // type; the rest keep gathering.
+      const queuedReview = reviewed.length > 0;
+      // What a turn left for review is judged with what was still gathering
+      // when it ended, so the turn that follows has both.
+      const review = queuedReview ? this.batch([...reviewed, ...happened]) : [];
+      // Mid-turn, what is heard close together in one conversation is judged
+      // together: its first line waits `midTurnGatherMs` for what follows
+      // (most often the rest of one person's bubbles), and that conversation's
+      // lines heard by then are one decision instead of one each. Each
+      // conversation gathers on its own, so a line said to them is never
+      // judged, and let go, along with talk elsewhere. Lines in the chat they
+      // are typing into are judged at once, on their own, so they can still
+      // stop what they type; the rest keep gathering.
       const midTurn = busy && !queuedReview && !systemAgent;
       const typedInto = midTurn
         ? this.batch(
             this.onScreen(agentId, unjudged).filter((item) => !item.foreseen),
           )
         : [];
-      const gatherUntil =
-        midTurn && happened.length
-          ? Math.min(...happened.map((item) => item.timestamp)) +
-            this.config.midTurnGatherMs
-          : undefined;
+      const first = midTurn
+        ? happened.reduce<PendingItem | undefined>(
+            (oldest, item) =>
+              !oldest || item.timestamp < oldest.timestamp ? item : oldest,
+            undefined,
+          )
+        : undefined;
+      const gatherUntil = first
+        ? first.timestamp + this.config.midTurnGatherMs
+        : undefined;
       const gathering = gatherUntil !== undefined && gatherUntil > now;
       const fresh = queuedReview
         ? review
@@ -1421,7 +1429,9 @@ export class Perception {
           ? typedInto
           : gathering
             ? []
-            : happened;
+            : first
+              ? happened.filter((item) => item.sessionKey === first.sessionKey)
+              : happened;
       if (!fresh.length) {
         // The steer queue goes into the running turn whole. A send under way
         // carries it back with its result; otherwise the host takes it, one

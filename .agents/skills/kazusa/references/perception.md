@@ -308,6 +308,12 @@ Perception employs three mechanisms:
   **incoming bundle**.
 - This guarantees multi-line chat bursts (common on Discord/Telegram) are
   evaluated as a coherent whole rather than piecemeal.
+- Mid-turn, lines gather per conversation (`midTurnGatherMs`, 10 sim seconds by
+  default): a conversation's first line waits for the rest, and that
+  conversation's lines are one decision. Conversations never share one, so a
+  line said to them is not let go with talk elsewhere. Lines in the chat they
+  are typing into are judged at once. A line still gathering when the turn ends
+  is judged with whatever the turn left for review, before the next turn.
 
 ### 4.2 Cumulative Context in State Compilation
 
@@ -731,6 +737,7 @@ only by `recover()` at the next start (§2).
 | Setting               | Default | Scope                                                                                                                                                                                                                                           |
 | :-------------------- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `coalesceWindowMs`    | `10000` | Milliseconds to debounce incoming rapid-fire messages into a single sensory bundle (250 at most face to face).                                                                                                                                  |
+| `midTurnGatherMs`     | `10000` | Sim milliseconds a line heard mid-turn waits for more of its conversation; that conversation's lines are then judged as one. 0 judges each as it comes.                                                                                         |
 | `maxConcurrentBrains` | `16`    | Brains starting to think at once, across the cast. A waiting character holds no reservation; what arrives meanwhile joins the one turn built when their slot opens. Settings → Context → Thinking at once overrides it live, without a restart. |
 | `maxBatchSize`        | `16`    | Maximum stimuli consolidated and admitted together into a single brain turn.                                                                                                                                                                    |
 

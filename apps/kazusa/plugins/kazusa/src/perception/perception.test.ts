@@ -1776,6 +1776,43 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       ).toEqual(["wake_decision"]);
     });
 
+    it("gathers each conversation on its own, so letting talk go never takes a line said to them", async () => {
+      const h = setup({ midTurnGatherMs: 10_000 });
+      await h.router.started("alice", "run-1");
+      answering(h, "IGNORE");
+      await h.router.receive("alice", heardAt("a", NOW));
+      await h.router.receive("alice", {
+        ...heardAt("x", NOW + 3_000),
+        sessionKey: "agent:alice:chat:group:club",
+      });
+      h.setTime(NOW + 10_000);
+      await h.router.drain("alice");
+      // Only Bob's chat is due; the club's line keeps gathering.
+      expect(judgedIds(h)).toEqual([["a"]]);
+      h.setTime(NOW + 13_000);
+      await h.router.drain("alice");
+      expect(judgedIds(h)).toEqual([["a"], ["x"]]);
+    });
+
+    it("judges a line still gathering when the turn ends with what the turn left for review", async () => {
+      const h = setup({ midTurnGatherMs: 10_000 });
+      await h.router.started("alice", "run-1");
+      answering(h, "QUEUE_NEXT");
+      await h.router.receive("alice", heardAt("a", NOW));
+      h.setTime(NOW + 10_000);
+      await h.router.drain("alice");
+      expect(judgedIds(h)).toEqual([["a"]]);
+      await h.router.receive("alice", heardAt("b", NOW + 12_000));
+      h.setTime(NOW + 14_000);
+      await h.router.ended("alice", "run-1", false);
+      // One wake decision for both, and the next turn has both.
+      expect(judgedIds(h)).toEqual([["a"], ["a", "b"]]);
+      expect(h.deliver.mock.calls[0][0]).toMatchObject({
+        mode: "followup",
+        ids: ["a", "b"],
+      });
+    });
+
     it("honors STEER during a low-focus task", async () => {
       const h = setup();
       await h.router.started("alice", "run-1");
