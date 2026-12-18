@@ -342,6 +342,19 @@ export function SetupGuide({
     );
   };
 
+  // A world picked before the guide opens on its own, downloading while the
+  // intro plays.
+  const preset = useRef(status.preset);
+  useEffect(() => {
+    const id = preset.current;
+    preset.current = null;
+    if (!id) return;
+    const listed = status.worlds.find((entry) => entry.id === id);
+    if (listed) void startWorld(listed);
+    else if (/^https:\/\/\S+$/.test(id)) void fromRepo(id);
+    // Once, on the status the page was served with.
+  }, []);
+
   const confirmSwitch = async () => {
     const nextId = pendingSwitch;
     setPendingSwitch(null);

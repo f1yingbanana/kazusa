@@ -217,6 +217,7 @@ describe("setup", () => {
     expect(status).toMatchObject({
       configured: false,
       savedKey: null,
+      preset: null,
     });
     // In config order, labelled and linked from the provider catalog.
     expect(status.providers).toEqual([
@@ -612,6 +613,15 @@ describe("setup", () => {
     expect(readFileSync(path.join(app, "world/openclaw.json"), "utf8")).toBe(
       before,
     );
+  });
+
+  it("opens on the world a container was given, until it is set up", async () => {
+    vi.stubEnv("KAZUSA_WORLD", "cast-world");
+    const setup = createSetupHere(app);
+    expect((await setup.status()).preset).toBe("cast-world");
+    await setup.apply({ world: "starter", cast: [] });
+    expect((await setup.status()).preset).toBeNull();
+    vi.unstubAllEnvs();
   });
 
   it("reports a saved key on the next visit", async () => {

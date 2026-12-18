@@ -116,6 +116,7 @@ function makeStatus(overrides: Partial<SetupStatus> = {}): SetupStatus {
       { id: "openrouter", label: "OpenRouter" },
     ],
     savedKey: null,
+    preset: null,
     ...overrides,
   };
 }
@@ -313,6 +314,50 @@ describe("SetupGuide", () => {
       expect(body.play).toBeUndefined();
       expect(body.key).toBeUndefined();
     });
+  });
+
+  it("opens on a world picked before the guide and downloads it unasked", async () => {
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, _init?: RequestInit) => {
+        if (urlOf(input) === "/setup/world")
+          return Response.json(WORLD_WITH_DEFAULT);
+        return Response.json({ progress: null });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            {
+              ...WORLD_WITH_DEFAULT,
+              downloaded: false,
+              characters: [],
+              groups: [],
+              defaultCast: [],
+            },
+          ],
+          preset: WORLD_WITH_DEFAULT.id,
+        }),
+      }),
+    );
+    await waitFor(() => {
+      const download = fetchMock.mock.calls.find(
+        ([url]) => urlOf(url) === "/setup/world",
+      );
+      expect(bodyJson<{ id: string }>(download?.[1])).toEqual({
+        id: WORLD_WITH_DEFAULT.id,
+      });
+    });
+    await waitFor(() => {
+      expect(
+        screen
+          .getByRole("button", { name: "Continue" })
+          .hasAttribute("disabled"),
+      ).toBe(false);
+    });
+    expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
   });
 
   it("lets an agent inspect and operate SetupGuide controls", async () => {

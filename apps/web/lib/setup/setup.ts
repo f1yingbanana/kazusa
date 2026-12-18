@@ -320,6 +320,11 @@ export interface SetupStatus {
   readonly providers: readonly SetupProvider[];
   /** Whose key an earlier, unfinished run saved. */
   readonly savedKey: SetupProvider | null;
+  /**
+   * The world picked before the guide (`KAZUSA_WORLD`, a listed id or a git
+   * URL), such as on the page that started a container: the guide opens on it.
+   */
+  readonly preset: string | null;
 }
 
 async function directories(dir: string): Promise<string[]> {
@@ -806,8 +811,12 @@ export function createSetup(
       ),
       // Once a world exists its Gateway owns the auth store; setup is over.
       ...(existsSync(configFile)
-        ? { providers: [], savedKey: null }
-        : { providers: await offered(), savedKey: await savedKey() }),
+        ? { providers: [], savedKey: null, preset: null }
+        : {
+            providers: await offered(),
+            savedKey: await savedKey(),
+            preset: process.env.KAZUSA_WORLD?.trim() || null,
+          }),
     };
   }
 

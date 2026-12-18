@@ -9,11 +9,17 @@
 # owner signs in with the Gateway token in the world's `.state/.env`. The first
 # visit is the setup guide: pick or make a world, its cast and your role.
 #
-# A model key can come with the container (`-e KAZUSA_PROVIDER_KEY=...`, for
-# `KAZUSA_PROVIDER`, default `openrp`): it is saved before setup
-# (`scripts/provider-key.mjs`) and the guide skips its key step. A clean stop
-# lets turns finish and autosaves, which can take minutes, hence the long stop
-# timeout.
+# Whoever starts a container can make those choices ahead (`-e`, each read
+# only until the world is set up):
+# - `KAZUSA_WORLD`: a listed world's id or a git URL; the guide opens on it,
+#   already downloading.
+# - `KAZUSA_PROVIDER_KEY`, for `KAZUSA_PROVIDER` (default `openrp`): saved
+#   before setup (`scripts/provider-key.mjs`); the guide skips its key step.
+# - `KAZUSA_OWNER_TOKEN`: the Gateway token, so the owner can be sent a sign-in
+#   link, `https://<where it answers>/#owner=<token>`, instead of typing it.
+#
+# A clean stop lets turns finish and autosaves, which can take minutes, hence
+# the long stop timeout.
 FROM node:24-bookworm-slim
 
 RUN apt-get update \

@@ -18,7 +18,8 @@
  * `--container` is `--public` in a container (`Dockerfile`): the frontend was
  * built into the image, so it isn't built again, and it listens on every
  * interface, so it can be reached from outside the container. The Gateway stays
- * on the container's loopback.
+ * on the container's loopback. See `Dockerfile` for what a container can be
+ * given.
  *
  * Saves and loads are this process's too, because both need the Gateway stopped
  * (the kazusa skill's `references/worlds.md` §4.6): the frontend stages a
@@ -235,7 +236,10 @@ if (
 }
 
 const firstRun = !existsSync(CONFIG);
-const token = gatewayToken();
+// A container may be given its owner's token (`KAZUSA_OWNER_TOKEN`), so
+// whoever started it can send its owner a sign-in link (`/#owner=<token>`).
+// The first start keeps it; a token saved already stays.
+const token = gatewayToken(process.env.KAZUSA_OWNER_TOKEN?.trim() || undefined);
 const children = new Map();
 let stopping = false;
 let updating = false;
