@@ -3,6 +3,8 @@
 import type { ClockHold } from "@kazusa/client";
 import { ChevronUpIcon, CirclePauseIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import { useClockAnchor } from "@/hooks/use-clock";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useProviderLabel, useProvidersLoaded } from "@/hooks/use-providers";
@@ -66,6 +68,16 @@ export function HoldNotice({
   );
 }
 
+/** The pause whose notice the owner closed, kept across reloads. */
+const useDismissedHold = create<{
+  readonly at: number | null;
+  readonly dismiss: (at: number) => void;
+}>()(
+  persist((set) => ({ at: null, dismiss: (at) => set({ at }) }), {
+    name: "kazusa:dismissed-hold",
+  }),
+);
+
 /**
  * The moment the world pauses itself, a notice that stays until it's dismissed
  * or time runs again: the owner may be looking anywhere.
@@ -78,6 +90,8 @@ function useHoldToast(hold: ClockHold | undefined, title: string) {
   const openRef = useRef(() => openSettings("models"));
   openRef.current = () => openSettings("models");
   const shown = useRef<string | null>(null);
+  const dismissed = useDismissedHold((state) => state.at);
+  const dismiss = useDismissedHold((state) => state.dismiss);
 
   useEffect(() => {
     const id = hold ? `hold:${hold.at}` : null;
@@ -85,15 +99,31 @@ function useHoldToast(hold: ClockHold | undefined, title: string) {
       toast.dismiss(shown.current);
       shown.current = null;
     }
-    if (!hold || !id || !desktop || !named || shown.current === id) return;
+    if (
+      !hold ||
+      !id ||
+      !desktop ||
+      !named ||
+      dismissed === hold.at ||
+      shown.current === id
+    )
+      return;
     shown.current = id;
+    const at = hold.at;
     toast.error(title, {
       id,
       description: WHAT_TO_DO[hold.problem],
       duration: Infinity,
-      action: { label: "Open Models", onAction: () => openRef.current() },
+      action: {
+        label: "Open Models",
+        onAction: () => {
+          dismiss(at);
+          openRef.current();
+        },
+      },
+      onDismiss: () => dismiss(at),
     });
-  }, [hold, title, desktop, named]);
+  }, [hold, title, desktop, named, dismissed, dismiss]);
 }
 
 /**
