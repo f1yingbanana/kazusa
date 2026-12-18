@@ -41,6 +41,7 @@ import {
   loadNewPlugins,
   skipUnusedStartupWork,
   startProviderPlugins,
+  updateDecisionLimits,
 } from "./plugin-startup.mjs";
 import {
   isClone,
@@ -623,6 +624,11 @@ function startGateway({ paused = false } = {}) {
     for (const line of skipUnusedStartupWork(ROOT)) console.log(line);
   } catch (error) {
     console.warn(`Couldn't turn off unused start-up work: ${error.message}`);
+  }
+  try {
+    for (const line of updateDecisionLimits(ROOT)) console.log(line);
+  } catch (error) {
+    console.warn(`Couldn't update attention decision limits: ${error.message}`);
   }
   try {
     for (const line of allowKazusaModelCalls(ROOT)) console.log(line);
