@@ -113,6 +113,11 @@ export function createDecisionContextAssembler(
       getConfig().session?.store,
       { agentId },
     );
+    // Mid-turn, what comes to mind is already in the turn they are taking:
+    // recalling it again for each line they hear changed no decision in
+    // replay, and is a search on every one.
+    const recollections =
+      request.brainStatus === "idle" ? deps.recollections : undefined;
     const [streams, characterFiles, wiki, skillMarkdown, chats] =
       await Promise.all([
         Promise.all(
@@ -163,7 +168,7 @@ export function createDecisionContextAssembler(
         ),
         readCharacterFiles(workspace, card?.text, request.signal),
         Promise.resolve(
-          deps.recollections?.(
+          recollections?.(
             {
               agentId,
               stimulus: [

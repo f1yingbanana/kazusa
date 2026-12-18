@@ -140,7 +140,7 @@ describe("Decision context sources", () => {
       text,
     });
     await assembler("alice", {
-      brainStatus: "busy_thinking",
+      brainStatus: "idle",
       incomingBundle: [line("2", "newer")],
       pendingQueue: [line("1", "older")],
     });
@@ -148,5 +148,14 @@ describe("Decision context sources", () => {
       expect.objectContaining({ stimulus: "older\nnewer" }),
       expect.anything(),
     );
+    // Mid-turn, the turn itself holds what came to mind.
+    recollections.mockClear();
+    const busy = await assembler("alice", {
+      brainStatus: "busy_thinking",
+      incomingBundle: [line("3", "newest")],
+      pendingQueue: [],
+    });
+    expect(recollections).not.toHaveBeenCalled();
+    expect(busy.state).toMatchObject({ personalWiki: [] });
   });
 });
