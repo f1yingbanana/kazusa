@@ -263,11 +263,14 @@ export function skipUnusedStartupWork(root) {
  *   personality and inner voice at its end now that a character is one page.
  * - 1,600 tokens of recent chat, almost a fifth of every decision: with 800,
  *   replays of the Haiku bench kept the same mix of choices.
+ * - 4,000 tokens of page, the biggest part of every decision: with 2,000 a long
+ *   page loses its last sections again, and replays kept the same mix of
+ *   choices.
  */
 export const OLD_DECISION_LIMITS = {
   decisionMaxTokens: [8000],
   decisionIdentityMaxTokens: [600],
-  decisionSoulMaxTokens: [1000],
+  decisionSoulMaxTokens: [1000, 4000],
   decisionHistoryMaxTokens: [1600],
 };
 

@@ -35,7 +35,7 @@ function repo(world) {
                 contextEngine: {
                   decisionMaxTokens: 24000,
                   decisionIdentityMaxTokens: 1000,
-                  decisionSoulMaxTokens: 4000,
+                  decisionSoulMaxTokens: 2000,
                   decisionHistoryMaxTokens: 800,
                 },
               },
@@ -391,7 +391,7 @@ describe("updateDecisionLimits", () => {
     expect(engine(read)).toEqual({
       decisionMaxTokens: 24000,
       decisionIdentityMaxTokens: 1000,
-      decisionSoulMaxTokens: 4000,
+      decisionSoulMaxTokens: 2000,
       decisionMemoryMaxTokens: 1000,
     });
     expect(updateDecisionLimits(root)).toEqual([]);
@@ -404,7 +404,7 @@ describe("updateDecisionLimits", () => {
     updateDecisionLimits(root);
     expect(engine(read)).toEqual({
       decisionMaxTokens: 12000,
-      decisionSoulMaxTokens: 4000,
+      decisionSoulMaxTokens: 2000,
     });
   });
 
@@ -415,7 +415,7 @@ describe("updateDecisionLimits", () => {
     expect(updateDecisionLimits(root)).toHaveLength(1);
     expect(engine(read)).toEqual({
       decisionHistoryMaxTokens: 800,
-      decisionSoulMaxTokens: 4000,
+      decisionSoulMaxTokens: 2000,
     });
     expect(updateDecisionLimits(root)).toEqual([]);
   });

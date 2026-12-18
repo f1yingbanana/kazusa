@@ -257,7 +257,7 @@
             "maximum": 32000
           },
           "decisionSoulMaxTokens": {
-            "default": 1000,
+            "default": 2000,
             "type": "integer",
             "minimum": 0,
             "maximum": 32000

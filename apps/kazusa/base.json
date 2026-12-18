@@ -143,7 +143,7 @@
               "decisionMaxTokens": 24000,
               "decisionShortTermHours": 4,
               "decisionIdentityMaxTokens": 1000,
-              "decisionSoulMaxTokens": 4000,
+              "decisionSoulMaxTokens": 2000,
               "decisionMemoryMaxTokens": 1000,
               "decisionBrainMaxTokens": 800,
               "decisionHistoryMaxTokens": 800,

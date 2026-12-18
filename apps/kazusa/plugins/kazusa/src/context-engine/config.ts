@@ -24,12 +24,12 @@ export const CONTEXT_ENGINE_CONFIG = z.strictObject({
   decisionMaxTokens: z.number().int().min(2_000).max(32_000).default(24_000),
   decisionShortTermHours: z.number().positive().default(4),
   /**
-   * A character's page: its opening as `identity`, its sections as `soul`.
-   * Enough for a whole page (Kivotos: openings under 250 tokens, sections at
-   * most about 2,000), so personality and inner voice, at the end, aren't cut.
+   * A character's page: its opening as `identity`, its sections as `soul`. A
+   * long page loses its last sections here (on the Haiku bench, ten of
+   * fourteen), which kept the same mix of choices in replay.
    */
   decisionIdentityMaxTokens: allowance(1_000),
-  decisionSoulMaxTokens: allowance(4_000),
+  decisionSoulMaxTokens: allowance(2_000),
   decisionMemoryMaxTokens: allowance(1_000),
   decisionBrainMaxTokens: allowance(800),
   decisionHistoryMaxTokens: allowance(800),
