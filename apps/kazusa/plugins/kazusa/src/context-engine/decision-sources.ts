@@ -113,11 +113,15 @@ export function createDecisionContextAssembler(
       getConfig().session?.store,
       { agentId },
     );
-    // Only an idle decision recalls. Mid-turn decisions (lines heard while
-    // thinking or speaking, and how they speak) without it kept Jev's choices
-    // within its own run-to-run spread in replay, and skip a search each.
+    // An idle decision recalls, and so does the floor (whether to cut in or
+    // wait), which reads how they stand with whoever is talking: who defers to
+    // whom. Other mid-turn decisions (lines heard while thinking or speaking)
+    // without it kept Jev's choices within its own run-to-run spread in
+    // replay, and skip a search each.
     const recollections =
-      request.brainStatus === "idle" ? deps.recollections : undefined;
+      request.brainStatus === "idle" || request.speech
+        ? deps.recollections
+        : undefined;
     const [streams, characterFiles, wiki, skillMarkdown, chats] =
       await Promise.all([
         Promise.all(
@@ -172,10 +176,19 @@ export function createDecisionContextAssembler(
             {
               agentId,
               // Oldest first, as they came: a chat's search keeps its newest.
-              stimulus: [...request.pendingQueue, ...request.incomingBundle]
-                .map((item) => item.text)
-                .join("\n"),
-              seeds: stimuli.map((item) => item.sender),
+              stimulus: [
+                ...[...request.pendingQueue, ...request.incomingBundle].map(
+                  (item) => item.text,
+                ),
+                ...(request.currentSpeech?.unsaid ?? []),
+              ].join("\n"),
+              seeds: [
+                ...stimuli.map((item) => item.sender),
+                ...(request.speech?.floor?.speaking ?? []),
+                ...(request.speech?.floor?.turn
+                  ? [request.speech.floor.turn]
+                  : []),
+              ],
               now: deps.clock.time(),
             },
             config.decisionWikiMaxArticles,
