@@ -10,7 +10,7 @@
 .cache
 .perf
 .update
-dist
+**/dist
 exports
 apps/kazusa/world
 apps/kazusa/world.cloning

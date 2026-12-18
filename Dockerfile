@@ -20,6 +20,8 @@ RUN apt-get update \
 WORKDIR /app
 COPY . .
 RUN npm ci --no-audit --no-fund
+# The plugin as one bundle, not TypeScript: the Gateway starts seconds faster.
+RUN node scripts/build-plugin.mjs
 # Next fetches every Google Fonts subset at once and some connections drop in a
 # build container; what arrived is cached, so a few tries get them all.
 RUN cd apps/web && for try in 1 2 3 4 5 6; do \
