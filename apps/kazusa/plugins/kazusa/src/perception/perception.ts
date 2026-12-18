@@ -1401,9 +1401,14 @@ export class Perception {
       // Mid-turn, what is heard close together is judged together: the first
       // line waits `midTurnGatherMs` for what follows it (most often the rest
       // of one person's bubbles), and everything heard by then is one
-      // decision instead of one each.
+      // decision instead of one each. A line in the chat they are typing into
+      // is judged at once, so it can still stop what they type.
       const gatherUntil =
-        busy && !queuedReview && !systemAgent && happened.length
+        busy &&
+        !queuedReview &&
+        !systemAgent &&
+        happened.length &&
+        !this.onScreen(agentId, happened).length
           ? Math.min(...happened.map((item) => item.timestamp)) +
             this.config.midTurnGatherMs
           : undefined;
@@ -1423,8 +1428,18 @@ export class Perception {
             await this.save(agentId, state);
             continue;
           }
-          if (!state.deliveries?.some((delivery) => delivery.mode === "steer"))
+          if (
+            !state.deliveries?.some((delivery) => delivery.mode === "steer")
+          ) {
+            // What is still gathering is looked at again when the gather ends.
+            if (gathering)
+              this.armReadiness(
+                agentId,
+                available.filter((item) => item.timestamp > now),
+                gatherUntil,
+              );
             return this.reserve(agentId, state, steer, "steer");
+          }
         }
         await this.save(agentId, state);
         if (busy || !available.length) {

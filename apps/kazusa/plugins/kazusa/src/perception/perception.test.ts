@@ -1727,6 +1727,35 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       expect(judgedIds(h)).toEqual([["a", "b"], ["c"]]);
     });
 
+    it("judges a gather when its time comes, by itself", async () => {
+      const h = setup({ midTurnGatherMs: 10_000 });
+      // A thousand times faster: ten seconds of world time is 10 ms.
+      h.setSpeed(1_000);
+      await h.router.started("alice", "run-1");
+      answering(h, "QUEUE_NEXT");
+      await h.router.receive("alice", heardAt("a", NOW));
+      expect(h.evaluateDecision).not.toHaveBeenCalled();
+      h.setTime(NOW + 10_000);
+      await vi.waitFor(() => expect(judgedIds(h)).toEqual([["a"]]));
+    });
+
+    it("judges at once a line in the chat they are typing into", async () => {
+      const h = setup({ midTurnGatherMs: 10_000 });
+      h.router.attachSpeech({
+        current: () => ({
+          sessionKey: "agent:alice:chat:direct:bob",
+          medium: "typing",
+          said: [],
+          unsaid: ["On my way"],
+        }),
+        interrupt: () => false,
+      });
+      await h.router.started("alice", "run-1");
+      answering(h, "QUEUE_NEXT");
+      await h.router.receive("alice", heardAt("a", NOW));
+      expect(judgedIds(h)).toEqual([["a"]]);
+    });
+
     it("hands a line still gathering when the turn ends to an idle judgment", async () => {
       const h = setup({ midTurnGatherMs: 10_000 });
       await h.router.started("alice", "run-1");
