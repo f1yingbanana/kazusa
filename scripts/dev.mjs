@@ -569,6 +569,10 @@ if (!stopping) {
     console.log(
       `This is the dev server: it serves source, so never tunnel it. Sign in with OPENCLAW_GATEWAY_TOKEN from ${path.relative(ROOT, ENV_FILE)}.\n`,
     );
+  else if (CONTAINER)
+    console.log(
+      `The owner signs in with OPENCLAW_GATEWAY_TOKEN from ${path.relative(ROOT, ENV_FILE)}, or a link to /#owner=<that token>.\n`,
+    );
   else if (PUBLIC)
     console.log(
       `For your phone, tunnel it: cloudflared tunnel --url ${url}\nSign in there with OPENCLAW_GATEWAY_TOKEN from ${path.relative(ROOT, ENV_FILE)}: setup asks for it first, then Settings > Connection.\n`,

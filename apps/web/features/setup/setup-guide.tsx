@@ -175,6 +175,34 @@ function Starting({
  * The first thing a new player sees. It only ever asks what's still missing, so
  * reloading or restarting partway is harmless (`lib/setup/setup.ts`).
  */
+/** What a proxy in front answers when it gives up on a request itself. */
+const CUT_OFF = new Set([502, 503, 504, 520, 522, 524]);
+
+/**
+ * Asks for a world's download and waits for it. A tunnel or router in front
+ * cuts a request off after a minute or two while the download goes on, so a
+ * request cut off is asked again, which waits on the same download.
+ */
+async function downloadWorld(
+  id: string,
+  signal: AbortSignal,
+): Promise<Response | null> {
+  for (let tries = 0; ; tries++) {
+    const response = await fetch("/setup/world", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+      signal,
+    }).catch(() => null);
+    const cut =
+      !response ||
+      (CUT_OFF.has(response.status) &&
+        !response.headers.get("content-type")?.includes("json"));
+    if (!cut || signal.aborted || tries >= 30) return response;
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+}
+
 export function SetupGuide({
   status,
   intro = true,
@@ -265,12 +293,7 @@ export function SetupGuide({
     const controller = new AbortController();
     downloadAbort.current = controller;
     setDownloading(true);
-    const response = await fetch("/setup/world", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: option.id }),
-      signal: controller.signal,
-    }).catch(() => null);
+    const response = await downloadWorld(option.id, controller.signal);
     if (downloadAbort.current === controller) {
       downloadAbort.current = null;
       setDownloading(false);

@@ -360,6 +360,53 @@ describe("SetupGuide", () => {
     expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
   });
 
+  it("asks again when a proxy in front cuts the download off", async () => {
+    let asked = 0;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, _init?: RequestInit) => {
+        if (urlOf(input) === "/setup/world") {
+          asked += 1;
+          // The tunnel's own page, not Kazusa's JSON.
+          return asked === 1
+            ? new Response("A timeout occurred", { status: 524 })
+            : Response.json(WORLD_WITH_DEFAULT);
+        }
+        return Response.json({ progress: null });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            {
+              ...WORLD_WITH_DEFAULT,
+              downloaded: false,
+              characters: [],
+              groups: [],
+              defaultCast: [],
+            },
+          ],
+          preset: WORLD_WITH_DEFAULT.id,
+        }),
+      }),
+    );
+    await vi.waitFor(() => expect(asked).toBe(1));
+    await vi.advanceTimersByTimeAsync(2_000);
+    await waitFor(() => {
+      expect(
+        screen
+          .getByRole("button", { name: "Continue" })
+          .hasAttribute("disabled"),
+      ).toBe(false);
+    });
+    expect(asked).toBe(2);
+    expect(screen.queryByText(/Download failed/)).toBeNull();
+    vi.useRealTimers();
+  });
+
   it("lets an agent inspect and operate SetupGuide controls", async () => {
     const agent = createAgent();
     render(createElement(SetupGuide, { status: makeStatus(), intro: false }));

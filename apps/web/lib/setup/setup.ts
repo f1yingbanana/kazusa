@@ -513,6 +513,8 @@ async function characterGroups(wiki: string, ids: readonly string[]) {
  * step can run again, and `openclaw.json` is written last: its existence means
  * setup is done and is what starts the Gateway (`scripts/dev.mjs`).
  */
+export type Setup = ReturnType<typeof createSetup>;
+
 export function createSetup(
   appDir: string,
   keys: KeyStore = sdkKeyStore(appDir),
@@ -784,16 +786,10 @@ export function createSetup(
       current = { id, controller, done };
       active = current;
     }
-    const onAbort = () => {
-      if (active === current) current.controller.abort();
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-    let listedAs: string | void;
-    try {
-      listedAs = await current.done;
-    } finally {
-      signal?.removeEventListener("abort", onAbort);
-    }
+    // A request cut off goes on downloading: a proxy in front (a tunnel, a
+    // router) drops one after a minute or two, and the guide asks again, which
+    // waits on this same download. Switching worlds cancels it.
+    const listedAs = await current.done;
     return worldOption(listedAs || id);
   }
 
@@ -1042,11 +1038,16 @@ export function createSetup(
 
 // Untraced: Turbopack would otherwise watch everything under the live world,
 // whose state the Gateway writes all the time, and reload every open page.
-export const setup = createSetup(
-  process.env.KAZUSA_APP_DIR
-    ? path.resolve(/* turbopackIgnore: true */ process.env.KAZUSA_APP_DIR)
-    : path.resolve(/* turbopackIgnore: true */ process.cwd(), "../kazusa"),
-);
+// One per process: Next loads this module apart for the page and for each
+// route, and a pick has to see the fetch ahead the page started, or both
+// download the world.
+const SETUP = Symbol.for("kazusa.setup");
+export const setup: Setup = ((globalThis as { [SETUP]?: Setup })[SETUP] ??=
+  createSetup(
+    process.env.KAZUSA_APP_DIR
+      ? path.resolve(/* turbopackIgnore: true */ process.env.KAZUSA_APP_DIR)
+      : path.resolve(/* turbopackIgnore: true */ process.cwd(), "../kazusa"),
+  ));
 
 /** The template's `config.user`, less any character it would start as. */
 function withoutDefaultCharacter(user: unknown): Record<string, unknown> {

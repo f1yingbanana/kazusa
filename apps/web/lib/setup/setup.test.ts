@@ -322,6 +322,28 @@ describe("setup", () => {
     expect(catalog.cloned).toEqual([]);
   });
 
+  it("goes on downloading when the request that asked is cut off, and a new one waits on it", async () => {
+    let finish = () => {};
+    let downloads = 0;
+    const catalog = folderCatalog(app);
+    const setup = createSetupHere(app, {
+      ...catalog,
+      download: async (id, onProgress, signal) => {
+        downloads += 1;
+        await new Promise<void>((resolve) => (finish = resolve));
+        return catalog.download(id, onProgress, signal);
+      },
+    });
+    const cut = new AbortController();
+    const first = setup.prepare("cast-world", cut.signal);
+    cut.abort();
+    const again = setup.prepare("cast-world");
+    finish();
+    await expect(again).resolves.toMatchObject({ downloaded: true });
+    await first;
+    expect(downloads).toBe(1);
+  });
+
   it("fetches nothing ahead when the installer was told not to", async () => {
     writeFileSync(
       path.join(app, "install.json"),
