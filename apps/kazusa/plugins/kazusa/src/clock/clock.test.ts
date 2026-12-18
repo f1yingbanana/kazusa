@@ -81,6 +81,20 @@ describe("Clock", () => {
     expect(await clock.hold(hold)).toMatchObject({ speed: 0, hold });
   });
 
+  it("isn't held when the hold couldn't be saved", async () => {
+    const store = createInMemoryStore();
+    const clock = new Clock({ store, initialTime: 1_000 });
+    await clock.init();
+    store.register = async () => {
+      throw new Error("busy");
+    };
+    await expect(
+      clock.hold({ provider: "openrp", problem: "credit", at: 1 }),
+    ).rejects.toThrow("busy");
+    expect(clock.now().speed).toBe(1);
+    expect(clock.now().hold).toBeUndefined();
+  });
+
   it("drops a hold that comes with a loaded save", async () => {
     const store = createInMemoryStore();
     const hold = { provider: "openrp", problem: "credit", at: 1 } as const;

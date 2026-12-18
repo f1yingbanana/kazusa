@@ -158,6 +158,14 @@ async function resetBenchedKeys(): Promise<void> {
 }
 
 const LISTENING = Symbol.for("kazusa.providerPause.listening");
+const RESUMED_AT = Symbol.for("kazusa.providerPause.resumedAt");
+
+/**
+ * When time last ran again, process-wide: a failure from before then was
+ * answered by the resume (its key reset), so it can't pause the world again.
+ */
+const resumes = globalThis as { [RESUMED_AT]?: number };
+const lastResumedAt = (): number => resumes[RESUMED_AT] ?? 0;
 
 export function registerProviderPause(
   api: OpenClawPluginApi,
@@ -182,15 +190,18 @@ export function registerProviderPause(
 
   const check = async (provider: string, since: number): Promise<void> => {
     try {
+      // The setting first: a resume while it's read must not be undone by a
+      // key state read before that resume.
+      if (!(await deps.enabled())) return;
       const view = store();
       const problem = providerProblem(
         view,
         profiles(view, provider),
         provider,
         now(),
-        since,
+        Math.max(since, lastResumedAt()),
       );
-      if (!problem || !(await deps.enabled())) return;
+      if (!problem) return;
       const held = await deps.clock.hold({ provider, problem, at: now() });
       if (held)
         warn(
@@ -213,7 +224,7 @@ export function registerProviderPause(
   // registration until it's disposed.
   const scope = globalThis as { [LISTENING]?: () => void };
   if (scope[LISTENING]) return;
-  const stop = resetOnResume(deps.clock, reset, warn);
+  const stop = resetOnResume(deps.clock, reset, warn, now);
   scope[LISTENING] = stop;
   api.lifecycle?.onDispose?.(() => {
     if (scope[LISTENING] !== stop) return;
@@ -231,9 +242,11 @@ export function resetOnResume(
   clock: Clock,
   reset: () => Promise<void>,
   warn: (message: string) => void,
+  now: () => number = Date.now,
 ): () => void {
   return clock.onClockChange(async (snapshot, previous) => {
     if (previous.speed > 0 || snapshot.speed === 0) return;
+    resumes[RESUMED_AT] = now();
     try {
       await reset();
     } catch (error) {

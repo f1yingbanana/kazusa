@@ -19,6 +19,7 @@ import {
   type SendResponse,
   type SentPictureSendResponse,
   type StreamEvent,
+  hasPermission,
 } from "@kazusa/client";
 import {
   createRouteRegistrar,
@@ -507,21 +508,19 @@ export function registerMessagingHttp(
       }
     });
     // Who the operator plays, and what they say or are told, stays theirs.
-    const unsubscribeBroadcaster = options?.broadcaster?.subscribe(
-      watching
-        ? (event) => {
-            if (event.type === "player") return;
-            if (event.type === "journal" && involvesUser(event.event)) return;
-            // Why the world paused itself is the owner's business.
-            if (event.type === "clock" && event.clock.hold) {
-              const { hold: _hold, ...clock } = event.clock;
-              write({ ...event, clock });
-              return;
-            }
-            write(event);
-          }
-        : write,
-    );
+    // Why the world paused itself is for whoever manages its providers.
+    const manages = hasPermission(role, "manage");
+    const unsubscribeBroadcaster = options?.broadcaster?.subscribe((event) => {
+      if (watching && event.type === "player") return;
+      if (watching && event.type === "journal" && involvesUser(event.event))
+        return;
+      if (!manages && event.type === "clock" && event.clock.hold) {
+        const { hold: _hold, ...clock } = event.clock;
+        write({ ...event, clock });
+        return;
+      }
+      write(event);
+    });
 
     const heartbeat = setInterval(() => {
       if (ready) send(": keepalive\n\n");

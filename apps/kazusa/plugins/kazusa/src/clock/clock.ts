@@ -154,11 +154,23 @@ export class Clock {
   async hold(hold: ClockHold): Promise<ClockSnapshot | undefined> {
     if (this.cell.hold) return undefined;
     const previous = this.now();
+    const before = {
+      simTime: this.cell.simTime,
+      anchorTime: this.cell.anchorTime,
+      speed: this.cell.speed,
+    };
     this.cell.simTime = this.time();
     this.cell.anchorTime = Date.now();
     this.cell.speed = 0;
     this.cell.hold = hold;
-    await this.persist();
+    try {
+      await this.persist();
+    } catch (error) {
+      // Not held after all: the next failed call tries again.
+      Object.assign(this.cell, before);
+      this.cell.hold = undefined;
+      throw error;
+    }
     return await this.notifyListeners(previous);
   }
 

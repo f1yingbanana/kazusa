@@ -1,5 +1,5 @@
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Clock } from "../clock/clock.ts";
 import type { ClockPersistedRecord } from "../clock/types.ts";
 import {
@@ -14,6 +14,13 @@ import {
 } from "./pause.ts";
 
 const NOW = 1_000_000;
+
+afterEach(() => {
+  // Process-wide in the plugin: when time last ran again.
+  delete (globalThis as Record<symbol, unknown>)[
+    Symbol.for("kazusa.providerPause.resumedAt")
+  ];
+});
 
 function memoryClock(speed = 1): Clock {
   const records = new Map<string, ClockPersistedRecord>();
@@ -171,6 +178,26 @@ describe("registerProviderPause", () => {
     await settle();
     expect(clock.now()).toMatchObject({ speed: 1 });
     expect(clock.now().hold).toBeUndefined();
+  });
+
+  it("doesn't pause again for a failure the owner's resume answered", async () => {
+    const { clock, ended, settle, pending } = setup({
+      "openrp:manual": billing,
+    });
+    ended("error");
+    const stop = resetOnResume(
+      clock,
+      async () => undefined,
+      vi.fn(),
+      () => NOW,
+    );
+    await clock.setSpeed(0);
+    await clock.setSpeed(1);
+    await settle();
+    expect(pending).toHaveLength(0);
+    expect(clock.now()).toMatchObject({ speed: 1 });
+    expect(clock.now().hold).toBeUndefined();
+    stop();
   });
 
   it("goes on when the owner turned pausing off", async () => {

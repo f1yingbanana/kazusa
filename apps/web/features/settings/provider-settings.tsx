@@ -298,6 +298,7 @@ export function ProviderSettings() {
   const [fresh, setFresh] = useState<string>();
   const [removing, setRemoving] = useState<ProviderSummary>();
   const [query, setQuery] = useState("");
+  const [pausing, setPausing] = useState(false);
 
   useEffect(() => {
     if (!fresh) return;
@@ -420,13 +421,19 @@ export function ProviderSettings() {
           label="Pause when a provider stops"
           hint="If a provider runs out of credit or rejects its key, time stops until you resume, instead of characters failing their turns."
           checked={providers.data.pauseOnProblem}
-          onCheckedChange={(enabled) =>
-            void providers.setPause(enabled).catch((error: unknown) =>
-              toast.error("Couldn't change this", {
-                description: failureText(error),
-              }),
-            )
-          }
+          // One write at a time, so the last press is the one that stays.
+          disabled={pausing}
+          onCheckedChange={(enabled) => {
+            setPausing(true);
+            void providers
+              .setPause(enabled)
+              .catch((error: unknown) =>
+                toast.error("Couldn't change this", {
+                  description: failureText(error),
+                }),
+              )
+              .finally(() => setPausing(false));
+          }}
         />
       ) : null}
 
