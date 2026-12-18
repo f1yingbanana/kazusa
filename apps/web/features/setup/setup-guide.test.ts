@@ -407,6 +407,49 @@ describe("SetupGuide", () => {
     vi.useRealTimers();
   });
 
+  it("keeps the world's system agent in the cast, whatever is cleared", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ progress: null })),
+    );
+    const arona = {
+      id: "arona",
+      name: "ARONA",
+      summary: "The Shittim Chest's OS.",
+      groups: ["schale"],
+    };
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            {
+              ...WORLD_WITH_DEFAULT,
+              characters: [...WORLD_WITH_DEFAULT.characters, arona],
+              defaultCast: [...WORLD_WITH_DEFAULT.defaultCast, "arona"],
+            },
+          ],
+        }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("3 characters selected")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByText("1 characters selected")).toBeTruthy();
+    if (!screen.queryByRole("button", { name: "ARONA" }))
+      fireEvent.click(
+        screen.getByRole("button", { name: "Show people in schale" }),
+      );
+    // Focusable while disabled, as ui-sdk's buttons are: clicking does nothing.
+    const fixed = screen.getByRole("button", {
+      name: "ARONA is always active",
+    });
+    expect(fixed.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(fixed);
+    expect(screen.getByText("1 characters selected")).toBeTruthy();
+  });
+
   it("lets an agent inspect and operate SetupGuide controls", async () => {
     const agent = createAgent();
     render(createElement(SetupGuide, { status: makeStatus(), intro: false }));

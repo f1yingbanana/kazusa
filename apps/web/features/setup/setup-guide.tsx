@@ -30,7 +30,8 @@ import {
 
 /** How long the picked cover fills the screen before the next step. */
 const REVEAL_MS = 2200;
-const SLOW_START_MS = 180_000;
+/** A first start usually takes about two minutes; past this, say so. */
+const SLOW_START_MS = 300_000;
 /**
  * How long to wait for a welcome once the Gateway answers: a world may have
  * none.
@@ -162,19 +163,13 @@ function Starting({
         <p className="max-w-sm text-xs leading-relaxed text-pretty text-ui-soft">
           {slow
             ? "This is taking longer than it should. Check Kazusa's terminal window."
-            : paused
-              ? "Time starts paused, so nothing is spent until you press play."
-              : "This takes a few seconds."}
+            : `This usually takes about 2 minutes.${paused ? " Time starts paused, so nothing is spent until you press play." : ""}`}
         </p>
       </div>
     </main>
   );
 }
 
-/**
- * The first thing a new player sees. It only ever asks what's still missing, so
- * reloading or restarting partway is harmless (`lib/setup/setup.ts`).
- */
 /** What a proxy in front answers when it gives up on a request itself. */
 const CUT_OFF = new Set([502, 503, 504, 520, 522, 524]);
 
@@ -203,6 +198,10 @@ async function downloadWorld(
   }
 }
 
+/**
+ * The first thing a new player sees. It only ever asks what's still missing, so
+ * reloading or restarting partway is harmless (`lib/setup/setup.ts`).
+ */
 export function SetupGuide({
   status,
   intro = true,
@@ -588,6 +587,11 @@ export function SetupGuide({
                 characters={world.characters}
                 groupNames={world.groupNames ?? {}}
                 recommended={world.defaultCast}
+                locked={
+                  world.characters.some(({ id }) => id === world.systemAgent)
+                    ? [world.systemAgent]
+                    : []
+                }
                 cast={cast}
                 onChange={setCast}
               />

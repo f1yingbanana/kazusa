@@ -612,17 +612,22 @@ export function createSetup(
           .filter((one) => characters.some(({ id: charId }) => charId === one)),
       ]),
     ];
+    // The world's system agent is always active: it's who answers the
+    // player, so nobody picks it off.
+    const systemAgent =
+      world.kazusa.systemAgent &&
+      characters.some(({ id: one }) => one === world.kazusa.systemAgent)
+        ? world.kazusa.systemAgent
+        : undefined;
+    if (systemAgent && !defaultCast.includes(systemAgent))
+      defaultCast.push(systemAgent);
     const playAs = world.kazusa.defaultUserCharacter?.trim();
     return {
       id,
       downloaded: true,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
-      systemAgent:
-        world.kazusa.systemAgent &&
-        characters.some(({ id: one }) => one === world.kazusa.systemAgent)
-          ? world.kazusa.systemAgent
-          : CONSOLE_ID,
+      systemAgent: systemAgent ?? CONSOLE_ID,
       characters,
       groups: fields.map(({ field, groups }) => ({
         field,
@@ -884,13 +889,23 @@ export function createSetup(
     // is ready. Whoever they play is onstage with it, played from the start.
     const played =
       request.play && agents.includes(request.play) ? request.play : undefined;
+    // The world's system agent is always active, whatever was picked.
+    const system =
+      typeof world.systemAgent === "string" &&
+      agents.includes(world.systemAgent)
+        ? world.systemAgent
+        : undefined;
     const chosen =
       agents.length > 1
         ? {
             stage: {
               defaultOnstage: false,
               cast: [
-                ...new Set([...request.cast, ...(played ? [played] : [])]),
+                ...new Set([
+                  ...request.cast,
+                  ...(played ? [played] : []),
+                  ...(system ? [system] : []),
+                ]),
               ],
             },
             clock: {

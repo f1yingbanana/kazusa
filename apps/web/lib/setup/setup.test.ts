@@ -261,7 +261,7 @@ describe("setup", () => {
     const picked = await setup.prepare("cast-world");
     expect(picked).toMatchObject({
       downloaded: true,
-      defaultCast: ["ann", "bo"],
+      defaultCast: ["ann", "bo", "admin"],
     });
     expect(picked.characters.map(({ id }) => id)).toEqual([
       "admin",
@@ -393,7 +393,7 @@ describe("setup", () => {
     expect(world?.characters.find(({ id }) => id === "ann")?.name).toBe(
       "Ann Lee",
     );
-    expect(world?.defaultCast).toEqual(["ann", "bo"]);
+    expect(world?.defaultCast).toEqual(["ann", "bo", "admin"]);
   });
 
   it("reads character summaries, aliases, workspace avatars, defaultGroup by display name, and defaultUserCharacter", async () => {
@@ -429,7 +429,7 @@ describe("setup", () => {
 
     const setup = createSetupHere(app);
     const world = await setup.prepare("cast-world");
-    expect(world.defaultCast).toEqual(["ann", "bo"]);
+    expect(world.defaultCast).toEqual(["ann", "bo", "admin"]);
     expect(world.defaultUserCharacter).toBe("bo");
     const ann = world.characters.find(({ id }) => id === "ann");
     expect(ann).toMatchObject({
@@ -483,7 +483,7 @@ describe("setup", () => {
     });
     expect(SYSTEM_AGENT_INCLUDE).toBe(SCRIPT_INCLUDE);
     const kazusa = made.plugins.entries.kazusa.config;
-    expect(kazusa.stage).toEqual({ defaultOnstage: false, cast: ["ann"] });
+    expect(kazusa.stage).toEqual({ defaultOnstage: false, cast: ["ann", "admin"] });
     expect(kazusa.clock).toEqual({
       speed: 0,
       startAt: "2027-01-01T06:30:00.000Z",
@@ -538,10 +538,19 @@ describe("setup", () => {
     expect(made.plugins.entries.provider).toEqual(
       base.config.plugins.entries.provider,
     );
-    expect(made.plugins.entries.kazusa.config.stage.cast).toEqual(["ann"]);
+    expect(made.plugins.entries.kazusa.config.stage.cast).toEqual(["ann", "admin"]);
     expect(made.agents.defaults.model).toEqual(
       base.config.agents.defaults.model,
     );
+  });
+
+  it("keeps the world's system agent active, even when nobody picked it", async () => {
+    const setup = createSetupHere(app);
+    await setup.apply({ world: "cast-world", cast: ["ann"] });
+    expect(config().plugins.entries.kazusa.config.stage.cast).toEqual([
+      "ann",
+      "admin",
+    ]);
   });
 
   it("puts whoever is picked to play onstage, played from the first start", async () => {
@@ -553,7 +562,7 @@ describe("setup", () => {
     const kazusa = config().plugins.entries.kazusa.config;
     expect(kazusa.stage).toEqual({
       defaultOnstage: false,
-      cast: ["ann", "bo"],
+      cast: ["ann", "bo", "admin"],
     });
     expect(kazusa.user).toMatchObject({ defaultCharacter: "bo" });
   });
@@ -733,7 +742,7 @@ describe("setup", () => {
 
     const setup = createSetupHere(app);
     const castWorld = await setup.prepare("cast-world");
-    expect(castWorld.defaultCast).toEqual(["ann", "bo", "cy"]);
+    expect(castWorld.defaultCast).toEqual(["ann", "bo", "cy", "admin"]);
   });
 
   it("refuses a world that does not exist", async () => {
