@@ -1756,6 +1756,34 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       expect(judgedIds(h)).toEqual([["a"]]);
     });
 
+    it("judges the chat they type into at once, alone, and lets the rest gather", async () => {
+      const h = setup({ midTurnGatherMs: 10_000, maxBatchSize: 2 });
+      h.router.attachSpeech({
+        current: () => ({
+          sessionKey: "agent:alice:chat:direct:bob",
+          medium: "typing",
+          said: [],
+          unsaid: ["On my way"],
+        }),
+        interrupt: () => false,
+      });
+      await h.router.started("alice", "run-1");
+      answering(h, "QUEUE_NEXT");
+      const club = (id: string) => ({
+        ...heardAt(id, NOW),
+        sessionKey: "agent:alice:chat:group:club",
+      });
+      await h.router.receive("alice", club("x"));
+      await h.router.receive("alice", club("y"));
+      expect(h.evaluateDecision).not.toHaveBeenCalled();
+      // Beyond the batch the club fills: still judged at once, on its own.
+      await h.router.receive("alice", heardAt("b", NOW));
+      expect(judgedIds(h)).toEqual([["b"]]);
+      h.setTime(NOW + 10_000);
+      await h.router.drain("alice");
+      expect(judgedIds(h)).toEqual([["b"], ["x", "y"]]);
+    });
+
     it("hands a line still gathering when the turn ends to an idle judgment", async () => {
       const h = setup({ midTurnGatherMs: 10_000 });
       await h.router.started("alice", "run-1");
