@@ -408,6 +408,12 @@ describe("updateDecisionLimits", () => {
     });
   });
 
+  it("keeps a page limit the world's owner chose", () => {
+    const { root, read } = repo(world({ decisionSoulMaxTokens: 3000 }));
+    expect(updateDecisionLimits(root)).toEqual([]);
+    expect(engine(read)).toEqual({ decisionSoulMaxTokens: 3000 });
+  });
+
   it("lowers a limit base.json has lowered, once", () => {
     const { root, read } = repo(
       world({ decisionHistoryMaxTokens: 1600, decisionSoulMaxTokens: 4000 }),

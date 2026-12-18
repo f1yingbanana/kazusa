@@ -240,7 +240,7 @@
             "description": "How far back records reach, in sim hours. deprecated: a turn shows its chat's last hour and the last day's activities; read and ignored"
           },
           "decisionMaxTokens": {
-            "default": 8000,
+            "default": 24000,
             "type": "integer",
             "minimum": 2000,
             "maximum": 32000
@@ -251,7 +251,7 @@
             "exclusiveMinimum": 0
           },
           "decisionIdentityMaxTokens": {
-            "default": 600,
+            "default": 1000,
             "type": "integer",
             "minimum": 0,
             "maximum": 32000
