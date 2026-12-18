@@ -1794,6 +1794,45 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       expect(judgedIds(h)).toEqual([["a"], ["x"]]);
     });
 
+    it("puts an approved interruption into their speech before judging another conversation", async () => {
+      const h = setup({ midTurnGatherMs: 10_000 });
+      const order: string[] = [];
+      h.router.attachSpeech({
+        current: () => ({
+          sessionKey: "agent:alice:chat:direct:carol",
+          medium: "typing",
+          said: [],
+          unsaid: ["On my way"],
+        }),
+        interrupt: () => {
+          order.push("interrupt");
+          return true;
+        },
+      });
+      await h.router.started("alice", "run-1");
+      h.evaluateDecision.mockImplementation(async (batch) => {
+        order.push(
+          `judge ${(batch.state as { incomingBundle: { id: string }[] }).incomingBundle.map((item) => item.id).join()}`,
+        );
+        return {
+          status: "ok",
+          result: {
+            answers: {
+              attention_allocation: { type: "choice", choice: "STEER" },
+            },
+          },
+        };
+      });
+      await h.router.receive("alice", heardAt("a", NOW));
+      await h.router.receive("alice", {
+        ...heardAt("x", NOW),
+        sessionKey: "agent:alice:chat:group:club",
+      });
+      h.setTime(NOW + 10_000);
+      await h.router.drain("alice");
+      expect(order).toEqual(["judge a", "interrupt", "judge x", "interrupt"]);
+    });
+
     it("judges a line still gathering when the turn ends with what the turn left for review", async () => {
       const h = setup({ midTurnGatherMs: 10_000 });
       await h.router.started("alice", "run-1");

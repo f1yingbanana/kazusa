@@ -1432,6 +1432,20 @@ export class Perception {
             : first
               ? happened.filter((item) => item.sessionKey === first.sessionKey)
               : happened;
+      // An interruption already approved goes into what they are saying
+      // before another conversation is judged: that judgment can take seconds,
+      // and the words would be out by then.
+      const steering =
+        fresh.length && state.brainRun
+          ? this.batch(available.filter((item) => item.action === "STEER"))
+          : [];
+      if (steering.length) {
+        const guidance = await this.guidanceFor(agentId, state, "steer");
+        if (this.carry(agentId, state, steering, guidance)) {
+          await this.save(agentId, state);
+          continue;
+        }
+      }
       if (!fresh.length) {
         // The steer queue goes into the running turn whole. A send under way
         // carries it back with its result; otherwise the host takes it, one

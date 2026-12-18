@@ -205,13 +205,14 @@ ignored.
 
 Evidence, from the existing decision context:
 
-| Factor                | Field                                                    |
-| :-------------------- | :------------------------------------------------------- |
-| Temperament, mood     | `character.identity`, `soul`, `memory`                   |
-| Who has the floor     | `floor.speakingNow`, `whoseTurn`, `othersWaitingToSpeak` |
-| The conversation      | `recentChannelContext` (the huddle's recent lines)       |
-| What they want to say | `currentSpeech.unsaid`                                   |
-| What they are doing   | `currentActivity`, `currentAttention`                    |
+| Factor                 | Field                                                    |
+| :--------------------- | :------------------------------------------------------- |
+| Temperament, mood      | `character.identity`, `soul`, `memory`                   |
+| Who has the floor      | `floor.speakingNow`, `whoseTurn`, `othersWaitingToSpeak` |
+| Relationship with them | `personalWiki` (seeded with those people)                |
+| The conversation       | `recentChannelContext` (the huddle's recent lines)       |
+| What they want to say  | `currentSpeech.unsaid`                                   |
+| What they are doing    | `currentActivity`, `currentAttention`                    |
 
 The rubric's gist: `CUT_IN` is for when it cannot wait (anger, alarm, a direct
 attack, a lie about them, a heated argument) or a temperament that interrupts by
