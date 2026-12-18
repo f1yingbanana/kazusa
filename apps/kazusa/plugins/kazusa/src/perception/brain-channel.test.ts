@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { ChannelPlugin } from "openclaw/plugin-sdk/channel-core";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { registerBrainChannel } from "./brain-channel.ts";
 import type { PerceptionDelivery } from "./perception.ts";
@@ -52,12 +53,26 @@ function setup(
   });
   return {
     deliver: registerBrainChannel(api, new AbortController().signal, selection),
+    api,
     patchSessionEntry,
     patches,
   };
 }
 
 describe("brain channel", () => {
+  it("reports itself running, so OpenClaw's health monitor leaves it be", () => {
+    // Live: with no runtime of its own, the monitor saw a stopped channel and
+    // logged a pointless restart of it every 10 minutes, paused or not.
+    const { api } = setup(vi.fn());
+    const [[registration]] = vi.mocked(api.registerChannel).mock.calls;
+    const { plugin } = registration as { plugin: ChannelPlugin };
+    const accountId = plugin.config.listAccountIds({})[0];
+    expect(plugin.status?.defaultRuntime).toMatchObject({
+      accountId,
+      running: true,
+    });
+  });
+
   it("clears a restart tombstone and hands the input over again", async () => {
     // Live: a Gateway stopped mid-turn tombstoned brain sessions, and every
     // later handoff was refused until the session was reset by hand.

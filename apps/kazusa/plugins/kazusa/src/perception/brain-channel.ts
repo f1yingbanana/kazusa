@@ -31,6 +31,10 @@ const BRAIN_CHANNEL: ChannelPlugin<{ accountId: string }> = {
     listAccountIds: () => ["default"],
     resolveAccount: () => ({ accountId: "default" }),
   },
+  // Up whenever the plugin is loaded: there is no connection to start. Without
+  // it, OpenClaw's channel health monitor sees a channel that never runs and
+  // "restarts" it every 10 minutes, a no-op that only fills the log.
+  status: { defaultRuntime: { accountId: "default", running: true } },
   // Perception already coalesces inputs; do not add another debounce on handoff.
   defaults: { queue: { debounceMs: 0 } },
   // Sends nothing. OpenClaw only takes a channel from the Gateway's registry
