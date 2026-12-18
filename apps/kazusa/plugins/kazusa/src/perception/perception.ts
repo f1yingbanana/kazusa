@@ -1280,15 +1280,23 @@ export class Perception {
    * arrive as deadline stimuli or brain ends, so only `notBefore` needs a
    * timer; the poll cap absorbs clock speed changes and advances.
    */
-  private armReadiness(agentId: string, items: readonly PendingItem[]): void {
+  private armReadiness(
+    agentId: string,
+    items: readonly PendingItem[],
+    /** A sim time to look again at as well, such as a gather's end. */
+    at?: number,
+  ): void {
     const existing = this.readinessTimers.get(agentId);
     if (existing) clearTimeout(existing);
     this.readinessTimers.delete(agentId);
     const { simTime, speed } = this.deps.clock.now();
-    const times = items.flatMap((item) => [
-      ...(item.until?.notBefore === undefined ? [] : [item.until.notBefore]),
-      ...(item.timestamp > simTime ? [item.timestamp] : []),
-    ]);
+    const times = [
+      ...items.flatMap((item) => [
+        ...(item.until?.notBefore === undefined ? [] : [item.until.notBefore]),
+        ...(item.timestamp > simTime ? [item.timestamp] : []),
+      ]),
+      ...(at !== undefined && at > simTime ? [at] : []),
+    ];
     if (!times.length || this.lifetime.signal.aborted) return;
     const wait =
       speed > 0
@@ -1390,7 +1398,17 @@ export class Perception {
           )
         : [];
       const queuedReview = review.length > 0;
-      const fresh = queuedReview ? review : happened;
+      // Mid-turn, what is heard close together is judged together: the first
+      // line waits `midTurnGatherMs` for what follows it (most often the rest
+      // of one person's bubbles), and everything heard by then is one
+      // decision instead of one each.
+      const gatherUntil =
+        busy && !queuedReview && !systemAgent && happened.length
+          ? Math.min(...happened.map((item) => item.timestamp)) +
+            this.config.midTurnGatherMs
+          : undefined;
+      const gathering = gatherUntil !== undefined && gatherUntil > now;
+      const fresh = queuedReview ? review : gathering ? [] : happened;
       if (!fresh.length) {
         // The steer queue goes into the running turn whole. A send under way
         // carries it back with its result; otherwise the host takes it, one
@@ -1415,6 +1433,7 @@ export class Perception {
           this.armReadiness(
             agentId,
             available.filter((item) => item.timestamp > now),
+            gathering ? gatherUntil : undefined,
           );
           return;
         }

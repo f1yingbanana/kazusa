@@ -22,6 +22,11 @@ export const PERCEPTION_CONFIG = z.object({
    */
   maxConcurrentBrains: z.number().int().min(1).max(200).default(16),
   coalesceWindowMs: z.number().int().min(0).max(60_000).default(10_000),
+  /**
+   * Sim time a line heard mid-turn waits for what follows it, then is judged
+   * together with everything heard by then. 0 judges each as it comes.
+   */
+  midTurnGatherMs: z.number().int().min(0).max(60_000).default(10_000),
   maxBatchSize: z.number().int().min(1).max(100).default(16),
   maxBatchChars: z.number().int().min(32_000).max(256_000).default(48_000),
   decisionTimeoutMs: z.number().int().min(1).max(30_000).default(10_000),

@@ -24,6 +24,7 @@ function setup(extra: Partial<Parameters<typeof registerPerception>[1]> = {}) {
     pluginConfig: {
       perception: {
         coalesceWindowMs: 0,
+        midTurnGatherMs: 0,
       },
     },
     config: {},
