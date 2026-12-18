@@ -418,8 +418,7 @@ export function buildDecisionQuestions(
 ): Record<string, DecisionQuestion> {
   if (speech) {
     const { floor } = rubric.questions;
-    if (!floor || !speech.floor)
-      throw new Error("Nothing to judge: nobody else has the floor");
+    if (!floor) throw new Error("The perception rubric has no floor question");
     return {
       floor: {
         type: "choice",

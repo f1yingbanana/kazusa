@@ -695,7 +695,7 @@ A person types bubble by bubble, and can be cut off. Each bubble (line of
 audiences, ledger copies and notifications are unchanged per bubble.
 
 - **Pacing.** Every bubble, the first included, takes its time to compose before
-  it is sent: thinking is not typing. `composingMs(text, medium, rates, pace)`
+  it is sent: thinking is not typing. `composingMs(text, medium, rates)`
   (`@kazusa/client` `speech.ts`, re-exported by `messaging/composing.ts`) sums
   each character's time per writing system (`messaging.rates.typing` and
   `.speaking`), counted as graphemes, so an emoji is one key. Typed on a phone
@@ -704,8 +704,7 @@ audiences, ledger copies and notifications are unchanged per bubble.
   pick), kana 1.5/s, Hangul blocks 1.2/s; the last three are estimates from
   small studies. Said aloud only what is pronounced takes time (letters 12/s,
   han 5/s, kana 8/s, hangul 7/s). A sticker takes 1.5 s to pick; an action takes
-  no time. No cap: a long message takes long. Jev judges the pace once per send
-  (`pace`, 0.6-1.6) for texts and speech alike. The wait is on the simulation
+  no time. No cap: a long message takes long. The wait is on the simulation
   clock: wall time is the remaining sim time divided by speed, re-checked at
   most every 250ms. A paused clock (speed 0) holds the bubble until it runs
   again; the shutdown signal lets the rest go at once. The system agent and

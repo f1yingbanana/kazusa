@@ -516,7 +516,7 @@ rubric:
         medium: "speaking",
         floor: { speaking: ["bob"], waiting: 0 },
       }),
-    ).toThrow("nobody else has the floor");
+    ).toThrow("no floor question");
   });
 
   it("parses prompt instructions and criteria dynamically from perception skill YAML frontmatter", () => {
