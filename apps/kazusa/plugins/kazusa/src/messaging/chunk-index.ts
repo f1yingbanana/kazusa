@@ -1,3 +1,4 @@
+import { runtimeGone } from "../background.ts";
 import type { MessageStore } from "./message-database.ts";
 
 /** What chunks embed with: the model and the key its vectors are kept under. */
@@ -18,6 +19,12 @@ export interface ChunkIndexDeps {
   readonly warn: (message: string) => void;
   /** Texts per `/embeddings` call. */
   readonly batch?: number;
+  /**
+   * Whether the registration these came from can still be used, and how to say
+   * it can't (`background.ts`). Absent: always.
+   */
+  readonly live?: () => boolean;
+  readonly forget?: () => void;
 }
 
 /** Texts per `/embeddings` call: about 22k tokens of 350-token chunks. */
@@ -127,7 +134,8 @@ function checkVectors(vectors: readonly number[][], count: number): void {
 const INDEXERS = Symbol.for("kazusa.chunkIndexers");
 
 interface Running {
-  deps: ChunkIndexDeps;
+  /** Each registration's deps, oldest first: the oldest still live is used. */
+  readonly candidates: ChunkIndexDeps[];
   timer?: ReturnType<typeof setTimeout>;
   failures: number;
 }
@@ -135,8 +143,10 @@ interface Running {
 /**
  * Keeps the store's chunk index current in the background, outside any
  * delivery: a pass every couple of seconds, waiting longer after failures. One
- * per store for the whole process, however many times the plugin registers; the
- * latest registration's deps are used. Stops when `signal` aborts.
+ * per store for the whole process, however many times the plugin registers.
+ * Passes use the oldest registration that is still live, the Gateway's own: a
+ * later one can lose its runtime while the plugin runs on, and every pass
+ * through it would fail until a restart. Stops when `signal` aborts.
  */
 export function startChunkIndex(
   deps: ChunkIndexDeps,
@@ -149,29 +159,42 @@ export function startChunkIndex(
   const indexers = (holder[INDEXERS] ??= new WeakMap());
   const existing = indexers.get(deps.store);
   if (existing) {
-    existing.deps = deps;
+    existing.candidates.push(deps);
     return;
   }
-  const running: Running = { deps, failures: 0 };
+  const running: Running = { candidates: [deps], failures: 0 };
   indexers.set(deps.store, running);
   const schedule = (ms: number): void => {
     if (signal?.aborted) return;
     running.timer = setTimeout(pass, ms);
     running.timer.unref?.();
   };
+  const live = (): ChunkIndexDeps | undefined =>
+    running.candidates.find((candidate) => candidate.live?.() ?? true);
   const pass = (): void => {
-    indexChunks(running.deps, signal).then(
+    const current = live() ?? running.candidates[0];
+    indexChunks(current, signal).then(
       () => {
         running.failures = 0;
         schedule(INTERVAL_MS);
       },
       (error: unknown) => {
+        // Its registration is gone: the next pass uses another, at once.
+        if (runtimeGone(error) && current.forget) current.forget();
+        const next = live();
+        if (next && next !== current) {
+          current.warn(
+            `Messaging: chat chunks move to another registration: ${String(error)}`,
+          );
+          schedule(INTERVAL_MS);
+          return;
+        }
         running.failures += 1;
         const wait = Math.min(
           BACKOFF_MS * 2 ** (running.failures - 1),
           MAX_BACKOFF_MS,
         );
-        running.deps.warn(
+        current.warn(
           `Messaging: chat chunks not embedded, trying again in ${Math.round(wait / 1000)} s: ${String(error)}`,
         );
         schedule(wait);

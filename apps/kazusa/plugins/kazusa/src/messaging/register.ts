@@ -3,7 +3,7 @@ import { personLabel } from "../person-label.ts";
 import { formatClock } from "../context-engine/format.ts";
 import { createConsole } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
-import { inBackground } from "../background.ts";
+import { forgetRegistration, inBackground, standing } from "../background.ts";
 import path from "node:path";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import {
@@ -314,6 +314,8 @@ export function registerMessaging(
         embedder: deps.embedder,
         now: () => deps.clock.time(),
         warn: (message) => api.logger.warn(message),
+        live: () => standing(api),
+        forget: () => forgetRegistration(api),
       },
       release,
     );

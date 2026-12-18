@@ -1,6 +1,6 @@
 import { createConsole } from "../console.ts";
 import { beginTurn } from "../turn.ts";
-import { inBackground } from "../background.ts";
+import { forgetRegistration, hostShare, inBackground } from "../background.ts";
 import { createHash, randomUUID } from "node:crypto";
 import {
   KeyedAsyncQueue,
@@ -57,6 +57,14 @@ function sharedPerceptionQueue(): KeyedAsyncQueue {
 }
 
 const PERCEPTION_RESUME = Symbol.for("kazusa.perception.resume");
+
+/** Each registration's Perception; the host's does work no call waits on. */
+const HOSTS = hostShare<Perception>(Symbol.for("kazusa.perception.host"));
+
+/** The Perception that work no call waits on goes to (`hostShare`). */
+export function hostPerception(): Perception | undefined {
+  return HOSTS.current();
+}
 
 /** The world's choice in Settings, before recovery asks for any slot. */
 async function chooseBrainLimit(api: OpenClawPluginApi): Promise<void> {
@@ -140,7 +148,12 @@ export function registerPerception(
     speaksAs: (agentId) => systemConsole.speaksAs(agentId),
     ...(deps.realtime ? { realtime: deps.realtime } : {}),
     ...(deps.warm ? { warm: deps.warm } : {}),
+    host: () => HOSTS.current(),
+    forgetHost: () => {
+      forgetRegistration(api);
+    },
   });
+  HOSTS.offer(api, perception);
   // =========================================================================
   // 1. LIFECYCLE: onDispose (Generational Isolation & Teardown)
   // WHAT OPENCLAW DOES:
@@ -169,7 +182,7 @@ export function registerPerception(
       if (before.speed <= 0 && now.speed > 0)
         inBackground(
           api,
-          () => perception.resume(),
+          () => (HOSTS.current() ?? perception).resume(),
           (error) =>
             api.logger.warn(`Perception: resume failed: ${String(error)}`),
         );

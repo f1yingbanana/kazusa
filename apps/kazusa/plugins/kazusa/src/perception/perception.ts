@@ -1,7 +1,7 @@
 import { isUser } from "../identity.ts";
 import { resetContinuations } from "./continue.ts";
 import { deadlineSignal } from "../deadline.ts";
-import { inBackground } from "../background.ts";
+import { inBackground, runtimeGone } from "../background.ts";
 import { createHash } from "node:crypto";
 import {
   KeyedAsyncQueue,
@@ -365,10 +365,17 @@ export interface PerceptionDeps {
    */
   readonly serial?: KeyedAsyncQueue;
   /**
-   * Whether a handoff left over from before a restart reached the brain.
-   * Absent: it stays quarantined.
+   * Whether a handoff left over from before a restart, or one that failed
+   * without an answer, reached the brain. Absent: it stays quarantined.
    */
   readonly adopted?: (delivery: PerceptionDelivery) => Promise<boolean>;
+  /**
+   * The instance that does work no call is waiting on (timers, hand-offs): the
+   * Gateway's own registration's (`hostShare`). Absent: this one.
+   */
+  readonly host?: () => Perception | undefined;
+  /** This registration's runtime is gone: let the next one be host. */
+  readonly forgetHost?: () => void;
   /** Whether the character is simulated. Absent: everyone is. */
   readonly onstage?: (agentId: string) => Promise<boolean>;
   /**
@@ -519,6 +526,27 @@ export class Perception {
     this.deps.assertCurrent?.();
   }
 
+  /**
+   * Who drains and hands over once no call is waiting: the host registration's
+   * instance. A later registration's runtime can go while the plugin runs on,
+   * and work it started from a timer would then fail.
+   */
+  private host(): Perception {
+    return this.deps.host?.() ?? this;
+  }
+
+  /** Drains them on the host, outside any caller. */
+  private drainLater(agentId: string): void {
+    const host = this.host();
+    inBackground(
+      host.deps.api,
+      () => host.drain(agentId),
+      (error) => {
+        host.warn(error);
+      },
+    );
+  }
+
   async receive(agentId: string, input: Stimulus): Promise<void> {
     const stimulus = STIMULUS.parse(input);
     if (isUser(stimulus.sender)) resetContinuations(agentId);
@@ -635,13 +663,14 @@ export class Perception {
         });
         this.debounceReadyAt.set(agentId, readyAt);
       });
+      const host = this.host();
       inBackground(
-        this.deps.api,
+        host.deps.api,
         async () => {
-          if (await ready) await this.drain(agentId);
+          if (await ready) await host.drain(agentId);
         },
         (error) => {
-          this.warn(error);
+          host.warn(error);
         },
       );
     } else {
@@ -1305,13 +1334,7 @@ export class Perception {
         : this.config.readinessPollMs;
     const timer = setTimeout(() => {
       this.readinessTimers.delete(agentId);
-      inBackground(
-        this.deps.api,
-        () => this.drain(agentId),
-        (error) => {
-          this.warn(error);
-        },
-      );
+      this.drainLater(agentId);
     }, wait);
     timer.unref();
     this.readinessTimers.set(agentId, timer);
@@ -1935,11 +1958,12 @@ export class Perception {
    */
   private takeSlot(agentId: string, admitted: PendingItem[]): boolean {
     const held = this.slots.acquire(agentId, this.brainLimit(), () => {
+      const host = this.host();
       inBackground(
-        this.deps.api,
+        host.deps.api,
         async () => {
           try {
-            await this.drain(agentId);
+            await host.drain(agentId);
           } finally {
             // Nothing to hand over after all: stale, paused or sent offstage.
             if (!this.slots.isDispatching(agentId))
@@ -1947,7 +1971,7 @@ export class Perception {
           }
         },
         (error) => {
-          this.warn(error);
+          host.warn(error);
         },
       );
     });
@@ -2184,6 +2208,9 @@ export class Perception {
 
   /** Wait for adoption or deferred custody, not for the whole character turn. */
   private submit(delivery: PerceptionDelivery): Promise<void> {
+    // Its run outlives the caller: the host hands it over.
+    const host = this.host();
+    if (host !== this) return host.submit(delivery);
     return new Promise((resolve, reject) => {
       let adopted = false;
       let deferred = false;
@@ -2203,6 +2230,9 @@ export class Perception {
         this.warn(error);
         if (adopted || failed) return;
         failed = true;
+        // This registration's runtime is gone: the next hand-off goes through
+        // another.
+        if (runtimeGone(error)) this.deps.forgetHost?.();
         try {
           await this.change(
             delivery.agentId,
@@ -2220,6 +2250,7 @@ export class Perception {
           );
         } finally {
           reject(error instanceof Error ? error : new Error(String(error)));
+          if (uncertain) this.settleLater(delivery);
         }
       };
       const reportFailure = (error: unknown, uncertain = true): void => {
@@ -2253,13 +2284,7 @@ export class Perception {
           // Jev assess them now; do not leave urgent arrivals asleep until the
           // newly started brain turn ends. Do not await a second host dispatch
           // from inside the first host's adoption callback.
-          inBackground(
-            this.deps.api,
-            () => this.drain(delivery.agentId),
-            (error) => {
-              this.warn(error);
-            },
-          );
+          this.drainLater(delivery.agentId);
         },
         onDeferred: () => {
           // The host may retain this callback past dispatch's return. Keep our
@@ -2314,6 +2339,67 @@ export class Perception {
         },
       );
     });
+  }
+
+  /**
+   * A hand-off that failed with no answer leaves them stopped, waiting on it.
+   * After a while the brain transcript tells, as after a restart (`recover`):
+   * what reached the brain is done, and the rest is handed over again. Live, a
+   * failed hand-off left a character idle with two lines queued for hours.
+   */
+  private settleLater(delivery: PerceptionDelivery): void {
+    if (!this.deps.adopted) return;
+    const timer = setTimeout(() => {
+      const host = this.host();
+      inBackground(
+        host.deps.api,
+        () => host.settle(delivery),
+        (error) => {
+          host.warn(error);
+        },
+      );
+    }, this.config.handoffRetryMs);
+    timer.unref?.();
+  }
+
+  private async settle(failed: PerceptionDelivery): Promise<void> {
+    const adopted = this.deps.adopted;
+    if (!adopted) return;
+    let read: PerceptionDelivery | undefined;
+    try {
+      await this.change(
+        failed.agentId,
+        async (state) => {
+          const delivery = state.deliveries?.find(
+            (item) => item.id === failed.id,
+          );
+          if (!delivery) return;
+          if (await adopted(delivery)) {
+            read = delivery;
+            const keys = new Set(delivery.keys);
+            state.pending = state.pending.filter(
+              (item) => !keys.has(stimulusKey(item)),
+            );
+          }
+          state.deliveries = state.deliveries?.filter(
+            (item) => item.id !== delivery.id,
+          );
+          if (!state.deliveries?.length) {
+            delete state.deliveries;
+            state.stopped = false;
+          }
+        },
+        false,
+      );
+    } catch (error) {
+      // Still can't tell: later.
+      this.warn(error);
+      this.settleLater(failed);
+      return;
+    }
+    if (read) await this.notifyRead(read);
+    // A hand-off that fails again settles itself again.
+    await this.drain(failed.agentId);
   }
 
   /**
