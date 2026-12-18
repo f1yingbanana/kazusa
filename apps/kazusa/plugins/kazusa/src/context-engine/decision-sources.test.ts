@@ -162,5 +162,25 @@ describe("Decision context sources", () => {
     expect(recollections).not.toHaveBeenCalled();
     expect(busy.state).toMatchObject({ personalWiki: [] });
     expect(JSON.stringify(busy.state)).not.toContain("Bob, a friend");
+    // The floor recalls: who they defer to depends on who is talking.
+    const floor = await assembler("alice", {
+      brainStatus: "busy_thinking",
+      incomingBundle: [],
+      pendingQueue: [],
+      currentSpeech: { said: [], unsaid: ["Wait, listen"] },
+      speech: {
+        sessionKey: "agent:alice:chat:huddle:k3x9p2m0qa",
+        medium: "speaking",
+        floor: { speaking: ["carol"], turn: "dave", waiting: 0 },
+      },
+    });
+    expect(recollections).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stimulus: "Wait, listen",
+        seeds: ["carol", "dave"],
+      }),
+      expect.anything(),
+    );
+    expect(JSON.stringify(floor.state)).toContain("Bob, a friend");
   });
 });
