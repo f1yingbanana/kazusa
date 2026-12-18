@@ -3,13 +3,16 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SceneLine } from "@/lib/scene/state";
 
-const mocks = vi.hoisted(() => ({
-  lines: {},
-  events: [] as { chatId: string; on: boolean }[],
-  speak: vi.fn(),
-  play: vi.fn(),
-  stop: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+  const lines: Record<string, SceneLine | undefined> = {};
+  return {
+    lines,
+    events: [] as { chatId: string; on: boolean }[],
+    speak: vi.fn(),
+    play: vi.fn(),
+    stop: vi.fn(),
+  };
+});
 
 vi.mock("@/lib/live/scene-state", () => ({
   useSceneLine: (chatId: string) => mocks.lines[chatId],
