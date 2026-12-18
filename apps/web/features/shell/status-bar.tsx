@@ -7,6 +7,7 @@ import { cx } from "@/ui/cx";
 import { ActivityItem } from "./status/activity";
 import { ConnectionItem } from "./status/connection";
 import { FailuresItem } from "./status/failures";
+import { HoldItem } from "./status/hold";
 import { ProblemsItem } from "./status/problems";
 import { UpdateItem } from "./status/update";
 import { YouAreItem } from "./status/you-are";
@@ -19,6 +20,8 @@ export function useStatusAccess() {
   return {
     activity: statuses,
     failures: statuses,
+    // Why it paused itself is the owner's to fix.
+    hold: hasPermission("manage"),
     problems: satisfies(resolved, ["wiki"]) && hasPermission("manage"),
     update: hasPermission("manage") && canMaintain,
   };
@@ -50,6 +53,7 @@ export function StatusBar({ className }: { className?: string }) {
         </div>
       </div>
       <div className={GROUP}>
+        <div>{show.hold ? <HoldItem /> : null}</div>
         <div>{show.update ? <UpdateItem /> : null}</div>
         <div>{show.problems ? <ProblemsItem /> : null}</div>
         <div>{show.failures ? <FailuresItem /> : null}</div>

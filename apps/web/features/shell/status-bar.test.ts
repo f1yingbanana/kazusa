@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
+import type {
+  CharacterStatus,
+  CharacterSummary,
+  ClockHold,
+} from "@kazusa/client";
 import {
   cleanup,
   fireEvent,
@@ -20,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   role: "owner",
   watching: false,
   statuses: new Map<string, CharacterStatus>(),
+  hold: undefined as ClockHold | undefined,
   openPlayDialog: vi.fn(),
   openVisitorWelcome: vi.fn(),
 }));
@@ -87,11 +92,22 @@ vi.mock("@/hooks/use-saves", () => ({
 
 vi.mock("@/hooks/use-clock", () => ({
   useClockAnchor: () => ({
-    clock: { simTime: Date.UTC(2026, 10, 20, 12, 0), speed: 1, updatedAt: 0 },
+    clock: {
+      simTime: Date.UTC(2026, 10, 20, 12, 0),
+      speed: mocks.hold ? 0 : 1,
+      updatedAt: 0,
+      ...(mocks.hold ? { hold: mocks.hold } : {}),
+    },
     offset: 0,
   }),
   useSimNow: () => Date.UTC(2026, 10, 20, 12, 0),
   useClockActions: () => ({ apply: vi.fn(), enabled: true }),
+}));
+
+vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => false }));
+
+vi.mock("@/hooks/use-providers", () => ({
+  useProviderLabel: () => (provider: string) => provider,
 }));
 
 vi.mock("../characters/character-avatar", () => ({
@@ -137,10 +153,26 @@ afterEach(() => {
   mocks.role = "owner";
   mocks.watching = false;
   mocks.statuses = new Map();
+  mocks.hold = undefined;
   vi.clearAllMocks();
 });
 
 describe("the status bar", () => {
+  it("tells the owner why the world paused itself, and nobody else", () => {
+    mocks.hold = { provider: "openrp", problem: "credit", at: 1 };
+    render(wrap(createElement(StatusBar)));
+    const item = screen.getByRole("button", { name: /Out of credit/ });
+    expect(item.className).toMatch(/text-ui-danger/);
+    fireEvent.click(item);
+    expect(screen.getByText("openrp is out of credit")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open Models" })).toBeTruthy();
+    cleanup();
+
+    mocks.role = "visitor";
+    render(wrap(createElement(StatusBar)));
+    expect(screen.queryByRole("button", { name: /Out of credit/ })).toBeNull();
+  });
+
   it("names every control, and draws only what can be pressed as a link", () => {
     mocks.statuses = new Map([
       ["hina", busy({ brain: "thinking" })],
