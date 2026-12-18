@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useSceneLine } from "@/lib/live/scene-state";
+import { applySceneEvent, useSceneLine } from "@/lib/live/scene-state";
 import type { SceneLine } from "@/lib/scene/state";
 import { useSources } from "@/lib/source/provider";
 import { speakLine } from "@/lib/source/voice/http";
@@ -96,8 +96,11 @@ export function useSceneVoice(chatId: string | null): void {
     ).catch(() => undefined);
     queue.current.push(clip);
     while (queue.current.length > MAX_WAITING) void queue.current.shift();
-    if (busy.current) return;
+    if (busy.current || !chatId) return;
     busy.current = true;
+    // The scene waits on the voice: the next line shows once this one has
+    // been heard, fetching included, however far behind that leaves it.
+    applySceneEvent(chatId, { type: "voicing", on: true, at: Date.now() });
     void (async () => {
       while (queue.current.length > 0) {
         const next = await queue.current.shift();
@@ -106,6 +109,7 @@ export function useSceneVoice(chatId: string | null): void {
         if (!(await playVoice(next))) queue.current = [];
       }
       busy.current = false;
+      applySceneEvent(chatId, { type: "voicing", on: false, at: Date.now() });
     })();
-  }, [line, player.id, cast]);
+  }, [line, player.id, cast, chatId]);
 }
