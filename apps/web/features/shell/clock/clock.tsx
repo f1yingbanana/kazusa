@@ -1,8 +1,11 @@
 "use client";
 
+import type { ClockHold } from "@kazusa/client";
 import { PauseIcon, PlayIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCast } from "@/hooks/use-characters";
+import { useProviderLabel } from "@/hooks/use-providers";
+import { useOpenSettings } from "../../settings/search-params";
 import { useClockActions, useClockAnchor, useSimNow } from "@/hooks/use-clock";
 import { useLiveStore } from "@/lib/live/state";
 import {
@@ -12,6 +15,7 @@ import {
   simPhase,
 } from "@/lib/time/sim";
 import { Button, IconButton } from "@/ui/button";
+import { Callout } from "@/ui/settings";
 import { TaskChip } from "../../entities/task-chip";
 import { TimeField } from "@/ui/field";
 import {
@@ -40,6 +44,12 @@ import {
 
 const OWNER_ONLY = "Only the world's owner can change the clock.";
 
+/** Beside the clock while the world paused itself, for its owner. */
+const HELD: Record<ClockHold["problem"], string> = {
+  credit: "Out of credit",
+  key: "Key rejected",
+};
+
 /**
  * The clock is read constantly and changed rarely, so the reading is the
  * control: pause sits next to it, speed and skipping open from it.
@@ -63,6 +73,8 @@ export function Clock() {
     return <span className="text-sm text-ui-soft">Clock unavailable</span>;
   }
   const paused = speed === 0;
+  // Why it paused is the owner's to fix; anyone else just sees it paused.
+  const hold = paused && enabled ? anchor.clock.hold : undefined;
 
   return (
     <div className="flex min-w-0 items-center gap-1.5">
@@ -94,14 +106,22 @@ export function Clock() {
               {formatSimDate(now)} · {simPhase(now)}
             </span>
             <span
-              className="text-xs font-bold whitespace-nowrap text-ui-accent-ink data-paused:text-ui-soft"
-              data-paused={paused ? "" : undefined}
+              className="text-xs font-bold whitespace-nowrap text-ui-accent-ink data-held:text-ui-danger data-paused:text-ui-soft"
+              data-paused={paused && !hold ? "" : undefined}
+              data-held={hold ? "" : undefined}
             >
-              {paused ? "Paused" : `${speed}× speed`}
+              {hold
+                ? HELD[hold.problem]
+                : paused
+                  ? "Paused"
+                  : `${speed}× speed`}
             </span>
           </span>
         </PopoverTrigger>
         <PopoverContent className="w-[min(23rem,calc(100vw-1.5rem))] gap-3">
+          {hold ? (
+            <HoldNotice hold={hold} onFix={() => setOpen(false)} />
+          ) : null}
           <ClockPanel
             now={now}
             speed={speed}
@@ -131,6 +151,38 @@ export function Clock() {
         />
       ) : null}
     </div>
+  );
+}
+
+/** Why the world paused itself, and where the owner fixes it. */
+function HoldNotice({ hold, onFix }: { hold: ClockHold; onFix: () => void }) {
+  const label = useProviderLabel()(hold.provider);
+  const openSettings = useOpenSettings();
+  return (
+    <Callout
+      tone="danger"
+      title={
+        hold.problem === "credit"
+          ? `${label} is out of credit`
+          : `${label} rejected its key`
+      }
+      action={
+        <Button
+          tone="soft"
+          size="sm"
+          onClick={() => {
+            onFix();
+            openSettings("models");
+          }}
+        >
+          Open Models
+        </Button>
+      }
+    >
+      {hold.problem === "credit"
+        ? "Time stopped so characters don't fail their turns. Add credit or raise the key's limit, then resume."
+        : "Time stopped so characters don't fail their turns. Check the key under Models, then resume."}
+    </Callout>
   );
 }
 

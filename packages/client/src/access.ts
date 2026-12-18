@@ -180,6 +180,7 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["providers", policy("GET", "manage")],
   ["providers/key", policy("POST", "manage")],
   ["providers/remove", policy("POST", "manage")],
+  ["providers/pause", policy("POST", "manage")],
   ["brain/abort", policy("POST", "manage")],
   ["brain/trace", policy("GET", "observe")],
   ["usage", policy("GET", "manage")],

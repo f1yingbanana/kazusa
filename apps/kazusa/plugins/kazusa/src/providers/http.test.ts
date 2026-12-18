@@ -73,7 +73,14 @@ function setup(
     },
     checkOwn: vi.fn(async () => undefined as string | undefined),
     saved: vi.fn(),
+    pause: {
+      read: async () => pausing.enabled,
+      write: vi.fn(async (enabled: boolean) => {
+        pausing.enabled = enabled;
+      }),
+    },
   } satisfies ProvidersDeps;
+  const pausing = { enabled: true };
   const addresses = new Map<string, string>();
   const clock = { ms: 0 };
   registerProvidersHttp(api, deps);
@@ -134,6 +141,21 @@ describe("registerProvidersHttp", () => {
       ["venice", "env"],
       ["zai", "config"],
     ]);
+  });
+
+  it("pauses on a provider problem until the owner turns it off", async () => {
+    const { routes, deps } = setup(WORLD);
+    const list = async () =>
+      ProvidersResponseSchema.parse(
+        (await call(routes["/kazusa/providers"], "GET")).body,
+      ).pauseOnProblem;
+    expect(await list()).toBe(true);
+    const { body } = await call(routes["/kazusa/providers/pause"], "POST", {
+      enabled: false,
+    });
+    expect(body).toEqual({ pauseOnProblem: false });
+    expect(deps.pause.write).toHaveBeenCalledWith(false);
+    expect(await list()).toBe(false);
   });
 
   it("saves and removes a key as an auth profile, never in the config", async () => {

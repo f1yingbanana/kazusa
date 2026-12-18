@@ -15,6 +15,7 @@ import { Button, IconButton } from "@/ui/button";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { PasswordField, TextField } from "@/ui/field";
 import { SearchInput } from "@/ui/input";
+import { SwitchRow } from "@/ui/switch";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/ui/menu";
 import { Note } from "@/ui/note";
 import {
@@ -413,6 +414,21 @@ export function ProviderSettings() {
           </div>
         )}
       </div>
+
+      {providers.data ? (
+        <SwitchRow
+          label="Pause when a provider stops"
+          hint="If a provider runs out of credit or rejects its key, time stops until you resume, instead of characters failing their turns."
+          checked={providers.data.pauseOnProblem}
+          onCheckedChange={(enabled) =>
+            void providers.setPause(enabled).catch((error: unknown) =>
+              toast.error("Couldn't change this", {
+                description: failureText(error),
+              }),
+            )
+          }
+        />
+      ) : null}
 
       {rows.length > connected.length ? (
         <div className="flex flex-col gap-2.5">

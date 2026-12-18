@@ -56,6 +56,7 @@ import { registerGeneral } from "./world/general.ts";
 import { registerWikiEditor } from "./editor/register.ts";
 import { registerCharacterCard } from "./characters/card.ts";
 import { registerProvidersHttp } from "./providers/http.ts";
+import { openPauseSetting, registerProviderPause } from "./providers/pause.ts";
 import { registerSkills } from "./skills/register.ts";
 import { registerTaskman } from "./taskman/register.ts";
 import { registerMessaging } from "./messaging/register.ts";
@@ -135,6 +136,7 @@ export default definePluginEntry({
             simTime: snapshot.simTime,
             speed: snapshot.speed,
             updatedAt: Date.now(),
+            ...(snapshot.hold ? { hold: snapshot.hold } : {}),
           },
         });
         broadcaster.broadcast({
@@ -193,7 +195,10 @@ export default definePluginEntry({
     api.on("gateway_start", () => {
       memory.fillIn();
     });
+    const pauseSetting = openPauseSetting(api);
+    registerProviderPause(api, { clock, enabled: pauseSetting.read });
     registerProvidersHttp(api, {
+      pause: pauseSetting,
       checkOwn: (entry, address, key) =>
         entry.id === SPEECH_CPP
           ? speechCppProblem(address, key)

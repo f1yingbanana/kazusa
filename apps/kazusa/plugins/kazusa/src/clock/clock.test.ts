@@ -49,6 +49,40 @@ describe("Clock", () => {
     expect(await store.lookup("primary")).toEqual({ simTime: 1_000, speed: 0 });
   });
 
+  it("holds the world for a reason until time runs again, across a restart", async () => {
+    const store = createInMemoryStore();
+    const clock = new Clock({ store, initialTime: 1_000 });
+    const seen: unknown[] = [];
+    clock.onClockChange((snapshot) => {
+      seen.push(snapshot.hold);
+    });
+    const hold = { provider: "openrp", problem: "credit", at: 5 } as const;
+    expect(await clock.hold(hold)).toMatchObject({ speed: 0, hold });
+    // The first reason is the one shown; a paused clock takes no new one.
+    expect(
+      await clock.hold({ provider: "openai", problem: "key", at: 6 }),
+    ).toBeUndefined();
+    expect(seen).toEqual([hold]);
+
+    const restarted = new Clock({ store });
+    await restarted.init();
+    expect(restarted.now()).toMatchObject({ speed: 0, hold });
+
+    await restarted.setSpeed(0);
+    expect(restarted.now().hold).toEqual(hold);
+    await restarted.setSpeed(1);
+    expect(restarted.now().hold).toBeUndefined();
+    expect((await store.lookup("primary"))?.hold).toBeUndefined();
+  });
+
+  it("doesn't hold a clock the owner already paused", async () => {
+    const clock = new Clock({ store: createInMemoryStore(), defaultSpeed: 0 });
+    expect(
+      await clock.hold({ provider: "openrp", problem: "credit", at: 1 }),
+    ).toBeUndefined();
+    expect(clock.now().hold).toBeUndefined();
+  });
+
   it("only advances simulated time forward", async () => {
     const clock = new Clock({ store: createInMemoryStore() });
 

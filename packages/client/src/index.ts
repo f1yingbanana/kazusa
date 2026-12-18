@@ -473,6 +473,19 @@ export const CapabilitySchema = z.enum(["live", "unavailable"]);
 export type Capability = z.infer<typeof CapabilitySchema>;
 
 /** Clock anchor. Clients interpolate `simTime + (now - updatedAt) * speed`. */
+/**
+ * Why the world paused itself: a provider stopped serving its characters until
+ * the owner acts. `credit`: out of credit or over a spending limit. `key`: it
+ * rejected the key. Gone once time runs again.
+ */
+export const ClockHoldSchema = z.object({
+  provider: z.string(),
+  problem: z.enum(["credit", "key"]),
+  /** Epoch-ms wall time it paused. */
+  at: z.number(),
+});
+export type ClockHold = z.infer<typeof ClockHoldSchema>;
+
 export const ClockStateSchema = z.object({
   /** Epoch-ms simulation time at `updatedAt`. */
   simTime: z.number(),
@@ -480,6 +493,8 @@ export const ClockStateSchema = z.object({
   speed: z.number().nonnegative(),
   /** Epoch-ms server wall time when this anchor was taken. */
   updatedAt: z.number(),
+  /** Set while the world is paused because a provider stopped serving it. */
+  hold: ClockHoldSchema.optional(),
 });
 export type ClockState = z.infer<typeof ClockStateSchema>;
 
@@ -804,8 +819,19 @@ export type ProviderSummary = z.infer<typeof ProviderSummarySchema>;
 /** GET /kazusa/providers: every provider this Gateway can use, alphabetical. */
 export const ProvidersResponseSchema = z.object({
   providers: z.array(ProviderSummarySchema),
+  /**
+   * Whether the world pauses itself when a provider runs out of credit or
+   * rejects its key (on unless turned off).
+   */
+  pauseOnProblem: z.boolean(),
 });
 export type ProvidersResponse = z.infer<typeof ProvidersResponseSchema>;
+
+/** POST /kazusa/providers/pause: turns pausing on a provider problem on or off. */
+export const ProviderPausePayloadSchema = z.object({
+  enabled: z.boolean(),
+});
+export type ProviderPausePayload = z.infer<typeof ProviderPausePayloadSchema>;
 
 /**
  * POST /kazusa/providers/key. Saves `key` as the provider's auth profile, so

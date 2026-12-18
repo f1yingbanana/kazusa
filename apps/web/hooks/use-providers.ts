@@ -13,6 +13,7 @@ import {
   fetchProviders,
   removeProviderKey,
   saveProviderKey,
+  setPauseOnProblem,
 } from "@/lib/source/models/http";
 import { useAccess } from "@/hooks/use-access";
 import { useSources } from "@/lib/source/provider";
@@ -57,6 +58,7 @@ export function useProviders() {
         await mutate(
           (data) =>
             data && {
+              ...data,
               providers: data.providers.map((entry) =>
                 entry.id === summary.id ? summary : entry,
               ),
@@ -95,12 +97,26 @@ export function useProviders() {
     [canManage, settle],
   );
 
+  const setPause = useCallback(
+    async (enabled: boolean) => {
+      if (!canManage) {
+        throw new Error("You do not have permission to change this.");
+      }
+      const pauseOnProblem = await setPauseOnProblem(enabled);
+      await mutate((data) => data && { ...data, pauseOnProblem }, {
+        revalidate: false,
+      });
+    },
+    [canManage, mutate],
+  );
+
   return {
     enabled,
     data: resource.data,
     error: resource.error,
     saveKey,
     removeKey,
+    setPause,
   };
 }
 

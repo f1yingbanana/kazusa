@@ -64,6 +64,7 @@ export function toClockState(clock: Clock): ClockState {
     simTime: snapshot.simTime,
     speed: snapshot.speed,
     updatedAt: Date.now(),
+    ...(snapshot.hold ? { hold: snapshot.hold } : {}),
   };
 }
 
