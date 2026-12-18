@@ -108,6 +108,7 @@ vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => false }));
 
 vi.mock("@/hooks/use-providers", () => ({
   useProviderLabel: () => (provider: string) => provider,
+  useProvidersLoaded: () => true,
 }));
 
 vi.mock("../characters/character-avatar", () => ({

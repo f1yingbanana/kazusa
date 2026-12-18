@@ -129,3 +129,11 @@ export function useProviderLabel(): (provider: string) => string {
     [data],
   );
 }
+
+/** Whether provider names are in, so a label isn't a bare id for a moment. */
+export function useProvidersLoaded(): boolean {
+  const { enabled, resource } = useProvidersResource();
+  return (
+    !enabled || resource.data !== undefined || resource.error !== undefined
+  );
+}

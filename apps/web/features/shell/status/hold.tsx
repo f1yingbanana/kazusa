@@ -5,7 +5,7 @@ import { ChevronUpIcon, CirclePauseIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useClockAnchor } from "@/hooks/use-clock";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { useProviderLabel } from "@/hooks/use-providers";
+import { useProviderLabel, useProvidersLoaded } from "@/hooks/use-providers";
 import { Button } from "@/ui/button";
 import {
   Popover,
@@ -72,6 +72,8 @@ export function HoldNotice({
  */
 function useHoldToast(hold: ClockHold | undefined, title: string) {
   const desktop = useMediaQuery("(min-width: 768px)");
+  // Raised once, so only when the provider's own name is there to put in it.
+  const named = useProvidersLoaded();
   const openSettings = useOpenSettings();
   const openRef = useRef(() => openSettings("models"));
   openRef.current = () => openSettings("models");
@@ -83,7 +85,7 @@ function useHoldToast(hold: ClockHold | undefined, title: string) {
       toast.dismiss(shown.current);
       shown.current = null;
     }
-    if (!hold || !id || !desktop || shown.current === id) return;
+    if (!hold || !id || !desktop || !named || shown.current === id) return;
     shown.current = id;
     toast.error(title, {
       id,
@@ -91,7 +93,7 @@ function useHoldToast(hold: ClockHold | undefined, title: string) {
       duration: Infinity,
       action: { label: "Open Models", onAction: () => openRef.current() },
     });
-  }, [hold, title, desktop]);
+  }, [hold, title, desktop, named]);
 }
 
 /**
