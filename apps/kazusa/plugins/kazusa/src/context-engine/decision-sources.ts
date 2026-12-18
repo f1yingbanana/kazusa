@@ -113,9 +113,9 @@ export function createDecisionContextAssembler(
       getConfig().session?.store,
       { agentId },
     );
-    // Mid-turn, what comes to mind is already in the turn they are taking:
-    // recalling it again for each line they hear changed no decision in
-    // replay, and is a search on every one.
+    // Only an idle decision recalls. Mid-turn decisions (lines heard while
+    // thinking or speaking, and how they speak) without it kept Jev's choices
+    // within its own run-to-run spread in replay, and skip a search each.
     const recollections =
       request.brainStatus === "idle" ? deps.recollections : undefined;
     const [streams, characterFiles, wiki, skillMarkdown, chats] =
@@ -171,20 +171,11 @@ export function createDecisionContextAssembler(
           recollections?.(
             {
               agentId,
-              stimulus: [
-                // Oldest first, as they came: a chat's search keeps its newest.
-                ...[...request.pendingQueue, ...request.incomingBundle].map(
-                  (item) => item.text,
-                ),
-                ...(request.currentSpeech?.unsaid ?? []),
-              ].join("\n"),
-              seeds: [
-                ...stimuli.map((item) => item.sender),
-                ...(request.speech?.floor?.speaking ?? []),
-                ...(request.speech?.floor?.turn
-                  ? [request.speech.floor.turn]
-                  : []),
-              ],
+              // Oldest first, as they came: a chat's search keeps its newest.
+              stimulus: [...request.pendingQueue, ...request.incomingBundle]
+                .map((item) => item.text)
+                .join("\n"),
+              seeds: stimuli.map((item) => item.sender),
               now: deps.clock.time(),
             },
             config.decisionWikiMaxArticles,

@@ -127,7 +127,7 @@ describe("Decision context sources", () => {
     Object.assign(api, {
       runtime: { ...api.runtime, config: { current: () => api.config } },
     });
-    const recollections = vi.fn((): readonly string[] => []);
+    const recollections = vi.fn((): readonly string[] => ["Bob, a friend"]);
     const assembler = createDecisionContextAssembler(api, {
       clock: { time: () => now },
       recollections,
@@ -139,16 +139,20 @@ describe("Decision context sources", () => {
       timestamp: now,
       text,
     });
-    await assembler("alice", {
+    const idle = await assembler("alice", {
       brainStatus: "idle",
       incomingBundle: [line("2", "newer")],
       pendingQueue: [line("1", "older")],
     });
     expect(recollections).toHaveBeenCalledWith(
-      expect.objectContaining({ stimulus: "older\nnewer" }),
+      expect.objectContaining({
+        stimulus: "older\nnewer",
+        seeds: ["bob", "bob"],
+      }),
       expect.anything(),
     );
-    // Mid-turn, the turn itself holds what came to mind.
+    expect(JSON.stringify(idle.state)).toContain("Bob, a friend");
+    // Mid-turn, nothing is recalled.
     recollections.mockClear();
     const busy = await assembler("alice", {
       brainStatus: "busy_thinking",
@@ -157,5 +161,6 @@ describe("Decision context sources", () => {
     });
     expect(recollections).not.toHaveBeenCalled();
     expect(busy.state).toMatchObject({ personalWiki: [] });
+    expect(JSON.stringify(busy.state)).not.toContain("Bob, a friend");
   });
 });
