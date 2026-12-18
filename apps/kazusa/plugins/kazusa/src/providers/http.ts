@@ -10,6 +10,7 @@ import {
 import {
   PROVIDERS,
   ProviderKeyPayloadSchema,
+  ProviderPausePayloadSchema,
   ProviderRemovePayloadSchema,
   type ProviderEntry,
   type ProviderKeySource,
@@ -25,6 +26,7 @@ import {
 import { providerInCatalog } from "../models/http.ts";
 import { modelSelection } from "../models/selection.ts";
 import { authProfileKeys, type ProviderKeys } from "./keys.ts";
+import { openPauseSetting, type PauseSetting } from "./pause.ts";
 
 export interface ProvidersDeps {
   /** As written: the runtime snapshot holds resolved keys, not references. */
@@ -52,6 +54,10 @@ export interface ProvidersDeps {
     address: string,
     key: string,
   ) => Promise<string | undefined>;
+  /** A key for `provider` was saved and kept. */
+  readonly saved: (provider: string) => void;
+  /** Whether the world pauses itself when a provider stops serving it. */
+  readonly pause: PauseSetting;
 }
 
 /**
@@ -266,6 +272,8 @@ export function registerProvidersHttp(
     addresses:
       overrides.addresses ?? gatewayAddresses(api, () => deps.readConfig()),
     checkOwn: async () => undefined,
+    saved: () => undefined,
+    pause: overrides.pause ?? openPauseSetting(api),
     ...overrides,
   };
   const route = createRouteRegistrar(api);
@@ -395,7 +403,16 @@ export function registerProvidersHttp(
       providers: entries.map((entry, index) =>
         summary(config, entry, env, deps.keys, addresses[index]),
       ),
+      pauseOnProblem: await deps.pause.read(),
     } satisfies ProvidersResponse);
+  });
+
+  route("providers/pause", "POST", async (req, res) => {
+    const { enabled } = ProviderPausePayloadSchema.parse(
+      await readJsonBody(req),
+    );
+    await deps.pause.write(enabled);
+    sendJson(res, 200, { pauseOnProblem: enabled });
   });
 
   gatewayRoute("providers/key", "POST", async (req, res) => {
@@ -440,6 +457,7 @@ export function registerProvidersHttp(
       sendJson(res, 422, { error: problem });
       return;
     }
+    deps.saved(entry.id);
     await respond(res, entry);
   });
 

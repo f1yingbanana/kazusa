@@ -1856,9 +1856,9 @@ describe("paced speech", () => {
     expect(texts(retained)).toEqual(["Hi"]);
   });
 
-  it("judges how fast they type, and shows typing only while they do", async () => {
+  it("asks nothing of a text, and shows typing only while they do", async () => {
     const judgeSpeech = vi.fn<NonNullable<MessagingDeps["judgeSpeech"]>>(
-      async () => ({ floor: "NEXT", pace: 2 }),
+      async () => ({ floor: "NEXT" }),
     );
     const h = setup(
       undefined,
@@ -1880,19 +1880,16 @@ describe("paced speech", () => {
         { senderId: "alice", isTyping: true, mode: "typing" },
       ]),
     );
-    // A text has no floor: only the pace is asked.
-    expect(judgeSpeech).toHaveBeenCalledExactlyOnceWith("alice", {
-      sessionKey: "agent:alice:chat:direct:bob",
-      medium: "typing",
-    });
+    // A text has no floor: nothing to ask.
+    expect(judgeSpeech).not.toHaveBeenCalled();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    // Twice as fast: 22 keys in half of 7,333 ms.
-    h.setNow(NOW + 3_666);
+    // 22 keys at three a second.
+    h.setNow(NOW + 7_332);
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(h.retained.size).toBe(0);
-    h.setNow(NOW + 3_667);
+    h.setNow(NOW + 7_333);
     expect(await result).toMatchObject({ status: "delivered" });
-    expect([...h.retained.values()][0].timestamp).toBe(NOW + 3_667);
+    expect([...h.retained.values()][0].timestamp).toBe(NOW + 7_333);
     expect(await h.messaging.getTyping()).toEqual([]);
   });
 
@@ -3149,7 +3146,7 @@ describe("the floor", () => {
 
   it("asks nothing of a line said to nobody, and keeps it out of their conversations", async () => {
     const judgeSpeech = vi.fn<NonNullable<MessagingDeps["judgeSpeech"]>>(
-      async () => ({ floor: "NEXT", pace: 2 }),
+      async () => ({ floor: "NEXT" }),
     );
     const h = setup(
       undefined,
@@ -3175,7 +3172,7 @@ describe("the floor", () => {
     expect(await h.messaging.huddles("alice", { withOthers: true })).toEqual(
       [],
     );
-    // Someone joins: now it is a conversation, and a judged one.
+    // Someone joins: now it is a conversation, with nobody else talking.
     h.places.set("bob", "club");
     await h.messaging.speak("bob", "BOB", {
       requestId: "hi",
@@ -3183,7 +3180,7 @@ describe("the floor", () => {
       members: ["alice"],
       messages: ["Lost something?"],
     });
-    expect(judgeSpeech).toHaveBeenCalledOnce();
+    expect(judgeSpeech).not.toHaveBeenCalled();
     expect(
       await h.messaging.huddles("alice", { withOthers: true }),
     ).toHaveLength(1);
@@ -3208,18 +3205,15 @@ describe("the floor", () => {
 
   it("makes a second speaker wait for the floor, judging how badly they want in", async () => {
     const judgeSpeech = vi.fn<NonNullable<MessagingDeps["judgeSpeech"]>>(
-      async () => ({ floor: "NEXT", pace: 1 }),
+      async () => ({ floor: "NEXT" }),
     );
     const { h, say, lines, speaking } = await table(judgeSpeech);
     const alice = say("alice", ["one two three four five"]);
     await speaking("alice");
-    // Alone with the floor, only her pace was asked.
-    expect(judgeSpeech).toHaveBeenCalledExactlyOnceWith("alice", {
-      sessionKey: expect.stringMatching(/^agent:alice:chat:huddle:/u),
-      medium: "speaking",
-    });
+    // Nobody else had the floor: nothing to ask her.
+    expect(judgeSpeech).not.toHaveBeenCalled();
     const bob = say("bob", ["Me too"]);
-    await vi.waitFor(() => expect(judgeSpeech).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(judgeSpeech).toHaveBeenCalledOnce());
     expect(judgeSpeech).toHaveBeenLastCalledWith("bob", {
       sessionKey: expect.stringMatching(/^agent:bob:chat:huddle:/u),
       medium: "speaking",
@@ -3254,13 +3248,13 @@ describe("the floor", () => {
 
   it("goes to the eager between a speaker's lines, and to the patient once they finish", async () => {
     const judgeSpeech = vi.fn<NonNullable<MessagingDeps["judgeSpeech"]>>(
-      async (who) => ({ floor: who === "bob" ? "NEXT" : "WAIT", pace: 1 }),
+      async (who) => ({ floor: who === "bob" ? "NEXT" : "WAIT" }),
     );
     const { h, say, lines, speaking } = await table(judgeSpeech);
     const alice = say("alice", ["a a a a a", "A A A A A"]);
     await speaking("alice");
     const others = [say("carol", ["c c c c c"]), say("bob", ["b b b b b"])];
-    await vi.waitFor(() => expect(judgeSpeech).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(judgeSpeech).toHaveBeenCalledTimes(2));
     for (const [at, who] of [
       [2_000, "bob"],
       [4_000, "alice"],
@@ -3283,7 +3277,6 @@ describe("the floor", () => {
   it("lets a cut-in speak over the speaker, who is heard up to where a steer stops them", async () => {
     const { h, say, lines, speaking } = await table(async () => ({
       floor: "CUT_IN",
-      pace: 1,
     }));
     const alice = say("alice", [
       "one two three four five six seven eight nine ten",
@@ -3426,22 +3419,6 @@ describe("the floor", () => {
     expect(h.messaging.isPeerTyping("bob", "agent:bob:chat:direct:alice")).toBe(
       false,
     );
-  });
-
-  it("says a line at the speaker's judged pace", async () => {
-    const { h, say, speaking, started } = await table(async () => ({
-      floor: "NEXT",
-      pace: 2,
-    }));
-    const said = say("alice", ["one two three four five"]);
-    await speaking("alice");
-    // Twice as fast: heard in half of 1,583 ms.
-    h.setNow(NOW + 792);
-    await said;
-    const line = [...h.retained.values()].find(
-      (delivery) => delivery.params.text === "one two three four five",
-    );
-    expect(line!.timestamp - started.message.timestamp).toBe(792);
   });
 
   it("finishes the line being said, then stops to take in what was said over it", async () => {

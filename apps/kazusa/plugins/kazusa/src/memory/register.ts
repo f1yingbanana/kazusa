@@ -305,6 +305,8 @@ export interface MemoryService {
    * none: what saved chat chunks embed with.
    */
   readonly embedder: () => Promise<ChunkEmbedder | undefined>;
+  /** Embeds the world wiki's passages that have no vector, without waiting. */
+  readonly fillIn: () => void;
   /** They did something with these at `at`: familiarity (`familiarity.ts`). */
   readonly use: FamiliarityService["use"];
   /** How familiar each person and place is to them now, by page id. */
@@ -363,12 +365,43 @@ function sharedIndex(
         "kazusa",
         "memory-vectors.sqlite",
       ),
+      // Beside the wiki in `shared/`: the template's, so a clone has them.
+      sharedVectorsPath: path.join(
+        path.dirname(worldDir),
+        "memory-vectors.sqlite",
+      ),
       workspaceDir: (agentId) =>
         api.runtime.agent.resolveAgentWorkspaceDir(currentConfig(api), agentId),
     });
     cells.set(worldDir, index);
   }
   return index;
+}
+
+const EMBEDDING_CELL = Symbol.for("kazusa.memory.embedding");
+interface Embedding {
+  running: boolean;
+  /** The world asked for since the run began. */
+  again: boolean;
+  /** Characters whose own wiki was asked for since the run began. */
+  readonly waiting: Set<string>;
+}
+
+/** Whether a background embed runs for this index, in this process. */
+function embeddingOf(index: MemoryIndex): Embedding {
+  const holder = globalThis as unknown as Record<
+    symbol,
+    WeakMap<MemoryIndex, Embedding> | undefined
+  >;
+  const states = holder[EMBEDDING_CELL] ?? new WeakMap();
+  holder[EMBEDDING_CELL] = states;
+  const state = states.get(index) ?? {
+    running: false,
+    again: false,
+    waiting: new Set<string>(),
+  };
+  states.set(index, state);
+  return state;
 }
 
 /** A rough estimate is enough here: entities are dropped whole, never cut. */
@@ -491,18 +524,40 @@ export function registerMemory(
       ),
     };
   };
-  /** One background embed at a time; a turn never waits for it. */
-  let embedding = false;
+  /**
+   * One background embed per world at a time, however many registrations share
+   * its index; a turn never waits for it. Without a character, the world wiki:
+   * at start, after a key is saved and on a switch of model, so the first turns
+   * don't find it unembedded. What is asked for while one runs (a new key,
+   * characters' own wikis) runs next, all in one.
+   */
   function embedInBackground(agentId?: string): void {
-    if (embedding) return;
-    embedding = true;
+    const state = embeddingOf(index);
+    if (agentId) state.waiting.add(agentId);
+    else state.again = true;
+    if (!state.running) embedAsked(state);
+  }
+  function embedAsked(state: Embedding): void {
+    const agentIds = [...state.waiting];
+    state.waiting.clear();
+    state.again = false;
+    state.running = true;
     void currentEmbedder()
-      .then((embedder) => embedder && embedPending(index, embedder, agentId))
+      .then((embedder) => {
+        if (embedder) {
+          index.world(); // loads the world wiki if no turn has yet
+          // Asked for during an earlier run: as their wikis are now.
+          for (const id of agentIds) index.personal(id);
+        }
+        return embedder;
+      })
+      .then((embedder) => embedder && embedPending(index, embedder, agentIds))
       .catch((error: unknown) => {
         warn(`Memory: embedding failed: ${String(error)}`);
       })
       .finally(() => {
-        embedding = false;
+        state.running = false;
+        if (state.again || state.waiting.size) embedAsked(state);
       });
   }
   /**
@@ -791,6 +846,7 @@ export function registerMemory(
       return id ? world.pages.get(id)?.name : undefined;
     },
     embedder: currentEmbedder,
+    fillIn: () => embedInBackground(),
     use: familiarity.use,
     familiarity: familiarTo,
     placeChanges: (agentId, placeId, now) =>

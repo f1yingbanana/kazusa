@@ -356,26 +356,14 @@ describe("Bounded decision evidence", () => {
     expect(Object.keys(rubric.questions.attention_allocation.criteria)).toEqual(
       ["IGNORE", "STEER", "QUEUE_NEXT", "DEFER"],
     );
-    // How they say it is asked on its own: pace always, the floor if taken.
-    const speech = {
-      sessionKey: "agent:alice:chat:huddle:club",
-      medium: "speaking" as const,
-    };
+    // About to speak while someone else has the floor: only the floor.
     expect(
       buildDecisionQuestions("busy_thinking", rubric, false, {
-        ...speech,
+        sessionKey: "agent:alice:chat:huddle:club",
+        medium: "speaking",
         floor: { speaking: ["bob"], waiting: 0 },
       }),
     ).toEqual({
-      pace: {
-        type: "score",
-        instructions: expect.stringContaining(
-          "How fast do they type or say it?",
-        ),
-        criteria: expect.arrayContaining([
-          { pace: 1, description: "Ordinary conversational pace." },
-        ]),
-      },
       floor: {
         type: "choice",
         instructions: expect.stringContaining("How badly do they want in?"),
@@ -386,11 +374,6 @@ describe("Bounded decision evidence", () => {
         },
       },
     });
-    expect(
-      Object.keys(
-        buildDecisionQuestions("busy_thinking", rubric, false, speech),
-      ),
-    ).toEqual(["pace"]);
   });
 
   it("asks everyone in a conversation in person whether they still follow it, a pair too", async () => {
@@ -468,7 +451,13 @@ describe("Bounded decision evidence", () => {
       // Nothing of it in what they are hearing now.
       batch({ incomingBundle: [message] }),
       // About to speak, not hearing.
-      batch({ speech: { sessionKey: lunch.sessionKey, medium: "speaking" } }),
+      batch({
+        speech: {
+          sessionKey: lunch.sessionKey,
+          medium: "speaking",
+          floor: { speaking: ["bob"], waiting: 0 },
+        },
+      }),
       // Thinking: maybe answering that very conversation, or waiting to speak.
       batch({ brainStatus: "busy_thinking" }),
     ];
@@ -525,8 +514,9 @@ rubric:
       buildDecisionQuestions("busy_thinking", older, false, {
         sessionKey: "agent:alice:chat:huddle:club",
         medium: "speaking",
+        floor: { speaking: ["bob"], waiting: 0 },
       }),
-    ).toThrow("no speech questions");
+    ).toThrow("no floor question");
   });
 
   it("parses prompt instructions and criteria dynamically from perception skill YAML frontmatter", () => {

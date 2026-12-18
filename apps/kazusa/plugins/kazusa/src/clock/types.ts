@@ -1,3 +1,5 @@
+import type { ClockHold } from "@kazusa/client";
+
 /** Snapshot of the simulation clock at a specific moment. */
 export interface ClockSnapshot {
   /** Epoch timestamp in milliseconds. */
@@ -6,6 +8,8 @@ export interface ClockSnapshot {
   readonly speed: number;
   /** Human-readable UTC timestamp. */
   readonly formatted: string;
+  /** Why the world paused itself, while it stays paused for that. */
+  readonly hold?: ClockHold;
 }
 
 /** Persisted clock record stored in OpenClaw's keyed plugin state. */
@@ -14,6 +18,7 @@ export interface ClockPersistedRecord {
   readonly simTime: number;
   /** Simulation speed multiplier. */
   readonly speed: number;
+  readonly hold?: ClockHold;
 }
 
 /** Minimal persistence boundary used by the clock and its tests. */

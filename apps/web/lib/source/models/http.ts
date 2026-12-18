@@ -7,6 +7,7 @@ import {
   ProviderSummarySchema,
   ProvidersResponseSchema,
   type ProviderKeyPayload,
+  type ProviderPausePayload,
   type ProviderSummary,
   type ProvidersResponse,
   ThinkingSelectResponseSchema,
@@ -95,6 +96,15 @@ export async function removeProviderKey(
     provider,
   });
   return ProviderSummarySchema.parse(data);
+}
+
+/** Whether the world pauses itself when a provider stops serving it. */
+export async function setPauseOnProblem(enabled: boolean): Promise<boolean> {
+  const data = await postJson<unknown>(buildUrl("/kazusa/providers/pause"), {
+    enabled,
+  } satisfies ProviderPausePayload);
+  return ProvidersResponseSchema.pick({ pauseOnProblem: true }).parse(data)
+    .pauseOnProblem;
 }
 
 export async function fetchDecisionModels(): Promise<DecisionModelsResponse> {

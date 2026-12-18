@@ -74,7 +74,7 @@ whether something heard makes their own speech moot or worth stopping for
 | :---------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
 | Mostly one speaks at a time.                                                  | One floor per huddle.                                                                                                   |
 | Saying something takes time; you hear it as it is said.                       | A line takes its speaking time and is heard when finished.                                                              |
-| Some talk fast, some slow; excitement speeds you up, grief slows you down.    | Jev judges each send's pace from who they are and how they feel.                                                        |
+| Some talk fast, some slow; excitement speeds you up, grief slows you down.    | Not modelled: everyone talks at the configured rates (pace was judged until 2026-12-17; see Decisions).                 |
 | Languages pack different amounts into a written character.                    | Each writing system's characters take their own time: letters, kanji/hanzi, kana, hangul.                               |
 | Listeners plan their reply while the other talks.                             | Brains already think while others speak; a ready line waits only for the floor.                                         |
 | At each point where a turn could end, someone eager may take it.              | The floor frees at the end of every line. `NEXT` waiters go first, then the speaker's own next line.                    |
@@ -113,21 +113,16 @@ whether something heard makes their own speech moot or worth stopping for
 
 ### 4.1 Speaking time
 
-`composingMs(text, "speaking", rates, pace)` (`messaging/composing.ts`, the same
-function that times typing) sums each character's time at an ordinary pace and
-divides by the speaker's pace; no cap. Spaces and punctuation take none.
-`messaging.rates.speaking` gives characters per second per writing system:
-`letters` 12 (any alphabet's letters and digits; ~150 English words a minute),
-`han` 5 (Chinese characters and kanji), `kana` 8 (about a mora each), `hangul` 7
-(syllable blocks). Those follow measured syllable rates (Japanese ~8 morae,
-Mandarin ~5 syllables a second; Korean approximate), so a Japanese line isn't
-one "word" for lack of spaces. Scripts whose writing leaves out vowels (Arabic,
-Hebrew) or packs syllables differently (Thai, Devanagari) count as letters and
-run short or long; a world can tune the rates.
-
-Pace comes from Jev (§4.3), once per send: 1 is ordinary, and the rubric's
-anchors run from 0.6 (halting, grieving) to 1.6 (rapid-fire); a fractional score
-lies between two anchors on a log scale (`paceAt`).
+`composingMs(text, "speaking", rates)` (`messaging/composing.ts`, the same
+function that times typing) sums each character's time; no cap. Spaces and
+punctuation take none. `messaging.rates.speaking` gives characters per second
+per writing system: `letters` 12 (any alphabet's letters and digits; ~150
+English words a minute), `han` 5 (Chinese characters and kanji), `kana` 8 (about
+a mora each), `hangul` 7 (syllable blocks). Those follow measured syllable rates
+(Japanese ~8 morae, Mandarin ~5 syllables a second; Korean approximate), so a
+Japanese line isn't one "word" for lack of spaces. Scripts whose writing leaves
+out vowels (Arabic, Hebrew) or packs syllables differently (Thai, Devanagari)
+count as letters and run short or long; a world can tune the rates.
 
 Text chats take typing time the same way, with typing rates and no floor
 ([messaging](messaging.md), Paced speech). Actions take no time and never touch
@@ -152,10 +147,9 @@ huddle (`Messaging.play`), in order:
 1. **Join first.** The first line's conversation is resolved before it is said
    (`conversationFor`, the same `resolveChat` the send runs again): speaking
    aloud to people or into a huddle's address walks over first, then waits.
-2. **Judge once.** The send asks how it is said (§4.3) once and keeps the
-   answer: its pace always, and `floor` when the floor is contested (someone
-   else is speaking, waiting, or holds an open turn); a free floor is `NEXT`. A
-   text send asks only its pace.
+2. **Judge once.** The send asks `floor` (§4.3) once, when the floor is
+   contested (someone else is speaking, waiting, or holds an open turn), and
+   keeps the answer; a free floor is `NEXT`. A text send asks nothing.
 3. **Take the floor.** `CUT_IN` on the first spoken line starts at once, beside
    whoever is speaking, and takes the turn; later lines of that send are `NEXT`.
    Otherwise the line waits its place.
@@ -199,19 +193,15 @@ saying a long line, spends none of it: no line is dropped for waiting.
 
 ### 4.3 The speech judgment
 
-Two questions in the perception rubric (`shared/skills/perception`,
-`rubricVersion` 11), asked together in one call by `Perception.judgeSpeech`
-through the same decision context and direct call as attention,
-`purpose: "perception.speech"`: `pace`, a score over ordered
-`{ pace, description }` anchors, every time, for texts too (`speech.medium` says
-which); and `floor: CUT_IN | NEXT | WAIT` when someone else has the floor. It is
-the speaker's own impulse, not a stimulus: asked outside the attention lock, not
-recorded as an attention decision (one `Perception <id>: speech -> …` log line).
-Anything unusable takes `NEXT` at pace 1: never the disruptive answer, as
-`STEER` is never a fallback. A world rubric without one question asks the other
-alone; without both, the same fallback. The Elden Ring and Genshin templates
-override the perception skill and carry both questions, worded for notes instead
-of phones.
+One question in the perception rubric (`shared/skills/perception`), asked by
+`Perception.judgeSpeech` through the same decision context and direct call as
+attention, `purpose: "perception.speech"`: `floor: CUT_IN | NEXT | WAIT`, only
+when someone else has the floor. It is the speaker's own impulse, not a
+stimulus: asked outside the attention lock, not recorded as an attention
+decision (one `Perception <id>: speech -> …` log line). Anything unusable takes
+`NEXT`: never the disruptive answer, as `STEER` is never a fallback. A world
+rubric without `floor` takes the same fallback; a world's old `pace` question is
+ignored.
 
 Evidence, from the existing decision context:
 
@@ -223,7 +213,6 @@ Evidence, from the existing decision context:
 | The conversation       | `recentChannelContext` (the huddle's recent lines)       |
 | What they want to say  | `currentSpeech.unsaid`                                   |
 | What they are doing    | `currentActivity`, `currentAttention`                    |
-| Mood for pace          | the same, plus what the line says                        |
 
 The rubric's gist: `CUT_IN` is for when it cannot wait (anger, alarm, a direct
 attack, a lie about them, a heated argument) or a temperament that interrupts by
@@ -284,9 +273,9 @@ talk cuts in often, the rubric is wrong, and the table is back to today.
   showed "typing" for every chat the brain had just read until its turn ended,
   and typed later bubbles at 20 characters a second whatever the script. Now
   every bubble, the first included, takes `composingMs` with per-script rates
-  for each medium and the same judged pace, and the indicator shows only while a
-  bubble is being typed or said. Reading and thinking show as the read receipt
-  and the brain's status instead.
+  for each medium, and the indicator shows only while a bubble is being typed or
+  said. Reading and thinking show as the read receipt and the brain's status
+  instead.
 - **A run's time limit counts thinking, not waiting** (2026-11-05). Composing
   time made sends long enough to end runs. Plugins can't pause OpenClaw's turn
   timer (its approval pause is driven by a host-owned event stream), but its
@@ -309,7 +298,9 @@ talk cuts in often, the rubric is wrong, and the table is back to today.
   and a mood, which Jev already reads for attention, so it is a second question
   in the same call rather than a card field (a description can say "talks a mile
   a minute") or a tool parameter. This makes every spoken send one decision, not
-  only contested ones.
+  only contested ones. **Reversed 2026-12-17:** on the Haiku bench these calls
+  were a fifth of all Jev input, and 98% of judged paces fell between 0.8 and
+  1.25. Pace is gone; only a contested floor is judged.
 
 - **Urgency, not waiting order, picks the next speaker** (2026-11-05, after
   review). First-come-first-served was simple but nobody talks like that, and it

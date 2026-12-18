@@ -388,9 +388,8 @@ export interface MessagingDeps {
   /** Shared by every instance in the process; each test gets its own. */
   readonly state?: MessagingState;
   /**
-   * How someone types or says what they are about to: how fast, and face to
-   * face how badly they want in when someone else has the floor. Absent or
-   * failing: the next pause, at an ordinary pace.
+   * Face to face, how badly someone wants in when someone else has the floor.
+   * Absent or failing: the next pause.
    */
   readonly judgeSpeech?: (
     agentId: string,
@@ -1983,7 +1982,7 @@ export class Messaging {
     // included: thinking is not typing. The console is outside the world's
     // time and sends at once, as does a recovered plan.
     let paced = live && !unpaced;
-    /** How this send is said (how badly they want in, how fast), asked once. */
+    /** How badly this send wants in, asked once. */
     let judged: SpeechJudgment | undefined;
     /** Huddles this send has spoken in, whose turn it may hold. */
     const turns = new Set<string>();
@@ -2088,22 +2087,13 @@ export class Messaging {
               ? this.floors.contested(chat.id, sender, plan.id)
               : undefined;
           if (!judged && speech.hurry.signal.aborted)
-            judged = { floor: "CUT_IN", pace: 1 };
-          // Talking to themselves: nobody to take the floor from or to keep
-          // pace with, so nothing to judge.
-          if (!judged && medium === "speaking" && chat.members.length === 1)
-            judged = { floor: "NEXT", pace: 1 };
-          if (!judged) {
-            judged = await this.judgeSpeech(sender, {
-              sessionKey,
-              medium,
-              ...(floor ? { floor } : {}),
-            });
-            // Wanting in means nothing when nobody else has the floor.
-            if (!floor) judged = { ...judged, floor: "NEXT" };
-            signal.throwIfAborted();
-          }
-          const { floor: choice, pace } = judged;
+            judged = { floor: "CUT_IN" };
+          // A text, or nobody else holding the floor: nothing to judge.
+          judged ??= floor
+            ? await this.judgeSpeech(sender, { sessionKey, medium, floor })
+            : { floor: "NEXT" };
+          signal.throwIfAborted();
+          const { floor: choice } = judged;
           if (medium === "speaking") {
             if (choice === "CUT_IN" && turns.size === 0)
               this.floors.cutIn(chat.id, sender, plan.id);
@@ -2131,7 +2121,6 @@ export class Messaging {
             sticker ? undefined : text,
             medium,
             this.rates,
-            pace,
           );
           saying = {
             chatId: chat.id,
@@ -2344,12 +2333,12 @@ export class Messaging {
     return this.deps.rates ?? COMPOSING_RATES;
   }
 
-  /** How they say it; the next pause at an ordinary pace when unjudged. */
+  /** How badly they want in; the next pause when unjudged. */
   private async judgeSpeech(
     agentId: string,
     facts: SpeechFacts,
   ): Promise<SpeechJudgment> {
-    const ordinary: SpeechJudgment = { floor: "NEXT", pace: 1 };
+    const ordinary: SpeechJudgment = { floor: "NEXT" };
     if (!this.deps.judgeSpeech) return ordinary;
     try {
       return await this.deps.judgeSpeech(agentId, facts);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composingMs, cutOff, paceAt } from "./composing.ts";
+import { composingMs, cutOff } from "./composing.ts";
 
 describe("speaking time and cut-off lines", () => {
   it("takes each writing system's characters at its own rate, with no cap", () => {
@@ -10,22 +10,6 @@ describe("speaking time and cut-off lines", () => {
     expect(composingMs("今日は元気ですか", "speaking")).toBe(1_300);
     expect(composingMs("안녕하세요", "speaking")).toBe(714);
     expect(composingMs("…", "speaking")).toBe(300);
-  });
-
-  it("is said faster or slower at the speaker's pace", () => {
-    const line = "Hello, there! How are you?";
-    expect(composingMs(line, "speaking", undefined, 1.25)).toBe(1_267);
-    expect(composingMs(line, "speaking", undefined, 0.5)).toBe(3_167);
-  });
-
-  it("reads a judged score between the pace anchors, as a ratio", () => {
-    const anchors = [0.6, 0.8, 1, 1.25, 1.6];
-    expect(paceAt(2, anchors)).toBe(1);
-    expect(paceAt(4, anchors)).toBeCloseTo(1.6);
-    expect(paceAt(2.5, anchors)).toBeCloseTo(Math.sqrt(1.25));
-    expect(paceAt(9, anchors)).toBeCloseTo(1.6);
-    expect(paceAt(Number.NaN, anchors)).toBe(1);
-    expect(paceAt(3, [])).toBe(1);
   });
 
   it("is heard up to where it got, a spaced word whole or not at all", () => {
@@ -54,8 +38,7 @@ describe("typing time", () => {
     expect(composingMs("café", "typing")).toBe(1_333);
   });
 
-  it("picks a sticker rather than typing it, at the typist's pace", () => {
+  it("picks a sticker rather than typing it", () => {
     expect(composingMs(undefined, "typing")).toBe(1_500);
-    expect(composingMs(undefined, "typing", undefined, 1.5)).toBe(1_000);
   });
 });

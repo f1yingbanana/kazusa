@@ -22,7 +22,6 @@ import {
   quietConversationOf,
   type DecisionContextAssembler,
 } from "../context-engine/decision-context.ts";
-import { paceAt } from "../messaging/composing.ts";
 import { conversationId } from "../messaging/conversations.ts";
 import {
   FLOOR_CHOICES,
@@ -181,9 +180,7 @@ function worthKeeping(
 }
 
 /** `shared/skills/perception/SKILL.md` `metadata.rubricVersion`. */
-const RUBRIC_VERSION = "21";
-
-const PACE_ANCHORS = z.array(z.looseObject({ pace: z.number().positive() }));
+const RUBRIC_VERSION = "22";
 
 /*
  * A way to take back each steer in custody, by delivery id. A run's end may
@@ -1280,15 +1277,24 @@ export class Perception {
    * arrive as deadline stimuli or brain ends, so only `notBefore` needs a
    * timer; the poll cap absorbs clock speed changes and advances.
    */
-  private armReadiness(agentId: string, items: readonly PendingItem[]): void {
+  private armReadiness(
+    agentId: string,
+    items: readonly PendingItem[],
+    /** A sim time to look again at as well, such as a gather's end. */
+    at?: number,
+  ): void {
     const existing = this.readinessTimers.get(agentId);
     if (existing) clearTimeout(existing);
     this.readinessTimers.delete(agentId);
     const { simTime, speed } = this.deps.clock.now();
-    const times = items.flatMap((item) => [
-      ...(item.until?.notBefore === undefined ? [] : [item.until.notBefore]),
-      ...(item.timestamp > simTime ? [item.timestamp] : []),
-    ]);
+    const times = [
+      ...items.flatMap((item) => [
+        ...(item.until?.notBefore === undefined ? [] : [item.until.notBefore]),
+        ...(item.timestamp > simTime ? [item.timestamp] : []),
+      ]),
+      // Already due (a drain took longer than the wait): look again at once.
+      ...(at !== undefined ? [at] : []),
+    ];
     if (!times.length || this.lifetime.signal.aborted) return;
     const wait =
       speed > 0
@@ -1353,9 +1359,10 @@ export class Perception {
       );
       const busy = Boolean(state.brainRun || state.deliveries?.length);
       const now = this.deps.clock.time();
-      const happened = this.batch(
-        available.filter((item) => !item.action && item.timestamp <= now),
+      const unjudged = available.filter(
+        (item) => !item.action && item.timestamp <= now,
       );
+      const happened = this.batch(unjudged);
       // A foreseen stimulus is kept only if it still happens now.
       const unconfirmed = new Set<string>();
       for (const item of happened) {
@@ -1390,7 +1397,31 @@ export class Perception {
           )
         : [];
       const queuedReview = review.length > 0;
-      const fresh = queuedReview ? review : happened;
+      // Mid-turn, what is heard close together is judged together: the first
+      // line waits `midTurnGatherMs` for what follows it (most often the rest
+      // of one person's bubbles), and everything heard by then is one
+      // decision instead of one each. Lines in the chat they are typing into
+      // are judged at once, on their own, so they can still stop what they
+      // type; the rest keep gathering.
+      const midTurn = busy && !queuedReview && !systemAgent;
+      const typedInto = midTurn
+        ? this.batch(
+            this.onScreen(agentId, unjudged).filter((item) => !item.foreseen),
+          )
+        : [];
+      const gatherUntil =
+        midTurn && happened.length
+          ? Math.min(...happened.map((item) => item.timestamp)) +
+            this.config.midTurnGatherMs
+          : undefined;
+      const gathering = gatherUntil !== undefined && gatherUntil > now;
+      const fresh = queuedReview
+        ? review
+        : typedInto.length
+          ? typedInto
+          : gathering
+            ? []
+            : happened;
       if (!fresh.length) {
         // The steer queue goes into the running turn whole. A send under way
         // carries it back with its result; otherwise the host takes it, one
@@ -1405,8 +1436,18 @@ export class Perception {
             await this.save(agentId, state);
             continue;
           }
-          if (!state.deliveries?.some((delivery) => delivery.mode === "steer"))
+          if (
+            !state.deliveries?.some((delivery) => delivery.mode === "steer")
+          ) {
+            // What is still gathering is looked at again when the gather ends.
+            if (gathering)
+              this.armReadiness(
+                agentId,
+                available.filter((item) => item.timestamp > now),
+                gatherUntil,
+              );
             return this.reserve(agentId, state, steer, "steer");
+          }
         }
         await this.save(agentId, state);
         if (busy || !available.length) {
@@ -1415,6 +1456,7 @@ export class Perception {
           this.armReadiness(
             agentId,
             available.filter((item) => item.timestamp > now),
+            gathering ? gatherUntil : undefined,
           );
           return;
         }
@@ -1760,11 +1802,10 @@ export class Perception {
   }
 
   /**
-   * How a character types or says what they are about to: how fast, and, when
-   * someone else has the floor, how badly they want in. Their own impulse, not
-   * a stimulus: asked outside the attention lock, and never recorded as
-   * attention. Anything unusable is the next pause at an ordinary pace, never a
-   * cut-in.
+   * How badly a character wants in, about to speak while someone else has the
+   * floor. Their own impulse, not a stimulus: asked outside the attention lock,
+   * and never recorded as attention. Anything unusable is the next pause, never
+   * a cut-in.
    */
   async judgeSpeech(
     agentId: string,
@@ -1776,11 +1817,11 @@ export class Perception {
       note?: string,
     ): SpeechJudgment => {
       this.api?.logger.info(
-        `Perception ${agentId}: speech -> ${facts.floor ? `${judgment.floor} ` : ""}pace=${judgment.pace.toFixed(2)} (${source})${note ? ` note=${JSON.stringify(note)}` : ""}`,
+        `Perception ${agentId}: speech -> ${judgment.floor} (${source})${note ? ` note=${JSON.stringify(note)}` : ""}`,
       );
       return judgment;
     };
-    const ordinary: SpeechJudgment = { floor: "NEXT", pace: 1 };
+    const ordinary: SpeechJudgment = { floor: "NEXT" };
     const assemble = this.deps.assembleDecisionContext;
     const api = this.api;
     const evaluate =
@@ -1813,7 +1854,6 @@ export class Perception {
         speech: facts,
         signal,
       });
-      const anchors = PACE_ANCHORS.safeParse(batch.questions.pace?.criteria);
       const outcome = await evaluate(batch, {
         agentId,
         purpose: "perception.speech",
@@ -1823,27 +1863,14 @@ export class Perception {
       });
       if (outcome.status !== "ok")
         return decide(ordinary, "fallback", outcome.reason);
-      const { floor, pace } = outcome.result.answers;
+      const { floor } = outcome.result.answers;
       const choice =
         floor?.type === "choice"
           ? FLOOR_CHOICES.find((option) => option === floor.choice)
           : undefined;
-      const judgment: SpeechJudgment = {
-        floor: choice ?? "NEXT",
-        pace:
-          pace?.type === "score" && anchors.success
-            ? paceAt(
-                pace.score,
-                anchors.data.map((level) => level.pace),
-              )
-            : 1,
-      };
-      const usable =
-        (!batch.questions.floor || choice !== undefined) &&
-        (!batch.questions.pace || pace?.type === "score");
-      return usable
-        ? decide(judgment, "model")
-        : decide(judgment, "fallback", "unusable answer");
+      return choice
+        ? decide({ floor: choice }, "model")
+        : decide(ordinary, "fallback", "unusable answer");
     } catch (error) {
       this.assertCurrent();
       return decide(ordinary, "fallback", String(error));

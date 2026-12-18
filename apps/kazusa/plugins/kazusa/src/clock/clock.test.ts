@@ -49,6 +49,62 @@ describe("Clock", () => {
     expect(await store.lookup("primary")).toEqual({ simTime: 1_000, speed: 0 });
   });
 
+  it("holds the world for a reason until time runs again, across a restart", async () => {
+    const store = createInMemoryStore();
+    const clock = new Clock({ store, initialTime: 1_000 });
+    const seen: unknown[] = [];
+    clock.onClockChange((snapshot) => {
+      seen.push(snapshot.hold);
+    });
+    const hold = { provider: "openrp", problem: "credit", at: 5 } as const;
+    expect(await clock.hold(hold)).toMatchObject({ speed: 0, hold });
+    // The first reason is the one shown; a paused clock takes no new one.
+    expect(
+      await clock.hold({ provider: "openai", problem: "key", at: 6 }),
+    ).toBeUndefined();
+    expect(seen).toEqual([hold]);
+
+    const restarted = new Clock({ store });
+    await restarted.init();
+    expect(restarted.now()).toMatchObject({ speed: 0, hold });
+
+    await restarted.setSpeed(0);
+    expect(restarted.now().hold).toEqual(hold);
+    await restarted.setSpeed(1);
+    expect(restarted.now().hold).toBeUndefined();
+    expect((await store.lookup("primary"))?.hold).toBeUndefined();
+  });
+
+  it("gives a clock already paused the reason, and keeps it still", async () => {
+    const clock = new Clock({ store: createInMemoryStore(), defaultSpeed: 0 });
+    const hold = { provider: "openrp", problem: "credit", at: 1 } as const;
+    expect(await clock.hold(hold)).toMatchObject({ speed: 0, hold });
+  });
+
+  it("isn't held when the hold couldn't be saved", async () => {
+    const store = createInMemoryStore();
+    const clock = new Clock({ store, initialTime: 1_000 });
+    await clock.init();
+    store.register = async () => {
+      throw new Error("busy");
+    };
+    await expect(
+      clock.hold({ provider: "openrp", problem: "credit", at: 1 }),
+    ).rejects.toThrow("busy");
+    expect(clock.now().speed).toBe(1);
+    expect(clock.now().hold).toBeUndefined();
+  });
+
+  it("drops a hold that comes with a loaded save", async () => {
+    const store = createInMemoryStore();
+    const hold = { provider: "openrp", problem: "credit", at: 1 } as const;
+    await store.register("primary", { simTime: 1_000, speed: 0, hold });
+    const clock = new Clock({ store, startPaused: true });
+    await clock.init();
+    expect(clock.now().hold).toBeUndefined();
+    expect((await store.lookup("primary"))?.hold).toBeUndefined();
+  });
+
   it("only advances simulated time forward", async () => {
     const clock = new Clock({ store: createInMemoryStore() });
 

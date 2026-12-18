@@ -72,7 +72,15 @@ function setup(
       }),
     },
     checkOwn: vi.fn(async () => undefined as string | undefined),
+    saved: vi.fn(),
+    pause: {
+      read: async () => pausing.enabled,
+      write: vi.fn(async (enabled: boolean) => {
+        pausing.enabled = enabled;
+      }),
+    },
   } satisfies ProvidersDeps;
+  const pausing = { enabled: true };
   const addresses = new Map<string, string>();
   const clock = { ms: 0 };
   registerProvidersHttp(api, deps);
@@ -135,6 +143,21 @@ describe("registerProvidersHttp", () => {
     ]);
   });
 
+  it("pauses on a provider problem until the owner turns it off", async () => {
+    const { routes, deps } = setup(WORLD);
+    const list = async () =>
+      ProvidersResponseSchema.parse(
+        (await call(routes["/kazusa/providers"], "GET")).body,
+      ).pauseOnProblem;
+    expect(await list()).toBe(true);
+    const { body } = await call(routes["/kazusa/providers/pause"], "POST", {
+      enabled: false,
+    });
+    expect(body).toEqual({ pauseOnProblem: false });
+    expect(deps.pause.write).toHaveBeenCalledWith(false);
+    expect(await list()).toBe(false);
+  });
+
   it("saves and removes a key as an auth profile, never in the config", async () => {
     const { routes, deps, profiles } = setup(WORLD);
     const before = JSON.stringify(WORLD);
@@ -144,6 +167,7 @@ describe("registerProvidersHttp", () => {
     });
     expect(ProviderSummarySchema.parse(saved.body).key).toBe("profile");
     expect(profiles.get("venice")).toBe("vapi_x");
+    expect(deps.saved).toHaveBeenCalledWith("venice");
     expect(deps.call).toHaveBeenCalledWith("models.authRefresh", {
       operation: "login",
     });
@@ -188,7 +212,7 @@ describe("registerProvidersHttp", () => {
   });
 
   it("takes back a new key the provider rejects, and says why", async () => {
-    const { routes, profiles } = setup(WORLD);
+    const { routes, deps, profiles } = setup(WORLD);
     const { status, body } = await call(
       routes["/kazusa/providers/key"],
       "POST",
@@ -200,6 +224,7 @@ describe("registerProvidersHttp", () => {
     expect(status).toBe(422);
     expect(body).toEqual({ error: "Venice AI rejected this key." });
     expect(profiles.has("venice")).toBe(false);
+    expect(deps.saved).not.toHaveBeenCalled();
   });
 
   it("doesn't blame a key the Gateway never read", async () => {

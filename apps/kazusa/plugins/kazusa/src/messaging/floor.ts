@@ -21,20 +21,20 @@ export interface FloorFacts {
   readonly waiting: number;
 }
 
-/** What someone is about to type or say into, as asked once per send. */
+/**
+ * A line someone is about to say while someone else has the floor, as asked
+ * once per send.
+ */
 export interface SpeechFacts {
   /** The speaker's own address of the conversation. */
   readonly sessionKey: string;
   readonly medium: Medium;
-  /** Present when someone else has the floor. */
-  readonly floor?: FloorFacts;
+  readonly floor: FloorFacts;
 }
 
-/** How they say it: how badly they want in, and how fast they type or talk. */
+/** How badly they want in. */
 export interface SpeechJudgment {
   readonly floor: FloorChoice;
-  /** Their rate against an ordinary one: 1.25 is a quarter faster. */
-  readonly pace: number;
 }
 
 /** One line wanting the floor. A plan is one `send_message` call. */

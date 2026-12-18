@@ -8,6 +8,7 @@ import {
   type Domain,
   type WorldMeta,
   type WorldResponse,
+  hasPermission,
 } from "@kazusa/client";
 import type { Clock } from "./clock.ts";
 import { availableUpdate, worldCredit } from "../world/package.ts";
@@ -64,6 +65,7 @@ export function toClockState(clock: Clock): ClockState {
     simTime: snapshot.simTime,
     speed: snapshot.speed,
     updatedAt: Date.now(),
+    ...(snapshot.hold ? { hold: snapshot.hold } : {}),
   };
 }
 
@@ -106,6 +108,8 @@ export function registerClockHttp(
         : DEFAULT_CAPABILITIES;
 
     const console = watchesOnly(role) ? undefined : options?.console?.();
+    // Why the world paused itself is for whoever manages its providers.
+    if (!hasPermission(role, "manage")) delete clockState.hold;
     sendJson(res, 200, {
       operator,
       // Who the operator plays is theirs: someone watching plays nobody.

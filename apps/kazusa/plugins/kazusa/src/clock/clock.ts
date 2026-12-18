@@ -1,3 +1,4 @@
+import type { ClockHold } from "@kazusa/client";
 import type {
   ClockChangeListener,
   ClockPersistedRecord,
@@ -13,6 +14,8 @@ export interface ClockCell {
   simTime: number;
   anchorTime: number;
   speed: number;
+  /** Why the world paused itself; cleared when time runs again. */
+  hold?: ClockHold;
   initPromise?: Promise<void>;
   readonly listeners: Set<ClockChangeListener>;
 }
@@ -83,10 +86,16 @@ export class Clock {
           if (loaded) {
             cell.simTime = loaded.simTime;
             cell.speed = loaded.speed;
+            // A loaded save's reason is stale: the provider may be fine now.
+            cell.hold =
+              loaded.speed === 0 && !this.startPaused ? loaded.hold : undefined;
             cell.anchorTime = Date.now();
           }
           if (this.startPaused) cell.speed = 0;
-          if (!loaded || (this.startPaused && loaded.speed !== 0))
+          if (
+            !loaded ||
+            (this.startPaused && (loaded.speed !== 0 || loaded.hold))
+          )
             await this.persist();
         } catch (error) {
           cell.initPromise = undefined;
@@ -109,6 +118,7 @@ export class Clock {
       simTime,
       speed: this.cell.speed,
       formatted: SNAPSHOT_FORMAT.format(new Date(simTime)),
+      ...(this.cell.hold ? { hold: this.cell.hold } : {}),
     };
   }
 
@@ -129,7 +139,38 @@ export class Clock {
     this.cell.simTime = this.time();
     this.cell.anchorTime = Date.now();
     this.cell.speed = speed;
+    // Running again is the owner's answer to whatever paused it.
+    if (speed > 0) this.cell.hold = undefined;
     await this.persist();
+    return await this.notifyListeners(previous);
+  }
+
+  /**
+   * Pauses the world for a reason the owner has to act on, kept with the clock
+   * until time runs again. A clock already paused for something else (the
+   * owner, reading mode) keeps still and takes the reason, so resuming shows it
+   * first. A hold already there stays: the first reason is the one to show.
+   */
+  async hold(hold: ClockHold): Promise<ClockSnapshot | undefined> {
+    if (this.cell.hold) return undefined;
+    const previous = this.now();
+    const before = {
+      simTime: this.cell.simTime,
+      anchorTime: this.cell.anchorTime,
+      speed: this.cell.speed,
+    };
+    this.cell.simTime = this.time();
+    this.cell.anchorTime = Date.now();
+    this.cell.speed = 0;
+    this.cell.hold = hold;
+    try {
+      await this.persist();
+    } catch (error) {
+      // Not held after all: the next failed call tries again.
+      Object.assign(this.cell, before);
+      this.cell.hold = undefined;
+      throw error;
+    }
     return await this.notifyListeners(previous);
   }
 
@@ -149,6 +190,7 @@ export class Clock {
     const record: ClockPersistedRecord = {
       simTime: this.time(),
       speed: this.cell.speed,
+      ...(this.cell.hold ? { hold: this.cell.hold } : {}),
     };
     await this.store.register("primary", record);
   }

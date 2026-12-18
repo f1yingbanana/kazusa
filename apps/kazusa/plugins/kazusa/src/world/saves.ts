@@ -199,10 +199,10 @@ const MACHINE: readonly {
     where: "1",
   },
   {
-    what: "model and context settings",
+    what: "model, context and provider settings",
     table: "plugin_state_entries",
     where:
-      "plugin_id = 'kazusa' AND namespace IN ('@retained.models', '@retained.embedding', '@retained.contextSettings')",
+      "plugin_id = 'kazusa' AND namespace IN ('@retained.models', '@retained.embedding', '@retained.contextSettings', '@retained.providerSettings')",
   },
   {
     what: "Discord links and each person's own settings",

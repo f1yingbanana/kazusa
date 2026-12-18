@@ -3,6 +3,7 @@
 import {
   ActivityIcon,
   CircleAlertIcon,
+  CirclePauseIcon,
   CircleXIcon,
   EyeIcon,
   MenuIcon,
@@ -34,6 +35,7 @@ import { SocialLinks } from "./social-links";
 import { ActivityList, useActivity } from "./status/activity";
 import { CONNECTION, ConnectionDot } from "./status/connection";
 import { FailureList, useFailures } from "./status/failures";
+import { HoldNotice, useHold, useHoldTitle } from "./status/hold";
 import { useProblems } from "./status/problems";
 import { STATUS_LINK } from "./status/look";
 import { useYouAre } from "./status/you-are";
@@ -65,13 +67,19 @@ export function MoreMenu({
   const you = useYouAre();
   const activity = useActivity();
   const { failing } = useFailures();
+  const held = useHold();
+  const hold = show.hold ? held : undefined;
+  const holdTitle = useHoldTitle(hold);
   const problems = useProblems();
   const saves = useSaves();
   const openSettings = useOpenSettings();
   const status = useRealtimeStore((state) => state.status);
   const install = useInstall();
   const [iosSteps, setIosSteps] = useState(false);
-  const attention = (show.failures && failing.length > 0) || status === "error";
+  const attention =
+    hold !== undefined ||
+    (show.failures && failing.length > 0) ||
+    status === "error";
   const then = (act: () => void) => () => {
     setOpen(false);
     act();
@@ -104,6 +112,18 @@ export function MoreMenu({
 
             <div className="px-1">
               <Folds>
+                {hold ? (
+                  <Fold
+                    value="hold"
+                    title={holdTitle}
+                    summary="Paused"
+                    icon={<CirclePauseIcon className="text-ui-danger" />}
+                  >
+                    <div className="flex flex-col gap-2">
+                      <HoldNotice hold={hold} onOpen={() => setOpen(false)} />
+                    </div>
+                  </Fold>
+                ) : null}
                 {show.activity ? (
                   <Fold
                     value="busy"

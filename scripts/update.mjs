@@ -36,6 +36,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
+import { PLUGIN } from "./build-plugin.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = "f1yingbanana/kazusa";
@@ -500,6 +501,8 @@ export function clearTrash(root) {
 }
 
 function checkout(root, { to, commit }) {
+  // A bundle built for this version would run over the next one's source.
+  rmSync(path.join(root, PLUGIN, "dist"), { recursive: true, force: true });
   if (to === "release") {
     git(root, ["checkout", "--quiet", "--detach", commit]);
     return;

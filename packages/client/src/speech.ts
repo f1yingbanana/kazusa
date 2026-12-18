@@ -1,19 +1,18 @@
 /**
  * How long a message takes to compose: typed on a phone, or said aloud. Each
- * writing system's characters take their own time, at a person's own pace.
- * Shared by the plugin, which paces and cuts lines with it, and the client,
- * which reveals a line as it is said at the same pace, letter by letter
- * (`sayingOf`): a cut keeps whole words (`heardOf`), so at most the word being
- * said when it was cut leaves the screen.
+ * writing system's characters take their own time. Shared by the plugin, which
+ * paces and cuts lines with it, and the client, which reveals a line as it is
+ * said at the same pace, letter by letter (`sayingOf`): a cut keeps whole words
+ * (`heardOf`), so at most the word being said when it was cut leaves the
+ * screen.
  */
 
 /** Typed into a chat, or said aloud face to face. */
 export type Medium = "typing" | "speaking";
 
 /**
- * Characters per second at an ordinary pace, per writing system: languages
- * differ in how much one written character carries. Letters and digits of every
- * alphabet count alike.
+ * Characters per second, per writing system: languages differ in how much one
+ * written character carries. Letters and digits of every alphabet count alike.
  */
 export interface ScriptRates {
   readonly letters: number;
@@ -58,8 +57,8 @@ function characters(text: string): string[] {
 }
 
 /**
- * Seconds one character takes at an ordinary pace. Typing, every key counts:
- * spaces, punctuation, an emoji. Saying, only what is pronounced.
+ * Seconds one character takes. Typing, every key counts: spaces, punctuation,
+ * an emoji. Saying, only what is pronounced.
  */
 function secondsOf(
   char: string,
@@ -74,19 +73,18 @@ function secondsOf(
 }
 
 /**
- * Time to type or say `text` (a sticker: to pick it), in sim ms, at the
- * person's `pace`. No cap: a long message takes long.
+ * Time to type or say `text` (a sticker: to pick it), in sim ms. No cap: a long
+ * message takes long.
  */
 export function composingMs(
   text: string | undefined,
   medium: Medium,
   rates: ComposingRates = COMPOSING_RATES,
-  pace = 1,
 ): number {
   let seconds = text === undefined ? STICKER_SECONDS : 0;
   for (const char of characters(text ?? ""))
     seconds += secondsOf(char, medium, rates);
-  return Math.round((1_000 * Math.max(seconds, MIN_SECONDS)) / pace);
+  return Math.round(1_000 * Math.max(seconds, MIN_SECONDS));
 }
 
 /** A letter of a script written with spaces between words. */
