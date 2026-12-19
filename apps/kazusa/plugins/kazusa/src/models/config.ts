@@ -22,6 +22,7 @@ export const MODELS_CONFIG = z.strictObject({
   providers: preferences(["openrp", "openrouter"]),
   /** From the Gateway's catalog. With none served, OpenClaw's primary runs. */
   chat: preferences([
+    "Gemma 4 31B",
     "GLM 5.3 Flash",
     "MiMo V2.6 Flash",
     "DeepSeek V4.1 Flash",

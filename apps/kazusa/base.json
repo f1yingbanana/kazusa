@@ -155,6 +155,7 @@
             "models": {
               "providers": ["openrp", "openrouter"],
               "chat": [
+                "Gemma 4 31B",
                 "GLM 5.3 Flash",
                 "MiMo V2.6 Flash",
                 "DeepSeek V4.1 Flash"

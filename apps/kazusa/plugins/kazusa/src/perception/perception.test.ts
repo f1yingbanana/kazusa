@@ -3788,6 +3788,18 @@ describe("Conversation coverage review", () => {
     await h.router.ended("alice", "reply-1", false);
     expect(h.deliveries[0].ids).toEqual(["uncertain"]);
   });
+  it("answers the console's operator after the short in-person window, not the world's", async () => {
+    vi.useFakeTimers();
+    const h = setupWake({ coalesceWindowMs: 10000, systemAgentId: "alice" });
+    try {
+      await h.router.receive("alice", stimulus("help"));
+      await vi.advanceTimersByTimeAsync(300);
+      expect(h.deliveries[0].ids).toEqual(["help"]);
+    } finally {
+      h.router.dispose();
+      vi.useRealTimers();
+    }
+  });
   it("brings a remote coalescing window forward for a verified huddle and never resets it", async () => {
     vi.useFakeTimers();
     const h = setupWake({

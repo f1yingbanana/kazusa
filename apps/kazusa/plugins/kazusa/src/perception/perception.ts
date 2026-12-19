@@ -628,8 +628,14 @@ export class Perception {
     // still typing) so multi-bubble bursts are judged together rather than
     // steering on the first line.
     const onScreen = this.onScreen(agentId, [stimulus]).length > 0;
+    // The console answers its operator like someone in the room: a player
+    // asking for help shouldn't wait out the world's batching window.
+    const isConsole =
+      this.deps.api?.runtime.config.current().agents?.defaults?.systemAgent
+        ?.agentId === agentId;
     const inPerson =
-      !onScreen && Boolean(await this.deps.realtime?.(agentId, stimulus));
+      isConsole ||
+      (!onScreen && Boolean(await this.deps.realtime?.(agentId, stimulus)));
     const windowMs = inPerson
       ? Math.min(this.config.coalesceWindowMs, 250)
       : onScreen
