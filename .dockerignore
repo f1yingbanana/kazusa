@@ -1,0 +1,21 @@
+# What `Dockerfile` leaves out: anything machine-made, worlds and secrets.
+**/node_modules
+**/.next
+**/.next-*
+**/.env*
+**/*.pem
+**/*.log
+**/.DS_Store
+.git
+.claude
+.cache
+.perf
+.update
+**/dist
+exports
+apps/kazusa/world
+apps/kazusa/world-*
+!apps/kazusa/world-sources.json
+apps/kazusa/old-worlds
+apps/kazusa/library
+**/.state

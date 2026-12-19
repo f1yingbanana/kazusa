@@ -2,6 +2,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { M_PLUS_Rounded_1c } from "next/font/google";
+import { OwnerLink } from "@/features/setup/owner-link";
 import "./globals.css";
 
 const rounded = M_PLUS_Rounded_1c({
@@ -44,6 +45,7 @@ export default function RootLayout({
         >
           {children}
         </NuqsAdapter>
+        <OwnerLink />
         {/* Vercel serves its script only to its own deployments; anywhere
             else (a desktop install, a tunnel) asking for it is a 404. */}
         {process.env.NODE_ENV === "production" && process.env.VERCEL && (

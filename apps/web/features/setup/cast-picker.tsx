@@ -36,6 +36,7 @@ export function CastPicker({
   characters,
   groupNames,
   recommended = [],
+  locked = [],
   cast,
   onChange,
 }: {
@@ -43,6 +44,8 @@ export function CastPicker({
   groupNames: Readonly<Record<string, string>>;
   /** The world's own pick, offered back as Recommended. */
   recommended?: readonly string[];
+  /** Always active, whatever else is picked: the world's system agent. */
+  locked?: readonly string[];
   cast: ReadonlySet<string>;
   onChange: (cast: ReadonlySet<string>) => void;
 }) {
@@ -84,13 +87,15 @@ export function CastPicker({
   );
   const inspected = (inspectedId ? byId.get(inspectedId) : undefined) ?? first;
 
+  const choose = (ids: Iterable<string>) =>
+    onChange(new Set([...ids, ...locked]));
   const toggle = (ids: readonly string[], on: boolean) => {
     const next = new Set(cast);
     for (const id of ids) {
       if (on) next.add(id);
       else next.delete(id);
     }
-    onChange(next);
+    choose(next);
   };
 
   const allIds = useMemo(() => characters.map(({ id }) => id), [characters]);
@@ -115,7 +120,7 @@ export function CastPicker({
             <Button
               size="sm"
               tone={isDefault ? "primary" : "soft"}
-              onClick={() => onChange(new Set(recommended))}
+              onClick={() => choose(recommended)}
             >
               Recommended
             </Button>
@@ -123,15 +128,15 @@ export function CastPicker({
           <Button
             size="sm"
             tone={isAll ? "primary" : "ghost"}
-            onClick={() => onChange(new Set(allIds))}
+            onClick={() => choose(allIds)}
           >
             All
           </Button>
           <Button
             size="sm"
             tone="ghost"
-            disabled={cast.size === 0}
-            onClick={() => onChange(new Set())}
+            disabled={cast.size <= locked.length}
+            onClick={() => choose([])}
           >
             Clear
           </Button>
@@ -179,13 +184,17 @@ export function CastPicker({
                   }}
                   memberState={(character) => {
                     const active = cast.has(character.id);
+                    const fixed = locked.includes(character.id);
                     return {
                       current: inspected?.id === character.id,
                       active,
                       dim: !active,
-                      actionLabel: active
-                        ? `Remove ${character.name}`
-                        : `Add ${character.name}`,
+                      locked: fixed,
+                      actionLabel: fixed
+                        ? `${character.name} is always active`
+                        : active
+                          ? `Remove ${character.name}`
+                          : `Add ${character.name}`,
                       onClick: () => setInspectedId(character.id),
                       onToggle: () => {
                         toggle([character.id], !active);
@@ -220,9 +229,14 @@ export function CastPicker({
                 size="sm"
                 tone={inspectedOn ? "soft" : "primary"}
                 className="hidden sm:inline-flex"
+                disabled={locked.includes(inspected.id)}
                 onClick={() => toggle([inspected.id], !inspectedOn)}
               >
-                {inspectedOn ? "Remove" : "Add"}
+                {locked.includes(inspected.id)
+                  ? "Always active"
+                  : inspectedOn
+                    ? "Remove"
+                    : "Add"}
               </Button>
             ) : undefined
           }

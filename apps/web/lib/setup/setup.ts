@@ -1,4 +1,5 @@
 import {
+  cp,
   mkdir,
   readdir,
   readFile,
@@ -18,14 +19,14 @@ import {
   type ProviderEntry,
 } from "@kazusa/client";
 import { z } from "zod";
-import { mergeWorldPlugins } from "./world-plugins";
+import { mergeWorldPlugins } from "./world-plugins.ts";
 import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   runScript,
   tracking,
   type ScriptProgress,
   type WorldDownload,
-} from "../run-script";
+} from "../run-script.ts";
 
 /**
  * Where a world's config includes its system agent's tools from;
@@ -320,6 +321,13 @@ export interface SetupStatus {
   readonly providers: readonly SetupProvider[];
   /** Whose key an earlier, unfinished run saved. */
   readonly savedKey: SetupProvider | null;
+  /**
+   * The world picked before the guide (`KAZUSA_WORLD`, a listed id or a git
+   * URL), such as on the page that started a container: the guide opens on it.
+   * Only until a world is downloaded: after that the pick is the player's, and
+   * opening the guide again must not download this one over theirs.
+   */
+  readonly preset: string | null;
 }
 
 async function directories(dir: string): Promise<string[]> {
@@ -508,6 +516,8 @@ async function characterGroups(wiki: string, ids: readonly string[]) {
  * step can run again, and `openclaw.json` is written last: its existence means
  * setup is done and is what starts the Gateway (`scripts/dev.mjs`).
  */
+export type Setup = ReturnType<typeof createSetup>;
+
 export function createSetup(
   appDir: string,
   keys: KeyStore = sdkKeyStore(appDir),
@@ -605,17 +615,22 @@ export function createSetup(
           .filter((one) => characters.some(({ id: charId }) => charId === one)),
       ]),
     ];
+    // The world's system agent is always active: it's who answers the
+    // player, so nobody picks it off.
+    const systemAgent =
+      world.kazusa.systemAgent &&
+      characters.some(({ id: one }) => one === world.kazusa.systemAgent)
+        ? world.kazusa.systemAgent
+        : undefined;
+    if (systemAgent && !defaultCast.includes(systemAgent))
+      defaultCast.push(systemAgent);
     const playAs = world.kazusa.defaultUserCharacter?.trim();
     return {
       id,
       downloaded: true,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
-      systemAgent:
-        world.kazusa.systemAgent &&
-        characters.some(({ id: one }) => one === world.kazusa.systemAgent)
-          ? world.kazusa.systemAgent
-          : CONSOLE_ID,
+      systemAgent: systemAgent ?? CONSOLE_ID,
       characters,
       groups: fields.map(({ field, groups }) => ({
         field,
@@ -779,16 +794,10 @@ export function createSetup(
       current = { id, controller, done };
       active = current;
     }
-    const onAbort = () => {
-      if (active === current) current.controller.abort();
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-    let listedAs: string | void;
-    try {
-      listedAs = await current.done;
-    } finally {
-      signal?.removeEventListener("abort", onAbort);
-    }
+    // A request cut off goes on downloading: a proxy in front (a tunnel, a
+    // router) drops one after a minute or two, and the guide asks again, which
+    // waits on this same download. Switching worlds cancels it.
+    const listedAs = await current.done;
     return worldOption(listedAs || id);
   }
 
@@ -806,8 +815,14 @@ export function createSetup(
       ),
       // Once a world exists its Gateway owns the auth store; setup is over.
       ...(existsSync(configFile)
-        ? { providers: [], savedKey: null }
-        : { providers: await offered(), savedKey: await savedKey() }),
+        ? { providers: [], savedKey: null, preset: null }
+        : {
+            providers: await offered(),
+            savedKey: await savedKey(),
+            preset: isClone(liveDir)
+              ? null
+              : process.env.KAZUSA_WORLD?.trim() || null,
+          }),
     };
   }
 
@@ -879,13 +894,23 @@ export function createSetup(
     // is ready. Whoever they play is onstage with it, played from the start.
     const played =
       request.play && agents.includes(request.play) ? request.play : undefined;
+    // The world's system agent is always active, whatever was picked.
+    const system =
+      typeof world.systemAgent === "string" &&
+      agents.includes(world.systemAgent)
+        ? world.systemAgent
+        : undefined;
     const chosen =
       agents.length > 1
         ? {
             stage: {
               defaultOnstage: false,
               cast: [
-                ...new Set([...request.cast, ...(played ? [played] : [])]),
+                ...new Set([
+                  ...request.cast,
+                  ...(played ? [played] : []),
+                  ...(system ? [system] : []),
+                ]),
               ],
             },
             clock: {
@@ -988,16 +1013,41 @@ export function createSetup(
     ]
       .map((part) => String(part).padStart(2, "0"))
       .join("-");
-    // On Windows, antivirus and the search indexer hold files for a moment.
-    for (let wait = 100; ; wait *= 2) {
-      try {
-        await rename(liveDir, path.join(aside, `world-${stamp}`));
-        break;
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code ?? "";
-        if (!["EPERM", "EACCES", "EBUSY"].includes(code) || wait > 6400)
-          throw error;
-        await new Promise((resolve) => setTimeout(resolve, wait));
+    const kept = path.join(aside, `world-${stamp}`);
+    // A container's `world/` is a disk of its own, which can't be renamed
+    // away: what is in it goes, part by part, and the folder stays. Its config
+    // goes last: until then it is still the world to set aside (`outdated`),
+    // so one that was cut short is finished by asking again. A part is copied
+    // beside the archive and renamed in, so one already there is whole, and
+    // what is left of it here is only what a stop kept from being removed.
+    if ((await stat(liveDir)).dev !== (await stat(appDir)).dev) {
+      await mkdir(kept, { recursive: true });
+      const copying = path.join(aside, ".copying");
+      const parts = await readdir(liveDir);
+      const last = (part: string): number =>
+        Number(part === ".git" || part === "openclaw.json");
+      for (const part of parts.toSorted((a, b) => last(a) - last(b))) {
+        const from = path.join(liveDir, part);
+        const to = path.join(kept, part);
+        if (!existsSync(to)) {
+          await rm(copying, { recursive: true, force: true });
+          await cp(from, copying, { recursive: true, verbatimSymlinks: true });
+          await rename(copying, to);
+        }
+        await rm(from, { recursive: true, force: true });
+      }
+    } else {
+      // On Windows, antivirus and the search indexer hold files for a moment.
+      for (let wait = 100; ; wait *= 2) {
+        try {
+          await rename(liveDir, kept);
+          break;
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code ?? "";
+          if (!["EPERM", "EACCES", "EBUSY"].includes(code) || wait > 6400)
+            throw error;
+          await new Promise((resolve) => setTimeout(resolve, wait));
+        }
       }
     }
     for (const cache of ["worlds", ".worlds-before-repositories"])
@@ -1007,6 +1057,18 @@ export function createSetup(
   return {
     /** Cheap: no catalog, subprocess or network, unlike `status()`. */
     configured: () => existsSync(configFile),
+    /**
+     * A key given before the guide runs, such as a container's environment
+     * (`scripts/provider-key.mjs`): saved as the guide's key step saves it, so
+     * the guide skips that step. Nothing once a world is set up or a key is
+     * saved.
+     */
+    presetKey: async (key: NonNullable<SetupRequest["key"]>) => {
+      if (existsSync(configFile)) return;
+      if (!(await offered()).some(({ id }) => id === key.provider))
+        throw new Error(`Unknown provider: ${key.provider}`);
+      await saveKey(key);
+    },
     outdated,
     startOver,
     status,
@@ -1021,11 +1083,16 @@ export function createSetup(
 
 // Untraced: Turbopack would otherwise watch everything under the live world,
 // whose state the Gateway writes all the time, and reload every open page.
-export const setup = createSetup(
-  process.env.KAZUSA_APP_DIR
-    ? path.resolve(/* turbopackIgnore: true */ process.env.KAZUSA_APP_DIR)
-    : path.resolve(/* turbopackIgnore: true */ process.cwd(), "../kazusa"),
-);
+// One per process: Next loads this module apart for the page and for each
+// route, and a pick has to see the fetch ahead the page started, or both
+// download the world.
+const SETUP = Symbol.for("kazusa.setup");
+export const setup: Setup = ((globalThis as { [SETUP]?: Setup })[SETUP] ??=
+  createSetup(
+    process.env.KAZUSA_APP_DIR
+      ? path.resolve(/* turbopackIgnore: true */ process.env.KAZUSA_APP_DIR)
+      : path.resolve(/* turbopackIgnore: true */ process.cwd(), "../kazusa"),
+  ));
 
 /** The template's `config.user`, less any character it would start as. */
 function withoutDefaultCharacter(user: unknown): Record<string, unknown> {

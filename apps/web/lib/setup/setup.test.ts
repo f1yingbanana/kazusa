@@ -217,6 +217,7 @@ describe("setup", () => {
     expect(status).toMatchObject({
       configured: false,
       savedKey: null,
+      preset: null,
     });
     // In config order, labelled and linked from the provider catalog.
     expect(status.providers).toEqual([
@@ -260,7 +261,7 @@ describe("setup", () => {
     const picked = await setup.prepare("cast-world");
     expect(picked).toMatchObject({
       downloaded: true,
-      defaultCast: ["ann", "bo"],
+      defaultCast: ["ann", "bo", "admin"],
     });
     expect(picked.characters.map(({ id }) => id)).toEqual([
       "admin",
@@ -321,6 +322,28 @@ describe("setup", () => {
     expect(catalog.cloned).toEqual([]);
   });
 
+  it("goes on downloading when the request that asked is cut off, and a new one waits on it", async () => {
+    let finish = () => {};
+    let downloads = 0;
+    const catalog = folderCatalog(app);
+    const setup = createSetupHere(app, {
+      ...catalog,
+      download: async (id, onProgress, signal) => {
+        downloads += 1;
+        await new Promise<void>((resolve) => (finish = resolve));
+        return catalog.download(id, onProgress, signal);
+      },
+    });
+    const cut = new AbortController();
+    const first = setup.prepare("cast-world", cut.signal);
+    cut.abort();
+    const again = setup.prepare("cast-world");
+    finish();
+    await expect(again).resolves.toMatchObject({ downloaded: true });
+    await first;
+    expect(downloads).toBe(1);
+  });
+
   it("fetches nothing ahead when the installer was told not to", async () => {
     writeFileSync(
       path.join(app, "install.json"),
@@ -370,7 +393,7 @@ describe("setup", () => {
     expect(world?.characters.find(({ id }) => id === "ann")?.name).toBe(
       "Ann Lee",
     );
-    expect(world?.defaultCast).toEqual(["ann", "bo"]);
+    expect(world?.defaultCast).toEqual(["ann", "bo", "admin"]);
   });
 
   it("reads character summaries, aliases, workspace avatars, defaultGroup by display name, and defaultUserCharacter", async () => {
@@ -406,7 +429,7 @@ describe("setup", () => {
 
     const setup = createSetupHere(app);
     const world = await setup.prepare("cast-world");
-    expect(world.defaultCast).toEqual(["ann", "bo"]);
+    expect(world.defaultCast).toEqual(["ann", "bo", "admin"]);
     expect(world.defaultUserCharacter).toBe("bo");
     const ann = world.characters.find(({ id }) => id === "ann");
     expect(ann).toMatchObject({
@@ -460,7 +483,10 @@ describe("setup", () => {
     });
     expect(SYSTEM_AGENT_INCLUDE).toBe(SCRIPT_INCLUDE);
     const kazusa = made.plugins.entries.kazusa.config;
-    expect(kazusa.stage).toEqual({ defaultOnstage: false, cast: ["ann"] });
+    expect(kazusa.stage).toEqual({
+      defaultOnstage: false,
+      cast: ["ann", "admin"],
+    });
     expect(kazusa.clock).toEqual({
       speed: 0,
       startAt: "2027-01-01T06:30:00.000Z",
@@ -515,10 +541,22 @@ describe("setup", () => {
     expect(made.plugins.entries.provider).toEqual(
       base.config.plugins.entries.provider,
     );
-    expect(made.plugins.entries.kazusa.config.stage.cast).toEqual(["ann"]);
+    expect(made.plugins.entries.kazusa.config.stage.cast).toEqual([
+      "ann",
+      "admin",
+    ]);
     expect(made.agents.defaults.model).toEqual(
       base.config.agents.defaults.model,
     );
+  });
+
+  it("keeps the world's system agent active, even when nobody picked it", async () => {
+    const setup = createSetupHere(app);
+    await setup.apply({ world: "cast-world", cast: ["ann"] });
+    expect(config().plugins.entries.kazusa.config.stage.cast).toEqual([
+      "ann",
+      "admin",
+    ]);
   });
 
   it("puts whoever is picked to play onstage, played from the first start", async () => {
@@ -530,7 +568,7 @@ describe("setup", () => {
     const kazusa = config().plugins.entries.kazusa.config;
     expect(kazusa.stage).toEqual({
       defaultOnstage: false,
-      cast: ["ann", "bo"],
+      cast: ["ann", "bo", "admin"],
     });
     expect(kazusa.user).toMatchObject({ defaultCharacter: "bo" });
   });
@@ -614,6 +652,22 @@ describe("setup", () => {
     );
   });
 
+  it("opens on the world a container was given, until a world is downloaded", async () => {
+    vi.stubEnv("KAZUSA_WORLD", "cast-world");
+    try {
+      const setup = createSetupHere(app);
+      expect((await setup.status()).preset).toBe("cast-world");
+      // The player's own pick, downloaded but not set up: a reload keeps it.
+      write(
+        path.join(app, "world/.git/config"),
+        '[remote "origin"]\n\turl = https://example.com/other.git\n',
+      );
+      expect((await setup.status()).preset).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("reports a saved key on the next visit", async () => {
     const setup = createSetupHere(app);
     store.entries.set("openrouter", "k");
@@ -621,6 +675,25 @@ describe("setup", () => {
       savedKey: expect.objectContaining({ id: "openrouter" }),
       configured: false,
     });
+  });
+
+  it("saves a key given before the guide, once, for an offered provider", async () => {
+    const setup = createSetupHere(app);
+    await expect(
+      setup.presetKey({ provider: "nobody", value: "k" }),
+    ).rejects.toThrow("Unknown provider");
+    await setup.presetKey({ provider: "openrp", value: "given" });
+    expect(await setup.status()).toMatchObject({
+      savedKey: expect.objectContaining({ id: "openrp" }),
+    });
+    // A key saved already stays, as the guide keeps it.
+    await setup.presetKey({ provider: "openrp", value: "again" });
+    expect(store.entries.get("openrp")).toBe("given");
+    // Once set up, the world's Gateway owns its keys.
+    await setup.apply({ world: "starter", cast: [] });
+    store.entries.clear();
+    await setup.presetKey({ provider: "openrp", value: "late" });
+    expect(store.entries.size).toBe(0);
   });
 
   it("sets an older Kazusa's world aside, never a clone, and starts over", async () => {
@@ -682,7 +755,7 @@ describe("setup", () => {
 
     const setup = createSetupHere(app);
     const castWorld = await setup.prepare("cast-world");
-    expect(castWorld.defaultCast).toEqual(["ann", "bo", "cy"]);
+    expect(castWorld.defaultCast).toEqual(["ann", "bo", "cy", "admin"]);
   });
 
   it("refuses a world that does not exist", async () => {

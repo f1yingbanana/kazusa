@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -80,6 +81,9 @@ function kazusa(source = published()) {
   return { root, source, live: path.join(root, WORLD) };
 }
 
+/** Where a picked world is cloned before it moves into `world/`. */
+const cloning = (root) => path.join(root, "apps/kazusa/library/.world.cloning");
+
 /** A release the creator tags with notes, as Publish will. */
 function release(source, version, file = "shared/wiki/concepts/more.md") {
   put(path.join(source, file), `${version}\n`);
@@ -118,7 +122,7 @@ describe("listWorlds and cloneWorld", () => {
     put(path.join(live, "openclaw.json"), "{}");
     put(path.join(live, ".state/db.sqlite"), "db");
     expect(git(live, "status", "--porcelain")).toBe("");
-    expect(existsSync(`${live}.cloning`)).toBe(false);
+    expect(existsSync(cloning(root))).toBe(false);
     const [listed] = await listWorlds(root);
     expect(listed).toMatchObject({ id: "demo", downloaded: true });
     // Picked again: already here.
@@ -292,11 +296,58 @@ describe("listWorlds and cloneWorld", () => {
     expect(git(live, "status", "--porcelain")).toBe("");
   });
 
+  it("finishes an install that was cut short, whatever it had put in world/", async () => {
+    const { root, source, live } = kazusa();
+    put(path.join(source, "assets/cover.webp"), "cover");
+    release(source, "0.3.0");
+    // Parts of the same world and of another, without the `.git` that would
+    // have come last.
+    put(path.join(live, "assets/half.webp"), "half");
+    put(path.join(live, "tools/other-world.mjs"), "stray");
+    put(path.join(live, ".state/kept.txt"), "mine");
+    put(path.join(live, "openclaw.json.bak"), "{}");
+    await cloneWorld(root, "demo");
+    expect(git(live, "status", "--porcelain")).toBe("");
+    expect(existsSync(path.join(live, "assets/cover.webp"))).toBe(true);
+    expect(existsSync(path.join(live, "tools"))).toBe(false);
+    expect(existsSync(path.join(live, ".state/kept.txt"))).toBe(true);
+    expect(existsSync(path.join(live, "openclaw.json.bak"))).toBe(true);
+  });
+
+  it("finishes shelving a world that a stop cut short", async () => {
+    const { root, live } = kazusa();
+    await cloneWorld(root, "demo");
+    put(path.join(live, "notes.copying"), "The player's own.\n");
+    put(path.join(live, "shared/note.md"), "The player's own.\n");
+    // The shelf got `shared/` whole, and not the `.git` that marks the shelf
+    // whole. The stop came while `shared/` was being removed here: the note
+    // is gone, the lore not yet.
+    const shelf = path.join(root, "apps/kazusa/library/demo");
+    cpSync(path.join(live, "shared"), path.join(shelf, "shared"), {
+      recursive: true,
+    });
+    rmSync(path.join(live, "shared/note.md"));
+    put(
+      path.join(root, "apps/kazusa/starter/package.json"),
+      JSON.stringify({ name: "starter", kazusa: {} }),
+    );
+    await cloneWorld(root, "starter");
+    expect(git(shelf, "status", "--porcelain")).toBe("?? shared/note.md");
+    expect(readFileSync(path.join(shelf, "shared/note.md"), "utf8")).toBe(
+      "The player's own.\n",
+    );
+    expect(existsSync(path.join(shelf, "notes.copying"))).toBe(true);
+    expect(existsSync(path.join(live, "notes.copying"))).toBe(false);
+    // It is whole again, so picking it back is a move.
+    expect(await cloneWorld(root, "demo")).toBe("demo");
+    expect(existsSync(path.join(live, "shared/note.md"))).toBe(true);
+  });
+
   it("leaves nothing when a clone fails", async () => {
     const { root, live } = kazusa(path.join(tmpdir(), "kazusa-nowhere-world"));
     await expect(cloneWorld(root, "demo")).rejects.toThrow();
     expect(existsSync(live)).toBe(false);
-    expect(existsSync(`${live}.cloning`)).toBe(false);
+    expect(existsSync(cloning(root))).toBe(false);
   });
 
   it("says why a world can't be listed", async () => {
