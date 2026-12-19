@@ -112,10 +112,12 @@ const BROWSER_OPENERS = {
  * OpenClaw runs the plugin's bundle when there is one. In a checkout where it
  * was built (`scripts/build-plugin.mjs`), it's built again before each start,
  * so it never runs older code than the source; if that fails it's removed and
- * the source runs. One that can't be removed either stops the start.
+ * the source runs. One that can't be removed either stops the start. An
+ * installer's and a container image's were built with the source beside them,
+ * and an image may be read-only (`Dockerfile`): those run as they are.
  */
 function refreshPluginBundle() {
-  if (PACKAGED || !existsSync(PLUGIN_BUNDLE)) return;
+  if (PACKAGED || CONTAINER || !existsSync(PLUGIN_BUNDLE)) return;
   try {
     execFileSync(
       process.execPath,
