@@ -1,4 +1,5 @@
 import {
+  cp,
   mkdir,
   readdir,
   readFile,
@@ -323,6 +324,8 @@ export interface SetupStatus {
   /**
    * The world picked before the guide (`KAZUSA_WORLD`, a listed id or a git
    * URL), such as on the page that started a container: the guide opens on it.
+   * Only until a world is downloaded: after that the pick is the player's, and
+   * opening the guide again must not download this one over theirs.
    */
   readonly preset: string | null;
 }
@@ -816,7 +819,9 @@ export function createSetup(
         : {
             providers: await offered(),
             savedKey: await savedKey(),
-            preset: process.env.KAZUSA_WORLD?.trim() || null,
+            preset: isClone(liveDir)
+              ? null
+              : process.env.KAZUSA_WORLD?.trim() || null,
           }),
     };
   }
@@ -1008,16 +1013,34 @@ export function createSetup(
     ]
       .map((part) => String(part).padStart(2, "0"))
       .join("-");
-    // On Windows, antivirus and the search indexer hold files for a moment.
-    for (let wait = 100; ; wait *= 2) {
-      try {
-        await rename(liveDir, path.join(aside, `world-${stamp}`));
-        break;
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code ?? "";
-        if (!["EPERM", "EACCES", "EBUSY"].includes(code) || wait > 6400)
-          throw error;
-        await new Promise((resolve) => setTimeout(resolve, wait));
+    const kept = path.join(aside, `world-${stamp}`);
+    // A container's `world/` is a disk of its own, which can't be renamed
+    // away: what is in it goes, part by part, and the folder stays.
+    if ((await stat(liveDir)).dev !== (await stat(appDir)).dev) {
+      await mkdir(kept);
+      for (const part of await readdir(liveDir)) {
+        const from = path.join(liveDir, part);
+        await rename(from, path.join(kept, part)).catch(async (error) => {
+          if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+          await cp(from, path.join(kept, part), {
+            recursive: true,
+            verbatimSymlinks: true,
+          });
+          await rm(from, { recursive: true, force: true });
+        });
+      }
+    } else {
+      // On Windows, antivirus and the search indexer hold files for a moment.
+      for (let wait = 100; ; wait *= 2) {
+        try {
+          await rename(liveDir, kept);
+          break;
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code ?? "";
+          if (!["EPERM", "EACCES", "EBUSY"].includes(code) || wait > 6400)
+            throw error;
+          await new Promise((resolve) => setTimeout(resolve, wait));
+        }
       }
     }
     for (const cache of ["worlds", ".worlds-before-repositories"])

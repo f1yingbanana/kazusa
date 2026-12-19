@@ -6,13 +6,12 @@ import { useEffect } from "react";
  * A sign-in link: `/#owner=<the Gateway token>`, as whoever started this server
  * can hand its owner (a container given `KAZUSA_OWNER_TOKEN`). The token stays
  * in the fragment, which never reaches a server or a log, and leaves the
- * address bar before anything else happens.
+ * address bar before anything else happens. The token is all that follows
+ * `owner=`, whatever characters it has.
  */
 export function OwnerLink() {
   useEffect(() => {
-    const token = new URLSearchParams(window.location.hash.slice(1)).get(
-      "owner",
-    );
+    const token = /^#owner=(.+)$/.exec(window.location.hash)?.[1];
     if (!token) return;
     window.history.replaceState(
       null,

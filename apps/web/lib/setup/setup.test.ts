@@ -483,7 +483,10 @@ describe("setup", () => {
     });
     expect(SYSTEM_AGENT_INCLUDE).toBe(SCRIPT_INCLUDE);
     const kazusa = made.plugins.entries.kazusa.config;
-    expect(kazusa.stage).toEqual({ defaultOnstage: false, cast: ["ann", "admin"] });
+    expect(kazusa.stage).toEqual({
+      defaultOnstage: false,
+      cast: ["ann", "admin"],
+    });
     expect(kazusa.clock).toEqual({
       speed: 0,
       startAt: "2027-01-01T06:30:00.000Z",
@@ -538,7 +541,10 @@ describe("setup", () => {
     expect(made.plugins.entries.provider).toEqual(
       base.config.plugins.entries.provider,
     );
-    expect(made.plugins.entries.kazusa.config.stage.cast).toEqual(["ann", "admin"]);
+    expect(made.plugins.entries.kazusa.config.stage.cast).toEqual([
+      "ann",
+      "admin",
+    ]);
     expect(made.agents.defaults.model).toEqual(
       base.config.agents.defaults.model,
     );
@@ -646,13 +652,20 @@ describe("setup", () => {
     );
   });
 
-  it("opens on the world a container was given, until it is set up", async () => {
+  it("opens on the world a container was given, until a world is downloaded", async () => {
     vi.stubEnv("KAZUSA_WORLD", "cast-world");
-    const setup = createSetupHere(app);
-    expect((await setup.status()).preset).toBe("cast-world");
-    await setup.apply({ world: "starter", cast: [] });
-    expect((await setup.status()).preset).toBeNull();
-    vi.unstubAllEnvs();
+    try {
+      const setup = createSetupHere(app);
+      expect((await setup.status()).preset).toBe("cast-world");
+      // The player's own pick, downloaded but not set up: a reload keeps it.
+      write(
+        path.join(app, "world/.git/config"),
+        '[remote "origin"]\n\turl = https://example.com/other.git\n',
+      );
+      expect((await setup.status()).preset).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("reports a saved key on the next visit", async () => {

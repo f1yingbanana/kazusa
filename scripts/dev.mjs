@@ -161,6 +161,12 @@ function gatewayToken(token = randomBytes(32).toString("hex")) {
     ? parseEnv(readFileSync(ENV_FILE, "utf8")).OPENCLAW_GATEWAY_TOKEN
     : undefined;
   if (saved) return saved;
+  // A given one is the only thing between a visitor and the owner's seat, and
+  // becomes a line of the env file.
+  if (!/^[\w.~+/=-]{32,}$/.test(token))
+    fail(
+      "KAZUSA_OWNER_TOKEN must be 32 or more characters, none of them a space or a line break.",
+    );
   appendFileSync(ENV_FILE, `OPENCLAW_GATEWAY_TOKEN=${token}\n`, {
     mode: 0o600,
   });
@@ -242,6 +248,10 @@ const firstRun = !existsSync(CONFIG);
 // whoever started it can send its owner a sign-in link (`/#owner=<token>`).
 // The first start keeps it; a token saved already stays.
 const token = gatewayToken(process.env.KAZUSA_OWNER_TOKEN?.trim() || undefined);
+// Both are saved by now (`scripts/provider-key.mjs` ran first): nothing this
+// starts, a tool a character runs included, needs them in its environment.
+delete process.env.KAZUSA_OWNER_TOKEN;
+delete process.env.KAZUSA_PROVIDER_KEY;
 const children = new Map();
 let stopping = false;
 let updating = false;

@@ -398,6 +398,10 @@ export async function cloneWorld(root, picked, report, signal) {
     throw error;
   }
   mkdirSync(world, { recursive: true });
+  // What a copy across disks left when it was cut short (`move`).
+  for (const part of readdirSync(world))
+    if (part.endsWith(".copying"))
+      rmSync(path.join(world, part), { recursive: true, force: true });
   // A listed world picked before, never set up, goes back to the library
   // whole; only this machine's config and state stay.
   const before = clonedFrom(bin, world);

@@ -3,6 +3,7 @@
 **/.next
 **/.next-*
 **/.env*
+**/*.pem
 **/*.log
 **/.DS_Store
 .git

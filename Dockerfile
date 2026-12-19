@@ -12,7 +12,7 @@
 # Whoever starts a container can make those choices ahead (`-e`, each read
 # only until the world is set up):
 # - `KAZUSA_WORLD`: a listed world's id or a git URL; the guide opens on it,
-#   already downloading.
+#   already downloading, until a world is downloaded.
 # - `KAZUSA_PROVIDER_KEY`, for `KAZUSA_PROVIDER` (default `openrp`): saved
 #   before setup (`scripts/provider-key.mjs`); the guide skips its key step.
 # - `KAZUSA_OWNER_TOKEN`: the Gateway token, so the owner can be sent a sign-in
