@@ -347,13 +347,15 @@ export async function fetchWorld(root, id, report, signal) {
 
 /**
  * Setup's download: the picked world cloned at its newest release into
- * `world/`, branch `play` at that commit. Cloned beside and moved in whole, so
- * a failed clone leaves nothing; only the world's own parts are replaced, so
- * what this machine already keeps there (`.state/`, the Gateway's token) stays.
- * A world already set up is never replaced; another pick that wasn't is. An
- * `https://` URL clones a world nobody listed, or the listed one it names. One
- * fetched ahead (`fetchWorld`) moves in from `library/`, and a listed one it
- * replaces goes back there. Returns the id the world is listed by.
+ * `world/`, branch `play` at that commit. Cloned in `library/` and moved in
+ * whole, so a failed clone leaves nothing (`library/` and `world/` are all a
+ * container on a read-only image can write to; see `Dockerfile`); only the
+ * world's own parts are replaced, so what this machine already keeps there
+ * (`.state/`, the Gateway's token) stays. A world already set up is never
+ * replaced; another pick that wasn't is. An `https://` URL clones a world
+ * nobody listed, or the listed one it names. One fetched ahead (`fetchWorld`)
+ * moves in from `library/`, and a listed one it replaces goes back there.
+ * Returns the id the world is listed by.
  */
 export async function cloneWorld(root, picked, report, signal) {
   const bin = gitOrFail(root);
@@ -371,9 +373,9 @@ export async function cloneWorld(root, picked, report, signal) {
   if (starter && clonedFrom(bin, world) === STARTER_ORIGIN) return id;
   if (existsSync(path.join(world, "openclaw.json")))
     throw new Error("A world is set up already.");
-  const partial = `${world}.cloning`;
+  const partial = path.join(appDir(root), "library", ".world.cloning");
   rmSync(partial, { recursive: true, force: true });
-  mkdirSync(path.dirname(world), { recursive: true });
+  mkdirSync(path.dirname(partial), { recursive: true });
   try {
     if (starter) {
       initBundledClone(bin, starter, STARTER_ORIGIN, partial);

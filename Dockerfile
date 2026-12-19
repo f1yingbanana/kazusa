@@ -20,6 +20,12 @@
 #
 # A clean stop lets turns finish and autosaves, which can take minutes, hence
 # the long stop timeout.
+#
+# A host that runs worlds for other people (Kazusa Cloud) keeps each one from
+# the machine and from the others: any user but root (`--user`), a read-only
+# image (`--read-only`), no capabilities. For that, all a running world writes
+# is `world/`, `$HOME` and `/tmp`, plus the folders the `kazusa.writable` label
+# names: such a host mounts storage of the world's own on each.
 FROM node:24-bookworm-slim
 
 RUN apt-get update \
@@ -40,5 +46,7 @@ RUN cd apps/web && for try in 1 2 3 4 5 6; do \
     [ "$try" = 6 ] && { tail -40 /tmp/next-build.log; exit 1; }; \
   done; tail -5 /tmp/next-build.log
 
+# Worlds fetched ahead or set aside, and what Next keeps of rendered pages.
+LABEL kazusa.writable="/app/apps/kazusa/library /app/apps/kazusa/old-worlds /app/apps/web/.next/cache /app/apps/web/.next/server/route-cache"
 EXPOSE 3000
 CMD ["sh", "-c", "node scripts/provider-key.mjs && exec node scripts/dev.mjs --container"]

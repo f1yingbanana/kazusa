@@ -13,7 +13,6 @@
 **/dist
 exports
 apps/kazusa/world
-apps/kazusa/world.cloning
 apps/kazusa/world-*
 !apps/kazusa/world-sources.json
 apps/kazusa/old-worlds

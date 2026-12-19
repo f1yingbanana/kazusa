@@ -80,6 +80,9 @@ function kazusa(source = published()) {
   return { root, source, live: path.join(root, WORLD) };
 }
 
+/** Where a picked world is cloned before it moves into `world/`. */
+const cloning = (root) => path.join(root, "apps/kazusa/library/.world.cloning");
+
 /** A release the creator tags with notes, as Publish will. */
 function release(source, version, file = "shared/wiki/concepts/more.md") {
   put(path.join(source, file), `${version}\n`);
@@ -118,7 +121,7 @@ describe("listWorlds and cloneWorld", () => {
     put(path.join(live, "openclaw.json"), "{}");
     put(path.join(live, ".state/db.sqlite"), "db");
     expect(git(live, "status", "--porcelain")).toBe("");
-    expect(existsSync(`${live}.cloning`)).toBe(false);
+    expect(existsSync(cloning(root))).toBe(false);
     const [listed] = await listWorlds(root);
     expect(listed).toMatchObject({ id: "demo", downloaded: true });
     // Picked again: already here.
@@ -296,7 +299,7 @@ describe("listWorlds and cloneWorld", () => {
     const { root, live } = kazusa(path.join(tmpdir(), "kazusa-nowhere-world"));
     await expect(cloneWorld(root, "demo")).rejects.toThrow();
     expect(existsSync(live)).toBe(false);
-    expect(existsSync(`${live}.cloning`)).toBe(false);
+    expect(existsSync(cloning(root))).toBe(false);
   });
 
   it("says why a world can't be listed", async () => {
