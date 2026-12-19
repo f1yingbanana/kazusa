@@ -97,7 +97,8 @@
 
 > [!NOTE]
 >
-> 不想自己部署？[Kazusa Cloud](https://openrp.ai/kazusa) 无需任何配置，就能让你的世界全天候运行。订阅 OpenRP Pro 即可使用。
+> 不想自己部署？[Kazusa Cloud](https://openrp.ai/kazusa)
+> 无需任何配置，就能让你的世界全天候运行。订阅 OpenRP Pro 即可使用。
 
 **从 [Releases](https://github.com/f1yingbanana/kazusa/releases/latest)
 下载 Windows 或 Mac 安装包**，或者按下面的步骤用 npm 安装。
