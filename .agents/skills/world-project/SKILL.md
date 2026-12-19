@@ -13,9 +13,10 @@ description:
 A world is hundreds of files, and you can't hold them in your head. Read
 `world-building` too: it has the page formats. This skill is how to run the job.
 
-It's written for the world's system agent, who has no shell and can't run
-scripts, so everything is written by hand, a batch at a time. If you're a coding
-agent working from the repository, such as Claude Code, read section 10 first.
+It's written for the world's system agent. Pages are written by hand, a batch at
+a time. Pictures aren't: you have a shell (`exec`) to download and crop them,
+and every simulated character gets a portrait. If you're a coding agent working
+from the repository, such as Claude Code, read section 10 first.
 
 Keep going without asking. Ask the user only when you can't choose a source, or
 when the job would add a new setting on top of a world that already has a cast.
@@ -218,7 +219,9 @@ Each stage depends on the last, and the project file tracks them.
 3. **People's pages**, one group at a time, so that people who know each other
    are written together: who they are, and their inner voice in a section only
    they know. Everyone gets one, background included.
-4. **Workspaces** for the simulated cast: `MEMORY.md`, avatar and pictures.
+4. **Workspaces** for the simulated cast: `MEMORY.md` and a portrait for every
+   one of them (see Portraits below). Do the portraits yourself, in this run;
+   don't leave them for later or hand the user a script.
 5. **Seeding** (section 7).
 6. **The index page.** Write `shared/wiki/INDEX.md` (see `world-building`): the
    world and its moment, the player, where the lore starts, the map's top-level
@@ -226,6 +229,32 @@ Each stage depends on the last, and the project file tracks them.
    listing.
 7. **The final checks** (section 8). Fix what they find.
 8. **Registering** (section 6). This is the very last edit.
+
+### Portraits
+
+The cast page shows each character's `avatar.webp` (or `.png`, `.jpg`) from
+their workspace root; without one it shows a blank face. Get every one with
+`exec`, from the world's folder. Kazusa's own `picture.mjs` downloads and crops,
+and works the same on every machine; don't reach for `curl`, `ffmpeg` or Python,
+which many don't have:
+
+1. **Find an official picture** on your source wiki. For a MediaWiki or Fandom
+   wiki,
+   `<wiki>/api.php?action=query&titles=<Page>&prop=pageimages&piprop=original&format=json`
+   gives a page's main image, and a gallery page lists more.
+2. **Download it** into `art-sources/`, with one line per picture in
+   `art-sources/SOURCES.md` saying where it came from:
+   `node ../../../scripts/picture.mjs get "<url>" art-sources/<id>.png`. It
+   prints the picture's size, such as `1024x1536`.
+3. **Crop the avatar**, a square scaled to 512 px:
+   `node ../../../scripts/picture.mjs avatar art-sources/<id>.png workspaces/<id>/avatar.webp`
+   takes the square at the top, where a standing figure's head is. Look at it
+   with `view_image`. If the face is cut off or tiny, run it again with the
+   square you want as `left,top,size` in the downloaded picture's pixels, for
+   example `... avatar.webp 312,40,400`. Save it as `.webp`, which loads
+   fastest, and leave no other `avatar.*` beside it.
+4. **Check** with `ls workspaces/*/avatar.*` that every simulated character has
+   one before you report the stage as done.
 
 ### The map
 
@@ -358,6 +387,8 @@ Don't report a stage as done before it's checked.
   recall is normal.
 - Read three inner voices from one group side by side. If they sound alike,
   rewrite them.
+- Every simulated character has `workspaces/<id>/avatar.*` (`ls`), and the faces
+  you spot-check with `view_image` are in frame.
 
 ## 9. Finishing
 
