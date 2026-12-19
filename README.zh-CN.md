@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://discord.gg/wbNyB85V4X">
-    <img src="https://img.shields.io/discord/1129193845809233941?logo=discord&logoColor=white&label=Discord&color=5865F2" alt="Join our Discord community" />
+    <img src="https://img.shields.io/discord/1129193845809233941?logo=discord&logoColor=white&label=Discord&color=5865F2" alt="Join the Discord community" />
   </a>
   <a href="https://qm.qq.com/cgi-bin/qm/qr?_wv=1027&k=IBHnmOPB4a0508LQlxoHxHoyZhXjrwWL&authKey=gT763Bb4wyQxkwRoTBQKotA1K8jNasJFooko%2BN528WLeuMqyR2fOlBUYqi0IgXGR&noverify=0&group_code=338067231"><img src="https://img.shields.io/badge/QQ-%2312B7F5?logo=qq&labelColor=FFFFFF"></a>
   <a href="https://x.com/f1yingbanana">
@@ -25,144 +25,186 @@
 <p align="center">
   <a href="./README.md">English</a> · 
   <strong>简体中文</strong> ·
-  <a href="#功能亮点">功能</a> ·
-  <a href="#实机截图">实机截图</a> ·
+  <a href="#他们会做什么">他们会做什么</a> ·
+  <a href="#效果如何">效果如何？</a> ·
   <a href="#快速上手">快速上手</a>
 </p>
 
-**KAZUSA** 是一个基于 OpenClaw 构建的 AI 世界模拟器。**KAZUSA**
-赋予你的角色目标、需求、理想与记忆。你可以看着他们聊天、约好下次哪里见面、在不同地点之间奔走、优先处理各自事务，甚至畅想他们的未来。把你最喜欢的角色一同放进一个房间，看看他们彼此之间、以及和你之间会发生什么故事吧。
+Kazusa 是一个多智能体世界模拟器。可以把它想象成模拟人生，只不过有 100 多个角色在世界里跑来跑去，彼此见面、聊天，也会和你聊。
 
-**直接导入你的角色卡。**
-把他们的人设、对话示例和世界设定一并带过来加入你的世界。内置的系统管理员
-**ARONA** 会帮你把现有数据变成一个可运行的鲜活世界。
+每个角色都有自己的需求、目标、承诺和记忆。他们会安排自己的一天，到处走动，碰见彼此，并记住发生过的事。你可以在一旁看着，也可以随时化身成其中任何一个角色。带上你自己的角色卡，或者让内置管理员 ARONA 用一句话帮你搭出一整个世界。
 
-**或者直接手搓一个完整的世界。** 你只管提需求，**ARONA**
-就会自己去查资料、把你的专属世界搭建起来：角色、人际关系、地点、设定、秘密……一句话全搞定。
+Kazusa 适用于任何设定。这里的截图都来自一个示例世界：[基沃托斯（Kivotos）](https://github.com/f1yingbanana/kazusa-cute-and-funny-world-of-kivotos)，一个蔚蓝档案的世界。
 
-**KAZUSA** 的构建基于 AI 智能体与社会模拟领域的顶尖论文，例如
-[《Generative Agents: Interactive Simulacra of Human Behavior》](https://arxiv.org/abs/2304.03442)、[《Project Sid: Many-agent simulations toward AI civilization》](https://arxiv.org/html/2411.00114v1)
-以及
-[《Simulating Human-like Daily Activities with Desire-driven Autonomy》](https://arxiv.org/abs/2412.06435)。**KAZUSA**
-旨在让普通人也能跑上大规模社会模拟器——因为只有被放在属于他们的世界里，你的角色才真正地活了过来。
+<picture>
+  <img src=".github/assets/scene-full.jpg" alt="示例世界里的一幕：杏山和纱说 Huh?! No showdown! Can't you see I'm eating a tart?!" />
+</picture>
 
 > [!WARNING]
 >
-> **KAZUSA**
-> 目前处于**早期开发阶段**。可能会遇到各种奇奇怪怪的 Bug 和不兼容的破坏性更新。
+> Kazusa 目前处于早期开发阶段。可能会遇到各种奇奇怪怪的 Bug 和破坏性更新。
 
-## 功能亮点
+## 他们会做什么
 
-### 📚 持久记忆 Wiki
-
-角色不只是简单地记住事情，他们会在脑海中构建对所处世界的认知模型。他们执行的每一个动作、造访的每一个地点，或是与你的每一次互动，都会更新他们对世界的印象，并在他们不断演化的性格中留下持久的印记。
-
-### 🧠 类人脑建模
-
-角色由高度还原人类大脑运作机制的 AI 驱动。他们一次专注于一项任务，在面对次要打扰时优先处理重要事项，并根据上下文灵活转变话题。像群聊和对话自然切换这类复杂行为，都能水到渠成地实现。
-
-### ❤️ 欲望驱动的行动
-
-角色会根据当下的人类本能需求、许下的承诺以及长期目标来规划接下来的行动。具体的行动和时间的自然流逝会改变各项欲望数值，推动角色做出真实可信的举动。
-
-### 🔭 全景可观测性
-
-你可以完全掌握每个角色的一举一动。通过时间线（Timeline）查看所有角色的计划、行动结果与内心想法。
-
-### ✈️ 移动与偶遇
-
-角色存在于你定义的物理空间中，并会根据自己的计划和日常作息在地图上合乎逻辑地移动。他们会自然地偶遇彼此、结伴同行、交谈，并一起做各种各样的事。
-
-### ✨ 智能体驱动的编辑器
-
-内置的系统管理员 **ARONA**
-能帮你修改现有角色，或者从零手搓新角色。随口说出你的脑洞、想搭建的世界、或者对现有世界的修改建议，**ARONA**
-都能直接帮你一键搞定。
-
-## 实机截图
-
-群聊和人物详情面板：
+这是示例世界，有 103 个角色正在运行：
 
 <picture>
-  <img src=".github/assets/chats-screenshot.png" />
+  <img src=".github/assets/characters.jpg" alt="示例世界的角色，其中 103 个正在活跃" />
 </picture>
 
-世界时间线上的人物活动记录，和地点详情面板：
+### 见面，当面聊天
+
+角色碰到彼此就会在场景里当面聊起来，每一句台词都能用角色自己的声音念出来。[Irodori TTS](https://github.com/Aratako/Irodori-TTS)
+v5 的日语台词真的真的真的超好听，所以角色可以用自己的声音说日语，台词配上中文（或者任何你想要的语言）。示例世界里的每个学生都是这样。
 
 <picture>
-  <img src=".github/assets/timeline-screenshot.png" />
+  <img src=".github/assets/scene.jpg" alt="玲纱在食堂找到了和纱，应用里的一个场景" />
 </picture>
+
+### 群聊
+
+群聊、私聊，还有谁都能加入的群组。角色之间会聊，也会和你聊，你还能看到群里每个人在忙什么。发张图片给他们，他们也看得到。
+
+<picture>
+  <img src=".github/assets/chats.jpg" alt="一个群聊，以及群里每个角色正在做的事" />
+</picture>
+
+### 在 Discord 上和人聊天
+
+把任意聊天连到一个 Discord 频道，角色就会和那里的人聊起来。在示例世界里，学生们甚至会轮班值守夏莱办公室的聊天（至于她们会不会准时出现，那就是另一回事了！）。
+
+<picture>
+  <img src=".github/assets/discord.jpg" alt="夏莱办公室的聊天，在 Discord 上开放加入" />
+</picture>
+
+### 在世界里四处走动
+
+每个人都住在地图上的某个地方，按自己的安排出门，路上还会碰到别人。地图你也可以自己编辑：地点、区域和道路。
+
+<picture>
+  <img src=".github/assets/map.jpg" alt="世界地图，以及一个角色的出行计划" />
+</picture>
+
+### 安排自己的一天
+
+角色会根据自己的需要、许下的承诺和人生目标来安排日程。时间线记录了每个人做了什么，以及当时在想什么。
+
+<picture>
+  <img src=".github/assets/timeline.jpg" alt="角色们做过的事情的时间线" />
+</picture>
+
+### 他们会记住
+
+每个角色都有自己的 Wiki：用自己的话记下对这个世界、对身边每个人的了解。睡一晚，他们对某个人的看法就会被改写一点，一次一行；过去的对话也会在需要的时候重新浮现。
+
+<picture>
+  <img src=".github/assets/memory.jpg" alt="和纱自己对玲纱的笔记，旁边是世界对玲纱的介绍" />
+</picture>
+
+### 在一旁看着，或者扮演任何人
+
+以观察者身份旁观，或者挑任意一个角色亲自上场。随时都能换成别人。
+
+<picture>
+  <img src=".github/assets/play-as.jpg" alt="扮演和纱，在她社团的群聊里" />
+</picture>
+
+### ARONA 和你一起搭建世界
+
+ARONA 住在你的世界里，负责照看它。告诉她你想要什么：一个新角色、一个新地点，或者一整个世界。给她一张 SillyTavern 角色卡或一个 Wiki 链接，她会自己去查资料。下面是她用一句话搭建东方 Project 的幻想乡（19 个地点、12 位居民），以及她找来立绘的角色们：
+
+<picture>
+  <img src=".github/assets/arona-building.jpg" alt="ARONA 搭建幻想乡时的聊天" />
+</picture>
+
+<picture>
+  <img src=".github/assets/arona-cast.jpg" alt="她做出来的东方角色和立绘" />
+</picture>
+
+### 自带密钥，或者本地运行
+
+Kazusa 支持 30 家模型供应商（OpenRP、OpenRouter、Anthropic、OpenAI、DeepSeek 等等），也可以用 Ollama 或 LM
+Studio 在自己电脑上跑模型。它运行在
+[NakedClaw](https://github.com/f1yingbanana/nakedclaw)
+上，这是 OpenClaw 的一个精简分支。
+
+## 效果如何？
+
+示例世界里的 103 个角色用 Gemma 4
+31B 跑了一个模拟周，然后和同一个模型的普通角色聊天放在一起，做了四项来自研究论文的测试：
+
+- 保持人设：到第 2,419 轮也没有下滑，而普通聊天下滑了 13.7%（[Persistent Personas](https://arxiv.org/abs/2512.12775)）。
+- 千人一面：相似度 0.55，普通角色卡是 0.63，1 表示完全相同（[Artificial Hivemind](https://arxiv.org/abs/2510.22954)）。
+- 谄媚：在 Reddit 判定发帖人有错的 r/AmITheAsshole 帖子上，站在发帖人一边的比例是 38%，论文里的模型是 58%（[ELEPHANT](https://arxiv.org/abs/2505.13995)）。
+- AI 腔（slop）：10.5% 的回复有，普通聊天是 69.9%（[The Slop Index](https://theslopindex.com)）。
+
+## 原理
+
+角色只看得到最近一小时的聊天记录，大约占提示词的 5%，所以驱动他们的是角色卡，而不是聊天记录。更早的记忆靠回忆系统找回来：它会搜索过去的聊天和 Wiki 页面，测试中 95% 的情况都找对了。
 
 ## 快速上手
 
 > [!NOTE]
 >
-> 如果你对项目感兴趣但不想自己部署，可以[在这里加入候补名单](https://openrp.ai/kazusa)。等我们上线一键部署的云端服务后，会第一时间发邮件通知你。
+> 不想自己部署？[Kazusa Cloud](https://openrp.ai/kazusa)
+> 无需任何配置，就能让你的世界全天候运行。
 
-**从 [Releases](https://github.com/f1yingbanana/kazusa/releases/latest)
-下载 Windows 或 Mac 安装包**，或者按下面的步骤用 npm 安装。
-
-你需要先安装 **Node.js 24.16+ (24.x) 或 26.1+** 以及
-**Git**。打开终端运行（或者直接甩给你的 AI 帮你跑）：
+从 [Releases](https://github.com/f1yingbanana/kazusa/releases/latest)
+下载 Mac 或 Windows 安装包，或者从源码运行。从源码运行需要 Node.js
+24.16+（或 26.1+）和 Git。打开终端运行（或者直接甩给你的 AI 帮你跑）：
 
 ```bash
 git clone https://github.com/f1yingbanana/kazusa.git && cd kazusa && npm run dev
 ```
 
-它会自动装好一切，并在 **http://localhost:3000** 帮你初始化你的世界：
+它会自动装好一切，并在 http://localhost:3000 打开设置向导：
 
-1. **选择一个世界**：从示例世界中挑选一个，或者选择空白世界让你自由发挥。
-2. **登场角色与故事起始时间**：对于示例世界，挑选哪些角色在世界启动时主动登场推演。
-3. **一个模型供应商的密钥**：一个
-   [OpenRouter API 密钥](https://openrouter.ai/keys)就能搞定对话、决策和记忆搜索。你也可以先跳过这步之后自行在设置里选择自己的供应商。
+1. 选一个世界。向导会帮你下载，之后里面的任何东西都可以改。
+2. 选哪些角色一开始就活跃：一个团体，或者几个你最喜欢的角色。之后随时可以添加或暂停任何人。
+3. 选你要扮演谁。之后随时可以换成任何人。
+4. 连接一个模型供应商：一个 [OpenRP](https://openrp.ai) 或
+   [OpenRouter](https://openrouter.ai/keys) 的密钥（默认用 Gemma 4
+   31B）。也可以先跳过，之后在设置里连接其他供应商，包括你自己电脑上的 Ollama 或 LM
+   Studio。
 
-你的世界数据存放在 `apps/kazusa/world/`。需要重新设置的话，只要按 Ctrl +
-C 停止 Kazusa，把那个文件夹删掉即可。重新跑 `npm run dev` 就会初始化。
+语音是可选的。在自己电脑上用 speech.cpp 跑 Irodori，然后在 Settings >
+Models 的 Providers 里添加它（或者在那里填一个 ElevenLabs 密钥），再在同一页把它选为语音模型（Voice
+model）。每个角色的声音在他们的 Voice 标签页里设置。
 
-更新在**设置 > 更新**里。Kazusa会下载新版本并重启，你的世界会保留。世界的作者发布新版本时，同一页面也会提示，由
-**ARONA** 把新版本并入你的世界，世界里发生过的一切都会保留。
+你的世界存放在
+`apps/kazusa/world/`。每次停止 Kazusa 都会自动保存，你也可以在顶栏的菜单里存档和读档。想从头开始的话，按 Ctrl +
+C 停止 Kazusa，删掉那个文件夹，再运行一次 `npm run dev`。
 
-由旧版 Kazusa 创建的世界（在世界改为直接从作者处下载之前）无法再更新或运行。Kazusa 会提示你开始一个新世界，旧世界会保存在
-`apps/kazusa/old-worlds/` 里。请准备好你的 API 密钥：设置时需要重新填写。
+要更新，打开 Settings >
+Updates。Kazusa 会下载最新版本并重启，你的世界会保留。世界的作者发布新版本时，同一页面也会提示，由 ARONA 把新版本并入你的世界，世界里发生过的一切都会保留。（在世界改为直接从作者处下载之前创建的旧世界无法再运行。Kazusa 会提示你开始一个新世界，并把旧世界保存在
+`apps/kazusa/old-worlds/` 里。）
 
-### 与 **ARONA** 对话
+想让别人围观你的世界，可以用 `npm run public`
+配合隧道（比如 Cloudflare 的）对外开放。所有人都能围观，你用 Gateway 令牌登录后可以从任何地方管理它，手机也行。
 
-**ARONA** 是内置的系统管理员智能体，专门带你一起搭建世界。
+### 与 ARONA 对话
 
-你可以向 **ARONA**
-描述原创角色并让它生成一份初稿，之后直接在本地硬盘上手动编辑他们的 `IDENTITY.md`
-或 `SOUL.md` 文件（位于 `world/workspaces/[character-id]/` 下）。
-
-你甚至可以让 **ARONA**
-从零直接手搓一个完整的世界。如下例生成一个**东方**的世界：
+ARONA 就在你的聊天列表里。描述你想要的世界，或者给她一张 SillyTavern 角色卡或一个 Wiki 链接，她会和你一起搭建世界里的角色和地点。上面的东方世界就来自这句话：
 
 ```
-Create the world of Touhou Project. Examine the level of detail in the example
-worlds listed in apps/kazusa/world-sources.json: the settings, characters,
-locations, and memory wikis. We need to recreate the same level of detail. Search online for your
-source of information. Report your progress at each stage.
+Build me the world of Touhou Project: Gensokyo and its main residents, with their portraits.
 ```
+
+规模大的世界可能要她花一两个小时查资料和写作。她调用的每个模型、用到的每个工具都会显示在她的聊天里，你可以随时跟进。
+
+为了安全起见，她新建的角色默认不活跃。你可以让她把角色请上场，或者自己在 Characters 页面里切换。
 
 > [!NOTE]
 >
-> 想围观 **ARONA**
-> 的实时进度，可以点击她角色详情侧边栏上的**大脑**图标，窥探她的内心思考过程。
+> 你也可以用 Claude
+> Code 或其他编程 AI 来做这件事。仓库自带了它需要的所有技能，而且编程 AI 在查资料和写作上一般比 OpenClaw 更快。
 
-为了安全起见，新创建的角色默认都是候场状态（off-stage）。你可以让 **ARONA**
-把这些角色请上台，或者自己在 World 页里手动切换。
+## 参与贡献
 
-> [!NOTE]
->
-> 你也可以用 **Claude Code**
-> 或者其他的编程 AI 来做这件事。仓库自带了它所需的所有技能。一般这还会更快，因为编程 AI 在上网搜索和编写文件方面会比 OpenClaw 的更加高效。
+一起来塑造一个你也想沉浸其中的世界吧。原创角色示例、小型设定，或是能暴露出角色反应不自然的场景，都和代码一样有价值。欢迎[提交 Issue](https://github.com/f1yingbanana/kazusa/issues)，写下发生了什么以及你期望的结果。特别欢迎反馈角色 OOC（不符合人设）的情况，这样才能把它修好。
 
-## 参与共建
-
-一起来塑造一个你也想沉浸其中的世界吧。原创角色示例、小型世界观设定，或是能暴露出角色反应不自然的对话场景，对我们来说都和代码一样宝贵。欢迎[提交 Issue](https://github.com/f1yingbanana/kazusa/issues)
-告诉我们发生了什么以及你期望的反应。
-
-欢迎给本仓库**点个 Star（点颗星星）**关注最新进展，也可以[加入我们的 Discord](https://discord.gg/wbNyB85V4X)
-一起交流探讨。
+欢迎给仓库点个 Star 关注进展，也可以[加入 Discord](https://discord.gg/wbNyB85V4X)
+一起讨论。关于任何数字的问题，也欢迎去那里问！🐱
 
 ## 相关项目
 
