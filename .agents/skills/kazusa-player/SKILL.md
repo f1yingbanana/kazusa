@@ -28,7 +28,10 @@ at the bottom. Hovering an icon shows its name.
    in the middle of the top bar (**Resume time**). Click the date to pick a
    **Speed**.
 2. **Find someone to talk to.** Open **Characters**, pick someone's card, press
-   **Message**. That starts a chat with them, wherever they are.
+   **Message**. That starts a chat with them, wherever they are. No **Message**
+   button? They're watching as **Observer**: pick someone to play first (click
+   their name in the status bar at the bottom, or **Characters → ⋯ → Play as
+   character…**).
 3. Their replies show up in **Chats**. Later, other characters text the player
    there on their own.
 
@@ -72,8 +75,9 @@ Check these in order:
 - **In person:** when you're at the same place as them, their card shows **Talk
   in person**. In **World → Who's where**, a talk going on near you shows **Join
   the talk** or **Listen in**. A talk can be shown as a **Scene** (the
-  visual-novel view) or a **Transcript**. There are buttons for **Reading
-  mode**, **Replay** and **Full screen**.
+  visual-novel view) or a **Transcript**. There are buttons for **Reading mode**
+  and **Full screen**. **Replay** appears once a talk has ended; while it is
+  still going, a line in the transcript offers **Replay from here**.
 - **Doing, not saying:** put it in asterisks, like `*hands her a drink*`. The
   box hints "Say something, or _do something_".
 - **Pictures:** the attach button in the message box. Characters read a
@@ -126,7 +130,9 @@ Check these in order:
 ## Models, keys and cost
 
 - **API key:** **Settings → Models → Providers**. Paste a key for any provider,
-  and its models are ready at once. Keys stay on the player's computer.
+  and its models are ready at once. The key is kept where the world runs: on the
+  player's computer for a world they run themselves, on the server for a world
+  hosted elsewhere (such as Kazusa Cloud).
 - **Model:** **Settings → Models → Chat model** sets everyone's model. Below it
   are optional helpers: **Decision model** (decides whether someone should
   reply; without one, characters react to everything, slower and costlier),
@@ -134,8 +140,9 @@ Check these in order:
   details panel → **Model**.
 - **Cost:** everything characters think costs tokens from the player's own
   provider. More active characters, faster speed and skipping ahead all cost
-  more. **Settings → Usage** shows tokens used and an estimated cost. Paused
-  time costs nothing.
+  more. **Settings → Usage** shows tokens used and an estimated cost. While time
+  is paused the characters cost nothing, but talking with you, the console,
+  still uses a model and can still cost tokens.
 - **OpenRP key or Kazusa Cloud:** with an OpenRP key, characters' thinking is
   paid in the owner's OpenRP **Diamonds**, and a world hosted on Kazusa Cloud
   runs on the owner's compute credits. Both are on openrp.ai, not in this app.
