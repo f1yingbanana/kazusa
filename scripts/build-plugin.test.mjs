@@ -21,29 +21,36 @@ describe("the plugin bundle", () => {
     rmSync(OUT, { recursive: true, force: true });
   });
 
-  it("loads as the plugin, and finds its files where the source does", async () => {
-    const { outfile, rewritten } = await buildPlugin(ROOT, OUT);
-    expect(rewritten.sort()).toEqual([
-      "src/context-engine/skill-loader.ts",
-      "src/repo-search/register.ts",
-      "src/shared-dir.ts",
-    ]);
-    const bundle = readFileSync(outfile, "utf8");
-    // Every file that finds its own place does it through the bundle's place.
-    const places = [
-      ...bundle.matchAll(/new URL\("([^"]+)", import\.meta\.url\)\.href/g),
-    ].map(([, relative]) => relative);
-    expect(places).toHaveLength(3);
-    for (const relative of places)
-      expect(
-        existsSync(fileURLToPath(new URL(relative, pathToFileURL(outfile)))),
-      ).toBe(true);
-    // OpenClaw is the host's own, never a copy.
-    expect(bundle).not.toMatch(/function definePluginEntry\b/);
-    const { default: entry } = await import(pathToFileURL(outfile).href);
-    expect(entry).toMatchObject({ id: "kazusa" });
-    expect(typeof entry.register).toBe("function");
-  });
+  // Bundling the whole plugin: a second or two alone, several on a busy machine.
+  it(
+    "loads as the plugin, and finds its files where the source does",
+    {
+      timeout: 60_000,
+    },
+    async () => {
+      const { outfile, rewritten } = await buildPlugin(ROOT, OUT);
+      expect(rewritten.sort()).toEqual([
+        "src/context-engine/skill-loader.ts",
+        "src/repo-search/register.ts",
+        "src/shared-dir.ts",
+      ]);
+      const bundle = readFileSync(outfile, "utf8");
+      // Every file that finds its own place does it through the bundle's place.
+      const places = [
+        ...bundle.matchAll(/new URL\("([^"]+)", import\.meta\.url\)\.href/g),
+      ].map(([, relative]) => relative);
+      expect(places).toHaveLength(3);
+      for (const relative of places)
+        expect(
+          existsSync(fileURLToPath(new URL(relative, pathToFileURL(outfile)))),
+        ).toBe(true);
+      // OpenClaw is the host's own, never a copy.
+      expect(bundle).not.toMatch(/function definePluginEntry\b/);
+      const { default: entry } = await import(pathToFileURL(outfile).href);
+      expect(entry).toMatchObject({ id: "kazusa" });
+      expect(typeof entry.register).toBe("function");
+    },
+  );
 });
 
 describe("a checkout's bundle at launch", () => {
