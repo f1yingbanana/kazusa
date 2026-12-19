@@ -336,8 +336,8 @@ rename personal pages with the same id (ARONA can sweep).
 ## 5. ARONA: seeding, backfill and repair
 
 ARONA writes Markdown with her file tools (scoped to `apps/kazusa`, so both
-wikis) and cannot call Gateway RPCs. The memory module therefore gives her tools
-of her own, allowlisted for her only:
+wikis) and has no tool for Gateway RPCs. The memory module therefore gives her
+tools of her own, allowlisted for her only:
 
 | Tool                              | Purpose                                                  |
 | --------------------------------- | -------------------------------------------------------- |

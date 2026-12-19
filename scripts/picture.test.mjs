@@ -27,10 +27,14 @@ let server;
 let base;
 beforeAll(async () => {
   const picture = await tall();
+  const webp = await sharp(picture).webp().toBuffer();
   server = createServer((request, response) => {
     if (request.url === "/tall.png") {
       response.setHeader("Content-Type", "image/png");
       response.end(picture);
+    } else if (request.url === "/served-as-webp.png") {
+      response.setHeader("Content-Type", "image/webp");
+      response.end(webp);
     } else if (request.url === "/page") {
       response.setHeader("Content-Type", "text/html");
       response.end("<html>Not a picture.</html>");
@@ -50,6 +54,18 @@ describe("get", () => {
   it("saves a picture as it is, making the folder, and says its size", async () => {
     const file = path.join(scratch(), "art-sources/ami.png");
     expect(await get(`${base}/tall.png`, file)).toBe(`${file}: 300x600 png`);
+  });
+
+  it("saves in the format the name ends with when the site sent another", async () => {
+    const dir = scratch();
+    const png = path.join(dir, "ami.png");
+    expect(await get(`${base}/served-as-webp.png`, png)).toBe(
+      `${png}: 300x600 png`,
+    );
+    const kept = path.join(dir, "ami.webp");
+    expect(await get(`${base}/served-as-webp.png`, kept)).toBe(
+      `${kept}: 300x600 webp`,
+    );
   });
 
   it("refuses what isn't a picture, and an address that doesn't answer", async () => {

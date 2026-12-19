@@ -8,10 +8,11 @@
  * - `node scripts/picture.mjs get <url> <file>`
  * - `node scripts/picture.mjs avatar <file> <out> [left,top,size]`
  *
- * `get` saves the picture as it is and says how large it is. `avatar` cuts a
- * square out of it and scales that to 512 px, in the format `<out>` ends with:
- * the square at the top by default, where a standing figure's head is, or the
- * one given in the picture's own pixels.
+ * `get` saves the picture in the format `<file>` ends with, whatever the site
+ * sent (many send WebP for an address ending `.png`), and says how large it is.
+ * `avatar` cuts a square out of it and scales that to 512 px, in the format
+ * `<out>` ends with: the square at the top by default, where a standing
+ * figure's head is, or the one given in the picture's own pixels.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -21,13 +22,25 @@ import sharp from "sharp";
 /** A character sheet is a few megabytes; nothing honest is larger than this. */
 const MAX_BYTES = 40 * 1024 * 1024;
 const AVATAR_PX = 512;
+/** What sharp calls the format a file name ends with. */
+const FORMATS = {
+  ".png": "png",
+  ".jpg": "jpeg",
+  ".jpeg": "jpeg",
+  ".webp": "webp",
+  ".gif": "gif",
+  ".avif": "heif",
+};
 
 const describe = async (file) => {
   const { width, height, format } = await sharp(file).metadata();
   return `${file}: ${width}x${height} ${format}`;
 };
 
-/** Saves the picture at `url` as `file`. Anything but a picture is refused. */
+/**
+ * Saves the picture at `url` as `file`, converted when the site sent another
+ * format than the name says. Anything but a picture is refused.
+ */
 export async function get(url, file) {
   if (!/^https?:\/\//.test(url)) throw new Error(`Not a web address: ${url}`);
   const response = await fetch(url, {
@@ -38,15 +51,18 @@ export async function get(url, file) {
   const bytes = Buffer.from(await response.arrayBuffer());
   if (bytes.length > MAX_BYTES)
     throw new Error(`${url} is over ${MAX_BYTES / 1024 / 1024} MB.`);
+  let format;
   try {
-    await sharp(bytes).metadata();
+    ({ format } = await sharp(bytes).metadata());
   } catch {
     throw new Error(
       `${url} isn't a picture (${response.headers.get("content-type") ?? "no type"}).`,
     );
   }
   mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
-  writeFileSync(file, bytes);
+  const named = FORMATS[path.extname(file).toLowerCase()];
+  if (named && named !== format) await sharp(bytes).toFile(file);
+  else writeFileSync(file, bytes);
   return describe(file);
 }
 

@@ -1360,18 +1360,19 @@ deferred OpenRP PR.
   every write under `agents.entries` while an entry has keys beside an
   `$include`. Its allowlist names the `kazusa` plugin, so every Kazusa tool,
   including any added later, is hers with no config change, plus the file and
-  web built-ins. Characters stay on `minimal` with an explicit `alsoAllow`, so a
-  new tool reaches none of them unless it is listed there. Her runs have their
-  own limits (`perception.systemAgent`). For every character, near the limits
-  only `send_message`, `speak`, `create_group` and `continue_work` still run, so
-  a run can report before it ends, and `start_task` and `delay_task`, so it can
-  always move on. A run's time limit (`maxThinkingSeconds`) counts only its
-  model calls, summed from OpenClaw's `model_call_started`/`model_call_ended`
-  hooks; waiting on a tool (typing, the floor, a paused world) spends none of
-  it, so the host's wall-clock turn timeout is off for brain runs
-  (`timeoutOverrideSeconds: 0`). Code execution, `process` and `openclaw`
-  delegation are denied; `exec` (a shell) is allowed so she can fetch and crop
-  pictures, and her prompt keeps it to the world's folder; native `cwd` selects
+  web built-ins and `exec`. Characters stay on `minimal` with an explicit
+  `alsoAllow`, so a new tool reaches none of them unless it is listed there. Her
+  runs have their own limits (`perception.systemAgent`). For every character,
+  near the limits only `send_message`, `speak`, `create_group` and
+  `continue_work` still run, so a run can report before it ends, and
+  `start_task` and `delay_task`, so it can always move on. A run's time limit
+  (`maxThinkingSeconds`) counts only its model calls, summed from OpenClaw's
+  `model_call_started`/`model_call_ended` hooks; waiting on a tool (typing, the
+  floor, a paused world) spends none of it, so the host's wall-clock turn
+  timeout is off for brain runs (`timeoutOverrideSeconds: 0`). Code execution,
+  `process` and `openclaw` delegation are denied; `exec` (a shell) is allowed so
+  she can fetch and crop pictures. It starts in the world's folder and nothing
+  holds it there: it runs as whoever runs Kazusa; native `cwd` selects
   `apps/kazusa` for coding while identity/memory remain in her character
   workspace. File tools enforce that coding directory. Her workspace's `.agents`
   copy exposes these architecture guides without adding a workspace-root

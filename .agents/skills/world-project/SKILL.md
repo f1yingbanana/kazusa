@@ -245,7 +245,8 @@ which many don't have:
 2. **Download it** into `art-sources/`, with one line per picture in
    `art-sources/SOURCES.md` saying where it came from:
    `node ../../../scripts/picture.mjs get "<url>" art-sources/<id>.png`. It
-   prints the picture's size, such as `1024x1536`.
+   saves a PNG whatever the site sent, and prints the picture's size, such as
+   `1024x1536`.
 3. **Crop the avatar**, a square scaled to 512 px:
    `node ../../../scripts/picture.mjs avatar art-sources/<id>.png workspaces/<id>/avatar.webp`
    takes the square at the top, where a standing figure's head is. Look at it
@@ -253,8 +254,8 @@ which many don't have:
    square you want as `left,top,size` in the downloaded picture's pixels, for
    example `... avatar.webp 312,40,400`. Save it as `.webp`, which loads
    fastest, and leave no other `avatar.*` beside it.
-4. **Check** with `ls workspaces/*/avatar.*` that every simulated character has
-   one before you report the stage as done.
+4. **Check** with `exec`, `ls workspaces/*/avatar.*`, that every simulated
+   character has one before you report the stage as done.
 
 ### The map
 
