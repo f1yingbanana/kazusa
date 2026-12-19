@@ -42,6 +42,7 @@ describe("a container", () => {
 
   it("is its own kind, with the version it was built with, and never updates itself", async () => {
     const root = tree({ VERSION: "0.11.0\n" });
+    vi.stubEnv("KAZUSA_CONTAINER", "");
     expect(installKind(root)).toBe("source");
     vi.stubEnv("KAZUSA_CONTAINER", "1");
     vi.stubEnv("KAZUSA_SUPERVISED", "1");

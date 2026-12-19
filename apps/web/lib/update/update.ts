@@ -62,10 +62,13 @@ export type UpdateChannel = "release" | "development";
 /**
  * The release worth telling the player about: newer than this copy and
  * installable here, once its build is done. A copy on `main` hears nothing: its
- * own branch is ahead of every release.
+ * own branch is ahead of every release. Neither does one that can't update
+ * itself, such as a container: the note would have nothing to press, and
+ * Settings says why.
  */
 export function announcedRelease(status: UpdateStatus): UpdateTarget | null {
   const release = status.release;
+  if (status.blocked) return null;
   if (!release || release.status !== "newer" || !release.installable)
     return null;
   return release.build === "building" ? null : release;

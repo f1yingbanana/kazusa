@@ -43,6 +43,15 @@ describe("announcedRelease", () => {
     );
   });
 
+  it("stays quiet for a copy that can't update itself, such as a container", () => {
+    expect(
+      announcedRelease({
+        ...status({}),
+        blocked: "Whoever runs it updates it.",
+      }),
+    ).toBeNull();
+  });
+
   it("stays quiet when there's nothing to install here", () => {
     expect(announcedRelease(status(null))).toBeNull();
     expect(announcedRelease(status({ status: "current" }))).toBeNull();
