@@ -109,6 +109,9 @@ function writeJson(file, value) {
 }
 
 export function installKind(root) {
+  // The image says so (`Dockerfile`). It is replaced by a newer one, never
+  // changed in place: what it wrote would go with the container.
+  if (process.env.KAZUSA_CONTAINER) return "container";
   if (path.dirname(process.execPath) === path.join(root, "node"))
     return "packaged";
   if (existsSync(path.join(root, ".git")) && tryGit(root, ["--version"]))
@@ -163,7 +166,9 @@ function current(root, kind) {
 }
 
 /** Why this copy can't update itself, if it can't. */
-function blockedReason(here) {
+function blockedReason(here, kind) {
+  if (kind === "container")
+    return "This Kazusa runs in a container, so whoever runs it updates it, by starting a newer image. The world still updates here.";
   if (here.dirty)
     return "This copy has changes of its own. Commit or stash them, then update.";
   // Only `scripts/dev.mjs` can stop everything, apply the update and restart.
@@ -306,7 +311,7 @@ export async function check(root) {
     current: { version: here.version, branch: here.branch },
     release: null,
     development: null,
-    blocked: blockedReason(here),
+    blocked: blockedReason(here, kind),
     failed: failed ? JSON.parse(failed) : null,
     error: null,
   };
@@ -321,6 +326,31 @@ export async function check(root) {
     status.error = messageOf(error);
   }
   return status;
+}
+
+/**
+ * Empties the frontend's caches that another build filled. A container's host
+ * may keep them on storage that outlives the image (`Dockerfile`), where a
+ * newer image would read an older build's as its own. Each folder carries the
+ * id of the build that filled it; the image marks its own as it is built.
+ */
+export function clearOtherBuildCaches(root) {
+  const next = path.join(root, "apps/web/.next");
+  const build = readOptional(path.join(next, "BUILD_ID"))?.trim();
+  if (!build) return;
+  for (const dir of ["cache", "server/route-cache"].map((name) =>
+    path.join(next, name),
+  )) {
+    const mark = path.join(dir, ".kazusa-build");
+    if (readOptional(mark)?.trim() === build) continue;
+    try {
+      for (const entry of readdirSync(dir))
+        rmSync(path.join(dir, entry), { recursive: true, force: true });
+      writeFileSync(mark, `${build}\n`);
+    } catch {
+      // Nowhere to write, so nothing is kept there either.
+    }
+  }
 }
 
 /** A name for an archive of `main`, as `git describe` would give it. */
@@ -367,7 +397,7 @@ async function download(url, stripComponents) {
 export async function stage(root, to) {
   const kind = installKind(root);
   const here = current(root, kind);
-  const blocked = blockedReason(here);
+  const blocked = blockedReason(here, kind);
   if (blocked) throw new Error(blocked);
   if (kind === "packaged" && to === "development")
     throw new Error(

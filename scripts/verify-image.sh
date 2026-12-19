@@ -69,6 +69,21 @@ echo "verify-image: the starter world is set up."
 await '\[gateway\] ready' 240
 echo "verify-image: the Gateway is ready."
 
+# A container is replaced by a newer image, so it doesn't offer to update
+# itself; it says which version it is when it was built with one
+# ($KAZUSA_VERSION here); and the caches it was given are marked as its build's.
+docker exec --env "EXPECTED=${KAZUSA_VERSION:-}" "$NAME" node --input-type=module -e '
+  import { readFileSync } from "node:fs";
+  const { installKind, kazusaVersion } = await import("/app/scripts/update.mjs");
+  const read = (file) => readFileSync(`/app/apps/web/.next/${file}`, "utf8").trim();
+  if (installKind("/app") !== "container") process.exit(1);
+  if (process.env.EXPECTED && kazusaVersion("/app") !== process.env.EXPECTED)
+    process.exit(1);
+  for (const dir of ["cache", "server/route-cache"])
+    if (read(`${dir}/.kazusa-build`) !== read("BUILD_ID")) process.exit(1);
+' || fail "the image doesn't know it is a container, its version or its caches"
+echo "verify-image: the image knows it is a container."
+
 if docker logs "$NAME" 2>&1 | grep -E 'EACCES|EROFS|EPERM|[Rr]ead-only file system'; then
   fail "the image wrote where it has no storage"
 fi

@@ -66,6 +66,7 @@ import { PLUGIN } from "./build-plugin.mjs";
 import { syncSystemAgent, syncSystemAgentSkills } from "./system-agent.mjs";
 import {
   applyPending,
+  clearOtherBuildCaches,
   clearTrash,
   kazusaVersion,
   updatePaths,
@@ -222,6 +223,7 @@ for (const [port, name] of [
 // Staged before the last stop, so nothing has run it yet.
 if (existsSync(UPDATE.pending)) await updateAndRestart();
 clearTrash(ROOT);
+if (CONTAINER) clearOtherBuildCaches(ROOT);
 // An update whose `npm ci` failed left a half-installed `node_modules`.
 if (
   existsSync(UPDATE.reinstall) ||

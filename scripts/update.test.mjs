@@ -8,12 +8,16 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyPending,
   buildOf,
+  clearOtherBuildCaches,
+  installKind,
+  kazusaVersion,
   refOf,
   replaceTree,
+  stage,
   updatePaths,
 } from "./update.mjs";
 
@@ -32,6 +36,51 @@ const read = (root, file) =>
   existsSync(path.join(root, file))
     ? readFileSync(path.join(root, file), "utf8")
     : undefined;
+
+describe("a container", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("is its own kind, with the version it was built with, and never updates itself", async () => {
+    const root = tree({ VERSION: "0.11.0\n" });
+    expect(installKind(root)).toBe("source");
+    vi.stubEnv("KAZUSA_CONTAINER", "1");
+    vi.stubEnv("KAZUSA_SUPERVISED", "1");
+    expect(installKind(root)).toBe("container");
+    expect(kazusaVersion(root)).toBe("0.11.0");
+    await expect(stage(root, "release")).rejects.toThrow(
+      "whoever runs it updates it",
+    );
+    expect(existsSync(updatePaths(root).dir)).toBe(false);
+  });
+
+  it("empties the frontend's caches another build filled, and keeps its own", () => {
+    const next = "apps/web/.next";
+    const root = tree({
+      [`${next}/BUILD_ID`]: "new\n",
+      [`${next}/cache/.kazusa-build`]: "old\n",
+      [`${next}/cache/fetch-cache/page`]: "An older build's.",
+      [`${next}/server/route-cache/.kazusa-build`]: "new\n",
+      [`${next}/server/route-cache/page`]: "This build's.",
+    });
+    clearOtherBuildCaches(root);
+    expect(read(root, `${next}/cache/fetch-cache/page`)).toBeUndefined();
+    expect(read(root, `${next}/cache/.kazusa-build`)).toBe("new\n");
+    expect(read(root, `${next}/server/route-cache/page`)).toBe("This build's.");
+  });
+
+  it("marks a cache nobody marked, as a host's new storage is", () => {
+    const next = "apps/web/.next";
+    const root = tree({
+      [`${next}/BUILD_ID`]: "new\n",
+      [`${next}/cache/left`]: "An unmarked build's.",
+    });
+    clearOtherBuildCaches(root);
+    expect(read(root, `${next}/cache/left`)).toBeUndefined();
+    expect(read(root, `${next}/cache/.kazusa-build`)).toBe("new\n");
+    // No folder, nothing to mark.
+    expect(existsSync(path.join(root, next, "server"))).toBe(false);
+  });
+});
 
 describe("refOf", () => {
   it("takes the commit from a describe name, else the tag itself", () => {

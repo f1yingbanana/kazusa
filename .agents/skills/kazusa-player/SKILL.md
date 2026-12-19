@@ -154,6 +154,8 @@ Check these in order:
   **Settings → Updates → World**. Download it there, then press **Ask** (you).
   The app offers a save first. Then follow your `world-update` skill.
 - Updating keeps everything that happened in the world.
+- Kazusa itself updates from **Settings → Updates** too, except a hosted one or
+  one in a container: whoever runs it updates it, and Settings says so.
 
 ## Other places
 
