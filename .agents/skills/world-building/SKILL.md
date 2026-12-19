@@ -154,8 +154,10 @@ the user what you chose. Don't stop to ask.
 
 4. Make their workspace folder, `workspaces/<id>/`.
 5. Write `workspaces/<id>/MEMORY.md` and seed their wiki (below).
-6. Never create an `AGENTS.md` in a character's workspace. An avatar, if the
-   user gives one, is `avatar.webp`, `.png` or `.jpg` in the workspace root.
+6. Never create an `AGENTS.md` in a character's workspace. An avatar is
+   `avatar.webp`, `.png` or `.jpg` in the workspace root: the user's picture if
+   they give one, otherwise one you download and crop yourself (`world-project`,
+   Portraits).
 7. Message the user with what you made, because the next step can interrupt your
    turn.
 8. Last, `edit` `openclaw.json` to add this under `agents.entries`:
@@ -569,8 +571,8 @@ put it in the world, where it outlives updates:
   `$include`, naming an OpenClaw tool (the `openclaw` skill lists them) or an
   installed plugin's id, which brings all its tools.
 - **A tool to stop using:** `"tools": { "deny": ["<tool>"] }`. A denied tool is
-  gone even when Kazusa grants it, which is also why shell and code execution
-  stay off whatever you allow.
+  gone even when Kazusa grants it, which is also why `process` and code
+  execution stay off whatever you allow.
 - **What can't be done:** you can't drop one of Kazusa's skills, only replace it
   with a copy, and you can't make a new tool: that takes code, a plugin a
   developer writes and the user installs. Say so.

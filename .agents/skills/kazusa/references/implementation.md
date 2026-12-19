@@ -1360,36 +1360,38 @@ deferred OpenRP PR.
   every write under `agents.entries` while an entry has keys beside an
   `$include`. Its allowlist names the `kazusa` plugin, so every Kazusa tool,
   including any added later, is hers with no config change, plus the file and
-  web built-ins. Characters stay on `minimal` with an explicit `alsoAllow`, so a
-  new tool reaches none of them unless it is listed there. Her runs have their
-  own limits (`perception.systemAgent`). For every character, near the limits
-  only `send_message`, `speak`, `create_group` and `continue_work` still run, so
-  a run can report before it ends, and `start_task` and `delay_task`, so it can
-  always move on. A run's time limit (`maxThinkingSeconds`) counts only its
-  model calls, summed from OpenClaw's `model_call_started`/`model_call_ended`
-  hooks; waiting on a tool (typing, the floor, a paused world) spends none of
-  it, so the host's wall-clock turn timeout is off for brain runs
-  (`timeoutOverrideSeconds: 0`). Shell execution, code execution and `openclaw`
-  delegation are denied; native `cwd` selects `apps/kazusa` for coding while
-  identity/memory remain in her character workspace. File tools enforce that
-  coding directory. Her workspace's `.agents` copy exposes these architecture
-  guides without adding a workspace-root `AGENTS.md`. Use native `skills_read`
-  for complete installed guides. Perception admits its input immediately, even
-  paused; her messages go out at once, unpaced, and her message, chat-management
-  and task tools skip the pause wait. Simulation time, task deadlines and
-  ordinary characters remain frozen. Offstage and custody gates still apply. How
-  it works is `kazusa-deliveries#console`; the common jobs (characters, wikis,
-  places) are the `world-building` skill, and whole worlds are `world-project`.
-  Both live in `.agents/skills/`, so coding agents working in this repo get them
-  as well as every world's system agent, whose workspace `.agents` is a copy of
-  the repo's. Long jobs survive the run limits through a project file and
-  `continue_work`, which starts a fresh run once this one ends
-  (`perception/continue.ts`), up to `perception.systemAgent.maxContinuations`
-  runs without the user speaking. Retained consumers use the host-injected
-  `api.runtime.config.current()` rather than retaining `api.config` for live
-  agent/identity/workspace lookups. `GET /kazusa/world` carries `world.console`
-  (`member`, `agent`) for the operator alone. Never infer administrator status
-  from a name or biography.
+  web built-ins and `exec`. Characters stay on `minimal` with an explicit
+  `alsoAllow`, so a new tool reaches none of them unless it is listed there. Her
+  runs have their own limits (`perception.systemAgent`). For every character,
+  near the limits only `send_message`, `speak`, `create_group` and
+  `continue_work` still run, so a run can report before it ends, and
+  `start_task` and `delay_task`, so it can always move on. A run's time limit
+  (`maxThinkingSeconds`) counts only its model calls, summed from OpenClaw's
+  `model_call_started`/`model_call_ended` hooks; waiting on a tool (typing, the
+  floor, a paused world) spends none of it, so the host's wall-clock turn
+  timeout is off for brain runs (`timeoutOverrideSeconds: 0`). Code execution,
+  `process` and `openclaw` delegation are denied; `exec` (a shell) is allowed so
+  she can fetch and crop pictures. It starts in the world's folder and nothing
+  holds it there: it runs as whoever runs Kazusa; native `cwd` selects
+  `apps/kazusa` for coding while identity/memory remain in her character
+  workspace. File tools enforce that coding directory. Her workspace's `.agents`
+  copy exposes these architecture guides without adding a workspace-root
+  `AGENTS.md`. Use native `skills_read` for complete installed guides.
+  Perception admits its input immediately, even paused; her messages go out at
+  once, unpaced, and her message, chat-management and task tools skip the pause
+  wait. Simulation time, task deadlines and ordinary characters remain frozen.
+  Offstage and custody gates still apply. How it works is
+  `kazusa-deliveries#console`; the common jobs (characters, wikis, places) are
+  the `world-building` skill, and whole worlds are `world-project`. Both live in
+  `.agents/skills/`, so coding agents working in this repo get them as well as
+  every world's system agent, whose workspace `.agents` is a copy of the repo's.
+  Long jobs survive the run limits through a project file and `continue_work`,
+  which starts a fresh run once this one ends (`perception/continue.ts`), up to
+  `perception.systemAgent.maxContinuations` runs without the user speaking.
+  Retained consumers use the host-injected `api.runtime.config.current()` rather
+  than retaining `api.config` for live agent/identity/workspace lookups.
+  `GET /kazusa/world` carries `world.console` (`member`, `agent`) for the
+  operator alone. Never infer administrator status from a name or biography.
 - **Time Shown to Characters**: one format everywhere, `formatSimTime` in
   brackets. Every assembled user message (the background message, deliveries,
   the situation message) opens with `[<sim time>]`, which stops OpenClaw from

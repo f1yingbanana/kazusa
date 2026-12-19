@@ -75,6 +75,7 @@ const INCLUDED = [
   "package-lock.json",
   "scripts/build-plugin.mjs",
   "scripts/dev.mjs",
+  "scripts/picture.mjs",
   "scripts/plugin-startup.mjs",
   "scripts/system-agent.mjs",
   "scripts/update.mjs",
