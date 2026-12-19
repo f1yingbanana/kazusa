@@ -97,7 +97,7 @@
 
 > [!NOTE]
 >
-> 如果你对项目感兴趣但不想自己部署，可以[在这里加入候补名单](https://openrp.ai/kazusa)。等我们上线一键部署的云端服务后，会第一时间发邮件通知你。
+> 不想自己部署？[Kazusa Cloud](https://openrp.ai/kazusa) 无需任何配置，就能让你的世界全天候运行。订阅 OpenRP Pro 即可使用。
 
 **从 [Releases](https://github.com/f1yingbanana/kazusa/releases/latest)
 下载 Windows 或 Mac 安装包**，或者按下面的步骤用 npm 安装。

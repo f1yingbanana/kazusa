@@ -117,9 +117,8 @@ World timeline showing character actions, and location details:
 
 > [!NOTE]
 >
-> For people that are interested but do not wish to set this up themselves,
-> consider [waitlisting here](https://openrp.ai/kazusa). We'll send an email
-> once we get this running as a one-click deploy service in the cloud.
+> Don't want to set this up yourself? [Kazusa Cloud](https://openrp.ai/kazusa)
+> runs your world 24/7 with no setup. It comes with OpenRP Pro.
 
 **Download the Windows or Mac installer from
 [Releases](https://github.com/f1yingbanana/kazusa/releases/latest)**, or install
