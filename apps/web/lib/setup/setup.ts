@@ -1017,21 +1017,24 @@ export function createSetup(
     // A container's `world/` is a disk of its own, which can't be renamed
     // away: what is in it goes, part by part, and the folder stays. Its config
     // goes last: until then it is still the world to set aside (`outdated`),
-    // so one that was cut short is finished by asking again.
+    // so one that was cut short is finished by asking again. A part is copied
+    // beside the archive and renamed in, so one already there is whole, and
+    // what is left of it here is only what a stop kept from being removed.
     if ((await stat(liveDir)).dev !== (await stat(appDir)).dev) {
       await mkdir(kept, { recursive: true });
+      const copying = path.join(aside, ".copying");
       const parts = await readdir(liveDir);
       const last = (part: string): number =>
         Number(part === ".git" || part === "openclaw.json");
       for (const part of parts.toSorted((a, b) => last(a) - last(b))) {
         const from = path.join(liveDir, part);
         const to = path.join(kept, part);
-        await rename(from, to).catch(async (error) => {
-          if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
-          await rm(to, { recursive: true, force: true });
-          await cp(from, to, { recursive: true, verbatimSymlinks: true });
-          await rm(from, { recursive: true, force: true });
-        });
+        if (!existsSync(to)) {
+          await rm(copying, { recursive: true, force: true });
+          await cp(from, copying, { recursive: true, verbatimSymlinks: true });
+          await rename(copying, to);
+        }
+        await rm(from, { recursive: true, force: true });
       }
     } else {
       // On Windows, antivirus and the search indexer hold files for a moment.

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -317,23 +318,29 @@ describe("listWorlds and cloneWorld", () => {
     const { root, live } = kazusa();
     await cloneWorld(root, "demo");
     put(path.join(live, "notes.copying"), "The player's own.\n");
-    // The shelf got some of it, and not the `.git` that marks it whole.
+    put(path.join(live, "shared/note.md"), "The player's own.\n");
+    // The shelf got `shared/` whole, and not the `.git` that marks the shelf
+    // whole. The stop came while `shared/` was being removed here: the note
+    // is gone, the lore not yet.
     const shelf = path.join(root, "apps/kazusa/library/demo");
-    put(path.join(shelf, "workspaces/ami/SOUL.md"), "Half.\n");
+    cpSync(path.join(live, "shared"), path.join(shelf, "shared"), {
+      recursive: true,
+    });
+    rmSync(path.join(live, "shared/note.md"));
     put(
       path.join(root, "apps/kazusa/starter/package.json"),
       JSON.stringify({ name: "starter", kazusa: {} }),
     );
     await cloneWorld(root, "starter");
-    expect(git(shelf, "status", "--porcelain")).toBe("");
+    expect(git(shelf, "status", "--porcelain")).toBe("?? shared/note.md");
+    expect(readFileSync(path.join(shelf, "shared/note.md"), "utf8")).toBe(
+      "The player's own.\n",
+    );
     expect(existsSync(path.join(shelf, "notes.copying"))).toBe(true);
-    expect(
-      readFileSync(path.join(shelf, "workspaces/ami/SOUL.md"), "utf8"),
-    ).toBe("Ami.\n");
     expect(existsSync(path.join(live, "notes.copying"))).toBe(false);
     // It is whole again, so picking it back is a move.
     expect(await cloneWorld(root, "demo")).toBe("demo");
-    expect(existsSync(path.join(live, "notes.copying"))).toBe(true);
+    expect(existsSync(path.join(live, "shared/note.md"))).toBe(true);
   });
 
   it("leaves nothing when a clone fails", async () => {
