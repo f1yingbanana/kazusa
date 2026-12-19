@@ -56,8 +56,6 @@ function sharedPerceptionQueue(): KeyedAsyncQueue {
   return (scope[SHARED_PERCEPTION_QUEUE] ??= new KeyedAsyncQueue());
 }
 
-const PERCEPTION_RESUME = Symbol.for("kazusa.perception.resume");
-
 /** Each registration's Perception; the host's does work no call waits on. */
 const HOSTS = hostShare<Perception>(Symbol.for("kazusa.perception.host"));
 
@@ -171,29 +169,23 @@ export function registerPerception(
   });
 
   // Nothing is handed over while the clock is paused; when it runs again,
-  // whatever waited is taken up. One listener per process, owned by the first
-  // registration (all share the lock and the store): live, a later per-turn
-  // registration had no decision runtime, and every resume fell back.
-  const resumer = globalThis as { [PERCEPTION_RESUME]?: () => void };
-  if (!resumer[PERCEPTION_RESUME]) {
+  // whatever waited is taken up. Every registration listens, but only the host
+  // resumes (all share the lock and the store): live, a later per-turn
+  // registration had no decision runtime, and every resume fell back. Kept per
+  // registration so the listening outlives any one of them.
+  const unsubscribe = deps.clock.onClockChange((now, before) => {
+    if (before.speed > 0 || now.speed <= 0) return;
+    const host = HOSTS.current();
+    if (host && host !== perception) return;
     // In the background: the play request that started the clock answers at
     // once instead of waiting for every inbox to be read.
-    const unsubscribe = deps.clock.onClockChange((now, before) => {
-      if (before.speed <= 0 && now.speed > 0)
-        inBackground(
-          api,
-          () => (HOSTS.current() ?? perception).resume(),
-          (error) =>
-            api.logger.warn(`Perception: resume failed: ${String(error)}`),
-        );
-    });
-    resumer[PERCEPTION_RESUME] = unsubscribe;
-    api.lifecycle.onDispose?.(() => {
-      if (resumer[PERCEPTION_RESUME] !== unsubscribe) return;
-      unsubscribe();
-      delete resumer[PERCEPTION_RESUME];
-    });
-  }
+    inBackground(
+      api,
+      () => perception.resume(),
+      (error) => api.logger.warn(`Perception: resume failed: ${String(error)}`),
+    );
+  });
+  api.lifecycle.onDispose?.(unsubscribe);
 
   // The system agent's long jobs: a fresh run once this one has ended.
   const limits = PERCEPTION_CONFIG.parse(api.pluginConfig?.perception ?? {});

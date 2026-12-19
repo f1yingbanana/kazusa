@@ -169,8 +169,16 @@ export function startChunkIndex(
     running.timer = setTimeout(pass, ms);
     running.timer.unref?.();
   };
-  const live = (): ChunkIndexDeps | undefined =>
-    running.candidates.find((candidate) => candidate.live?.() ?? true);
+  const live = (): ChunkIndexDeps | undefined => {
+    // Drop disposed registrations' deps so they can be collected; keep one.
+    for (let at = running.candidates.length - 1; at >= 0; at--)
+      if (
+        running.candidates.length > 1 &&
+        !(running.candidates[at].live?.() ?? true)
+      )
+        running.candidates.splice(at, 1);
+    return running.candidates.find((candidate) => candidate.live?.() ?? true);
+  };
   const pass = (): void => {
     const current = live() ?? running.candidates[0];
     indexChunks(current, signal).then(

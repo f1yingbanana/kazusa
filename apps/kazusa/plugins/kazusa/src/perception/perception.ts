@@ -663,14 +663,15 @@ export class Perception {
         });
         this.debounceReadyAt.set(agentId, readyAt);
       });
-      const host = this.host();
+      // The host is chosen again after the wait: the one seen now can be
+      // disposed by then.
       inBackground(
-        host.deps.api,
+        this.host().deps.api,
         async () => {
-          if (await ready) await host.drain(agentId);
+          if (await ready) await this.host().drain(agentId);
         },
         (error) => {
-          host.warn(error);
+          this.host().warn(error);
         },
       );
     } else {
@@ -2351,6 +2352,8 @@ export class Perception {
     if (!this.deps.adopted) return;
     const timer = setTimeout(() => {
       const host = this.host();
+      // No registration stands: the next start's `recover` settles it.
+      if (host.lifetime.signal.aborted) return;
       inBackground(
         host.deps.api,
         () => host.settle(delivery),
@@ -2370,8 +2373,13 @@ export class Perception {
       await this.change(
         failed.agentId,
         async (state) => {
+          // The same attempt: a later hand-off of the same lines has the same
+          // id, and is settled by its own end.
           const delivery = state.deliveries?.find(
-            (item) => item.id === failed.id,
+            (item) =>
+              item.id === failed.id &&
+              item.mode === failed.mode &&
+              item.message === failed.message,
           );
           if (!delivery) return;
           if (await adopted(delivery)) {
@@ -2382,7 +2390,7 @@ export class Perception {
             );
           }
           state.deliveries = state.deliveries?.filter(
-            (item) => item.id !== delivery.id,
+            (item) => item !== delivery,
           );
           if (!state.deliveries?.length) {
             delete state.deliveries;
