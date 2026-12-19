@@ -69,6 +69,16 @@ echo "verify-image: the starter world is set up."
 await '\[gateway\] ready' 240
 echo "verify-image: the Gateway is ready."
 
+# The console's picture commands (`scripts/picture.mjs`), from the world's
+# folder as its shell runs them: a square cut from a picture made here.
+docker exec --workdir /app/apps/kazusa/world "$NAME" sh -c '
+  node -e "
+    require(\"sharp\")({ create: { width: 300, height: 600, channels: 3, background: \"#888\" } })
+      .png().toFile(\"/tmp/verify-picture.png\").then(() => 0, () => process.exit(1));
+  " && node ../../../scripts/picture.mjs avatar /tmp/verify-picture.png /tmp/verify-avatar.webp
+' | grep -q '512x512 webp' || fail "the picture commands don't run"
+echo "verify-image: the picture commands run."
+
 if docker logs "$NAME" 2>&1 | grep -E 'EACCES|EROFS|EPERM|[Rr]ead-only file system'; then
   fail "the image wrote where it has no storage"
 fi
