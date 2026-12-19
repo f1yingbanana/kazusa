@@ -9,6 +9,14 @@
 # owner signs in with the Gateway token in the world's `.state/.env`. The first
 # visit is the setup guide: pick or make a world, its cast and your role.
 #
+# Port 3000 is plain HTTP, which is fine on the machine itself. Reached over a
+# network, put HTTPS in front of it (a tunnel or a reverse proxy): signing in
+# sends the token.
+#
+# A world an older Kazusa made is set aside in `old-worlds/` rather than run.
+# Mount that too (`-v kazusa-old-worlds:/app/apps/kazusa/old-worlds`) when the
+# volume holds such a world, or what is set aside goes with the container.
+#
 # Whoever starts a container can make those choices ahead (`-e`, each read
 # only until the world is set up):
 # - `KAZUSA_WORLD`: a listed world's id or a git URL; the guide opens on it,

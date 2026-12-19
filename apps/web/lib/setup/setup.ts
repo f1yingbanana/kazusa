@@ -1015,17 +1015,21 @@ export function createSetup(
       .join("-");
     const kept = path.join(aside, `world-${stamp}`);
     // A container's `world/` is a disk of its own, which can't be renamed
-    // away: what is in it goes, part by part, and the folder stays.
+    // away: what is in it goes, part by part, and the folder stays. Its config
+    // goes last: until then it is still the world to set aside (`outdated`),
+    // so one that was cut short is finished by asking again.
     if ((await stat(liveDir)).dev !== (await stat(appDir)).dev) {
-      await mkdir(kept);
-      for (const part of await readdir(liveDir)) {
+      await mkdir(kept, { recursive: true });
+      const parts = await readdir(liveDir);
+      const last = (part: string): number =>
+        Number(part === ".git" || part === "openclaw.json");
+      for (const part of parts.toSorted((a, b) => last(a) - last(b))) {
         const from = path.join(liveDir, part);
-        await rename(from, path.join(kept, part)).catch(async (error) => {
+        const to = path.join(kept, part);
+        await rename(from, to).catch(async (error) => {
           if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
-          await cp(from, path.join(kept, part), {
-            recursive: true,
-            verbatimSymlinks: true,
-          });
+          await rm(to, { recursive: true, force: true });
+          await cp(from, to, { recursive: true, verbatimSymlinks: true });
           await rm(from, { recursive: true, force: true });
         });
       }

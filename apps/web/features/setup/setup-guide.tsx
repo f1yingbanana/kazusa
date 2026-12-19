@@ -366,15 +366,14 @@ export function SetupGuide({
 
   // A world picked before the guide opens on its own, downloading while the
   // intro plays.
-  const preset = useRef(status.preset);
   useEffect(() => {
-    const id = preset.current;
-    preset.current = null;
+    const id = status.preset;
     if (!id) return;
     const listed = status.worlds.find((entry) => entry.id === id);
     if (listed) void startWorld(listed);
     else if (/^https:\/\/\S+$/.test(id)) void fromRepo(id);
-    // Once, on the status the page was served with.
+    // Once a mount, on the status the page was served with. A development
+    // build mounts twice, and the second start replaces the first.
   }, []);
 
   const confirmSwitch = async () => {
@@ -696,6 +695,11 @@ export function SetupGuide({
           <span className="text-sm text-ui-soft tabular-nums">
             {`${cast.size} characters selected`}
           </span>
+        ) : null}
+        {/* With a key saved already, Start is on a step that shows no error of
+            its own. */}
+        {isLast && activeStep !== "keys" && error ? (
+          <Callout tone="danger">{error}</Callout>
         ) : null}
         <div className="flex items-center gap-3">
           {!isFirst ? (

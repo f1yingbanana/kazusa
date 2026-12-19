@@ -295,6 +295,47 @@ describe("listWorlds and cloneWorld", () => {
     expect(git(live, "status", "--porcelain")).toBe("");
   });
 
+  it("finishes an install that was cut short, whatever it had put in world/", async () => {
+    const { root, source, live } = kazusa();
+    put(path.join(source, "assets/cover.webp"), "cover");
+    release(source, "0.3.0");
+    // Parts of the same world and of another, without the `.git` that would
+    // have come last.
+    put(path.join(live, "assets/half.webp"), "half");
+    put(path.join(live, "tools/other-world.mjs"), "stray");
+    put(path.join(live, ".state/kept.txt"), "mine");
+    put(path.join(live, "openclaw.json.bak"), "{}");
+    await cloneWorld(root, "demo");
+    expect(git(live, "status", "--porcelain")).toBe("");
+    expect(existsSync(path.join(live, "assets/cover.webp"))).toBe(true);
+    expect(existsSync(path.join(live, "tools"))).toBe(false);
+    expect(existsSync(path.join(live, ".state/kept.txt"))).toBe(true);
+    expect(existsSync(path.join(live, "openclaw.json.bak"))).toBe(true);
+  });
+
+  it("finishes shelving a world that a stop cut short", async () => {
+    const { root, live } = kazusa();
+    await cloneWorld(root, "demo");
+    put(path.join(live, "notes.copying"), "The player's own.\n");
+    // The shelf got some of it, and not the `.git` that marks it whole.
+    const shelf = path.join(root, "apps/kazusa/library/demo");
+    put(path.join(shelf, "workspaces/ami/SOUL.md"), "Half.\n");
+    put(
+      path.join(root, "apps/kazusa/starter/package.json"),
+      JSON.stringify({ name: "starter", kazusa: {} }),
+    );
+    await cloneWorld(root, "starter");
+    expect(git(shelf, "status", "--porcelain")).toBe("");
+    expect(existsSync(path.join(shelf, "notes.copying"))).toBe(true);
+    expect(
+      readFileSync(path.join(shelf, "workspaces/ami/SOUL.md"), "utf8"),
+    ).toBe("Ami.\n");
+    expect(existsSync(path.join(live, "notes.copying"))).toBe(false);
+    // It is whole again, so picking it back is a move.
+    expect(await cloneWorld(root, "demo")).toBe("demo");
+    expect(existsSync(path.join(live, "notes.copying"))).toBe(true);
+  });
+
   it("leaves nothing when a clone fails", async () => {
     const { root, live } = kazusa(path.join(tmpdir(), "kazusa-nowhere-world"));
     await expect(cloneWorld(root, "demo")).rejects.toThrow();

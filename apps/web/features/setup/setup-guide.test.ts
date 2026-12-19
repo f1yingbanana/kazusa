@@ -360,6 +360,33 @@ describe("SetupGuide", () => {
     expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
   });
 
+  it("says why Start failed when a key saved already leaves no key step", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        urlOf(input) === "/setup"
+          ? Response.json(
+              { error: "The world couldn't be read." },
+              { status: 500 },
+            )
+          : Response.json({ progress: null }),
+      ),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          savedKey: { id: "openrp", label: "OpenRP" },
+        }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+    expect(await screen.findByText("The world couldn't be read.")).toBeTruthy();
+  });
+
   it("asks again when a proxy in front cuts the download off", async () => {
     let asked = 0;
     const fetchMock = vi.fn(

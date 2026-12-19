@@ -161,11 +161,12 @@ function gatewayToken(token = randomBytes(32).toString("hex")) {
     ? parseEnv(readFileSync(ENV_FILE, "utf8")).OPENCLAW_GATEWAY_TOKEN
     : undefined;
   if (saved) return saved;
-  // A given one is the only thing between a visitor and the owner's seat, and
-  // becomes a line of the env file.
-  if (!/^[\w.~+/=-]{32,}$/.test(token))
+  // A given one is the only thing between a visitor and the owner's seat,
+  // becomes a line of the env file, and has to fit the sign-in request
+  // (`apps/web/app/owner/route.ts`).
+  if (!/^[\w.~+/=-]{32,512}$/.test(token))
     fail(
-      "KAZUSA_OWNER_TOKEN must be 32 or more characters, none of them a space or a line break.",
+      "KAZUSA_OWNER_TOKEN must be 32 to 512 characters, none of them a space or a line break.",
     );
   appendFileSync(ENV_FILE, `OPENCLAW_GATEWAY_TOKEN=${token}\n`, {
     mode: 0o600,

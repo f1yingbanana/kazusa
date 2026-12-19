@@ -13,15 +13,17 @@ describe("OwnerLink", () => {
   it("signs in with the token in the fragment, after taking it off the address bar", async () => {
     window.history.replaceState(null, "", "/?x=1#owner=se+cr&et=");
     let seen = "";
-    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
       seen = window.location.hash;
-      expect(JSON.parse(init?.body as string)).toEqual({ token: "se+cr&et=" });
       // Refused, so the test page isn't reloaded.
       return Response.json({ error: "no" }, { status: 401 });
     });
     vi.stubGlobal("fetch", fetchMock);
     render(createElement(OwnerLink));
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+      token: "se+cr&et=",
+    });
     expect(seen).toBe("");
     expect(window.location.search).toBe("?x=1");
   });

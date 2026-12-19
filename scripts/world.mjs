@@ -264,20 +264,23 @@ const gitLast = (parts) =>
 /**
  * Renames, waiting out a file another program holds for a moment: on Windows,
  * antivirus and the search indexer open what a clone just wrote. Across disks
- * (in a container, `world/` is a volume of its own) it copies beside the
- * target, then renames, so an interrupted copy never leaves half of it there.
+ * (in a container, `world/` is a volume of its own) it copies into `staging`, a
+ * folder on the target's disk that is no world's part, then renames, so an
+ * interrupted copy never leaves half of it at the target.
  */
-function move(from, to) {
+function move(from, to, staging) {
   for (let wait = 100; ; wait *= 2) {
     try {
       renameSync(from, to);
       return;
     } catch (error) {
       if (error.code === "EXDEV") {
-        const copying = `${to}.copying`;
-        rmSync(copying, { recursive: true, force: true });
+        rmSync(staging, { recursive: true, force: true });
+        mkdirSync(staging, { recursive: true });
+        const copying = path.join(staging, path.basename(to));
         cpSync(from, copying, { recursive: true, verbatimSymlinks: true });
         renameSync(copying, to);
+        rmSync(staging, { recursive: true, force: true });
         rmSync(from, { recursive: true, force: true });
         return;
       }
@@ -288,11 +291,16 @@ function move(from, to) {
   }
 }
 
-/** What a clone puts in `world/`; everything else there (`.state/`) is kept. */
-const CLONED = [".git", "package.json", "shared", "workspaces"];
+/** What in `world/` is this machine's own, which no world brings or takes. */
+const machines = (part) =>
+  part === ".state" || part.startsWith("openclaw.json");
 
 /** Where setup keeps a whole listed world it fetched ahead or set back. */
 const libraryOf = (root, id) => path.join(appDir(root), "library", id);
+
+/** Where a copy across disks into `library/` is staged (`move`). */
+const libraryStaging = (root) =>
+  path.join(appDir(root), "library", ".world.copying");
 
 /**
  * Refuses a clone at `dir` that isn't a Kazusa world, or that would bring this
@@ -309,9 +317,7 @@ function checkWorld(dir, url) {
     throw new Error(
       `${url} isn't a Kazusa world: its package.json doesn't describe one.`,
     );
-  const local = readdirSync(dir).find(
-    (part) => part === ".state" || part.startsWith("openclaw.json"),
-  );
+  const local = readdirSync(dir).find(machines);
   if (local)
     throw new Error(
       `${url} can't be installed: it carries ${local}, which is this machine's own.`,
@@ -342,20 +348,20 @@ export async function fetchWorld(root, id, report, signal) {
     throw error;
   }
   rmSync(into, { recursive: true, force: true });
-  move(partial, into);
+  move(partial, into, libraryStaging(root));
 }
 
 /**
  * Setup's download: the picked world cloned at its newest release into
  * `world/`, branch `play` at that commit. Cloned in `library/` and moved in
  * whole, so a failed clone leaves nothing (`library/` and `world/` are all a
- * container on a read-only image can write to; see `Dockerfile`); only the
- * world's own parts are replaced, so what this machine already keeps there
- * (`.state/`, the Gateway's token) stays. A world already set up is never
- * replaced; another pick that wasn't is. An `https://` URL clones a world
- * nobody listed, or the listed one it names. One fetched ahead (`fetchWorld`)
- * moves in from `library/`, and a listed one it replaces goes back there.
- * Returns the id the world is listed by.
+ * container on a read-only image can write to; see `Dockerfile`). It replaces
+ * all that is in `world/` but what this machine keeps there (`.state/`, the
+ * Gateway's token), so an install cut short is finished by the next. A world
+ * already set up is never replaced; another pick that wasn't is. An `https://`
+ * URL clones a world nobody listed, or the listed one it names. One fetched
+ * ahead (`fetchWorld`) moves in from `library/`, and a listed one it replaces
+ * goes back there. Returns the id the world is listed by.
  */
 export async function cloneWorld(root, picked, report, signal) {
   const bin = gitOrFail(root);
@@ -380,7 +386,7 @@ export async function cloneWorld(root, picked, report, signal) {
     if (starter) {
       initBundledClone(bin, starter, STARTER_ORIGIN, partial);
     } else if (clonedFrom(bin, libraryOf(root, id)) === source.url) {
-      move(libraryOf(root, id), partial);
+      move(libraryOf(root, id), partial, libraryStaging(root));
     } else {
       const release = newestRemoteRelease(bin, source.url);
       await cloneRelease(
@@ -397,26 +403,32 @@ export async function cloneWorld(root, picked, report, signal) {
     rmSync(partial, { recursive: true, force: true });
     throw error;
   }
+  // Another page may have set a world up while this one downloaded.
+  if (existsSync(path.join(world, "openclaw.json"))) {
+    rmSync(partial, { recursive: true, force: true });
+    throw new Error("A world is set up already.");
+  }
   mkdirSync(world, { recursive: true });
-  // What a copy across disks left when it was cut short (`move`).
-  for (const part of readdirSync(world))
-    if (part.endsWith(".copying"))
-      rmSync(path.join(world, part), { recursive: true, force: true });
+  const parts = readdirSync(world).filter((part) => !machines(part));
   // A listed world picked before, never set up, goes back to the library
-  // whole; only this machine's config and state stay.
+  // whole; only this machine's config and state stay. A shelf without its
+  // `.git` is one a stop cut short: the rest joins it.
   const before = clonedFrom(bin, world);
   const shelf = sources.find((entry) => entry.url === before);
-  if (shelf && !existsSync(libraryOf(root, shelf.id))) {
+  if (shelf && clonedFrom(bin, libraryOf(root, shelf.id)) !== shelf.url) {
     const into = libraryOf(root, shelf.id);
     mkdirSync(into, { recursive: true });
-    for (const part of gitLast(readdirSync(world)))
-      if (part !== ".state" && !part.startsWith("openclaw.json"))
-        move(path.join(world, part), path.join(into, part));
+    for (const part of gitLast(parts)) {
+      rmSync(path.join(into, part), { recursive: true, force: true });
+      move(path.join(world, part), path.join(into, part), libraryStaging(root));
+    }
   }
-  for (const part of CLONED)
+  for (const part of parts)
     rmSync(path.join(world, part), { recursive: true, force: true });
+  // `.state/` is no world's part (`checkWorld`), and on `world/`'s disk.
+  const staging = path.join(world, ".state", "copying");
   for (const part of gitLast(readdirSync(partial)))
-    move(path.join(partial, part), path.join(world, part));
+    move(path.join(partial, part), path.join(world, part), staging);
   rmSync(partial, { recursive: true, force: true });
   return id;
 }
