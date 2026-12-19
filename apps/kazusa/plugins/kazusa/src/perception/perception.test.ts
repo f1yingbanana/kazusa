@@ -1,4 +1,5 @@
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import { KeyedAsyncQueue } from "openclaw/plugin-sdk/core";
 type BackgroundWork = <T>(run: () => Promise<T>) => Promise<T>;
 import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
@@ -1258,6 +1259,78 @@ describe("Brain handoff custody", () => {
     const h = await leftover(false);
     await vi.waitFor(() => expect(h.deliver).toHaveBeenCalledTimes(2));
     expect(h.deliver.mock.calls[1][0].ids).toEqual(["a"]);
+  });
+
+  // Live (2026-12-18 bench): a hand-off failed with "runtime is no longer
+  // active", and she sat idle with two lines queued for hours, until a restart.
+  const failedOnce = async (adopted: boolean) => {
+    const h = setupWake({ handoffRetryMs: 0 });
+    const check = vi.fn(async () => adopted);
+    const router = h.restart({ adopted: check });
+    h.deliver.mockRejectedValueOnce(
+      new Error('Plugin "kazusa" runtime is no longer active.'),
+    );
+    await expect(router.receive("alice", stimulus("a"))).rejects.toThrow(
+      "no longer active",
+    );
+    await vi.waitFor(() =>
+      expect(check).toHaveBeenCalledWith(
+        expect.objectContaining({ ids: ["a"] }),
+      ),
+    );
+    return h;
+  };
+
+  it("hands over again a failed hand-off the brain never got", async () => {
+    const h = await failedOnce(false);
+    await vi.waitFor(() => expect(h.deliver).toHaveBeenCalledTimes(2));
+    expect(h.deliver.mock.calls[1][0].ids).toEqual(["a"]);
+    await vi.waitFor(() => expect(h.snapshot().stopped).toBe(false));
+    expect(h.snapshot().deliveries ?? []).toEqual([]);
+  });
+
+  it("counts a failed hand-off the brain transcript has as done", async () => {
+    const h = await failedOnce(true);
+    await vi.waitFor(() => expect(h.snapshot().stopped).toBe(false));
+    expect(h.deliver).toHaveBeenCalledTimes(1);
+    expect(h.snapshot().pending).toEqual([]);
+  });
+
+  it("lets another registration be host when its own runtime is gone", async () => {
+    const h = setupWake();
+    const forgetHost = vi.fn();
+    const router = h.restart({ forgetHost });
+    h.deliver.mockRejectedValueOnce(
+      new Error('Plugin "kazusa" runtime is no longer active.'),
+    );
+    await expect(router.receive("alice", stimulus("a"))).rejects.toThrow();
+    expect(forgetHost).toHaveBeenCalledOnce();
+    h.deliver.mockRejectedValueOnce(new Error("HTTP 500"));
+    await expect(router.receive("bob", stimulus("b"))).rejects.toThrow();
+    expect(forgetHost).toHaveBeenCalledOnce();
+  });
+
+  // A later registration's runtime can go while the plugin runs on; what it
+  // started from a timer then failed. Its hand-offs go through the host's.
+  it("hands over through the host registration's instance", async () => {
+    const h = setupWake({ coalesceWindowMs: 50 });
+    const shared = { slots: new BrainSlots(), serial: new KeyedAsyncQueue() };
+    const host = h.restart(shared);
+    const ownDeliver = vi.fn<NonNullable<PerceptionDeps["deliver"]>>(
+      async () => {
+        throw new Error('Plugin "kazusa" runtime is no longer active.');
+      },
+    );
+    const later = h.restart({
+      ...shared,
+      deliver: ownDeliver,
+      host: () => host,
+    });
+    await later.receive("alice", stimulus("a"));
+    await vi.waitFor(() => expect(h.deliver).toHaveBeenCalledOnce());
+    expect(ownDeliver).not.toHaveBeenCalled();
+    expect(h.deliveries[0].ids).toEqual(["a"]);
+    expect(h.snapshot().stopped).toBeFalsy();
   });
 
   it("tells read listeners what the brain was shown, once adopted", async () => {
@@ -3714,6 +3787,18 @@ describe("Conversation coverage review", () => {
     });
     await h.router.ended("alice", "reply-1", false);
     expect(h.deliveries[0].ids).toEqual(["uncertain"]);
+  });
+  it("answers the console's operator after the short in-person window, not the world's", async () => {
+    vi.useFakeTimers();
+    const h = setupWake({ coalesceWindowMs: 10000, systemAgentId: "alice" });
+    try {
+      await h.router.receive("alice", stimulus("help"));
+      await vi.advanceTimersByTimeAsync(300);
+      expect(h.deliveries[0].ids).toEqual(["help"]);
+    } finally {
+      h.router.dispose();
+      vi.useRealTimers();
+    }
   });
   it("brings a remote coalescing window forward for a verified huddle and never resets it", async () => {
     vi.useFakeTimers();

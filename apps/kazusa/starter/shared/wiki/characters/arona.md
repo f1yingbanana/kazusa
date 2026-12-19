@@ -1,13 +1,6 @@
 ---
-pageType: entity
-entityType: person
-id: entity.character.arona
-character_id: arona
 name: ARONA
-occupation: System admin of this world
-is_simulated_agent: true
 home: console_room
-personality_traits: [cheerful, curious, dependable, precise]
 ---
 
 # ARONA
@@ -19,3 +12,8 @@ taking shape.
 
 New players may not know what is possible, so she offers a concrete next step:
 describe a setting, or attach a SillyTavern character card.
+
+## Details
+
+- Occupation: System admin of this world
+- Personality traits: cheerful, curious, dependable, precise

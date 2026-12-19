@@ -96,6 +96,11 @@ export type SceneEvent =
    */
   | { readonly type: "advance"; readonly at: number }
   /**
+   * A line is being heard aloud, or no longer (`voicing`). When the voice is
+   * done, what waited shows as its turn comes, from `at`.
+   */
+  | { readonly type: "voicing"; readonly on: boolean; readonly at: number }
+  /**
    * Show the next line `ahead` now, whatever its turn. A panel line still being
    * typed out (being said at `sim`, the sim time now, or shown already said and
    * typing at `at`) is shown whole first, live or reading. In reading mode,
@@ -640,6 +645,11 @@ function readyAt(line: SceneLine | undefined): number {
     : line.shownAt + dwellMs(line);
 }
 
+/** When the panel may change: never while its line is being heard aloud. */
+function heldUntil(state: SceneState): number {
+  return state.voicing ? Number.POSITIVE_INFINITY : readyAt(state.line);
+}
+
 /** Someone saying a line not shown or waiting anywhere: the newest start. */
 function unshown(state: SceneState): string | undefined {
   return Object.keys(state.saying)
@@ -663,7 +673,7 @@ function present(state: SceneState, at?: number): SceneState {
   const over =
     next.line !== undefined && isBeingSaid(next.line)
       ? true
-      : readyAt(next.line) <= (at ?? Number.NEGATIVE_INFINITY);
+      : heldUntil(next) <= (at ?? Number.NEGATIVE_INFINITY);
   if (at === undefined || id === undefined || next.ahead.length > 0 || !over)
     return next;
   const spoken = next.saying[id];
@@ -681,7 +691,7 @@ function present(state: SceneState, at?: number): SceneState {
 function behind(state: SceneState, at: number): boolean {
   if (state.ahead.length) return true;
   const panel = state.line;
-  return panel !== undefined && !isBeingSaid(panel) && readyAt(panel) > at;
+  return panel !== undefined && !isBeingSaid(panel) && heldUntil(state) > at;
 }
 
 /**
@@ -756,7 +766,7 @@ function enqueue(state: SceneState, line: SceneLine, at: number): SceneState {
       ? show({ ...state, ahead: [line] }, at)
       : { ...state, ahead: [...state.ahead, line] };
   if (state.ahead.length) return { ...state, ahead: [...state.ahead, line] };
-  return readyAt(state.line) <= at
+  return heldUntil(state) <= at
     ? show({ ...state, ahead: [line] }, at)
     : { ...state, ahead: [line] };
 }
@@ -764,7 +774,7 @@ function enqueue(state: SceneState, line: SceneLine, at: number): SceneState {
 function advance(state: SceneState, at: number): SceneState {
   if (state.reading) return state;
   const next =
-    state.ahead.length && readyAt(state.line) <= at ? show(state, at) : state;
+    state.ahead.length && heldUntil(state) <= at ? show(state, at) : state;
   return present(next, at);
 }
 
@@ -1045,6 +1055,11 @@ export function direct(state: SceneState, event: SceneEvent): SceneState {
       return withSlots(state, event.count);
     case "advance":
       return advance(state, event.at);
+    case "voicing":
+      if (event.on === Boolean(state.voicing)) return state;
+      return event.on
+        ? { ...state, voicing: true }
+        : advance({ ...state, voicing: false }, event.at);
     case "show-next":
       // Still being typed out: the viewer has it whole first, and asks again
       // for the next (live too, when behind).
@@ -1075,10 +1090,13 @@ export function direct(state: SceneState, event: SceneEvent): SceneState {
 /**
  * Wall-clock ms at which to send `advance`: when the panel's line has had its
  * time and a line is waiting, or a line being said is not shown yet.
- * `undefined` when there is nothing to show, and always in reading mode.
+ * `undefined` when there is nothing to show, in reading mode, and while a line
+ * is being heard.
  */
 export function nextShowAt(state: SceneState): number | undefined {
-  if (state.reading) return undefined;
+  // Reading mode, or a line being heard: what waits shows when the reader asks
+  // or the voice is done (`voicing`), not by a timer.
+  if (state.reading || state.voicing) return undefined;
   const panel = state.line;
   // A line being said is taken over at once only by another (a cut-in).
   if (panel && isBeingSaid(panel))

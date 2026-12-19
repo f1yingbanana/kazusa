@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { Clock } from "../clock/clock.ts";
 import { untilRunning } from "../clock/clock.ts";
 import { shutdownSignal } from "../shutdown.ts";
+import { hostShare, standing } from "../background.ts";
 import { openTaskStore } from "./store.ts";
 import {
   dropNote,
@@ -62,17 +63,24 @@ const TASKMAN_CONFIG_SCHEMA = z.object({
  * Wakes at the end of each onstage character's activity, shared by every
  * instance of this plugin in the Gateway process: an agent turn may run task
  * tools on a separately loaded instance, which must reach the same schedule.
- * The newest instance to say how to wake someone (`wakeWith`) does it; each
- * stops only its own when disposed.
+ * The oldest live instance to say how to wake someone (`wakeWith`) does it, the
+ * Gateway's own (`hostShare`); each stops only its own when disposed.
  */
 interface TaskWakes {
   schedule?: WakeSchedule;
-  readonly handlers: ((agentId: string) => void)[];
+  /** Oldest first, with the registration each came from. */
+  readonly handlers: {
+    readonly wake: (agentId: string) => void;
+    readonly live: () => boolean;
+  }[];
   /** Per character, the latest `synchronize` to start: it alone may set. */
   readonly syncs: Map<string, number>;
 }
 
 const SHARED_TASK_WAKES = Symbol.for("kazusa.taskman.wakes");
+
+/** Which registration's idle supervisor ticks: the host's. */
+const SUPERVISORS = hostShare<object>(Symbol.for("kazusa.taskman.supervisors"));
 
 function sharedTaskWakes(): TaskWakes {
   const scope = globalThis as { [SHARED_TASK_WAKES]?: TaskWakes };
@@ -102,8 +110,8 @@ export interface TaskmanService {
    */
   end(agentId: string, at: number): Promise<void>;
   /**
-   * What waking someone at the end of their activity does. The first caller in
-   * the process keeps it; returns a disposer.
+   * What waking someone at the end of their activity does. The oldest live
+   * registration's is used; returns a disposer.
    */
   wakeWith(wake: (agentId: string) => void): () => void;
 }
@@ -180,7 +188,11 @@ export function registerTaskman(
   const wakes = sharedTaskWakes();
   const schedule = (wakes.schedule ??= createWakeSchedule({
     clock,
-    wake: (agentId) => wakes.handlers.at(-1)?.(agentId),
+    wake: (agentId) => {
+      (
+        wakes.handlers.find((handler) => handler.live()) ?? wakes.handlers[0]
+      )?.wake(agentId);
+    },
   }));
 
   /**
@@ -445,6 +457,8 @@ export function registerTaskman(
     },
     attachSupervisor(perception: Perception): () => void {
       if (!config.supervisor.enabled) return () => {};
+      const own = {};
+      SUPERVISORS.offer(api, own);
       return startIdleSupervisor(api, {
         clock,
         store,
@@ -452,6 +466,7 @@ export function registerTaskman(
         intervalMs: config.supervisor.intervalMs,
         maxAgentsPerTick: config.supervisor.maxAgentsPerTick,
         cell: sharedSupervisorCell(),
+        isHost: () => (SUPERVISORS.current() ?? own) === own,
         ...(deps.stage ? { stage: deps.stage } : {}),
       });
     },
@@ -498,9 +513,10 @@ export function registerTaskman(
       });
     },
     wakeWith(wake) {
-      wakes.handlers.push(wake);
+      const handler = { wake, live: () => standing(api) };
+      wakes.handlers.push(handler);
       return () => {
-        const at = wakes.handlers.lastIndexOf(wake);
+        const at = wakes.handlers.indexOf(handler);
         if (at >= 0) wakes.handlers.splice(at, 1);
       };
     },

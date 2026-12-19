@@ -1,16 +1,17 @@
 ---
 name: kazusa-client
 description:
-  Architecture guide for the Kazusa observer/player web client (`apps/web`), its
-  wire contract (`packages/client`, `@kazusa/client`), and the plugin read-model
-  routes it consumes (`/kazusa/*` HTTP + SSE). Always use this skill when
-  building, reviewing, or extending anything a human sees in Kazusa — the app
-  shell, top bar, roster rail, stage views (World tree/map, Chats, Timeline, and
-  later Social/Wiki), inspector, status bar, entity chips, live updates, or the
-  Next.js `/kazusa/[...path]` proxy — and whenever a backend change needs to be
-  exposed to the UI (new endpoints, SSE events, journal kinds, frontmatter
-  fields), even if the user only mentions one component, one panel, or "show X
-  in the frontend".
+  For developers changing Kazusa's code, not for helping a player use the app
+  (that is kazusa-player). Architecture guide for the Kazusa observer/player web
+  client (`apps/web`), its wire contract (`packages/client`, `@kazusa/client`),
+  and the plugin read-model routes it consumes (`/kazusa/*` HTTP + SSE). Always
+  use this skill when building, reviewing, or extending anything a human sees in
+  Kazusa — the app shell, top bar, roster rail, stage views (World tree/map,
+  Chats, Timeline, and later Social/Wiki), inspector, status bar, entity chips,
+  live updates, or the Next.js `/kazusa/[...path]` proxy — and whenever a
+  backend change needs to be exposed to the UI (new endpoints, SSE events,
+  journal kinds, frontmatter fields), even if the user only mentions one
+  component, one panel, or "show X in the frontend".
 ---
 
 # Kazusa Client
@@ -81,7 +82,7 @@ sim hour, five slots or one, dialogue box that types each line out, reading mode
 advancing on click or Space) or as its transcript.
 
 **Characters**: the cast as a contact list (`features/characters/*`), New
-character, Who's onstage, Play as character; a character's page tabs (Page,
+character, Who's active, Play as character; a character's page tabs (Page,
 Memory, Looks, Stickers, their own wiki).
 
 **Inspector**: character header and toolbar (Message, Talk in person or Go

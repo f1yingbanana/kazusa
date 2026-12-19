@@ -16,6 +16,11 @@ export interface IdleSupervisorDeps {
   readonly cell?: SupervisorCell;
   /** Only characters their own model plays are checked in on. */
   readonly stage?: Pick<Stage, "simulated">;
+  /**
+   * Whether this registration's supervisor is the one that ticks: the host's
+   * (`hostShare`). Absent: it is.
+   */
+  readonly isHost?: () => boolean;
 }
 
 /**
@@ -49,6 +54,8 @@ export function startIdleSupervisor(
   let timer: ReturnType<typeof setInterval> | undefined;
 
   const tick = async (): Promise<void> => {
+    // Another registration's supervisor does the check-ins.
+    if (deps.isHost && !deps.isHost()) return;
     // Another registration ticked this interval already.
     if (cell.running || Date.now() - cell.lastTickAt < intervalMs / 2) return;
     cell.running = true;

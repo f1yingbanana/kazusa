@@ -38,6 +38,11 @@ export const PERCEPTION_CONFIG = z.object({
   staleChatterMs: z.number().int().min(0).max(86_400_000).default(120_000),
   /** Longest real wait between readiness checks for delayed attention. */
   readinessPollMs: z.number().int().min(10).max(60_000).default(30_000),
+  /**
+   * Real time before a hand-off that failed with no answer is settled from the
+   * brain transcript and, if the brain never got it, handed over again.
+   */
+  handoffRetryMs: z.number().int().min(0).max(600_000).default(30_000),
 });
 export type PerceptionConfig = z.infer<typeof PERCEPTION_CONFIG>;
 export type AttentionAction = "STEER" | "QUEUE_NEXT" | "DEFER" | "IGNORE";

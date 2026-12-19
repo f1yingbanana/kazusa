@@ -163,8 +163,9 @@ describe("taskman wakes", () => {
       },
     });
     const woken: string[] = [];
-    taskman.wakeWith((id) => woken.push(id));
+    const stopFirst = taskman.wakeWith((id) => woken.push(id));
     return {
+      stopFirst,
       handlers,
       taskman,
       woken,
@@ -238,16 +239,18 @@ describe("taskman wakes", () => {
     expect(woken).toEqual(["alice"]);
   });
 
-  it("wakes through the newest handler until it stops, and removes a world's old wake cron jobs", async () => {
-    const { handlers, taskman, woken } = setup();
-    const stopSecond = taskman.wakeWith(() => woken.push("second"));
+  // A later registration (a turn's) can lose its runtime while the plugin runs
+  // on: the Gateway's own, the oldest, wakes.
+  it("wakes through the oldest handler until it stops, and removes a world's old wake cron jobs", async () => {
+    const { handlers, taskman, woken, stopFirst } = setup();
+    taskman.wakeWith(() => woken.push("second"));
     await handlers.get("gateway_start")?.({}, {});
     await vi.advanceTimersByTimeAsync(3_600_000);
-    expect(woken).toEqual(["second"]);
-    stopSecond();
+    expect(woken).toEqual(["alice"]);
+    stopFirst();
     await handlers.get("gateway_start")?.({}, {});
     await vi.advanceTimersByTimeAsync(0);
-    expect(woken).toEqual(["second", "alice"]);
+    expect(woken).toEqual(["alice", "second"]);
 
     const jobs = [
       { id: "1", declarationKey: "alice", name: "Wake alice" },

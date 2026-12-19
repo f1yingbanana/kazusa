@@ -133,6 +133,11 @@ export interface SceneState {
    */
   readonly wanted: boolean;
   /**
+   * A line is being heard aloud (fetched or playing): the panel keeps it until
+   * the voice is done, and what comes meanwhile waits in `ahead`.
+   */
+  readonly voicing?: boolean;
+  /**
    * The mood each member shows (§6.3): the face of their latest line that
    * carried one, kept until their next, and forgotten when they leave. A figure
    * wears it, from the moment it walks in. In reading mode it is the face of

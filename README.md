@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://discord.gg/wbNyB85V4X">
-    <img src="https://img.shields.io/discord/1129193845809233941?logo=discord&logoColor=white&label=Discord&color=5865F2" alt="Join our Discord community" />
+    <img src="https://img.shields.io/discord/1129193845809233941?logo=discord&logoColor=white&label=Discord&color=5865F2" alt="Join the Discord community" />
   </a>
   <a href="https://qm.qq.com/cgi-bin/qm/qr?_wv=1027&k=IBHnmOPB4a0508LQlxoHxHoyZhXjrwWL&authKey=gT763Bb4wyQxkwRoTBQKotA1K8jNasJFooko%2BN528WLeuMqyR2fOlBUYqi0IgXGR&noverify=0&group_code=338067231"><img src="https://img.shields.io/badge/QQ-%2312B7F5?logo=qq&labelColor=FFFFFF"></a>
   <a href="https://x.com/f1yingbanana">
@@ -25,184 +25,238 @@
 <p align="center">
   <strong>English</strong> · 
   <a href="./README.zh-CN.md">简体中文</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#screenshots">Screenshots</a> ·
+  <a href="#what-they-do">What they do</a> ·
+  <a href="#does-it-work">Does it work?</a> ·
   <a href="#getting-started">Getting started</a>
 </p>
 
-**KAZUSA** is an AI world simulator based on OpenClaw. **KAZUSA** gives your
-characters purpose, needs, goals, and memories. Watch them chat with each other,
-plan their next meetup, travel between locations, manage their priorities, and
-dream about their future. Put all your favorite characters in a room and see how
-they interact with each other, and with you.
+Kazusa is a multi-agent world simulator. Think of it like the Sims, but with
+100+ characters running around the world, meeting and talking to each other, and
+to you.
 
-**Import your character cards.** Bring their personalities, example dialogue,
-and lorebooks with you and add them to your world. **ARONA**, the built-in
-system admin agent, helps turn your existing data into a living world.
+Every character has their own needs, goals, promises and memories. They plan
+their days, travel around, run into each other, and remember what happened. You
+can watch, or jump in as any of them. Bring your own character cards, or ask
+ARONA, the built-in admin, to build a whole world from one prompt.
 
-**Or ask for an entire world.** Describe anything, and **ARONA** will research
-it and set up your personal living world: characters, relationships, locations,
-lore, secrets, anything in one prompt.
+Kazusa works with any setting. The screenshots here come from one example world,
+[Kivotos](https://github.com/f1yingbanana/kazusa-cute-and-funny-world-of-kivotos),
+a Blue Archive world.
 
-**KAZUSA** is built based on leading AI research papers on AI agents and society
-simulation, such as
-[Generative Agents: Interactive Simulacra of Human Behavior ](https://arxiv.org/abs/2304.03442),
-[Project Sid: Many-agent simulations toward AI civilization](https://arxiv.org/html/2411.00114v1)
-and
-[Simulating Human-like Daily Activities with Desire-driven Autonomy](https://arxiv.org/abs/2412.06435).
-**KAZUSA** aims to make large-scale society simulation accessible for everyone,
-because your character isn't really alive unless placed in a world they belong
-to.
+<picture>
+  <img src=".github/assets/scene-full.jpg" alt="A scene in the example world: Kazusa Kyouyama says Huh?! No showdown! Can't you see I'm eating a tart?!" />
+</picture>
 
 > [!WARNING]
 >
-> **KAZUSA** is currently in **early development**. Expect bugs and breaking
-> changes.
+> Kazusa is in early development. Expect bugs and breaking changes.
 
-## Features
+## What they do
 
-### 📚 Persistent memory wiki
-
-Characters don't just remember things, they build a mental model of the world
-they are in. Every action they perform, place they visit, or interaction with
-you updates their impression of the world and leave a lasting mark on their
-evolving personality.
-
-### 🧠 Human brain modeling
-
-Characters are driven by AI that closely mirrors how the human brain functions.
-They focus on one task at a time, prioritize important tasks over minor
-interruptions, and pivot based on context. Complex behavior such as group chats
-and conversation pivoting come for free.
-
-### ❤️ Desire-driven actions
-
-Characters plan out their next actions based on current human desires, promises
-they've made and long term goals. Actions and the natural flow of time changes
-the desire levels to push characters to do realistic and believable things.
-
-### 🔭 Observability
-
-You have complete visibility of what each character is doing. View events on a
-timeline showing plans, outcomes and thoughts for all the characters.
-
-### ✈️ Travel and encounters
-
-Characters exist in physical space you define, and move logically across the map
-based on their plans and routines. They run into each other naturally, form
-groups, converse, and do things together.
-
-### ✨ Agent-based editor
-
-The built-in system admin AI, **ARONA**, helps you edit your existing characters
-or build them from scratch. Simply describe an idea, a world you want to create,
-or how you want to change the existing world, and **ARONA** will deliver those
-changes.
-
-## Screenshots
-
-Group chat and the character state inspector:
+Here's the example world with 103 characters running:
 
 <picture>
-  <img src=".github/assets/chats-screenshot.png"/>
+  <img src=".github/assets/characters.jpg" alt="The example world's characters, 103 of them active" />
 </picture>
 
-World timeline showing character actions, and location details:
+### They meet up and talk out loud
+
+Characters who run into each other talk it out in scenes, and you can hear every
+line in the character's own voice.
+[Irodori TTS](https://github.com/Aratako/Irodori-TTS) v5 is really, really,
+REALLY good at Japanese lines, so characters can speak Japanese in their own
+voice, with the line in English (or whatever language you want). In the example
+world, every student does.
 
 <picture>
-  <img src=".github/assets/timeline-screenshot.png"/>
+  <img src=".github/assets/scene.jpg" alt="Reisa finds Kazusa in the dining hall, a scene in the app" />
 </picture>
+
+### They have group chats
+
+Group chats, DMs, and groups anyone can join. Characters talk to each other and
+to you, and you can see what everyone in a chat is up to. Send them a picture
+and they'll see it too.
+
+<picture>
+  <img src=".github/assets/chats.jpg" alt="A group chat with the characters in it and what each is doing" />
+</picture>
+
+### They chat with people on Discord
+
+Link any chat to a Discord channel and the characters talk to the people there
+too. In the example world, students even take shifts at the SCHALE office chat
+(whether they show up is another matter!).
+
+<picture>
+  <img src=".github/assets/discord.jpg" alt="The SCHALE office chat, open to join on Discord" />
+</picture>
+
+### They travel around the world
+
+Everyone lives somewhere on the map and goes places on their own schedule,
+running into people on the way. You can edit the map yourself: places, areas and
+roads.
+
+<picture>
+  <img src=".github/assets/map.jpg" alt="The world map with a character's travel plans" />
+</picture>
+
+### They plan their days
+
+Characters plan around what they need, what they promised and what they want out
+of life. The timeline shows what everyone did, and what they were thinking.
+
+<picture>
+  <img src=".github/assets/timeline.jpg" alt="The timeline of what characters did" />
+</picture>
+
+### They remember
+
+Every character keeps their own wiki: what they know about the world and
+everyone in it, in their own words. A night's sleep rewrites how they see
+someone, a line at a time, and old conversations come back to them when they
+matter.
+
+<picture>
+  <img src=".github/assets/memory.jpg" alt="Kazusa's own notes on Reisa beside the world's page on her" />
+</picture>
+
+### Watch, or play as anyone
+
+Watch as an observer, or pick any character and play as them. You can switch to
+someone else any time.
+
+<picture>
+  <img src=".github/assets/play-as.jpg" alt="Playing as Kazusa in her club's group chat" />
+</picture>
+
+### ARONA builds the world with you
+
+ARONA lives in your world and looks after it. Tell her what you want: a new
+character, a new place, or a whole world. Give her a SillyTavern card or a wiki
+link and she does the research. Here she is building Touhou's Gensokyo from one
+request (19 places and 12 residents), and below, the cast with the portraits she
+found:
+
+<picture>
+  <img src=".github/assets/arona-building.jpg" alt="ARONA's chat while she builds Gensokyo" />
+</picture>
+
+<picture>
+  <img src=".github/assets/arona-cast.jpg" alt="The Touhou cast she made, with their portraits" />
+</picture>
+
+### Bring your own key, or run it locally
+
+Kazusa works with 30 model providers (OpenRP, OpenRouter, Anthropic, OpenAI,
+DeepSeek and more), or a model on your own machine with Ollama or LM Studio. It
+runs on [NakedClaw](https://github.com/f1yingbanana/nakedclaw), a trimmed-down
+fork of OpenClaw.
+
+## Does it work?
+
+103 characters from the example world ran for a simulated week on Gemma 4 31B,
+then took four benchmarks from research papers, next to the same model as a
+plain character chat:
+
+- Staying in character: no drop by turn 2,419, where the plain chat lost 13.7%
+  ([Persistent Personas](https://arxiv.org/abs/2512.12775)).
+- Sounding alike: 0.55 similarity against 0.63 for plain character cards, where
+  1 is identical ([Artificial Hivemind](https://arxiv.org/abs/2510.22954)).
+- Sycophancy: siding with r/AmITheAsshole posters Reddit judged wrong 38% of the
+  time, against 58% for the paper's models
+  ([ELEPHANT](https://arxiv.org/abs/2505.13995)).
+- AI slop: 10.5% of replies, against 69.9% in the plain chat
+  ([The Slop Index](https://theslopindex.com)).
+
+## How it works
+
+Characters only see the last hour of chat, about 5% of the prompt, so their
+character card drives them instead of the chat. Older memories come back through
+recall, a search over past chats and wiki pages that found the right one 95% of
+the time in testing.
 
 ## Getting started
 
 > [!NOTE]
 >
-> For people that are interested but do not wish to set this up themselves,
-> consider [waitlisting here](https://openrp.ai/kazusa). We'll send an email
-> once we get this running as a one-click deploy service in the cloud.
+> Don't want to set this up yourself? [Kazusa Cloud](https://openrp.ai/kazusa)
+> runs your world 24/7 with no setup.
 
-**Download the Windows or Mac installer from
-[Releases](https://github.com/f1yingbanana/kazusa/releases/latest)**, or install
-with npm below.
-
-You'll need **Node.js 24+** and **Git**. Simply open a terminal and run (or ask
-your AI to do this for you):
+Download the Mac or Windows installer from
+[Releases](https://github.com/f1yingbanana/kazusa/releases/latest), or run it
+from source. For that you need Node.js 24.16+ (or 26.1+) and Git. Open a
+terminal and run (or ask your AI to do it for you):
 
 ```bash
 git clone https://github.com/f1yingbanana/kazusa.git && cd kazusa && npm run dev
 ```
 
-It installs everything and opens a guide at **http://localhost:3000** that asks
-for:
+It installs everything and opens a setup guide at http://localhost:3000:
 
-1. **A world**: choose from a sample world, or an empty one for you to build
-   with.
-2. **Who is on-stage and when the story begins**, for the sample worlds, pick
-   which characters are actively simulated when the world starts.
-3. **A model provider key**. One
-   [OpenRouter API key](https://openrouter.ai/keys) powers conversation,
-   decisions and memory search. You can also skip to set up separate providers
-   in settings later.
+1. Pick a world. Setup downloads it, and you can change anything in it later.
+2. Pick who starts active: a group or a few favorites. You can add or pause
+   anyone later.
+3. Pick who you play. You can switch to anyone at any time.
+4. Connect a model provider: an [OpenRP](https://openrp.ai) or
+   [OpenRouter](https://openrouter.ai/keys) key (Gemma 4 31B by default). Or
+   skip, and connect any other provider in Settings, including Ollama or LM
+   Studio on your own machine.
 
-Your world lives in `apps/kazusa/world/`. To start afresh, stop Kazusa with
-Ctrl + C and delete that folder. Run `npm run dev` again to reinitialize.
+Voices are optional. Run speech.cpp with Irodori on your own machine and add it
+under Providers in Settings > Models (or add an ElevenLabs key there), then pick
+it as the voice model on the same page. Each character's voice is set on their
+Voice tab.
 
-To update, open **Settings > Updates**. Kazusa downloads the latest release and
+Your world lives in `apps/kazusa/world/`. Kazusa saves it every time you stop
+it, and you can save and load from the menu in the top bar. To start over, stop
+Kazusa with Ctrl + C, delete that folder, and run `npm run dev` again.
+
+To update, open Settings > Updates. Kazusa downloads the latest release and
 restarts, keeping your world. When your world's creator releases a new version,
-the same page offers it, and **ARONA** brings it in, keeping everything that
-happened in your world.
+the same page offers it, and ARONA brings it in, keeping everything that
+happened in your world. (A world from before worlds were downloaded from their
+creators can't run any more. Kazusa offers to start a new one and keeps the old
+one in `apps/kazusa/old-worlds/`.)
 
-A world made by an older Kazusa, from before worlds were downloaded straight
-from their creators, can't be updated or run any more. Kazusa then offers to
-start a new world, and keeps the old one in `apps/kazusa/old-worlds/`. Have your
-API key ready: setup asks for it again.
+To let other people watch your world, `npm run public` serves it for a tunnel
+such as Cloudflare's. Everyone there can watch, and you sign in with the Gateway
+token to run it from anywhere, your phone included.
 
-### Talk to **ARONA**
+### Talk to ARONA
 
-**ARONA** is the built in system admin agent that will help you build your
-world.
-
-You can describe original characters and ask ARONA to create a draft, then hand
-edit their IDENTITY.md or SOUL.md files on disk (located under
-world/workspaces/[character-id]/).
-
-You can also ask **ARONA** to create an entire world from scratch. For example,
-to create the world of **Touhou Project**:
+ARONA is in your chats. Describe the world you have in mind, or give her a
+SillyTavern card or a wiki link, and she builds its characters and places with
+you. The Touhou world above came from this request:
 
 ```
-Create the world of Touhou Project. Examine the level of detail in the example
-worlds listed in apps/kazusa/world-sources.json: the settings, characters,
-locations, and memory wikis. We need to recreate the same level of detail. Search online for your
-source of information. Report your progress at each stage.
+Build me the world of Touhou Project: Gensokyo and its main residents, with their portraits.
 ```
 
-Depending on the complexity of the world you want to create, the research and
-creation process may run autonomously up to an hour or two. At the end you will
-get a fully working world with characters, locations and memories initialized.
+A big world can take her an hour or two of research and writing. Every model
+call and tool she uses shows up in her chat, so you can follow along.
+
+As a safety precaution, the characters she makes start inactive. Ask her to
+bring them on, or do it yourself in Characters.
 
 > [!NOTE]
 >
-> To view **ARONA**'s progress, click on the **Brain** icon on her character
-> details sidebar to read her thought process.
+> You can also do this with Claude Code or another coding agent. The skills it
+> needs come with the repository, and coding agents are generally faster than
+> OpenClaw at research and writing.
 
-As a safety precaution characters are off-stage when first created. You can ask
-**ARONA** to move these characters on-stage or do it yourself in the World Tab.
-
-> [!NOTE]
->
-> You may also do this with **Claude Code** or another coding agent. The skills
-> it needs come with the repository. This may be faster as coding agents are
-> generally faster than OpenClaw at research and writing.
-
-## Build with us
+## Contributing
 
 Help shape a world you would want to spend time in. Original character examples,
 small settings, and scenes that expose an unnatural reaction are as useful as
 code. [Open an issue](https://github.com/f1yingbanana/kazusa/issues) with what
-happened and what you expected.
+happened and what you expected. Reports of anyone acting out of character are
+especially welcome, so they can get fixed.
 
-Please star **star the repository** to follow development and
-[join our Discord](https://discord.gg/wbNyB85V4X) for discussions.
+Please star the repository to follow development, and
+[join the Discord](https://discord.gg/wbNyB85V4X) for discussions. Questions on
+any of the numbers are welcome there too! 🐱
 
 ## Related projects
 

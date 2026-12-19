@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useSceneLine } from "@/lib/live/scene-state";
+import { applySceneEvent, useSceneLine } from "@/lib/live/scene-state";
 import type { SceneLine } from "@/lib/scene/state";
 import { useSources } from "@/lib/source/provider";
 import { speakLine } from "@/lib/source/voice/http";
@@ -56,32 +56,82 @@ export function lineToHear(
 const MAX_WAITING = 1;
 
 /**
+ * A voice not made by then is skipped: the talk, held while it waits, moves on
+ * without it.
+ */
+export const VOICE_WAIT_MS = 30_000;
+
+/** A line's clip, or none: failed, too slow (`VOICE_WAIT_MS`), or stopped. */
+async function clipFor(
+  payload: Parameters<typeof speakLine>[0],
+  stopped: AbortSignal,
+): Promise<Blob | undefined> {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  stopped.addEventListener("abort", stop, { once: true });
+  const timer = setTimeout(stop, VOICE_WAIT_MS);
+  try {
+    return await speakLine(payload, controller.signal);
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+    stopped.removeEventListener("abort", stop);
+  }
+}
+
+/** One talk's voices: what waits to be heard, and whether it holds the talk. */
+interface Session {
+  readonly chatId: string | null;
+  readonly controller: AbortController;
+  queue: Promise<Blob | undefined>[];
+  /** Playing or fetching, so the talk is held (`voicing`) until done. */
+  holding: boolean;
+}
+
+/**
  * Says each new line of an open scene aloud in its speaker's voice, one after
  * another, for whoever plays (never a visitor). Fetching starts as the line
- * goes on screen, while the one before it may still be heard. `null`: a scene
- * whose lines something else says (a replay, which waits for each).
+ * goes on screen, while the one before it may still be heard. The talk waits
+ * for each line to be heard (`voicing`). `null`: a scene whose lines something
+ * else says (a replay, which waits for each).
  */
 export function useSceneVoice(chatId: string | null): void {
   const { player } = useSources();
   const line = useSceneLine(chatId ?? "");
   const cast = useVoiceCast();
   const last = useRef<Heard | undefined>(undefined);
-  const queue = useRef<Promise<Blob | undefined>[]>([]);
-  const busy = useRef(false);
-  const aborts = useRef<AbortController | undefined>(undefined);
+  const session = useRef<Session | undefined>(undefined);
 
+  // One session per talk: switching talks stops the voice and lets go of the
+  // talk it held, and the next talk starts clean.
   useEffect(() => {
-    const controller = new AbortController();
-    aborts.current = controller;
-    return () => {
-      controller.abort();
-      queue.current = [];
-      stopVoice();
+    const own: Session = {
+      chatId,
+      controller: new AbortController(),
+      queue: [],
+      holding: false,
     };
-  }, []);
+    session.current = own;
+    last.current = undefined;
+    return () => {
+      own.controller.abort();
+      own.queue = [];
+      stopVoice();
+      if (own.holding && own.chatId)
+        applySceneEvent(own.chatId, {
+          type: "voicing",
+          on: false,
+          at: Date.now(),
+        });
+      own.holding = false;
+    };
+  }, [chatId]);
 
   useEffect(() => {
     if (!cast.auto) return;
+    const own = session.current;
+    if (!own?.chatId || own.chatId !== chatId) return;
     const heard = lineToHear(line, player.id, last.current);
     // The commit of a line heard as it was said: its message is now known.
     if (!heard && line?.messageId && last.current && !last.current.messageId)
@@ -89,23 +139,31 @@ export function useSceneVoice(chatId: string | null): void {
         last.current = { ...last.current, messageId: line.messageId };
     if (!heard || !line || !cast.ids.has(heard.speakerId)) return;
     last.current = heard;
-    const signal = aborts.current?.signal;
-    const clip = speakLine(
-      { id: heard.speakerId, text: heard.text, face: line.face },
-      signal,
-    ).catch(() => undefined);
-    queue.current.push(clip);
-    while (queue.current.length > MAX_WAITING) void queue.current.shift();
-    if (busy.current) return;
-    busy.current = true;
+    const signal = own.controller.signal;
+    own.queue.push(
+      clipFor(
+        { id: heard.speakerId, text: heard.text, face: line.face },
+        signal,
+      ),
+    );
+    while (own.queue.length > MAX_WAITING) void own.queue.shift();
+    if (own.holding) return;
+    own.holding = true;
+    const held = own.chatId;
+    // The scene waits on the voice: the next line shows once this one has
+    // been heard, fetching included, however far behind that leaves it.
+    applySceneEvent(held, { type: "voicing", on: true, at: Date.now() });
     void (async () => {
-      while (queue.current.length > 0) {
-        const next = await queue.current.shift();
-        if (!next || signal?.aborted) continue;
+      while (own.queue.length > 0) {
+        const next = await own.queue.shift();
+        if (!next || signal.aborted) continue;
         // Cut off by a line played on request: what waited is dropped too.
-        if (!(await playVoice(next))) queue.current = [];
+        if (!(await playVoice(next))) own.queue = [];
       }
-      busy.current = false;
+      // Let go, unless leaving the talk already did.
+      if (!own.holding) return;
+      own.holding = false;
+      applySceneEvent(held, { type: "voicing", on: false, at: Date.now() });
     })();
-  }, [line, player.id, cast]);
+  }, [line, player.id, cast, chatId]);
 }
