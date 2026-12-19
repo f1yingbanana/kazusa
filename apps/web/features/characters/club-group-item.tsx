@@ -1,7 +1,13 @@
 "use client";
 
 import type { CharacterSummary } from "@kazusa/client";
-import { CheckIcon, ChevronRightIcon, MinusIcon, PlusIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  LockIcon,
+  MinusIcon,
+  PlusIcon,
+} from "lucide-react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { firstName } from "@/lib/format";
 import type { Group } from "@/lib/state/grouping";
@@ -24,6 +30,8 @@ export interface ClubGroupMemberState {
   readonly active: boolean;
   readonly dim?: boolean;
   readonly actionLabel: string;
+  /** Always in: the toggle shows it and does nothing. */
+  readonly locked?: boolean;
   readonly onClick: () => void;
   readonly onToggle: () => void;
 }
@@ -428,9 +436,12 @@ export function ClubGroupItem({
                         : undefined
                     }
                     label={state.actionLabel}
+                    disabled={state.locked}
                     onClick={state.onToggle}
                   >
-                    {state.active ? (
+                    {state.locked ? (
+                      <LockIcon aria-hidden />
+                    ) : state.active ? (
                       <MinusIcon aria-hidden />
                     ) : (
                       <PlusIcon aria-hidden />

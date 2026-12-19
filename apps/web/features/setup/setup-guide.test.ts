@@ -116,6 +116,7 @@ function makeStatus(overrides: Partial<SetupStatus> = {}): SetupStatus {
       { id: "openrouter", label: "OpenRouter" },
     ],
     savedKey: null,
+    preset: null,
     ...overrides,
   };
 }
@@ -300,7 +301,8 @@ describe("SetupGuide", () => {
     fireEvent.click(screen.getByRole("option", { name: /Observer/ }));
     expect(screen.getByRole("region", { name: "Observer" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    // The key is saved: no model step, the role is the last.
+    expect(screen.queryByRole("button", { name: /Model/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
     await waitFor(() => {
@@ -308,9 +310,144 @@ describe("SetupGuide", () => {
         ([url]) => urlOf(url) === "/setup",
       );
       expect(setupCall).toBeTruthy();
-      const body = bodyJson<{ play?: string }>(setupCall?.[1]);
+      const body = bodyJson<{ play?: string; key?: unknown }>(setupCall?.[1]);
       expect(body.play).toBeUndefined();
+      expect(body.key).toBeUndefined();
     });
+  });
+
+  it("opens on a world picked before the guide and downloads it unasked", async () => {
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, _init?: RequestInit) => {
+        if (urlOf(input) === "/setup/world")
+          return Response.json(WORLD_WITH_DEFAULT);
+        return Response.json({ progress: null });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            {
+              ...WORLD_WITH_DEFAULT,
+              downloaded: false,
+              characters: [],
+              groups: [],
+              defaultCast: [],
+            },
+          ],
+          preset: WORLD_WITH_DEFAULT.id,
+        }),
+      }),
+    );
+    await waitFor(() => {
+      const download = fetchMock.mock.calls.find(
+        ([url]) => urlOf(url) === "/setup/world",
+      );
+      expect(bodyJson<{ id: string }>(download?.[1])).toEqual({
+        id: WORLD_WITH_DEFAULT.id,
+      });
+    });
+    await waitFor(() => {
+      expect(
+        screen
+          .getByRole("button", { name: "Continue" })
+          .hasAttribute("disabled"),
+      ).toBe(false);
+    });
+    expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
+  });
+
+  it("asks again when a proxy in front cuts the download off", async () => {
+    let asked = 0;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, _init?: RequestInit) => {
+        if (urlOf(input) === "/setup/world") {
+          asked += 1;
+          // The tunnel's own page, not Kazusa's JSON.
+          return asked === 1
+            ? new Response("A timeout occurred", { status: 524 })
+            : Response.json(WORLD_WITH_DEFAULT);
+        }
+        return Response.json({ progress: null });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            {
+              ...WORLD_WITH_DEFAULT,
+              downloaded: false,
+              characters: [],
+              groups: [],
+              defaultCast: [],
+            },
+          ],
+          preset: WORLD_WITH_DEFAULT.id,
+        }),
+      }),
+    );
+    await vi.waitFor(() => expect(asked).toBe(1));
+    await vi.advanceTimersByTimeAsync(2_000);
+    await waitFor(() => {
+      expect(
+        screen
+          .getByRole("button", { name: "Continue" })
+          .hasAttribute("disabled"),
+      ).toBe(false);
+    });
+    expect(asked).toBe(2);
+    expect(screen.queryByText(/Download failed/)).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("keeps the world's system agent in the cast, whatever is cleared", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ progress: null })),
+    );
+    const arona = {
+      id: "arona",
+      name: "ARONA",
+      summary: "The Shittim Chest's OS.",
+      groups: ["schale"],
+    };
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            {
+              ...WORLD_WITH_DEFAULT,
+              characters: [...WORLD_WITH_DEFAULT.characters, arona],
+              defaultCast: [...WORLD_WITH_DEFAULT.defaultCast, "arona"],
+            },
+          ],
+        }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("3 characters selected")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByText("1 characters selected")).toBeTruthy();
+    if (!screen.queryByRole("button", { name: "ARONA" }))
+      fireEvent.click(
+        screen.getByRole("button", { name: "Show people in schale" }),
+      );
+    // Focusable while disabled, as ui-sdk's buttons are: clicking does nothing.
+    const fixed = screen.getByRole("button", {
+      name: "ARONA is always active",
+    });
+    expect(fixed.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(fixed);
+    expect(screen.getByText("1 characters selected")).toBeTruthy();
   });
 
   it("lets an agent inspect and operate SetupGuide controls", async () => {

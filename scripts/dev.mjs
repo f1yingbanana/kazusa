@@ -15,6 +15,12 @@
  * from the frontend. `--public --hot` keeps that sign-in but runs the dev
  * server, for frontend work: it serves source, so no tunnel then.
  *
+ * `--container` is `--public` in a container (`Dockerfile`): the frontend was
+ * built into the image, so it isn't built again, and it listens on every
+ * interface, so it can be reached from outside the container. The Gateway stays
+ * on the container's loopback. See `Dockerfile` for what a container can be
+ * given.
+ *
  * Saves and loads are this process's too, because both need the Gateway stopped
  * (the kazusa skill's `references/worlds.md` §4.6): the frontend stages a
  * request, and this stops the Gateway, saves or loads, and starts it again,
@@ -76,7 +82,8 @@ const POLL_MS = 500;
 
 // The installer ships a built frontend and its own Node (`scripts/package.mjs`).
 const PACKAGED = process.argv.includes("--packaged");
-const PUBLIC = process.argv.includes("--public");
+const CONTAINER = process.argv.includes("--container");
+const PUBLIC = CONTAINER || process.argv.includes("--public");
 // `--public --hot`: public sign-in on the dev server, for working on the
 // frontend while a world runs in public mode. The dev server serves source and
 // dev endpoints: never put it behind a tunnel.
@@ -229,7 +236,10 @@ if (
 }
 
 const firstRun = !existsSync(CONFIG);
-const token = gatewayToken();
+// A container may be given its owner's token (`KAZUSA_OWNER_TOKEN`), so
+// whoever started it can send its owner a sign-in link (`/#owner=<token>`).
+// The first start keeps it; a token saved already stays.
+const token = gatewayToken(process.env.KAZUSA_OWNER_TOKEN?.trim() || undefined);
 const children = new Map();
 let stopping = false;
 let updating = false;
@@ -518,7 +528,8 @@ process.on("SIGINT", () => {
 process.on("SIGTERM", () => stop(0));
 
 // Never the dev server on the internet: it serves source and dev endpoints.
-if (PUBLIC && !PACKAGED && !HOT)
+const BUILT = existsSync(path.join(ROOT, "apps/web/.next/BUILD_ID"));
+if (PUBLIC && !PACKAGED && !HOT && !(CONTAINER && BUILT))
   execFileSync(process.execPath, [NEXT, "build"], {
     cwd: path.join(ROOT, "apps/web"),
     stdio: "inherit",
@@ -531,7 +542,7 @@ start(
     NEXT,
     PACKAGED || (PUBLIC && !HOT) ? "start" : "dev",
     "--hostname",
-    "127.0.0.1",
+    CONTAINER ? "0.0.0.0" : "127.0.0.1",
     "--port",
     String(WEB_PORT),
   ],
@@ -557,6 +568,10 @@ if (!stopping) {
   if (HOT)
     console.log(
       `This is the dev server: it serves source, so never tunnel it. Sign in with OPENCLAW_GATEWAY_TOKEN from ${path.relative(ROOT, ENV_FILE)}.\n`,
+    );
+  else if (CONTAINER)
+    console.log(
+      `The owner signs in with OPENCLAW_GATEWAY_TOKEN from ${path.relative(ROOT, ENV_FILE)}, or a link to /#owner=<that token>.\n`,
     );
   else if (PUBLIC)
     console.log(
