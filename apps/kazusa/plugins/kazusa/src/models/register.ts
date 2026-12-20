@@ -15,6 +15,7 @@ import { modelsConfig } from "./config.ts";
 import {
   catalogModels,
   consoleDefault,
+  pendingProviders,
   registerModelsHttp,
   unpickedModel,
 } from "./http.ts";
@@ -27,12 +28,13 @@ import {
 import { createStartingModel, startingModel } from "./starting.ts";
 
 /**
- * Re-reads of the catalog at Gateway start, until a chat model is served: a new
- * world's catalog fills in over the first seconds, and a big one's first reads
- * can fail outright ("Chat metadata access changed while preparing its
- * metadata. Retry the request.", 145 agents). About 15 s in all, and a first
- * turn waits for it. Asking with `refresh: true` instead stopped the whole
- * process tree through `callGatewayFromCli` (both seen live, 2026-11-04).
+ * Re-reads of the catalog at Gateway start, until a chat model is served, and
+ * the console's while a provider is still pending: a new world's catalog fills
+ * in over the first seconds, and a big one's first reads can fail outright
+ * ("Chat metadata access changed while preparing its metadata. Retry the
+ * request.", 145 agents). About 15 s in all, and a first turn waits for it.
+ * Asking with `refresh: true` instead stopped the whole process tree through
+ * `callGatewayFromCli` (both seen live, 2026-11-04).
  */
 const START_RETRY_MS = [0, 1000, 2000, 4000, 8000];
 
@@ -133,16 +135,23 @@ export function registerModels(
     let failure: Error | undefined;
     for (const wait of START_RETRY_MS) {
       await sleep(wait);
+      let pending: readonly string[];
       try {
-        models = catalogModels(
-          await call("models.list", { agentId, view: "all" }),
-        );
+        const payload = await call("models.list", { agentId, view: "all" });
+        models = catalogModels(payload);
+        pending = pendingProviders(payload);
         failure = undefined;
       } catch (error) {
         failure = error instanceof Error ? error : new Error(String(error));
         continue;
       }
-      if (startingModel(models, config)) break;
+      // The console's default may be at a provider still being asked; a world
+      // whose providers serve none of it doesn't wait.
+      if (
+        startingModel(models, config) &&
+        (startingModel(models, config, "console") || !pending.length)
+      )
+        break;
     }
     // Only when the last read failed too: an earlier catalog is still news.
     if (failure && !models.length) throw failure;

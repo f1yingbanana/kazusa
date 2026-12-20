@@ -175,6 +175,11 @@ export interface PictureModel {
   readonly available: boolean;
 }
 
+/** Providers a `models.list` payload says are still being asked for models. */
+export function pendingProviders(payload: unknown): readonly string[] {
+  return ModelsListResultSchema.parse(payload).pendingProviders ?? [];
+}
+
 /**
  * The models in a `models.list` payload asked `includeDetails` that take
  * pictures, tools or not: describing one calls no tool. A provider with no key

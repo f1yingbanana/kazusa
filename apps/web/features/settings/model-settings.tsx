@@ -70,7 +70,7 @@ function SystemAgentModel({ agentId }: { agentId: string }) {
       action={
         data?.overrides?.model ? (
           <Button tone="link" size="sm" onClick={() => void select(null)}>
-            Use world default
+            Use console default
           </Button>
         ) : undefined
       }
@@ -82,6 +82,7 @@ function SystemAgentModel({ agentId }: { agentId: string }) {
             agentId={agentId}
             label="Console model"
             className="max-w-md"
+            ownDefault="Console default"
           />
         </div>
         <ThinkingPicker

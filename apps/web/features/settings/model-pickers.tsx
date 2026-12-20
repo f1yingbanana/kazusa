@@ -57,10 +57,16 @@ export function ModelPicker({
   agentId,
   label = "Chat model",
   className,
+  ownDefault,
 }: {
   agentId?: string;
   label?: string;
   className?: string;
+  /**
+   * Names the agent's own default, which it runs unpicked instead of the
+   * world's model (the console's), as the reset's label.
+   */
+  ownDefault?: string;
 }) {
   const { data, error, isLoading, refreshing, select, refresh } =
     useModels(agentId);
@@ -82,11 +88,17 @@ export function ModelPicker({
 
   const inherit =
     agentId !== undefined
-      ? world.data?.current && {
-          label: "World default",
-          target: refName(world.data.models, world.data.current),
-          checked: Boolean(data) && !own,
-        }
+      ? ownDefault
+        ? data?.configured && {
+            label: ownDefault,
+            target: refName(models, data.configured),
+            checked: !own,
+          }
+        : world.data?.current && {
+            label: "World default",
+            target: refName(world.data.models, world.data.current),
+            checked: Boolean(data) && !own,
+          }
       : data?.configured &&
         data.configured !== data.current && {
           label: "OpenClaw default",
