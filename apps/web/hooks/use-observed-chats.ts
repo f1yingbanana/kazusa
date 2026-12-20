@@ -168,12 +168,10 @@ export function useObservedChat(id: string | null | undefined) {
     KEPT_BY_STREAM,
   );
   const [read] = useTitled(alone.data?.chats ?? NO_CHATS);
-  // Still finding out: the lists, or its own read, haven't landed.
+  // Still finding out: the lists, or its own read, haven't landed. A read
+  // that failed hasn't said the chat is gone; SWR tries it again.
   const reading =
-    available &&
-    Boolean(id) &&
-    !listed &&
-    (isLoading || (!alone.data && !alone.error));
+    available && Boolean(id) && !listed && (isLoading || !alone.data);
   return { available, chat: listed ?? read ?? null, isLoading: reading };
 }
 

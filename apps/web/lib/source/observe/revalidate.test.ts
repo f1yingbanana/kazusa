@@ -132,10 +132,15 @@ describe("reading observed chats again after a reconnect", () => {
       }),
     );
     release();
+    // The read lands, and then the line, which waited for it.
     await waitFor(() =>
       expect(result.current.list.data?.[0].chats.map((c) => c.id)).toEqual([
+        "direct:new",
         "direct:z",
       ]),
+    );
+    expect(result.current.list.data?.[0].chats[0].lastMessage?.sequence).toBe(
+      9,
     );
   });
 });
