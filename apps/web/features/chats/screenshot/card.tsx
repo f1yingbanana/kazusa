@@ -1,7 +1,7 @@
 "use client";
 
 import type { ChatMessage, WorldMeta } from "@kazusa/client";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { usePlace } from "@/hooks/use-location";
 import { formatDateTime, initials } from "@/lib/format";
 import { actionLine, isOneOnOne } from "@/lib/source/chats/display";
@@ -29,6 +29,30 @@ type Resolve = (
   id: string,
   fallbackName?: string,
 ) => { name: string; avatarUrl?: string };
+
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+
+/**
+ * Text with each emoji in a box of its own. Chrome draws an emoji wider in the
+ * picture than on the page (19px for 15px at bubble size), while the picture
+ * keeps every box at the size it measured on the page: a bubble sized to its
+ * words then wraps its last emoji, or the word before it, onto a line below
+ * itself. A box that keeps each emoji to its width on the page lets it draw
+ * just as it does there, so the picture's lines break where the page's do.
+ */
+function pinEmoji(text: string): ReactNode {
+  if (!EMOJI.test(text)) return text;
+  return Array.from(GRAPHEMES.segment(text), ({ segment, index }) =>
+    EMOJI.test(segment) ? (
+      <span key={index} className="inline-block">
+        {segment}
+      </span>
+    ) : (
+      segment
+    ),
+  );
+}
 
 function positionOf(index: number, count: number): RunPosition {
   if (count === 1) return "single";
@@ -111,7 +135,7 @@ export function ScreenshotCard({
                         key={message.id}
                         side={side}
                         subject={line.subject}
-                        rest={line.rest}
+                        rest={pinEmoji(line.rest)}
                       />
                     );
                   }
@@ -144,7 +168,7 @@ export function ScreenshotCard({
                       tone={mine ? "mine" : "theirs"}
                       position={positionOf(index, run.messages.length)}
                     >
-                      {message.text}
+                      {pinEmoji(message.text)}
                     </Bubble>
                   );
                 })}

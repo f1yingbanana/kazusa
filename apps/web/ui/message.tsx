@@ -147,7 +147,7 @@ export function Narration({
 }: Omit<ComponentProps<"div">, "children"> & {
   side: Side;
   subject: string;
-  rest: string;
+  rest: ReactNode;
   title?: string;
   failed?: boolean;
   sending?: boolean;
