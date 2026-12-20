@@ -42,8 +42,13 @@ export function PlacePeople({
   const player = usePlayer();
   // One setter for every row: a list holds a hundred people.
   const [params, setParams] = useQueryStates(conversationParsers);
-  // A talk open over the map comes before a watch (`WorldStage`).
-  const watchedId = params["world.talk"] ? null : params["world.watch"];
+  // A talk open over the map comes before a watch (`WorldStage`). Only on
+  // World: the watch stays in the address when another section opens, and
+  // there the eye takes you back to it.
+  const watchedId =
+    params.view !== "world" || params["world.talk"]
+      ? null
+      : params["world.watch"];
   const byId = new Map(people.map((c) => [c.id, c]));
   const talking = new Set(talks.flatMap((t) => t.chat.members));
   const loose = talkingOnly ? [] : people.filter((c) => !talking.has(c.id));
@@ -200,9 +205,8 @@ function PersonRow({
       {/* Beside the row, not in it: a button can't hold another. */}
       {onWatch ? (
         <IconButton
-          label={
-            watching ? `Watching ${character.name}` : `Watch ${character.name}`
-          }
+          // One name either way: `aria-pressed` says it's on.
+          label={`Watch ${character.name}`}
           size="sm"
           aria-pressed={watching}
           // Stays once pressed, as Watch does on their profile.
