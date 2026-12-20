@@ -26,6 +26,34 @@ function textsKeys(cache: Cache<unknown>): string[] {
   return [...cache.keys()].filter((key) => key.startsWith(TEXTS_CACHE_PREFIX));
 }
 
+const PATCH_RETRY_MS = 250;
+const PATCH_TRIES = 40;
+
+/**
+ * Changes what a cached list or chat holds. SWR drops a read that a change
+ * lands during, so one being read is changed once its read lands (every change
+ * here can be applied twice); one that holds nothing is left to its read.
+ */
+function patch<T>(
+  cache: Cache<unknown>,
+  mutate: ScopedMutator,
+  key: string,
+  update: (current: T | undefined) => T | undefined,
+  tries = PATCH_TRIES,
+): void {
+  const state = cache.get(key);
+  if (state?.isValidating) {
+    if (tries > 0)
+      setTimeout(
+        () => patch(cache, mutate, key, update, tries - 1),
+        PATCH_RETRY_MS,
+      );
+    return;
+  }
+  if (state?.data === undefined) return;
+  void mutate<T>(key, update, { revalidate: false });
+}
+
 /** The server's filter (`matchesObserved`), for a chat that just moved up. */
 export function matchesTextsFilter(chat: ObservedChat, key: string): boolean {
   const filter = parseTextsFilterKey(key);
@@ -154,35 +182,24 @@ export async function applyObservedMessage(
   if (!known) return;
   const chat = withLine(known, message);
   const own = unstable_serialize(observedChatKey(chatId));
-  if (cache.get(own)?.data)
-    await mutate<ObservedChatsResponse>(
-      own,
-      (current) => replaceIn(current, chat, false),
-      { revalidate: false },
-    );
+  patch<ObservedChatsResponse>(cache, mutate, own, (current) =>
+    replaceIn(current, chat, false),
+  );
   if (isHuddle(chatId, chat)) {
     if (!chat.ended)
-      await mutate<ObservedChatsResponse>(
-        HUDDLES,
-        (current) => replaceIn(current, chat, true),
-        { revalidate: false },
+      patch<ObservedChatsResponse>(cache, mutate, HUDDLES, (current) =>
+        replaceIn(current, chat, true),
       );
     return;
   }
-  await Promise.all(
-    texts.map((key) =>
-      mutate<Pages>(
-        key,
-        (pages) =>
-          moveToTop(
-            pages,
-            chat,
-            matchesTextsFilter(chat, textsFilterOfCacheKey(key) ?? ""),
-          ),
-        { revalidate: false },
+  for (const key of texts)
+    patch<Pages>(cache, mutate, key, (pages) =>
+      moveToTop(
+        pages,
+        chat,
+        matchesTextsFilter(chat, textsFilterOfCacheKey(key) ?? ""),
       ),
-    ),
-  );
+    );
 }
 
 /**
@@ -205,40 +222,25 @@ export async function applyObservedChange(
     return;
   const chat = await fetchObservedChat(chatId);
   if (chat) syncSceneMembers([chat]);
-  if (cache.get(own)?.data)
-    await mutate<ObservedChatsResponse>(
-      own,
-      (current) =>
-        chat
-          ? { chats: [keepNewerLine(chat, current?.chats[0])] }
-          : { chats: [] },
-      { revalidate: false },
-    );
+  patch<ObservedChatsResponse>(cache, mutate, own, (current) =>
+    chat ? { chats: [keepNewerLine(chat, current?.chats[0])] } : { chats: [] },
+  );
   if (isHuddle(chatId, chat ?? held)) {
-    await mutate<ObservedChatsResponse>(
-      HUDDLES,
-      (current) =>
-        chat && !chat.ended
-          ? replaceIn(current, chat, true)
-          : removeFrom(current, chatId),
-      { revalidate: false },
+    patch<ObservedChatsResponse>(cache, mutate, HUDDLES, (current) =>
+      chat && !chat.ended
+        ? replaceIn(current, chat, true)
+        : removeFrom(current, chatId),
     );
     return;
   }
-  await Promise.all(
-    texts.map((key) =>
-      mutate<Pages>(
-        key,
-        (pages) =>
-          pages?.map((page) =>
-            chat
-              ? (replaceIn(page, chat, false) ?? page)
-              : removeFrom(page, chatId),
-          ),
-        { revalidate: false },
+  for (const key of texts)
+    patch<Pages>(cache, mutate, key, (pages) =>
+      pages?.map((page) =>
+        chat
+          ? (replaceIn(page, chat, false) ?? page)
+          : removeFrom(page, chatId),
       ),
-    ),
-  );
+    );
 }
 
 const isObserved = (kind: "texts" | "id") => (key: unknown) =>
@@ -257,8 +259,8 @@ export async function revalidateObservedLists(
   await mutate(isObserved("texts"), undefined, { revalidate: false });
   return Promise.all([
     mutate(HUDDLES),
-    // One no view shows now is read again when one does.
-    mutate(isObserved("id"), undefined),
+    // What a view shows stays shown while it is read again.
+    mutate(isObserved("id")),
     ...textsKeys(cache).map((key) => mutate(key)),
   ]);
 }

@@ -270,6 +270,9 @@ export type MessagingEvent =
       readonly type: "chats";
       readonly chatId: string;
       readonly audience: readonly string[];
+      /** Who is in it now, and who was before the change (none: it's new). */
+      readonly members: readonly string[];
+      readonly previous?: readonly string[];
     }
   | {
       readonly type: "read";
@@ -756,6 +759,8 @@ export class Messaging {
         type: "chats",
         chatId: chat.id,
         audience: [...new Set([...(previous?.members ?? []), ...chat.members])],
+        members: chat.members,
+        ...(previous ? { previous: previous.members } : {}),
       });
     }
     this.scheduleRetry();

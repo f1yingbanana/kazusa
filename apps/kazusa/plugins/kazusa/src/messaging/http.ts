@@ -374,8 +374,9 @@ export function registerMessagingHttp(
         )
       ).filter(
         (item) =>
+          // Who took part, for a talk that ended: it has nobody in it now.
           (watchesOnly(role)
-            ? !item.chat.members.some(isUser)
+            ? !item.members.some(isUser)
             : !isConsole(item.chat.members)) && matchesObserved(item, query),
       );
       sendJson(

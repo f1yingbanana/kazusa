@@ -168,7 +168,13 @@ export function useObservedChat(id: string | null | undefined) {
     KEPT_BY_STREAM,
   );
   const [read] = useTitled(alone.data?.chats ?? NO_CHATS);
-  return { available, chat: listed ?? read ?? null };
+  // Still finding out: the lists, or its own read, haven't landed.
+  const reading =
+    available &&
+    Boolean(id) &&
+    !listed &&
+    (isLoading || (!alone.data && !alone.error));
+  return { available, chat: listed ?? read ?? null, isLoading: reading };
 }
 
 export function useObservedMessages(chatId: string | null) {

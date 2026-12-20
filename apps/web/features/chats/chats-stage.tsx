@@ -58,7 +58,8 @@ export function ChatsStage() {
   const selected =
     chats.find((chat) => chat.id === chatId) ??
     (draft?.id === chatId ? draft : null);
-  const observed = useObservedChat(selected ? null : chatId).chat;
+  const observedRead = useObservedChat(selected ? null : chatId);
+  const observed = observedRead.chat;
   const open = selected ?? observed;
   const huddle = open?.type === "huddle" ? open.id : null;
 
@@ -169,6 +170,8 @@ export function ChatsStage() {
     if (docked || !chatId || open || dmTarget || talkTarget) return;
     if (chatsLoading || chatsError || everyone.isLoading || everyone.error)
       return;
+    // A chat past the lists this tab keeps is read alone first.
+    if (observedRead.isLoading) return;
     void setParams({ "chats.id": null }, { history: "replace" });
   }, [
     docked,
@@ -180,6 +183,7 @@ export function ChatsStage() {
     chatsError,
     everyone.isLoading,
     everyone.error,
+    observedRead.isLoading,
     setParams,
   ]);
   const member = params["chats.member"];

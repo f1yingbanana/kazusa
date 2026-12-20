@@ -5,8 +5,17 @@ import { createElement, type ReactNode } from "react";
 import useSWR, { SWRConfig, useSWRConfig } from "swr";
 import useSWRInfinite from "swr/infinite";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { revalidateObservedLists } from "./cache";
-import { observedChatKey, observedTextsKeyGetter } from "./http";
+import { applyObservedMessage, revalidateObservedLists } from "./cache";
+import {
+  fetchObservedChat,
+  observedChatKey,
+  observedTextsKeyGetter,
+} from "./http";
+
+vi.mock("./http", async (original) => ({
+  ...(await original<typeof import("./http")>()),
+  fetchObservedChat: vi.fn(),
+}));
 
 afterEach(cleanup);
 
@@ -82,6 +91,51 @@ describe("reading observed chats again after a reconnect", () => {
     await act(async () => void (await revalidateObservedLists(cache, mutate)));
     await waitFor(() =>
       expect(result.current.chat.data?.chats[0].id).toBe("renamed"),
+    );
+  });
+
+  it("keeps a list's read that a line lands during", async () => {
+    vi.mocked(fetchObservedChat).mockResolvedValue({
+      id: "direct:new",
+      type: "direct",
+      name: "",
+      members: ["a", "b"],
+    });
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const fetcher = vi.fn(async () => {
+      await gate;
+      return page(["direct:z"]);
+    });
+    const { result } = renderHook(
+      () => ({
+        list: useSWRInfinite(observedTextsKeyGetter(""), fetcher, {
+          revalidateOnFocus: false,
+          revalidateIfStale: false,
+          revalidateFirstPage: false,
+        }),
+        config: useSWRConfig(),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(fetcher).toHaveBeenCalled());
+    const { cache, mutate } = result.current.config;
+    await act(() =>
+      applyObservedMessage(cache, mutate, "direct:new", {
+        id: "m",
+        requestId: "r",
+        sequence: 9,
+        senderId: "a",
+        senderName: "A",
+        text: "hi",
+        timestamp: 9,
+      }),
+    );
+    release();
+    await waitFor(() =>
+      expect(result.current.list.data?.[0].chats.map((c) => c.id)).toEqual([
+        "direct:z",
+      ]),
     );
   });
 });
