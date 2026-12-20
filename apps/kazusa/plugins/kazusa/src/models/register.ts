@@ -12,7 +12,12 @@ import { characterName } from "../identity.ts";
 import { adminCall } from "../providers/http.ts";
 import { providerKeyConfigured } from "../providers/keys.ts";
 import { modelsConfig } from "./config.ts";
-import { catalogModels, registerModelsHttp, unpickedModel } from "./http.ts";
+import {
+  catalogModels,
+  consoleDefault,
+  registerModelsHttp,
+  unpickedModel,
+} from "./http.ts";
 import {
   createModelSelection,
   openModelStore,
@@ -60,6 +65,7 @@ export function registerModels(
   const selection = createModelSelection(store);
   const config = modelsConfig(api.pluginConfig);
   const starting = createStartingModel(store, config);
+  const consoleStarting = createStartingModel(store, config, "console");
 
   const isConfigured = (modelRef?: string): boolean => {
     const ref = modelRef ? splitModelRef(modelRef) : undefined;
@@ -71,11 +77,11 @@ export function registerModels(
     const override = (await selection.overrides(agentId)).model;
     if (override && isConfigured(override)) return override;
 
+    const own = resolveAgentConfig(config, agentId)?.model !== undefined;
     const fallback =
+      consoleDefault(config, agentId, await consoleStarting.current()) ??
       (await selection.read()).model ??
-      (resolveAgentConfig(config, agentId)?.model !== undefined
-        ? undefined
-        : await starting.current());
+      (own ? undefined : await starting.current());
 
     if (!override) {
       if (fallback && !isConfigured(fallback)) {
@@ -148,9 +154,13 @@ export function registerModels(
       async () => {
         const agentId = listAgentIds(currentConfig(api))[0];
         if (!agentId) return;
-        const ref = await starting.updateFrom(catalogAtStart(agentId));
+        const models = catalogAtStart(agentId);
+        const [ref, consoleRef] = await Promise.all([
+          starting.updateFrom(models),
+          consoleStarting.updateFrom(models),
+        ]);
         api.logger.info(
-          `Starting model: ${ref ?? "none of models.chat is served; OpenClaw's primary runs"}.`,
+          `Starting model: ${ref ?? "none of models.chat is served; OpenClaw's primary runs"}. Console: ${consoleRef ?? "none of models.console is served; it follows the world"}.`,
         );
       },
       (error) =>
@@ -160,7 +170,7 @@ export function registerModels(
     );
   });
 
-  registerModelsHttp(api, { selection, starting });
+  registerModelsHttp(api, { selection, starting, consoleStarting });
   return {
     ...selection,
     model,

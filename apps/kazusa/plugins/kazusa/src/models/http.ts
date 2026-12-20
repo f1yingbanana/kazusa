@@ -24,6 +24,7 @@ import {
   readJsonBody,
   sendJson,
 } from "../http/helpers.ts";
+import { systemAgentOf } from "../characters/card.ts";
 import type { ModelSelectionStore } from "./selection.ts";
 import type { StartingModel } from "./starting.ts";
 
@@ -73,6 +74,8 @@ export interface ModelsDeps {
   readonly readConfig: () => Config;
   readonly selection: ModelSelectionStore;
   readonly starting: StartingModel;
+  /** The console's own default, which it runs before the world's pick. */
+  readonly consoleStarting: StartingModel;
 }
 
 function primaryOf(config: Config, agentId?: string): string | undefined {
@@ -95,6 +98,22 @@ export function unpickedModel(
     agentId !== undefined &&
     resolveAgentConfig(config, agentId)?.model !== undefined;
   return (own ? undefined : starting) ?? primaryOf(config, agentId);
+}
+
+/**
+ * What the console runs unpicked, before the world's pick: its starting model,
+ * unless it isn't the console or has its own model in `openclaw.json`.
+ */
+export function consoleDefault(
+  config: Config,
+  agentId: string | undefined,
+  consoleStarting: string | undefined,
+): string | undefined {
+  return agentId !== undefined &&
+    systemAgentOf(config) === agentId &&
+    resolveAgentConfig(config, agentId)?.model === undefined
+    ? consoleStarting
+    : undefined;
 }
 
 /** Drops `ultra` and anything newer than the client knows. */
@@ -201,7 +220,10 @@ export function providerInCatalog(
   };
 }
 
-const gatewayDeps: Omit<ModelsDeps, "selection" | "starting"> = {
+const gatewayDeps: Omit<
+  ModelsDeps,
+  "selection" | "starting" | "consoleStarting"
+> = {
   list: async ({ agentId, refresh }) => {
     const response = await dispatchGatewayMethod(
       "models.list",
@@ -233,7 +255,8 @@ export const listCatalog = gatewayDeps.list;
  */
 export function registerModelsHttp(
   api: OpenClawPluginApi,
-  overrides: Pick<ModelsDeps, "selection" | "starting"> & Partial<ModelsDeps>,
+  overrides: Pick<ModelsDeps, "selection" | "starting" | "consoleStarting"> &
+    Partial<ModelsDeps>,
 ): void {
   const deps: ModelsDeps = { ...gatewayDeps, ...overrides };
 
@@ -282,15 +305,30 @@ export function registerModelsHttp(
       targetId === undefined
         ? await deps.starting.update(models)
         : await deps.starting.current();
+    const ownConsole = consoleDefault(
+      config,
+      targetId,
+      targetId === undefined
+        ? await deps.consoleStarting.update(models)
+        : await deps.consoleStarting.current(),
+    );
+    const own =
+      targetId === undefined
+        ? undefined
+        : await deps.selection.overrides(targetId);
     return {
       ...(targetId === undefined
         ? {}
         : {
             agentId: targetId,
-            overrides: await deps.selection.overrides(targetId),
+            overrides: own,
           }),
-      current: selected.model ?? unpickedModel(config, targetId, starting),
-      configured: unpickedModel(config, targetId, starting),
+      current:
+        own?.model ??
+        ownConsole ??
+        selected.model ??
+        unpickedModel(config, targetId, starting),
+      configured: ownConsole ?? unpickedModel(config, targetId, starting),
       thinking: selected.thinking,
       models,
       providers: ModelsListResultSchema.parse(result).providerOutcomes ?? [],
@@ -322,6 +360,11 @@ export function registerModelsHttp(
       sendJson(res, 200, {
         ...(agentId === undefined ? {} : { agentId }),
         current:
+          consoleDefault(
+            deps.readConfig(),
+            agentId,
+            await deps.consoleStarting.current(),
+          ) ??
           selected.model ??
           unpickedModel(
             deps.readConfig(),

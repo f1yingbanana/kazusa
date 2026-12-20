@@ -7,8 +7,8 @@ const preferences = (defaults: readonly string[]) =>
  * `plugins.entries.kazusa.config.models`: which providers the setup guide
  * offers, and what each model role runs until someone picks for it.
  *
- * `chat`, `decision`, `embedding` and `picture` list models best first. A role
- * runs the first one that some provider with a working key serves
+ * `chat`, `console`, `decision`, `embedding` and `picture` list models best
+ * first. A role runs the first one that some provider with a working key serves
  * (`preferred`), matched by name or by the last part of a model's id, ignoring
  * case, spaces and punctuation, so `"GLM 5.3 Flash"` matches OpenRouter's
  * `z-ai/glm-5.3-flash` and Z.AI's `glm-5.3-flash`.
@@ -27,6 +27,13 @@ export const MODELS_CONFIG = z.strictObject({
     "MiMo V2.6 Flash",
     "DeepSeek V4.1 Flash",
   ]),
+  /**
+   * From the Gateway's catalog: what the console (the system agent) runs until
+   * someone picks for it, whatever the world runs. It carries more tools than a
+   * character, past what some models take (Venice's Gemma 4: 20 a request).
+   * With none served, it follows the world.
+   */
+  console: preferences(["GLM 5.3", "GLM 5.3 Flash", "DeepSeek V4.1 Flash"]),
   /** From `JEV_ROUTES`. With none served, the first route. */
   decision: preferences(["Jev"]),
   /**

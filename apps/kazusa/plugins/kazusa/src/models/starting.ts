@@ -4,16 +4,23 @@ import { preferred, type ModelsConfig } from "./config.ts";
 import type { ModelSelection } from "./selection.ts";
 
 /**
- * The best chat model (`config.chat`) that a provider with a working key
- * serves, as a ref.
+ * Whose starting model: the world's (`config.chat`), or the console's
+ * (`config.console`), which it runs unpicked whatever the world picks.
+ */
+export type StartingRole = "chat" | "console";
+
+/**
+ * The best model of `config[role]` that a provider with a working key serves,
+ * as a ref.
  */
 export function startingModel(
   models: readonly ModelOption[],
   config: ModelsConfig,
+  role: StartingRole = "chat",
 ): string | undefined {
   return preferred(
     models.filter((model) => model.available),
-    config.chat,
+    config[role],
     config.providers,
     (model) => model,
   )?.ref;
@@ -35,10 +42,12 @@ export interface StartingModel {
   ) => Promise<string | undefined>;
 }
 
-const STARTING_KEY = "starting";
-// Plugin registrations share one pending start-up lookup.
-const PENDING = Symbol.for("kazusa.models.startingPending");
-const pending = globalThis as { [PENDING]?: Promise<unknown> };
+const STARTING_KEYS: Readonly<Record<StartingRole, string>> = {
+  chat: "starting",
+  console: "starting-console",
+};
+// Plugin registrations share one pending start-up lookup per role.
+const pending = globalThis as { [key: symbol]: Promise<unknown> | undefined };
 
 /**
  * The world's starting model, kept beside the picks in Kazusa's `"models"`
@@ -49,13 +58,16 @@ const pending = globalThis as { [PENDING]?: Promise<unknown> };
 export function createStartingModel(
   store: StateStore<ModelSelection>,
   config: ModelsConfig,
+  role: StartingRole = "chat",
 ): StartingModel {
+  const STARTING_KEY = STARTING_KEYS[role];
+  const PENDING = Symbol.for(`kazusa.models.startingPending.${role}`);
   const update = async (
     models: readonly ModelOption[],
   ): Promise<string | undefined> => {
     // No models at all is a catalog not ready yet, not a world without keys.
     if (!models.length) return (await store.lookup(STARTING_KEY))?.model;
-    const ref = startingModel(models, config);
+    const ref = startingModel(models, config, role);
     if ((await store.lookup(STARTING_KEY))?.model !== ref)
       await store.register(STARTING_KEY, ref ? { model: ref } : {});
     return ref;

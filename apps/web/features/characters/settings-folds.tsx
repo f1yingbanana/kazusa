@@ -59,7 +59,10 @@ export function CharacterModelSection({ entity }: { entity: EntityRef }) {
             ? "Couldn't load their model. Reset to the world default to recover."
             : overrides.model
               ? `Chosen for ${name}.`
-              : "Follows the world default."}
+              : data && world.data && data.current !== world.data.current
+                ? // The console's own default, or a model in `openclaw.json`.
+                  "Its own default."
+                : "Follows the world default."}
         </p>
       </div>
 

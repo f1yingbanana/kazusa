@@ -39,6 +39,12 @@
             ],
             "description": "Chat models, best first. Without one, the configured primary runs."
           },
+          "console": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "default": ["GLM 5.3", "GLM 5.3 Flash", "DeepSeek V4.1 Flash"],
+            "description": "What the console runs until one is picked for it, whatever the world runs, best first. Without one, it follows the world."
+          },
           "decision": {
             "type": "array",
             "items": { "type": "string", "minLength": 1 },

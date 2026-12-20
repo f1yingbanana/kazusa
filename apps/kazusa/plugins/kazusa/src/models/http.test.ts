@@ -97,6 +97,11 @@ function setup(
       store,
       MODELS_CONFIG.parse({ chat: starting }),
     ),
+    consoleStarting: createStartingModel(
+      store,
+      MODELS_CONFIG.parse({ console: ["GLM 5.3"] }),
+      "console",
+    ),
   } satisfies ModelsDeps;
   registerModelsHttp(api, deps);
   return { routes, deps, selection };
@@ -175,6 +180,46 @@ describe("registerModelsHttp", () => {
         unavailableReason: "auth-failed",
       }),
     ]);
+  });
+
+  it("gives the console its own default, whatever the world picks", async () => {
+    const config = {
+      agents: {
+        ...CONFIG.agents,
+        entries: { ...CONFIG.agents.entries, console: {} },
+        defaults: {
+          ...CONFIG.agents.defaults,
+          systemAgent: { agentId: "console" },
+        },
+      },
+    };
+    const { routes } = setup(config);
+    // A world catalog read works out both defaults.
+    await call(routes["/kazusa/models"], "GET", "/kazusa/models");
+    await call(routes["/kazusa/model"], "POST", "/", {
+      ref: "zai/glm-5.3-flash",
+    });
+
+    const read = async (agentId: string) =>
+      (await call(routes["/kazusa/models"], "GET", `/?agentId=${agentId}`))
+        .body;
+    expect(await read("console")).toMatchObject({
+      current: "zai/glm-5.3",
+      configured: "zai/glm-5.3",
+    });
+    // A character still follows the world's pick.
+    expect((await read("airi")).current).toBe("zai/glm-5.3-flash");
+
+    await call(routes["/kazusa/model"], "POST", "/", {
+      ref: "zai/glm-5.3-flash",
+      agentId: "console",
+    });
+    expect((await read("console")).current).toBe("zai/glm-5.3-flash");
+    const reset = await call(routes["/kazusa/model"], "POST", "/", {
+      ref: null,
+      agentId: "console",
+    });
+    expect(reset.body.current).toBe("zai/glm-5.3");
   });
 
   it("picks the model every character runs on without touching config", async () => {
