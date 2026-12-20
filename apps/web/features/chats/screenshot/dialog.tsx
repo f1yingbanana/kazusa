@@ -17,6 +17,7 @@ import type { ChatInfo } from "@/lib/source/chats/types";
 import { Button } from "@/ui/button";
 import { Dialog, DialogPanel } from "@/ui/dialog";
 import { CARD_WIDTH_PX, ScreenshotCard } from "./card";
+import { fontCss } from "./fonts";
 
 type Picture =
   | { state: "drawing" }
@@ -95,6 +96,7 @@ export function ScreenshotDialog({
         scale,
         type: "image/png",
         backgroundColor: getComputedStyle(node).backgroundColor,
+        font: { cssText: await fontCss(node) },
       });
       if (cancelled) return;
       url = URL.createObjectURL(blob);
