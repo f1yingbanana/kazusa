@@ -1011,21 +1011,22 @@ describe("send_message SDK integration", () => {
       expect.objectContaining({ type: "typing", isTyping: true }),
     );
 
-    // The player's own chats reach them by the audience-filtered stream.
+    // The player's own chats reach them by the audience-filtered stream, and
+    // a chat a person is in is never named to someone watching.
     broadcast.mockClear();
     const mine = await h.messaging.send("user:sensei", "Sensei", {
       requestId: "player",
       members: ["alice"],
       text: "hello",
     });
-    expect(observed().map((event) => event.type)).toEqual(["chats"]);
+    expect(observed()).toEqual([]);
     await h.messaging.setTyping(
       "alice",
       "Alice",
       "agent:alice:chat:direct:user:sensei",
       "typing",
     );
-    expect(observed().map((event) => event.type)).toEqual(["chats"]);
+    expect(observed()).toEqual([]);
     expect(mine.chatId).toBeDefined();
   });
 

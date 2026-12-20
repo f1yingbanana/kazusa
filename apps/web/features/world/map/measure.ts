@@ -16,15 +16,20 @@ export type NameStyle = keyof typeof STYLES;
 
 /**
  * Measures a name as the map draws it, so a name shows whole where it fits and
- * not at all where it doesn't. Measures again once the web font arrives.
+ * not at all where it doesn't. Measures again whenever more of the web font
+ * arrives.
  */
 export function useNameWidth() {
   const [fontsReady, setFontsReady] = useState(0);
   useEffect(() => {
     let live = true;
-    void document.fonts.ready.then(() => live && setFontsReady((n) => n + 1));
+    const again = () => live && setFontsReady((n) => n + 1);
+    void document.fonts.ready.then(again);
+    // Each weight's slices load when first drawn, some after `ready` settled.
+    document.fonts.addEventListener("loadingdone", again);
     return () => {
       live = false;
+      document.fonts.removeEventListener("loadingdone", again);
     };
   }, []);
   return useMemo(() => {

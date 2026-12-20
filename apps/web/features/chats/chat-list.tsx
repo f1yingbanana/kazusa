@@ -117,9 +117,7 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
     [characters, searched],
   );
   const observed = useObservedTexts(
-    filter && (show !== "favorites" || watchlist.length > 0)
-      ? { ...filter, named }
-      : null,
+    filter && filter.anyOf?.length !== 0 ? { ...filter, named } : null,
   );
 
   const all = useMemo((): Row[] => {

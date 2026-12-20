@@ -129,6 +129,27 @@ describe("observed chat lists, kept by the stream", () => {
     ).toEqual(["huddle:on", "huddle:new"]);
   });
 
+  it("keeps a line the stream brought while a read of the chat was out", async () => {
+    const h = harness();
+    h.store.set(h.texts(), {
+      data: [{ chats: [chat("group:a", 1)], hasMore: false }],
+    });
+    let land: (read: ObservedChat) => void = () => {};
+    vi.mocked(fetchObservedChat).mockReturnValue(
+      new Promise((resolve) => (land = resolve)),
+    );
+    const change = applyObservedChange(h.cache, h.mutate, "group:a");
+    await applyObservedMessage(h.cache, h.mutate, "group:a", line(2));
+    // Read before line 2, renamed since.
+    land({ ...chat("group:a", 1), name: "Renamed" });
+    await change;
+    const [first] = h.store.get(h.texts())?.data as ObservedChatsResponse[];
+    expect(first.chats[0]).toMatchObject({
+      name: "Renamed",
+      lastMessage: { sequence: 2 },
+    });
+  });
+
   it("takes a chat the player joined out of every list", async () => {
     const h = harness();
     h.store.set(h.texts(), {

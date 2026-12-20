@@ -4,8 +4,9 @@ import type {
   ObservedChatsResponse,
 } from "@kazusa/client";
 import { unstable_serialize, type Cache, type ScopedMutator } from "swr";
-import { syncSceneMembers } from "@/lib/live/scene-state";
+import { syncSceneMembers } from "../../live/scene-state";
 import {
+  OBSERVED_CHATS_KEY,
   fetchObservedChat,
   observedChatKey,
   observedHuddlesKey,
@@ -96,6 +97,17 @@ function moveToTop(
   return [{ ...first, chats: [chat, ...first.chats] }, ...others];
 }
 
+/**
+ * A chat as just read, keeping a newer line the stream brought while the read
+ * was out: the read decides who is in it, its title and whether it ended.
+ */
+function keepNewerLine(read: ObservedChat, held?: ObservedChat): ObservedChat {
+  return held &&
+    (held.lastMessage?.sequence ?? 0) > (read.lastMessage?.sequence ?? 0)
+    ? { ...read, lastMessage: held.lastMessage }
+    : read;
+}
+
 function replaceIn(
   list: ObservedChatsResponse | undefined,
   chat: ObservedChat,
@@ -105,7 +117,9 @@ function replaceIn(
   if (list.chats.some((c) => c.id === chat.id))
     return {
       ...list,
-      chats: list.chats.map((c) => (c.id === chat.id ? chat : c)),
+      chats: list.chats.map((c) =>
+        c.id === chat.id ? keepNewerLine(chat, c) : c,
+      ),
     };
   return add ? { ...list, chats: [...list.chats, chat] } : list;
 }
@@ -139,6 +153,13 @@ export async function applyObservedMessage(
   const known = held ?? (await fetchObservedChat(chatId));
   if (!known) return;
   const chat = withLine(known, message);
+  const own = unstable_serialize(observedChatKey(chatId));
+  if (cache.get(own)?.data)
+    await mutate<ObservedChatsResponse>(
+      own,
+      (current) => replaceIn(current, chat, false),
+      { revalidate: false },
+    );
   if (isHuddle(chatId, chat)) {
     if (!chat.ended)
       await mutate<ObservedChatsResponse>(
@@ -185,7 +206,14 @@ export async function applyObservedChange(
   const chat = await fetchObservedChat(chatId);
   if (chat) syncSceneMembers([chat]);
   if (cache.get(own)?.data)
-    await mutate(own, { chats: chat ? [chat] : [] }, { revalidate: false });
+    await mutate<ObservedChatsResponse>(
+      own,
+      (current) =>
+        chat
+          ? { chats: [keepNewerLine(chat, current?.chats[0])] }
+          : { chats: [] },
+      { revalidate: false },
+    );
   if (isHuddle(chatId, chat ?? held)) {
     await mutate<ObservedChatsResponse>(
       HUDDLES,
@@ -213,13 +241,24 @@ export async function applyObservedChange(
   );
 }
 
-/** Read every list again: after a reconnect, or a change of the player's. */
-export function revalidateObservedLists(
+const isObserved = (kind: "texts" | "id") => (key: unknown) =>
+  Array.isArray(key) && key[0] === OBSERVED_CHATS_KEY && key[1] === kind;
+
+/**
+ * Read every list again, and every chat read alone: after a reconnect, or a
+ * change of the player's. A list of pages reuses the pages it holds without
+ * asking (`revalidateFirstPage: false`), so they are cleared first; it shows
+ * what it had until the new read lands.
+ */
+export async function revalidateObservedLists(
   cache: Cache<unknown>,
   mutate: ScopedMutator,
 ): Promise<unknown> {
+  await mutate(isObserved("texts"), undefined, { revalidate: false });
   return Promise.all([
     mutate(HUDDLES),
+    // One no view shows now is read again when one does.
+    mutate(isObserved("id"), undefined),
     ...textsKeys(cache).map((key) => mutate(key)),
   ]);
 }
