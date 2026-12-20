@@ -5,9 +5,9 @@
  * the app's font that is 126 slices of the alphabet (most of them Japanese) in
  * each of four weights, 504 files and over 6MB. Drawn before all that has
  * unpacked, the picture falls back to a system font, which is wider, so words
- * spill out of their bubbles. Here only the faces the picture's text can use
- * go in: the families its text is set in, and of those the slices its
- * characters fall into, a handful for a chat in English.
+ * spill out of their bubbles. Here only the faces the picture's text can use go
+ * in: the families its text is set in, and of those the slices its characters
+ * fall into, a handful for a chat in English.
  */
 
 /** A `unicode-range` descriptor as inclusive code point pairs. */
@@ -63,8 +63,16 @@ function fontFaces(): CSSFontFaceRule[] {
   return faces;
 }
 
+/** As long as the screenshot library gives each of its own fetches. */
+const FETCH_MS = 30_000;
+
 async function dataUrl(url: string): Promise<string> {
-  const blob = await (await fetch(url)).blob();
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(FETCH_MS),
+  });
+  // An error page isn't a font: the face is left out instead.
+  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  const blob = await response.blob();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
@@ -77,8 +85,8 @@ async function dataUrl(url: string): Promise<string> {
 const URL_RE = /url\((["']?)([^"')]+)\1\)/g;
 
 /**
- * The `@font-face` rules for what `node` shows, each file inside as a data
- * URL: the screenshot library's `font.cssText`.
+ * The `@font-face` rules for what `node` shows, each file inside as a data URL:
+ * the screenshot library's `font.cssText`.
  */
 export async function fontCss(node: HTMLElement): Promise<string> {
   const families = new Set<string>();
@@ -114,5 +122,6 @@ export async function fontCss(node: HTMLElement): Promise<string> {
       }
     }),
   );
-  return inlined.filter(Boolean).join("\n");
+  // Never empty: the library reads "" as none given and embeds every face.
+  return inlined.filter(Boolean).join("\n") || "/* no faces */";
 }
