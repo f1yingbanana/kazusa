@@ -217,6 +217,42 @@ describe("saves", () => {
     expect(() => deleteSave(git, live, "refs/saves/stray")).toThrow();
   });
 
+  it("lists each save's own details, several to a list", () => {
+    sharedDb(5, "k");
+    saveGame(git, live, "refs/saves/a", {
+      kind: "save",
+      name: "Day 2: the beach",
+      kazusaVersion: "0.10.2",
+    });
+    saveGame(git, live, AUTOSAVE, { kind: "autosave", name: "Last stop" });
+    expect(
+      listSaves(git)
+        .map(({ ref, kind, name, branch, kazusaVersion }) => ({
+          ref,
+          kind,
+          name,
+          branch,
+          kazusaVersion,
+        }))
+        .sort((a, b) => a.ref.localeCompare(b.ref)),
+    ).toEqual([
+      {
+        ref: "refs/saves/a",
+        kind: "save",
+        name: "Day 2: the beach",
+        branch: "main",
+        kazusaVersion: "0.10.2",
+      },
+      {
+        ref: AUTOSAVE,
+        kind: "autosave",
+        name: "Last stop",
+        branch: "main",
+        kazusaVersion: null,
+      },
+    ]);
+  });
+
   it("fills the autosave slot with a world's start, before it ever ran", () => {
     // As setup leaves it: the config, and the keys' database with no play.
     put(

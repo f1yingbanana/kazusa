@@ -399,43 +399,53 @@ export function autosaveStart(
   return true;
 }
 
+/**
+ * The trailers of a save's message, its last paragraph, by key. Read here, not
+ * by git's `%(trailers:key=…)`: git 2.39 (Debian's, the container image's)
+ * prints every trailer for each such atom when a format has more than one.
+ */
+function trailersOf(message: string): Map<string, string> {
+  const trailers = new Map<string, string>();
+  const paragraphs = message.trim().split(/\n\s*\n/);
+  for (const line of (paragraphs.at(-1) ?? "").split("\n")) {
+    const match = /^([A-Za-z][\w-]*):\s?(.*)$/.exec(line);
+    if (match) trailers.set(match[1], match[2].trim());
+  }
+  return trailers;
+}
+
 /** The game's saves, newest first. */
 export function listSaves(git: Git): GameSave[] {
+  // Each ends with NUL and git's newline: a message has newlines of its own.
   const fields = [
     "%(refname)",
     "%(objectname)",
     "%(creatordate:iso-strict)",
     "%(parent)",
-    ...[KIND, NAME, SIM_TIME, WORLD_VERSION, BRANCH, KAZUSA_VERSION].map(
-      (key) => `%(trailers:key=${key},valueonly,separator=)`,
-    ),
+    "%(contents)",
   ];
   let listed: string;
   try {
-    listed = text(git, [
+    listed = git([
       "for-each-ref",
       "--sort=-creatordate",
-      `--format=${fields.join("%00")}`,
+      `--format=${fields.join("%00")}%00`,
       SAVES,
-    ]);
+    ]).toString("utf8");
   } catch {
     return [];
   }
   const versions = releaseVersions(git);
   const saves: GameSave[] = [];
-  for (const line of listed.split("\n")) {
-    const [
-      ref,
-      commit,
-      savedAt,
-      parent,
-      kind,
-      name,
-      simTime,
-      worldVersion,
-      branch,
-      kazusaVersion,
-    ] = line.split("\0");
+  for (const record of listed.split("\0\n")) {
+    const [ref, commit, savedAt, parent, message] = record.split("\0");
+    const trailers = trailersOf(message ?? "");
+    const kind = trailers.get(KIND);
+    const name = trailers.get(NAME);
+    const simTime = trailers.get(SIM_TIME);
+    const worldVersion = trailers.get(WORLD_VERSION);
+    const branch = trailers.get(BRANCH);
+    const kazusaVersion = trailers.get(KAZUSA_VERSION);
     if (!ref || (kind !== "save" && kind !== "autosave")) continue;
     const base = parent?.split(" ")[0] ?? "";
     const time = Number.parseInt(simTime ?? "", 10);
