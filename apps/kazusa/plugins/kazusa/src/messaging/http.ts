@@ -54,6 +54,83 @@ const HISTORY = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
+const LIST = z.string().transform((value) => value.split(",").filter(Boolean));
+
+/**
+ * `GET /kazusa/observe/chats`: chats by `ids`, the talks going on now
+ * (`type=huddle`), or a page of text chats (`type=text`, the default), newest
+ * first, after the `before` cursor. Filters, all optional and all applied:
+ * `member` is in it, one of `anyOf` is, and `query` is in its title or latest
+ * line, or one of `named` (the people a client found by that query) is in it.
+ */
+const OBSERVED_CHATS = z.object({
+  ids: LIST.optional(),
+  type: z.enum(["text", "huddle"]).optional(),
+  member: z.string().min(1).optional(),
+  anyOf: LIST.optional(),
+  query: z.string().optional(),
+  named: LIST.optional(),
+  before: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+type ObservedChatsQuery = z.infer<typeof OBSERVED_CHATS>;
+
+const OBSERVED_PAGE = 50;
+
+function matchesObserved(
+  { chat, members, latest }: ObservedConversation,
+  query: ObservedChatsQuery,
+): boolean {
+  if (query.member && !members.includes(query.member)) return false;
+  if (query.anyOf && !members.some((id) => query.anyOf?.includes(id)))
+    return false;
+  const needle = query.query?.trim().toLowerCase();
+  if (!needle) return true;
+  return (
+    Boolean(chat.title?.toLowerCase().includes(needle)) ||
+    Boolean(latest?.params.text.toLowerCase().includes(needle)) ||
+    members.some(
+      (id) => id.toLowerCase().includes(needle) || query.named?.includes(id),
+    )
+  );
+}
+
+/** Where a chat sorts: its latest line's sequence, then its id. */
+function cursorOf({ chat, latest }: ObservedConversation): string {
+  return `${latest?.sequence ?? 0}:${chat.id}`;
+}
+
+/**
+ * A page of newest-first chats after `before`. A line only ever moves a chat
+ * up, past every cursor, so pages never repeat or skip one: what moves up
+ * reaches the client by the stream instead.
+ */
+function observedPage(
+  listed: readonly ObservedConversation[],
+  before: string | undefined,
+  limit = OBSERVED_PAGE,
+): ObservedChatsResponse {
+  let start = 0;
+  if (before) {
+    const split = before.indexOf(":");
+    const sequence = Number(before.slice(0, split));
+    const id = before.slice(split + 1);
+    start = listed.findIndex((item) => {
+      const at = item.latest?.sequence ?? 0;
+      return at < sequence || (at === sequence && item.chat.id > id);
+    });
+    if (start < 0) start = listed.length;
+  }
+  const page = listed.slice(start, start + limit);
+  const last = page.at(-1);
+  const hasMore = start + limit < listed.length;
+  return {
+    chats: page.map(observedChat),
+    hasMore,
+    ...(hasMore && last ? { nextCursor: cursorOf(last) } : {}),
+  };
+}
+
 function clientChat(summary: ChatSummary, viewer: string): Chat {
   return {
     id: conversationId(viewer, summary.sessionKey),
@@ -280,21 +357,36 @@ export function registerMessagingHttp(
     );
   });
   if (options?.observer) {
-    route("observe/chats", "GET", async (_req, res, role) => {
+    route("observe/chats", "GET", async (req, res, role) => {
+      const query = OBSERVED_CHATS.parse(
+        Object.fromEntries(
+          new URL(req.url ?? "/", "http://localhost").searchParams,
+        ),
+      );
       // Not the played character's, and not the console; the operator's older
       // chats with characters are read here. Someone watching reads the played
       // character's with everyone's, and none a person is in.
       const playing = watchesOnly(role) ? undefined : await player.playing();
-      const chats = (
-        await messaging.observeChats(playing ? [playing.id] : [])
-      ).filter(({ chat }) =>
-        watchesOnly(role)
-          ? !chat.members.some(isUser)
-          : !isConsole(chat.members),
+      const listed = (
+        await messaging.observeChats(
+          playing ? [playing.id] : [],
+          query.ids ? { ids: query.ids } : { kind: query.type ?? "text" },
+        )
+      ).filter(
+        (item) =>
+          (watchesOnly(role)
+            ? !item.chat.members.some(isUser)
+            : !isConsole(item.chat.members)) && matchesObserved(item, query),
       );
-      sendJson(res, 200, {
-        chats: chats.map(observedChat),
-      } satisfies ObservedChatsResponse);
+      sendJson(
+        res,
+        200,
+        query.ids || query.type === "huddle"
+          ? ({
+              chats: listed.map(observedChat),
+            } satisfies ObservedChatsResponse)
+          : observedPage(listed, query.before, query.limit),
+      );
     });
     route("observe/messages", "GET", async (req, res, role) => {
       const params = HISTORY.parse(
@@ -503,7 +595,7 @@ export function registerMessagingHttp(
             ? event.typing
             : event.type === "read"
               ? event.read
-              : { type: "chats" },
+              : { type: "chats", chatId: event.chatId },
         );
       }
     });

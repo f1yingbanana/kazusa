@@ -156,6 +156,9 @@ export type ObservedChat = z.infer<typeof ObservedChatSchema>;
 
 export const ObservedChatsResponseSchema = z.object({
   chats: z.array(ObservedChatSchema),
+  /** A page of text chats only: whether older ones follow, and the cursor. */
+  hasMore: z.boolean().optional(),
+  nextCursor: z.string().optional(),
 });
 export type ObservedChatsResponse = z.infer<typeof ObservedChatsResponseSchema>;
 
@@ -427,6 +430,8 @@ export type ConnectedEvent = z.infer<typeof ConnectedEventSchema>;
 
 export const ChatsStreamEventSchema = z.object({
   type: z.literal("chats"),
+  /** The chat that was made, renamed, or joined or left. */
+  chatId: z.string(),
 });
 export type ChatsStreamEvent = z.infer<typeof ChatsStreamEventSchema>;
 

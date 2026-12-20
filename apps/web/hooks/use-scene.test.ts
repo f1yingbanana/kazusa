@@ -25,8 +25,10 @@ import { fetchWorld } from "../lib/source/clock/http";
 import { fetchCharacters } from "../lib/source/characters/http";
 import { fetchLocations, fetchPlaces } from "../lib/source/location/http";
 import {
-  fetchObservedChats,
+  fetchObservedChat,
+  fetchObservedHuddles,
   fetchObservedMessages,
+  fetchObservedTexts,
 } from "../lib/source/observe/http";
 import { fetchPortraits } from "../lib/source/scene/http";
 import { useChatActions, useChatsResource, useMessages } from "./use-chats";
@@ -47,8 +49,10 @@ vi.mock("../lib/source/location/http", async (original) => ({
 }));
 vi.mock("../lib/source/observe/http", async (original) => ({
   ...(await original<typeof import("../lib/source/observe/http")>()),
-  fetchObservedChats: vi.fn(),
+  fetchObservedChat: vi.fn(),
+  fetchObservedHuddles: vi.fn(),
   fetchObservedMessages: vi.fn(),
+  fetchObservedTexts: vi.fn(),
 }));
 vi.mock("../lib/source/scene/http", async (original) => ({
   ...(await original<typeof import("../lib/source/scene/http")>()),
@@ -209,7 +213,12 @@ beforeEach(() => {
     chats: [huddle([PLAYER, "alice", "bob"])],
   });
   vi.mocked(fetchMessages).mockResolvedValue({ messages: [], hasMore: false });
-  vi.mocked(fetchObservedChats).mockResolvedValue({ chats: [] });
+  vi.mocked(fetchObservedHuddles).mockResolvedValue({ chats: [] });
+  vi.mocked(fetchObservedTexts).mockResolvedValue({
+    chats: [],
+    hasMore: false,
+  });
+  vi.mocked(fetchObservedChat).mockResolvedValue(null);
   vi.mocked(fetchObservedMessages).mockResolvedValue({
     messages: [],
     hasMore: false,
@@ -320,7 +329,7 @@ describe("scene wiring", () => {
       player: { id: PLAYER, name: "Player Name" },
       chats: [huddle([PLAYER, "bob"])],
     });
-    await act(async () => source?.emit({ type: "chats" }));
+    await act(async () => source?.emit({ type: "chats", chatId: "huddle" }));
     await waitFor(() =>
       expect(
         result.current.figures.find((f) => f.id === "alice")?.presence,
@@ -331,7 +340,7 @@ describe("scene wiring", () => {
   });
 
   it("opens from what is cached and follows someone else's huddle through observed events", async () => {
-    vi.mocked(fetchObservedChats).mockResolvedValue({
+    vi.mocked(fetchObservedHuddles).mockResolvedValue({
       chats: [{ ...huddle(["alice", "bob"]), id: "theirs", placeId: "street" }],
     });
     vi.mocked(fetchObservedMessages).mockResolvedValue({
@@ -352,7 +361,7 @@ describe("scene wiring", () => {
     // A second view on the same cache would be the norm; here the session
     // mounts after the reads land, so it seeds from the cache alone: its own
     // reads never land.
-    vi.mocked(fetchObservedChats).mockReturnValue(new Promise(() => {}));
+    vi.mocked(fetchObservedHuddles).mockReturnValue(new Promise(() => {}));
     vi.mocked(fetchObservedMessages).mockReturnValue(new Promise(() => {}));
     const { result } = renderHook(
       () => {
@@ -400,21 +409,21 @@ describe("scene wiring", () => {
       }),
     );
     expect(result.current.lines.map((l) => l.text)).toEqual(["Later."]);
-    // An ended huddle: everyone walks off.
-    vi.mocked(fetchObservedChats).mockResolvedValue({
-      chats: [
-        {
-          ...huddle(["alice", "bob"]),
-          id: "theirs",
-          placeId: "street",
-          ended: true,
-        },
-      ],
+    // An ended huddle: everyone walks off. The change is read for that chat
+    // alone.
+    const { sessionKey: _key, ...ended } = huddle(["alice", "bob"]);
+    vi.mocked(fetchObservedChat).mockResolvedValue({
+      ...ended,
+      id: "theirs",
+      placeId: "street",
+      ended: true,
     });
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    act(() => source?.emit({ type: "observed", event: { type: "chats" } }));
-    await act(async () => vi.advanceTimersByTimeAsync(2_500));
-    vi.useRealTimers();
+    act(() =>
+      source?.emit({
+        type: "observed",
+        event: { type: "chats", chatId: "theirs" },
+      }),
+    );
     await waitFor(() =>
       expect(
         result.current.figures.every((f) => f.presence === "leaving"),

@@ -20,13 +20,14 @@ import { isDesiresKey } from "@/lib/source/desires/http";
 import { STATS_KEY, fetchStats } from "@/lib/source/stats/http";
 import { liveStats, statsSync } from "@/lib/source/stats/sync";
 import { isLocationsKey, isPlacesKey } from "@/lib/source/location/http";
+import { OBSERVED_MESSAGES_KEY } from "@/lib/source/observe/http";
 import {
-  OBSERVED_MESSAGES_KEY,
-  observedChatsKey,
-} from "@/lib/source/observe/http";
+  applyObservedChange,
+  applyObservedMessage,
+  revalidateObservedLists,
+} from "@/lib/source/observe/cache";
 import {
   parseStreamEvent,
-  type ObservedChatsResponse,
   type ChatsResponse,
   type StatsResponse,
   type MessageStreamEvent,
@@ -69,8 +70,6 @@ const PLAYER_EVENTS = [
 ] as const;
 const RETRY_MIN_MS = 1_000;
 const RETRY_MAX_MS = 15_000;
-/** Huddles form and dissolve often, and this list costs a read of all history. */
-const OBSERVED_REFRESH_MS = 2_000;
 const JOURNAL_RECENT_LIMIT = 200;
 const TIMELINE_PAGES_PREFIX = unstable_serialize(() => ["kazusa/timeline"]);
 
@@ -98,7 +97,6 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     let source: EventSource | null = null;
     let retryTimer: number | undefined;
     let retryDelay = RETRY_MIN_MS;
-    let observedRefresh: number | undefined;
     setStatus("connecting");
     clearUnread();
     const seenMessages = new Set<string>();
@@ -149,31 +147,13 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       );
     };
 
-    const refreshObserved = () => {
-      observedRefresh ??= window.setTimeout(() => {
-        observedRefresh = undefined;
-        void mutate(observedChatsKey());
-      }, OBSERVED_REFRESH_MS);
-    };
-
     /** Someone else's chat: no unread, nothing of the player's changes. */
     const handleObservedMessage = ({ chatId, message }: MessageStreamEvent) => {
       if (!rememberMessage(message.id)) return;
       clearTypist(chatId, message.senderId);
       applySceneEvent(chatId, { type: "message", message, at: Date.now() });
       void appendCachedMessage(mutate, chatId, message, OBSERVED_MESSAGES_KEY);
-      let knownChat = true;
-      void mutate(
-        observedChatsKey(),
-        (current?: ObservedChatsResponse) => {
-          knownChat =
-            current?.chats.some((chat) => chat.id === chatId) ?? false;
-          return updateChatPreview(current, chatId, message);
-        },
-        { revalidate: false },
-      ).then(() => {
-        if (!disposed && !knownChat) refreshObserved();
-      });
+      void applyObservedMessage(cache, mutate, chatId, message).catch(() => {});
     };
 
     const handleTyping = (event: TypingStreamEvent) => {
@@ -230,7 +210,10 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         case "observed":
           if (data.event.type === "message") handleObservedMessage(data.event);
           else if (data.event.type === "typing") handleTyping(data.event);
-          else refreshObserved();
+          else
+            void applyObservedChange(cache, mutate, data.event.chatId).catch(
+              () => {},
+            );
           break;
         case "connected": {
           clearTyping();
@@ -246,7 +229,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           if (cache.get(STATS_KEY)) stats.refresh();
           void mutate(isPlacesKey);
           void mutate(isLocationsKey);
-          void mutate(observedChatsKey());
+          void revalidateObservedLists(cache, mutate);
           // Who is played may have changed while disconnected: a `player`
           // event is not replayed.
           void mutate(WORLD_KEY);
@@ -357,7 +340,6 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       silenceScenes();
       setStatus("connecting");
       window.clearTimeout(retryTimer);
-      window.clearTimeout(observedRefresh);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("online", onOnline);
       disconnect();

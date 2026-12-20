@@ -507,7 +507,7 @@ export function registerMessaging(
       if (event.type === "chats") {
         deps.broadcaster?.broadcast({
           type: "observed",
-          event: { type: "chats" },
+          event: { type: "chats", chatId: event.chatId },
         });
       } else if (event.type === "typing") {
         if (!theirs(event.audience))

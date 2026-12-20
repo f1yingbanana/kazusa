@@ -26,7 +26,8 @@ import { pickBackdrop } from "@/lib/scene/pick";
 import { chatsKey, messagesCacheKey } from "@/lib/source/chats/cache";
 import {
   OBSERVED_MESSAGES_KEY,
-  observedChatsKey,
+  observedChatKey,
+  observedHuddlesKey,
 } from "@/lib/source/observe/http";
 import {
   CHARACTERS_KEY,
@@ -58,7 +59,8 @@ export function sceneSeed(
     )?.chats.find((chat) => chat.id === chatId) as
       Pick<ObservedChat, "members" | "placeId" | "ended"> | undefined;
   const own = listed(chatsKey());
-  const chat = own ?? listed(observedChatsKey());
+  const chat =
+    own ?? listed(observedHuddlesKey()) ?? listed(observedChatKey(chatId));
   const pages = cache.get(
     messagesCacheKey(chatId, own || !chat ? undefined : OBSERVED_MESSAGES_KEY),
   )?.data as MessagesResponse[] | undefined;

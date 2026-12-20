@@ -998,7 +998,7 @@ describe("send_message SDK integration", () => {
     });
     expect(observed()).toEqual(
       expect.arrayContaining([
-        { type: "chats" },
+        { type: "chats", chatId: theirs.chatId },
         expect.objectContaining({
           type: "message",
           chatId: theirs.chatId,
@@ -1088,6 +1088,39 @@ describe("send_message SDK integration", () => {
       }),
     ]);
     expect(parsedChats.chats[1]).not.toHaveProperty("sessionKey");
+    expect(parsedChats.hasMore).toBe(false);
+
+    // A page at a time, newest first, each after the last one's cursor.
+    const list = async (query: string) =>
+      ObservedChatsResponseSchema.parse(
+        await get("/kazusa/observe/chats", `/kazusa/observe/chats?${query}`),
+      );
+    const first = await list("limit=1");
+    expect(first.chats.map((chat) => chat.id)).toEqual([older.chatId]);
+    expect(first).toMatchObject({ hasMore: true });
+    const second = await list(
+      `limit=1&before=${encodeURIComponent(first.nextCursor ?? "")}`,
+    );
+    expect(second.chats.map((chat) => chat.id)).toEqual([theirs.chatId]);
+    expect(second.hasMore).toBe(false);
+    expect(second).not.toHaveProperty("nextCursor");
+    // Filtered on the server, so a page is all matches.
+    expect((await list("member=bob")).chats.map((c) => c.id)).toEqual([
+      theirs.chatId,
+    ]);
+    expect((await list("anyOf=bob,dave")).chats.map((c) => c.id)).toEqual([
+      theirs.chatId,
+    ]);
+    expect((await list("query=BETWEEN")).chats.map((c) => c.id)).toEqual([
+      theirs.chatId,
+    ]);
+    expect(
+      (await list("query=Bobby&named=bob")).chats.map((c) => c.id),
+    ).toEqual([theirs.chatId]);
+    expect((await list("type=huddle")).chats).toEqual([]);
+    expect(
+      (await list(`ids=${theirs.chatId},nope`)).chats.map((c) => c.id),
+    ).toEqual([theirs.chatId]);
     expect(
       MessagesResponseSchema.parse(
         await get(

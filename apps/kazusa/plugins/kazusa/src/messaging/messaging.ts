@@ -69,6 +69,10 @@ export interface GetChatHistoryInput {
 export type ObserveHistoryInput = Omit<GetChatHistoryInput, "userId">;
 
 /** A conversation as an observer sees it, from outside. */
+/** Which conversations an observer reads: these, or all of one kind. */
+export type ObserveSelection =
+  { readonly ids: readonly string[] } | { readonly kind: "text" | "huddle" };
+
 export interface ObservedConversation {
   readonly chat: ChatConversation;
   /** Who is in it, or who was, once it has ended. */
@@ -262,7 +266,11 @@ export type MessagingEvent =
       readonly typing: TypingStreamEvent;
       readonly audience: readonly string[];
     }
-  | { readonly type: "chats"; readonly audience: readonly string[] }
+  | {
+      readonly type: "chats";
+      readonly chatId: string;
+      readonly audience: readonly string[];
+    }
   | {
       readonly type: "read";
       readonly read: ReadStreamEvent;
@@ -746,6 +754,7 @@ export class Messaging {
         }
       this.emit({
         type: "chats",
+        chatId: chat.id,
         audience: [...new Set([...(previous?.members ?? []), ...chat.members])],
       });
     }
@@ -1125,23 +1134,35 @@ export class Messaging {
   }
 
   /**
-   * Every conversation none of `viewers` is in (the operator, and whoever they
-   * play), newest first: what an observer reads. A dissolved huddle stays
-   * readable, named by who took part. Two indexed reads per chat.
+   * Conversations none of `viewers` is in (the operator, and whoever they
+   * play), newest first: what an observer reads. `select` names the chats by
+   * id, or by kind: text chats, or talks face to face going on now. A talk that
+   * ended stays readable by id, named by who took part; a list skips it unread,
+   * since thousands pile up. Two indexed reads per chat listed.
    */
   async observeChats(
     viewers: readonly string[],
+    select: ObserveSelection,
   ): Promise<ObservedConversation[]> {
     for (const viewer of viewers) PARTICIPANT_ID.parse(viewer);
     await this.ready();
-    return [...this.chats.values()]
+    const named = "ids" in select ? new Set(select.ids) : undefined;
+    const candidates = named
+      ? [...named].flatMap((id) => this.chats.get(id) ?? [])
+      : [...this.chats.values()].filter(
+          (chat) =>
+            ("kind" in select && select.kind === "huddle") ===
+            (chat.kind === "huddle"),
+        );
+    return candidates
       .filter(
         (chat) => !viewers.some((viewer) => chat.members.includes(viewer)),
       )
       .flatMap((chat) => {
-        const latest = this.deps.store.latest(chat.id)?.value;
         // A joinable group with nobody in it is still open.
         const ended = chat.members.length === 0 && !chat.joinable;
+        if (ended && chat.kind === "huddle" && !named) return [];
+        const latest = this.deps.store.latest(chat.id)?.value;
         if (ended && !latest) return [];
         return [
           {
@@ -1152,7 +1173,11 @@ export class Messaging {
           },
         ];
       })
-      .sort((a, b) => (b.latest?.sequence ?? 0) - (a.latest?.sequence ?? 0));
+      .sort(
+        (a, b) =>
+          (b.latest?.sequence ?? 0) - (a.latest?.sequence ?? 0) ||
+          (a.chat.id < b.chat.id ? -1 : a.chat.id > b.chat.id ? 1 : 0),
+      );
   }
 
   /** Messages for the world journal, newest first, in `window`. */

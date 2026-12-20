@@ -41,8 +41,10 @@ import { executeClockAction, fetchWorld } from "../../../lib/source/clock/http";
 import { fetchCharacters } from "../../../lib/source/characters/http";
 import { fetchLocations, fetchPlaces } from "../../../lib/source/location/http";
 import {
-  fetchObservedChats,
+  fetchObservedChat,
+  fetchObservedHuddles,
   fetchObservedMessages,
+  fetchObservedTexts,
 } from "../../../lib/source/observe/http";
 import { fetchPortraits } from "../../../lib/source/scene/http";
 import type { Chat, ChatInfo } from "../../../lib/source/chats/types";
@@ -77,8 +79,10 @@ vi.mock("../../../lib/source/location/http", async (original) => ({
 }));
 vi.mock("../../../lib/source/observe/http", async (original) => ({
   ...(await original<typeof import("../../../lib/source/observe/http")>()),
-  fetchObservedChats: vi.fn(),
+  fetchObservedChat: vi.fn(),
+  fetchObservedHuddles: vi.fn(),
   fetchObservedMessages: vi.fn(),
+  fetchObservedTexts: vi.fn(),
 }));
 vi.mock("../../../lib/source/scene/http", async (original) => ({
   ...(await original<typeof import("../../../lib/source/scene/http")>()),
@@ -354,7 +358,12 @@ beforeEach(() => {
     chats: [huddle([PLAYER, "alice", "bob"])],
   });
   vi.mocked(fetchMessages).mockResolvedValue({ messages: [], hasMore: false });
-  vi.mocked(fetchObservedChats).mockResolvedValue({ chats: [] });
+  vi.mocked(fetchObservedHuddles).mockResolvedValue({ chats: [] });
+  vi.mocked(fetchObservedTexts).mockResolvedValue({
+    chats: [],
+    hasMore: false,
+  });
+  vi.mocked(fetchObservedChat).mockResolvedValue(null);
   vi.mocked(fetchObservedMessages).mockResolvedValue({
     messages: [],
     hasMore: false,
@@ -510,7 +519,7 @@ describe("Scene or Transcript", () => {
 
   it("opens someone else's huddle as a scene from a link, read-only", async () => {
     const theirs: ChatInfo = { ...huddle(["alice", "carol"]), id: "theirs" };
-    vi.mocked(fetchObservedChats).mockResolvedValue({
+    vi.mocked(fetchObservedHuddles).mockResolvedValue({
       chats: [theirs],
     });
     const { container } = renderWith(
@@ -741,14 +750,14 @@ describe("the scene", () => {
     const alice = figure(container, "alice");
     expect(alice?.className).toContain("transition-[left]");
     listed(huddle([PLAYER, "alice", "carol", "dave"]));
-    await act(async () => stream().emit({ type: "chats" }));
+    await act(async () => stream().emit({ type: "chats", chatId: "huddle" }));
     // Dave joins at the left end; Alice moves to the middle.
     await waitFor(() =>
       expect(lefts()).toEqual({ dave: "30%", alice: "50%", carol: "70%" }),
     );
     expect(figure(container, "alice")).toBe(alice);
     listed(huddle([PLAYER, "alice", "carol", "dave", "erin", "fay"]));
-    await act(async () => stream().emit({ type: "chats" }));
+    await act(async () => stream().emit({ type: "chats", chatId: "huddle" }));
     await waitFor(() =>
       expect(lefts()).toEqual({
         fay: "10%",
@@ -793,7 +802,7 @@ describe("the scene", () => {
     );
     await waitFor(() => expect(figureIds(container)).toHaveLength(2));
     listed(huddle([PLAYER, "alice"]));
-    await act(async () => stream().emit({ type: "chats" }));
+    await act(async () => stream().emit({ type: "chats", chatId: "huddle" }));
     await waitFor(() =>
       expect(figure(container, "carol")?.dataset.presence).toBe("leaving"),
     );
@@ -812,7 +821,7 @@ describe("the scene", () => {
     );
     await waitFor(() => expect(figureIds(container)).toHaveLength(2));
     listed(huddle([PLAYER, "alice"]));
-    await act(async () => stream().emit({ type: "chats" }));
+    await act(async () => stream().emit({ type: "chats", chatId: "huddle" }));
     await waitFor(() =>
       expect(figure(container, "carol")?.dataset.presence).toBe("leaving"),
     );
@@ -1210,7 +1219,7 @@ describe("full screen", () => {
 
   it("shows someone else's huddle full screen without a composer, and leaves when it ends", async () => {
     const theirs: ChatInfo = { ...huddle(["alice", "carol"]), id: "theirs" };
-    vi.mocked(fetchObservedChats).mockResolvedValue({ chats: [theirs] });
+    vi.mocked(fetchObservedHuddles).mockResolvedValue({ chats: [theirs] });
     let end: () => void = () => {};
     function Observed() {
       const [ended, setEnded] = useState(false);
@@ -1405,7 +1414,7 @@ describe("the dock", () => {
 
   it("ends someone else's huddle's panel with the read-only note, without a reply box", async () => {
     const theirs: ChatInfo = { ...huddle(["alice", "carol"]), id: "theirs" };
-    vi.mocked(fetchObservedChats).mockResolvedValue({ chats: [theirs] });
+    vi.mocked(fetchObservedHuddles).mockResolvedValue({ chats: [theirs] });
     renderWith(
       createElement(WatchedTalk, { chat: theirs, onBack: vi.fn() }),
       "?chats.id=theirs",

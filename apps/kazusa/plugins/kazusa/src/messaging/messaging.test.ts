@@ -850,7 +850,7 @@ describe("conversation routing and management", () => {
         action: "leave",
         sessionKey: address,
       });
-    const [observed] = await h.messaging.observeChats([]);
+    const [observed] = await h.messaging.observeChats([], { kind: "text" });
     expect(observed).toMatchObject({ ended: false, members: [] });
     expect(observed.chat.joinable).toBe(true);
 
@@ -927,7 +927,7 @@ describe("conversation routing and management", () => {
       title: "SCHALE Office Line",
       joinable: true,
     });
-    const [observed] = await h.messaging.observeChats([]);
+    const [observed] = await h.messaging.observeChats([], { kind: "text" });
     expect(observed).toMatchObject({ ended: false, members: [] });
     const joined = await h.messaging.manageChat("hina", {
       action: "join",
@@ -1338,7 +1338,7 @@ describe("observing chats from outside", () => {
     const emitted: unknown[] = [];
     h.messaging.onEvent((event) => emitted.push(event));
 
-    await h.messaging.observeChats(["user:sensei"]);
+    await h.messaging.observeChats(["user:sensei"], { kind: "text" });
     await h.messaging.observeChatHistory({ chatId: first.chatId });
 
     expect([...h.chats]).toEqual(chatsBefore);
@@ -1362,7 +1362,9 @@ describe("observing chats from outside", () => {
       "user:sensei",
     );
 
-    const observed = await h.messaging.observeChats(["user:sensei"]);
+    const observed = await h.messaging.observeChats(["user:sensei"], {
+      kind: "text",
+    });
     expect(observed.map(({ chat }) => chat.id)).toEqual([
       newer.chatId,
       older.chatId,
@@ -1374,6 +1376,19 @@ describe("observing chats from outside", () => {
     });
   });
 
+  it("lists talks going on now apart from text chats", async () => {
+    const h = setup();
+    h.places.set("alice", "park");
+    h.places.set("bob", "park");
+    const text = await h.send({ requestId: "dm", text: "hi bob" });
+    const huddle = await h.send({ aloud: true, text: "nice day" });
+
+    const ids = async (kind: "text" | "huddle") =>
+      (await h.messaging.observeChats([], { kind })).map(({ chat }) => chat.id);
+    expect(await ids("text")).toEqual([text.chatId]);
+    expect(await ids("huddle")).toEqual([huddle.chatId]);
+  });
+
   it("keeps a dissolved huddle readable, named by who took part", async () => {
     const h = setup();
     h.places.set("alice", "park");
@@ -1381,7 +1396,13 @@ describe("observing chats from outside", () => {
     const huddle = await h.send({ aloud: true, text: "nice day" });
     await h.messaging.leavePlace("alice", "Alice", "park", { at: 1 });
 
-    const [ended] = await h.messaging.observeChats(["user:sensei"]);
+    // Ended talks pile up by the thousand: a list skips them unread.
+    expect(
+      await h.messaging.observeChats(["user:sensei"], { kind: "huddle" }),
+    ).toEqual([]);
+    const [ended] = await h.messaging.observeChats(["user:sensei"], {
+      ids: [huddle.chatId],
+    });
     expect(ended).toMatchObject({
       ended: true,
       members: ["alice", "bob"],

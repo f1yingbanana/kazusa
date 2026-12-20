@@ -3,12 +3,12 @@
 import type { CharacterSummary } from "@kazusa/client";
 import { EyeIcon, SquarePenIcon, TerminalIcon } from "lucide-react";
 import { parseAsStringLiteral, useQueryStates } from "nuqs";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { useSimNow } from "@/hooks/use-clock";
 import { useChats } from "@/hooks/use-chats";
-import { useObservedChats } from "@/hooks/use-observed-chats";
+import { useCanObserve, useObservedTexts } from "@/hooks/use-observed-chats";
 import { usePlay } from "@/hooks/use-play";
 import { useSelfIn } from "@/hooks/use-self";
 import { formatListTimestamp } from "@/lib/format";
@@ -70,8 +70,7 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
   const selfOf = useSelfIn();
   const { canAct } = usePlay();
   const { chats: mine, isLoading, error, reload } = useChats();
-  const observed = useObservedChats();
-  const { byId } = useCharacters();
+  const { characters, byId } = useCharacters();
   const now = useSimNow();
   const unread = useRealtimeStore((state) => state.unreadByChat);
   const [params, setParams] = useQueryStates({
@@ -84,17 +83,44 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
   const [newChatOpen, setNewChatOpen] = useState(false);
   const member = params["chats.member"];
   const playing = Boolean(player.id);
+  const canObserve = useCanObserve();
   // Yours while playing, everyone's where there's more to read, and always
   // your favorites': what isn't offered falls back to the first that is.
   const offered: Show[] = [
     ...(playing ? (["yours"] as const) : []),
-    ...(observed.available || !playing ? (["all"] as const) : []),
+    ...(canObserve || !playing ? (["all"] as const) : []),
     "favorites",
   ];
   const asked = params["chats.show"];
   const show: Show = asked && offered.includes(asked) ? asked : offered[0];
-  const favorite = new Set(useWatchlist());
+  const watchlist = useWatchlist();
+  const favorite = new Set(watchlist);
   const q = query.trim().toLowerCase();
+  // Others' chats are many: the server filters them and sends a page at a time.
+  const searched = useDeferredValue(q);
+  const filter = useMemo(
+    () =>
+      member
+        ? { member, query: searched }
+        : show === "favorites"
+          ? { anyOf: watchlist, query: searched }
+          : show === "all"
+            ? { query: searched }
+            : null,
+    [member, show, watchlist, searched],
+  );
+  const named = useMemo(
+    () =>
+      searched
+        ? characters.filter((c) => matchesQuery(c, searched)).map((c) => c.id)
+        : [],
+    [characters, searched],
+  );
+  const observed = useObservedTexts(
+    filter && (show !== "favorites" || watchlist.length > 0)
+      ? { ...filter, named }
+      : null,
+  );
 
   const all = useMemo((): Row[] => {
     const mineIds = new Set(mine.map((c) => c.id));
@@ -144,7 +170,7 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
         : "everyone's";
   const empty = q
     ? `No chats match “${query}”.`
-    : isLoading
+    : isLoading || observed.isLoading
       ? "Loading chats…"
       : member
         ? "They haven't texted anyone yet."
@@ -254,6 +280,12 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
                 />
               </li>
             ))}
+            {observed.hasMore ? (
+              <MoreChats
+                loading={observed.isLoadingMore}
+                onMore={observed.loadMore}
+              />
+            ) : null}
           </ListRows>
         )}
       </ListPaneScroll>
@@ -273,6 +305,36 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
         }}
       />
     </ListPane>
+  );
+}
+
+/** The end of what's loaded: more load as it scrolls into view. */
+function MoreChats({
+  loading,
+  onMore,
+}: {
+  loading: boolean;
+  onMore: () => void;
+}) {
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) onMore();
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [onMore]);
+  return (
+    <li ref={ref} className="py-2 text-center">
+      <Button tone="link" disabled={loading} onClick={onMore}>
+        {loading ? "Loading older chats…" : "Show older chats"}
+      </Button>
+    </li>
   );
 }
 

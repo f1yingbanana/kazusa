@@ -17,7 +17,7 @@ import {
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { chatTitle, selfIn } from "@/lib/source/chats/display";
-import { observedChatsKey } from "@/lib/source/observe/http";
+import { revalidateObservedLists } from "@/lib/source/observe/cache";
 import { messagesKeyGetter } from "@/lib/source/chats/pagination";
 import { useSources } from "@/lib/source/provider";
 import { applySceneEvent, syncSceneMembers } from "@/lib/live/scene-state";
@@ -144,7 +144,7 @@ export function usePagedMessages<T extends MessagesResponse>(
 export function useChatActions() {
   const { player } = useSources();
   const { canPlay } = useAccess();
-  const { mutate } = useSWRConfig();
+  const { cache, mutate } = useSWRConfig();
 
   async function send(
     chat: Chat,
@@ -261,7 +261,8 @@ export function useChatActions() {
       { revalidate: true },
     );
     // Leaving or joining moves it between the player's chats and Other chats.
-    if (left || payload.action === "join") await mutate(observedChatsKey());
+    if (left || payload.action === "join")
+      await revalidateObservedLists(cache, mutate);
     return response.chat;
   }
 
@@ -283,7 +284,8 @@ export function useChatActions() {
     });
     commitSentMessage(response.chatId, response.message);
     await mutate(chatsKey());
-    if (response.chatId !== chat.id) await mutate(observedChatsKey());
+    if (response.chatId !== chat.id)
+      await revalidateObservedLists(cache, mutate);
     return response;
   }
 

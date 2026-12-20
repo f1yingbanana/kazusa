@@ -5,9 +5,13 @@ import { M_PLUS_Rounded_1c } from "next/font/google";
 import { OwnerLink } from "@/features/setup/owner-link";
 import "./globals.css";
 
+// Google serves this face as some 80 slices by character range per weight, and
+// preloading would fetch all ~310 before the page could start: the browser
+// asks only for the slices whose characters it shows.
 const rounded = M_PLUS_Rounded_1c({
   subsets: ["latin"],
   weight: ["400", "500", "700", "800"],
+  preload: false,
 });
 
 export const metadata: Metadata = {
