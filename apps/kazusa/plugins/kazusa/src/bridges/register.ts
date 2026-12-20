@@ -100,7 +100,9 @@ export async function fetchDiscordPicture(
   const bytes = Buffer.from(await response.arrayBuffer());
   if (bytes.length > SENT_PICTURE_MAX_BYTES)
     throw new Error("The picture is too big.");
-  const ref = keepSentPicture(bytes, picture.contentType);
+  // By its bytes alone: Discord names the type after the file's extension, so
+  // a JPEG saved as `.png` arrives called a PNG.
+  const ref = keepSentPicture(bytes, undefined);
   if (!ref) throw new Error("That isn't a picture Kazusa takes.");
   return ref;
 }

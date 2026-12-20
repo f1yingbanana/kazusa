@@ -6,6 +6,10 @@ const PNG = Buffer.concat([
   Buffer.from("89504e470d0a1a0a", "hex"),
   Buffer.from("a picture"),
 ]);
+const JPEG = Buffer.concat([
+  Buffer.from("ffd8ffe000104a464946", "hex"),
+  Buffer.from("a picture"),
+]);
 
 describe("picturesOf", () => {
   it("takes the attachments that are pictures Kazusa keeps, in order", () => {
@@ -64,6 +68,13 @@ describe("fetchDiscordPicture", () => {
       ext: "png",
       id: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
+    // Discord names the type after the file's extension, whatever is in it.
+    expect(
+      await fetchDiscordPicture(
+        { url: "https://cdn.discordapp.com/b.png", contentType: "image/png" },
+        answer(JPEG),
+      ),
+    ).toMatchObject({ ext: "jpg" });
     await expect(
       fetchDiscordPicture(
         { url: "https://media.discordapp.net/a.png", contentType: "image/png" },

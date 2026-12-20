@@ -41,7 +41,9 @@ export function PlacePeople({
 }) {
   const player = usePlayer();
   // One setter for every row: a list holds a hundred people.
-  const [, setParams] = useQueryStates(conversationParsers);
+  const [params, setParams] = useQueryStates(conversationParsers);
+  // A talk open over the map comes before a watch (`WorldStage`).
+  const watchedId = params["world.talk"] ? null : params["world.watch"];
   const byId = new Map(people.map((c) => [c.id, c]));
   const talking = new Set(talks.flatMap((t) => t.chat.members));
   const loose = talkingOnly ? [] : people.filter((c) => !talking.has(c.id));
@@ -54,7 +56,9 @@ export function PlacePeople({
         {...(c.id === player.id
           ? {}
           : {
+              watching: watchedId === c.id,
               onWatch: (from: Element) => {
+                if (watchedId === c.id) return;
                 rememberTalkOrigin(from);
                 void setParams({
                   view: "world",
@@ -167,11 +171,14 @@ function PersonRow({
   character,
   current,
   onPick,
+  watching = false,
   onWatch,
 }: {
   character: CharacterSummary;
   current: boolean;
   onPick: () => void;
+  /** They are the one being watched: the eye stays, pressed. */
+  watching?: boolean;
   onWatch?: (from: Element) => void;
 }) {
   return (
@@ -193,9 +200,13 @@ function PersonRow({
       {/* Beside the row, not in it: a button can't hold another. */}
       {onWatch ? (
         <IconButton
-          label={`Watch ${character.name}`}
+          label={
+            watching ? `Watching ${character.name}` : `Watch ${character.name}`
+          }
           size="sm"
-          className="absolute inset-e-1.5 top-1/2 -translate-y-1/2 bg-ui-surface opacity-0 shadow-ui transition-opacity duration-150 group-focus-within/person:opacity-100 group-hover/person:opacity-100 [@media(hover:none)]:opacity-90"
+          aria-pressed={watching}
+          // Stays once pressed, as Watch does on their profile.
+          className="absolute inset-e-1.5 top-1/2 -translate-y-1/2 bg-ui-surface opacity-0 shadow-ui transition-opacity duration-150 group-focus-within/person:opacity-100 group-hover/person:opacity-100 aria-pressed:bg-ui-tint aria-pressed:text-ui-primary aria-pressed:opacity-100 [@media(hover:none)]:opacity-90 [@media(hover:none)]:aria-pressed:opacity-100"
           onClick={(event) => onWatch(event.currentTarget)}
         >
           <EyeIcon aria-hidden />

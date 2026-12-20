@@ -61,22 +61,26 @@ function Frame() {
   const [wikiTab] = useQueryState("wiki.tab", wikiParsers["wiki.tab"]);
   const [settingsTab] = useQueryState("settings.tab");
   const [talk] = useQueryState("world.talk");
+  const [watch] = useQueryState("world.watch");
+  // What is open over the map: a talk, or someone watched.
+  const scene = talk ?? watch;
   const { resolved } = useSources();
   const active = useActiveSection();
   const docked = useMediaQuery("(min-width: 1024px)");
   const wide = useMediaQuery("(min-width: 1280px)");
   const tablet = useMediaQuery("(min-width: 768px)");
   const { Sidebar, Stage } = active;
-  // A talk opened or closed on World, narrow: its screen slides in, or the
+  // A talk or a watch opened or closed on World, narrow: its screen slides in, or the
   // list does. Moves between list and stage slide by `slide` instead.
   const [move, setMove] = useState<"forward" | "back" | null>(null);
   const [listSheet, setListSheet] = useState(false);
   const [sheetOpen, setSheetOpen] = useDetailsSheet(selection, active.id);
 
-  const [prevTalk, setPrevTalk] = useState(talk);
-  if (prevTalk !== talk) {
-    setPrevTalk(talk);
-    if (Boolean(prevTalk) !== Boolean(talk)) setMove(talk ? "forward" : "back");
+  const [prevScene, setPrevScene] = useState(scene);
+  if (prevScene !== scene) {
+    setPrevScene(scene);
+    if (Boolean(prevScene) !== Boolean(scene))
+      setMove(scene ? "forward" : "back");
   }
   // What each section's stage shows, by the link: when it is the same on coming
   // back, the section opens on the pane it was left on (Back to the index
@@ -135,7 +139,7 @@ function Frame() {
   const split = Boolean(Sidebar) && !docked;
   const narrow = split ? (active.narrow ?? "pane") : null;
   const shownPane: Pane =
-    narrow === "sheet" || (active.id === "world" && Boolean(talk))
+    narrow === "sheet" || (active.id === "world" && Boolean(scene))
       ? "stage"
       : fresh && active.narrow === "pane"
         ? "list"
@@ -197,7 +201,7 @@ function Frame() {
       />
       <SectionNav className="col-start-1 row-span-2 row-start-2 max-md:row-span-1 max-md:row-start-3" />
       <div className="col-start-2 row-start-2 flex min-h-0 min-w-0 gap-4 pe-4 pb-3 max-lg:flex-col max-lg:gap-3 max-md:col-start-1 max-md:gap-2 max-md:overflow-x-clip max-md:p-0">
-        {narrow === "tabs" && !talk ? (
+        {narrow === "tabs" && !scene ? (
           <Segmented<Pane>
             aria-label={`${active.label} view`}
             stretch
