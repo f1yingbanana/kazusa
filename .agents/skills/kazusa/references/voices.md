@@ -154,8 +154,9 @@ voice, text, style and the language it was translated into. The system agent's
 The character Voice tab, top to bottom: their voice (hear it; a menu removes it,
 after asking), one field that finds one of the model's voices or takes a pasted
 library id or link, recording and words where the model takes them, then
-speaking style (with a provider's voice only) and a test line with moods (their
-faces' moods, else a few defaults).
+speaking style (its note says whether the voice in use takes it: a recording or
+a designed voice doesn't) and a test line with moods (their faces' moods, else a
+few defaults).
 
 ## Provider addresses
 
