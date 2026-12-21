@@ -144,6 +144,15 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
     onNavigated?.();
   }
 
+  const loadError = error ?? observed.error;
+  const hasMore = observed.hasMore && !observed.error;
+  // Older gateways can ignore kind, leaving a whole page filtered out.
+  const showList = rows.length > 0 || hasMore;
+  function retry() {
+    if (error) void reload();
+    if (observed.error) void observed.reload();
+  }
+
   const placeholder = member
     ? `Search ${byId.get(member)?.name ?? member}'s chats`
     : FILTERS[show].placeholder;
@@ -222,19 +231,21 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
       </div>
 
       <ListPaneScroll>
-        {error ? (
+        {loadError ? (
           <Note
             inset="list"
             action={
-              <Button tone="link" onClick={() => void reload()}>
+              <Button tone="link" onClick={retry}>
                 Retry
               </Button>
             }
           >
-            {"Can't reach the Kazusa server, so your chats aren't loaded."}
+            {rows.length > 0
+              ? "Some chats couldn't be loaded."
+              : "Can't reach the Kazusa server, so your chats aren't loaded."}
           </Note>
         ) : null}
-        {rows.length === 0 ? (
+        {!showList && !loadError ? (
           show === "favorites" && !q && !isLoading && !observed.isLoading ? (
             favorite.size ? (
               <EmptySeats title="No chats with favorites">
@@ -246,7 +257,8 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
           ) : (
             <Note inset="list">{empty}</Note>
           )
-        ) : (
+        ) : null}
+        {showList ? (
           <ListRows>
             {rows.map(({ chat, mine: own }) => (
               <li key={chat.id}>
@@ -262,14 +274,15 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
                 />
               </li>
             ))}
-            {observed.hasMore ? (
+            {hasMore ? (
               <MoreChats
+                auto={rows.length > 0}
                 loading={observed.isLoadingMore}
                 onMore={observed.loadMore}
               />
             ) : null}
           </ListRows>
-        )}
+        ) : null}
       </ListPaneScroll>
 
       <NewChat
@@ -290,18 +303,23 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
   );
 }
 
-/** The end of what's loaded: more load as it scrolls into view. */
+/**
+ * With no visible matches, let the reader page manually instead of
+ * automatically fetching the entire history looking for a match.
+ */
 function MoreChats({
+  auto,
   loading,
   onMore,
 }: {
+  auto: boolean;
   loading: boolean;
   onMore: () => void;
 }) {
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    if (!element || !auto) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) onMore();
@@ -310,7 +328,7 @@ function MoreChats({
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, [onMore]);
+  }, [auto, onMore]);
   return (
     <li ref={ref} className="py-2 text-center">
       <Button tone="link" disabled={loading} onClick={onMore}>

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { Chat, ObservedChat } from "@kazusa/client";
 
 // A group can have just two members. Only the chat type distinguishes it
@@ -34,6 +34,59 @@ const others: ObservedChat[] = [
   },
 ];
 
+async function mockOwnChats(page: Page, chats: Chat[]) {
+  await page.route("**/kazusa/chats", (route) =>
+    route.fulfill({
+      json: {
+        operator: { id: "user:player", name: "Player" },
+        player: null,
+        chats,
+      },
+    }),
+  );
+}
+
+test("a failed observed list offers Retry instead of an empty state", async ({
+  page,
+}) => {
+  await mockOwnChats(page, []);
+  let offline = true;
+  await page.route("**/kazusa/observe/chats?*kind=group*", (route) =>
+    offline
+      ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
+      : route.fulfill({ json: { chats: [others[0]], hasMore: false } }),
+  );
+  await page.goto("/?view=chats&chats.show=group");
+  const list = page.getByRole("complementary", { name: "Chats list" });
+  const retry = list.getByRole("button", { name: "Retry" });
+  await expect(retry).toBeVisible();
+  await expect(list.getByText("No group chats yet.")).toHaveCount(0);
+  offline = false;
+  await retry.click();
+  await expect(list.getByText("Art Club")).toBeVisible();
+  await expect(retry).toBeHidden();
+});
+
+test("an older gateway can return a page with no matching chats", async ({
+  page,
+}) => {
+  await mockOwnChats(page, []);
+  await page.route("**/kazusa/observe/chats?*kind=group*", (route) => {
+    const before = new URL(route.request().url()).searchParams.get("before");
+    return route.fulfill({
+      json:
+        before === "older"
+          ? { chats: [others[0]], hasMore: false }
+          : { chats: [others[1]], hasMore: true, nextCursor: "older" },
+    });
+  });
+  await page.goto("/?view=chats&chats.show=group");
+  const list = page.getByRole("complementary", { name: "Chats list" });
+  await list.getByRole("button", { name: "Show older chats" }).click();
+  await expect(list.getByText("Art Club")).toBeVisible();
+  await expect(list.getByText("Ren & Kai")).toHaveCount(0);
+});
+
 for (const width of [1440, 320]) {
   test(`chat filters include owned and observed conversations at ${width}px`, async ({
     page,
@@ -48,15 +101,7 @@ for (const width of [1440, 320]) {
         }),
       );
     });
-    await page.route("**/kazusa/chats", (route) =>
-      route.fulfill({
-        json: {
-          operator: { id: "user:player", name: "Player" },
-          player: null,
-          chats: mine,
-        },
-      }),
-    );
+    await mockOwnChats(page, mine);
     const requestedKinds = new Set<string>();
     await page.route("**/kazusa/observe/chats?*", (route) => {
       const query = new URL(route.request().url()).searchParams;
