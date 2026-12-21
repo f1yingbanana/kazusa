@@ -33,7 +33,7 @@ function toQuery(filters: TimelineFilters): TimelineQuery {
 }
 
 /** A page, and the filters it was asked with. */
-type TimelinePage = TimelineResponse & { readonly asked: string };
+type TimelinePage = TimelineResponse & { readonly asked: TimelineQuery };
 
 function useTail(query: TimelineQuery, enabled = true) {
   const tail = useLiveStore((state) => state.journalTail);
@@ -50,7 +50,6 @@ export function useTimeline(filters: TimelineFilters) {
   const source = resolved.timeline;
   const enabled = filters.enabled ?? true;
   const query = useMemo(() => toQuery(filters), [filters]);
-  const asked = JSON.stringify(query);
 
   const {
     data: pages,
@@ -76,7 +75,7 @@ export function useTimeline(filters: TimelineFilters) {
         before: typeof before === "number" ? before : undefined,
         limit: TIMELINE_PAGE_SIZE,
       })),
-      asked: JSON.stringify(pageQuery),
+      asked: pageQuery,
     }),
     {
       revalidateOnFocus: false,
@@ -87,7 +86,11 @@ export function useTimeline(filters: TimelineFilters) {
 
   // While other filters load, the last ones' pages stay up; once they have
   // failed, those pages would pass for theirs.
-  const data = error && pages?.[0]?.asked !== asked ? undefined : pages;
+  const loaded = pages?.[0]?.asked;
+  const data =
+    error && JSON.stringify(loaded) !== JSON.stringify(query)
+      ? undefined
+      : pages;
 
   const tail = useTail(query, enabled);
   const history = useMemo(
@@ -118,6 +121,8 @@ export function useTimeline(filters: TimelineFilters) {
     error,
     isLoading: initialLoading,
     isSwitching,
+    /** Whose events are still up while other filters load. */
+    previousActors: isSwitching ? loaded?.actors : undefined,
     hasMore,
     isLoadingMore,
     // After a failure, the page that failed again, not one more besides.

@@ -44,6 +44,7 @@ let mockWatchlist = ["airi"];
 let mockTimelineEvents: JournalEvent[] = [];
 let mockTimelineError: Error | undefined;
 let mockTimelineHasMore = true;
+let mockPreviousActors: readonly string[] | undefined;
 const lastTimelineFilters = vi.fn();
 let mockRecentEvents: JournalEvent[] = [];
 const lastRecentKinds = vi.fn();
@@ -180,7 +181,8 @@ vi.mock("@/hooks/use-timeline", () => ({
       events,
       error: mockTimelineError,
       isLoading: false,
-      isSwitching: false,
+      isSwitching: mockPreviousActors !== undefined,
+      previousActors: mockPreviousActors,
       hasMore: mockTimelineHasMore,
       isLoadingMore: false,
       loadMore,
@@ -298,6 +300,7 @@ beforeEach(() => {
   mockTimelineEvents = sampleEvents;
   mockTimelineError = undefined;
   mockTimelineHasMore = true;
+  mockPreviousActors = undefined;
   loadMore.mockClear();
   lastTimelineFilters.mockClear();
 });
@@ -470,6 +473,75 @@ describe("Timeline feature", () => {
     // Following nobody, every chat is a row of its own, as before.
     render(createElement(TimelineHarness));
     expect(screen.queryByText(/Others talked/)).toBeNull();
+  });
+
+  it("keeps an unfolded row open as a new message joins it", async () => {
+    const heard = (seq: number, chatId: string): JournalEvent => ({
+      seq,
+      simTime: DAY_1 + 9 * 60 * 60_000 + seq * 60_000,
+      kind: "message.sent",
+      actors: ["airi", "natsu"],
+      chatId,
+      payload: {
+        messageId: `m${seq}`,
+        sequence: seq,
+        senderId: "natsu",
+        preview: `Line ${seq}`,
+      },
+    });
+    const older = [heard(2, "huddle:a"), heard(1, "huddle:a")];
+    // The heard row of someone followed, and a burst while following nobody.
+    for (const [searchParams, button, joining] of [
+      ["?view=timeline&tl.actors=airi", /^Show \d messages$/, "huddle:b"],
+      ["?view=timeline", "Show conversation", "huddle:a"],
+    ] as const) {
+      // One adapter for both renders: `TimelineHarness` makes its own each time.
+      const Wrapper = withNuqsTestingAdapter({
+        searchParams,
+        hasMemory: true,
+      }) as ({ children }: { children: ReactNode }) => ReactNode;
+      const stage = () =>
+        createElement(Wrapper, null, createElement(TimelineStage));
+      mockTimelineEvents = older;
+      const { rerender, unmount } = render(stage());
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      expect(await screen.findByText("Line 1")).toBeDefined();
+      mockTimelineEvents = [heard(3, joining), ...older];
+      rerender(stage());
+      expect(await screen.findByText("Line 3")).toBeDefined();
+      expect(
+        screen
+          .getByRole("button", { name: button })
+          .getAttribute("aria-expanded"),
+      ).toBe("true");
+      unmount();
+    }
+  });
+
+  it("doesn't fold away what the last person said while the next one's history loads", () => {
+    mockTimelineEvents = [
+      {
+        seq: 1,
+        simTime: DAY_1 + 9 * 60 * 60_000,
+        kind: "message.sent",
+        actors: ["airi", "natsu"],
+        chatId: "huddle:a",
+        payload: {
+          messageId: "m1",
+          sequence: 1,
+          senderId: "natsu",
+          preview: "The oven is still warm.",
+        },
+      },
+    ];
+    mockPreviousActors = ["natsu"];
+    render(
+      createElement(TimelineHarness, {
+        searchParams: "?view=timeline&tl.actors=airi",
+      }),
+    );
+    expect(screen.queryByText("Others talked")).toBeNull();
+    expect(screen.getByText("The oven is still warm.")).toBeDefined();
   });
 
   it("keeps what it has when a later read fails", () => {

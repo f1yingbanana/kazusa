@@ -92,12 +92,14 @@ it("keeps previous events visible without re-entering skeleton loading when filt
   rerender({ actors: ["bob"] });
   expect(result.current.isLoading).toBe(false);
   expect(result.current.isSwitching).toBe(true);
+  expect(result.current.previousActors).toEqual(["alice"]);
   expect(result.current.events.map((e) => e.seq)).toEqual([10]);
 
   await act(async () => {
     resolveSecond({ events: [], hasMore: false });
   });
   await waitFor(() => expect(result.current.isSwitching).toBe(false));
+  expect(result.current.previousActors).toBeUndefined();
   expect(result.current.events).toEqual([]);
 });
 

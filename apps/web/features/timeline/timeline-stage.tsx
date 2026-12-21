@@ -188,9 +188,11 @@ export function TimelineStage() {
 
   // A search shows what it found, whoever said it.
   const searching = query.trim().length > 0;
+  const { previousActors } = timeline;
   const following = useMemo(
-    () => (searching ? undefined : new Set(actors)),
-    [searching, actors],
+    () =>
+      searching ? undefined : new Set([...actors, ...(previousActors ?? [])]),
+    [searching, actors, previousActors],
   );
   const rows = useMemo(
     () => buildChronicle(filtered, following),
