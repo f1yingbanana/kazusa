@@ -196,6 +196,9 @@ function burstSignature(event: JournalEvent): {
  *
  * With `following`, chats where none of them said anything fold together into
  * one row until something of theirs comes: what they said is what stands out.
+ *
+ * A folded row is named by its oldest event, so it stays the same row, open if
+ * it was opened, as new ones join it.
  */
 export function buildChronicle(
   events: readonly JournalEvent[],
@@ -265,12 +268,13 @@ export function buildChronicle(
         if (above?.type === "heard")
           rows[rows.length - 1] = {
             ...above,
+            key: `heard-${messages[messages.length - 1].seq}`,
             events: [...above.events, ...messages],
           };
         else
           rows.push({
             type: "heard",
-            key: `heard-${event.seq}`,
+            key: `heard-${messages[messages.length - 1].seq}`,
             events: messages,
             dayStart,
             phase,
@@ -283,7 +287,7 @@ export function buildChronicle(
       if (group.length >= 2 || (following?.size && messages.length > 0)) {
         rows.push({
           type: "burst",
-          key: `burst-${event.seq}`,
+          key: `burst-${group[group.length - 1].seq}`,
           category: sig.category,
           label: sig.label,
           chatId: sig.chatId,

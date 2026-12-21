@@ -32,6 +32,9 @@ function toQuery(filters: TimelineFilters): TimelineQuery {
   };
 }
 
+/** A page, and the filters it was asked with. */
+type TimelinePage = TimelineResponse & { readonly asked: string };
+
 function useTail(query: TimelineQuery, enabled = true) {
   const tail = useLiveStore((state) => state.journalTail);
   return useMemo(
@@ -47,32 +50,44 @@ export function useTimeline(filters: TimelineFilters) {
   const source = resolved.timeline;
   const enabled = filters.enabled ?? true;
   const query = useMemo(() => toQuery(filters), [filters]);
+  const asked = JSON.stringify(query);
 
-  const { data, error, isLoading, size, setSize, isValidating } =
-    useSWRInfinite<TimelineResponse, Error>(
-      (index: number, previous: TimelineResponse | null) => {
-        if (source === "unavailable" || !enabled) return null;
-        if (index === 0) return ["kazusa/timeline", query, null] as const;
-        if (!previous?.hasMore || previous.nextCursor === undefined)
-          return null;
-        return ["kazusa/timeline", query, previous.nextCursor] as const;
-      },
-      ([, pageQuery, before]: readonly [
-        string,
-        TimelineQuery,
-        number | null,
-      ]) =>
-        fetchTimeline({
-          ...pageQuery,
-          before: typeof before === "number" ? before : undefined,
-          limit: TIMELINE_PAGE_SIZE,
-        }),
-      {
-        revalidateOnFocus: false,
-        revalidateFirstPage: false,
-        keepPreviousData: true,
-      },
-    );
+  const {
+    data: pages,
+    error,
+    isLoading,
+    size,
+    setSize,
+    isValidating,
+  } = useSWRInfinite<TimelinePage, Error>(
+    (index: number, previous: TimelinePage | null) => {
+      if (source === "unavailable" || !enabled) return null;
+      if (index === 0) return ["kazusa/timeline", query, null] as const;
+      if (!previous?.hasMore || previous.nextCursor === undefined) return null;
+      return ["kazusa/timeline", query, previous.nextCursor] as const;
+    },
+    async ([, pageQuery, before]: readonly [
+      string,
+      TimelineQuery,
+      number | null,
+    ]) => ({
+      ...(await fetchTimeline({
+        ...pageQuery,
+        before: typeof before === "number" ? before : undefined,
+        limit: TIMELINE_PAGE_SIZE,
+      })),
+      asked: JSON.stringify(pageQuery),
+    }),
+    {
+      revalidateOnFocus: false,
+      revalidateFirstPage: false,
+      keepPreviousData: true,
+    },
+  );
+
+  // While other filters load, the last ones' pages stay up; once they have
+  // failed, those pages would pass for theirs.
+  const data = error && pages?.[0]?.asked !== asked ? undefined : pages;
 
   const tail = useTail(query, enabled);
   const history = useMemo(
@@ -105,7 +120,8 @@ export function useTimeline(filters: TimelineFilters) {
     isSwitching,
     hasMore,
     isLoadingMore,
-    loadMore: () => setSize(size + 1),
+    // After a failure, the page that failed again, not one more besides.
+    loadMore: () => setSize(error ? size : size + 1),
     source,
   };
 }

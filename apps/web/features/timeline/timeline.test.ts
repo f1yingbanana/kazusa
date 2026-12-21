@@ -43,6 +43,7 @@ const loadMore = vi.fn();
 let mockWatchlist = ["airi"];
 let mockTimelineEvents: JournalEvent[] = [];
 let mockTimelineError: Error | undefined;
+let mockTimelineHasMore = true;
 const lastTimelineFilters = vi.fn();
 let mockRecentEvents: JournalEvent[] = [];
 const lastRecentKinds = vi.fn();
@@ -180,7 +181,7 @@ vi.mock("@/hooks/use-timeline", () => ({
       error: mockTimelineError,
       isLoading: false,
       isSwitching: false,
-      hasMore: true,
+      hasMore: mockTimelineHasMore,
       isLoadingMore: false,
       loadMore,
       source: "live",
@@ -296,6 +297,7 @@ beforeEach(() => {
   mockWatchlist = ["airi"];
   mockTimelineEvents = sampleEvents;
   mockTimelineError = undefined;
+  mockTimelineHasMore = true;
   loadMore.mockClear();
   lastTimelineFilters.mockClear();
 });
@@ -479,6 +481,16 @@ describe("Timeline feature", () => {
     mockTimelineEvents = [];
     render(createElement(TimelineHarness));
     expect(screen.getByText(/Couldn't load the timeline/)).toBeDefined();
+  });
+
+  it("says a history that failed didn't load, never that it is the beginning", () => {
+    mockTimelineError = new Error("Request failed (502)");
+    mockTimelineHasMore = false;
+    render(createElement(TimelineHarness));
+    expect(screen.queryByText("Beginning of the world")).toBeNull();
+    expect(screen.getByText(/Couldn't load earlier events/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(loadMore).toHaveBeenCalledTimes(1);
   });
 
   it("lets a person follow an entire club, pick individuals inside it, and open the filter popover", async () => {

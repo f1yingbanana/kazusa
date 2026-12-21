@@ -451,7 +451,21 @@ export function TimelineStage() {
             </Chronicle>
 
             <footer className="flex flex-col items-center gap-2 px-5 pt-6 pb-8 text-center">
-              {timeline.hasMore ? (
+              {timeline.error ? (
+                <>
+                  <p className="text-xs font-semibold text-ui-soft">
+                    {`Couldn't load earlier events: ${timeline.error.message}`}
+                  </p>
+                  <Button
+                    tone="soft"
+                    size="sm"
+                    pending={timeline.isLoadingMore}
+                    onClick={() => void timeline.loadMore()}
+                  >
+                    Try again
+                  </Button>
+                </>
+              ) : timeline.hasMore ? (
                 <Button
                   tone="soft"
                   size="sm"

@@ -661,7 +661,7 @@ export const HeardRow = memo(function HeardRow({
   const count = events.length === 1 ? "1 message" : `${events.length} messages`;
   return (
     <ChronicleEntry
-      value={`heard-${newest.seq}`}
+      value={`heard-${events[events.length - 1].seq}`}
       time={formatSimTime(newest.simTime)}
       dateTime={new Date(newest.simTime).toISOString()}
       icon={<EarIcon aria-hidden />}
@@ -751,7 +751,7 @@ export const BurstRow = memo(function BurstRow({
     const speakers = new Set(own.map((event) => event.payload.senderId));
     return (
       <ChronicleEntry
-        value={`burst-${newest.seq}`}
+        value={`burst-${events[events.length - 1].seq}`}
         time={time}
         dateTime={dateTime}
         icon={<MessageSquareTextIcon aria-hidden />}
@@ -810,7 +810,7 @@ export const BurstRow = memo(function BurstRow({
 
   return (
     <ChronicleEntry
-      value={`burst-${newest.seq}`}
+      value={`burst-${events[events.length - 1].seq}`}
       time={time}
       dateTime={dateTime}
       icon={<Icon aria-hidden />}
