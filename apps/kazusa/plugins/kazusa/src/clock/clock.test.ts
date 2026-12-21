@@ -40,6 +40,27 @@ describe("Clock", () => {
     await restored.close();
   });
 
+  it("knows whether time ever ran, across a restart", async () => {
+    const store = createInMemoryStore();
+    const fresh = new Clock({ store, initialTime: 1_000, defaultSpeed: 0 });
+    await fresh.init();
+    expect(fresh.hasRun()).toBe(false);
+    await fresh.advance(1);
+    await fresh.close();
+
+    const paused = new Clock({ store, initialTime: 1_000, startPaused: true });
+    await paused.init();
+    expect(paused.hasRun()).toBe(true);
+
+    const running = new Clock({
+      store: createInMemoryStore(),
+      initialTime: 1_000,
+      defaultSpeed: 1,
+    });
+    await running.init();
+    expect(running.hasRun()).toBe(true);
+  });
+
   it("starts paused when asked, at the time it kept", async () => {
     const store = createInMemoryStore();
     await store.register("primary", { simTime: 1_000, speed: 10 });

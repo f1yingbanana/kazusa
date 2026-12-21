@@ -50,6 +50,8 @@ export class Clock {
   private readonly store: ClockStore;
   private readonly cell: ClockCell;
   private readonly startPaused: boolean;
+  /** Where the world's time begins, when its config says. */
+  private readonly start: number | undefined;
 
   constructor(options: ClockOptions) {
     if (options.defaultSpeed !== undefined && options.defaultSpeed < 0) {
@@ -60,6 +62,12 @@ export class Clock {
 
     this.store = options.store;
     this.startPaused = options.startPaused ?? false;
+    this.start =
+      typeof options.initialTime === "number"
+        ? options.initialTime
+        : options.initialTime
+          ? new Date(options.initialTime).getTime()
+          : undefined;
     this.cell = options.cell ?? {
       simTime: 0,
       anchorTime: 0,
@@ -120,6 +128,15 @@ export class Clock {
       formatted: SNAPSHOT_FORMAT.format(new Date(simTime)),
       ...(this.cell.hold ? { hold: this.cell.hold } : {}),
     };
+  }
+
+  /**
+   * Whether time has ever run in this world: it runs now, or it has moved past
+   * where the world's time begins. Only `advance` and running move it.
+   */
+  hasRun(): boolean {
+    const { simTime, speed } = this.now();
+    return speed > 0 || (this.start !== undefined && simTime > this.start);
   }
 
   onClockChange(listener: ClockChangeListener): () => void {

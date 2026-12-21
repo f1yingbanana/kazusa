@@ -127,6 +127,22 @@ export default definePluginEntry({
     const broadcaster = sharedBroadcaster();
     const clock = registerClock(api);
     const milestones = registerMilestones(api);
+    // A world played before milestones were kept, or whose clock runs without
+    // anyone pressing play, has been played: say so once it's loaded.
+    api.registerService({
+      id: "kazusa-first-play",
+      start: () => {
+        inBackground(
+          api,
+          async () => {
+            await clock.init();
+            if (clock.hasRun()) await milestones.reach("firstPlay");
+          },
+          (error) =>
+            api.logger.warn(`First play not checked: ${String(error)}`),
+        );
+      },
+    });
 
     // Forward clock ticks and journal events to observer clients. The listener
     // only touches process-wide state, so it outlives this registration.
