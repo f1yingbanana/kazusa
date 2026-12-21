@@ -118,7 +118,9 @@ describe("chronicle helpers", () => {
             ? `phase:${r.phase}`
             : r.type === "burst"
               ? `burst:${r.label}:${r.events.length}`
-              : `event:${r.event.seq}`,
+              : r.type === "heard"
+                ? `heard:${r.events.length}`
+                : `event:${r.event.seq}`,
       ),
     ).toEqual([
       "day:4",

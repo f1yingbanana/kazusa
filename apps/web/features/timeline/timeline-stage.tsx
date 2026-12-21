@@ -67,7 +67,7 @@ import { createScrollAreaController, ScrollFeed } from "@/ui/scroll-log";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { Chronicle, ChronicleDay, ChroniclePhase } from "@/ui/timeline";
 import { NO_FAVORITES } from "../characters/favorites";
-import { BurstRow, EventRow } from "./event-row";
+import { BurstRow, EventRow, HeardRow } from "./event-row";
 import { timelineFilterParsers } from "./search-params";
 import { PaneListButton } from "@/ui/pane-nav";
 
@@ -186,7 +186,16 @@ export function TimelineStage() {
     [unpaused, query, names],
   );
 
-  const rows = useMemo(() => buildChronicle(filtered), [filtered]);
+  // A search shows what it found, whoever said it.
+  const searching = query.trim().length > 0;
+  const following = useMemo(
+    () => (searching ? undefined : new Set(actors)),
+    [searching, actors],
+  );
+  const rows = useMemo(
+    () => buildChronicle(filtered, following),
+    [filtered, following],
+  );
 
   const handleScroll = useCallback(
     (event: React.UIEvent<HTMLDivElement>) => {
@@ -223,7 +232,7 @@ export function TimelineStage() {
     );
   }, [watchOnly, actorParam, characters, pageName]);
 
-  const following = watchOnly
+  const followingLabel = watchOnly
     ? "Favorites"
     : matchedGroup
       ? matchedGroup
@@ -256,9 +265,9 @@ export function TimelineStage() {
               Paused
             </span>
           ) : null}
-          {following ? (
+          {followingLabel ? (
             <span className="min-w-0 truncate rounded-full bg-ui-tint px-2.5 py-0.5 text-xs font-bold text-ui-ink">
-              {following}
+              {followingLabel}
             </span>
           ) : null}
           <PaneListButton className="ms-auto" />
@@ -328,7 +337,7 @@ export function TimelineStage() {
           />
         ) : timeline.isLoading ? (
           <TimelineSkeleton />
-        ) : timeline.error ? (
+        ) : timeline.error && timeline.events.length === 0 ? (
           <div className="m-auto max-w-96 p-6">
             <Note>
               {`Couldn't load the timeline: ${timeline.error.message}`}
@@ -413,7 +422,19 @@ export function TimelineStage() {
                       label={row.label}
                       chatId={row.chatId}
                       events={row.events}
+                      following={following}
                       enter={isNew}
+                    />
+                  );
+                }
+                if (row.type === "heard") {
+                  return (
+                    <HeardRow
+                      key={row.key}
+                      events={row.events}
+                      enter={
+                        openedSeq !== null && row.events[0].seq > openedSeq
+                      }
                     />
                   );
                 }

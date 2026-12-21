@@ -42,6 +42,7 @@ declare global {
 const loadMore = vi.fn();
 let mockWatchlist = ["airi"];
 let mockTimelineEvents: JournalEvent[] = [];
+let mockTimelineError: Error | undefined;
 const lastTimelineFilters = vi.fn();
 let mockRecentEvents: JournalEvent[] = [];
 const lastRecentKinds = vi.fn();
@@ -176,7 +177,7 @@ vi.mock("@/hooks/use-timeline", () => ({
     const events = filters.enabled === false ? [] : mockTimelineEvents;
     return {
       events,
-      error: undefined,
+      error: mockTimelineError,
       isLoading: false,
       isSwitching: false,
       hasMore: true,
@@ -294,6 +295,7 @@ beforeAll(() => {
 beforeEach(() => {
   mockWatchlist = ["airi"];
   mockTimelineEvents = sampleEvents;
+  mockTimelineError = undefined;
   loadMore.mockClear();
   lastTimelineFilters.mockClear();
 });
@@ -423,6 +425,60 @@ describe("Timeline feature", () => {
     expect(lastSearch?.get("tl.watch")).toBe("1");
     expect(lastSearch?.get("tl.q")).toBe("parfaits");
     expect(lastSearch?.get("tl.kinds")).toContain("message.sent");
+  });
+
+  it("shows what a followed character said, and folds what they only heard", async () => {
+    const said = (
+      seq: number,
+      senderId: string,
+      chatId: string,
+      preview: string,
+    ): JournalEvent => ({
+      seq,
+      simTime: DAY_1 + 9 * 60 * 60_000 + seq * 60_000,
+      kind: "message.sent",
+      actors: ["airi", "natsu"],
+      chatId,
+      payload: { messageId: `m${seq}`, sequence: seq, senderId, preview },
+    });
+    mockTimelineEvents = [
+      said(6, "natsu", "huddle:b", "Anyone awake?"),
+      said(5, "natsu", "huddle:a", "The oven is still warm."),
+      said(4, "airi", "huddle:a", "I saved you a parfait."),
+      said(3, "natsu", "huddle:a", "What did you bring?"),
+      said(2, "natsu", "huddle:c", "Practice starts late."),
+      said(1, "natsu", "huddle:d", "Bring an umbrella."),
+    ];
+    const { unmount } = render(
+      createElement(TimelineHarness, {
+        searchParams: "?view=timeline&tl.actors=airi",
+      }),
+    );
+    expect(screen.getByText("I saved you a parfait.")).toBeDefined();
+    expect(screen.queryByText("What did you bring?")).toBeNull();
+    // Two chats without a word of Airi's are one row; so is the one above.
+    expect(screen.getByText("Others talked in 2 chats")).toBeDefined();
+    expect(screen.getByText("Others talked")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Show conversation" }));
+    expect(await screen.findByText("What did you bring?")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Show 2 messages" }));
+    expect(await screen.findByText("Bring an umbrella.")).toBeDefined();
+    unmount();
+
+    // Following nobody, every chat is a row of its own, as before.
+    render(createElement(TimelineHarness));
+    expect(screen.queryByText(/Others talked/)).toBeNull();
+  });
+
+  it("keeps what it has when a later read fails", () => {
+    mockTimelineError = new Error("Request failed (502)");
+    const { unmount } = render(createElement(TimelineHarness));
+    expect(screen.queryByText(/Couldn't load the timeline/)).toBeNull();
+    expect(screen.getByText("Best dessert in town.")).toBeDefined();
+    unmount();
+    mockTimelineEvents = [];
+    render(createElement(TimelineHarness));
+    expect(screen.getByText(/Couldn't load the timeline/)).toBeDefined();
   });
 
   it("lets a person follow an entire club, pick individuals inside it, and open the filter popover", async () => {
