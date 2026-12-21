@@ -87,13 +87,14 @@ function reasonOf(value: string | undefined): FailureReason | undefined {
     : undefined;
 }
 
-// OpenClaw's own wording (agents/runtime-plan/prepare-auth.ts,
-// provider-model-route-auth.ts, embedded-agent-runner/run/runtime-preparation.ts,
-// the tool-loop guard). Its `for` clause is `<provider>/<model>` or `<provider>.`
+// OpenClaw's own wording (agents/runtime-plan/prepare-auth.ts and
+// resolve-auth.ts, provider-model-route-auth.ts,
+// embedded-agent-runner/run/runtime-preparation.ts, the tool-loop guard). Its
+// `for` clause is `<provider>/<model>` or `<provider>.`, and one text has none.
 const SET_ASIDE =
   /^Auth profile "([^"]+)" is temporarily unavailable for ([^/\s]+?)[/.]/;
 const ALL_SET_ASIDE =
-  /^Prepared auth profiles are temporarily unavailable for ([^/\s]+?)[/.]/;
+  /(?:Prepared auth profiles are temporarily unavailable|cannot bypass unavailable profiles)(?: for ([^/\s]+?)[/.])?/;
 const NO_KEY = /No API key found for provider "([^"]+)"/;
 const TOOL_LOOP =
   /stopped this turn after \d+ consecutive identical tool failures/;
@@ -120,8 +121,8 @@ export function setAsideReason(
 export interface FailureCauseDeps {
   /** Usage stats for one key's profile. */
   readonly profile: (profileId: string) => ProfileStats | undefined;
-  /** Every key's profile id for a provider. */
-  readonly profilesOf: (provider: string) => readonly string[];
+  /** Every key's profile id for a provider, or for all of them. */
+  readonly profilesOf: (provider?: string) => readonly string[];
   readonly now: () => number;
 }
 
@@ -145,12 +146,17 @@ export function failureCause(
   }
   const all = ALL_SET_ASIDE.exec(error);
   if (all) {
+    // Without the provider, the key set aside is the one that failed.
     const now = deps.now();
-    const reason = deps
+    const aside = deps
       .profilesOf(all[1])
-      .map((id) => setAsideReason(deps.profile(id), now))
-      .find(Boolean);
-    return { ...(reason ? { reason } : {}), provider: all[1] };
+      .map((id) => ({ id, reason: setAsideReason(deps.profile(id), now) }))
+      .find((profile) => profile.reason);
+    const provider = all[1] ?? aside?.id.split(":")[0];
+    return {
+      ...(aside?.reason ? { reason: aside.reason } : {}),
+      ...(provider ? { provider } : {}),
+    };
   }
   const noKey = NO_KEY.exec(error);
   if (noKey) return { reason: "no_key", provider: noKey[1] };

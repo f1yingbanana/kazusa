@@ -422,8 +422,8 @@ export function StatusLine({
 }
 
 /**
- * Why their last turn failed, in a player's words; the host's own text opens on
- * demand, since it can run to a paragraph of paths and hints.
+ * Why their last turn failed, in a player's words, whole; the host's own text
+ * opens on demand, since it can run to a paragraph of paths and hints.
  */
 export function FailureLine({
   failure,
@@ -440,11 +440,13 @@ export function FailureLine({
       onClick={() => setOpen((v) => !v)}
     >
       <CircleAlertIcon aria-hidden />
-      <span className="min-w-0 truncate wrap-anywhere group-aria-expanded/failure:max-h-48 group-aria-expanded/failure:overflow-y-auto group-aria-expanded/failure:whitespace-normal">
+      <span className="min-w-0 text-pretty">
         <strong>Latest turn failed: </strong>
         {text}
         {open && text !== failure.error ? (
-          <span className="mt-1 block text-ui-soft">{failure.error}</span>
+          <span className="mt-1 block max-h-48 overflow-y-auto wrap-anywhere text-ui-soft">
+            {failure.error}
+          </span>
         ) : null}
       </span>
     </button>

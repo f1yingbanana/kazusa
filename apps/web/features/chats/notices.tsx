@@ -1,9 +1,11 @@
 "use client";
 
+import type { RunFailure } from "@kazusa/client";
 import { CircleAlertIcon, XIcon } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useShallow } from "zustand/react/shallow";
 import { useCharacters } from "@/hooks/use-characters";
+import { firstName } from "@/lib/format";
 import { useLiveStore } from "@/lib/live/state";
 import type { Chat } from "@/lib/source/chats/types";
 import { dismissFailures, useUiStore } from "@/lib/state/ui-store";
@@ -17,13 +19,17 @@ const keyOf = (id: string, error: string): string => `${id}\n${error}`;
 
 /**
  * Why nobody is answering, for as long as that stays true, until it's closed.
- * `onScene` draws it on a scene's scrim instead of the page.
+ * `onScene` draws it on a scene's scrim instead of the page. The console isn't
+ * a character with a status, so its chat hands in its failure (`own`): who it
+ * speaks as, and why its latest run failed.
  */
 export function ChatFailure({
   members,
+  own,
   onScene = false,
 }: {
   members: readonly string[];
+  own?: { readonly id: string; readonly failure?: RunFailure };
   onScene?: boolean;
 }) {
   const closed = useUiStore((state) => state.dismissedFailures);
@@ -32,61 +38,52 @@ export function ChatFailure({
     view: parseAsString,
     "settings.tab": parseAsString,
   });
-  const failures = useLiveStore(
+  const statusFailures = useLiveStore(
     useShallow(
       (state) =>
         new Map(
-          members.flatMap((id) => {
+          (own ? [] : members).flatMap((id) => {
             const status = state.statuses.get(id);
-            return status?.failure &&
-              status.brain !== "thinking" &&
-              !closed.has(keyOf(id, status.failure.error))
+            return status?.failure && status.brain !== "thinking"
               ? [[id, status.failure] as const]
               : [];
           }),
         ),
     ),
   );
-  const describe = useFailureText();
-  const failing = [...failures];
+  const failing = (
+    own
+      ? own.failure
+        ? [[own.id, own.failure] as const]
+        : []
+      : [...statusFailures]
+  ).filter(([id, failure]) => !closed.has(keyOf(id, failure.error)));
+  const describe = useFailureText({ linked: true });
   const first = failing[0];
   if (!first) return null;
   const { text, settings } = describe(first[1]);
-  const name = byId.get(first[0])?.name ?? first[0];
+  const name = firstName(byId.get(first[0])?.name ?? first[0]);
   const title =
     failing.length > 1
       ? `${failing.length} people here couldn't respond`
       : `${name} couldn't respond`;
 
+  // Title and close share the top row; the reason wraps under the title in
+  // full, since a phone has no room to put it beside it.
   return (
     <div
       role="status"
       className={cx(
-        "flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[1.125rem] py-2 ps-3.5 pe-1.5 text-[0.8125rem] motion-safe:animate-ui-enter",
+        "grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[1.125rem] py-1.5 ps-3.5 pe-1.5 text-[0.8125rem] leading-[1.45] motion-safe:animate-ui-enter",
         onScene
           ? "bg-ui-surface/88 inset-ring inset-ring-ui-danger/40"
           : "mx-auto mb-2 w-[calc(100%-2rem)] max-w-3xl bg-ui-surface inset-ring inset-ring-ui-danger/40",
       )}
     >
       <CircleAlertIcon aria-hidden className="size-4 shrink-0 text-ui-danger" />
-      <span className="font-bold text-ui-danger">{title}</span>
-      <span
-        className="min-w-0 flex-1 basis-40 truncate text-ui-soft"
-        title={text}
-      >
-        {text}
+      <span className="min-w-0 font-bold text-pretty text-ui-danger">
+        {title}
       </span>
-      {settings ? (
-        <Button
-          tone="link"
-          size="sm"
-          onClick={() =>
-            void setParams({ view: "settings", "settings.tab": "models" })
-          }
-        >
-          Open Models
-        </Button>
-      ) : null}
       <IconButton
         label="Dismiss"
         size="sm"
@@ -98,6 +95,24 @@ export function ChatFailure({
       >
         <XIcon aria-hidden />
       </IconButton>
+      <p className="col-start-2 col-end-4 pe-2 pb-1 text-pretty text-ui-soft">
+        {text}
+        {settings ? (
+          <>
+            {" "}
+            <Button
+              tone="link"
+              size="sm"
+              className="inline h-auto p-0 align-baseline"
+              onClick={() =>
+                void setParams({ view: "settings", "settings.tab": "models" })
+              }
+            >
+              Open Models
+            </Button>
+          </>
+        ) : null}
+      </p>
     </div>
   );
 }

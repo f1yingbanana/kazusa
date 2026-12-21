@@ -13,7 +13,9 @@ function deps(profiles: Record<string, ProfileStats> = {}): FailureCauseDeps {
   return {
     profile: (id) => profiles[id],
     profilesOf: (provider) =>
-      Object.keys(profiles).filter((id) => id.startsWith(`${provider}:`)),
+      Object.keys(profiles).filter(
+        (id) => !provider || id.startsWith(`${provider}:`),
+      ),
     now: () => NOW,
   };
 }
@@ -107,6 +109,28 @@ describe("failureCause", () => {
             disabledReason: "billing",
           },
         }),
+      ),
+    ).toEqual({ reason: "billing", provider: "openrp" });
+  });
+
+  it("reads the fallback's wording, with or without a provider", () => {
+    const benched = deps({
+      "zai:manual": { disabledUntil: NOW - 1, disabledReason: "billing" },
+      "openrp:manual": { disabledUntil: NOW + 1, disabledReason: "billing" },
+    });
+    // Seen live in a lab on 2026-12-21, the turn after a 402.
+    expect(
+      failureCause(
+        "Prepared direct auth fallback cannot bypass unavailable profiles for openrp/venice/google-gemma-4-31b-it.",
+        undefined,
+        benched,
+      ),
+    ).toEqual({ reason: "billing", provider: "openrp" });
+    expect(
+      failureCause(
+        "Prepared direct auth cannot bypass unavailable profiles.",
+        undefined,
+        benched,
       ),
     ).toEqual({ reason: "billing", provider: "openrp" });
   });

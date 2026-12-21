@@ -393,10 +393,12 @@ export function registerPerception(
       const cause = failureCause(error, observation, {
         profile: (id) => store().usageStats?.[id],
         profilesOf: (provider) =>
-          listProfilesForProvider(
-            store() as Parameters<typeof listProfilesForProvider>[0],
-            provider,
-          ),
+          provider
+            ? listProfilesForProvider(
+                store() as Parameters<typeof listProfilesForProvider>[0],
+                provider,
+              )
+            : Object.keys(store().usageStats ?? {}),
         now: Date.now,
       });
       if (cause.reason || !GENERIC_FAILURE.test(error)) return cause;

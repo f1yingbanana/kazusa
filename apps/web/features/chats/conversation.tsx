@@ -92,7 +92,18 @@ export function Conversation({
         onShooting={setShooting}
       />
       <div className={cx("shrink-0", COMPOSER_DOCK, shooting && "hidden")}>
-        <ChatFailure members={others} />
+        <ChatFailure
+          members={others}
+          own={
+            admin && console
+              ? {
+                  id: console.member,
+                  // Newest first; a run under way hasn't failed yet.
+                  failure: adminThinking ? undefined : trace?.turns[0]?.failure,
+                }
+              : undefined
+          }
+        />
         <ReplyBox
           {...reply}
           placeholder={`Message ${chat.name}`}

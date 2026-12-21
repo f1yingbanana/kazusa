@@ -19,35 +19,41 @@ export interface FailureText {
 export function failureText(
   failure: Pick<Failure, "error" | "reason" | "provider">,
   label: (provider: string) => string,
+  { linked = false }: { linked?: boolean } = {},
 ): FailureText {
-  const name = failure.provider ? label(failure.provider) : "The model";
+  // With a link to Models beside it, the text needn't say where.
+  const told = linked ? "" : " under Models";
+  // A bare id (`openrp`) reads as a typo: say who in general terms until the
+  // provider's name is known, and to visitors, who can't read the list.
+  const known = failure.provider ? label(failure.provider) : undefined;
+  const name = known && known !== failure.provider ? known : "The AI service";
   const credit = failure.provider === "openrp" ? "Diamonds" : "credit";
   const again = "They'll try again on their next turn.";
   switch (failure.reason) {
     case "billing":
       return {
-        text: `${name} is out of ${credit}. Add more, or pick another model under Models.`,
+        text: `${name} is out of ${credit}. Add more, or pick another model${told}.`,
         settings: true,
       };
     case "auth":
     case "auth_permanent":
       return {
-        text: `${name} rejected its key. Check the key under Models.`,
+        text: `${name} rejected its key. Check the key${told}.`,
         settings: true,
       };
     case "session_expired":
       return {
-        text: `${name} needs you to sign in again under Models.`,
+        text: `${name} needs you to sign in again${told}.`,
         settings: true,
       };
     case "no_key":
       return {
-        text: `No key is saved for ${name}. Add one under Models, or pick another model.`,
+        text: `No key is saved for ${name}. Add one${told}, or pick another model.`,
         settings: true,
       };
     case "model_not_found":
       return {
-        text: `${name} doesn't offer this model anymore. Pick another under Models.`,
+        text: `${name} doesn't offer this model anymore. Pick another${told}.`,
         settings: true,
       };
     case "rate_limit":
@@ -93,16 +99,23 @@ export function failureText(
         settings: false,
       };
   }
-  // Text that sends a player to OpenClaw's own tools says nothing they can use.
-  return /openclaw|control ui/i.test(failure.error)
+  // Text about OpenClaw's tools or its own workings says nothing a player can
+  // use, such as a failure kept from before reasons were.
+  return /openclaw|control ui|auth profile|unavailable profiles|api key/i.test(
+    failure.error,
+  )
     ? { text: `${name} couldn't finish this turn. ${again}`, settings: false }
     : { text: failure.error, settings: false };
 }
 
 /** `failureText` with the provider names this world knows. */
-export function useFailureText(): (
-  failure: Pick<Failure, "error" | "reason" | "provider">,
-) => FailureText {
+export function useFailureText(
+  options: { linked?: boolean } = {},
+): (failure: Pick<Failure, "error" | "reason" | "provider">) => FailureText {
   const label = useProviderLabel();
-  return useCallback((failure) => failureText(failure, label), [label]);
+  const linked = options.linked ?? false;
+  return useCallback(
+    (failure) => failureText(failure, label, { linked }),
+    [label, linked],
+  );
 }

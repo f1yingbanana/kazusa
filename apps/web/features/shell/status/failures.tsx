@@ -84,7 +84,12 @@ export function FailureList({ onPicked }: { onPicked?: () => void }) {
             <li key={id}>
               <ListRow
                 title={byId.get(id)?.name ?? id}
-                sub={describe(failure).text}
+                sub={
+                  // The row cuts its line short; why they failed is the point.
+                  <span className="line-clamp-3 whitespace-normal">
+                    {describe(failure).text}
+                  </span>
+                }
                 onClick={() => {
                   void select({ kind: "character", id });
                   onPicked?.();
