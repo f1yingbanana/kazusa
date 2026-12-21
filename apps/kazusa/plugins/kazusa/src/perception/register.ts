@@ -38,7 +38,7 @@ import {
   listProfilesForProvider,
 } from "openclaw/plugin-sdk/provider-auth";
 import { readVisibleSessionTranscriptMessageEntries } from "openclaw/plugin-sdk/session-transcript-runtime";
-import type { AuthStoreView } from "../providers/pause.ts";
+import { inlineKeyId, type AuthStoreView } from "../providers/pause.ts";
 import { requestContinuation, takeContinuation } from "./continue.ts";
 import {
   contextSettings,
@@ -392,13 +392,15 @@ export function registerPerception(
       const store = () => (view ??= ensureAuthProfileStore() as AuthStoreView);
       const cause = failureCause(error, observation, {
         profile: (id) => store().usageStats?.[id],
-        profilesOf: (provider) =>
-          provider
-            ? listProfilesForProvider(
-                store() as Parameters<typeof listProfilesForProvider>[0],
-                provider,
-              )
-            : Object.keys(store().usageStats ?? {}),
+        profilesOf: (provider) => {
+          if (!provider) return Object.keys(store().usageStats ?? {});
+          const saved = listProfilesForProvider(
+            store() as Parameters<typeof listProfilesForProvider>[0],
+            provider,
+          );
+          // A key in `openclaw.json` has stats but no saved profile.
+          return saved.length ? saved : [inlineKeyId(provider)];
+        },
         now: Date.now,
       });
       if (cause.reason || !GENERIC_FAILURE.test(error)) return cause;
@@ -490,9 +492,13 @@ export function registerPerception(
         const note = takeContinuation(owner.agentId);
         const finishing = runErrors.get(event.runId);
         const error = data.data.error ?? finishing?.error;
+        // `finishing`'s observation still explains an end with the same text,
+        // not one with a different error of its own.
         const observation =
           data.data.errorObservation ??
-          (data.data.error ? undefined : finishing?.observation);
+          (!data.data.error || data.data.error === finishing?.error
+            ? finishing?.observation
+            : undefined);
         runErrors.delete(event.runId);
         const stoppedOnPurpose =
           data.data.aborted === true || data.data.stopReason === "aborted";

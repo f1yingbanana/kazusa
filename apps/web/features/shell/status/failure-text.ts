@@ -41,7 +41,12 @@ export function failureText(
     case "auth_permanent":
       return { cause: `${name} rejected its key.`, fix: "Check the key." };
     case "session_expired":
-      return { cause: `${name} signed you out.`, fix: "Sign in again." };
+      // Signing in happens where the login was made, not in Models, but
+      // another model can be picked there.
+      return {
+        cause: `${name} signed you out.`,
+        fix: "Sign in again where you first did, or pick another model.",
+      };
     case "no_key":
       return {
         cause: `No key is saved for ${name}.`,

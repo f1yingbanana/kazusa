@@ -310,6 +310,34 @@ describe("Perception host integration", () => {
       });
     });
 
+    it("keeps finishing's reason for an end with the same error only", async () => {
+      const { event, failure } = failing();
+      const errorObservation = {
+        provider: "openrp",
+        failoverReason: "billing",
+      };
+      await event({
+        phase: "finishing",
+        error: "billing error",
+        errorObservation,
+      });
+      await event({ phase: "error", error: "billing error" });
+      expect(await failure()).toMatchObject({
+        reason: "billing",
+        provider: "openrp",
+      });
+      await event({
+        phase: "finishing",
+        error: "billing error",
+        errorObservation,
+      });
+      await event({ phase: "error", error: "Brain stuck." });
+      expect(await failure()).toEqual(
+        expect.not.objectContaining({ reason: expect.anything() }),
+      );
+      expect((await failure())?.error).toBe("Brain stuck.");
+    });
+
     it("reads why a key was set aside before any call", async () => {
       authStore.usageStats = {
         "openrp:manual": {

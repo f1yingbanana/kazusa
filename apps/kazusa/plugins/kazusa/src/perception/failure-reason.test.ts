@@ -172,6 +172,21 @@ describe("failureCause", () => {
     ).toEqual({ reason: "billing", provider: "openrp" });
   });
 
+  it("names the provider of a key written into openclaw.json", () => {
+    expect(
+      failureCause(
+        "Prepared direct auth cannot bypass unavailable profiles.",
+        undefined,
+        deps({
+          "inline-api-key:openrp": {
+            disabledUntil: NOW + 1,
+            disabledReason: "billing",
+          },
+        }),
+      ),
+    ).toEqual({ reason: "billing", provider: "openrp" });
+  });
+
   it("reads a set-aside key behind a prefix", () => {
     expect(
       failureCause(

@@ -170,7 +170,7 @@ export function failureCause(
   if (all) {
     // Without the provider, the key set aside is the one that failed.
     const aside = setAside(all[1], deps);
-    const found = all[1] ?? aside?.id.split(":")[0];
+    const found = all[1] ?? (aside ? providerOf(aside.id) : undefined);
     return {
       ...(aside ? { reason: aside.reason } : {}),
       ...(found ? { provider: found } : {}),
@@ -190,6 +190,12 @@ export function failureCause(
   const aside = setAside(provider, deps);
   return aside ? { reason: aside.reason, provider } : { provider };
 }
+
+// A key written into `openclaw.json` is kept as `inline-api-key:<provider>`
+// (`inlineKeyId`); a saved one as `<provider>:<name>`.
+const INLINE = "inline-api-key:";
+const providerOf = (id: string): string =>
+  id.startsWith(INLINE) ? id.slice(INLINE.length) : (id.split(":")[0] ?? id);
 
 /** A key of the provider (or any) set aside, one the owner must fix first. */
 function setAside(
