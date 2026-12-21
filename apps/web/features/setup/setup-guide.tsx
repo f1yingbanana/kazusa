@@ -279,7 +279,8 @@ export function SetupGuide({
   }, [stepIndex]);
 
   // Where the owner is, for whoever hosts the world (`/setup/step`). One at a
-  // time, so the server keeps the step they moved to last.
+  // time, so the server keeps the step they moved to last; one that hangs is
+  // given up after ten seconds, so the next still goes.
   const reported = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     if (!introDone || starting) return;
@@ -288,6 +289,7 @@ export function SetupGuide({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ step: activeStep }),
+        signal: AbortSignal.timeout(10_000),
       }).catch(() => null),
     );
   }, [introDone, starting, activeStep]);
