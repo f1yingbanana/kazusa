@@ -1,25 +1,18 @@
 "use client";
 
-import { ArrowUpRightIcon } from "lucide-react";
+import { ArrowUpRightIcon, CloudIcon } from "lucide-react";
 import { Tooltip } from "@/ui/tooltip";
 
-/** Where anyone gets a hosted world of their own, under the cat. */
+/** Where anyone gets a hosted world of their own. */
 export const KAZUSA_CLOUD = {
   title: "Kazusa Cloud",
   href: "https://openrp.ai/kazusa",
 } as const;
 
-/** The cat from the logo, standing for Kazusa itself. */
-export function KazusaGlyph({ className = "size-4" }: { className?: string }) {
+/** Kazusa Cloud's mark: a cloud, filled in its colour. */
+export function CloudGlyph({ className = "size-4" }: { className?: string }) {
   return (
-    <img
-      src="/logo.png"
-      alt=""
-      width={32}
-      height={32}
-      draggable={false}
-      className={`${className} shrink-0 object-contain`}
-    />
+    <CloudIcon aria-hidden className={`${className} shrink-0 fill-current`} />
   );
 }
 
@@ -82,8 +75,8 @@ export function SocialGlyph({
 
 /**
  * Community links: muted glyphs that light up under the pointer, with the
- * external-link arrow in the tooltip. Kazusa Cloud leads: the cat on a pink
- * (accent) round, so whoever wants a world like this one finds it.
+ * external-link arrow in the tooltip. Kazusa Cloud leads, a filled cloud in the
+ * accent (pink), so whoever wants a world like this one finds it.
  */
 export function SocialLinks({ className }: { className?: string }) {
   return (
@@ -102,9 +95,9 @@ export function SocialLinks({ className }: { className?: string }) {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`Run your own in ${KAZUSA_CLOUD.title} (opens in a new tab)`}
-          className={`${ROUND_LINK} me-1 bg-ui-accent-tint inset-ring inset-ring-ui-accent hover:bg-ui-accent-tint`}
+          className={`${ROUND_LINK} text-ui-accent hover:text-ui-accent`}
         >
-          <KazusaGlyph className="size-5" />
+          <CloudGlyph className="size-5" />
         </a>
       </Tooltip>
       {SOCIAL_LINKS.map((link) => (

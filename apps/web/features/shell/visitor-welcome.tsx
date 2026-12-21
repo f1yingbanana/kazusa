@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLinkIcon } from "lucide-react";
+import { CloudIcon, ExternalLinkIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useAccess } from "@/hooks/use-access";
 import { useSources } from "@/lib/source/provider";
@@ -13,7 +13,6 @@ import { Button, IconButton } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
 import {
   KAZUSA_CLOUD,
-  KazusaGlyph,
   SocialGlyph,
   socialLink,
   type SocialLink,
@@ -105,7 +104,7 @@ export function VisitorWelcome() {
             </div>
             <Button
               tone="primary"
-              icon={<KazusaGlyph className="size-5" />}
+              icon={<CloudIcon aria-hidden />}
               render={
                 <a
                   href={KAZUSA_CLOUD.href}
@@ -116,9 +115,7 @@ export function VisitorWelcome() {
             >
               Run on {KAZUSA_CLOUD.title}
             </Button>
-            <DialogClose render={<Button tone="soft" />}>
-              Start watching
-            </DialogClose>
+            <DialogClose render={<Button tone="soft" />}>Explore</DialogClose>
           </>
         }
       >
