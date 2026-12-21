@@ -565,6 +565,20 @@ describe("Timeline feature", () => {
     expect(loadMore).toHaveBeenCalledTimes(1);
   });
 
+  it("says a history didn't load when a search finds nothing in what did", async () => {
+    mockTimelineError = new Error("Request failed (502)");
+    mockTimelineHasMore = false;
+    render(
+      createElement(TimelineHarness, {
+        searchParams: "?view=timeline&tl.q=nothing-says-this",
+      }),
+    );
+    expect(await screen.findByText(/Nothing matches/)).toBeDefined();
+    expect(screen.getByText(/Couldn't load earlier events/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(loadMore).toHaveBeenCalledTimes(1);
+  });
+
   it("lets a person follow an entire club, pick individuals inside it, and open the filter popover", async () => {
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
     render(createElement(TimelineHarness, { onUrlUpdate }));

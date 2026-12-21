@@ -353,6 +353,7 @@ export function TimelineStage() {
               watchOnly={watchOnly}
               watchlistCount={watchlist.length}
               hasMore={timeline.hasMore}
+              error={timeline.error}
               isLoadingMore={timeline.isLoadingMore}
               onLoadMore={() => void timeline.loadMore()}
               onReset={() =>
@@ -616,6 +617,7 @@ function EmptyChronicle({
   watchOnly,
   watchlistCount,
   hasMore,
+  error,
   isLoadingMore,
   onLoadMore,
   onReset,
@@ -625,6 +627,7 @@ function EmptyChronicle({
   watchOnly: boolean;
   watchlistCount: number;
   hasMore: boolean;
+  error?: Error;
   isLoadingMore: boolean;
   onLoadMore: () => void;
   onReset: () => void;
@@ -643,14 +646,14 @@ function EmptyChronicle({
           title={`Nothing matches “${query.trim()}”`}
           action={
             <div className="flex flex-wrap justify-center gap-2 pt-1">
-              {hasMore ? (
+              {hasMore || error ? (
                 <Button
                   tone="soft"
                   size="sm"
                   pending={isLoadingMore}
                   onClick={onLoadMore}
                 >
-                  Search earlier events
+                  {error ? "Try again" : "Search earlier events"}
                 </Button>
               ) : null}
               <Button tone="primary" size="sm" onClick={onReset}>
@@ -659,7 +662,9 @@ function EmptyChronicle({
             </div>
           }
         >
-          Search checks loaded events. Try another word or load earlier history.
+          {error
+            ? `Couldn't load earlier events: ${error.message}`
+            : "Search checks loaded events. Try another word or load earlier history."}
         </EmptySeats>
       </div>
     );
