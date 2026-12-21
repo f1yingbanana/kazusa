@@ -303,7 +303,7 @@ describe("clock next task and social links", () => {
     const links = screen.getAllByRole("link");
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) {
-      expect(link.querySelectorAll("svg, img")).toHaveLength(1);
+      expect(link.querySelectorAll("svg")).toHaveLength(1);
     }
   });
 });
