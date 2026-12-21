@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLinkIcon } from "lucide-react";
+import { CloudIcon, ExternalLinkIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useAccess } from "@/hooks/use-access";
 import { useSources } from "@/lib/source/provider";
@@ -11,7 +11,12 @@ import {
 } from "@/lib/state/ui-store";
 import { Button } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
-import { SocialGlyph, socialLink, type SocialLink } from "./social-links";
+import {
+  KAZUSA_CLOUD,
+  SocialGlyph,
+  socialLink,
+  type SocialLink,
+} from "./social-links";
 
 /** Said once per browser; "an observer" in the status bar opens it again. */
 const SEEN_KEY = "kazusa.visitor-welcome.seen";
@@ -93,6 +98,19 @@ export function VisitorWelcome() {
                 {label}
               </Button>
             ))}
+            <Button
+              tone="primary"
+              icon={<CloudIcon aria-hidden />}
+              render={
+                <a
+                  href={KAZUSA_CLOUD.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              }
+            >
+              Get your own world
+            </Button>
             <DialogClose render={<Button tone="soft" />}>
               Start watching
             </DialogClose>
