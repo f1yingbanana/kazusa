@@ -2701,30 +2701,22 @@ export class Messaging {
 
   /**
    * The conversations in person, over or not, in which they and someone else
-   * said or were sent a line since `since` (sim time), by their address.
-   * `inbox` and `huddles` list only what they are in now, so a talk that ended
-   * a minute ago was in neither. In v8 Serika said "I'm leaving!", the talk
-   * ended, and the next one with the same people showed her none of it.
+   * said or were sent a line since `since` (sim time), by their address, the
+   * latest first. `inbox` and `huddles` list only what they are in now, so a
+   * talk that ended a minute ago was in neither. In v8 Serika said "I'm
+   * leaving!", the talk ended, and the next one with the same people showed her
+   * none of it.
    */
   async talkedInPerson(agentId: string, since: number): Promise<string[]> {
     PARTICIPANT_ID.parse(agentId);
     await this.ready();
-    const chats = new Set<string>();
-    for (const line of this.deps.store.log({
-      after: since - 1,
-      actors: [agentId],
-      limit: COMPANY_LINES,
-    }))
-      if (
-        line.chatId.startsWith("huddle:") &&
-        line.audience.some((member) => member !== agentId)
-      )
-        chats.add(line.chatId);
-    return [...chats].map((chatId) =>
-      isOutsider(agentId)
-        ? `chat:${chatId}`
-        : `agent:${agentId}:chat:${chatId}`,
-    );
+    return this.deps.store
+      .sharedSince(agentId, since, "huddle:")
+      .map((chatId) =>
+        isOutsider(agentId)
+          ? `chat:${chatId}`
+          : `agent:${agentId}:chat:${chatId}`,
+      );
   }
 
   /**

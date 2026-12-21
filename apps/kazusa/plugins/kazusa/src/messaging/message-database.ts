@@ -224,6 +224,12 @@ export interface MessageStore {
   /** Messages for the timeline, newest first. */
   log(window: LogWindow): MessageDelivery[];
   /**
+   * The chats whose id starts with `prefix` in which both `participant` and
+   * someone else sent or received a message from sim time `since` on, the one
+   * with their latest message first.
+   */
+  sharedSince(participant: string, since: number, prefix: string): string[];
+  /**
    * The agent's messages in the chat from the oldest one of theirs still unread
    * on, oldest first; none when everything there is read.
    */
@@ -840,6 +846,18 @@ function createStore({
   const audience = db.prepare(
     "SELECT DISTINCT participant FROM received WHERE chat = ? ORDER BY participant",
   );
+  // Someone else is looked for once a chat, not once a message.
+  const shared = db.prepare(
+    `SELECT c.chat_id FROM
+       (SELECT chat, max(sequence) AS last FROM received
+        WHERE participant = :who AND timestamp >= :since GROUP BY chat) r
+     JOIN chats c ON c.n = r.chat
+     WHERE substr(c.chat_id, 1, length(:prefix)) = :prefix
+       AND EXISTS (SELECT 1 FROM received o
+                   WHERE o.chat = r.chat AND o.timestamp >= :since
+                     AND (o.participant < :who OR o.participant > :who))
+     ORDER BY r.last DESC`,
+  );
   const oldestUnread = db.prepare(
     "SELECT min(sequence) AS n FROM unread WHERE agent_id = ? AND chat = ?",
   );
@@ -1317,9 +1335,9 @@ function createStore({
       before === undefined ? "" : "AND m.timestamp < :before",
       after === undefined ? "" : "AND m.timestamp > :after",
     ].join(" ");
-    // A received row carries its message's time: the window bounds the rows
-    // read too, or each search would walk everything someone ever received
-    // (22,000 rows for one character three days into v8, on every turn).
+    // A received row carries its message's time, so the window bounds which
+    // of someone's rows are looked up in `messages`: all of them were, on
+    // every turn (22,000 for one character three days into v8).
     const received = [
       before === undefined ? "" : "AND r.timestamp < :before",
       after === undefined ? "" : "AND r.timestamp > :after",
@@ -1432,6 +1450,12 @@ function createStore({
           );
     },
     log,
+    sharedSince: (participant, since, prefix) =>
+      (
+        shared.all({ who: participant, since, prefix }) as unknown as {
+          chat_id: string;
+        }[]
+      ).map((row) => row.chat_id),
     // Their oldest unread message in the chat, from `unread`, then every
     // message they received from there on: read receipts need the read ones in
     // between to know how far a shown message reaches.

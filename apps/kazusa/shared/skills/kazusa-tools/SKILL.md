@@ -14,10 +14,7 @@ field, such as the list of desires.
 ## start_task
 
 Choose what you do next, starting now. Anything counts as a "task", including
-"doing nothing". You stay on it until it ends or something new comes up. Going
-somewhere is a task too: when you decide to leave or head somewhere, start it
-now with `where`, in the same turn you say so. Saying you're going doesn't take
-you there.
+"doing nothing". You stay on it until it ends or something new comes up.
 
 ## start_task.type
 
@@ -49,7 +46,9 @@ actually."
 ## start_task.where
 
 When type is "{data}", this is where you are heading to. Otherwise this is where
-you will do your task at.
+you will do your task at. Going somewhere is a task too: when you decide to
+leave or head somewhere, start it now, in the same turn you say so. Saying
+you're going doesn't take you there.
 
 ## start_task.afterwards
 

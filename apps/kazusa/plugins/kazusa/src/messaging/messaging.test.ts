@@ -2437,6 +2437,23 @@ describe("chats awaiting a reply", () => {
     expect(await h.messaging.talkedInPerson("bob", NOW - 3_600_000)).toEqual([
       huddle.sessionKey.replace("agent:alice:", "agent:bob:"),
     ]);
+    // Its tail is still theirs to read: what they said, and nothing said
+    // there once they had gone.
+    await h.messaging.send("bob", "BOB", {
+      text: "Finally.",
+      requestId: "after",
+      aloud: true,
+    });
+    await h.send();
+    const tail = (
+      await h.messaging.recentLines("alice", [huddle.sessionKey], NOW, [], {
+        closedChunks: 2,
+        minutes: 60,
+        maxTokens: 2_000,
+      })
+    ).map((line) => line.text);
+    expect(tail).toContain("Fine! I'm leaving!");
+    expect(tail).not.toContain("Finally.");
     // Not from before the time asked for, and not for someone who wasn't there.
     expect(await h.messaging.talkedInPerson("alice", NOW + 1)).toEqual([]);
     expect(await h.messaging.talkedInPerson("carol", NOW - 3_600_000)).toEqual(
