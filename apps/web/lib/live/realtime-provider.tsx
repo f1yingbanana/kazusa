@@ -17,6 +17,7 @@ import {
 } from "./realtime-state";
 import { eventsUrl } from "@/lib/source/chats/http";
 import { isDesiresKey } from "@/lib/source/desires/http";
+import { MILESTONES_KEY } from "@/lib/source/milestones/http";
 import { STATS_KEY, fetchStats } from "@/lib/source/stats/http";
 import { liveStats, statsSync } from "@/lib/source/stats/sync";
 import { isLocationsKey, isPlacesKey } from "@/lib/source/location/http";
@@ -233,6 +234,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           // Who is played may have changed while disconnected: a `player`
           // event is not replayed.
           void mutate(WORLD_KEY);
+          // Play may have been pressed elsewhere meanwhile, and paused again.
+          void mutate((key) => Array.isArray(key) && key[0] === MILESTONES_KEY);
           // Refresh the recent window; durable history remains in SWR.
           void refreshJournal();
           void mutate(

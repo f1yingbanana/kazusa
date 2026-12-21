@@ -70,11 +70,16 @@ export function createSetupProgress(file: string) {
   return { read, reach };
 }
 
-let shared: ReturnType<typeof createSetupProgress> | undefined;
+// One per process: Next loads this module apart for each route, and the
+// routes that write it (`/setup/step`, `/setup`) must share one queue.
+const PROGRESS = Symbol.for("kazusa.setupProgress");
 
 /** This world's setup progress, opened on first use. */
 export function setupProgress(): ReturnType<typeof createSetupProgress> {
-  return (shared ??= createSetupProgress(
+  const shared = globalThis as {
+    [PROGRESS]?: ReturnType<typeof createSetupProgress>;
+  };
+  return (shared[PROGRESS] ??= createSetupProgress(
     path.join(path.dirname(setup.files.env), "kazusa/setup-progress.json"),
   ));
 }

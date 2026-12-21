@@ -278,14 +278,18 @@ export function SetupGuide({
     prevStepIndex.current = stepIndex;
   }, [stepIndex]);
 
-  // Where the owner is, for whoever hosts the world (`/setup/step`).
+  // Where the owner is, for whoever hosts the world (`/setup/step`). One at a
+  // time, so the server keeps the step they moved to last.
+  const reported = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     if (!introDone || starting) return;
-    void fetch("/setup/step", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ step: activeStep }),
-    }).catch(() => null);
+    reported.current = reported.current.then(() =>
+      fetch("/setup/step", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ step: activeStep }),
+      }).catch(() => null),
+    );
   }, [introDone, starting, activeStep]);
 
   const isFirst = stepIndex === 0;

@@ -452,6 +452,8 @@ export function registerMessagingHttp(
         roster(),
         byPlayer,
       );
+      // The picture was sent, whatever happens to its words.
+      await options?.onSent?.();
       // Its words go in the same request, so they follow it into the chat it
       // went to, said by whoever sent it, even if the player switches meanwhile.
       const words = caption?.trim();
@@ -469,7 +471,6 @@ export function registerMessagingHttp(
             byPlayer,
           )
         : undefined;
-      await options?.onSent?.();
       sendJson(res, 200, {
         chatId: result.chatId,
         sessionKey: result.sessionKey,
