@@ -79,17 +79,22 @@ export function FailureList({ onPicked }: { onPicked?: () => void }) {
   const [, select] = useSelection();
   const describe = useFailureText();
   // A cause shared by everyone, such as no credit left, is said once, with
-  // who it stopped under it; what to fix comes first.
+  // who it stopped under it; what to fix comes first, so no cap hides it.
   const groups = new Map<string, { text: FailureText; ids: string[] }>();
-  for (const [id, failure] of failing.slice(0, LISTED)) {
+  for (const [id, failure] of failing) {
     const text = describe(failure);
     const group = groups.get(text.cause) ?? { text, ids: [] };
     group.ids.push(id);
     groups.set(text.cause, group);
   }
-  const ordered = [...groups.values()].sort(
-    (a, b) => Number(Boolean(b.text.fix)) - Number(Boolean(a.text.fix)),
-  );
+  let room = LISTED;
+  const ordered = [...groups.values()]
+    .sort((a, b) => Number(Boolean(b.text.fix)) - Number(Boolean(a.text.fix)))
+    .flatMap((group) => {
+      const ids = group.ids.slice(0, room);
+      room -= ids.length;
+      return ids.length ? [{ ...group, ids }] : [];
+    });
   return (
     <>
       {ordered.map(({ text, ids }) => (

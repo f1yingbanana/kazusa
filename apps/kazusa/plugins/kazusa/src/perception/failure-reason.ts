@@ -91,14 +91,28 @@ function reasonOf(value: string | undefined): FailureReason | undefined {
 // resolve-auth.ts, provider-model-route-auth.ts,
 // embedded-agent-runner/run/runtime-preparation.ts, the tool-loop guard). Its
 // `for` clause is `<provider>/<model>` or `<provider>.`, and one text has none.
+// It may come behind a prefix ("⚠️ ", "FailoverError: ").
 const SET_ASIDE =
-  /^Auth profile "([^"]+)" is temporarily unavailable for ([^/\s]+?)[/.]/;
+  /Auth profile "([^"]+)" is temporarily unavailable for ([^/\s]+?)[/.]/;
 const ALL_SET_ASIDE =
   /(?:Prepared auth profiles are temporarily unavailable|cannot bypass unavailable profiles)(?: for ([^/\s]+?)[/.])?/;
 const NO_KEY = /No API key found for provider "([^"]+)"/;
 const UNKNOWN_MODEL = /Unknown model: ([^/\s]+)\//;
 const TOOL_LOOP =
   /stopped this turn after \d+ consecutive identical tool failures/;
+// What OpenClaw says when every key of a provider is cooling down and no
+// fallback model is set (user-facing-text.ts, AUTH_PROFILE_COOLDOWN_COPY): the
+// provider comes first.
+const COOLING: readonly (readonly [RegExp, FailureReason])[] = [
+  [/^(\S+) rejected the request — looks like a billing issue/, "billing"],
+  [/^Couldn't sign in to (\S+)\. Your saved login/, "auth"],
+  [/^(\S+) isn't accepting your saved login/, "auth_permanent"],
+  [/^(\S+) is asking us to slow down/, "rate_limit"],
+  [/^(\S+) is overloaded right now/, "overloaded"],
+  [/^(\S+) is having issues right now/, "server_error"],
+  [/^(\S+) hasn't been responding/, "timeout"],
+  [/^(\S+) can't find the model you're using/, "model_not_found"],
+];
 const TOO_LONG =
   /context window exceeded|context length exceeded|maximum context length|prompt is too long/i;
 
@@ -118,6 +132,9 @@ export function setAsideReason(
   if ((stats.cooldownUntil ?? 0) > now) return reasonOf(stats.cooldownReason);
   return undefined;
 }
+
+/** The owner has to act on these, so they outrank a passing cooldown. */
+const FIXABLE = new Set<FailureReason>(["billing", "auth", "auth_permanent"]);
 
 export interface FailureCauseDeps {
   /** Usage stats for one key's profile. */
@@ -152,22 +169,39 @@ export function failureCause(
   const all = ALL_SET_ASIDE.exec(error);
   if (all) {
     // Without the provider, the key set aside is the one that failed.
-    const now = deps.now();
-    const aside = deps
-      .profilesOf(all[1])
-      .map((id) => ({ id, reason: setAsideReason(deps.profile(id), now) }))
-      .find((profile) => profile.reason);
-    const provider = all[1] ?? aside?.id.split(":")[0];
+    const aside = setAside(all[1], deps);
+    const found = all[1] ?? aside?.id.split(":")[0];
     return {
-      ...(aside?.reason ? { reason: aside.reason } : {}),
-      ...(provider ? { provider } : {}),
+      ...(aside ? { reason: aside.reason } : {}),
+      ...(found ? { provider: found } : {}),
     };
+  }
+  for (const [pattern, reason] of COOLING) {
+    const match = pattern.exec(error.replace(/^⚠️\s*/, ""));
+    if (match) return { reason, provider: match[1] };
   }
   const unknown = UNKNOWN_MODEL.exec(error);
   if (unknown) return { reason: "model_not_found", provider: unknown[1] };
   if (TOOL_LOOP.test(error)) return { reason: "tool_loop", provider };
   if (TOO_LONG.test(error)) return { reason: "context_overflow", provider };
-  return provider ? { provider } : {};
+  if (!provider) return {};
+  // A text this doesn't know, with a key of that provider set aside: that's
+  // most likely why.
+  const aside = setAside(provider, deps);
+  return aside ? { reason: aside.reason, provider } : { provider };
+}
+
+/** A key of the provider (or any) set aside, one the owner must fix first. */
+function setAside(
+  provider: string | undefined,
+  deps: FailureCauseDeps,
+): { id: string; reason: FailureReason } | undefined {
+  const now = deps.now();
+  const aside = deps.profilesOf(provider).flatMap((id) => {
+    const reason = setAsideReason(deps.profile(id), now);
+    return reason ? [{ id, reason }] : [];
+  });
+  return aside.find((key) => FIXABLE.has(key.reason)) ?? aside[0];
 }
 
 /**

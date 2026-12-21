@@ -70,7 +70,12 @@ export function failureText(
     case "tool_loop":
       return { cause: "A tool kept failing, so the turn was stopped." };
     case "format":
-      return { cause: `${name} turned the request down as malformed.` };
+      // A model that can't take the request (too many tools, say) refuses it
+      // every turn: OpenClaw doesn't retry these.
+      return {
+        cause: `${name} turned the request down as malformed.`,
+        fix: "If it happens again, pick another model.",
+      };
     case "empty_response":
       return { cause: `${name} sent back an empty answer.` };
     case "tls_certificate":

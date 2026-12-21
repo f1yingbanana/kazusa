@@ -10,9 +10,11 @@ import { dismissFailures, useUiStore } from "@/lib/state/ui-store";
 import { cx } from "@/ui/cx";
 import { EmptySeats } from "@/ui/empty-seats";
 import { FailureCard } from "../shell/status/failure-card";
+import { useFailureText } from "../shell/status/failure-text";
 import { AddPeople, aloneCopy } from "./chat-controls";
 
-const keyOf = (id: string, error: string): string => `${id}\n${error}`;
+// The failure's time, so the same text failing again shows again.
+const keyOf = (id: string, at: number): string => `${id}\n${at}`;
 
 /**
  * Why nobody is answering, for as long as that stays true, until it's closed.
@@ -50,8 +52,11 @@ export function ChatFailure({
         ? [[own.id, own.failure] as const]
         : []
       : [...statusFailures]
-  ).filter(([id, failure]) => !closed.has(keyOf(id, failure.error)));
-  const first = failing[0];
+  ).filter(([id, failure]) => !closed.has(keyOf(id, failure.at)));
+  // With several, the one the owner can fix speaks for them.
+  const describe = useFailureText();
+  const first =
+    failing.find(([, failure]) => describe(failure).fix) ?? failing[0];
   if (!first) return null;
   const name = firstName(byId.get(first[0])?.name ?? first[0]);
   return (
@@ -65,9 +70,7 @@ export function ChatFailure({
       // The console answers when it's spoken to, not on a turn of its own.
       again={own ? "Send another message to try again." : undefined}
       onDismiss={() =>
-        dismissFailures(
-          failing.map(([id, failure]) => keyOf(id, failure.error)),
-        )
+        dismissFailures(failing.map(([id, failure]) => keyOf(id, failure.at)))
       }
       className={cx(
         "motion-safe:animate-ui-enter",

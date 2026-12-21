@@ -153,6 +153,94 @@ describe("failureCause", () => {
     ).toEqual({ reason: "no_key", provider: "openrouter" });
   });
 
+  it("blames a key the owner must fix before a passing cooldown", () => {
+    expect(
+      failureCause(
+        "Prepared direct auth cannot bypass unavailable profiles.",
+        undefined,
+        deps({
+          "kilo:manual": {
+            cooldownUntil: NOW + 1,
+            cooldownReason: "rate_limit",
+          },
+          "openrp:manual": {
+            disabledUntil: NOW + 1,
+            disabledReason: "billing",
+          },
+        }),
+      ),
+    ).toEqual({ reason: "billing", provider: "openrp" });
+  });
+
+  it("reads a set-aside key behind a prefix", () => {
+    expect(
+      failureCause(
+        '⚠️ Auth profile "openrp:manual" is temporarily unavailable for openrp/venice/google-gemma-4-31b-it.',
+        undefined,
+        deps({
+          "openrp:manual": {
+            disabledUntil: NOW + 1,
+            disabledReason: "billing",
+          },
+        }),
+      ),
+    ).toEqual({ reason: "billing", provider: "openrp" });
+  });
+
+  it("reads OpenClaw's copy for a provider whose keys are all cooling down", () => {
+    const cases: [string, string][] = [
+      [
+        "openrp rejected the request — looks like a billing issue on the account. Run `openclaw configure`.",
+        "billing",
+      ],
+      [
+        "Couldn't sign in to venice. Your saved login looks expired or no longer works.",
+        "auth",
+      ],
+      ["venice isn't accepting your saved login anymore.", "auth_permanent"],
+      [
+        "venice is asking us to slow down. Please wait a moment before trying again.",
+        "rate_limit",
+      ],
+      [
+        "⚠️ venice is overloaded right now. Please wait a moment before trying again.",
+        "overloaded",
+      ],
+      [
+        "venice is having issues right now. Please wait a moment before trying again.",
+        "server_error",
+      ],
+      [
+        "venice hasn't been responding. Please wait a moment before trying again.",
+        "timeout",
+      ],
+      [
+        "venice can't find the model you're using right now.",
+        "model_not_found",
+      ],
+    ];
+    for (const [text, reason] of cases)
+      expect(failureCause(text, undefined, deps()).reason).toBe(reason);
+  });
+
+  it("takes a set-aside key's reason for a text it doesn't know", () => {
+    expect(
+      failureCause(
+        "Something new went wrong.",
+        { provider: "openrp" },
+        deps({
+          "openrp:manual": {
+            disabledUntil: NOW + 1,
+            disabledReason: "billing",
+          },
+        }),
+      ),
+    ).toEqual({ reason: "billing", provider: "openrp" });
+    expect(
+      failureCause("Something new went wrong.", { provider: "openrp" }, deps()),
+    ).toEqual({ provider: "openrp" });
+  });
+
   it("reads a model the provider didn't know", () => {
     expect(
       failureCause(
