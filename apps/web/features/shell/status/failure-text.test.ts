@@ -16,26 +16,16 @@ it("says a provider is out of credit, in Diamonds on OpenRP", () => {
       label,
     ),
   ).toEqual({
-    text: "OpenRP is out of Diamonds. Add more, or pick another model under Models.",
-    settings: true,
+    cause: "OpenRP is out of Diamonds.",
+    fix: "Add more, or pick another model.",
   });
   expect(
     failureText({ error: "x", reason: "billing", provider: "venice" }, label)
-      .text,
-  ).toBe(
-    "Venice is out of credit. Add more, or pick another model under Models.",
-  );
+      .cause,
+  ).toBe("Venice is out of credit.");
 });
 
-it("leaves out where to fix it when a link says so", () => {
-  expect(
-    failureText({ error: "x", reason: "billing", provider: "openrp" }, label, {
-      linked: true,
-    }).text,
-  ).toBe("OpenRP is out of Diamonds. Add more, or pick another model.");
-});
-
-it("says a passing problem fixes itself", () => {
+it("gives a passing problem no fix", () => {
   expect(
     failureText(
       {
@@ -45,10 +35,7 @@ it("says a passing problem fixes itself", () => {
       },
       label,
     ),
-  ).toEqual({
-    text: "Venice took too long to answer or dropped the connection. They'll try again on their next turn.",
-    settings: false,
-  });
+  ).toEqual({ cause: "Venice took too long or dropped the connection." });
 });
 
 it("never sends a player to OpenClaw's own tools", () => {
@@ -60,10 +47,8 @@ it("never sends a player to OpenClaw's own tools", () => {
         provider: "venice",
       },
       label,
-    ).text,
-  ).toBe(
-    "Venice couldn't finish this turn. They'll try again on their next turn.",
-  );
+    ),
+  ).toEqual({ cause: "Venice couldn't finish the turn." });
 });
 
 it("hides the host's workings when there's no reason", () => {
@@ -74,22 +59,19 @@ it("hides the host's workings when there's no reason", () => {
           "Prepared direct auth fallback cannot bypass unavailable profiles for openrp/venice/google-gemma-4-31b-it.",
       },
       label,
-    ).text,
-  ).toBe(
-    "The AI service couldn't finish this turn. They'll try again on their next turn.",
-  );
+    ).cause,
+  ).toBe("The AI service couldn't finish the turn.");
 });
 
 it("says the AI service while a provider's name isn't known", () => {
   expect(
     failureText({ error: "x", reason: "overloaded", provider: "kilo" }, label)
-      .text,
-  ).toBe("The AI service is overloaded. They'll try again on their next turn.");
+      .cause,
+  ).toBe("The AI service is overloaded.");
 });
 
 it("keeps a text it has no reason for", () => {
   expect(failureText({ error: "Brain stuck." }, label)).toEqual({
-    text: "Brain stuck.",
-    settings: false,
+    cause: "Brain stuck.",
   });
 });

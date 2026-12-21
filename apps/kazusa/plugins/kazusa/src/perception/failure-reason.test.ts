@@ -143,6 +143,24 @@ describe("failureCause", () => {
         deps(),
       ),
     ).toEqual({ reason: "no_key", provider: "openrouter" });
+    // OpenClaw sorts it as `auth` (a 401), the same as a rejected key.
+    expect(
+      failureCause(
+        'No API key found for provider "openrouter". Auth store: x',
+        { provider: "openrouter", failoverReason: "auth" },
+        deps(),
+      ),
+    ).toEqual({ reason: "no_key", provider: "openrouter" });
+  });
+
+  it("reads a model the provider didn't know", () => {
+    expect(
+      failureCause(
+        "Unknown model: openrp/venice/google-gemma-4-31b-it. Run `openclaw models list --refresh --provider openrp` to inspect this provider's model choices, then retry with a model supported by your account.",
+        undefined,
+        deps(),
+      ),
+    ).toEqual({ reason: "model_not_found", provider: "openrp" });
   });
 
   it("tells a stopped tool loop and a turn too long", () => {

@@ -1,18 +1,15 @@
 "use client";
 
 import type { RunFailure } from "@kazusa/client";
-import { CircleAlertIcon, XIcon } from "lucide-react";
-import { parseAsString, useQueryStates } from "nuqs";
 import { useShallow } from "zustand/react/shallow";
 import { useCharacters } from "@/hooks/use-characters";
 import { firstName } from "@/lib/format";
 import { useLiveStore } from "@/lib/live/state";
 import type { Chat } from "@/lib/source/chats/types";
 import { dismissFailures, useUiStore } from "@/lib/state/ui-store";
-import { Button, IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { EmptySeats } from "@/ui/empty-seats";
-import { useFailureText } from "../shell/status/failure-text";
+import { FailureCard } from "../shell/status/failure-card";
 import { AddPeople, aloneCopy } from "./chat-controls";
 
 const keyOf = (id: string, error: string): string => `${id}\n${error}`;
@@ -34,10 +31,6 @@ export function ChatFailure({
 }) {
   const closed = useUiStore((state) => state.dismissedFailures);
   const { byId } = useCharacters();
-  const [, setParams] = useQueryStates({
-    view: parseAsString,
-    "settings.tab": parseAsString,
-  });
   const statusFailures = useLiveStore(
     useShallow(
       (state) =>
@@ -58,62 +51,31 @@ export function ChatFailure({
         : []
       : [...statusFailures]
   ).filter(([id, failure]) => !closed.has(keyOf(id, failure.error)));
-  const describe = useFailureText({ linked: true });
   const first = failing[0];
   if (!first) return null;
-  const { text, settings } = describe(first[1]);
   const name = firstName(byId.get(first[0])?.name ?? first[0]);
-  const title =
-    failing.length > 1
-      ? `${failing.length} people here couldn't respond`
-      : `${name} couldn't respond`;
-
-  // Title and close share the top row; the reason wraps under the title in
-  // full, since a phone has no room to put it beside it.
   return (
-    <div
-      role="status"
+    <FailureCard
+      title={
+        failing.length > 1
+          ? `${failing.length} people here couldn't respond`
+          : `${name} couldn't respond`
+      }
+      failure={first[1]}
+      // The console answers when it's spoken to, not on a turn of its own.
+      again={own ? "Send another message to try again." : undefined}
+      onDismiss={() =>
+        dismissFailures(
+          failing.map(([id, failure]) => keyOf(id, failure.error)),
+        )
+      }
       className={cx(
-        "grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[1.125rem] py-1.5 ps-3.5 pe-1.5 text-[0.8125rem] leading-[1.45] motion-safe:animate-ui-enter",
+        "motion-safe:animate-ui-enter",
         onScene
-          ? "bg-ui-surface/88 inset-ring inset-ring-ui-danger/40"
-          : "mx-auto mb-2 w-[calc(100%-2rem)] max-w-3xl bg-ui-surface inset-ring inset-ring-ui-danger/40",
+          ? "bg-ui-surface/88"
+          : "mx-auto mb-2 w-[calc(100%-2rem)] max-w-3xl bg-ui-surface",
       )}
-    >
-      <CircleAlertIcon aria-hidden className="size-4 shrink-0 text-ui-danger" />
-      <span className="min-w-0 font-bold text-pretty text-ui-danger">
-        {title}
-      </span>
-      <IconButton
-        label="Dismiss"
-        size="sm"
-        onClick={() =>
-          dismissFailures(
-            failing.map(([id, failure]) => keyOf(id, failure.error)),
-          )
-        }
-      >
-        <XIcon aria-hidden />
-      </IconButton>
-      <p className="col-start-2 col-end-4 pe-2 pb-1 text-pretty text-ui-soft">
-        {text}
-        {settings ? (
-          <>
-            {" "}
-            <Button
-              tone="link"
-              size="sm"
-              className="inline h-auto p-0 align-baseline"
-              onClick={() =>
-                void setParams({ view: "settings", "settings.tab": "models" })
-              }
-            >
-              Open Models
-            </Button>
-          </>
-        ) : null}
-      </p>
-    </div>
+    />
   );
 }
 

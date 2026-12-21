@@ -4,7 +4,6 @@ import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
 import {
   BookOpenIcon,
   BrainIcon,
-  CircleAlertIcon,
   EllipsisIcon,
   EyeIcon,
   HistoryIcon,
@@ -51,7 +50,7 @@ import { wikiPatch } from "../wiki/open";
 import { StageDialog, type StageRequest } from "./stage-dialog";
 import { PRESENCE_TEXT } from "./presence";
 import { profilePatch } from "./search-params";
-import { useFailureText } from "../shell/status/failure-text";
+import { FailureCard } from "../shell/status/failure-card";
 
 /**
  * Talk, go, stop, then look: the old inspector's rank, with the rarely used in
@@ -430,25 +429,5 @@ export function FailureLine({
 }: {
   failure: NonNullable<CharacterStatus["failure"]>;
 }) {
-  const [open, setOpen] = useState(false);
-  const { text } = useFailureText()(failure);
-  return (
-    <button
-      type="button"
-      className="group/failure flex items-start gap-2 rounded-xl bg-[color-mix(in_oklch,var(--ui-accent),transparent_88%)] px-2.5 py-2 text-start text-[0.8125rem] leading-[1.45] text-ui-accent [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0"
-      aria-expanded={open}
-      onClick={() => setOpen((v) => !v)}
-    >
-      <CircleAlertIcon aria-hidden />
-      <span className="min-w-0 text-pretty">
-        <strong>Latest turn failed: </strong>
-        {text}
-        {open && text !== failure.error ? (
-          <span className="mt-1 block max-h-48 overflow-y-auto wrap-anywhere text-ui-soft">
-            {failure.error}
-          </span>
-        ) : null}
-      </span>
-    </button>
-  );
+  return <FailureCard title="Latest turn failed" failure={failure} details />;
 }

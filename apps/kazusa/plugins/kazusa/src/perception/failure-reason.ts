@@ -96,6 +96,7 @@ const SET_ASIDE =
 const ALL_SET_ASIDE =
   /(?:Prepared auth profiles are temporarily unavailable|cannot bypass unavailable profiles)(?: for ([^/\s]+?)[/.])?/;
 const NO_KEY = /No API key found for provider "([^"]+)"/;
+const UNKNOWN_MODEL = /Unknown model: ([^/\s]+)\//;
 const TOOL_LOOP =
   /stopped this turn after \d+ consecutive identical tool failures/;
 const TOO_LONG =
@@ -135,6 +136,10 @@ export function failureCause(
   observation: ErrorObservation | undefined,
   deps: FailureCauseDeps,
 ): FailureCause {
+  // OpenClaw files a missing key under `auth`, as a rejected one: the text
+  // tells them apart, and the fix differs.
+  const noKey = NO_KEY.exec(error);
+  if (noKey) return { reason: "no_key", provider: noKey[1] };
   const provider = observation?.provider;
   const observed = reasonOf(observation?.failoverReason);
   if (observed) return { reason: observed, provider };
@@ -158,8 +163,8 @@ export function failureCause(
       ...(provider ? { provider } : {}),
     };
   }
-  const noKey = NO_KEY.exec(error);
-  if (noKey) return { reason: "no_key", provider: noKey[1] };
+  const unknown = UNKNOWN_MODEL.exec(error);
+  if (unknown) return { reason: "model_not_found", provider: unknown[1] };
   if (TOOL_LOOP.test(error)) return { reason: "tool_loop", provider };
   if (TOO_LONG.test(error)) return { reason: "context_overflow", provider };
   return provider ? { provider } : {};
