@@ -73,6 +73,7 @@ const GIT_RELEASE =
 const INCLUDED = [
   "package.json",
   "package-lock.json",
+  "scripts/active.mjs",
   "scripts/build-plugin.mjs",
   "scripts/dev.mjs",
   "scripts/picture.mjs",

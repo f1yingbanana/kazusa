@@ -105,6 +105,12 @@ Check these in order:
 - **Who's active:** **Characters → ⋯ → Who's active…**. Active characters think,
   act and spend tokens. Inactive ones are frozen. Fewer active characters is
   cheaper.
+- **When they ask you to do it,** do it with `exec`, from the world's folder:
+  `node ../../../scripts/active.mjs on <id> <id>` makes people active and `off`
+  makes them inactive. `list <text>` finds ids by name or group, and `list`
+  alone shows everyone. Only make active who they asked for: each one costs
+  tokens. For a whole group, or more than about five people, say how many that
+  is and that it uses tokens faster, and ask first. Then say who is active now.
 - **New character:** **Characters → ⋯ → New character**. Give a name. The Id
   can't be changed later. Leave **Simulated** on for someone who lives on their
   own (they start inactive, so make them active when ready). Turn it off for
