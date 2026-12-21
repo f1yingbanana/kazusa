@@ -2443,6 +2443,21 @@ describe("chats awaiting a reply", () => {
       [],
     );
   });
+
+  it("counts a conversation in person with a player who only listened", async () => {
+    const h = setup();
+    h.places.set("alice", "club").set("user:sensei", "club");
+    const huddle = await h.messaging.send("alice", "ALICE", {
+      text: "You're still here?",
+      requestId: "aloud",
+      members: ["user:sensei"],
+      aloud: true,
+    });
+    await h.send();
+    expect(await h.messaging.talkedInPerson("alice", NOW - 3_600_000)).toEqual([
+      huddle.sessionKey,
+    ]);
+  });
 });
 
 describe("read receipts", () => {

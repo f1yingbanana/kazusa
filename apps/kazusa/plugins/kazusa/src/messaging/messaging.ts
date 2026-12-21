@@ -2717,8 +2717,7 @@ export class Messaging {
     }))
       if (
         line.chatId.startsWith("huddle:") &&
-        (line.sender !== agentId ||
-          line.copies.some((copy) => copy.agentId !== agentId))
+        line.audience.some((member) => member !== agentId)
       )
         chats.add(line.chatId);
     return [...chats].map((chatId) =>

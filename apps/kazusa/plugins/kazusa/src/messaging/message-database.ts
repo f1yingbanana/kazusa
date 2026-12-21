@@ -1317,15 +1317,24 @@ function createStore({
       before === undefined ? "" : "AND m.timestamp < :before",
       after === undefined ? "" : "AND m.timestamp > :after",
     ].join(" ");
+    // A received row carries its message's time: the window bounds the rows
+    // read too, or each search would walk everything someone ever received
+    // (22,000 rows for one character three days into v8, on every turn).
+    const received = [
+      before === undefined ? "" : "AND r.timestamp < :before",
+      after === undefined ? "" : "AND r.timestamp > :after",
+    ].join(" ");
     const who = actors
       ? `AND (m.sender IN (SELECT value FROM json_each(:actors))
           OR m.n IN (SELECT r.n FROM received r
-                     WHERE r.participant IN (SELECT value FROM json_each(:actors))))`
+                     WHERE r.participant IN (SELECT value FROM json_each(:actors))
+                     ${received}))`
       : "";
     const notWho = without?.length
       ? `AND m.sender NOT IN (SELECT value FROM json_each(:without))
          AND m.n NOT IN (SELECT r.n FROM received r
-                         WHERE r.participant IN (SELECT value FROM json_each(:without)))`
+                         WHERE r.participant IN (SELECT value FROM json_each(:without))
+                         ${received})`
       : "";
     const params = {
       ...(before === undefined ? {} : { before }),
