@@ -662,11 +662,17 @@ describe("Native context-engine registration", () => {
         },
       },
     ]);
+    // The one they are in, and one that ended ten minutes ago.
+    const talkedInPerson = vi.fn(async () => [
+      "agent:alice:chat:huddle:club-1",
+      "agent:alice:chat:huddle:hall-1",
+    ]);
     const { engine } = await setup({}, undefined, "/test/workspace", {
       memory,
       chatTail,
       inbox,
       huddles: async () => ["agent:alice:chat:huddle:club-1"],
+      talkedInPerson,
       runInput: async () => ({
         keys: [handed],
         sessionKeys: ["agent:alice:chat:direct:bob"],
@@ -678,13 +684,16 @@ describe("Native context-engine registration", () => {
       messages: [],
       prompt: "- [Bob `bob` Fri 2026-10-23 08:00] (chat:direct:bob): Hello?",
     });
-    // The chats it is about, then any other with a line in the last hour.
+    // The chats it is about, then any other with a line in the last hour, a
+    // conversation in person that is over among them.
+    expect(talkedInPerson).toHaveBeenCalledWith("alice", SIM_TIME - 3_600_000);
     expect(chatTail).toHaveBeenCalledWith(
       "alice",
       [
         "agent:alice:chat:direct:bob",
         "agent:alice:chat:huddle:club-1",
         "agent:alice:chat:direct:carol",
+        "agent:alice:chat:huddle:hall-1",
       ],
       SIM_TIME,
       [handed],
@@ -695,6 +704,7 @@ describe("Native context-engine registration", () => {
         "agent:alice:chat:direct:bob",
         "agent:alice:chat:huddle:club-1",
         "agent:alice:chat:direct:carol",
+        "agent:alice:chat:huddle:hall-1",
       ],
       keys: [handed],
       // A line with no room in the conversation block stays recallable.

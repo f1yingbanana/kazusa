@@ -287,6 +287,8 @@ export default definePluginEntry({
       huddles: async (agentId) =>
         (await messagingRef.current?.huddles(agentId, { withOthers: true })) ??
         [],
+      talkedInPerson: async (agentId, since) =>
+        (await messagingRef.current?.talkedInPerson(agentId, since)) ?? [],
       company: async (agentId, from, to) =>
         (await messagingRef.current?.company(agentId, from, to)) ?? [],
       runInput: async (agentId) =>

@@ -95,8 +95,10 @@ export const DIALOGUE = {
   tailTokens: 6_000,
   /**
    * Besides the chats a turn is about, every other chat of theirs with a line
-   * this recent shows its tail too: a person sees what was said lately in all
-   * their chats, not only the one that pinged them.
+   * this recent shows its tail too, and so does a conversation in person they
+   * spoke in that has ended: a person sees what was said lately in all their
+   * chats, not only the one that pinged them, and knows what they said a minute
+   * ago.
    */
   tailOtherChatsMinutes: 60,
   /**

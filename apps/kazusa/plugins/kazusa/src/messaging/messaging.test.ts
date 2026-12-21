@@ -2413,6 +2413,36 @@ describe("chats awaiting a reply", () => {
     expect(await h.messaging.huddles("bob")).toEqual([as("bob")]);
     expect(await h.messaging.huddles("carol")).toEqual([]);
   });
+
+  it("lists a conversation in person they spoke in after it is over", async () => {
+    // v8: Serika said "I'm leaving!", the talk ended, and a minute later the
+    // next one with the same people showed her none of it.
+    const h = setup();
+    h.places.set("alice", "club").set("bob", "club");
+    const huddle = await h.messaging.send("alice", "ALICE", {
+      text: "Fine! I'm leaving!",
+      requestId: "aloud",
+      members: ["bob"],
+      aloud: true,
+    });
+    await h.send();
+    await h.messaging.leavePlace("alice", "ALICE", "club", {
+      toward: "Main Gate",
+      at: NOW,
+    });
+    expect(await h.messaging.huddles("alice")).toEqual([]);
+    expect(await h.messaging.talkedInPerson("alice", NOW - 3_600_000)).toEqual([
+      huddle.sessionKey,
+    ]);
+    expect(await h.messaging.talkedInPerson("bob", NOW - 3_600_000)).toEqual([
+      huddle.sessionKey.replace("agent:alice:", "agent:bob:"),
+    ]);
+    // Not from before the time asked for, and not for someone who wasn't there.
+    expect(await h.messaging.talkedInPerson("alice", NOW + 1)).toEqual([]);
+    expect(await h.messaging.talkedInPerson("carol", NOW - 3_600_000)).toEqual(
+      [],
+    );
+  });
 });
 
 describe("read receipts", () => {
@@ -3193,6 +3223,7 @@ describe("the floor", () => {
     expect(await h.messaging.huddles("alice", { withOthers: true })).toEqual(
       [],
     );
+    expect(await h.messaging.talkedInPerson("alice", 0)).toEqual([]);
     // Someone joins: now it is a conversation, with nobody else talking.
     h.places.set("bob", "club");
     await h.messaging.speak("bob", "BOB", {

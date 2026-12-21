@@ -196,15 +196,18 @@ What each setting does and where it is stored: [Settings](#settings).
 3. Read chats from Messaging's canonical store, not the catalog: it has stable
    ids, sequence, sender identity and read receipts. The tail covers the chats
    the turn was handed (`Perception.runInput`) and the huddle the character is
-   in; a check-in or idle wake outside a huddle gets none. It holds what the
-   character said and read there (`Messaging.recentLines`, `tailOf`): the open
-   chunk, which no index holds yet; the conversation's last 2 closed chunks
-   (`tailStart`), which carry a slow conversation; and its lines from the last
-   10 sim minutes, which carry a fast one. Face to face the walk back stops at a
-   silence, which began a new conversation; in a text chat it doesn't, as a
-   phone shows the history. Unread lines and the stimuli the turn carries are
-   left out, by key. Quiet chunks are closed by the turn's sim time first. The
-   inbox (`Messaging.inbox`) lists their other chats.
+   in, then every other chat of theirs with a line in the last hour and every
+   huddle they spoke in within it, over or not (`Messaging.talkedInPerson`: a
+   huddle that has ended is no chat of theirs any more, and what they said a
+   minute ago is still what just happened). It holds what the character said and
+   read there (`Messaging.recentLines`, `tailOf`): the open chunk, which no
+   index holds yet; the conversation's last 2 closed chunks (`tailStart`), which
+   carry a slow conversation; and its lines from the last 10 sim minutes, which
+   carry a fast one. Face to face the walk back stops at a silence, which began
+   a new conversation; in a text chat it doesn't, as a phone shows the history.
+   Unread lines and the stimuli the turn carries are left out, by key. Quiet
+   chunks are closed by the turn's sim time first. The inbox (`Messaging.inbox`)
+   lists their other chats.
 4. Budget the owned prompt for card-backed characters or the native memory
    addition for host-composed runs, then `MEMORY.md`, the situation, what comes
    to mind, the inbox and the turn under way. Simulation time leads the

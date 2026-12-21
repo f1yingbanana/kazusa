@@ -73,6 +73,14 @@ interface ContextEngineDeps {
   /** The conversations in person they are in now, with someone else. */
   readonly huddles?: (agentId: string) => Promise<readonly string[]>;
   /**
+   * The conversations in person they and someone else spoke in since a sim
+   * time, over or not (`Messaging.talkedInPerson`).
+   */
+  readonly talkedInPerson?: (
+    agentId: string,
+    since: number,
+  ) => Promise<readonly string[]>;
+  /**
    * What the turn being built was handed (`Perception.runInput`): its stimulus
    * keys, left out of the tail, and the chats they came from.
    */
@@ -250,6 +258,7 @@ function createContextEngine(
     chatTail,
     company,
     huddles,
+    talkedInPerson,
     runInput,
     feelings,
     states,
@@ -320,6 +329,7 @@ function createContextEngine(
       rows,
       input,
       inPerson,
+      talked,
       feeling,
       recordsStart,
     ] = await Promise.all([
@@ -350,6 +360,12 @@ function createContextEngine(
           ),
       runInput?.(brainAgentId) ?? { keys: [], sessionKeys: [] },
       consoleTurn ? [] : (huddles?.(self) ?? []),
+      consoleTurn
+        ? []
+        : (talkedInPerson?.(
+            self,
+            now - DIALOGUE.tailOtherChatsMinutes * 60_000,
+          ) ?? []),
       feelings?.(self, now),
       recordsStarts.lookup(brainAgentId).catch((error: unknown) => {
         api.logger.warn(
@@ -369,7 +385,8 @@ function createContextEngine(
     // The chats this turn is about: what reached them, and where they are
     // talking in person, even when a check-in wakes them. Then every other
     // chat with a line in the last hour: what was said there lately is part
-    // of what they know when they answer anyone.
+    // of what they know when they answer anyone. A conversation in person
+    // that is over is no chat of theirs any more, so those come by who spoke.
     const about = new Set([...input.sessionKeys, ...inPerson]);
     const since = now - DIALOGUE.tailOtherChatsMinutes * 60_000;
     const lately = rows
@@ -377,7 +394,7 @@ function createContextEngine(
         (row) => row.last.timestamp >= since && !about.has(row.sessionKey),
       )
       .map((row) => row.sessionKey);
-    const tailChats = [...about, ...lately];
+    const tailChats = [...new Set([...about, ...lately, ...talked])];
     const fetched = tailChats.length
       ? await (chatTail?.(self, tailChats, now, input.keys) ?? [])
       : [];
