@@ -71,6 +71,11 @@ export interface StatsService {
    */
   readonly saveCatalog: (catalog: StatCatalog, base: string) => void;
   readonly record: (characterId: string) => Promise<StatRecord | undefined>;
+  /**
+   * Everyone's records and the world's, by key, from one read of the store: a
+   * lookup each waits in the Gateway's database queue once per character.
+   */
+  readonly records: () => Promise<Map<string, StatRecord>>;
   readonly world: () => Promise<StatRecord | undefined>;
   /** Sets one value by hand; throws with what is wrong with the request. */
   readonly set: (change: StatSetPayload, by: StatAuthor) => Promise<StatRecord>;
@@ -325,6 +330,10 @@ export function createStats(deps: {
       deps.onCatalog?.();
     },
     record: (characterId) => store.lookup(characterId),
+    records: async () =>
+      new Map(
+        (await store.entries()).map(({ key, value }) => [key, value] as const),
+      ),
     world: () => store.lookup(WORLD_KEY),
     async set(change, by) {
       const { name, characterId, toward, value } = change;
