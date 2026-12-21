@@ -692,6 +692,33 @@ export const ClockResponseSchema = z.object({ clock: ClockStateSchema });
 export type ClockResponse = z.infer<typeof ClockResponseSchema>;
 
 /* ========================================================================== */
+/* Read model: milestones (GET /kazusa/milestones)                            */
+/* ========================================================================== */
+
+/**
+ * Firsts in a world's life, each kept once: when they happened, never what was
+ * said. Its owner's, and whoever hosts the world for them (`/status`).
+ */
+export const MILESTONES = [
+  /** The system agent's written welcome reached the player. */
+  "welcome",
+  /** Someone pressed play: the clock first set running from the client. */
+  "firstPlay",
+  /** A character's turn first finished. */
+  "firstTurn",
+  /** The owner first sent a message. */
+  "firstOwnerMessage",
+] as const;
+export type Milestone = (typeof MILESTONES)[number];
+
+export const MilestonesResponseSchema = z.object(
+  Object.fromEntries(
+    MILESTONES.map((name) => [name, z.iso.datetime().nullable()]),
+  ) as Record<Milestone, z.ZodNullable<z.ZodISODateTime>>,
+);
+export type MilestonesResponse = z.infer<typeof MilestonesResponseSchema>;
+
+/* ========================================================================== */
 /* Read model: models (GET /kazusa/models, POST /kazusa/model|thinking)       */
 /* ========================================================================== */
 

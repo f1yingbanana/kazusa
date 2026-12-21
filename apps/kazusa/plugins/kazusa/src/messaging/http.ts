@@ -201,6 +201,8 @@ export function registerMessagingHttp(
     readonly observer?: boolean;
     /** Serve `/kazusa/sent-picture/send`, describing each picture first. */
     readonly pictures?: SentPictures;
+    /** The person at the keyboard sent something. */
+    readonly onSent?: () => Promise<void>;
   },
 ): void {
   const getConfig = () => currentConfig(api);
@@ -416,6 +418,7 @@ export function registerMessagingHttp(
       roster(),
       actor.id !== operator.id,
     );
+    await options?.onSent?.();
     sendJson(res, 200, {
       chatId: result.chatId,
       sessionKey: result.sessionKey,
@@ -466,6 +469,7 @@ export function registerMessagingHttp(
             byPlayer,
           )
         : undefined;
+      await options?.onSent?.();
       sendJson(res, 200, {
         chatId: result.chatId,
         sessionKey: result.sessionKey,
