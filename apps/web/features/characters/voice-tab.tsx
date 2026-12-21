@@ -602,17 +602,20 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
 
       {voice ? (
         <>
-          <TextField
-            label="Speaking style"
-            placeholder="cheerful, energetic"
-            description="Optional."
-            value={style ?? data.style ?? ""}
-            onValueChange={setStyle}
-            onBlur={saveStyle}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") saveStyle();
-            }}
-          />
+          {/* A recording already sounds like them: it's given the mood alone. */}
+          {voice.source === "preset" ? (
+            <TextField
+              label="Speaking style"
+              placeholder="cheerful, energetic"
+              description="Optional."
+              value={style ?? data.style ?? ""}
+              onValueChange={setStyle}
+              onBlur={saveStyle}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") saveStyle();
+              }}
+            />
+          ) : null}
 
           <div className="flex flex-col gap-3">
             <TextField
