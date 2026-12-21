@@ -13,6 +13,9 @@ import { FailureCard } from "../shell/status/failure-card";
 import { useFailureText } from "../shell/status/failure-text";
 import { AddPeople, aloneCopy } from "./chat-controls";
 
+const others = (n: number): string =>
+  n === 0 ? "" : ` and ${n} ${n === 1 ? "other" : "others"}`;
+
 // The failure's time, so the same text failing again shows again.
 const keyOf = (id: string, at: number): string => `${id}\n${at}`;
 
@@ -61,11 +64,8 @@ export function ChatFailure({
   const name = firstName(byId.get(first[0])?.name ?? first[0]);
   return (
     <FailureCard
-      title={
-        failing.length > 1
-          ? `${failing.length} people here couldn't respond`
-          : `${name} couldn't respond`
-      }
+      // Named, since the reason under it is theirs.
+      title={`${name}${others(failing.length - 1)} couldn't respond`}
       failure={first[1]}
       // The console answers when it's spoken to, not on a turn of its own.
       again={own ? "Send another message to try again." : undefined}
