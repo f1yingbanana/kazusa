@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest";
+import type { ProfileStats } from "../providers/pause.ts";
+import {
+  callErrorReason,
+  failureCause,
+  setAsideReason,
+  type FailureCauseDeps,
+} from "./failure-reason.ts";
+
+const NOW = 1_000_000;
+
+function deps(profiles: Record<string, ProfileStats> = {}): FailureCauseDeps {
+  return {
+    profile: (id) => profiles[id],
+    profilesOf: (provider) =>
+      Object.keys(profiles).filter((id) => id.startsWith(`${provider}:`)),
+    now: () => NOW,
+  };
+}
+
+// Texts as OpenClaw 2026.10.5-naked wrote them in a Kazusa Cloud world's log
+// and the v8 run's (2026-12-21).
+describe("failureCause", () => {
+  it("takes OpenClaw's reason when it sorted the call", () => {
+    expect(
+      failureCause(
+        "⚠️ openrp (venice/google-gemma-4-31b-it) returned a billing error — check your account's balance and usage limits before trying again.",
+        {
+          provider: "openrp",
+          model: "venice/google-gemma-4-31b-it",
+          failoverReason: "billing",
+        },
+        deps(),
+      ),
+    ).toEqual({ reason: "billing", provider: "openrp" });
+    expect(
+      failureCause(
+        "LLM request timed out.",
+        { provider: "venice", failoverReason: "timeout" },
+        deps(),
+      ),
+    ).toEqual({ reason: "timeout", provider: "venice" });
+  });
+
+  it("reads why a key was set aside from its profile", () => {
+    const error =
+      'Auth profile "openrp:manual" is temporarily unavailable for openrp/venice/google-gemma-4-31b-it.';
+    expect(
+      failureCause(
+        error,
+        undefined,
+        deps({
+          "openrp:manual": {
+            disabledUntil: NOW + 60_000,
+            disabledReason: "billing",
+          },
+        }),
+      ),
+    ).toEqual({ reason: "billing", provider: "openrp" });
+    expect(
+      failureCause(
+        error,
+        undefined,
+        deps({
+          "openrp:manual": {
+            cooldownUntil: NOW + 30_000,
+            cooldownReason: "rate_limit",
+          },
+        }),
+      ),
+    ).toEqual({ reason: "rate_limit", provider: "openrp" });
+    // Set aside no longer: the provider, with no reason to give.
+    expect(
+      failureCause(
+        error,
+        undefined,
+        deps({
+          "openrp:manual": {
+            disabledUntil: NOW - 1,
+            disabledReason: "billing",
+          },
+        }),
+      ),
+    ).toEqual({ provider: "openrp" });
+  });
+
+  it("reads the provider-only form of a set-aside key", () => {
+    expect(
+      failureCause(
+        'Auth profile "zai:manual" is temporarily unavailable for zai.',
+        undefined,
+        deps({
+          "zai:manual": { cooldownUntil: NOW + 1, cooldownReason: "auth" },
+        }),
+      ),
+    ).toEqual({ reason: "auth", provider: "zai" });
+  });
+
+  it("finds the reason among a provider's keys when all are set aside", () => {
+    expect(
+      failureCause(
+        "Prepared auth profiles are temporarily unavailable for openrp/venice/google-gemma-4-31b-it.",
+        undefined,
+        deps({
+          "openrp:manual": {
+            disabledUntil: NOW + 1,
+            disabledReason: "billing",
+          },
+        }),
+      ),
+    ).toEqual({ reason: "billing", provider: "openrp" });
+  });
+
+  it("names a provider with no key", () => {
+    expect(
+      failureCause(
+        'No API key found for provider "openrouter". Auth store: /app/apps/kazusa/world/.state/state/openclaw.sqlite (agentDir: /app/apps/kazusa/world/.state/agents/rio-tsukatsuki/agent). Configure an API key (openclaw models auth paste-api-key --provider openrouter; add --agent <id> for a non-default agent) or copy only portable static auth profiles from the main agentDir.',
+        undefined,
+        deps(),
+      ),
+    ).toEqual({ reason: "no_key", provider: "openrouter" });
+  });
+
+  it("tells a stopped tool loop and a turn too long", () => {
+    expect(
+      failureCause(
+        "OpenClaw stopped this turn after 3 consecutive identical tool failures. Check the tool arguments or switch to a model with native tool calling before retrying.",
+        { provider: "venice", failoverReason: undefined },
+        deps(),
+      ),
+    ).toEqual({ reason: "tool_loop", provider: "venice" });
+    expect(
+      callErrorReason(
+        "Context window exceeded: estimated input 367112 leaves only 0 output tokens within the 256000-token context.",
+      ),
+    ).toBe("context_overflow");
+    expect(callErrorReason("Request timed out.")).toBeUndefined();
+  });
+
+  it("drops reasons that say nothing", () => {
+    expect(
+      failureCause(
+        "⚠️ OpenClaw couldn't finish this reply. For details, open Settings → Logs in the Control UI or run `openclaw logs --follow` in your terminal.",
+        { provider: "venice", failoverReason: "unclassified" },
+        deps(),
+      ),
+    ).toEqual({ provider: "venice" });
+    expect(failureCause("Agent run failed", undefined, deps())).toEqual({});
+  });
+});
+
+describe("setAsideReason", () => {
+  it("prefers the bench to the cooldown", () => {
+    expect(
+      setAsideReason(
+        {
+          disabledUntil: NOW + 1,
+          disabledReason: "auth_permanent",
+          cooldownUntil: NOW + 1,
+          cooldownReason: "rate_limit",
+        },
+        NOW,
+      ),
+    ).toBe("auth_permanent");
+    expect(setAsideReason(undefined, NOW)).toBeUndefined();
+  });
+});

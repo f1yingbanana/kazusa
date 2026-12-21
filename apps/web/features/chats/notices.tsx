@@ -10,6 +10,7 @@ import { dismissFailures, useUiStore } from "@/lib/state/ui-store";
 import { Button, IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { EmptySeats } from "@/ui/empty-seats";
+import { useFailureText } from "../shell/status/failure-text";
 import { AddPeople, aloneCopy } from "./chat-controls";
 
 const keyOf = (id: string, error: string): string => `${id}\n${error}`;
@@ -40,15 +41,17 @@ export function ChatFailure({
             return status?.failure &&
               status.brain !== "thinking" &&
               !closed.has(keyOf(id, status.failure.error))
-              ? [[id, status.failure.error] as const]
+              ? [[id, status.failure] as const]
               : [];
           }),
         ),
     ),
   );
+  const describe = useFailureText();
   const failing = [...failures];
   const first = failing[0];
   if (!first) return null;
+  const { text, settings } = describe(first[1]);
   const name = byId.get(first[0])?.name ?? first[0];
   const title =
     failing.length > 1
@@ -69,24 +72,28 @@ export function ChatFailure({
       <span className="font-bold text-ui-danger">{title}</span>
       <span
         className="min-w-0 flex-1 basis-40 truncate text-ui-soft"
-        title={first[1]}
+        title={text}
       >
-        {first[1]}
+        {text}
       </span>
-      <Button
-        tone="link"
-        size="sm"
-        onClick={() =>
-          void setParams({ view: "settings", "settings.tab": "models" })
-        }
-      >
-        Check model settings
-      </Button>
+      {settings ? (
+        <Button
+          tone="link"
+          size="sm"
+          onClick={() =>
+            void setParams({ view: "settings", "settings.tab": "models" })
+          }
+        >
+          Open Models
+        </Button>
+      ) : null}
       <IconButton
         label="Dismiss"
         size="sm"
         onClick={() =>
-          dismissFailures(failing.map(([id, error]) => keyOf(id, error)))
+          dismissFailures(
+            failing.map(([id, failure]) => keyOf(id, failure.error)),
+          )
         }
       >
         <XIcon aria-hidden />

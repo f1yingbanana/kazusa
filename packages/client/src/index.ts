@@ -1671,7 +1671,22 @@ export const CharacterStatusSchema = z.object({
    */
   playedBy: z.string().optional(),
   /** Why the latest run failed, until one gets through. `at` is real time. */
-  failure: z.object({ error: z.string(), at: z.number() }).optional(),
+  failure: z
+    .object({
+      /** The host's own text: written for its tools, not for a player. */
+      error: z.string(),
+      at: z.number(),
+      /**
+       * Why, when it's known: OpenClaw's failover reason (`billing`, `auth`,
+       * `rate_limit`, `overloaded`, `server_error`, `timeout`,
+       * `context_overflow`, `model_not_found`, …), or `no_key` (nothing saved
+       * for the provider) or `tool_loop` (stopped repeating a failing tool).
+       */
+      reason: z.string().optional(),
+      /** The provider of the model that failed, by its id. */
+      provider: z.string().optional(),
+    })
+    .optional(),
 });
 export type CharacterStatus = z.infer<typeof CharacterStatusSchema>;
 

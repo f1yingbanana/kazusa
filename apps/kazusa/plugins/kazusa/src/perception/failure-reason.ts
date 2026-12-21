@@ -1,0 +1,170 @@
+import type { ProfileStats } from "../providers/pause.ts";
+
+/**
+ * Why a brain run failed, in words a client can say plainly. OpenClaw sorts a
+ * failed model call into a reason (`billing`, `auth`, `rate_limit`,
+ * `overloaded`, `server_error`, `timeout`, `model_not_found`, …) and puts it on
+ * the run's lifecycle event as `errorObservation.failoverReason`, but its
+ * `error` text is written for its own Control UI and CLI: "check your account's
+ * balance", "open Settings → Logs", "run `openclaw models auth`". Kazusa keeps
+ * the reason, so the client words it for a player.
+ *
+ * Some failures happen before any call, and carry no reason:
+ *
+ * - A key OpenClaw set aside after earlier failures ("Auth profile … is
+ *   temporarily unavailable"); the reason it set it aside is on the key's
+ *   profile;
+ * - No key at all for the model's provider;
+ * - OpenClaw stopping a turn that repeated a failing tool call;
+ * - A turn too long for the model, which OpenClaw reports only as "couldn't
+ *   finish this reply"; the call's own error says so. Those are read from the
+ *   text, the key's profile or the call's error.
+ */
+
+/** OpenClaw's failover reasons, plus the ones Kazusa adds below. */
+export type FailureReason =
+  | "auth"
+  | "auth_permanent"
+  | "format"
+  | "rate_limit"
+  | "overloaded"
+  | "billing"
+  | "server_error"
+  | "timeout"
+  | "tls_certificate"
+  | "context_overflow"
+  | "model_not_found"
+  | "session_expired"
+  | "empty_response"
+  | "no_error_details"
+  | "unclassified"
+  | "unknown"
+  /** No key saved for the model's provider. */
+  | "no_key"
+  /** OpenClaw stopped a turn that kept making the same failing tool call. */
+  | "tool_loop";
+
+const KNOWN: ReadonlySet<string> = new Set<FailureReason>([
+  "auth",
+  "auth_permanent",
+  "format",
+  "rate_limit",
+  "overloaded",
+  "billing",
+  "server_error",
+  "timeout",
+  "tls_certificate",
+  "context_overflow",
+  "model_not_found",
+  "session_expired",
+  "empty_response",
+  "no_error_details",
+  "unclassified",
+  "unknown",
+  "no_key",
+  "tool_loop",
+]);
+
+/** What OpenClaw put on a failed run's lifecycle event. */
+export interface ErrorObservation {
+  readonly provider?: string;
+  readonly model?: string;
+  readonly failoverReason?: string;
+}
+
+export interface FailureCause {
+  readonly reason?: FailureReason;
+  /** The provider of the model that failed, as OpenClaw names it. */
+  readonly provider?: string;
+}
+
+/** Reasons that say nothing a client can act on. */
+const VAGUE = new Set(["unclassified", "unknown", "no_error_details"]);
+
+function reasonOf(value: string | undefined): FailureReason | undefined {
+  return value && KNOWN.has(value) && !VAGUE.has(value)
+    ? (value as FailureReason)
+    : undefined;
+}
+
+// OpenClaw's own wording (agents/runtime-plan/prepare-auth.ts,
+// provider-model-route-auth.ts, embedded-agent-runner/run/runtime-preparation.ts,
+// the tool-loop guard). Its `for` clause is `<provider>/<model>` or `<provider>.`
+const SET_ASIDE =
+  /^Auth profile "([^"]+)" is temporarily unavailable for ([^/\s]+?)[/.]/;
+const ALL_SET_ASIDE =
+  /^Prepared auth profiles are temporarily unavailable for ([^/\s]+?)[/.]/;
+const NO_KEY = /No API key found for provider "([^"]+)"/;
+const TOOL_LOOP =
+  /stopped this turn after \d+ consecutive identical tool failures/;
+const TOO_LONG =
+  /context window exceeded|context length exceeded|maximum context length|prompt is too long/i;
+
+/**
+ * Why OpenClaw set a key aside, while it still is: a bench (`disabled…`) for
+ * billing or a permanent rejection, a cooldown for the rest.
+ */
+export function setAsideReason(
+  stats: ProfileStats | undefined,
+  now: number,
+): FailureReason | undefined {
+  if (!stats) return undefined;
+  if ((stats.disabledUntil ?? 0) > now) {
+    const reason = reasonOf(stats.disabledReason);
+    if (reason) return reason;
+  }
+  if ((stats.cooldownUntil ?? 0) > now) return reasonOf(stats.cooldownReason);
+  return undefined;
+}
+
+export interface FailureCauseDeps {
+  /** Usage stats for one key's profile. */
+  readonly profile: (profileId: string) => ProfileStats | undefined;
+  /** Every key's profile id for a provider. */
+  readonly profilesOf: (provider: string) => readonly string[];
+  readonly now: () => number;
+}
+
+/**
+ * The reason a run failed and whose model it was, from OpenClaw's observation
+ * when it made one, else from its text and the key's profile.
+ */
+export function failureCause(
+  error: string,
+  observation: ErrorObservation | undefined,
+  deps: FailureCauseDeps,
+): FailureCause {
+  const provider = observation?.provider;
+  const observed = reasonOf(observation?.failoverReason);
+  if (observed) return { reason: observed, provider };
+
+  const one = SET_ASIDE.exec(error);
+  if (one) {
+    const reason = setAsideReason(deps.profile(one[1]), deps.now());
+    return { ...(reason ? { reason } : {}), provider: one[2] };
+  }
+  const all = ALL_SET_ASIDE.exec(error);
+  if (all) {
+    const now = deps.now();
+    const reason = deps
+      .profilesOf(all[1])
+      .map((id) => setAsideReason(deps.profile(id), now))
+      .find(Boolean);
+    return { ...(reason ? { reason } : {}), provider: all[1] };
+  }
+  const noKey = NO_KEY.exec(error);
+  if (noKey) return { reason: "no_key", provider: noKey[1] };
+  if (TOOL_LOOP.test(error)) return { reason: "tool_loop", provider };
+  if (TOO_LONG.test(error)) return { reason: "context_overflow", provider };
+  return provider ? { provider } : {};
+}
+
+/**
+ * The reason a call's own error gives when the run's text hid it: a turn too
+ * long for the model is the one OpenClaw leaves unclassified.
+ */
+export function callErrorReason(
+  callError: string | undefined,
+): FailureReason | undefined {
+  return callError && TOO_LONG.test(callError) ? "context_overflow" : undefined;
+}

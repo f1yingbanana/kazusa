@@ -27,6 +27,18 @@ import { decisionEvent } from "./decision-database.ts";
 import type { ThinkingLevel } from "@kazusa/client";
 import { adoptedByBrain, registerBrainChannel } from "./brain-channel.ts";
 import { registerBrainRunLimits } from "./run-limits.ts";
+import {
+  callErrorReason,
+  failureCause,
+  type ErrorObservation,
+  type FailureCause,
+} from "./failure-reason.ts";
+import {
+  ensureAuthProfileStore,
+  listProfilesForProvider,
+} from "openclaw/plugin-sdk/provider-auth";
+import { readVisibleSessionTranscriptMessageEntries } from "openclaw/plugin-sdk/session-transcript-runtime";
+import type { AuthStoreView } from "../providers/pause.ts";
 import { requestContinuation, takeContinuation } from "./continue.ts";
 import {
   contextSettings,
@@ -39,7 +51,18 @@ const LIFECYCLE = z.object({
   error: z.string().optional(),
   aborted: z.boolean().optional(),
   stopReason: z.string().optional(),
+  /** OpenClaw's sorting of a failed model call, when one failed. */
+  errorObservation: z
+    .object({
+      provider: z.string().optional(),
+      model: z.string().optional(),
+      failoverReason: z.string().optional(),
+    })
+    .optional(),
 });
+
+/** OpenClaw's text for a failed call it didn't sort out. */
+const GENERIC_FAILURE = /couldn't finish this reply/;
 
 /** One lock per character for the whole process, like the clock cell. */
 const SHARED_PERCEPTION_QUEUE = Symbol.for("kazusa.perception.serial");
@@ -354,8 +377,66 @@ export function registerPerception(
       inBackground(api, () => perception.thought(agentId), warnPerception);
   });
 
+  /**
+   * Why a run failed, for the player: OpenClaw's reason when it made one, else
+   * read from the key's profile or the run's last call. Never throws: a failure
+   * is kept with its text alone if this can't tell.
+   */
+  const causeOf = async (
+    agentId: string,
+    error: string,
+    observation: ErrorObservation | undefined,
+  ): Promise<FailureCause> => {
+    try {
+      let view: AuthStoreView | undefined;
+      const store = () => (view ??= ensureAuthProfileStore() as AuthStoreView);
+      const cause = failureCause(error, observation, {
+        profile: (id) => store().usageStats?.[id],
+        profilesOf: (provider) =>
+          listProfilesForProvider(
+            store() as Parameters<typeof listProfilesForProvider>[0],
+            provider,
+          ),
+        now: Date.now,
+      });
+      if (cause.reason || !GENERIC_FAILURE.test(error)) return cause;
+      // A turn too long for the model is told only by the call's own error.
+      const reason = callErrorReason(await lastCallError(agentId));
+      return reason ? { ...cause, reason } : cause;
+    } catch (err: unknown) {
+      api.logger.warn(
+        `Perception: no reason read for a failed run: ${String(err)}`,
+      );
+      return {};
+    }
+  };
+  const lastCallError = async (
+    agentId: string,
+  ): Promise<string | undefined> => {
+    const sessionKey = `agent:${agentId}:brain`;
+    const sessionId = (
+      await api.runtime.agent.session.getSessionEntryAsync({
+        agentId,
+        sessionKey,
+      })
+    )?.sessionId?.trim();
+    if (!sessionId) return undefined;
+    const rows = await readVisibleSessionTranscriptMessageEntries({
+      agentId,
+      sessionKey,
+      sessionId,
+    });
+    const last = rows.findLast(({ message }) => message.role === "assistant");
+    const text = (last?.message as { errorMessage?: unknown } | undefined)
+      ?.errorMessage;
+    return typeof text === "string" ? text : undefined;
+  };
+
   // `finishing` can carry a run's error ahead of its final event.
-  const runErrors = new Map<string, string>();
+  const runErrors = new Map<
+    string,
+    { error: string; observation?: ErrorObservation }
+  >();
   api.agent.events.registerAgentEventSubscription({
     id: "perception",
     streams: ["lifecycle"],
@@ -367,7 +448,11 @@ export function registerPerception(
       if (data.data.phase === "finishing") {
         // Each of the host's retries finishes too: only the last one counts,
         // so an attempt that got through clears one that timed out before it.
-        if (data.data.error) runErrors.set(event.runId, data.data.error);
+        if (data.data.error)
+          runErrors.set(event.runId, {
+            error: data.data.error,
+            observation: data.data.errorObservation,
+          });
         else runErrors.delete(event.runId);
       } else if (data.data.phase === "start") {
         try {
@@ -401,7 +486,11 @@ export function registerPerception(
         // Only here is the run truly over: `agent_end` also fires for each of
         // the host's retries, and what arrives then joins the expired run.
         const note = takeContinuation(owner.agentId);
-        const error = data.data.error ?? runErrors.get(event.runId);
+        const finishing = runErrors.get(event.runId);
+        const error = data.data.error ?? finishing?.error;
+        const observation =
+          data.data.errorObservation ??
+          (data.data.error ? undefined : finishing?.observation);
         runErrors.delete(event.runId);
         const stoppedOnPurpose =
           data.data.aborted === true || data.data.stopReason === "aborted";
@@ -409,7 +498,14 @@ export function registerPerception(
         try {
           await perception.noteRunOutcome(
             owner.agentId,
-            failed ? { error, at: Date.now(), runId: event.runId } : undefined,
+            failed
+              ? {
+                  error,
+                  at: Date.now(),
+                  runId: event.runId,
+                  ...(await causeOf(owner.agentId, error, observation)),
+                }
+              : undefined,
             stoppedOnPurpose,
           );
         } catch (err: unknown) {

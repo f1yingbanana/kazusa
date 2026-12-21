@@ -17,6 +17,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/ui/popover";
+import { useFailureText } from "./failure-text";
 import { STATUS_DANGER } from "./look";
 
 const LISTED = 20;
@@ -71,19 +72,19 @@ export function FailureList({ onPicked }: { onPicked?: () => void }) {
   const { failing, clear } = useFailures();
   const { byId } = useCharacters();
   const [, select] = useSelection();
+  const describe = useFailureText();
   return (
     <>
       <PopoverText>
-        Their last turn didn't get through, often because the model or its key
-        failed. They try again on their next turn.
+        Their last turn didn't get through. Each says why.
       </PopoverText>
       <div className="-mx-2">
         <ListRows>
-          {failing.slice(0, LISTED).map(([id, { error }]) => (
+          {failing.slice(0, LISTED).map(([id, failure]) => (
             <li key={id}>
               <ListRow
                 title={byId.get(id)?.name ?? id}
-                sub={error}
+                sub={describe(failure).text}
                 onClick={() => {
                   void select({ kind: "character", id });
                   onPicked?.();

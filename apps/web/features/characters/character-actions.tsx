@@ -1,6 +1,6 @@
 "use client";
 
-import type { CharacterSummary } from "@kazusa/client";
+import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
 import {
   BookOpenIcon,
   BrainIcon,
@@ -51,6 +51,7 @@ import { wikiPatch } from "../wiki/open";
 import { StageDialog, type StageRequest } from "./stage-dialog";
 import { PRESENCE_TEXT } from "./presence";
 import { profilePatch } from "./search-params";
+import { useFailureText } from "../shell/status/failure-text";
 
 /**
  * Talk, go, stop, then look: the old inspector's rank, with the rarely used in
@@ -421,11 +422,16 @@ export function StatusLine({
 }
 
 /**
- * Errors can run to a paragraph of paths and hints; the whole text opens on
- * demand.
+ * Why their last turn failed, in a player's words; the host's own text opens on
+ * demand, since it can run to a paragraph of paths and hints.
  */
-export function FailureLine({ error }: { error: string }) {
+export function FailureLine({
+  failure,
+}: {
+  failure: NonNullable<CharacterStatus["failure"]>;
+}) {
   const [open, setOpen] = useState(false);
+  const { text } = useFailureText()(failure);
   return (
     <button
       type="button"
@@ -436,7 +442,10 @@ export function FailureLine({ error }: { error: string }) {
       <CircleAlertIcon aria-hidden />
       <span className="min-w-0 truncate wrap-anywhere group-aria-expanded/failure:max-h-48 group-aria-expanded/failure:overflow-y-auto group-aria-expanded/failure:whitespace-normal">
         <strong>Latest turn failed: </strong>
-        {error}
+        {text}
+        {open && text !== failure.error ? (
+          <span className="mt-1 block text-ui-soft">{failure.error}</span>
+        ) : null}
       </span>
     </button>
   );

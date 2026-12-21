@@ -1,3 +1,4 @@
+import type { FailureReason } from "./failure-reason.ts";
 import { isUser } from "../identity.ts";
 import { resetContinuations } from "./continue.ts";
 import { deadlineSignal } from "../deadline.ts";
@@ -226,6 +227,10 @@ export interface BrainFailure {
   readonly error: string;
   readonly at: number;
   readonly runId: string;
+  /** Why, as OpenClaw sorted it (`failure-reason.ts`), when it's known. */
+  readonly reason?: FailureReason;
+  /** The provider of the model that failed. */
+  readonly provider?: string;
 }
 
 export interface PerceptionState {

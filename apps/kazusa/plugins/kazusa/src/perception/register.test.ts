@@ -4,6 +4,18 @@ import { resetStateCaches } from "../state.ts";
 import { requestContinuation, takeContinuation } from "./continue.ts";
 import { registerPerception } from "./register.ts";
 
+const authStore = vi.hoisted(() => ({
+  usageStats: {},
+}));
+vi.mock("openclaw/plugin-sdk/provider-auth", () => ({
+  ensureAuthProfileStore: () => authStore,
+  listProfilesForProvider: (
+    store: typeof authStore,
+    provider: string,
+  ): string[] =>
+    Object.keys(store.usageStats).filter((id) => id.startsWith(`${provider}:`)),
+}));
+
 const NOW = Date.parse("2026-10-24T12:00:00Z");
 
 function setup(extra: Partial<Parameters<typeof registerPerception>[1]> = {}) {
@@ -264,6 +276,58 @@ describe("Perception host integration", () => {
       await event({ phase: "finishing" });
       await event({ phase: "end" });
       expect(await failure()).toBeUndefined();
+    });
+
+    it("keeps OpenClaw's reason and the provider, from whichever phase said it", async () => {
+      const { event, failure } = failing();
+      const errorObservation = {
+        provider: "openrp",
+        model: "venice/google-gemma-4-31b-it",
+        failoverReason: "billing",
+      };
+      await event({
+        phase: "finishing",
+        error: "billing error",
+        errorObservation,
+      });
+      await event({ phase: "end" });
+      expect(await failure()).toMatchObject({
+        error: "billing error",
+        reason: "billing",
+        provider: "openrp",
+      });
+      await event({
+        phase: "error",
+        error: "timed out",
+        errorObservation: {
+          provider: "venice",
+          failoverReason: "timeout",
+        },
+      });
+      expect(await failure()).toMatchObject({
+        reason: "timeout",
+        provider: "venice",
+      });
+    });
+
+    it("reads why a key was set aside before any call", async () => {
+      authStore.usageStats = {
+        "openrp:manual": {
+          disabledUntil: Date.now() + 600_000,
+          disabledReason: "billing",
+        },
+      };
+      const { event, failure } = failing();
+      await event({
+        phase: "error",
+        error:
+          'Auth profile "openrp:manual" is temporarily unavailable for openrp/venice/google-gemma-4-31b-it.',
+      });
+      expect(await failure()).toMatchObject({
+        reason: "billing",
+        provider: "openrp",
+      });
+      authStore.usageStats = {};
     });
 
     it("covers every character, but not a run someone stopped", async () => {
