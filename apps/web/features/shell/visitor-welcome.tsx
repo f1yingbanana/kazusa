@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudIcon, ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useAccess } from "@/hooks/use-access";
 import { useSources } from "@/lib/source/provider";
@@ -9,10 +9,11 @@ import {
   openVisitorWelcome,
   useUiStore,
 } from "@/lib/state/ui-store";
-import { Button } from "@/ui/button";
+import { Button, IconButton } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
 import {
   KAZUSA_CLOUD,
+  KazusaGlyph,
   SocialGlyph,
   socialLink,
   type SocialLink,
@@ -38,10 +39,13 @@ function markSeen() {
   }
 }
 
-/** Where a visitor goes for a world of their own; the glyph names the site. */
-const OWN_WORLD: readonly { link: SocialLink; label: string }[] = [
-  { link: socialLink("GitHub"), label: "GitHub" },
-  { link: socialLink("Discord"), label: "Discord" },
+/**
+ * Where a visitor reads the code or talks about it: glyphs only, beside the
+ * answers, so the row holds four without spilling.
+ */
+const COMMUNITY: readonly SocialLink[] = [
+  socialLink("GitHub"),
+  socialLink("Discord"),
 ];
 
 /**
@@ -82,25 +86,26 @@ export function VisitorWelcome() {
         }
         footer={
           <>
-            {OWN_WORLD.map(({ link, label }) => (
-              <Button
-                key={link.title}
-                tone="ghost"
-                icon={<SocialGlyph link={link} />}
-                render={
-                  <a
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  />
-                }
-              >
-                {label}
-              </Button>
-            ))}
+            <div className="flex gap-1 max-sm:justify-center sm:me-auto">
+              {COMMUNITY.map((link) => (
+                <IconButton
+                  key={link.title}
+                  label={link.title}
+                  render={
+                    <a
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    />
+                  }
+                >
+                  <SocialGlyph link={link} />
+                </IconButton>
+              ))}
+            </div>
             <Button
               tone="primary"
-              icon={<CloudIcon aria-hidden />}
+              icon={<KazusaGlyph className="size-5" />}
               render={
                 <a
                   href={KAZUSA_CLOUD.href}
@@ -109,7 +114,7 @@ export function VisitorWelcome() {
                 />
               }
             >
-              Get your own world
+              Run on {KAZUSA_CLOUD.title}
             </Button>
             <DialogClose render={<Button tone="soft" />}>
               Start watching

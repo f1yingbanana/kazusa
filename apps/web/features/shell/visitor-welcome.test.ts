@@ -82,7 +82,7 @@ describe("the visitor welcome", () => {
       render(createElement(VisitorWelcome));
       const dialog = await screen.findByRole("dialog");
       const link = within(dialog).getByRole("link", {
-        name: "Get your own world",
+        name: "Run on Kazusa Cloud",
       });
       expect(link.getAttribute("href")).toBe("https://openrp.ai/kazusa");
       cleanup();
