@@ -21,11 +21,10 @@ World-character brain turns with a wiki card return a complete
 `AssembleResult.systemPrompt`. NakedClaw advertises `owned-system-prompt` and
 preserves it at the native model boundary: no host system boilerplate, late
 model identity, generic inbound metadata or automatic timezone stamps. The old
-`host-prompt.ts` regex handler is removed. The per-run prompt policy keeps
-native composition and fallback for cardless brain turns, with the host clock
-suppressed. Card-backed characters, and the console, require owned assembly. The
-host leaves space for the replacement system text, and Kazusa charges it once
-when packing the prompt.
+`host-prompt.ts` regex handler is removed. A brain turn without a card, which
+only an agent with no wiki page has, keeps the host's prompt. The host budgets
+for its own prompt before assembly, and Kazusa charges the replacement text once
+when packing.
 
 The system text contains the stable `roleplay-conventions` skill and the full
 authored character wiki page. For the console it is the page of who it wears (or

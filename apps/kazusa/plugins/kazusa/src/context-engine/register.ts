@@ -1,8 +1,6 @@
-import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
-  characterPagePath,
   characterVoice,
   readCharacterCard,
   worldWikiDir,
@@ -581,17 +579,6 @@ function createContextEngine(
         currentTurnFence: "before-current-turn-entry-v1",
         turnAdvancementIdempotency: "atomic-idempotent-v1",
       },
-    },
-    getSystemPromptPolicy({ sessionKey }) {
-      const owner = parseAgentSessionKey(sessionKey ?? "");
-      if (owner?.rest !== "brain") return undefined;
-      // The console's turns are always Kazusa's, wearing someone or not.
-      const owns =
-        systemAgentOf(getConfig()) === owner.agentId ||
-        existsSync(characterPagePath(worldWikiDir(api), owner.agentId));
-      return owns
-        ? { mode: "owned", suppressWallClock: true }
-        : { suppressWallClock: true };
     },
     // OpenClaw already persists the canonical transcript. With no secondary
     // store to advance, ingestion/commit are side-effect-free and replay safe.

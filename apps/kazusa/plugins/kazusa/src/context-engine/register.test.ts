@@ -181,19 +181,6 @@ describe("Native context-engine registration", () => {
       "alice",
       "bob",
     ]);
-    const policy = (sessionKey: string) =>
-      engine.getSystemPromptPolicy?.({ sessionId: "brain", sessionKey });
-
-    expect(policy("agent:alice:brain")).toEqual({
-      mode: "owned",
-      suppressWallClock: true,
-    });
-    expect(policy("agent:bob:brain")).toEqual({ suppressWallClock: true });
-    expect(policy("agent:console:brain")).toEqual({
-      mode: "owned",
-      suppressWallClock: true,
-    });
-    expect(policy("agent:alice:chat:direct:bob")).toBeUndefined();
     const console = await engine.assemble({
       sessionId: "console-brain",
       sessionKey: "agent:console:brain",
