@@ -11,6 +11,9 @@ import {
   jevRoute,
 } from "./jev.ts";
 
+// The player's own providers are read from the real key store otherwise.
+vi.mock("../providers/custom.ts", () => ({ customModels: () => [] }));
+
 const batch: DecisionBatch = {
   state: "Airi sent a message.",
   questions: {

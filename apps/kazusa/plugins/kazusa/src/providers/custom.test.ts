@@ -1,6 +1,8 @@
 import { CUSTOM_PROVIDER_IDS } from "@kazusa/client";
-import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   baseUrls,
   customModels,
@@ -135,6 +137,15 @@ describe("lookUp", () => {
 });
 
 describe("customProviders", () => {
+  // A real key store, and not the one other test files use at the same time.
+  beforeAll(() => {
+    vi.stubEnv(
+      "OPENCLAW_STATE_DIR",
+      mkdtempSync(path.join(tmpdir(), "kazusa-keys-")),
+    );
+  });
+  afterAll(() => vi.unstubAllEnvs());
+
   it("keeps a provider on its key's profile and forgets it with the key", async () => {
     const provider = {
       id: "custom-2",
