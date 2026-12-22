@@ -33,7 +33,7 @@ describe("BrainSlots", () => {
     ask("group", 60);
     now = 120;
     ask("alone", 100);
-    // Already in line when a person writes: they move up, never back.
+    // Already in line when a player writes: they move up, never back.
     ask("late", 110);
     ask("late");
 

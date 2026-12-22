@@ -1510,10 +1510,10 @@ export const ContextSettingsSchema = z.object({
    */
   maxConcurrentBrains: z.number().int().min(1).max(200),
   /**
-   * Whoever is answering a real person goes ahead in that line. The world's
-   * alone, too.
+   * Whoever is answering a player goes ahead in that line. The world's alone,
+   * too.
    */
-  answerPeopleFirst: z.boolean(),
+  answerPlayersFirst: z.boolean(),
 });
 export type ContextSettings = z.infer<typeof ContextSettingsSchema>;
 

@@ -3028,14 +3028,12 @@ export class Messaging {
         senderName: delivery.senderName,
         text: heardAs(delivery.params),
         timestamp: delivery.timestamp,
-        ...(delivery.byPlayer ? { byPlayer: true } : {}),
-        ...(delivery.byPlayer || isOutsider(delivery.sender)
+        ...(delivery.byPlayer
           ? {
-              fromPerson: delivery.audience.some(
-                (id) => id !== delivery.sender && id !== copy.agentId,
-              )
-                ? "group"
-                : "alone",
+              byPlayer: true,
+              oneToOne: delivery.audience.every(
+                (id) => id === delivery.sender || id === copy.agentId,
+              ),
             }
           : {}),
       });

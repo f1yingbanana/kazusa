@@ -606,8 +606,11 @@ export class Perception {
           burst.text = `${burst.text}\n${stimulus.text}`;
           burst.burstKeys = [...(burst.burstKeys ?? []), stimulusKey(stimulus)];
           burst.burstAt = stimulus.timestamp;
-          // A person can take the sender over mid-burst.
-          if (stimulus.fromPerson) burst.fromPerson = stimulus.fromPerson;
+          // A player can take the sender over mid-burst.
+          if (stimulus.byPlayer) {
+            burst.byPlayer = true;
+            burst.oneToOne = stimulus.oneToOne === true;
+          }
         } else state.pending.push(stimulus);
         pendingCount = state.pending.filter(
           (item) => !item.action && !inCustody(state).has(stimulusKey(item)),
@@ -1250,13 +1253,13 @@ export class Perception {
   }
 
   /**
-   * A batch in the order they came. What doesn't fit is never what a real
-   * person said (it may be why this turn came early), then never the steer
-   * queue, while anything else could wait instead.
+   * A batch in the order they came. What doesn't fit is never what a player
+   * said (it may be why this turn came early), then never the steer queue,
+   * while anything else could wait instead.
    */
   private batchUrgentFirst(items: PendingItem[]): PendingItem[] {
     const urgency = (item: PendingItem): number =>
-      item.fromPerson ? 2 : item.action === "STEER" ? 1 : 0;
+      item.byPlayer ? 2 : item.action === "STEER" ? 1 : 0;
     const chosen = new Set(
       this.batch(items.toSorted((a, b) => urgency(b) - urgency(a))),
     );
@@ -1996,7 +1999,7 @@ export class Perception {
       agentId,
       this.brainLimit(),
       onGrant,
-      this.slots.peopleFirst(this.config.answerPeopleFirst)
+      this.slots.playersFirst(this.config.answerPlayersFirst)
         ? headStartMs(admitted)
         : 0,
     );

@@ -320,12 +320,12 @@ describe("Brain slots", () => {
   });
 
   it.each([
-    { answerPeopleFirst: true, order: ["dave", "carol", "alice"] },
-    { answerPeopleFirst: false, order: ["alice", "carol", "dave"] },
+    { answerPlayersFirst: true, order: ["dave", "carol", "alice"] },
+    { answerPlayersFirst: false, order: ["alice", "carol", "dave"] },
   ])(
-    "answers people first: $answerPeopleFirst",
-    async ({ answerPeopleFirst, order }) => {
-      const h = setupWake({ maxConcurrentBrains: 1, answerPeopleFirst });
+    "answers players first: $answerPlayersFirst",
+    async ({ answerPlayersFirst, order }) => {
+      const h = setupWake({ maxConcurrentBrains: 1, answerPlayersFirst });
       const finish: (() => void)[] = [];
       h.deliver.mockImplementation(async (delivery, lifecycle) => {
         h.deliveries.push(structuredClone(delivery));
@@ -334,12 +334,12 @@ describe("Brain slots", () => {
       });
       const says = async (
         agentId: string,
-        fromPerson?: "alone" | "group",
+        player?: { readonly oneToOne: boolean },
       ): Promise<void> => {
         await h.router.receive(agentId, {
           ...stimulus(`to-${agentId}`),
           sessionKey: `agent:${agentId}:chat:group:lounge`,
-          ...(fromPerson ? { fromPerson } : {}),
+          ...(player ? { byPlayer: true, ...player } : {}),
         });
         await vi.waitFor(() =>
           expect(
@@ -350,8 +350,8 @@ describe("Brain slots", () => {
       };
       await says("bob");
       await says("alice");
-      await says("carol", "group");
-      await says("dave", "alone");
+      await says("carol", { oneToOne: false });
+      await says("dave", { oneToOne: true });
       for (let turn = 1; turn <= order.length; turn++) {
         finish[turn - 1]();
         await vi.waitFor(() => expect(h.deliveries).toHaveLength(turn + 1));
@@ -363,7 +363,7 @@ describe("Brain slots", () => {
     },
   );
 
-  it("keeps a person's line in the turn when more is waiting than fits", async () => {
+  it("keeps a player's line in the turn when more is waiting than fits", async () => {
     const h = setupWake({ maxConcurrentBrains: 1, maxBatchSize: 2 });
     let finishBob = (): void => {};
     h.deliver.mockImplementationOnce(async (delivery, lifecycle) => {
@@ -382,7 +382,8 @@ describe("Brain slots", () => {
       await h.router.receive("alice", stimulus(id));
     await h.router.receive("alice", {
       ...stimulus("player"),
-      fromPerson: "alone",
+      byPlayer: true,
+      oneToOne: true,
     });
     await vi.waitFor(() =>
       expect(h.snapshot().pending.map((item) => Boolean(item.action))).toEqual([

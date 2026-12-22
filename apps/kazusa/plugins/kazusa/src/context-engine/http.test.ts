@@ -69,13 +69,13 @@ const BUILT_IN = {
   peopleLimit: 20,
   placesLimit: 16,
   maxConcurrentBrains: 16,
-  answerPeopleFirst: true,
+  answerPlayersFirst: true,
 };
 
 describe("context settings routes", () => {
   afterEach(() => {
     sharedBrainSlots().choose(undefined, 16);
-    sharedBrainSlots().choosePeopleFirst(undefined);
+    sharedBrainSlots().choosePlayersFirst(undefined);
   });
 
   it("reports the world's settings over the plugin config", async () => {
@@ -159,24 +159,24 @@ describe("context settings routes", () => {
     expect(sharedBrainSlots().limit(16)).toBe(16);
   });
 
-  it("applies the world's choice to answer people first right away, and never a character's", async () => {
+  it("applies the world's choice to answer players first right away, and never a character's", async () => {
     const { call } = setup();
     await call("/kazusa/context/settings/save", {
-      overrides: { answerPeopleFirst: false },
+      overrides: { answerPlayersFirst: false },
     });
-    expect(sharedBrainSlots().peopleFirst(true)).toBe(false);
+    expect(sharedBrainSlots().playersFirst(true)).toBe(false);
 
     const alice = await call("/kazusa/context/settings/save", {
       agentId: "alice",
-      overrides: { answerPeopleFirst: true },
+      overrides: { answerPlayersFirst: true },
     });
     expect(ContextSettingsResponseSchema.parse(alice.body).overrides).toEqual(
       {},
     );
-    expect(sharedBrainSlots().peopleFirst(true)).toBe(false);
+    expect(sharedBrainSlots().playersFirst(true)).toBe(false);
 
     await call("/kazusa/context/settings/save", { overrides: {} });
-    expect(sharedBrainSlots().peopleFirst(true)).toBe(true);
+    expect(sharedBrainSlots().playersFirst(true)).toBe(true);
   });
 
   it("refuses unknown characters and settings out of range", async () => {

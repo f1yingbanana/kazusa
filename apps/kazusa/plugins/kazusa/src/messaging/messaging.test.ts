@@ -868,12 +868,12 @@ describe("conversation routing and management", () => {
     );
   });
 
-  it("tells Perception when a real person is talking, and whether to them alone", async () => {
+  it("tells Perception when a player is talking, and whether to them alone", async () => {
     const h = setup();
     const heard = (text: string) =>
       h.receive.mock.calls
         .filter(([, stimulus]) => stimulus.text === text)
-        .map(([to, stimulus]) => [to, stimulus.fromPerson]);
+        .map(([to, stimulus]) => [to, stimulus.byPlayer, stimulus.oneToOne]);
     const say = async (
       text: string,
       members: string[],
@@ -890,14 +890,14 @@ describe("conversation routing and management", () => {
       await vi.waitFor(() => expect(heard(text)).toHaveLength(members.length));
     };
     await say("played, alone", ["bob"], true);
-    expect(heard("played, alone")).toEqual([["bob", "alone"]]);
+    expect(heard("played, alone")).toEqual([["bob", true, true]]);
     await say("played, group", ["bob", "carol"], true);
     expect(heard("played, group").sort()).toEqual([
-      ["bob", "group"],
-      ["carol", "group"],
+      ["bob", true, false],
+      ["carol", true, false],
     ]);
     await say("her own model", ["bob"], false);
-    expect(heard("her own model")).toEqual([["bob", undefined]]);
+    expect(heard("her own model")).toEqual([["bob", undefined, undefined]]);
   });
 
   it("takes a guest's line into a group they aren't in, once, for whoever is in it", async () => {
@@ -934,16 +934,12 @@ describe("conversation routing and management", () => {
       expect(
         h.receive.mock.calls
           .filter(([, stimulus]) => stimulus.sender === "guest:discord-42")
-          .map(([to, stimulus]) => [
-            to,
-            stimulus.senderName,
-            stimulus.fromPerson,
-          ])
+          .map(([to, stimulus]) => [to, stimulus.senderName, stimulus.byPlayer])
           .sort(),
       ).toEqual([
-        ["alice", "Fan", "group"],
-        ["bob", "Fan", "group"],
-        ["carol", "Fan", "group"],
+        ["alice", "Fan", undefined],
+        ["bob", "Fan", undefined],
+        ["carol", "Fan", undefined],
       ]),
     );
     await expect(

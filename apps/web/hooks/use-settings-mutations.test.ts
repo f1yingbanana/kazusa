@@ -72,7 +72,7 @@ beforeEach(() => {
     peopleLimit: 10,
     placesLimit: 10,
     maxConcurrentBrains: 16,
-    answerPeopleFirst: true,
+    answerPlayersFirst: true,
   };
   vi.mocked(fetchContextSettings).mockResolvedValue({
     inherited: settings,

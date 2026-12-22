@@ -363,22 +363,26 @@ A change applies at once. Raising it lets those waiting start now; lowering it
 lets turns already thinking finish, and nobody new starts until fewer than the
 new limit are thinking.
 
-#### Model requests: answer people first
+#### Model requests: answer players first
 
-On by default (or the plugin config's `perception.answerPeopleFirst`). A
-character about to answer a real person (you, whoever you play, or a guest from
-a linked chat) goes ahead in line: ten minutes ahead when it was said to them
-alone, two when others were there. The ten minutes put a DM next in practice.
-The head start is finite, so nobody in line is passed by someone who was written
-to more than ten minutes after they got there, however many people are playing.
-If they were already in line, they move up. It never stops a turn or goes over
-the limit, and it doesn't change whether they choose to answer. Texts between
-characters get no head start. Off, everyone goes in the order they first asked.
+On by default (or the plugin config's `perception.answerPlayersFirst`). A
+character about to answer a player goes ahead in line: ten minutes ahead when it
+was said to them alone, two when others were there. A player is someone playing
+a character, in Kazusa or from their linked Discord account. Discord guests
+don't count, and neither do texts between characters.
+
+The ten minutes put a one-to-one message next in practice. The head start is
+finite, so nobody in line is passed by someone who was written to more than ten
+minutes after they got there, however many are playing. It isn't free: when many
+characters in a group answer a player, the rest of the cast waits longer. If
+they were already in line, they move up. It never stops a turn or goes over the
+limit, and it doesn't change whether they choose to answer. Off, everyone goes
+in the order they first asked.
 
 ### World and character settings
 
 The world's settings apply to everyone. Any character can override any of them
-but **Thinking at once** and **Answer people first**, which are the world's
+but **Thinking at once** and **Answer players first**, which are the world's
 alone (Customize in their inspector); each override is independent, and **Use
 world default** puts it back. Settings are saved in the world's state, not in
 OpenClaw's config file, so changing them never restarts anything; the next turn
@@ -388,7 +392,7 @@ The plugin config in `openclaw.json` can set the starting values the world's
 settings fall back to: under `plugins.entries.kazusa.config`, `contextEngine`
 (`maxContextTokens`; `shortTermHours` is deprecated, read and ignored), `memory`
 (`maxTokens`, `rosterLimit`), `location` (`listLimit`) and `perception`
-(`maxConcurrentBrains`, `answerPeopleFirst`).
+(`maxConcurrentBrains`, `answerPlayersFirst`).
 
 ## Skill resolution (SkillLoader)
 

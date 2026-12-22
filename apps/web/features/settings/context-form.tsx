@@ -37,7 +37,7 @@ const FormSchema = z
     peopleLimit: whole(0, 200, "characters"),
     placesLimit: whole(0, 50, "places"),
     maxConcurrentBrains: whole(1, 200, "characters"),
-    answerPeopleFirst: z.boolean(),
+    answerPlayersFirst: z.boolean(),
   })
   .superRefine((values, ctx) => {
     if (!values.contextUnlimited) {
@@ -54,7 +54,7 @@ const FormSchema = z
 
 type FormValues = z.infer<typeof FormSchema>;
 type FieldName = keyof FormValues;
-type SwitchName = "contextUnlimited" | "answerPeopleFirst";
+type SwitchName = "contextUnlimited" | "answerPlayersFirst";
 type NumberName = Exclude<FieldName, SwitchName>;
 type DraftValues = {
   [K in FieldName]: K extends NumberName ? number | null : boolean;
@@ -67,7 +67,7 @@ const SETTING_OF: Record<FieldName, SettingKey> = {
   peopleLimit: "peopleLimit",
   placesLimit: "placesLimit",
   maxConcurrentBrains: "maxConcurrentBrains",
-  answerPeopleFirst: "answerPeopleFirst",
+  answerPlayersFirst: "answerPlayersFirst",
 };
 
 export const SETTING_LABELS: Record<SettingKey, string> = {
@@ -76,7 +76,7 @@ export const SETTING_LABELS: Record<SettingKey, string> = {
   peopleLimit: "Characters",
   placesLimit: "Places",
   maxConcurrentBrains: "Thinking at once",
-  answerPeopleFirst: "Answer people first",
+  answerPlayersFirst: "Answer players first",
 };
 
 const NUMBERS: Record<
@@ -136,7 +136,7 @@ export function describeSetting(
       return `${value} places`;
     case "maxConcurrentBrains":
       return `${value} at once`;
-    case "answerPeopleFirst":
+    case "answerPlayersFirst":
       return value ? "On" : "Off";
     case "maxContextTokens":
       if (value === "unlimited") return "The model's whole window";
@@ -158,7 +158,7 @@ function valuesOf(settings: ContextConfig): FormValues {
     peopleLimit: settings.peopleLimit,
     placesLimit: settings.placesLimit,
     maxConcurrentBrains: settings.maxConcurrentBrains,
-    answerPeopleFirst: settings.answerPeopleFirst,
+    answerPlayersFirst: settings.answerPlayersFirst,
   };
 }
 
@@ -171,7 +171,7 @@ function settingsOf(values: FormValues): ContextConfig {
     peopleLimit: values.peopleLimit,
     placesLimit: values.placesLimit,
     maxConcurrentBrains: values.maxConcurrentBrains,
-    answerPeopleFirst: values.answerPeopleFirst,
+    answerPlayersFirst: values.answerPlayersFirst,
   };
 }
 
@@ -438,10 +438,10 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
           <div className="flex flex-col gap-4">
             <NumberSetting draft={draft} name="maxConcurrentBrains" />
             <SwitchRow
-              label={SETTING_LABELS.answerPeopleFirst}
-              hint="Characters replying to you or another real person go to the front of the line, one-to-one ahead of groups. Off, everyone goes in the order they asked."
-              checked={draft.values.answerPeopleFirst}
-              onCheckedChange={(on) => draft.update("answerPeopleFirst", on)}
+              label={SETTING_LABELS.answerPlayersFirst}
+              hint="Characters replying to you or another player go to the front of the line, one-to-one ahead of groups. Off, everyone goes in the order they asked."
+              checked={draft.values.answerPlayersFirst}
+              onCheckedChange={(on) => draft.update("answerPlayersFirst", on)}
             />
           </div>
         </SettingsSection>

@@ -166,7 +166,7 @@ vi.mock("@/hooks/use-context-settings", () => {
     peopleLimit: 20,
     placesLimit: 10,
     maxConcurrentBrains: 16,
-    answerPeopleFirst: true,
+    answerPlayersFirst: true,
   };
   return {
     useContextSettings: (agentId?: string) => {
@@ -814,16 +814,16 @@ describe("GeneralSettings and ContextSettings", () => {
     expect(result.ok).toBe(true);
     expect(mocks.saveContext).toHaveBeenCalledWith({ maxConcurrentBrains: 6 });
   });
-  it("turns off answering people first", async () => {
+  it("turns off answering players first", async () => {
     mocks.saveContext.mockResolvedValue(true);
     render(wrapSWR(createElement(ContextSettings)));
     fireEvent.click(
-      screen.getByRole("switch", { name: "Answer people first" }),
+      screen.getByRole("switch", { name: "Answer players first" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() =>
       expect(mocks.saveContext).toHaveBeenCalledWith({
-        answerPeopleFirst: false,
+        answerPlayersFirst: false,
       }),
     );
   });

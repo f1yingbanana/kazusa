@@ -1,20 +1,19 @@
 import type { Stimulus } from "../stimulus.ts";
 
 /**
- * How far ahead in line answering a real person puts a character, in real ms:
- * they stand where someone who asked that much earlier would. Finite, so nobody
- * is passed by anyone who asked longer than this after them, however many
- * people are talking. Replaying the v8 run's turns through a full queue, these
- * took a DM's wait from a minute to a second or two, even with ten people
- * playing.
+ * How far ahead in line answering a player puts a character, in real ms: they
+ * stand where someone who asked that much earlier would. Finite, so nobody is
+ * passed by anyone who asked longer than this after them, however many are
+ * playing. A group's is shorter because it can move many characters at once,
+ * and what they gain the rest of the cast waits.
  */
-const HEAD_START_MS = { alone: 600_000, group: 120_000 } as const;
+const HEAD_START_MS = { oneToOne: 600_000, group: 120_000 } as const;
 
 export function headStartMs(items: readonly Stimulus[]): number {
   return Math.max(
     0,
     ...items.map((item) =>
-      item.fromPerson ? HEAD_START_MS[item.fromPerson] : 0,
+      item.byPlayer ? HEAD_START_MS[item.oneToOne ? "oneToOne" : "group"] : 0,
     ),
   );
 }
@@ -34,7 +33,7 @@ interface Waiter {
 export class BrainSlots {
   /** The world's choices in Settings; absent, the plugin config's. */
   private chosen: number | undefined;
-  private chosenPeopleFirst: boolean | undefined;
+  private chosenPlayersFirst: boolean | undefined;
   private readonly held = new Set<string>();
   private readonly dispatching = new Set<string>();
   private readonly waiting = new Map<string, Waiter>();
@@ -75,13 +74,13 @@ export class BrainSlots {
     return this.chosen ?? configured;
   }
 
-  peopleFirst(configured: boolean): boolean {
-    return this.chosenPeopleFirst ?? configured;
+  playersFirst(configured: boolean): boolean {
+    return this.chosenPlayersFirst ?? configured;
   }
 
   /** For whoever asks from now on; those in line keep their place. */
-  choosePeopleFirst(on: boolean | undefined): void {
-    this.chosenPeopleFirst = on;
+  choosePlayersFirst(on: boolean | undefined): void {
+    this.chosenPlayersFirst = on;
   }
 
   /**
