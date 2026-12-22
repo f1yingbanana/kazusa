@@ -443,7 +443,7 @@ describe("setup", () => {
       ),
       [
         "---",
-        "name: Ann Lee",
+        "name: Ann Lee # full name",
         'short_name: " Annie " # preferred name',
         "aliases: [Annie, A.L.]",
         "summary: First mate of [[crew]] at [[Port]].",
@@ -487,7 +487,7 @@ describe("setup", () => {
           app,
           "worlds/cast-world/shared/wiki/entities/characters/ann.md",
         ),
-        `---\nname: Ann Lee\nshort_name: ${value}\nsummary: First mate.\n---\n`,
+        `---\nname: Ann Lee # full name\nshort_name: ${value}\nsummary: First mate.\n---\n`,
       );
       const world = await createSetupHere(app).prepare("cast-world");
       const ann = world.characters.find(({ id }) => id === "ann");
@@ -495,6 +495,20 @@ describe("setup", () => {
       expect(ann).not.toHaveProperty("shortName");
     },
   );
+
+  it("still recovers a full name when the card's YAML is malformed", async () => {
+    write(
+      path.join(
+        app,
+        "worlds/cast-world/shared/wiki/entities/characters/ann.md",
+      ),
+      "---\nname: Ann Lee\nshort_name: [broken\n---\n",
+    );
+    const world = await createSetupHere(app).prepare("cast-world");
+    const ann = world.characters.find(({ id }) => id === "ann");
+    expect(ann?.name).toBe("Ann Lee");
+    expect(ann).not.toHaveProperty("shortName");
+  });
 
   it("makes a world from the choices, keeping the template untouched", async () => {
     const catalog = folderCatalog(app);

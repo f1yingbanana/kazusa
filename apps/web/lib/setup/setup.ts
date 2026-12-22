@@ -384,8 +384,15 @@ async function readCard(wiki: string, id: string): Promise<string | undefined> {
   );
 }
 
-const CardShortName = z
-  .object({ short_name: z.string().trim().optional() })
+const CardNamesSchema = z
+  .object({
+    name: z
+      .union([z.string(), z.number()])
+      .transform(String)
+      .optional()
+      .catch(undefined),
+    short_name: z.string().trim().optional().catch(undefined),
+  })
   .catch({});
 
 const frontmatterField = (text: string, field: string): string | undefined =>
@@ -572,12 +579,16 @@ export function createSetup(
         const identity = card
           ? undefined
           : await readIfPresent(path.join(workspaces, agent, "IDENTITY.md"));
+        const names = card
+          ? readFrontmatter(card, CardNamesSchema).data
+          : undefined;
+        // Keep recovering the full name from older cards with missing or broken YAML.
         const name =
+          names?.name ??
           (card && frontmatterField(card, "name")) ??
           (identity && frontmatterField(identity, "name")) ??
           agent;
-        const shortName =
-          card && readFrontmatter(card, CardShortName).data.short_name;
+        const shortName = names?.short_name;
         const rawSummary = card
           ? (frontmatterField(card, "summary") ?? openingParagraph(card))
           : undefined;
