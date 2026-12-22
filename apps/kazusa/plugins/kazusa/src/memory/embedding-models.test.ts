@@ -207,7 +207,7 @@ describe("embedding models", () => {
       model: "bge-m3",
       name: "bge-m3",
       baseUrl: "http://127.0.0.1:8000/v1",
-      vectors: "bge-m3",
+      vectors: "bge-m3@http://127.0.0.1:8000/v1",
     });
     const beside = setup(["custom-1", "openrouter"], OPENROUTER_SMALL, [own]);
     expect((await beside.models.current())?.provider).toBe("openrouter");

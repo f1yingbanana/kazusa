@@ -62,7 +62,7 @@ function keys(
   return {
     route: async () => picked,
     keyConfigured: (provider) => Boolean(keyOf[provider]?.trim()),
-    resolveKey: async (provider) => keyOf[provider],
+    resolveKey: async ({ provider }) => keyOf[provider],
   };
 }
 
@@ -139,7 +139,7 @@ describe("decisionRoutes", () => {
     const config = MODELS_CONFIG.parse({});
     expect(own.at(-1)).toMatchObject({
       url: "http://127.0.0.1:8009/v1/systemone",
-      own: true,
+      own: "http://127.0.0.1:8009/v1",
     });
     const keys =
       (...ids: string[]) =>

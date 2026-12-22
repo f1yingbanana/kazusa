@@ -288,8 +288,10 @@ export function useProviderRows() {
   const connected = rows.filter(
     (row) => row.provider.key !== "none" || row.models > 0,
   );
+  // A provider written by hand in openclaw.json has no row, only its models.
+  const usable = catalog?.models.some((model) => model.available);
   const phase: "loading" | "none" | "ready" =
-    connected.length || (providers.error && !providers.data)
+    connected.length || usable || (providers.error && !providers.data)
       ? "ready"
       : providers.data && (catalog || error)
         ? "none"
@@ -415,7 +417,9 @@ export function ProviderSettings() {
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-ui-line px-4 py-8 text-center">
           <p className="text-sm text-balance text-ui-soft">
-            Characters need a model to think with. Add a provider to pick one.
+            {phase === "none"
+              ? "Characters need a model to think with. Add a provider to pick one."
+              : "Your models come from openclaw.json. Add a provider here for more."}
           </p>
           {addButton}
         </div>

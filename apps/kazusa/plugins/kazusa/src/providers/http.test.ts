@@ -620,7 +620,16 @@ describe("a player's own provider", () => {
     expect(deps.lookUp).not.toHaveBeenCalled();
     expect((await add(routes, { ...moved, key: "sk-2" })).status).toBe(200);
     expect(deps.lookUp).toHaveBeenLastCalledWith(elsewhere, "sk-2");
+    // A proxy may send another path to another server.
+    const path = { ...moved, address: "http://elsewhere.example/b/v1" };
+    expect((await models(path)).status).toBe(422);
+    expect((await add(routes, path)).status).toBe(422);
     // The same server, written another way.
+    await models({ provider: "custom-1", address: "http://elsewhere.example" });
+    expect(deps.lookUp).toHaveBeenLastCalledWith(
+      "http://elsewhere.example",
+      "sk-2",
+    );
     await models({ provider: "custom-1", address: elsewhere + "/models" });
     expect(deps.lookUp).toHaveBeenLastCalledWith(elsewhere + "/models", "sk-2");
   });

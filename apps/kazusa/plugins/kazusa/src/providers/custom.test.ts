@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   baseUrls,
+  customKey,
   customModels,
   customProviders,
   listedModels,
@@ -18,6 +19,13 @@ describe("baseUrls", () => {
     ["rig:8000/v1/", ["http://rig:8000/v1"]],
     ["[::1]:8000/v1", ["http://[::1]:8000/v1"]],
     ["rig.local:8000/v1", ["http://rig.local:8000/v1"]],
+    ["192.168.1.20:8000/v1", ["http://192.168.1.20:8000/v1"]],
+    ["100.101.102.103:8000/v1", ["http://100.101.102.103:8000/v1"]],
+    ["[fd00::1]:8000/v1", ["http://[fd00::1]:8000/v1"]],
+    ["203.0.113.5:8000/v1", ["https://203.0.113.5:8000/v1"]],
+    ["172.32.0.1:8000/v1", ["https://172.32.0.1:8000/v1"]],
+    ["[2001:db8::1]:8000/v1", ["https://[2001:db8::1]:8000/v1"]],
+    ["http://203.0.113.5:8000/v1", ["http://203.0.113.5:8000/v1"]],
     ["api.example.com/v1", ["https://api.example.com/v1"]],
     ["http://api.example.com/v1", ["http://api.example.com/v1"]],
     [
@@ -166,7 +174,16 @@ describe("customProviders", () => {
         address: provider.address,
       },
     ]);
+    expect(customKey("custom-2", provider.address)).toBe("sk");
+
+    // Moved while a request to the old address was under way.
+    const moved = { ...provider, address: "https://example.com/v1" };
+    await customProviders.save(moved, "sk-new");
+    expect(customKey("custom-2", provider.address)).toBeUndefined();
+    expect(customKey("custom-2", moved.address)).toBe("sk-new");
+
     await authProfileKeys.remove("custom-2", {});
+    expect(customKey("custom-2", moved.address)).toBeUndefined();
     expect(customProviders.list()).toEqual([]);
   });
 });

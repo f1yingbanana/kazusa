@@ -102,11 +102,13 @@ export function AddPicker({
   onAdd,
   onCreate,
   createLabel = (query) => `New “${query}”`,
+  disabled,
   className,
 }: {
   label: string;
   placeholder: string;
   options: readonly PickOption[];
+  disabled?: boolean;
   onAdd: (value: string) => void;
   onCreate?: ((name: string) => Promise<void>) | undefined;
   createLabel?: (query: string) => string;
@@ -128,6 +130,7 @@ export function AddPicker({
       }}
       filter={false}
       autoHighlight
+      disabled={disabled}
     >
       <div className={cx("relative max-w-72", className)}>
         <PlusIcon

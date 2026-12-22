@@ -9,6 +9,7 @@ import {
   type CustomModel,
   type CustomModelsResponse,
 } from "@kazusa/client";
+import { BlockList, isIPv4, isIPv6 } from "node:net";
 import { z } from "zod";
 import { profileIdFor } from "./keys.ts";
 
@@ -39,14 +40,20 @@ export interface CustomProviders {
 /** The profile field the details are in; both plugins name it. */
 const FIELD = "kazusa";
 
+type Credential = ReturnType<typeof ensureAuthProfileStore>["profiles"][string];
+
+function detailsOf(credential: Credential | undefined): Details | undefined {
+  if (credential?.type !== "api_key") return undefined;
+  const saved = credential.metadata?.[FIELD];
+  return saved ? DetailsSchema.parse(JSON.parse(saved)) : undefined;
+}
+
 export const customProviders: CustomProviders = {
   list: () => {
     const { profiles } = ensureAuthProfileStore();
     return CUSTOM_PROVIDER_IDS.flatMap((id) => {
-      const credential = profiles[profileIdFor(id)];
-      if (credential?.type !== "api_key") return [];
-      const saved = credential.metadata?.[FIELD];
-      return saved ? [{ id, ...DetailsSchema.parse(JSON.parse(saved)) }] : [];
+      const details = detailsOf(profiles[profileIdFor(id)]);
+      return details ? [{ id, ...details }] : [];
     });
   },
   save: async ({ id, label, address, models }, key) => {
@@ -77,8 +84,45 @@ export const customModels = (
       .map((model) => ({ ...model, provider, address })),
   );
 
-const LOOPBACK_OR_LAN =
-  /^(localhost|[^.:]+|.+\.(local|lan|home|internal)|\d+\.\d+\.\d+\.\d+)$/i;
+/**
+ * The key of a player's own provider, but only while it is still at `address`.
+ * Both are read from the one record: whoever holds an address across a save
+ * would otherwise send it the new server's key.
+ */
+export function customKey(id: string, address: string): string | undefined {
+  const credential = ensureAuthProfileStore().profiles[profileIdFor(id)];
+  return credential?.type === "api_key" &&
+    detailsOf(credential)?.address === address
+    ? credential.key
+    : undefined;
+}
+
+const LOCAL_NAME = /^([^.:]+|.+\.(local|lan|home|internal))$/i;
+
+/** This computer, private networks, and what VPNs like Tailscale hand out. */
+const PRIVATE = new BlockList();
+for (const [net, bits] of [
+  ["0.0.0.0", 32],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.168.0.0", 16],
+] as const)
+  PRIVATE.addSubnet(net, bits, "ipv4");
+for (const [net, bits] of [
+  ["::", 127],
+  ["fc00::", 7],
+  ["fe80::", 10],
+] as const)
+  PRIVATE.addSubnet(net, bits, "ipv6");
+
+function isNearby(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, "");
+  if (isIPv6(host)) return PRIVATE.check(host, "ipv6");
+  return isIPv4(host) ? PRIVATE.check(host, "ipv4") : LOCAL_NAME.test(host);
+}
 
 /**
  * The base URLs an address as typed may mean, likeliest first: OpenAI's API
@@ -89,11 +133,9 @@ const LOOPBACK_OR_LAN =
 export function baseUrls(raw: string): string[] {
   const text = raw.trim();
   const bare = new URL(/^https?:\/\//i.test(text) ? text : `http://${text}`);
-  const plain =
-    LOOPBACK_OR_LAN.test(bare.hostname) || bare.hostname.startsWith("[");
   const scheme = /^https?:\/\//i.test(text)
     ? bare.protocol
-    : plain
+    : isNearby(bare.hostname)
       ? "http:"
       : "https:";
   const path = bare.pathname

@@ -161,14 +161,14 @@ export function registerEmbeddingModels(
     )
       ? []
       : [deps.configured]),
-    // Filed under the model's own id, so the same one on another server reads
-    // the vectors already there.
+    // Filed by server too: a model id there is whatever its owner called it,
+    // like `default`, so two servers' may be different models.
     ...own().map(({ provider, id, name, address }) => ({
       provider,
       model: id,
       name,
       baseUrl: address,
-      vectors: id,
+      vectors: `${id}@${address}`,
     })),
   ];
   const keyConfigured =

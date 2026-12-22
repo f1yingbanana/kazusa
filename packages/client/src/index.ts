@@ -914,6 +914,9 @@ export const ProviderKeyPayloadSchema = z.object({
 });
 export type ProviderKeyPayload = z.infer<typeof ProviderKeyPayloadSchema>;
 
+/** How many models one provider of a player's own holds. */
+export const CUSTOM_MODELS_MAX = 500;
+
 /**
  * POST /kazusa/providers/custom. Adds an OpenAI-compatible provider, or changes
  * the one `provider` names. Answers with it.
@@ -925,7 +928,7 @@ export const CustomProviderPayloadSchema = z.object({
   address: z.string().trim().min(1).max(500),
   /** Absent keeps the key it has; a server may need none. */
   key: z.string().trim().optional(),
-  models: z.array(CustomModelSchema).min(1).max(500),
+  models: z.array(CustomModelSchema).min(1).max(CUSTOM_MODELS_MAX),
 });
 export type CustomProviderPayload = z.infer<typeof CustomProviderPayloadSchema>;
 

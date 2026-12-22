@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import type { ProviderSummary } from "@kazusa/client";
+import { CUSTOM_MODELS_MAX, type ProviderSummary } from "@kazusa/client";
 import { createElement } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { createAgent } from "@/ui/agent";
@@ -46,6 +46,7 @@ const mocks = vi.hoisted(() => ({
   lookUpModels: vi.fn(),
   character: undefined as string | undefined,
   catalogIn: true,
+  byHand: false,
 }));
 
 vi.mock("@/lib/source/models/http", async (original) => ({
@@ -76,7 +77,13 @@ vi.mock("@/hooks/use-models", () => ({
               ref: "custom-1/llama-3.3-70b",
               name: "llama-3.3-70b",
               provider: "custom-1",
-              available: true,
+              available: mocks.providers.includes(own),
+            },
+            {
+              ref: "vllm/qwen3",
+              name: "qwen3",
+              provider: "vllm",
+              available: mocks.byHand,
             },
           ],
           providers: [],
@@ -121,6 +128,7 @@ beforeEach(() => {
   mocks.providers = [own, openai];
   mocks.character = undefined;
   mocks.catalogIn = true;
+  mocks.byHand = false;
   mocks.lookUpModels.mockResolvedValue({
     address: "http://localhost:8000/v1",
     models: [
@@ -265,9 +273,18 @@ it("stays open while it saves, to say how that went", async () => {
   type("Server address", "localhost:8000");
   press("Find models");
   await screen.findByRole("button", { name: "Details of bge-m3" });
+  press("Remove qwen3-32b");
+  press("Remove bge-m3");
+  await addModel("my-model");
   field("Provider name").focus();
   press("Confirm");
   await waitFor(() => expect(mocks.saveCustom).toHaveBeenCalled());
+  // What is added now wouldn't be in what is being saved.
+  expect(field("Add a model").disabled).toBe(true);
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Add all 2" })
+      .disabled,
+  ).toBe(true);
   fireEvent.keyDown(document.activeElement ?? document.body, {
     key: "Escape",
   });
@@ -302,6 +319,23 @@ it("offers a long list instead of adding all of it", async () => {
   expect(screen.getAllByRole("button", { name: /^Details of/ })).toHaveLength(
     40,
   );
+});
+
+it("offers no more models than a provider holds", async () => {
+  mocks.lookUpModels.mockResolvedValue({
+    address: "https://proxy.example/v1",
+    models: Array.from({ length: CUSTOM_MODELS_MAX + 1 }, (_, i) => ({
+      id: `model-${i}`,
+      name: `model-${i}`,
+      use: "chat",
+    })),
+  });
+  await openCustomForm();
+  type("Server address", "proxy.example");
+  press("Find models");
+  expect(await screen.findByText(/holds up to 500 models/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Add all/ })).toBeNull();
+  expect(field("Add a model").disabled).toBe(false);
 });
 
 it("says why the server wouldn't answer, and keeps what was typed", async () => {
@@ -379,6 +413,14 @@ it("shows what uses models only once there is a provider", () => {
   expect(titles()).toEqual(
     expect.arrayContaining(["Providers", "Main models", "Helpers"]),
   );
+});
+
+it("keeps the model rows for a provider written into openclaw.json", () => {
+  mocks.providers = [openai];
+  mocks.byHand = true;
+  render(createElement(ModelSettings));
+  expect(screen.getByRole("heading", { name: "Main models" })).toBeTruthy();
+  expect(screen.queryByText(/Characters need a model/)).toBeNull();
 });
 
 it("doesn't invite a first provider before it knows there is none", () => {

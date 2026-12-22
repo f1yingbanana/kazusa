@@ -13,7 +13,7 @@ import {
   type ModelsConfig,
 } from "../models/config.ts";
 import { modelSelection } from "../models/selection.ts";
-import { customModels } from "../providers/custom.ts";
+import { customKey, customModels } from "../providers/custom.ts";
 import { authProfileKeys, providerKeyConfigured } from "../providers/keys.ts";
 import { deadlineSignal } from "../deadline.ts";
 import { noteCall } from "../recorder/calls.ts";
@@ -34,8 +34,11 @@ export interface JevRoute {
   readonly model: string;
   readonly name: string;
   readonly url: string;
-  /** On a player's own provider, which may be on this computer or network. */
-  readonly own?: boolean;
+  /**
+   * Its base URL, on a player's own provider, which may be on this computer or
+   * network.
+   */
+  readonly own?: string;
 }
 
 export const JEV_ROUTES: readonly JevRoute[] = [
@@ -70,7 +73,7 @@ export const decisionRoutes = (
     model: id,
     name,
     url: `${address}/systemone`,
-    own: true,
+    own: address,
   })),
 ];
 
@@ -176,7 +179,7 @@ export interface JevDeps {
   readonly route: () => Promise<JevRoute | undefined>;
   /** Whether a provider has a key now; synchronous and offline. */
   readonly keyConfigured: (provider: string) => boolean;
-  readonly resolveKey: (provider: string) => Promise<string | undefined>;
+  readonly resolveKey: (route: JevRoute) => Promise<string | undefined>;
   readonly post: (request: {
     readonly url: string;
     readonly apiKey: string;
@@ -247,9 +250,11 @@ export function gatewayJevDeps(api: OpenClawPluginApi): JevDeps {
         : jevRoute(decision, keyConfigured, config);
     },
     keyConfigured,
-    resolveKey: async (provider) =>
-      (await api.runtime.modelAuth.resolveApiKeyForProvider({ provider }))
-        .apiKey,
+    resolveKey: async ({ provider, own }) =>
+      own === undefined
+        ? (await api.runtime.modelAuth.resolveApiKeyForProvider({ provider }))
+            .apiKey
+        : customKey(provider, own),
     post,
   };
 }
@@ -259,7 +264,7 @@ async function apiKeyFor(
   route: JevRoute,
 ): Promise<string | undefined> {
   if (!deps.keyConfigured(route.provider)) return undefined;
-  return (await deps.resolveKey(route.provider))?.trim() || undefined;
+  return (await deps.resolveKey(route))?.trim() || undefined;
 }
 
 /** Bodies can echo the request, so a failure carries only its status. */
@@ -363,7 +368,7 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
             questions,
           }),
           signal: deadline.signal,
-          own: route.own === true,
+          own: route.own !== undefined,
           beforeRequest: () => {
             if (context.isAdmissible && !context.isAdmissible())
               throw new Error("No longer admitted.");

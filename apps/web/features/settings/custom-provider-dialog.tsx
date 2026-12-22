@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CUSTOM_MODELS_MAX,
   customModel,
   type CustomModel,
   type CustomModelsPayload,
@@ -199,6 +200,7 @@ function CustomProviderForm({
   };
   const added = new Set(models.map((model) => model.id));
   const more = (found?.models ?? []).filter((model) => !added.has(model.id));
+  const room = CUSTOM_MODELS_MAX - models.length;
   const unnamed = models.some((model) => !model.name.trim());
   const ready = Boolean(target.address) && models.length > 0 && !unnamed;
 
@@ -326,6 +328,7 @@ function CustomProviderForm({
           <div className="flex flex-wrap items-center gap-2">
             <AddPicker
               label="Add a model"
+              disabled={saving || room <= 0}
               placeholder="Add a model by its id"
               className="w-full max-w-none sm:w-80"
               options={more.map((model) => ({
@@ -344,17 +347,23 @@ function CustomProviderForm({
                   setModels((all) => [...all, customModel(typed)]);
               }}
             />
-            {more.length > 1 ? (
+            {more.length > 1 && more.length <= room ? (
               <Button
                 type="button"
                 tone="ghost"
                 size="sm"
+                disabled={saving}
                 onClick={() => setModels((all) => [...all, ...more])}
               >
                 {`Add all ${more.length}`}
               </Button>
             ) : null}
           </div>
+          {more.length > room || room <= 0 ? (
+            <Note>
+              {`A provider holds up to ${CUSTOM_MODELS_MAX} models. Add the ones you'll use.`}
+            </Note>
+          ) : null}
           {found && !found.models.length ? (
             <Note>
               The server answered but doesn&apos;t list its models. Add them by

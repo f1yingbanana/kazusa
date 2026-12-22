@@ -107,9 +107,14 @@ export function normalizeProviderAddress(raw: string): string {
   return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
 }
 
+/**
+ * Whether both addresses mean one API. Its path counts: a proxy may send each
+ * path to a different server.
+ */
 const sameServer = (one: string, other: string): boolean => {
   try {
-    return new URL(baseUrls(one)[0]).origin === new URL(other).origin;
+    const known = baseUrls(other);
+    return baseUrls(one).some((url) => known.includes(url));
   } catch {
     return false;
   }
