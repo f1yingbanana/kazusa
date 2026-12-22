@@ -22,7 +22,7 @@ export function messageTranslator(api: OpenClawPluginApi) {
   const queue = new KeyedAsyncQueue();
   let nextLane = 0;
 
-  return async (chatId: string, message: ChatMessage) => {
+  return async (chatId: string, message: Pick<ChatMessage, "text">) => {
     const original = message.text.trim();
     if (!/\p{L}/u.test(original.replace(/https?:\/\/\S+/g, ""))) return null;
     const { translation, model } = await (selection ??=

@@ -74,6 +74,13 @@ describe("lineToHear", () => {
     );
   });
 
+  it("hears identical words again when a new utterance starts", () => {
+    const heard = lineToHear(line({ messageId: "m1" }), "x", undefined);
+    expect(
+      lineToHear(line({ said: { from: 100, until: 200 } }), "x", heard),
+    ).toBeDefined();
+  });
+
   it("hears the next line, and the same words from someone else", () => {
     const heard = lineToHear(line(), "x", undefined);
     expect(

@@ -612,27 +612,6 @@ describe("the panel", () => {
     expect(direct(jumped, { type: "show-next", at: 20_000 })).toBe(jumped);
   });
 
-  it("keeps a line on screen while it is heard aloud, however long its voice takes", () => {
-    let state = scene({ members: [PLAYER, "a", "b"] });
-    state = direct(state, said(msg("a", "short"), 1_000));
-    state = direct(state, { type: "voicing", on: true, at: 1_000 });
-    // Its time passes, a line comes and someone starts saying another: all of
-    // it waits for the voice.
-    const late = 1_000 + DWELL_MIN_MS * 5;
-    state = run(state, [
-      said(msg("b", "next"), late),
-      saying("a", "and then", late, late + 3_000),
-      { type: "advance", at: late },
-    ]);
-    expect(shown(state)).toEqual(["a:short"]);
-    expect(state.ahead.map(text)).toEqual(["b:next"]);
-    expect(nextShowAt(state)).toBeUndefined();
-    // Heard: the next shows at once, and the rest as its turn comes.
-    state = direct(state, { type: "voicing", on: false, at: late + 1 });
-    expect(shown(state)).toEqual(["b:next"]);
-    expect(nextShowAt(state)).toBe(late + 1 + DWELL_MIN_MS);
-  });
-
   it("types out a line caught up on, but not one typed out as it was said, nor the player's own", () => {
     let state = scene({ members: [PLAYER, "a", "b"] });
     state = direct(state, said(msg("a", "short"), 1_000));

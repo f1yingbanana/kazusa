@@ -135,13 +135,17 @@ const clipsDir = (): string =>
  * `make`'s answer per key, kept `ms`; asked again when `fresh` or once it
  * fails.
  */
-function keptFor<T>(ms: number) {
+function keptFor<T>(ms: number, capacity = Infinity) {
   const kept = new Map<string, { at: number; value: Promise<T> }>();
   return (key: string, make: () => Promise<T>, fresh = false): Promise<T> => {
     const known = kept.get(key);
     if (!fresh && known && Date.now() - known.at < ms) return known.value;
     const value = make();
     kept.set(key, { at: Date.now(), value });
+    if (kept.size > capacity) {
+      const oldest = kept.keys().next().value;
+      if (oldest !== undefined) kept.delete(oldest);
+    }
     value.catch(() => {
       if (kept.get(key)?.value === value) kept.delete(key);
     });
@@ -325,10 +329,12 @@ export function registerVoices(
   const liveModels = keptFor<ListedSpeechModel[]>(VOICE_LIST_MS);
   const voiceLists = keptFor<VoiceOption[]>(VOICE_LIST_MS);
 
-  const hostedModels = async (): Promise<VoiceModel[]> =>
+  const hostedModels = async (
+    providers: readonly string[] = HOSTED,
+  ): Promise<VoiceModel[]> =>
     (
       await Promise.all(
-        HOSTED.map(async (id): Promise<VoiceModel[]> => {
+        providers.map(async (id): Promise<VoiceModel[]> => {
           const provider = getSpeechProvider(id, currentConfig(api));
           if (!provider) return [];
           const available = providerKeyConfigured(api, id);
@@ -431,7 +437,15 @@ export function registerVoices(
   const current = async (): Promise<VoiceModel | undefined> => {
     const picked = await pickedRef();
     if (!picked) return undefined;
-    const { models } = await allModels();
+    const provider = picked.slice(0, picked.indexOf("/"));
+    // Clip requests only need the selected provider. Refreshing a cloud catalog
+    // must not delay the local synthesizer.
+    const models =
+      provider === SPEECH_CPP
+        ? (await speechModels()).models
+        : HOSTED.includes(provider)
+          ? await hostedModels([provider])
+          : [];
     return models.find(
       (model) => model.option.ref === picked && model.option.available,
     );
@@ -550,19 +564,33 @@ export function registerVoices(
         }));
   };
 
-  /** A line in `language`, by the translation model, else the world's. */
-  const translate = async (line: string, language: string) => {
-    const { translation, model } = await deps.selection.read();
-    const result = await api.runtime.llm.complete({
-      ...((translation ?? model) ? { model: translation ?? model } : {}),
-      systemPrompt: text("voice-translation#prompt", {
-        language: LANGUAGES.of(language) ?? language,
-      }),
-      messages: [{ role: "user", content: line }],
-      purpose: "Translate a character's line before it is spoken",
-      maxTokens: 1_000,
-    });
-    return result.text.trim() || line;
+  const voiceTranslations = keptFor<string>(10 * 60_000, 512);
+  /** Keep Japanese dialogue with kana as written. Han-only text is ambiguous. */
+  const translate = (line: string, language: string, selected?: string) => {
+    if (
+      language === "ja" &&
+      /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(line) &&
+      /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}\p{P}\p{N}\p{Z}\sー]+$/u.test(
+        line,
+      )
+    )
+      return line;
+    return voiceTranslations(
+      JSON.stringify([selected, language, line]),
+      async () => {
+        const result = await api.runtime.llm.complete({
+          ...(selected ? { model: selected } : {}),
+          systemPrompt: text("voice-translation#prompt", {
+            language: LANGUAGES.of(language) ?? language,
+          }),
+          messages: [{ role: "user", content: line }],
+          purpose: "Translate a character's line before it is spoken",
+          maxTokens: Math.max(256, Math.min(2_000, line.length * 2)),
+          signal: AbortSignal.timeout(45_000),
+        });
+        return result.text.trim() || line;
+      },
+    );
   };
 
   const synthesize = async (
@@ -682,7 +710,9 @@ export function registerVoices(
     const known = speaking.get(key);
     if (known) return await known;
     const work = (async () => {
-      const words = into ? await translate(input, into) : input;
+      const words = into
+        ? await translate(input, into, settings.translation ?? settings.model)
+        : input;
       const said = cue ? `${cue} ${words}` : words;
       const extras = {
         seed: LINE_SEED,

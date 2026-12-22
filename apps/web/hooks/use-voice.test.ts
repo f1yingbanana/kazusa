@@ -70,6 +70,30 @@ describe("useHearLine", () => {
     expect(mocks.error).toHaveBeenCalled();
   });
 
+  it("does not start a manual replay after its caption has moved", async () => {
+    let finish!: (clip: Blob) => void;
+    mocks.speakLine.mockReturnValue(
+      new Promise<Blob>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const { result } = renderHook(() => useHearLine(), { wrapper });
+    let current = true;
+    const play = vi.fn();
+    await act(async () => {
+      const replay = result.current.hear(
+        "old",
+        { speakerId: "arona", text: "先生！" },
+        { isCurrent: () => current, play },
+      );
+      current = false;
+      finish(new Blob(["old"]));
+      await replay;
+    });
+    expect(play).not.toHaveBeenCalled();
+    expect(mocks.error).not.toHaveBeenCalled();
+  });
+
   it("hears nobody the server leaves out", async () => {
     mocks.cast = { ids: new Set(), auto: false };
     const { result } = renderHook(() => useHearLine(), { wrapper });

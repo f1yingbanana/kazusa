@@ -72,11 +72,9 @@ export interface SceneReplay {
 /**
  * Plays a conversation that has ended again as a scene, from its first line or
  * a line asked for: people walk in and leave as they did (`replaySteps`), and
- * each line is typed out and, for whoever the viewer can hear, said aloud. A
- * line's voice is made before the line shows, so they start together, and the
- * next one's while it is heard. A line stays until it has been heard and typed
- * out (`replayHoldMs`), or the viewer asks for the next. It ends after the last
- * line, when stopped, and when the calling view goes away.
+ * each line is typed out and, for whoever the viewer can hear, said aloud. The
+ * current and next voices are prepared together. Text shows immediately and a
+ * clip arriving after the line's reading time is skipped.
  */
 export function useSceneReplay(
   chat: Pick<ChatInfo, "id" | "placeId">,
@@ -175,8 +173,7 @@ export function useSceneReplay(
       let members: readonly string[] = [];
       let voice = voiceOf(steps[0]);
       for (const [index, step] of steps.entries()) {
-        // Its voice first: nobody walks in to stand waiting for one.
-        const clip = await voice;
+        const currentVoice = voice;
         voice = voiceOf(steps[index + 1]);
         if (signal.aborted) return;
         if (!same(members, step.members)) {
@@ -194,17 +191,16 @@ export function useSceneReplay(
           at,
         });
         applySceneEvent(sceneId, { type: "show-next", at });
-        const said = clip ? playVoice(clip) : Promise.resolve();
+        let visible = true;
+        const read = wait(replayHoldMs(step.message, false));
+        const said = Promise.race([currentVoice, read]).then((clip) => {
+          if (clip && visible && !signal.aborted) return playVoice(clip);
+        });
         const skipped = new Promise<void>((resolve) => {
           asked.current = resolve;
         });
-        await Promise.race([
-          Promise.all([
-            said,
-            wait(replayHoldMs(step.message, clip !== undefined)),
-          ]),
-          skipped,
-        ]);
+        await Promise.race([Promise.all([said, read]), skipped]);
+        visible = false;
         asked.current = undefined;
         if (signal.aborted) return;
         // Asked for the next while this one was still heard.

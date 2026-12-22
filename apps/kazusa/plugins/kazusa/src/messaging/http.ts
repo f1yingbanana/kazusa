@@ -56,7 +56,7 @@ const HISTORY = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
-const TRANSLATION = z.object({
+const STORED_TRANSLATION = z.object({
   chatId: z.string().regex(/^(direct|huddle):[a-z0-9]+$/),
   messageId: z.string().min(1),
   sequence: z.coerce
@@ -65,6 +65,15 @@ const TRANSLATION = z.object({
     .positive()
     .max(Number.MAX_SAFE_INTEGER - 1),
 });
+
+const TRANSLATION = z.union([
+  STORED_TRANSLATION,
+  z.object({
+    chatId: z.string().regex(/^huddle:[a-z0-9]+$/),
+    speakerId: z.string().min(1),
+    from: z.coerce.number().positive(),
+  }),
+]);
 
 const LIST = z.string().transform((value) => value.split(",").filter(Boolean));
 
@@ -375,11 +384,34 @@ export function registerMessagingHttp(
     );
   });
   route("messages/translation", "GET", async (req, res) => {
-    const { chatId, messageId, sequence } = TRANSLATION.parse(
+    const target = TRANSLATION.parse(
       Object.fromEntries(
         new URL(req.url ?? "/", "http://localhost").searchParams,
       ),
     );
+    const { chatId } = target;
+    res.setHeader("Cache-Control", "private, no-store");
+    if ("from" in target) {
+      const visible =
+        options?.observer && !(await isPersons(chatId))
+          ? await messaging.getTyping()
+          : await messaging.getTyping(await viewerOf(chatId));
+      const speech = visible.find(
+        (event) =>
+          event.chatId === chatId &&
+          event.senderId === target.speakerId &&
+          event.isTyping &&
+          event.mode === "speaking" &&
+          event.speech?.from === target.from,
+      )?.speech;
+      if (!speech) {
+        sendJson(res, 404, { error: "这句台词已经说完或不可见。" });
+        return;
+      }
+      sendJson(res, 200, { text: await translateMessage(chatId, speech) });
+      return;
+    }
+    const { messageId, sequence } = target;
     const page = { chatId, before: sequence + 1, limit: 1 };
     const own = await messaging.getChatHistory({
       ...page,
@@ -390,7 +422,6 @@ export function registerMessagingHttp(
       own.messages[0]?.id === messageId || !inPerson || !options?.observer
         ? own.messages[0]
         : (await watchHistory(page)).messages[0];
-    res.setHeader("Cache-Control", "private, no-store");
     if (message?.id !== messageId || message.sequence !== sequence) {
       sendJson(res, 404, { error: "找不到这条私信。" });
       return;

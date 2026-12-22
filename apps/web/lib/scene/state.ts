@@ -74,6 +74,19 @@ export interface SceneLine {
   readonly shownAt?: number;
 }
 
+/** The same spoken line across its reveal and commit, unless it was cut short. */
+export function sceneVoiceKey(line: SceneLine | undefined): string | undefined {
+  if (line?.kind !== "speech") return undefined;
+  return JSON.stringify([
+    line.speakerId,
+    line.said
+      ? ["speech", line.said.from]
+      : ["message", line.messageId ?? line.shownAt],
+    line.text,
+    line.face,
+  ]);
+}
+
 /** A line being said: its words and its sim-time window. */
 export interface Spoken {
   readonly name: string;
@@ -133,11 +146,8 @@ export interface SceneState {
    * own line asks by itself: nobody clicks through what they just said.
    */
   readonly wanted: boolean;
-  /**
-   * A line is being heard aloud (fetched or playing): the panel keeps it until
-   * the voice is done, and what comes meanwhile waits in `ahead`.
-   */
-  readonly voicing?: boolean;
+  /** Playback holds only the line it started on. */
+  readonly voice?: { readonly key: string; readonly token: symbol };
   /**
    * The mood each member shows (§6.3): the face of their latest line that
    * carried one, kept until their next, and forgotten when they leave. A figure

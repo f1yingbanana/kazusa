@@ -1,15 +1,18 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { ChevronDownIcon, Volume2Icon } from "lucide-react";
 import { Button, IconButton } from "@/ui/button";
 import { useHearLine } from "@/hooks/use-voice";
 import { useAccess } from "@/hooks/use-access";
+import { isCurrentSceneVoice, playSceneVoice } from "@/lib/live/scene-playback";
 import { useCharacters } from "@/hooks/use-characters";
 import {
   applySceneEvent,
   useSceneBehind,
   useSceneLine,
+  useSceneStore,
 } from "@/lib/live/scene-state";
 import { isBeingSaid } from "@/lib/scene/director";
 import type { SceneLine } from "@/lib/scene/state";
@@ -20,10 +23,60 @@ import { cx } from "@/ui/cx";
 import { lineKey, useRevealed } from "@/hooks/use-said-text";
 import type { ReadingStatus } from "@/hooks/use-reading-mode";
 import { useTranslateSceneSubtitles } from "@/lib/state/preferences-store";
-import { TranslatedMessage } from "../../chats/translated-message";
+import {
+  PrefetchTranslation,
+  TranslatedMessage,
+  translationUrl,
+  type TranslationLine,
+} from "../../chats/translated-message";
 
 /** A line arrives whole (M0): quickly, never slower than it can be read. */
 const REVEAL = "motion-safe:animate-ui-rise";
+const SUBTITLE_LOOKAHEAD = 3;
+
+function translationLine(line: SceneLine): TranslationLine | undefined {
+  if (line.messageId && line.sequence !== undefined)
+    return { id: line.messageId, sequence: line.sequence, text: line.text };
+  if (line.said)
+    return { speakerId: line.speakerId, from: line.said.from, text: line.text };
+}
+
+function SubtitleLookahead({
+  chatId,
+  sourceChatId,
+  current,
+}: {
+  chatId: string;
+  sourceChatId: string;
+  current?: SceneLine;
+}) {
+  const [ahead, saying] = useSceneStore(
+    useShallow((state) => {
+      const scene = state.scenes[chatId];
+      return [scene?.ahead, scene?.saying] as const;
+    }),
+  );
+  const upcoming = [
+    ...(ahead ?? []).slice(0, SUBTITLE_LOOKAHEAD).map(translationLine),
+    ...Object.entries(saying ?? {})
+      .slice(-SUBTITLE_LOOKAHEAD)
+      .map(([speakerId, line]) => ({
+        speakerId,
+        from: line.from,
+        text: line.text,
+      })),
+  ];
+  const urls = new Set(
+    upcoming.flatMap((line) =>
+      line ? [translationUrl(sourceChatId, line)] : [],
+    ),
+  );
+  const onScreen = current && translationLine(current);
+  if (onScreen) urls.delete(translationUrl(sourceChatId, onScreen));
+  return Array.from(urls)
+    .slice(0, SUBTITLE_LOOKAHEAD)
+    .map((url) => <PrefetchTranslation key={url} url={url} />);
+}
 
 /**
  * Who said a line, as shown: the player by their display name, someone still
@@ -82,6 +135,10 @@ export function DialogueBox({
   const nameOf = useSpeakerName();
   const { canPlay } = useAccess();
   const translate = useTranslateSceneSubtitles();
+  const translationChatId =
+    translate && canPlay && sourceChatId.startsWith("huddle:")
+      ? sourceChatId
+      : undefined;
   const plated = line !== undefined && line.kind === "speech";
   const voices = useHearLine();
   const replay = plated && voices.cast.ids.has(line.speakerId);
@@ -105,6 +162,13 @@ export function DialogueBox({
         COMPOSER_DOCK,
       )}
     >
+      {translationChatId ? (
+        <SubtitleLookahead
+          chatId={chatId}
+          sourceChatId={translationChatId}
+          current={line}
+        />
+      ) : null}
       <div className="mx-auto flex size-full max-w-3xl flex-col justify-end">
         {/* Gone with nothing to say (the notice may render nothing). */}
         <div
@@ -152,11 +216,18 @@ export function DialogueBox({
                 className="absolute inset-e-2 top-2 z-10"
                 pending={voices.hearing === replayKey}
                 onClick={() =>
-                  void voices.hear(replayKey, {
-                    speakerId: line.speakerId,
-                    text: line.text,
-                    ...(line.face ? { face: line.face } : {}),
-                  })
+                  void voices.hear(
+                    replayKey,
+                    {
+                      speakerId: line.speakerId,
+                      text: line.text,
+                      ...(line.face ? { face: line.face } : {}),
+                    },
+                    {
+                      isCurrent: () => isCurrentSceneVoice(chatId, line),
+                      play: (clip) => playSceneVoice(chatId, line, clip),
+                    },
+                  )
                 }
               >
                 <Volume2Icon aria-hidden />
@@ -187,11 +258,7 @@ export function DialogueBox({
                   key={lineKey(line, "panel")}
                   line={line}
                   name={nameOf(line)}
-                  translationChatId={
-                    translate && canPlay && sourceChatId.startsWith("huddle:")
-                      ? sourceChatId
-                      : undefined
-                  }
+                  translationChatId={translationChatId}
                   className={REVEAL}
                 />
               )}
@@ -217,17 +284,10 @@ function Line({
   translationChatId?: string;
   className?: string;
 }) {
+  const target = translationChatId ? translationLine(line) : undefined;
   const display = (text: ReactNode) =>
-    translationChatId && line.messageId && line.sequence !== undefined ? (
-      <TranslatedMessage
-        chatId={translationChatId}
-        message={{
-          id: line.messageId,
-          sequence: line.sequence,
-          text: line.text,
-        }}
-        subtitle
-      >
+    translationChatId && target ? (
+      <TranslatedMessage chatId={translationChatId} message={target} subtitle>
         {text}
       </TranslatedMessage>
     ) : (

@@ -5,7 +5,14 @@ import type {
 } from "@kazusa/client";
 import { figureColumns, type SlotCount } from "./layout";
 import { REVEAL_SHARE, revealFraction } from "./reveal";
-import type { Figure, Look, SceneLine, SceneState, Spoken } from "./state";
+import {
+  sceneVoiceKey,
+  type Figure,
+  type Look,
+  type SceneLine,
+  type SceneState,
+  type Spoken,
+} from "./state";
 
 /** How many of the latest messages a scene opens with (or catches up by). */
 export const HISTORY_MESSAGES = 6;
@@ -95,11 +102,12 @@ export type SceneEvent =
    * speaking once the panel's line has had its time (`nextShowAt` says when).
    */
   | { readonly type: "advance"; readonly at: number }
-  /**
-   * A line is being heard aloud, or no longer (`voicing`). When the voice is
-   * done, what waited shows as its turn comes, from `at`.
-   */
-  | { readonly type: "voicing"; readonly on: boolean; readonly at: number }
+  | {
+      readonly type: "voice-start";
+      readonly key: string;
+      readonly token: symbol;
+    }
+  | { readonly type: "voice-end"; readonly token: symbol; readonly at: number }
   /**
    * Show the next line `ahead` now, whatever its turn. A panel line still being
    * typed out (being said at `sim`, the sim time now, or shown already said and
@@ -646,9 +654,10 @@ function readyAt(line: SceneLine | undefined): number {
     : line.shownAt + dwellMs(line);
 }
 
-/** When the panel may change: never while its line is being heard aloud. */
-function heldUntil(state: SceneState): number {
-  return state.voicing ? Number.POSITIVE_INFINITY : readyAt(state.line);
+function voicePlaying(state: SceneState): boolean {
+  return (
+    state.voice !== undefined && state.voice.key === sceneVoiceKey(state.line)
+  );
 }
 
 /** Someone saying a line not shown or waiting anywhere: the newest start. */
@@ -674,8 +683,14 @@ function present(state: SceneState, at?: number): SceneState {
   const over =
     next.line !== undefined && isBeingSaid(next.line)
       ? true
-      : heldUntil(next) <= (at ?? Number.NEGATIVE_INFINITY);
-  if (at === undefined || id === undefined || next.ahead.length > 0 || !over)
+      : readyAt(next.line) <= (at ?? Number.NEGATIVE_INFINITY);
+  if (
+    at === undefined ||
+    id === undefined ||
+    next.ahead.length > 0 ||
+    !over ||
+    voicePlaying(next)
+  )
     return next;
   const spoken = next.saying[id];
   if (!spoken) return next;
@@ -690,9 +705,9 @@ function present(state: SceneState, at?: number): SceneState {
  * line hasn't had its time (a line being said is taken over at once).
  */
 function behind(state: SceneState, at: number): boolean {
-  if (state.ahead.length) return true;
+  if (state.ahead.length || voicePlaying(state)) return true;
   const panel = state.line;
-  return panel !== undefined && !isBeingSaid(panel) && heldUntil(state) > at;
+  return panel !== undefined && !isBeingSaid(panel) && readyAt(panel) > at;
 }
 
 /**
@@ -766,16 +781,17 @@ function enqueue(state: SceneState, line: SceneLine, at: number): SceneState {
     return state.wanted && !state.ahead.length
       ? show({ ...state, ahead: [line] }, at)
       : { ...state, ahead: [...state.ahead, line] };
-  if (state.ahead.length) return { ...state, ahead: [...state.ahead, line] };
-  return heldUntil(state) <= at
+  if (state.ahead.length || voicePlaying(state))
+    return { ...state, ahead: [...state.ahead, line] };
+  return readyAt(state.line) <= at
     ? show({ ...state, ahead: [line] }, at)
     : { ...state, ahead: [line] };
 }
 
 function advance(state: SceneState, at: number): SceneState {
-  if (state.reading) return state;
+  if (state.reading || voicePlaying(state)) return state;
   const next =
-    state.ahead.length && heldUntil(state) <= at ? show(state, at) : state;
+    state.ahead.length && readyAt(state.line) <= at ? show(state, at) : state;
   return present(next, at);
 }
 
@@ -1056,11 +1072,14 @@ export function direct(state: SceneState, event: SceneEvent): SceneState {
       return withSlots(state, event.count);
     case "advance":
       return advance(state, event.at);
-    case "voicing":
-      if (event.on === Boolean(state.voicing)) return state;
-      return event.on
-        ? { ...state, voicing: true }
-        : advance({ ...state, voicing: false }, event.at);
+    case "voice-start":
+      return sceneVoiceKey(state.line) === event.key
+        ? { ...state, voice: { key: event.key, token: event.token } }
+        : state;
+    case "voice-end":
+      return state.voice?.token === event.token
+        ? advance({ ...state, voice: undefined }, event.at)
+        : state;
     case "show-next":
       // Still being typed out: the viewer has it whole first, and asks again
       // for the next (live too, when behind).
@@ -1091,13 +1110,10 @@ export function direct(state: SceneState, event: SceneEvent): SceneState {
 /**
  * Wall-clock ms at which to send `advance`: when the panel's line has had its
  * time and a line is waiting, or a line being said is not shown yet.
- * `undefined` when there is nothing to show, in reading mode, and while a line
- * is being heard.
+ * `undefined` when there is nothing to show or the reader advances manually.
  */
 export function nextShowAt(state: SceneState): number | undefined {
-  // Reading mode, or a line being heard: what waits shows when the reader asks
-  // or the voice is done (`voicing`), not by a timer.
-  if (state.reading || state.voicing) return undefined;
+  if (state.reading || voicePlaying(state)) return undefined;
   const panel = state.line;
   // A line being said is taken over at once only by another (a cut-in).
   if (panel && isBeingSaid(panel))

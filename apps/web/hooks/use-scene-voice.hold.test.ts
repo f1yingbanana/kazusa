@@ -1,101 +1,167 @@
 // @vitest-environment jsdom
-import { renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SceneLine } from "@/lib/scene/state";
+import type { ChatMessage } from "@kazusa/client";
+import {
+  applySceneEvent,
+  openScene,
+  useSceneStore,
+} from "@/lib/live/scene-state";
 
-const mocks = vi.hoisted(() => {
-  const lines: Record<string, SceneLine | undefined> = {};
-  return {
-    lines,
-    events: [] as { chatId: string; on: boolean }[],
-    speak: vi.fn(),
-    play: vi.fn(),
-    stop: vi.fn(),
-  };
-});
-
-vi.mock("@/lib/live/scene-state", () => ({
-  useSceneLine: (chatId: string) => mocks.lines[chatId],
-  applySceneEvent: (chatId: string, event: { type: string; on: boolean }) => {
-    if (event.type === "voicing") mocks.events.push({ chatId, on: event.on });
-  },
+const mocks = vi.hoisted(() => ({
+  speak: vi.fn(),
+  play: vi.fn(),
 }));
+
 vi.mock("@/lib/source/provider", () => ({
   useSources: () => ({ player: { id: "sensei" } }),
 }));
-vi.mock("./use-voice", () => ({
-  useVoiceCast: () => CAST,
-}));
+vi.mock("./use-voice", () => ({ useVoiceCast: () => CAST }));
 vi.mock("@/lib/source/voice/http", () => ({
   speakLine: (...args: unknown[]) => mocks.speak(...args),
 }));
 vi.mock("@/lib/voice/player", () => ({
   playVoice: (...args: unknown[]) => mocks.play(...args),
-  stopVoice: () => mocks.stop(),
 }));
 
 const CAST = { ids: new Set(["akane", "mutsuki"]), auto: true };
 import { useSceneVoice, VOICE_WAIT_MS } from "./use-scene-voice";
 
-const said = (speakerId: string, text: string): SceneLine => ({
-  speakerId,
-  speakerName: speakerId,
-  kind: "speech",
-  text,
-  cutOff: false,
-  shownAt: 1_000,
-});
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const first: ChatMessage = {
+  id: "m1",
+  requestId: "r1",
+  sequence: 1,
+  senderId: "akane",
+  senderName: "Akane",
+  text: "First.",
+  timestamp: 1_000,
+};
+const second: ChatMessage = {
+  ...first,
+  id: "m2",
+  requestId: "r2",
+  sequence: 2,
+  senderId: "mutsuki",
+  senderName: "Mutsuki",
+  text: "Next.",
+  timestamp: 2_000,
+};
+const read = () => useSceneStore.getState().scenes.a;
+const flush = () => act(async () => {});
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
-describe("useSceneVoice holding the talk", () => {
+describe("scene voice and caption synchronization", () => {
   beforeEach(() => {
-    mocks.lines = {};
-    mocks.events = [];
+    useSceneStore.setState({ scenes: {} });
+    openScene({
+      chatId: "a",
+      playerId: "sensei",
+      members: ["akane", "mutsuki"],
+      slots: 5,
+      messages: [first],
+    });
     mocks.speak.mockReset();
-    mocks.play.mockReset();
-    mocks.stop.mockReset();
+    mocks.play.mockReset().mockResolvedValue(true);
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
-  it("holds the talk while a line is fetched and heard, then lets go", async () => {
-    let finish = (_ended: boolean) => {};
-    mocks.speak.mockResolvedValue(new Blob(["x"]));
-    mocks.play.mockImplementation(
-      () => new Promise<boolean>((resolve) => (finish = resolve)),
-    );
-    mocks.lines.a = said("akane", "Good morning.");
+  it("prefetches the next line while the audible caption remains on the current one", async () => {
+    const playback = deferred<boolean>();
+    const clip = new Blob(["first"]);
+    const nextClip = new Blob(["next"]);
+    mocks.speak.mockResolvedValueOnce(clip).mockResolvedValueOnce(nextClip);
+    mocks.play.mockImplementationOnce((_clip, { onPlaying }) => {
+      onPlaying();
+      return playback.promise;
+    });
     renderHook(() => useSceneVoice("a"));
-    expect(mocks.events).toEqual([{ chatId: "a", on: true }]);
     await flush();
-    expect(mocks.play).toHaveBeenCalledOnce();
-    finish(true);
+    expect(mocks.play.mock.calls[0][0]).toBe(clip);
+    expect(read().voice).toBeDefined();
+
+    act(() =>
+      applySceneEvent("a", {
+        type: "typing",
+        typing: {
+          senderId: second.senderId,
+          isTyping: true,
+          mode: "speaking",
+          speech: { text: second.text, from: 2_000, until: 3_000 },
+        },
+        at: 2_000,
+      }),
+    );
+    act(() =>
+      applySceneEvent("a", { type: "message", message: second, at: 3_000 }),
+    );
     await flush();
-    expect(mocks.events).toEqual([
-      { chatId: "a", on: true },
-      { chatId: "a", on: false },
-    ]);
+    expect(mocks.speak).toHaveBeenCalledTimes(2);
+    expect(mocks.play).toHaveBeenCalledTimes(1);
+    expect(read().line?.messageId).toBe(first.id);
+
+    playback.resolve(true);
+    await flush();
+    expect(read().line?.messageId).toBe(second.id);
+    expect(mocks.play.mock.calls[1][0]).toBe(nextClip);
+    expect(mocks.speak).toHaveBeenCalledTimes(2);
   });
 
-  it("lets go of the talk it held when another opens, and holds that one for its own line", async () => {
-    mocks.speak.mockResolvedValue(new Blob(["x"]));
-    mocks.play.mockImplementation(() => new Promise<boolean>(() => {}));
-    mocks.lines.a = said("akane", "Good morning.");
-    mocks.lines.b = said("mutsuki", "Hi hi!");
-    const { rerender } = renderHook(({ id }) => useSceneVoice(id), {
-      initialProps: { id: "a" },
+  it("advances while generation is pending and never plays a stale clip", async () => {
+    const pending = deferred<Blob>();
+    const nextClip = new Blob(["next"]);
+    mocks.speak
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(nextClip);
+    renderHook(() => useSceneVoice("a"));
+    expect(read().voice).toBeUndefined();
+    act(() =>
+      applySceneEvent("a", { type: "message", message: second, at: 3_000 }),
+    );
+    await flush();
+    expect(read().line?.messageId).toBe(second.id);
+    expect(mocks.play.mock.calls.map(([clip]) => clip)).toEqual([nextClip]);
+    pending.resolve(new Blob(["stale"]));
+    await flush();
+    expect(mocks.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels the previous voice immediately when the reader jumps", async () => {
+    const clip = new Blob(["first"]);
+    const nextClip = new Blob(["next"]);
+    mocks.speak.mockResolvedValueOnce(clip).mockResolvedValueOnce(nextClip);
+    let signal!: AbortSignal;
+    mocks.play.mockImplementationOnce((_clip, options) => {
+      signal = options.signal;
+      options.onPlaying();
+      return new Promise<boolean>((resolve) =>
+        signal.addEventListener("abort", () => resolve(false)),
+      );
+    });
+    renderHook(() => useSceneVoice("a"));
+    await flush();
+    act(() => {
+      applySceneEvent("a", { type: "message", message: second, at: 3_000 });
+      applySceneEvent("a", { type: "jump", at: 3_001 });
+      expect(signal.aborted).toBe(true);
+      expect(read().line?.messageId).toBe(second.id);
     });
     await flush();
-    rerender({ id: "b" });
-    await flush();
-    expect(mocks.stop).toHaveBeenCalled();
-    expect(mocks.events).toEqual([
-      { chatId: "a", on: true },
-      { chatId: "a", on: false },
-      { chatId: "b", on: true },
+    expect(mocks.play.mock.calls.map(([audio]) => audio)).toEqual([
+      clip,
+      nextClip,
     ]);
   });
 
-  it("moves on without a voice that isn't made in time", async () => {
+  it("cancels preparation when the scene closes", async () => {
     vi.useFakeTimers();
     mocks.speak.mockImplementation(
       (_payload: unknown, signal: AbortSignal) =>
@@ -103,11 +169,11 @@ describe("useSceneVoice holding the talk", () => {
           signal.addEventListener("abort", () => resolve(undefined)),
         ),
     );
-    mocks.lines.a = said("akane", "Good morning.");
-    renderHook(() => useSceneVoice("a"));
-    expect(mocks.events).toEqual([{ chatId: "a", on: true }]);
+    const { unmount } = renderHook(() => useSceneVoice("a"));
+    const active = mocks.speak.mock.calls[0][1] as AbortSignal;
+    unmount();
+    expect(active.aborted).toBe(true);
     await vi.advanceTimersByTimeAsync(VOICE_WAIT_MS);
     expect(mocks.play).not.toHaveBeenCalled();
-    expect(mocks.events.at(-1)).toEqual({ chatId: "a", on: false });
   });
 });

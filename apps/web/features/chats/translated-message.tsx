@@ -5,6 +5,28 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import useSWRImmutable from "swr/immutable";
 import { buildUrl, KazusaApiError, request } from "@/lib/source/http";
 
+export type TranslationLine =
+  | Pick<ChatMessage, "id" | "sequence" | "text">
+  | { speakerId: string; from: number; text: string };
+
+export function translationUrl(chatId: string, message: TranslationLine) {
+  return buildUrl("/kazusa/messages/translation", {
+    chatId,
+    ...("id" in message
+      ? { messageId: message.id, sequence: message.sequence }
+      : { speakerId: message.speakerId, from: message.from }),
+  });
+}
+
+function fetchTranslation(url: string) {
+  return request<{ text: string | null }>(url);
+}
+
+export function PrefetchTranslation({ url }: { url: string }) {
+  useSWRImmutable(url, fetchTranslation, { shouldRetryOnError: false });
+  return null;
+}
+
 export function TranslatedMessage({
   chatId,
   message,
@@ -12,14 +34,14 @@ export function TranslatedMessage({
   subtitle = false,
 }: {
   chatId: string;
-  message: Pick<ChatMessage, "id" | "sequence" | "text">;
+  message: TranslationLine;
   children?: ReactNode;
   subtitle?: boolean;
 }) {
   const original = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    if (visible || !original.current) return;
+    if (subtitle || visible || !original.current) return;
     if (typeof IntersectionObserver === "undefined") {
       setVisible(true);
       return;
@@ -29,21 +51,20 @@ export function TranslatedMessage({
     });
     observer.observe(original.current);
     return () => observer.disconnect();
-  }, [visible]);
+  }, [subtitle, visible]);
+  const ready = subtitle || visible;
 
   const { data, error, isValidating, mutate } = useSWRImmutable(
-    visible
-      ? buildUrl("/kazusa/messages/translation", {
-          chatId,
-          messageId: message.id,
-          sequence: message.sequence,
-        })
-      : null,
-    (url) => request<{ text: string | null }>(url),
+    ready ? translationUrl(chatId, message) : null,
+    fetchTranslation,
     {
       // A live line can be rendered while its history lookup catches up.
       onErrorRetry: (failure, _key, _config, revalidate, { retryCount }) => {
-        if (!(failure instanceof KazusaApiError) || failure.status !== 404)
+        if (
+          !("id" in message) ||
+          !(failure instanceof KazusaApiError) ||
+          failure.status !== 404
+        )
           return;
         if (retryCount > 2) return;
         setTimeout(() => void revalidate({ retryCount }), retryCount * 750);
@@ -70,11 +91,14 @@ export function TranslatedMessage({
           <span className="mb-0.5 block text-xs opacity-70">简体中文译文</span>
           <span>{data.text}</span>
         </span>
-      ) : visible && isValidating && data === undefined ? (
+      ) : ready && isValidating && data === undefined ? (
         <span role="status" className="mt-2 block text-xs opacity-70">
           正在翻译…
         </span>
-      ) : error ? (
+      ) : error &&
+        ("id" in message ||
+          !(error instanceof KazusaApiError) ||
+          error.status !== 404) ? (
         <button
           type="button"
           className="mt-2 block text-xs underline"
