@@ -57,6 +57,20 @@ describe("roster search and grouping", () => {
     ).toEqual(["a"]);
     expect(people.filter((c) => matchesQuery(c, " ")).length).toBe(3);
   });
+  it("also finds a preferred short name unrelated to the full name or aliases", () => {
+    const robert: CharacterSummary = {
+      id: "captain",
+      name: "Robert Smith",
+      shortName: "Bob",
+      kind: "agent",
+      aliases: ["Skipper"],
+    };
+    for (const query of [" bOB ", "smith", "captain", "skipper"]) {
+      expect(matchesQuery(robert, query)).toBe(true);
+    }
+    expect(matchesQuery(people[1], "Bob")).toBe(false);
+  });
+
   it("groups by the nearest group, named, with no group last", () => {
     const groups = groupByNearest(
       people,

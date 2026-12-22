@@ -205,6 +205,21 @@ describe("actionLine", () => {
     );
   });
 
+  it("defaults to the short name but preserves a subject from the sender's name", () => {
+    const line = (text: string) =>
+      actionLine("Miyako", text, "Tsukiyuki Miyako");
+    expect(line("waves.")).toEqual({ subject: "Miyako", rest: " waves." });
+    expect(line("Tsukiyuki waves.")).toEqual({
+      subject: "Tsukiyuki",
+      rest: " waves.",
+    });
+    expect(line("Miyako waves.")).toEqual({
+      subject: "Miyako",
+      rest: " waves.",
+    });
+    expect(line("Tsukiyukiko waves.").subject).toBe("Miyako");
+  });
+
   it("does not mistake a longer word for the name", () => {
     expect(actionLine("Ann", "Announces the plan.").rest).toBe(
       " Announces the plan.",

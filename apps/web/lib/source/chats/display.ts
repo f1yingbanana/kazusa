@@ -101,16 +101,20 @@ export function openChatPatch(
 export function actionLine(
   name: string,
   text: string,
+  senderName?: string,
 ): { subject: string; rest: string } {
   const body = text.replace(/\*+/g, "").trim();
   const lower = body.toLowerCase();
-  // Any part of the name: worlds differ on which part people go by.
-  const named = [name, ...name.split(" ")].find(
-    (part) =>
-      part.length > 0 &&
-      lower.startsWith(part.toLowerCase()) &&
-      !/[\p{L}\p{N}]/u.test(body.charAt(part.length)),
-  );
+  // A compact label can differ from the name already written in the action.
+  const names = senderName ? [senderName, name] : [name];
+  const named = names
+    .flatMap((one) => [one, ...one.split(" ")])
+    .find(
+      (part) =>
+        part.length > 0 &&
+        lower.startsWith(part.toLowerCase()) &&
+        !/[\p{L}\p{N}]/u.test(body.charAt(part.length)),
+    );
   return named
     ? { subject: body.slice(0, named.length), rest: body.slice(named.length) }
     : { subject: name, rest: ` ${body}` };

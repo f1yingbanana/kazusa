@@ -444,7 +444,7 @@ describe("setup", () => {
       [
         "---",
         "name: Ann Lee",
-        "short_name: Annie",
+        'short_name: " Annie " # preferred name',
         "aliases: [Annie, A.L.]",
         "summary: First mate of [[crew]] at [[Port]].",
         "in:",
@@ -478,6 +478,23 @@ describe("setup", () => {
     expect(avatar?.contentType).toBe("image/png");
     expect(await setup.avatar("../escape")).toBeUndefined();
   });
+
+  it.each(['""', "", "{ a: knows, b: invalid }", "42"])(
+    "ignores empty or non-string short names (%s) without reading the next field",
+    async (value) => {
+      write(
+        path.join(
+          app,
+          "worlds/cast-world/shared/wiki/entities/characters/ann.md",
+        ),
+        `---\nname: Ann Lee\nshort_name: ${value}\nsummary: First mate.\n---\n`,
+      );
+      const world = await createSetupHere(app).prepare("cast-world");
+      const ann = world.characters.find(({ id }) => id === "ann");
+      expect(ann).toMatchObject({ name: "Ann Lee", summary: "First mate." });
+      expect(ann).not.toHaveProperty("shortName");
+    },
+  );
 
   it("makes a world from the choices, keeping the template untouched", async () => {
     const catalog = folderCatalog(app);

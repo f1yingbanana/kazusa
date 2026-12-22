@@ -20,6 +20,7 @@ import {
 } from "@kazusa/client";
 import { z } from "zod";
 import { mergeWorldPlugins } from "./world-plugins.ts";
+import { readFrontmatter } from "../../../kazusa/plugins/kazusa/src/markdown/frontmatter.ts";
 import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   runScript,
@@ -383,6 +384,10 @@ async function readCard(wiki: string, id: string): Promise<string | undefined> {
   );
 }
 
+const CardShortName = z
+  .object({ short_name: z.string().trim().optional() })
+  .catch({});
+
 const frontmatterField = (text: string, field: string): string | undefined =>
   new RegExp(`^${field}:\\s*["']?(.+?)["']?\\s*$`, "m").exec(text)?.[1];
 
@@ -571,7 +576,8 @@ export function createSetup(
           (card && frontmatterField(card, "name")) ??
           (identity && frontmatterField(identity, "name")) ??
           agent;
-        const shortName = card && frontmatterField(card, "short_name")?.trim();
+        const shortName =
+          card && readFrontmatter(card, CardShortName).data.short_name;
         const rawSummary = card
           ? (frontmatterField(card, "summary") ?? openingParagraph(card))
           : undefined;

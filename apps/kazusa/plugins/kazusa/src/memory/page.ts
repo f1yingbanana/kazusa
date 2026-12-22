@@ -229,9 +229,14 @@ function withoutIssues(
     const field = where[0];
     if (field === undefined) continue;
     const value = kept[String(field)];
-    const entries = isRecord(value)
-      ? Object.entries(value).filter(([, how]) => level.safeParse(how).success)
-      : [];
+    const groupField =
+      field === "known" || field === "in" || field === "groups";
+    const entries =
+      groupField && isRecord(value)
+        ? Object.entries(value).filter(
+            ([, how]) => level.safeParse(how).success,
+          )
+        : [];
     if (entries.length && entries.length < Object.keys(value ?? {}).length)
       kept[String(field)] = Object.fromEntries(entries);
     else delete kept[String(field)];

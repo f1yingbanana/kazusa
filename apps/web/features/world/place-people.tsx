@@ -129,6 +129,7 @@ function TalkGroupOf({
           const told = actionLine(
             who(last.senderId, last.senderName),
             last.text,
+            last.senderName,
           );
           return `${told.subject}${told.rest}`;
         })()
