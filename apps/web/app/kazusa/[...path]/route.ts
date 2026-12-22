@@ -18,8 +18,8 @@ import { noteEvent, watchEvents } from "../../../lib/proxy/world-changes";
 import { isSameOrigin } from "../../../lib/same-origin";
 
 /**
- * Never kept: streams and pictures go straight through, and the world's answer
- * carries the server's reading of the clock.
+ * Never kept: streams, pictures and music go straight through, and the world's
+ * answer carries the server's reading of the clock.
  */
 const PASSED_THROUGH: ReadonlySet<string> = new Set([
   "events",
@@ -28,6 +28,7 @@ const PASSED_THROUGH: ReadonlySet<string> = new Set([
   "sent-picture",
   "portrait",
   "backdrop",
+  "music/track",
   "world",
 ]);
 type Context = { params: Promise<{ path: string[] }> };

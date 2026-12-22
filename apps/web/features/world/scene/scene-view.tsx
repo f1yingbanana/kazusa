@@ -11,6 +11,7 @@ import {
 } from "react";
 import { usePlace } from "@/hooks/use-location";
 import { useSceneSession, type SceneCast } from "@/hooks/use-scene";
+import { useSceneMusic } from "@/hooks/use-scene-music";
 import { useSceneVoice } from "@/hooks/use-scene-voice";
 import {
   applySceneEvent,
@@ -118,6 +119,7 @@ export function SceneView({
   );
 
   useSceneVoice(voice ? chatId : null);
+  useSceneMusic(chatId);
 
   // Lines waiting their turn (catching up): show each when it comes.
   const nextShowAt = useSceneNextShowAt(chatId);

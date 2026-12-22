@@ -1192,6 +1192,19 @@ export class Messaging {
   }
 
   /**
+   * A line said face to face and up to `limit - 1` before it in its talk,
+   * oldest first, whoever was there; none for a message of any other chat.
+   */
+  async talkUpTo(messageId: string, limit: number): Promise<MessageDelivery[]> {
+    await this.ready();
+    const line = await this.deps.store.lookup(messageId);
+    if (!line || this.chats.get(line.chatId)?.kind !== "huddle") return [];
+    return this.deps.store
+      .page(line.chatId, { limit, before: line.sequence + 1 })
+      .messages.map(({ value }) => value);
+  }
+
+  /**
    * A new open group with nobody in it yet, made by the owner or a
    * collaborator, whoever they play or none: people join it by its address (a
    * Discord channel's group, an office line). Returns its id.

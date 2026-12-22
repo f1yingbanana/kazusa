@@ -535,10 +535,10 @@ The steps or rules, written for someone in this world.
   joined by `-`, and the folder has the same name.
 - Characters see only the `description` until they open the skill, so make it
   say when it applies.
-- `roleplay-conventions`, `task-lifecycle`, `perception`, `location-judgment`
-  and `sleep-consolidation` are how the world runs, and the engine gives them to
-  characters itself. Read the original in `../shared/skills/<name>/SKILL.md`
-  before replacing one with a copy here.
+- `roleplay-conventions`, `task-lifecycle`, `perception`, `location-judgment`,
+  `scene-music` and `sleep-consolidation` are how the world runs, and the engine
+  gives them to characters itself. Read the original in
+  `../shared/skills/<name>/SKILL.md` before replacing one with a copy here.
 - Skills reload on their own within a second and apply from each character's
   next turn. Run `refresh_skills` to see who can read what, or if a new one
   doesn't show up.

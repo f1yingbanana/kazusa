@@ -232,6 +232,28 @@ After-School Sweets Club.
   ignored, so the area's applies.
 - `status` and opening hours are not yet part of the schema.
 
+### 3.1.1 Scene music (`shared/music/`)
+
+`<folder>/*.mp3` (or `.m4a`) are the tracks that fit one moment, and
+`music.json` says when, in the words the decision model chooses by:
+
+```json
+{
+  "moods": { "cozy": "Warm, slow, relaxed tune. Resting, eating together." },
+  "misreads": { "funeral": "Slow organ dirge. Someone has died." }
+}
+```
+
+- Names are lowercase words joined by `-`. Adding a track is adding a file; a
+  folder without one is never chosen. The owner edits all of this in Settings →
+  Music, which takes descriptions of up to 300 characters and files of 20 MB.
+- `moods` play under scenes. Describe the sound and the moment, and give the
+  common ones several tracks of a minute or more, starting without silence.
+- `misreads` cut in, rarely, on a line taken out of context. They play for 9
+  seconds, so they open on their hook.
+- No `shared/music/`: scenes are silent. The questions asked are the
+  `scene-music` skill's.
+
 ### 3.2 Canonical World Character Roster (`shared/wiki/characters/<character_id>.md`)
 
 - **Location**: `shared/wiki/characters/<character_id>.md`

@@ -275,6 +275,31 @@ Each chat conversation opens inside its dedicated view (`features/chats/`).
   huddle's place). It is a quiet selection: below `xl` it does not pop the
   inspector sheet over the chat. Selecting something else afterwards sticks; a
   link that carries both `chats.id` and `sel` keeps its `sel`.
+- **Scene music:** a scene opens with the talk's mood. The music changes in the
+  talk's pauses: 20 quiet seconds let a track leave once it has had 90, and the
+  next line brings in what fits by then. Mid-talk it changes only when two
+  judgments running (one every 3 lines) put the same other mood clearly ahead,
+  again after 90 seconds. All of that is real time. Tracks don't loop: the line
+  after one ends starts another. A track left within the last 30 seconds, in a
+  lull or by leaving the scene, carries on from where it was if its mood is back
+  (`KEEP_MS`). Lines heard aloud lower it.
+- **Wrong themes:** each new line has a 0.6% chance (`MISREAD_CHANCE`, the
+  logo's hiss) of being taken out of context: as it ends the music is cut dead
+  for what that line alone sounds like, 9 seconds, then goes on where it was. A
+  line that sounds like nothing alone wastes the pull. Serious scenes are not
+  spared, and nothing on screen says it happened: the sound is the joke. Volume
+  is Settings → Appearance → Music volume, per browser; Off asks nothing.
+- **Settings → Music** (owner): which decision model picks, then the switch
+  (also under Models) and whether visitors may use that model. A mood has one
+  description, which the model picks by, and any number of tracks, one played at
+  random and not twice running. Each row shows its description; opened, it edits
+  it (saved on leaving the field) and plays, uploads and removes tracks. With
+  music on but no usable decision model, it says scenes are silent.
+- **Hearing a sound first:** a track, or a character's recording in their Voice
+  tab, plays on a tiny record player (`ui/record.tsx`): the arm comes down, the
+  record turns and a ring fills for as long as it lasts; pressed again it stops.
+  A test line's mood button shows the same record while it speaks. One plays at
+  a time (`hooks/use-preview.ts`), and leaving stops it.
 - **Scene or Transcript:** a sent huddle (yours or observed) can be drawn as a
   scene instead of the transcript. Behind the people is the place's backdrop for
   the sim hour; a place without one has no picture, only the app's background

@@ -17,6 +17,7 @@ import { Button } from "@/ui/button";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { Callout, SettingsPage, SettingsSection } from "@/ui/settings";
 import { ModelPicker, RoleField, ThinkingPicker } from "./model-pickers";
+import { MusicModelSettings } from "./music-settings";
 import { ProviderSettings } from "./provider-settings";
 import { Unavailable } from "./unavailable";
 import { VoiceModelSettings } from "./voice-settings";
@@ -272,6 +273,8 @@ export function ModelSettings() {
           </SettingsSection>
 
           <VoiceModelSettings />
+
+          <MusicModelSettings />
 
           <ProviderSettings />
 

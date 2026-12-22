@@ -2214,6 +2214,124 @@ export const BackdropQuerySchema = z.object({
 export type BackdropQuery = z.infer<typeof BackdropQuerySchema>;
 
 /* ========================================================================== */
+/* Read model: scene music (GET /kazusa/music, music/track|mood|misread)      */
+/* ========================================================================== */
+
+/** A mood's tracks, `GET /kazusa/music/track` each; versioned, never empty. */
+const MusicTracksSchema = z.record(z.string(), z.array(z.string()).min(1));
+
+/**
+ * GET /kazusa/music: the world's `shared/music/`, both empty in a world without
+ * any or with music turned off. Only what has a track is listed.
+ */
+export const MusicResponseSchema = z.object({
+  /** What plays under a scene, by its mood. */
+  moods: MusicTracksSchema,
+  /** What a line taken the wrong way cuts in with, by what it was taken for. */
+  misreads: MusicTracksSchema,
+});
+export type MusicResponse = z.infer<typeof MusicResponseSchema>;
+
+/**
+ * GET /kazusa/music/track?mood=&name=&v=: one track (audio bytes, not JSON).
+ * `v` only keys the cache. 404 for anything not in the library.
+ */
+export const MusicTrackQuerySchema = z.object({
+  mood: z.string().min(1),
+  name: z.string().min(1),
+  v: z.string().optional(),
+});
+
+/** GET /kazusa/music/mood|misread?message=: a line said face to face, by id. */
+export const MusicLineQuerySchema = z.object({ message: z.string().min(1) });
+
+/**
+ * GET /kazusa/music/mood: how likely each mood is for a talk as it stood at the
+ * line; empty when nobody could judge it (no decision model), or for a visitor
+ * when nobody who plays has asked and the world doesn't ask for visitors.
+ */
+export const MusicMoodResponseSchema = z.object({
+  moods: z.record(z.string(), z.number()),
+});
+export type MusicMoodResponse = z.infer<typeof MusicMoodResponseSchema>;
+
+/**
+ * GET /kazusa/music/misread: what the line sounds like with the talk left out,
+ * a key of `MusicResponse.misreads`; absent for a line nothing clear is made
+ * of.
+ */
+export const MusicMisreadResponseSchema = z.object({
+  misread: z.string().optional(),
+});
+export type MusicMisreadResponse = z.infer<typeof MusicMisreadResponseSchema>;
+
+/** `moods` play under scenes; `misreads` cut in on a line taken wrong. */
+export const MusicKindSchema = z.enum(["moods", "misreads"]);
+export type MusicKind = z.infer<typeof MusicKindSchema>;
+
+/** A mood's or a track's name: lowercase words joined by `-`. */
+export const MusicNameSchema = z
+  .string()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .max(64);
+
+/** The most characters a description may have: each is read at every pick. */
+export const MUSIC_WHEN_MAX = 300;
+
+export const MusicSetSchema = z.object({
+  name: z.string(),
+  /** What it sounds like and when it fits, as the decision model reads it. */
+  when: z.string(),
+  tracks: z.array(
+    z.object({ name: z.string(), url: z.string(), bytes: z.number() }),
+  ),
+});
+export type MusicSet = z.infer<typeof MusicSetSchema>;
+
+/** GET /kazusa/music/library: all of it, to be changed, tracks or none. */
+export const MusicLibraryResponseSchema = z.object({
+  on: z.boolean(),
+  /** Whether the decision model is asked for visitors too. */
+  visitors: z.boolean(),
+  moods: z.array(MusicSetSchema),
+  misreads: z.array(MusicSetSchema),
+});
+export type MusicLibraryResponse = z.infer<typeof MusicLibraryResponseSchema>;
+
+/** POST /kazusa/music/edit: one change; answers with the library after it. */
+export const MusicEditPayloadSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("settings"),
+    on: z.boolean().optional(),
+    visitors: z.boolean().optional(),
+  }),
+  /** Adds the mood when there is none by that name. */
+  z.object({
+    action: z.literal("describe"),
+    kind: MusicKindSchema,
+    name: MusicNameSchema,
+    when: z.string().trim().min(1).max(MUSIC_WHEN_MAX),
+  }),
+  /** The mood and its tracks. */
+  z.object({ action: z.literal("remove"), name: MusicNameSchema }),
+  z.object({
+    action: z.literal("remove-track"),
+    name: MusicNameSchema,
+    track: MusicNameSchema,
+  }),
+]);
+export type MusicEditPayload = z.infer<typeof MusicEditPayloadSchema>;
+
+/**
+ * POST /kazusa/music/upload?mood=&track=: an MP3's or M4A's bytes, added to a
+ * mood there is. A name already taken gets a number. Answers with the library.
+ */
+export const MusicUploadQuerySchema = z.object({
+  mood: MusicNameSchema,
+  track: MusicNameSchema,
+});
+
+/* ========================================================================== */
 /* Read model: world journal (PROPOSED — src/journal/, GET /kazusa/timeline)  */
 /* ========================================================================== */
 

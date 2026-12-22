@@ -64,7 +64,7 @@ export interface RoutePolicy {
   /** Whether the browser's Next proxy exposes this plugin route. */
   readonly proxy: boolean;
   /**
-   * The body is a picture's bytes, at most this many, sent on with its own
+   * The body is a file's bytes, at most this many, sent on with its own
    * `Content-Type`.
    */
   readonly upload?: number;
@@ -97,6 +97,9 @@ export const WORLD_PICTURE_TYPES = [
 
 /** The most bytes a voice's recording may have: a minute of 48 kHz WAVE. */
 export const VOICE_MAX_BYTES = 12_000_000;
+
+/** The most bytes a music track may have: about ten minutes of MP3. */
+export const MUSIC_MAX_BYTES = 20_000_000;
 
 const upload = (permission: Permission, maxBytes: number): RoutePolicy => ({
   ...policy("POST", permission),
@@ -149,6 +152,13 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["portraits", policy("GET", "observe")],
   ["portrait", policy("GET", "observe")],
   ["backdrop", policy("GET", "observe")],
+  ["music", policy("GET", "observe")],
+  ["music/track", policy("GET", "observe")],
+  ["music/mood", policy("GET", "observe")],
+  ["music/misread", policy("GET", "observe")],
+  ["music/library", policy("GET", "manage")],
+  ["music/edit", policy("POST", "manage")],
+  ["music/upload", upload("manage", MUSIC_MAX_BYTES)],
   // What the system agent knows of the person: hers, so the owner's.
   ["general", policy("GET", "manage")],
   ["general/save", policy("POST", "manage")],
@@ -169,6 +179,7 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["models/voice", policy("GET", "manage")],
   ["models/voice/select", policy("POST", "manage")],
   ["voice", policy("GET", "manage")],
+  ["voice/recording", policy("GET", "manage")],
   ["voice/record", upload("manage", VOICE_MAX_BYTES)],
   ["voice/pick", policy("POST", "manage")],
   ["voice/describe", policy("POST", "manage")],

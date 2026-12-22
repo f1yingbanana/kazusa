@@ -23,6 +23,7 @@ export function engineSkills(
     "task-lifecycle",
     "perception",
     "location-judgment",
+    "scene-music",
     "sleep-consolidation",
     "kazusa-tools",
     "kazusa-results",

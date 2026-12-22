@@ -584,6 +584,7 @@ describe("settings categories", () => {
       "general",
       "models",
       "voice",
+      "music",
       "context",
       "states",
       "chat-apps",

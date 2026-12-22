@@ -5,6 +5,7 @@ import {
   ChartColumnIcon,
   CircleArrowUpIcon,
   HistoryIcon,
+  MusicIcon,
   MessagesSquareIcon,
   PaletteIcon,
   PlugIcon,
@@ -19,6 +20,7 @@ import { ConnectionSettings } from "./connection-settings";
 import { ContextSettings } from "./context-settings";
 import { GeneralSettings } from "./general-settings";
 import { ModelSettings } from "./model-settings";
+import { MusicSettings } from "./music-settings";
 import { StateSettings } from "./state-settings";
 import { UpdateSettings } from "./update-settings";
 import { UsageSettings } from "./usage-settings";
@@ -62,7 +64,7 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     id: "appearance",
     group: "app",
     label: "Appearance",
-    description: "Light/dark mode and color palette",
+    description: "Color mode, palette and music",
     icon: PaletteIcon,
     component: AppearanceSettings,
   },
@@ -92,6 +94,15 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     icon: AudioLinesIcon,
     requiresPermission: "manage",
     component: VoiceSettings,
+  },
+  {
+    id: "music",
+    group: "world",
+    label: "Music",
+    description: "Scene moods and their tracks",
+    icon: MusicIcon,
+    requiresPermission: "manage",
+    component: MusicSettings,
   },
   {
     id: "context",

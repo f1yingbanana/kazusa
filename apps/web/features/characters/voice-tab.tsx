@@ -16,12 +16,14 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import useSWR, { useSWRConfig } from "swr";
+import { usePreview } from "@/hooks/use-preview";
 import { useProviderLabel } from "@/hooks/use-providers";
 import { usePortraits } from "@/hooks/use-scene";
 import { firstName } from "@/lib/format";
 import {
   deleteVoice,
   describeVoice,
+  fetchRecording,
   fetchVoice,
   pickVoice,
   recordVoice,
@@ -30,7 +32,6 @@ import {
   VOICE_CAST_KEY,
   VOICE_KEY,
 } from "@/lib/source/voice/http";
-import { playVoice, stopVoice } from "@/lib/voice/player";
 import { MAX_RECORDING_SECONDS, toWav } from "@/lib/voice/wav";
 import { Button, buttonClass, IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
@@ -47,6 +48,7 @@ import {
 } from "@/ui/combobox";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { ProviderLogo } from "@/ui/provider-logo";
+import { Record, RecordButton } from "@/ui/record";
 import { toast } from "@/ui/toast";
 
 const ACCEPT = ["audio/*", ".wav", ".mp3", ".m4a", ".ogg", ".webm"];
@@ -54,6 +56,8 @@ const ACCEPT = ["audio/*", ".wav", ".mp3", ".m4a", ".ogg", ".webm"];
 const MAX_MOODS = 8;
 /** Offered when they have no faces yet. */
 const DEFAULT_MOODS = ["happy", "sad", "angry", "shy", "surprised"];
+/** No mood at all. */
+const PLAIN = "plain";
 
 const describe = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -229,11 +233,8 @@ function VoiceRow({
   onRemove: () => void;
 }) {
   return (
-    <li className="flex items-center gap-3 py-2 ps-3.5 pe-1.5">
-      <span
-        aria-hidden
-        className="grid size-5 shrink-0 place-items-center text-ui-soft [&_svg]:size-4"
-      >
+    <li className="flex items-center gap-2 px-1.5 py-2">
+      <span className="grid size-10 shrink-0 place-items-center text-ui-soft [&_svg]:size-4">
         {icon}
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -293,41 +294,16 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
   const [making, setMaking] = useState(false);
   /** The voice being asked about removing: where it's kept, or `RECORDING`. */
   const [removing, setRemoving] = useState<string | undefined>(undefined);
-  /** The mood being heard now: `""` for none. */
-  const [hearing, setHearing] = useState<string | undefined>(undefined);
-
-  // Only the last line asked for plays, and none once the tab is gone.
-  const latest = useRef(0);
-  useEffect(
-    () => () => {
-      latest.current++;
-      stopVoice();
-    },
-    [],
+  const { preview, toggle, stop } = usePreview((failure) =>
+    toast.error(`Couldn't hear ${called}`, { description: describe(failure) }),
   );
+  /** Being made or fetched: another would only add to the wait. */
+  const loading = preview !== undefined && preview.seconds === undefined;
 
   const said = line ?? "";
-  const hear = async (mood = "") => {
-    const asked = ++latest.current;
-    setHearing(mood);
-    try {
-      const clip = await speakLine({
-        id: character.id,
-        text: said,
-        ...(mood ? { mood } : {}),
-      });
-      if (clip && asked === latest.current) await playVoice(clip);
-    } catch (failure) {
-      if (asked !== latest.current) return;
-      toast.error(`Couldn't hear ${called}`, {
-        description: describe(failure),
-      });
-    } finally {
-      setHearing(undefined);
-    }
-  };
 
   const make = async (work: () => Promise<VoiceResponse>) => {
+    stop();
     setMaking(true);
     try {
       await mutate(work(), { revalidate: false });
@@ -433,11 +409,19 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
             {kept ? (
               <VoiceRow
                 icon={
-                  kept.source === "description" ? (
-                    <SparklesIcon aria-hidden />
-                  ) : (
-                    <MicIcon aria-hidden />
-                  )
+                  <RecordButton
+                    name={`${called}'s recording`}
+                    seconds={
+                      preview?.key === RECORDING ? preview.seconds : undefined
+                    }
+                    pending={loading && preview.key === RECORDING}
+                    disabled={loading || busy}
+                    onClick={() =>
+                      void toggle(RECORDING, (signal) =>
+                        fetchRecording(character.id, signal),
+                      )
+                    }
+                  />
                 }
                 title={
                   kept.source === "description"
@@ -628,19 +612,46 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
               onValueChange={setLine}
             />
             <div className="flex flex-wrap gap-2">
-              {["plain", ...offered].map((mood) => (
-                <Button
-                  key={mood}
-                  size="sm"
-                  tone="soft"
-                  icon={<PlayIcon aria-hidden />}
-                  pending={hearing === (mood === "plain" ? "" : mood)}
-                  disabled={!said.trim() || busy || hearing !== undefined}
-                  onClick={() => void hear(mood === "plain" ? "" : mood)}
-                >
-                  {mood}
-                </Button>
-              ))}
+              {[PLAIN, ...offered].map((mood) => {
+                const key = `mood:${mood}`;
+                const heard = preview?.key === key ? preview : undefined;
+                return (
+                  <Button
+                    key={mood}
+                    size="sm"
+                    tone="soft"
+                    icon={
+                      heard?.seconds === undefined ? (
+                        <PlayIcon aria-hidden />
+                      ) : (
+                        <Record
+                          seconds={heard.seconds}
+                          className="-m-0.5 size-5!"
+                        />
+                      )
+                    }
+                    aria-label={
+                      heard?.seconds === undefined ? undefined : `Stop ${mood}`
+                    }
+                    pending={heard && heard.seconds === undefined}
+                    disabled={!said.trim() || busy || loading}
+                    onClick={() =>
+                      void toggle(key, (signal) =>
+                        speakLine(
+                          {
+                            id: character.id,
+                            text: said,
+                            ...(mood === PLAIN ? {} : { mood }),
+                          },
+                          signal,
+                        ),
+                      )
+                    }
+                  >
+                    {mood}
+                  </Button>
+                );
+              })}
             </div>
           </div>
         </>
@@ -670,6 +681,7 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
               : `Deletes ${called}'s recording`
           }
           onConfirm={() => {
+            stop();
             if (removing) remove(removing);
             setRemoving(undefined);
           }}

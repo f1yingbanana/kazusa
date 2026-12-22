@@ -102,6 +102,22 @@ export async function recordVoice(
   return VoiceResponseSchema.parse(data);
 }
 
+/** Their recording, to hear it. */
+export async function fetchRecording(
+  id: string,
+  signal: AbortSignal,
+): Promise<Blob> {
+  const response = await fetch(buildUrl("/kazusa/voice/recording", { id }), {
+    signal,
+  });
+  if (!response.ok)
+    throw new KazusaApiError(
+      `No recording (${response.status}).`,
+      response.status,
+    );
+  return await response.blob();
+}
+
 /** A line's audio, or nothing when it isn't spoken. */
 export async function speakLine(
   payload: VoiceSpeakPayload,

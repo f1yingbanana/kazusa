@@ -33,6 +33,10 @@ export interface ModelSelection {
   readonly voiceWhen?: VoiceWhen;
   /** World only: the language lines are translated into before speaking. */
   readonly voiceLanguage?: string;
+  /** World only: scenes have no music. */
+  readonly musicOff?: boolean;
+  /** World only: the decision model picks music for visitors too. */
+  readonly musicForVisitors?: boolean;
   /**
    * World only: where a provider Kazusa speaks to itself runs (speech.cpp), by
    * provider id. OpenClaw's own providers keep theirs in `openclaw.json`.

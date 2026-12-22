@@ -20,6 +20,7 @@ Writing a world's lore from a source is the system agent's job, in the
 | Portraits | `workspaces/<id>/portraits/<same names>.webp`, `portraits.json`          | [Visual novel](../../kazusa-client/references/visual-novel.md) §8.1 |
 | Backdrops | `shared/backdrops/<set>/<[state-]time>.webp`, a place's `backdrop:` line | [Visual novel](../../kazusa-client/references/visual-novel.md) §8.2 |
 | Voice     | `workspaces/<id>/voice/reference.wav`, `voice.json`                      | [Voices](voices.md)                                                 |
+| Music     | `shared/music/<folder>/*.mp3`, `music.json`                              | [File schemas](file_schemas.md) §3.1.1                              |
 
 What the import must get right:
 
