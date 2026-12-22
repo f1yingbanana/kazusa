@@ -1,4 +1,4 @@
-import { readFile, realpath, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
   BackdropQuerySchema,
@@ -7,6 +7,7 @@ import {
 } from "@kazusa/client";
 import {
   PICTURE_NAME,
+  pictureBehind,
   readPictures,
   type Picture,
 } from "../../kazusa/plugins/kazusa/src/pictures.ts";
@@ -23,31 +24,18 @@ import {
 const worldDir = (): string | undefined =>
   process.env.KAZUSA_WORLD_DIR?.trim() || undefined;
 
-/** The file's path once links are followed, when it is still in the world. */
-async function inWorld(
-  world: string,
-  file: string,
-): Promise<string | undefined> {
-  try {
-    const [root, real] = await Promise.all([realpath(world), realpath(file)]);
-    return real.startsWith(root + path.sep) && (await stat(real)).isFile()
-      ? real
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 async function sendPicture(
-  world: string,
   pictures: readonly Picture[] | undefined,
   name: string,
 ): Promise<Response | undefined> {
   // Only names the folder lists reach the filesystem.
   const picture = pictures?.find((candidate) => candidate.name === name);
-  const file = picture && (await inWorld(world, picture.file));
-  if (!picture || !file) return undefined;
-  const bytes = await readFile(file).catch(() => undefined);
+  const behind = picture && (await pictureBehind(picture.file));
+  if (!picture || !behind) return undefined;
+  // Untraced: Next would otherwise take the whole project for its files.
+  const bytes = await readFile(/* turbopackIgnore: true */ behind.file).catch(
+    () => undefined,
+  );
   return (
     bytes &&
     new Response(bytes, {
@@ -81,14 +69,14 @@ export async function readWorldPicture(
     const { data } = BackdropQuerySchema.safeParse(query);
     if (!data || !PICTURE_NAME.safeParse(data.set).success) return undefined;
     const dir = path.join(world, "shared/backdrops", data.set);
-    return sendPicture(world, readPictures(dir), data.name);
+    return sendPicture(readPictures(dir), data.name);
   }
   if (route === "portrait") {
     const { data } = PortraitQuerySchema.safeParse(query);
     const workspace = data && workspaceOf(data.id);
     if (!workspace) return undefined;
     const dir = path.join(workspace, "portraits");
-    return sendPicture(world, readPictures(dir), data.name);
+    return sendPicture(readPictures(dir), data.name);
   }
   if (route === "portraits") {
     const { data } = PortraitsQuerySchema.safeParse(query);

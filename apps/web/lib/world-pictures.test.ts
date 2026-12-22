@@ -73,13 +73,16 @@ describe("the scene's art from the world's folder", () => {
       expect(await ask(route, query)).toBeUndefined();
   });
 
-  it("follows no link out of the world", async () => {
-    await writeFile(path.join(root, "secret"), "secret");
-    await symlink(
-      path.join(root, "secret"),
-      path.join(world, "workspaces/noa/portraits/angry.webp"),
-    );
-    expect(await ask("portrait", { id: "noa", name: "angry" })).toBeUndefined();
+  it("follows a link to another picture, never to anything else", async () => {
+    await put(".state/.env", "TOKEN=secret");
+    await writeFile(path.join(root, "art.webp"), "noa angry");
+    const link = (to: string, name: string) =>
+      symlink(to, path.join(world, "workspaces/noa/portraits", name));
+    await link("../../../.state/.env", "leak.webp");
+    await link(path.join(root, "art.webp"), "angry.webp");
+    expect(await ask("portrait", { id: "noa", name: "leak" })).toBeUndefined();
+    const angry = await ask("portrait", { id: "noa", name: "angry" });
+    expect(await angry?.text()).toBe("noa angry");
   });
 
   it("reads nothing unless told which world the Gateway runs", async () => {
