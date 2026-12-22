@@ -335,6 +335,7 @@ describe("changing the music", () => {
       await upload("mood=cozy&track=page", Buffer.from("<html></html>")),
       await upload("mood=nowhere&track=tea", MP3),
       await upload("mood=..&track=tea", MP3),
+      await upload("mood=constructor&track=tea", MP3),
       await edit({
         action: "describe",
         kind: "moods",

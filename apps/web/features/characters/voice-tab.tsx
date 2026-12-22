@@ -508,7 +508,10 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
                     icon={<MicIcon aria-hidden />}
                     pending={making}
                     disabled={busy}
-                    onClick={() => void recorder.start()}
+                    onClick={() => {
+                      stop();
+                      void recorder.start();
+                    }}
                   >
                     {kept ? "Record again" : "Record"}
                   </Button>

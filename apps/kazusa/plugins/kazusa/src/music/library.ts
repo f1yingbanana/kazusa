@@ -119,7 +119,7 @@ export function describeMood(
 ): void {
   const manifest = readManifest(dir);
   // Both kinds keep their tracks beside each other, in folders by name.
-  if (name in manifest[kind === "moods" ? "misreads" : "moods"])
+  if (Object.hasOwn(manifest[kind === "moods" ? "misreads" : "moods"], name))
     throw new Error(`There is already a "${label(name)}". Use another name.`);
   if (when.length > MUSIC_WHEN_MAX)
     throw new Error(`Keep it under ${MUSIC_WHEN_MAX} characters.`);
@@ -135,7 +135,7 @@ function writeManifest(dir: string, manifest: Manifest): void {
 }
 
 const known = (manifest: Manifest, name: string): boolean =>
-  name in manifest.moods || name in manifest.misreads;
+  Object.hasOwn(manifest.moods, name) || Object.hasOwn(manifest.misreads, name);
 
 /** Removes a mood and its tracks. */
 export function removeMood(dir: string, name: string): void {

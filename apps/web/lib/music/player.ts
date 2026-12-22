@@ -27,11 +27,13 @@ interface Sound {
 
 interface Track extends Sound {
   readonly url: string;
+  readonly loading: AbortController;
   ended: () => void;
 }
 
 let output: Output | undefined;
 let level = 1;
+let ducked = false;
 /** The scene's track, the one it left last, and the one cut in over it. */
 let track: Track | undefined;
 let left: { readonly track: Track; readonly at: number } | undefined;
@@ -44,6 +46,7 @@ function openOutput(): Output {
     const duck = new GainNode(context);
     duck.connect(volume).connect(context.destination);
     output = { context, volume, duck };
+    duckMusic(ducked);
   }
   // A page nobody has clicked yet starts silent; asked again at each track.
   if (output.context.state === "suspended")
@@ -51,7 +54,7 @@ function openOutput(): Output {
   return output;
 }
 
-function open(url: string, gain: number): Sound {
+function open(gain: number, url?: string): Sound {
   const { context, duck } = openOutput();
   const element = new Audio(url);
   const node = new GainNode(context, { gain });
@@ -62,6 +65,7 @@ function open(url: string, gain: number): Sound {
 function close({ element, gain }: Sound): void {
   element.pause();
   gain.disconnect();
+  URL.revokeObjectURL(element.src);
 }
 
 function fade({ gain }: Sound, to: number, seconds: number): void {
@@ -71,20 +75,51 @@ function fade({ gain }: Sound, to: number, seconds: number): void {
   gain.gain.linearRampToValueAtTime(to, now + seconds);
 }
 
+/**
+ * Loaded whole, not streamed: Safari plays no address that can't answer in byte
+ * ranges, and these can't.
+ */
 function openTrack(url: string, ended: () => void): Track {
-  const opened: Track = { ...open(url, 0), url, ended };
+  const loading = new AbortController();
+  const opened: Track = { ...open(0), url, loading, ended };
   const done = () => {
     if (track === opened) end(opened);
   };
   opened.element.addEventListener("ended", done, { once: true });
   opened.element.addEventListener("error", done, { once: true });
+  loadTrack(url, loading.signal).then(
+    (clip) => {
+      if (loading.signal.aborted) return;
+      opened.element.src = URL.createObjectURL(clip);
+      start(opened);
+    },
+    () => {
+      if (left?.track === opened) left = undefined;
+      done();
+    },
+  );
   return opened;
+}
+
+/** Plays it if it is the scene's, loaded, and nothing has cut in. */
+function start(opened: Track): void {
+  if (track !== opened || cutIn || !opened.element.src) return;
+  fade(opened, 1, FADE_IN_S);
+  opened.element.play().catch(() => {
+    // Cut in on as it started, it only waits.
+    if (track === opened && !cutIn) end(opened);
+  });
 }
 
 function end(over: Track): void {
   track = undefined;
-  close(over);
+  discard(over);
   over.ended();
+}
+
+function discard(over: Track): void {
+  over.loading.abort();
+  close(over);
 }
 
 /** The track left within `KEEP_MS`, which `playTrack` carries on with. */
@@ -106,12 +141,7 @@ export function playTrack(url: string, ended: () => void): void {
   const next = kept ?? openTrack(url, ended);
   next.ended = ended;
   track = next;
-  fade(next, 1, FADE_IN_S);
-  // Behind a cut-in it waits: that one's end starts it.
-  if (!cutIn)
-    next.element.play().catch(() => {
-      if (track === next) end(next);
-    });
+  start(next);
 }
 
 /** The scene's track fades out, and waits in case it is wanted back. */
@@ -119,7 +149,7 @@ export function stopTrack(): void {
   const leaving = track;
   if (!leaving) return;
   track = undefined;
-  if (left) close(left.track);
+  if (left) discard(left.track);
   left = { track: leaving, at: Date.now() };
   fade(leaving, 0, FADE_OUT_S);
   setTimeout(() => {
@@ -143,15 +173,13 @@ export async function loadTrack(
  */
 export function playCutIn(clip: Blob): void {
   stopCutIn();
-  const url = URL.createObjectURL(clip);
-  const sound = open(url, 1);
+  const sound = open(1, URL.createObjectURL(clip));
   const end = () => {
     if (cutIn?.sound !== sound) return;
     cutIn = undefined;
     clearTimeout(timer);
     close(sound);
-    URL.revokeObjectURL(url);
-    track?.element.play().catch(() => {});
+    if (track) start(track);
   };
   const timer = setTimeout(end, CUT_IN_MS);
   cutIn = { sound, end };
@@ -173,6 +201,7 @@ export function setMusicVolume(volume: number): void {
 
 /** Lowers the music while a line is heard aloud. */
 export function duckMusic(on: boolean): void {
+  ducked = on;
   if (!output) return;
   const { context, duck } = output;
   duck.gain.setTargetAtTime(on ? DUCKED : 1, context.currentTime, DUCK_S);
