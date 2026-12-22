@@ -44,6 +44,13 @@ const OWNER_ONLY = "Only the world's owner can change the clock.";
  * The clock is read constantly and changed rarely, so the reading is the
  * control: pause sits next to it, speed and skipping open from it.
  */
+const PHASE_LABEL = {
+  Night: "夜间",
+  Morning: "上午",
+  Afternoon: "下午",
+  Evening: "傍晚",
+} as const;
+
 export function Clock() {
   const anchor = useClockAnchor();
   const now = useSimNow();
@@ -60,14 +67,14 @@ export function Clock() {
   }, [speed]);
 
   if (!anchor || now === 0) {
-    return <span className="text-sm text-ui-soft">Clock unavailable</span>;
+    return <span className="text-sm text-ui-soft">时钟不可用</span>;
   }
   const paused = speed === 0;
 
   return (
     <div className="flex min-w-0 items-center gap-1.5">
       <IconButton
-        label={paused ? "Resume time" : "Pause time"}
+        label={paused ? "继续时间" : "暂停时间"}
         title={enabled ? undefined : OWNER_ONLY}
         tone="accent"
         className="rounded-full"
@@ -81,7 +88,7 @@ export function Clock() {
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           className="flex h-10 min-w-0 items-center gap-2.5 rounded-full bg-ui-surface ps-3 pe-3.5 inset-ring inset-ring-ui-line hover:bg-ui-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-open:bg-ui-tint"
-          aria-label={`${formatSimDateLong(now)}, ${paused ? "paused" : `${speed}× speed`}. Clock options`}
+          aria-label={`${formatSimDateLong(now)}，${paused ? "已暂停" : `${speed} 倍速`}。时间设置`}
         >
           <time
             className="text-lg font-extrabold text-ui-primary tabular-nums"
@@ -91,13 +98,13 @@ export function Clock() {
           </time>
           <span className="flex min-w-0 flex-col text-start leading-[1.15]">
             <span className="text-xs whitespace-nowrap text-ui-soft max-md:hidden">
-              {formatSimDate(now)} · {simPhase(now)}
+              {formatSimDate(now)} · {PHASE_LABEL[simPhase(now)]}
             </span>
             <span
               className="text-xs font-bold whitespace-nowrap text-ui-accent-ink data-paused:text-ui-soft"
               data-paused={paused ? "" : undefined}
             >
-              {paused ? "Paused" : `${speed}× speed`}
+              {paused ? "已暂停" : `${speed} 倍速`}
             </span>
           </span>
         </PopoverTrigger>
@@ -160,7 +167,7 @@ function ClockPanel({
       </div>
       <PopoverLabel>Speed</PopoverLabel>
       <Segmented
-        aria-label="Simulation speed"
+        aria-label="模拟速度"
         stretch
         value={
           speed === 0
@@ -172,7 +179,7 @@ function ClockPanel({
       >
         <SegmentedItem
           value="0"
-          aria-label="Paused"
+          aria-label="已暂停"
           className="px-0 [&_svg]:mx-auto [&_svg]:size-4"
         >
           <PauseIcon aria-hidden />
@@ -268,7 +275,7 @@ function SkipAhead({
         ))}
       </Segmented>
       <TimeField
-        label="Skip to"
+        label="跳到"
         value={landing === undefined ? null : formatSimTime(landing)}
         onValueChange={(time) => time && setSkip({ by: "time", time })}
         after={day ?? "later"}

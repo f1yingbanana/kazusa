@@ -88,7 +88,7 @@ export function MoreMenu({
       <IosInstallSteps open={iosSteps} onOpenChange={setIosSteps} />
       <Drawer open={open} onOpenChange={setOpen} side="bottom">
         <DrawerTrigger
-          aria-label={attention ? "Menu, something needs a look" : "Menu"}
+          aria-label={attention ? "Menu, something needs a look" : "菜单"}
           className="relative grid size-10 place-items-center rounded-full text-ui-soft hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-open:bg-ui-tint [&_svg]:size-5"
         >
           <MenuIcon aria-hidden />
@@ -99,7 +99,7 @@ export function MoreMenu({
             />
           ) : null}
         </DrawerTrigger>
-        <DrawerPanel title="Menu" handle="Close" fit>
+        <DrawerPanel title="菜单" handle="关闭" fit>
           <div className="flex flex-col gap-1 overflow-y-auto px-3 pt-2 pb-1">
             {you.shown ? (
               <YouRow
@@ -114,7 +114,7 @@ export function MoreMenu({
                   <Fold
                     value="hold"
                     title={holdTitle}
-                    summary="Paused"
+                    summary="已暂停"
                     icon={<CirclePauseIcon className="text-ui-danger" />}
                   >
                     <div className="flex flex-col gap-2">
@@ -125,7 +125,7 @@ export function MoreMenu({
                 {show.activity ? (
                   <Fold
                     value="busy"
-                    title="Activities"
+                    title="活动"
                     summary={String(activity.total)}
                     icon={<ActivityIcon />}
                   >
@@ -135,7 +135,7 @@ export function MoreMenu({
                 {show.failures && failing.length > 0 ? (
                   <Fold
                     value="failed"
-                    title="Failed turns"
+                    title="失败的回合"
                     summary={`${failing.length} failed`}
                     icon={
                       <CircleAlertIcon
@@ -186,7 +186,7 @@ export function MoreMenu({
                         <SearchIcon aria-hidden />
                       </Icon>
                     }
-                    title="Search"
+                    title="搜索"
                     onClick={then(onOpenCommand)}
                   />
                 </li>
@@ -198,7 +198,7 @@ export function MoreMenu({
                           <SaveIcon aria-hidden />
                         </Icon>
                       }
-                      title="Save or load"
+                      title="存档与读档"
                       onClick={then(() => {
                         openSavesDialog();
                         void saves.refresh();
@@ -213,7 +213,7 @@ export function MoreMenu({
                         <SettingsIcon aria-hidden />
                       </Icon>
                     }
-                    title="Settings"
+                    title="设置"
                     onClick={then(() => openSettings())}
                   />
                 </li>

@@ -118,7 +118,7 @@ export function WhosWhere({ onNavigated }: { onNavigated?: () => void }) {
       : [
           {
             key: "traveling",
-            title: "On the way",
+            title: "在路上",
             here: false,
             talks: [],
             people: travelers.filter(keepPerson),
@@ -130,7 +130,7 @@ export function WhosWhere({ onNavigated }: { onNavigated?: () => void }) {
       : [
           {
             key: "unplaced",
-            title: "Somewhere",
+            title: "位置未知",
             here: false,
             talks: [],
             people: unplaced.filter(keepPerson),
@@ -157,15 +157,15 @@ export function WhosWhere({ onNavigated }: { onNavigated?: () => void }) {
     <ListPane
       head={
         <SearchInput
-          aria-label="Search people, places and talk"
-          placeholder="Search people and places"
+          aria-label="搜索人物、地点和交谈"
+          placeholder="搜索人物和地点"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       }
     >
       <Segmented<Show>
-        aria-label="Show"
+        aria-label="显示"
         stretch
         value={show}
         onValueChange={(next) =>
@@ -173,51 +173,50 @@ export function WhosWhere({ onNavigated }: { onNavigated?: () => void }) {
         }
         className="mb-3"
       >
-        <SegmentedItem value="all">All</SegmentedItem>
+        <SegmentedItem value="all">全部</SegmentedItem>
         <SegmentedItem value="talking">
-          Talking
+          交谈中
           {talkCount ? (
             <span className="ms-1.5 text-xs tabular-nums opacity-70">
               {talkCount}
             </span>
           ) : null}
         </SegmentedItem>
-        <SegmentedItem value="favorites">Favorites</SegmentedItem>
+        <SegmentedItem value="favorites">收藏</SegmentedItem>
       </Segmented>
       <ListPaneScroll>
         {error || isLoading ? (
           <Note inset="list">
-            {error ? "Couldn't load who's here." : "Loading who's here…"}
+            {error ? "无法加载在场角色。" : "正在加载在场角色…"}
           </Note>
         ) : places.length === 0 ? (
           q ? (
-            <Note inset="list">{`Nothing matches “${query}”.`}</Note>
+            <Note inset="list">{`没有找到与“${query}”匹配的内容。`}</Note>
           ) : talking ? (
             <EmptySeats
-              title="All quiet"
+              title="现在没人交谈"
               action={
                 <Button
                   tone="soft"
                   size="sm"
                   onClick={() => void setParams({ "world.show": null })}
                 >
-                  See everyone
+                  查看所有角色
                 </Button>
               }
             >
-              Nobody is talking face to face right now. Talks show up here as
-              people start one.
+              目前没有面对面交谈。有人开始交谈后就会显示在这里。
             </EmptySeats>
           ) : favorites ? (
             favorite.size ? (
-              <EmptySeats title="No favorites around">
+              <EmptySeats title="收藏的角色都不在场">
                 Nobody you&apos;ve favorited is active right now.
               </EmptySeats>
             ) : (
-              <EmptySeats title="No favorites yet">{NO_FAVORITES}</EmptySeats>
+              <EmptySeats title="暂无收藏">{NO_FAVORITES}</EmptySeats>
             )
           ) : (
-            <Note inset="list">Nobody is active yet.</Note>
+            <Note inset="list">暂无活跃角色。</Note>
           )
         ) : (
           places.map((place) => (
@@ -264,7 +263,7 @@ function PlaceHeading({
     <>
       {place.here ? (
         <MapPinIcon
-          aria-label="You're here"
+          aria-label="你在这里"
           className="size-3.5 shrink-0 self-center text-ui-accent-ink"
         />
       ) : null}

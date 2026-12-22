@@ -20,6 +20,7 @@ import {
 import { flushSync } from "react-dom";
 import { useAccess } from "@/hooks/use-access";
 import { useClockActions } from "@/hooks/use-clock";
+import { usePlayer } from "@/hooks/use-location";
 import { useObservedMessages } from "@/hooks/use-observed-chats";
 import { useParticipantResolver } from "@/hooks/use-participants";
 import { useSelfIn } from "@/hooks/use-self";
@@ -73,12 +74,18 @@ function useTalkRendering(chat: Pick<ChatInfo, "type" | "draft">) {
   const [chosen, setChosen] = useState<ChatRendering | null>(null);
   if (chosen !== null && explicit === chosen) setChosen(null);
   const preferred = useHuddleRendering();
-  const as = chatRendering({
-    type: chat.type,
-    draft: chat.draft,
-    explicit: chosen ?? explicit,
-    preferred,
-  });
+  const requested = chosen ?? explicit;
+  // A room opened directly can draw its people before the first line is sent.
+  const draftScene = chat.type === "huddle" && chat.draft === true;
+  const as =
+    draftScene && requested === "scene"
+      ? "scene"
+      : chatRendering({
+          type: chat.type,
+          draft: chat.draft,
+          explicit: requested,
+          preferred,
+        });
   const setAs = useCallback(
     (next: ChatRendering) => {
       const apply = () => {
@@ -100,7 +107,7 @@ function useTalkRendering(chat: Pick<ChatInfo, "type" | "draft">) {
     },
     [setExplicit],
   );
-  return { as, canScene: canDrawScene(chat), setAs };
+  return { as, canScene: as === "scene" || canDrawScene(chat), setAs };
 }
 
 /**
@@ -180,7 +187,7 @@ function useTalkStage(
         <Reveal shown={live} className="-me-1 data-shown:me-1">
           {clock.enabled ? (
             <IconButton
-              label="Reading mode"
+              label="阅读模式"
               size="md"
               title={READING_HINT}
               aria-pressed={reading.on}
@@ -194,7 +201,7 @@ function useTalkStage(
               <BookOpenIcon aria-hidden />
             </IconButton>
           ) : null}
-          <IconButton label="Full screen" size="md" onClick={fullscreen.enter}>
+          <IconButton label="全屏" size="md" onClick={fullscreen.enter}>
             <Maximize2Icon aria-hidden />
           </IconButton>
         </Reveal>
@@ -202,7 +209,7 @@ function useTalkStage(
       {canReplay && (chat.ended === true || replay.on) ? (
         <Reveal shown={scene} className="-me-1 data-shown:me-1">
           <IconButton
-            label={replay.on ? "Stop the replay" : "Replay"}
+            label={replay.on ? "停止重播" : "重播"}
             size="md"
             aria-pressed={replay.on}
             className={cx(replay.on && "bg-ui-tint text-ui-ink")}
@@ -211,11 +218,7 @@ function useTalkStage(
             {replay.on ? <SquareIcon aria-hidden /> : <PlayIcon aria-hidden />}
           </IconButton>
           {replay.on && !canLive ? (
-            <IconButton
-              label="Full screen"
-              size="md"
-              onClick={fullscreen.enter}
-            >
+            <IconButton label="全屏" size="md" onClick={fullscreen.enter}>
               <Maximize2Icon aria-hidden />
             </IconButton>
           ) : null}
@@ -223,20 +226,20 @@ function useTalkStage(
       ) : null}
       {rendering.canScene ? (
         <Segmented<ChatRendering>
-          aria-label="Show as"
+          aria-label="显示方式"
           value={rendering.as}
           onValueChange={(next) => next && rendering.setAs(next)}
         >
           <SegmentedItem
             value="scene"
-            aria-label="Scene"
+            aria-label="场景"
             className="px-2.5 max-sm:px-2 [&_svg]:size-4"
           >
             <ImageIcon aria-hidden />
           </SegmentedItem>
           <SegmentedItem
             value="list"
-            aria-label="Transcript"
+            aria-label="对话记录"
             className="px-2.5 max-sm:px-2 [&_svg]:size-4"
           >
             <ListIcon aria-hidden />
@@ -304,7 +307,7 @@ function StageBox({
 
 export function BackToMap({ onBack }: { onBack: () => void }) {
   return (
-    <IconButton label="Back to the map" className="-ms-2" onClick={onBack}>
+    <IconButton label="返回地图" className="-ms-2" onClick={onBack}>
       <ChevronLeftIcon aria-hidden />
     </IconButton>
   );
@@ -322,6 +325,11 @@ export function OwnTalk({
 }) {
   const selfOf = useSelfIn();
   const self = selfOf(chat);
+  const position = usePlayer();
+  const moved =
+    chat.draft &&
+    chat.placeId !== undefined &&
+    position.placeId !== chat.placeId;
   const members = chat.members.filter((id) => id !== self);
   const stage = useTalkStage(chat, members);
   const typists = useTyping(chat.id);
@@ -332,7 +340,7 @@ export function OwnTalk({
       onSent,
       beforeSend: stage.reading.beforeSend,
       onFailed: stage.scene
-        ? { label: "Show", run: stage.openBacklog }
+        ? { label: "显示", run: stage.openBacklog }
         : undefined,
     },
   );
@@ -380,6 +388,13 @@ export function OwnTalk({
           <SceneView
             chat={chat}
             loading={history.isLoading}
+            cast={
+              chat.draft
+                ? { members: chat.members, placeId: chat.placeId }
+                : undefined
+            }
+            voice={!chat.draft}
+            idle={chat.draft ? "输入第一句，和这里的角色开始对话。" : undefined}
             notice={
               alone ? (
                 <ChatAlone chat={chat} canAdd={canPlay} onScene />
@@ -387,7 +402,9 @@ export function OwnTalk({
                 <ChatFailure members={others} onScene />
               )
             }
-            footer={<ReplyBox {...reply} flat />}
+            footer={
+              <ReplyBox {...reply} disabled={reply.disabled || moved} flat />
+            }
             morph={REPLY_MORPH}
             reading={stage.reading.on ? stage.reading.status : undefined}
             onAdvance={stage.advance}
@@ -401,7 +418,11 @@ export function OwnTalk({
             >
               <ChatFailure members={others} />
               <div className="relative mx-auto max-w-3xl">
-                <ReplyBox {...reply} morph={REPLY_MORPH} />
+                <ReplyBox
+                  {...reply}
+                  disabled={reply.disabled || moved}
+                  morph={REPLY_MORPH}
+                />
                 {/* Where the speaker's plate would sit on this box: in the
                     switch, the scene's plate travels from or to here. After
                     the box, so it passes over it. */}
@@ -479,6 +500,7 @@ export function WatchedTalk({
         {stage.replaying ? (
           <SceneView
             key="replay"
+            sourceChatId={chat.id}
             chat={{
               id: stage.replay.sceneId,
               name: chat.name,

@@ -38,9 +38,9 @@ export interface SettingsCategoryItem {
 }
 
 export const SETTINGS_GROUP_LABELS: Record<SettingsGroupId, string> = {
-  app: "App",
-  world: "World",
-  system: "System",
+  app: "应用",
+  world: "世界",
+  system: "系统",
 };
 
 export const SETTINGS_GROUP_ORDER: readonly SettingsGroupId[] = [
@@ -53,24 +53,24 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
   {
     id: "connection",
     group: "app",
-    label: "Connection",
-    description: "Server status and Gateway target",
+    label: "连接",
+    description: "服务器状态和网关地址",
     icon: PlugIcon,
     component: ConnectionSettings,
   },
   {
     id: "appearance",
     group: "app",
-    label: "Appearance",
-    description: "Light/dark mode and color palette",
+    label: "外观",
+    description: "明暗模式和配色方案",
     icon: PaletteIcon,
     component: AppearanceSettings,
   },
   {
     id: "general",
     group: "world",
-    label: "General",
-    description: "Name, console and new games",
+    label: "常规",
+    description: "名称、控制台与新游戏",
     icon: GlobeIcon,
     requiresPermission: "manage",
     component: GeneralSettings,
@@ -78,8 +78,8 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
   {
     id: "models",
     group: "world",
-    label: "Models",
-    description: "Chat, decision, and memory models",
+    label: "模型",
+    description: "聊天、决策与记忆模型",
     icon: BoxesIcon,
     requiresPermission: "manage",
     component: ModelSettings,
@@ -87,8 +87,8 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
   {
     id: "voice",
     group: "world",
-    label: "Voice",
-    description: "Voice model and spoken language",
+    label: "语音",
+    description: "语音模型和朗读语言",
     icon: AudioLinesIcon,
     requiresPermission: "manage",
     component: VoiceSettings,
@@ -96,8 +96,8 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
   {
     id: "context",
     group: "world",
-    label: "Context",
-    description: "Memory window and prompt limits",
+    label: "上下文",
+    description: "记忆窗口和提示词限制",
     icon: HistoryIcon,
     requiresPermission: "manage",
     component: ContextSettings,
@@ -105,8 +105,8 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
   {
     id: "states",
     group: "world",
-    label: "States",
-    description: "Variables on characters and world",
+    label: "状态变量",
+    description: "角色和世界的变量",
     icon: SlidersHorizontalIcon,
     requiresPermission: "manage",
     component: StateSettings,
@@ -114,8 +114,8 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
   {
     id: "chat-apps",
     group: "world",
-    label: "Chat apps",
-    description: "Discord bot and linked channels",
+    label: "聊天应用",
+    description: "Discord 机器人和已关联频道",
     icon: MessagesSquareIcon,
     requiresPermission: "play",
     component: ChatAppsSettings,
@@ -123,8 +123,8 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
   {
     id: "usage",
     group: "system",
-    label: "Usage",
-    description: "Tokens used and estimated cost",
+    label: "用量",
+    description: "Token 用量和预估费用",
     icon: ChartColumnIcon,
     requiresPermission: "manage",
     component: UsageSettings,
@@ -132,8 +132,8 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
   {
     id: "updates",
     group: "system",
-    label: "Updates",
-    description: "Kazusa and world versions",
+    label: "更新",
+    description: "Kazusa 与世界版本",
     icon: CircleArrowUpIcon,
     requiresPermission: "manage",
     requiresMaintain: true,

@@ -175,7 +175,7 @@ function DuplicateForm({
         }}
       >
         <TextField
-          label="Name"
+          label="名称"
           value={name}
           autoFocus
           autoComplete="off"
@@ -209,7 +209,7 @@ function DuplicateForm({
         />
         <DialogFoot>
           <DialogClose render={<Button tone="ghost" disabled={busy} />}>
-            Cancel
+            取消
           </DialogClose>
           <Button
             type="submit"

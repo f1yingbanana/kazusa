@@ -51,7 +51,7 @@ import { conversationParsers } from "./open";
 const TYPE_LABEL = {
   direct: "Direct message",
   group: "Group chat",
-  huddle: "In person",
+  huddle: "当面交谈",
 } as const;
 
 const TITLE = "text-[1.0625rem] leading-tight font-extrabold text-balance";
@@ -198,7 +198,7 @@ export function ChatDetail({
                   render={
                     <IconButton
                       label={`More for ${title}`}
-                      title="More"
+                      title="更多"
                       tone="soft"
                       size="md"
                     />
@@ -230,7 +230,7 @@ export function ChatDetail({
 
       {type !== "direct" ? (
         <DetailSection
-          title="Characters"
+          title="角色"
           meta={members.length || undefined}
           action={
             own && canAdd ? (

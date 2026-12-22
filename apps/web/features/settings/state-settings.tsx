@@ -107,7 +107,7 @@ const SHOWN: readonly { value: StatShown; label: string; hint: string }[] = [
   },
   {
     value: "nobody",
-    label: "Nobody",
+    label: "无",
     hint: "Kept for you to see; characters never read it.",
   },
 ];
@@ -245,13 +245,13 @@ function StateDialog({
                   className="sm:me-auto"
                   onClick={() => setConfirmDelete(true)}
                 >
-                  Delete
+                  删除
                 </Button>
               ) : null}
               <DialogClose
                 render={<Button type="button" tone="soft" disabled={saving} />}
               >
-                Cancel
+                取消
               </DialogClose>
               <Button
                 type="submit"
@@ -259,7 +259,7 @@ function StateDialog({
                 tone="primary"
                 pending={saving}
               >
-                Confirm
+                确认
               </Button>
             </>
           }
@@ -302,7 +302,7 @@ function StateDialog({
             )}
 
             <TextField
-              label="Name"
+              label="名称"
               value={draft.name}
               onValueChange={(value) => put("name", value)}
               error={errors.name}
@@ -516,7 +516,7 @@ export function StateSettings() {
   if (!enabled) {
     return (
       <SettingsPage
-        title="States"
+        title="状态变量"
         description="Values tracked on characters, relationships, and the world."
       >
         <Unavailable requires={["stats"]} title="States need a live Gateway" />
@@ -527,7 +527,7 @@ export function StateSettings() {
   if (!data) {
     return (
       <SettingsPage
-        title="States"
+        title="状态变量"
         description="Values tracked on characters, relationships, and the world."
       >
         {error ? (
@@ -607,7 +607,7 @@ export function StateSettings() {
 
   return (
     <SettingsPage
-      title="States"
+      title="状态变量"
       description="Values tracked on characters, relationships, and the world."
     >
       <SettingsSection

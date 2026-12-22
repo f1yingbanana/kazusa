@@ -45,10 +45,10 @@ import { conversationParsers, conversationPatch } from "./open";
 type Show = (typeof CHAT_FILTERS)[number];
 
 const FILTERS: Record<Show, { label: string; placeholder: string }> = {
-  all: { label: "All", placeholder: "Search all chats" },
-  direct: { label: "DMs", placeholder: "Search DMs" },
-  group: { label: "Group Chats", placeholder: "Search group chats" },
-  favorites: { label: "Favorites", placeholder: "Search favorites" },
+  all: { label: "全部", placeholder: "搜索全部聊天" },
+  direct: { label: "私信", placeholder: "搜索私信" },
+  group: { label: "群聊", placeholder: "搜索群聊" },
+  favorites: { label: "收藏", placeholder: "搜索收藏" },
 };
 
 interface Row {
@@ -154,31 +154,31 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
     ? `Search ${byId.get(member)?.name ?? member}'s chats`
     : FILTERS[show].placeholder;
   const empty = q
-    ? `No chats match “${query}”.`
+    ? `没有找到与“${query}”匹配的聊天。`
     : isLoading || observed.isLoading
-      ? "Loading chats…"
+      ? "正在加载聊天…"
       : member
-        ? "They haven't texted anyone yet."
+        ? "还没有给其他人发过消息。"
         : show === "direct"
-          ? "No direct messages yet."
+          ? "暂无私信。"
           : show === "group"
-            ? "No group chats yet."
-            : "No texts yet. They show up here as people start messaging.";
+            ? "暂无群聊。"
+            : "暂无聊天。开始发消息后，对话会显示在这里。";
 
   return (
     <ListPane
       head={
         <>
           <SearchInput
-            aria-label="Search chats"
+            aria-label="搜索聊天"
             placeholder={placeholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           {canManage && world?.console ? (
             <IconButton
-              label="Console"
-              title="Console"
+              label="控制台"
+              title="控制台"
               onClick={() =>
                 void setParams({ "chats.id": null, "chats.dm": CONSOLE_DM })
               }
@@ -187,8 +187,8 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
             </IconButton>
           ) : null}
           <IconButton
-            label="New chat"
-            title={canAct ? "New chat" : "Play as someone to start a chat"}
+            label="新建聊天"
+            title={canAct ? "新建聊天" : "选定要扮演的角色后即可开始聊天"}
             disabled={!canAct}
             onClick={() => setNewChatOpen(true)}
           >
@@ -200,14 +200,14 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
       <div className="flex items-center gap-1.5 pb-3">
         {member ? (
           <FilterChip
-            clearLabel="Show all chats again"
+            clearLabel="重新显示全部聊天"
             onClear={() => void setParams({ "chats.member": null })}
           >
-            {`${byId.get(member)?.name ?? member}'s chats`}
+            {`${byId.get(member)?.name ?? member} 的聊天`}
           </FilterChip>
         ) : (
           <Segmented<Show>
-            aria-label="Filter chats"
+            aria-label="筛选聊天"
             value={show}
             onValueChange={(next) =>
               next && void setParams({ "chats.show": next })
@@ -233,23 +233,23 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
             inset="list"
             action={
               <Button tone="link" onClick={retry}>
-                Retry
+                重试
               </Button>
             }
           >
             {rows.length > 0
-              ? "Some chats couldn't be loaded."
-              : "Can't reach the Kazusa server, so your chats aren't loaded."}
+              ? "部分聊天加载失败。"
+              : "无法连接 Kazusa 服务器，聊天加载失败。"}
           </Note>
         ) : null}
         {rows.length === 0 && !loadError ? (
           show === "favorites" && !q && !isLoading && !observed.isLoading ? (
             favorite.size ? (
-              <EmptySeats title="No chats with favorites">
-                None of your favorites have texted anyone yet.
+              <EmptySeats title="暂无收藏角色的聊天">
+                收藏的角色暂时还没有发过消息。
               </EmptySeats>
             ) : (
-              <EmptySeats title="No favorites yet">{NO_FAVORITES}</EmptySeats>
+              <EmptySeats title="暂无收藏">{NO_FAVORITES}</EmptySeats>
             )
           ) : (
             <Note inset="list">{empty}</Note>
@@ -323,7 +323,7 @@ function MoreChats({
   return (
     <li ref={ref} className="py-2 text-center">
       <Button tone="link" disabled={loading} onClick={onMore}>
-        {loading ? "Loading older chats…" : "Show older chats"}
+        {loading ? "正在加载较早的聊天…" : "查看较早的聊天"}
       </Button>
     </li>
   );
@@ -402,14 +402,14 @@ function ChatRow({
         ) : (
           <>
             <EyeIcon
-              aria-label="Reading along"
+              aria-label="旁观中"
               className="me-1 inline size-3.5 align-[-0.15em]"
             />
             {preview}
           </>
         )
       }
-      trailing={unread > 0 ? <Badge count={unread} label="unread" /> : null}
+      trailing={unread > 0 ? <Badge count={unread} label="未读" /> : null}
     />
   );
 }

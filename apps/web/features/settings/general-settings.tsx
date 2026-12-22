@@ -178,7 +178,7 @@ export function startingCast(
 
 const CONSOLE: Nobody = {
   group: "Console",
-  label: "Nobody",
+  label: "无",
   sub: "A plain console",
   summary: "A console with no character's face or memories.",
   icon: <TerminalIcon />,
@@ -186,7 +186,7 @@ const CONSOLE: Nobody = {
 
 const OBSERVER: Nobody = {
   group: "Watch",
-  label: "Observer",
+  label: "旁观者",
   sub: "Watch without playing anyone",
   summary: "See everything, everywhere, and talk to nobody but the console.",
   icon: <EyeIcon />,
@@ -234,7 +234,7 @@ function DialogRow<T>({
               aria-label={`Change ${label.toLowerCase()}`}
               onClick={() => setPicked({ value })}
             >
-              Change
+              更改
             </Button>
           }
         />
@@ -254,9 +254,7 @@ function DialogRow<T>({
             className="sm:h-[min(34rem,90dvh)]"
             footer={
               <>
-                <DialogClose render={<Button tone="ghost" />}>
-                  Cancel
-                </DialogClose>
+                <DialogClose render={<Button tone="ghost" />}>取消</DialogClose>
                 <Button
                   tone="primary"
                   disabled={blocked(picked.value)}
@@ -265,7 +263,7 @@ function DialogRow<T>({
                     setPicked(null);
                   }}
                 >
-                  Confirm
+                  确认
                 </Button>
               </>
             }
@@ -335,7 +333,7 @@ function CharacterRow({
       {(picked, pick) => (
         <CharacterChooser
           label={label}
-          group="Characters"
+          group="角色"
           nobody={nobody}
           cast={cast}
           value={picked}
@@ -395,14 +393,14 @@ function StartsActive({
   );
   return (
     <DialogRow<ReadonlySet<string>>
-      label="Starts active"
+      label="初始活跃角色"
       icon={<NobodyMark icon={<UsersIcon />} />}
       title={active.size === 1 ? "1 character" : `${active.size} characters`}
       detail="The rest stay inactive until you make them active."
       value={active}
       disabled={disabled}
       dialog={{
-        title: "Starts active",
+        title: "初始活跃角色",
         description: "Who lives and talks on their own when a new game starts.",
       }}
       onChoose={(picked) => set(splitStart(picked, groups, draft))}
@@ -466,7 +464,7 @@ function GeneralForm({
       className="flex flex-col gap-7"
     >
       <SettingsSection
-        title="World"
+        title="世界"
         action={
           saved.version ? (
             <span className="text-xs font-bold text-ui-soft">
@@ -476,13 +474,13 @@ function GeneralForm({
         }
       >
         <TextField
-          label="Name"
+          label="名称"
           value={draft.displayName}
           disabled={locked}
           onValueChange={(displayName) => set({ displayName })}
         />
         <TextareaField
-          label="Description"
+          label="描述"
           rows={3}
           value={draft.description}
           disabled={locked}
@@ -492,7 +490,7 @@ function GeneralForm({
       </SettingsSection>
 
       <SettingsSection
-        title="System console"
+        title="系统控制台"
         description="The console lets you create a new world or make broad changes to an existing world."
       >
         <div className="flex flex-col gap-1.5">
@@ -540,7 +538,7 @@ function GeneralForm({
       </SettingsSection>
 
       <SettingsSection
-        title="New games"
+        title="新游戏"
         description="How the world starts in a new game. The game you're in stays as it is."
       >
         <div className="flex flex-col gap-1.5">
@@ -569,7 +567,7 @@ function GeneralForm({
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className={LABEL}>Starts active</span>
+          <span className={LABEL}>初始活跃角色</span>
           <StartsActive draft={draft} disabled={locked} set={set} />
         </div>
       </SettingsSection>
@@ -587,7 +585,7 @@ export function GeneralSettings() {
   const { enabled, data, error, save, setPicture } = useGeneral();
   return (
     <SettingsPage
-      title="General"
+      title="常规"
       description="What this world is called, who answers in its console, and how a new game starts."
     >
       {!enabled ? (
@@ -610,7 +608,7 @@ export function GeneralSettings() {
           {error.message}
         </Callout>
       ) : (
-        <Note>Loading…</Note>
+        <Note>加载中…</Note>
       )}
     </SettingsPage>
   );

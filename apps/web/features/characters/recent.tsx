@@ -40,7 +40,7 @@ export function CharacterRecentSection({ entity }: { entity: EntityRef }) {
     "tl.actors": timelineParsers["tl.actors"],
     "tl.watch": timelineParsers["tl.watch"],
   });
-  if (isLoading) return <Note>Loading…</Note>;
+  if (isLoading) return <Note>加载中…</Note>;
   return (
     <div className="flex flex-col gap-2">
       {events.length === 0 ? (

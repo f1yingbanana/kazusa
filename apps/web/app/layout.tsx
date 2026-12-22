@@ -16,8 +16,7 @@ const rounded = M_PLUS_Rounded_1c({
 
 export const metadata: Metadata = {
   title: "Kazusa",
-  description:
-    "Watch and take part in a living world of characters who get on with their lives.",
+  description: "观察角色们的日常生活，或走进他们的世界。",
   appleWebApp: { capable: true, title: "Kazusa", statusBarStyle: "default" },
 };
 
@@ -38,7 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="bg-ui-ground">
+    <html lang="zh-CN" className="bg-ui-ground">
       <body className="antialiased">
         {/* The theme reads the typeface on <html>, where portaled popups see it too. */}
         <style href="ui-font-face" precedence="default">

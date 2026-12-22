@@ -141,7 +141,7 @@ export function ChatsStage() {
     const next = createChat(
       {
         type: "direct",
-        name: byId.get(target)?.name ?? (toConsole ? "Console" : target),
+        name: byId.get(target)?.name ?? (toConsole ? "控制台" : target),
         members: [target],
       },
       self,
@@ -251,15 +251,13 @@ export function ChatsStage() {
   if (!docked)
     return (
       <Note inset="panel">
-        {chatsError || everyone.error
-          ? "Couldn't load conversations."
-          : "Loading…"}
+        {chatsError || everyone.error ? "无法加载会话。" : "加载中…"}
       </Note>
     );
 
   return (
     <section
-      aria-label="Chats"
+      aria-label="聊天"
       className="grid flex-1 place-content-center justify-items-center gap-3 p-8 text-center"
     >
       <span className="grid size-14 place-items-center rounded-[1.25rem] bg-ui-tint text-ui-primary motion-safe:animate-ui-bob [&_svg]:size-6">

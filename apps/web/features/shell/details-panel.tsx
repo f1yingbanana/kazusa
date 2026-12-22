@@ -22,9 +22,9 @@ import { ChatDetail } from "../chats/chat-detail";
 import { PlaceDetail } from "../places/place-detail";
 
 const KIND_LABEL = {
-  character: "Character",
-  place: "Place",
-  chat: "Chat",
+  character: "角色",
+  place: "地点",
+  chat: "聊天",
 } as const;
 const KIND_ORDER = ["character", "place", "chat"] as const;
 type Tab = "you" | EntityKind;
@@ -90,14 +90,14 @@ export function DetailsPanel({ docked }: { docked: boolean }) {
     <div className="flex min-h-0 flex-1 flex-col">
       {open.length > 1 ? (
         <Segmented<Tab>
-          aria-label="Details"
+          aria-label="详情"
           className="mx-4 mt-3"
           value={showing}
           onValueChange={(value) => value && show(value)}
         >
           {open.map((one) => (
             <SegmentedItem key={one} value={one}>
-              {one === "you" ? "You" : KIND_LABEL[one]}
+              {one === "you" ? "你" : KIND_LABEL[one]}
             </SegmentedItem>
           ))}
         </Segmented>

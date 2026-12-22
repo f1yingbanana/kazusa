@@ -108,7 +108,7 @@ export function useConversation(
             lines.has(m.id) ? { ...m, status: "failed" } : m,
           ),
         );
-        toast.error(picture ? "Picture not sent" : "Message not delivered", {
+        toast.error(picture ? "图片发送失败" : "消息发送失败", {
           description: error instanceof Error ? error.message : undefined,
           ...(onFailed
             ? { action: { label: onFailed.label, onAction: onFailed.run } }

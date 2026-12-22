@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { ChevronDownIcon, Volume2Icon } from "lucide-react";
 import { Button, IconButton } from "@/ui/button";
 import { useHearLine } from "@/hooks/use-voice";
+import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import {
   applySceneEvent,
@@ -18,6 +19,8 @@ import { COMPOSER_DOCK } from "@/ui/composer";
 import { cx } from "@/ui/cx";
 import { lineKey, useRevealed } from "@/hooks/use-said-text";
 import type { ReadingStatus } from "@/hooks/use-reading-mode";
+import { useTranslateSceneSubtitles } from "@/lib/state/preferences-store";
+import { TranslatedMessage } from "../../chats/translated-message";
 
 /** A line arrives whole (M0): quickly, never slower than it can be read. */
 const REVEAL = "motion-safe:animate-ui-rise";
@@ -48,6 +51,7 @@ export function useSpeakerName(): (line: SceneLine) => string {
  */
 export function DialogueBox({
   chatId,
+  sourceChatId = chatId,
   loading = false,
   notice,
   footer,
@@ -56,6 +60,7 @@ export function DialogueBox({
   idle,
 }: {
   chatId: string;
+  sourceChatId?: string;
   /** What the panel says while nobody has said anything. */
   idle?: ReactNode;
   /** The huddle's history is still being read: nobody speaking isn't known. */
@@ -75,6 +80,8 @@ export function DialogueBox({
   const line = useSceneLine(chatId);
   const behind = useSceneBehind(chatId);
   const nameOf = useSpeakerName();
+  const { canPlay } = useAccess();
+  const translate = useTranslateSceneSubtitles();
   const plated = line !== undefined && line.kind === "speech";
   const voices = useHearLine();
   const replay = plated && voices.cast.ids.has(line.speakerId);
@@ -134,13 +141,13 @@ export function DialogueBox({
               }
             >
               <span className="tabular-nums">{behind}</span>
-              {" behind · Jump to live"}
+              {" 条未显示 · 跳到最新"}
             </Button>
           ) : null}
           <div className="relative flex min-h-[max(3.5rem,min(5.5rem,20cqh))] flex-1 flex-col">
             {replay ? (
               <IconButton
-                label="Hear it again"
+                label="播放这句语音"
                 size="sm"
                 className="absolute inset-e-2 top-2 z-10"
                 pending={voices.hearing === replayKey}
@@ -159,7 +166,7 @@ export function DialogueBox({
               ref={text}
               role="log"
               aria-live="polite"
-              aria-label="What is being said"
+              aria-label="场景字幕"
               className={cx(
                 "min-h-0 flex-1 overflow-y-auto px-5 pb-3",
                 plated ? "pt-5" : "pt-3.5",
@@ -172,9 +179,7 @@ export function DialogueBox({
                   <p aria-hidden className="h-7" />
                 ) : (
                   (idle ?? (
-                    <p className="text-sm text-ui-soft">
-                      Nobody has said anything yet.
-                    </p>
+                    <p className="text-sm text-ui-soft">还没有人开口。</p>
                   ))
                 )
               ) : (
@@ -182,6 +187,11 @@ export function DialogueBox({
                   key={lineKey(line, "panel")}
                   line={line}
                   name={nameOf(line)}
+                  translationChatId={
+                    translate && canPlay && sourceChatId.startsWith("huddle:")
+                      ? sourceChatId
+                      : undefined
+                  }
                   className={REVEAL}
                 />
               )}
@@ -199,12 +209,30 @@ export function DialogueBox({
 function Line({
   line,
   name,
+  translationChatId,
   className,
 }: {
   line: SceneLine;
   name: string;
+  translationChatId?: string;
   className?: string;
 }) {
+  const display = (text: ReactNode) =>
+    translationChatId && line.messageId && line.sequence !== undefined ? (
+      <TranslatedMessage
+        chatId={translationChatId}
+        message={{
+          id: line.messageId,
+          sequence: line.sequence,
+          text: line.text,
+        }}
+        subtitle
+      >
+        {text}
+      </TranslatedMessage>
+    ) : (
+      text
+    );
   if (line.kind === "action") {
     const { subject, rest } = actionLine(name, line.text);
     return (
@@ -215,8 +243,12 @@ function Line({
           className,
         )}
       >
-        <span className="font-bold text-ui-ink not-italic">{subject}</span>
-        {rest}
+        {display(
+          <>
+            <span className="font-bold text-ui-ink not-italic">{subject}</span>
+            {rest}
+          </>,
+        )}
       </p>
     );
   }
@@ -230,7 +262,7 @@ function Line({
       )}
     >
       <span className="sr-only">{`${name}: `}</span>
-      <Said line={line} />
+      {display(<Said line={line} />)}
     </p>
   );
 }

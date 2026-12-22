@@ -224,7 +224,7 @@ export function BackdropPanel({
     Object.keys(draft.puts).length > 0 ||
     draft.removes.length > 0;
   const guard = useLeaveGuard(editing && dirty);
-  const areaLabel = area ? `Same as ${area.name}` : "None";
+  const areaLabel = area ? `Same as ${area.name}` : "无";
 
   const save = async () => {
     const opened = form.data;
@@ -356,7 +356,7 @@ export function BackdropPanel({
               onDone();
             }}
           >
-            Cancel
+            取消
           </Button>
           <Button
             tone="primary"
@@ -365,7 +365,7 @@ export function BackdropPanel({
             disabled={!dirty}
             onClick={() => void save()}
           >
-            Save
+            保存
           </Button>
         </div>
       ) : null}
@@ -414,7 +414,7 @@ function NewSetDialog({
           }}
         >
           <TextField
-            label="Name"
+            label="名称"
             value={words}
             autoFocus
             placeholder="Rooftop garden"
@@ -423,7 +423,7 @@ function NewSetDialog({
             onChange={(event) => setWords(event.target.value)}
           />
           <DialogFoot>
-            <DialogClose render={<Button tone="ghost" />}>Cancel</DialogClose>
+            <DialogClose render={<Button tone="ghost" />}>取消</DialogClose>
             <Button type="submit" tone="primary" disabled={!name || clash}>
               Make set
             </Button>

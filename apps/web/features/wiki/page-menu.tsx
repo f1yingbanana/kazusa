@@ -88,7 +88,7 @@ export function PageMenu({
       <Menu>
         <MenuTrigger
           render={
-            <IconButton label={`More for ${name}`} title="More" size="md" />
+            <IconButton label={`More for ${name}`} title="更多" size="md" />
           }
         >
           <EllipsisIcon aria-hidden />
@@ -96,7 +96,7 @@ export function PageMenu({
         <MenuContent align="end">
           {onDetails ? (
             <MenuItem icon={<PanelRightIcon aria-hidden />} onClick={onDetails}>
-              Details
+              详情
             </MenuItem>
           ) : null}
           {favorite ? (
@@ -111,7 +111,7 @@ export function PageMenu({
           ) : null}
           {canManage && onEdit ? (
             <MenuItem icon={<PencilIcon aria-hidden />} onClick={onEdit}>
-              Edit
+              编辑
             </MenuItem>
           ) : null}
           {canManage && onNewInside ? (

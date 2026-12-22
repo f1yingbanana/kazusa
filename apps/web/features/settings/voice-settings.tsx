@@ -65,7 +65,7 @@ export function switchWarning(
 export function capabilities(option: RoleModelOption): string | undefined {
   const voice = option as Partial<VoiceModelOption>;
   const taken = [
-    voice.presets ? "Voices" : undefined,
+    voice.presets ? "语音" : undefined,
     voice.clone ? "Clones" : undefined,
     voice.describe ? "Designs" : undefined,
   ].filter(Boolean);
@@ -137,15 +137,15 @@ export function VoiceModelRows() {
   return (
     <>
       <RoleRow
-        title="Voice"
-        model="Voice model"
+        title="语音"
+        model="语音模型"
         description="Speaks lines aloud. Voices are kept per provider, so a switch can leave characters silent."
         options={options}
         current={picked}
         loading={!data}
         error={error}
         onSelect={choose}
-        none={{ label: "None", hint: "Scenes are silent" }}
+        none={{ label: "无", hint: "Scenes are silent" }}
         trailing={capabilities}
         note={
           data?.problem ? (
@@ -154,8 +154,8 @@ export function VoiceModelRows() {
         }
       />
       <RoleRow
-        title="Translation"
-        model="Translation model"
+        title="翻译"
+        model="翻译模型"
         description="Translates lines before they are spoken, when Voice has a target language."
         options={translators}
         current={settings.data?.translationModel}
@@ -167,7 +167,7 @@ export function VoiceModelRows() {
           })
         }
         none={{
-          label: "World chat model",
+          label: "世界聊天模型",
           ...(world && chat.data
             ? { hint: refName(chat.data.models, world) }
             : {}),
@@ -202,10 +202,10 @@ export function VoiceModelRows() {
 
 /** Each widens the one before: who hears lines as they're said. */
 const WHEN_OPTIONS: readonly { value: VoiceWhen; label: string }[] = [
-  { value: "asked", label: "When a player presses play" },
-  { value: "players", label: "As players watch" },
-  { value: "anyone", label: "As anyone watches, visitors too" },
-  { value: "always", label: "For every line, watched or not" },
+  { value: "asked", label: "玩家点击播放时" },
+  { value: "players", label: "玩家观看时" },
+  { value: "anyone", label: "有任何人观看时（含访客）" },
+  { value: "always", label: "为所有台词生成" },
 ];
 
 /** What a level costs that its name doesn't say. */
@@ -244,11 +244,8 @@ export function VoiceSettings() {
 
   if (!enabled)
     return (
-      <SettingsPage title="Voice">
-        <Unavailable
-          requires={["models"]}
-          title="Voice settings need a live Gateway"
-        />
+      <SettingsPage title="语音">
+        <Unavailable requires={["models"]} title="语音设置需要连接网关" />
       </SettingsPage>
     );
 
@@ -263,12 +260,9 @@ export function VoiceSettings() {
   const covered = model ? (data?.voiced[model.ref] ?? 0) : 0;
 
   return (
-    <SettingsPage
-      title="Voice"
-      description="Each character's voice is set on their Voice tab."
-    >
+    <SettingsPage title="语音" description="角色音色在各自的「语音」页设置。">
       <SettingsSection
-        title="Models"
+        title="模型"
         action={
           <Button
             tone="soft"
@@ -276,7 +270,7 @@ export function VoiceSettings() {
             icon={<ArrowRightIcon aria-hidden />}
             onClick={() => openSettings("models")}
           >
-            Change
+            更改
           </Button>
         }
       >
@@ -290,13 +284,13 @@ export function VoiceSettings() {
                 <ProviderMark provider={provider} className="text-ui-soft" />
               ) : undefined
             }
-            title="Voice"
+            title="语音"
             detail={
               pickedName
                 ? `${model?.name ?? pickedName} · ${providerLabel(provider ?? "")}`
                 : data
-                  ? "None"
-                  : "Loading…"
+                  ? "无"
+                  : "加载中…"
             }
           />
           <SettingsRow
@@ -308,18 +302,18 @@ export function VoiceSettings() {
                 />
               ) : undefined
             }
-            title="Translation"
+            title="翻译"
             detail={
               settings.data?.translationModel
                 ? (translatorName ?? settings.data.translationModel)
                 : translatorName
                   ? `World chat model · ${translatorName}`
-                  : "World chat model"
+                  : "世界聊天模型"
             }
           />
         </SettingsGroup>
         {data?.problem ? (
-          <Callout tone="danger" title="Nobody is heard right now">
+          <Callout tone="danger" title="当前无法播放语音">
             <p>{data.problem}</p>
             {provider === "speechcpp" && pickedName ? (
               <code className="mt-2 block rounded-lg bg-ui-ground px-3 py-2 font-mono text-xs text-ui-ink inset-ring inset-ring-ui-line">
@@ -335,11 +329,11 @@ export function VoiceSettings() {
       </SettingsSection>
 
       <SettingsSection
-        title="Generation"
-        description="Each line is voiced once and kept; replays are free."
+        title="生成"
+        description="生成后的台词语音会保留，可重复播放。"
       >
         <SelectField
-          label="Make voices"
+          label="生成语音的时机"
           className="max-w-md"
           value={shownWhen}
           disabled={!settings.data}
@@ -353,11 +347,11 @@ export function VoiceSettings() {
       </SettingsSection>
 
       <SettingsSection
-        title="Translation"
-        description="Uses an additional LLM call to translate written text into the target language before generating voice."
+        title="翻译"
+        description="先用翻译模型把台词转成目标语言，再生成语音。"
       >
         <SelectField
-          label="Target language"
+          label="朗读目标语言"
           className="max-w-md"
           value={shownLanguage}
           disabled={!settings.data}
@@ -368,7 +362,7 @@ export function VoiceSettings() {
               .then(() => setLanguage(undefined));
           }}
           options={[
-            { value: NOT_TRANSLATED, label: "Not translated" },
+            { value: NOT_TRANSLATED, label: "按原文朗读" },
             ...translateOptions(model?.languages ?? []),
           ]}
         />

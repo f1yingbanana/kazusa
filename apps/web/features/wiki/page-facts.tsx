@@ -156,7 +156,7 @@ export function PageFacts({
                     })
                   }
                 >
-                  Timeline
+                  时间线
                 </Button>
                 <Button
                   tone="soft"
@@ -187,7 +187,7 @@ export function PageFacts({
                   askToShowOnMap();
                 }}
               >
-                On the map
+                在地图上查看
               </Button>
             ) : null}
           </>
@@ -204,7 +204,7 @@ export function PageFacts({
         </InfoboxRow>
       ) : null}
       {place?.parent ? (
-        <InfoboxRow term="Inside">
+        <InfoboxRow term="内部">
           <WikiLink id={place.parent} />
           {place.entryMinutes > 0 ? (
             <span className="block text-xs text-ui-soft">
@@ -365,11 +365,11 @@ export function PageDetails({
       {routes.length ? (
         <section
           id="ways-to"
-          aria-label="Getting around"
+          aria-label="通往"
           className="flex flex-col gap-3 border-t border-ui-line pt-5"
         >
           <h2 className="flex items-baseline gap-2 text-[1.0625rem] font-extrabold">
-            Getting around
+            通往
             <span className="text-xs font-bold text-ui-soft tabular-nums">
               {routes.length}
             </span>

@@ -42,7 +42,7 @@ export function ContextSettings() {
 
   return (
     <SettingsPage
-      title="Context"
+      title="上下文"
       description="How much characters remember and send each turn."
     >
       <div className="-mt-5">

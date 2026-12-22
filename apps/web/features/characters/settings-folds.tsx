@@ -41,7 +41,7 @@ export function CharacterModelSection({ entity }: { entity: EntityRef }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <span className={LABEL}>Chat model</span>
+          <span className={LABEL}>聊天模型</span>
           {overrides.model || (error && !data) ? (
             <Button
               tone="link"
@@ -68,7 +68,7 @@ export function CharacterModelSection({ entity }: { entity: EntityRef }) {
 
       {model && model.thinkingLevels.length >= 2 ? (
         <div className="flex flex-col gap-1.5">
-          <span className={LABEL}>Reasoning</span>
+          <span className={LABEL}>推理</span>
           <ThinkingPicker agentId={entity.id} label={`Reasoning for ${name}`} />
           <p className={HINT}>
             {overrides.thinking
@@ -146,7 +146,7 @@ function ContextDialog({
               <Button type="button" tone="soft" disabled={draft.saving} />
             }
           >
-            Cancel
+            取消
           </DialogClose>
           <Button
             type="submit"
@@ -155,7 +155,7 @@ function ContextDialog({
             pending={draft.saving}
             disabled={!draft.dirty}
           >
-            Confirm
+            确认
           </Button>
         </>
       }

@@ -69,7 +69,7 @@ export function TimelineSidebar({ onNavigated }: { onNavigated?: () => void }) {
   }, [groups, actors.length, actorSet]);
 
   const followingLabel = watchOnly
-    ? "Favorites"
+    ? "收藏"
     : activeGroup
       ? activeGroup.label
       : actors.length === 1
@@ -220,7 +220,7 @@ export function TimelineSidebar({ onNavigated }: { onNavigated?: () => void }) {
                           <StarIcon aria-hidden />
                         </span>
                       }
-                      title="Favorites"
+                      title="收藏"
                       sub="Characters you starred"
                       trailing={
                         <AvatarStack size="xs">

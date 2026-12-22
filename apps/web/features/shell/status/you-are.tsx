@@ -22,7 +22,7 @@ export function useYouAre() {
   return {
     shown: watching || Boolean(who.id),
     watching,
-    name: watching ? "an observer" : who.name,
+    name: watching ? "旁观者" : who.name,
     id: who.id,
     place: watching ? undefined : place,
     visitor,
@@ -33,10 +33,10 @@ export function useYouAre() {
         ? () => openPlayDialog()
         : undefined,
     switchLabel: visitor
-      ? "What you can do here"
+      ? "查看可用操作"
       : watching
-        ? "Play as someone"
-        : "Play as someone else",
+        ? "选择扮演角色"
+        : "切换扮演角色",
   };
 }
 
@@ -50,7 +50,7 @@ export function YouAreItem() {
   if (!you.shown) return null;
   return (
     <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap">
-      You are
+      当前角色
       {you.switchWho ? (
         <Tooltip label={you.switchLabel}>
           <TextButton className={STATUS_LINK} onClick={you.switchWho}>
@@ -62,7 +62,7 @@ export function YouAreItem() {
       )}
       {you.place ? (
         <>
-          at
+          位于
           <TextButton
             className={`${STATUS_LINK} min-w-0`}
             onClick={() =>

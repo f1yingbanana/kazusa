@@ -21,6 +21,8 @@ export interface PreferencesState {
    * or without art) or as the transcript.
    */
   readonly huddleRendering: "scene" | "list";
+  readonly translateDirectMessages: boolean;
+  readonly translateSceneSubtitles: boolean;
   readonly themeMode: ThemeMode;
   readonly palette: PaletteId;
 }
@@ -31,6 +33,8 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
   observedCollapsed: false,
   dismissedUpdateVersion: null,
   huddleRendering: "scene",
+  translateDirectMessages: false,
+  translateSceneSubtitles: false,
   themeMode: "system",
   palette: "sky",
 };
@@ -96,6 +100,14 @@ export function sanitizePreferences(raw: unknown): PreferencesState {
     observedCollapsed,
     dismissedUpdateVersion,
     huddleRendering,
+    translateDirectMessages:
+      typeof obj.translateDirectMessages === "boolean"
+        ? obj.translateDirectMessages
+        : DEFAULT_PREFERENCES.translateDirectMessages,
+    translateSceneSubtitles:
+      typeof obj.translateSceneSubtitles === "boolean"
+        ? obj.translateSceneSubtitles
+        : DEFAULT_PREFERENCES.translateSceneSubtitles,
     themeMode,
     palette,
   };
@@ -181,6 +193,22 @@ export function setHuddleRendering(rendering: "scene" | "list"): void {
 
 export function setThemeMode(themeMode: ThemeMode): void {
   usePreferencesStore.setState({ themeMode });
+}
+
+export function setTranslateDirectMessages(enabled: boolean): void {
+  usePreferencesStore.setState({ translateDirectMessages: enabled });
+}
+
+export function useTranslateDirectMessages(): boolean {
+  return usePreferencesStore((state) => state.translateDirectMessages);
+}
+
+export function setTranslateSceneSubtitles(enabled: boolean): void {
+  usePreferencesStore.setState({ translateSceneSubtitles: enabled });
+}
+
+export function useTranslateSceneSubtitles(): boolean {
+  return usePreferencesStore((state) => state.translateSceneSubtitles);
 }
 
 export function setPalette(palette: PaletteId): void {

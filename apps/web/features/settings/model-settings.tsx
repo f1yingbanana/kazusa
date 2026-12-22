@@ -75,15 +75,15 @@ function ConfigFiles() {
 function ConsoleRow({ agentId }: { agentId: string }) {
   return (
     <ModelRow
-      title="Console"
+      title="控制台"
       description="Answers you in the console and builds the world. It needs a model that is good with tools."
     >
       <ModelPicker
         agentId={agentId}
-        label="Console model"
+        label="控制台模型"
         ownDefault="Console default"
       />
-      <ThinkingPicker agentId={agentId} label="Console reasoning" />
+      <ThinkingPicker agentId={agentId} label="控制台推理" />
     </ModelRow>
   );
 }
@@ -100,7 +100,7 @@ function DecisionRow() {
 
   return (
     <RoleRow
-      title="Decisions"
+      title="决策"
       model="Decision model"
       description="Judges whether something is worth a character's attention, so they don't react to everything."
       options={options}
@@ -109,7 +109,7 @@ function DecisionRow() {
       error={error}
       onSelect={(ref) => void select(ref)}
       none={{
-        label: "None",
+        label: "无",
         hint: "Characters react to everything, which costs more",
       }}
       note={
@@ -146,7 +146,7 @@ function MemorySearchRow() {
   return (
     <>
       <RoleRow
-        title="Memory search"
+        title="记忆搜索"
         model="Memory search model"
         description="Finds memories by what they mean, not only by their words."
         options={options}
@@ -154,7 +154,7 @@ function MemorySearchRow() {
         loading={!data}
         error={error}
         onSelect={choose}
-        none={{ label: "None", hint: "Memories are found by keywords" }}
+        none={{ label: "无", hint: "Memories are found by keywords" }}
         note={status ? <p className="text-xs text-ui-soft">{status}</p> : null}
       />
 
@@ -199,7 +199,7 @@ function PictureRow() {
 
   return (
     <RoleRow
-      title="Pictures"
+      title="图片"
       model="Picture model"
       description="Describes each picture you send. Characters read the description."
       options={options}
@@ -207,7 +207,7 @@ function PictureRow() {
       loading={!data}
       error={error}
       onSelect={(ref) => void select(ref)}
-      none={{ label: "None", hint: "Nobody can send pictures" }}
+      none={{ label: "无", hint: "Nobody can send pictures" }}
       note={note ? <p className="text-xs text-ui-soft">{note}</p> : null}
     />
   );
@@ -221,13 +221,10 @@ export function ModelSettings() {
   const { phase } = useProviderRows();
 
   return (
-    <SettingsPage title="Models">
+    <SettingsPage title="模型">
       {!enabled ? (
         <>
-          <Unavailable
-            requires={["models"]}
-            title="Model settings need a live Gateway"
-          />
+          <Unavailable requires={["models"]} title="模型设置需要连接网关" />
           <ConfigFiles />
         </>
       ) : (
@@ -236,24 +233,24 @@ export function ModelSettings() {
 
           {phase === "ready" ? (
             <>
-              <SettingsSection title="Main models">
+              <SettingsSection title="主要模型">
                 {error && !data ? (
                   <Callout tone="danger">{error.message}</Callout>
                 ) : null}
                 <SettingsGroup>
                   <ModelRow
-                    title="Characters"
+                    title="角色"
                     description="Runs what characters say, do and think. A character can have a model of their own."
                   >
-                    <ModelPicker label="Chat model" />
-                    <ThinkingPicker label="Reasoning" />
+                    <ModelPicker label="聊天模型" />
+                    <ThinkingPicker label="推理" />
                   </ModelRow>
                   {console ? <ConsoleRow agentId={console} /> : null}
                 </SettingsGroup>
               </SettingsSection>
 
               <SettingsSection
-                title="Helpers"
+                title="辅助模型"
                 description="Each is optional and does one small job."
               >
                 <SettingsGroup>

@@ -127,7 +127,7 @@ export function ConversationHeader({
         ) : null}
         {subject ? (
           <IconButton
-            label="Details"
+            label="详情"
             aria-pressed={showing}
             className={cx(showing && "bg-ui-tint text-ui-ink")}
             onClick={() => show(subject)}
@@ -199,7 +199,7 @@ export function ChatSubtitle({
       <p className={className}>
         <SpeechIcon aria-hidden />
         <span className="truncate">
-          {`${chat.ended ? "Was in person" : "In person"} · ${names || "just you"}`}
+          {`${chat.ended ? "Was in person" : "当面交谈"} · ${names || "just you"}`}
         </span>
       </p>
     );
@@ -259,7 +259,7 @@ function TalkInPerson({
     position.placeId === player.placeId;
   if (!together) return null;
   return (
-    <IconButton label="Talk in person" onClick={() => onTalk(id)}>
+    <IconButton label="当面交谈" onClick={() => onTalk(id)}>
       <SpeechIcon aria-hidden />
     </IconButton>
   );

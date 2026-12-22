@@ -307,9 +307,9 @@ const endAnimation = (element: HTMLElement) =>
     element.dispatchEvent(new Event("animationend", { bubbles: true }));
     element.dispatchEvent(new Event("webkitAnimationEnd", { bubbles: true }));
   });
-const backlogLabel = "Transcript";
+const backlogLabel = "对话记录";
 const draft = () =>
-  screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" }).value;
+  screen.getByRole<HTMLTextAreaElement>("textbox", { name: "发消息" }).value;
 const lines = () =>
   [...screen.getByRole("log").querySelectorAll("[data-line]")].map(
     (line) => line.textContent,
@@ -393,18 +393,18 @@ describe("Scene or Transcript", () => {
     const first = renderWith(chatView(chat));
     await waitFor(() => expect(scene()).not.toBeNull());
     expect(
-      screen.getByRole("radio", { name: "Scene", checked: true }),
+      screen.getByRole("radio", { name: "场景", checked: true }),
     ).toBeDefined();
     first.unmount();
 
     renderWith(chatView(chat), "?world.as=list");
-    await screen.findByRole("radio", { name: "Transcript", checked: true });
+    await screen.findByRole("radio", { name: "对话记录", checked: true });
     expect(scene()).toBeNull();
     cleanup();
 
     setHuddleRendering("list");
     renderWith(chatView(chat));
-    await screen.findByRole("radio", { name: "Transcript", checked: true });
+    await screen.findByRole("radio", { name: "对话记录", checked: true });
     expect(scene()).toBeNull();
     cleanup();
 
@@ -434,7 +434,7 @@ describe("Scene or Transcript", () => {
     // The scene from the first paint: no transcript first, no switch unpressed.
     await waitFor(() => expect(scene()).not.toBeNull());
     expect(
-      screen.getByRole("radio", { name: "Scene", checked: true }),
+      screen.getByRole("radio", { name: "场景", checked: true }),
     ).toBeDefined();
     await waitFor(() => expect(lines()).toEqual(["Alice: Already said."]));
     // Who can be drawn isn't known: nobody, no card, no place kept.
@@ -466,7 +466,7 @@ describe("Scene or Transcript", () => {
     );
     await waitFor(() => expect(scene()).not.toBeNull());
     expect(
-      screen.getByRole("radio", { name: "Scene", checked: true }),
+      screen.getByRole("radio", { name: "场景", checked: true }),
     ).toBeDefined();
     await waitFor(() => expect(lines()).toEqual(["Bob: Anyone there?"]));
     expect(container.querySelector("[data-plate]")?.textContent).toBe("Bob");
@@ -481,8 +481,8 @@ describe("Scene or Transcript", () => {
       members: [PLAYER, "alice"],
     };
     renderWith(textView(group), "?world.as=scene");
-    await screen.findByRole("textbox", { name: "Message" });
-    expect(screen.queryByRole("radiogroup", { name: "Show as" })).toBeNull();
+    await screen.findByRole("textbox", { name: "发消息" });
+    expect(screen.queryByRole("radiogroup", { name: "显示方式" })).toBeNull();
     expect(scene()).toBeNull();
     cleanup();
 
@@ -490,18 +490,18 @@ describe("Scene or Transcript", () => {
       chatView({ ...huddle([PLAYER, "alice"]), id: "draft", draft: true }),
       "?world.as=scene",
     );
-    await screen.findByRole("textbox", { name: "Message" });
-    expect(screen.queryByRole("radiogroup", { name: "Show as" })).toBeNull();
+    await screen.findByRole("textbox", { name: "发消息" });
+    expect(screen.queryByRole("radiogroup", { name: "显示方式" })).toBeNull();
     expect(scene()).toBeNull();
   });
 
   it("switches without losing the composer's draft, writing the link and the preference", async () => {
     const view = renderWith(chatView(huddle([PLAYER, "alice", "bob"])));
     await waitFor(() => expect(scene()).not.toBeNull());
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole("textbox", { name: "发消息" });
     fireEvent.input(box, { target: { value: "Half a thought" } });
 
-    fireEvent.click(screen.getByRole("radio", { name: "Transcript" }));
+    fireEvent.click(screen.getByRole("radio", { name: "对话记录" }));
     await waitFor(() => expect(scene()).toBeNull());
     const reveal = document
       .querySelector("[inert]")
@@ -511,7 +511,7 @@ describe("Scene or Transcript", () => {
     expect(view.urls.at(-1)?.get("world.as")).toBe("list");
     expect(draft()).toBe("Half a thought");
 
-    fireEvent.click(screen.getByRole("radio", { name: "Scene" }));
+    fireEvent.click(screen.getByRole("radio", { name: "场景" }));
     await waitFor(() => expect(scene()).not.toBeNull());
     expect(view.urls.at(-1)?.get("world.as")).toBe("scene");
     expect(draft()).toBe("Half a thought");
@@ -635,7 +635,7 @@ describe("the scene", () => {
     expect(lines()).toEqual(["Alice: You are late, again."]);
     expect(figure(container, "alice")?.dataset.lit).toBe("true");
     fireEvent.click(
-      screen.getByRole("button", { name: "1 behind · Jump to live" }),
+      screen.getByRole("button", { name: "1 条未显示 · 跳到最新" }),
     );
     // An action has no plate: narrated, never under someone's name; its doer
     // is lit as long as it is the panel's line.
@@ -909,18 +909,18 @@ describe("the scene", () => {
     );
     renderWith(chatView(huddle([PLAYER, "alice", "bob"])));
     await waitFor(() => expect(scene()).not.toBeNull());
-    expect(screen.queryByText("Nobody has said anything yet.")).toBeNull();
+    expect(screen.queryByText("还没有人开口。")).toBeNull();
     await act(async () =>
       arrive({ messages: [message("alice", "Hello.")], hasMore: false }),
     );
     await waitFor(() => expect(lines()).toEqual(["Alice: Hello."]));
-    expect(screen.queryByText("Nobody has said anything yet.")).toBeNull();
+    expect(screen.queryByText("还没有人开口。")).toBeNull();
   });
 
   it("holds lines that come too fast, and Jump to live shows them", async () => {
     renderWith(chatView(huddle([PLAYER, "alice", "bob"])));
     await waitFor(() => expect(scene()).not.toBeNull());
-    await screen.findByText("Nobody has said anything yet.");
+    await screen.findByText("还没有人开口。");
     act(() => {
       stream().emit({
         type: "message",
@@ -935,15 +935,15 @@ describe("the scene", () => {
     });
     expect(lines()).toEqual(["Alice: First, and it takes a while to read."]);
     fireEvent.click(
-      screen.getByRole("button", { name: "1 behind · Jump to live" }),
+      screen.getByRole("button", { name: "1 条未显示 · 跳到最新" }),
     );
     expect(lines()).toEqual(["Alice: Second."]);
-    expect(screen.queryByRole("button", { name: /behind/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /条未显示/ })).toBeNull();
   });
 
   it("reads a new line from its start when it doesn't fit the panel", async () => {
     renderWith(chatView(huddle([PLAYER, "alice", "bob"])));
-    await screen.findByText("Nobody has said anything yet.");
+    await screen.findByText("还没有人开口。");
     const log = screen.getByRole("log");
     const scrolled = vi.fn();
     Object.defineProperty(log, "scrollHeight", { get: () => 480 });
@@ -960,7 +960,7 @@ describe("the scene", () => {
 
   it("shows a held line by itself once the one on screen has been read", async () => {
     renderWith(chatView(huddle([PLAYER, "alice", "bob"])));
-    await screen.findByText("Nobody has said anything yet.");
+    await screen.findByText("还没有人开口。");
     act(() => {
       stream().emit({
         type: "message",
@@ -1027,7 +1027,7 @@ describe("full screen", () => {
     container.querySelector<HTMLElement>("[data-fullscreen]");
   /** As a click does in a browser: focus on the button, then the click. */
   const enter = () => {
-    const button = screen.getByRole("button", { name: "Full screen" });
+    const button = screen.getByRole("button", { name: "全屏" });
     button.focus();
     fireEvent.click(button);
   };
@@ -1116,7 +1116,7 @@ describe("full screen", () => {
     expect(api.exit).toHaveBeenCalledTimes(1);
     expect(element?.dataset.fullscreen).toBe("off");
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Full screen" }),
+      screen.getByRole("button", { name: "全屏" }),
     );
 
     // Escape or the system's gesture: the browser leaves, the view follows.
@@ -1154,20 +1154,20 @@ describe("full screen", () => {
     const { container } = renderWith(chatView(huddle([PLAYER, "alice"])));
     await waitFor(() => expect(scene()).not.toBeNull());
     const box = screen.getByRole<HTMLTextAreaElement>("textbox", {
-      name: "Message",
+      name: "发消息",
     });
     fireEvent.input(box, { target: { value: "Half a thought" } });
     await act(async () => enter());
     expect(stage(container)?.dataset.fullscreen).toBe("window");
     // The same element: nothing was remounted.
-    expect(screen.getByRole("textbox", { name: "Message" })).toBe(box);
+    expect(screen.getByRole("textbox", { name: "发消息" })).toBe(box);
     expect(draft()).toBe("Half a thought");
     box.focus();
     act(() => {
       fireEvent.keyDown(box, { key: "Escape" });
     });
     expect(stage(container)?.dataset.fullscreen).toBe("off");
-    expect(screen.getByRole("textbox", { name: "Message" })).toBe(box);
+    expect(screen.getByRole("textbox", { name: "发消息" })).toBe(box);
     expect(document.activeElement).toBe(box);
     expect(draft()).toBe("Half a thought");
   });
@@ -1177,15 +1177,15 @@ describe("full screen", () => {
     await waitFor(() => expect(scene()).not.toBeNull());
     await act(async () => enter());
     expect(stage(container)?.dataset.fullscreen).toBe("window");
-    fireEvent.click(screen.getByRole("radio", { name: "Transcript" }));
+    fireEvent.click(screen.getByRole("radio", { name: "对话记录" }));
     await waitFor(() => expect(scene()).toBeNull());
     expect(stage(container)?.dataset.fullscreen).toBe("off");
     // Folded away with the scene, there to leave the way it came: inert.
     expect(
-      screen.getByRole("button", { name: "Full screen" }).closest("[inert]"),
+      screen.getByRole("button", { name: "全屏" }).closest("[inert]"),
     ).not.toBeNull();
     // Back on the scene, it is not full screen by itself.
-    fireEvent.click(screen.getByRole("radio", { name: "Scene" }));
+    fireEvent.click(screen.getByRole("radio", { name: "场景" }));
     await waitFor(() => expect(scene()).not.toBeNull());
     expect(stage(container)?.dataset.fullscreen).toBe("off");
   });
@@ -1203,7 +1203,7 @@ describe("full screen", () => {
     );
     await stage.findByText("12:00");
     // The top bar's own clock: its pause works only for someone who may.
-    const pause = stage.getByRole("button", { name: /^(Pause|Resume) time$/ });
+    const pause = stage.getByRole("button", { name: /^(暂停|继续)时间$/ });
     expect(pause.getAttribute("aria-disabled") === "true").toBe(!manager);
   });
 
@@ -1243,7 +1243,7 @@ describe("full screen", () => {
     // The same stage, no longer full screen, and not offered again.
     expect(stage(container)).toBe(element);
     expect(element?.dataset.fullscreen).toBe("off");
-    expect(screen.queryByRole("button", { name: "Full screen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "全屏" })).toBeNull();
   });
 });
 
@@ -1257,8 +1257,8 @@ describe("the dock", () => {
   it("puts every scene-only control left of Scene | Transcript, so the switch stays put", async () => {
     renderWith(chatView(huddle([PLAYER, "alice"])));
     await waitFor(() => expect(scene()).not.toBeNull());
-    const fullscreen = screen.getByRole("button", { name: "Full screen" });
-    const show = screen.getByRole("radiogroup", { name: "Show as" });
+    const fullscreen = screen.getByRole("button", { name: "全屏" });
+    const show = screen.getByRole("radiogroup", { name: "显示方式" });
     expect(fullscreen.closest("[inert]")).toBeNull();
     expect(show.parentElement?.contains(fullscreen)).toBe(true);
     expect(
@@ -1272,7 +1272,7 @@ describe("the dock", () => {
     await waitFor(() => expect(scene()).not.toBeNull());
     // In the scene, in its panel; nothing below the scene, no mode switch.
     const box = inScene().getByRole<HTMLTextAreaElement>("textbox", {
-      name: "Message",
+      name: "发消息",
     });
     expect(box.closest("[data-panel]")).not.toBeNull();
     expect(box.placeholder).toBe("Say something, or *do something*");
@@ -1288,18 +1288,18 @@ describe("the dock", () => {
     expect(box.className).not.toContain("italic");
     fireEvent.input(box, { target: { value: "" } });
 
-    fireEvent.click(screen.getByRole("radio", { name: "Transcript" }));
+    fireEvent.click(screen.getByRole("radio", { name: "对话记录" }));
     await waitFor(() => expect(scene()).toBeNull());
-    fireEvent.input(screen.getByRole("textbox", { name: "Message" }), {
+    fireEvent.input(screen.getByRole("textbox", { name: "发消息" }), {
       target: { value: "From the transcript" },
     });
-    fireEvent.click(screen.getByRole("radio", { name: "Scene" }));
+    fireEvent.click(screen.getByRole("radio", { name: "场景" }));
     await waitFor(() => expect(scene()).not.toBeNull());
     expect(draft()).toBe("From the transcript");
-    fireEvent.input(screen.getByRole("textbox", { name: "Message" }), {
+    fireEvent.input(screen.getByRole("textbox", { name: "发消息" }), {
       target: { value: "From the scene" },
     });
-    fireEvent.click(screen.getByRole("radio", { name: "Transcript" }));
+    fireEvent.click(screen.getByRole("radio", { name: "对话记录" }));
     await waitFor(() => expect(scene()).toBeNull());
     expect(draft()).toBe("From the scene");
   });
@@ -1317,7 +1317,7 @@ describe("the dock", () => {
     }));
     renderWith(chatView(huddle([PLAYER, "alice"])));
     await waitFor(() => expect(scene()).not.toBeNull());
-    const box = inScene().getByRole("textbox", { name: "Message" });
+    const box = inScene().getByRole("textbox", { name: "发消息" });
     fireEvent.input(box, { target: { value: "Count me in." } });
     expect(vi.mocked(setTyping)).toHaveBeenLastCalledWith({
       sessionKey: "chat:huddle:1",
@@ -1357,7 +1357,7 @@ describe("the dock", () => {
     }));
     renderWith(chatView(huddle([PLAYER, "alice"])));
     await waitFor(() => expect(scene()).not.toBeNull());
-    const box = inScene().getByRole("textbox", { name: "Message" });
+    const box = inScene().getByRole("textbox", { name: "发消息" });
     fireEvent.input(box, { target: { value: "  **waves at Alice**  " } });
     await act(async () => fireEvent.keyDown(box, { key: "Enter" }));
     expect(vi.mocked(sendMessage).mock.calls[0]?.[0]).toMatchObject({
@@ -1378,8 +1378,8 @@ describe("the dock", () => {
       members: [PLAYER, "alice"],
     };
     renderWith(textView(group));
-    const text = await screen.findByRole("textbox", { name: "Message" });
-    expect((text as HTMLTextAreaElement).placeholder).toBe("Message Club");
+    const text = await screen.findByRole("textbox", { name: "发消息" });
+    expect((text as HTMLTextAreaElement).placeholder).toBe("给 Club 发消息");
     fireEvent.input(text, { target: { value: "*waves*" } });
     await act(async () => fireEvent.keyDown(text, { key: "Enter" }));
     expect(vi.mocked(sendMessage).mock.calls[0]?.[0]).toMatchObject({
@@ -1438,7 +1438,7 @@ describe("reading mode", () => {
         action.action === "set_speed" ? action.speed : action.minutes,
       );
   const toggle = () =>
-    fireEvent.click(screen.getByRole("button", { name: "Reading mode" }));
+    fireEvent.click(screen.getByRole("button", { name: "阅读模式" }));
   const say = (id: string, text: string) =>
     act(() =>
       stream().emit({
@@ -1472,17 +1472,15 @@ describe("reading mode", () => {
 
   async function reading() {
     const view = renderWith(chatView(huddle([PLAYER, "alice", "bob"])));
-    await screen.findByText("Nobody has said anything yet.");
+    await screen.findByText("还没有人开口。");
     await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: "Reading mode" }),
-      ).toBeDefined(),
+      expect(screen.getByRole("button", { name: "阅读模式" })).toBeDefined(),
     );
     await waitFor(() => expect(view.container.textContent).toContain("Cafe"));
     await act(async () => {});
     toggle();
     expect(
-      screen.getByRole("button", { name: "Reading mode", pressed: true }),
+      screen.getByRole("button", { name: "阅读模式", pressed: true }),
     ).toBeDefined();
     return view;
   }
@@ -1491,15 +1489,15 @@ describe("reading mode", () => {
     canManage = false;
     const first = renderWith(chatView(huddle([PLAYER, "alice"])));
     await waitFor(() => expect(scene()).not.toBeNull());
-    expect(screen.queryByRole("button", { name: "Reading mode" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "阅读模式" })).toBeNull();
     first.unmount();
     canManage = true;
     renderWith(chatView(huddle([PLAYER, "alice"])));
-    const button = await screen.findByRole("button", { name: "Reading mode" });
+    const button = await screen.findByRole("button", { name: "阅读模式" });
     expect(button.getAttribute("aria-pressed")).toBe("false");
     expect(
       button.compareDocumentPosition(
-        screen.getByRole("button", { name: "Full screen" }),
+        screen.getByRole("button", { name: "全屏" }),
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(document.querySelector("[data-reading]")).toBeNull();
@@ -1513,7 +1511,7 @@ describe("reading mode", () => {
     expect(speeds()).toEqual([]);
     expect(scene()?.className).toContain("cursor-pointer");
     say("alice", "One.");
-    expect(screen.getByText("Nobody has said anything yet.")).toBeDefined();
+    expect(screen.getByText("还没有人开口。")).toBeDefined();
     expect(corner()).toBe("ready");
     await waitFor(() => expect(speeds()).toEqual([0]));
     // A click on the backdrop, not only the panel.
@@ -1539,7 +1537,7 @@ describe("reading mode", () => {
     await waitFor(() => expect(speeds()).toEqual([0, SPEED, 0, SPEED]));
     // Keys and clicks in the reply box are the reply box's.
     say("bob", "Four.");
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole("textbox", { name: "发消息" });
     fireEvent.keyDown(box, { key: " " });
     fireEvent.click(box);
     expect(lines()).toEqual(["Alice: Three."]);
@@ -1710,7 +1708,7 @@ describe("reading mode", () => {
     say("alice", "Unread one.");
     say("bob", "Unread two.");
     await waitFor(() => expect(speeds()).toEqual([0]));
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole("textbox", { name: "发消息" });
     fireEvent.input(box, { target: { value: "My answer." } });
     await act(async () => fireEvent.keyDown(box, { key: "Enter" }));
     expect(lines()).toEqual(["Bob: Unread two."]);
@@ -1731,7 +1729,7 @@ describe("reading mode", () => {
     ["it is turned off", () => toggle()],
     [
       "the transcript is shown",
-      () => fireEvent.click(screen.getByRole("radio", { name: "Transcript" })),
+      () => fireEvent.click(screen.getByRole("radio", { name: "对话记录" })),
     ],
   ])(
     "ends when %s, showing what waited and putting back the speed found",
@@ -1741,11 +1739,11 @@ describe("reading mode", () => {
       await waitFor(() => expect(speeds()).toEqual([0]));
       act(() => end());
       await waitFor(() => expect(speeds()).toEqual([0, SPEED]));
-      fireEvent.click(screen.getByRole("radio", { name: "Scene" }));
+      fireEvent.click(screen.getByRole("radio", { name: "场景" }));
       await waitFor(() => expect(scene()).not.toBeNull());
       await waitFor(() => expect(lines()).toEqual(["Alice: Waiting."]));
       expect(
-        screen.getByRole("button", { name: "Reading mode", pressed: false }),
+        screen.getByRole("button", { name: "阅读模式", pressed: false }),
       ).toBeDefined();
     },
   );
@@ -1769,7 +1767,7 @@ describe("reading mode", () => {
       }),
     );
     expect(
-      screen.getByRole("button", { name: "Reading mode", pressed: false }),
+      screen.getByRole("button", { name: "阅读模式", pressed: false }),
     ).toBeDefined();
     expect(lines()).toEqual(["Alice: Waiting."]);
     await act(async () => {});
@@ -1778,18 +1776,18 @@ describe("reading mode", () => {
 });
 
 describe("the backlog", () => {
-  const backlog = () => screen.queryByRole("dialog", { name: "Transcript" });
+  const backlog = () => screen.queryByRole("dialog", { name: "对话记录" });
 
   it("opens from full screen's cluster, and Escape then closes only it", async () => {
     const { container } = renderWith(chatView(huddle([PLAYER, "alice"])));
     await waitFor(() => expect(scene()).not.toBeNull());
     await act(async () =>
-      fireEvent.click(screen.getByRole("button", { name: "Full screen" })),
+      fireEvent.click(screen.getByRole("button", { name: "全屏" })),
     );
     const stage = container.querySelector<HTMLElement>("[data-fullscreen]");
     expect(stage?.dataset.fullscreen).toBe("window");
     fireEvent.click(
-      within(screen.getByRole("toolbar", { name: "Scene" })).getByRole(
+      within(screen.getByRole("toolbar", { name: "场景" })).getByRole(
         "button",
         { name: backlogLabel },
       ),
@@ -1820,9 +1818,7 @@ describe("the backlog", () => {
     });
     renderWith(chatView(huddle([PLAYER, "alice"])));
     await waitFor(() => expect(lines()).toEqual(["Alice: Latest."]));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Reading mode" }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "阅读模式" }));
     act(() =>
       stream().emit({
         type: "message",
@@ -1831,10 +1827,10 @@ describe("the backlog", () => {
       }),
     );
     await act(async () =>
-      fireEvent.click(screen.getByRole("button", { name: "Full screen" })),
+      fireEvent.click(screen.getByRole("button", { name: "全屏" })),
     );
     fireEvent.click(
-      within(screen.getByRole("toolbar", { name: "Scene" })).getByRole(
+      within(screen.getByRole("toolbar", { name: "场景" })).getByRole(
         "button",
         { name: backlogLabel },
       ),
@@ -1855,14 +1851,14 @@ describe("the backlog", () => {
     renderWith(chatView(huddle([PLAYER, "alice"])));
     await waitFor(() => expect(scene()).not.toBeNull());
     const box = within(scene() as HTMLElement).getByRole("textbox", {
-      name: "Message",
+      name: "发消息",
     });
     fireEvent.input(box, { target: { value: "Count me in." } });
     await act(async () => fireEvent.keyDown(box, { key: "Enter" }));
     await waitFor(() => expect(failure).toHaveBeenCalledTimes(1));
     const action = failure.mock.calls[0]?.[1]?.action as
       { label: string; onAction: () => void } | undefined;
-    expect(action?.label).toBe("Show");
+    expect(action?.label).toBe("显示");
     act(() => action?.onAction());
     const dialog = backlog() as HTMLElement;
     expect(within(dialog).getByText("Count me in.")).toBeDefined();

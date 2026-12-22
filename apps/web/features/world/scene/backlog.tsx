@@ -44,7 +44,7 @@ export function Backlog({
       }}
       side="right"
     >
-      <DrawerPanel title="Transcript" heading size="lg">
+      <DrawerPanel title="对话记录" heading size="lg">
         {open ? children : null}
       </DrawerPanel>
     </Drawer>

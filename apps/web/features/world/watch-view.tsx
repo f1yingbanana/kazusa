@@ -81,7 +81,7 @@ export function AloneScene({
       ? latest.payload.monologue
       : undefined;
   const name = character?.name ?? characterId;
-  const where = location?.trip ? "On the way" : (place?.name ?? "Somewhere");
+  const where = location?.trip ? "在路上" : (place?.name ?? "Somewhere");
   const doing = status?.task?.description;
 
   return (

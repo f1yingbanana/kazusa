@@ -29,14 +29,14 @@ export function Unavailable({
         action={
           <div className="flex flex-wrap gap-2">
             <Button size="sm" tone="soft" onClick={retryBackend}>
-              Retry
+              重试
             </Button>
             <Button
               size="sm"
               tone="ghost"
               onClick={() => openSettings("connection")}
             >
-              Connection
+              连接
             </Button>
           </div>
         }

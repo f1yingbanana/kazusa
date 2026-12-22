@@ -14,7 +14,7 @@ export function SectionNav({ className }: { className?: string }) {
 
   return (
     <NavRail
-      label="Sections"
+      label="导航"
       vertical={side}
       current={active.id}
       currentOffBar={Boolean(active.end)}

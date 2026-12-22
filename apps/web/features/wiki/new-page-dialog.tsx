@@ -35,10 +35,10 @@ export interface NewPagePreset {
 }
 
 const LABEL: Readonly<Record<NewKind, string>> = {
-  place: "Place",
+  place: "地点",
   group: "Group",
   concept: "Concept",
-  person: "Character",
+  person: "角色",
 };
 
 /**
@@ -214,7 +214,7 @@ function NewPageForm({
           ))}
         </Segmented>
         <TextField
-          label="Name"
+          label="名称"
           value={name}
           autoFocus
           autoComplete="off"
@@ -222,9 +222,9 @@ function NewPageForm({
         />
         {kind === "place" && !agent ? (
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-bold">Inside</span>
+            <span className="text-sm font-bold">内部</span>
             <OnePicker
-              label="Inside"
+              label="内部"
               placeholder="Nowhere"
               options={places}
               value={parent}
@@ -267,7 +267,7 @@ function NewPageForm({
         ) : null}
         <DialogFoot>
           <DialogClose render={<Button tone="ghost" disabled={busy} />}>
-            Cancel
+            取消
           </DialogClose>
           <Button
             type="submit"

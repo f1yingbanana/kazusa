@@ -41,11 +41,11 @@ import { wikiParsers, type PagePart } from "./search-params";
 import { CastNotes, WhoKnows } from "./who-knows";
 
 const PART_LABEL: Readonly<Record<PagePart, string>> = {
-  page: "Page",
-  people: "Characters",
+  page: "页面",
+  people: "角色",
   looks: "Looks",
-  memory: "Memory",
-  voice: "Voice",
+  memory: "记忆",
+  voice: "语音",
   backdrop: "Backdrop",
 };
 
@@ -186,7 +186,7 @@ export function WorldPage({
       icon={<PencilIcon aria-hidden />}
       onClick={() => edit(true)}
     >
-      Edit
+      编辑
     </Button>
   );
 

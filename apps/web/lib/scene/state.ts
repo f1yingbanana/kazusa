@@ -38,6 +38,7 @@ export interface Figure {
 export interface SceneLine {
   /** Absent while the line is still being said (later, §6.2). */
   readonly messageId?: string;
+  readonly sequence?: number;
   readonly speakerId: string;
   /** As the message names them; the player's display name comes from data. */
   readonly speakerName: string;

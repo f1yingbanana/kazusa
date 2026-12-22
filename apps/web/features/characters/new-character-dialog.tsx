@@ -135,7 +135,7 @@ function NewCharacterForm({
         }}
       >
         <TextField
-          label="Name"
+          label="名称"
           value={name}
           autoFocus
           autoComplete="off"
@@ -182,7 +182,7 @@ function NewCharacterForm({
         />
         <DialogFoot>
           <DialogClose render={<Button tone="ghost" disabled={busy} />}>
-            Cancel
+            取消
           </DialogClose>
           <Button
             type="submit"
@@ -190,7 +190,7 @@ function NewCharacterForm({
             disabled={!named || Boolean(problem)}
             pending={busy}
           >
-            Confirm
+            确认
           </Button>
         </DialogFoot>
       </form>

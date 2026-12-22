@@ -184,9 +184,9 @@ export function WhereItIs({
     <EditorSection title="Where it is">
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex min-w-56 flex-1 flex-col gap-1.5">
-          <span className="text-sm font-bold">Inside</span>
+          <span className="text-sm font-bold">内部</span>
           <OnePicker
-            label="Inside"
+            label="内部"
             placeholder="Nowhere"
             options={areas}
             value={fields.parent}

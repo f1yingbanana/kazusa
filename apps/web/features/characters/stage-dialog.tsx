@@ -287,7 +287,7 @@ function StageMany({
       footer={
         <>
           <DialogClose render={<Button tone="ghost" disabled={busy} />}>
-            Cancel
+            取消
           </DialogClose>
           <Button
             tone="primary"
@@ -310,7 +310,7 @@ function StageMany({
               }
             }}
           >
-            Confirm
+            确认
           </Button>
         </>
       }
@@ -328,10 +328,10 @@ function StageMany({
           size="sm"
           onClick={() => setFor(shown, new Set(shown.map((c) => c.id)))}
         >
-          All
+          全部
         </Button>
         <Button tone="ghost" size="sm" onClick={() => setFor(shown, new Set())}>
-          None
+          无
         </Button>
       </div>
 

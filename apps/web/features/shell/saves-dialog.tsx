@@ -167,7 +167,7 @@ function ConfirmButton({
       onClick={press}
       aria-label={armed ? `Confirm ${label.toLowerCase()}` : undefined}
     >
-      {armed ? "Confirm" : label}
+      {armed ? "确认" : label}
     </Button>
   );
 }
@@ -248,7 +248,7 @@ function SaveRow({
           <ConfirmButton
             armed={confirming === "delete"}
             icon={<Trash2Icon aria-hidden />}
-            label="Delete"
+            label="删除"
             danger
             disabled={disabled}
             onArm={() => setConfirming("delete")}
@@ -277,7 +277,7 @@ export function SavesButton() {
   const running = isRunning(request);
   return (
     <IconButton
-      label={running ? "Saving or loading…" : "Save or load"}
+      label={running ? "Saving or loading…" : "存档与读档"}
       tone="ghost"
       pending={running}
       onClick={() => {
@@ -415,8 +415,8 @@ export function SavesDialog() {
               <TextInput
                 value={name}
                 onValueChange={setName}
-                placeholder="Name (optional)"
-                aria-label="Save name"
+                placeholder="名称（可留空）"
+                aria-label="存档名称"
                 maxLength={200}
                 disabled={busy || !supervised}
                 className="flex-1"
@@ -435,11 +435,11 @@ export function SavesDialog() {
                 <Note>{error.message}</Note>
               ) : loading ? (
                 <LoaderCircleIcon
-                  aria-label="Loading saves"
+                  aria-label="正在读取存档"
                   className="mx-auto size-5 text-ui-soft motion-safe:animate-ui-spin"
                 />
               ) : saves.length === 0 ? (
-                <Note>No saves yet.</Note>
+                <Note>暂无存档。</Note>
               ) : (
                 <ul className="flex flex-col gap-2">
                   {pinned(saves).map((entry) => (

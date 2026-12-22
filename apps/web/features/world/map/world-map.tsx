@@ -1854,7 +1854,7 @@ export function WorldMap({
 
   return (
     <Canvas
-      label="World map"
+      label="世界地图"
       zoomOnScroll
       aria-roledescription="map"
       camera={camera}
@@ -2146,7 +2146,7 @@ export function WorldMap({
           extra={Math.max(0, peekPeople.length - 5)}
           hint={
             peekPeople.some((person) => person.id === player.id)
-              ? "You're here"
+              ? "你在这里"
               : peek.isArea && isClosed(reveal, peek.id, zoom)
                 ? "Click to look inside"
                 : undefined

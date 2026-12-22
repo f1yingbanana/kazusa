@@ -55,7 +55,7 @@ function groupByProvider<T extends { readonly provider: string }>(
 
 export function ModelPicker({
   agentId,
-  label = "Chat model",
+  label = "聊天模型",
   className,
   ownDefault,
 }: {
@@ -230,7 +230,7 @@ export function ModelPicker({
 
 export function ThinkingPicker({
   agentId,
-  label = "Reasoning",
+  label = "推理",
   className,
 }: {
   agentId?: string;
@@ -375,7 +375,7 @@ export function RolePicker({
         empty="No models match."
       >
         {none ? (
-          <CommandGroup label="None">
+          <CommandGroup label="无">
             <CommandItem
               value={MODEL_OFF}
               label={none.label}

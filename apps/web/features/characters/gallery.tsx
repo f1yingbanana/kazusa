@@ -135,7 +135,7 @@ export function Gallery({
     <div className="flex min-h-0 flex-col">
       <header className="flex flex-wrap items-center gap-3 px-6 pt-5 pb-1 max-md:px-4 max-md:pt-4">
         <div className="me-auto flex min-w-0 items-baseline gap-2 max-sm:w-full">
-          <h1 className="text-[1.375rem] font-extrabold">Characters</h1>
+          <h1 className="text-[1.375rem] font-extrabold">角色</h1>
           <p className="text-sm font-bold text-ui-soft tabular-nums">
             {`${onstageCount} of ${cast.length} active`}
           </p>
@@ -154,7 +154,7 @@ export function Gallery({
           }}
         />
         <Segmented<Show>
-          aria-label="Show"
+          aria-label="显示"
           className="max-sm:order-last max-sm:flex max-sm:w-full"
           value={show ?? "all"}
           onValueChange={(next) =>
@@ -175,7 +175,7 @@ export function Gallery({
             Inactive
           </SegmentedItem>
           <SegmentedItem value="favorites" className="max-sm:px-2">
-            Favorites
+            收藏
           </SegmentedItem>
         </Segmented>
         <Segmented<CastArrangement>
@@ -199,7 +199,7 @@ export function Gallery({
         {canManage || canPlay ? (
           <Menu>
             <MenuTrigger
-              render={<IconButton label="More" tone="soft" size="md" />}
+              render={<IconButton label="更多" tone="soft" size="md" />}
             >
               <EllipsisIcon aria-hidden />
             </MenuTrigger>
@@ -244,7 +244,7 @@ export function Gallery({
             {query.trim() ? (
               <Note>{`Nobody matches “${query.trim()}”.`}</Note>
             ) : show === "favorites" ? (
-              <EmptySeats title="No favorites yet">{NO_FAVORITES}</EmptySeats>
+              <EmptySeats title="暂无收藏">{NO_FAVORITES}</EmptySeats>
             ) : show === "offstage" ? (
               <EmptySeats title="Nobody inactive">
                 Everyone is active, thinking and acting.

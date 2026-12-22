@@ -73,7 +73,7 @@ const SETTING_OF: Record<FieldName, SettingKey> = {
 export const SETTING_LABELS: Record<SettingKey, string> = {
   maxContextTokens: "Maximum context",
   onYourMindTokens: "Wiki memories",
-  peopleLimit: "Characters",
+  peopleLimit: "角色",
   placesLimit: "Places",
   maxConcurrentBrains: "Thinking at once",
   answerPlayersFirst: "Answer players first",

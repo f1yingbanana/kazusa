@@ -112,7 +112,7 @@ export function FailureCard({
           className="text-ui-soft"
           onClick={() => setOpen((v) => !v)}
         >
-          Details
+          详情
           <ChevronDownIcon
             aria-hidden
             className={cx(

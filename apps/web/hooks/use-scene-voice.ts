@@ -40,8 +40,13 @@ export function lineToHear(
   line: SceneLine | undefined,
   playerId: string,
   last: Heard | undefined,
+  includeCurrent = false,
 ): Heard | undefined {
-  if (!line || line.kind !== "speech" || line.shownAt === undefined)
+  if (
+    !line ||
+    line.kind !== "speech" ||
+    (!includeCurrent && line.shownAt === undefined)
+  )
     return undefined;
   if (line.speakerId === playerId || !line.text.trim()) return undefined;
   if (isHeard(line, last)) return undefined;
@@ -59,7 +64,7 @@ const MAX_WAITING = 1;
  * A voice not made by then is skipped: the talk, held while it waits, moves on
  * without it.
  */
-export const VOICE_WAIT_MS = 30_000;
+export const VOICE_WAIT_MS = 60_000;
 
 /** A line's clip, or none: failed, too slow (`VOICE_WAIT_MS`), or stopped. */
 async function clipFor(
@@ -132,7 +137,12 @@ export function useSceneVoice(chatId: string | null): void {
     if (!cast.auto) return;
     const own = session.current;
     if (!own?.chatId || own.chatId !== chatId) return;
-    const heard = lineToHear(line, player.id, last.current);
+    const heard = lineToHear(
+      line,
+      player.id,
+      last.current,
+      last.current === undefined,
+    );
     // The commit of a line heard as it was said: its message is now known.
     if (!heard && line?.messageId && last.current && !last.current.messageId)
       if (isHeard(line, last.current))

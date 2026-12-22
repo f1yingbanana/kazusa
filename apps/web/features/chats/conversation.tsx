@@ -123,7 +123,7 @@ export function Conversation({
         />
         <ReplyBox
           {...reply}
-          placeholder={`Message ${chat.name}`}
+          placeholder={`给 ${chat.name} 发消息`}
           className="mx-auto max-w-3xl"
         />
       </div>
@@ -187,9 +187,7 @@ export function ObservingNote({
     >
       <EyeIcon aria-hidden className="size-3.5 shrink-0" />
       <span>
-        {ended
-          ? "Observing a conversation that has ended."
-          : "Observing, read-only. Nobody here can tell."}
+        {ended ? "正在旁观已结束的对话。" : "正在旁观，参与者不会看到你。"}
       </span>
       {visitor ? (
         <button
@@ -197,7 +195,7 @@ export function ObservingNote({
           className="font-bold text-ui-primary hover:underline"
           onClick={() => openVisitorWelcome()}
         >
-          Talk to them in a world of your own
+          在自己的世界里与他们交谈
         </button>
       ) : null}
     </footer>

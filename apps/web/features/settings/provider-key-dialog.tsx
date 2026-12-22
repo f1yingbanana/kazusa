@@ -80,10 +80,10 @@ function KeyForm({
         autoFocus={!addressable}
         placeholder={
           connected && addressable
-            ? "Keep the key it has"
+            ? "保留当前密钥"
             : optional
-              ? "Optional"
-              : "Paste your API key"
+              ? "可留空"
+              : "粘贴 API 密钥"
         }
         value={key}
         disabled={saving}
@@ -108,10 +108,10 @@ function KeyForm({
       ) : null}
       <DialogFoot>
         <Button type="button" tone="soft" disabled={saving} onClick={onClose}>
-          Cancel
+          取消
         </Button>
         <Button type="submit" tone="primary" pending={saving} disabled={!ready}>
-          Confirm
+          确认
         </Button>
       </DialogFoot>
     </form>
@@ -135,7 +135,7 @@ export function ProviderKeyDialog({
     <Dialog open={open} dismissible={!saving} onOpenChange={onOpenChange}>
       {provider ? (
         <DialogPanel
-          title={`${provider.key === "none" ? "Connect" : "Edit"} ${provider.label}`}
+          title={`${provider.key === "none" ? "连接" : "编辑"} ${provider.label}`}
           description={
             provider.local
               ? `${provider.label} has to be running.`

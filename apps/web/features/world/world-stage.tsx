@@ -112,7 +112,7 @@ export function WorldStage() {
 
   return (
     <section
-      aria-label="World"
+      aria-label="世界"
       className="relative flex min-h-0 flex-1 flex-col"
     >
       <div
@@ -318,7 +318,7 @@ function NoMap() {
       <span className="grid size-14 place-items-center rounded-[1.25rem] bg-ui-tint text-ui-primary [&_svg]:size-6">
         <MapIcon aria-hidden />
       </span>
-      <h2 className="text-lg font-extrabold">No map yet</h2>
+      <h2 className="text-lg font-extrabold">暂无地图</h2>
       <p className="max-w-xs text-sm text-ui-soft">
         Places added to this world appear here, with every active character
         where they are.

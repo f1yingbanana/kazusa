@@ -113,7 +113,7 @@ function NewChatForm({
 
   return (
     <DialogPanel
-      title="New chat"
+      title="新建聊天"
       description="Text anyone in the world, wherever they are."
       className="sm:h-[min(36rem,90dvh)]"
       full
@@ -124,7 +124,7 @@ function NewChatForm({
         noValidate
       >
         <PickList
-          label="Characters"
+          label="角色"
           groups={groups}
           value={picked}
           onValueChange={setPicked}
@@ -134,7 +134,7 @@ function NewChatForm({
         />
         {group ? (
           <TextInput
-            aria-label="Group name"
+            aria-label="群聊名称"
             placeholder="Name the group (optional)"
             value={name}
             maxLength={160}
@@ -143,9 +143,9 @@ function NewChatForm({
           />
         ) : null}
         <div className="flex shrink-0 justify-end gap-2 max-sm:flex-col-reverse max-sm:*:w-full">
-          <DialogClose render={<Button tone="ghost" />}>Cancel</DialogClose>
+          <DialogClose render={<Button tone="ghost" />}>取消</DialogClose>
           <Button type="submit" tone="primary" disabled={!only}>
-            Confirm
+            确认
           </Button>
         </div>
       </form>

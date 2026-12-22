@@ -120,7 +120,7 @@ export function MemoryEditor({
                 onClose();
               }}
             >
-              {discarding ? "Discard changes" : "Cancel"}
+              {discarding ? "Discard changes" : "取消"}
             </Button>
             <Button
               tone="primary"
@@ -129,7 +129,7 @@ export function MemoryEditor({
               disabled={!dirty}
               onClick={() => void save()}
             >
-              Save
+              保存
             </Button>
           </>
         )}

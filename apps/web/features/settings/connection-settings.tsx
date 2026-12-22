@@ -226,7 +226,7 @@ function RemoteGatewaySection() {
               .
             </li>
             <li>
-              Copy{" "}
+              复制{" "}
               <code className="font-[ui-monospace,monospace] text-xs text-ui-ink">
                 OPENCLAW_GATEWAY_TOKEN
               </code>{" "}
@@ -367,7 +367,7 @@ export function ConnectionSettings() {
 
   return (
     <SettingsPage
-      title="Connection"
+      title="连接"
       description="Your browser talks to this proxy; Gateway credentials stay on the server."
     >
       <SettingsGroup>
@@ -382,7 +382,7 @@ export function ConnectionSettings() {
           action={
             down ? (
               <Button size="sm" tone="soft" onClick={retryBackend}>
-                Retry
+                重试
               </Button>
             ) : null
           }

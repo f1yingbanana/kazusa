@@ -111,7 +111,7 @@ function TalkGroupOf({
   const self = talk.mine ? selfOf(talk.chat) : "";
   const last = talk.chat.lastMessage;
   const who = (id: string | undefined, name: string | undefined) =>
-    id && id === self ? "You" : firstName(name ?? "");
+    id && id === self ? "你" : firstName(name ?? "");
   // Thinking aloud, the line is plainly theirs: said with no name before it.
   // One left by someone who has since gone keeps its name.
   const theirs =
@@ -130,7 +130,7 @@ function TalkGroupOf({
         : `${who(last.senderId, last.senderName)}: ${last.text}`
     : undefined;
   const speaking = speakers?.length
-    ? `${listNames(speakers.map((s) => (s.senderId === self ? "You" : firstName(s.senderName))))} ${speakers.length > 1 ? "are" : "is"} speaking`
+    ? `${listNames(speakers.map((s) => (s.senderId === self ? "你" : firstName(s.senderName))))} ${speakers.length > 1 ? "are" : "is"} speaking`
     : undefined;
   const names = listNames(people.map((c) => firstName(c.name)));
 

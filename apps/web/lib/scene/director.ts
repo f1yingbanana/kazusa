@@ -167,6 +167,7 @@ function toLine(message: ChatMessage): SceneLine {
   const kind = message.type === "action" ? "action" : "speech";
   return {
     messageId: message.id,
+    sequence: message.sequence,
     speakerId: message.senderId,
     speakerName: message.senderName,
     kind,

@@ -112,7 +112,7 @@ export function UpdateSaveDialog() {
         footer={
           <>
             <Button tone="ghost" disabled={busy !== null} onClick={close}>
-              Cancel
+              取消
             </Button>
             <Button
               tone="soft"

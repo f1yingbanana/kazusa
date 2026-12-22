@@ -178,7 +178,7 @@ function VoicePicker({
     >
       <div className="relative">
         <ComboboxInput
-          aria-label="Voice"
+          aria-label="语音"
           placeholder={library ? "Search or paste an ID" : "Search voices"}
           className="h-10 w-full rounded-[0.875rem] bg-ui-ground px-3.5 text-sm font-semibold text-ui-ink inset-ring inset-ring-ui-line outline-none placeholder:font-normal placeholder:text-ui-soft focus-visible:inset-ring-2 focus-visible:inset-ring-ui-primary"
         />
@@ -410,7 +410,7 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
       <section aria-labelledby="voice-heading" className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-3">
           <h3 id="voice-heading" className="text-sm font-bold text-ui-ink">
-            Voice
+            语音
           </h3>
           <span className="truncate text-xs text-ui-soft">{model.name}</span>
         </div>
@@ -578,7 +578,7 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
                   Make voice
                 </Button>
                 <Button tone="ghost" onClick={() => setDescribing(false)}>
-                  Cancel
+                  取消
                 </Button>
               </div>
             </form>

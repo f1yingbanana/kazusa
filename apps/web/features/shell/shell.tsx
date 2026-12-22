@@ -253,7 +253,7 @@ function Frame() {
         ) : null}
         {showDocked ? (
           <aside
-            aria-label="Details"
+            aria-label="详情"
             className="flex min-h-0 w-92 min-w-0 shrink-0 flex-col overflow-hidden rounded-3xl ui-raised *:min-h-0 *:flex-1"
           >
             <DetailsPanel docked />
@@ -292,7 +292,7 @@ function Frame() {
           snapPoints={tablet ? undefined : [0.6, 1]}
         >
           <DrawerPanel
-            title="Details"
+            title="详情"
             handle={tablet ? undefined : "Resize details"}
           >
             {selection ? <DetailsPanel docked={false} /> : null}
@@ -329,7 +329,7 @@ function Loading() {
         width={48}
         height={48}
       />
-      <p>Connecting…</p>
+      <p>正在连接…</p>
     </div>
   );
 }

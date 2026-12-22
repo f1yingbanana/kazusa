@@ -39,6 +39,7 @@ import {
 } from "@/lib/source/chats/screenshot";
 import type { ChatInfo, PendingMessage } from "@/lib/source/chats/types";
 import { requestInspector } from "@/lib/state/ui-store";
+import { useTranslateDirectMessages } from "@/lib/state/preferences-store";
 import { Avatar } from "@/ui/avatar";
 import { ContextMenu, type ContextAction } from "@/ui/context-menu";
 import { LineActions } from "@/ui/line-actions";
@@ -60,6 +61,7 @@ import { ScrollLog } from "@/ui/scroll-log";
 import { CharacterAvatar } from "../characters/character-avatar";
 import { BrainActivityRows, BrainThinking } from "./brain-activity";
 import { ScreenshotDialog } from "./screenshot/dialog";
+import { TranslatedMessage } from "./translated-message";
 import {
   ScreenshotBar,
   ScreenshotFrame,
@@ -70,21 +72,21 @@ type Resolve = ReturnType<typeof useParticipantResolver>;
 
 const EMPTY = {
   direct: {
-    title: (name: string) => `Say hello to ${name}`,
-    body: "Messages here are private between you and them.",
+    title: (name: string) => `向 ${name} 打个招呼`,
+    body: "这里是你和对方的私信。",
   },
   group: {
-    title: (name: string) => `Welcome to ${name}`,
-    body: "Everyone in this group sees your message and can reply.",
+    title: (name: string) => `欢迎来到 ${name}`,
+    body: "群组成员都能看到并回复你的消息。",
   },
   huddle: {
-    title: () => "Nobody has spoken yet",
+    title: () => "还没有人开口",
     body: "You're face to face: everyone here can hear you.",
   },
 } as const;
 const EMPTY_OBSERVED = {
-  title: () => "Nothing said yet",
-  body: "Messages appear here as they're sent.",
+  title: () => "暂无消息",
+  body: "新消息会显示在这里。",
 };
 
 /**
@@ -158,6 +160,7 @@ export function Transcript({
     (timestamp) => formatDayLabel(timestamp, simNow),
     before,
   );
+  const translateDirect = useTranslateDirectMessages();
   const pendingById = new Map(pending.map((m) => [m.id, m]));
   const fresh = useArrivals(messages, isLoading, userId);
   const shot = useScreenshot(chat.id, messages, onShooting);
@@ -177,11 +180,11 @@ export function Transcript({
       : [
           {
             key: "copy",
-            label: "Copy text",
+            label: "复制原文",
             icon: <CopyIcon aria-hidden />,
             run: () =>
               void navigator.clipboard.writeText(message.text).then(
-                () => toast.success("Copied"),
+                () => toast.success("已复制"),
                 () =>
                   toast.error(
                     "Couldn't copy: the browser blocked the clipboard.",
@@ -416,7 +419,18 @@ export function Transcript({
                           actions={actionsFor(message)}
                           {...lineProps(message)}
                         >
-                          {message.text}
+                          {translateDirect &&
+                          chat.type === "direct" &&
+                          !observed &&
+                          "sequence" in message &&
+                          (!message.type || message.type === "speech") ? (
+                            <TranslatedMessage
+                              chatId={chat.id}
+                              message={message}
+                            />
+                          ) : (
+                            message.text
+                          )}
                         </Bubble>
                       );
                     })}
@@ -715,7 +729,7 @@ function Status({
             className="font-bold text-ui-primary hover:underline"
             onClick={() => onRetry(pending)}
           >
-            Retry
+            重试
           </button>
         ) : null}
       </>

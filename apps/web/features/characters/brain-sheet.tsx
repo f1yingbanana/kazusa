@@ -108,7 +108,7 @@ function Turns({ id, thinking }: { id: string; thinking: boolean }) {
     >
       <div ref={content} className="flex flex-col gap-3">
         {isLoading && !data ? (
-          <Note>Loading…</Note>
+          <Note>加载中…</Note>
         ) : error && !data ? (
           <Note>{`Couldn't read this brain: ${error.message}`}</Note>
         ) : !data?.turns.length ? (

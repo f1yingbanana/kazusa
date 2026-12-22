@@ -232,7 +232,7 @@ function Problems() {
                 ? "Couldn't read problems"
                 : count
                   ? `${count} found`
-                  : "None"}
+                  : "无"}
           </p>
         }
       />

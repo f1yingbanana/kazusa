@@ -103,7 +103,7 @@ export function CastNav({
           else leave();
         }}
       >
-        Back
+        返回
       </Button>
       {place && place.total > 1 ? (
         <>

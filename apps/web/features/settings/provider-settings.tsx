@@ -130,14 +130,14 @@ function ConnectedRow({
               </MenuTrigger>
               <MenuContent align="end">
                 <MenuItem icon={<PencilIcon aria-hidden />} onSelect={onEdit}>
-                  Edit
+                  编辑
                 </MenuItem>
                 <MenuItem
                   danger
                   icon={<Trash2Icon aria-hidden />}
                   onSelect={onRemove}
                 >
-                  Remove
+                  移除
                 </MenuItem>
               </MenuContent>
             </Menu>
@@ -164,16 +164,16 @@ function AddProviderDialog({
   onCustom: (() => void) | undefined;
 }) {
   const groups = [
-    ["On your computer", providers.filter((provider) => provider.local)],
-    ["Online", providers.filter((provider) => !provider.local)],
+    ["本机", providers.filter((provider) => provider.local)],
+    ["在线", providers.filter((provider) => !provider.local)],
   ] as const;
   return (
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Add a provider"
-      label="Search providers"
-      placeholder="Search providers…"
+      title="添加模型服务"
+      label="搜索服务"
+      placeholder="搜索服务…"
       empty={
         <span className="flex flex-col items-center gap-3">
           No provider by that name.
@@ -192,10 +192,10 @@ function AddProviderDialog({
       }
     >
       {onCustom ? (
-        <CommandGroup label="Your own">
+        <CommandGroup label="自定义">
           <CommandItem
             value="custom"
-            label="OpenAI-compatible provider"
+            label="OpenAI 兼容服务"
             keywords={[
               "custom",
               "own",
@@ -208,11 +208,11 @@ function AddProviderDialog({
               "endpoint",
               "proxy",
             ]}
-            hint="Any address, with the models you choose"
+            hint="使用自定义地址与模型"
             icon={<ServerIcon aria-hidden />}
             onSelect={onCustom}
           >
-            OpenAI-compatible provider
+            OpenAI 兼容服务
           </CommandItem>
         </CommandGroup>
       ) : null}
@@ -225,7 +225,7 @@ function AddProviderDialog({
                 value={provider.id}
                 label={provider.label}
                 keywords={[provider.id]}
-                hint={provider.speech ? "Voices" : undefined}
+                hint={provider.speech ? "语音" : undefined}
                 icon={
                   <ProviderMark
                     provider={provider.id}
@@ -349,13 +349,13 @@ export function ProviderSettings() {
 
   return (
     <SettingsSection
-      title="Providers"
-      description="Where your models run, in the cloud or on your own computer."
+      title="模型服务"
+      description="连接云端或本机的模型服务。"
       action={
         connected.length ? (
           <div className="flex items-center gap-1.5">
             <IconButton
-              label="Refresh models"
+              label="刷新模型"
               size="sm"
               pending={refreshing}
               onClick={() => void refresh()}
@@ -368,7 +368,7 @@ export function ProviderSettings() {
       }
     >
       {providers.error && !providers.data ? (
-        <Callout tone="danger" title="Couldn't load providers">
+        <Callout tone="danger" title="无法加载模型服务">
           {providers.error.message}
         </Callout>
       ) : !providers.data || phase === "loading" ? (
@@ -395,7 +395,7 @@ export function ProviderSettings() {
           <li>
             <SwitchRow
               grouped
-              label="Pause when a provider stops"
+              label="模型服务中断时暂停"
               hint="If one runs out of credit or rejects its key, time stops until you resume, so nobody's turns fail."
               checked={providers.data.pauseOnProblem}
               // One write at a time, so the last press is the one that stays.

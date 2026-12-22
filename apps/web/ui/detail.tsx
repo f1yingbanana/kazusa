@@ -89,7 +89,7 @@ export function DetailHeader({
         ) : null}
       </div>
       {onClose ? (
-        <IconButton label="Close" className="self-start" onClick={onClose}>
+        <IconButton label="关闭" className="self-start" onClick={onClose}>
           <XIcon aria-hidden />
         </IconButton>
       ) : null}

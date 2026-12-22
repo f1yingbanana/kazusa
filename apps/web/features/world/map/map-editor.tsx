@@ -47,7 +47,7 @@ export function EditButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       className="ui-raised max-md:hidden"
     >
-      Edit map
+      编辑地图
     </Button>
   );
 }
@@ -103,7 +103,7 @@ export function EditBar({
       <p className="me-auto min-w-0 flex-1 truncate text-sm font-bold text-ui-ink">
         {changes > 0 ? summaryText(summary) : "Editing"}
       </p>
-      <Toolbar label="Edit" className="shadow-none ring-0 [box-shadow:none]">
+      <Toolbar label="编辑" className="shadow-none ring-0 [box-shadow:none]">
         <ToolbarIconButton
           label={undo ? `Undo ${undo.toLowerCase()}` : "Undo"}
           shortcut={`${MOD}Z`}
@@ -137,7 +137,7 @@ export function EditBar({
         </ToolbarIconButton>
       </Toolbar>
       <Button disabled={saving} onClick={onClose}>
-        Close
+        关闭
       </Button>
       <Button
         tone="primary"
@@ -146,7 +146,7 @@ export function EditBar({
         disabled={writes === 0}
         onClick={onSave}
       >
-        Save
+        保存
       </Button>
     </div>
   );
@@ -347,7 +347,7 @@ function NameHeading({
   return (
     <div ref={ref}>
       <TextInput
-        aria-label="Name"
+        aria-label="名称"
         value={text}
         aria-invalid={text.trim() === "" || undefined}
         className="-mx-2 h-9 w-[calc(100%+1rem)] bg-transparent px-2 text-lg font-extrabold inset-ring-transparent hover:inset-ring-ui-line aria-invalid:inset-ring-ui-danger"
@@ -459,15 +459,15 @@ export function PlacePanel({
             icon={<Trash2Icon aria-hidden />}
             onClick={onDelete}
           >
-            Delete
+            删除
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-1.5">
-        <span className={LABEL}>Inside</span>
+        <span className={LABEL}>内部</span>
         <OnePicker
-          label="Inside"
+          label="内部"
           placeholder="Nothing"
           options={areas}
           value={place.parent}
@@ -590,7 +590,7 @@ export function RoadPanel({
           icon={<Trash2Icon aria-hidden />}
           onClick={onDelete}
         >
-          Delete
+          删除
         </Button>
       }
     >

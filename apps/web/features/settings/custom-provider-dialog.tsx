@@ -26,9 +26,9 @@ import { SwitchRow } from "@/ui/switch";
 import { failureText, formatContext } from "./model-labels";
 
 const USES: readonly { value: CustomModel["use"]; label: string }[] = [
-  { value: "chat", label: "Chat" },
-  { value: "memory", label: "Memory search" },
-  { value: "decision", label: "Decisions" },
+  { value: "chat", label: "聊天" },
+  { value: "memory", label: "记忆搜索" },
+  { value: "decision", label: "决策" },
 ];
 
 /** A server with this many models or fewer has them all added at once. */
@@ -113,7 +113,7 @@ function ModelRow({
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <TextField
-              label="Model name"
+              label="模型名称"
               value={model.name}
               maxLength={100}
               disabled={disabled}
@@ -122,7 +122,7 @@ function ModelRow({
               }
             />
             <SelectField
-              label="Used for"
+              label="用途"
               value={model.use}
               options={USES}
               disabled={disabled}
@@ -132,7 +132,7 @@ function ModelRow({
           {model.use === "chat" ? (
             <>
               <NumberField
-                label="Context length"
+                label="上下文长度"
                 description="How much it reads at once. Counted as 128K when empty, so set it if your server allows less."
                 unit="tokens"
                 value={model.contextWindow ?? null}
@@ -145,13 +145,13 @@ function ModelRow({
                 }}
               />
               <SwitchRow
-                label="Sees pictures"
+                label="支持看图"
                 checked={model.pictures === true}
                 disabled={disabled}
                 onCheckedChange={(pictures) => onChange({ ...model, pictures })}
               />
               <SwitchRow
-                label="Reasons before it answers"
+                label="回答前进行推理"
                 hint="Adds a reasoning setting. The server must accept reasoning_effort."
                 checked={model.reasoning === true}
                 disabled={disabled}
@@ -255,7 +255,7 @@ function CustomProviderForm({
       <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1 py-0.5">
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
-            label="Server address"
+            label="服务器地址"
             className="sm:col-span-2"
             description="The base URL of its OpenAI-compatible API."
             mono
@@ -269,8 +269,8 @@ function CustomProviderForm({
             }}
           />
           <PasswordField
-            label="Server API key"
-            placeholder={keyed ? "Keep the key it has" : "Optional"}
+            label="服务器 API 密钥"
+            placeholder={keyed ? "保留当前密钥" : "可留空"}
             value={key}
             disabled={busy}
             onValueChange={(next) => {
@@ -279,7 +279,7 @@ function CustomProviderForm({
             }}
           />
           <TextField
-            label="Provider name"
+            label="服务名称"
             placeholder="My server"
             maxLength={NAME_MAX}
             value={label}
@@ -291,7 +291,7 @@ function CustomProviderForm({
         <section aria-labelledby={modelsId} className="flex flex-col gap-2.5">
           <div className="flex min-h-8 items-center justify-between gap-2">
             <h3 id={modelsId} className="text-sm font-bold text-ui-ink">
-              Models
+              模型
             </h3>
             <Button
               // Enter presses a form's first submit button, and only if enabled.
@@ -327,9 +327,9 @@ function CustomProviderForm({
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <AddPicker
-              label="Add a model"
+              label="添加模型"
               disabled={saving || room <= 0}
-              placeholder="Add a model by its id"
+              placeholder="按模型 ID 添加"
               className="w-full max-w-none sm:w-80"
               options={more.map((model) => ({
                 value: model.id,
@@ -380,7 +380,7 @@ function CustomProviderForm({
       ) : null}
       <DialogFoot>
         <Button type="button" tone="soft" disabled={saving} onClick={onClose}>
-          Cancel
+          取消
         </Button>
         <Button
           type={ready ? "submit" : "button"}
@@ -388,7 +388,7 @@ function CustomProviderForm({
           pending={saving}
           disabled={!ready || looking}
         >
-          Confirm
+          确认
         </Button>
       </DialogFoot>
     </form>
@@ -415,7 +415,7 @@ export function CustomProviderDialog({
       <DialogPanel
         size="lg"
         full
-        title={provider ? `Edit ${provider.label}` : "Add your own provider"}
+        title={provider ? `Edit ${provider.label}` : "添加自定义服务"}
         description={
           provider
             ? undefined

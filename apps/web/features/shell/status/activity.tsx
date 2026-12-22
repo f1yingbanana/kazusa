@@ -144,7 +144,7 @@ export function ActivityItem() {
         aria-label={`Activities: ${total}`}
       >
         <span>
-          Activities{" "}
+          活动{" "}
           <span className="inline-block min-w-[3ch] text-end tabular-nums">
             {total}
           </span>
@@ -156,7 +156,7 @@ export function ActivityItem() {
         align="end"
         className="max-h-[min(32rem,70dvh)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto"
       >
-        <PopoverTitle>Activities</PopoverTitle>
+        <PopoverTitle>活动</PopoverTitle>
         <ActivityList onPicked={() => setOpen(false)} />
       </PopoverContent>
     </Popover>

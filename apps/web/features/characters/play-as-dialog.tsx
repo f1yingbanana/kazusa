@@ -15,7 +15,7 @@ import { CharacterChooser, NOBODY, type Nobody } from "./character-chooser";
 
 const OBSERVER: Nobody = {
   group: "Watch",
-  label: "Observer",
+  label: "旁观者",
   sub: "Watch without playing anyone",
   summary:
     "See everything, everywhere, and talk to nobody but the world's console.",
@@ -120,7 +120,7 @@ function PlayAsForm({
       footer={
         <>
           <DialogClose render={<Button tone="ghost" disabled={switching} />}>
-            Cancel
+            取消
           </DialogClose>
           <Button
             tone="primary"
@@ -128,7 +128,7 @@ function PlayAsForm({
             pending={switching}
             onClick={() => void confirm()}
           >
-            Confirm
+            确认
           </Button>
         </>
       }

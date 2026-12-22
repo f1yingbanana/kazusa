@@ -53,7 +53,7 @@ export function CharacterFolds({
   const folds: FoldSpec[] = [
     {
       value: "states",
-      title: "States",
+      title: "状态变量",
       Section: CharacterStatesSection,
       Summary: CharacterStatesSummary,
     },
@@ -77,7 +77,7 @@ export function CharacterFolds({
           },
           {
             value: "context",
-            title: "Context",
+            title: "上下文",
             Section: CharacterContextSection,
             Summary: CharacterContextSummary,
           },

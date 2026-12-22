@@ -271,7 +271,7 @@ function WorldVersion() {
 
   return (
     <SettingsSection
-      title="World"
+      title="世界"
       description={`Kazusa checks for new versions of ${credit.name} every hour and asks before downloading. ${admin} brings updates into your world while keeping everything that happened.`}
       action={
         checker.enabled ? (
@@ -553,7 +553,7 @@ function KazusaVersion() {
 export function UpdateSettings() {
   return (
     <SettingsPage
-      title="Updates"
+      title="更新"
       description="Keep Kazusa and your world up to date."
     >
       <KazusaVersion />

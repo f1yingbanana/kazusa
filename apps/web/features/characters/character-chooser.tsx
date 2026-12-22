@@ -109,7 +109,7 @@ export function CharacterChooser({
               row?.sub ??
               (one.groups?.[0] ? pageName(one.groups[0]) : undefined),
             disabled: Boolean(row?.disabled),
-            ...(one.id === you ? { tag: "You" } : {}),
+            ...(one.id === you ? { tag: "你" } : {}),
             media: (
               <CharacterAvatar
                 id={one.id}

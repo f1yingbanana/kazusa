@@ -16,6 +16,7 @@ import { SceneFigure } from "./figure";
  */
 export function DomRenderer({
   chatId,
+  sourceChatId,
   placeId,
   slots,
   sceneHeight,
@@ -28,6 +29,7 @@ export function DomRenderer({
   time,
 }: {
   chatId: string;
+  sourceChatId?: string;
   /** What the panel says while nobody has said anything. */
   idle?: ReactNode;
   placeId: string | undefined;
@@ -74,6 +76,7 @@ export function DomRenderer({
       </div>
       <DialogueBox
         chatId={chatId}
+        sourceChatId={sourceChatId}
         loading={loading}
         notice={notice}
         footer={footer}

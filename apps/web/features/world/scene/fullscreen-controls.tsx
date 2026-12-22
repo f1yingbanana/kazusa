@@ -37,10 +37,10 @@ export function FullscreenControls({
       <div className={cx(CHIP, "start-2 p-1 sm:start-3 [&>div]:gap-1")}>
         <Clock />
       </div>
-      <Toolbar label="Scene" className={cx(CHIP, "end-2 shadow-ui sm:end-3")}>
+      <Toolbar label="场景" className={cx(CHIP, "end-2 shadow-ui sm:end-3")}>
         {onBacklog ? (
           <ToolbarIconButton
-            label="Transcript"
+            label="对话记录"
             tooltipSide="bottom"
             onClick={onBacklog}
           >

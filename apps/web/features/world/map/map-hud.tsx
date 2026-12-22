@@ -31,7 +31,7 @@ export const MapControls = memo(function MapControls({
 }) {
   return (
     <Toolbar
-      label="Map"
+      label="地图"
       orientation="vertical"
       className="absolute right-3 bottom-3 z-20"
     >
@@ -191,7 +191,7 @@ export function ArrangeBar({
       <Button tone="ghost" onClick={onAutoArrange}>
         Auto-arrange
       </Button>
-      <Button onClick={onCancel}>Cancel</Button>
+      <Button onClick={onCancel}>取消</Button>
       <Button tone="primary" pendingAnnouncement="Saving" onClick={onSave}>
         Save layout
       </Button>

@@ -188,18 +188,18 @@ export function CharacterActions({
             disabled={!canPlay}
             onClick={() => void setParams({ view: "chats", "chats.dm": id })}
           >
-            Message
+            发消息
           </Button>
         ) : null}
         {canTalk ? (
           <Button
             collapse
-            title="Talk in person"
+            title="当面交谈"
             icon={<SpeechIcon aria-hidden />}
             disabled={!canPlay}
             onClick={() => void setParams({ view: "world", "world.with": id })}
           >
-            Talk in person
+            当面交谈
           </Button>
         ) : canGo ? (
           <Button
@@ -210,7 +210,7 @@ export function CharacterActions({
             disabled={!player.moveTo}
             onClick={() => player.moveTo?.(there.id)}
           >
-            Go there
+            前往
           </Button>
         ) : null}
         {canWatch ? (
@@ -230,7 +230,7 @@ export function CharacterActions({
               });
             }}
           >
-            Watch
+            观察
           </Button>
         ) : null}
         {stopper.shown ? (
@@ -248,7 +248,7 @@ export function CharacterActions({
         <DetailActionsEnd>
           {showBrain && !brainInMore ? (
             <IconButton
-              label="Brain"
+              label="思考"
               tone="soft"
               size="md"
               onClick={() => setBrainOpen(true)}
@@ -257,12 +257,7 @@ export function CharacterActions({
             </IconButton>
           ) : null}
           {isAgent && !memoryInMore ? (
-            <IconButton
-              label="Memory"
-              tone="soft"
-              size="md"
-              onClick={openMemory}
-            >
+            <IconButton label="记忆" tone="soft" size="md" onClick={openMemory}>
               <NotebookPenIcon aria-hidden />
             </IconButton>
           ) : null}
@@ -271,7 +266,7 @@ export function CharacterActions({
               render={
                 <IconButton
                   label={`More for ${character.name}`}
-                  title="More"
+                  title="更多"
                   tone="soft"
                   size="md"
                 />
@@ -287,7 +282,7 @@ export function CharacterActions({
                       icon={<BrainIcon aria-hidden />}
                       onSelect={() => setBrainOpen(true)}
                     >
-                      Brain
+                      思考
                     </MenuItem>
                   ) : null}
                   {memoryInMore ? (
@@ -295,7 +290,7 @@ export function CharacterActions({
                       icon={<NotebookPenIcon aria-hidden />}
                       onSelect={openMemory}
                     >
-                      Memory
+                      记忆
                     </MenuItem>
                   ) : null}
                   <MenuSeparator />
@@ -321,7 +316,7 @@ export function CharacterActions({
                 icon={<BookOpenIcon aria-hidden />}
                 onSelect={() => void setParams(wikiPatch(id))}
               >
-                Wiki page
+                百科页面
               </MenuItem>
               {showChats ? (
                 <MenuItem
@@ -341,7 +336,7 @@ export function CharacterActions({
                 icon={<HistoryIcon aria-hidden />}
                 onSelect={() => void setParams(timelinePatch([id]))}
               >
-                Timeline
+                时间线
               </MenuItem>
               {canStage ? (
                 <>

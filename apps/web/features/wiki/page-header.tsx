@@ -17,8 +17,8 @@ import { SHELF_ICON } from "./shelf-icon";
 import { PaneBackButton } from "@/ui/pane-nav";
 
 const KIND_WORD = {
-  places: "Place",
-  people: "Character",
+  places: "地点",
+  people: "角色",
   groups: "Group",
   concepts: "Concept",
   days: "Diary day",
@@ -202,7 +202,7 @@ export function PageProblems({ pages }: { pages: readonly string[] }) {
         onClick={() => void setParams(wikiPatch(null, { tab: "lint" }))}
         className="shrink-0 rounded-md text-xs font-bold text-ui-soft hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary"
       >
-        All
+        全部
       </button>
     </aside>
   );

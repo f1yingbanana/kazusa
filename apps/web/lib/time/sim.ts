@@ -36,13 +36,13 @@ const pad = (value: number) => String(value).padStart(2, "0");
  * plugin's `ClockSnapshot.formatted`) regardless of the viewer's timezone.
  * "Day N" needs a world start time that the backend doesn't expose yet.
  */
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
+const dateFormatter = new Intl.DateTimeFormat("zh-CN", {
   weekday: "short",
   month: "short",
   day: "numeric",
   timeZone: "UTC",
 });
-const longDateFormatter = new Intl.DateTimeFormat("en-US", {
+const longDateFormatter = new Intl.DateTimeFormat("zh-CN", {
   weekday: "long",
   year: "numeric",
   month: "long",

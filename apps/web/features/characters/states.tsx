@@ -59,7 +59,7 @@ export function CharacterStatesSection({ entity }: { entity: EntityRef }) {
   const openSettings = useOpenSettings();
 
   if (error && !data) return <Note>{error.message}</Note>;
-  if (!data) return <Note>Loading…</Note>;
+  if (!data) return <Note>加载中…</Note>;
 
   const { own, pair } = statesOf(data, entity.id);
   const record = data.records[entity.id];

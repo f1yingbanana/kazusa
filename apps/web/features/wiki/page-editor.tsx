@@ -256,7 +256,7 @@ function EditorBar({
         </Button>
       ) : null}
       <Button tone="ghost" size="sm" disabled={saving} onClick={onClose}>
-        Cancel
+        取消
       </Button>
       <Button
         tone="primary"
@@ -265,7 +265,7 @@ function EditorBar({
         disabled={!dirty || conflict}
         onClick={onSave}
       >
-        Save
+        保存
       </Button>
     </div>
   );
@@ -328,7 +328,7 @@ function FormEditor({
       <div className={cx("flex min-w-0 flex-col", compact ? "gap-5" : "gap-6")}>
         <div className="flex flex-col gap-1">
           <TextInput
-            aria-label="Name"
+            aria-label="名称"
             value={name}
             readOnly
             style={compact ? undefined : TITLE_TRANSITION}
@@ -554,7 +554,7 @@ function FormEditor({
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-1">
             <TextInput
-              aria-label="Name"
+              aria-label="名称"
               value={fields.name ?? ""}
               style={compact ? undefined : TITLE_TRANSITION}
               placeholder={name}
@@ -714,7 +714,7 @@ function FormEditor({
                       media: audienceMedia(EVERYONE),
                     },
                     ...groupOptions,
-                    ...people.map((p) => ({ ...p, hint: "Character" })),
+                    ...people.map((p) => ({ ...p, hint: "角色" })),
                   ].filter(
                     (option) =>
                       !fields.groups.some(

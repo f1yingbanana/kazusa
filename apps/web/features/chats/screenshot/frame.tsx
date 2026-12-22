@@ -484,7 +484,7 @@ export function ScreenshotBar({
         </span>
       </div>
       <Button tone="ghost" onClick={onCancel}>
-        Cancel
+        取消
       </Button>
       <Button tone="primary" onClick={onCreate} disabled={count === 0}>
         Create image

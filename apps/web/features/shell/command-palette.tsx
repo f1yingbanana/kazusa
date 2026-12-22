@@ -79,12 +79,12 @@ type Patch = { [K in keyof Values]?: Values[K] | null };
 type Go = (patch: Patch) => void;
 
 const HEADINGS: Record<ResultKind, string> = {
-  character: "Characters",
+  character: "角色",
   chat: "Your chats",
   place: "Places",
   group: "Groups",
   command: "Go to",
-  page: "Wiki",
+  page: "百科",
   observed: "Other chats",
 };
 
@@ -150,9 +150,9 @@ export function CommandPalette({
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Search"
-      label="Search people, places, chats and actions"
-      placeholder="Search anything"
+      title="搜索"
+      label="搜索人物、地点、聊天和操作"
+      placeholder="搜索任意内容"
       empty="Nothing by that name."
       query={query}
       onQueryChange={(next) => {
@@ -410,7 +410,7 @@ function CharacterActions({
         <ActionRow
           value={key("message")}
           icon={<MessageCircleIcon aria-hidden />}
-          label="Message"
+          label="发消息"
           onSelect={() => {
             go({ view: "chats", "chats.dm": character.id });
             onOpenedChat?.();
@@ -453,7 +453,7 @@ function CharacterActions({
         <ActionRow
           value={key("timeline")}
           icon={<HistoryIcon aria-hidden />}
-          label="Timeline"
+          label="时间线"
           onSelect={() => go(timelinePatch([character.id]))}
         />
       ) : null}
@@ -468,7 +468,7 @@ function PlaceActions({ id, go }: { id: string; go: Go }) {
     <ActionRow
       value={`action:page:${id}`}
       icon={<BookOpenIcon aria-hidden />}
-      label="Wiki page"
+      label="百科页面"
       onSelect={() => go(wikiPatch(id))}
     />
   );
@@ -647,7 +647,7 @@ function usePaletteEntries({
           aliases: page.aliases,
           context: [page.summary],
           boost: person ? -0.3 : 0,
-          detail: person ? "Not simulated" : page.place ? "Place" : undefined,
+          detail: person ? "Not simulated" : page.place ? "地点" : undefined,
           icon: group ? (
             <UsersRoundIcon aria-hidden />
           ) : person ? (
@@ -675,7 +675,7 @@ function usePaletteEntries({
         kind: "command",
         name: category.label,
         context: [category.description, "settings"],
-        detail: "Settings",
+        detail: "设置",
         icon: <category.icon aria-hidden />,
         select: () => go({ view: "settings", "settings.tab": category.id }),
       });
@@ -685,7 +685,7 @@ function usePaletteEntries({
         key: "command:play-as",
         kind: "command",
         name: "Play as…",
-        aliases: ["Switch character", "Observer"],
+        aliases: ["Switch character", "旁观者"],
         icon: <ArrowLeftRightIcon aria-hidden />,
         select: run(openPlayDialog),
       });
@@ -710,7 +710,7 @@ function usePaletteEntries({
         });
       clock(
         "toggle",
-        paused ? "Resume time" : "Pause time",
+        paused ? "继续时间" : "暂停时间",
         paused ? <PlayIcon aria-hidden /> : <PauseIcon aria-hidden />,
         { action: "set_speed", speed: paused ? 1 : 0 },
       );

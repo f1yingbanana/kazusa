@@ -89,7 +89,7 @@ describe("translateOptions", () => {
 
 describe("capabilities", () => {
   it("says what a voice model takes as a voice", () => {
-    expect(capabilities(option())).toBe("Voices");
+    expect(capabilities(option())).toBe("语音");
     expect(
       capabilities(option({ presets: false, clone: true, describe: true })),
     ).toBe("Clones · Designs");

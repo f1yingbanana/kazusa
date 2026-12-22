@@ -10,7 +10,7 @@ import { useOpenSettings } from "../../settings/search-params";
 import { STATUS_DANGER } from "./look";
 
 export const CONNECTION: Record<ConnectionStatus, { label: string }> = {
-  open: { label: "Live" },
+  open: { label: "实时" },
   connecting: { label: "Reconnecting…" },
   error: { label: "Offline" },
 };

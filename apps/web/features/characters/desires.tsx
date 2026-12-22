@@ -89,7 +89,7 @@ export function Desires({ id }: { id: string }) {
               className="inline-flex items-center gap-1 rounded-full bg-ui-tint px-2 py-px font-bold outline-none focus-visible:outline-2 focus-visible:outline-ui-primary"
             >
               <PauseIcon aria-hidden className="size-3" />
-              Paused
+              已暂停
             </span>
           </Tooltip>
         ) : undefined

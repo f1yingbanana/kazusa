@@ -42,6 +42,7 @@ const ADVANCE_KEYS = new Set([" ", "Enter", "ArrowRight"]);
  */
 export function SceneView({
   chat,
+  sourceChatId,
   loading = false,
   notice,
   footer,
@@ -55,6 +56,7 @@ export function SceneView({
   time,
 }: {
   chat: Pick<ChatInfo, "id" | "name" | "placeId">;
+  sourceChatId?: string;
   /** Who stands in a scene that is no chat (one character watched). */
   cast?: SceneCast;
   /** What the panel says while nobody has said anything. */
@@ -185,6 +187,7 @@ export function SceneView({
       {slots === undefined ? null : (
         <DomRenderer
           chatId={chatId}
+          sourceChatId={sourceChatId}
           placeId={placeId}
           slots={slots}
           sceneHeight={sceneHeight}

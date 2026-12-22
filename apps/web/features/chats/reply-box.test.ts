@@ -63,7 +63,7 @@ describe("ReplyBox pictures", () => {
       .map((entry) => entry.label);
     for (const label of labels) expect(label).toMatch(/\S/);
     expect(labels).toEqual(
-      expect.arrayContaining(["Attach a picture", "Message", "Send message"]),
+      expect.arrayContaining(["附加图片", "发消息", "Send message"]),
     );
   });
 
@@ -73,11 +73,11 @@ describe("ReplyBox pictures", () => {
     box(sent, said);
     await choose(PICTURE);
     expect(screen.getByAltText("Picture to send")).toBeTruthy();
-    expect(screen.getByPlaceholderText("Add a message")).toBeTruthy();
+    expect(screen.getByPlaceholderText("添加消息")).toBeTruthy();
 
     const result = await agent.act({
       steps: [
-        { ref: "Message", action: "setValue", args: ["my cat Mochi"] },
+        { ref: "发消息", action: "setValue", args: ["my cat Mochi"] },
         { ref: "Send picture", action: "press" },
       ],
     });
@@ -85,9 +85,7 @@ describe("ReplyBox pictures", () => {
     expect(sent).toHaveBeenCalledExactlyOnceWith(PICTURE, "my cat Mochi");
     expect(said).not.toHaveBeenCalled();
     expect(screen.queryByAltText("Picture to send")).toBeNull();
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe(
-      "",
-    );
+    expect(screen.getByLabelText<HTMLTextAreaElement>("发消息").value).toBe("");
   });
 
   it("sends a picture alone, and goes back to words once it is removed", async () => {
@@ -95,7 +93,7 @@ describe("ReplyBox pictures", () => {
     const said = vi.fn();
     box(sent, said);
     await choose(PICTURE);
-    fireEvent.click(screen.getByRole("button", { name: "Remove picture" }));
+    fireEvent.click(screen.getByRole("button", { name: "移除图片" }));
     expect(screen.queryByAltText("Picture to send")).toBeNull();
     expect(
       screen
@@ -114,8 +112,6 @@ describe("ReplyBox pictures", () => {
 
   it("offers no picture where none can be sent", () => {
     box();
-    expect(screen.queryByRole("button", { name: "Attach a picture" })).toBe(
-      null,
-    );
+    expect(screen.queryByRole("button", { name: "附加图片" })).toBe(null);
   });
 });

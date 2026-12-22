@@ -604,12 +604,12 @@ describe("AppearanceSettings and TopBar", () => {
     render(createElement(Harness));
 
     const labels = assertEveryControlNamed();
-    expect(labels).toContain("Color mode");
+    expect(labels).toContain("颜色模式");
     expect(labels).toContain("Color palette");
 
     const result = await agent.act({
       steps: [
-        { ref: "Color mode", action: "setValue", args: ["Dark"] },
+        { ref: "颜色模式", action: "setValue", args: ["深色"] },
         { ref: "Color palette", action: "setValue", args: ["Crimson & Gold"] },
       ],
     });
@@ -636,9 +636,7 @@ describe("AppearanceSettings and TopBar", () => {
       }),
     );
     expect(screen.queryByRole("button", { name: "Palette" })).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Search anything" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "搜索任意内容" })).toBeTruthy();
   });
 });
 
@@ -721,14 +719,14 @@ describe("GeneralSettings and ContextSettings", () => {
     render(wrapSWR(createElement(GeneralSettings)));
 
     const labels = assertEveryControlNamed();
-    expect(labels).toContain("Name");
+    expect(labels).toContain("名称");
     expect(labels).toContain("Change console operator");
     expect(labels).toContain("Change play as");
     expect(labels).toContain("Change starts active");
 
     const result = await agent.act({
       steps: [
-        { ref: "Name", action: "setValue", args: ["Kivotos Nights"] },
+        { ref: "名称", action: "setValue", args: ["Kivotos Nights"] },
         { ref: "Save changes", action: "press" },
       ],
     });
@@ -864,8 +862,8 @@ describe("remaining settings sections", () => {
   it("renders ModelSettings with strict accessible labels", () => {
     render(wrapSWR(createElement(ModelSettings)));
     const labels = assertEveryControlNamed();
-    expect(labels).toContain("Chat model");
-    expect(labels).toContain("Reasoning");
+    expect(labels).toContain("聊天模型");
+    expect(labels).toContain("推理");
     expect(screen.getAllByText("Claude Sonnet 4").length).toBeGreaterThan(0);
   });
 
@@ -883,15 +881,13 @@ describe("remaining settings sections", () => {
       ),
     );
     const labels = assertEveryControlNamed();
-    expect(labels).toContain("Change");
-    expect(labels).toContain("Target language");
+    expect(labels).toContain("更改");
+    expect(labels).toContain("朗读目标语言");
     expect(screen.getByText("irodori-tts-v5-mf · speechcpp")).toBeTruthy();
-    expect(screen.getByText(/^World chat model/)).toBeTruthy();
+    expect(screen.getByText(/^世界聊天模型/)).toBeTruthy();
 
     const result = await agent.act({
-      steps: [
-        { ref: "Target language", action: "setValue", args: ["Japanese"] },
-      ],
+      steps: [{ ref: "朗读目标语言", action: "setValue", args: ["Japanese"] }],
     });
     expect(result.error).toBeUndefined();
     expect(mocks.saveVoiceSettings).toHaveBeenCalledWith({ language: "ja" });
@@ -899,16 +895,16 @@ describe("remaining settings sections", () => {
     const widened = await agent.act({
       steps: [
         {
-          ref: "Make voices",
+          ref: "生成语音的时机",
           action: "setValue",
-          args: ["As anyone watches, visitors too"],
+          args: ["有任何人观看时（含访客）"],
         },
       ],
     });
     expect(widened.error).toBeUndefined();
     expect(mocks.saveVoiceSettings).toHaveBeenCalledWith({ when: "anyone" });
 
-    await agent.act({ steps: [{ ref: "Change", action: "press" }] });
+    await agent.act({ steps: [{ ref: "更改", action: "press" }] });
     expect(onUrlUpdate.mock.lastCall?.[0].queryString).toContain(
       "settings.tab=models",
     );
@@ -956,8 +952,8 @@ describe("remaining settings sections", () => {
     const labels = assertEveryControlNamed();
     expect(labels.length).toBeGreaterThan(0);
     expect(screen.getByText("Discord")).toBeTruthy();
-    expect(labels).toContain("Group name");
-    expect(labels).toContain("Channel ID");
+    expect(labels).toContain("群聊名称");
+    expect(labels).toContain("频道 ID");
   });
 
   it("renders UsageSettings and UpdateSettings cleanly", () => {

@@ -28,7 +28,7 @@ const RANGES = [
   { days: "7", label: "7d" },
   { days: "30", label: "30d" },
   { days: "90", label: "90d" },
-  { days: "3650", label: "All" },
+  { days: "3650", label: "全部" },
 ] as const;
 
 const ROW_HEIGHT = 60;
@@ -187,7 +187,7 @@ export function UsageSettings() {
   if (resolved.usage !== "live") {
     return (
       <SettingsPage
-        title="Usage"
+        title="用量"
         description="All model calls by real day. Costs are estimates."
       >
         <Unavailable requires={["usage"]} title="Usage needs a live Gateway" />
@@ -201,7 +201,7 @@ export function UsageSettings() {
 
   return (
     <SettingsPage
-      title="Usage"
+      title="用量"
       description="All model calls by real day. Costs are estimates."
     >
       <SettingsSection
@@ -243,7 +243,7 @@ export function UsageSettings() {
                       pending={isValidating}
                       onClick={() => void refresh()}
                     >
-                      Refresh
+                      刷新
                     </Button>
                   )
                 }

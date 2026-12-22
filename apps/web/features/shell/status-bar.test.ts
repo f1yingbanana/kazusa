@@ -289,7 +289,7 @@ describe("clock next task and social links", () => {
       ],
     ]);
     render(wrap(createElement(Clock)));
-    fireEvent.click(screen.getByRole("button", { name: /Clock options/ }));
+    fireEvent.click(screen.getByRole("button", { name: /时间设置/ }));
     fireEvent.click(await screen.findByRole("radio", { name: "Next" }));
     const summary = screen.getByText(/When Hina finishes/);
     expect(summary.textContent).toBe(

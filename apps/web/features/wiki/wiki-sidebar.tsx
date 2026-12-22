@@ -103,9 +103,7 @@ export function WikiSidebar({ onNavigated }: SectionSidebarProps) {
         <>
           <SearchInput
             aria-label="Search pages"
-            placeholder={
-              pages.length ? `Search ${pages.length} pages` : "Search"
-            }
+            placeholder={pages.length ? `Search ${pages.length} pages` : "搜索"}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />

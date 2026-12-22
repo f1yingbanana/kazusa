@@ -48,11 +48,22 @@ import { WatchingError, type Actor, type Player } from "../player.ts";
 import { shutdownSignal } from "../shutdown.ts";
 import type { SentPictures } from "../sent-pictures/register.ts";
 import { parseSentPictureName } from "../sent-pictures/store.ts";
+import { messageTranslator } from "./translation.ts";
 
 const HISTORY = z.object({
   chatId: z.string().min(1),
   before: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+const TRANSLATION = z.object({
+  chatId: z.string().regex(/^(direct|huddle):[a-z0-9]+$/),
+  messageId: z.string().min(1),
+  sequence: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(Number.MAX_SAFE_INTEGER - 1),
 });
 
 const LIST = z.string().transform((value) => value.split(",").filter(Boolean));
@@ -213,6 +224,7 @@ export function registerMessagingHttp(
   const { operator } = player;
   const roster = (): ReadonlySet<string> => new Set(listAgentIds(getConfig()));
   const route = createRouteRegistrar(api);
+  const translateMessage = messageTranslator(api);
   const systemConsole = createConsole(api);
   /**
    * Who a request acts as, and the members it names besides them. The operator
@@ -361,6 +373,35 @@ export function registerMessagingHttp(
         userId: await viewerOf(params.chatId),
       }),
     );
+  });
+  route("messages/translation", "GET", async (req, res) => {
+    const { chatId, messageId, sequence } = TRANSLATION.parse(
+      Object.fromEntries(
+        new URL(req.url ?? "/", "http://localhost").searchParams,
+      ),
+    );
+    const page = { chatId, before: sequence + 1, limit: 1 };
+    const own = await messaging.getChatHistory({
+      ...page,
+      userId: await viewerOf(chatId),
+    });
+    const inPerson = chatId.startsWith("huddle:");
+    const message =
+      own.messages[0]?.id === messageId || !inPerson || !options?.observer
+        ? own.messages[0]
+        : (await watchHistory(page)).messages[0];
+    res.setHeader("Cache-Control", "private, no-store");
+    if (message?.id !== messageId || message.sequence !== sequence) {
+      sendJson(res, 404, { error: "找不到这条私信。" });
+      return;
+    }
+    const text =
+      !message.type ||
+      message.type === "speech" ||
+      (inPerson && message.type === "action")
+        ? await translateMessage(chatId, message)
+        : null;
+    sendJson(res, 200, { text });
   });
   if (options?.observer) {
     route("observe/chats", "GET", async (req, res, role) => {

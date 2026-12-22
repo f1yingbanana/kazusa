@@ -412,7 +412,7 @@ function AddPictureForm({
         </PictureDrop>
         <DialogFoot>
           <DialogClose render={<Button tone="ghost" disabled={busy} />}>
-            Cancel
+            取消
           </DialogClose>
           <Button
             type="submit"
@@ -420,7 +420,7 @@ function AddPictureForm({
             pending={busy}
             disabled={!file || !name || clash}
           >
-            Confirm
+            确认
           </Button>
         </DialogFoot>
       </form>

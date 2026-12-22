@@ -122,7 +122,7 @@ export function RenameTitle({
       }}
     >
       <TextInput
-        aria-label="Group name"
+        aria-label="群聊名称"
         value={draft}
         autoFocus
         disabled={saving}
@@ -136,7 +136,7 @@ export function RenameTitle({
         }}
       />
       <IconButton
-        label="Save name"
+        label="存档名称"
         size="sm"
         type="submit"
         pending={saving}
@@ -145,7 +145,7 @@ export function RenameTitle({
         <CheckIcon aria-hidden />
       </IconButton>
       <IconButton
-        label="Cancel"
+        label="取消"
         size="sm"
         disabled={saving}
         onClick={() => setDraft(null)}
@@ -315,7 +315,7 @@ export function AddPeople({
         ) : (
           <>
             <PickList
-              label="Characters"
+              label="角色"
               groups={groups}
               value={picked}
               onValueChange={setPicked}
@@ -338,7 +338,7 @@ export function AddPeople({
                 pending={adding}
                 onClick={() => void add()}
               >
-                Confirm
+                确认
               </Button>
             </div>
           </>

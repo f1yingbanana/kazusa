@@ -3,25 +3,25 @@
  * `lib/time/sim.ts`). Day boundaries are UTC too, and "today" is relative to
  * the simulation's now, not the viewer's.
  */
-const timeFormatter = new Intl.DateTimeFormat(undefined, {
+const timeFormatter = new Intl.DateTimeFormat("zh-CN", {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
   timeZone: "UTC",
 });
 
-const weekdayFormatter = new Intl.DateTimeFormat(undefined, {
+const weekdayFormatter = new Intl.DateTimeFormat("zh-CN", {
   weekday: "short",
   timeZone: "UTC",
 });
 
-const shortDateFormatter = new Intl.DateTimeFormat(undefined, {
+const shortDateFormatter = new Intl.DateTimeFormat("zh-CN", {
   month: "short",
   day: "numeric",
   timeZone: "UTC",
 });
 
-const longDateFormatter = new Intl.DateTimeFormat(undefined, {
+const longDateFormatter = new Intl.DateTimeFormat("zh-CN", {
   weekday: "long",
   month: "long",
   day: "numeric",
@@ -41,15 +41,15 @@ export function formatTime(timestamp: number) {
 export function formatListTimestamp(timestamp: number, now: number) {
   const dayDiff = Math.round((startOfDay(now) - startOfDay(timestamp)) / DAY);
   if (dayDiff <= 0) return timeFormatter.format(timestamp);
-  if (dayDiff === 1) return "Yesterday";
+  if (dayDiff === 1) return "昨天";
   if (dayDiff < 7) return weekdayFormatter.format(timestamp);
   return shortDateFormatter.format(timestamp);
 }
 
 export function formatDayLabel(timestamp: number, now: number) {
   const dayDiff = Math.round((startOfDay(now) - startOfDay(timestamp)) / DAY);
-  if (dayDiff <= 0) return "Today";
-  if (dayDiff === 1) return "Yesterday";
+  if (dayDiff <= 0) return "今天";
+  if (dayDiff === 1) return "昨天";
   return longDateFormatter.format(timestamp);
 }
 

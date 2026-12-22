@@ -19,7 +19,7 @@ function useUnread(inPerson: boolean): number {
 
 export function TextsBadge() {
   const count = useUnread(false);
-  return count > 0 ? <Badge count={count} label="unread" /> : null;
+  return count > 0 ? <Badge count={count} label="未读" /> : null;
 }
 
 export function TalksBadge() {

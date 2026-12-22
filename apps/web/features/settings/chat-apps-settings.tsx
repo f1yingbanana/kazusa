@@ -117,7 +117,7 @@ function AccountRow({ bot }: { bot: string | null }) {
   return (
     <SettingsRow
       icon={<RowBadge icon={<UserRoundIcon />} />}
-      title={linked ? linked.name : "Your account"}
+      title={linked ? linked.name : "你的账号"}
       detail={
         linked
           ? "Your account, so the bot knows which Discord user is you."
@@ -127,7 +127,7 @@ function AccountRow({ bot }: { bot: string | null }) {
       }
       action={
         error && !data ? null : !data ? (
-          <span className="text-xs text-ui-soft">Loading…</span>
+          <span className="text-xs text-ui-soft">加载中…</span>
         ) : linked ? (
           <Button
             tone="ghost"
@@ -139,7 +139,7 @@ function AccountRow({ bot }: { bot: string | null }) {
           </Button>
         ) : code ? (
           <Button tone="ghost" size="sm" onClick={() => setCode(null)}>
-            Cancel
+            取消
           </Button>
         ) : (
           <Button
@@ -249,7 +249,7 @@ function BotRow({
           }}
         >
           <PasswordField
-            label="Bot token"
+            label="机器人令牌"
             autoFocus
             placeholder="Paste the bot's token"
             value={token}
@@ -269,7 +269,7 @@ function BotRow({
               pending={busy === "save"}
               disabled={!token.trim() || busy === "remove"}
             >
-              Connect
+              连接
             </Button>
             <Button
               type="button"
@@ -282,7 +282,7 @@ function BotRow({
                 setEditing(false);
               }}
             >
-              Cancel
+              取消
             </Button>
             {hasToken ? (
               <Button
@@ -404,7 +404,7 @@ function NewChannelGroup({
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField
-          label="Group name"
+          label="群聊名称"
           placeholder="Lounge"
           value={title}
           maxLength={160}
@@ -412,7 +412,7 @@ function NewChannelGroup({
           onValueChange={setTitle}
         />
         <TextField
-          label="Channel ID"
+          label="频道 ID"
           placeholder="123456789012345678"
           inputMode="numeric"
           mono
@@ -456,7 +456,7 @@ export function ChatAppsSettings() {
   const links = bridges.data?.links ?? [];
 
   return (
-    <SettingsPage title="Chat apps" description="Connect external chat apps.">
+    <SettingsPage title="聊天应用" description="Connect external chat apps.">
       <SettingsSection
         title="Discord"
         description="Send and receive messages directly in Discord."

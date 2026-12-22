@@ -59,7 +59,7 @@ export function ReplyBox({
         setPicture(undefined);
       }}
       onBlur={composing.stopTyping}
-      label="Message"
+      label="发消息"
       sendLabel={
         withPicture
           ? "Send picture"
@@ -67,7 +67,7 @@ export function ReplyBox({
             ? "Send action"
             : "Send message"
       }
-      placeholder={withPicture ? "Add a message" : composing.placeholder}
+      placeholder={withPicture ? "添加消息" : composing.placeholder}
       canSend={withPicture ? !composing.disabled : composing.canSend}
       disabled={composing.disabled}
       emphasis={composing.acting && !withPicture}
@@ -78,7 +78,7 @@ export function ReplyBox({
       before={
         onSendPicture ? (
           <FileDropTrigger
-            aria-label="Attach a picture"
+            aria-label="附加图片"
             disabled={composing.disabled}
             className="grid size-9 shrink-0 place-items-center self-end rounded-full text-ui-soft transition-colors duration-150 hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-disabled:opacity-50 [&_svg]:size-5"
           >
@@ -96,7 +96,7 @@ export function ReplyBox({
             />
             <button
               type="button"
-              aria-label="Remove picture"
+              aria-label="移除图片"
               onClick={() => setPicture(undefined)}
               className="absolute -inset-e-1.5 -top-1.5 grid size-6 place-items-center rounded-full bg-ui-ink text-ui-surface shadow-ui focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary [&_svg]:size-3.5"
             >

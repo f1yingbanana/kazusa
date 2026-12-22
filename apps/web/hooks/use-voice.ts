@@ -58,11 +58,14 @@ export function useHearLine(): {
         ...(line.face ? { face: line.face } : {}),
       });
       if (asked !== latest.current) return;
-      if (clip) await playVoice(clip);
-      else toast.error("This line has no voice to be heard in.");
+      if (clip) {
+        const played = await playVoice(clip);
+        if (!played && asked === latest.current)
+          toast.error("语音没有播放，请检查浏览器的声音权限后重试。");
+      } else toast.error("这句台词没有可播放的语音。");
     } catch (failure) {
       if (asked !== latest.current) return;
-      toast.error("Couldn't play the line", {
+      toast.error("无法播放语音", {
         description:
           failure instanceof Error ? failure.message : String(failure),
       });

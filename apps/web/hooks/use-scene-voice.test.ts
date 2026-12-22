@@ -21,6 +21,13 @@ describe("lineToHear", () => {
     });
   });
 
+  it("can speak the current historical subtitle when the viewer opens the scene", () => {
+    const historical = line({ messageId: "m1", shownAt: undefined });
+    const heard = lineToHear(historical, "sensei", undefined, true);
+    expect(heard?.messageId).toBe("m1");
+    expect(lineToHear(historical, "sensei", heard, true)).toBeUndefined();
+  });
+
   it("hears nothing read from history, done, or said by the player", () => {
     expect(lineToHear(line({ shownAt: undefined }), "sensei", undefined)).toBe(
       undefined,

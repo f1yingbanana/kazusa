@@ -235,7 +235,7 @@ export function TimelineStage() {
   }, [watchOnly, actorParam, characters, pageName]);
 
   const followingLabel = watchOnly
-    ? "Favorites"
+    ? "收藏"
     : matchedGroup
       ? matchedGroup
       : actorParam.length === 1
@@ -246,13 +246,13 @@ export function TimelineStage() {
 
   return (
     <section
-      aria-label="Timeline"
+      aria-label="时间线"
       className="@container/stage flex min-h-0 min-w-0 flex-1 flex-col"
     >
       <header className="flex flex-col gap-2.5 border-b border-ui-line px-5 py-3 max-md:px-3.5 @[48rem]/stage:flex-row @[48rem]/stage:items-center @[48rem]/stage:justify-between">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="shrink-0 text-[0.9375rem] leading-tight font-extrabold">
-            Timeline
+            时间线
           </h2>
           {running ? (
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ui-accent-tint px-2 py-0.5 text-[0.6875rem] font-extrabold text-ui-accent-ink">
@@ -260,11 +260,11 @@ export function TimelineStage() {
                 <span className="absolute inset-0 rounded-full bg-ui-accent motion-safe:animate-ui-ping" />
                 <span className="relative size-1.5 rounded-full bg-ui-accent-ink" />
               </span>
-              Live
+              实时
             </span>
           ) : anchor ? (
             <span className="inline-flex shrink-0 items-center rounded-full bg-ui-tint px-2 py-0.5 text-[0.6875rem] font-bold text-ui-soft">
-              Paused
+              已暂停
             </span>
           ) : null}
           {followingLabel ? (
@@ -589,7 +589,7 @@ function KindFilterPopover({
         <DrawerTrigger render={trigger}>
           <ListFilterIcon aria-hidden />
         </DrawerTrigger>
-        <DrawerPanel title="Event types" handle="Close" fit>
+        <DrawerPanel title="Event types" handle="关闭" fit>
           <div className="overflow-y-auto px-3 pt-3 pb-1">{content}</div>
         </DrawerPanel>
       </Drawer>
@@ -635,7 +635,7 @@ function EmptyChronicle({
   if (watchOnly && watchlistCount === 0) {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <EmptySeats title="No favorites yet">{NO_FAVORITES}</EmptySeats>
+        <EmptySeats title="暂无收藏">{NO_FAVORITES}</EmptySeats>
       </div>
     );
   }

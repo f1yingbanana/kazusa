@@ -154,9 +154,9 @@ async function openCustomForm() {
   render(createElement(ProviderSettings));
   press("Add provider");
   fireEvent.click(
-    await screen.findByRole("option", { name: /OpenAI-compatible provider/ }),
+    await screen.findByRole("option", { name: /OpenAI 兼容服务/ }),
   );
-  await screen.findByLabelText("Server address");
+  await screen.findByLabelText("服务器地址");
 }
 
 it("groups what each provider runs", () => {
@@ -207,14 +207,14 @@ it("names a server by its host and sums a model up", () => {
 
 it("adds a provider from its address, with the models it lists", async () => {
   await openCustomForm();
-  type("Server address", "localhost:8000");
+  type("服务器地址", "localhost:8000");
   press("Find models");
   await screen.findByRole("button", { name: "Details of bge-m3" });
-  expect(field("Server address").value).toBe("http://localhost:8000/v1");
-  expect(field("Provider name").value).toBe("localhost:8000");
+  expect(field("服务器地址").value).toBe("http://localhost:8000/v1");
+  expect(field("服务名称").value).toBe("localhost:8000");
 
   press("Remove qwen3-32b");
-  press("Confirm");
+  press("确认");
   await waitFor(() =>
     expect(mocks.saveCustom).toHaveBeenCalledWith({
       address: "http://localhost:8000/v1",
@@ -222,13 +222,11 @@ it("adds a provider from its address, with the models it lists", async () => {
       models: [{ id: "bge-m3", name: "bge-m3", use: "memory" }],
     }),
   );
-  await waitFor(() =>
-    expect(screen.queryByLabelText("Server address")).toBeNull(),
-  );
+  await waitFor(() => expect(screen.queryByLabelText("服务器地址")).toBeNull());
 });
 
 async function addModel(id: string) {
-  const input = field("Add a model");
+  const input = field("添加模型");
   input.focus();
   fireEvent.change(input, { target: { value: id } });
   fireEvent.click(await screen.findByText(`Add “${id}”`));
@@ -237,9 +235,9 @@ async function addModel(id: string) {
 
 it("names a server by its address when it has no name", async () => {
   await openCustomForm();
-  type("Server address", "localhost:8000");
+  type("服务器地址", "localhost:8000");
   await addModel("my-model");
-  press("Confirm");
+  press("确认");
   await waitFor(() =>
     expect(mocks.saveCustom).toHaveBeenCalledWith(
       expect.objectContaining({ label: "localhost:8000" }),
@@ -251,7 +249,7 @@ it("keeps a model added while the server is asked", async () => {
   const answer = Promise.withResolvers<unknown>();
   mocks.lookUpModels.mockReturnValue(answer.promise);
   await openCustomForm();
-  type("Server address", "localhost:8000");
+  type("服务器地址", "localhost:8000");
   press("Find models");
   await addModel("my-hidden");
   answer.resolve({
@@ -259,7 +257,7 @@ it("keeps a model added while the server is asked", async () => {
     models: [{ id: "other", name: "other", use: "chat" }],
   });
   await waitFor(() =>
-    expect(field("Server address").value).toBe("http://localhost:8000/v1"),
+    expect(field("服务器地址").value).toBe("http://localhost:8000/v1"),
   );
   expect(
     screen.getByRole("button", { name: "Details of my-hidden" }),
@@ -270,17 +268,17 @@ it("stays open while it saves, to say how that went", async () => {
   const save = Promise.withResolvers<unknown>();
   mocks.saveCustom.mockReturnValue(save.promise);
   await openCustomForm();
-  type("Server address", "localhost:8000");
+  type("服务器地址", "localhost:8000");
   press("Find models");
   await screen.findByRole("button", { name: "Details of bge-m3" });
   press("Remove qwen3-32b");
   press("Remove bge-m3");
   await addModel("my-model");
-  field("Provider name").focus();
-  press("Confirm");
+  field("服务名称").focus();
+  press("确认");
   await waitFor(() => expect(mocks.saveCustom).toHaveBeenCalled());
   // What is added now wouldn't be in what is being saved.
-  expect(field("Add a model").disabled).toBe(true);
+  expect(field("添加模型").disabled).toBe(true);
   expect(
     screen.getByRole<HTMLButtonElement>("button", { name: "Add all 2" })
       .disabled,
@@ -292,10 +290,8 @@ it("stays open while it saves, to say how that went", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Kazusa is too busy.",
   );
-  fireEvent.keyDown(field("Server address"), { key: "Escape" });
-  await waitFor(() =>
-    expect(screen.queryByLabelText("Server address")).toBeNull(),
-  );
+  fireEvent.keyDown(field("服务器地址"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByLabelText("服务器地址")).toBeNull());
 });
 
 it("offers a long list instead of adding all of it", async () => {
@@ -308,12 +304,12 @@ it("offers a long list instead of adding all of it", async () => {
     })),
   });
   await openCustomForm();
-  type("Server address", "proxy.example");
+  type("服务器地址", "proxy.example");
   press("Find models");
   await screen.findByRole("button", { name: "Add all 40" });
   expect(screen.queryByRole("button", { name: /^Details of/ })).toBeNull();
   expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: "Confirm" }).disabled,
+    screen.getByRole<HTMLButtonElement>("button", { name: "确认" }).disabled,
   ).toBe(true);
   press("Add all 40");
   expect(screen.getAllByRole("button", { name: /^Details of/ })).toHaveLength(
@@ -331,32 +327,32 @@ it("offers no more models than a provider holds", async () => {
     })),
   });
   await openCustomForm();
-  type("Server address", "proxy.example");
+  type("服务器地址", "proxy.example");
   press("Find models");
   expect(await screen.findByText(/holds up to 500 models/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /^Add all/ })).toBeNull();
-  expect(field("Add a model").disabled).toBe(false);
+  expect(field("添加模型").disabled).toBe(false);
 });
 
 it("says why the server wouldn't answer, and keeps what was typed", async () => {
   mocks.lookUpModels.mockRejectedValue(new Error("The server asks for a key."));
   await openCustomForm();
-  type("Server address", "localhost:8000");
+  type("服务器地址", "localhost:8000");
   press("Find models");
   expect((await screen.findByRole("alert")).textContent).toBe(
     "The server asks for a key.",
   );
-  expect(field("Server address").value).toBe("localhost:8000");
+  expect(field("服务器地址").value).toBe("localhost:8000");
 });
 
 it("edits a provider without asking for its key again", async () => {
   render(createElement(ProviderSettings));
   press("Desk box options");
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-  await screen.findByLabelText("Server address");
-  expect(field("Server API key").placeholder).toBe("Keep the key it has");
-  type("Provider name", "Attic box");
-  press("Confirm");
+  fireEvent.click(await screen.findByRole("menuitem", { name: "编辑" }));
+  await screen.findByLabelText("服务器地址");
+  expect(field("服务器 API 密钥").placeholder).toBe("保留当前密钥");
+  type("服务名称", "Attic box");
+  press("确认");
   await waitFor(() =>
     expect(mocks.saveCustom).toHaveBeenCalledWith({
       provider: "custom-1",
@@ -375,17 +371,17 @@ it("opens the editor from the keyboard", async () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: name });
   await waitFor(() => {
     key("ArrowDown");
-    expect(document.activeElement?.textContent).toBe("Edit");
+    expect(document.activeElement?.textContent).toBe("编辑");
   });
   key("Enter");
-  expect(await screen.findByLabelText("Server address")).toBeTruthy();
+  expect(await screen.findByLabelText("服务器地址")).toBeTruthy();
 });
 
 it("says what stops before removing a provider", async () => {
   mocks.character = "custom-1/llama-3.3-70b";
   render(createElement(ProviderSettings));
   press("Desk box options");
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "移除" }));
   const dialog = await screen.findByRole("alertdialog");
   expect(dialog.textContent).toContain("It runs characters and console");
   fireEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
@@ -404,14 +400,14 @@ it("shows what uses models only once there is a provider", () => {
     screen.getAllByRole("heading").map((heading) => heading.textContent);
   mocks.providers = [openai];
   const { rerender } = render(createElement(ModelSettings));
-  expect(titles()).toContain("Providers");
-  expect(titles()).not.toContain("Main models");
-  expect(titles()).not.toContain("Helpers");
+  expect(titles()).toContain("模型服务");
+  expect(titles()).not.toContain("主要模型");
+  expect(titles()).not.toContain("辅助模型");
 
   mocks.providers = [own, openai];
   rerender(createElement(ModelSettings));
   expect(titles()).toEqual(
-    expect.arrayContaining(["Providers", "Main models", "Helpers"]),
+    expect.arrayContaining(["模型服务", "主要模型", "辅助模型"]),
   );
 });
 
@@ -419,7 +415,7 @@ it("keeps the model rows for a provider written into openclaw.json", () => {
   mocks.providers = [openai];
   mocks.byHand = true;
   render(createElement(ModelSettings));
-  expect(screen.getByRole("heading", { name: "Main models" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "主要模型" })).toBeTruthy();
   expect(screen.queryByText(/Characters need a model/)).toBeNull();
 });
 
@@ -437,7 +433,7 @@ it("lets an agent add a provider", async () => {
   const typed = await agent.act({
     steps: [
       {
-        ref: "Server address",
+        ref: "服务器地址",
         action: "setValue",
         args: ["http://localhost:8000/v1"],
       },
@@ -447,7 +443,7 @@ it("lets an agent add a provider", async () => {
   expect(typed.error).toBeUndefined();
   await screen.findByRole("button", { name: "Details of bge-m3" });
   const saved = await agent.act({
-    steps: [{ ref: "Confirm", action: "press" }],
+    steps: [{ ref: "确认", action: "press" }],
   });
   expect(saved.error).toBeUndefined();
   await waitFor(() => expect(mocks.saveCustom).toHaveBeenCalledOnce());
