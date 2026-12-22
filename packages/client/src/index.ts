@@ -7,6 +7,7 @@ import {
   WikiIdSchema,
   WikiKindSchema,
 } from "./wiki-editor.ts";
+export * from "./custom-model.ts";
 export * from "./saves.ts";
 export * from "./speech.ts";
 export * from "./stats.ts";
@@ -828,6 +829,33 @@ export const ProviderKeySourceSchema = z.enum([
 ]);
 export type ProviderKeySource = z.infer<typeof ProviderKeySourceSchema>;
 
+/**
+ * The provider ids a player's own providers take, first free first. Fixed,
+ * because OpenClaw only asks for models of ids a plugin's manifest declares
+ * (`plugins/custom-providers/openclaw.plugin.json`, which lists the same
+ * ones).
+ */
+export const CUSTOM_PROVIDER_IDS: readonly string[] = Array.from(
+  { length: 8 },
+  (_, index) => `custom-${index + 1}`,
+);
+
+/**
+ * One model on a player's own provider. `use` is the API it answers: `chat`,
+ * `memory` (`/embeddings`) or `decision` (`/systemone`, TypeSafe's, which Kev
+ * serves too).
+ */
+export const CustomModelSchema = z.object({
+  id: z.string().trim().regex(/^\S+$/, "A model id has no spaces.").max(200),
+  name: z.string().trim().min(1).max(100),
+  use: z.enum(["chat", "memory", "decision"]),
+  /** Tokens it reads at once; absent, OpenClaw estimates. */
+  contextWindow: z.number().int().positive().optional(),
+  pictures: z.boolean().optional(),
+  reasoning: z.boolean().optional(),
+});
+export type CustomModel = z.infer<typeof CustomModelSchema>;
+
 export const ProviderSummarySchema = z.object({
   /** OpenClaw's provider id, as in model refs (`openrouter/...`). */
   id: z.string(),
@@ -845,6 +873,10 @@ export const ProviderSummarySchema = z.object({
   defaultAddress: z.string().optional(),
   /** It only speaks lines: its models are voice models. */
   speech: z.boolean().optional(),
+  /** One the player added: its model list, and whether it has a key. */
+  custom: z
+    .object({ models: z.array(CustomModelSchema), keyed: z.boolean() })
+    .optional(),
 });
 export type ProviderSummary = z.infer<typeof ProviderSummarySchema>;
 
@@ -882,7 +914,41 @@ export const ProviderKeyPayloadSchema = z.object({
 });
 export type ProviderKeyPayload = z.infer<typeof ProviderKeyPayloadSchema>;
 
-/** POST /kazusa/providers/remove. Forgets the key Kazusa saved, and only that. */
+/**
+ * POST /kazusa/providers/custom. Adds an OpenAI-compatible provider, or changes
+ * the one `provider` names. Answers with it.
+ */
+export const CustomProviderPayloadSchema = z.object({
+  provider: z.string().optional(),
+  label: z.string().trim().min(1).max(60),
+  /** Its base URL, as `https://api.example.com/v1`. */
+  address: z.string().trim().min(1).max(500),
+  /** Absent keeps the key it has; a server may need none. */
+  key: z.string().trim().optional(),
+  models: z.array(CustomModelSchema).min(1).max(500),
+});
+export type CustomProviderPayload = z.infer<typeof CustomProviderPayloadSchema>;
+
+/** POST /kazusa/providers/custom/models. Asks an address what it serves. */
+export const CustomModelsPayloadSchema = CustomProviderPayloadSchema.pick({
+  provider: true,
+  address: true,
+  key: true,
+});
+export type CustomModelsPayload = z.infer<typeof CustomModelsPayloadSchema>;
+
+export const CustomModelsResponseSchema = z.object({
+  /** The base URL that answered, with `/v1` added when it was missing. */
+  address: z.string(),
+  /** Empty when it answers but lists nothing: its ids can still be typed. */
+  models: z.array(CustomModelSchema),
+});
+export type CustomModelsResponse = z.infer<typeof CustomModelsResponseSchema>;
+
+/**
+ * POST /kazusa/providers/remove. Forgets the key Kazusa saved, and only that; a
+ * player's own provider goes with it.
+ */
 export const ProviderRemovePayloadSchema = z.object({
   provider: z.string().min(1),
 });

@@ -19,7 +19,7 @@ export function SwitchRow({
 }) {
   const id = useId();
   return (
-    <div className="flex items-center justify-between gap-4 rounded-2xl bg-ui-tint px-3.5 py-3">
+    <div className="flex items-center justify-between gap-4 rounded-2xl bg-ui-ground px-4 py-3 inset-ring inset-ring-ui-line">
       <span className="flex min-w-0 flex-col gap-0.5">
         <label className="text-sm font-bold" id={`${id}-label`} htmlFor={id}>
           {label}

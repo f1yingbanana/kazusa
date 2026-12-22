@@ -142,7 +142,11 @@ export function AddPicker({
       </div>
       <ComboboxContent sideOffset={6} className={COMBOBOX_LIST}>
         <ComboboxEmpty className="px-2.5 py-2 text-sm text-ui-soft not-data-empty:hidden">
-          {onCreate ? "Nothing by that name yet." : "Nothing by that name."}
+          {!onCreate
+            ? "Nothing by that name."
+            : query.trim()
+              ? "Nothing by that name yet."
+              : "Type to add one."}
         </ComboboxEmpty>
         <ComboboxList className="flex flex-col gap-0.5">
           {shown.map((option) => (

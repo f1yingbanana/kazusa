@@ -4,6 +4,7 @@ import { setCallSink, type OwnCall } from "../recorder/calls.ts";
 import type { DecisionBatch } from "openclaw/plugin-sdk/decisions";
 import {
   createJevProvider,
+  decisionRoutes,
   JEV_ROUTES,
   type JevDeps,
   type JevRoute,
@@ -117,6 +118,40 @@ describe("jevRoute", () => {
       "typesafe",
     );
     expect(jevRoute(undefined, keys(), config).provider).toBe("openrouter");
+  });
+});
+
+describe("decisionRoutes", () => {
+  const own = decisionRoutes([
+    {
+      id: "kev-4b",
+      name: "Kev 4B",
+      use: "decision",
+      provider: "custom-1",
+      address: "http://127.0.0.1:8009/v1",
+    },
+  ]);
+
+  it("adds a player's own decision model, picked or as the only one", () => {
+    const config = MODELS_CONFIG.parse({});
+    expect(own.at(-1)).toMatchObject({
+      url: "http://127.0.0.1:8009/v1/systemone",
+      own: true,
+    });
+    const keys =
+      (...ids: string[]) =>
+      (id: string) =>
+        ids.includes(id);
+    expect(jevRoute(undefined, keys("custom-1"), config, own).provider).toBe(
+      "custom-1",
+    );
+    expect(
+      jevRoute(undefined, keys("custom-1", "openrouter"), config, own).provider,
+    ).toBe("openrouter");
+    expect(
+      jevRoute("custom-1/kev-4b", keys("custom-1", "openrouter"), config, own)
+        .provider,
+    ).toBe("custom-1");
   });
 });
 

@@ -13,6 +13,7 @@ import {
   type ModelsConfig,
 } from "../models/config.ts";
 import { modelSelection } from "../models/selection.ts";
+import { customModels } from "../providers/custom.ts";
 import { authProfileKeys, providerKeyConfigured } from "../providers/keys.ts";
 import { deadlineSignal } from "../deadline.ts";
 import { noteCall } from "../recorder/calls.ts";
@@ -33,6 +34,8 @@ export interface JevRoute {
   readonly model: string;
   readonly name: string;
   readonly url: string;
+  /** On a player's own provider, which may be on this computer or network. */
+  readonly own?: boolean;
 }
 
 export const JEV_ROUTES: readonly JevRoute[] = [
@@ -57,28 +60,43 @@ export const JEV_ROUTES: readonly JevRoute[] = [
   },
 ];
 
+/** Jev's hosted routes, then decision models on players' own providers. */
+export const decisionRoutes = (
+  own: ReturnType<typeof customModels> = customModels("decision"),
+): readonly JevRoute[] => [
+  ...JEV_ROUTES,
+  ...own.map(({ provider, id, name, address }) => ({
+    provider,
+    model: id,
+    name,
+    url: `${address}/systemone`,
+    own: true,
+  })),
+];
+
 export const routeRef = (route: JevRoute): string =>
   `${route.provider}/${route.model}`;
 
 /**
  * The route decisions take: the pick while its key works, else the first of
- * `models.decision` a provider with a key serves, so a world decides with
- * whichever provider it has.
+ * `models.decision` a provider with a key serves, else any one that can run, so
+ * a world decides with whichever provider it has.
  */
 export function jevRoute(
   decision: string | undefined,
   keyConfigured: (provider: string) => boolean,
   config: Pick<ModelsConfig, "decision" | "providers">,
+  routes: readonly JevRoute[] = decisionRoutes(),
 ): JevRoute {
-  const picked = JEV_ROUTES.find((route) => routeRef(route) === decision);
+  const picked = routes.find((route) => routeRef(route) === decision);
   if (picked && keyConfigured(picked.provider)) return picked;
+  const usable = routes.filter((route) => keyConfigured(route.provider));
   return (
-    preferred(
-      JEV_ROUTES.filter((route) => keyConfigured(route.provider)),
-      config.decision,
-      config.providers,
-      (route) => ({ ...route, id: route.model }),
-    ) ??
+    preferred(usable, config.decision, config.providers, (route) => ({
+      ...route,
+      id: route.model,
+    })) ??
+    usable[0] ??
     picked ??
     JEV_ROUTES[0]
   );
@@ -165,6 +183,8 @@ export interface JevDeps {
     readonly body: string;
     readonly signal: AbortSignal;
     readonly beforeRequest: () => void;
+    /** Whether it may be on this computer or network, over plain HTTP. */
+    readonly own: boolean;
   }) => Promise<JevResponse>;
   /**
    * Every call that came back answered, whatever is made of it later: OpenClaw
@@ -180,10 +200,12 @@ const post: JevDeps["post"] = async ({
   body,
   signal,
   beforeRequest,
+  own,
 }) => {
   const { response, release } = await fetchWithSsrFGuard({
     url,
-    requireHttps: true,
+    requireHttps: !own,
+    ...(own ? { policy: { allowPrivateNetwork: true } } : {}),
     maxRedirects: 0,
     signal,
     beforeRequest,
@@ -285,7 +307,7 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
     contractVersion: 1,
     // The pick needs a store read, so ready means any route could run.
     isReady: () =>
-      JEV_ROUTES.some((route) => deps.keyConfigured(route.provider)),
+      decisionRoutes().some((route) => deps.keyConfigured(route.provider)),
     async evaluate(batch, context) {
       const route = await deps.route();
       // None picked: nobody is asked, as without a key.
@@ -341,6 +363,7 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
             questions,
           }),
           signal: deadline.signal,
+          own: route.own === true,
           beforeRequest: () => {
             if (context.isAdmissible && !context.isAdmissible())
               throw new Error("No longer admitted.");

@@ -798,7 +798,7 @@ export function registerVoices(
       if (authProfileKeys.read(SPEECH_CPP) === undefined)
         return "speech.cpp isn't connected. Connect it under Providers.";
     } else if (entry && !providerKeyConfigured(api, provider))
-      return `Add a ${entry.label} key under Providers to hear it.`;
+      return `Add a key for ${entry.label} under Providers to hear it.`;
     return `${picked} isn't offered any more. Pick another voice model.`;
   };
 

@@ -108,6 +108,16 @@ Each column narrows the one before it: **rail** (where) → **section sidebar**
   and below `lg` the category list is the first screen. World defaults live
   here; per-character overrides live in the inspector, and each side links to
   the other.
+- **Settings → Models**, top to bottom: **Providers** (connected ones only, each
+  saying what it runs or what's wrong; the rest are behind **Add provider**, a
+  search whose first choice is a player's own OpenAI-compatible server), **Main
+  models** (characters, console), **Helpers** (decisions, memory search,
+  pictures, voice, translation), then OpenClaw's settings file. A model is one
+  row: what it's for on the left, its picker on the right (`ModelRow`,
+  `RoleRow`). Keys and addresses are typed in dialogs. A player's own provider
+  (`custom-provider-dialog.tsx`) needs only an address: **Find models** asks the
+  server, adds up to twelve at once and offers more as suggestions, and any id
+  can be typed. Removing one names what it runs.
 - **Section sidebar:** each `StageView` registers its own `sidebar`. There are
   no sidebar tabs, and a sidebar never shows another section's content. Sidebars
   share one toolbar shape: search (the count lives in the placeholder) and a
