@@ -1249,13 +1249,16 @@ export class Perception {
     return selected;
   }
 
-  /** A batch with the steer queue taken first, in the order they came. */
+  /**
+   * A batch in the order they came. What doesn't fit is never what a real
+   * person said (it may be why this turn came early), then never the steer
+   * queue, while anything else could wait instead.
+   */
   private batchUrgentFirst(items: PendingItem[]): PendingItem[] {
+    const urgency = (item: PendingItem): number =>
+      item.fromPerson ? 2 : item.action === "STEER" ? 1 : 0;
     const chosen = new Set(
-      this.batch([
-        ...items.filter((item) => item.action === "STEER"),
-        ...items.filter((item) => item.action !== "STEER"),
-      ]),
+      this.batch(items.toSorted((a, b) => urgency(b) - urgency(a))),
     );
     return items.filter((item) => chosen.has(item));
   }

@@ -16,8 +16,8 @@ import { contextSettings, contextSettingsBase } from "./settings.ts";
 /**
  * Serves the world's and each character's context settings (`GET
  * /kazusa/context/settings[?agentId=]`, `POST /kazusa/context/settings/save`).
- * A world save of how many think at once, or whether answering people comes
- * first, applies to the queue at once.
+ * A world save of how many think at once applies to the queue at once; of
+ * whether answering people comes first, to whoever joins it from then on.
  */
 export function registerContextHttp(api: OpenClawPluginApi): void {
   const route = createRouteRegistrar(api);

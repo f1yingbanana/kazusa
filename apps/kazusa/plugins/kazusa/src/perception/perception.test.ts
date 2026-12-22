@@ -363,6 +363,42 @@ describe("Brain slots", () => {
     },
   );
 
+  it("keeps a person's line in the turn when more is waiting than fits", async () => {
+    const h = setupWake({ maxConcurrentBrains: 1, maxBatchSize: 2 });
+    let finishBob = (): void => {};
+    h.deliver.mockImplementationOnce(async (delivery, lifecycle) => {
+      h.deliveries.push(structuredClone(delivery));
+      await lifecycle.onAdopted();
+      await new Promise<void>((resolve) => {
+        finishBob = resolve;
+      });
+    });
+    await h.router.receive("bob", {
+      ...stimulus("bob-1"),
+      sessionKey: "agent:bob:tasks",
+    });
+    await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
+    for (const id of ["first", "second", "third"])
+      await h.router.receive("alice", stimulus(id));
+    await h.router.receive("alice", {
+      ...stimulus("player"),
+      fromPerson: "alone",
+    });
+    await vi.waitFor(() =>
+      expect(h.snapshot().pending.map((item) => Boolean(item.action))).toEqual([
+        true,
+        true,
+        true,
+        true,
+      ]),
+    );
+
+    finishBob();
+    await vi.waitFor(() =>
+      expect(h.deliveries[1]?.ids).toEqual(["first", "player"]),
+    );
+  });
+
   it("gives the slot back when there is nothing to hand over", async () => {
     const slots = new BrainSlots();
     expect(slots.acquire("a", 1, () => {})).toBe(true);
