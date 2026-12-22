@@ -319,6 +319,50 @@ describe("Brain slots", () => {
     expect(h.deliveries[1].ids).toEqual(["first", "second"]);
   });
 
+  it.each([
+    { answerPeopleFirst: true, order: ["dave", "carol", "alice"] },
+    { answerPeopleFirst: false, order: ["alice", "carol", "dave"] },
+  ])(
+    "answers people first: $answerPeopleFirst",
+    async ({ answerPeopleFirst, order }) => {
+      const h = setupWake({ maxConcurrentBrains: 1, answerPeopleFirst });
+      const finish: (() => void)[] = [];
+      h.deliver.mockImplementation(async (delivery, lifecycle) => {
+        h.deliveries.push(structuredClone(delivery));
+        await lifecycle.onAdopted();
+        await new Promise<void>((resolve) => finish.push(resolve));
+      });
+      const says = async (
+        agentId: string,
+        fromPerson?: "alone" | "group",
+      ): Promise<void> => {
+        await h.router.receive(agentId, {
+          ...stimulus(`to-${agentId}`),
+          sessionKey: `agent:${agentId}:chat:group:lounge`,
+          ...(fromPerson ? { fromPerson } : {}),
+        });
+        await vi.waitFor(() =>
+          expect(
+            h.deliveries.some((sent) => sent.agentId === agentId) ||
+              h.snapshot(agentId).pending[0]?.action,
+          ).toBeTruthy(),
+        );
+      };
+      await says("bob");
+      await says("alice");
+      await says("carol", "group");
+      await says("dave", "alone");
+      for (let turn = 1; turn <= order.length; turn++) {
+        finish[turn - 1]();
+        await vi.waitFor(() => expect(h.deliveries).toHaveLength(turn + 1));
+      }
+      expect(h.deliveries.map((sent) => sent.agentId)).toEqual([
+        "bob",
+        ...order,
+      ]);
+    },
+  );
+
   it("gives the slot back when there is nothing to hand over", async () => {
     const slots = new BrainSlots();
     expect(slots.acquire("a", 1, () => {})).toBe(true);

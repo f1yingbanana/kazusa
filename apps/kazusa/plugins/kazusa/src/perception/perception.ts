@@ -53,7 +53,7 @@ import {
   type ConversationSource,
   type Stimulus,
 } from "./types.ts";
-import { BrainSlots } from "./brain-slots.ts";
+import { BrainSlots, headStartMs } from "./brain-slots.ts";
 import { openTaskStore } from "../taskman/store.ts";
 import {
   bundledSkillText,
@@ -606,6 +606,8 @@ export class Perception {
           burst.text = `${burst.text}\n${stimulus.text}`;
           burst.burstKeys = [...(burst.burstKeys ?? []), stimulusKey(stimulus)];
           burst.burstAt = stimulus.timestamp;
+          // A person can take the sender over mid-burst.
+          if (stimulus.fromPerson) burst.fromPerson = stimulus.fromPerson;
         } else state.pending.push(stimulus);
         pendingCount = state.pending.filter(
           (item) => !item.action && !inCustody(state).has(stimulusKey(item)),
@@ -1969,7 +1971,7 @@ export class Perception {
    * unreserved, so the turn built when their slot opens can include it.
    */
   private takeSlot(agentId: string, admitted: PendingItem[]): boolean {
-    const held = this.slots.acquire(agentId, this.brainLimit(), () => {
+    const onGrant = (): void => {
       const host = this.host();
       inBackground(
         host.deps.api,
@@ -1986,7 +1988,15 @@ export class Perception {
           host.warn(error);
         },
       );
-    });
+    };
+    const held = this.slots.acquire(
+      agentId,
+      this.brainLimit(),
+      onGrant,
+      this.slots.peopleFirst(this.config.answerPeopleFirst)
+        ? headStartMs(admitted)
+        : 0,
+    );
     if (!held) for (const item of admitted) item.action ??= "QUEUE_NEXT";
     return held;
   }

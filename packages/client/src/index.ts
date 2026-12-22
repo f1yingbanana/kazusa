@@ -1509,6 +1509,11 @@ export const ContextSettingsSchema = z.object({
    * Others wait in line; a character's own choice is ignored.
    */
   maxConcurrentBrains: z.number().int().min(1).max(200),
+  /**
+   * Whoever is answering a real person goes ahead in that line. The world's
+   * alone, too.
+   */
+  answerPeopleFirst: z.boolean(),
 });
 export type ContextSettings = z.infer<typeof ContextSettingsSchema>;
 

@@ -96,6 +96,7 @@ async function chooseBrainLimit(api: OpenClawPluginApi): Promise<void> {
       overrides.maxConcurrentBrains,
       base.maxConcurrentBrains,
     );
+    sharedBrainSlots().choosePeopleFirst(overrides.answerPeopleFirst);
   } catch (error) {
     api.logger.warn(
       `Perception: can't read how many may think at once; using the config's ${base.maxConcurrentBrains}: ${String(error)}`,
