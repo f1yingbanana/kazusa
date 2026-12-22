@@ -6,7 +6,6 @@ import {
   BackdropQuerySchema,
   PortraitQuerySchema,
   PortraitsQuerySchema,
-  type PortraitsResponse,
   type TimeOfDay,
 } from "@kazusa/client";
 import { currentConfig } from "../current-config.ts";
@@ -14,7 +13,7 @@ import { sendFile, sendJson, type RouteRegistrar } from "../http/helpers.ts";
 import { LOCATION_CONFIG } from "../location/config.ts";
 import { backdropsBeside, readBackdropSet } from "./backdrops.ts";
 import { SCENE_CONFIG } from "./config.ts";
-import { portraitUrl, readPortraits } from "./portraits.ts";
+import { portraitsOnWire, readPortraits } from "./portraits.ts";
 
 const queryOf = (url: string | undefined): Record<string, string> =>
   Object.fromEntries(new URL(url ?? "/", "http://localhost").searchParams);
@@ -74,21 +73,7 @@ export function registerScene(
       sendJson(res, 404, { error: `Character not found: ${id}` });
       return;
     }
-    const set = readPortraits(workspace);
-    sendJson(res, 200, {
-      portraits: [...set.portraits.values()].map((portrait) => ({
-        name: portrait.name,
-        url: portraitUrl(id, portrait),
-        ...(portrait.outfit === undefined ? {} : { outfit: portrait.outfit }),
-        mood: portrait.mood,
-        ...(portrait.placement === undefined
-          ? {}
-          : { placement: portrait.placement }),
-      })),
-      ...(set.default === undefined ? {} : { default: set.default }),
-      ...(set.size === undefined ? {} : { size: [set.size[0], set.size[1]] }),
-      ...(set.eyeline === undefined ? {} : { eyeline: set.eyeline }),
-    } satisfies PortraitsResponse);
+    sendJson(res, 200, portraitsOnWire(id, readPortraits(workspace)));
   });
 
   // `GET /kazusa/portrait?id=&name=&v=`: one picture. The version is only for
