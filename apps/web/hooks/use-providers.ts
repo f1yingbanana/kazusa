@@ -20,7 +20,7 @@ import {
 import { useAccess } from "@/hooks/use-access";
 import { useSources } from "@/lib/source/provider";
 import { isRoleModelsKey } from "./use-model-roles";
-import { useModels } from "./use-models";
+import { followsWorldKey, useModels } from "./use-models";
 
 function useProvidersResource() {
   const { resolved } = useSources();
@@ -33,9 +33,6 @@ function useProvidersResource() {
   );
   return { enabled, resource, canManage };
 }
-
-const isModelsKey = (key: unknown): boolean =>
-  Array.isArray(key) && key[0] === MODELS_KEY;
 
 /** The list with `summary` in it: a player's own goes when its key does. */
 export function withProvider(
@@ -81,9 +78,12 @@ export function useProviders() {
       } finally {
         // A key decides which decision and memory search models can run too.
         await Promise.all([
-          refreshed ? mutateMatching(isModelsKey) : refresh(),
+          refreshed ? mutateMatching([MODELS_KEY, ""]) : refresh(),
           mutateMatching(isRoleModelsKey),
         ]);
+        // Reading the world's models settles the starting one, so what runs it
+        // unpicked is read after.
+        await mutateMatching(followsWorldKey);
       }
     },
     [mutate, mutateMatching, refresh],

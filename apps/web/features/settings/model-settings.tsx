@@ -27,7 +27,7 @@ import {
   RoleRow,
   ThinkingPicker,
 } from "./model-pickers";
-import { ProviderSettings } from "./provider-settings";
+import { ProviderSettings, useProviderRows } from "./provider-settings";
 import { Unavailable } from "./unavailable";
 import { VoiceModelRows } from "./voice-settings";
 
@@ -217,6 +217,8 @@ export function ModelSettings() {
   const { enabled, data, error } = useModels();
   const { world } = useSources();
   const console = world?.console?.agent;
+  // With no provider there is nothing to pick, so only the way to add one shows.
+  const { phase } = useProviderRows();
 
   return (
     <SettingsPage title="Models">
@@ -232,35 +234,39 @@ export function ModelSettings() {
         <>
           <ProviderSettings />
 
-          <SettingsSection title="Main models">
-            {error && !data ? (
-              <Callout tone="danger">{error.message}</Callout>
-            ) : null}
-            <SettingsGroup>
-              <ModelRow
-                title="Characters"
-                description="Runs what characters say, do and think. A character can have a model of their own."
+          {phase === "ready" ? (
+            <>
+              <SettingsSection title="Main models">
+                {error && !data ? (
+                  <Callout tone="danger">{error.message}</Callout>
+                ) : null}
+                <SettingsGroup>
+                  <ModelRow
+                    title="Characters"
+                    description="Runs what characters say, do and think. A character can have a model of their own."
+                  >
+                    <ModelPicker label="Chat model" />
+                    <ThinkingPicker label="Reasoning" />
+                  </ModelRow>
+                  {console ? <ConsoleRow agentId={console} /> : null}
+                </SettingsGroup>
+              </SettingsSection>
+
+              <SettingsSection
+                title="Helpers"
+                description="Each is optional and does one small job."
               >
-                <ModelPicker label="Chat model" />
-                <ThinkingPicker label="Reasoning" />
-              </ModelRow>
-              {console ? <ConsoleRow agentId={console} /> : null}
-            </SettingsGroup>
-          </SettingsSection>
+                <SettingsGroup>
+                  <DecisionRow />
+                  <MemorySearchRow />
+                  <PictureRow />
+                  <VoiceModelRows />
+                </SettingsGroup>
+              </SettingsSection>
+            </>
+          ) : null}
 
-          <SettingsSection
-            title="Helpers"
-            description="Each is optional and does one small job."
-          >
-            <SettingsGroup>
-              <DecisionRow />
-              <MemorySearchRow />
-              <PictureRow />
-              <VoiceModelRows />
-            </SettingsGroup>
-          </SettingsSection>
-
-          <ConfigFiles />
+          {phase === "loading" ? null : <ConfigFiles />}
         </>
       )}
     </SettingsPage>

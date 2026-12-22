@@ -12,6 +12,7 @@ import { createElement } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { createAgent } from "@/ui/agent";
 import { hostOf, modelFacts } from "./custom-provider-dialog";
+import { ModelSettings } from "./model-settings";
 import { ProviderSettings, providerProblem } from "./provider-settings";
 import { removalNote, runsLine, usesByProvider } from "./provider-uses";
 
@@ -44,6 +45,7 @@ const mocks = vi.hoisted(() => ({
   removeKey: vi.fn(),
   lookUpModels: vi.fn(),
   character: undefined as string | undefined,
+  catalogIn: true,
 }));
 
 vi.mock("@/lib/source/models/http", async (original) => ({
@@ -54,6 +56,7 @@ vi.mock("@/lib/source/provider", () => ({
   useSources: () => ({ world: { console: { agent: "console" } } }),
 }));
 vi.mock("@/hooks/use-providers", () => ({
+  useProviderLabel: () => (provider: string) => provider,
   useProviders: () => ({
     data: { providers: mocks.providers, pauseOnProblem: true },
     saveKey: mocks.saveKey,
@@ -64,18 +67,21 @@ vi.mock("@/hooks/use-providers", () => ({
 }));
 vi.mock("@/hooks/use-models", () => ({
   useModels: () => ({
-    data: {
-      current: mocks.character,
-      models: [
-        {
-          ref: "custom-1/llama-3.3-70b",
-          name: "llama-3.3-70b",
-          provider: "custom-1",
-          available: true,
-        },
-      ],
-      providers: [],
-    },
+    enabled: true,
+    data: mocks.catalogIn
+      ? {
+          current: mocks.character,
+          models: [
+            {
+              ref: "custom-1/llama-3.3-70b",
+              name: "llama-3.3-70b",
+              provider: "custom-1",
+              available: true,
+            },
+          ],
+          providers: [],
+        }
+      : undefined,
     refresh: vi.fn(),
   }),
 }));
@@ -114,6 +120,7 @@ beforeAll(() => {
 beforeEach(() => {
   mocks.providers = [own, openai];
   mocks.character = undefined;
+  mocks.catalogIn = true;
   mocks.lookUpModels.mockResolvedValue({
     address: "http://localhost:8000/v1",
     models: [
@@ -356,6 +363,30 @@ it("invites a first provider when there is none", () => {
   render(createElement(ProviderSettings));
   expect(screen.getByText(/Characters need a model/)).toBeTruthy();
   expect(screen.queryByRole("switch")).toBeNull();
+});
+
+it("shows what uses models only once there is a provider", () => {
+  const titles = () =>
+    screen.getAllByRole("heading").map((heading) => heading.textContent);
+  mocks.providers = [openai];
+  const { rerender } = render(createElement(ModelSettings));
+  expect(titles()).toContain("Providers");
+  expect(titles()).not.toContain("Main models");
+  expect(titles()).not.toContain("Helpers");
+
+  mocks.providers = [own, openai];
+  rerender(createElement(ModelSettings));
+  expect(titles()).toEqual(
+    expect.arrayContaining(["Providers", "Main models", "Helpers"]),
+  );
+});
+
+it("doesn't invite a first provider before it knows there is none", () => {
+  mocks.providers = [openai];
+  mocks.catalogIn = false;
+  render(createElement(ModelSettings));
+  expect(screen.getByText("Loading providers…")).toBeTruthy();
+  expect(screen.queryByText(/Characters need a model/)).toBeNull();
 });
 
 it("lets an agent add a provider", async () => {

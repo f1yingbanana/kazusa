@@ -117,7 +117,9 @@ Each column narrows the one before it: **rail** (where) → **section sidebar**
   `RoleRow`). Keys and addresses are typed in dialogs. A player's own provider
   (`custom-provider-dialog.tsx`) needs only an address: **Find models** asks the
   server, adds up to twelve at once and offers more as suggestions, and any id
-  can be typed. Removing one names what it runs.
+  can be typed. Removing one names what it runs. With no provider connected,
+  only the invitation to add one and the settings file show: pickers with
+  nothing to pick would each repeat the same missing thing.
 - **Section sidebar:** each `StageView` registers its own `sidebar`. There are
   no sidebar tabs, and a sidebar never shows another section's content. Sidebars
   share one toolbar shape: search (the count lives in the placeholder) and a

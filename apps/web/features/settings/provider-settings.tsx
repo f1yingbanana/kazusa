@@ -251,22 +251,16 @@ type Shown =
       readonly provider: ProviderSummary;
     };
 
-export function ProviderSettings() {
+/**
+ * Every provider with its models, and those connected. `phase` is `none` once
+ * it is certain there are none, so nothing invites a first one for a moment.
+ */
+export function useProviderRows() {
   const providers = useProviders();
-  const { data: catalog, refreshing, refresh } = useModels();
+  const { data: catalog, error } = useModels();
   const decision = useDecisionModels();
   const embedding = useEmbeddingModels();
   const voice = useVoiceModels();
-  const uses = useProviderUses();
-  const [shown, setShown] = useState<Shown>();
-  const [fresh, setFresh] = useState<string>();
-  const [pausing, setPausing] = useState(false);
-
-  useEffect(() => {
-    if (!fresh) return;
-    const timer = setTimeout(() => setFresh(undefined), FRESH_MS);
-    return () => clearTimeout(timer);
-  }, [fresh]);
 
   const rows = useMemo(() => {
     const counts = new Map<string, Set<string>>();
@@ -294,6 +288,30 @@ export function ProviderSettings() {
   const connected = rows.filter(
     (row) => row.provider.key !== "none" || row.models > 0,
   );
+  const phase: "loading" | "none" | "ready" =
+    connected.length || (providers.error && !providers.data)
+      ? "ready"
+      : providers.data && (catalog || error)
+        ? "none"
+        : "loading";
+  return { rows, connected, phase };
+}
+
+export function ProviderSettings() {
+  const providers = useProviders();
+  const { refreshing, refresh } = useModels();
+  const { rows, connected, phase } = useProviderRows();
+  const uses = useProviderUses();
+  const [shown, setShown] = useState<Shown>();
+  const [fresh, setFresh] = useState<string>();
+  const [pausing, setPausing] = useState(false);
+
+  useEffect(() => {
+    if (!fresh) return;
+    const timer = setTimeout(() => setFresh(undefined), FRESH_MS);
+    return () => clearTimeout(timer);
+  }, [fresh]);
+
   const addable = rows
     .filter((row) => !connected.includes(row))
     .map((row) => row.provider);
@@ -351,7 +369,7 @@ export function ProviderSettings() {
         <Callout tone="danger" title="Couldn't load providers">
           {providers.error.message}
         </Callout>
-      ) : !providers.data ? (
+      ) : !providers.data || phase === "loading" ? (
         <Note>Loading providers…</Note>
       ) : connected.length ? (
         <SettingsGroup>
@@ -372,36 +390,36 @@ export function ProviderSettings() {
               }
             />
           ))}
+          <li>
+            <SwitchRow
+              grouped
+              label="Pause when a provider stops"
+              hint="If one runs out of credit or rejects its key, time stops until you resume, so nobody's turns fail."
+              checked={providers.data.pauseOnProblem}
+              // One write at a time, so the last press is the one that stays.
+              disabled={pausing}
+              onCheckedChange={(enabled) => {
+                setPausing(true);
+                void providers
+                  .setPause(enabled)
+                  .catch((error: unknown) =>
+                    toast.error("Couldn't change this", {
+                      description: failureText(error),
+                    }),
+                  )
+                  .finally(() => setPausing(false));
+              }}
+            />
+          </li>
         </SettingsGroup>
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-ui-line px-4 py-8 text-center">
-          <p className="text-sm text-ui-soft">
-            Characters need a model to think with. Add a provider to get one.
+          <p className="text-sm text-balance text-ui-soft">
+            Characters need a model to think with. Add a provider to pick one.
           </p>
           {addButton}
         </div>
       )}
-
-      {providers.data && connected.length ? (
-        <SwitchRow
-          label="Pause when a provider stops"
-          hint="If one runs out of credit or rejects its key, time stops until you resume, so nobody's turns fail."
-          checked={providers.data.pauseOnProblem}
-          // One write at a time, so the last press is the one that stays.
-          disabled={pausing}
-          onCheckedChange={(enabled) => {
-            setPausing(true);
-            void providers
-              .setPause(enabled)
-              .catch((error: unknown) =>
-                toast.error("Couldn't change this", {
-                  description: failureText(error),
-                }),
-              )
-              .finally(() => setPausing(false));
-          }}
-        />
-      ) : null}
 
       <AddProviderDialog
         open={shown?.dialog === "add"}
