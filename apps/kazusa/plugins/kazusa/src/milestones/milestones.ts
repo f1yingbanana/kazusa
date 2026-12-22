@@ -21,8 +21,7 @@ export interface MilestoneStore {
 /**
  * Firsts in a world's life (`MILESTONES`): each kept once, with when it
  * happened. Whoever hosts the world reads them to see where a new owner got
- * stuck (`/status` in the web app); the client reads `firstPlay` to say the
- * world is waiting on play. Times only: never anything said.
+ * stuck (`/status` in the web app). Times only: never anything said.
  */
 export interface Milestones {
   /** Keeps `name` now, unless it was kept already. Never throws. */

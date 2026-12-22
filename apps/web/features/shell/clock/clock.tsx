@@ -2,7 +2,6 @@
 
 import { PauseIcon, PlayIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import useSWR from "swr";
 import { useCast } from "@/hooks/use-characters";
 import { useClockActions, useClockAnchor, useSimNow } from "@/hooks/use-clock";
 import { useLiveStore } from "@/lib/live/state";
@@ -12,10 +11,8 @@ import {
   formatSimTime,
   simPhase,
 } from "@/lib/time/sim";
-import { fetchMilestones, MILESTONES_KEY } from "@/lib/source/milestones/http";
-import { Button, IconButton, TextButton } from "@/ui/button";
+import { Button, IconButton } from "@/ui/button";
 import { TaskChip } from "../../entities/task-chip";
-import { cx } from "@/ui/cx";
 import { TimeField } from "@/ui/field";
 import {
   Popover,
@@ -26,7 +23,6 @@ import {
   PopoverTrigger,
 } from "@/ui/popover";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
-import { waitsOnPlay } from "./play-nudge";
 import { SkipDialog } from "./skip-dialog";
 import {
   formatSkip,
@@ -58,33 +54,15 @@ export function Clock() {
   const cast = useCast();
   const statuses = useLiveStore((state) => state.statuses);
   const speed = anchor?.clock.speed ?? 0;
-  const held = anchor?.clock.hold !== undefined;
-  // Seen running here: the world has been started, whatever was read before.
-  const [ran, setRan] = useState(false);
-  const { data: milestones } = useSWR(
-    enabled && speed === 0 && !held && !ran ? [MILESTONES_KEY] : null,
-    () => fetchMilestones(),
-    { revalidateOnFocus: false },
-  );
 
   useEffect(() => {
-    if (speed <= 0) return;
-    lastSpeed.current = speed;
-    setRan(true);
+    if (speed > 0) lastSpeed.current = speed;
   }, [speed]);
 
   if (!anchor || now === 0) {
     return <span className="text-sm text-ui-soft">Clock unavailable</span>;
   }
   const paused = speed === 0;
-  const nudge = waitsOnPlay({
-    canManage: enabled,
-    speed,
-    held,
-    firstPlay: ran ? "now" : milestones?.firstPlay,
-  });
-  const play = () =>
-    apply({ action: "set_speed", speed: paused ? lastSpeed.current : 0 });
 
   return (
     <div className="flex min-w-0 items-center gap-1.5">
@@ -92,13 +70,11 @@ export function Clock() {
         label={paused ? "Resume time" : "Pause time"}
         title={enabled ? undefined : OWNER_ONLY}
         tone="accent"
-        className={cx(
-          "rounded-full",
-          // On a phone there's no room to say so: the button asks instead.
-          nudge && "max-md:motion-safe:animate-pulse",
-        )}
+        className="rounded-full"
         disabled={!enabled}
-        onClick={play}
+        onClick={() =>
+          apply({ action: "set_speed", speed: paused ? lastSpeed.current : 0 })
+        }
       >
         {paused ? <PlayIcon aria-hidden /> : <PauseIcon aria-hidden />}
       </IconButton>
@@ -142,14 +118,6 @@ export function Clock() {
           />
         </PopoverContent>
       </Popover>
-      {nudge ? (
-        <TextButton
-          className="inline-flex h-10 items-center rounded-full bg-ui-tint px-3.5 text-sm font-bold whitespace-nowrap text-ui-accent-ink hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary max-md:hidden"
-          onClick={play}
-        >
-          Time is paused. Press play to start.
-        </TextButton>
-      ) : null}
       {asking !== null ? (
         <SkipDialog
           open
