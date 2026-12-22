@@ -561,6 +561,8 @@ export function registerVoices(
       messages: [{ role: "user", content: line }],
       purpose: "Translate a character's line before it is spoken",
       maxTokens: 1_000,
+      // Without this, OpenClaw may load every plugin again for one line.
+      execution: { mode: "isolated-agent-runtime" },
     });
     return result.text.trim() || line;
   };
