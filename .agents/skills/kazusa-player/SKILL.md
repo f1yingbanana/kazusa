@@ -162,8 +162,11 @@ Check these in order:
 - **Timeline:** everything that has happened, newest on top, filterable by
   person.
 - **Wiki:** the world's pages and each character's own pages and diary.
-- **Settings → Appearance:** light/dark and colours. **Chat apps:** link a
-  Discord bot. **Voice:** spoken replies.
+- **Settings → Appearance:** light/dark, colours and how loud scene music is
+  (only in a world that has music). **Chat apps:** link a Discord bot.
+  **Voice:** spoken replies. **Music:** turn scene music on or off, write when
+  each mood fits, and upload tracks (MP3 or M4A). A mood can have several
+  tracks, and one of them plays at random. Press a track's record to hear it.
 - On a phone, the status bar items, search, saves and settings are in **Menu**
   (top right). **Add to home screen** is there too.
 

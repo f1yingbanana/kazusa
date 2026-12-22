@@ -1,11 +1,15 @@
 "use client";
 
 import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
+import { useMusic } from "@/hooks/use-scene-music";
 import {
+  setMusicVolume,
   setPalette,
   setThemeMode,
+  useMusicVolume,
   usePalettePreference,
   useThemeMode,
+  type MusicVolume,
   type ThemeMode,
 } from "@/lib/state/preferences-store";
 import { PaletteSwatch } from "@/ui/palette-swatch";
@@ -24,14 +28,26 @@ const MODES: readonly {
   { value: "dark", label: "Dark", icon: MoonIcon },
 ];
 
+const VOLUMES: readonly {
+  readonly value: MusicVolume;
+  readonly label: string;
+}[] = [
+  { value: "off", label: "Off" },
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+];
+
 export function AppearanceSettings() {
   const mode = useThemeMode();
   const palette = usePalettePreference();
+  const volume = useMusicVolume();
+  const music = useMusic();
 
   return (
     <SettingsPage
       title="Appearance"
-      description="Color mode and palette for this browser."
+      description="How Kazusa looks and sounds in this browser."
     >
       <SettingsSection
         title="Color mode"
@@ -81,6 +97,28 @@ export function AppearanceSettings() {
           </RadioList>
         </div>
       </SettingsSection>
+
+      {music && Object.keys(music.moods).length > 0 ? (
+        <SettingsSection
+          title="Music volume"
+          description="How loud scene music is. Off also stops the decision model picking it for you."
+        >
+          <Segmented<MusicVolume>
+            aria-label="Music volume"
+            value={volume}
+            onValueChange={(next) => {
+              if (next) setMusicVolume(next);
+            }}
+            className="self-start"
+          >
+            {VOLUMES.map((entry) => (
+              <SegmentedItem key={entry.value} value={entry.value}>
+                {entry.label}
+              </SegmentedItem>
+            ))}
+          </Segmented>
+        </SettingsSection>
+      ) : null}
     </SettingsPage>
   );
 }

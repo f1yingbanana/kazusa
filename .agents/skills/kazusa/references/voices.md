@@ -142,7 +142,8 @@ silent (`voiced` per model, `withVoice`).
 Routes (`access.ts`): `models/voice` (with `picked` and `problem` while the pick
 can't speak), `models/voice/select` (`MODEL_OFF` for none), `voice/settings` and
 `voice/settings/save` (language, translation model), `voice?id=`, `voice/pick`,
-`voice/record?id=` (WAVE), `voice/describe`, `voice/style`, `voice/delete`
+`voice/recording?id=` (theirs, to hear), `voice/record?id=` (WAVE),
+`voice/describe`, `voice/style`, `voice/delete`
 (`manage`: their voice on the model in force only, the one picked there, else on
 a model that clones their recording); `voice/speak` (`play`, audio or 204; a
 `face` is said with its portrait's mood, a `mood` alone, as the Voice tab's test
@@ -151,8 +152,8 @@ voice, text, style and the language it was translated into. The system agent's
 `character_voice` tool does `show`, `search`, `pick`, `describe`, `style` and
 `remove`; the how-to is in `world-building`.
 
-The character Voice tab, top to bottom: their voice (hear it; a menu removes it,
-after asking), one field that finds one of the model's voices or takes a pasted
+The character Voice tab, top to bottom: their voices (a recording can be played;
+each can be removed, after asking), one field that finds one of the model's voices or takes a pasted
 library id or link, recording and words where the model takes them, then
 speaking style (its note says whether the voice in use takes it: a recording or
 a designed voice doesn't) and a test line with moods (their faces' moods, else a

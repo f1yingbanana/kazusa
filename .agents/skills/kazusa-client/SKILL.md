@@ -79,7 +79,9 @@ someone playing can walk somewhere.
 message actions and screenshots, the system agent's model calls between its
 messages. A huddle draws as a **scene** (`features/world/scene/*`: backdrop by
 sim hour, five slots or one, dialogue box that types each line out, reading mode
-advancing on click or Space) or as its transcript.
+advancing on click or Space) or as its transcript. A scene has **music** where
+the world has any (`lib/music/`, `hooks/use-scene-music.ts`): the decision model
+picks the mood, and a rare line is taken the wrong way.
 
 **Characters**: the cast as a contact list (`features/characters/*`), New
 character, Who's active, Play as character; a character's page tabs (Page,
@@ -97,7 +99,8 @@ on top.
 **Wiki**: pick a wiki, world page beside a character's page, depth and why,
 diary, night diffs, lint, Markdown editing (`features/wiki/*`).
 
-**Settings**: Connection, Models (chat, decision, memory search), Context,
+**Settings**: Connection, Models (chat, decision, memory search), Music
+(`music-settings.tsx`: on or off, each mood's description and tracks), Context,
 States, General (the world's `package.json`: name, who the system agent appears
 as, new games), Usage, Updates (Kazusa and the world).
 

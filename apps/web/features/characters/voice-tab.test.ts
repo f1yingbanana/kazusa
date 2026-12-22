@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   deleteVoice: vi.fn(),
   speakLine: vi.fn(),
   playVoice: vi.fn(),
+  stopVoice: vi.fn(),
+  fetchRecording: vi.fn(),
 }));
 
 vi.mock("@/lib/source/voice/http", () => ({
@@ -26,11 +28,12 @@ vi.mock("@/lib/source/voice/http", () => ({
   saveVoiceStyle: vi.fn(),
   deleteVoice: mocks.deleteVoice,
   speakLine: mocks.speakLine,
+  fetchRecording: mocks.fetchRecording,
 }));
 
 vi.mock("@/lib/voice/player", () => ({
   playVoice: mocks.playVoice,
-  stopVoice: vi.fn(),
+  stopVoice: mocks.stopVoice,
 }));
 
 vi.mock("@/hooks/use-scene", () => ({
@@ -105,6 +108,8 @@ describe("VoiceTab", () => {
     mocks.deleteVoice.mockReset();
     mocks.speakLine.mockReset();
     mocks.playVoice.mockReset();
+    mocks.stopVoice.mockReset();
+    mocks.fetchRecording.mockReset();
   });
   afterEach(cleanup);
 
@@ -254,12 +259,48 @@ describe("VoiceTab", () => {
     });
     expect(res.error?.message ?? "ok").toBe("ok");
     await vi.waitFor(() =>
-      expect(mocks.speakLine).toHaveBeenCalledWith({
-        id: "akane",
-        text: "えっ、本当ですか？",
-        mood: "flustered",
-      }),
+      expect(mocks.speakLine).toHaveBeenCalledWith(
+        { id: "akane", text: "えっ、本当ですか？", mood: "flustered" },
+        expect.any(AbortSignal),
+      ),
     );
+  });
+
+  it("plays their recording on a record that stops when pressed again", async () => {
+    mocks.voice = answer({
+      model: irodori,
+      recording: {
+        source: "recording",
+        file: "kazusa.wav",
+        seconds: 16,
+        saved: "2026-12-13T12:00:00.000Z",
+      },
+    });
+    const clip = new Blob(["wav"]);
+    mocks.fetchRecording.mockResolvedValue(clip);
+    mocks.playVoice.mockImplementation(
+      (_clip: Blob, onStart: (seconds: number) => void) => {
+        onStart(16);
+        return new Promise(() => {});
+      },
+    );
+    renderTab();
+    await screen.findByText("kazusa.wav");
+    const agent = createAgent();
+    const press = async (ref: string) => {
+      const { error } = await agent.act({ steps: [{ ref, action: "press" }] });
+      expect(error).toBeUndefined();
+    };
+    await press("Play Akane's recording");
+    await screen.findByRole("button", { name: "Stop Akane's recording" });
+    expect(mocks.playVoice).toHaveBeenCalledExactlyOnceWith(
+      clip,
+      expect.any(Function),
+    );
+    await press("Stop Akane's recording");
+    expect(mocks.stopVoice).toHaveBeenCalledOnce();
+    await screen.findByRole("button", { name: "Play Akane's recording" });
+    expect(mocks.playVoice).toHaveBeenCalledOnce();
   });
 
   it("lists every voice they have and removes one after asking", async () => {

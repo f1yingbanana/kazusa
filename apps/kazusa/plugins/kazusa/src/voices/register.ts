@@ -35,6 +35,7 @@ import {
   createRouteRegistrar,
   readBytes,
   readJsonBody,
+  sendFile,
   sendJson,
 } from "../http/helpers.ts";
 import type {
@@ -915,6 +916,23 @@ export function registerVoices(
     const workspace = pathOf(id, res);
     if (workspace === undefined) return;
     sendJson(res, 200, await voiceOf(id, workspace));
+  });
+
+  route("voice/recording", "GET", async (req, res) => {
+    const id = queryId(req.url);
+    const workspace = pathOf(id, res);
+    if (workspace === undefined) return;
+    const { recording } = readVoiceProfile(workspace);
+    if (!recording) {
+      sendJson(res, 404, { error: `${id} has no recording.` });
+      return;
+    }
+    res.writeHead(200, {
+      "Content-Type": "audio/wav",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    await sendFile(res, recording.file);
   });
 
   /**

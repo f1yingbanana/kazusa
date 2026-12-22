@@ -151,6 +151,13 @@ describe("sanitizePreferences", () => {
     ).toBe("list");
   });
 
+  it("sanitizes the music volume", () => {
+    expect(sanitizePreferences({ musicVolume: "toString" }).musicVolume).toBe(
+      "medium",
+    );
+    expect(sanitizePreferences({ musicVolume: "off" }).musicVolume).toBe("off");
+  });
+
   it("sanitizes theme mode and palette", () => {
     expect(sanitizePreferences({ themeMode: "sepia" }).themeMode).toBe(
       "system",

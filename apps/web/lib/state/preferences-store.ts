@@ -11,6 +11,10 @@ export type PaletteId = "sky" | "crimson" | "cyan" | "sand";
 const THEME_MODES = new Set<ThemeMode>(["system", "light", "dark"]);
 const PALETTE_IDS = new Set<PaletteId>(["sky", "crimson", "cyan", "sand"]);
 
+/** How loud a scene's music is, out of 1. */
+export const MUSIC_VOLUMES = { off: 0, low: 0.12, medium: 0.28, high: 0.6 };
+export type MusicVolume = keyof typeof MUSIC_VOLUMES;
+
 export interface PreferencesState {
   readonly watchlist: readonly string[];
   readonly inspectorFolds: Readonly<Record<string, boolean>>;
@@ -23,6 +27,7 @@ export interface PreferencesState {
   readonly huddleRendering: "scene" | "list";
   readonly themeMode: ThemeMode;
   readonly palette: PaletteId;
+  readonly musicVolume: MusicVolume;
 }
 
 export const DEFAULT_PREFERENCES: PreferencesState = {
@@ -33,6 +38,7 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
   huddleRendering: "scene",
   themeMode: "system",
   palette: "sky",
+  musicVolume: "medium",
 };
 
 const STORAGE_KEY = "kazusa:preferences";
@@ -90,6 +96,12 @@ export function sanitizePreferences(raw: unknown): PreferencesState {
       ? (obj.palette as PaletteId)
       : DEFAULT_PREFERENCES.palette;
 
+  const musicVolume =
+    typeof obj.musicVolume === "string" &&
+    Object.hasOwn(MUSIC_VOLUMES, obj.musicVolume)
+      ? (obj.musicVolume as MusicVolume)
+      : DEFAULT_PREFERENCES.musicVolume;
+
   return {
     watchlist,
     inspectorFolds,
@@ -98,6 +110,7 @@ export function sanitizePreferences(raw: unknown): PreferencesState {
     huddleRendering,
     themeMode,
     palette,
+    musicVolume,
   };
 }
 
@@ -187,6 +200,10 @@ export function setPalette(palette: PaletteId): void {
   usePreferencesStore.setState({ palette });
 }
 
+export function setMusicVolume(musicVolume: MusicVolume): void {
+  usePreferencesStore.setState({ musicVolume });
+}
+
 export function resetPreferences(): void {
   usePreferencesStore.setState(DEFAULT_PREFERENCES, true);
 }
@@ -217,4 +234,8 @@ export function useThemeMode(): ThemeMode {
 
 export function usePalettePreference(): PaletteId {
   return usePreferencesStore((state) => state.palette);
+}
+
+export function useMusicVolume(): MusicVolume {
+  return usePreferencesStore((state) => state.musicVolume);
 }

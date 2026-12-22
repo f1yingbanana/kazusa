@@ -85,6 +85,7 @@ import { createPlayer } from "./player.ts";
 import { stopBrainRuns } from "./perception/run-limits.ts";
 import { characterName } from "./identity.ts";
 import { registerStickerHttp } from "./stickers/http.ts";
+import { registerMusic } from "./music/register.ts";
 import { registerScene } from "./scene/http.ts";
 import { createRouteRegistrar } from "./http/helpers.ts";
 import { usesOfMessage } from "./memory/familiarity.ts";
@@ -673,5 +674,10 @@ export default definePluginEntry({
       play,
     });
     registerStickerHttp(api, createRouteRegistrar(api));
+    registerMusic(api, createRouteRegistrar(api), {
+      selection: models,
+      evaluate: decide,
+      talkUpTo: (messageId, limit) => messaging.talkUpTo(messageId, limit),
+    });
   },
 });

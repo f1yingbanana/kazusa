@@ -9,6 +9,7 @@ import {
 } from "@ui-sdk/react/accordion";
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { cx } from "./cx";
 
 /**
  * Rows that open in place, any number at once. Each shows its key fact while
@@ -24,17 +25,21 @@ export function Folds({ children }: { children: ReactNode }) {
 
 /**
  * `icon` leads the title, for folds sitting among list rows: it takes the rows'
- * inset too, so titles and separators line up with theirs.
+ * inset too, so titles and separators line up with theirs. `hint` is a line of
+ * text after the title, starting in one column down the rows; phones leave it
+ * out.
  */
 export function Fold({
   value,
   title,
+  hint,
   summary,
   icon,
   children,
 }: {
   value: string;
   title: string;
+  hint?: string;
   summary?: ReactNode;
   icon?: ReactNode;
   children: ReactNode;
@@ -55,10 +60,25 @@ export function Fold({
               {icon}
             </span>
           ) : null}
-          <span className="shrink-0 text-sm font-extrabold group-hover/fold:text-ui-primary">
+          <span
+            className={cx(
+              "shrink-0 text-sm font-extrabold group-hover/fold:text-ui-primary",
+              hint && "sm:min-w-24",
+            )}
+          >
             {title}
           </span>
-          <span className="min-w-0 flex-1 truncate text-end text-xs text-ui-soft group-aria-expanded/fold:invisible">
+          {hint ? (
+            <span className="min-w-0 flex-1 truncate text-xs text-ui-soft group-aria-expanded/fold:invisible max-sm:hidden">
+              {hint}
+            </span>
+          ) : null}
+          <span
+            className={cx(
+              "min-w-0 flex-1 truncate text-end text-xs text-ui-soft group-aria-expanded/fold:invisible",
+              hint && "sm:min-w-14 sm:flex-none",
+            )}
+          >
             {summary}
           </span>
           <ChevronDownIcon

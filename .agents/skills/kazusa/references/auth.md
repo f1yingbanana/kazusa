@@ -79,7 +79,8 @@ Gateway authorization on routes that require caller authority.
 
 Prefer native tools over HTTP wrappers for admin diagnostics: an HTTP route that
 runs retrieval or embeddings (the removed `memory/preview`) spends provider
-quota and must never be `observe`.
+quota and must never be `observe`. The exceptions are voices and scene music:
+`observe` routes that spend for a visitor only where the owner turned that on.
 
 Protect all mutations, including send/typing/group membership, movement, clock,
 Stop, onstage/offstage, wiki changes, map layout, profile, providers, models,

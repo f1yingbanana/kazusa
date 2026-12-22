@@ -179,6 +179,34 @@ pushed as SSE `desires`. The timeline route skips reading chat ledgers when
   `backdrop` naming no set is a `wiki_lint` problem and the place uses its
   area's.
 
+### Built: scene music
+
+`src/music/`, from the world's `shared/music/` (file_schemas.md §3.1.1). Schemas
+`Music*` in `packages/client/src/index.ts`.
+
+- `GET /kazusa/music`: `{ moods, misreads }`, each `name → track URLs`; only
+  what has a track, both empty in a world without music or with it turned off.
+- `GET /kazusa/music/track?mood=&name=&v=`: one track, cached forever like a
+  backdrop; 404 for anything not in the library.
+- `GET /kazusa/music/mood?message=`: `{ moods: name → probability }` for a talk
+  as it stood at that line, judged from its last 12 lines and the hour.
+- `GET /kazusa/music/misread?message=`: `{ misread? }`, what that line alone
+  sounds like, only when that is clear (0.5 or more).
+
+- `GET /kazusa/music/library` (manage): `{ on, visitors, moods, misreads }`,
+  every mood with its description and tracks, those without one included.
+- `POST /kazusa/music/edit` (manage): one change by its `action`: `settings`,
+  `describe` (adds or changes a mood), `remove`, `remove-track`. A `music.json`
+  that can't be read is refused, never written over.
+- `POST /kazusa/music/upload?mood=&track=` (manage): the file as the body, MP3
+  or M4A by its bytes, at most 20 MB. A name in use gets a number.
+
+Edit and upload answer with the library and apply from the next line on. The
+decision model is asked once per line however many watch. For a visitor it is
+asked only when the owner turned `visitors` on: else they get what was already
+judged, or nothing. Only lines said face to face are judged. The client decides
+what plays and when.
+
 ### Built: general, playing
 
 - `GET /kazusa/general` returns the world's `package.json` as Settings → General
