@@ -55,6 +55,7 @@ const hasOwnVoice = ({ kind, personal }: PageSpot): boolean =>
 
 /** Read by Kazusa, set elsewhere (the map, a night's sleep): kept as written. */
 const KEPT = new Set([
+  "short_name",
   "seen",
   "touched",
   "peer_id",

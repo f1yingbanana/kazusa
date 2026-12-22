@@ -19,7 +19,7 @@ import useSWR, { useSWRConfig } from "swr";
 import { useLocale, useTranslations } from "use-intl";
 import { useProviderLabel } from "@/hooks/use-providers";
 import { usePortraits } from "@/hooks/use-scene";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import {
   deleteVoice,
   describeVoice,
@@ -265,7 +265,7 @@ function VoiceRow({
 export function VoiceTab({ character }: { character: CharacterSummary }) {
   const t = useTranslations("characters.voice");
   const locale = useLocale();
-  const called = firstName(character.name);
+  const called = shortName(character);
   const { data, error, mutate } = useSWR<VoiceResponse, Error>(
     [VOICE_KEY, character.id] as const,
     ([, id]: readonly [string, string]) => fetchVoice(id),

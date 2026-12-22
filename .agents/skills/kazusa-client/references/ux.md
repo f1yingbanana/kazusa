@@ -152,6 +152,8 @@ below as a section (needs `observe`).
 
 **Characters sidebar (the cast):** a contact list with sticky headings.
 
+- Show the full name in the order the world gives it. In compact labels use the
+  character's `shortName`, falling back to the first word of the full name.
 - **Show:** Everyone, Onstage, Offstage.
 - **Group by:** Group (nearest, named from its page; "No group" last), Name
   (`nameInitial`: base letter, Korean consonant, kana row, Chinese reading from

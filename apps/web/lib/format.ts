@@ -93,8 +93,12 @@ export function isSameDay(a: number, b: number) {
   return startOfDay(a) === startOfDay(b);
 }
 
-/** "Noa Ushio" → "Noa": how someone is named in passing. */
-export function firstName(name: string) {
+/** Cards can specify how someone is called, independent of name order. */
+export function shortName(
+  person: string | { name: string; shortName?: string },
+) {
+  if (typeof person !== "string" && person.shortName) return person.shortName;
+  const name = typeof person === "string" ? person : person.name;
   return name.split(/\s+/)[0];
 }
 

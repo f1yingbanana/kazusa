@@ -18,6 +18,33 @@ import {
 } from "@kazusa/client";
 
 describe("loadCharacterData", () => {
+  it("reads the short name from the card unless an identity overrides its name", async () => {
+    const wiki = await mkdtemp(path.join(tmpdir(), "kazusa-name-"));
+    await mkdir(path.join(wiki, "characters"));
+    await writeFile(
+      path.join(wiki, "characters/miyako.md"),
+      "---\nname: Tsukiyuki Miyako\nshort_name: Miyako\naliases: [Miyako Tsukiyuki]\n---\n\n# Tsukiyuki Miyako\n",
+    );
+    const resolveAgentIdentity = vi.fn<() => { name: string } | undefined>();
+    const api = {
+      config: {},
+      pluginConfig: { memory: { wikiDir: wiki } },
+      runtime: {
+        agent: { resolveAgentIdentity, resolveAgentWorkspaceDir: () => wiki },
+      },
+    } as unknown as OpenClawPluginApi;
+    const card = await loadCharacterData(api, "miyako");
+    expect(card).toMatchObject({
+      name: "Tsukiyuki Miyako",
+      shortName: "Miyako",
+      aliases: ["Miyako Tsukiyuki"],
+    });
+    resolveAgentIdentity.mockReturnValue({ name: "Rabbit One" });
+    expect(await loadCharacterData(api, "miyako")).not.toHaveProperty(
+      "shortName",
+    );
+  });
+
   it("gives the default portrait's URL beside the avatar, when there is one", async () => {
     const workspace = await mkdtemp(path.join(tmpdir(), "kazusa-character-"));
     const api = {

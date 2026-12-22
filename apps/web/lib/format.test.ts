@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, shortVersion } from "./format";
+import { formatBytes, shortName, shortVersion } from "./format";
+
+describe("shortName", () => {
+  it("uses the character's preferred label regardless of full name order", () => {
+    expect(shortName({ name: "Tsukiyuki Miyako", shortName: "Miyako" })).toBe(
+      "Miyako",
+    );
+    expect(shortName({ name: "Saiba Momoi", shortName: "Momoi" })).toBe(
+      "Momoi",
+    );
+    expect(shortName({ name: "Saiba Midori", shortName: "Midori" })).toBe(
+      "Midori",
+    );
+  });
+
+  it("preserves single names and the first-word default for other worlds", () => {
+    expect(shortName({ name: "Sensei" })).toBe("Sensei");
+    expect(shortName({ name: "Ann Lee" })).toBe("Ann");
+    expect(shortName("Ann Lee")).toBe("Ann");
+  });
+});
 
 describe("formatBytes", () => {
   it("reads like a disk's sizes", () => {

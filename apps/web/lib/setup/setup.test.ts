@@ -444,6 +444,7 @@ describe("setup", () => {
       [
         "---",
         "name: Ann Lee",
+        "short_name: Annie",
         "aliases: [Annie, A.L.]",
         "summary: First mate of [[crew]] at [[Port]].",
         "in:",
@@ -467,6 +468,7 @@ describe("setup", () => {
     expect(ann).toMatchObject({
       id: "ann",
       name: "Ann Lee",
+      shortName: "Annie",
       summary: "First mate of The Crew at Port.",
       aliases: ["Annie", "A.L."],
       groups: ["crew", "Port"],

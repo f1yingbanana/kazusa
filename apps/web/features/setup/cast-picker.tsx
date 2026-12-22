@@ -16,6 +16,7 @@ function toSummary(character: WorldCharacter): CharacterSummary {
   return {
     id: character.id,
     name: character.name,
+    shortName: character.shortName,
     kind: "agent",
     aliases: [...(character.aliases ?? [])],
     ...(character.summary ? { summary: character.summary } : {}),

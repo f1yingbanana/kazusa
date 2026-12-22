@@ -14,7 +14,7 @@ import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { usePageLookup, usePageName, useWikiPage } from "@/hooks/use-wiki";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { Button, IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { Note } from "@/ui/note";
@@ -194,14 +194,14 @@ export function TheirPage({ id, agent }: { id: string; agent: string }) {
   const viewer = byId.get(agent);
   const pageName = usePageName();
   const lookup = usePageLookup();
-  const called = firstName(viewer?.name ?? pageName(agent));
+  const called = shortName(viewer ?? pageName(agent));
   const world = read.data?.world;
   const own = read.data?.personal;
   const knowledge = read.data?.knowledge;
   const listed = lookup(id);
   const title =
     world?.name ?? own?.name ?? listed?.name ?? params["wiki.name"] ?? id;
-  const about = firstName(title);
+  const about = shortName(world ?? byId.get(id) ?? listed ?? title);
   const kind: WikiKind | undefined =
     params["wiki.kind"] ?? world?.kind ?? own?.kind;
   const paramRaw = params["wiki.raw"] === "1";

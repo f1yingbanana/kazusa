@@ -1866,6 +1866,8 @@ export type CharacterStatus = z.infer<typeof CharacterStatusSchema>;
 export const CharacterSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
+  /** How to refer to this character in passing, independent of name order. */
+  shortName: z.string().optional(),
   kind: CharacterKindSchema,
   avatarUrl: z.string().optional(),
   /**
@@ -2780,6 +2782,7 @@ export const WikiListItemSchema = z.object({
   id: z.string(),
   kind: WikiKindSchema,
   name: z.string(),
+  shortName: z.string().optional(),
   /** Other names it goes by, so a search finds it by any of them. */
   aliases: z.array(z.string()),
   summary: z.string(),

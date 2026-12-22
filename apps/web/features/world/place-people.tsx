@@ -5,9 +5,10 @@ import { usePlainText } from "@kazusa/pages";
 import { EyeIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useTranslations } from "use-intl";
+import { useCharacters } from "@/hooks/use-characters";
 import { usePlayer } from "@/hooks/use-location";
 import { useSelfIn } from "@/hooks/use-self";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { useFormatters } from "@/lib/i18n/format";
 import { useRealtimeStore } from "@/lib/live/realtime-state";
 import { actionLine } from "@/lib/source/chats/display";
@@ -115,8 +116,9 @@ function TalkGroupOf({
   );
   const self = talk.mine ? selfOf(talk.chat) : "";
   const last = talk.chat.lastMessage;
+  const { byId } = useCharacters();
   const who = (id: string | undefined, name: string | undefined) =>
-    id && id === self ? t("you") : firstName(name ?? "");
+    id && id === self ? t("you") : shortName((id && byId.get(id)) ?? name ?? "");
   // Thinking aloud, the line is plainly theirs: said with no name before it.
   // One left by someone who has since gone keeps its name.
   const theirs =
@@ -139,13 +141,11 @@ function TalkGroupOf({
     : undefined;
   const speaking = speakers?.length
     ? fmt.typing(
-        speakers.map((s) =>
-          s.senderId === self ? t("you") : firstName(s.senderName),
-        ),
+        speakers.map((s) => who(s.senderId, s.senderName)),
         "speaking",
       )
     : undefined;
-  const names = fmt.list(people.map((c) => firstName(c.name)));
+  const names = fmt.list(people.map(shortName));
 
   return (
     <TalkGroup

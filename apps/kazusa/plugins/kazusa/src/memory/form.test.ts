@@ -74,6 +74,19 @@ describe("a page in the Wiki's form", () => {
     expect(text).toContain("halo: a visor-like ring");
   });
 
+  it("keeps the familiar name on the card when extra fields move to the text", () => {
+    const source = YUUKA.replaceAll("Yuuka Hayase", "Hayase Yuuka").replace(
+      "name: Hayase Yuuka",
+      "name: Hayase Yuuka\nshort_name: Yuuka",
+    );
+    const form = splitPage(source, SPOT);
+    const saved = composePage(source, form, true, SPOT);
+    expect(parsePage(saved, "characters/yuuka-hayase.md")).toMatchObject({
+      name: "Hayase Yuuka",
+      shortName: "Yuuka",
+    });
+  });
+
   it("moves fields Kazusa doesn't read into the text", () => {
     const form = splitPage(YUUKA, SPOT);
     const text = composePage(YUUKA, form, true, SPOT);

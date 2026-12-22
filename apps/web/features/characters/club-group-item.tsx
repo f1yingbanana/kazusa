@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import type { Group } from "@/lib/state/grouping";
 import { avatarCountClass, AvatarStack } from "@/ui/avatar";
 import { IconButton } from "@/ui/button";
@@ -79,7 +79,7 @@ export function ClubGroupItem({
     overflowRect?: DOMRect;
   } | null>(null);
 
-  const memberPreview = group.members.map((m) => firstName(m.name)).join(", ");
+  const memberPreview = group.members.map((m) => shortName(m)).join(", ");
   const overflow = group.members.length >= 5 ? group.members.length - 3 : 0;
   const stripMembers = overflow > 0 ? group.members.slice(0, 3) : group.members;
 

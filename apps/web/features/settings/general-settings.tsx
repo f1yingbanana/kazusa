@@ -15,7 +15,7 @@ import { useAccess } from "@/hooks/use-access";
 import { useCast } from "@/hooks/use-characters";
 import { useGeneral } from "@/hooks/use-general";
 import { usePageName } from "@/hooks/use-wiki";
-import { firstName, shortVersion } from "@/lib/format";
+import { shortName, shortVersion } from "@/lib/format";
 import { worldPictureUrl } from "@/lib/source/general/http";
 import { useSources } from "@/lib/source/provider";
 import { Button } from "@/ui/button";
@@ -499,7 +499,7 @@ function GeneralForm({
   const playing = watching ? undefined : player.id;
   const set = (next: Partial<General>) => setDraft({ ...draft, ...next });
   const cast = useCast();
-  const nameOf = (one: CharacterSummary) => firstName(one.name);
+  const nameOf = (one: CharacterSummary) => shortName(one);
   const face = cast.find((one) => one.id === saved.systemAgent);
 
   const consoleNobody: Nobody = {

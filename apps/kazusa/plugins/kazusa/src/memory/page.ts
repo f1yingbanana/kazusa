@@ -57,6 +57,7 @@ export interface Page {
   /** The group component: people can be in it (`group: true`). */
   readonly group: boolean;
   readonly name: string;
+  readonly shortName?: string;
   readonly aliases: readonly string[];
   /** L0: `summary`, else the lead's first sentence. */
   readonly summary: string;
@@ -179,6 +180,7 @@ const groups = z
  */
 const FRONTMATTER = z.looseObject({
   name: text,
+  short_name: z.string().trim().optional(),
   aliases: texts,
   summary: text,
   known: groups,
@@ -457,6 +459,7 @@ export function parsePage(raw: string, relative: string): Page {
     group: data.group === true,
     length: raw.length,
     name,
+    ...(data.short_name ? { shortName: data.short_name } : {}),
     aliases: [
       ...new Set(
         (data.aliases ?? []).filter(

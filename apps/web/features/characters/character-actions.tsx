@@ -31,7 +31,7 @@ import { useObservedChat } from "@/hooks/use-observed-chats";
 import { usePlayedBy } from "@/hooks/use-play";
 import { useStage } from "@/hooks/use-stage";
 import { usePageName } from "@/hooks/use-wiki";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { releaseCharacter } from "@/lib/source/player/http";
 import { useSources } from "@/lib/source/provider";
 import { useDraftChat } from "@/lib/state/chat-draft";
@@ -109,7 +109,7 @@ export function CharacterActions({
     ...wikiParsers,
   });
 
-  const called = firstName(character.name);
+  const called = shortName(character);
   const yourself = id === player.id;
   const offstage = status?.onstage === false;
   const starred = watchlist.includes(id);

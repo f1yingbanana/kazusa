@@ -207,6 +207,7 @@ export interface WorldCharacter {
   readonly id: string;
   readonly name: string;
   readonly summary?: string;
+  readonly shortName?: string;
   readonly aliases?: readonly string[];
   readonly avatarUrl?: string;
   readonly groups?: readonly string[];
@@ -570,6 +571,7 @@ export function createSetup(
           (card && frontmatterField(card, "name")) ??
           (identity && frontmatterField(identity, "name")) ??
           agent;
+        const shortName = card && frontmatterField(card, "short_name")?.trim();
         const rawSummary = card
           ? (frontmatterField(card, "summary") ?? openingParagraph(card))
           : undefined;
@@ -589,6 +591,7 @@ export function createSetup(
         return {
           id: agent,
           name,
+          ...(shortName ? { shortName } : {}),
           ...(summary ? { summary } : {}),
           ...(aliases.length ? { aliases } : {}),
           ...(avatarUrl ? { avatarUrl } : {}),

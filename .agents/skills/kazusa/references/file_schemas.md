@@ -18,6 +18,11 @@ the groups they are in (`groups` at `knows` or `close`) from it; the avatar is
 `avatar.{webp,png,jpg,jpeg,gif,avif}` in the workspace, served at
 `/kazusa/avatar?id=<id>&v=<mtime>`.
 
+On a character card, optional `short_name` supplies the name used in passing
+(`shortName` in the client). For example, a card with `name: Tsukiyuki Miyako`
+and `short_name: Miyako` keeps the family name first in the roster. Without this
+field compact labels use the first word of the full name.
+
 ## 2. Working Machine State (OpenClaw Plugin State Stores)
 
 - **Mechanism**: `api.runtime.state.openKeyedStore<T>`
