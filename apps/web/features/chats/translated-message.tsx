@@ -3,7 +3,7 @@
 import type { ChatMessage } from "@kazusa/client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import useSWRImmutable from "swr/immutable";
-import { buildUrl, request } from "@/lib/source/http";
+import { buildUrl, KazusaApiError, request } from "@/lib/source/http";
 
 export function TranslatedMessage({
   chatId,
@@ -31,7 +31,7 @@ export function TranslatedMessage({
     return () => observer.disconnect();
   }, [visible]);
 
-  const { data, error, mutate } = useSWRImmutable(
+  const { data, error, isValidating, mutate } = useSWRImmutable(
     visible
       ? buildUrl("/kazusa/messages/translation", {
           chatId,
@@ -40,7 +40,15 @@ export function TranslatedMessage({
         })
       : null,
     (url) => request<{ text: string | null }>(url),
-    { shouldRetryOnError: false },
+    {
+      // A live line can be rendered while its history lookup catches up.
+      onErrorRetry: (failure, _key, _config, revalidate, { retryCount }) => {
+        if (!(failure instanceof KazusaApiError) || failure.status !== 404)
+          return;
+        if (retryCount > 2) return;
+        setTimeout(() => void revalidate({ retryCount }), retryCount * 750);
+      },
+    },
   );
 
   return (
@@ -61,6 +69,10 @@ export function TranslatedMessage({
         >
           <span className="mb-0.5 block text-xs opacity-70">简体中文译文</span>
           <span>{data.text}</span>
+        </span>
+      ) : visible && isValidating && data === undefined ? (
+        <span role="status" className="mt-2 block text-xs opacity-70">
+          正在翻译…
         </span>
       ) : error ? (
         <button
