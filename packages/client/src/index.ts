@@ -842,17 +842,19 @@ export const CUSTOM_PROVIDER_IDS: readonly string[] = Array.from(
 
 /**
  * One model on a player's own provider. `use` is the API it answers: `chat`,
- * `memory` (`/embeddings`) or `decision` (`/systemone`, TypeSafe's, which Kev
- * serves too).
+ * `memory` (`/embeddings`), `decision` (`/systemone`, TypeSafe's, which Kev
+ * serves too) or `voice` (`/audio/speech`).
  */
 export const CustomModelSchema = z.object({
   id: z.string().trim().regex(/^\S+$/, "A model id has no spaces.").max(200),
   name: z.string().trim().min(1).max(100),
-  use: z.enum(["chat", "memory", "decision"]),
+  use: z.enum(["chat", "memory", "decision", "voice"]),
   /** Tokens it reads at once; absent, OpenClaw estimates. */
   contextWindow: z.number().int().positive().optional(),
   pictures: z.boolean().optional(),
   reasoning: z.boolean().optional(),
+  /** A voice model that acts on a cue like `[shy]` instead of saying it. */
+  cues: z.boolean().optional(),
 });
 export type CustomModel = z.infer<typeof CustomModelSchema>;
 
@@ -1244,6 +1246,10 @@ export const VoiceModelOptionSchema = RoleModelOptionSchema.extend({
   clone: z.boolean(),
   /** It makes a voice from words. */
   describe: z.boolean(),
+  /** It acts on a cue that opens a line, like `[shy]`, and doesn't say it. */
+  cues: z.boolean(),
+  /** Any id its server takes is a voice: it may not list them all. */
+  anyVoice: z.boolean().optional(),
   /**
    * Where its voices are found and heard for free, on its provider's site; a
    * voice's id from there can be picked (`voice/pick`).

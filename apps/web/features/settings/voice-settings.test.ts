@@ -17,6 +17,7 @@ const option = (patch: Partial<VoiceModelOption> = {}): VoiceModelOption => ({
   presets: true,
   clone: false,
   describe: false,
+  cues: true,
   ...patch,
 });
 

@@ -55,6 +55,7 @@ const openai: VoiceModelOption = {
   presets: true,
   clone: false,
   describe: false,
+  cues: true,
 };
 const irodori: VoiceModelOption = {
   ref: "local-8090/Irodori-TTS-v5-Small",
@@ -65,6 +66,7 @@ const irodori: VoiceModelOption = {
   presets: false,
   clone: true,
   describe: true,
+  cues: true,
 };
 
 const answer = (patch: Partial<VoiceResponse> = {}): VoiceResponse => ({
@@ -154,6 +156,7 @@ describe("VoiceTab", () => {
       presets: true,
       clone: false,
       describe: false,
+      cues: true,
       library: "https://elevenlabs.io/app/voice-library",
     };
     mocks.voice = answer({ model: eleven });
@@ -187,6 +190,35 @@ describe("VoiceTab", () => {
       "akane",
       "B8gJV1IhpuegLxdpXFOE",
     );
+  });
+
+  it("takes any voice a player's own server may have", async () => {
+    const kokoro: VoiceModelOption = {
+      ...openai,
+      ref: "custom-1/kokoro",
+      provider: "custom-1",
+      name: "kokoro",
+      cues: false,
+      anyVoice: true,
+      keptAs: "custom-1/kokoro",
+    };
+    mocks.voice = answer({ model: kokoro });
+    mocks.pickVoice.mockResolvedValue(
+      answer({ model: kokoro, voice: { id: "nova", source: "preset" } }),
+    );
+    renderTab();
+    await screen.findByText("Voice");
+    await createAgent().act({
+      steps: [
+        { ref: "Voice", action: "setQuery", args: ["nova"] },
+        { ref: "Voice", action: "open" },
+      ],
+    });
+    fireEvent.click(await screen.findByText("Use “nova”"));
+    // It would say a mood aloud, so none is offered.
+    await screen.findByRole("button", { name: "plain" });
+    expect(screen.queryByRole("button", { name: "happy" })).toBeNull();
+    expect(mocks.pickVoice).toHaveBeenCalledWith("akane", "nova");
   });
 
   it("makes a voice from words where the model can, in its language", async () => {

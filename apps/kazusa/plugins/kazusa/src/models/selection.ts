@@ -133,6 +133,7 @@ export async function pickedProviders(
         value.decision,
         value.embedding,
         value.picture,
+        value.voice,
         value.translation,
       ])
       .flatMap((ref) => splitModelRef(ref ?? "")?.provider ?? []),

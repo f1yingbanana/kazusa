@@ -240,18 +240,21 @@ using them or favoring one, belongs in their page's inner voice.
 
 When a voice model is picked (Settings → Models), whoever plays hears each
 character's lines in the scenes they watch, in that character's voice. The model
-is a hosted provider's (with its key under Providers) or speech.cpp's, which the
-user runs on their computer and connects under Providers. Settings → Voice says
-whether anyone can be heard and why not, and can have lines translated into the
-language the voice speaks before they are spoken (what is read stays as
-written). The mood of the face a line is said with goes with it, on models that
-take words for how to speak.
+is a hosted provider's (with its key under Providers), one on a server of the
+user's own that they added there, or speech.cpp's, which the user runs on their
+computer and connects under Providers. Settings → Voice says whether anyone can
+be heard and why not, and can have lines translated into the language the voice
+speaks before they are spoken (what is read stays as written). The mood of the
+face a line is said with goes with it, on models that take words for how to
+speak.
 
 A voice is a provider's voice (picked by id, good on all its models), their
 recording (heard on any model that clones), or one made from words (which
 becomes their recording). `show` says which of these the model in force takes
-(`presets`, `clone`, `describe`). A character can have voices from several
-providers; on a model with none it takes, they are silent.
+(`presets`, `clone`, `describe`); with `anyVoice`, `pick` also takes an id its
+server has but doesn't list. A model without `cues` is given no style or mood. A
+character can have voices from several providers; on a model with none it takes,
+they are silent.
 
 ```text
 workspaces/<id>/voice/

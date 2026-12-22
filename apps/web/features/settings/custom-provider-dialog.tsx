@@ -29,6 +29,7 @@ const USES: readonly { value: CustomModel["use"]; label: string }[] = [
   { value: "chat", label: "Chat" },
   { value: "memory", label: "Memory search" },
   { value: "decision", label: "Decisions" },
+  { value: "voice", label: "Voice" },
 ];
 
 /** A server with this many models or fewer has them all added at once. */
@@ -52,6 +53,7 @@ export function modelFacts(model: CustomModel): string {
     model.contextWindow ? formatContext(model.contextWindow) : undefined,
     model.pictures ? "sees pictures" : undefined,
     model.reasoning ? "reasons" : undefined,
+    model.cues ? "acts on moods" : undefined,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -160,6 +162,15 @@ function ModelRow({
                 }
               />
             </>
+          ) : null}
+          {model.use === "voice" ? (
+            <SwitchRow
+              label="Acts on moods"
+              hint="Lines open with a cue like [shy]. Leave it off if the model says the cue aloud."
+              checked={model.cues === true}
+              disabled={disabled}
+              onCheckedChange={(cues) => onChange({ ...model, cues })}
+            />
           ) : null}
         </CollapsiblePanel>
       </Collapsible>

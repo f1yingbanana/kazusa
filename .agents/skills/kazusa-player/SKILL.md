@@ -136,8 +136,10 @@ Check these in order:
 - **Their own server** (vLLM, llama.cpp, KoboldCpp, TabbyAPI, a proxy, any
   OpenAI-compatible API): **Add provider → OpenAI-compatible provider**. Enter
   its address and a key if it needs one, press **Find models**, or type model
-  ids by hand. Open a model to set what it's used for (chat, memory search or
-  decisions), its context length, and whether it sees pictures or reasons.
+  ids by hand. Open a model to set what it's used for (chat, memory search,
+  decisions or voice), its context length, and whether it sees pictures or
+  reasons. A voice server (such as Kokoro) is added the same way; then pick its
+  model under **Voice** and each character's voice on their **Voice** tab.
 - **Model:** **Settings → Models → Characters** sets everyone's model, and
   **Console** yours. Below are optional helpers: **Decisions** (whether
   something is worth reacting to; without one, characters react to everything,

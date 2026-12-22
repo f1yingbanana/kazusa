@@ -31,6 +31,7 @@ import {
   readSpeechCpp,
   takenOptions,
 } from "./speech-cpp.ts";
+import { ownVoices } from "./own.ts";
 import { libraryOf, openRpSpeechModels, openRpVoice } from "./openrp.ts";
 
 const temp = () => mkdtempSync(path.join(os.tmpdir(), "kazusa-voice-"));
@@ -516,6 +517,34 @@ describe("recordings", () => {
     const profile = readVoiceProfile(workspace);
     expect(profile.recording).toBeUndefined();
     expect(Object.keys(profile.voices)).toEqual(["elevenlabs"]);
+  });
+});
+
+describe("a player's own server", () => {
+  const answering = (body: unknown, status = 200) =>
+    vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify(body), { status }));
+  afterEach(() => vi.restoreAllMocks());
+  const server = { address: "http://127.0.0.1:8880/v1", key: "sk-1" };
+
+  it("lists its voices as Kokoro and Orpheus give them", async () => {
+    const asked = answering({
+      voices: [{ id: "af_bella", name: "Bella", grade: "A" }, "tara", { x: 1 }],
+    });
+    expect(await ownVoices(server, "org/kokoro")).toEqual([
+      { id: "af_bella", name: "Bella" },
+      { id: "tara", name: "tara" },
+    ]);
+    expect(asked).toHaveBeenCalledWith(
+      "http://127.0.0.1:8880/v1/audio/voices?model=org%2Fkokoro",
+      expect.objectContaining({ headers: { Authorization: "Bearer sk-1" } }),
+    );
+  });
+
+  it("has none where the server doesn't say", async () => {
+    answering({}, 404);
+    expect(await ownVoices({ address: server.address }, "tts-1")).toEqual([]);
   });
 });
 

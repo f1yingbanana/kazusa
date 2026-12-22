@@ -19,7 +19,7 @@ import { profileIdFor } from "./keys.ts";
  * kept by this machine rather than a world's saves, and never in
  * `openclaw.json`, where a change reloads every plugin. The
  * `kazusa-custom-providers` plugin gives OpenClaw their chat models; memory
- * search and decisions are read from here.
+ * search, decisions and voices are read from here.
  */
 const DetailsSchema = z.object({
   label: z.string(),
@@ -155,6 +155,8 @@ const ListedModelSchema = z.looseObject({
   name: z.string().optional(),
   /** Together, vLLM forks: `chat`, `embedding`... */
   type: z.string().nullish(),
+  /** Speaches: `text-to-speech`. */
+  task: z.string().nullish(),
   /** VLLM. */
   max_model_len: z.number().nullish(),
   /** OpenRouter and Together. */
@@ -177,7 +179,7 @@ export function listedModels(body: unknown): CustomModel[] | undefined {
     const listed = ListedModelSchema.safeParse(row).data;
     const id = listed?.id;
     if (!listed || !id) continue;
-    const named = customModel(id, listed.type ?? undefined);
+    const named = customModel(id, listed.type ?? listed.task ?? undefined);
     const { use } = named;
     const context =
       listed.max_model_len ?? listed.context_length ?? listed.meta?.n_ctx_train;

@@ -42,6 +42,7 @@ import type {
   ModelSelectionStore,
 } from "../models/selection.ts";
 import { LOCAL_KEY } from "../providers/http.ts";
+import { customModels } from "../providers/custom.ts";
 import { authProfileKeys, providerKeyConfigured } from "../providers/keys.ts";
 import { readPortraits } from "../scene/portraits.ts";
 import type { ChatKind } from "../messaging/conversations.ts";
@@ -78,6 +79,7 @@ import {
   openRpVoice,
   type ListedSpeechModel,
 } from "./openrp.ts";
+import { ownVoices, type OwnServer } from "./own.ts";
 import {
   addVoice,
   loadModel,
@@ -161,6 +163,8 @@ interface VoiceModel {
   /** Its id at its provider, or its name in speech.cpp's catalog. */
   readonly model: string;
   readonly server?: Server;
+  /** The player's own server it is on. */
+  readonly own?: OwnServer;
 }
 
 /** Where a character's voice on `model` is kept: by provider, or by maker. */
@@ -374,6 +378,7 @@ export function registerVoices(
                 presets: true,
                 clone: model.clone ?? false,
                 describe: false,
+                cues: true,
                 ...(library ? { library } : {}),
                 // OpenRP's models are other providers', each with its own voices.
                 ...(id === OPENRP && maker ? { keptAs: `${id}/${maker}` } : {}),
@@ -383,6 +388,29 @@ export function registerVoices(
         }),
       )
     ).flat();
+
+  /** Voice models of the providers the player added themself. */
+  const ownModels = (): VoiceModel[] =>
+    customModels("voice").map(({ id, name, provider, address, cues }) => {
+      const key = authProfileKeys.read(provider);
+      return {
+        model: id,
+        own: { address, ...(key && key !== LOCAL_KEY ? { key } : {}) },
+        option: {
+          ref: `${provider}/${id}`,
+          provider,
+          name,
+          available: true,
+          presets: true,
+          anyVoice: true,
+          clone: false,
+          describe: false,
+          cues: cues === true,
+          // Each model of a server may have its own voices.
+          keptAs: `${provider}/${id}`,
+        },
+      };
+    });
 
   /** Speech.cpp's catalog; `down` is its address when it doesn't answer. */
   const speechModels = async (
@@ -408,6 +436,7 @@ export function registerVoices(
               presets: (own?.voices.length ?? 0) > 0,
               clone: own?.clone ?? model.clone,
               describe: own?.options.includes("voice_caption") === true,
+              cues: true,
             },
           };
         }),
@@ -419,7 +448,10 @@ export function registerVoices(
 
   const allModels = async (fresh = false) => {
     const local = await speechModels(fresh);
-    return { ...local, models: [...local.models, ...(await hostedModels())] };
+    return {
+      ...local,
+      models: [...local.models, ...ownModels(), ...(await hostedModels())],
+    };
   };
 
   const pickedRef = async (): Promise<string | undefined> => {
@@ -470,16 +502,17 @@ export function registerVoices(
 
   /**
    * OpenClaw's speech settings for one call, laid over the world's config and
-   * never saved: speech.cpp is OpenAI's provider at another address. Each
-   * provider reads `voice` and `model` or `voiceId` and `modelId`.
+   * never saved: speech.cpp and a player's own server are OpenAI's provider at
+   * another address. Each provider reads `voice` and `model` or `voiceId` and
+   * `modelId`.
    */
   const settingsFor = (
     model: VoiceModel,
     { held, voice, asked = {}, recording }: Call = {},
   ): Record<string, unknown> => {
-    const { option, server: at } = model;
-    const provider = at ? "openai" : option.provider;
-    const key = at ? undefined : authProfileKeys.read(provider);
+    const { option, server: at, own } = model;
+    const provider = at || own ? "openai" : option.provider;
+    const key = at || own ? undefined : authProfileKeys.read(provider);
     const taken = held ? takenOptions(held, asked) : {};
     const settings = at
       ? {
@@ -491,21 +524,28 @@ export function registerVoices(
           // speech.cpp refuses an option its model doesn't take.
           ...(Object.keys(taken).length > 0 ? { extraBody: taken } : {}),
         }
-      : {
-          ...(key ? { apiKey: key } : {}),
-          model: model.model,
-          modelId: model.model,
-          ...(recording
-            ? {
-                inputReferences: [
-                  {
-                    type: "input_audio",
-                    input_audio: { data: recording.toString("base64") },
-                  },
-                ],
-              }
-            : {}),
-        };
+      : own
+        ? {
+            baseUrl: own.address,
+            apiKey: own.key ?? LOCAL_KEY,
+            model: model.model,
+            responseFormat: "mp3",
+          }
+        : {
+            ...(key ? { apiKey: key } : {}),
+            model: model.model,
+            modelId: model.model,
+            ...(recording
+              ? {
+                  inputReferences: [
+                    {
+                      type: "input_audio",
+                      input_audio: { data: recording.toString("base64") },
+                    },
+                  ],
+                }
+              : {}),
+          };
     return {
       ...currentConfig(api),
       tts: {
@@ -530,6 +570,11 @@ export function registerVoices(
         ? held.voices.filter((voice) => !voice.id.startsWith(CLONE_PREFIX))
         : [];
     }
+    const { own } = model;
+    if (own)
+      return await voiceLists(`${own.address} ${model.option.ref}`, () =>
+        ownVoices(own, model.model),
+      ).catch(() => []);
     const provider = model.option.provider;
     // By model: OpenRP's each have their own.
     const voices = await voiceLists(model.option.ref, async () =>
@@ -587,6 +632,9 @@ export function registerVoices(
           result.error ??
           "The voice model said nothing.",
       );
+    // Some servers answer with WAVE whatever they are asked for.
+    if (isWave(result.audioBuffer))
+      return { audio: result.audioBuffer, format: "wav" };
     // ElevenLabs' `outputFormat` is `mp3_44100_128`: the extension says less.
     const format = (
       result.fileExtension?.replace(/^\./, "") ??
@@ -653,12 +701,14 @@ export function registerVoices(
       ? readPortraits(workspace).portraits.get(face)?.mood
       : asked;
     const input = line.trim();
-    const cue = speakingCue(
-      profile.style,
-      voice,
-      mood,
-      /gemini/i.test(model.option.ref),
-    );
+    const cue = model.option.cues
+      ? speakingCue(
+          profile.style,
+          voice,
+          mood,
+          /gemini/i.test(model.option.ref),
+        )
+      : undefined;
     const settings = await deps.selection.read();
     const language = spokenLanguage(settings, model.option);
     const into = settings.voiceLanguage;
@@ -799,7 +849,7 @@ export function registerVoices(
         return "speech.cpp isn't connected. Connect it under Providers.";
     } else if (entry && !providerKeyConfigured(api, provider))
       return `Add a key for ${entry.label} under Providers to hear it.`;
-    return `${picked} isn't offered any more. Pick another voice model.`;
+    return `${picked.slice(provider.length + 1)} isn't offered any more. Pick another voice model.`;
   };
 
   const everyone = () => {
@@ -939,7 +989,11 @@ export function registerVoices(
           : model.option.provider === OPENRP
             ? await openRpVoice(model.model, id).catch(() => undefined)
             : undefined);
-    if (!found && (model.option.library ? asked || !id : voices.length > 0))
+    if (
+      !found &&
+      !model.option.anyVoice &&
+      (model.option.library ? asked || !id : voices.length > 0)
+    )
       throw new Error(
         model.option.library
           ? `No ${model.option.name} voice has the id in "${pasted.trim()}". Copy a voice's id from the Voice Library.`
@@ -1067,7 +1121,7 @@ export function registerVoices(
     name: "character_voice",
     label: "Character Voice",
     description:
-      "How a character sounds when their lines are heard in scenes, on the voice model in force (Settings → Voice). A voice is a provider's voice (by id, good on all its models; on OpenRP, on all of one maker's), their recording (on models that clone) or one made from words (which becomes their recording). `show`: the model, what it speaks and can do, their voice on it, and the first of its `voices`. `search`: on ElevenLabs' own models, its Voice Library's most used voices matching `query` (English words of a voice's name or description, such as 'cute anime girl' or 'calm deep'), in the language lines are spoken in. `pick`: a voice by `voice` id, one of the model's `voices`, one `search` found, or an id from its `library` site. `describe`: a new voice from `description`, only where the model can (`describe: true`), replacing their recording; write it in the model's language, about the voice itself (age, pitch, texture). `style`: how they speak, a few English words ('cheerful, energetic') that open every line as a cue with the face's mood, which the voice follows without saying, only with a provider's voice: a recording already sounds like them and is given the mood alone; empty clears it. `remove`: their voice on the model in force only: the one picked there, else, on a model that clones, their recording (which every model that clones uses). Recordings are given by the user on the Voice tab.",
+      "How a character sounds when their lines are heard in scenes, on the voice model in force (Settings → Voice). A voice is a provider's voice (by id, good on all its models; on OpenRP, on all of one maker's), their recording (on models that clone) or one made from words (which becomes their recording). `show`: the model, what it speaks and can do, their voice on it, and the first of its `voices`. `search`: on ElevenLabs' own models, its Voice Library's most used voices matching `query` (English words of a voice's name or description, such as 'cute anime girl' or 'calm deep'), in the language lines are spoken in. `pick`: a voice by `voice` id, one of the model's `voices`, one `search` found, an id from its `library` site, or, with `anyVoice`, any id its server takes. `describe`: a new voice from `description`, only where the model can (`describe: true`), replacing their recording; write it in the model's language, about the voice itself (age, pitch, texture). `style`: how they speak, a few English words ('cheerful, energetic') that open every line as a cue with the face's mood, which the voice follows without saying, only on a model with `cues` and with a provider's voice: a recording already sounds like them and is given the mood alone; empty clears it. `remove`: their voice on the model in force only: the one picked there, else, on a model that clones, their recording (which every model that clones uses). Recordings are given by the user on the Voice tab.",
     parameters: {
       type: "object",
       properties: {

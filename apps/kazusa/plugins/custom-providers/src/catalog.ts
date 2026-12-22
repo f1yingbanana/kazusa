@@ -8,7 +8,7 @@ type ModelProviderConfig = NonNullable<
 interface SavedModel {
   readonly id: string;
   readonly name: string;
-  readonly use: "chat" | "memory" | "decision";
+  readonly use: "chat" | "memory" | "decision" | "voice";
   readonly contextWindow?: number;
   readonly pictures?: boolean;
   readonly reasoning?: boolean;
@@ -19,8 +19,7 @@ const MAX_REPLY_TOKENS = 8192;
 
 /**
  * What OpenClaw asks for a saved provider: its chat models only, since Kazusa
- * calls memory search and decision models itself. Undefined when the profile
- * holds none.
+ * calls the others itself. Undefined when the profile holds none.
  */
 export function catalogOf(
   profile: unknown,

@@ -285,6 +285,7 @@ vi.mock("@/hooks/use-model-roles", () => ({
           languages: ["ja"],
           clone: true,
           describe: false,
+          cues: true,
         },
       ],
       voiced: { "speechcpp/irodori-tts-v5-mf": 2 },

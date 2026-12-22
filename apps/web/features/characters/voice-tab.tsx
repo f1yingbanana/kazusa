@@ -46,8 +46,9 @@ import {
   ComboboxPopup,
 } from "@/ui/combobox";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
-import { ProviderLogo } from "@/ui/provider-logo";
+
 import { toast } from "@/ui/toast";
+import { ProviderMark } from "../settings/provider-mark";
 
 const ACCEPT = ["audio/*", ".wav", ".mp3", ".m4a", ".ogg", ".webm"];
 /** The moods offered to test with: enough to hear the range. */
@@ -124,18 +125,21 @@ function useRecorder(onDone: (recording: Blob) => void) {
 
 /**
  * One field for both ways to choose a voice: type to find one of the model's,
- * or, where the model has a library, paste an id or link from it.
+ * or, where the model has a library, paste an id or link from it. A player's
+ * own server (`anyVoice`) may not list its voices, so any id is taken.
  */
 function VoicePicker({
   voices,
   value,
   library,
+  anyVoice,
   disabled,
   onPick,
 }: {
   voices: readonly { readonly id: string; readonly name: string }[];
   value: string | undefined;
   library: boolean;
+  anyVoice: boolean;
   disabled: boolean;
   onPick: (id: string) => Promise<boolean>;
 }) {
@@ -179,7 +183,13 @@ function VoicePicker({
       <div className="relative">
         <ComboboxInput
           aria-label="Voice"
-          placeholder={library ? "Search or paste an ID" : "Search voices"}
+          placeholder={
+            library
+              ? "Search or paste an ID"
+              : anyVoice
+                ? "Search or type a voice"
+                : "Search voices"
+          }
           className="h-10 w-full rounded-[0.875rem] bg-ui-ground px-3.5 text-sm font-semibold text-ui-ink inset-ring inset-ring-ui-line outline-none placeholder:font-normal placeholder:text-ui-soft focus-visible:inset-ring-2 focus-visible:inset-ring-ui-primary"
         />
       </div>
@@ -187,7 +197,9 @@ function VoicePicker({
         emptyText={
           library
             ? "Not here. Paste an ID from the Voice Library."
-            : "No voice by that name."
+            : anyVoice
+              ? "Type a voice the server has."
+              : "No voice by that name."
         }
       >
         {matching.map((one) => (
@@ -195,9 +207,9 @@ function VoicePicker({
             {one.name}
           </ComboboxOption>
         ))}
-        {library ? (
+        {library || anyVoice ? (
           <ComboboxCreate
-            minLength={10}
+            minLength={library ? 10 : 1}
             className={COMBOBOX_ITEM}
             onCreate={async (pasted: string) => {
               await onPick(pasted.trim());
@@ -205,7 +217,9 @@ function VoicePicker({
             }}
           >
             {(state: { pending: boolean; query: string }) =>
-              `Use ID ${state.query.trim()}`
+              library
+                ? `Use ID ${state.query.trim()}`
+                : `Use “${state.query.trim()}”`
             }
           </ComboboxCreate>
         ) : null}
@@ -423,7 +437,7 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
             {data.picks.map((one) => (
               <VoiceRow
                 key={one.kept}
-                icon={<ProviderLogo provider={one.kept.split("/")[0] ?? ""} />}
+                icon={<ProviderMark provider={one.kept.split("/")[0] ?? ""} />}
                 title={one.voice.name ?? one.voice.id}
                 detail={keptLabel(one.kept)}
                 inUse={inUse === one.kept}
@@ -467,6 +481,7 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
               voices={voices}
               value={voice?.source === "preset" ? voice.id : undefined}
               library={Boolean(model.library)}
+              anyVoice={model.anyVoice === true}
               disabled={busy}
               onPick={(id) => make(() => pickVoice(character.id, id))}
             />
@@ -607,9 +622,11 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
             placeholder="cheerful, energetic"
             // A recording already sounds like them: it's given the mood alone.
             description={
-              voice.source === "preset"
-                ? "Optional. Said before each line, with the face's mood."
-                : `Not used with a ${voice.source === "description" ? "designed voice" : "recording"}, which already sounds like ${called}: lines get only the face's mood. Used with a picked voice.`
+              !model.cues
+                ? `Not used with ${model.name}, which would say it aloud.`
+                : voice.source === "preset"
+                  ? "Optional. Said before each line, with the face's mood."
+                  : `Not used with a ${voice.source === "description" ? "designed voice" : "recording"}, which already sounds like ${called}: lines get only the face's mood. Used with a picked voice.`
             }
             value={style ?? data.style ?? ""}
             onValueChange={setStyle}
@@ -623,12 +640,16 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
             <TextField
               label="Test voice"
               placeholder="Type a line to hear"
-              description="In scenes, each line's mood is one from the Looks tab."
+              description={
+                model.cues
+                  ? "In scenes, each line's mood is one from the Looks tab."
+                  : undefined
+              }
               value={said}
               onValueChange={setLine}
             />
             <div className="flex flex-wrap gap-2">
-              {["plain", ...offered].map((mood) => (
+              {["plain", ...(model.cues ? offered : [])].map((mood) => (
                 <Button
                   key={mood}
                   size="sm"

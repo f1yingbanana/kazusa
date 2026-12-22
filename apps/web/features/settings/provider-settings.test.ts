@@ -298,6 +298,29 @@ it("stays open while it saves, to say how that went", async () => {
   );
 });
 
+it("asks a voice model whether it acts on moods", async () => {
+  mocks.lookUpModels.mockResolvedValue({
+    address: "http://localhost:8880/v1",
+    models: [{ id: "kokoro", name: "kokoro", use: "voice" }],
+  });
+  await openCustomForm();
+  type("Server address", "localhost:8880");
+  press("Find models");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Details of kokoro" }),
+  );
+  fireEvent.click(await screen.findByRole("switch", { name: "Acts on moods" }));
+  expect(screen.queryByRole("switch", { name: "Sees pictures" })).toBeNull();
+  press("Confirm");
+  await waitFor(() =>
+    expect(mocks.saveCustom).toHaveBeenCalledWith(
+      expect.objectContaining({
+        models: [{ id: "kokoro", name: "kokoro", use: "voice", cues: true }],
+      }),
+    ),
+  );
+});
+
 it("offers a long list instead of adding all of it", async () => {
   mocks.lookUpModels.mockResolvedValue({
     address: "https://proxy.example/v1",

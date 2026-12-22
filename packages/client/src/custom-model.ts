@@ -1,6 +1,8 @@
 import type { CustomModel } from "./index.ts";
 
 const DECISION = /(^|[/_-])(jev|kev)([-_.:]|$)/i;
+const VOICE = /(^|[/_-])(x?tts|kokoro|orpheus|piper|chatterbox)([-_.:]|$)/i;
+const VOICE_TYPE = /^(audio|speech|tts|text-to-speech)$/i;
 const MEMORY = /embed|(^|[/_-])(bge|e5|gte)[-_]/i;
 
 /**
@@ -16,6 +18,8 @@ export function customModel(id: string, type = ""): CustomModel {
       ? "decision"
       : MEMORY.test(id) || MEMORY.test(type)
         ? "memory"
-        : "chat",
+        : VOICE.test(id) || VOICE_TYPE.test(type)
+          ? "voice"
+          : "chat",
   };
 }

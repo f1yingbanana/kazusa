@@ -226,13 +226,14 @@ apps/kazusa/
   OpenClaw the chat models. Made-up ids are dropped, and putting them in the
   Kazusa plugin could reload it. Models have a `use`: `chat` goes through
   OpenClaw; `memory` joins the embedding choices (`<address>/embeddings`) and
-  `decision` the decision routes (`<address>/systemone`), both read straight
-  from the profile. `customModel` guesses the use from a model's id. `lookUp`
-  asks `<address>/models`, trying `/v1` too; a save is kept only if that
-  answers, though a server without a list may still have its models typed.
-  Decision calls may go to this computer or network for these providers only. A
-  saved key is only ever sent to the server it was saved for, and an id that a
-  pick still names is reused last.
+  `decision` the decision routes (`<address>/systemone`) and `voice` the voice
+  models (`<address>/audio/speech`, [Voices](voices.md)), all read straight from
+  the profile. `customModel` guesses the use from a model's id. `lookUp` asks
+  `<address>/models`, trying `/v1` too; a save is kept only if that answers,
+  though a server without a list may still have its models typed. Decision calls
+  may go to this computer or network for these providers only. A saved key is
+  only ever sent to the server it was saved for, and an id that a pick still
+  names is reused last.
 - **Gateway token**: required even on loopback, because without it any website
   can POST to the Gateway. `scripts/dev.mjs` makes it once, keeps it in that
   `.env`, and hands it to the frontend's proxy. Plugin routes read it from

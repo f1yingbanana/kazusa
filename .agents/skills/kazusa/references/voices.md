@@ -1,8 +1,9 @@
 # Voices
 
 Characters' lines heard aloud in scenes (every agent, the system agent too),
-through OpenClaw's speech providers: a hosted one, or speech.cpp, which someone
-runs and connects under Providers like Ollama. Kazusa never starts a server.
+through OpenClaw's speech providers: a hosted one, a player's own server, or
+speech.cpp, which someone runs and connects under Providers like Ollama. Kazusa
+never starts a server.
 
 Settings has the pieces where each belongs: Providers connects speech.cpp (its
 address and an optional key) and hosted keys (ElevenLabs among them); Models
@@ -54,18 +55,18 @@ the command to start it), and the spoken language and translation.
   ElevenLabs is a speech-only provider (`speech: true`): its key is saved
   unchecked, since no chat catalog lists it. Each call sets both `voice`/`model`
   and `voiceId`/`modelId`, as providers read one or the other.
-- **ElevenLabs** (`elevenlabs.ts`), one of two providers Kazusa asks itself, since
-  speech providers share no API for this: its models come live from `/v1/models`
-  (OpenClaw's plugin lists a fixed few, without `eleven_v4`), and its voices are
-  any of its Voice Library's. Kazusa builds no voice browser: the Voice tab
-  links to the library (`library`), where people search and preview for free
-  with a free account, and takes a pasted voice id or link (resolved through the
-  account's voices, else `/v1/shared-voices?search=<id>`, since an unused
-  library voice isn't found by id). Speaking with a library voice adds it to the
-  account and uses no custom-voice slot. The system agent searches one page of
-  the library at a time (`character_voice` `search`: `search`, `language`, most
-  used first). Premade and library voices only: no cloning on hosted models.
-  OpenRP forwards the same library search (openrp-ai/openrp#734).
+- **ElevenLabs** (`elevenlabs.ts`), one of two providers Kazusa asks itself,
+  since speech providers share no API for this: its models come live from
+  `/v1/models` (OpenClaw's plugin lists a fixed few, without `eleven_v4`), and
+  its voices are any of its Voice Library's. Kazusa builds no voice browser: the
+  Voice tab links to the library (`library`), where people search and preview
+  for free with a free account, and takes a pasted voice id or link (resolved
+  through the account's voices, else `/v1/shared-voices?search=<id>`, since an
+  unused library voice isn't found by id). Speaking with a library voice adds it
+  to the account and uses no custom-voice slot. The system agent searches one
+  page of the library at a time (`character_voice` `search`: `search`,
+  `language`, most used first). Premade and library voices only: no cloning on
+  hosted models. OpenRP forwards the same library search (openrp-ai/openrp#734).
 - **OpenRP** (`openrp.ts`): its OpenClaw plugin (`@openrp-ai/openclaw-provider`)
   registers speech provider `openrp`, OpenAI's `/audio/speech` at
   `openrp.ai/api/v1`, with the models OpenRP lists now and each model's own
@@ -77,12 +78,12 @@ the command to start it), and the spoken language and translation.
   link (ElevenLabs' 20-character ids, Fish Audio's 32-hex ids or
   `fish.audio/m/<id>` links) is named through OpenRP's `/audio/voices/<id>`
   where it knows it (ElevenLabs'), else taken as is; the provider refuses a
-  wrong one when it speaks.
-  Library search is ElevenLabs' own models only. A model clones when the
-  listing says it takes audio in (`input_modalities` has `audio`, from
-  LiteLLM's `supports_audio_input`, as Drama 3): its `clone` is set, and the
-  character's recording goes with every new line as `inputReferences`, which
-  the plugin sends as `input_references`, in place of a voice.
+  wrong one when it speaks. Library search is ElevenLabs' own models only. A
+  model clones when the listing says it takes audio in (`input_modalities` has
+  `audio`, from LiteLLM's `supports_audio_input`, as Drama 3): its `clone` is
+  set, and the character's recording goes with every new line as
+  `inputReferences`, which the plugin sends as `input_references`, in place of a
+  voice.
 - **speech.cpp** (`speech-cpp.ts`, provider `speechcpp`): connected under
   Providers with an address (default `127.0.0.1:8080`, kept in the selection's
   `addresses`) and an optional key (sent as a bearer token). One `speech serve`
@@ -97,7 +98,16 @@ the command to start it), and the spoken language and translation.
   (`seed`, `instructions`, `language`, `voice_caption`, … sent only when
   listed); recordings go to `POST /speech/voices` and are forgotten on restart
   or when another model loads, so a failed line looks again, gives the recording
-  again and retries once. No other self-hosted server is offered.
+  again and retries once.
+- **A player's own server** (`own.ts`): any model of their own provider with
+  `use: "voice"`, OpenAI's `/audio/speech` at its address (Kokoro-FastAPI,
+  Orpheus-FastAPI, openedai-speech…). OpenAI's API lists no voices, so Kazusa
+  asks `/audio/voices` where Kokoro puts them, and the Voice tab takes any other
+  id typed (`anyVoice`); the server refuses a wrong one when it speaks. A
+  character's pick is kept per model (`keptAs`). No cloning: there is no common
+  way to send a recording. It is asked for MP3, and a WAVE answer is kept as
+  one. Lines open with a mood cue only when the player says the model acts on it
+  (`cues` on the option), since most of these models would say it aloud.
 - **Synthesis:** every call hands `synthesizeSpeech`
   (`openclaw/plugin-sdk/ tts-runtime`) a config with `tts.providers.<id>` laid
   over the world's, so nothing is written to `openclaw.json`. speech.cpp is
@@ -109,14 +119,13 @@ the command to start it), and the spoken language and translation.
   with a provider's voice, which it steers. A recording or a designed voice
   already sounds like them and opens with the mood alone: words about the voice
   (`low`) fight the recording, and can turn a short line into someone else's.
-  Expressive models read a short English cue in square brackets and don't say
-  it (ElevenLabs v3 and v4, Irodori v5, Fish); Gemini's cues are in angle
-  brackets, the one exception (`gemini` in the model ref). ElevenLabs
-  multilingual v2 and older say it aloud, and OpenAI's speech models take only
-  `instructions` and shut down 6 January 2027: both are let go. The mood is the
-  face's portrait's (`swimsuit-shy` is `shy`), looked up by the face's name,
-  never read from it; an unknown face gives no mood. Nothing is sent as
-  `instructions`.
+  Expressive models read a short English cue in square brackets and don't say it
+  (ElevenLabs v3 and v4, Irodori v5, Fish); Gemini's cues are in angle brackets,
+  the one exception (`gemini` in the model ref). ElevenLabs multilingual v2 and
+  older say it aloud, and OpenAI's speech models take only `instructions` and
+  shut down 6 January 2027: both are let go. The mood is the face's portrait's
+  (`swimsuit-shy` is `shy`), looked up by the face's name, never read from it;
+  an unknown face gives no mood. Nothing is sent as `instructions`.
 
 ## Profiles
 
