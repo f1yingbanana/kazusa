@@ -42,7 +42,7 @@ import type {
   ModelSelectionStore,
 } from "../models/selection.ts";
 import { LOCAL_KEY } from "../providers/http.ts";
-import { customModels } from "../providers/custom.ts";
+import { customKey, customModels } from "../providers/custom.ts";
 import { authProfileKeys, providerKeyConfigured } from "../providers/keys.ts";
 import { readPortraits } from "../scene/portraits.ts";
 import type { ChatKind } from "../messaging/conversations.ts";
@@ -392,7 +392,7 @@ export function registerVoices(
   /** Voice models of the providers the player added themself. */
   const ownModels = (): VoiceModel[] =>
     customModels("voice").map(({ id, name, provider, address, cues }) => {
-      const key = authProfileKeys.read(provider);
+      const key = customKey(provider, address);
       return {
         model: id,
         own: { address, ...(key && key !== LOCAL_KEY ? { key } : {}) },
