@@ -1253,15 +1253,27 @@ export class Perception {
   }
 
   /**
-   * A batch in the order they came. What doesn't fit is never what a player
-   * said (it may be why this turn came early), then never the steer queue,
-   * while anything else could wait instead.
+   * A batch in the order given. What doesn't fit is never what a player said
+   * while anything else could wait instead: it may be why this turn came
+   * early.
    */
-  private batchUrgentFirst(items: PendingItem[]): PendingItem[] {
-    const urgency = (item: PendingItem): number =>
-      item.byPlayer ? 2 : item.action === "STEER" ? 1 : 0;
+  private batchWithPlayers(items: PendingItem[]): PendingItem[] {
     const chosen = new Set(
-      this.batch(items.toSorted((a, b) => urgency(b) - urgency(a))),
+      this.batch([
+        ...items.filter((item) => item.byPlayer),
+        ...items.filter((item) => !item.byPlayer),
+      ]),
+    );
+    return items.filter((item) => chosen.has(item));
+  }
+
+  /** A batch with the steer queue taken first, in the order they came. */
+  private batchUrgentFirst(items: PendingItem[]): PendingItem[] {
+    const chosen = new Set(
+      this.batchWithPlayers([
+        ...items.filter((item) => item.action === "STEER"),
+        ...items.filter((item) => item.action !== "STEER"),
+      ]),
     );
     return items.filter((item) => chosen.has(item));
   }
@@ -1634,11 +1646,14 @@ export class Perception {
             !item.reviewAfterRun &&
             !current.some((entry) => stimulusKey(entry) === stimulusKey(item)),
         );
-        const admitted = this.batch([
+        const admitted = this.batchWithPlayers([
           ...current,
           ...approved.filter((item) => item.action === "STEER"),
           ...approved.filter((item) => item.action !== "STEER"),
         ]);
+        // Left out for a player's line: judged already, so it waits its turn.
+        for (const item of current)
+          if (!admitted.includes(item)) item.action = "QUEUE_NEXT";
         if (!systemAgent && !this.takeSlot(agentId, admitted)) {
           await this.save(agentId, state);
           return;

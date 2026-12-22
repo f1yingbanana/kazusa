@@ -377,7 +377,8 @@ minutes after they got there, however many are playing. It isn't free: when many
 characters in a group answer a player, the rest of the cast waits longer. If
 they were already in line, they move up. It never stops a turn or goes over the
 limit, and it doesn't change whether they choose to answer. Off, everyone goes
-in the order they first asked.
+in the order they first asked. Switching it applies to whoever joins the line
+next; those already in it keep their place.
 
 ### World and character settings
 

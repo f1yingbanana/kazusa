@@ -400,6 +400,60 @@ describe("Brain slots", () => {
     );
   });
 
+  it("keeps a player's line in the turn when newer lines are being judged", async () => {
+    const h = setupWake({ maxConcurrentBrains: 1, maxBatchSize: 2 });
+    let finishBob = (): void => {};
+    h.deliver.mockImplementationOnce(async (delivery, lifecycle) => {
+      h.deliveries.push(structuredClone(delivery));
+      await lifecycle.onAdopted();
+      await new Promise<void>((resolve) => {
+        finishBob = resolve;
+      });
+    });
+    await h.router.receive("bob", {
+      ...stimulus("bob-1"),
+      sessionKey: "agent:bob:tasks",
+    });
+    await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
+    await h.router.receive("alice", {
+      ...stimulus("player"),
+      byPlayer: true,
+      oneToOne: true,
+    });
+    await vi.waitFor(() =>
+      expect(h.snapshot().pending[0]?.action).toBe("QUEUE_NEXT"),
+    );
+
+    // Two more arrive, and her place opens while she is still judging them.
+    const judge = h.evaluateDecision.getMockImplementation();
+    let judged = (): void => {};
+    const judging = new Promise<void>((resolve) => {
+      judged = resolve;
+    });
+    h.evaluateDecision.mockImplementation(async (...args) => {
+      await judging;
+      return await judge!(...args);
+    });
+    const calls = h.evaluateDecision.mock.calls.length;
+    const arriving = [
+      h.router.receive("alice", stimulus("fourth")),
+      h.router.receive("alice", stimulus("fifth")),
+    ];
+    await vi.waitFor(() =>
+      expect(h.evaluateDecision.mock.calls.length).toBeGreaterThan(calls),
+    );
+    finishBob();
+    judged();
+    await Promise.all(arriving);
+    await vi.waitFor(() => expect(h.deliveries).toHaveLength(2));
+    expect(h.deliveries[1].ids).toContain("player");
+    expect(h.deliveries[1].ids).toHaveLength(2);
+    // The one left out keeps what was decided of it.
+    expect(h.snapshot().pending.map((item) => item.action)).toContain(
+      "QUEUE_NEXT",
+    );
+  });
+
   it("gives the slot back when there is nothing to hand over", async () => {
     const slots = new BrainSlots();
     expect(slots.acquire("a", 1, () => {})).toBe(true);

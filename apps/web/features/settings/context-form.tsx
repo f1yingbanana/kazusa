@@ -439,7 +439,7 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
             <NumberSetting draft={draft} name="maxConcurrentBrains" />
             <SwitchRow
               label={SETTING_LABELS.answerPlayersFirst}
-              hint="Characters replying to you or another player go to the front of the line, one-to-one ahead of groups. Off, everyone goes in the order they asked."
+              hint="Characters replying to you or another player get a head start in line, a longer one when it's one-to-one. Off, everyone goes in the order they asked. Those already in line keep their place."
               checked={draft.values.answerPlayersFirst}
               onCheckedChange={(on) => draft.update("answerPlayersFirst", on)}
             />
