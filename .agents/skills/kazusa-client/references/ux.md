@@ -231,6 +231,7 @@ Each chat conversation opens inside its dedicated view (`features/chats/`).
 - **List sections:** **Mine** (the player is a member: composable, typing, the
   current behavior) and **Observed** (all other canonical chats through
   `/kazusa/observe/*`, read-only).
+- Filter both by **All** (default), **DMs**, **Group Chats** or **Favorites**.
 - **Observed chats look different:** an "Observing, read-only" banner, no
   composer, and a muted surface. Nobody should mistake observing for
   participating.

@@ -145,9 +145,6 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
   }
 
   const loadError = error ?? observed.error;
-  const hasMore = observed.hasMore && !observed.error;
-  // Older gateways can ignore kind, leaving a whole page filtered out.
-  const showList = rows.length > 0 || hasMore;
   function retry() {
     if (error) void reload();
     if (observed.error) void observed.reload();
@@ -245,7 +242,7 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
               : "Can't reach the Kazusa server, so your chats aren't loaded."}
           </Note>
         ) : null}
-        {!showList && !loadError ? (
+        {rows.length === 0 && !loadError ? (
           show === "favorites" && !q && !isLoading && !observed.isLoading ? (
             favorite.size ? (
               <EmptySeats title="No chats with favorites">
@@ -258,7 +255,7 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
             <Note inset="list">{empty}</Note>
           )
         ) : null}
-        {showList ? (
+        {rows.length > 0 ? (
           <ListRows>
             {rows.map(({ chat, mine: own }) => (
               <li key={chat.id}>
@@ -274,9 +271,8 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
                 />
               </li>
             ))}
-            {hasMore ? (
+            {observed.hasMore && !observed.error ? (
               <MoreChats
-                auto={rows.length > 0}
                 loading={observed.isLoadingMore}
                 onMore={observed.loadMore}
               />
@@ -303,23 +299,18 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
   );
 }
 
-/**
- * With no visible matches, let the reader page manually instead of
- * automatically fetching the entire history looking for a match.
- */
+/** The end of what's loaded: more load as it scrolls into view. */
 function MoreChats({
-  auto,
   loading,
   onMore,
 }: {
-  auto: boolean;
   loading: boolean;
   onMore: () => void;
 }) {
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => {
     const element = ref.current;
-    if (!element || !auto) return;
+    if (!element) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) onMore();
@@ -328,7 +319,7 @@ function MoreChats({
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, [auto, onMore]);
+  }, [onMore]);
   return (
     <li ref={ref} className="py-2 text-center">
       <Button tone="link" disabled={loading} onClick={onMore}>
