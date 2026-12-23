@@ -3261,6 +3261,7 @@
       "loading": "加载中…",
       "unavailable": "目前无法发布。",
       "addCover": "添加封面",
+      "changeCover": "更换封面",
       "counts": {
         "characters": "{count, plural, other {角色}}",
         "pages": "{count, plural, other {Wiki 页面}}",
@@ -3291,10 +3292,10 @@
       "skipped": "未包含 {count} 个文件",
       "problems": {
         "not-yours": "只能发布你自己创建的世界。",
-        "unnamed": "请先给世界起一个自己的名字。",
+        "unnamed": "请先给世界改名。",
         "too-big": "太大了。上限为 1 GB，其中语音 200 MB，Wiki 5,000 页（25 MB）。"
       },
-      "nameIt": "起名"
+      "nameIt": "改名"
     }
   },
   "setup": {

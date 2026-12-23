@@ -36,24 +36,50 @@ import { useOpenSettings } from "./search-params";
 const POLL_MS = 1000;
 const ONCE = { revalidateOnFocus: false, shouldRetryOnError: false } as const;
 
-/** The world's cover, or where to add one: it's what others see first. */
-function Cover() {
+/** The top of the world's page: its cover, with its picture and name over it. */
+function Cover({ name }: { name: string }) {
   const t = useTranslations("settingsPages.publishing");
   const { data } = useGeneral();
   const openSettings = useOpenSettings();
-  if (!data) return <div className="aspect-3/1 bg-ui-tint" />;
-  return data.pictures.cover ? (
-    <img
-      src={worldPictureUrl("cover", data.pictures.cover)}
-      alt=""
-      className="aspect-3/1 w-full object-cover"
-    />
-  ) : (
-    <div className="grid aspect-3/1 place-items-center border-b border-ui-line">
-      <Button onClick={() => openSettings("general")}>
-        <ImagePlusIcon aria-hidden />
-        {t("addCover")}
-      </Button>
+  const cover = data?.pictures.cover;
+  const avatar = data?.pictures.avatar;
+  return (
+    <div className="relative">
+      <div className="grid aspect-3/1 place-items-center overflow-hidden border-b border-ui-line bg-ui-tint">
+        {cover ? (
+          <img
+            src={worldPictureUrl("cover", cover)}
+            alt=""
+            className="size-full object-cover"
+          />
+        ) : null}
+      </div>
+      {data ? (
+        <Button
+          size="sm"
+          className="absolute end-3 top-3"
+          onClick={() => openSettings("general")}
+        >
+          <ImagePlusIcon aria-hidden />
+          {t(cover ? "changeCover" : "addCover")}
+        </Button>
+      ) : null}
+      <div className="absolute start-4 -bottom-6 grid size-20 place-items-center overflow-hidden rounded-2xl bg-ui-surface ring-4 ring-ui-ground sm:start-5 sm:size-24">
+        {avatar ? (
+          <img
+            src={worldPictureUrl("avatar", avatar)}
+            alt=""
+            className="size-full object-cover"
+          />
+        ) : (
+          <span
+            aria-hidden
+            className="text-3xl font-extrabold text-ui-primary uppercase"
+          >
+            {[...name][0]}
+          </span>
+        )}
+      </div>
     </div>
   );
 }
@@ -223,8 +249,8 @@ function PublishWorld({
         aria-label={check.name}
         className="overflow-hidden rounded-2xl bg-ui-ground inset-ring inset-ring-ui-line"
       >
-        <Cover />
-        <div className="flex flex-col gap-4 p-4 sm:p-5">
+        <Cover name={check.name} />
+        <div className="flex flex-col gap-4 p-4 pt-10 sm:p-5 sm:pt-10">
           <div className="flex flex-col gap-1">
             <h2 className="text-lg font-extrabold text-balance text-ui-ink">
               {check.name}

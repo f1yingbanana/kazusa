@@ -147,11 +147,9 @@ it("shows how far the upload is, and stops it", async () => {
 it("says why a world can't be published, and how one failed", async () => {
   check = { ...CHECK, problem: "unnamed" };
   show();
-  expect(
-    await screen.findByText("Give your world its own name first."),
-  ).toBeTruthy();
+  expect(await screen.findByText("Rename your world first.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull();
-  fireEvent.click(await button("Name it"));
+  fireEvent.click(await button("Rename"));
   expect(openSettings).toHaveBeenCalledWith("general");
   cleanup();
 

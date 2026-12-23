@@ -3261,6 +3261,7 @@
       "loading": "読み込み中…",
       "unavailable": "今は公開できません。",
       "addCover": "カバーを追加",
+      "changeCover": "カバーを変更",
       "counts": {
         "characters": "{count, plural, other {キャラクター}}",
         "pages": "{count, plural, other {Wikiページ}}",
@@ -3291,10 +3292,10 @@
       "skipped": "含まれないファイル：{count}件",
       "problems": {
         "not-yours": "公開できるのは、自分で始めたワールドだけです。",
-        "unnamed": "先に、このワールドだけの名前を付けてください。",
+        "unnamed": "先にワールドの名前を変えてください。",
         "too-big": "大きすぎます。上限は1 GB、うちボイスは200 MB、Wikiは5,000ページ（25 MB）までです。"
       },
-      "nameIt": "名前を付ける"
+      "nameIt": "名前を変更"
     }
   },
   "setup": {

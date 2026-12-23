@@ -3261,6 +3261,7 @@
       "loading": "Cargando…",
       "unavailable": "Ahora no se puede publicar.",
       "addCover": "Añadir portada",
+      "changeCover": "Cambiar portada",
       "counts": {
         "characters": "{count, plural, one {Personaje} other {Personajes}}",
         "pages": "{count, plural, one {Página de la wiki} other {Páginas de la wiki}}",
@@ -3291,10 +3292,10 @@
       "skipped": "{count, plural, one {# archivo excluido} other {# archivos excluidos}}",
       "problems": {
         "not-yours": "Solo puedes publicar mundos que hayas empezado tú.",
-        "unnamed": "Primero ponle un nombre propio a tu mundo.",
+        "unnamed": "Primero cambia el nombre de tu mundo.",
         "too-big": "Demasiado grande. El límite es 1 GB, con 200 MB de voces y 5000 páginas de wiki (25 MB)."
       },
-      "nameIt": "Ponerle nombre"
+      "nameIt": "Cambiar nombre"
     }
   },
   "setup": {

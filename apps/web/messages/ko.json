@@ -3261,6 +3261,7 @@
       "loading": "불러오는 중…",
       "unavailable": "지금은 게시할 수 없습니다.",
       "addCover": "커버 추가",
+      "changeCover": "커버 바꾸기",
       "counts": {
         "characters": "{count, plural, other {캐릭터}}",
         "pages": "{count, plural, other {위키 페이지}}",
@@ -3291,10 +3292,10 @@
       "skipped": "제외된 파일 {count}개",
       "problems": {
         "not-yours": "직접 시작한 월드만 게시할 수 있습니다.",
-        "unnamed": "먼저 이 월드만의 이름을 지어 주세요.",
+        "unnamed": "먼저 월드 이름을 바꿔 주세요.",
         "too-big": "너무 큽니다. 최대 1GB, 그중 음성은 200MB, 위키는 5,000쪽(25MB)까지입니다."
       },
-      "nameIt": "이름 짓기"
+      "nameIt": "이름 바꾸기"
     }
   },
   "setup": {
