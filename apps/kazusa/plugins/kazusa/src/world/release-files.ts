@@ -18,7 +18,10 @@ const MAX_VOICES_BYTES = 200 * 1024 ** 2;
 const MAX_PAGES = 5_000;
 const MAX_PAGES_BYTES = 25 * 1024 ** 2;
 const MAX_PAGE_BYTES = 50 * 1024;
+/** And what its characters know, since it can show that too. */
+const MAX_MEMORY_BYTES = 25 * 1024 ** 2;
 const MAX_SETTINGS_BYTES = 200 * 1024;
+const MAX_ALL_SETTINGS_BYTES = 5 * 1024 ** 2;
 const MAX_PICTURE_BYTES = 5 * 1024 ** 2;
 const MAX_VOICE_BYTES = 3 * 1024 ** 2;
 
@@ -178,18 +181,23 @@ export function overLimit(
   files: readonly Pick<CommittedFile, "path" | "bytes">[],
 ): string | undefined {
   if (files.length > MAX_RELEASE_FILES) return "it has too many files";
-  const bytes = { all: 0, page: 0, voice: 0 };
+  const bytes = { memory: 0, page: 0, picture: 0, settings: 0, voice: 0 };
+  let all = 0;
   let pages = 0;
   for (const file of files) {
-    bytes.all += file.bytes;
+    all += file.bytes;
     const kind = releaseRule(file.path, file.bytes)?.kind;
     if (kind === "page") pages++;
-    if (kind === "page" || kind === "voice") bytes[kind] += file.bytes;
+    if (kind) bytes[kind] += file.bytes;
   }
-  if (bytes.all > MAX_RELEASE_BYTES) return "it's over 1 GB";
+  if (all > MAX_RELEASE_BYTES) return "it's over 1 GB";
   if (bytes.voice > MAX_VOICES_BYTES) return "its voices are over 200 MB";
   if (pages > MAX_PAGES) return "its wiki has over 5,000 pages";
   if (bytes.page > MAX_PAGES_BYTES) return "its wiki is over 25 MB";
+  if (bytes.memory > MAX_MEMORY_BYTES)
+    return "what its characters know is over 25 MB";
+  if (bytes.settings > MAX_ALL_SETTINGS_BYTES)
+    return "its settings are over 5 MB";
   return undefined;
 }
 

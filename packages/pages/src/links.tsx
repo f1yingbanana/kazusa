@@ -110,9 +110,9 @@ export function inline(text: string): ReactNode[] {
     if (link)
       return <WikiLink key={index} id={link[1].trim()} words={link[2]} />;
     if (/^\*\*[^*]+\*\*$/.test(part))
-      return <strong key={index}>{part.slice(2, -2)}</strong>;
+      return <strong key={index}>{inline(part.slice(2, -2))}</strong>;
     if (/^\*[^*]+\*$/.test(part))
-      return <em key={index}>{part.slice(1, -1)}</em>;
+      return <em key={index}>{inline(part.slice(1, -1))}</em>;
     if (/^`[^`]+`$/.test(part))
       return (
         <code

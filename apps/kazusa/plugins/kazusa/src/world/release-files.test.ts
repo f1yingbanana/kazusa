@@ -142,6 +142,19 @@ describe("checkReleased", () => {
     expect(wiki(5_000, 5_000)).toBeUndefined();
     expect(wiki(5_001, 1)).toBe("its wiki has over 5,000 pages");
     expect(wiki(1_000, 50 * 1024)).toBe("its wiki is over 25 MB");
+    const each = (file: string, bytes: number) =>
+      overLimit(
+        Array.from({ length: 1_000 }, (_, at) => ({
+          path: `workspaces/${at}/${file}`,
+          bytes,
+        })),
+      );
+    expect(each("MEMORY.md", 50 * 1024)).toBe(
+      "what its characters know is over 25 MB",
+    );
+    expect(each("stickers/stickers.json", 6_000)).toBe(
+      "its settings are over 5 MB",
+    );
   });
 
   it("refuses links and programs", () => {

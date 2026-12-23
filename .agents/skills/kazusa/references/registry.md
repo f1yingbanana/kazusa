@@ -104,8 +104,8 @@ the rest too. It starts strict: anything not on it is refused.
 | :---------------------------------------------------------------------------- | :--------------------------------------------------------- |
 | `package.json`                                                                | Listed fields only; `renames` only from page ID to page ID |
 | `shared/wiki/**.md`                                                           | 50 KB each, 4 KB of it front matter; 5,000 pages, 25 MB    |
-| `MEMORY.md` and `wiki/{characters,concepts,entities}/**.md` of each character | 50 KB each                                                 |
-| `stickers.json`, `portraits.json`, `backdrops.json`, `voice.json`             | Known fields only; voices only from a provider's own       |
+| `MEMORY.md` and `wiki/{characters,concepts,entities}/**.md` of each character | 50 KB each, 25 MB together                                 |
+| `stickers.json`, `portraits.json`, `backdrops.json`, `voice.json`             | Known fields only, 5 MB together; voices only a provider's |
 | Cover, display pictures, stickers, portraits and backdrops: WebP, PNG, JPEG   | 5 MB each                                                  |
 | `voice/reference.wav`                                                         | 3 MB each, 200 MB together                                 |
 | All of it                                                                     | 1 GB and 20,000 files; plain files, no links or programs   |

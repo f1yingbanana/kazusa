@@ -85,6 +85,18 @@ describe("page text", () => {
     expect(screen.getByText("nobody")).toBeTruthy();
   });
 
+  it("follows a link inside bold or slanted words", () => {
+    render(
+      createElement(Prose, { text: "**[[hina|Hina's day]]:** *with [[hq]]*" }),
+    );
+    expect(
+      screen.getByRole("link", { name: "Hina's day" }).closest("strong"),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Prefect HQ" }).closest("em"),
+    ).toBeTruthy();
+  });
+
   it("opens a link in place, but leaves a press with a key to the browser", () => {
     const open = vi.fn();
     render(createElement(Prose, { text: "[[hina]]" }), ({ id }) => ({
