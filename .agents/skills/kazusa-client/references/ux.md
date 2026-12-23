@@ -288,16 +288,18 @@ Each chat conversation opens inside its dedicated view (`features/chats/`).
   huddle's place). It is a quiet selection: below `xl` it does not pop the
   inspector sheet over the chat. Selecting something else afterwards sticks; a
   link that carries both `chats.id` and `sel` keeps its `sel`.
-- **Voice messages:** a bubble with a play button, a mark per word (as tall as
-  the word takes to say, a gap at each breath; a long message's words share
-  marks) and its length, estimated until it is played. The marks are the
-  sentence, never a drawn waveform: there is no audio until someone presses
-  play. Until opened its button stands out and its words stay hidden, in the
-  chat list too ("Voice message"); played, its words come out as they are said
-  and stay, on this browser. A captions button shows them without playing. While
-  one is made the marks pulse; the button stops it. Whoever can't hear its
-  sender gets its words, after how it sounded. While one is recorded the header
-  says so and the typing bubble has a microphone. A screenshot shows its words.
+- **Voice messages:** a bubble with a play button, bars and its length. There is
+  no audio until someone presses play, so the bars start as how the words would
+  rise and fall (`expectedLook`): louder at the start of a sentence, a dot at
+  each breath, more of them the longer it is. Once played, they and the length
+  are the voice that was heard (`heardLook`), kept in this browser. Until opened
+  its button stands out and its words stay hidden, in the chat list too ("Voice
+  message"); played, its words come out as they are said and stay, on this
+  browser, and the bubble grows a line at a time: never leave room for words not
+  said yet. A captions button shows them without playing. While one is made the
+  bars pulse; the button stops it. Whoever can't hear its sender gets its words,
+  after how it sounded. While one is recorded the header says so and the typing
+  bubble has a microphone. A screenshot shows its words.
 - **Scene or Transcript:** a sent huddle (yours or observed) can be drawn as a
   scene instead of the transcript. Behind the people is the place's backdrop for
   the sim hour; a place without one has no picture, only the app's background

@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   stopVoice: vi.fn(),
   allowVoice: vi.fn(),
   error: vi.fn(),
+  heardLook: vi.fn(),
+  onLook: vi.fn(),
 }));
 vi.mock("@/lib/source/voice/http", () => ({ speakLine: mocks.speakLine }));
 vi.mock("@/lib/voice/player", () => ({
@@ -19,6 +21,7 @@ vi.mock("@/lib/voice/player", () => ({
   stopVoice: mocks.stopVoice,
   allowVoice: mocks.allowVoice,
 }));
+vi.mock("@/lib/voice/marks", () => ({ heardLook: mocks.heardLook }));
 vi.mock("@/ui/toast", () => ({ toast: { error: mocks.error } }));
 
 const wrapper = ({ children }: { children: ReactNode }) =>
@@ -30,7 +33,14 @@ const wrapper = ({ children }: { children: ReactNode }) =>
   });
 const message = (text = "He sat on the cake.") =>
   renderHook(
-    () => useVoiceMessage({ speakerId: "akane", text, sound: "giggling" }),
+    () =>
+      useVoiceMessage({
+        speakerId: "akane",
+        text,
+        sound: "giggling",
+        bars: 20,
+        onLook: mocks.onLook,
+      }),
     { wrapper },
   );
 
@@ -49,6 +59,8 @@ describe("useVoiceMessage", () => {
     mocks.speakLine.mockResolvedValue(new Blob(["wav"]));
     const playing = held<boolean>();
     mocks.playVoice.mockReturnValue(playing.promise);
+    const look = { bars: [1], seconds: 7.2 };
+    mocks.heardLook.mockResolvedValue(look);
     const { result } = message();
     expect(mocks.speakLine).not.toHaveBeenCalled();
 
@@ -61,10 +73,12 @@ describe("useVoiceMessage", () => {
       expect.any(AbortSignal),
     );
     expect(result.current.phase).toBe("playing");
+    expect(mocks.heardLook).toHaveBeenCalledWith(expect.any(Blob), 20);
+    expect(mocks.onLook).toHaveBeenCalledWith(look);
     act(() => {
       mocks.playVoice.mock.calls[0][1](0.5, 7.2);
     });
-    expect(result.current).toMatchObject({ progress: 0.5, seconds: 7.2 });
+    expect(result.current.progress).toBe(0.5);
     await act(async () => playing.settle(true));
     expect(await heard).toBe(true);
     expect(result.current.phase).toBe("idle");

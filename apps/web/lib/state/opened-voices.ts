@@ -1,33 +1,46 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import type { VoiceLook } from "@/lib/voice/marks";
 
 /** Older ones go back to unopened: nobody scrolls that far to notice. */
 const MOST = 500;
 
+interface OpenedVoices {
+  /** Opened, played or read, newest last. */
+  readonly ids: readonly string[];
+  /** What each one played looks like, by its audio. */
+  readonly looks: Readonly<Record<string, VoiceLook>>;
+}
+
 /**
- * The voice messages opened in this browser, played or read, newest last: their
- * words stay out, and their play button no longer stands out.
+ * The voice messages opened in this browser: their words stay out, their play
+ * button no longer stands out, and their bars are the voice that was heard.
  */
-export const useOpenedVoices = create<{ readonly ids: readonly string[] }>()(
-  persist(() => ({ ids: [] as readonly string[] }), {
+export const useOpenedVoices = create<OpenedVoices>()(
+  persist((): OpenedVoices => ({ ids: [], looks: {} }), {
     name: "kazusa-opened-voices",
     version: 1,
     storage: createJSONStorage(() => window.localStorage),
-    merge: (kept, now) => {
-      const ids = (kept as { ids?: unknown } | undefined)?.ids;
-      return Array.isArray(ids)
-        ? { ids: ids.filter((id): id is string => typeof id === "string") }
-        : now;
-    },
   }),
 );
 
-export function openVoice(id: string): void {
-  const { ids } = useOpenedVoices.getState();
-  if (ids.includes(id)) return;
+function keep(change: (now: OpenedVoices) => Partial<OpenedVoices>): void {
   try {
-    useOpenedVoices.setState({ ids: [...ids, id].slice(-MOST) });
+    useOpenedVoices.setState(change);
   } catch {
-    // Storage blocked or full: it is opened until the page is left.
+    // Storage blocked or full: it is kept until the page is left.
   }
+}
+
+export function openVoice(id: string): void {
+  if (useOpenedVoices.getState().ids.includes(id)) return;
+  keep(({ ids }) => ({ ids: [...ids, id].slice(-MOST) }));
+}
+
+export function keepLook(id: string, look: VoiceLook): void {
+  keep(({ looks: { [id]: _, ...others } }) => ({
+    looks: Object.fromEntries(
+      [...Object.entries(others), [id, look] as const].slice(-MOST),
+    ),
+  }));
 }
