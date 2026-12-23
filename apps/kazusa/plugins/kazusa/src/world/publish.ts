@@ -55,6 +55,8 @@ export interface ReleaseFile {
   readonly bytes: number;
   readonly content?: string | Buffer;
   readonly blob?: string;
+  /** Git's id of what was looked at, for one that goes as it is on disk. */
+  readonly seen?: string;
 }
 
 /** A file of a release that is in the world's repository (`storeRelease`). */
@@ -362,6 +364,9 @@ export function storeRelease(
           input: `${sources.join("\n")}\n`,
         }).split("\n")
       : [];
+    for (const [at, { path, seen }] of waiting.entries())
+      if (seen && seen !== ids[at])
+        throw new Error(`${path} changed meanwhile. Publish again.`);
     const stored = new Map(waiting.map(({ path }, at) => [path, ids[at]]));
     return release.files.map((file) => ({
       ...file,
@@ -429,13 +434,20 @@ export function withEarlier(
   earlier: string,
 ): Release {
   const files = [...release.files];
+  const skipped = [...release.skipped];
   if (release.withheld.length)
-    files.push(
+    for (const file of filesOf(git, earlier, release.withheld)) {
       // The starter's may hold more than can be published.
-      ...filesOf(git, earlier, release.withheld).filter((file) =>
-        releaseRule(file.path, file.bytes),
-      ),
-    );
+      const kind = releaseRule(file.path, file.bytes)?.kind;
+      if (!kind) continue;
+      // Nobody can take a key out of an earlier version, so the file stays.
+      if (
+        (kind === "page" || kind === "memory") &&
+        SECRET.test(text(git, ["cat-file", "blob", file.blob]))
+      )
+        skipped.push(file.path);
+      else files.push(file);
+    }
   for (const id of release.characters) {
     if (files.some((file) => file.path.startsWith(`workspaces/${id}/`)))
       continue;
@@ -452,7 +464,7 @@ export function withEarlier(
       bytes: Buffer.byteLength(content),
     });
   }
-  return { ...release, files };
+  return { ...release, files, skipped };
 }
 
 /**

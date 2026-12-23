@@ -344,6 +344,8 @@ describe("a night gone over", () => {
     expect(await memory.sleep.restore(AGENT, run.id)).toBe(true);
     expect(read(TOBIN)).toBe(before);
     expect(existsSync(file("wiki/days/2026-03-10.md"))).toBe(false);
+    // Still known to have slept, in a save as well: git keeps no empty folder.
+    expect(existsSync(file("wiki/days/.gitkeep"))).toBe(true);
   });
 
   it("keeps a call that arrives after the day's, and none after the run", async () => {

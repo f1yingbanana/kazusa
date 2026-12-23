@@ -7,12 +7,19 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 
-/** Http only on this machine, for a registry being built. */
+/** Whether it leads to this machine. */
 const isLocal = (url) =>
-  /^http:\/\/\S+$/.test(url) &&
-  /^(.+\.)?localhost$|^127\.0\.0\.1$/.test(URL.parse(url)?.hostname ?? "");
+  /^(.+\.)?localhost\.?$|^127\.|^0\.0\.0\.0$|^\[::(1|ffff:7f.*)?\]$/.test(
+    URL.parse(url)?.hostname ?? "",
+  );
+/** Http only on this machine, for a registry being built. */
 export const isAddress = (url) =>
-  isLocal(url) || (/^https:\/\/\S+$/.test(url) && URL.canParse(url));
+  URL.canParse(url) &&
+  (/^https:\/\/\S+$/.test(url) || (/^http:\/\/\S+$/.test(url) && isLocal(url)));
+
+/** Where one at `origin` may lead: elsewhere, never to this machine. */
+const leadsFrom = (origin) => (url) =>
+  isAddress(url) && (isLocal(origin) || !isLocal(url));
 
 const RegistrySchema = z.object({
   name: z.string().trim().min(1).max(60),
@@ -63,6 +70,9 @@ function answers(allowed) {
   };
 }
 
+/** How often a site may send on who asks whether it's a registry. */
+const MAX_REDIRECTS = 3;
+
 /** Waits between tries when a registry can't be reached. */
 const RETRY_MS = [1000, 5000, 15_000];
 
@@ -77,6 +87,8 @@ async function request(name, url, { secret, body, signal, timeout }) {
         ...(secret ? { authorization: `Bearer ${secret}` } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
+      // Its address is the registry's own to give, so it has no need to.
+      redirect: "error",
       signal: AbortSignal.any([
         AbortSignal.timeout(timeout),
         ...(signal ? [signal] : []),
@@ -102,25 +114,29 @@ async function request(name, url, { secret, body, signal, timeout }) {
  * answers the same when asked again, so a lost answer is no loss.
  */
 export async function findRegistry(origin, signal) {
+  // One elsewhere has no business with what runs on this machine.
+  const allowed = leadsFrom(origin);
+  const within = AbortSignal.any([
+    AbortSignal.timeout(10_000),
+    ...(signal ? [signal] : []),
+  ]);
   let found;
   try {
-    const response = await fetch(
-      new URL("/.well-known/kazusa-registry.json", origin),
-      {
-        signal: AbortSignal.any([
-          AbortSignal.timeout(10_000),
-          ...(signal ? [signal] : []),
-        ]),
-      },
-    );
+    let url = new URL("/.well-known/kazusa-registry.json", origin).href;
+    let response;
+    for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
+      response = await fetch(url, { signal: within, redirect: "manual" });
+      const next = response.headers.get("location");
+      if (response.status < 300 || response.status >= 400 || !next) break;
+      url = new URL(next, url).href;
+      if (!allowed(url)) return undefined;
+    }
     found = RegistrySchema.safeParse(await response.json()).data;
   } catch {
     // No such file, no JSON, or nobody there.
   }
   if (!found) return undefined;
   const { name } = found;
-  // One elsewhere has no business with what runs on this machine.
-  const allowed = (url) => isAddress(url) && (isLocal(origin) || !isLocal(url));
   const { World, Upload, Start, Result } = answers(allowed);
   const at = (service) => {
     const url = service && URL.parse(service, origin)?.href;

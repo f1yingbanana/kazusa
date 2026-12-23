@@ -22,9 +22,10 @@ only a registry on this machine may name such an address.
 }
 ```
 
-An address may be relative to the origin. A registry that takes no worlds leaves
-`publish.v1` out. A change that an older Kazusa couldn't read gets a new key
-(`worlds.v2`) beside the old one.
+An address may be relative to the origin. This file may redirect, three times at
+most and never to this machine; the addresses in it may not. A registry that
+takes no worlds leaves `publish.v1` out. A change that an older Kazusa couldn't
+read gets a new key (`worlds.v2`) beside the old one.
 
 Everything else answers `{ "data": … }`, or an error status with
 `{ "error": { "code", "message" } }`. `message` is shown to the player as it is.

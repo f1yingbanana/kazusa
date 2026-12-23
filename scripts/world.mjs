@@ -31,6 +31,7 @@
  * object, `{ error }` when it fails. The git work itself is the plugin's
  * (`src/world/repo.ts`), which this imports as it is: Node runs TypeScript.
  */
+import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
@@ -69,7 +70,10 @@ import {
   storeRelease,
   withEarlier,
 } from "../apps/kazusa/plugins/kazusa/src/world/publish.ts";
-import { overLimit } from "../apps/kazusa/plugins/kazusa/src/world/release-files.ts";
+import {
+  checkReleased,
+  overLimit,
+} from "../apps/kazusa/plugins/kazusa/src/world/release-files.ts";
 import {
   cloneRelease,
   commitOf,
@@ -784,6 +788,13 @@ export function checkPublish(root) {
   };
 }
 
+/** What git calls a file that holds `content`. */
+const blobId = (content) =>
+  createHash("sha1")
+    .update(`blob ${content.length}\0`)
+    .update(content)
+    .digest("hex");
+
 /** `release` with what its pictures hide taken out, a few at a time. */
 async function cleanPictures(world, release) {
   const files = [...release.files];
@@ -803,9 +814,10 @@ async function cleanPictures(world, release) {
           const picture = readFileSync(path.join(world, file.path));
           const { orientation } = await sharp(picture).metadata();
           const content = plainPicture(picture, orientation);
-          // One with nothing to hide goes from where it is.
-          if (!content.equals(picture))
-            files[at] = { ...file, content, bytes: content.length };
+          // One with nothing to hide goes from where it is, if it's still that.
+          files[at] = content.equals(picture)
+            ? { ...file, seen: blobId(picture) }
+            : { ...file, content, bytes: content.length };
         } catch (error) {
           throw new Error(`${file.path} isn't a picture that can be read.`, {
             cause: error,
@@ -919,6 +931,8 @@ export async function publishWorld(root, { codes }, report, signal) {
     version,
     upload.parent ?? undefined,
   );
+  // As the registry will, before anything is sent.
+  checkReleased(git, commit);
   for (let tries = 1; ; tries++)
     try {
       await pushRelease(

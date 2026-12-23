@@ -9,6 +9,7 @@ describe("isAddress", () => {
     ["http://localhost:3000/a", true],
     ["http://lab.localhost/a", true],
     ["http://127.0.0.1", true],
+    ["http://[::1]:3000", true],
     ["http://example.com/a", false],
     ["http://example.com#.localhost/", false],
     ["http://localhost@example.com/", false],
@@ -51,7 +52,37 @@ describe("findRegistry", () => {
     await expect(bad.list()).rejects.toThrow("doesn't know");
     const worlds = await registryAt(elsewhere, elsewhere, `${local}/worlds`);
     await expect(worlds.list()).resolves.toEqual([]);
+    for (const host of [
+      "localhost",
+      "127.0.0.1",
+      "[::1]",
+      "[::ffff:127.0.0.1]",
+    ]) {
+      const secure = await registryAt(elsewhere, `https://${host}/harbor.git`);
+      await expect(secure.list()).rejects.toThrow("doesn't know");
+    }
     const building = await registryAt(local, `${local}/harbor.git`);
     await expect(building.list()).resolves.toHaveLength(1);
+  });
+
+  it("follows a site that moved, but not to this machine", async () => {
+    const asked = [];
+    const moved = (to) => {
+      asked.length = 0;
+      vi.stubGlobal("fetch", async (url) => {
+        asked.push(new URL(url).origin);
+        return url.startsWith("https://example.com")
+          ? new Response(null, { status: 308, headers: { location: to } })
+          : Response.json({ name: "Harbor Registry" });
+      });
+      return findRegistry("https://example.com");
+    };
+    await expect(moved("https://www.example.com/r")).resolves.toMatchObject({
+      name: "Harbor Registry",
+    });
+    await expect(moved("http://127.0.0.1:18789/r")).resolves.toBeUndefined();
+    expect(asked).toEqual(["https://example.com"]);
+    // One that leads round is no registry either.
+    await expect(moved("https://example.com/r")).resolves.toBeUndefined();
   });
 });

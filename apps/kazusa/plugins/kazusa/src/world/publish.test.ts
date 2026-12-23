@@ -326,6 +326,25 @@ describe("commitRelease", () => {
     expect(alone).not.toContain("workspaces/ana/wiki/characters/ben.md");
   });
 
+  it("leaves out a key an earlier version had", () => {
+    put("workspaces/ana/wiki/characters/ben.md", `sk-${"a".repeat(32)}`);
+    git(["add", "--all"]);
+    git(["commit", "--quiet", "-m", "The starter"]);
+    put("workspaces/ana/wiki/days/2026-10-24.md", "# A day with the player\n");
+    const { files, skipped } = withEarlier(git, readRelease(world), "HEAD");
+    const key = "workspaces/ana/wiki/characters/ben.md";
+    expect(files.map((file) => file.path)).not.toContain(key);
+    expect(skipped).toContain(key);
+  });
+
+  it("won't send a picture other than the one looked at", () => {
+    const [file] = readRelease(world).files.filter(({ path }) =>
+      path.endsWith(".webp"),
+    );
+    const files = [{ ...file, seen: "a".repeat(40) }];
+    expect(() => storeRelease(git, world, { files })).toThrow("changed");
+  });
+
   it("keeps everyone in the cast, whatever of theirs goes", () => {
     put(
       "shared/wiki/characters/ben.md",
