@@ -3291,7 +3291,7 @@
       "problems": {
         "not-yours": "只能发布你自己创建的世界。",
         "unnamed": "请先给世界起个名字。",
-        "too-big": "太大了。上限为 1 GB，其中语音 200 MB。"
+        "too-big": "太大了。上限为 1 GB，其中语音 200 MB，Wiki 5,000 页（25 MB）。"
       },
       "nameIt": "起名"
     }

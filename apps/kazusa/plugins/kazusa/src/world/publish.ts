@@ -245,18 +245,14 @@ export function readRelease(world: string): Release {
 /** How much of what `files` hold. */
 export function contentsOf(files: Release["files"]) {
   const contents = { pages: 0, pictures: 0, voices: 0, bytes: 0 };
-  let voicesBytes = 0;
   for (const file of files) {
     contents.bytes += file.bytes;
     const kind = releaseRule(file.path, file.bytes)?.kind;
     if (kind === "page") contents.pages++;
     if (kind === "picture") contents.pictures++;
-    if (kind === "voice") {
-      contents.voices++;
-      voicesBytes += file.bytes;
-    }
+    if (kind === "voice") contents.voices++;
   }
-  return { contents, voicesBytes };
+  return contents;
 }
 
 interface Manifest {

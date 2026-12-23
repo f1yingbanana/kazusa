@@ -11,9 +11,12 @@ import { text, type Git } from "./git.ts";
  * (`references/registry.md`).
  */
 
-export const MAX_RELEASE_BYTES = 1024 ** 3;
-export const MAX_RELEASE_FILES = 20_000;
-export const MAX_VOICES_BYTES = 200 * 1024 ** 2;
+const MAX_RELEASE_BYTES = 1024 ** 3;
+const MAX_RELEASE_FILES = 20_000;
+const MAX_VOICES_BYTES = 200 * 1024 ** 2;
+/** A registry can show the whole World Wiki, so it has limits of its own. */
+const MAX_PAGES = 5_000;
+const MAX_PAGES_BYTES = 25 * 1024 ** 2;
 const MAX_PAGE_BYTES = 200 * 1024;
 const MAX_PICTURE_BYTES = 5 * 1024 ** 2;
 const MAX_VOICE_BYTES = 3 * 1024 ** 2;
@@ -169,6 +172,26 @@ export function releaseRule(file: string, bytes: number): Rule | undefined {
   return rule && bytes <= rule.maxBytes ? rule : undefined;
 }
 
+/** Which limit on a whole release `files` are over, if any. */
+export function overLimit(
+  files: readonly Pick<CommittedFile, "path" | "bytes">[],
+): string | undefined {
+  if (files.length > MAX_RELEASE_FILES) return "it has too many files";
+  const bytes = { all: 0, page: 0, voice: 0 };
+  let pages = 0;
+  for (const file of files) {
+    bytes.all += file.bytes;
+    const kind = releaseRule(file.path, file.bytes)?.kind;
+    if (kind === "page") pages++;
+    if (kind === "page" || kind === "voice") bytes[kind] += file.bytes;
+  }
+  if (bytes.all > MAX_RELEASE_BYTES) return "it's over 1 GB";
+  if (bytes.voice > MAX_VOICES_BYTES) return "its voices are over 200 MB";
+  if (pages > MAX_PAGES) return "its wiki has over 5,000 pages";
+  if (bytes.page > MAX_PAGES_BYTES) return "its wiki is over 25 MB";
+  return undefined;
+}
+
 /** `value` with only what its schema knows; undefined when it doesn't fit. */
 function known(schema: z.ZodType, raw: string): unknown {
   try {
@@ -217,25 +240,19 @@ export function checkReleased(git: Git, commit: string): void {
   const files = filesOf(git, commit);
   const refuse = (what: string) =>
     new Error(`This world can't be used: ${what}.`);
-  if (files.length > MAX_RELEASE_FILES) throw refuse("it has too many files");
-  let bytes = 0;
-  let voicesBytes = 0;
+  const over = overLimit(files);
+  if (over) throw refuse(over);
   for (const file of files) {
     // An ordinary file: not a link, another repository or something to run.
     const rule =
       file.mode === "100644" ? releaseRule(file.path, file.bytes) : undefined;
     if (!rule) throw refuse(`${file.path} isn't something a world may have`);
-    bytes += file.bytes;
-    if (rule.kind === "voice") voicesBytes += file.bytes;
     if (!rule.schema) continue;
     const raw = text(git, ["cat-file", "blob", file.blob]);
     const value = known(rule.schema, raw);
     if (value === undefined || !isDeepStrictEqual(value, JSON.parse(raw)))
       throw refuse(`${file.path} has settings a world may not have`);
   }
-  if (bytes > MAX_RELEASE_BYTES) throw refuse("it's over 1 GB");
-  if (voicesBytes > MAX_VOICES_BYTES)
-    throw refuse("its voices are over 200 MB");
   if (!files.some(({ path }) => path === "package.json"))
     throw refuse("it has no package.json");
 }

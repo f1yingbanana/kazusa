@@ -102,7 +102,7 @@ the rest too. It starts strict: anything not on it is refused.
 | Files                                                                         | Limits                                                     |
 | :---------------------------------------------------------------------------- | :--------------------------------------------------------- |
 | `package.json`                                                                | Listed fields only; `renames` only from page ID to page ID |
-| `shared/wiki/**.md`                                                           | 200 KB each                                                |
+| `shared/wiki/**.md`                                                           | 200 KB each; 5,000 pages and 25 MB together                |
 | `MEMORY.md` and `wiki/{characters,concepts,entities}/**.md` of each character | 200 KB each                                                |
 | `stickers.json`, `portraits.json`, `backdrops.json`, `voice.json`             | Known fields only; voices only from a provider's own       |
 | Cover, display pictures, stickers, portraits and backdrops: WebP, PNG, JPEG   | 5 MB each                                                  |

@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { findGit, repoGit, text, type Git } from "./git.ts";
-import { checkReleased, releaseRule } from "./release-files.ts";
+import { checkReleased, overLimit, releaseRule } from "./release-files.ts";
 
 let world: string;
 let git: Git;
@@ -129,6 +129,19 @@ describe("checkReleased", () => {
       );
     }
     expect(check).toThrow("its voices are over 200 MB");
+  });
+
+  it("limits the World Wiki as a whole", () => {
+    const wiki = (pages: number, bytes: number) =>
+      overLimit(
+        Array.from({ length: pages }, (_, at) => ({
+          path: `shared/wiki/${at}.md`,
+          bytes,
+        })),
+      );
+    expect(wiki(5_000, 5_000)).toBeUndefined();
+    expect(wiki(5_001, 1)).toBe("its wiki has over 5,000 pages");
+    expect(wiki(200, 200 * 1024)).toBe("its wiki is over 25 MB");
   });
 
   it("refuses links and programs", () => {

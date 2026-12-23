@@ -69,11 +69,7 @@ import {
   storeRelease,
   withEarlier,
 } from "../apps/kazusa/plugins/kazusa/src/world/publish.ts";
-import {
-  MAX_RELEASE_BYTES,
-  MAX_RELEASE_FILES,
-  MAX_VOICES_BYTES,
-} from "../apps/kazusa/plugins/kazusa/src/world/release-files.ts";
+import { overLimit } from "../apps/kazusa/plugins/kazusa/src/world/release-files.ts";
 import {
   cloneRelease,
   commitOf,
@@ -746,16 +742,13 @@ function readPublish(root) {
   const own = readRelease(world);
   const earlier = commitOf(git, PUBLISHED) ?? PLAY;
   const release = withEarlier(git, own, earlier);
-  const { contents, voicesBytes } = contentsOf(release.files);
+  const contents = contentsOf(release.files);
   const problem =
     !published && originOf(git) !== STARTER_ORIGIN
       ? "not-yours"
       : title.name === starterName(root)
         ? "unnamed"
-        : contents.bytes > MAX_RELEASE_BYTES ||
-            voicesBytes > MAX_VOICES_BYTES ||
-            // With its `package.json`.
-            release.files.length >= MAX_RELEASE_FILES
+        : overLimit([...release.files, { path: "package.json", bytes: 0 }])
           ? "too-big"
           : null;
   return {

@@ -3291,7 +3291,7 @@
       "problems": {
         "not-yours": "Solo puedes publicar mundos que hayas empezado tú.",
         "unnamed": "Primero ponle nombre a tu mundo.",
-        "too-big": "Demasiado grande. El límite es 1 GB, con 200 MB de voces."
+        "too-big": "Demasiado grande. El límite es 1 GB, con 200 MB de voces y 5000 páginas de wiki (25 MB)."
       },
       "nameIt": "Ponerle nombre"
     }
