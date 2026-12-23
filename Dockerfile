@@ -28,7 +28,8 @@
 #
 # OpenClaw's debug trace of every run (its prompt, answer and tool calls) is
 # off: up to 512 MB a character fills a small disk, and Kazusa never reads it.
-# `-e OPENCLAW_TRAJECTORY=1` turns it on, as `tools/quality` needs.
+# `-e OPENCLAW_TRAJECTORY=1` turns it on, as `tools/quality` needs. While it is
+# off, each start removes the traces a world already has.
 #
 # A clean stop lets turns finish and autosaves, which can take minutes, hence
 # the long stop timeout.
