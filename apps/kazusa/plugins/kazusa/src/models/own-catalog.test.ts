@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ensureInOwnCatalog } from "./own-catalog.ts";
 
 type Load = NonNullable<Parameters<typeof ensureInOwnCatalog>[2]>;
@@ -10,6 +10,10 @@ const KNOWN = {
 };
 
 const loader = () => vi.fn<Load>(async () => [KNOWN]);
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("ensureInOwnCatalog", () => {
   it("only reads the catalog when it has the model", async () => {
@@ -27,5 +31,22 @@ describe("ensureInOwnCatalog", () => {
       refreshFullCatalog: true,
       providerDiscoveryProviderIds: ["openrp"],
     });
+  });
+
+  it("asks for a model the provider doesn't list once a minute, not every turn", async () => {
+    vi.useFakeTimers();
+    const load = loader();
+    const refreshes = () =>
+      load.mock.calls.filter(([params]) => params?.refreshFullCatalog).length;
+    const turn = () => ensureInOwnCatalog("momoi", "openrp/venice/gone", load);
+    await turn();
+    await turn();
+    expect(refreshes()).toBe(1);
+    // Another character's catalog is their own.
+    await ensureInOwnCatalog("midori", "openrp/venice/gone", load);
+    expect(refreshes()).toBe(2);
+    vi.advanceTimersByTime(60_000);
+    await turn();
+    expect(refreshes()).toBe(3);
   });
 });
