@@ -20,22 +20,6 @@ export function statLabel(name: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-const AUTHORS: Record<StatEntry["by"], string> = {
-  character: "by the character",
-  reviewed: "by their night's sleep",
-  user: "by you",
-  system: "by the system agent",
-};
-
-/** Who last set it and when; nothing while nobody has. */
-export function statProvenance(
-  entry: StatEntry | undefined,
-): string | undefined {
-  return entry
-    ? `Set ${AUTHORS[entry.by]} at ${formatSimTime(entry.at)}`
-    : undefined;
-}
-
 /** Translated provenance formatter for a state entry. */
 export function useStatProvenance(): (
   entry: StatEntry | undefined,

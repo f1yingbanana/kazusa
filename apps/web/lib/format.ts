@@ -41,16 +41,11 @@ export interface DayLabels {
   readonly yesterday: string;
 }
 
-const DEFAULT_DAY_LABELS: DayLabels = {
-  today: "Today",
-  yesterday: "Yesterday",
-};
-
 export function formatListTimestamp(
   timestamp: number,
   now: number,
-  locale?: string,
-  labels: Pick<DayLabels, "yesterday"> = DEFAULT_DAY_LABELS,
+  locale: string | undefined,
+  labels: Pick<DayLabels, "yesterday">,
 ) {
   const dayDiff = Math.round((startOfDay(now) - startOfDay(timestamp)) / DAY);
   if (dayDiff <= 0) return formatTime(timestamp, locale);
@@ -68,8 +63,8 @@ export function formatListTimestamp(
 export function formatDayLabel(
   timestamp: number,
   now: number,
-  locale?: string,
-  labels: DayLabels = DEFAULT_DAY_LABELS,
+  locale: string | undefined,
+  labels: DayLabels,
 ) {
   const dayDiff = Math.round((startOfDay(now) - startOfDay(timestamp)) / DAY);
   if (dayDiff <= 0) return labels.today;
@@ -111,14 +106,6 @@ export function initials(name: string) {
   if (parts.length === 0) return "?";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-/** "Airi is typing", "Airi and Natsu are speaking". */
-export function formatTypingLabel(names: string[], doing = "typing") {
-  if (names.length === 0) return "";
-  if (names.length === 1) return `${names[0]} is ${doing}`;
-  if (names.length === 2) return `${names[0]} and ${names[1]} are ${doing}`;
-  return `${names[0]} and ${names.length - 1} others are ${doing}`;
 }
 
 const COMPACT_TOKENS = new Intl.NumberFormat("en", {

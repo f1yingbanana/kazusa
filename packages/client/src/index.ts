@@ -632,7 +632,7 @@ export const WorldPackageSchema = z.looseObject({
     /** Who the system agent appears as: a character's id; absent, nobody. */
     systemAgent: z.string().optional(),
     /** What characters speak and write, as a code (`zh-Hans`). */
-    language: z.string().trim().min(1).optional(),
+    language: z.string().trim().min(1).optional().catch(undefined),
     /**
      * The group picked to start with: one its characters' pages name in
      * `groups`.

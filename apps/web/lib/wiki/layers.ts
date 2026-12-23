@@ -104,11 +104,9 @@ export function readerWords(
   layer: Layer,
   count: number,
   subject: string,
-  labels?: ReaderWordsLabels,
+  labels: ReaderWordsLabels,
 ): string {
-  if (layer === "self")
-    return labels ? labels.onlySubject(subject) : `Only ${subject}`;
-  if (count === 0) return labels ? labels.none : "No readers";
-  if (labels) return labels.count(count);
-  return count === 1 ? "1 reader" : `${count} readers`;
+  if (layer === "self") return labels.onlySubject(subject);
+  if (count === 0) return labels.none;
+  return labels.count(count);
 }

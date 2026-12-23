@@ -11,7 +11,8 @@ import { useSelection } from "@/hooks/use-selection";
 import { firstName } from "@/lib/format";
 import { useFormatters } from "@/lib/i18n/format";
 import { placeName, positionAt } from "@/lib/location/places";
-import { taskIcon, taskLabel } from "@/lib/state/task-icon";
+import { useActivityLabel } from "@/hooks/use-activity-label";
+import { taskIcon } from "@/lib/state/task-icon";
 import { formatSimTime, progress } from "@/lib/time/sim";
 import { cx } from "@/ui/cx";
 import { DetailSection } from "@/ui/detail";
@@ -192,6 +193,7 @@ function PlaceLink({ name, onOpen }: { name: ReactNode; onOpen: () => void }) {
 function Task({ task, now }: { task: TaskSummary; now: number }) {
   const t = useTranslations("characters.rightNow");
   const fmt = useFormatters();
+  const activityLabel = useActivityLabel();
   const [expanded, setExpanded] = useState(false);
   const Icon = taskIcon(task.type);
   const fraction = now > 0 ? progress(task.startedAt, task.endAt, now) : 0;
@@ -200,7 +202,7 @@ function Task({ task, now }: { task: TaskSummary; now: number }) {
     <div className="flex flex-col gap-1.5">
       <Line
         icon={<Icon />}
-        label={taskLabel(task.type)}
+        label={activityLabel(task.type, true)}
         trailing={
           now > 0 && task.endAt > now
             ? t("timeLeft", { duration: fmt.duration(task.endAt - now) })

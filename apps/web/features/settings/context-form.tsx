@@ -17,8 +17,6 @@ import { toast } from "@/ui/toast";
 export const CONTEXT_DOCS_URL =
   "https://github.com/f1yingbanana/kazusa/blob/main/.agents/skills/kazusa/references/context_engine.md#settings";
 
-const numbers = new Intl.NumberFormat("en-US");
-
 type SettingKey = keyof ContextConfig;
 type UnitKey = "tokens" | "characters" | "places";
 
@@ -81,15 +79,6 @@ const SETTING_OF: Record<FieldName, SettingKey> = {
   answerPlayersFirst: "answerPlayersFirst",
 };
 
-export const SETTING_LABELS: Record<SettingKey, string> = {
-  maxContextTokens: "Maximum context",
-  onYourMindTokens: "Wiki memories",
-  peopleLimit: "Characters",
-  placesLimit: "Places",
-  maxConcurrentBrains: "Thinking at once",
-  answerPlayersFirst: "Answer players first",
-};
-
 const NUMBERS: Record<
   NumberName,
   {
@@ -127,27 +116,6 @@ const NUMBERS: Record<
     max: 200,
   },
 };
-
-export function describeSetting(
-  key: SettingKey,
-  value: ContextConfig[SettingKey],
-): string {
-  switch (key) {
-    case "peopleLimit":
-      return `${value} people`;
-    case "placesLimit":
-      return `${value} places`;
-    case "maxConcurrentBrains":
-      return `${value} at once`;
-    case "answerPlayersFirst":
-      return value ? "On" : "Off";
-    case "maxContextTokens":
-      if (value === "unlimited") return "The model's whole window";
-      return `${numbers.format(Number(value))} tokens`;
-    default:
-      return `${numbers.format(Number(value))} tokens`;
-  }
-}
 
 export function useContextSettingDisplay() {
   const t = useTranslations("settingsPages.context");

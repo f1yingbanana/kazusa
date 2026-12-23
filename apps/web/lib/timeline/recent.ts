@@ -1,6 +1,5 @@
 import type { JournalEvent, JournalKind } from "@kazusa/client";
-import { formatSimTime } from "@/lib/time/sim";
-import { KIND_KEY, KIND_LABEL, type TimelineKindKey } from "./chronicle";
+import { KIND_KEY, type TimelineKindKey } from "./chronicle";
 
 export const RECENT_KINDS: readonly JournalKind[] = [
   "task.started",
@@ -35,72 +34,20 @@ export type RecentMessageKey =
   | "recent.noticed.at";
 
 export interface RecentTextOptions {
-  readonly t?: (
+  readonly t: (
     key: RecentMessageKey,
     values?: Record<string, string | number>,
   ) => string;
-  readonly formatTime?: (time: number) => string;
-  readonly formatList?: (items: readonly string[]) => string;
-}
-
-const DEFAULT_KIND_BY_KEY = Object.fromEntries(
-  (Object.keys(KIND_KEY) as JournalKind[]).map((kind) => [
-    `kinds.${KIND_KEY[kind]}`,
-    KIND_LABEL[kind],
-  ]),
-) as Record<`kinds.${TimelineKindKey}`, string>;
-
-function defaultTranslate(
-  key: RecentMessageKey,
-  values?: Record<string, string | number>,
-): string {
-  switch (key) {
-    case "recent.attention.ignored": {
-      const count = Number(values?.count ?? 0);
-      return count === 1 ? "Ignored a message" : `Ignored ${count} messages`;
-    }
-    case "recent.attention.deferred": {
-      const count = Number(values?.count ?? 0);
-      return count === 1 ? "Deferred a message" : `Deferred ${count} messages`;
-    }
-    case "recent.attention.stoppedFollowing":
-      return "Stopped following a conversation";
-    case "recent.attention.changed":
-      return "Attention changed";
-    case "recent.attention.quote":
-      return `${values?.sender ?? ""}: “${values?.excerpt ?? ""}”`;
-    case "recent.attention.until":
-      return `Until ${values?.time ?? ""} · ${values?.description ?? ""}`;
-    case "recent.attention.stoppedFollowingDetail":
-      return "Stopped following the conversation.";
-    case "recent.noticed.someone":
-      return "someone";
-    case "recent.noticed.arrive":
-      return `Walked in on ${values?.people ?? ""}`;
-    case "recent.noticed.comes":
-      return `Saw ${values?.people ?? ""}`;
-    case "recent.noticed.cross":
-      return `Crossed paths with ${values?.people ?? ""}`;
-    case "recent.noticed.meet":
-      return `Passed ${values?.people ?? ""}`;
-    case "recent.noticed.between":
-      return `Between ${values?.place ?? ""} and ${values?.between ?? ""}`;
-    case "recent.noticed.at":
-      return `At ${values?.place ?? ""}`;
-    default:
-      return DEFAULT_KIND_BY_KEY[key];
-  }
+  readonly formatTime: (time: number) => string;
+  readonly formatList: (items: readonly string[]) => string;
 }
 
 export function recentEventText(
   event: JournalEvent,
   names: RecentNames,
-  options?: RecentTextOptions,
+  options: RecentTextOptions,
 ): { readonly title: string; readonly detail?: string } {
-  const t = options?.t ?? defaultTranslate;
-  const formatTime = options?.formatTime ?? formatSimTime;
-  const formatList =
-    options?.formatList ?? ((items: readonly string[]) => items.join(", "));
+  const { t, formatTime, formatList } = options;
 
   switch (event.kind) {
     case "task.started":

@@ -7,15 +7,6 @@ import { useCharacterStatus } from "@/hooks/use-characters";
 import { presenceState } from "@/lib/state/presence";
 import type { Presence } from "@/ui/avatar";
 
-/** What each presence state reads as in text, beside a face or under a name. */
-export const PRESENCE_TEXT: Record<Presence, string> = {
-  idle: "Awake",
-  thinking: "Thinking",
-  composing: "Typing",
-  offstage: "Inactive",
-  unknown: "",
-};
-
 /** Translated label for each presence state, beside a face or under a name. */
 export function usePresenceText(): (presence: Presence) => string {
   const t = useTranslations("characters.presence");

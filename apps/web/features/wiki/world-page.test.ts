@@ -9,6 +9,7 @@ import type {
   WikiReachResponse,
 } from "@kazusa/client";
 import { createElement, useState } from "react";
+import { createTranslator } from "use-intl";
 import {
   afterEach,
   beforeAll,
@@ -19,12 +20,13 @@ import {
   vi,
 } from "vitest";
 import { render } from "@/lib/i18n/testing";
+import en from "@/messages/en.json";
 import { clearInspectorRequest, useUiStore } from "@/lib/state/ui-store";
 import { buildPlaceIndex } from "@/lib/location/places";
 import { createAgent } from "@/ui/agent";
 import { PageDetails, PageFacts } from "./page-facts";
 import { ReachLine } from "./reach";
-import { filterReachEntries } from "./who-knows";
+import { filterReachEntries, formatWhy } from "./who-knows";
 import { WorldPage } from "./world-page";
 
 declare global {
@@ -577,23 +579,43 @@ describe("WhoKnows lookup filter", () => {
       },
     ];
 
+    const tWiki = createTranslator({
+      locale: "en",
+      messages: en,
+      namespace: "wiki",
+    });
+    const formatReason = (why: string | undefined) =>
+      formatWhy(why, (key) => tWiki(`whoKnows.reasons.${key}`));
+
     expect(
-      filterReachEntries(entries, { depth: null }).map((e) => e.id),
+      filterReachEntries(entries, { depth: null, formatReason }).map(
+        (e) => e.id,
+      ),
     ).toEqual(["natsu", "ako"]);
     expect(
-      filterReachEntries(entries, { depth: "well" }).map((e) => e.id),
+      filterReachEntries(entries, { depth: "well", formatReason }).map(
+        (e) => e.id,
+      ),
     ).toEqual(["natsu"]);
     expect(
-      filterReachEntries(entries, { query: "mika" }).map((e) => e.id),
+      filterReachEntries(entries, { query: "mika", formatReason }).map(
+        (e) => e.id,
+      ),
     ).toEqual(["mika"]);
     expect(
-      filterReachEntries(entries, { query: "princess" }).map((e) => e.id),
+      filterReachEntries(entries, { query: "princess", formatReason }).map(
+        (e) => e.id,
+      ),
     ).toEqual(["mika"]);
     expect(
-      filterReachEntries(entries, { query: "sweets" }).map((e) => e.id),
+      filterReachEntries(entries, { query: "sweets", formatReason }).map(
+        (e) => e.id,
+      ),
     ).toEqual(["natsu"]);
     expect(
-      filterReachEntries(entries, { query: "direct" }).map((e) => e.id),
+      filterReachEntries(entries, { query: "direct", formatReason }).map(
+        (e) => e.id,
+      ),
     ).toEqual(["ako"]);
     expect(
       filterReachEntries(
@@ -607,7 +629,7 @@ describe("WhoKnows lookup filter", () => {
             other: undefined,
           },
         ],
-        { query: "member" },
+        { query: "member", formatReason },
       ).map((e) => e.id),
     ).toEqual(["s1"]);
   });

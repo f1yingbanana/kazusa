@@ -224,6 +224,8 @@ function ProgressNotice({ phase }: { phase: UpdatePhase }) {
 
 function WorldVersion() {
   const t = useTranslations("settingsPages.updates.world");
+  const tUpdates = useTranslations("settingsPages.updates");
+  const unknownVersion = tUpdates("kazusa.unknownVersion");
   const { world, worldResource } = useSources();
   const { update, admin, canAsk, asking } = useWorldUpdate();
   const checker = useWorldCheck();
@@ -291,10 +293,13 @@ function WorldVersion() {
           label={t("yourWorld")}
           version={
             check?.current
-              ? versionLabel({
-                  ...check.current,
-                  version: check.current.version ?? credit.version,
-                })
+              ? versionLabel(
+                  {
+                    ...check.current,
+                    version: check.current.version ?? credit.version,
+                  },
+                  unknownVersion,
+                )
               : (credit.version ?? null)
           }
           note={yourNote}
@@ -310,7 +315,7 @@ function WorldVersion() {
         {available && check?.latest ? (
           <VersionRow
             label={t("newVersion")}
-            version={versionLabel(check.latest)}
+            version={versionLabel(check.latest, unknownVersion)}
             details={
               <>
                 {check.size ? (
@@ -344,7 +349,7 @@ function WorldVersion() {
         {update ? (
           <VersionRow
             label={t("newVersion")}
-            version={versionLabel(update)}
+            version={versionLabel(update, unknownVersion)}
             details={
               <>
                 <CommitDate date={update.date} />
@@ -561,7 +566,13 @@ function KazusaVersion() {
       ) : status?.error || error ? (
         <Callout tone="danger">{status?.error ?? error?.message}</Callout>
       ) : status?.blocked ? (
-        <Note>{status.blocked}</Note>
+        <Note>
+          {status.blockedCode === "container" ||
+          status.blockedCode === "dirty" ||
+          status.blockedCode === "unsupervised"
+            ? t(`kazusa.blocked.${status.blockedCode}`)
+            : status.blocked}
+        </Note>
       ) : null}
     </SettingsSection>
   );

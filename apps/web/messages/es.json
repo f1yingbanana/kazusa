@@ -28,7 +28,11 @@
     "messageActions": "Acciones del mensaje",
     "showAll": "Ver todo",
     "showLess": "Ver menos",
-    "moreCount": "{count} más"
+    "moreCount": "{count} más",
+    "looking": "Mirando…",
+    "showField": "Mostrar {label}",
+    "decreaseField": "Disminuir {label}",
+    "increaseField": "Aumentar {label}"
   },
   "time": {
     "today": "Hoy",
@@ -134,7 +138,7 @@
       },
       "usage": {
         "label": "Uso",
-        "description": "Tokens usados y coste estimado"
+        "description": "Tokens usados y costo estimado"
       },
       "updates": {
         "label": "Actualizaciones",
@@ -259,8 +263,8 @@
       "navLabel": "Comunidad",
       "cloud": "Kazusa Cloud",
       "runYourOwn": "Crea el tuyo en {cloud}",
-      "runYourOwnNewTab": "Crea el tuyo en {cloud} (abre en otra pestaña)",
-      "opensInNewTab": "{name} (abre en otra pestaña)",
+      "runYourOwnNewTab": "Crea el tuyo en {cloud} (se abre en otra pestaña)",
+      "opensInNewTab": "{name} (se abre en otra pestaña)",
       "links": {
         "github": "GitHub",
         "discord": "Discord",
@@ -282,10 +286,11 @@
       "downloadSize": "{size} de descarga.",
       "canBringInAfterDownload": "{admin} podrá aplicarla a tu mundo cuando termine la descarga, conservando todo lo ocurrido.",
       "viewUpdate": "Ver actualización",
-      "versionDownloaded": "{name} {version} descargado",
-      "downloaded": "{name} descargado",
+      "versionDownloaded": "Descarga lista: {name} {version}",
+      "downloaded": "Descarga lista: {name}",
       "canBringIn": "{admin} puede aplicarla a tu mundo conservando todo lo ocurrido.",
-      "askAdmin": "Pedir a {admin}"
+      "askAdmin": "Pedírselo a {admin}",
+      "unknownVersion": "Desconocida"
     },
     "commandPalette": {
       "title": "Buscar",
@@ -434,7 +439,7 @@
       "dayLater": "más tarde",
       "nextSummary": "Cuando {name} termine <task>{type}</task> y decida qué hacer.",
       "nextSummaryWithMore": "Cuando {name} termine <task>{type}</task> y decida qué hacer. {more, plural, one {# persona más se activa} other {# personas más se activan}} también entonces.",
-      "nobodyWakes": "Los planes de nadie terminan antes de esa hora.",
+      "nobodyWakes": "Nadie termina sus planes antes de esa hora.",
       "someWake": "{count, plural, one {# persona termina lo que hace y decide qué sigue.} other {# personas terminan lo que hacen y deciden qué sigue.}}",
       "skipDurationMinutes": "{minutes} min",
       "skipDurationHours": "{hours, plural, one {# hora} other {# horas}}",
@@ -450,7 +455,7 @@
         "nothingBetweenLead": "No ocurre nada en medio.",
         "nothingBetweenBody": "Nadie habla, viaja ni escribe en el tiempo saltado, y nadie recibe aviso: solo notan que es más tarde.",
         "littleTokensLead": "Poco uso de tokens.",
-        "littleTokensBody": "Los planes de nadie terminan antes, así que nadie se activa de golpe.",
+        "littleTokensBody": "Nadie termina sus planes antes, así que nadie se activa antes de tiempo.",
         "burstTokensLead": "Pico de uso de tokens.",
         "burstTokensBody": "{count, plural, one {# persona ({names}) termina lo que hacía y decide qué hacer de golpe: una llamada al modelo, y luego más al responderse.} other {# personas ({names}) terminan lo que hacían y deciden qué hacer a la vez: una llamada al modelo cada una, y luego más al responderse.}}",
         "feelHoursLead": "Sienten el paso de las horas.",
@@ -493,7 +498,7 @@
         "openModels": "Abrir Modelos",
         "details": "Detalles",
         "clearAll": "Limpiar todo",
-        "count": "{count} fallos",
+        "count": "Fallos: {count}",
         "title": "El último turno falló",
         "foldTitle": "Turnos fallidos",
         "more": "y {count} más",
@@ -593,7 +598,17 @@
     }
   },
   "entities": {
-    "chatFallback": "Un chat"
+    "chatFallback": "Un chat",
+    "activities": {
+      "sleeping": "durmiendo",
+      "traveling": "viajando",
+      "eating": "comiendo",
+      "studying": "estudiando",
+      "working": "trabajando",
+      "socializing": "socializando",
+      "having_fun": "divirtiéndose",
+      "miscellaneous": "varios"
+    }
   },
   "places": {
     "loading": "Cargando lugares…",
@@ -659,7 +674,9 @@
         "observedByEveryoneAt": "Visto por todos {time}",
         "readBySome": "Leído por {names} · {read} de {total}",
         "observedBySome": "Visto por {names} · {read} de {total}"
-      }
+      },
+      "talkingAt": "Conversando en {place}",
+      "onTheWayTo": "De camino a {place}"
     },
     "stage": {
       "console": "Consola",
@@ -967,7 +984,7 @@
         "output": "{count, number} salida",
         "cached": "{count, number} caché",
         "cacheWrite": "{count, number} a caché",
-        "reasoning": "{count, number} razon."
+        "reasoning": "{count, number} de razonamiento"
       },
       "tool": {
         "input": "Entrada",
@@ -1011,7 +1028,7 @@
       "description": "Los lugares añadidos a este mundo aparecerán aquí, junto con cada personaje activo donde esté."
     },
     "whosWhere": {
-      "searchLabel": "Buscar personas, lugares y charlas",
+      "searchLabel": "Buscar personas, lugares y conversaciones",
       "searchPlaceholder": "Buscar personas y lugares",
       "youAreHere": "Estás aquí",
       "loading": "Cargando quién está aquí…",
@@ -1029,7 +1046,7 @@
       "empty": {
         "noMatches": "Nada coincide con «{query}».",
         "allQuietTitle": "Todo tranquilo",
-        "allQuietDescription": "Nadie habla cara a cara ahora mismo. Las charlas aparecerán aquí cuando empiecen.",
+        "allQuietDescription": "Nadie habla cara a cara ahora mismo. Las conversaciones aparecerán aquí cuando empiecen.",
         "seeEveryone": "Ver a todos",
         "noFavoritesAroundTitle": "Sin favoritos cerca",
         "noFavoritesAroundDescription": "Ninguno de tus favoritos está activo ahora mismo.",
@@ -1073,7 +1090,7 @@
     "scene": {
       "inPerson": "En persona",
       "regionLabel": "Escena en {place}",
-      "behindJumpToLive": "<num>{count}</num> atrás · Ir en vivo",
+      "behindJumpToLive": "<num>{count}</num> sin leer · Ir al vivo",
       "hearAgain": "Oír de nuevo",
       "dialogueLogLabel": "Lo que se dice",
       "empty": "Nadie ha dicho nada aún.",
@@ -1081,14 +1098,14 @@
       "transcriptTitle": "Transcripción",
       "controlsLabel": "Escena",
       "transcript": "Transcripción",
-      "readingHint": "Modo lectura: el mundo espera mientras haya una línea sin leer. Haz clic o pulsa Espacio para seguir.",
+      "readingHint": "Modo lectura: el mundo espera mientras haya una línea sin leer. Haz clic o presiona Espacio para seguir.",
       "exitFullscreen": "Salir de pantalla completa",
       "figureAltMood": "{name}, {mood}",
       "reading": {
         "speaking": "{name} está hablando",
         "thinking": "{name} está pensando",
         "waiting": "Esperando a que alguien hable",
-        "ready": "Hay una línea lista: haz clic en la escena o pulsa Espacio."
+        "ready": "Hay una línea lista: haz clic en la escena o presiona Espacio."
       }
     },
     "map": {
@@ -1194,7 +1211,7 @@
           "delete": "Eliminar",
           "inside": "Dentro de",
           "insidePlaceholder": "Nada",
-          "walkIn": "A pie dentro",
+          "walkIn": "Entrada a pie",
           "roads": "Caminos",
           "editRoadTo": "Editar camino a {name}",
           "removeRoadTo": "Quitar camino a {name}",
@@ -1245,23 +1262,23 @@
   "timeline": {
     "facets": {
       "social": "Encuentros",
-      "mind": "Sueño y sueños",
+      "mind": "Dormir y soñar",
       "chat": "Chats",
       "task": "Actividades",
       "world": "Reloj"
     },
     "kinds": {
       "task_started": "Iniciado",
-      "task_delayed": "Se quedó más",
+      "task_delayed": "Actividad alargada",
       "task_stopped": "Interrumpido",
       "message_sent": "Mensajes",
-      "chat_created": "Nueva charla",
+      "chat_created": "Nueva conversación",
       "chat_renamed": "Renombrado",
       "chat_members_changed": "Miembros cambiados",
       "clock_changed": "Reloj",
       "attention_decided": "Ignorado / pospuesto",
       "location_noticed": "Avistado",
-      "memory_consolidated": "Sueño y sueños"
+      "memory_consolidated": "Dormir y soñar"
     },
     "presets": {
       "highlights": "Destacados",
@@ -1282,7 +1299,7 @@
       "everyone": "Todos",
       "everyoneSub": "Todo el mundo a la vez",
       "favorites": "Favoritos",
-      "favoritesSub": "Personajes destacados",
+      "favoritesSub": "Tus favoritos",
       "clubsLabel": "Clubes y grupos",
       "stopFollowing": "Dejar de seguir a {name}",
       "alsoFollow": "Seguir también a {name}"
@@ -1324,14 +1341,14 @@
     },
     "chips": {
       "newPage": "nuevo",
-      "openTalk": "Abrir charla",
+      "openTalk": "Abrir conversación",
       "listenIn": "Escuchar",
       "openChat": "Abrir chat",
       "peekChat": "Ver chat"
     },
     "events": {
       "clock": {
-        "advanced": "Reloj avanzado {duration}",
+        "advanced": "El reloj avanzó {duration}",
         "paused": "Simulación pausada",
         "speedSet": "Velocidad cambiada a {speed}"
       },
@@ -1340,7 +1357,7 @@
         "estimatedTimeLeft": "Tiempo restante estimado"
       },
       "taskDelayed": {
-        "title": "<actors></actors> <soft>se quedó más tiempo</soft>"
+        "title": "<actors></actors> <soft>alargó lo que hacía</soft>"
       },
       "taskStopped": {
         "title": "<actors></actors> <soft>dejó</soft> <task></task>"
@@ -1525,13 +1542,28 @@
       "paused": "Pausado",
       "pausedHint": "Los deseos dejan de cambiar mientras un personaje está inactivo.",
       "fewer": "Menos",
-      "allCount": "Los {count}",
+      "allCount": "Todos ({count})",
       "risingTo": "Subiendo a {state} sobre las {time}",
       "fallingTo": "Bajando a {state} sobre las {time}",
       "turnsIn": "Pasa a {state} en {duration}",
       "holdingWhileInactive": "En pausa por inactividad",
       "movingTo": "{state}, hacia {target}",
-      "tileLabel": "{name}: {reading}"
+      "tileLabel": "{name}: {reading}",
+      "names": {
+        "energy": "Energía",
+        "satiety": "Saciedad",
+        "social": "Social",
+        "stimulation": "Estímulo",
+        "composure": "Calma",
+        "purpose": "Propósito",
+        "expression": "Expresión"
+      },
+      "levels": {
+        "depleted": "agotado",
+        "low": "bajo",
+        "fine": "bien",
+        "full": "lleno"
+      }
     },
     "gallery": {
       "title": "Personajes",
@@ -1590,7 +1622,7 @@
       "stickerShowsPlaceholder": "{mood}, y qué muestra",
       "addSticker": "Añadir sticker",
       "newOutfit": "Nuevo atuendo",
-      "newOutfitPlaceholder": "bañador",
+      "newOutfitPlaceholder": "traje de baño",
       "whatIsWornPlaceholder": "Traje de baño azul marino y sombrero blanco",
       "addOutfit": "Añadir atuendo",
       "addStickerTitle": "Un sticker para {name}",
@@ -1654,7 +1686,7 @@
       "wikiOnlyHint": "Solo una página en la Wiki del mundo: otros pueden conocerlo, pero nunca actúa.",
       "cancel": "Cancelar",
       "confirm": "Confirmar",
-      "createdTitle": "{name} se unió al elenco, inactivo",
+      "createdTitle": "{name} se unió al elenco (sin activar)",
       "createdDescription": "Actívalo cuando quieras que empiece a pensar.",
       "createCharacterError": "No se pudo añadir el personaje",
       "createPageError": "No se pudo crear la página",
@@ -1675,7 +1707,7 @@
       "noTakeYet": "{name} tiene una página sobre esta persona, pero aún sin notas.",
       "noMoreWritten": "{by} no ha escrito nada más sobre {about}.",
       "noPageOn": "{by} no tiene página sobre {about}.",
-      "notSimulatedNoView": "{name} no es simulado, así que no tiene opinión propia.",
+      "notSimulatedNoView": "A {name} no se le simula, así que no tiene opinión propia.",
       "profileOf": "Perfil de {name}",
       "byOnAbout": "{by} sobre {about}",
       "reading": "Leyendo…",
@@ -1688,9 +1720,9 @@
       "description": "Encarna a alguien del mundo u obsérvalo.",
       "cancel": "Cancelar",
       "confirm": "Confirmar",
-      "chooserLabel": "Como quién jugar",
+      "chooserLabel": "Con quién jugar",
       "chooserGroup": "Jugar",
-      "playedBySomeoneElse": "Jugado por otra persona",
+      "playedBySomeoneElse": "Lo usa otra persona",
       "switchError": "No se pudo cambiar",
       "observer": {
         "group": "Observar",
@@ -1737,7 +1769,7 @@
       "durationHere": "{duration} aquí",
       "with": "Con",
       "timeLeft": "{duration} restantes",
-      "due": "Previsto",
+      "due": "Por terminar",
       "taskProgress": "Progreso de actividad, {span}"
     },
     "settingsFolds": {
@@ -1778,14 +1810,14 @@
       "all": "Todos",
       "none": "Ninguno",
       "noMatch": "No hay nadie con ese nombre.",
-      "played": "Jugado",
+      "played": "En juego",
       "stepsOn": "Se activa",
       "stepsOff": "Se desactiva",
       "groupCount": "{active} de {total}",
       "tickWhoActive": "Marca quién debe estar activo.",
-      "summaryBoth": "{active} activos, {inactive} inactivos. {note}",
-      "summaryActive": "{active} activos. {note}",
-      "summaryInactive": "{inactive} inactivos.",
+      "summaryBoth": "Activos: {active}; inactivos: {inactive}. {note}",
+      "summaryActive": "Activos: {active}. {note}",
+      "summaryInactive": "Inactivos: {inactive}.",
       "makeActiveTitle": "¿Activar a {name}?",
       "makeActiveDescription": "{name} volverá a pensar y actuar. {note}",
       "makeInactiveTitle": "¿Desactivar a {name}?",
@@ -1858,11 +1890,11 @@
       "testVoiceDescription": "En las escenas, el ánimo de cada línea sale de la pestaña Aspecto.",
       "plainMood": "neutral",
       "defaultMoods": {
-        "happy": "feliz",
-        "sad": "triste",
-        "angry": "enojado",
-        "shy": "tímido",
-        "surprised": "sorprendido"
+        "happy": "alegría",
+        "sad": "tristeza",
+        "angry": "enojo",
+        "shy": "timidez",
+        "surprised": "sorpresa"
       },
       "removePickTitle": "¿Quitar la voz de {provider} de {name}?",
       "deleteRecordingTitle": "¿Eliminar la grabación de {name}?",
@@ -2015,7 +2047,7 @@
       "simulatedLabel": "Simulado",
       "simulatedOnHint": "Vive y actúa por su cuenta.",
       "simulatedOffHint": "Solo una página.",
-      "characterCreated": "{name} se unió al mundo, inactivo",
+      "characterCreated": "{name} se unió al mundo (sin activar)",
       "createError": "No se pudo crear"
     },
     "dialogs": {
@@ -2049,8 +2081,8 @@
       "loadNewVersion": "Cargar versión nueva",
       "nameLabel": "Nombre",
       "pageIdTitle": "ID de página (vinculado al archivo; no cambia)",
-      "aliasesLabel": "También llamado",
-      "aliasesPlaceholder": "También llamado…",
+      "aliasesLabel": "Otros nombres",
+      "aliasesPlaceholder": "Otros nombres…",
       "chipPlaceLabel": "Un lugar",
       "chipPlaceTitle": "En el mapa: un sitio donde estar",
       "chipGroupLabel": "Un grupo",
@@ -2066,7 +2098,7 @@
       "subjectIsIn": "{subject} pertenece a",
       "memberInvolvementLabel": "Grado de vínculo de {subject} con {group}",
       "addGroupTheyAreIn": "Añadir un grupo al que pertenece",
-      "alsoKnownBy": "También conocido por",
+      "alsoKnownBy": "También lo conocen",
       "howWellKnowsLabel": "Cuánto conoce {who} a {subject}",
       "addWhoKnowsLabel": "Añadir quién sabe de esto",
       "addWhoKnowsPlaceholderMore": "Añadir grupo o personaje",
@@ -2101,7 +2133,7 @@
       "timelineAction": "Cronología",
       "theirWikiAction": "Su wiki",
       "onTheMapAction": "En el mapa",
-      "aliasesTerm": "También conocido como",
+      "aliasesTerm": "Otros nombres",
       "homeTerm": "Hogar",
       "insideTerm": "Dentro de",
       "planeTerm": "Plano",
@@ -2112,7 +2144,7 @@
       "groupsTerm": "Grupos",
       "membersTerm": "Miembros",
       "memberCount": "{count, plural, one {# miembro} other {# miembros}}",
-      "knownByTerm": "Conocido por",
+      "knownByTerm": "Quién lo conoce",
       "placesInsideHeading": "Lugares dentro",
       "gettingAroundHeading": "Cómo llegar",
       "membersHeading": "Miembros"
@@ -2227,7 +2259,7 @@
       "noOneHeard": "Nadie ha oído de esto.",
       "showAllCount": "Ver todos ({count})",
       "tabs": {
-        "well": "Muy bien",
+        "well": "Conocen bien",
         "knows": "Conocen",
         "heard": "De oídas"
       },
@@ -2273,7 +2305,7 @@
       },
       "duplicateAction": "Duplicar…",
       "deleteAction": "Eliminar…",
-      "alsoA": "También {kinds}",
+      "alsoA": "También es: {kinds}",
       "alsoShelf": {
         "places": "lugar",
         "groups": "grupo",
@@ -2296,7 +2328,7 @@
         "title": "Problemas",
         "eyebrow": "Todas las wikis",
         "loadError": "No se pudieron leer los problemas",
-        "countFound": "{count} encontrados",
+        "countFound": "Encontrados: {count}",
         "none": "Ninguno",
         "theWorld": "El mundo"
       },
@@ -2352,11 +2384,11 @@
         "readFailed": "No se pudieron leer los ajustes de conexión.",
         "saveFailed": "No se pudieron guardar los ajustes de conexión.",
         "ownerReachFailed": "No se pudo conectar con Kazusa. Inténtalo de nuevo.",
-        "urlRequired": "Introduce la URL del Gateway.",
-        "urlInvalid": "Introduce una URL http:// o https:// válida del Gateway.",
+        "urlRequired": "Ingresa la URL del Gateway.",
+        "urlInvalid": "Ingresa una URL http:// o https:// válida del Gateway.",
         "urlProtocol": "La URL del Gateway debe empezar por http:// o https://.",
         "urlCredentials": "Pon el token del Gateway en el campo de token, no dentro de la URL.",
-        "tokenRequired": "Introduce el token del Gateway para este servidor."
+        "tokenRequired": "Ingresa el token del Gateway para este servidor."
       },
       "remote": {
         "title": "Destino del Gateway de OpenClaw",
@@ -2430,14 +2462,14 @@
           "sub": "Una consola simple",
           "summary": "Una consola sin rostro ni recuerdos de personaje."
         },
-        "detailChosen": "El mismo {name} que vive en el mundo.",
+        "detailChosen": "Es {name}, la misma persona que vive en el mundo.",
         "detailNobody": "Sin personaje. Solo recuerda sus chats de consola.",
         "outcomeAlreadyPlaying": "Ya estás jugando como {name}.",
-        "outcomeDefaultPlayer": "Las partidas nuevas juegan como {name}. Cambia eso abajo primero.",
+        "outcomeDefaultPlayer": "En las partidas nuevas eres {name}. Cambia eso abajo primero.",
         "outcomeSameChosen": "{name} ya tiene acceso a la consola.",
         "outcomeSamePlain": "La consola simple ya tiene acceso a la consola.",
-        "outcomeTakeoverChosenFrom": "{name} toma el relevo de la consola en lugar de {previous}. Es el mismo {name} que vive en el mundo. Tu chat de consola con {previous} queda con {previous}, en solo lectura.",
-        "outcomeTakeoverChosenFromPlain": "{name} toma el relevo de la consola. Es el mismo {name} que vive en el mundo. Tu chat con la consola simple queda allí, en solo lectura.",
+        "outcomeTakeoverChosenFrom": "{name} toma el relevo de la consola en lugar de {previous}. Es la misma persona que vive en el mundo. Tu chat de consola con {previous} queda con {previous}, en solo lectura.",
+        "outcomeTakeoverChosenFromPlain": "{name} toma el relevo de la consola. Es la misma persona que vive en el mundo. Tu chat con la consola simple queda allí, en solo lectura.",
         "outcomeTakeoverPlainFrom": "Una consola simple toma el relevo en lugar de {previous}. Nadie en el mundo sabrá lo que le digas. Tu chat de consola con {previous} queda con {previous}, en solo lectura.",
         "outcomeTakeoverPlainFromPlain": "Una consola simple toma el relevo. Nadie en el mundo sabrá lo que le digas. Tu chat con la consola simple queda allí, en solo lectura."
       },
@@ -2526,9 +2558,9 @@
       "picker": {
         "defaultChatModelLabel": "Modelo de chat",
         "defaultReasoningLabel": "Razonamiento",
-        "worldDefault": "Por defecto del mundo",
-        "openClawDefault": "Por defecto de OpenClaw",
-        "modelDefault": "Por defecto del modelo",
+        "worldDefault": "Predeterminado del mundo",
+        "openClawDefault": "Predeterminado de OpenClaw",
+        "modelDefault": "Predeterminado del modelo",
         "defaultOption": "Predeterminado",
         "defaultGroup": "Predeterminado",
         "noneOption": "Ninguno",
@@ -2548,8 +2580,8 @@
         "inheritWithHint": "{label} ({hint})"
       },
       "thinking": {
-        "off": "No",
-        "on": "Sí",
+        "off": "Desactivado",
+        "on": "Activado",
         "minimal": "Mínimo",
         "low": "Bajo",
         "medium": "Medio",
@@ -2717,7 +2749,7 @@
         "description": "Cada línea se genera una vez y se guarda; repetirla es gratis.",
         "makeVoicesLabel": "Generar voces",
         "when": {
-          "asked": "Cuando un jugador pulsa reproducir",
+          "asked": "Cuando un jugador presiona reproducir",
           "players": "Mientras los jugadores miran",
           "anyone": "Mientras cualquiera mira, incluidos visitantes",
           "always": "Para cada línea, se mire o no"
@@ -2822,7 +2854,7 @@
         "places": "lugares"
       },
       "validation": {
-        "enterNumber": "Introduce un número.",
+        "enterNumber": "Ingresa un número.",
         "wholeNumber": "Usa un número entero.",
         "atLeast": "Al menos {min, number} {unit}.",
         "atMost": "Como máximo {max, number} {unit}."
@@ -2839,11 +2871,11 @@
     },
     "states": {
       "title": "Estados",
-      "description": "Valores que se siguen en personajes, relaciones y el mundo.",
+      "description": "Valores que se registran en personajes, relaciones y el mundo.",
       "unavailableTitle": "Los estados requieren un Gateway activo",
       "loadErrorTitle": "No se pudieron cargar los estados",
       "loading": "Cargando estados…",
-      "sectionTitle": "Estados seguidos",
+      "sectionTitle": "Estados registrados",
       "newStateButton": "Nuevo estado",
       "emptyNote": "Aún no hay estados. Nuevo estado crea uno, desde un ejemplo si prefieres.",
       "editAriaLabel": "Editar {name}",
@@ -2863,8 +2895,8 @@
         "line": "{subject} · {values} · {changedBy}"
       },
       "trackedCount": {
-        "advised": "Los personajes siguen {seen} de estos en cada turno. Mantener {advised} o menos funciona mejor.",
-        "over": "Los personajes siguen {seen} de estos en cada turno, más de los {advised} recomendados, así que cada uno recibe menos atención."
+        "advised": "Los personajes tienen presentes {seen} de estos en cada turno. Mantener {advised} o menos funciona mejor.",
+        "over": "Los personajes tienen presentes {seen} de estos en cada turno, más de los {advised} recomendados, así que cada uno recibe menos atención."
       },
       "toasts": {
         "undo": "Deshacer",
@@ -2949,7 +2981,7 @@
         "delete": "Eliminar",
         "startFrom": "Partir de",
         "nameLabel": "Nombre",
-        "namePlaceholder": "animo",
+        "namePlaceholder": "humor",
         "nameDescriptionRename": "Un nombre nuevo empieza desde el valor inicial; los valores del nombre anterior se quedan en él.",
         "nameDescriptionDefault": "Minúsculas con _ entre palabras.",
         "ruleLabel": "Qué es y cuándo cambia",
@@ -2961,7 +2993,7 @@
         "highestLabel": "Máximo",
         "startsAtLabel": "Empieza en",
         "bandsLabel": "Palabras para rangos (opcional)",
-        "bandsPlaceholder": "frio: 0: Prefieres evitarle\namistoso: 4\ncercano: 7",
+        "bandsPlaceholder": "frío: 0: Prefieres evitar a esa persona\namistoso: 4\ncercano: 7",
         "bandsDescription": "Una por línea como nombre: desde, y luego significado opcional.",
         "stepLabel": "Un paso (opcional)",
         "stepDescription": "Cuánto sube o baja en cada cambio.",
@@ -3001,7 +3033,7 @@
         "narrowBandsBrief": "{stride, plural, one {Sus palabras están a 1 paso: unos {advised} dan más estabilidad.} other {Sus palabras están a # pasos: unos {advised} dan más estabilidad.}}",
         "steadyBandsText": "Unos {stride} hechos relevantes lo mueven de una palabra a la siguiente.",
         "meterNoteText": "Actúan según lo que recuerdan, no por leer esto. Es un indicador para que tú y el agente del sistema lo sigan.",
-        "reviewedTogether": "{count, plural, =2 {{names} se revisan ambos hacia alguien, así que los mismos sucesos los mueven juntos. Mantén más de uno solo si puedes indicar qué mueve a uno y no al otro.} other {{names} se revisan todos hacia alguien, así que los mismos sucesos los mueven juntos. Mantén más de uno solo si puedes indicar qué mueve a uno y no al otro.}}"
+        "reviewedTogether": "{count, plural, =2 {{names} se revisan cada noche respecto a otra persona, así que los mismos sucesos los mueven a la vez. Mantén más de uno solo si puedes indicar qué mueve a uno y no al otro.} other {{names} se revisan cada noche respecto a otra persona, así que los mismos sucesos los mueven a la vez. Mantén más de uno solo si puedes indicar qué mueve a uno y no a los otros.}}"
       }
     },
     "chatApps": {
@@ -3027,7 +3059,7 @@
         "unlink": "Desvincular",
         "link": "Vincular",
         "linkedToast": "Vinculado a {name}",
-        "codeExpiredToast": "El código caducó. Genera uno nuevo para vincular.",
+        "codeExpiredToast": "El código expiró. Genera uno nuevo para vincular.",
         "codeFailedToast": "No se pudo generar el código",
         "unlinkedToast": "Desvinculado",
         "unlinkFailedToast": "No se pudo desvincular",
@@ -3061,7 +3093,7 @@
         "namePlaceholder": "Sala común",
         "channelIdLabel": "ID del canal",
         "submit": "Crear grupo",
-        "invalidChannelId": "Introduce un ID numérico de canal de Discord.",
+        "invalidChannelId": "Ingresa un ID numérico de canal de Discord.",
         "createdToast": "Se creó {name} para ese canal",
         "createFailedToast": "No se pudo crear el grupo"
       },
@@ -3076,7 +3108,7 @@
     },
     "usage": {
       "title": "Uso",
-      "description": "Todas las llamadas al modelo por día real. Los costes son estimados.",
+      "description": "Todas las llamadas al modelo por día real. Los costos son estimados.",
       "unavailableTitle": "Uso requiere un Gateway activo",
       "tokensUsedTitle": "Tokens usados",
       "dateRangeAriaLabel": "Rango de fechas",
@@ -3101,7 +3133,7 @@
         "totalTokensNote": "{input} entrada · {output} salida",
         "cachedTokens": "Tokens en caché",
         "cachedTokensNote": "{written} escritos",
-        "estimatedCost": "Coste estimado",
+        "estimatedCost": "Costo estimado",
         "missingPriceNote": "{count, plural, one {# llamada sin precio} other {# llamadas sin precio}}",
         "sessions": "Sesiones",
         "toolCallsNote": "{count, plural, one {# llamada a herramienta} other {# llamadas a herramientas}}"
@@ -3167,8 +3199,8 @@
         "downloadButton": "Descargar",
         "downloadedReady": "Descargado. {admin} te hará unas preguntas primero.",
         "downloadedReadyWithReason": "Descargado: {reason} {admin} te hará unas preguntas primero.",
-        "askOwnerNote": "Pide al dueño del mundo que {admin} lo actualice.",
-        "askAdminButton": "Pedir a {admin}",
+        "askOwnerNote": "Pide al dueño del mundo que le encargue a {admin} actualizarlo.",
+        "askAdminButton": "Pedírselo a {admin}",
         "downloadingAdminNote": "{admin} podrá actualizar tu mundo cuando termine. Tu mundo sigue funcionando mientras tanto."
       },
       "kazusa": {
@@ -3188,7 +3220,12 @@
         "newChanges": "{count, plural, one {# cambio nuevo} other {# cambios nuevos}}",
         "devNotInstallableNote": "Sin publicar. Instalarla requiere una copia configurada con git y Node.js.",
         "devInstallableNote": "Sin publicar. Los cambios más recientes y menos probados.",
-        "checking": "Buscando actualizaciones…"
+        "checking": "Buscando actualizaciones…",
+        "blocked": {
+          "container": "Este Kazusa se ejecuta en un contenedor, así que quien lo administra lo actualiza iniciando una imagen más nueva. El mundo sigue actualizándose aquí.",
+          "dirty": "Esta copia tiene cambios propios. Haz commit o stash de ellos y luego actualiza.",
+          "unsupervised": "Kazusa no se inició con npm run dev ni desde su aplicación, así que no puede reiniciarse por sí solo para actualizar."
+        }
       },
       "saveDialog": {
         "title": "¿Guardar antes de actualizar?",
@@ -3199,7 +3236,7 @@
         "saveFailedTitle": "No se pudo guardar",
         "messageAdminFailed": "No se pudo avisar a {admin}",
         "saveBeforeUpdateFailed": "No se pudo guardar antes de actualizar",
-        "askAnyway": "Pedir a {admin} igual"
+        "askAnyway": "Pedírselo a {admin} igual"
       }
     }
   },
@@ -3208,7 +3245,7 @@
       "meow": "Miau~"
     },
     "intro": {
-      "welcome": "Bienvenido a Kazusa.",
+      "welcome": "Te damos la bienvenida a Kazusa.",
       "tagline": "crea mundos vivos donde personajes de IA toman sus propias decisiones.",
       "skip": "Saltar intro"
     },
@@ -3251,7 +3288,7 @@
       "noMatch": "Nada coincide con «{query}».",
       "removeGroup": "Quitar {name}",
       "selectGroup": "Elegir {name}",
-      "alwaysActiveCharacter": "{name} siempre está activo",
+      "alwaysActiveCharacter": "{name} siempre participa",
       "removeCharacter": "Quitar a {name}",
       "addCharacter": "Añadir a {name}",
       "alwaysActive": "Siempre activo",
@@ -3259,14 +3296,14 @@
       "add": "Añadir"
     },
     "playAsPicker": {
-      "listLabel": "Como quién jugar",
+      "listLabel": "Con quién jugar",
       "searchPlaceholder": "{count, plural, one {Buscar # personaje} other {Buscar # personajes}}",
       "watchGroup": "Observar",
       "observerLabel": "Observador",
       "observerSub": "Mira sin encarnar a nadie",
       "observerKeywords": "observador, observar, nadie",
       "recommendedGroup": "Recomendados",
-      "worldDefault": "Por defecto del mundo",
+      "worldDefault": "Predeterminado del mundo",
       "charactersGroup": "Personajes"
     },
     "ownerGate": {
@@ -3326,7 +3363,7 @@
         "title": "Empieza a construir tu mundo",
         "slow": "Está tardando más de lo normal. Revisa la ventana de terminal de Kazusa.",
         "normal": "Esto suele tardar unos 2 minutos.",
-        "normalPaused": "Esto suele tardar unos 2 minutos. El tiempo empieza pausado, así que no se gasta nada hasta que pulses iniciar."
+        "normalPaused": "Esto suele tardar unos 2 minutos. El tiempo empieza pausado, así que no se gasta nada hasta que reanudes el tiempo."
       },
       "errors": {
         "downloadFailed": "No se pudo descargar {title}. Revisa la terminal.",

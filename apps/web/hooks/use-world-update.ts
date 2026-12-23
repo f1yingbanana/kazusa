@@ -87,11 +87,14 @@ export interface WorldCommit {
 }
 
 /** What to call a version: its number, else its commit's short id. */
-export function versionLabel(version: {
-  readonly commit?: string | null;
-  readonly version?: string | null;
-}): string {
-  return version.version ?? version.commit?.slice(0, 7) ?? "Unknown";
+export function versionLabel(
+  version: {
+    readonly commit?: string | null;
+    readonly version?: string | null;
+  },
+  unknown: string,
+): string {
+  return version.version ?? version.commit?.slice(0, 7) ?? unknown;
 }
 
 /** The first line of a release's notes: the reason to take it. */
@@ -140,7 +143,7 @@ const DOWNLOADING_CHECK_MS = 1_000;
 
 async function fetchWorldCheck(
   fresh: boolean,
-  fallbackError = "Couldn't check for a new version.",
+  fallbackError: string,
 ): Promise<WorldCheck> {
   const response = await fetch(
     fresh ? "/update/world?fresh=1" : "/update/world",
@@ -163,7 +166,7 @@ export function recheckWorld({
   mutate,
 }: Pick<ReturnType<typeof useSWRConfig>, "cache" | "mutate">): void {
   if (cache.get(WORLD_CHECK_KEY) === undefined) return;
-  void mutate(WORLD_CHECK_KEY, fetchWorldCheck(true), {
+  void mutate(WORLD_CHECK_KEY, fetchWorldCheck(true, ""), {
     revalidate: false,
   }).catch(() => undefined);
 }

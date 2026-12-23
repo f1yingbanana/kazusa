@@ -34,6 +34,10 @@ export function TranslatedUiLabels({ children }: { children: ReactNode }) {
       showAll: t("showAll"),
       showLess: t("showLess"),
       moreCount: (count) => t("moreCount", { count }),
+      looking: t("looking"),
+      showField: (label) => t("showField", { label }),
+      decreaseField: (label) => t("decreaseField", { label }),
+      increaseField: (label) => t("increaseField", { label }),
     }),
     [t],
   );

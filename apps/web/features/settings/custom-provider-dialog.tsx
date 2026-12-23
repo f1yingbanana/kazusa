@@ -53,15 +53,10 @@ export interface ModelFactsLabels {
   readonly reasons: string;
 }
 
-const DEFAULT_MODEL_FACTS_LABELS: ModelFactsLabels = {
-  seesPictures: "sees pictures",
-  reasons: "reasons",
-};
-
 /** What a model's closed row says of it, past its name. */
 export function modelFacts(
   model: CustomModel,
-  labels: ModelFactsLabels = DEFAULT_MODEL_FACTS_LABELS,
+  labels: ModelFactsLabels,
 ): string {
   return [
     model.name === model.id ? undefined : model.id,

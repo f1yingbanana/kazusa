@@ -28,7 +28,11 @@
     "messageActions": "メッセージの操作",
     "showAll": "すべて表示",
     "showLess": "折りたたむ",
-    "moreCount": "ほか{count}件"
+    "moreCount": "ほか{count}件",
+    "looking": "確認中…",
+    "showField": "{label}を表示",
+    "decreaseField": "{label}を減らす",
+    "increaseField": "{label}を増やす"
   },
   "time": {
     "today": "今日",
@@ -253,7 +257,7 @@
     },
     "unread": {
       "texts": "未読",
-      "talks": "未視聴"
+      "talks": "未読"
     },
     "social": {
       "navLabel": "コミュニティ",
@@ -285,7 +289,8 @@
       "versionDownloaded": "{name} {version} をダウンロード済み",
       "downloaded": "{name} をダウンロード済み",
       "canBringIn": "これまでの出来事をすべて保ったまま、{admin}がワールドに取り込めます。",
-      "askAdmin": "{admin}に頼む"
+      "askAdmin": "{admin}に頼む",
+      "unknownVersion": "不明"
     },
     "commandPalette": {
       "title": "検索",
@@ -318,7 +323,7 @@
         "npc": "NPC",
         "inactive": "非アクティブ",
         "earlier": "過去の会話",
-        "notSimulated": "非シミュレート",
+        "notSimulated": "シミュレート対象外",
         "place": "場所",
         "clock": "時計"
       },
@@ -373,9 +378,9 @@
       "steps": {
         "pausing": "一時停止中",
         "stopping": "全員の区切りを待っています",
-        "saving": "保存中",
+        "saving": "セーブ中",
         "resuming": "再開中",
-        "loading": "読み込み中",
+        "loading": "ロード中",
         "resumingPaused": "一時停止のまま再開中"
       }
     },
@@ -484,7 +489,7 @@
           },
           "waiting": {
             "heading": "順番待ち",
-            "about": "届いたメッセージや誰かの来店など、気づくべき出来事があります。次のターンで処理します。"
+            "about": "届いたメッセージや、誰かがやって来たことなど、気づくべき出来事があります。次のターンで処理します。"
           }
         }
       },
@@ -567,7 +572,7 @@
         },
         "openModels": "モデル設定を開く",
         "badgeCredit": "クレジット不足",
-        "badgeKey": "キー拒否"
+        "badgeKey": "キーが無効"
       },
       "problems": {
         "title": "Wikiの問題",
@@ -593,7 +598,17 @@
     }
   },
   "entities": {
-    "chatFallback": "チャット"
+    "chatFallback": "チャット",
+    "activities": {
+      "sleeping": "睡眠",
+      "traveling": "移動",
+      "eating": "食事",
+      "studying": "勉強",
+      "working": "仕事",
+      "socializing": "交流",
+      "having_fun": "娯楽",
+      "miscellaneous": "その他"
+    }
   },
   "places": {
     "loading": "場所を読み込み中…",
@@ -618,8 +633,8 @@
       "none": "どこにもつながっていません。",
       "onFoot": "徒歩{minutes}分",
       "byMode": "{mode}で{minutes}分",
-      "out": "行き · {way}",
-      "in": "帰り · {way}"
+      "out": "外へ · {way}",
+      "in": "中へ · {way}"
     }
   },
   "stats": {
@@ -652,14 +667,16 @@
       },
       "receipt": {
         "sent": "送信済み",
-        "notObservedYet": "まだ見られていません",
+        "notObservedYet": "まだ気づかれていません",
         "readAt": "{time} 既読",
-        "observedByAt": "{names}が見ました（{time}）",
+        "observedByAt": "{names}が気づきました（{time}）",
         "readByEveryoneAt": "全員が既読（{time}）",
-        "observedByEveryoneAt": "全員が見ました（{time}）",
+        "observedByEveryoneAt": "全員が気づきました（{time}）",
         "readBySome": "{names}が既読 · {read}/{total}",
-        "observedBySome": "{names}が見ました · {read}/{total}"
-      }
+        "observedBySome": "{names}が気づきました · {read}/{total}"
+      },
+      "talkingAt": "{place}で会話中",
+      "onTheWayTo": "{place}へ向かう途中"
     },
     "stage": {
       "console": "コンソール",
@@ -739,7 +756,7 @@
       "messagePlaceholder": "{name}へメッセージ",
       "observingLabel": "{name}（観戦中）",
       "observingEnded": "終了した会話を観戦中です。",
-      "observingReadOnly": "観戦中（閲覧のみ）。誰にも気づかれません。",
+      "observingReadOnly": "閲覧中（読み取り専用）。誰にも気づかれません。",
       "observingCreateWorld": "自分のワールドで話しかける",
       "pictureNotSent": "画像を送信できませんでした",
       "messageNotDelivered": "メッセージを送信できませんでした"
@@ -1194,7 +1211,7 @@
           "delete": "削除",
           "inside": "所属エリア",
           "insidePlaceholder": "なし",
-          "walkIn": "内部の徒歩移動",
+          "walkIn": "入口からの徒歩",
           "roads": "道",
           "editRoadTo": "{name}への道を編集",
           "removeRoadTo": "{name}への道を削除",
@@ -1252,7 +1269,7 @@
     },
     "kinds": {
       "task_started": "行動開始",
-      "task_delayed": "滞在延長",
+      "task_delayed": "予定を延長",
       "task_stopped": "中断",
       "message_sent": "メッセージ",
       "chat_created": "会話開始",
@@ -1340,7 +1357,7 @@
         "estimatedTimeLeft": "残り時間の目安"
       },
       "taskDelayed": {
-        "title": "<actors></actors><soft>が長居した</soft>"
+        "title": "<actors></actors><soft>が予定を延長した</soft>"
       },
       "taskStopped": {
         "title": "<actors></actors><soft>が</soft><task></task><soft>を中断</soft>"
@@ -1397,7 +1414,7 @@
         "encounterRollDetail": "{word} · 確率 {percent}%（出目 {roll}）"
       },
       "memory": {
-        "dreamedOvernight": "<actors></actors>が一晩の夢を見た",
+        "dreamedOvernight": "<actors></actors>が夜に夢を見た",
         "sleptOnTheDay": "<actors></actors>が眠って一日を振り返った",
         "memoriesUpdated": "記憶を更新"
       }
@@ -1496,7 +1513,7 @@
       "latestTurnFailed": "直前のターンに失敗"
     },
     "statusLine": {
-      "notSimulated": "非シミュレート",
+      "notSimulated": "シミュレート対象外",
       "npc": "NPC"
     },
     "chooser": {
@@ -1531,7 +1548,22 @@
       "turnsIn": "あと{duration}で「{state}」に変化",
       "holdingWhileInactive": "非アクティブのため変化停止中",
       "movingTo": "{state}（{target}へ変化中）",
-      "tileLabel": "{name}：{reading}"
+      "tileLabel": "{name}：{reading}",
+      "names": {
+        "energy": "体力",
+        "satiety": "満腹度",
+        "social": "社交",
+        "stimulation": "楽しさ",
+        "composure": "落ち着き",
+        "purpose": "充実感",
+        "expression": "表現"
+      },
+      "levels": {
+        "depleted": "枯渇",
+        "low": "低い",
+        "fine": "普通",
+        "full": "十分"
+      }
     },
     "gallery": {
       "title": "キャラクター",
@@ -1606,15 +1638,15 @@
       "empty": "{name}の立ち絵やスタンプはまだありません。",
       "usualClothes": "普段着",
       "resetLook": "いつもの見た目に戻す",
-      "tryItOn": "着てみる",
+      "tryItOn": "試着する",
       "stickers": "スタンプ",
       "stickersNote": "{name}がチャットで送るスタンプの一覧です。",
       "wearingNow": "着用中"
     },
     "memoryEditor": {
-      "saved": "頭にあることを保存しました",
+      "saved": "心に留めていることを保存しました",
       "saveError": "保存できませんでした",
-      "fieldLabel": "頭にあること",
+      "fieldLabel": "心に留めていること",
       "editingBarLabel": "編集中",
       "conflict": "編集中に睡眠によって書き換えられました。",
       "unsavedChanges": "未保存の変更があります",
@@ -1630,8 +1662,8 @@
         "concepts": "{count, plural, other {概念#件}}",
         "days": "{count, plural, other {日記#日分}}"
       },
-      "keptInMindLabel": "頭にあること",
-      "keptInMindTitle": "{name}が頭に入れていること",
+      "keptInMindLabel": "心に留めていること",
+      "keptInMindTitle": "{name}が心に留めていること",
       "keptInMindDescription": "日々の生活や予定についてのメモです。毎晩の睡眠で書き換えられます。",
       "reading": "読み込み中…",
       "readError": "記憶を読み込めませんでした。",
@@ -1649,7 +1681,7 @@
       "idDescription": "リンクやファイル名に使われるため、あとから変更できません。",
       "customizeId": "カスタム",
       "useNameId": "名前から自動生成",
-      "simulatedLabel": "シミュレート有効",
+      "simulatedLabel": "シミュレートする",
       "simulatedHint": "自分の意思で考え、話し、生活します。最初は非アクティブで、アクティブにするまでトークンは消費されません。",
       "wikiOnlyHint": "ワールドWikiのページのみ作成します。ほかの人がその存在を知ることはできますが、自ら行動はしません。",
       "cancel": "キャンセル",
@@ -1670,7 +1702,7 @@
       "readingNotes": "{name}の人物メモを読み込み中…",
       "readWikiError": "{name}のWikiを読み込めませんでした。",
       "empty": "{name}はまだ誰についても書いていません。",
-      "notSimulated": "非シミュレート",
+      "notSimulated": "シミュレート対象外",
       "quote": "「{text}」",
       "noTakeYet": "{name}はこの人のページを持っていますが、一言メモはまだありません。",
       "noMoreWritten": "{by}は{about}についてこれ以上書いていません。",
@@ -1737,7 +1769,7 @@
       "durationHere": "滞在 {duration}",
       "with": "いっしょにいる人",
       "timeLeft": "残り{duration}",
-      "due": "終了予定",
+      "due": "まもなく終了",
       "taskProgress": "予定の進行状況（{span}）"
     },
     "settingsFolds": {
@@ -1779,8 +1811,8 @@
       "none": "なし",
       "noMatch": "該当する人物はいません。",
       "played": "操作中",
-      "stepsOn": "有効化",
-      "stepsOff": "停止",
+      "stepsOn": "アクティブ化",
+      "stepsOff": "非アクティブ化",
       "groupCount": "{active}/{total}",
       "tickWhoActive": "アクティブにするキャラクターにチェックを入れてください。",
       "summaryBoth": "アクティブ {active}人、非アクティブ {inactive}人。{note}",
@@ -1960,8 +1992,8 @@
         "neverHeardThing": "{reader}はこれについて聞いたことがありません",
         "notClosePerson": "{reader}は{subject}のことをそこまで詳しく知りません",
         "notCloseThing": "{reader}はこれをそこまで詳しく知りません",
-        "onlyHeardPerson": "{reader}は{subject}の噂を聞いた程度です",
-        "onlyHeardThing": "{reader}はこれの噂を聞いた程度です"
+        "onlyHeardPerson": "{reader}は{subject}の名前を聞いたことがある程度です",
+        "onlyHeardThing": "{reader}は名前を聞いたことがある程度です"
       }
     },
     "backdrop": {
@@ -2012,7 +2044,7 @@
       "idDescription": "リンクに使われます。あとから変更できません。",
       "customizeId": "カスタム",
       "useAutoId": "名前から自動生成",
-      "simulatedLabel": "シミュレート有効",
+      "simulatedLabel": "シミュレートする",
       "simulatedOnHint": "自分の意思で生活し、行動します。",
       "simulatedOffHint": "ページのみ作成します。",
       "characterCreated": "{name}を非アクティブでワールドに追加しました",
@@ -2112,7 +2144,7 @@
       "groupsTerm": "グループ",
       "membersTerm": "メンバー",
       "memberCount": "{count, plural, other {#人}}",
-      "knownByTerm": "認知範囲",
+      "knownByTerm": "知っている人",
       "placesInsideHeading": "中の場所",
       "gettingAroundHeading": "移動ルート",
       "membersHeading": "メンバー"
@@ -2178,12 +2210,12 @@
     "reach": {
       "namesPair": "<initial></initial>と<last></last>",
       "namesAndOthers": "<names></names> <others>ほか{count, plural, other {#人}}</others>",
-      "summaryKnowingAndHeardPerson": "{knowing, plural, other {#人}}が知っており · {heard}人が噂を聞いた",
-      "summaryKnowingAndHeardThing": "{knowing, plural, other {#人}}が知っており · {heard}人が噂を聞いた",
+      "summaryKnowingAndHeardPerson": "{knowing, plural, other {#人}}が知っている · {heard}人が聞いたことがある",
+      "summaryKnowingAndHeardThing": "{knowing, plural, other {#人}}が知っている · {heard}人が聞いたことがある",
       "summaryKnowingPerson": "{knowing, plural, other {#人}}が知っている",
       "summaryKnowingThing": "{knowing, plural, other {#人}}が知っている",
-      "summaryHeardPerson": "{heard, plural, other {#人}}が噂を聞いた",
-      "summaryHeardThing": "{heard, plural, other {#人}}が噂を聞いた",
+      "summaryHeardPerson": "{heard, plural, other {#人}}が聞いたことがある",
+      "summaryHeardThing": "{heard, plural, other {#人}}が聞いたことがある",
       "summaryNonePerson": "誰も知らない",
       "summaryNoneThing": "誰も知らない",
       "popoverTitle": "閲覧範囲"
@@ -2229,7 +2261,7 @@
       "tabs": {
         "well": "よく知る",
         "knows": "知っている",
-        "heard": "噂を聞いた"
+        "heard": "聞いたことがある"
       },
       "badges": {
         "well": "よく知っている",
@@ -2561,8 +2593,8 @@
       "status": {
         "unavailable": {
           "missing-auth": "キーなし",
-          "auth-failed": "キー拒否",
-          "cooldown": "待機中"
+          "auth-failed": "キーが無効",
+          "cooldown": "クールダウン中"
         },
         "provider": {
           "ready": "利用可能",
@@ -2601,7 +2633,7 @@
         "originNone": "OpenClaw経由でサインイン済み"
       },
       "problem": {
-        "authRejectedLabel": "キー拒否",
+        "authRejectedLabel": "キーが無効",
         "authRejectedDetail": "モデルを再び使うにはキーを更新してください。",
         "unavailableLabel": "接続不可",
         "unavailableDetail": "応答がありませんでした。",
@@ -2710,7 +2742,7 @@
         "loading": "読み込み中…",
         "worldChatModel": "ワールドのチャットモデル",
         "worldChatModelWithName": "ワールドのチャットモデル · {name}",
-        "nobodyHeardTitle": "現在、誰も声を出せません"
+        "nobodyHeardTitle": "現在、音声は再生されません"
       },
       "generationSection": {
         "title": "音声生成",
@@ -2906,7 +2938,7 @@
           "hint": "上に書いたルールに従い、キャラクターが行動の中で自分で更新します。"
         },
         "reviewed": {
-          "label": "夜の睡眠時の振り返り",
+          "label": "睡眠中の振り返り",
           "summary": "毎晩振り返りで更新",
           "hint": "毎晩その日を振り返り、大切な出来事があれば1段階動かします。ゆっくり育つ値に向いています。"
         }
@@ -3188,7 +3220,12 @@
         "newChanges": "{count, plural, other {新しい変更 #件}}",
         "devNotInstallableNote": "未公開版です。インストールにはgitとNode.jsでセットアップされた環境が必要です。",
         "devInstallableNote": "未公開版です。最新の変更が含まれますが、テストは最小限です。",
-        "checking": "アップデートを確認中…"
+        "checking": "アップデートを確認中…",
+        "blocked": {
+          "container": "このKazusaはコンテナ内で動作しているため、新しいイメージを起動して運用者が更新します。ワールドは引き続きここから更新できます。",
+          "dirty": "このコピーには独自の変更があります。コミットまたはスタッシュしてから更新してください。",
+          "unsupervised": "Kazusaが npm run dev またはアプリから起動されていないため、更新のために自動再起動できません。"
+        }
       },
       "saveDialog": {
         "title": "アップデート前にセーブしますか？",
@@ -3326,7 +3363,7 @@
         "title": "ワールドを構築しています",
         "slow": "通常より時間がかかっています。Kazusaのターミナルウィンドウを確認してください。",
         "normal": "通常2分ほどかかります。",
-        "normalPaused": "通常2分ほどかかります。最初は時間が一時停止しているため、再生を押すまで費用は発生しません。"
+        "normalPaused": "通常2分ほどかかります。最初は時間が一時停止しているため、時間を再開するまで費用は発生しません。"
       },
       "errors": {
         "downloadFailed": "{title}をダウンロードできませんでした。ターミナルを確認してください。",

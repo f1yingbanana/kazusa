@@ -65,22 +65,10 @@ export interface ProviderProblemMessages {
   readonly noModelsRemote: string;
 }
 
-const DEFAULT_PROVIDER_PROBLEM_MESSAGES: ProviderProblemMessages = {
-  authRejectedLabel: "Key rejected",
-  authRejectedDetail: "Replace its key to use its models again.",
-  unavailableLabel: "Can't reach it",
-  unavailableDetail: "It didn't answer.",
-  unavailableDetailAt: (address) => `It didn't answer at ${address}.`,
-  noModelsLabel: "No models",
-  noModelsLocal: (label) => `Is ${label} running?`,
-  noModelsLocalAt: (label, address) => `Is ${label} running at ${address}?`,
-  noModelsRemote: "It lists no models for this key.",
-};
-
 /** What's wrong with a provider, in a word or two and in full. */
 export function providerProblem(
   { provider, models, status }: Row,
-  messages: ProviderProblemMessages = DEFAULT_PROVIDER_PROBLEM_MESSAGES,
+  messages: ProviderProblemMessages,
 ): readonly [label: string, detail: string] | undefined {
   const address = provider.address ? shortAddress(provider.address) : undefined;
   if (status === "auth-rejected")

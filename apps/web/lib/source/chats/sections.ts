@@ -16,16 +16,10 @@ export interface ChatSection {
 
 export type ChatSectionLabels = Readonly<Record<ChatSectionId, string>>;
 
-const DEFAULT_LABELS: ChatSectionLabels = {
-  "in-person": "In person",
-  messages: "Messages",
-  earlier: "Earlier in person",
-};
-
 /** The sections with anything in them, each in the order its chats came. */
 export function chatSections(
   chats: readonly ChatInfo[],
-  labels: ChatSectionLabels = DEFAULT_LABELS,
+  labels: ChatSectionLabels,
 ): ChatSection[] {
   const sorted: Record<ChatSectionId, ChatInfo[]> = {
     "in-person": [],

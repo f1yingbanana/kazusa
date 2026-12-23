@@ -10,7 +10,8 @@ import { Picture } from "@/ui/picture";
 import { usePageName } from "@/hooks/use-wiki";
 import { CharacterAvatar } from "../../characters/character-avatar";
 import { usePresence } from "../../characters/presence";
-import { taskIcon, taskLabel } from "@/lib/state/task-icon";
+import { useActivityLabel } from "@/hooks/use-activity-label";
+import { taskIcon } from "@/lib/state/task-icon";
 import { BACKDROP_POSITION } from "@/lib/scene/layout";
 import { firstName } from "@/lib/format";
 import { useFormatters } from "@/lib/i18n/format";
@@ -664,6 +665,7 @@ export function PersonPeek({
 }) {
   const t = useTranslations("world.map.personPeek");
   const fmt = useFormatters();
+  const activityLabel = useActivityLabel();
   const { status, presence } = usePresence(person);
   const task = status?.task;
   const groupName = usePageName();
@@ -673,7 +675,7 @@ export function PersonPeek({
   const TaskIcon = taskIcon(task?.type);
   // What they're at, and what their mind is doing only while it's busy.
   const doing = [
-    task ? taskLabel(task.type) : null,
+    task ? activityLabel(task.type, true) : null,
     presence === "thinking" ||
     presence === "composing" ||
     presence === "offstage"

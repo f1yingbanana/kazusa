@@ -70,7 +70,7 @@ export interface ReachLookupEntry {
   other: CharacterSummary | undefined;
 }
 
-type ShortWhyKey =
+export type ShortWhyKey =
   "member" | "ownNotes" | "everyone" | "direct" | "home" | "nearHome";
 
 const SHORT_WHY_KEY: Readonly<Record<string, ShortWhyKey>> = {
@@ -82,24 +82,15 @@ const SHORT_WHY_KEY: Readonly<Record<string, ShortWhyKey>> = {
   "around their home": "nearHome",
 };
 
-const DEFAULT_SHORT_WHY: Readonly<Record<ShortWhyKey, string>> = {
-  member: "Member",
-  ownNotes: "Own notes",
-  everyone: "Everyone",
-  direct: "Direct",
-  home: "Home",
-  nearHome: "Near home",
-};
-
-function formatWhy(
+export function formatWhy(
   why: string | undefined,
-  labelFor?: (key: ShortWhyKey) => string,
+  labelFor: (key: ShortWhyKey) => string,
 ): string | undefined {
   if (!why) return undefined;
   const trimmed = why.trim();
   if (!trimmed) return undefined;
   const key = SHORT_WHY_KEY[trimmed.toLowerCase()];
-  if (key) return labelFor ? labelFor(key) : DEFAULT_SHORT_WHY[key];
+  if (key) return labelFor(key);
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
@@ -116,11 +107,11 @@ export function filterReachEntries(
   options: {
     query?: string;
     depth?: KnownReachDepth | null;
-    formatReason?: (why: string | undefined) => string | undefined;
+    formatReason: (why: string | undefined) => string | undefined;
   },
 ): ReachLookupEntry[] {
   const query = (options.query ?? "").trim().toLowerCase();
-  const format = options.formatReason ?? ((why) => formatWhy(why));
+  const format = options.formatReason;
   if (query) {
     return entries.filter((entry) => {
       const shownWhy = format(entry.why)?.toLowerCase();

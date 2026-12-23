@@ -16,10 +16,12 @@ import {
 } from "lucide-react";
 import { Fragment, memo, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { useActivityLabel } from "@/hooks/use-activity-label";
 import { useCharacters } from "@/hooks/use-characters";
 import { useFormatters } from "@/lib/i18n/format";
+import { formatTalkTitle } from "@/lib/source/chats/talk-title";
 import { useSources } from "@/lib/source/provider";
-import { taskIcon, taskLabel } from "@/lib/state/task-icon";
+import { taskIcon } from "@/lib/state/task-icon";
 import type { MessageSentEvent } from "@/lib/timeline/chronicle";
 import { MINUTE } from "@/lib/time/sim";
 import { TaskChip } from "../entities/task-chip";
@@ -199,8 +201,14 @@ export const EventRow = memo(function EventRow({
   live?: boolean;
 }) {
   const t = useTranslations("timeline");
+  const tChat = useTranslations("chats.display");
   const fmt = useFormatters();
   const { player } = useSources();
+  const talkTitle = (raw: string) =>
+    formatTalkTitle(raw, {
+      talkingAt: (place) => tChat("talkingAt", { place }),
+      onTheWayTo: (place) => tChat("onTheWayTo", { place }),
+    });
   const time = fmt.time(event.simTime);
   const dateTime = new Date(event.simTime).toISOString();
   const key = String(event.seq);
@@ -421,7 +429,7 @@ export const EventRow = memo(function EventRow({
                   ? "events.chatCreated.group"
                   : "events.chatCreated.chat",
                 {
-                  title: event.payload.title,
+                  title: talkTitle(event.payload.title),
                   actors: () => <ActorList actors={actors} />,
                   name: (chunks) => <span className="font-bold">{chunks}</span>,
                 },
@@ -442,7 +450,7 @@ export const EventRow = memo(function EventRow({
         <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
           {chatId
             ? t.rich("events.chatRenamed.withChat", {
-                title: event.payload.title,
+                title: talkTitle(event.payload.title),
                 actors: () => <ActorList actors={actors} />,
                 soft,
                 chat: () => <ChatChip id={chatId} />,
@@ -451,7 +459,7 @@ export const EventRow = memo(function EventRow({
                 ),
               })
             : t.rich("events.chatRenamed.withoutChat", {
-                title: event.payload.title,
+                title: talkTitle(event.payload.title),
                 actors: () => <ActorList actors={actors} />,
                 soft,
                 name: (chunks) => (
@@ -824,6 +832,7 @@ export const BurstRow = memo(function BurstRow({
 }) {
   const t = useTranslations("timeline");
   const fmt = useFormatters();
+  const activityLabel = useActivityLabel();
   const { byId } = useCharacters();
   const newest = events[0];
   const time = fmt.time(newest.simTime);
@@ -923,7 +932,7 @@ export const BurstRow = memo(function BurstRow({
   }
 
   const Icon = taskIcon(label);
-  const activity = taskLabel(label).toLowerCase();
+  const activity = activityLabel(label);
 
   return (
     <ChronicleEntry

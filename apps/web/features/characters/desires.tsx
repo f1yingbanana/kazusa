@@ -32,6 +32,29 @@ const QUIET_TILES = 4;
 const SHOW_ALL = "character.desires.all";
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2";
 
+const DEFAULT_DESIRES = new Set([
+  "energy",
+  "satiety",
+  "social",
+  "stimulation",
+  "composure",
+  "purpose",
+  "expression",
+] as const);
+
+const DEFAULT_LEVELS = new Set(["depleted", "low", "fine", "full"] as const);
+
+type DefaultDesire =
+  | "energy"
+  | "satiety"
+  | "social"
+  | "stimulation"
+  | "composure"
+  | "purpose"
+  | "expression";
+
+type DefaultLevel = "depleted" | "low" | "fine" | "full";
+
 /**
  * How they feel, as tiles: the ones that stand out (low, or being moved by what
  * they're doing) first, the rest one press away. A tile's tooltip says what the
@@ -146,9 +169,21 @@ function DesireTile({
 }) {
   const t = useTranslations("characters.desires");
   const fmt = useFormatters();
+  const translateName = (name: string) => {
+    const key = name.trim().toLowerCase();
+    return DEFAULT_DESIRES.has(key as DefaultDesire)
+      ? t(`names.${key as DefaultDesire}`)
+      : desireLabel(name);
+  };
+  const translateLevel = (levelName: string) => {
+    const key = levelName.trim().toLowerCase();
+    return DEFAULT_LEVELS.has(key as DefaultLevel)
+      ? t(`levels.${key as DefaultLevel}`)
+      : levelName;
+  };
   const level = levelAt(config, record, desire, at);
   const index = stateIndex(config, level);
-  const state = config.states[index]?.name ?? "";
+  const state = translateLevel(config.states[index]?.name ?? "");
   const initial = Math.max(
     0,
     config.states.findIndex(({ name }) => name === config.initial),
@@ -156,27 +191,29 @@ function DesireTile({
   const trend = paused ? undefined : trendOf(config, record, desire, at);
   const drop = paused || trend ? undefined : dropOf(config, record, desire, at);
   const tone = index === 0 ? "pressing" : index < initial ? "low" : "fine";
+  const trendTarget = trend ? translateLevel(trend.targetState) : "";
   const when = trend
     ? trend.direction === "up"
       ? t("risingTo", {
-          state: trend.targetState,
+          state: trendTarget,
           time: formatSimTime(trend.reachesAt),
         })
       : t("fallingTo", {
-          state: trend.targetState,
+          state: trendTarget,
           time: formatSimTime(trend.reachesAt),
         })
     : drop
       ? t("turnsIn", {
-          state: drop.state,
+          state: translateLevel(drop.state),
           duration: fmt.duration(drop.at - at),
         })
       : paused
         ? t("holdingWhileInactive")
         : undefined;
   const readingText = trend
-    ? t("movingTo", { state, target: trend.targetState })
+    ? t("movingTo", { state, target: trendTarget })
     : state;
+  const displayName = translateName(desire.name);
   const TrendIcon = trend?.direction === "down" ? ArrowDownIcon : ArrowUpIcon;
 
   return (
@@ -197,7 +234,7 @@ function DesireTile({
         <div
           tabIndex={0}
           aria-label={t("tileLabel", {
-            name: desireLabel(desire.name),
+            name: displayName,
             reading: readingText,
           })}
           className={cx(
@@ -213,7 +250,7 @@ function DesireTile({
           )}
         >
           <Gauge
-            label={desireLabel(desire.name)}
+            label={displayName}
             value={level}
             tone={tone}
             reading={

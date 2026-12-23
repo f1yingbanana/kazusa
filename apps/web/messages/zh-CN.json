@@ -28,7 +28,11 @@
     "messageActions": "消息操作",
     "showAll": "展开全部",
     "showLess": "收起",
-    "moreCount": "还有 {count} 项"
+    "moreCount": "还有 {count} 项",
+    "looking": "正在查看…",
+    "showField": "显示{label}",
+    "decreaseField": "减少{label}",
+    "increaseField": "增加{label}"
   },
   "time": {
     "today": "今天",
@@ -50,12 +54,12 @@
     "typing": {
       "one": "{name} 正在输入",
       "two": "{first} 和 {second} 正在输入",
-      "many": "{name} 等 {others, plural, other {# 人}}正在输入"
+      "many": "{name} 和另外 {others, plural, other {# 人}}正在输入"
     },
     "speaking": {
       "one": "{name} 正在说话",
       "two": "{first} 和 {second} 正在说话",
-      "many": "{name} 等 {others, plural, other {# 人}}正在说话"
+      "many": "{name} 和另外 {others, plural, other {# 人}}正在说话"
     }
   },
   "sections": {
@@ -118,7 +122,7 @@
       },
       "voice": {
         "label": "语音",
-        "description": "语音模型和说话语言"
+        "description": "语音模型和朗读语言"
       },
       "context": {
         "label": "上下文",
@@ -285,7 +289,8 @@
       "versionDownloaded": "{name} {version} 已下载",
       "downloaded": "{name} 已下载",
       "canBringIn": "{admin} 可以将其更新到你的世界中，并保留至今发生的一切。",
-      "askAdmin": "让 {admin} 处理"
+      "askAdmin": "让 {admin} 处理",
+      "unknownVersion": "未知"
     },
     "commandPalette": {
       "title": "搜索",
@@ -385,7 +390,7 @@
       "title": "菜单",
       "search": "搜索",
       "addToHomeScreen": "添加到主屏幕",
-      "yourDetails": "你的详情",
+      "yourDetails": "你的角色信息",
       "youWatching": "你正在旁观",
       "youAre": "你是 <highlight>{name}</highlight>",
       "watchingSub": "这里没人看得到你。",
@@ -432,8 +437,8 @@
       "dayToday": "今天",
       "dayTomorrow": "明天",
       "dayLater": "之后",
-      "nextSummary": "直到 {name} 完成<task>{type}</task>并决定下一步行动。",
-      "nextSummaryWithMore": "直到 {name} 完成<task>{type}</task>并决定下一步行动。届时另有 {more, plural, other {# 人}}也会醒来。",
+      "nextSummary": "快进到 {name} 完成<task>{type}</task>、决定下一步的时候。",
+      "nextSummaryWithMore": "快进到 {name} 完成<task>{type}</task>、决定下一步的时候。届时另有 {more, plural, other {# 人}}也会醒来。",
       "nobodyWakes": "在此之前没有人的安排会结束。",
       "someWake": "届时将有 {count, plural, other {# 人}}结束当前事务并决定下一步行动。",
       "skipDurationMinutes": "{minutes} 分钟",
@@ -593,7 +598,17 @@
     }
   },
   "entities": {
-    "chatFallback": "一段聊天"
+    "chatFallback": "一段聊天",
+    "activities": {
+      "sleeping": "睡觉",
+      "traveling": "出行",
+      "eating": "用餐",
+      "studying": "学习",
+      "working": "工作",
+      "socializing": "社交",
+      "having_fun": "娱乐",
+      "miscellaneous": "其他"
+    }
   },
   "places": {
     "loading": "正在加载地点…",
@@ -626,7 +641,7 @@
     "changeFailed": "无法修改 {stat}",
     "provenance": {
       "character": "由角色于 {time} 更改",
-      "reviewed": "由角色夜间睡眠回顾于 {time} 更改",
+      "reviewed": "于 {time} 在睡眠回顾中更改",
       "user": "由你于 {time} 更改",
       "system": "由系统助手于 {time} 更改"
     },
@@ -652,14 +667,16 @@
       },
       "receipt": {
         "sent": "已发送",
-        "notObservedYet": "尚未被察觉",
+        "notObservedYet": "还没人注意到",
         "readAt": "{time} 已读",
-        "observedByAt": "{names} 于 {time} 察觉",
+        "observedByAt": "{names} 于 {time} 注意到",
         "readByEveryoneAt": "全部已读 · {time}",
-        "observedByEveryoneAt": "所有人均已察觉 · {time}",
+        "observedByEveryoneAt": "所有人都注意到了 · {time}",
         "readBySome": "{names} 已读 · {read}/{total}",
-        "observedBySome": "{names} 已察觉 · {read}/{total}"
-      }
+        "observedBySome": "{names} 已注意到 · {read}/{total}"
+      },
+      "talkingAt": "在 {place} 聊天",
+      "onTheWayTo": "前往 {place} 的路上"
     },
     "stage": {
       "console": "控制台",
@@ -797,7 +814,7 @@
     "notices": {
       "failure": {
         "couldNotRespondOne": "{name} 无法回应",
-        "couldNotRespondMany": "{name} 等 {others, plural, other {# 人}}无法回应",
+        "couldNotRespondMany": "{name} 和另外 {others, plural, other {# 人}}无法回应",
         "consoleRetry": "再发一条消息以重试。"
       },
       "alone": {
@@ -843,7 +860,7 @@
         "searchGroup": "共 {count} 人，输入搜索",
         "callOverNote": "他们会听到你在招呼他们过来。",
         "addNote": "他们将从现在起看到新消息。",
-        "callOverAction": "朝 {names} 招手示意过来",
+        "callOverAction": "招手叫 {names} 过来",
         "joinedToast": "你加入了 {names} 的对话",
         "calledOverToast": "已喊 {names} 过来",
         "addedToast": "已添加 {names}",
@@ -1107,7 +1124,7 @@
         "elsewhere": "其他区域"
       },
       "arrange": {
-        "button": "排布",
+        "button": "调整布局",
         "replacedAllNote": "保存后会覆盖此地图上所有地点的绘制位置。",
         "dragNote": "拖动地点，或选中后用方向键移动。路程耗时不会改变。",
         "autoArrange": "自动排布",
@@ -1194,7 +1211,7 @@
           "delete": "删除",
           "inside": "所属区域",
           "insidePlaceholder": "无",
-          "walkIn": "步入耗时",
+          "walkIn": "步行进入耗时",
           "roads": "路线",
           "editRoadTo": "编辑通往 {name} 的路线",
           "removeRoadTo": "移除通往 {name} 的路线",
@@ -1252,7 +1269,7 @@
     },
     "kinds": {
       "task_started": "开始活动",
-      "task_delayed": "延长停留",
+      "task_delayed": "延长活动",
       "task_stopped": "中断活动",
       "message_sent": "消息",
       "chat_created": "新对话",
@@ -1276,7 +1293,7 @@
       "searchLabel": "搜索角色和社团",
       "searchPlaceholder": "搜索角色与社团",
       "followingEveryone": "关注所有人",
-      "followingMany": "{name} 等 +{others}",
+      "followingMany": "{name} +{others}",
       "showEveryone": "显示所有人",
       "noMatches": "没有匹配“{query}”的结果。",
       "everyone": "所有人",
@@ -1323,7 +1340,7 @@
       "nothingRecordedBody": "角色行动、出行、相遇或做梦时，事件会陆续出现在这里。"
     },
     "chips": {
-      "newPage": "新页面",
+      "newPage": "新",
       "openTalk": "打开对话",
       "listenIn": "旁听",
       "openChat": "打开聊天",
@@ -1340,7 +1357,7 @@
         "estimatedTimeLeft": "预计剩余时间"
       },
       "taskDelayed": {
-        "title": "<actors></actors> <soft>多待了一会儿</soft>"
+        "title": "<actors></actors> <soft>延长了活动</soft>"
       },
       "taskStopped": {
         "title": "<actors></actors> <soft>中止了</soft> <task></task>"
@@ -1373,11 +1390,11 @@
         "messagesFromTwo": "{count, plural, =1 {<first></first> 和 <second></second> 的消息} other {<first></first> 和 <second></second> 的 # 条消息}}",
         "messagesMany": "{count, plural, =1 {一条消息} other {# 条消息}}",
         "ignored": "忽略了 <what></what>",
-        "ignoredInGroup": "忽略了 <chat></chat> 中 <what></what>",
+        "ignoredInGroup": "忽略了 <chat></chat> 中的<what></what>",
         "deferred": "将 <what></what> 留到稍后处理",
-        "deferredInGroup": "将 <chat></chat> 中 <what></what> 留到稍后处理",
+        "deferredInGroup": "将 <chat></chat> 中的<what></what>留到稍后处理",
         "deferredUntil": "将 <what></what> 留到 <task></task> 结束后处理（{time}）",
-        "deferredInGroupUntil": "将 <chat></chat> 中 <what></what> 留到 <task></task> 结束后处理（{time}）",
+        "deferredInGroupUntil": "将 <chat></chat> 中的<what></what>留到 <task></task> 结束后处理（{time}）",
         "stoppedFollowing": "不再关注 <chat></chat>",
         "andStoppedFollowing": "；不再关注 <chat></chat>",
         "whileActivity": "· 正忙于 <task></task>",
@@ -1388,11 +1405,11 @@
         "arrive": "<actors></actors> 在 <place></place> 撞见了 <subjects></subjects>",
         "comes": "<actors></actors> 在 <place></place> 看到了 <subjects></subjects>",
         "cross": "<actors></actors> 在 <place></place> 与 <subjects></subjects> 擦肩而过",
-        "meet": "<actors></actors> 在 <place></place> 路过了 <subjects></subjects>",
+        "meet": "<actors></actors> 在 <place></place> 从 <subjects></subjects> 身边经过",
         "arriveBetween": "<actors></actors> 在 <place></place> 与 <other></other> 之间撞见了 <subjects></subjects>",
         "comesBetween": "<actors></actors> 在 <place></place> 与 <other></other> 之间看到了 <subjects></subjects>",
         "crossBetween": "<actors></actors> 在 <place></place> 与 <other></other> 之间与 <subjects></subjects> 擦肩而过",
-        "meetBetween": "<actors></actors> 在 <place></place> 与 <other></other> 之间路过了 <subjects></subjects>",
+        "meetBetween": "<actors></actors> 在 <place></place> 与 <other></other> 之间从 <subjects></subjects> 身边经过",
         "encounterRollSummary": "偶遇判定",
         "encounterRollDetail": "{word} · 概率 {percent}%（掷点 {roll}）"
       },
@@ -1429,7 +1446,7 @@
         "arrive": "撞见了 {people}",
         "comes": "看到了 {people}",
         "cross": "与 {people} 擦肩而过",
-        "meet": "路过了 {people}",
+        "meet": "从 {people} 身边经过",
         "between": "在 {place} 与 {between} 之间",
         "at": "在 {place}"
       }
@@ -1531,7 +1548,22 @@
       "turnsIn": "{duration}后变为{state}",
       "holdingWhileInactive": "退场期间保持不变",
       "movingTo": "{state}，正转向{target}",
-      "tileLabel": "{name}：{reading}"
+      "tileLabel": "{name}：{reading}",
+      "names": {
+        "energy": "精力",
+        "satiety": "饱腹",
+        "social": "社交",
+        "stimulation": "乐趣",
+        "composure": "舒适",
+        "purpose": "充实",
+        "expression": "表达"
+      },
+      "levels": {
+        "depleted": "枯竭",
+        "low": "偏低",
+        "fine": "良好",
+        "full": "充沛"
+      }
     },
     "gallery": {
       "title": "角色",
@@ -1612,11 +1644,11 @@
       "wearingNow": "当前穿着"
     },
     "memoryEditor": {
-      "saved": "已保存近期备忘",
+      "saved": "已保存 TA 记在心里的事",
       "saveError": "无法保存",
-      "fieldLabel": "心头记挂的事",
+      "fieldLabel": "记在心里的事",
       "editingBarLabel": "编辑中",
-      "conflict": "在此期间已被 TA 的夜间睡眠重写。",
+      "conflict": "编辑期间，TA 睡觉时已重写了这部分内容。",
       "unsavedChanges": "有未保存的更改",
       "noChanges": "暂无更改",
       "loadNewVersion": "加载新版本",
@@ -1630,7 +1662,7 @@
         "concepts": "{count, plural, other {# 个概念}}",
         "days": "{count, plural, other {# 篇日记}}"
       },
-      "keptInMindLabel": "心头记挂",
+      "keptInMindLabel": "记在心里",
       "keptInMindTitle": "{name} 记在心里的事",
       "keptInMindDescription": "关于生活和计划的备忘，会在每晚睡眠时整理重写。",
       "reading": "读取中…",
@@ -1667,7 +1699,7 @@
     },
     "people": {
       "whoKnows": "{name} 认识的人",
-      "readingNotes": "正在读取 {name} 的人物笔记…",
+      "readingNotes": "正在读取 {name} 写的角色笔记…",
       "readWikiError": "无法读取 {name} 的百科。",
       "empty": "{name} 还没有写过关于任何人的笔记。",
       "notSimulated": "未模拟",
@@ -1681,7 +1713,7 @@
       "reading": "读取中…",
       "readNotesError": "无法读取 {name} 的笔记。",
       "guessesThinks": "{by} 猜测 {about} 的想法",
-      "openThreads": "待办与未尽之事"
+      "openThreads": "未了之事"
     },
     "playAs": {
       "title": "扮演角色",
@@ -1735,9 +1767,9 @@
       "arrivesAt": "{time} 到达",
       "toPlace": "<to>前往</to><place>{name}</place>",
       "durationHere": "在此已待 {duration}",
-      "with": "同在",
+      "with": "一起的人",
       "timeLeft": "剩余 {duration}",
-      "due": "预计完成",
+      "due": "即将结束",
       "taskProgress": "活动进度，{span}"
     },
     "settingsFolds": {
@@ -1866,7 +1898,7 @@
       },
       "removePickTitle": "移除 {name} 的 {provider} 音色？",
       "deleteRecordingTitle": "删除 {name} 的录音？",
-      "removePickDescription": "除非使用克隆音色，否则 TA 在 {provider} 模型下将保持静音。",
+      "removePickDescription": "{provider} 的模型中，不支持声音克隆的将无法为 TA 发声。",
       "deleteRecordingDescription": "所有支持声音克隆的模型都会用到这段录音。",
       "removePickConfirm": "移除 {name} 的 {provider} 音色",
       "deleteRecordingConfirm": "删除 {name} 的录音"
@@ -1957,11 +1989,11 @@
         "showAnyway": "仍然显示",
         "onlySubject": "只有 {subject} 知道这些",
         "neverHeardPerson": "{reader} 从未听说过 {subject}",
-        "neverHeardThing": "{reader} 从未听说过此事",
+        "neverHeardThing": "{reader} 从未听说过它",
         "notClosePerson": "{reader} 对 {subject} 还不够熟悉",
         "notCloseThing": "{reader} 对此还不够了解",
         "onlyHeardPerson": "{reader} 只是听说过 {subject}",
-        "onlyHeardThing": "{reader} 只是听说过此事"
+        "onlyHeardThing": "{reader} 只是听说过它"
       }
     },
     "backdrop": {
@@ -2056,19 +2088,19 @@
       "chipGroupLabel": "群组",
       "chipGroupTitle": "角色可以归属的组织或群体",
       "unplaceWarning": "保存后将从地图移除：内部地点会移至上级区域，在场角色也会随之转移。",
-      "relationToOwnerLabel": "{subject} 之于 {owner} 的关系",
-      "relationToThemLabel": "{subject} 之于 TA 的关系",
+      "relationToOwnerLabel": "{subject} 是 {owner} 的什么人",
+      "relationToThemLabel": "{subject} 是 TA 的什么人",
       "relationPlaceholder": "妹妹、竞争对手、导师",
       "homeLabel": "住所",
       "homePlaceholder": "无住所",
       "whoKnowsThemTitle": "谁了解 TA",
-      "whoKnowsItTitle": "谁了解这里",
+      "whoKnowsItTitle": "谁知道它",
       "subjectIsIn": "{subject} 所属群组",
       "memberInvolvementLabel": "{subject} 在 {group} 中的参与程度",
       "addGroupTheyAreIn": "添加所属群组",
-      "alsoKnownBy": "此外还被谁知晓",
+      "alsoKnownBy": "还有谁知道",
       "howWellKnowsLabel": "{who} 对 {subject} 的了解程度",
-      "addWhoKnowsLabel": "添加知晓范围",
+      "addWhoKnowsLabel": "添加知情者",
       "addWhoKnowsPlaceholderMore": "添加群组或角色",
       "addWhoKnowsPlaceholderEmpty": "所有人、群组或角色",
       "inGroup": "{subject} 的成员",
@@ -2107,12 +2139,12 @@
       "planeTerm": "位面",
       "placesInsideTerm": "内部地点",
       "placeCount": "{count, plural, other {# 个地点}}",
-      "waysToTerm": "通往",
+      "waysToTerm": "到达路线",
       "routeCount": "{count, plural, other {# 条路线}}",
       "groupsTerm": "所属群组",
       "membersTerm": "成员",
       "memberCount": "{count, plural, other {# 位成员}}",
-      "knownByTerm": "知晓范围",
+      "knownByTerm": "谁知道",
       "placesInsideHeading": "内部地点",
       "gettingAroundHeading": "周边路线",
       "membersHeading": "成员"
@@ -2179,13 +2211,13 @@
       "namesPair": "<initial></initial> 和 <last></last>",
       "namesAndOthers": "<names></names> <others>等另外 {count, plural, other {# 人}}</others>",
       "summaryKnowingAndHeardPerson": "{knowing, plural, other {# 人}}了解 TA · {heard} 人听说过",
-      "summaryKnowingAndHeardThing": "{knowing, plural, other {# 人}}了解此事 · {heard} 人听说过",
+      "summaryKnowingAndHeardThing": "{knowing, plural, other {# 人}}知道它 · {heard} 人听说过",
       "summaryKnowingPerson": "{knowing, plural, other {# 人}}了解 TA",
-      "summaryKnowingThing": "{knowing, plural, other {# 人}}了解此事",
+      "summaryKnowingThing": "{knowing, plural, other {# 人}}知道它",
       "summaryHeardPerson": "{heard, plural, other {# 人}}听说过 TA",
-      "summaryHeardThing": "{heard, plural, other {# 人}}听说过此事",
+      "summaryHeardThing": "{heard, plural, other {# 人}}听说过它",
       "summaryNonePerson": "无人认识 TA",
-      "summaryNoneThing": "无人知晓此事",
+      "summaryNoneThing": "无人知道",
       "popoverTitle": "阅读权限范围"
     },
     "sourceEditor": {
@@ -2203,7 +2235,7 @@
       "noteSourceOverheard": "无意听到 <person></person> 提起",
       "quotedSummary": "“{summary}”",
       "guessesThinks": "{by} 猜测 {about} 的想法",
-      "stillOpen": "待办事项",
+      "stillOpen": "未了之事",
       "notesHeading": "笔记",
       "worldColumn": "世界设定",
       "editWorldPage": "编辑世界百科页面",
@@ -2249,7 +2281,7 @@
     "castNotes": {
       "heading": "大家的看法",
       "empty": "还没有人记下笔记。",
-      "openThreads": "未尽之事",
+      "openThreads": "未了之事",
       "openNotes": "打开笔记"
     },
     "sidebar": {
@@ -2315,7 +2347,7 @@
       "partsLabel": "{name} 的各部分",
       "parts": {
         "page": "页面",
-        "people": "人物",
+        "people": "角色",
         "relationships": "人际关系",
         "looks": "形象",
         "memory": "记忆",
@@ -2355,7 +2387,7 @@
         "urlRequired": "请输入 Gateway URL。",
         "urlInvalid": "请输入有效的 http:// 或 https:// Gateway URL。",
         "urlProtocol": "Gateway URL 必须以 http:// 或 https:// 开头。",
-        "urlCredentials": "请将 Gateway Token 填在令牌栏中，不要放在 URL 里。",
+        "urlCredentials": "请将 Gateway Token 填在Token 栏中，不要放在 URL 里。",
         "tokenRequired": "请输入此服务器的 Gateway Token。"
       },
       "remote": {
@@ -2997,7 +3029,7 @@
         "choiceReviewedBrief": "作为枚举项很少变动：建议改为带区间档位的数值。",
         "missingBandsText": "建议添加区间档位名称。没有档位时，夜间回顾必须直接挑一个数字；有了档位只需判断升高还是降低，角色把握得准确得多。",
         "missingBandsBrief": "需要区间档位，便于夜间回顾只做升降判断。",
-        "narrowBandsText": "{stride, plural, =1 {这些档位只相差 1 步，一件重要小事就会切档，平淡日子过几周也会凑满一档。间隔约 {advised} 步会更稳定。} other {这些档位只相差 # 步，大约 # 件重要事就会切档，平淡日子过几周也会凑满一档。间隔约 {advised} 步会更稳定。}}",
+        "narrowBandsText": "{stride, plural, =1 {这些档位只相差 1 步，一件要紧事就会换档，平淡日子过几周也会凑满一档。间隔约 {advised} 步会更稳定。} other {这些档位只相差 # 步，大约 # 件要紧事就会换档，平淡日子过几周也会凑满一档。间隔约 {advised} 步会更稳定。}}",
         "narrowBandsBrief": "{stride, plural, =1 {档位仅隔 1 步：建议间隔约 {advised} 步更稳定。} other {档位仅隔 # 步：建议间隔约 {advised} 步更稳定。}}",
         "steadyBandsText": "大约需要 {stride} 件有分量的事，才会从当前档位跨到下一档。",
         "meterNoteText": "角色是依据自身记忆行动，而不是直接读取这个数值——它更像是给你和系统助手观察用的仪表盘。",
@@ -3129,7 +3161,7 @@
       "noneYet": "暂无说明",
       "target": {
         "installed": "已安装",
-        "yoursIsNewer": "当前版本更新",
+        "yoursIsNewer": "你的版本较新",
         "building": "构建中…",
         "getInstaller": "获取安装包",
         "update": "更新"
@@ -3188,7 +3220,12 @@
         "newChanges": "{count, plural, other {# 项新改动}}",
         "devNotInstallableNote": "尚未发布。安装开发版需要通过 git 和 Node.js 部署的副本。",
         "devInstallableNote": "尚未发布。包含最新改动，但测试最少。",
-        "checking": "正在检查更新…"
+        "checking": "正在检查更新…",
+        "blocked": {
+          "container": "当前 Kazusa 运行在容器中，需要由维护者启动新版镜像来更新。世界仍可在此处更新。",
+          "dirty": "此副本有未提交的本地更改。请先提交或暂存，然后再更新。",
+          "unsupervised": "Kazusa 不是通过 npm run dev 或应用本身启动的，因此无法自行重启以完成更新。"
+        }
       },
       "saveDialog": {
         "title": "更新前先存档？",
@@ -3326,7 +3363,7 @@
         "title": "开始构建你的世界",
         "slow": "耗时比预期要长，请检查 Kazusa 的终端窗口。",
         "normal": "通常需要约 2 分钟。",
-        "normalPaused": "通常需要约 2 分钟。时间默认处于暂停状态，点击开始前不会产生费用。"
+        "normalPaused": "通常需要约 2 分钟。时间默认处于暂停状态，继续时间之前不会产生费用。"
       },
       "errors": {
         "downloadFailed": "无法下载 {title}，请检查终端。",

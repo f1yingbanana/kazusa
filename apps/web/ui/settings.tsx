@@ -120,9 +120,9 @@ export function SettingsRow({
         fresh && "bg-ui-accent-tint duration-0",
       )}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {icon}
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-40 flex-1 flex-col gap-0.5">
           <div className="truncate text-sm font-bold text-ui-ink">{title}</div>
           {detail ? (
             <div className="text-xs leading-normal text-pretty text-ui-soft">

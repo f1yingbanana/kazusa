@@ -79,23 +79,3 @@ export function idProblemCode(
   if (!WikiIdSchema.safeParse(id).success) return { code: "invalid" };
   return undefined;
 }
-
-/** Why `id` can't be used, or undefined when it can. */
-export function idProblem(
-  id: string,
-  taken: ReadonlySet<string>,
-  { character = false }: { character?: boolean } = {},
-): string | undefined {
-  const problem = idProblemCode(id, taken, { character });
-  if (!problem) return undefined;
-  switch (problem.code) {
-    case "empty":
-      return "Enter an id.";
-    case "taken":
-      return "Another page already uses this id.";
-    case "tooLong":
-      return `Keep it to ${problem.max} characters.`;
-    case "invalid":
-      return "Use lowercase a–z, digits, - or _, starting with a letter or digit.";
-  }
-}

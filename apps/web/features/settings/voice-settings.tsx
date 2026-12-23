@@ -34,7 +34,7 @@ import { Unavailable } from "./unavailable";
 
 const cachedDisplayNames = new Map<string, Intl.DisplayNames>();
 
-function languageName(code: string, locale = "en"): string {
+function languageName(code: string, locale: string): string {
   let display = cachedDisplayNames.get(locale);
   if (!display) {
     display = new Intl.DisplayNames([locale], { type: "language" });
@@ -54,20 +54,14 @@ export interface SpokenLanguagesFormatter {
   readonly many: (count: number) => string;
 }
 
-const DEFAULT_SPOKEN_LANGUAGES: SpokenLanguagesFormatter = {
-  one: (language) => `Speaks ${language} only.`,
-  few: (languages) => `Speaks ${languages}.`,
-  many: (count) => `Speaks ${count} languages.`,
-};
-
 /** "Japanese only", "Japanese and English": what the model says it speaks. */
 export function spokenLanguages(
   option: VoiceModelOption,
-  locale?: string,
-  format: SpokenLanguagesFormatter = DEFAULT_SPOKEN_LANGUAGES,
+  locale: string,
+  format: SpokenLanguagesFormatter,
 ): string | undefined {
   const names = (option.languages ?? []).map((code) =>
-    languageName(code, locale ?? "en"),
+    languageName(code, locale),
   );
   if (names.length === 0) return undefined;
   if (names.length === 1) return format.one(names[0]);
@@ -81,9 +75,6 @@ export type SwitchWarningFormatter = (
   name: string,
 ) => string;
 
-const DEFAULT_SWITCH_WARNING: SwitchWarningFormatter = (silent, total, name) =>
-  `${silent} of ${total} characters with a voice have none on ${name} and go silent. Their voices are kept for switching back.`;
-
 /**
  * Who would fall silent on a switch to `ref`: only those with a voice from its
  * provider, or a recording it takes, are heard there.
@@ -91,7 +82,7 @@ const DEFAULT_SWITCH_WARNING: SwitchWarningFormatter = (silent, total, name) =>
 export function switchWarning(
   data: VoiceModelsResponse,
   option: VoiceModelOption,
-  format: SwitchWarningFormatter = DEFAULT_SWITCH_WARNING,
+  format: SwitchWarningFormatter,
 ): string | undefined {
   const voiced = data.voiced[option.ref] ?? 0;
   if (data.withVoice === 0 || voiced >= data.withVoice) return undefined;
@@ -105,16 +96,10 @@ export interface CapabilitiesLabels {
   readonly describe: string;
 }
 
-const DEFAULT_CAPABILITIES_LABELS: CapabilitiesLabels = {
-  presets: "Voices",
-  clone: "Clones",
-  describe: "Designs",
-};
-
 /** What a voice model takes as a voice: "Voices · Clones · Designs". */
 export function capabilities(
   option: RoleModelOption,
-  labels: CapabilitiesLabels = DEFAULT_CAPABILITIES_LABELS,
+  labels: CapabilitiesLabels,
 ): string | undefined {
   const voice = option as Partial<VoiceModelOption>;
   const taken = [
@@ -130,17 +115,11 @@ export interface HeardOnFormatter {
   readonly count: (covered: number, total: number) => string;
 }
 
-const DEFAULT_HEARD_ON: HeardOnFormatter = {
-  none: "No character has a voice yet.",
-  count: (covered, total) =>
-    `${covered} of ${total} characters with a voice are heard.`,
-};
-
 /** How many of those with a voice the model in force voices. */
 export function heardOn(
   covered: number,
   withVoice: number,
-  format: HeardOnFormatter = DEFAULT_HEARD_ON,
+  format: HeardOnFormatter,
 ): string {
   if (withVoice === 0) return format.none;
   return format.count(covered, withVoice);
@@ -302,7 +281,7 @@ const NOT_TRANSLATED = "none";
 /** Languages a model says it speaks, those with a name, by name. */
 export function translateOptions(
   codes: readonly string[],
-  locale = "en",
+  locale: string,
 ): { value: string; label: string }[] {
   return [...new Set(codes.length ? codes : COMMON_LANGUAGES)]
     .map((code) => {

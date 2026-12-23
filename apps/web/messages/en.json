@@ -28,7 +28,11 @@
     "messageActions": "Message actions",
     "showAll": "Show all",
     "showLess": "Show less",
-    "moreCount": "{count} more"
+    "moreCount": "{count} more",
+    "looking": "Looking…",
+    "showField": "Show {label}",
+    "decreaseField": "Decrease {label}",
+    "increaseField": "Increase {label}"
   },
   "time": {
     "today": "Today",
@@ -285,7 +289,8 @@
       "versionDownloaded": "{name} {version} is downloaded",
       "downloaded": "{name} is downloaded",
       "canBringIn": "{admin} can bring it into your world, keeping everything that happened in it.",
-      "askAdmin": "Ask {admin}"
+      "askAdmin": "Ask {admin}",
+      "unknownVersion": "Unknown"
     },
     "commandPalette": {
       "title": "Search",
@@ -593,7 +598,17 @@
     }
   },
   "entities": {
-    "chatFallback": "A chat"
+    "chatFallback": "A chat",
+    "activities": {
+      "sleeping": "sleeping",
+      "traveling": "traveling",
+      "eating": "eating",
+      "studying": "studying",
+      "working": "working",
+      "socializing": "socializing",
+      "having_fun": "having fun",
+      "miscellaneous": "miscellaneous"
+    }
   },
   "places": {
     "loading": "Loading places…",
@@ -659,7 +674,9 @@
         "observedByEveryoneAt": "Observed by everyone {time}",
         "readBySome": "Read by {names} · {read} of {total}",
         "observedBySome": "Observed by {names} · {read} of {total}"
-      }
+      },
+      "talkingAt": "Talking at {place}",
+      "onTheWayTo": "On the way to {place}"
     },
     "stage": {
       "console": "Console",
@@ -1531,7 +1548,22 @@
       "turnsIn": "Turns {state} in {duration}",
       "holdingWhileInactive": "Holding while inactive",
       "movingTo": "{state}, moving to {target}",
-      "tileLabel": "{name}: {reading}"
+      "tileLabel": "{name}: {reading}",
+      "names": {
+        "energy": "Energy",
+        "satiety": "Satiety",
+        "social": "Social",
+        "stimulation": "Stimulation",
+        "composure": "Composure",
+        "purpose": "Purpose",
+        "expression": "Expression"
+      },
+      "levels": {
+        "depleted": "depleted",
+        "low": "low",
+        "fine": "fine",
+        "full": "full"
+      }
     },
     "gallery": {
       "title": "Characters",
@@ -3188,7 +3220,12 @@
         "newChanges": "{count, plural, one {# new change} other {# new changes}}",
         "devNotInstallableNote": "Unreleased. Installing it needs a copy set up with git and Node.js.",
         "devInstallableNote": "Unreleased. The newest changes, and the least tested.",
-        "checking": "Checking for updates…"
+        "checking": "Checking for updates…",
+        "blocked": {
+          "container": "This Kazusa runs in a container, so whoever runs it updates it, by starting a newer image. The world still updates here.",
+          "dirty": "This copy has changes of its own. Commit or stash them, then update.",
+          "unsupervised": "Kazusa wasn't started with npm run dev or its app, so it can't restart itself to update."
+        }
       },
       "saveDialog": {
         "title": "Save before updating?",

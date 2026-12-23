@@ -10,7 +10,6 @@ import {
   useVoiceSettings,
 } from "@/hooks/use-model-roles";
 import { useModels } from "@/hooks/use-models";
-import { andList } from "@/lib/format";
 import { useSources } from "@/lib/source/provider";
 
 /** What each model in force is for, in the page's order. */
@@ -35,16 +34,10 @@ export interface RunsLineFormatter {
   readonly list: (uses: readonly string[]) => string;
 }
 
-const DEFAULT_RUNS_LINE: RunsLineFormatter = {
-  runs: (uses) => `Runs ${uses}`,
-  notUsedYet: "Not used yet",
-  list: (uses) => andList(uses, "en"),
-};
-
 /** "Runs characters, console and decisions". */
 export function runsLine(
   uses: readonly string[] | undefined,
-  format: RunsLineFormatter = DEFAULT_RUNS_LINE,
+  format: RunsLineFormatter,
 ): string {
   return uses?.length ? format.runs(format.list(uses)) : format.notUsedYet;
 }
@@ -57,22 +50,11 @@ export interface RemovalNoteFormatter {
   readonly list: (uses: readonly string[]) => string;
 }
 
-const DEFAULT_REMOVAL_NOTE: RemovalNoteFormatter = {
-  removalRuns: (uses) =>
-    `It runs ${uses}, which will need another model. So will any character set to one of its models.`,
-  removalRunsOwn: (uses) =>
-    `It runs ${uses}, which will need another model. So will any character set to one of its models. Its address and model list are forgotten.`,
-  removalUnused: "Any character set to one of its models will need another.",
-  removalUnusedOwn:
-    "Any character set to one of its models will need another. Its address and model list are forgotten.",
-  list: (uses) => andList(uses, "en"),
-};
-
 /** What removing a provider does, naming what it runs. */
 export function removalNote(
   uses: readonly string[] | undefined,
   own: boolean,
-  format: RemovalNoteFormatter = DEFAULT_REMOVAL_NOTE,
+  format: RemovalNoteFormatter,
 ): string {
   if (uses?.length) {
     const named = format.list(uses);

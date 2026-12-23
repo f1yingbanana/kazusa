@@ -335,13 +335,13 @@ export function ThinkingPicker({
       <SelectTrigger aria-label={resolvedLabel} className={className}>
         <span className="flex min-w-0 items-center gap-2">
           <BrainIcon aria-hidden className="size-4 shrink-0 text-ui-soft" />
-          <span className="truncate">
+          <span className="shrink-0">
             {translateThinking(model, effective) ??
               modelDefault ??
               t("picker.defaultOption")}
           </span>
           {!chosen ? (
-            <span className="shrink-0 text-xs font-normal text-ui-soft">
+            <span className="min-w-0 truncate text-xs font-normal text-ui-soft">
               {inherit.label}
             </span>
           ) : null}

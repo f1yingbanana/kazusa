@@ -1,5 +1,6 @@
 import type { ChatMessage } from "@kazusa/client";
 import { type EntityRef } from "../../state/entity-ref";
+import { formatTalkTitle, type TalkTitleLabels } from "./talk-title";
 import type { ChatInfo } from "./types";
 
 type NameOf = (id: string) => string;
@@ -34,13 +35,9 @@ export function isOneOnOne(chat: ChatInfo, userId: string): boolean {
   );
 }
 
-export interface ChatTitleLabels {
+export interface ChatTitleLabels extends TalkTitleLabels {
   readonly justYou: string;
 }
-
-const DEFAULT_CHAT_TITLE_LABELS: ChatTitleLabels = {
-  justYou: "Just you",
-};
 
 /**
  * The server titles an untitled chat by the first other member's id (a direct
@@ -50,10 +47,14 @@ export function chatTitle(
   chat: ChatInfo,
   userId: string,
   nameOf: NameOf,
-  labels: ChatTitleLabels = DEFAULT_CHAT_TITLE_LABELS,
+  labels: ChatTitleLabels,
 ): string {
   const others = chat.members.filter((id) => id !== userId);
-  if (chat.name && !chat.members.includes(chat.name)) return chat.name;
+  if (chat.name && !chat.members.includes(chat.name)) {
+    return chat.type === "huddle"
+      ? formatTalkTitle(chat.name, labels)
+      : chat.name;
+  }
   if (chat.type === "direct" && others.length > 1)
     return others.map(nameOf).join(" & ");
   if (chat.type === "direct") return others[0] ? nameOf(others[0]) : chat.name;
@@ -117,15 +118,8 @@ export interface MessagePreviewLabels {
   readonly sticker: string;
   readonly picture: string;
   readonly you: (text: string) => string;
-  readonly sender?: (name: string, text: string) => string;
+  readonly sender: (name: string, text: string) => string;
 }
-
-const DEFAULT_MESSAGE_PREVIEW_LABELS: MessagePreviewLabels = {
-  sticker: "Sticker",
-  picture: "Picture",
-  you: (text) => `You: ${text}`,
-  sender: (name, text) => `${name}: ${text}`,
-};
 
 /** The chat list's one-line preview: who said it when that isn't obvious. */
 export function messagePreview(
@@ -134,7 +128,7 @@ export function messagePreview(
   chat: ChatInfo,
   userId: string,
   nameOf: NameOf,
-  labels: MessagePreviewLabels = DEFAULT_MESSAGE_PREVIEW_LABELS,
+  labels: MessagePreviewLabels,
 ): string {
   if (!message.senderId) return message.text;
   const name = nameOf(message.senderId) || message.senderName || "";
@@ -152,7 +146,7 @@ export function messagePreview(
         : message.text;
   if (message.senderId === userId) return labels.you(text);
   if (isOneOnOne(chat, userId)) return text;
-  return labels.sender ? labels.sender(name, text) : `${name}: ${text}`;
+  return labels.sender(name, text);
 }
 
 /**
@@ -204,18 +198,6 @@ export interface ReceiptLabels {
   ) => string;
 }
 
-const DEFAULT_RECEIPT_LABELS: ReceiptLabels = {
-  sent: "Sent",
-  notObservedYet: "Not observed yet",
-  readAt: (time) => `Read ${time}`,
-  observedByAt: (names, time) => `Observed by ${names} ${time}`,
-  readByEveryoneAt: (time) => `Read by everyone ${time}`,
-  observedByEveryoneAt: (time) => `Observed by everyone ${time}`,
-  readBySome: (names, read, total) => `Read by ${names} · ${read} of ${total}`,
-  observedBySome: (names, read, total) =>
-    `Observed by ${names} · ${read} of ${total}`,
-};
-
 /**
  * "Read 14:32", "Read by Airi · 1 of 3" or "Sent"; face to face, "Observed by
  * Airi 14:32", "Observed by everyone 14:32" or "Not observed yet".
@@ -224,8 +206,8 @@ export function receiptLabel(
   receipt: Receipt,
   nameOf: NameOf,
   formatTime: (at: number) => string,
-  inPerson = false,
-  labels: ReceiptLabels = DEFAULT_RECEIPT_LABELS,
+  inPerson: boolean,
+  labels: ReceiptLabels,
 ): string {
   const names = listNames(receipt.readers.map(nameOf));
   if (receipt.read && receipt.readAt !== undefined) {

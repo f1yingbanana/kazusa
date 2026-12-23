@@ -51,6 +51,7 @@ export function CastPicker({
   onChange: (cast: ReadonlySet<string>) => void;
 }) {
   const t = useTranslations("setup.castPicker");
+  const tGrouping = useTranslations("characters.grouping");
   const [search, setSearch] = useState("");
 
   const summaries = useMemo(() => characters.map(toSummary), [characters]);
@@ -69,8 +70,12 @@ export function CastPicker({
           (groupNames[g] ?? g).toLowerCase().includes(q),
         ),
     );
-    return groupByNearest(filtered, (id) => groupNames[id] ?? id);
-  }, [summaries, groupNames, q]);
+    return groupByNearest(
+      filtered,
+      (id) => groupNames[id] ?? id,
+      tGrouping("noGroup"),
+    );
+  }, [summaries, groupNames, q, tGrouping]);
 
   // Opens on who is picked: setup starts from the world's own pick.
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {

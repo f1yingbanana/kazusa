@@ -16,6 +16,26 @@ import {
   type DayPhase,
 } from "../time/sim";
 
+type TimeTranslator = ReturnType<typeof useTranslations<"time">>;
+
+/** Formats a sim duration ("34m", "1h 20m", "2d 3h"), translated. */
+export function formatDuration(ms: number, t: TimeTranslator): string {
+  const minutes = Math.max(0, Math.floor(ms / MINUTE));
+  if (minutes < 60) return t("duration.minutes", { minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const rest = minutes % 60;
+    return rest
+      ? t("duration.hoursMinutes", { hours, minutes: rest })
+      : t("duration.hours", { hours });
+  }
+  const days = Math.floor(hours / 24);
+  const rest = hours % 24;
+  return rest
+    ? t("duration.daysHours", { days, hours: rest })
+    : t("duration.days", { days });
+}
+
 /** Locale-aware simulation time and list formatting helpers. */
 export function useFormatters() {
   const locale = useLocale();
@@ -82,25 +102,7 @@ export function useFormatters() {
     [t],
   );
 
-  const duration = useCallback(
-    (ms: number) => {
-      const minutes = Math.max(0, Math.floor(ms / MINUTE));
-      if (minutes < 60) return t("duration.minutes", { minutes });
-      const hours = Math.floor(minutes / 60);
-      if (hours < 24) {
-        const rest = minutes % 60;
-        return rest
-          ? t("duration.hoursMinutes", { hours, minutes: rest })
-          : t("duration.hours", { hours });
-      }
-      const days = Math.floor(hours / 24);
-      const rest = hours % 24;
-      return rest
-        ? t("duration.daysHours", { days, hours: rest })
-        : t("duration.days", { days });
-    },
-    [t],
-  );
+  const duration = useCallback((ms: number) => formatDuration(ms, t), [t]);
 
   const list = useCallback(
     (names: readonly string[]) => andList(names, locale),

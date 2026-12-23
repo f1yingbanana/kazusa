@@ -28,7 +28,11 @@
     "messageActions": "메시지 작업",
     "showAll": "모두 보기",
     "showLess": "간략히",
-    "moreCount": "+{count}개"
+    "moreCount": "+{count}개",
+    "looking": "살펴보는 중…",
+    "showField": "{label} 표시",
+    "decreaseField": "{label} 줄이기",
+    "increaseField": "{label} 늘리기"
   },
   "time": {
     "today": "오늘",
@@ -70,7 +74,7 @@
     "chats": {
       "label": "채팅",
       "list": "대화 목록",
-      "stage": "메시지"
+      "stage": "대화"
     },
     "timeline": {
       "label": "타임라인",
@@ -253,7 +257,7 @@
     },
     "unread": {
       "texts": "읽지 않음",
-      "talks": "듣지 않음"
+      "talks": "안 들음"
     },
     "social": {
       "navLabel": "커뮤니티",
@@ -280,12 +284,13 @@
       "versionOut": "{name} {version} 출시",
       "newVersionOut": "{name}의 새 버전 출시",
       "downloadSize": "다운로드 크기: {size}",
-      "canBringInAfterDownload": "다운로드가 끝나면 {admin} 쪽에서 지금까지의 기록을 유지한 채 월드에 반영할 수 있습니다.",
+      "canBringInAfterDownload": "다운로드가 끝나면 {admin}이(가) 지금까지의 기록을 유지한 채 월드에 반영할 수 있습니다.",
       "viewUpdate": "업데이트 보기",
       "versionDownloaded": "{name} {version} 다운로드 완료",
       "downloaded": "{name} 다운로드 완료",
-      "canBringIn": "{admin} 쪽에서 지금까지의 기록을 유지한 채 월드에 반영할 수 있습니다.",
-      "askAdmin": "{admin}에게 요청"
+      "canBringIn": "{admin}이(가) 지금까지의 기록을 유지한 채 월드에 반영할 수 있습니다.",
+      "askAdmin": "{admin}에게 요청",
+      "unknownVersion": "알 수 없음"
     },
     "commandPalette": {
       "title": "검색",
@@ -318,7 +323,7 @@
         "npc": "NPC",
         "inactive": "비활성",
         "earlier": "이전",
-        "notSimulated": "미시뮬레이션",
+        "notSimulated": "시뮬레이션 안 함",
         "place": "장소",
         "clock": "시계"
       },
@@ -341,7 +346,7 @@
     "saves": {
       "button": "저장 / 불러오기",
       "buttonBusy": "저장 또는 불러오는 중…",
-      "title": "저장",
+      "title": "저장 데이터",
       "titleSaving": "저장 중",
       "titleLoading": "불러오는 중",
       "description": "채팅, 캐릭터, 기억 등 현재 월드의 모든 상태를 그대로 저장합니다.",
@@ -355,7 +360,7 @@
       "loadingSaves": "저장 목록 불러오는 중",
       "empty": "저장된 데이터가 없습니다.",
       "autosave": "자동 저장",
-      "defaultName": "저장",
+      "defaultName": "저장 데이터",
       "worldTime": "월드 시각 {time}",
       "savedAt": "저장 시각 {time}",
       "factWorld": "월드 {version}",
@@ -406,17 +411,17 @@
       "ownerOnly": "월드 소유자만 시계를 변경할 수 있습니다.",
       "resume": "시간 재개",
       "pause": "시간 일시정지",
-      "speedBadge": "{speed}× 배속",
+      "speedBadge": "{speed}배속",
       "triggerLabelPaused": "{date}, 일시정지됨. 시계 옵션",
-      "triggerLabelRunning": "{date}, {speed}× 배속. 시계 옵션",
+      "triggerLabelRunning": "{date}, {speed}배속. 시계 옵션",
       "dateAndPhase": "{date} · {phase}",
       "panelSubtitle": "{phase}. 월드의 모두가 이 시계에 맞춰 생활합니다.",
       "speedHeading": "속도",
       "speedAriaLabel": "시뮬레이션 속도",
       "speedLinePaused": "시간이 멈춰 있습니다. 아무도 생각하거나 움직이지 않습니다.",
       "speedLineRealtime": "실시간: 월드의 1시간이 실제 1시간과 같습니다.",
-      "speedLineMinutes": "월드의 1시간이 실제 {minutes, plural, other {#분}}에 흐릅니다.",
-      "speedLineSeconds": "월드의 1시간이 실제 {seconds, plural, other {#초}}에 흐릅니다.",
+      "speedLineMinutes": "현실의 {minutes, plural, other {#분}}이 월드의 1시간입니다.",
+      "speedLineSeconds": "현실의 {seconds, plural, other {#초}}가 월드의 1시간입니다.",
       "speedCautionHours": "캐릭터는 실제 시간으로 생각하므로 30초 동안 생각하면 월드 시간으로 {hours, plural, other {#시간}}이 흐릅니다. 답장이나 약속이 의도보다 늦어질 수 있습니다.",
       "speedCautionMinutes": "캐릭터는 실제 시간으로 생각하므로 30초 동안 생각하면 월드 시간으로 {minutes, plural, other {#분}}이 흐릅니다. 답장이나 약속이 의도보다 늦어질 수 있습니다.",
       "skipHeading": "시간 건너뛰기",
@@ -593,7 +598,17 @@
     }
   },
   "entities": {
-    "chatFallback": "채팅"
+    "chatFallback": "채팅",
+    "activities": {
+      "sleeping": "수면",
+      "traveling": "이동",
+      "eating": "식사",
+      "studying": "공부",
+      "working": "일",
+      "socializing": "교류",
+      "having_fun": "여가",
+      "miscellaneous": "기타"
+    }
   },
   "places": {
     "loading": "장소 불러오는 중…",
@@ -626,8 +641,8 @@
     "changeFailed": "{stat} 상태를 변경할 수 없습니다",
     "provenance": {
       "character": "{time}에 캐릭터가 변경함",
-      "reviewed": "{time}에 밤사이 수면 정리를 통해 변경됨",
-      "user": "{time}에 사용자가 변경함",
+      "reviewed": "{time} 수면 정리에서 변경됨",
+      "user": "{time}에 내가 변경함",
       "system": "{time}에 시스템 에이전트가 변경함"
     },
     "world": {
@@ -659,7 +674,9 @@
         "observedByEveryoneAt": "{time} 모두 확인",
         "readBySome": "{names} 읽음 · {read}/{total}",
         "observedBySome": "{names} 확인 · {read}/{total}"
-      }
+      },
+      "talkingAt": "{place}에서 대화 중",
+      "onTheWayTo": "{place} 가는 길"
     },
     "stage": {
       "console": "콘솔",
@@ -828,7 +845,7 @@
         "inactive": "비활성",
         "inactiveHint": "비활성: 바로 답장하지 않음",
         "here": "여기에 있음",
-        "talkingWith": "{names} 쪽과 대화 중"
+        "talkingWith": "{names}와(과) 대화 중"
       },
       "addPeople": {
         "callOverButton": "부르기",
@@ -843,9 +860,9 @@
         "searchGroup": "{count}명 중 검색",
         "callOverNote": "부르는 소리를 듣고 다가옵니다.",
         "addNote": "지금부터 올라오는 메시지를 볼 수 있습니다.",
-        "callOverAction": "{names} 쪽으로 손짓한다",
+        "callOverAction": "{names}에게 이리 오라고 손짓한다",
         "joinedToast": "{names}의 대화에 합류했습니다",
-        "calledOverToast": "{names} 쪽을 불렀습니다",
+        "calledOverToast": "{names}을(를) 불렀습니다",
         "addedToast": "{names} 추가됨",
         "callOverFailed": "부를 수 없습니다",
         "addFailed": "추가할 수 없습니다"
@@ -934,7 +951,7 @@
         "private": "비공개"
       },
       "presence": {
-        "idle": "활동 중",
+        "idle": "깨어 있음",
         "thinking": "생각 중",
         "composing": "입력 중",
         "offstage": "비활성"
@@ -1034,7 +1051,7 @@
         "noFavoritesAroundTitle": "주변에 즐겨찾기 없음",
         "noFavoritesAroundDescription": "즐겨찾기한 캐릭터 중 지금 활동 중인 사람이 없습니다.",
         "noFavoritesYetTitle": "즐겨찾기 없음",
-        "noFavoritesYetDescription": "캐릭터 패널의 더보기 메뉴에서 즐겨찾기하면 여기에서 따라갈 수 있습니다.",
+        "noFavoritesYetDescription": "캐릭터 패널의 더보기 메뉴에서 즐겨찾기하면 여기에서 모아 볼 수 있습니다.",
         "nobodyActive": "아직 활성 캐릭터가 없습니다."
       }
     },
@@ -1055,7 +1072,7 @@
       "doing": "<person>{name}</person> · {doing}",
       "alone": "<person>{name}</person> 혼자 있습니다.",
       "thought": "“{thought}”",
-      "footer": "지켜보는 중: {name} 쪽에서 말하거나 누군가 말을 걸면 여기에 표시됩니다."
+      "footer": "지켜보는 중: {name} 캐릭터가 말하거나 누군가 말을 걸면 여기에 표시됩니다."
     },
     "talk": {
       "readingMode": "읽기 모드",
@@ -1103,7 +1120,7 @@
         "findMe": "내 위치"
       },
       "planes": {
-        "label": "지도 구역",
+        "label": "지도 레이어",
         "elsewhere": "그 외"
       },
       "arrange": {
@@ -1194,7 +1211,7 @@
           "delete": "삭제",
           "inside": "소속 구역",
           "insidePlaceholder": "없음",
-          "walkIn": "내부 도보",
+          "walkIn": "들어가는 시간(도보)",
           "roads": "경로",
           "editRoadTo": "{name} 방향 경로 편집",
           "removeRoadTo": "{name} 방향 경로 삭제",
@@ -1215,7 +1232,7 @@
         },
         "history": {
           "move": "{name} 이동",
-          "putIn": "{name} 소속을 {area} 내부로 변경",
+          "putIn": "{area} 안으로 {name} 옮기기",
           "moveToTop": "{name} 최상위로 이동",
           "rename": "{name} 이름 변경",
           "add": "{name} 추가",
@@ -1236,7 +1253,7 @@
         "deleteDialog": {
           "titleOne": "{place} 삭제할까요?",
           "titleMany": "{count, plural, other {장소 #곳을 삭제할까요?}}",
-          "movingToPlace": "{count, plural, other {{place}에 있는 #명이 {destination} 쪽으로 이동합니다.}}",
+          "movingToPlace": "{count, plural, other {{place}에 있는 #명이 {destination}(으)로 이동합니다.}}",
           "movingToNearest": "{count, plural, other {{place}에 있는 #명이 가장 가까운 장소로 이동합니다.}}"
         }
       }
@@ -1252,7 +1269,7 @@
     },
     "kinds": {
       "task_started": "시작",
-      "task_delayed": "더 머무름",
+      "task_delayed": "활동 연장",
       "task_stopped": "중단됨",
       "message_sent": "메시지",
       "chat_created": "새 대화",
@@ -1314,7 +1331,7 @@
     },
     "empty": {
       "noFavoritesTitle": "즐겨찾기 없음",
-      "noFavoritesBody": "캐릭터 패널의 더보기 메뉴에서 즐겨찾기하면 여기에서 따라갈 수 있습니다.",
+      "noFavoritesBody": "캐릭터 패널의 더보기 메뉴에서 즐겨찾기하면 여기에서 모아 볼 수 있습니다.",
       "noSearchMatchesTitle": "“{query}” 검색 결과 없음",
       "noSearchMatchesBody": "불러온 이벤트에서만 검색합니다. 다른 검색어를 입력하거나 이전 기록을 불러와 보세요.",
       "noFilterMatchesTitle": "필터와 일치하는 이벤트 없음",
@@ -1340,7 +1357,7 @@
         "estimatedTimeLeft": "남은 예상 시간"
       },
       "taskDelayed": {
-        "title": "<actors></actors> <soft>더 머무름</soft>"
+        "title": "<actors></actors> <soft>활동 연장</soft>"
       },
       "taskStopped": {
         "title": "<actors></actors> <soft>중단:</soft> <task></task>"
@@ -1440,7 +1457,7 @@
       "empty": "캐릭터 패널의 더보기 메뉴에서 즐겨찾기하면 여기에서 모아 볼 수 있습니다."
     },
     "presence": {
-      "idle": "활동 중",
+      "idle": "깨어 있음",
       "thinking": "생각 중",
       "composing": "입력 중",
       "offstage": "비활성"
@@ -1496,7 +1513,7 @@
       "latestTurnFailed": "최근 턴 실패"
     },
     "statusLine": {
-      "notSimulated": "미시뮬레이션",
+      "notSimulated": "시뮬레이션 안 함",
       "npc": "NPC"
     },
     "chooser": {
@@ -1531,7 +1548,22 @@
       "turnsIn": "{duration} 후 {state} 상태로 전환",
       "holdingWhileInactive": "비활성 상태로 유지 중",
       "movingTo": "{state} → {target}",
-      "tileLabel": "{name}: {reading}"
+      "tileLabel": "{name}: {reading}",
+      "names": {
+        "energy": "에너지",
+        "satiety": "포만감",
+        "social": "사교",
+        "stimulation": "재미",
+        "composure": "안정감",
+        "purpose": "성취감",
+        "expression": "표현"
+      },
+      "levels": {
+        "depleted": "고갈",
+        "low": "낮음",
+        "fine": "보통",
+        "full": "충분"
+      }
     },
     "gallery": {
       "title": "캐릭터",
@@ -1608,7 +1640,7 @@
       "resetLook": "평소 모습으로 되돌리기",
       "tryItOn": "입혀 보기",
       "stickers": "스티커",
-      "stickersNote": "{name} 쪽에서 채팅으로 보내는 스티커와 각 표정 설명입니다.",
+      "stickersNote": "{name} 캐릭터가 채팅에서 보내는 스티커와 각 표정 설명입니다.",
       "wearingNow": "현재 착용 중"
     },
     "memoryEditor": {
@@ -1632,10 +1664,10 @@
       },
       "keptInMindLabel": "핵심 기억",
       "keptInMindTitle": "{name}의 핵심 기억",
-      "keptInMindDescription": "매일 밤 잠들며 다시 정리하는 자신의 일상과 계획 메모입니다.",
+      "keptInMindDescription": "매일 밤 수면 정리 때 다시 쓰는, 자신의 삶과 계획에 대한 메모입니다.",
       "reading": "불러오는 중…",
       "readError": "기억을 불러올 수 없습니다.",
-      "empty": "아직 내용이 없습니다. {name} 쪽에서 아직 잠들며 정리한 기억이 없습니다.",
+      "empty": "아직 내용이 없습니다. {name} 캐릭터의 첫 수면 정리 후에 표시됩니다.",
       "wikiLabel": "{name}의 위키",
       "wikiTitle": "{name}의 개인 위키",
       "wikiDescriptionWithCounts": "{summary}에 대한 장기 기억입니다.",
@@ -1669,12 +1701,12 @@
       "whoKnows": "{name}의 인간관계",
       "readingNotes": "{name}의 인물 메모 읽는 중…",
       "readWikiError": "{name}의 위키를 읽을 수 없습니다.",
-      "empty": "{name} 쪽에서 아직 다른 사람에 대해 기록하지 않았습니다.",
-      "notSimulated": "미시뮬레이션",
+      "empty": "{name} 캐릭터는 아직 다른 사람에 대해 기록하지 않았습니다.",
+      "notSimulated": "시뮬레이션 안 함",
       "quote": "“{text}”",
-      "noTakeYet": "{name} 쪽에 문서는 있지만 아직 한 줄 평이 없습니다.",
-      "noMoreWritten": "{by} 쪽에서 {about}에 대해 더 써 둔 내용이 없습니다.",
-      "noPageOn": "{by} 쪽에 {about} 문서가 없습니다.",
+      "noTakeYet": "{name} 캐릭터가 쓴 문서는 있지만 아직 한 줄 평이 없습니다.",
+      "noMoreWritten": "{by} 캐릭터가 {about}에 대해 더 써 둔 내용이 없습니다.",
+      "noPageOn": "{by} 캐릭터에게는 {about} 문서가 없습니다.",
       "notSimulatedNoView": "{name} 캐릭터는 시뮬레이션되지 않으므로 고유한 시각이 없습니다.",
       "profileOf": "{name} 프로필",
       "byOnAbout": "{by} → {about}",
@@ -1729,15 +1761,15 @@
       "title": "현재 상태",
       "inactiveWaiting": "비활성 상태입니다. 돌아오면 처리할 항목 {count}개가 대기 중입니다.",
       "inactive": "비활성: 다시 활성화될 때까지 시뮬레이션되지 않습니다.",
-      "notSimulated": "미시뮬레이션: 활동이나 위치가 없습니다.",
+      "notSimulated": "시뮬레이션 안 함: 활동이나 위치가 없습니다.",
       "noStatus": "아직 보고된 상태가 없습니다.",
       "notPlaced": "아직 어느 장소에도 배치되지 않았습니다.",
       "arrivesAt": "{time} 도착",
       "toPlace": "<to>목적지</to><place>{name}</place>",
-      "durationHere": "여기에서 {duration}",
+      "durationHere": "{duration}째 머무는 중",
       "with": "함께 있음",
       "timeLeft": "{duration} 남음",
-      "due": "예정",
+      "due": "곧 끝남",
       "taskProgress": "활동 진행률, {span}"
     },
     "settingsFolds": {
@@ -1956,12 +1988,12 @@
       "veil": {
         "showAnyway": "그래도 보기",
         "onlySubject": "{subject} 본인만 아는 내용입니다",
-        "neverHeardPerson": "{reader} 쪽에서 {subject}에 대해 들어본 적이 없습니다",
-        "neverHeardThing": "{reader} 쪽에서 이것에 대해 들어본 적이 없습니다",
-        "notClosePerson": "{reader} 쪽에서 {subject}에 대해 이만큼 잘 알지는 못합니다",
-        "notCloseThing": "{reader} 쪽에서 이것에 대해 이만큼 잘 알지는 못합니다",
-        "onlyHeardPerson": "{reader} 쪽에서 {subject}에 대해 이름만 들어봤습니다",
-        "onlyHeardThing": "{reader} 쪽에서 이것에 대해 이름만 들어봤습니다"
+        "neverHeardPerson": "{reader} 캐릭터는 {subject}에 대해 들어본 적이 없습니다",
+        "neverHeardThing": "{reader} 캐릭터는 이것에 대해 들어본 적이 없습니다",
+        "notClosePerson": "{reader} 캐릭터는 {subject}에 대해 이만큼 잘 알지는 못합니다",
+        "notCloseThing": "{reader} 캐릭터는 이것에 대해 이만큼 잘 알지는 못합니다",
+        "onlyHeardPerson": "{reader} 캐릭터는 {subject}의 이름만 들어봤습니다",
+        "onlyHeardThing": "{reader} 캐릭터는 이름만 들어봤습니다"
       }
     },
     "backdrop": {
@@ -2026,7 +2058,7 @@
         "agentConfirm": "{name} 영구 삭제",
         "success": "{name} 삭제됨",
         "error": "삭제할 수 없습니다",
-        "relocated": "{id} 위치가 {to} 쪽으로 이동됨",
+        "relocated": "{id}의 새 위치: {to}",
         "updatedPages": "{count, plural, other {관련 문서 #개 업데이트됨}}"
       },
       "duplicate": {
@@ -2056,8 +2088,8 @@
       "chipGroupLabel": "그룹",
       "chipGroupTitle": "캐릭터가 소속되는 모임",
       "unplaceWarning": "저장하면 지도에서 제거됩니다. 내부 장소와 그곳에 있던 캐릭터들은 상위 구역으로 이동합니다.",
-      "relationToOwnerLabel": "{owner}에게 {subject}의 관계",
-      "relationToThemLabel": "이 캐릭터에게 {subject}의 관계",
+      "relationToOwnerLabel": "{owner}에게 {subject}은(는) 어떤 사람",
+      "relationToThemLabel": "이 캐릭터에게 {subject}은(는) 어떤 사람",
       "relationPlaceholder": "여동생, 라이벌, 스승",
       "homeLabel": "거주지",
       "homePlaceholder": "없음",
@@ -2066,7 +2098,7 @@
       "subjectIsIn": "{subject} 소속 그룹",
       "memberInvolvementLabel": "{group} 내 {subject}의 소속 정도",
       "addGroupTheyAreIn": "소속 그룹 추가",
-      "alsoKnownBy": "추가 열람 대상",
+      "alsoKnownBy": "그 외 알고 있는 사람",
       "howWellKnowsLabel": "{who} → {subject} 인지 수준",
       "addWhoKnowsLabel": "알고 있는 대상 추가",
       "addWhoKnowsPlaceholderMore": "그룹 또는 캐릭터 추가",
@@ -2104,15 +2136,15 @@
       "aliasesTerm": "별명",
       "homeTerm": "거주지",
       "insideTerm": "소속 구역",
-      "planeTerm": "지도 구역",
+      "planeTerm": "지도 레이어",
       "placesInsideTerm": "내부 장소",
       "placeCount": "{count, plural, other {#곳}}",
       "waysToTerm": "연결 경로",
-      "routeCount": "{count, plural, other {#개}}",
+      "routeCount": "경로 {count, plural, other {#개}}",
       "groupsTerm": "소속 그룹",
       "membersTerm": "구성원",
       "memberCount": "{count, plural, other {#명}}",
-      "knownByTerm": "열람 대상",
+      "knownByTerm": "알고 있는 사람",
       "placesInsideHeading": "내부 장소",
       "gettingAroundHeading": "연결된 장소",
       "membersHeading": "구성원"
@@ -2190,8 +2222,8 @@
     },
     "sourceEditor": {
       "worldSavingNote": "날짜별 사건은 ## History 아래에 기록됩니다.",
-      "ownerSavingNote": "{owner} 쪽에서 밤사이 수면 중에 이 내용을 다시 쓸 수 있습니다.",
-      "theirSavingNote": "밤사이 수면 중에 이 내용을 다시 쓸 수 있습니다.",
+      "ownerSavingNote": "{owner} 캐릭터의 수면 정리 때 이 내용이 다시 쓰일 수 있습니다.",
+      "theirSavingNote": "수면 정리 때 이 내용이 다시 쓰일 수 있습니다.",
       "savedRenamedToast": "저장 완료 (새 ID: {id})",
       "saveAnyway": "내 내용으로 덮어쓰기",
       "conflictBody": "새 버전을 불러와 다시 시작하거나, 내 변경사항으로 덮어쓸 수 있습니다.",
@@ -2212,7 +2244,7 @@
       "editOwnNotes": "{name}의 메모 편집",
       "pageMenuName": "{owner}의 {page} 문서",
       "writeNotes": "메모 작성",
-      "noOwnPage": "{owner} 쪽에 {about} 문서가 없습니다.",
+      "noOwnPage": "{owner} 캐릭터에게는 {about} 문서가 없습니다.",
       "sheetLabel": "{owner} 시점의 {title}",
       "inOwnerWiki": "{owner}의 위키",
       "knowledgeBadge": "{name} · {depth}"
@@ -2273,7 +2305,7 @@
       },
       "duplicateAction": "복제…",
       "deleteAction": "삭제…",
-      "alsoA": "겸함: {kinds}",
+      "alsoA": "다른 유형: {kinds}",
       "alsoShelf": {
         "places": "장소",
         "groups": "그룹",
@@ -2303,8 +2335,8 @@
       "nights": {
         "sheetLabel": "{name}의 밤사이 변화 기록",
         "title": "수면 기록",
-        "description": "매일 밤 잠들며 다시 정리한 내용입니다.",
-        "empty": "{name} 쪽에 아직 수면 정리 기록이 없습니다.",
+        "description": "매일 밤 수면 정리에서 다시 쓴 내용입니다.",
+        "empty": "{name} 캐릭터의 수면 정리 기록이 아직 없습니다.",
         "fileCount": "{count, plural, other {파일 #개}}"
       }
     },
@@ -2562,7 +2594,7 @@
         "unavailable": {
           "missing-auth": "키 없음",
           "auth-failed": "키 거부됨",
-          "cooldown": "대기 중"
+          "cooldown": "일시 제한"
         },
         "provider": {
           "ready": "준비됨",
@@ -2740,7 +2772,7 @@
         "translationModelLabel": "번역 모델",
         "translationDescription": "음성 설정에 대상 언어가 지정되어 있을 때 발화 전 대사를 번역합니다.",
         "translationNoneLabel": "월드 채팅 모델",
-        "switchTitle": "음성 모델로 {name} 사용?",
+        "switchTitle": "{name} 모델을 음성에 사용할까요?",
         "switchTitleFallback": "변경할까요?",
         "switchConfirm": "음성 모델을 {name} 모델로 변경",
         "switchConfirmFallback": "음성 모델 변경"
@@ -2896,9 +2928,9 @@
       },
       "changedBy": {
         "manual": {
-          "label": "사용자만",
+          "label": "나만",
           "summary": "수동 설정",
-          "hint": "사용자 또는 시스템 에이전트가 직접 바꿀 때만 변경됩니다."
+          "hint": "나 또는 시스템 에이전트가 직접 바꿀 때만 변경됩니다."
         },
         "character": {
           "label": "캐릭터 본인",
@@ -2906,7 +2938,7 @@
           "hint": "위에 적은 규칙에 따라 캐릭터가 행동하면서 스스로 값을 바꿉니다."
         },
         "reviewed": {
-          "label": "밤사이 수면 정리",
+          "label": "수면 정리",
           "summary": "매일 밤 평가",
           "hint": "매일 밤 하루를 돌아보며 의미 있는 일이 있었을 때 한 단계씩 조정합니다. 서서히 쌓이는 수치에 적합합니다."
         }
@@ -2921,8 +2953,8 @@
           "hint": "복장처럼 같은 장소에 있는 사람들도 볼 수 있습니다."
         },
         "nobody": {
-          "label": "아무도 안 봄",
-          "hint": "사용자 확인용으로만 보관되며 캐릭터는 읽지 않습니다."
+          "label": "없음",
+          "hint": "내가 확인하는 용도로만 보관되며 캐릭터는 읽지 않습니다."
         }
       },
       "kind": {
@@ -2995,13 +3027,13 @@
       "advice": {
         "choiceReviewedText": "며칠에 걸쳐 쌓이는 값은 목록보다 구간 이름이 있는 숫자가 훨씬 잘 작동합니다. 목록에서는 항목 하나가 큰 변화라 캐릭터가 좀처럼 바꾸지 않습니다.",
         "choiceReviewedBrief": "목록형은 잘 변하지 않습니다. 구간 이름이 있는 숫자형을 권장합니다.",
-        "missingBandsText": "구간 이름을 추가하세요. 구간 이름이 없으면 밤사이 수면 정리가 숫자를 직접 골라야 하지만, 구간 이름이 있으면 오르내림만 판단하면 되어 훨씬 정확합니다.",
+        "missingBandsText": "구간 이름을 추가하세요. 구간 이름이 없으면 수면 정리가 숫자를 직접 골라야 하지만, 구간 이름이 있으면 오르내림만 판단하면 되어 훨씬 정확합니다.",
         "missingBandsBrief": "수면 정리가 증감만 판단할 수 있도록 구간 이름을 추가하세요.",
         "narrowBandsText": "{stride, plural, =1 {각 구간 간격이 1단계뿐이라 중요한 일 한 번만으로도 단계가 바뀌고, 평범한 날들도 몇 주면 단계가 변합니다. 약 {advised}단계 간격이 안정적입니다.} other {각 구간 간격이 #단계뿐이라 중요한 일 #번 정도면 단계가 바뀌고, 평범한 날들도 몇 주면 단계가 변합니다. 약 {advised}단계 간격이 안정적입니다.}}",
         "narrowBandsBrief": "{stride, plural, =1 {구간 간격이 1단계입니다. 약 {advised}단계가 안정적입니다.} other {구간 간격이 #단계입니다. 약 {advised}단계가 안정적입니다.}}",
         "steadyBandsText": "의미 있는 일이 약 {stride}번 쌓이면 다음 구간으로 넘어갑니다.",
         "meterNoteText": "캐릭터는 이 수치가 아니라 자신의 기억을 바탕으로 행동합니다. 이 값은 사용자와 시스템 에이전트가 추이를 보기 위한 지표입니다.",
-        "reviewedTogether": "{count, plural, =2 {{names} 둘 다 상대에 대한 수면 평가 항목이므로 같은 사건에 함께 변합니다. 한쪽만 변하는 조건을 명확히 구분할 수 있을 때만 함께 두세요.} other {{names} 모두 상대에 대한 수면 평가 항목이므로 같은 사건에 함께 변합니다. 각각 다르게 변하는 조건을 명확히 구분할 수 있을 때만 함께 두세요.}}"
+        "reviewedTogether": "{count, plural, =2 {{names} 둘 다 상대에 대한 수면 정리 항목이므로 같은 사건에 함께 변합니다. 한쪽만 변하는 조건을 명확히 구분할 수 있을 때만 함께 두세요.} other {{names} 모두 상대에 대한 수면 정리 항목이므로 같은 사건에 함께 변합니다. 각각 다르게 변하는 조건을 명확히 구분할 수 있을 때만 함께 두세요.}}"
       }
     },
     "chatApps": {
@@ -3155,7 +3187,7 @@
       },
       "world": {
         "title": "월드",
-        "description": "Kazusa는 매시간 {name}의 새 버전을 확인하며 다운로드 전 미리 묻습니다. {admin} 쪽에서 지금까지의 모든 기록을 유지한 채 업데이트를 반영합니다.",
+        "description": "Kazusa는 매시간 {name}의 새 버전을 확인하며 다운로드 전 미리 묻습니다. {admin}이(가) 지금까지의 모든 기록을 유지한 채 업데이트를 반영합니다.",
         "checkWorld": "월드 확인",
         "checkFailedToast": "새 버전을 확인할 수 없습니다",
         "downloadFailedToast": "다운로드할 수 없습니다",
@@ -3165,11 +3197,11 @@
         "downloadFailedNote": "다운로드 실패: {error}",
         "downloadingPlaysNote": "다운로드하는 동안에도 월드는 평소처럼 진행됩니다.",
         "downloadButton": "다운로드",
-        "downloadedReady": "다운로드 완료. {admin} 쪽에서 먼저 몇 가지 질문을 드립니다.",
-        "downloadedReadyWithReason": "다운로드 완료: {reason} {admin} 쪽에서 먼저 몇 가지 질문을 드립니다.",
+        "downloadedReady": "다운로드 완료. {admin}이(가) 먼저 몇 가지 질문을 드립니다.",
+        "downloadedReadyWithReason": "다운로드 완료: {reason} {admin}이(가) 먼저 몇 가지 질문을 드립니다.",
         "askOwnerNote": "월드 소유자에게 업데이트를 요청하세요({admin} 진행).",
         "askAdminButton": "{admin}에게 요청",
-        "downloadingAdminNote": "다운로드가 끝나면 {admin} 쪽에서 월드를 업데이트할 수 있습니다. 그동안 월드는 평소처럼 진행됩니다."
+        "downloadingAdminNote": "다운로드가 끝나면 {admin}이(가) 월드를 업데이트할 수 있습니다. 그동안 월드는 평소처럼 진행됩니다."
       },
       "kazusa": {
         "title": "Kazusa",
@@ -3188,7 +3220,12 @@
         "newChanges": "{count, plural, other {새 변경사항 #건}}",
         "devNotInstallableNote": "미출시 버전입니다. 설치하려면 git과 Node.js로 구성된 환경이 필요합니다.",
         "devInstallableNote": "미출시 버전입니다. 가장 최신 변경사항이지만 검증이 덜 되었을 수 있습니다.",
-        "checking": "업데이트 확인 중…"
+        "checking": "업데이트 확인 중…",
+        "blocked": {
+          "container": "이 Kazusa는 컨테이너에서 실행 중이므로 운영자가 새 이미지를 시작해 업데이트해야 합니다. 월드는 여기에서 계속 업데이트할 수 있습니다.",
+          "dirty": "이 복사본에 로컬 변경 사항이 있습니다. 커밋하거나 스태시한 뒤 업데이트하세요.",
+          "unsupervised": "Kazusa가 npm run dev 또는 앱으로 시작되지 않아 업데이트를 위해 자동으로 재시작할 수 없습니다."
+        }
       },
       "saveDialog": {
         "title": "업데이트 전에 저장할까요?",
@@ -3326,7 +3363,7 @@
         "title": "월드 구성을 시작합니다",
         "slow": "예상보다 오래 걸리고 있습니다. Kazusa 터미널 창을 확인하세요.",
         "normal": "보통 2분 정도 걸립니다.",
-        "normalPaused": "보통 2분 정도 걸립니다. 시간이 일시정지 상태로 시작하므로 재생을 누르기 전까지 비용이 발생하지 않습니다."
+        "normalPaused": "보통 2분 정도 걸립니다. 시간이 일시정지 상태로 시작하므로 시간을 재개하기 전까지 비용이 발생하지 않습니다."
       },
       "errors": {
         "downloadFailed": "{title} 다운로드에 실패했습니다. 터미널을 확인하세요.",

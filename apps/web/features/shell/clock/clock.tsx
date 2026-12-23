@@ -22,6 +22,9 @@ import {
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { SkipDialog } from "./skip-dialog";
 import {
+  formatSkipDuration,
+  formatSpeedCaution,
+  formatSpeedLine,
   isLargeSkip,
   landingOf,
   minutesTo,
@@ -155,21 +158,8 @@ function ClockPanel({
   const t = useTranslations("shell.clock");
   const tTime = useTranslations("time");
   const fmt = useFormatters();
-  const speedDescription = (() => {
-    if (speed <= 0) return t("speedLinePaused");
-    if (speed === 1) return t("speedLineRealtime");
-    const minutes = 60 / speed;
-    return minutes >= 1
-      ? t("speedLineMinutes", { minutes: Math.round(minutes) })
-      : t("speedLineSeconds", { seconds: Math.round(minutes * 60) });
-  })();
-  const caution = (() => {
-    if (speed < 10) return null;
-    const minutes = Math.round((30 * speed) / 60);
-    return minutes >= 60
-      ? t("speedCautionHours", { hours: minutes / 60 })
-      : t("speedCautionMinutes", { minutes });
-  })();
+  const speedDescription = formatSpeedLine(speed, t);
+  const caution = formatSpeedCaution(speed, t);
   return (
     <>
       <div className="flex flex-col gap-0.5">
@@ -251,14 +241,7 @@ function SkipAhead({
           Math.floor(landing / 86_400_000) - Math.floor(now / 86_400_000)
         ];
 
-  const formatDuration = (mins: number) => {
-    const hours = Math.floor(mins / 60);
-    const rest = mins % 60;
-    if (!hours) return t("skipDurationMinutes", { minutes: rest });
-    return rest
-      ? t("skipDurationHoursMinutes", { hours, minutes: rest })
-      : t("skipDurationHours", { hours });
-  };
+  const formatDuration = (mins: number) => formatSkipDuration(mins, t);
 
   const go = () => {
     if (!minutes || landing === undefined) return;

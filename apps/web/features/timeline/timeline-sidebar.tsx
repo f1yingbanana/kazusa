@@ -29,6 +29,7 @@ const FIRST_GROUPS = 12;
  */
 export function TimelineSidebar({ onNavigated }: { onNavigated?: () => void }) {
   const t = useTranslations("timeline");
+  const tGrouping = useTranslations("characters.grouping");
   const [params, setParams] = useQueryStates(timelineFilterParsers, {
     history: "replace",
   });
@@ -51,8 +52,8 @@ export function TimelineSidebar({ onNavigated }: { onNavigated?: () => void }) {
         matchesQuery(c, q) ||
         (c.groups ?? []).some((g) => pageName(g).toLowerCase().includes(q)),
     );
-    return groupByNearest(found, pageName);
-  }, [characters, pageName, q]);
+    return groupByNearest(found, pageName, tGrouping("noGroup"));
+  }, [characters, pageName, q, tGrouping]);
   // A screenful of groups first, the rest in the background.
   const firstGroups = useMemo(() => groups.slice(0, FIRST_GROUPS), [groups]);
   const shownGroups = useDeferredValue(groups, firstGroups);

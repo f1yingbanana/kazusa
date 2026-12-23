@@ -80,7 +80,7 @@ export function WorldUpdateNotice() {
   useEffect(() => {
     if (!ready || seen() === `ready:${ready}`) return;
     markSeen(`ready:${ready}`);
-    const version = update ? versionLabel(update) : "";
+    const version = update ? versionLabel(update, t("unknownVersion")) : "";
     toast.info(
       version
         ? t("versionDownloaded", { name, version })

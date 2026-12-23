@@ -28,6 +28,10 @@ export interface UiLabels {
   readonly showAll: string;
   readonly showLess: string;
   readonly moreCount: (count: number) => string;
+  readonly looking: string;
+  readonly showField: (label: string) => string;
+  readonly decreaseField: (label: string) => string;
+  readonly increaseField: (label: string) => string;
 }
 
 export const DEFAULT_UI_LABELS: UiLabels = {
@@ -56,6 +60,10 @@ export const DEFAULT_UI_LABELS: UiLabels = {
   showAll: "Show all",
   showLess: "Show less",
   moreCount: (count) => `${count} more`,
+  looking: "Looking…",
+  showField: (label) => `Show ${label.toLowerCase()}`,
+  decreaseField: (label) => `Decrease ${label}`,
+  increaseField: (label) => `Increase ${label}`,
 };
 
 const UiLabelsContext = createContext<UiLabels>(DEFAULT_UI_LABELS);

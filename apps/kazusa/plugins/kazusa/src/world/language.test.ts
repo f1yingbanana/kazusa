@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { spokenByCharacters } from "./language.ts";
+import { readWorldPackage } from "./package.ts";
 
 describe("spokenByCharacters", () => {
   const world = (kazusa: Record<string, unknown>): string => {
@@ -22,5 +23,11 @@ describe("spokenByCharacters", () => {
       "Old English",
     );
     expect(spokenByCharacters(world({}))).toBe(undefined);
+  });
+
+  it("reads the rest of a world whose language is left empty", () => {
+    const dir = world({ language: "", systemAgent: "alice" });
+    expect(spokenByCharacters(dir)).toBe(undefined);
+    expect(readWorldPackage(dir)?.kazusa.systemAgent).toBe("alice");
   });
 });

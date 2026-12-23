@@ -95,6 +95,7 @@ const KIND_ICONS: Record<JournalKind, LucideIcon> = {
 export function TimelineStage() {
   const t = useTranslations("timeline");
   const tTime = useTranslations("time");
+  const tGrouping = useTranslations("characters.grouping");
   const fmt = useFormatters();
   const [params, setParams] = useQueryStates(timelineFilterParsers, {
     history: "replace",
@@ -229,7 +230,7 @@ export function TimelineStage() {
   const matchedGroup = useMemo(() => {
     if (watchOnly || actorParam.length <= 1) return null;
     const set = new Set(actorParam);
-    const groups = groupByNearest(characters, pageName);
+    const groups = groupByNearest(characters, pageName, tGrouping("noGroup"));
     return (
       groups.find(
         (g) =>
@@ -237,7 +238,7 @@ export function TimelineStage() {
           g.members.every((m) => set.has(m.id)),
       )?.label ?? null
     );
-  }, [watchOnly, actorParam, characters, pageName]);
+  }, [watchOnly, actorParam, characters, pageName, tGrouping]);
 
   const followingLabel = watchOnly
     ? t("sidebar.favorites")
