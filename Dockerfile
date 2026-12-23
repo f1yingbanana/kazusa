@@ -26,6 +26,10 @@
 # - `KAZUSA_OWNER_TOKEN`: the Gateway token, so the owner can be sent a sign-in
 #   link, `https://<where it answers>/#owner=<token>`, instead of typing it.
 #
+# OpenClaw's debug trace of every run (its prompt, answer and tool calls) is
+# off: up to 512 MB a character fills a small disk, and Kazusa never reads it.
+# `-e OPENCLAW_TRAJECTORY=1` turns it on, as `tools/quality` needs.
+#
 # A clean stop lets turns finish and autosaves, which can take minutes, hence
 # the long stop timeout.
 #
@@ -64,6 +68,8 @@ RUN if [ -n "$KAZUSA_VERSION" ]; then echo "$KAZUSA_VERSION" > VERSION; fi
 LABEL org.opencontainers.image.version=$KAZUSA_VERSION
 # For the updater (`installKind` in `scripts/update.mjs`).
 ENV KAZUSA_CONTAINER=1
+# No debug traces (above). `scripts/dev.mjs` passes it on to the Gateway.
+ENV OPENCLAW_TRAJECTORY=0
 
 # Next's caches are this build's own (`clearOtherBuildCaches`).
 RUN for dir in cache server/route-cache; do \
