@@ -1,0 +1,213 @@
+/**
+ * World registries: sites that list worlds and take new ones, each found by the
+ * address of its host alone. The protocol is the kazusa skill's
+ * `references/registry.md`. `apps/kazusa/world-sources.json` names the ones
+ * this copy asks, or `KAZUSA_REGISTRIES`, separated by commas.
+ */
+import { setTimeout as sleep } from "node:timers/promises";
+import { z } from "zod";
+
+/** Http only on this machine, for a registry being built. */
+const isLocal = (url) =>
+  /^http:\/\/\S+$/.test(url) &&
+  /^(.+\.)?localhost$|^127\.0\.0\.1$/.test(URL.parse(url)?.hostname ?? "");
+export const isAddress = (url) =>
+  isLocal(url) || (/^https:\/\/\S+$/.test(url) && URL.canParse(url));
+
+const RegistrySchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  "worlds.v1": z.string().optional(),
+  "publish.v1": z.string().optional(),
+});
+
+/** A world's or a publish's ID: it goes in addresses and in git's config. */
+const Id = z
+  .string()
+  .max(100)
+  .regex(/^[\w-]+$/);
+
+/** What a registry answers with, its addresses ones that `allowed` takes. */
+function answers(allowed) {
+  const Address = z.string().max(2000).refine(allowed);
+  return {
+    World: z.object({
+      id: Id,
+      name: z.string().trim().min(1),
+      description: z.string().default(""),
+      cover: Address.nullish(),
+      page: Address,
+      repository: Address,
+      version: z.number().int().positive(),
+      commit: z.string().regex(/^[0-9a-f]{40}$/),
+    }),
+    Upload: z.object({
+      world: Id,
+      repository: Address,
+      key: z.string().regex(/^[\x21-\x7e]+$/),
+      package: z.string().regex(/^[a-z0-9][a-z0-9._-]*$/),
+      version: z.number().int().positive(),
+      parent: z
+        .string()
+        .regex(/^[0-9a-f]{40}$/)
+        .nullable(),
+    }),
+    Start: z.object({
+      id: Id,
+      secret: z.string().regex(/^[\x21-\x7e]+$/),
+      page: Address,
+    }),
+    Result: z.object({
+      status: z.enum(["released", "reviewing"]),
+      page: Address,
+    }),
+  };
+}
+
+/** Waits between tries when a registry can't be reached. */
+const RETRY_MS = [1000, 5000, 15_000];
+
+async function request(name, url, { secret, body, signal, timeout }) {
+  let response;
+  let answer;
+  try {
+    response = await fetch(url, {
+      method: body ? "POST" : "GET",
+      headers: {
+        ...(body ? { "content-type": "application/json" } : {}),
+        ...(secret ? { authorization: `Bearer ${secret}` } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.any([
+        AbortSignal.timeout(timeout),
+        ...(signal ? [signal] : []),
+      ]),
+    });
+    answer = await response.json();
+  } catch (error) {
+    if (signal?.aborted) throw new Error("Cancelled.");
+    throw new Error(`Couldn't reach ${name}. Check your connection.`, {
+      cause: error,
+    });
+  }
+  if (response.ok) return answer?.data;
+  throw Object.assign(
+    new Error(answer?.error?.message ?? `${name} refused it.`),
+    { code: answer?.error?.code ?? "unknown", status: response.status },
+  );
+}
+
+/**
+ * The registry at `origin`: its name, whether it takes worlds (`publishes`),
+ * and what it can be asked. Undefined when that site isn't one. A registry
+ * answers the same when asked again, so a lost answer is no loss.
+ */
+export async function findRegistry(origin, signal) {
+  let found;
+  try {
+    const response = await fetch(
+      new URL("/.well-known/kazusa-registry.json", origin),
+      {
+        signal: AbortSignal.any([
+          AbortSignal.timeout(10_000),
+          ...(signal ? [signal] : []),
+        ]),
+      },
+    );
+    found = RegistrySchema.safeParse(await response.json()).data;
+  } catch {
+    // No such file, no JSON, or nobody there.
+  }
+  if (!found) return undefined;
+  const { name } = found;
+  // One elsewhere has no business with what runs on this machine.
+  const allowed = (url) => isAddress(url) && (isLocal(origin) || !isLocal(url));
+  const { World, Upload, Start, Result } = answers(allowed);
+  const at = (service) => {
+    const url = service && URL.parse(service, origin)?.href;
+    return url && allowed(url) ? url : undefined;
+  };
+  const worlds = at(found["worlds.v1"]);
+  const publish = at(found["publish.v1"]);
+
+  const ask = async (schema, url, options = {}) => {
+    for (let tries = 0; ; tries++)
+      try {
+        const answer = schema.safeParse(
+          await request(name, url, { timeout: 60_000, ...options }),
+        );
+        if (answer.success) return answer.data;
+        throw Object.assign(
+          new Error(`${name} answered in a way this Kazusa doesn't know.`),
+          { code: "unknown" },
+        );
+      } catch (error) {
+        if (
+          error.code ||
+          options.signal?.aborted ||
+          tries === RETRY_MS.length ||
+          options.once
+        )
+          throw error;
+        await sleep(RETRY_MS[tries], undefined, {
+          signal: options.signal,
+        }).catch(() => {});
+      }
+  };
+
+  return {
+    origin,
+    name,
+    publishes: publish !== undefined,
+    /** The worlds it offers, newest first. */
+    list: async () =>
+      worlds
+        ? ask(z.array(World), worlds, { timeout: 10_000, once: true })
+        : [],
+    /** The one whose page is at `page`. */
+    at: async (page) =>
+      worlds
+        ? (
+            await ask(
+              z.array(World),
+              `${worlds}?${new URLSearchParams({ page })}`,
+              { signal },
+            )
+          )[0]
+        : undefined,
+    /** One by its ID; undefined when it's no longer there. */
+    world: async (id) => {
+      if (!worlds) return undefined;
+      try {
+        return await ask(World, `${worlds}/${encodeURIComponent(id)}`, {
+          timeout: 20_000,
+          once: true,
+        });
+      } catch (error) {
+        if (error.status === 404) return undefined;
+        throw error;
+      }
+    },
+    /** Starts publishing a world: a page to confirm on, and what follows. */
+    publish: async (body) => {
+      const { id, secret, page } = await ask(Start, publish, {
+        body,
+        signal,
+      });
+      return {
+        page,
+        upload: (code) =>
+          ask(Upload, `${publish}/${id}/upload`, {
+            secret,
+            body: { code },
+            signal,
+          }),
+        finish: (commit) =>
+          ask(Result, `${publish}/${id}/finish`, {
+            secret,
+            body: { commit },
+            signal,
+          }),
+      };
+    },
+  };
+}

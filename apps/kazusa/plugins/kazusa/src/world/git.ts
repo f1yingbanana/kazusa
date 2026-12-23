@@ -13,7 +13,11 @@ import path from "node:path";
 /** Runs git; stdout as bytes, or a thrown error carrying git's stderr. */
 export type Git = (
   args: readonly string[],
-  options?: { readonly input?: string | Buffer; readonly index?: string },
+  options?: {
+    readonly input?: string | Buffer;
+    readonly index?: string;
+    readonly env?: NodeJS.ProcessEnv;
+  },
 ) => Buffer;
 
 /** Which git, and the environment it runs in. */
@@ -101,7 +105,11 @@ export function repoGit(bin: GitBinary, dir: string): Git {
   return (args, options = {}) =>
     execFileSync(bin.binary, args, {
       cwd: dir,
-      env: options.index ? { ...env, GIT_INDEX_FILE: options.index } : env,
+      env: {
+        ...env,
+        ...(options.index ? { GIT_INDEX_FILE: options.index } : {}),
+        ...options.env,
+      },
       input: options.input,
       maxBuffer: 1024 * 1024 * 1024,
       stdio: ["pipe", "pipe", "pipe"],
@@ -142,6 +150,8 @@ const STAGES: readonly (readonly [RegExp, string, number, number])[] = [
   [/^Receiving objects/, "receiving", 0, 85],
   [/^Resolving deltas/, "resolving", 85, 92],
   [/^(Updating|Checking out) files/, "updating", 92, 100],
+  // An upload, which is this and nothing else.
+  [/^Writing objects/, "sending", 0, 100],
 ];
 const PROGRESS = /^(?:remote: )?([A-Za-z ]+):\s+(\d+)%/;
 

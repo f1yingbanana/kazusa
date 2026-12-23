@@ -108,11 +108,12 @@ app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, Nu
   names under them) showing their `cover` (the picture their `package.json`'s
   `kazusa.cover` names), or a `GlyphField` with their name on a band. The one
   hovered or picked grows over a glow in `--ui-primary`; once one is picked the
-  rest dim and its download runs inside its card. "From a repo" takes any
-  `https://` git URL. Continuing flies the picked cover to fill the screen,
-  holds it, and dissolves into the cast step, where the starting cast's faces
-  scatter and then fly into the list (`CastReveal`). Every motion is a view
-  transition or CSS, and none plays when the system asks for reduced motion.
+  rest dim and its download runs inside its card. "From a link" takes the
+  address of a world's page at any registry, or any `https://` git URL.
+  Continuing flies the picked cover to fill the screen, holds it, and dissolves
+  into the cast step, where the starting cast's faces scatter and then fly into
+  the list (`CastReveal`). Every motion is a view transition or CSS, and none
+  plays when the system asks for reduced motion.
 
 ### Dialogs, Buttons, and Feedback
 

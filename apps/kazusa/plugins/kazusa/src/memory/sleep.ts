@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import type { TaskExtension } from "../taskman/types.ts";
@@ -280,6 +280,11 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     const night = held?.waiting && !held.offered ? undefined : held;
     if (night) {
       delete night.waiting;
+      // Their diary's folder, before its first page: from a first night's first
+      // change on, publishing knows their pages aren't their creator's alone.
+      mkdirSync(path.dirname(fileOf(agentId, "day", night.day)), {
+        recursive: true,
+      });
       const relative = path.relative(deps.workspaceOf(agentId), file);
       if (!(relative in night.preimages))
         night.preimages[relative] = read(file) ?? null;

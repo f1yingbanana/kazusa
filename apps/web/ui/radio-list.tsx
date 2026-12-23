@@ -96,7 +96,6 @@ export function RadioOption({
 /**
  * A picture card in a radio group: `children` fill a rounded frame (the picked
  * one outlined), `badge` sits in its corner, and `label` names it underneath.
- * `labelClassName` can hide the name where something else already says it.
  */
 export function RadioCard({
   value,
@@ -105,7 +104,6 @@ export function RadioCard({
   disabled,
   className,
   frameClassName,
-  labelClassName,
   children,
   ...rest
 }: Omit<ComponentProps<"label">, "children"> & {
@@ -114,7 +112,6 @@ export function RadioCard({
   badge?: ReactNode;
   disabled?: boolean;
   frameClassName?: string;
-  labelClassName?: string;
   children: ReactNode;
 }) {
   const id = useId();
@@ -137,10 +134,7 @@ export function RadioCard({
       </span>
       <span
         id={`${id}-label`}
-        className={cx(
-          "truncate text-center text-sm text-ui-ink",
-          labelClassName,
-        )}
+        className="truncate text-center text-sm text-ui-ink"
       >
         {label}
       </span>

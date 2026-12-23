@@ -3253,13 +3253,13 @@
       "listLabel": "世界",
       "headingDefault": "选择一个世界开始探索",
       "headingWorld": "从 {title} 开始探索",
-      "headingRepo": "从仓库开始探索",
+      "headingRepo": "从链接开始探索",
       "newGlyph": "[新建]",
       "ready": "就绪",
-      "repoLabel": "来自 Git 仓库",
-      "repoGlyph": "[仓库]",
-      "repoDescription": "粘贴他人分享的世界 Git 仓库 URL，Kazusa 会自动下载最新版本。",
-      "repoUrlLabel": "Git URL",
+      "repoLabel": "来自链接",
+      "repoGlyph": "[链接]",
+      "repoDescription": "粘贴世界页面的网址或它的 Git URL，Kazusa 会自动下载最新版本。",
+      "repoUrlLabel": "网址",
       "repoUrlPlaceholder": "https://github.com/someone/their-world.git",
       "download": "下载"
     },
@@ -3382,6 +3382,59 @@
       "title": "角色语言",
       "description": "角色今后说话和写字用的语言，偶尔仍可能说出其他语言。",
       "none": "未设置"
+    },
+    "publish": {
+      "title": "发布到 {registry}",
+      "description": "其他人可以在那里找到这个世界，并开始自己的副本。",
+      "updateTitle": "发布更新",
+      "updateDescription": "拥有副本的人可以更新到这个版本。",
+      "start": "发布",
+      "cancel": "取消",
+      "continue": "确认",
+      "close": "关闭",
+      "reading": "正在查看你的世界…",
+      "failed": "无法发布",
+      "goes": "会发布",
+      "counts": "{characters, number} 个角色，{pages, number} 个 Wiki 页面，{pictures, number} 张图片{voices, plural, =0 {} other {，# 段语音}}，{size}",
+      "stays": "留在这里",
+      "staysDetail": "你的聊天、角色的日记、存档、密钥、技能和音乐。",
+      "skipped": "{count} 个文件无法发布",
+      "lived": {
+        "title": "角色的记忆",
+        "first": "有 {count} 个角色在这里生活过，所以不包含他们的记忆。",
+        "update": "有 {count} 个角色在这里生活过。他们的记忆会保持上次发布时的样子。"
+      },
+      "lookOver": "世界 Wiki 会按现在的样子发布，包括角色添加的内容。请检查其中有没有私密信息。",
+      "confirm": "在 {registry} 上确认",
+      "confirmDetail": "在那里登录并点击“发布”，然后输入显示的代码。",
+      "code": "代码",
+      "codeWrong": "代码不对。请在 {registry} 上核对。",
+      "open": "打开 {registry}",
+      "stages": {
+        "starting": "正在准备",
+        "confirming": "正在准备",
+        "sending": "正在上传",
+        "checking": "正在检查"
+      },
+      "done": "已发布",
+      "doneReviewing": "每个新世界都要先经 {registry} 查看，其他人才能找到。",
+      "doneUpdated": "拥有副本的人现在可以更新了。",
+      "seePage": "查看页面",
+      "problems": {
+        "not-yours": {
+          "title": "这是别人的世界",
+          "body": "你可以发布自己从零开始创建的世界。"
+        },
+        "unnamed": {
+          "title": "先给你的世界起个名字",
+          "body": "在「通用」中填写名称并保存，然后发布。"
+        },
+        "too-big": {
+          "title": "这个世界太大了",
+          "body": "世界最大 1 GB，其中语音最多 200 MB。移除一些图片或语音，然后发布。"
+        }
+      },
+      "progressDetail": "关闭此窗口后仍会继续，请保持 Kazusa 运行。"
     }
   }
 }

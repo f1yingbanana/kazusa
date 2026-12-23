@@ -17,6 +17,7 @@ import {
   type GitBinary,
   type GitProgress,
 } from "./git.ts";
+import { checkReleased } from "./release-files.ts";
 
 /**
  * The live world is a plain git clone of its creator's repository (the kazusa
@@ -109,10 +110,28 @@ export function worldGit(world: string): Git | undefined {
   }
 }
 
+/** Every world repository's own settings, and what it tracks. */
+function configure(git: Git, dir: string): void {
+  for (const [key, value] of CONFIG) git(["config", key, value]);
+  mkdirSync(path.join(dir, ".git/info"), { recursive: true });
+  writeFileSync(path.join(dir, ".git/info/exclude"), EXCLUDE);
+  writeFileSync(path.join(dir, ".git/info/attributes"), ATTRIBUTES);
+}
+
+/** A repository in the folder `dir`, from `url`, with nothing committed. */
+export function initWorld(bin: GitBinary, dir: string, url: string): Git {
+  execFileSync(bin.binary, ["init", "--quiet"], { cwd: dir, env: bin.env });
+  const git = repoGit(bin, dir);
+  git(["symbolic-ref", "HEAD", `refs/heads/${PLAY}`]);
+  configure(git, dir);
+  git(["remote", "add", "origin", url]);
+  return git;
+}
+
 /**
  * Setup's download: `url` cloned at `tag` (its newest release) into `into`,
  * `play` at that commit, with every world repository's settings. Nothing else
- * comes down: later releases arrive only through `fetchRelease`.
+ * comes down: later releases arrive only through `fetchInto`.
  */
 export async function cloneRelease(
   bin: GitBinary,
@@ -144,10 +163,7 @@ export async function cloneRelease(
   );
   const git = repoGit(bin, into);
   git(["checkout", "--quiet", "-B", PLAY]);
-  for (const [key, value] of CONFIG) git(["config", key, value]);
-  mkdirSync(path.join(into, ".git/info"), { recursive: true });
-  writeFileSync(path.join(into, ".git/info/exclude"), EXCLUDE);
-  writeFileSync(path.join(into, ".git/info/attributes"), ATTRIBUTES);
+  configure(git, into);
 }
 
 /**
@@ -161,28 +177,22 @@ export function initBundledClone(
   into: string,
 ): void {
   cpSync(sourceDir, into, { recursive: true });
-  execFileSync(bin.binary, ["init", "--quiet"], { cwd: into, env: bin.env });
-  const git = repoGit(bin, into);
-  git(["checkout", "--quiet", "-B", PLAY]);
-  for (const [key, value] of CONFIG) git(["config", key, value]);
-  git(["remote", "add", "origin", url]);
-  mkdirSync(path.join(into, ".git/info"), { recursive: true });
-  writeFileSync(path.join(into, ".git/info/exclude"), EXCLUDE);
-  writeFileSync(path.join(into, ".git/info/attributes"), ATTRIBUTES);
+  const git = initWorld(bin, into, url);
   git(["add", "-A"]);
   git(["commit", "--quiet", "-m", "Initial world"]);
 }
 
 /**
- * Downloads a release into the world: its tag, nothing else, with a minimum
- * speed so a stalled download fails. Nothing in the world changes.
+ * Downloads one tag or commit of `url` into the world as the ref `to`, and
+ * nothing else, with a minimum speed so a stalled download fails. Nothing in
+ * the world changes.
  */
-export function fetchRelease(
+export function fetchInto(
   bin: GitBinary,
   world: string,
-  url: string,
-  tag: string,
+  source: { readonly url: string; readonly from: string; readonly to: string },
   onProgress?: (progress: GitProgress) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   return streamGit(
     bin,
@@ -194,11 +204,47 @@ export function fetchRelease(
       "fetch",
       "--progress",
       "--no-tags",
-      url,
-      `+refs/tags/${tag}:refs/tags/${tag}`,
+      source.url,
+      `+${source.from}:${source.to}`,
     ],
-    { cwd: world, repo: world, onProgress },
+    { cwd: world, repo: world, onProgress, signal },
   );
+}
+
+/** Where a registry's version waits until its files are checked. */
+const INCOMING = "refs/kazusa/incoming";
+
+/**
+ * Downloads the exact commit a registry says is version `tag` of its world. The
+ * commit's ID is made from its files, so nobody who can write to `url` can put
+ * others in their place, and it gets its tag once `checkReleased` takes all of
+ * them.
+ */
+export async function fetchReleased(
+  bin: GitBinary,
+  world: string,
+  release: {
+    readonly url: string;
+    readonly commit: string;
+    readonly tag: string;
+  },
+  onProgress?: (progress: GitProgress) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const git = repoGit(bin, world);
+  await fetchInto(
+    bin,
+    world,
+    { url: release.url, from: release.commit, to: INCOMING },
+    onProgress,
+    signal,
+  );
+  try {
+    checkReleased(git, release.commit);
+    git(["update-ref", `refs/tags/${release.tag}`, release.commit]);
+  } finally {
+    git(["update-ref", "-d", INCOMING]);
+  }
 }
 
 // -------------------------------------------------------------- releases
@@ -222,13 +268,60 @@ export function contains(git: Git, of: string, ancestor: string): boolean {
   }
 }
 
-/** Where the world comes from: its `origin`. */
+/**
+ * Where the world comes from: its `origin` as setup wrote it, whatever git on
+ * this machine is told to use in its place.
+ */
 export function originOf(git: Git): string | undefined {
   try {
-    return text(git, ["remote", "get-url", "origin"]) || undefined;
+    return text(git, ["config", "remote.origin.url"]) || undefined;
   } catch {
     return undefined;
   }
+}
+
+/** A world at a registry, as git's config here keeps it. */
+export interface RegistryEntry {
+  /** The registry's address (`https://example.com`). */
+  readonly registry: string;
+  /** The world's ID there, which never changes. */
+  readonly world: string;
+  /** For one installed from there: the address of its page then. */
+  readonly page?: string;
+}
+
+/**
+ * What the world was `installed` from, or is `published` as, at a registry;
+ * undefined when at none.
+ */
+export function registryEntry(
+  git: Git,
+  as: "installed" | "published",
+): RegistryEntry | undefined {
+  const read = (key: string) => {
+    try {
+      return text(git, ["config", `kazusa.${as}.${key}`]);
+    } catch {
+      return undefined;
+    }
+  };
+  const registry = read("registry");
+  if (!registry) return undefined;
+  const world = read("world");
+  // Going on without it would skip what a registry's world is checked for.
+  if (!world) throw new Error("This world's record of its registry is broken.");
+  return { registry, world, page: read("page") };
+}
+
+export function setRegistryEntry(
+  git: Git,
+  as: "installed" | "published",
+  entry: RegistryEntry,
+): void {
+  if (entry.page) git(["config", `kazusa.${as}.page`, entry.page]);
+  git(["config", `kazusa.${as}.world`, entry.world]);
+  // Last, since without it there's no entry.
+  git(["config", `kazusa.${as}.registry`, entry.registry]);
 }
 
 /** `owner/name` of a repository on GitHub. */

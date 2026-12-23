@@ -5,6 +5,7 @@ import { WorldPackageSchema } from "@kazusa/client";
 import { CARD_FILES, convertPage, foldKind } from "../characters/fold.ts";
 import { renamedText } from "../location/pages.ts";
 import { WORLD_PACKAGE } from "../world/package.ts";
+import { isPageId } from "../world/release-files.ts";
 import {
   mergeMarkdown,
   sameMarkdown,
@@ -43,7 +44,10 @@ function renamesOf(template: Tree): Record<string, string> {
       .filter((id): id is string => id !== undefined),
   );
   return Object.fromEntries(
-    Object.entries(renames).filter(([from]) => !pages.has(from)),
+    Object.entries(renames).filter(
+      // A name that led to another folder could write or remove any page.
+      ([from, to]) => !pages.has(from) && isPageId(to),
+    ),
   );
 }
 

@@ -3253,13 +3253,13 @@
       "listLabel": "ワールド",
       "headingDefault": "ワールドを選んで始める",
       "headingWorld": "「{title}」から始める",
-      "headingRepo": "リポジトリから始める",
+      "headingRepo": "リンクから始める",
       "newGlyph": "[新規]",
       "ready": "準備完了",
-      "repoLabel": "リポジトリから",
-      "repoGlyph": "[リポ]",
-      "repoDescription": "共有されたワールドのgit URLを貼り付けてください。Kazusaが最新リリースをダウンロードします。",
-      "repoUrlLabel": "Git URL",
+      "repoLabel": "リンクから",
+      "repoGlyph": "[リンク]",
+      "repoDescription": "ワールドのページのアドレスか、git URLを貼り付けてください。Kazusaが最新バージョンをダウンロードします。",
+      "repoUrlLabel": "アドレス",
       "repoUrlPlaceholder": "https://github.com/someone/their-world.git",
       "download": "ダウンロード"
     },
@@ -3382,6 +3382,59 @@
       "title": "キャラクターの言語",
       "description": "これから話したり書いたりする言語です。ときどき別の言語が混ざることもあります。",
       "none": "未設定"
+    },
+    "publish": {
+      "title": "{registry}に公開",
+      "description": "ほかの人がこのワールドを見つけて、自分用のコピーを始められるようになります。",
+      "updateTitle": "更新を公開",
+      "updateDescription": "コピーを持っている人が更新できるようになります。",
+      "start": "公開",
+      "cancel": "キャンセル",
+      "continue": "確認",
+      "close": "閉じる",
+      "reading": "ワールドを確認しています…",
+      "failed": "公開できませんでした",
+      "goes": "公開されるもの",
+      "counts": "キャラクター{characters, number}人、Wiki {pages, number}ページ、画像{pictures, number}枚{voices, plural, =0 {} other {、ボイス#件}}、{size}",
+      "stays": "公開されないもの",
+      "staysDetail": "チャット、キャラクターの日記、セーブデータ、キー、スキル、音楽。",
+      "skipped": "公開できないファイル：{count}件",
+      "lived": {
+        "title": "キャラクターの記憶",
+        "first": "{count}人がこのワールドで過ごしたため、その記憶は含まれません。",
+        "update": "{count}人がこのワールドで過ごしました。記憶は前回公開したときのままになります。"
+      },
+      "lookOver": "ワールドWikiは、キャラクターが書き足した内容も含めて今のまま公開されます。人に見せたくない内容がないか確認してください。",
+      "confirm": "{registry}で確認",
+      "confirmDetail": "ログインして「公開」を押し、表示されたコードを入力してください。",
+      "code": "コード",
+      "codeWrong": "コードが違います。{registry}で確認してください。",
+      "open": "{registry}を開く",
+      "stages": {
+        "starting": "準備中",
+        "confirming": "準備中",
+        "sending": "アップロード中",
+        "checking": "確認中"
+      },
+      "done": "公開しました",
+      "doneReviewing": "新しいワールドは、{registry}が確認してからほかの人に表示されます。",
+      "doneUpdated": "コピーを持っている人は、もう更新できます。",
+      "seePage": "ページを見る",
+      "problems": {
+        "not-yours": {
+          "title": "これはほかの人のワールドです",
+          "body": "公開できるのは、自分で一から始めたワールドです。"
+        },
+        "unnamed": {
+          "title": "先にワールドの名前を決めてください",
+          "body": "「一般」で名前を付けて保存してから公開してください。"
+        },
+        "too-big": {
+          "title": "このワールドは大きすぎます",
+          "body": "ワールドは1 GBまで、そのうちボイスは200 MBまでです。画像やボイスを減らしてから公開してください。"
+        }
+      },
+      "progressDetail": "閉じても続きます。終わるまで Kazusa は起動したままにしてください。"
     }
   }
 }
