@@ -535,6 +535,19 @@ in a chat updates without one. That save is the only undo of an update (§4.7):
   config, and the shared database holding only the keys setup saved), then every
   clean stop writes over it (a Windows Ctrl+C may not exit 0); and "Save now". A
   world that ran before this was built has no start save.
+- **Replaced saves** (each stop's autosave, a before-update save) are freed at
+  every start, before the frontend and the Gateway, so nothing else of Kazusa's
+  is using the repository (`freeReplacedSaves`, from `dev.mjs`): a check that
+  every listed save is whole, then `git prune --expire=1.hour.ago`, two minutes
+  at most, the rest at the next start. `prune` rather than `gc`: it needs no
+  free disk and repacks nothing, so what an earlier `gc` packed stays until a
+  save is deleted. Git keeps what a ref, reflog, index or work tree reaches. It
+  doesn't run while a world update, or a merge or rebase by hand, is open.
+  Anything new that keeps an object by ID in a file, not a ref, for longer than
+  an hour needs its own check there. Git's own automatic clean-up is off
+  (`maintenance.auto`): it repacks, which a full disk has no room for.
+  `git config gc.pruneExpire never` in the world keeps everything, until a save
+  is deleted.
 - **The dialog** (top bar, beside the clock, the owner only): one click opens
   it; Save takes an optional name. Autosaves come first, titled Autosave with
   which one beside it (World start, Last stop, Before update to <version>), and
