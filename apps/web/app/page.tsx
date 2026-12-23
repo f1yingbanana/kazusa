@@ -6,7 +6,7 @@ import { OwnerGate } from "@/features/setup/owner-gate";
 import { SetupGuide } from "@/features/setup/setup-guide";
 import { StartOver } from "@/features/setup/start-over";
 import { Shell } from "@/features/shell/shell";
-import { LOCALE_COOKIE, parseLocale } from "@/lib/i18n/locales";
+import { LOCALE_COOKIE, localeFor } from "@/lib/i18n/locales";
 import { messagesFor } from "@/lib/i18n/messages";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { setup } from "@/lib/setup/setup";
@@ -26,9 +26,12 @@ export default function Page() {
   );
 }
 
-/** The app's text in the language this browser picked (Settings → Appearance). */
+/** The app's text in the language picked here, or the browser's own. */
 async function InLanguage({ children }: { children: ReactNode }) {
-  const locale = parseLocale((await cookies()).get(LOCALE_COOKIE)?.value);
+  const locale = localeFor(
+    (await cookies()).get(LOCALE_COOKIE)?.value,
+    (await headers()).get("accept-language"),
+  );
   return (
     <I18nProvider locale={locale} messages={messagesFor(locale)}>
       {children}

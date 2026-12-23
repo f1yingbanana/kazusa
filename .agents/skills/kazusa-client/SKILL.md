@@ -557,8 +557,9 @@ What has no translation shows in English, so nothing breaks in between.
 - **A new language** is a line in `lib/i18n/locales.ts`, its import in
   `messages.ts`, and a file holding `{}`, which `npm run translate` then lists.
 
-The choice is a cookie (Settings → Appearance), so the server draws the first
-page in it. English is the default.
+The server draws the first page in the language picked in Settings → Appearance
+(a cookie), else the first the browser asks for that the app has, else English
+(`localeFor`).
 
 ## 7. Visual language (summary)
 
