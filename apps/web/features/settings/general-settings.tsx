@@ -10,6 +10,7 @@ import {
 } from "@kazusa/client";
 import { EyeIcon, TerminalIcon, UsersIcon } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { useLocale, useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCast } from "@/hooks/use-characters";
 import { useGeneral } from "@/hooks/use-general";
@@ -21,6 +22,7 @@ import { Button } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
 import { TextareaField, TextField } from "@/ui/field";
 import { Note } from "@/ui/note";
+import { SelectField } from "@/ui/select";
 import {
   Callout,
   SaveBar,
@@ -111,6 +113,7 @@ export function generalChanges(
     "displayName",
     "description",
     "systemAgent",
+    "language",
     "defaultUserCharacter",
     "defaultGroups",
     "defaultCharacters",
@@ -419,6 +422,61 @@ function StartsActive({
   );
 }
 
+/** What characters can be asked to speak; a world may name any other. */
+const CHARACTER_LANGUAGES = [
+  "en",
+  "zh-Hans",
+  "zh-Hant",
+  "ja",
+  "ko",
+  "es",
+  "fr",
+  "de",
+  "pt-BR",
+  "ru",
+];
+const NOT_PICKED = "none";
+
+/** The language characters speak and write, apart from the app's own. */
+function CharacterLanguage({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: string | null;
+  disabled: boolean;
+  onChange: (language: string | null) => void;
+}) {
+  const t = useTranslations("general.language");
+  const names = new Intl.DisplayNames([useLocale()], { type: "language" });
+  const nameOf = (code: string) => {
+    try {
+      return names.of(code) ?? code;
+    } catch {
+      // A creator wrote the language's name, not its code.
+      return code;
+    }
+  };
+  const codes =
+    value === null || CHARACTER_LANGUAGES.includes(value)
+      ? CHARACTER_LANGUAGES
+      : [value, ...CHARACTER_LANGUAGES];
+  return (
+    <SelectField
+      label={t("title")}
+      description={t("description")}
+      className="max-w-md"
+      value={value ?? NOT_PICKED}
+      disabled={disabled}
+      onValueChange={(next) => onChange(next === NOT_PICKED ? null : next)}
+      options={[
+        { value: NOT_PICKED, label: t("none") },
+        ...codes.map((code) => ({ value: code, label: nameOf(code) })),
+      ]}
+    />
+  );
+}
+
 function GeneralForm({
   saved,
   onSave,
@@ -487,6 +545,11 @@ function GeneralForm({
           value={draft.description}
           disabled={locked}
           onValueChange={(description) => set({ description })}
+        />
+        <CharacterLanguage
+          value={draft.language}
+          disabled={locked}
+          onChange={(language) => set({ language })}
         />
         {pictures}
       </SettingsSection>

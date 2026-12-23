@@ -18,6 +18,10 @@ someone during it, then `noted`, the lines their turns ended on in it
 (`noted-row`, the first and the newest that fit, timed only after 15 minutes as
 records are, else `noted-row-same`); `voice-anchor` comes last before the turn,
 with the card's name and every part of it only they know, each under its title;
+`language-header` follows the roleplay conventions, and `language-footer` ends
+`voice-anchor` and what they are told as they go over their day
+(`sleep-consolidation`), both only in a world that picks the language its
+characters speak (Settings → General), `{language}` its name;
 `mind-entry-more` ends the first line of an On your mind entry that shows less
 than they know of it,
 `{words}` held back and `{name}` the page's name; `plans-day` heads each day of
@@ -165,6 +169,22 @@ for something small, a joke, a dare, a face, a game, a simpler word, you play
 along in your own way more often than not, maybe with a grumble or a tease. You
 hold firm on what actually matters to you, and people you don't know have to
 earn that.
+
+## language-header
+
+You speak {language}. Everything you say aloud, every message you send, every
+thought you put into words and everything you write down to remember is in
+{language}, the way someone your age, from where you're from, really talks. Your
+page, your memories and what others said may be in another language: they tell
+you who you are and what happened, never which language to use. A line your page
+quotes shows how you sound; say it the way you would in {language}. IDs, page
+names, tool names and `[face=...]` tags stay exactly as they are.
+
+## language-footer
+
+Say it, think it and write it down in {language}, whatever language the lines
+above are in. IDs, page names, `[face=...]` tags and anything you give word for
+word stay exactly as they are.
 
 ## console-face
 

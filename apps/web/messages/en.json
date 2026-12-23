@@ -88,7 +88,7 @@
     "description": "Language, color mode and palette for this browser.",
     "language": {
       "title": "Language",
-      "description": "Changes the app's own text, not what characters say. Text that isn't translated yet shows in English."
+      "description": "Changes the app's own text. Text that isn't translated yet shows in English. What characters speak is set in General."
     },
     "mode": {
       "title": "Color mode",
@@ -119,6 +119,13 @@
     "sand": {
       "label": "Sand & Teal",
       "hint": "Warm sand and teal"
+    }
+  },
+  "general": {
+    "language": {
+      "title": "Characters' language",
+      "description": "What characters speak and write from now on. What they already said stays as it is, and a character may still slip into another language now and then.",
+      "none": "Not set"
     }
   }
 }

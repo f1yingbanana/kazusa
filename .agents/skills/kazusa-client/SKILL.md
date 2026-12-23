@@ -99,8 +99,8 @@ diary, night diffs, lint, Markdown editing (`features/wiki/*`).
 
 **Settings**: Connection, Models (providers, including a player's own
 OpenAI-compatible servers, and a model for each job), Context, States, General
-(the world's `package.json`: name, who the system agent appears as, new games),
-Usage, Updates (Kazusa and the world).
+(the world's `package.json`: name, what characters speak, who the system agent
+appears as, new games), Usage, Updates (Kazusa and the world).
 
 **Visitors** (no `play`): always observers, told once what this is
 (`shell/visitor-welcome.tsx`).
@@ -559,7 +559,8 @@ What has no translation shows in English, so nothing breaks in between.
 
 The server draws the first page in the language picked in Settings → Appearance
 (a cookie), else the first the browser asks for that the app has, else English
-(`localeFor`).
+(`localeFor`). What characters speak is another setting, the world's (Settings →
+General, `kazusa.language`): see `../kazusa/references/context_engine.md`.
 
 ## 7. Visual language (summary)
 
