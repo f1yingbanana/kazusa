@@ -59,14 +59,14 @@ export function TopBar({
         ) : (
           <>
             <TextButton
-              className="me-2 inline-flex h-10 items-center gap-2 rounded-full bg-ui-surface ps-3.5 pe-2 text-sm whitespace-nowrap text-ui-soft inset-ring inset-ring-ui-line hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary max-lg:w-10 max-lg:justify-center max-lg:px-0 [&_svg]:size-4"
+              className="me-2 inline-flex h-10 items-center gap-2 rounded-full bg-ui-surface ps-3.5 pe-2 text-sm whitespace-nowrap text-ui-soft inset-ring inset-ring-ui-line hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary max-xl:w-10 max-xl:justify-center max-xl:px-0 [&_svg]:size-4"
               aria-label={t("search")}
               aria-keyshortcuts="Meta+K Control+K"
               onClick={onOpenCommand}
             >
               <SearchIcon aria-hidden />
-              <span className="max-lg:hidden">{t("search")}</span>
-              <kbd className="rounded-full bg-ui-tint px-2 py-0.5 font-[inherit] text-xs max-lg:hidden">
+              <span className="max-xl:hidden">{t("search")}</span>
+              <kbd className="rounded-full bg-ui-tint px-2 py-0.5 font-[inherit] text-xs max-xl:hidden">
                 {SEARCH_SHORTCUT}
               </kbd>
             </TextButton>

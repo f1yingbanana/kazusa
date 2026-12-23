@@ -600,13 +600,13 @@
   "entities": {
     "chatFallback": "Un chat",
     "activities": {
-      "sleeping": "durmiendo",
-      "traveling": "viajando",
-      "eating": "comiendo",
-      "studying": "estudiando",
-      "working": "trabajando",
-      "socializing": "socializando",
-      "having_fun": "divirtiéndose",
+      "sleeping": "sueño",
+      "traveling": "viaje",
+      "eating": "comida",
+      "studying": "estudio",
+      "working": "trabajo",
+      "socializing": "vida social",
+      "having_fun": "ocio",
       "miscellaneous": "varios"
     }
   },
@@ -1360,7 +1360,7 @@
         "title": "<actors></actors> <soft>alargó lo que hacía</soft>"
       },
       "taskStopped": {
-        "title": "<actors></actors> <soft>dejó</soft> <task></task>"
+        "title": "<actors></actors> <soft>interrumpió</soft> <task></task>"
       },
       "messageSent": {
         "inChat": "<actors></actors> <soft>en</soft> <chat></chat>",
@@ -1397,7 +1397,7 @@
         "deferredInGroupUntil": "dejó <what></what> en <chat></chat> hasta que termine <task></task> ({time})",
         "stoppedFollowing": "dejó de seguir <chat></chat>",
         "andStoppedFollowing": "; dejó de seguir <chat></chat>",
-        "whileActivity": "· mientras <task></task>",
+        "whileActivity": "· durante <task></task>",
         "excerpt": "«{excerpt}»",
         "excerptsSummary": "{count, plural, one {# fragmento} other {# fragmentos}}"
       },
@@ -1427,8 +1427,8 @@
     "burst": {
       "speakerInChat": "<speaker></speaker> <soft>en</soft> <chat></chat>",
       "showConversation": "Ver conversación",
-      "oneSpentTime": "<actor></actor> pasó un rato {activity}",
-      "severalPeople": "Varias personas {activity}",
+      "oneSpentTime": "<actor></actor> · {activity}",
+      "severalPeople": "Varias personas · {activity}",
       "showActivityNotes": "Ver notas de {activity}"
     },
     "recent": {
