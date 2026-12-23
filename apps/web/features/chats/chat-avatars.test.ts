@@ -29,6 +29,14 @@ describe("chat avatars", () => {
     },
   );
 
+  it("shows the operator as a DM partner even outside the character roster", () => {
+    const dm = { type: "direct" as const, members: ["Ada", operator.id] };
+    expect(chatFaces(dm, "Ada", profiles).faces).toEqual([operator]);
+    expect(chatFaces(dm, operator.id, profiles).faces).toEqual([
+      byId.get("Ada"),
+    ]);
+  });
+
   it.each([
     [2, 2, 0],
     [3, 3, 0],

@@ -27,7 +27,7 @@ export function chatRoster(
   const members = chat.members.filter((id) => id !== self);
   const grid = chat.type === "group" && members.length >= 3;
   const limit = grid && members.length === 4 ? 4 : 3;
-  // The operator can join groups in worlds without a console.
+  // The operator can be a participant without a character profile.
   const profile = (id: string) =>
     byId.get(id) ?? (id === operator.id ? operator : undefined);
   const pending = chat.type === "group" && isLoading;
@@ -49,9 +49,7 @@ export function chatFaces(
   const faces: Face[] =
     chat.type === "group"
       ? members.slice(0, limit).map((id) => profile(id) ?? { id, name: "?" })
-      : members
-          .map((id) => profiles.byId.get(id))
-          .filter((face) => face !== undefined);
+      : members.map(profile).filter((face) => face !== undefined);
   return { faces, grid, more };
 }
 
