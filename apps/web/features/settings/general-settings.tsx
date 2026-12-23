@@ -22,7 +22,7 @@ import { Button } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
 import { TextareaField, TextField } from "@/ui/field";
 import { Note } from "@/ui/note";
-import { SelectField } from "@/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/ui/select";
 import {
   Callout,
   SaveBar,
@@ -460,19 +460,30 @@ function CharacterLanguage({
     value === null || CHARACTER_LANGUAGES.includes(value)
       ? CHARACTER_LANGUAGES
       : [value, ...CHARACTER_LANGUAGES];
+  const items = [
+    { value: NOT_PICKED, label: t("none") },
+    ...codes.map((code) => ({ value: code, label: nameOf(code) })),
+  ];
   return (
-    <SelectField
-      label={t("title")}
-      description={t("description")}
-      className="max-w-md"
-      value={value ?? NOT_PICKED}
-      disabled={disabled}
-      onValueChange={(next) => onChange(next === NOT_PICKED ? null : next)}
-      options={[
-        { value: NOT_PICKED, label: t("none") },
-        ...codes.map((code) => ({ value: code, label: nameOf(code) })),
-      ]}
-    />
+    <SettingsSection title={t("title")} description={t("description")}>
+      <Select
+        items={items}
+        value={value ?? NOT_PICKED}
+        disabled={disabled}
+        onValueChange={(next) => {
+          if (next) onChange(next === NOT_PICKED ? null : next);
+        }}
+      >
+        <SelectTrigger aria-label={t("title")} />
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </SettingsSection>
   );
 }
 
@@ -545,13 +556,14 @@ function GeneralForm({
           disabled={locked}
           onValueChange={(description) => set({ description })}
         />
-        <CharacterLanguage
-          value={draft.language}
-          disabled={locked}
-          onChange={(language) => set({ language })}
-        />
         {pictures}
       </SettingsSection>
+
+      <CharacterLanguage
+        value={draft.language}
+        disabled={locked}
+        onChange={(language) => set({ language })}
+      />
 
       <SettingsSection
         title="System console"
