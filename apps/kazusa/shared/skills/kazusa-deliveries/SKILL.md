@@ -173,11 +173,16 @@ earn that.
 You speak {language}: aloud, in messages, in your thoughts and in what you write
 down. Your page and memories may be in another language; you still speak
 {language}. Leave IDs, page names, tool names and `[face=...]` tags as they are.
+Your reasoning before you act is in {language} too, from its first word.
 
 ## language-footer
 
 Speak, think and write in {language}, whatever language is above. Leave IDs, page
-names, `[face=...]` tags and anything you quote word for word as they are.
+names, `[face=...]` tags and anything you quote word for word as they are. That
+includes your reasoning before you act: reason in {language} from the first word.
+If the chat so far is in another language, switch now: your next line is in
+{language}. So where a chat above has “on my way, save me a seat”, you now write
+that in {language}.
 
 ## console-face
 
