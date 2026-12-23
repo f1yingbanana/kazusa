@@ -1,5 +1,4 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { Socket } from "node:net";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -508,71 +507,5 @@ describe("tool schemas", () => {
       for (const field of described)
         expect(Object.keys(tool.parameters.properties)).toContain(field);
     }
-  });
-});
-
-describe("GET /kazusa/wiki/lint", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("shares the last answer among those watching, and checks again for the owner", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
-    type Route = (req: unknown, res: unknown) => Promise<boolean>;
-    const routes = new Map<string, Route>();
-    registerMemory(
-      {
-        ...(api as object),
-        config: { gateway: { auth: { token: "test-service-token" } } },
-        registerHttpRoute: (route: { path: string; handler: Route }) => {
-          routes.set(route.path, route.handler);
-        },
-      } as never,
-      { clock: { time: () => NOW } },
-    );
-    const problems = async (role: "owner" | "visitor"): Promise<number> => {
-      let body = "";
-      await routes.get("/kazusa/wiki/lint")!(
-        {
-          method: "GET",
-          url: "/kazusa/wiki/lint",
-          headers: {
-            authorization: "Bearer test-service-token",
-            "x-kazusa-role": role,
-          },
-          socket: new Socket(),
-        },
-        {
-          headersSent: false,
-          setHeader: () => {},
-          writeHead: () => {},
-          end: (data?: string) => {
-            body = data ?? "";
-          },
-        },
-      );
-      return (JSON.parse(body) as { findings: unknown[] }).findings.length;
-    };
-    // The wiki is read from disk at most once a second.
-    const breakPage = (name: string): void => {
-      writeFileSync(
-        path.join(root, "world", `${name}.md`),
-        "---\nnot: [closed\n---\n",
-      );
-      vi.setSystemTime(Date.now() + 2_000);
-    };
-
-    const before = await problems("visitor");
-    breakPage("broken-one");
-    expect(await problems("visitor")).toBe(before);
-    const seen = await problems("owner");
-    expect(seen).toBeGreaterThan(before);
-    // The owner's fresh answer is what the next watcher is shown.
-    expect(await problems("visitor")).toBe(seen);
-
-    breakPage("broken-two");
-    expect(await problems("visitor")).toBe(seen);
-    vi.setSystemTime(Date.now() + 5 * 60_000);
-    expect(await problems("visitor")).toBeGreaterThan(seen);
   });
 });

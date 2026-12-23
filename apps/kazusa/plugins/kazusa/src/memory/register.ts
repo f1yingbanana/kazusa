@@ -33,7 +33,6 @@ import {
   readJsonBody,
   TEXT_BODY_BYTES,
   sendJson,
-  watchesOnly,
 } from "../http/helpers.ts";
 import type { Clock } from "../clock/clock.ts";
 import { pluginSkillLoader } from "../context-engine/skill-loader.ts";
@@ -344,9 +343,6 @@ export interface MemoryService {
   readonly explain: (agentId: string, pageId?: string) => unknown;
   readonly sleep: ReturnType<typeof createSleep>;
 }
-
-/** How long someone watching may be shown the last count of wiki problems. */
-const WATCHED_PROBLEMS_MS = 5 * 60_000;
 
 const INDEX_CELL = Symbol.for("kazusa.memory");
 const NIGHTS_CELL = Symbol.for("kazusa.memory.nights");
@@ -1723,10 +1719,10 @@ export function registerMemory(
     } satisfies MemoryRunsResponse);
   });
   // Characters are part of the wiki: one list, so the count is the whole.
-  const wikiProblems = (): WikiLintResponse => {
+  route("wiki/lint", "GET", async (_req, res) => {
     const config = currentConfig(api);
     const systemAgent = config.agents?.defaults?.systemAgent?.agentId;
-    return {
+    sendJson(res, 200, {
       findings: [
         ...service.lint(),
         ...listAgentIds(config)
@@ -1735,20 +1731,7 @@ export function registerMemory(
             service.lint(agent).map((finding) => ({ ...finding, agent })),
           ),
       ],
-    };
-  };
-  // Every page's status bar counts these, and going over every wiki holds the
-  // main thread (0.46 s for 172 characters). Whoever can edit always gets them
-  // as they are now; those who only watch share the last answer for a while.
-  let lastProblems: { at: number; problems: WikiLintResponse } | undefined;
-  route("wiki/lint", "GET", async (_req, res, role) => {
-    if (
-      !lastProblems ||
-      !watchesOnly(role) ||
-      Date.now() - lastProblems.at >= WATCHED_PROBLEMS_MS
-    )
-      lastProblems = { at: Date.now(), problems: wikiProblems() };
-    sendJson(res, 200, lastProblems.problems);
+    } satisfies WikiLintResponse);
   });
 
   return service;
