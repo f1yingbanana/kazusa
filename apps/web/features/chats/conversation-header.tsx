@@ -13,6 +13,7 @@ import { useFormatters } from "@/lib/i18n/format";
 import type { Typist } from "@/lib/live/realtime-state";
 import { chatSubject, isOneOnOne, listNames } from "@/lib/source/chats/display";
 import type { ChatInfo } from "@/lib/source/chats/types";
+import { useSources } from "@/lib/source/provider";
 import { sameEntity, type EntityRef } from "@/lib/state/entity-ref";
 import { taskIcon } from "@/lib/state/task-icon";
 import { requestInspector } from "@/lib/state/ui-store";
@@ -48,7 +49,8 @@ export function ConversationHeader({
   onTalkInPerson?: (id: string) => void;
 }) {
   const t = useTranslations("chats.header");
-  const { byId } = useCharacters();
+  const { byId, isLoading } = useCharacters();
+  const { operator } = useSources();
   const [selection, select] = useSelection();
   const { canPlay } = useAccess();
   const place = usePlace(chat.placeId);
@@ -60,7 +62,7 @@ export function ConversationHeader({
     if (ref) void select(ref);
     requestInspector();
   };
-  const icon = chatFaces(chat, userId, byId);
+  const icon = chatFaces(chat, userId, { byId, operator, isLoading });
   const partner = direct ? icon.faces[0] : undefined;
   const title = chat.type === "huddle" && place ? place.name : chat.name;
 
@@ -138,13 +140,9 @@ export function ChatSubtitle({
 }) {
   const t = useTranslations("chats.header");
   const format = useFormatters();
-  const { byId } = useCharacters();
+  const { byId, isLoading } = useCharacters();
+  const { operator } = useSources();
   const direct = isOneOnOne(chat, userId);
-  const { members, limit } = chatRoster(chat, userId);
-  const names = listNames(
-    members.map((id) => byId.get(id)?.name ?? id),
-    limit,
-  );
   const className =
     "flex min-w-0 items-center gap-1 text-[0.8125rem] leading-tight text-ui-soft [&_svg]:size-3.5 [&_svg]:shrink-0";
 
@@ -190,6 +188,16 @@ export function ChatSubtitle({
       </p>
     );
   }
+  const { members, limit, profile, pending } = chatRoster(chat, userId, {
+    byId,
+    operator,
+    isLoading,
+  });
+  if (pending) return null;
+  const names = listNames(
+    members.map((id) => profile(id)?.name ?? id),
+    limit,
+  );
   if (chat.type === "huddle")
     return (
       <p className={className}>

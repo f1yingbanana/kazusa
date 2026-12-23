@@ -1,6 +1,6 @@
 "use client";
 
-import type { CharacterSummary } from "@kazusa/client";
+import type { Actor, CharacterSummary } from "@kazusa/client";
 import type { ChatInfo } from "@/lib/source/chats/types";
 import { AvatarStack, avatarCountClass } from "@/ui/avatar";
 import { cx } from "@/ui/cx";
@@ -12,29 +12,49 @@ type Face = Pick<CharacterSummary, "id" | "name" | "avatarUrl"> & {
 
 type Conversation = Pick<ChatInfo, "type" | "members">;
 
+export interface ChatProfiles {
+  byId: ReadonlyMap<string, Face>;
+  operator: Actor;
+  isLoading: boolean;
+}
+
 /**
  * Keep the header names and the icon in sync, including the viewer in larger
  * groups.
  */
-export function chatRoster(chat: Conversation, self: string) {
+export function chatRoster(
+  chat: Conversation,
+  self: string,
+  { byId, operator, isLoading }: ChatProfiles,
+) {
   const grid = chat.type === "group" && chat.members.length >= 3;
   const members = grid
     ? chat.members
     : chat.members.filter((id) => id !== self);
   const limit = grid && members.length === 4 ? 4 : 3;
-  return { members, grid, limit };
+  // The operator can join groups in worlds without a console.
+  const profile = (id: string) =>
+    byId.get(id) ?? (id === operator.id ? operator : undefined);
+  return { members, grid, limit, profile, pending: grid && isLoading };
 }
 
 export function chatFaces(
   chat: Conversation,
   self: string,
-  byId: ReadonlyMap<string, Face>,
+  profiles: ChatProfiles,
 ) {
-  const { members, grid, limit } = chatRoster(chat, self);
+  const { members, grid, limit, profile, pending } = chatRoster(
+    chat,
+    self,
+    profiles,
+  );
+  if (pending) return { faces: [], grid, more: 0 };
   const more = grid ? members.length - limit : 0;
   const faces: Face[] = grid
-    ? members.slice(0, limit).map((id) => byId.get(id) ?? { id, name: "?" })
-    : members.map((id) => byId.get(id)).filter((face) => face !== undefined);
+    ? members.slice(0, limit).map((id) => profile(id) ?? { id, name: "?" })
+    : members
+        .map((id) => profiles.byId.get(id))
+        .filter((face) => face !== undefined);
   return { faces, grid, more };
 }
 

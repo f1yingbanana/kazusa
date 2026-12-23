@@ -1,6 +1,5 @@
 "use client";
 
-import type { CharacterSummary } from "@kazusa/client";
 import { EyeIcon, SquarePenIcon, TerminalIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -36,7 +35,7 @@ import { EmptySeats } from "@/ui/empty-seats";
 import { Note } from "@/ui/note";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { chatIcon } from "../entities/chat-meta";
-import { ChatAvatars, chatFaces } from "./chat-avatars";
+import { ChatAvatars, chatFaces, type ChatProfiles } from "./chat-avatars";
 import { CHAT_FILTERS, CONSOLE_DM, chatsParsers } from "./search-params";
 import { NewChat } from "./new-chat";
 import { conversationParsers, conversationPatch } from "./open";
@@ -55,12 +54,13 @@ interface Row {
  */
 export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
   const t = useTranslations("chats.list");
-  const { world } = useSources();
+  const { world, operator } = useSources();
   const { canManage } = useAccess();
   const selfOf = useSelfIn();
   const { canAct } = usePlay();
   const { chats: mine, isLoading, error, reload } = useChats();
-  const { characters, byId } = useCharacters();
+  const { characters, byId, isLoading: loadingProfiles } = useCharacters();
+  const profiles = { byId, operator, isLoading: loadingProfiles };
   const now = useSimNow();
   const unread = useRealtimeStore((state) => state.unreadByChat);
   const [params, setParams] = useQueryStates({
@@ -257,7 +257,7 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
                   chat={chat}
                   own={own}
                   self={own ? selfOf(chat) : ""}
-                  byId={byId}
+                  profiles={profiles}
                   unread={unread[chat.id] ?? 0}
                   now={now}
                   current={params["chats.id"] === chat.id}
@@ -328,7 +328,7 @@ function ChatRow({
   chat,
   own,
   self,
-  byId,
+  profiles,
   unread,
   now,
   current,
@@ -337,7 +337,7 @@ function ChatRow({
   chat: ChatInfo;
   own: boolean;
   self: string;
-  byId: ReadonlyMap<string, CharacterSummary>;
+  profiles: ChatProfiles;
   unread: number;
   now: number;
   current: boolean;
@@ -346,10 +346,10 @@ function ChatRow({
   const t = useTranslations("chats.list");
   const previewT = useTranslations("chats.display.preview");
   const format = useFormatters();
-  const icon = chatFaces(chat, self, byId);
+  const icon = chatFaces(chat, self, profiles);
   const last = chat.lastMessage;
   const preview = last
-    ? messagePreview(last, chat, self, (id) => byId.get(id)?.name ?? "", {
+    ? messagePreview(last, chat, self, (id) => profiles.byId.get(id)?.name ?? "", {
         sticker: previewT("sticker"),
         picture: previewT("picture"),
         voice: previewT("voice"),
