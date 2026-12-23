@@ -1,4 +1,5 @@
 import en from "../../messages/en.json";
+import es from "../../messages/es.json";
 import ja from "../../messages/ja.json";
 import ko from "../../messages/ko.json";
 import zhCN from "../../messages/zh-CN.json";
@@ -14,6 +15,7 @@ interface MessageTree {
 const TRANSLATIONS: Record<Locale, MessageTree> = {
   en,
   "zh-CN": zhCN,
+  es,
   ja,
   ko,
 };
