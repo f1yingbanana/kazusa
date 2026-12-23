@@ -939,4 +939,15 @@ describe("Bridge pictures", () => {
       },
     });
   });
+
+  it("shows a voice message on the platform as its words, marked as said", () => {
+    expect(
+      lineOf(
+        delivery({
+          params: { type: "voice", voice: { sound: "sleepy" }, text: "Night." },
+        }),
+        { avatarOf: () => undefined, stickerOf: () => undefined },
+      ),
+    ).toMatchObject({ text: "🎤 Night." });
+  });
 });

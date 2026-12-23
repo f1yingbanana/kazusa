@@ -47,6 +47,7 @@ async function setup(
       | "placeOf"
       | "appendLedger"
       | "wearing"
+      | "voiced"
     >
   > = {},
 ) {
@@ -542,6 +543,38 @@ describe("send_message SDK integration", () => {
       text: "[sticker=crying]",
     });
     expect(cried.details.said).toEqual(["[sticker=crying]"]);
+  });
+
+  it("offers voice messages only to a character who can be heard, and sends one as it was written", async () => {
+    let heard = false;
+    const h = await setup({}, { voiced: () => heard });
+    const field = () =>
+      h.registerTool.mock.calls[0][0].create({ agentId: "alice" })[0].parameters
+        .properties.text.description;
+    expect(field()).not.toContain("[voice=");
+    expect(field()).not.toContain("{voice}");
+    // Copied from a chat all the same, it goes as a text.
+    await h.execute({
+      sessionKey: "chat:direct:bob",
+      text: "[voice=whispering] They're asleep.",
+    });
+    const copied = [...h.retained.values()].at(-1)?.params;
+    expect(copied).toMatchObject({ text: "They're asleep." });
+    expect(copied).not.toHaveProperty("voice");
+    heard = true;
+    expect(field()).toContain("[voice=");
+
+    const line = "[voice=trying not to laugh] He sat. On the cake.";
+    const sent = await h.execute({
+      sessionKey: "chat:direct:bob",
+      text: `omg\n${line}`,
+    });
+    expect(sent.details.said).toEqual(["omg", line]);
+    expect([...h.retained.values()].at(-1)?.params).toMatchObject({
+      text: "He sat. On the cake.",
+      type: "voice",
+      voice: { sound: "trying not to laugh" },
+    });
   });
 
   it("offers a character with portraits its moods as a line's face, frozen as everyone sees it, and drops one it lacks", async () => {

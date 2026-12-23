@@ -60,6 +60,11 @@
       "one": "{name} está hablando",
       "two": "{first} y {second} están hablando",
       "many": "{name} y {others, plural, one {# más} other {# más}} están hablando"
+    },
+    "recording": {
+      "one": "{name} está grabando un mensaje de voz",
+      "two": "{first} y {second} están grabando mensajes de voz",
+      "many": "{name} y {others, plural, one {# más} other {# más}} están grabando mensajes de voz"
     }
   },
   "sections": {
@@ -663,7 +668,8 @@
         "sticker": "Sticker",
         "picture": "Imagen",
         "you": "Tú: {text}",
-        "sender": "{name}: {text}"
+        "sender": "{name}: {text}",
+        "voice": "Mensaje de voz"
       },
       "receipt": {
         "sent": "Enviado",
@@ -750,7 +756,8 @@
       "noOneHere": "No hay nadie aquí",
       "directMessage": "Mensaje directo",
       "timeLeft": "· {duration} restantes",
-      "talkInPerson": "Hablar en persona"
+      "talkInPerson": "Hablar en persona",
+      "recording": "grabando"
     },
     "conversation": {
       "messagePlaceholder": "Mensaje a {name}",
@@ -1016,6 +1023,12 @@
       "copyFailed": "No se pudo copiar: el navegador bloqueó el portapapeles. Guárdala en su lugar.",
       "saved": "Imagen guardada",
       "shareFailed": "No se pudo compartir la imagen. Guárdala en su lugar."
+    },
+    "voiceMessage": {
+      "play": "Reproducir mensaje de voz",
+      "making": "Preparando la voz…",
+      "stop": "Detener",
+      "showWords": "Ver el texto"
     }
   },
   "world": {

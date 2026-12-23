@@ -179,6 +179,7 @@ export default definePluginEntry({
       });
     });
     const models = registerModels(api);
+    const voices = registerVoices(api, { selection: models });
     const desires = registerDesires(api, { clock });
     registerDesiresHttp(api, { desires, broadcaster });
     const stats = registerStats(api, { clock, broadcaster });
@@ -279,6 +280,7 @@ export default definePluginEntry({
     } = {};
     registerContextEngine(api, {
       clock,
+      voiced: voices.voiced,
       pageName: memory.pageName,
       feelings: desires.feelings,
       states: stats.situation,
@@ -446,7 +448,6 @@ export default definePluginEntry({
       selection: models,
       worldModel: models.worldModel,
     });
-    const voices = registerVoices(api, { selection: models });
     const messaging = registerMessaging(api, {
       clock,
       perception,
@@ -460,6 +461,7 @@ export default definePluginEntry({
       getStatuses,
       observer,
       wearing: stats.wearing,
+      voiced: voices.wasVoiced,
       player,
       embedder: memory.embedder,
       pictures: sentPictures,

@@ -60,6 +60,11 @@
       "one": "{name} is speaking",
       "two": "{first} and {second} are speaking",
       "many": "{name} and {others, plural, one {# other} other {# others}} are speaking"
+    },
+    "recording": {
+      "one": "{name} is recording a voice message",
+      "two": "{first} and {second} are recording voice messages",
+      "many": "{name} and {others, plural, one {# other} other {# others}} are recording voice messages"
     }
   },
   "sections": {
@@ -663,7 +668,8 @@
         "sticker": "Sticker",
         "picture": "Picture",
         "you": "You: {text}",
-        "sender": "{name}: {text}"
+        "sender": "{name}: {text}",
+        "voice": "Voice message"
       },
       "receipt": {
         "sent": "Sent",
@@ -750,7 +756,8 @@
       "noOneHere": "No one here",
       "directMessage": "Direct message",
       "timeLeft": "· {duration} left",
-      "talkInPerson": "Talk in person"
+      "talkInPerson": "Talk in person",
+      "recording": "recording"
     },
     "conversation": {
       "messagePlaceholder": "Message {name}",
@@ -1016,6 +1023,12 @@
       "copyFailed": "Couldn't copy: the browser blocked the clipboard. Save it instead.",
       "saved": "Image saved",
       "shareFailed": "Couldn't share the image. Save it instead."
+    },
+    "voiceMessage": {
+      "play": "Play voice message",
+      "making": "Getting the voice…",
+      "stop": "Stop",
+      "showWords": "Show the words"
     }
   },
   "world": {

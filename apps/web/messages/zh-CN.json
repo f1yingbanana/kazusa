@@ -60,6 +60,11 @@
       "one": "{name} 正在说话",
       "two": "{first} 和 {second} 正在说话",
       "many": "{name} 和另外 {others, plural, other {# 人}}正在说话"
+    },
+    "recording": {
+      "one": "{name}正在录语音",
+      "two": "{first}和{second}正在录语音",
+      "many": "{name}和另外{others}人正在录语音"
     }
   },
   "sections": {
@@ -663,7 +668,8 @@
         "sticker": "贴纸",
         "picture": "图片",
         "you": "你：{text}",
-        "sender": "{name}：{text}"
+        "sender": "{name}：{text}",
+        "voice": "语音消息"
       },
       "receipt": {
         "sent": "已发送",
@@ -750,7 +756,8 @@
       "noOneHere": "这里没人",
       "directMessage": "私聊",
       "timeLeft": "· 剩余 {duration}",
-      "talkInPerson": "当面交谈"
+      "talkInPerson": "当面交谈",
+      "recording": "正在录音"
     },
     "conversation": {
       "messagePlaceholder": "给 {name} 发消息",
@@ -1016,6 +1023,12 @@
       "copyFailed": "复制失败：浏览器拦截了剪贴板访问，请改为保存图片。",
       "saved": "图片已保存",
       "shareFailed": "无法分享图片，请改为保存图片。"
+    },
+    "voiceMessage": {
+      "play": "播放语音消息",
+      "making": "正在生成语音…",
+      "stop": "停止",
+      "showWords": "显示文字"
     }
   },
   "world": {

@@ -104,6 +104,13 @@ const DEFAULT_SAMPLE =
 /** One seed for every line: the same line is the same speech, and is kept. */
 const LINE_SEED = 1;
 const SERVER_READ_MS = 15_000;
+/** `plugins.entries.kazusa.config.voices`. */
+const VOICES_CONFIG = z.strictObject({
+  /** Who sends voice messages, by id; left out, everyone with a voice. */
+  messages: z.array(z.string().min(1)).optional(),
+});
+/** How long the model in force is taken as read, for who may send their voice. */
+const IN_FORCE_MS = 60_000;
 const VOICE_LIST_MS = 10 * 60_000;
 const SYNTHESIS_MS = 60_000;
 const TRANSLATION_MS = 60_000;
@@ -319,7 +326,16 @@ export async function translateLine(
 export function registerVoices(
   api: OpenClawPluginApi,
   deps: { readonly selection: ModelSelectionStore },
-): { readonly follow: (lines: SpokenLines) => void } {
+): {
+  readonly follow: (lines: SpokenLines) => void;
+  /**
+   * Whether a character sends voice messages: they have a voice on the model in
+   * force, and the world leaves it to everyone or names them.
+   */
+  readonly voiced: (id: string) => Promise<boolean>;
+  /** The same, as last read by `voiced`: for what can't wait. */
+  readonly wasVoiced: (id: string) => boolean;
+} {
   const route = createRouteRegistrar(api);
   const text = pluginSkillText(api);
   const log = (message: string) =>
@@ -382,10 +398,13 @@ export function registerVoices(
     return provider;
   };
 
-  const hostedModels = async (fresh = false): Promise<VoiceModel[]> =>
+  const hostedModels = async (
+    fresh = false,
+    providers: readonly string[] = HOSTED,
+  ): Promise<VoiceModel[]> =>
     (
       await Promise.all(
-        HOSTED.map(async (id): Promise<VoiceModel[]> => {
+        providers.map(async (id): Promise<VoiceModel[]> => {
           const provider = speechProvider(id, fresh);
           if (!provider) return [];
           const available = providerKeyConfigured(api, id);
@@ -491,7 +510,15 @@ export function registerVoices(
   const current = async (): Promise<VoiceModel | undefined> => {
     const picked = await pickedRef();
     if (!picked) return undefined;
-    const { models } = await allModels();
+    // Asked on characters' turns: only the picked model's provider is looked up.
+    const provider = picked.split("/", 1)[0];
+    const models =
+      provider === SPEECH_CPP
+        ? (await speechModels()).models
+        : await hostedModels(
+            false,
+            HOSTED.filter((id) => id === provider),
+          );
     return models.find(
       (model) => model.option.ref === picked && model.option.available,
     );
@@ -1189,7 +1216,25 @@ export function registerVoices(
     },
   });
 
+  // Asked on every character's turn, so not looked up at the providers each time.
+  const { messages } = VOICES_CONFIG.parse(api.pluginConfig?.voices ?? {});
+  const inForce = keptFor<VoiceModel | undefined>(IN_FORCE_MS);
+  const voicedNow = new Set<string>();
+
   return {
+    async voiced(id) {
+      const workspace = workspaceOf(id);
+      const model = await inForce("", current).catch(() => undefined);
+      const has =
+        workspace !== undefined &&
+        model !== undefined &&
+        (messages?.includes(id) ?? true) &&
+        voiceOn(model, readVoiceProfile(workspace), id) !== undefined;
+      if (has) voicedNow.add(id);
+      else voicedNow.delete(id);
+      return has;
+    },
+    wasVoiced: (id) => voicedNow.has(id),
     /**
      * With `always`, every line said face to face is made into its voice as it
      * is said, one at a time, so whoever looks later hears it at once.

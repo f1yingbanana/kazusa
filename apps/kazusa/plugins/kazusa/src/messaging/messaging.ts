@@ -315,6 +315,9 @@ export function clientMessage(
           picture: { url: sentPictureUrl(delivery.params.picture) },
         }
       : {}),
+    ...(delivery.params.type === "voice" && delivery.params.voice
+      ? { type: "voice", voice: delivery.params.voice }
+      : {}),
     ...(delivery.params.face
       ? { face: { name: delivery.params.face.name } }
       : {}),
@@ -627,6 +630,8 @@ export class Messaging {
      * nothing tells the server when they walk away.
      */
     lapses?: boolean,
+    /** What they are composing in a chat is a voice message. */
+    recording?: boolean,
   ): Promise<void> {
     await this.serial.enqueue("messages", async () => {
       await this.init();
@@ -641,6 +646,7 @@ export class Messaging {
         isTyping: composing !== false,
         mode: composing || "typing",
         ...(composing && lapses ? { expiresAt: Date.now() + 8000 } : {}),
+        ...(composing === "typing" && recording ? { recording: true } : {}),
         ...(composing === "speaking" && speech ? { speech } : {}),
       };
       if (composing) this.typing.set(key, event);
@@ -1974,9 +1980,11 @@ export class Messaging {
       const pieces =
         typed.type === "sticker" && inPlace
           ? []
-          : typed.type === "action" && !inPlace
-            ? [{ ...kept, text: readAs(typed), type: "speech" as const }]
-            : [kept];
+          : typed.type === "voice" && inPlace
+            ? [{ text: typed.text, type: "speech" as const }]
+            : typed.type === "action" && !inPlace
+              ? [{ ...kept, text: readAs(typed), type: "speech" as const }]
+              : [kept];
       // The type was settled when the bubble was written (`written`); nothing
       // inside a line is read as Markdown here.
       return pieces.map((piece, part) => ({
@@ -2067,13 +2075,14 @@ export class Messaging {
        * its chat. Resolving a target again could open a second new group.
        */
       let address: typeof target = target;
-      for (const { index, text, type, sticker, face } of bubbles) {
+      for (const { index, text, type, sticker, voice, face } of bubbles) {
         const first = sent[0];
         const to = (where: typeof target): SendMessageParams => ({
           ...where,
           text,
           ...(type === "speech" ? {} : { type }),
           ...(sticker ? { sticker } : {}),
+          ...(voice ? { voice } : {}),
           ...(face ? { face } : {}),
           requestId: messagingId([requestId, index]),
         });
@@ -2149,7 +2158,8 @@ export class Messaging {
           }
           const ms = composingMs(
             sticker ? undefined : text,
-            medium,
+            // Recording one takes as long as saying it.
+            voice ? "speaking" : medium,
             this.rates,
           );
           saying = {
@@ -2179,6 +2189,8 @@ export class Messaging {
                   until: saying.startedAt + saying.ms,
                 }
               : undefined,
+            false,
+            Boolean(voice),
           );
           // A paused world holds the bubble; a stopping Gateway lets the rest
           // go at once rather than wait on a frozen clock. It ends when the
@@ -2204,7 +2216,12 @@ export class Messaging {
           ),
         );
         speech.said.push(
-          readAs({ text, type, ...(sticker ? { sticker } : {}) }),
+          readAs({
+            text,
+            type,
+            ...(sticker ? { sticker } : {}),
+            ...(voice ? { voice } : {}),
+          }),
         );
         speech.sessionKey = sent[0].sessionKey;
         address = { sessionKey: sent[0].sessionKey };

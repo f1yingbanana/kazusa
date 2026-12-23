@@ -60,6 +60,11 @@
       "one": "{name}が発言中",
       "two": "{first}と{second}が発言中",
       "many": "{name}とほか{others, plural, other {#人}}が発言中"
+    },
+    "recording": {
+      "one": "{name}がボイスメッセージを録音中",
+      "two": "{first}と{second}がボイスメッセージを録音中",
+      "many": "{name}と他{others}人がボイスメッセージを録音中"
     }
   },
   "sections": {
@@ -663,7 +668,8 @@
         "sticker": "スタンプ",
         "picture": "画像",
         "you": "あなた：{text}",
-        "sender": "{name}：{text}"
+        "sender": "{name}：{text}",
+        "voice": "ボイスメッセージ"
       },
       "receipt": {
         "sent": "送信済み",
@@ -750,7 +756,8 @@
       "noOneHere": "誰もいません",
       "directMessage": "DM",
       "timeLeft": "· 残り{duration}",
-      "talkInPerson": "対面で話す"
+      "talkInPerson": "対面で話す",
+      "recording": "録音中"
     },
     "conversation": {
       "messagePlaceholder": "{name}へメッセージ",
@@ -1016,6 +1023,12 @@
       "copyFailed": "コピーできませんでした。ブラウザーがクリップボードをブロックしています。代わりに保存してください。",
       "saved": "画像を保存しました",
       "shareFailed": "画像を共有できませんでした。代わりに保存してください。"
+    },
+    "voiceMessage": {
+      "play": "ボイスメッセージを再生",
+      "making": "音声を準備中…",
+      "stop": "停止",
+      "showWords": "文字で読む"
     }
   },
   "world": {

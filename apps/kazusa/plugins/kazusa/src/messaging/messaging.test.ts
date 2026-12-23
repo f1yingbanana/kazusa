@@ -1545,6 +1545,35 @@ describe("paced speech", () => {
       .sort((a, b) => a.sequence - b.sequence)
       .map((delivery) => delivery.params.text);
 
+  it("records a voice message for as long as saying it takes, shown as recording", async () => {
+    const h = setup();
+    h.setSpeed(1_000_000);
+    const text = "He sat down, and the cake was on that chair.";
+    const events: TypingStreamEvent[] = [];
+    const sent: unknown[] = [];
+    h.messaging.onEvent((event) => {
+      if (event.type === "typing" && event.typing.isTyping)
+        events.push(event.typing);
+      if (event.type === "message") sent.push(clientMessage(event.delivery));
+    });
+    const result = await h.messaging.speak("alice", "ALICE", {
+      requestId: "voice",
+      members: ["bob"],
+      messages: ["omg", { text, type: "voice", voice: { sound: "giggling" } }],
+    });
+    expect(result.said).toEqual(["omg", `[voice=giggling] ${text}`]);
+    expect(events).toHaveLength(2);
+    expect(events[0]).not.toHaveProperty("recording");
+    expect(events[1]).toMatchObject({ mode: "typing", recording: true });
+    // Nobody is told the words early.
+    expect(events[1]).not.toHaveProperty("speech");
+    expect(sent.at(-1)).toMatchObject({
+      text,
+      type: "voice",
+      voice: { sound: "giggling" },
+    });
+  });
+
   it("types every bubble on the simulation clock and sends each as its own message", async () => {
     const h = setup();
     h.setSpeed(1_000_000);

@@ -60,6 +60,11 @@
       "one": "{name} 말하는 중",
       "two": "{first}, {second} 말하는 중",
       "many": "{name} 외 {others, plural, other {#명}} 말하는 중"
+    },
+    "recording": {
+      "one": "{name} 님이 음성 메시지를 녹음 중",
+      "two": "{first} 님과 {second} 님이 음성 메시지를 녹음 중",
+      "many": "{name} 님 외 {others}명이 음성 메시지를 녹음 중"
     }
   },
   "sections": {
@@ -663,7 +668,8 @@
         "sticker": "스티커",
         "picture": "이미지",
         "you": "나: {text}",
-        "sender": "{name}: {text}"
+        "sender": "{name}: {text}",
+        "voice": "음성 메시지"
       },
       "receipt": {
         "sent": "전송됨",
@@ -750,7 +756,8 @@
       "noOneHere": "아무도 없음",
       "directMessage": "1:1 메시지",
       "timeLeft": "· {duration} 남음",
-      "talkInPerson": "직접 말 걸기"
+      "talkInPerson": "직접 말 걸기",
+      "recording": "녹음 중"
     },
     "conversation": {
       "messagePlaceholder": "{name}에게 메시지 보내기",
@@ -1016,6 +1023,12 @@
       "copyFailed": "복사할 수 없습니다. 브라우저가 클립보드를 차단했습니다. 대신 저장하세요.",
       "saved": "이미지 저장됨",
       "shareFailed": "이미지를 공유할 수 없습니다. 대신 저장하세요."
+    },
+    "voiceMessage": {
+      "play": "음성 메시지 재생",
+      "making": "음성 준비 중…",
+      "stop": "정지",
+      "showWords": "글로 보기"
     }
   },
   "world": {

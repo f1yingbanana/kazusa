@@ -1,0 +1,191 @@
+"use client";
+
+import {
+  CaptionsIcon,
+  LoaderCircleIcon,
+  MicIcon,
+  PlayIcon,
+  SquareIcon,
+} from "lucide-react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { TextButton } from "./button";
+import { cx } from "./cx";
+import { Bubble, type RunPosition, type Side } from "./message";
+import { Tooltip } from "./tooltip";
+
+export interface VoiceMessageLabels {
+  readonly play: string;
+  readonly making: string;
+  readonly stop: string;
+  readonly showWords: string;
+}
+
+export interface VoiceMessageMark {
+  readonly weight: number;
+  readonly at: number;
+  readonly pause: boolean;
+}
+
+/**
+ * Something said into a phone. Until it is played its words stay hidden, as
+ * they would be; they come out as they are said, and stay. Whoever can't listen
+ * can open them with the button at its end. Where it can't be played at all
+ * (`play` left out) it is its words, under how they sounded.
+ */
+export function VoiceMessage({
+  side,
+  tone,
+  position = "single",
+  text,
+  said,
+  marks,
+  seconds,
+  sound,
+  phase = "idle",
+  progress = 0,
+  fresh = false,
+  onPlay,
+  onShowWords,
+  labels,
+  ...props
+}: Omit<ComponentProps<"div">, "children" | "onPlay"> & {
+  side: Side;
+  tone: "theirs" | "mine";
+  position?: RunPosition;
+  text: string;
+  /** How much of `text` shows, from its start; undefined while none does. */
+  said?: string;
+  marks: readonly VoiceMessageMark[];
+  seconds: number;
+  /** How it sounded, for whoever can't hear it. */
+  sound?: string;
+  phase?: "idle" | "making" | "playing";
+  /** How far it has played, 0 to 1. */
+  progress?: number;
+  /** Not opened yet: the play button stands out. */
+  fresh?: boolean;
+  /** Plays it, or stops it while it is being made or played. */
+  onPlay?: () => void;
+  onShowWords?: () => void;
+  /** With `onPlay`: what its buttons say. */
+  labels?: VoiceMessageLabels;
+  enter?: boolean;
+  actions?: ReactNode;
+}) {
+  const mine = tone === "mine";
+  const whole = Math.round(seconds);
+  /** Opened while on screen, so its words fade in; else they were there. */
+  const [closed] = useState(said === undefined);
+  const soft = mine ? "text-ui-on-primary/80" : "text-ui-soft";
+  const play = useRef<HTMLButtonElement>(null);
+  const Icon =
+    phase === "making"
+      ? LoaderCircleIcon
+      : phase === "playing"
+        ? SquareIcon
+        : PlayIcon;
+  return (
+    <Bubble side={side} tone={tone} position={position} as="div" {...props}>
+      <div className="flex min-h-9 items-center gap-2.5">
+        {onPlay ? (
+          <TextButton
+            ref={play}
+            aria-label={
+              phase === "making"
+                ? labels?.making
+                : phase === "playing"
+                  ? labels?.stop
+                  : labels?.play
+            }
+            aria-busy={phase === "making"}
+            onClick={onPlay}
+            className={cx(
+              "-ms-1.5 grid size-9 shrink-0 place-items-center rounded-full outline-none transition-[scale,background-color,color] duration-200 hover:scale-106 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-94 [&_svg]:size-4 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-1",
+              mine
+                ? "bg-ui-on-primary/20 text-ui-on-primary focus-visible:outline-ui-on-primary"
+                : fresh || phase !== "idle"
+                  ? "bg-ui-primary text-ui-on-primary focus-visible:outline-ui-primary"
+                  : "bg-ui-surface text-ui-primary focus-visible:outline-ui-primary",
+            )}
+          >
+            <Icon
+              aria-hidden
+              className={cx(
+                "fill-current",
+                phase === "making" && "fill-none motion-safe:animate-ui-spin",
+                phase === "idle" && "translate-x-px",
+              )}
+            />
+          </TextButton>
+        ) : (
+          <MicIcon aria-hidden className={cx("size-4 shrink-0", soft)} />
+        )}
+        <span aria-hidden className="flex h-7 min-w-0 items-center">
+          {marks.map((mark, index) => (
+            // The space after a mark gives way first where the bubble is narrow.
+            <span
+              key={index}
+              className={cx(
+                "flex h-full min-w-[3.5px] items-center",
+                mark.pause ? "w-2.5" : "w-1.5",
+              )}
+            >
+              <span
+                style={{ height: `${20 + mark.weight * 80}%` }}
+                className={cx(
+                  "w-[3px] shrink-0 rounded-full bg-current transition-opacity duration-150",
+                  mine ? "text-ui-on-primary" : "text-ui-primary",
+                  phase === "playing" && mark.at > progress
+                    ? "opacity-30"
+                    : phase === "making"
+                      ? "opacity-30 motion-safe:animate-ui-pulse"
+                      : fresh || phase === "playing"
+                        ? "opacity-100"
+                        : "opacity-55",
+                )}
+              />
+            </span>
+          ))}
+        </span>
+        <span
+          className={cx("shrink-0 text-xs font-bold tabular-nums", soft)}
+        >{`${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`}</span>
+        {said === undefined && onShowWords ? (
+          <Tooltip label={labels?.showWords} names>
+            <TextButton
+              aria-label={labels?.showWords}
+              onClick={() => {
+                // This button goes away.
+                play.current?.focus({ preventScroll: true });
+                onShowWords();
+              }}
+              className={cx(
+                "-me-1.5 grid size-8 shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-ui-surface/60 focus-visible:outline-2 focus-visible:outline-current pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 [&_svg]:size-4",
+                soft,
+              )}
+            >
+              <CaptionsIcon aria-hidden />
+            </TextButton>
+          </Tooltip>
+        ) : null}
+      </div>
+      {said === undefined ? null : (
+        <p
+          className={cx(
+            "pt-1 pb-0.5",
+            closed && "motion-safe:animate-ui-fade-in",
+          )}
+        >
+          {!onPlay && sound ? (
+            <span className={cx("me-1.5 text-[0.8125rem] italic", soft)}>
+              {sound}
+            </span>
+          ) : null}
+          {said}
+          {/* The rest holds its place, so the bubble grows once, not per word. */}
+          <span className="opacity-0">{text.slice(said.length)}</span>
+        </p>
+      )}
+    </Bubble>
+  );
+}

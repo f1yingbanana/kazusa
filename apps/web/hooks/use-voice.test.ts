@@ -19,7 +19,10 @@ vi.mock("@/lib/source/voice/http", () => ({
   fetchVoiceCast: () => Promise.resolve(mocks.cast),
   speakLine: mocks.speakLine,
 }));
-vi.mock("@/lib/voice/player", () => ({ playVoice: mocks.playVoice }));
+vi.mock("@/lib/voice/player", () => ({
+  playVoice: mocks.playVoice,
+  allowVoice: vi.fn(),
+}));
 vi.mock("@/ui/toast", () => ({ toast: { error: mocks.error } }));
 
 const wrapper = ({ children }: { children: ReactNode }) =>

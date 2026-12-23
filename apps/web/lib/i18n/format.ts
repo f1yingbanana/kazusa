@@ -110,7 +110,10 @@ export function useFormatters() {
   );
 
   const typing = useCallback(
-    (names: readonly string[], mode: "typing" | "speaking" = "typing") => {
+    (
+      names: readonly string[],
+      mode: "typing" | "speaking" | "recording" = "typing",
+    ) => {
       if (names.length === 0) return "";
       if (names.length === 1) return t(`${mode}.one`, { name: names[0] });
       if (names.length === 2)

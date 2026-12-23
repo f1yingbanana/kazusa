@@ -171,7 +171,8 @@ Check these in order:
   Japanese or Korean, partly translated so far; the browser's own until one is
   picked, or English), light/dark and colours. **General:** the language
   characters speak. **Chat apps:** link a Discord bot. **Voice:** spoken
-  replies.
+  replies. Characters with a voice also send voice messages in chats now and
+  then: press play to hear one, or the captions button to read it.
 - On a phone, the status bar items, search, saves and settings are in **Menu**
   (top right). **Add to home screen** is there too.
 

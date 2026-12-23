@@ -47,13 +47,19 @@ export const ChatMessageSchema = z.object({
   /**
    * Absent: speech. An action is done where the sender is, in third person. A
    * sticker is a picture from a character's own set, shown without a bubble. A
-   * picture is one a person sent (`POST /kazusa/sent-picture/send`).
+   * picture is one a person sent (`POST /kazusa/sent-picture/send`). A voice
+   * message is one a character said into their phone: `text` is what they say.
    */
-  type: z.enum(["speech", "action", "sticker", "picture"]).optional(),
+  type: z.enum(["speech", "action", "sticker", "picture", "voice"]).optional(),
   /** Stickers only: its name in the sender's set and where to load it. */
   sticker: z.object({ name: z.string(), url: z.string() }).optional(),
   /** Pictures only: where to load it. */
   picture: z.object({ url: z.string() }).optional(),
+  /**
+   * Voice messages only: how it sounds, in the sender's words. Its audio is
+   * made when it is played (`POST /kazusa/voice/speak`, `sound` as the mood).
+   */
+  voice: z.object({ sound: z.string().optional() }).optional(),
   /**
    * Face to face only: the face the line was said or done with, a picture's
    * name in the sender's portrait set (`[<outfit>-]<mood>`), frozen when it was
@@ -384,6 +390,8 @@ export const TypingStreamEventSchema = z.object({
   isTyping: z.boolean(),
   /** Typed into a chat, or said aloud face to face. */
   mode: z.enum(["typing", "speaking"]),
+  /** What they are composing in a chat is a voice message. */
+  recording: z.boolean().optional(),
   /** A person's own signal lapses unless renewed; a character's is cleared. */
   expiresAt: z.number().optional(),
   /**
