@@ -25,6 +25,9 @@ agent can translate it: `npm run translate` says what is left, and the
 we'll do it. To correct a translation, edit its file there, such as
 `zh-CN.json`.
 
+The `Agent rules` check asks for design scores and a review. We add those before
+we merge, so don't worry when it fails.
+
 On your first pull request, a bot asks you to agree to a short
 [contributor agreement](CLA.md) by posting one comment. You keep the copyright
 in your work, and you only do it once.
