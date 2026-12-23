@@ -20,6 +20,7 @@ import { PlayAsDialog } from "../characters/play-as-dialog";
 import { chatsParsers } from "../chats/search-params";
 import { UpdateSaveDialog } from "../settings/update-save-dialog";
 import { Unavailable } from "../settings/unavailable";
+import { WorldPageLinks } from "../wiki/links";
 import { wikiParsers } from "../wiki/search-params";
 import { CommandPalette } from "./command-palette";
 import { DetailsPanel } from "./details-panel";
@@ -44,7 +45,9 @@ export function Shell() {
   return (
     <SourcesProvider fallback={<Loading />}>
       <RealtimeProvider>
-        <Frame />
+        <WorldPageLinks>
+          <Frame />
+        </WorldPageLinks>
       </RealtimeProvider>
     </SourcesProvider>
   );

@@ -1,0 +1,94 @@
+{
+  "layers": {
+    "summary": "요약",
+    "opening": "기본 정보",
+    "close": "상세",
+    "self": "내면",
+    "railLabel": "{layer} · {readers}",
+    "onlySubject": "{subject} 본인만"
+  },
+  "history": "역사",
+  "facts": {
+    "label": "{name} 정보",
+    "aliases": "별명",
+    "home": "거주지",
+    "inside": "소속 구역",
+    "plane": "지도 레이어",
+    "placesInside": "내부 장소",
+    "placeCount": "{count, plural, other {#곳}}",
+    "waysTo": "연결 경로",
+    "routeCount": "경로 {count, plural, other {#개}}",
+    "groups": "소속 그룹",
+    "members": "구성원",
+    "memberCount": "{count, plural, other {#명}}",
+    "knownBy": "알고 있는 사람",
+    "gettingAround": "연결된 장소",
+    "everyone": "모두"
+  },
+  "kind": {
+    "places": "장소",
+    "people": "캐릭터",
+    "groups": "그룹",
+    "concepts": "개념",
+    "days": "일기"
+  },
+  "missingPage": "아직 {id} 문서가 없습니다",
+  "onFoot": "도보 {minutes}분",
+  "byMode": "{mode} {minutes}분",
+  "shelves": {
+    "places": "장소",
+    "people": "캐릭터",
+    "groups": "그룹",
+    "concepts": "개념",
+    "days": "일기"
+  },
+  "alsoA": "다른 유형: {kinds}",
+  "alsoShelf": {
+    "places": "장소",
+    "people": "캐릭터",
+    "groups": "그룹",
+    "concepts": "개념",
+    "days": "일기"
+  },
+  "pagesLabel": "문서",
+  "partsLabel": "{name} 항목",
+  "parts": {
+    "page": "문서",
+    "people": "캐릭터",
+    "relationships": "인간관계",
+    "looks": "외모",
+    "memory": "기억",
+    "voice": "음성",
+    "backdrop": "배경"
+  },
+  "knowing": {
+    "heardOf": "들어봄",
+    "knows": "알고 있음",
+    "close": "잘 앎"
+  },
+  "membership": {
+    "heardOf": "관계자",
+    "knows": "구성원",
+    "close": "핵심 구성원"
+  },
+  "looks": {
+    "usualClothes": "평상복",
+    "resetLook": "평소 모습으로 되돌리기",
+    "tryItOn": "입혀 보기",
+    "stickers": "스티커",
+    "stickersNote": "{name} 캐릭터가 채팅에서 보내는 스티커와 각 표정 설명입니다.",
+    "wearingNow": "현재 착용 중"
+  },
+  "whoKnows": "{name}의 인간관계",
+  "quote": "“{text}”",
+  "cast": {
+    "label": "출연진",
+    "back": "뒤로",
+    "backTitle": "전체 목록으로",
+    "position": "{index} / {total}",
+    "previous": "이전",
+    "previousName": "이전: {name} (←)",
+    "next": "다음",
+    "nextName": "다음: {name} (→)"
+  }
+}

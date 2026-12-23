@@ -1,6 +1,7 @@
 "use client";
 
 import type { CharacterSummary } from "@kazusa/client";
+import { usePlainText } from "@kazusa/pages";
 import { InfoIcon, MapPinIcon, SpeechIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
@@ -20,7 +21,6 @@ import { AvatarStack } from "@/ui/avatar";
 import { IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { CharacterAvatar } from "../characters/character-avatar";
-import { usePlainText } from "../wiki/links";
 import { PaneBackButton } from "@/ui/pane-nav";
 
 const MAX_FACES = 3;

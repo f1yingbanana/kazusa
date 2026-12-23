@@ -1652,13 +1652,7 @@
     "looks": {
       "loading": "{name}の画像を読み込み中…",
       "readError": "画像を読み込めませんでした。",
-      "empty": "{name}の立ち絵やスタンプはまだありません。",
-      "usualClothes": "普段着",
-      "resetLook": "いつもの見た目に戻す",
-      "tryItOn": "試着する",
-      "stickers": "スタンプ",
-      "stickersNote": "{name}がチャットで送るスタンプの一覧です。",
-      "wearingNow": "着用中"
+      "empty": "{name}の立ち絵やスタンプはまだありません。"
     },
     "memoryEditor": {
       "saved": "心に留めていることを保存しました",
@@ -1715,12 +1709,10 @@
       }
     },
     "people": {
-      "whoKnows": "{name}の知り合い",
       "readingNotes": "{name}の人物メモを読み込み中…",
       "readWikiError": "{name}のWikiを読み込めませんでした。",
       "empty": "{name}はまだ誰についても書いていません。",
       "notSimulated": "シミュレート対象外",
-      "quote": "「{text}」",
       "noTakeYet": "{name}はこの人のページを持っていますが、一言メモはまだありません。",
       "noMoreWritten": "{by}は{about}についてこれ以上書いていません。",
       "noPageOn": "{by}は{about}のページを持っていません。",
@@ -1757,16 +1749,6 @@
         "stopPlaying": "操作をやめて観戦に戻ります。",
         "stopPlayingFrom": "操作をやめて観戦に戻ります。{current}はあなたの行動を振り返ったあと、自律行動に戻ります。"
       }
-    },
-    "nav": {
-      "castLabel": "キャラクター",
-      "back": "戻る",
-      "backTitle": "一覧に戻る",
-      "position": "{index} / {total}",
-      "previous": "前へ",
-      "previousName": "前へ：{name} (←)",
-      "next": "次へ",
-      "nextName": "次へ：{name} (→)"
     },
     "recent": {
       "loading": "読み込み中…",
@@ -1940,30 +1922,10 @@
       "loadError": "このページを読み込めませんでした。"
     },
     "layers": {
-      "summary": "概要",
-      "opening": "導入",
-      "close": "詳細",
-      "self": "内面",
-      "railLabel": "{layer} · {readers}",
       "readers": {
-        "onlySubject": "{subject}のみ",
         "none": "読者なし",
         "count": "{count, plural, other {#人が閲覧}}"
       }
-    },
-    "shelves": {
-      "places": "場所",
-      "people": "キャラクター",
-      "groups": "グループ",
-      "concepts": "概念",
-      "days": "日記"
-    },
-    "eyebrowKind": {
-      "places": "場所",
-      "people": "キャラクター",
-      "groups": "グループ",
-      "concepts": "概念",
-      "days": "日記"
     },
     "pageKind": {
       "place": "場所",
@@ -1972,16 +1934,6 @@
       "person": "キャラクター"
     },
     "levels": {
-      "knowing": {
-        "heardOf": "名前を知っている",
-        "knows": "知っている",
-        "close": "よく知っている"
-      },
-      "membership": {
-        "heardOf": "関係者",
-        "knows": "メンバー",
-        "close": "中心メンバー"
-      },
       "depth": {
         "none": "知らない",
         "heardOf": "聞いたことがある",
@@ -1996,12 +1948,9 @@
       "invalid": "英数字（小文字a–z、数字）で始め、小文字a–z・数字・-・_のみを使用してください。"
     },
     "route": {
-      "onFoot": "徒歩{minutes}分",
-      "byMode": "{mode}で{minutes}分",
       "minuteUnit": "分"
     },
     "article": {
-      "historyHeading": "出来事",
       "veil": {
         "showAnyway": "このまま表示",
         "onlySubject": "これは{subject}しか知りません",
@@ -2045,9 +1994,6 @@
     },
     "linkField": {
       "empty": "該当するページはありません。"
-    },
-    "links": {
-      "missingPage": "「{id}」というページはまだありません"
     },
     "newPage": {
       "title": "新規ページ",
@@ -2146,25 +2092,9 @@
       "newGroupOption": "新しいグループ「{query}」"
     },
     "facts": {
-      "infoboxLabel": "{name}の基本情報",
       "timelineAction": "タイムライン",
       "theirWikiAction": "この人のWiki",
-      "onTheMapAction": "マップで表示",
-      "aliasesTerm": "別名",
-      "homeTerm": "拠点",
-      "insideTerm": "所属エリア",
-      "planeTerm": "階層",
-      "placesInsideTerm": "中の場所",
-      "placeCount": "{count, plural, other {#か所}}",
-      "waysToTerm": "接続ルート",
-      "routeCount": "{count, plural, other {#本}}",
-      "groupsTerm": "グループ",
-      "membersTerm": "メンバー",
-      "memberCount": "{count, plural, other {#人}}",
-      "knownByTerm": "知っている人",
-      "placesInsideHeading": "中の場所",
-      "gettingAroundHeading": "移動ルート",
-      "membersHeading": "メンバー"
+      "onTheMapAction": "マップで表示"
     },
     "header": {
       "problemsLabel": "このページの問題",
@@ -2322,16 +2252,7 @@
       },
       "duplicateAction": "複製…",
       "deleteAction": "削除…",
-      "alsoA": "{kinds}としても登録",
-      "alsoShelf": {
-        "places": "場所",
-        "groups": "グループ",
-        "people": "キャラクター",
-        "concepts": "概念",
-        "days": "日記"
-      },
-      "theirPagesLabel": "この人のページ",
-      "pagesLabel": "ページ"
+      "theirPagesLabel": "この人のページ"
     },
     "stage": {
       "unreachable": "現在Wikiに接続できません。",
@@ -2360,17 +2281,7 @@
     "worldPage": {
       "editingSheetLabel": "{name}を編集",
       "writeIt": "書き始める",
-      "empty": "まだ何も書かれていません。",
-      "partsLabel": "{name}の項目",
-      "parts": {
-        "page": "ページ",
-        "people": "キャラクター",
-        "relationships": "人間関係",
-        "looks": "見た目",
-        "memory": "記憶",
-        "voice": "音声",
-        "backdrop": "背景"
-      }
+      "empty": "まだ何も書かれていません。"
     }
   },
   "settingsPages": {

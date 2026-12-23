@@ -1,4 +1,4 @@
-import type { WikiListItem } from "@kazusa/client";
+import type { PageItem } from "./page";
 
 /** The shelves a wiki's index is in, in the order they are shown. */
 export const SHELVES = [
@@ -19,16 +19,18 @@ export const SHELF_LABEL: Readonly<Record<Shelf, string>> = {
 };
 
 /** A shelf's row in the tree; never a page's id, which has no `§`. */
-const shelfValue = (shelf: Shelf) => `§${shelf}`;
+export const shelfValue = (shelf: Shelf) => `§${shelf}`;
 export const isShelfValue = (value: string) => value.startsWith("§");
 
 /** A page's first shelf: a place that is also a group is first a place. */
-export function shelfOf(page: WikiListItem): Shelf {
+export function shelfOf(page: PageItem): Shelf {
   return shelvesOf(page)[0];
 }
 
 /** Every shelf a page is on: a place can be a group too, and is on both. */
-export function shelvesOf(page: WikiListItem): Shelf[] {
+export function shelvesOf(
+  page: Pick<PageItem, "kind" | "place" | "group">,
+): Shelf[] {
   if (page.kind === "person") return ["people"];
   if (page.kind === "day") return ["days"];
   const shelves: Shelf[] = [];
@@ -41,7 +43,7 @@ export function shelvesOf(page: WikiListItem): Shelf[] {
  * A page's row on a shelf. On its first shelf, its id; on another, the shelf
  * and the id, since a tree's rows each need their own.
  */
-const rowValue = (shelf: Shelf, page: WikiListItem) =>
+const rowValue = (shelf: Shelf, page: PageItem) =>
   shelfOf(page) === shelf ? page.id : `§${shelf}:${page.id}`;
 
 export interface IndexNode {
@@ -59,7 +61,7 @@ export interface WikiIndex {
 }
 
 /** Whether a page answers a search, by its name, other names or summary. */
-export function matches(page: WikiListItem, needle: string): boolean {
+export function matches(page: PageItem, needle: string): boolean {
   if (!needle) return true;
   return (
     page.name.toLowerCase().includes(needle) ||
@@ -76,13 +78,10 @@ const byName = (a: IndexNode, b: IndexNode) =>
  * newest first, everything else by name. While searching, the matches stand
  * flat on their shelves, so none is hidden in a closed area.
  */
-export function buildIndex(
-  pages: readonly WikiListItem[],
-  query = "",
-): WikiIndex {
+export function buildIndex(pages: readonly PageItem[], query = ""): WikiIndex {
   const needle = query.trim().toLowerCase();
   const found = pages.filter((page) => matches(page, needle));
-  const onShelf = new Map<Shelf, WikiListItem[]>();
+  const onShelf = new Map<Shelf, PageItem[]>();
   for (const page of found)
     for (const shelf of shelvesOf(page))
       onShelf.set(shelf, [...(onShelf.get(shelf) ?? []), page]);
@@ -98,23 +97,23 @@ export function buildIndex(
 
   const leaf =
     (shelf: Shelf) =>
-    (page: WikiListItem): IndexNode => ({
+    (page: PageItem): IndexNode => ({
       value: rowValue(shelf, page),
       label: page.name,
       page: page.id,
     });
 
-  const nest = (list: readonly WikiListItem[]): IndexNode[] => {
+  const nest = (list: readonly PageItem[]): IndexNode[] => {
     const ids = new Set(list.map((page) => page.id));
-    const kids = new Map<string, WikiListItem[]>();
-    const roots: WikiListItem[] = [];
+    const kids = new Map<string, PageItem[]>();
+    const roots: PageItem[] = [];
     for (const page of list) {
       const parent = parents.get(page.id);
       if (parent && ids.has(parent) && !circles(page.id, parents))
         kids.set(parent, [...(kids.get(parent) ?? []), page]);
       else roots.push(page);
     }
-    const grow = (page: WikiListItem): IndexNode => {
+    const grow = (page: PageItem): IndexNode => {
       const children = kids.get(page.id);
       return children?.length
         ? { ...leaf("places")(page), children: children.map(grow).sort(byName) }

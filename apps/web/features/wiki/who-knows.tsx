@@ -5,6 +5,7 @@ import type {
   WikiReachNote,
   WikiReachPerson,
 } from "@kazusa/client";
+import { Prose, RAIL, RichText } from "@kazusa/pages";
 import { ArrowRightIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
@@ -16,12 +17,10 @@ import { cx } from "@/ui/cx";
 import { SearchInput } from "@/ui/input";
 import { Note } from "@/ui/note";
 import { PersonOptionAvatar } from "../characters/character-picker";
-import { Prose } from "../entities/prose";
-import { RichText, usePageTarget } from "./links";
+import { usePageTarget } from "./links";
 import { wikiPatch } from "./open";
 import { useMembershipWord } from "./reach";
 import { wikiParsers } from "./search-params";
-import { RAIL } from "./article";
 
 export type ReachDepth = "well" | "knows" | "heard" | "none";
 export type KnownReachDepth = Exclude<ReachDepth, "none">;

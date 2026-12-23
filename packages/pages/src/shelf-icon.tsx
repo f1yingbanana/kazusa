@@ -6,7 +6,7 @@ import {
   UsersRoundIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Shelf } from "@/lib/wiki/index-tree";
+import type { Shelf } from "./index-tree";
 
 export const SHELF_ICON: Readonly<Record<Shelf, ReactNode>> = {
   places: <MapPinIcon aria-hidden />,

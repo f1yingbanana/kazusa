@@ -67,7 +67,7 @@ describe("leftIn", () => {
 });
 
 describe("the app's messages", () => {
-  it.each(languages())("are all translated into $locale", (language) => {
+  it.each(languages())("are all translated in $file", (language) => {
     // Something here? `npm run translate` says what to do.
     expect(leftIn(language)).toEqual([]);
   });

@@ -1,9 +1,8 @@
-import type { PortraitPlacement } from "@kazusa/client";
-import type { PortraitFrame } from "@/ui/portrait";
+import type { PortraitFrame } from "./portrait";
 
 /** A portrait's frame from its own placement and its set's size. */
 export function placedFrame(
-  placement: Pick<PortraitPlacement, "centre" | "eyes"> | undefined,
+  placement: PortraitFrame | undefined,
   size: readonly [number, number] | undefined,
   eyeline?: number,
 ): PortraitFrame {

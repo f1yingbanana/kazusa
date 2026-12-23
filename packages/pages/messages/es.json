@@ -1,0 +1,94 @@
+{
+  "layers": {
+    "summary": "Resumen",
+    "opening": "Inicio",
+    "close": "A fondo",
+    "self": "Voz interior",
+    "railLabel": "{layer} · {readers}",
+    "onlySubject": "Solo {subject}"
+  },
+  "history": "Historia",
+  "facts": {
+    "label": "Sobre {name}",
+    "aliases": "Otros nombres",
+    "home": "Hogar",
+    "inside": "Dentro de",
+    "plane": "Plano",
+    "placesInside": "Lugares dentro",
+    "placeCount": "{count, plural, one {# lugar} other {# lugares}}",
+    "waysTo": "Rutas hacia",
+    "routeCount": "{count, plural, one {# ruta} other {# rutas}}",
+    "groups": "Grupos",
+    "members": "Miembros",
+    "memberCount": "{count, plural, one {# miembro} other {# miembros}}",
+    "knownBy": "Quién lo conoce",
+    "gettingAround": "Cómo llegar",
+    "everyone": "Todos"
+  },
+  "kind": {
+    "places": "Lugar",
+    "people": "Personaje",
+    "groups": "Grupo",
+    "concepts": "Concepto",
+    "days": "Día de diario"
+  },
+  "missingPage": "Todavía no existe la página {id}",
+  "onFoot": "{minutes} min a pie",
+  "byMode": "{minutes} min en {mode}",
+  "shelves": {
+    "places": "Lugares",
+    "people": "Personajes",
+    "groups": "Grupos",
+    "concepts": "Conceptos",
+    "days": "Diario"
+  },
+  "alsoA": "También es: {kinds}",
+  "alsoShelf": {
+    "places": "lugar",
+    "people": "personaje",
+    "groups": "grupo",
+    "concepts": "concepto",
+    "days": "día de diario"
+  },
+  "pagesLabel": "Páginas",
+  "partsLabel": "Partes de {name}",
+  "parts": {
+    "page": "Página",
+    "people": "Personajes",
+    "relationships": "Relaciones",
+    "looks": "Aspecto",
+    "memory": "Memoria",
+    "voice": "Voz",
+    "backdrop": "Fondo"
+  },
+  "knowing": {
+    "heardOf": "De oídas",
+    "knows": "Conoce",
+    "close": "Conoce bien"
+  },
+  "membership": {
+    "heardOf": "Asociado",
+    "knows": "Miembro",
+    "close": "Miembro cercano"
+  },
+  "looks": {
+    "usualClothes": "Ropa habitual",
+    "resetLook": "Volver a su aspecto habitual",
+    "tryItOn": "Probar",
+    "stickers": "Stickers",
+    "stickersNote": "Lo que {name} envía en chats, según lo que muestran.",
+    "wearingNow": "Puesto ahora"
+  },
+  "whoKnows": "A quién conoce {name}",
+  "quote": "«{text}»",
+  "cast": {
+    "label": "Elenco",
+    "back": "Atrás",
+    "backTitle": "Volver a todos",
+    "position": "{index} de {total}",
+    "previous": "Anterior",
+    "previousName": "Anterior: {name} (←)",
+    "next": "Siguiente",
+    "nextName": "Siguiente: {name} (→)"
+  }
+}

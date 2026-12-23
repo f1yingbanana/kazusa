@@ -87,7 +87,7 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ["@/*", "@kazusa/*", "nuqs", "swr", "zustand"],
+              group: ["@/*", "@kazusa/client", "nuqs", "swr", "zustand"],
               message:
                 "ui/ is a generic component library: it knows nothing about Kazusa or its data.",
             },

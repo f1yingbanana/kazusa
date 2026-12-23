@@ -1652,13 +1652,7 @@
     "looks": {
       "loading": "正在获取 {name} 的图片…",
       "readError": "无法读取 TA 的图片。",
-      "empty": "{name} 还没有立绘或贴纸。",
-      "usualClothes": "日常服装",
-      "resetLook": "恢复日常装扮",
-      "tryItOn": "试穿",
-      "stickers": "贴纸",
-      "stickersNote": "{name} 在聊天中会按画面内容选用这些贴纸。",
-      "wearingNow": "当前穿着"
+      "empty": "{name} 还没有立绘或贴纸。"
     },
     "memoryEditor": {
       "saved": "已保存 TA 记在心里的事",
@@ -1715,12 +1709,10 @@
       }
     },
     "people": {
-      "whoKnows": "{name} 认识的人",
       "readingNotes": "正在读取 {name} 写的角色笔记…",
       "readWikiError": "无法读取 {name} 的百科。",
       "empty": "{name} 还没有写过关于任何人的笔记。",
       "notSimulated": "未模拟",
-      "quote": "“{text}”",
       "noTakeYet": "{name} 为对方建了页面，但还没写下评价。",
       "noMoreWritten": "{by} 没有写下更多关于 {about} 的内容。",
       "noPageOn": "{by} 没有为 {about} 建立页面。",
@@ -1757,16 +1749,6 @@
         "stopPlaying": "你将结束扮演，转为旁观。",
         "stopPlayingFrom": "你将结束扮演，转为旁观。{current} 在回顾你代为做过的事后，会恢复自主思考。"
       }
-    },
-    "nav": {
-      "castLabel": "角色列表",
-      "back": "返回",
-      "backTitle": "返回全部角色",
-      "position": "{index} / {total}",
-      "previous": "上一个",
-      "previousName": "上一个：{name} (←)",
-      "next": "下一个",
-      "nextName": "下一个：{name} (→)"
     },
     "recent": {
       "loading": "加载中…",
@@ -1940,30 +1922,10 @@
       "loadError": "无法读取此页面。"
     },
     "layers": {
-      "summary": "摘要",
-      "opening": "概览",
-      "close": "深入了解",
-      "self": "内心独白",
-      "railLabel": "{layer} · {readers}",
       "readers": {
-        "onlySubject": "仅 {subject} 可见",
         "none": "无人可见",
         "count": "{count, plural, other {# 位读者}}"
       }
-    },
-    "shelves": {
-      "places": "地点",
-      "people": "角色",
-      "groups": "群组",
-      "concepts": "概念",
-      "days": "日记"
-    },
-    "eyebrowKind": {
-      "places": "地点",
-      "people": "角色",
-      "groups": "群组",
-      "concepts": "概念",
-      "days": "日记"
     },
     "pageKind": {
       "place": "地点",
@@ -1972,16 +1934,6 @@
       "person": "角色"
     },
     "levels": {
-      "knowing": {
-        "heardOf": "听说过",
-        "knows": "了解",
-        "close": "熟知"
-      },
-      "membership": {
-        "heardOf": "相关人士",
-        "knows": "成员",
-        "close": "核心成员"
-      },
       "depth": {
         "none": "从未听说",
         "heardOf": "听说过",
@@ -1996,12 +1948,9 @@
       "invalid": "仅限小写字母 a–z、数字、- 或 _，且须以字母或数字开头。"
     },
     "route": {
-      "onFoot": "步行 {minutes} 分钟",
-      "byMode": "{mode} {minutes} 分钟",
       "minuteUnit": "分钟"
     },
     "article": {
-      "historyHeading": "历史记录",
       "veil": {
         "showAnyway": "仍然显示",
         "onlySubject": "只有 {subject} 知道这些",
@@ -2045,9 +1994,6 @@
     },
     "linkField": {
       "empty": "没有叫这个名字的页面。"
-    },
-    "links": {
-      "missingPage": "尚未创建名为 {id} 的页面"
     },
     "newPage": {
       "title": "新建页面",
@@ -2146,25 +2092,9 @@
       "newGroupOption": "新建群组“{query}”"
     },
     "facts": {
-      "infoboxLabel": "关于 {name}",
       "timelineAction": "时间线",
       "theirWikiAction": "TA 的百科",
-      "onTheMapAction": "在地图上查看",
-      "aliasesTerm": "别名",
-      "homeTerm": "住所",
-      "insideTerm": "位于",
-      "planeTerm": "位面",
-      "placesInsideTerm": "内部地点",
-      "placeCount": "{count, plural, other {# 个地点}}",
-      "waysToTerm": "到达路线",
-      "routeCount": "{count, plural, other {# 条路线}}",
-      "groupsTerm": "所属群组",
-      "membersTerm": "成员",
-      "memberCount": "{count, plural, other {# 位成员}}",
-      "knownByTerm": "谁知道",
-      "placesInsideHeading": "内部地点",
-      "gettingAroundHeading": "周边路线",
-      "membersHeading": "成员"
+      "onTheMapAction": "在地图上查看"
     },
     "header": {
       "problemsLabel": "此页面的问题",
@@ -2322,16 +2252,7 @@
       },
       "duplicateAction": "复制…",
       "deleteAction": "删除…",
-      "alsoA": "同时也是{kinds}",
-      "alsoShelf": {
-        "places": "地点",
-        "groups": "群组",
-        "people": "角色",
-        "concepts": "概念",
-        "days": "日记"
-      },
-      "theirPagesLabel": "TA 的页面",
-      "pagesLabel": "页面"
+      "theirPagesLabel": "TA 的页面"
     },
     "stage": {
       "unreachable": "目前无法访问百科。",
@@ -2360,17 +2281,7 @@
     "worldPage": {
       "editingSheetLabel": "正在编辑 {name}",
       "writeIt": "开始撰写",
-      "empty": "尚无内容。",
-      "partsLabel": "{name} 的各部分",
-      "parts": {
-        "page": "页面",
-        "people": "角色",
-        "relationships": "人际关系",
-        "looks": "形象",
-        "memory": "记忆",
-        "voice": "语音",
-        "backdrop": "背景图"
-      }
+      "empty": "尚无内容。"
     }
   },
   "settingsPages": {

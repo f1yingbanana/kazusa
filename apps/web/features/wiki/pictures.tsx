@@ -1,6 +1,7 @@
 "use client";
 
 import { WIKI_MAX_PICTURE_BYTES, WIKI_PICTURE_TYPES } from "@kazusa/client";
+import { CHECKER, PictureFrame } from "@kazusa/pages";
 import {
   ImagePlusIcon,
   LoaderCircleIcon,
@@ -41,10 +42,6 @@ const TYPE_NAMES: Readonly<Record<string, string>> = {
   "image/gif": "GIF",
   "image/avif": "AVIF",
 };
-
-/** A quiet checkerboard, so a cut-out figure reads as one whole. */
-const CHECKER =
-  "bg-ui-ground bg-[conic-gradient(var(--ui-tint)_25%,transparent_0_50%,var(--ui-tint)_0_75%,transparent_0)] bg-[length:16px_16px]";
 
 /**
  * Takes one picture and hands it on; a file too big or of another kind is
@@ -138,24 +135,15 @@ export function PictureTile({
   const [busy, run] = useBusy();
   const [asking, setAsking] = useState(false);
   const picture = (dragging: boolean) => (
-    <div
-      className={cx(
-        "group/tile relative overflow-hidden rounded-[1rem] inset-ring inset-ring-ui-line transition-[box-shadow,scale] duration-200",
-        CHECKER,
-        aspect,
-        dragging && "scale-[1.02] inset-ring-2 inset-ring-ui-primary",
-      )}
+    <PictureFrame
+      src={url}
+      alt={what}
+      aspect={aspect}
+      fit={fit}
+      className={
+        dragging ? "scale-[1.02] inset-ring-2 inset-ring-ui-primary" : undefined
+      }
     >
-      <img
-        src={url}
-        alt={what}
-        loading="lazy"
-        draggable={false}
-        className={cx(
-          "size-full",
-          fit === "face" ? "object-cover object-top" : "object-contain",
-        )}
-      />
       {busy || dragging ? (
         <div className="absolute inset-0 grid place-items-center bg-[color-mix(in_oklch,var(--ui-surface)_70%,transparent)] text-sm font-bold motion-safe:animate-ui-fade-in">
           {busy ? (
@@ -194,7 +182,7 @@ export function PictureTile({
           </button>
         </div>
       ) : null}
-    </div>
+    </PictureFrame>
   );
   return (
     <figure className="flex min-w-0 flex-col gap-1.5">

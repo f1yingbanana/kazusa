@@ -1,0 +1,94 @@
+{
+  "layers": {
+    "summary": "概要",
+    "opening": "導入",
+    "close": "詳細",
+    "self": "内面",
+    "railLabel": "{layer} · {readers}",
+    "onlySubject": "{subject}のみ"
+  },
+  "history": "出来事",
+  "facts": {
+    "label": "{name}の基本情報",
+    "aliases": "別名",
+    "home": "拠点",
+    "inside": "所属エリア",
+    "plane": "階層",
+    "placesInside": "中の場所",
+    "placeCount": "{count, plural, other {#か所}}",
+    "waysTo": "接続ルート",
+    "routeCount": "{count, plural, other {#本}}",
+    "groups": "グループ",
+    "members": "メンバー",
+    "memberCount": "{count, plural, other {#人}}",
+    "knownBy": "知っている人",
+    "gettingAround": "移動ルート",
+    "everyone": "全員"
+  },
+  "kind": {
+    "places": "場所",
+    "people": "キャラクター",
+    "groups": "グループ",
+    "concepts": "概念",
+    "days": "日記"
+  },
+  "missingPage": "「{id}」というページはまだありません",
+  "onFoot": "徒歩{minutes}分",
+  "byMode": "{mode}で{minutes}分",
+  "shelves": {
+    "places": "場所",
+    "people": "キャラクター",
+    "groups": "グループ",
+    "concepts": "概念",
+    "days": "日記"
+  },
+  "alsoA": "{kinds}としても登録",
+  "alsoShelf": {
+    "places": "場所",
+    "people": "キャラクター",
+    "groups": "グループ",
+    "concepts": "概念",
+    "days": "日記"
+  },
+  "pagesLabel": "ページ",
+  "partsLabel": "{name}の項目",
+  "parts": {
+    "page": "ページ",
+    "people": "キャラクター",
+    "relationships": "人間関係",
+    "looks": "見た目",
+    "memory": "記憶",
+    "voice": "音声",
+    "backdrop": "背景"
+  },
+  "knowing": {
+    "heardOf": "名前を知っている",
+    "knows": "知っている",
+    "close": "よく知っている"
+  },
+  "membership": {
+    "heardOf": "関係者",
+    "knows": "メンバー",
+    "close": "中心メンバー"
+  },
+  "looks": {
+    "usualClothes": "普段着",
+    "resetLook": "いつもの見た目に戻す",
+    "tryItOn": "試着する",
+    "stickers": "スタンプ",
+    "stickersNote": "{name}がチャットで送るスタンプの一覧です。",
+    "wearingNow": "着用中"
+  },
+  "whoKnows": "{name}の知り合い",
+  "quote": "「{text}」",
+  "cast": {
+    "label": "キャラクター",
+    "back": "戻る",
+    "backTitle": "一覧に戻る",
+    "position": "{index} / {total}",
+    "previous": "前へ",
+    "previousName": "前へ：{name} (←)",
+    "next": "次へ",
+    "nextName": "次へ：{name} (→)"
+  }
+}

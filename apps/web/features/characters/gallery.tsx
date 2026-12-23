@@ -2,6 +2,16 @@
 
 import type { CharacterSummary } from "@kazusa/client";
 import {
+  CAST_TILE,
+  CastTile,
+  GroupHead,
+  headingSpan,
+  PackedGroup,
+  PackedTile,
+  usePlainText,
+  Yearbook,
+} from "@kazusa/pages";
+import {
   ArrowLeftRightIcon,
   EllipsisIcon,
   PowerIcon,
@@ -29,7 +39,6 @@ import { NO_GROUP, nearestGroup } from "@/lib/state/grouping";
 import { useWatchlist } from "@/lib/state/preferences-store";
 import { openPlayDialog } from "@/lib/state/ui-store";
 import { IconButton, TextButton } from "@/ui/button";
-import { cx } from "@/ui/cx";
 import { SearchInput } from "@/ui/input";
 import {
   Menu,
@@ -40,10 +49,7 @@ import {
 } from "@/ui/menu";
 import { EmptySeats } from "@/ui/empty-seats";
 import { Note } from "@/ui/note";
-import { PackedGrid, PackedGroup, PackedTile } from "@/ui/packed-grid";
-import { Portrait } from "@/ui/portrait";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
-import { usePlainText } from "../wiki/links";
 import { wikiParsers } from "../wiki/search-params";
 import { wikiPatch } from "../wiki/open";
 import { useNoFavorites } from "./favorites";
@@ -64,17 +70,6 @@ import {
 } from "./search-params";
 
 type Show = "all" | CastShow;
-
-/** A tile's least width, in px. */
-const TILE = 124;
-
-/**
- * Columns a group's name needs to read in two lines at most: a lone member of
- * the "Freight Logistics Department" shouldn't hold its name up in four.
- */
-function headingSpan(label: string): number {
-  return Math.max(1, Math.ceil(label.length / 28));
-}
 
 /**
  * Everyone in the world, face first, like a yearbook: by group or by name. A
@@ -269,7 +264,7 @@ export function Gallery({
             )}
           </div>
         ) : (
-          <PackedGrid min={TILE}>
+          <Yearbook>
             {groups.map(({ key, label, members }) => {
               const named = by === "group" && key !== NO_GROUP;
               const page = named ? groupPage(key) : undefined;
@@ -289,25 +284,18 @@ export function Gallery({
                       letter={by === "name"}
                       summary={page?.summary ? plain(page.summary) : undefined}
                       count={members.length}
-                      cast={
-                        canStage && named
-                          ? {
-                              someOff: everyone.some((one) =>
-                                offstage.has(one.id),
-                              ),
-                              someOn: everyone.some(
-                                (one) => !offstage.has(one.id),
-                              ),
-                              onCast: (intent) =>
-                                setStageRequest({
-                                  label,
-                                  cast: everyone,
-                                  intent,
-                                }),
-                            }
-                          : undefined
-                      }
-                    />
+                    >
+                      {canStage && named ? (
+                        <GroupMenu
+                          label={label}
+                          someOff={everyone.some((one) => offstage.has(one.id))}
+                          someOn={everyone.some((one) => !offstage.has(one.id))}
+                          onCast={(intent) =>
+                            setStageRequest({ label, cast: everyone, intent })
+                          }
+                        />
+                      ) : null}
+                    </GroupHead>
                   }
                 >
                   {members.map((c) => (
@@ -324,7 +312,7 @@ export function Gallery({
                 </PackedGroup>
               );
             })}
-          </PackedGrid>
+          </Yearbook>
         )}
       </div>
 
@@ -356,88 +344,58 @@ export function Gallery({
 }
 
 /**
- * A group's name over its tiles, with a line of its summary when it has two or
- * more; a letter alone when arranged by name. For whoever runs the world a ⋯
- * sits beside the heading on hover without getting clipped by long names.
+ * For whoever runs the world, a ⋯ beside a group's heading on hover, without
+ * getting clipped by long names.
  */
-function GroupHead({
+function GroupMenu({
   label,
-  letter,
-  summary,
-  count,
-  cast,
+  someOff,
+  someOn,
+  onCast,
 }: {
   label: string;
-  letter: boolean;
-  summary: string | undefined;
-  count: number;
-  cast?:
-    | {
-        someOff: boolean;
-        someOn: boolean;
-        onCast: (intent: "onstage" | "offstage") => void;
-      }
-    | undefined;
+  someOff: boolean;
+  someOn: boolean;
+  onCast: (intent: "onstage" | "offstage") => void;
 }) {
   const t = useTranslations("characters.gallery");
-  const title = "text-[0.9375rem] leading-snug font-extrabold";
-  if (letter)
-    return (
-      <h2 className={cx(title, "border-b border-ui-line pb-2")}>{label}</h2>
-    );
   return (
-    <div className="group/head relative border-b border-ui-line pb-2">
-      {/* Two lines in all: the summary is clipped away when the name needs both. */}
-      <div className="max-h-10 overflow-hidden">
-        <h2 className={cx(title, "line-clamp-2 leading-5 text-balance")}>
-          {label}
-        </h2>
-        {summary && count >= 2 ? (
-          <p className="line-clamp-1 text-[0.8125rem] leading-5 text-ui-soft">
-            {summary}
-          </p>
-        ) : null}
-      </div>
-      {cast ? (
-        <Menu>
-          <MenuTrigger
-            render={
-              <button
-                type="button"
-                aria-label={t("activeInGroup", { group: label })}
-                className="absolute inset-e-0 top-0 grid size-5 place-items-center rounded-full bg-ui-surface/90 text-ui-soft opacity-0 shadow-ui backdrop-blur-xs transition-opacity group-hover/head:opacity-100 hover:bg-ui-tint hover:text-ui-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ui-primary data-open:bg-ui-tint data-open:opacity-100 pointer-coarse:opacity-100"
-              />
-            }
-          >
-            <EllipsisIcon aria-hidden className="size-3.5" />
-          </MenuTrigger>
-          <MenuContent>
-            <MenuItem
-              icon={<PowerIcon aria-hidden />}
-              disabled={!cast.someOff}
-              onSelect={() => cast.onCast("onstage")}
-            >
-              {t("makeAllActive")}
-            </MenuItem>
-            <MenuSeparator />
-            <MenuItem
-              icon={<PowerOffIcon aria-hidden />}
-              disabled={!cast.someOn}
-              onSelect={() => cast.onCast("offstage")}
-            >
-              {t("makeAllInactive")}
-            </MenuItem>
-          </MenuContent>
-        </Menu>
-      ) : null}
-    </div>
+    <Menu>
+      <MenuTrigger
+        render={
+          <button
+            type="button"
+            aria-label={t("activeInGroup", { group: label })}
+            className="absolute inset-e-0 top-0 grid size-5 place-items-center rounded-full bg-ui-surface/90 text-ui-soft opacity-0 shadow-ui backdrop-blur-xs transition-opacity group-hover/head:opacity-100 hover:bg-ui-tint hover:text-ui-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ui-primary data-open:bg-ui-tint data-open:opacity-100 pointer-coarse:opacity-100"
+          />
+        }
+      >
+        <EllipsisIcon aria-hidden className="size-3.5" />
+      </MenuTrigger>
+      <MenuContent>
+        <MenuItem
+          icon={<PowerIcon aria-hidden />}
+          disabled={!someOff}
+          onSelect={() => onCast("onstage")}
+        >
+          {t("makeAllActive")}
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem
+          icon={<PowerOffIcon aria-hidden />}
+          disabled={!someOn}
+          onSelect={() => onCast("offstage")}
+        >
+          {t("makeAllInactive")}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }
 
 /**
- * Their face, name and one line: what they're doing if it's more than being
- * awake, or by name, their group. Nothing else, and nothing on hover: the card
- * does one thing, open them.
+ * Their tile, with what they're doing if it's more than being awake, or by
+ * name, their group.
  */
 const Card = memo(function Card({
   character,
@@ -474,13 +432,14 @@ const Card = memo(function Card({
       ref={button}
       data-presence={presence}
       onClick={() => onOpen(character.id)}
-      className="group/card flex w-full flex-col gap-2 rounded-2xl text-start outline-none"
+      className={CAST_TILE}
     >
-      <Portrait
+      <CastTile
         name={character.name}
         face={character.avatarUrl}
         presence={presence}
-        className="aspect-square w-full rounded-2xl transition-[translate,box-shadow] duration-200 ease-[cubic-bezier(0.3,1.3,0.5,1)] group-hover/card:-translate-y-0.5 group-hover/card:shadow-ui group-focus-visible/card:outline-2 group-focus-visible/card:outline-offset-2 group-focus-visible/card:outline-ui-primary motion-reduce:transition-none"
+        note={state || group}
+        lively={Boolean(state)}
       >
         {starred ? (
           <StarIcon
@@ -488,23 +447,7 @@ const Card = memo(function Card({
             className="absolute inset-e-2 top-2 size-4 fill-current text-ui-primary drop-shadow-sm"
           />
         ) : null}
-      </Portrait>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="line-clamp-2 text-[0.875rem] leading-tight font-bold">
-          {character.name}
-        </span>
-        {state || group ? (
-          <span
-            className={
-              state
-                ? "truncate text-xs font-bold text-ui-accent-ink group-data-[presence=offstage]/card:text-ui-soft"
-                : "truncate text-xs text-ui-soft"
-            }
-          >
-            {state || group}
-          </span>
-        ) : null}
-      </span>
+      </CastTile>
     </TextButton>
   );
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import type { CharacterSummary } from "@kazusa/client";
+import { Prose } from "@kazusa/pages";
 import { BookOpenIcon } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useTranslations } from "use-intl";
@@ -11,7 +12,6 @@ import { useFormatters } from "@/lib/i18n/format";
 import { Button } from "@/ui/button";
 import { Note } from "@/ui/note";
 import { wikiParsers } from "../wiki/search-params";
-import { Prose } from "../entities/prose";
 import { wikiPatch } from "../wiki/open";
 import { MemoryEditor } from "./memory-editor";
 

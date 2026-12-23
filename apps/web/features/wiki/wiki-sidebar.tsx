@@ -1,6 +1,7 @@
 "use client";
 
 import type { WikiListItem } from "@kazusa/client";
+import { buildIndex, PageTree, type Shelf } from "@kazusa/pages";
 import {
   ChevronDownIcon,
   CopyIcon,
@@ -18,15 +19,7 @@ import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { useSelection } from "@/hooks/use-selection";
 import { usePageName, useWikiList } from "@/hooks/use-wiki";
-import { useFormatters } from "@/lib/i18n/format";
 import type { SectionSidebarProps } from "../shell/sections";
-import {
-  buildIndex,
-  isShelfValue,
-  shelvesOf,
-  type IndexNode,
-  type Shelf,
-} from "@/lib/wiki/index-tree";
 import { Avatar } from "@/ui/avatar";
 import { IconButton } from "@/ui/button";
 import {
@@ -40,7 +33,6 @@ import { cx } from "@/ui/cx";
 import { SearchInput } from "@/ui/input";
 import { ListPane, ListRow } from "@/ui/list";
 import { Note } from "@/ui/note";
-import { Tree, TreeRow } from "@/ui/tree";
 import { CharacterAvatar } from "../characters/character-avatar";
 import { usePageTarget } from "./links";
 import {
@@ -52,7 +44,6 @@ import { wikiPatch } from "./open";
 import { DeletePageDialog, DuplicatePageDialog } from "./page-dialogs";
 import { useCopyMarkdown } from "./page-menu";
 import { wikiParsers } from "./search-params";
-import { SHELF_ICON } from "./shelf-icon";
 
 const WORLD = "";
 
@@ -318,20 +309,6 @@ function WhoseWiki({
   );
 }
 
-/** The rows that hold a page's own row, outermost first. */
-function pathTo(nodes: readonly IndexNode[], page: string | null): string[] {
-  if (!page) return [];
-  for (const node of nodes) {
-    if (node.value === page) return [];
-    if (node.children) {
-      const below = pathTo(node.children, page);
-      if (below.length || node.children.some((child) => child.value === page))
-        return [node.value, ...below];
-    }
-  }
-  return [];
-}
-
 /** What a right click or a long press landed on: a page's row, or a shelf. */
 type Pressed =
   | { page: WikiListItem; shelf: Shelf | undefined }
@@ -339,11 +316,9 @@ type Pressed =
   | undefined;
 
 /**
- * The shelves as a tree: one tab stop, arrows to move, typing to jump. A shelf
- * or an area opens on a press; a page opens. A page on two shelves (a place
- * that is a group) stands on both, with a mark for the other. A right click
- * (Shift+F10) opens a small menu of what can be done there; on a touch screen,
- * a long press opens the same as a sheet.
+ * The pages' tree, where a right click (Shift+F10) opens a small menu of what
+ * can be done there; on a touch screen, a long press opens the same as a
+ * sheet.
  */
 function IndexTree({
   index,
@@ -363,7 +338,7 @@ function IndexTree({
   onCreate?: ((preset: NewPagePreset) => void) | undefined;
 }) {
   const t = useTranslations("wiki");
-  const format = useFormatters();
+  const tPages = useTranslations("pages");
   const copyMarkdown = useCopyMarkdown();
   const [, setParams] = useQueryStates(wikiParsers);
   const target = usePageTarget();
@@ -372,32 +347,6 @@ function IndexTree({
     () => new Map(pages.map((page) => [page.id, page])),
     [pages],
   );
-  const [expanded, setExpanded] = useState<string[]>(() => [
-    ...(searching || index.items.length === 1
-      ? index.items.map((item) => item.value)
-      : []),
-    ...pathTo(index.items, current),
-  ]);
-  const shelfKey = index.items.map((item) => item.value).join("\0");
-  const [searchKey, setSearchKey] = useState(searching ? shelfKey : "");
-  if (searching) {
-    if (shelfKey !== searchKey) {
-      setSearchKey(shelfKey);
-      const next = index.items.map((item) => item.value);
-      if (next.some((value) => !expanded.includes(value)))
-        setExpanded([...new Set([...expanded, ...next])]);
-    }
-  } else if (searchKey) {
-    setSearchKey("");
-  }
-  // Opening a page from elsewhere (a link, the palette) unfolds the way to it.
-  const [shownFor, setShownFor] = useState(current);
-  if (shownFor !== current) {
-    setShownFor(current);
-    const path = pathTo(index.items, current);
-    if (path.some((value) => !expanded.includes(value)))
-      setExpanded([...new Set([...expanded, ...path])]);
-  }
   const [, select] = useSelection();
   const [duplicating, setDuplicating] = useState<WikiListItem>();
   const [deleting, setDeleting] = useState<WikiListItem>();
@@ -410,15 +359,6 @@ function IndexTree({
     return page ? { page, shelf } : shelf ? { shelf } : undefined;
   };
 
-  const href = (page: WikiListItem) =>
-    agent
-      ? `?view=wiki&wiki.agent=${encodeURIComponent(agent)}&wiki.page=${encodeURIComponent(page.id)}`
-      : target(page).href;
-  const open = (page: WikiListItem) => {
-    if (agent) void setParams(wikiPatch(page.id, { agent }));
-    else target(page).open();
-    onOpen?.();
-  };
   /**
    * What can be done from a row: copy it, make a page of its kind or a place
    * inside it, duplicate it, delete it. On a shelf, a new page of the shelf's
@@ -481,50 +421,36 @@ function IndexTree({
         : []),
     ];
   };
-  const pageOf = (node: IndexNode) =>
-    node.page ? byPage.get(node.page) : undefined;
-  const values = new Map<string, IndexNode>();
-  const walk = (nodes: readonly IndexNode[]) => {
-    for (const node of nodes) {
-      values.set(node.value, node);
-      if (node.children) walk(node.children);
-    }
-  };
-  walk(index.items);
-
-  const rows = (nodes: readonly IndexNode[], shelf?: Shelf): ReactNode =>
-    nodes.map((node) => {
-      const own =
-        isShelfValue(node.value) && !node.page
-          ? (node.value.slice(1) as Shelf)
-          : undefined;
-      const on = own ?? shelf;
-      const page = pageOf(node);
-      const who = page?.kind === "person" ? byId.get(page.id) : undefined;
-      const others = page
-        ? shelvesOf(page).filter((other) => other !== on)
-        : [];
-      return (
-        <TreeRow
-          key={node.value}
-          value={node.value}
-          label={own ? t(`shelves.${own}`) : node.label}
-          heading={Boolean(own)}
-          marked={Boolean(
-            page && page.id === current && node.value !== page.id,
-          )}
-          data={
-            page
-              ? { "data-page": page.id, "data-shelf": on ?? "" }
-              : { "data-shelf": own ?? "" }
+  return (
+    <>
+      <ContextMenu
+        resolve={(element) => {
+          const hit = pressedAt(element);
+          if (!hit) return undefined;
+          return {
+            title:
+              "page" in hit ? hit.page.name : tPages(`shelves.${hit.shelf}`),
+            actions: rowActions(hit),
+          };
+        }}
+      >
+        <PageTree
+          index={index}
+          pages={pages}
+          label={agent ? t("sidebar.theirPagesLabel") : tPages("pagesLabel")}
+          current={current}
+          searching={searching}
+          target={(page) =>
+            agent
+              ? {
+                  href: `?view=wiki&wiki.agent=${encodeURIComponent(agent)}&wiki.page=${encodeURIComponent(page.id)}`,
+                  open: () => void setParams(wikiPatch(page.id, { agent })),
+                }
+              : target(page)
           }
-          render={page ? <a href={href(page)} /> : undefined}
-          leading={
-            own ? (
-              <span aria-hidden className="text-ui-primary [&_svg]:size-4">
-                {SHELF_ICON[own]}
-              </span>
-            ) : who ? (
+          face={(page) => {
+            const who = byId.get(page.id);
+            return who ? (
               <CharacterAvatar
                 id={who.id}
                 name={who.name}
@@ -533,76 +459,12 @@ function IndexTree({
                 size="xs"
                 decorative
               />
-            ) : page?.kind === "person" ? (
+            ) : (
               <Avatar name={page.name} size="xs" decorative />
-            ) : null
-          }
-          trailing={
-            own ? (
-              <span className="text-xs font-bold text-ui-soft tabular-nums">
-                {index.counts[own]}
-              </span>
-            ) : others.length ? (
-              <span
-                className="flex shrink-0 gap-1 text-ui-soft [&_svg]:size-3.5"
-                title={t("sidebar.alsoA", {
-                  kinds: format.list(
-                    others.map((other) => t(`sidebar.alsoShelf.${other}`)),
-                  ),
-                })}
-              >
-                {others.map((other) => (
-                  <span key={other}>{SHELF_ICON[other]}</span>
-                ))}
-              </span>
-            ) : null
-          }
-        >
-          {node.children ? rows(node.children, on) : undefined}
-        </TreeRow>
-      );
-    });
-
-  return (
-    <>
-      <ContextMenu
-        resolve={(element) => {
-          const hit = pressedAt(element);
-          if (!hit) return undefined;
-          return {
-            title: "page" in hit ? hit.page.name : t(`shelves.${hit.shelf}`),
-            actions: rowActions(hit),
-          };
-        }}
-      >
-        <Tree
-          items={index.items}
-          aria-label={
-            agent ? t("sidebar.theirPagesLabel") : t("sidebar.pagesLabel")
-          }
-          mode="none"
-          current={current}
-          expanded={expanded}
-          onExpandedChange={setExpanded}
-          expandOnPress
-          onAction={(value, { event }) => {
-            const node = values.get(value);
-            const page = node ? pageOf(node) : undefined;
-            if (!page) return;
-            if (
-              event instanceof MouseEvent &&
-              (event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.button !== 0)
-            )
-              return;
-            event?.preventDefault();
-            open(page);
+            );
           }}
-        >
-          {rows(index.items)}
-        </Tree>
+          onOpen={onOpen}
+        />
       </ContextMenu>
       <DuplicatePageDialog
         page={duplicating}

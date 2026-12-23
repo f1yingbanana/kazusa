@@ -3,8 +3,8 @@
  * Says what is left to translate of the app's own text (`npm run translate`):
  * messages with no translation, those whose English has changed since, and
  * translations that can't stand in for their English. Whoever adds the text
- * translates it, in `apps/web/messages/<locale>.json`; then `--done` records
- * the English each translation was made from.
+ * translates it, in the `<locale>.json` beside its English; then `--done`
+ * records the English each translation was made from.
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,10 +13,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { IntlMessageFormat } from "intl-messageformat";
 
-const MESSAGES = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../apps/web/messages",
-);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+/** The app's own messages, and those of the pages it shares. */
+const FOLDERS = ["apps/web/messages", "packages/pages/messages"];
 const SOURCE = "en";
 /** The English each translation was made from, by locale and key. */
 const RECORD = "translated.json";
@@ -86,21 +85,23 @@ export function leftIn({ english, translations, record, locale }) {
   return left;
 }
 
-const read = (file) =>
-  JSON.parse(readFileSync(path.join(MESSAGES, file), "utf8"));
+const read = (folder, file) =>
+  JSON.parse(readFileSync(path.join(ROOT, folder, file), "utf8"));
 
 /** Every language's messages, and what each was translated from. */
-export function languages() {
-  const english = flatten(read(`${SOURCE}.json`));
-  const records = read(RECORD);
-  return readdirSync(MESSAGES)
+export function languages(folder) {
+  if (!folder) return FOLDERS.flatMap((one) => languages(one));
+  const english = flatten(read(folder, `${SOURCE}.json`));
+  const records = read(folder, RECORD);
+  return readdirSync(path.join(ROOT, folder))
     .filter((file) => ![`${SOURCE}.json`, RECORD].includes(file))
     .map((file) => {
       const locale = path.basename(file, ".json");
       return {
+        file: `${folder}/${file}`,
         locale,
         english,
-        translations: flatten(read(file)),
+        translations: flatten(read(folder, file)),
         record: records[locale] ?? {},
       };
     });
@@ -110,29 +111,29 @@ function main() {
   const { values } = parseArgs({
     options: { done: { type: "boolean", default: false } },
   });
-  const all = languages();
-  if (values.done) {
-    const records = Object.fromEntries(
-      all.map(({ locale, english, translations }) => [
-        locale,
-        Object.fromEntries(
-          Object.keys(english)
-            .filter((key) => key in translations)
-            .map((key) => [key, hash(english[key])]),
-        ),
-      ]),
-    );
-    writeFileSync(
-      path.join(MESSAGES, RECORD),
-      `${JSON.stringify(records, null, 2)}\n`,
-    );
-  }
-  for (const language of values.done ? languages() : all) {
+  if (values.done)
+    for (const folder of FOLDERS) {
+      const records = Object.fromEntries(
+        languages(folder).map(({ locale, english, translations }) => [
+          locale,
+          Object.fromEntries(
+            Object.keys(english)
+              .filter((key) => key in translations)
+              .map((key) => [key, hash(english[key])]),
+          ),
+        ]),
+      );
+      writeFileSync(
+        path.join(ROOT, folder, RECORD),
+        `${JSON.stringify(records, null, 2)}\n`,
+      );
+    }
+  for (const language of languages()) {
     const left = leftIn(language);
     console.log(
       left.length
-        ? `${language.locale}: ${left.length} to do in apps/web/messages/${language.locale}.json`
-        : `${language.locale}: all translated`,
+        ? `${language.file}: ${left.length} to do`
+        : `${language.file}: all translated`,
     );
     for (const line of left) console.log(`  ${line}`);
     if (left.length) process.exitCode = 1;

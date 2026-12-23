@@ -502,11 +502,12 @@ resolves `@/` to `apps/web` for hook and component integration tests.
 
 ### 6.1 Component architecture on ui-sdk
 
-All UI primitives live in `ui/` (wrapping `@ui-sdk/react` and `@ui-sdk/core`),
-and application screens live in `features/`, served at `/`. Read
-`references/ui-sdk.md` before working in either: the layering rules ESLint
-enforces, how to style with Tailwind v4 and `--ui-*` tokens, and how panels and
-overlays behave.
+A world's pages are drawn by `packages/pages` (`@kazusa/pages`), shared with
+other sites; change a page's layout there. All other UI primitives live in `ui/`
+(wrapping `@ui-sdk/react` and `@ui-sdk/core`), and application screens live in
+`features/`, served at `/`. Read `references/ui-sdk.md` before working in
+either: the layering rules ESLint enforces, how to style with Tailwind v4 and
+`--ui-*` tokens, and how panels and overlays behave.
 
 - **Dialog buttons (`Confirm` / `Cancel`)**: Confirming dialogs (`AlertPanel`,
   `DialogPanel`) use `Cancel` and `Confirm`, relying on the dialog's title,
@@ -533,7 +534,8 @@ last step, once the English is settled:
    fails the type check.
 2. Compare screenshots before and after, as for any change people can see.
 3. `npm run translate` lists what is new, or changed in English, for each
-   language. Translate those in `messages/<locale>.json`.
+   language. Translate those in the `<locale>.json` beside its English (the
+   app's `messages/`, or `packages/pages/messages` for the shared pages).
 4. `npm run translate -- --done` records it (`messages/translated.json`; don't
    edit it by hand). It fails on a translation that drops a `{value}` or
    `<tag>`, and `npm test` fails while anything is left.

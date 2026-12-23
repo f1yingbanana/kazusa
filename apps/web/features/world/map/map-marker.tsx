@@ -1,6 +1,7 @@
 "use client";
 
 import type { CharacterSummary } from "@kazusa/client";
+import { usePlainText } from "@kazusa/pages";
 import { memo, type CSSProperties, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { AvatarStack, avatarCountClass } from "@/ui/avatar";
@@ -15,7 +16,6 @@ import { taskIcon } from "@/lib/state/task-icon";
 import { BACKDROP_POSITION } from "@/lib/scene/layout";
 import { firstName } from "@/lib/format";
 import { useFormatters } from "@/lib/i18n/format";
-import { usePlainText } from "../../wiki/links";
 
 /**
  * Words on the map stay readable over roads and regions without a box: an

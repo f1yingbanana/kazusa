@@ -1,26 +1,24 @@
 "use client";
 
 import type { WikiListItem } from "@kazusa/client";
-import { ChevronRightIcon } from "lucide-react";
+import {
+  Eyebrow as PageEyebrow,
+  PageHead as Head,
+  PageSheet,
+} from "@kazusa/pages";
 import { parseAsString, useQueryStates } from "nuqs";
-import { Fragment, type ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { usePlaces } from "@/hooks/use-location";
 import { useWikiLint } from "@/hooks/use-wiki";
 import { ancestors } from "@/lib/location/places";
-import { shelvesOf } from "@/lib/wiki/index-tree";
 import { cx } from "@/ui/cx";
-import { WikiLink } from "./links";
 import { TITLE_TRANSITION } from "./motion";
 import { wikiPatch } from "./open";
 import { wikiParsers } from "./search-params";
-import { SHELF_ICON } from "./shelf-icon";
 import { PaneBackButton } from "@/ui/pane-nav";
 
-/**
- * Above a title, what it is: a place's areas, outermost first, each a link, and
- * every other kind it also is. A place that is a group says both.
- */
+/** `Eyebrow`, with the areas a place is in from this world's map. */
 export function Eyebrow({
   page,
   lead,
@@ -29,104 +27,26 @@ export function Eyebrow({
   /** Words before it, like whose wiki this is. */
   lead?: ReactNode;
 }) {
-  const t = useTranslations("wiki");
   const places = usePlaces();
-  const shelves = shelvesOf({ ...page, name: "", aliases: [], summary: "" });
-  const areas =
-    page.place && places ? ancestors(places, page.id).reverse() : [];
-  const kinds = shelves.filter((shelf) => shelf !== "places" || !areas.length);
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.8125rem] font-bold text-ui-soft max-sm:flex-nowrap max-sm:overflow-hidden max-sm:whitespace-nowrap">
-      {lead}
-      {areas.length ? (
-        <span className="inline-flex shrink-0 items-center text-ui-primary [&_svg]:size-3.5">
-          {SHELF_ICON.places}
-        </span>
-      ) : null}
-      {areas.map((area, at) => {
-        // On a phone a long chain keeps its ends on one line: the outermost
-        // area, an ellipsis, then the place just around this one.
-        const middle = at > 0 && at < areas.length - 1;
-        return (
-          <Fragment key={area}>
-            {at ? (
-              <ChevronRightIcon
-                aria-hidden
-                className={cx(
-                  "size-3 shrink-0 opacity-60 rtl:-scale-x-100",
-                  middle && "max-sm:hidden",
-                )}
-              />
-            ) : null}
-            {at === 1 && areas.length > 2 ? (
-              <span aria-hidden className="hidden max-sm:inline">
-                …
-              </span>
-            ) : null}
-            <span
-              className={cx(
-                middle && "max-sm:hidden",
-                at > 0 && at === areas.length - 1
-                  ? "min-w-0 max-sm:truncate"
-                  : "shrink-0",
-              )}
-            >
-              <WikiLink id={area} />
-            </span>
-          </Fragment>
-        );
-      })}
-      {kinds.map((shelf, at) => (
-        <Fragment key={shelf}>
-          {at || areas.length ? <span aria-hidden>·</span> : null}
-          <span className="inline-flex items-center gap-1.5 text-ui-primary [&_svg]:size-3.5">
-            {SHELF_ICON[shelf]}
-            {t(`eyebrowKind.${shelf}`)}
-          </span>
-        </Fragment>
-      ))}
-    </div>
+    <PageEyebrow
+      page={page}
+      areas={page.place && places ? ancestors(places, page.id).reverse() : []}
+      lead={lead}
+    />
   );
 }
 
-/**
- * A page's head: what it is, its name, and a line under it (how far it
- * reaches). `actions` sit at the far end.
- */
-export function PageHead({
-  eyebrow,
-  title,
-  actions,
-  under,
-  className,
-}: {
-  eyebrow?: ReactNode;
-  title: ReactNode;
-  actions?: ReactNode;
-  under?: ReactNode;
-  className?: string;
-}) {
+/** A Wiki page's head, its title gliding into the editor's. */
+export function PageHead(
+  props: Omit<ComponentProps<typeof Head>, "back" | "titleStyle">,
+) {
   return (
-    <header className={cx("flex flex-col gap-2", className)}>
-      <div className="flex items-start gap-3">
-        <PaneBackButton className="mt-0.5" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          {eyebrow}
-          <h1
-            style={TITLE_TRANSITION}
-            className="text-[1.75rem] leading-tight font-extrabold text-balance"
-          >
-            {title}
-          </h1>
-        </div>
-        {actions ? (
-          <div className="flex shrink-0 items-center gap-1 pt-0.5">
-            {actions}
-          </div>
-        ) : null}
-      </div>
-      {under}
-    </header>
+    <Head
+      back={<PaneBackButton className="mt-0.5" />}
+      titleStyle={TITLE_TRANSITION}
+      {...props}
+    />
   );
 }
 
@@ -150,15 +70,9 @@ export function Sheet({
       <style href="wiki-sheet-clip" precedence="default">
         {SHEET_CLIP_CSS}
       </style>
-      <article
-        aria-label={label}
-        className={cx(
-          "@container mx-auto flex w-full min-w-0 flex-col gap-6 px-8 pt-6 pb-12 lg:motion-safe:animate-ui-enter max-lg:px-6 max-md:px-4 max-md:pt-4",
-          wide ? "max-w-6xl" : "max-w-5xl",
-        )}
-      >
+      <PageSheet label={label} wide={wide}>
         {children}
-      </article>
+      </PageSheet>
     </div>
   );
 }

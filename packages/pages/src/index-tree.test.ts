@@ -1,8 +1,8 @@
-import type { WikiListItem } from "@kazusa/client";
+import type { PageItem } from "./page";
 import { describe, expect, it } from "vitest";
 import { buildIndex, shelfOf, shelvesOf } from "./index-tree";
 
-const page = (id: string, extra: Partial<WikiListItem> = {}): WikiListItem => ({
+const page = (id: string, extra: Partial<PageItem> = {}): PageItem => ({
   id,
   kind: "concept",
   name: id[0].toUpperCase() + id.slice(1),
@@ -11,7 +11,7 @@ const page = (id: string, extra: Partial<WikiListItem> = {}): WikiListItem => ({
   ...extra,
 });
 
-const pages: WikiListItem[] = [
+const pages: PageItem[] = [
   page("kivotos", { place: true }),
   page("gehenna", { place: true, parent: "kivotos" }),
   page("cafeteria", { place: true, parent: "gehenna", summary: "lunch" }),

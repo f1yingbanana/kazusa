@@ -1,14 +1,13 @@
 "use client";
 
 import type { WikiGroup, WikiLevel, WikiMember } from "@kazusa/client";
+import { type Layer, Layered } from "@kazusa/pages";
 import { XIcon } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
-import type { Layer } from "@/lib/wiki/layers";
 import { IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/ui/select";
-import { Layered } from "./article";
 import { AddPicker, type PickOption } from "@/ui/combobox";
 
 /** One part of the form: its name, then its fields. */
@@ -55,7 +54,7 @@ export function LayerField({
   hint?: string;
   children: ReactNode;
 }) {
-  const t = useTranslations("wiki");
+  const t = useTranslations("pages");
   return (
     <Layered layer={layer}>
       <div className="flex flex-col gap-1.5">
@@ -85,12 +84,12 @@ export interface LevelChoice {
 
 /** How well a group knows a page. */
 export function useKnowingLevels(): readonly LevelChoice[] {
-  const t = useTranslations("wiki");
+  const t = useTranslations("pages");
   return useMemo(
     () => [
-      { value: "heard of", label: t("levels.knowing.heardOf") },
-      { value: "knows", label: t("levels.knowing.knows") },
-      { value: "close", label: t("levels.knowing.close") },
+      { value: "heard of", label: t("knowing.heardOf") },
+      { value: "knows", label: t("knowing.knows") },
+      { value: "close", label: t("knowing.close") },
     ],
     [t],
   );
@@ -98,12 +97,12 @@ export function useKnowingLevels(): readonly LevelChoice[] {
 
 /** How involved someone is in a group, and so what they get through it. */
 export function useMemberLevels(): readonly LevelChoice[] {
-  const t = useTranslations("wiki");
+  const t = useTranslations("pages");
   return useMemo(
     () => [
-      { value: "heard of", label: t("levels.membership.heardOf") },
-      { value: "knows", label: t("levels.membership.knows") },
-      { value: "close", label: t("levels.membership.close") },
+      { value: "heard of", label: t("membership.heardOf") },
+      { value: "knows", label: t("membership.knows") },
+      { value: "close", label: t("membership.close") },
     ],
     [t],
   );

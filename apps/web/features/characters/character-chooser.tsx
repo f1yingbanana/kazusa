@@ -1,13 +1,13 @@
 "use client";
 
 import type { CharacterSummary } from "@kazusa/client";
+import { usePlainText } from "@kazusa/pages";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { usePageName } from "@/hooks/use-wiki";
 import { Avatar } from "@/ui/avatar";
 import { ChooseList } from "@/ui/choose-list";
 import type { PickGroup } from "@/ui/pick-list";
-import { usePlainText } from "../wiki/links";
 import { CharacterAvatar } from "./character-avatar";
 
 /** The choice of nobody; no character id starts with a colon. */

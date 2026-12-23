@@ -1652,13 +1652,7 @@
     "looks": {
       "loading": "{name}의 이미지 불러오는 중…",
       "readError": "이미지를 불러올 수 없습니다.",
-      "empty": "{name}에게 등록된 초상화나 스티커가 아직 없습니다.",
-      "usualClothes": "평상복",
-      "resetLook": "평소 모습으로 되돌리기",
-      "tryItOn": "입혀 보기",
-      "stickers": "스티커",
-      "stickersNote": "{name} 캐릭터가 채팅에서 보내는 스티커와 각 표정 설명입니다.",
-      "wearingNow": "현재 착용 중"
+      "empty": "{name}에게 등록된 초상화나 스티커가 아직 없습니다."
     },
     "memoryEditor": {
       "saved": "핵심 기억이 저장되었습니다",
@@ -1715,12 +1709,10 @@
       }
     },
     "people": {
-      "whoKnows": "{name}의 인간관계",
       "readingNotes": "{name}의 인물 메모 읽는 중…",
       "readWikiError": "{name}의 위키를 읽을 수 없습니다.",
       "empty": "{name} 캐릭터는 아직 다른 사람에 대해 기록하지 않았습니다.",
       "notSimulated": "시뮬레이션 안 함",
-      "quote": "“{text}”",
       "noTakeYet": "{name} 캐릭터가 쓴 문서는 있지만 아직 한 줄 평이 없습니다.",
       "noMoreWritten": "{by} 캐릭터가 {about}에 대해 더 써 둔 내용이 없습니다.",
       "noPageOn": "{by} 캐릭터에게는 {about} 문서가 없습니다.",
@@ -1757,16 +1749,6 @@
         "stopPlaying": "플레이를 멈추고 관전합니다.",
         "stopPlayingFrom": "플레이를 멈추고 관전합니다. {current} 캐릭터는 그동안 내가 했던 행동을 돌아본 뒤 다시 스스로 생각합니다."
       }
-    },
-    "nav": {
-      "castLabel": "출연진",
-      "back": "뒤로",
-      "backTitle": "전체 목록으로",
-      "position": "{index} / {total}",
-      "previous": "이전",
-      "previousName": "이전: {name} (←)",
-      "next": "다음",
-      "nextName": "다음: {name} (→)"
     },
     "recent": {
       "loading": "불러오는 중…",
@@ -1940,30 +1922,10 @@
       "loadError": "이 문서를 읽을 수 없습니다."
     },
     "layers": {
-      "summary": "요약",
-      "opening": "기본 정보",
-      "close": "상세",
-      "self": "내면",
-      "railLabel": "{layer} · {readers}",
       "readers": {
-        "onlySubject": "{subject} 본인만",
         "none": "읽는 사람 없음",
         "count": "{count, plural, other {#명 열람}}"
       }
-    },
-    "shelves": {
-      "places": "장소",
-      "people": "캐릭터",
-      "groups": "그룹",
-      "concepts": "개념",
-      "days": "일기"
-    },
-    "eyebrowKind": {
-      "places": "장소",
-      "people": "캐릭터",
-      "groups": "그룹",
-      "concepts": "개념",
-      "days": "일기"
     },
     "pageKind": {
       "place": "장소",
@@ -1972,16 +1934,6 @@
       "person": "캐릭터"
     },
     "levels": {
-      "knowing": {
-        "heardOf": "들어봄",
-        "knows": "알고 있음",
-        "close": "잘 앎"
-      },
-      "membership": {
-        "heardOf": "관계자",
-        "knows": "구성원",
-        "close": "핵심 구성원"
-      },
       "depth": {
         "none": "모름",
         "heardOf": "들어봄",
@@ -1996,12 +1948,9 @@
       "invalid": "영문 소문자(a–z), 숫자, -, _만 사용할 수 있으며 문자나 숫자로 시작해야 합니다."
     },
     "route": {
-      "onFoot": "도보 {minutes}분",
-      "byMode": "{mode} {minutes}분",
       "minuteUnit": "분"
     },
     "article": {
-      "historyHeading": "역사",
       "veil": {
         "showAnyway": "그래도 보기",
         "onlySubject": "{subject} 본인만 아는 내용입니다",
@@ -2045,9 +1994,6 @@
     },
     "linkField": {
       "empty": "해당 이름의 문서가 없습니다."
-    },
-    "links": {
-      "missingPage": "아직 {id} 문서가 없습니다"
     },
     "newPage": {
       "title": "새 문서",
@@ -2146,25 +2092,9 @@
       "newGroupOption": "새 그룹 “{query}”"
     },
     "facts": {
-      "infoboxLabel": "{name} 정보",
       "timelineAction": "타임라인",
       "theirWikiAction": "개인 위키",
-      "onTheMapAction": "지도에서 보기",
-      "aliasesTerm": "별명",
-      "homeTerm": "거주지",
-      "insideTerm": "소속 구역",
-      "planeTerm": "지도 레이어",
-      "placesInsideTerm": "내부 장소",
-      "placeCount": "{count, plural, other {#곳}}",
-      "waysToTerm": "연결 경로",
-      "routeCount": "경로 {count, plural, other {#개}}",
-      "groupsTerm": "소속 그룹",
-      "membersTerm": "구성원",
-      "memberCount": "{count, plural, other {#명}}",
-      "knownByTerm": "알고 있는 사람",
-      "placesInsideHeading": "내부 장소",
-      "gettingAroundHeading": "연결된 장소",
-      "membersHeading": "구성원"
+      "onTheMapAction": "지도에서 보기"
     },
     "header": {
       "problemsLabel": "이 문서의 문제",
@@ -2322,16 +2252,7 @@
       },
       "duplicateAction": "복제…",
       "deleteAction": "삭제…",
-      "alsoA": "다른 유형: {kinds}",
-      "alsoShelf": {
-        "places": "장소",
-        "groups": "그룹",
-        "people": "캐릭터",
-        "concepts": "개념",
-        "days": "일기"
-      },
-      "theirPagesLabel": "개인 문서",
-      "pagesLabel": "문서"
+      "theirPagesLabel": "개인 문서"
     },
     "stage": {
       "unreachable": "지금은 위키에 연결할 수 없습니다.",
@@ -2360,17 +2281,7 @@
     "worldPage": {
       "editingSheetLabel": "{name} 편집 중",
       "writeIt": "작성하기",
-      "empty": "아직 작성된 내용이 없습니다.",
-      "partsLabel": "{name} 항목",
-      "parts": {
-        "page": "문서",
-        "people": "캐릭터",
-        "relationships": "인간관계",
-        "looks": "외모",
-        "memory": "기억",
-        "voice": "음성",
-        "backdrop": "배경"
-      }
+      "empty": "아직 작성된 내용이 없습니다."
     }
   },
   "settingsPages": {

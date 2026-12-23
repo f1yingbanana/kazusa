@@ -1,0 +1,94 @@
+{
+  "layers": {
+    "summary": "Summary",
+    "opening": "Opening",
+    "close": "In depth",
+    "self": "Inner voice",
+    "railLabel": "{layer} · {readers}",
+    "onlySubject": "Only {subject}"
+  },
+  "history": "History",
+  "facts": {
+    "label": "About {name}",
+    "aliases": "Also known as",
+    "home": "Home",
+    "inside": "Inside",
+    "plane": "Plane",
+    "placesInside": "Places inside",
+    "placeCount": "{count, plural, one {# place} other {# places}}",
+    "waysTo": "Ways to",
+    "routeCount": "{count, plural, one {# route} other {# routes}}",
+    "groups": "Groups",
+    "members": "Members",
+    "memberCount": "{count, plural, one {# member} other {# members}}",
+    "knownBy": "Known by",
+    "gettingAround": "Getting around",
+    "everyone": "Everyone"
+  },
+  "kind": {
+    "places": "Place",
+    "people": "Character",
+    "groups": "Group",
+    "concepts": "Concept",
+    "days": "Diary day"
+  },
+  "missingPage": "No page called {id} yet",
+  "onFoot": "{minutes} min on foot",
+  "byMode": "{minutes} min by {mode}",
+  "shelves": {
+    "places": "Places",
+    "people": "Characters",
+    "groups": "Groups",
+    "concepts": "Concepts",
+    "days": "Diary"
+  },
+  "alsoA": "Also a {kinds}",
+  "alsoShelf": {
+    "places": "place",
+    "people": "character",
+    "groups": "group",
+    "concepts": "concept",
+    "days": "diary day"
+  },
+  "pagesLabel": "Pages",
+  "partsLabel": "Parts of {name}",
+  "parts": {
+    "page": "Page",
+    "people": "Characters",
+    "relationships": "Relationships",
+    "looks": "Looks",
+    "memory": "Memory",
+    "voice": "Voice",
+    "backdrop": "Backdrop"
+  },
+  "knowing": {
+    "heardOf": "Heard of",
+    "knows": "Knows",
+    "close": "Knows well"
+  },
+  "membership": {
+    "heardOf": "Associate",
+    "knows": "Member",
+    "close": "Close member"
+  },
+  "looks": {
+    "usualClothes": "Usual clothes",
+    "resetLook": "Back to how they usually look",
+    "tryItOn": "Try it on",
+    "stickers": "Stickers",
+    "stickersNote": "What {name} sends in chats, by what they show.",
+    "wearingNow": "Wearing now"
+  },
+  "whoKnows": "Who {name} knows",
+  "quote": "“{text}”",
+  "cast": {
+    "label": "Cast",
+    "back": "Back",
+    "backTitle": "Back to everyone",
+    "position": "{index} of {total}",
+    "previous": "Previous",
+    "previousName": "Previous: {name} (←)",
+    "next": "Next",
+    "nextName": "Next: {name} (→)"
+  }
+}

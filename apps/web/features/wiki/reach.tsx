@@ -6,10 +6,11 @@ import type {
   WikiPage,
   WikiReachResponse,
 } from "@kazusa/client";
+import { type Layer, RAIL, WikiLink } from "@kazusa/pages";
 import { ChevronDownIcon } from "lucide-react";
 import { useCallback } from "react";
 import { useTranslations } from "use-intl";
-import { exclusiveReadersOf, readersOf, type Layer } from "@/lib/wiki/layers";
+import { exclusiveReadersOf, readersOf } from "@/lib/wiki/layers";
 import { cx } from "@/ui/cx";
 import {
   Popover,
@@ -17,27 +18,22 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/ui/popover";
-import { RAIL, useReaderWords } from "./article";
-import { WikiLink } from "./links";
+import { useReaderWords } from "./article";
 
 export function useLevelWord() {
-  const t = useTranslations("wiki");
+  const t = useTranslations("pages");
   return useCallback(
     (level: WikiLevel) =>
-      level === "heard of"
-        ? t("levels.knowing.heardOf")
-        : t(`levels.knowing.${level}`),
+      level === "heard of" ? t("knowing.heardOf") : t(`knowing.${level}`),
     [t],
   );
 }
 
 export function useMembershipWord() {
-  const t = useTranslations("wiki");
+  const t = useTranslations("pages");
   return useCallback(
     (level: WikiLevel) =>
-      level === "heard of"
-        ? t("levels.membership.heardOf")
-        : t(`levels.membership.${level}`),
+      level === "heard of" ? t("membership.heardOf") : t(`membership.${level}`),
     [t],
   );
 }
@@ -115,6 +111,7 @@ export function ReachLine({
   hasOwn: boolean;
 }) {
   const t = useTranslations("wiki");
+  const tPages = useTranslations("pages");
   const formatReaders = useReaderWords();
   const person = page.kind === "person";
   const knowing = reach.well.length + reach.knows.length;
@@ -203,7 +200,7 @@ export function ReachLine({
                   className={cx("row-span-2 rounded-full", RAIL[layer])}
                 />
                 <span className="flex items-baseline justify-between gap-3 text-sm font-bold">
-                  {t(`layers.${layer}`)}
+                  {tPages(`layers.${layer}`)}
                   <span className="text-xs font-semibold text-ui-soft">
                     {formatReaders(layer, readers.length, page.name)}
                   </span>

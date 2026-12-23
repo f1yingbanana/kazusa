@@ -8,7 +8,7 @@ import type {
   WikiPage,
   WikiReachResponse,
 } from "@kazusa/client";
-import { createElement, useState } from "react";
+import { createElement, useState, type ReactElement } from "react";
 import { createTranslator } from "use-intl";
 import {
   afterEach,
@@ -19,15 +19,20 @@ import {
   it,
   vi,
 } from "vitest";
-import { render } from "@/lib/i18n/testing";
+import { render as renderBare } from "@/lib/i18n/testing";
 import en from "@/messages/en.json";
 import { clearInspectorRequest, useUiStore } from "@/lib/state/ui-store";
 import { buildPlaceIndex } from "@/lib/location/places";
 import { createAgent } from "@/ui/agent";
+import { WorldPageLinks } from "./links";
 import { PageDetails, PageFacts } from "./page-facts";
 import { ReachLine } from "./reach";
 import { filterReachEntries, formatWhy } from "./who-knows";
 import { WorldPage } from "./world-page";
+
+/** With this world's links, as the shell gives every page. */
+const render = (ui: ReactElement) =>
+  renderBare(ui, { wrapper: WorldPageLinks });
 
 declare global {
   var __UI_SDK_STRICT__: boolean | undefined;

@@ -1,6 +1,7 @@
 "use client";
 
 import type { MemoryRunsResponse } from "@kazusa/client";
+import { buildIndex, ShelfTiles } from "@kazusa/pages";
 import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useMemo } from "react";
@@ -15,7 +16,6 @@ import {
 import { useFormatters } from "@/lib/i18n/format";
 import { useSources } from "@/lib/source/provider";
 import { changedOnly, diffLines } from "@/lib/wiki/diff";
-import { buildIndex, SHELVES, type Shelf } from "@/lib/wiki/index-tree";
 import { firstName } from "@/lib/format";
 import { cx } from "@/ui/cx";
 import { Fold, Folds } from "@/ui/fold";
@@ -26,7 +26,6 @@ import { usePageTarget } from "./links";
 import { PageHead, Sheet } from "./page-header";
 import { wikiPatch } from "./open";
 import { wikiParsers } from "./search-params";
-import { SHELF_ICON } from "./shelf-icon";
 import { TheirPage } from "./their-page";
 import { WorldPage } from "./world-page";
 
@@ -73,7 +72,6 @@ function FrontPage({ agent }: { agent: string | undefined }) {
         .slice(0, 3),
     [data],
   );
-  const shelves = SHELVES.filter((shelf) => index.counts[shelf]);
   const called = viewer ? firstName(viewer.name) : undefined;
   const findings = (lint?.findings ?? []).filter((f) =>
     agent ? f.agent === agent : true,
@@ -131,29 +129,7 @@ function FrontPage({ agent }: { agent: string | undefined }) {
           ) : null
         }
       />
-      <ul className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
-        {shelves.map((shelf: Shelf, at) => (
-          <li
-            key={shelf}
-            style={{ animationDelay: `${at * 60}ms` }}
-            className="motion-safe:animate-ui-rise"
-          >
-            <div className="flex h-full flex-col gap-3 rounded-[1.25rem] bg-ui-ground p-4">
-              <span className="grid size-9 place-items-center rounded-[0.875rem] bg-ui-surface text-ui-primary shadow-ui [&_svg]:size-4.5">
-                {SHELF_ICON[shelf]}
-              </span>
-              <span className="flex flex-col">
-                <span className="text-[1.75rem] leading-none font-extrabold tabular-nums">
-                  {index.counts[shelf]}
-                </span>
-                <span className="text-[0.8125rem] font-bold text-ui-soft">
-                  {t(`shelves.${shelf}`)}
-                </span>
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <ShelfTiles counts={index.counts} />
       {recent.length ? (
         <section
           aria-label={t("stage.latestDiaryAria")}

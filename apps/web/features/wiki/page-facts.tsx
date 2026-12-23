@@ -6,6 +6,12 @@ import type {
   WikiPage,
   WikiReachResponse,
 } from "@kazusa/client";
+import {
+  PageDetails as Details,
+  PageFacts as Facts,
+  useWayWords,
+  type DetailId,
+} from "@kazusa/pages";
 import { useMemo, type MouseEvent } from "react";
 import { BookUserIcon, HistoryIcon, MapIcon } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
@@ -17,19 +23,14 @@ import { usePlacesResource } from "@/lib/source/provider";
 import { entityRefParser } from "@/lib/state/entity-ref";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
-import { Infobox, InfoboxRow } from "@/ui/infobox";
 import { CharacterAvatar } from "../characters/character-avatar";
 import { useProfilePicture } from "../characters/profile-header";
 import { timelineParsers, timelinePatch } from "../timeline/search-params";
 import { PLACE_PREFIX, worldParsers } from "../world/world-state";
 import { askToShowOnMap } from "../world/map/show-on-map";
-import { RichText, WikiLink } from "./links";
 import { wikiPatch } from "./open";
 import { knownThrough, useLevelWord, useMembershipWord } from "./reach";
 import { wikiParsers } from "./search-params";
-
-const ANCHOR_LINK =
-  "rounded-[0.3rem] font-semibold text-ui-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary";
 
 /** A set's picture to show it by: its plain daytime one, else its first. */
 export function backdropPreview(
@@ -45,11 +46,7 @@ export function backdropPreview(
   ).url;
 }
 
-/**
- * The box beside a page, for small at-a-glance facts only: picture, other
- * names, where it sits, groups, visibility, and counts linking to full lists in
- * the main page.
- */
+/** The box beside a page, from what this world knows of it now. */
 export function PageFacts({
   page,
   fallback,
@@ -62,6 +59,7 @@ export function PageFacts({
   className?: string;
 }) {
   const t = useTranslations("wiki");
+  const wayWords = useWayWords();
   const levelWord = useLevelWord();
   const membershipWord = useMembershipWord();
   const places = usePlaces();
@@ -77,7 +75,10 @@ export function PageFacts({
     sel: entityRefParser,
     view: parseAsString,
   });
-  const jumpTo = (event: MouseEvent<HTMLAnchorElement>, sectionId: string) => {
+  const jumpTo = (
+    event: MouseEvent<HTMLAnchorElement>,
+    sectionId: DetailId,
+  ) => {
     if (!params["wiki.part"] || params["wiki.part"] === "page") return;
     event.preventDefault();
     void setParams({ "wiki.part": null }, { history: "replace" });
@@ -123,18 +124,16 @@ export function PageFacts({
   );
   const plane = place && planes ? planes.get(id) : undefined;
   const members = page?.group ? (reach?.members ?? []) : [];
-  const aliases = (page?.aliases ?? cast?.aliases ?? [])
-    .map((alias) => alias.trim())
-    .filter((alias) => Boolean(alias) && alias !== name);
   const groups =
     page?.in ?? (cast?.groups ?? []).map((ref) => ({ ref, level: undefined }));
   const knownBy = page ? knownThrough(page) : [];
+  const everyone = knownBy.find(({ ref }) => ref.toLowerCase() === "everyone");
 
   return (
-    <Infobox
-      label={t("facts.infoboxLabel", { name })}
+    <Facts
+      name={name}
+      person={kind === "person"}
       picture={picture}
-      initials={kind === "person" ? name : undefined}
       caption={caption}
       actions={
         cast?.kind === "agent" || place ? (
@@ -189,109 +188,40 @@ export function PageFacts({
           </>
         ) : undefined
       }
+      aliases={page?.aliases ?? cast?.aliases}
+      home={page?.home}
+      inside={
+        place?.parent
+          ? {
+              id: place.parent,
+              note:
+                place.entryMinutes > 0
+                  ? wayWords({ by: "walk", minutes: place.entryMinutes })
+                  : undefined,
+            }
+          : undefined
+      }
+      plane={hasMultiplePlanes ? plane : undefined}
+      counts={{
+        "places-inside": inside.length,
+        "ways-to": routes.length,
+        members: members.length,
+      }}
+      groups={groups.map(({ ref, level }) => ({
+        id: ref,
+        note: level && membershipWord(level),
+      }))}
+      everyone={everyone && levelWord(everyone.level)}
+      knownBy={knownBy
+        .filter((group) => group !== everyone)
+        .map(({ ref, level }) => ({ id: ref, note: levelWord(level) }))}
+      onJump={jumpTo}
       className={className}
-    >
-      {aliases.length ? (
-        <InfoboxRow term={t("facts.aliasesTerm")}>
-          {aliases.join(", ")}
-        </InfoboxRow>
-      ) : null}
-      {page?.home ? (
-        <InfoboxRow term={t("facts.homeTerm")}>
-          <WikiLink id={page.home} />
-        </InfoboxRow>
-      ) : null}
-      {place?.parent ? (
-        <InfoboxRow term={t("facts.insideTerm")}>
-          <WikiLink id={place.parent} />
-          {place.entryMinutes > 0 ? (
-            <span className="block text-xs text-ui-soft">
-              {t("route.onFoot", { minutes: Math.round(place.entryMinutes) })}
-            </span>
-          ) : null}
-        </InfoboxRow>
-      ) : null}
-      {hasMultiplePlanes && plane ? (
-        <InfoboxRow term={t("facts.planeTerm")}>
-          <span className="capitalize">{plane}</span>
-        </InfoboxRow>
-      ) : null}
-      {inside.length ? (
-        <InfoboxRow term={t("facts.placesInsideTerm")}>
-          <a
-            href="#places-inside"
-            onClick={(event) => jumpTo(event, "places-inside")}
-            className={ANCHOR_LINK}
-          >
-            {t("facts.placeCount", { count: inside.length })}
-          </a>
-        </InfoboxRow>
-      ) : null}
-      {routes.length ? (
-        <InfoboxRow term={t("facts.waysToTerm")}>
-          <a
-            href="#ways-to"
-            onClick={(event) => jumpTo(event, "ways-to")}
-            className={ANCHOR_LINK}
-          >
-            {t("facts.routeCount", { count: routes.length })}
-          </a>
-        </InfoboxRow>
-      ) : null}
-      {groups.length ? (
-        <InfoboxRow term={t("facts.groupsTerm")}>
-          <ul className="flex flex-col gap-1.5">
-            {groups.map(({ ref, level }) => (
-              <li key={ref}>
-                <WikiLink id={ref} />
-                {level ? (
-                  <span className="block text-xs text-ui-soft">
-                    {membershipWord(level)}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </InfoboxRow>
-      ) : null}
-      {members.length ? (
-        <InfoboxRow term={t("facts.membersTerm")}>
-          <a
-            href="#members"
-            onClick={(event) => jumpTo(event, "members")}
-            className={ANCHOR_LINK}
-          >
-            {t("facts.memberCount", { count: members.length })}
-          </a>
-        </InfoboxRow>
-      ) : null}
-      {knownBy.length ? (
-        <InfoboxRow term={t("facts.knownByTerm")}>
-          <ul className="flex flex-col gap-1.5">
-            {knownBy.map(({ ref, level }) => (
-              <li key={ref}>
-                {ref.toLowerCase() === "everyone" ? (
-                  <span className="font-semibold">{t("actions.everyone")}</span>
-                ) : (
-                  <WikiLink id={ref} />
-                )}
-                <span className="block text-xs text-ui-soft">
-                  {levelWord(level)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </InfoboxRow>
-      ) : null}
-    </Infobox>
+    />
   );
 }
 
-/**
- * Structured page sections kept in the main column rather than the infobox:
- * places inside an area, routes out (with timetable/travel notes), and a
- * group's members.
- */
+/** The lists under a page, from what this world knows of it now. */
 export function PageDetails({
   page,
   reach,
@@ -299,148 +229,54 @@ export function PageDetails({
   page: WikiPage;
   reach?: WikiReachResponse | undefined;
 }) {
-  const t = useTranslations("wiki");
   const membershipWord = useMembershipWord();
-  const formatWay = (way: { by: string; minutes: number }) =>
-    way.by === "walk"
-      ? t("route.onFoot", { minutes: Math.round(way.minutes) })
-      : t("route.byMode", { minutes: Math.round(way.minutes), mode: way.by });
+  const wayWords = useWayWords();
   const places = usePlaces();
   const { byId } = useCharacters();
-  const place = page.place ? places?.byId.get(page.id) : undefined;
-  const inside =
-    place && places
-      ? [...(places.children.get(page.id) ?? [])].sort((a, b) =>
-          placeName(places, a).localeCompare(placeName(places, b)),
-        )
-      : [];
-  const routes =
-    place && places
-      ? [...connectionsOf(places, page.id)].sort((a, b) =>
-          placeName(places, a.to).localeCompare(placeName(places, b.to)),
-        )
-      : [];
-  const members = page.group ? (reach?.members ?? []) : [];
-
-  if (!inside.length && !routes.length && !members.length) return null;
-
+  const known = page.place ? places : undefined;
+  const byName = (a: string, b: string) =>
+    known ? placeName(known, a).localeCompare(placeName(known, b)) : 0;
   return (
-    <div className="flex min-w-0 flex-col gap-7">
-      {inside.length ? (
-        <section
-          id="places-inside"
-          aria-label={t("facts.placesInsideHeading")}
-          className="flex flex-col gap-3 border-t border-ui-line pt-5"
-        >
-          <h2 className="flex items-baseline gap-2 text-[1.0625rem] font-extrabold">
-            {t("facts.placesInsideHeading")}
-            <span className="text-xs font-bold text-ui-soft tabular-nums">
-              {inside.length}
-            </span>
-          </h2>
-          <ul className="flex flex-col gap-3">
-            {inside.map((childId) => {
-              const child = places?.byId.get(childId);
-              return (
-                <li key={childId} className="flex flex-col gap-0.5">
-                  <div className="flex flex-wrap items-baseline gap-x-2 text-[0.9375rem]">
-                    <WikiLink id={childId} />
-                    {child && child.entryMinutes > 0 ? (
-                      <span className="text-xs font-semibold text-ui-soft">
-                        {t("route.onFoot", {
-                          minutes: Math.round(child.entryMinutes),
-                        })}
-                      </span>
-                    ) : null}
-                  </div>
-                  {child?.summary ? (
-                    <p className="text-[0.875rem] leading-relaxed text-ui-soft">
-                      <RichText text={child.summary} />
-                    </p>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-
-      {routes.length ? (
-        <section
-          id="ways-to"
-          aria-label={t("facts.gettingAroundHeading")}
-          className="flex flex-col gap-3 border-t border-ui-line pt-5"
-        >
-          <h2 className="flex items-baseline gap-2 text-[1.0625rem] font-extrabold">
-            {t("facts.gettingAroundHeading")}
-            <span className="text-xs font-bold text-ui-soft tabular-nums">
-              {routes.length}
-            </span>
-          </h2>
-          <ul className="flex flex-col gap-3.5">
-            {routes.map((route) => (
-              <li key={route.to} className="flex flex-col gap-0.5">
-                <div className="flex flex-wrap items-baseline gap-x-2 text-[0.9375rem]">
-                  <WikiLink id={route.to} />
-                  <span className="text-xs font-semibold text-ui-soft">
-                    {route.ways.map(formatWay).join(" · ")}
-                  </span>
-                </div>
-                {route.note ? (
-                  <p className="text-[0.875rem] leading-relaxed text-ui-soft">
-                    <RichText text={route.note} />
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {members.length ? (
-        <section
-          id="members"
-          aria-label={t("facts.membersHeading")}
-          className="flex flex-col gap-3 border-t border-ui-line pt-5"
-        >
-          <h2 className="flex items-baseline gap-2 text-[1.0625rem] font-extrabold">
-            {t("facts.membersHeading")}
-            <span className="text-xs font-bold text-ui-soft tabular-nums">
-              {members.length}
-            </span>
-          </h2>
-          <ul className="flex flex-wrap gap-2">
-            {members.map((member) => {
-              const who = byId.get(member.id);
-              return (
-                <li
-                  key={member.id}
-                  className="inline-flex items-center gap-2 rounded-full bg-ui-ground py-1 ps-1.5 pe-3 text-[0.875rem]"
-                >
-                  {who ? (
-                    <CharacterAvatar
-                      id={who.id}
-                      name={who.name}
-                      avatarUrl={who.avatarUrl}
-                      kind={who.kind}
-                      size="xs"
-                      decorative
-                    />
-                  ) : (
-                    <Avatar name={member.name} size="xs" decorative />
-                  )}
-                  <WikiLink id={member.id} />
-                  {member.level ? (
-                    <span className="text-xs font-semibold text-ui-soft">
-                      {membershipWord(member.level)}
-                    </span>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-    </div>
+    <Details
+      inside={(known?.children.get(page.id) ?? [])
+        .toSorted(byName)
+        .map((id) => {
+          const child = known?.byId.get(id);
+          return {
+            id,
+            note:
+              child && child.entryMinutes > 0
+                ? wayWords({ by: "walk", minutes: child.entryMinutes })
+                : undefined,
+            text: child?.summary,
+          };
+        })}
+      ways={(known?.byId.has(page.id) ? connectionsOf(known, page.id) : [])
+        .toSorted((a, b) => byName(a.to, b.to))
+        .map((route) => ({
+          id: route.to,
+          note: route.ways.map(wayWords).join(" · "),
+          text: route.note,
+        }))}
+      members={(page.group ? (reach?.members ?? []) : []).map((member) => {
+        const who = byId.get(member.id);
+        return {
+          id: member.id,
+          note: member.level && membershipWord(member.level),
+          face: who ? (
+            <CharacterAvatar
+              id={who.id}
+              name={who.name}
+              avatarUrl={who.avatarUrl}
+              kind={who.kind}
+              size="xs"
+              decorative
+            />
+          ) : (
+            <Avatar name={member.name} size="xs" decorative />
+          ),
+        };
+      })}
+    />
   );
 }

@@ -1652,13 +1652,7 @@
     "looks": {
       "loading": "Fetching {name}'s pictures…",
       "readError": "Couldn't read their pictures.",
-      "empty": "{name} has no portraits or stickers yet.",
-      "usualClothes": "Usual clothes",
-      "resetLook": "Back to how they usually look",
-      "tryItOn": "Try it on",
-      "stickers": "Stickers",
-      "stickersNote": "What {name} sends in chats, by what they show.",
-      "wearingNow": "Wearing now"
+      "empty": "{name} has no portraits or stickers yet."
     },
     "memoryEditor": {
       "saved": "Saved what they keep in mind",
@@ -1715,12 +1709,10 @@
       }
     },
     "people": {
-      "whoKnows": "Who {name} knows",
       "readingNotes": "Reading {name}'s notes on people…",
       "readWikiError": "Couldn't read {name}'s wiki.",
       "empty": "{name} hasn't written about anyone yet.",
       "notSimulated": "Not simulated",
-      "quote": "“{text}”",
       "noTakeYet": "{name} keeps a page on them, with no line about them yet.",
       "noMoreWritten": "{by} has no more written on {about}.",
       "noPageOn": "{by} keeps no page on {about}.",
@@ -1757,16 +1749,6 @@
         "stopPlaying": "You stop playing and watch.",
         "stopPlayingFrom": "You stop playing and watch. {current} goes back to thinking for themselves, after looking back on what you did as them."
       }
-    },
-    "nav": {
-      "castLabel": "Cast",
-      "back": "Back",
-      "backTitle": "Back to everyone",
-      "position": "{index} of {total}",
-      "previous": "Previous",
-      "previousName": "Previous: {name} (←)",
-      "next": "Next",
-      "nextName": "Next: {name} (→)"
     },
     "recent": {
       "loading": "Loading…",
@@ -1940,30 +1922,10 @@
       "loadError": "Couldn't read this page."
     },
     "layers": {
-      "summary": "Summary",
-      "opening": "Opening",
-      "close": "In depth",
-      "self": "Inner voice",
-      "railLabel": "{layer} · {readers}",
       "readers": {
-        "onlySubject": "Only {subject}",
         "none": "No readers",
         "count": "{count, plural, one {# reader} other {# readers}}"
       }
-    },
-    "shelves": {
-      "places": "Places",
-      "people": "Characters",
-      "groups": "Groups",
-      "concepts": "Concepts",
-      "days": "Diary"
-    },
-    "eyebrowKind": {
-      "places": "Place",
-      "people": "Character",
-      "groups": "Group",
-      "concepts": "Concept",
-      "days": "Diary day"
     },
     "pageKind": {
       "place": "Place",
@@ -1972,16 +1934,6 @@
       "person": "Character"
     },
     "levels": {
-      "knowing": {
-        "heardOf": "Heard of",
-        "knows": "Knows",
-        "close": "Knows well"
-      },
-      "membership": {
-        "heardOf": "Associate",
-        "knows": "Member",
-        "close": "Close member"
-      },
       "depth": {
         "none": "Never heard of",
         "heardOf": "Heard of",
@@ -1996,12 +1948,9 @@
       "invalid": "Use lowercase a–z, digits, - or _, starting with a letter or digit."
     },
     "route": {
-      "onFoot": "{minutes} min on foot",
-      "byMode": "{minutes} min by {mode}",
       "minuteUnit": "min"
     },
     "article": {
-      "historyHeading": "History",
       "veil": {
         "showAnyway": "Show anyway",
         "onlySubject": "Only {subject} knows this",
@@ -2045,9 +1994,6 @@
     },
     "linkField": {
       "empty": "No page by that name."
-    },
-    "links": {
-      "missingPage": "No page called {id} yet"
     },
     "newPage": {
       "title": "New page",
@@ -2146,25 +2092,9 @@
       "newGroupOption": "New group “{query}”"
     },
     "facts": {
-      "infoboxLabel": "About {name}",
       "timelineAction": "Timeline",
       "theirWikiAction": "Their wiki",
-      "onTheMapAction": "On the map",
-      "aliasesTerm": "Also known as",
-      "homeTerm": "Home",
-      "insideTerm": "Inside",
-      "planeTerm": "Plane",
-      "placesInsideTerm": "Places inside",
-      "placeCount": "{count, plural, one {# place} other {# places}}",
-      "waysToTerm": "Ways to",
-      "routeCount": "{count, plural, one {# route} other {# routes}}",
-      "groupsTerm": "Groups",
-      "membersTerm": "Members",
-      "memberCount": "{count, plural, one {# member} other {# members}}",
-      "knownByTerm": "Known by",
-      "placesInsideHeading": "Places inside",
-      "gettingAroundHeading": "Getting around",
-      "membersHeading": "Members"
+      "onTheMapAction": "On the map"
     },
     "header": {
       "problemsLabel": "Problems on this page",
@@ -2322,16 +2252,7 @@
       },
       "duplicateAction": "Duplicate…",
       "deleteAction": "Delete…",
-      "alsoA": "Also a {kinds}",
-      "alsoShelf": {
-        "places": "place",
-        "groups": "group",
-        "people": "character",
-        "concepts": "concept",
-        "days": "diary day"
-      },
-      "theirPagesLabel": "Their pages",
-      "pagesLabel": "Pages"
+      "theirPagesLabel": "Their pages"
     },
     "stage": {
       "unreachable": "The wiki isn't reachable right now.",
@@ -2360,17 +2281,7 @@
     "worldPage": {
       "editingSheetLabel": "Editing {name}",
       "writeIt": "Write it",
-      "empty": "Nothing written yet.",
-      "partsLabel": "Parts of {name}",
-      "parts": {
-        "page": "Page",
-        "people": "Characters",
-        "relationships": "Relationships",
-        "looks": "Looks",
-        "memory": "Memory",
-        "voice": "Voice",
-        "backdrop": "Backdrop"
-      }
+      "empty": "Nothing written yet."
     }
   },
   "settingsPages": {

@@ -1,6 +1,7 @@
 "use client";
 
 import type { WikiPageFormFields } from "@kazusa/client";
+import { useWayWords, WikiLink } from "@kazusa/pages";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useId } from "react";
 import { useTranslations } from "use-intl";
@@ -15,7 +16,6 @@ import { Button, IconButton } from "@/ui/button";
 import { NumberField } from "@/ui/field";
 import { TextInput } from "@/ui/input";
 import { EditorSection } from "./editor-parts";
-import { WikiLink } from "./links";
 import { OnePicker, type PickOption } from "@/ui/combobox";
 
 type Route = NonNullable<WikiPageFormFields["connections"]>[number];
@@ -166,10 +166,7 @@ export function WhereItIs({
   onChange: (patch: Partial<WikiPageFormFields>) => void;
 }) {
   const t = useTranslations("wiki");
-  const formatWay = (way: { by: string; minutes: number }) =>
-    way.by === "walk"
-      ? t("route.onFoot", { minutes: Math.round(way.minutes) })
-      : t("route.byMode", { minutes: Math.round(way.minutes), mode: way.by });
+  const formatWay = useWayWords();
   const index = usePlaces();
   const within = new Set(
     (index?.places ?? [])

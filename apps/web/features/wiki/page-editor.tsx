@@ -7,6 +7,7 @@ import type {
   WikiPageFormFields,
   WikiSourceResponse,
 } from "@kazusa/client";
+import { type Layer } from "@kazusa/pages";
 import { GlobeIcon, MapPinIcon, UsersRoundIcon } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
@@ -17,7 +18,7 @@ import { PersonOptionAvatar } from "../characters/character-picker";
 import { useWikiForm, useWikiReach } from "@/hooks/use-wiki-editor";
 import { saveWikiForm } from "@/lib/source/wiki/editor";
 import { WikiConflictError } from "@/lib/source/wiki/http";
-import { readersOf, type Layer } from "@/lib/wiki/layers";
+import { readersOf } from "@/lib/wiki/layers";
 import { pageId } from "@/lib/wiki/page-id";
 import { firstSentence, splitAliases, unwrap } from "@/lib/wiki/text";
 import { Button } from "@/ui/button";
@@ -301,6 +302,7 @@ function FormEditor({
   onDone: (saved?: WikiSourceResponse) => void;
 }) {
   const t = useTranslations("wiki");
+  const tPages = useTranslations("pages");
   const formatReaders = useReaderWords();
   const knowingLevels = useKnowingLevels();
   const memberLevels = useMemberLevels();
@@ -846,7 +848,7 @@ function FormEditor({
             >
               {text(
                 "lead",
-                t("layers.opening"),
+                tPages("layers.opening"),
                 personal
                   ? t("editor.personalOpeningPlaceholder")
                   : t("editor.worldOpeningPlaceholder", { subject }),
@@ -861,7 +863,9 @@ function FormEditor({
             >
               {text(
                 "close",
-                personal ? t("editor.personalCloseLabel") : t("layers.close"),
+                personal
+                  ? t("editor.personalCloseLabel")
+                  : tPages("layers.close"),
                 t("editor.closePlaceholder"),
                 5,
               )}
@@ -870,9 +874,14 @@ function FormEditor({
               <LayerField
                 layer="self"
                 htmlFor={`${formId}-only`}
-                readers={t("layers.readers.onlySubject", { subject })}
+                readers={tPages("layers.onlySubject", { subject })}
               >
-                {text("only", t("layers.self"), t("editor.onlyPlaceholder"), 5)}
+                {text(
+                  "only",
+                  tPages("layers.self"),
+                  t("editor.onlyPlaceholder"),
+                  5,
+                )}
               </LayerField>
             ) : null}
           </div>
