@@ -28,6 +28,7 @@ const titleLabels = {
 const previewLabels = {
   sticker: t("preview.sticker"),
   picture: t("preview.picture"),
+  voice: t("preview.voice"),
   you: (text: string) => t("preview.you", { text }),
   sender: (name: string, text: string) => t("preview.sender", { name, text }),
 };
@@ -274,6 +275,17 @@ describe("messagePreview", () => {
         previewLabels,
       ),
     ).toBe("Sticker");
+  });
+
+  it("says a voice message is one, not what it says", () => {
+    const voice = {
+      text: "I ate your pudding.",
+      senderId: "kazusa",
+      type: "voice" as const,
+    };
+    expect(messagePreview(voice, group, "user:me", nameOf, previewLabels)).toBe(
+      "Kazusa: Voice message",
+    );
   });
 
   it("says a picture is one rather than describing it", () => {

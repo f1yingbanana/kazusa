@@ -73,13 +73,13 @@ const NOTE_CLASS = "text-[0.8125rem] leading-normal text-pretty text-ui-soft";
 /**
  * Formats a `message.sent` preview cleanly: detects `*action*` lines for
  * italics without literal asterisks, and trims backend 100-char mid-word cuts
- * at a word boundary with an ellipsis.
+ * at a word boundary with an ellipsis. A voice message is its words.
  */
 function formatMessagePreview(raw: string): {
   readonly text: string;
   readonly isAction: boolean;
 } {
-  const trimmed = raw.trim();
+  const trimmed = raw.trim().replace(/^\[voice(?:=[^\]]*)?\]\s*/, "");
   const isAction = trimmed.startsWith("*");
   let text = isAction
     ? trimmed.replace(/^\*+/, "").replace(/\*+$/, "").trim()

@@ -169,12 +169,16 @@ export function ChatSubtitle({
     const label = direct
       ? typists[0]?.mode === "speaking"
         ? t("speaking")
-        : t("typing")
+        : typists[0]?.recording
+          ? t("recording")
+          : t("typing")
       : format.typing(
           typists.map((item) => item.senderName),
           typists.every((item) => item.mode === "speaking")
             ? "speaking"
-            : "typing",
+            : typists.every((item) => item.recording)
+              ? "recording"
+              : "typing",
         );
     return (
       <p

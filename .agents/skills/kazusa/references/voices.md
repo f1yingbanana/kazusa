@@ -158,6 +158,31 @@ speaking style (its note says whether the voice in use takes it: a recording or
 a designed voice doesn't) and a test line with moods (their faces' moods, else a
 few defaults).
 
+## Voice messages
+
+A character texts with its voice by opening a `send_message` line with
+`[voice=<how it sounds>]` (`written`, `readAs` in `messaging/conversations.ts`).
+It is stored as a message of type `voice`: its words, and `voice.sound`. No
+audio exists until a viewer presses play; then it is `voice/speak` with the
+sound as its `mood`, kept like any clip.
+
+- **Who sends them:** characters with a voice on the model in force (`voiced` in
+  `voices/register.ts`, read at most once a minute), or only those the plugin
+  config's `voices.messages` names by id: in life some people send them and some
+  never do. For the others nothing mentions it, and a tag they copied from a
+  chat goes as a text. Face to face the tag is only left out.
+- **When:** their choice. `voice-message` in `kazusa-deliveries`, just before
+  the turn, gives three conditions that must all hold: something to tell,
+  talking easier than typing right now, and someone close to hear it. They come
+  from how people use them (Haas et al., MobileHCI 2020: 1,003 surveyed, 438
+  messages followed): sent to 3 to 6 close people, almost half while moving or
+  between two things, a median of 17.5 seconds, about 3 a day by avid users, and
+  not to a superior. Saying it only in the tool's text was never followed. A
+  character's own habit goes on its page.
+- **Pace:** it takes as long as saying it, shown as `recording` on the typing
+  event.
+- **Bridges** post its words after a 🎤.
+
 ## Provider addresses
 
 Providers with a default `address` in `PROVIDERS` (Ollama, LM Studio, LiteLLM,

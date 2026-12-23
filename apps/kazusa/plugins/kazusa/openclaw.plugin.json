@@ -623,6 +623,17 @@
           }
         }
       },
+      "voices": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "description": "Ids of the characters who send voice messages. Left out: every character with a voice."
+          }
+        }
+      },
       "clock": {
         "type": "object",
         "additionalProperties": false,

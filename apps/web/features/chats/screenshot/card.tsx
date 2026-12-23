@@ -10,6 +10,7 @@ import { actionLine, isOneOnOne } from "@/lib/source/chats/display";
 import { buildRuns } from "@/lib/source/chats/runs";
 import type { ChatInfo } from "@/lib/source/chats/types";
 import { useSources } from "@/lib/source/provider";
+import { voiceMarks, voiceSeconds } from "@/lib/voice/marks";
 import {
   Bubble,
   DayMark,
@@ -19,6 +20,7 @@ import {
   Photo,
   Sticker,
 } from "@/ui/message";
+import { VoiceMessage } from "@/ui/voice-message";
 import { ChatSubtitle } from "../conversation-header";
 
 /** A phone's width: what a shared chat screenshot is expected to look like. */
@@ -162,6 +164,19 @@ export function ScreenshotCard({
                         src={message.sticker.url}
                         alt={message.text}
                         eager
+                      />
+                    );
+                  if (message.type === "voice")
+                    return (
+                      <VoiceMessage
+                        key={message.id}
+                        side={side}
+                        tone={mine ? "mine" : "theirs"}
+                        position={positionOf(index, run.messages.length)}
+                        text={message.text}
+                        said={message.text}
+                        marks={voiceMarks(message.text)}
+                        seconds={voiceSeconds(message.text)}
                       />
                     );
                   return (

@@ -270,7 +270,10 @@ export function lineOf(
       ? deps.stickerOf(sender, params.sticker.name)
       : params.type === "action"
         ? readAs(params)
-        : params.text;
+        : params.type === "voice"
+          ? // Nobody can press play over there: its words, marked as said.
+            `🎤 ${params.text}`
+          : params.text;
   if (!text?.trim()) return undefined;
   return {
     name: senderName,

@@ -229,6 +229,8 @@ export function registerMessaging(
     readonly onSent?: () => Promise<void>;
     /** The outfit word a character wears, or nothing in the usual clothes. */
     readonly wearing?: (agentId: string) => string | undefined;
+    /** Whether a character can be heard, so voice messages are theirs to send. */
+    readonly voiced?: (agentId: string) => boolean;
     /** Where a participant stands, for speaking aloud. */
     readonly placeOf?: MessagingDeps["placeOf"];
     /** The trip someone is on, for what they say to themselves on the way. */
@@ -683,6 +685,8 @@ export function registerMessaging(
             ...worded("send_message", z.toJSONSchema(sendMessageSchema), {
               maxBubbles: messagingConfig.maxBubbles,
               stickers: names.join(", ") || "none",
+              voice:
+                self && deps.voiced?.(self) ? text("kazusa-tools#voice") : "",
             }),
             label: "Send Message",
             // Speech is how characters act on most turns; keep its schema
@@ -730,6 +734,9 @@ export function registerMessaging(
                 false,
               ).map((line) => {
                 const bubble = written(line, [], false);
+                // Copied from a chat by someone who can't be heard: a text.
+                if ("voice" in bubble)
+                  return deps.voiced?.(agentId) ? bubble : bubble.text;
                 if (!("sticker" in bubble)) return bubble.text;
                 const sticker = own?.stickers.get(bubble.sticker);
                 if (!sticker)

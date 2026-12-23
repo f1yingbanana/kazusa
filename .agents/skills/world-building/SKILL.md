@@ -287,6 +287,10 @@ or make a voice from words (`describe`), their voice on it, and the model's own
   there, else, on a model that clones, their recording, which every model that
   clones uses. Voices picked on other models stay.
 
+A character with a voice also sends a voice message now and then, when something
+is better heard than typed. One who loves sending them, or never does, has that
+in their page's inner voice.
+
 You can't hear a voice: tell the user to listen on the character's page, Voice
 tab, where they can play any line with any face. A recording of the character is
 the best voice on a model that clones; the user gives one there (5 to 30 seconds

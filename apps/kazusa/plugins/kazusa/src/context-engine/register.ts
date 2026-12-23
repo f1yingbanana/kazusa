@@ -127,6 +127,8 @@ interface ContextEngineDeps {
   >;
   /** The character's brain run under way, if any (`currentBrainRun`). */
   readonly runOf?: (agentId: string) => string | undefined;
+  /** Whether they can be heard now, so voice messages are theirs to send. */
+  readonly voiced?: (agentId: string) => Promise<boolean>;
   /** The person at the keyboard and who they play, for the system agent. */
   readonly player?: Pick<Player, "operator" | "playing">;
 }
@@ -262,6 +264,7 @@ function createContextEngine(
     feelings,
     states,
     whereabouts,
+    voiced: isVoiced,
     presence,
     memory,
     runOf = currentBrainRun,
@@ -490,6 +493,7 @@ function createContextEngine(
       ? await readOptionalWorkspaceFile(workspaceDir, "MEMORY.md")
       : undefined;
     const voice = card ? characterVoice(card.page) : undefined;
+    const voiced = voice ? ((await isVoiced?.(self)) ?? false) : false;
     const language = card ? spokenByCharacters() : undefined;
     // The console's standing rules, as who it wears or as itself.
     const operatorName = player?.operator.name ?? "the operator";
@@ -531,7 +535,7 @@ function createContextEngine(
       ...(page !== undefined
         ? {
             characterPage: page,
-            ...(voice ? { voice } : {}),
+            ...(voice ? { voice, voiced } : {}),
             ...(language ? { language } : {}),
             authoredMemory: authoredMemory ?? "",
             ...(consoleRules ? { authoredGuidance: consoleRules } : {}),
