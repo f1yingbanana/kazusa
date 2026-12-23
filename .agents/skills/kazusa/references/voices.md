@@ -105,7 +105,8 @@ the command to start it), and the spoken language and translation.
   and voice checks; the SSRF guard allows the configured host), with
   `responseFormat: wav` and a fixed seed where its model takes one.
 - **Moods:** a cue that opens the line, `[style, mood]` (`speakingCue`:
-  `[cheerful, shy] べ、別に…`), added after any translation. The style goes only
+  `[cheerful, shy] べ、別に…`), added after any translation (a voice
+  message on a model with directions is acted instead, below). The style goes only
   with a provider's voice, which it steers. A recording or a designed voice
   already sounds like them and opens with the mood alone: words about the voice
   (`low`) fight the recording, and can turn a short line into someone else's.
@@ -147,7 +148,8 @@ can't speak), `models/voice/select` (`MODEL_OFF` for none), `voice/settings` and
 a model that clones their recording); `voice/speak` (`play`, audio or 204; a
 `face` is said with its portrait's mood, a `mood` alone, as the Voice tab's test
 does, with that). Clips are kept in `.state/kazusa/voice-clips/` by model,
-voice, text, style and the language it was translated into. The system agent's
+voice, text, style, the language it was translated into and whether it was acted;
+editing a skill remakes none. The system agent's
 `character_voice` tool does `show`, `search`, `pick`, `describe`, `style` and
 `remove`; the how-to is in `world-building`.
 
@@ -164,7 +166,7 @@ A character texts with its voice by opening a `send_message` line with
 `[voice=<how it sounds>]` (`written`, `readAs` in `messaging/conversations.ts`).
 It is stored as a message of type `voice`: its words, and `voice.sound`. No
 audio exists until a viewer presses play; then it is `voice/speak` with the
-sound as its `mood`, kept like any clip.
+sound as its `mood` and `message: true`, kept like any clip.
 
 - **Who sends them:** characters with a voice on the model in force (`voiced` in
   `voices/register.ts`, read at most once a minute), or only those the plugin
@@ -179,6 +181,20 @@ sound as its `mood`, kept like any clip.
   between two things, a median of 17.5 seconds, about 3 a day by avid users, and
   not to a superior. Saying it only in the tool's text was never followed. A
   character's own habit goes on its page.
+- **Acting:** on a model that takes directions inside a line, the `voice-acting`
+  skill (in `apps/kazusa/shared/skills`) turns the words into a script with
+  breaths, laughs and changes of feeling, in the same model call that translates
+  them (one more call when nothing is translated). Each section named after a
+  model holds the directions it understands, and is found by the longest name
+  the model's starts with (`actingDirections`: `eleven_v` for
+  `eleven_v4_turbo`): a new model's directions are a new section, no code. A
+  model with no section gets the one opening cue. So does a message whose call
+  fails or comes back empty, for that play only; one that had to be translated
+  fails instead, and can be played again.
+  The script goes to the voice alone. Lines in scenes keep the one cue, since
+  they are heard as they are said. On Irodori v5, `[grinning]` could turn a
+  short line into a man's voice; descriptions common in its training data
+  (`tags.csv` in its docs) held in the same test.
 - **Pace:** it takes as long as saying it, shown as `recording` on the typing
   event.
 - **Bridges** post its words after a 🎤.

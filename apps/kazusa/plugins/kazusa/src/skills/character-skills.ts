@@ -29,6 +29,7 @@ export function engineSkills(
     "kazusa-deliveries",
     "picture-description",
     "voice-translation",
+    "voice-acting",
   ]);
 }
 

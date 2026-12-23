@@ -2783,7 +2783,7 @@
         "voiceNoneHint": "장면이 무음으로 재생됩니다",
         "translationTitle": "번역",
         "translationModelLabel": "번역 모델",
-        "translationDescription": "음성 설정에 대상 언어가 지정되어 있을 때 발화 전 대사를 번역합니다.",
+        "translationDescription": "음성 설정에 대상 언어가 지정되어 있을 때 발화 전 대사를 번역하고, 음성 메시지의 연기를 지시합니다.",
         "translationNoneLabel": "월드 채팅 모델",
         "switchTitle": "{name} 모델을 음성에 사용할까요?",
         "switchTitleFallback": "변경할까요?",

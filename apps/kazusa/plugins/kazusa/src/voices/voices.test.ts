@@ -1,8 +1,14 @@
 import { mkdtempSync } from "node:fs";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
+import { Socket, type AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cloneName,
@@ -19,7 +25,14 @@ import {
 } from "./profiles.ts";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { authProfileKeys } from "../providers/keys.ts";
-import { followLines, registerVoices, translateLine } from "./register.ts";
+import {
+  actingDirections,
+  followLines,
+  registerVoices,
+  reworkLine,
+} from "./register.ts";
+import { bundledSkillText } from "../skill-text.ts";
+import { synthesizeSpeech } from "openclaw/plugin-sdk/tts-runtime";
 import {
   elevenLabsModels,
   elevenLabsVoice,
@@ -38,6 +51,13 @@ import { libraryOf, openRpSpeechModels, openRpVoice } from "./openrp.ts";
 vi.mock("openclaw/plugin-sdk/speech", async (original) => ({
   ...(await original<typeof import("openclaw/plugin-sdk/speech")>()),
   getSpeechProvider: () => undefined,
+}));
+vi.mock("openclaw/plugin-sdk/tts-runtime", () => ({
+  synthesizeSpeech: vi.fn(async () => ({
+    success: true,
+    audioBuffer: Buffer.from("audio"),
+    fileExtension: ".wav",
+  })),
 }));
 
 const temp = () => mkdtempSync(path.join(os.tmpdir(), "kazusa-voice-"));
@@ -584,7 +604,7 @@ describe("recordings", () => {
   });
 });
 
-describe("translating a line", () => {
+describe("reworking a line before it is spoken", () => {
   const request = { line: "Hello", model: "a/b", systemPrompt: "Translate" };
   const rejected = (message: string) =>
     Object.assign(new Error(message), {
@@ -593,7 +613,7 @@ describe("translating a line", () => {
 
   it("asks for a call that loads no plugins, with a minute to answer", async () => {
     const complete = vi.fn(async () => ({ text: " こんにちは " }));
-    expect(await translateLine(complete as never, request)).toBe("こんにちは");
+    expect(await reworkLine(complete as never, request)).toBe("こんにちは");
     expect(complete).toHaveBeenCalledWith(
       expect.objectContaining({
         model: "a/b",
@@ -603,22 +623,211 @@ describe("translating a line", () => {
     );
   });
 
-  it("keeps the line when the model says nothing, and fails when the call does", async () => {
+  it("gives nothing when the model says nothing, and fails when the call does", async () => {
     const failing = (message: string) => async () => {
       throw rejected(message);
     };
     expect(
-      await translateLine(
+      await reworkLine(
         failing("Isolated completion returned empty output.") as never,
         request,
       ),
-    ).toBe("Hello");
+    ).toBeUndefined();
     await expect(
-      translateLine(
+      reworkLine(
         failing("Isolated completion failed with stop reason error.") as never,
         request,
       ),
     ).rejects.toThrow("stop reason error");
+  });
+});
+
+describe("acting a voice message", () => {
+  const text = bundledSkillText();
+
+  it("directs each model in what it understands, by its name", () => {
+    const irodori = actingDirections(text, "speechcpp/irodori-tts-v5-mf");
+    expect(irodori).toContain("[soft breathy giggle]");
+    expect(actingDirections(text, "speechcpp/Irodori-TTS-v5-Small-MF")).toBe(
+      irodori,
+    );
+    const eleven = actingDirections(text, "elevenlabs/eleven_v3");
+    expect(eleven).toContain("CAPITALS");
+    expect(actingDirections(text, "openrp/elevenlabs/eleven_v4_turbo")).toBe(
+      eleven,
+    );
+    expect(actingDirections(text, "openrp/fish-audio/drama-3")).toBeDefined();
+    // These say directions aloud.
+    expect(
+      actingDirections(text, "elevenlabs/eleven_multilingual_v2"),
+    ).toBeUndefined();
+    expect(actingDirections(text, "openai/gpt-4o-mini-tts")).toBeUndefined();
+  });
+
+  /** What the voice model was given for one request, and what was asked. */
+  const spoken = async (
+    selection: object,
+    payload: object,
+    complete = vi.fn(async (_: { systemPrompt: string }) => ({
+      text: "[amused, breathless]着いた![breathy laugh]",
+    })),
+    plays = 1,
+    style?: string,
+  ) => {
+    vi.stubEnv("OPENCLAW_STATE_DIR", temp());
+    vi.spyOn(authProfileKeys, "read").mockReturnValue("key");
+    vi.stubGlobal("fetch", async (url: string | URL) =>
+      String(url).endsWith("/v1/models")
+        ? Response.json({
+            data: [
+              {
+                id: "irodori-tts-v5-mf",
+                speech: {
+                  name: "irodori-tts-v5-mf",
+                  task: "synthesis",
+                  languages: ["ja"],
+                  voice_recordings: true,
+                  voices: [],
+                  options: [{ name: "voice" }],
+                },
+              },
+            ],
+          })
+        : Response.json(
+            {},
+            { status: String(url).endsWith("/speech/voices") ? 200 : 404 },
+          ),
+    );
+    const workspace = temp();
+    saveRecording(workspace, wav(), { source: "recording" });
+    if (style) {
+      pickVoice(workspace, "speechcpp", { id: "girl", source: "preset" });
+      saveVoiceStyle(workspace, style);
+    }
+    const routes = new Map<
+      string,
+      (req: IncomingMessage, res: ServerResponse) => Promise<unknown>
+    >();
+    registerVoices(
+      {
+        pluginConfig: {},
+        config: { gateway: { auth: { token: "t" } } },
+        registerHttpRoute: (route: { path: string; handler: never }) =>
+          routes.set(route.path, route.handler),
+        registerTool: vi.fn(),
+        lifecycle: {},
+        logger: {},
+        runtime: {
+          llm: { complete },
+          config: {
+            current: () => ({
+              agents: { list: [{ id: "akane" }] },
+            }),
+          },
+          agent: { resolveAgentWorkspaceDir: () => workspace },
+        },
+      } as unknown as OpenClawPluginApi,
+      {
+        selection: {
+          read: async () => ({
+            voice: "speechcpp/irodori-tts-v5-mf",
+            addresses: { speechcpp: "http://127.0.0.1:1" },
+            ...selection,
+          }),
+        } as never,
+      },
+    );
+    vi.mocked(synthesizeSpeech).mockClear();
+    const res = {
+      headersSent: false,
+      writeHead: vi.fn((_status: number) => res),
+      setHeader: vi.fn(),
+      end: vi.fn(),
+    };
+    for (let play = 0; play < plays; play += 1)
+      await routes.get("/kazusa/voice/speak")!(
+        Object.assign(
+          Readable.from([
+            Buffer.from(JSON.stringify({ id: "akane", ...payload })),
+          ]),
+          {
+            method: "POST",
+            headers: { authorization: "Bearer t" },
+            socket: new Socket(),
+          },
+        ) as never,
+        res as never,
+      );
+    return {
+      said: vi.mocked(synthesizeSpeech).mock.calls.map(([call]) => call.text),
+      asked: complete.mock.calls.map(([call]) => call),
+      statuses: res.writeHead.mock.calls.map(([status]) => status),
+    };
+  };
+  const message = { text: "I made it!", mood: "out of breath", message: true };
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("is translated and directed by one call, from how it sounded", async () => {
+    const { said, asked } = await spoken({ voiceLanguage: "ja" }, message);
+    expect(said).toEqual(["[amused, breathless]着いた![breathy laugh]"]);
+    expect(asked).toEqual([
+      expect.objectContaining({
+        messages: [{ role: "user", content: "[out of breath] I made it!" }],
+      }),
+    ]);
+    expect(asked[0].systemPrompt).toContain("Put it into Japanese first");
+    expect(asked[0].systemPrompt).toContain("[soft breathy giggle]");
+    expect(asked[0].systemPrompt).not.toMatch(/\{\w+\}/);
+  });
+
+  it("is heard unacted when it can't be directed, only until it can", async () => {
+    const complete = vi
+      .fn(async (_: { systemPrompt: string }) => ({ text: "[amused]Made it!" }))
+      .mockRejectedValueOnce(new Error("Out of credit"))
+      .mockResolvedValueOnce({ text: "" });
+    const { said } = await spoken({}, message, complete, 4);
+    // The fourth play is the third's clip.
+    expect(said).toEqual([
+      "[out of breath] I made it!",
+      "[out of breath] I made it!",
+      "[amused]Made it!",
+    ]);
+  });
+
+  it("isn't heard in the wrong language when it can't be translated", async () => {
+    const complete = vi
+      .fn(async (_: { systemPrompt: string }) => ({ text: "[amused]着いた!" }))
+      .mockRejectedValueOnce(new Error("Out of credit"))
+      .mockResolvedValueOnce({ text: "" });
+    const { said, statuses } = await spoken(
+      { voiceLanguage: "ja" },
+      message,
+      complete,
+      3,
+    );
+    expect(statuses).toEqual([400, 400, 200]);
+    expect(said).toEqual(["[amused]着いた!"]);
+  });
+
+  it("keeps how a provider's voice speaks in every direction", async () => {
+    const { asked } = await spoken({}, message, undefined, 1, "drawling");
+    expect(asked[0].systemPrompt).toContain("speak like this: drawling.");
+    expect(asked[0]).toMatchObject({
+      messages: [{ content: "[out of breath] I made it!" }],
+    });
+  });
+
+  it("leaves lines said face to face with their one cue", async () => {
+    const { said, asked } = await spoken(
+      {},
+      { text: "I made it!", mood: "shy" },
+    );
+    expect(said).toEqual(["[shy] I made it!"]);
+    expect(asked).toEqual([]);
   });
 });
 

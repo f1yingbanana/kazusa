@@ -2783,7 +2783,7 @@
         "voiceNoneHint": "Scenes are silent",
         "translationTitle": "Translation",
         "translationModelLabel": "Translation model",
-        "translationDescription": "Translates lines before they are spoken, when Voice has a target language.",
+        "translationDescription": "Translates lines before they are spoken, when Voice has a target language, and directs voice messages.",
         "translationNoneLabel": "World chat model",
         "switchTitle": "Use {name} for voices?",
         "switchTitleFallback": "Switch?",

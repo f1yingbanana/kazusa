@@ -69,7 +69,12 @@ describe("useVoiceMessage", () => {
       heard = result.current.toggle();
     });
     expect(mocks.speakLine).toHaveBeenCalledWith(
-      { id: "akane", text: "He sat on the cake.", mood: "giggling" },
+      {
+        id: "akane",
+        text: "He sat on the cake.",
+        mood: "giggling",
+        message: true,
+      },
       expect.any(AbortSignal),
     );
     expect(result.current.phase).toBe("playing");

@@ -67,6 +67,7 @@ export function useVoiceMessage(line: {
           id: line.speakerId,
           text: line.text.slice(0, 2_000),
           ...(line.sound ? { mood: line.sound } : {}),
+          message: true,
         },
         signal,
       );
