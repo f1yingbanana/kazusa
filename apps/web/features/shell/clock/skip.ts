@@ -34,13 +34,7 @@ export type Skip =
   | { readonly by: "time"; readonly time: string }
   | { readonly by: "next" };
 
-export const SKIP_PRESETS = [
-  { minutes: 10, label: "10 min" },
-  { minutes: 60, label: "1 h" },
-  // A night's sleep.
-  { minutes: 360, label: "6 h" },
-  { minutes: 1440, label: "24 h" },
-] as const;
+export const SKIP_PRESETS = [10, 60, 360, 1440] as const;
 
 export interface Waker {
   readonly id: string;

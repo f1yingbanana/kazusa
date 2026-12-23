@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cx } from "./cx";
+import { useUiLabels } from "./labels";
 import { BACKDROP } from "./overlay";
 
 /**
@@ -172,6 +173,7 @@ export function CommandGroup({
   more?: number;
   children: ReactNode;
 }) {
+  const labels = useUiLabels();
   return (
     <Group className="flex flex-col pb-2">
       <CommandGroupLabel className="px-3 pt-2 pb-1 text-xs font-extrabold text-ui-soft">
@@ -179,7 +181,9 @@ export function CommandGroup({
       </CommandGroupLabel>
       {children}
       {more > 0 ? (
-        <p className="px-3 pt-1 text-xs text-ui-soft">{more} more</p>
+        <p className="px-3 pt-1 text-xs text-ui-soft">
+          {labels.moreCount(more)}
+        </p>
       ) : null}
     </Group>
   );
@@ -211,7 +215,7 @@ export function CommandItem({
       className="flex min-h-10 cursor-pointer items-center gap-3 rounded-[0.875rem] px-3 py-1.5 text-[0.9375rem] data-checked:bg-ui-accent-tint data-disabled:cursor-not-allowed data-disabled:opacity-45 data-highlighted:bg-ui-tint data-inset:min-h-9 data-inset:ps-9 data-inset:text-sm data-inset:text-ui-soft data-highlighted:data-inset:text-ui-ink [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-ui-soft data-highlighted:[&>svg]:text-ui-primary"
     >
       {icon}
-      <span className="flex min-w-0 flex-1 items-baseline gap-2">
+      <span className="flex min-w-0 flex-1 items-baseline gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-0">
         <span className="min-w-0 truncate">{children}</span>
         {hint ? (
           <span className="truncate text-xs text-ui-soft">

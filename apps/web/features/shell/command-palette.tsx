@@ -39,7 +39,6 @@ import {
   KIND_WEIGHT,
   normalize,
   rank,
-  type ResultKind,
   type SearchEntry,
 } from "@/lib/search/rank";
 import type { ChatInfo } from "@/lib/source/chats/types";
@@ -79,24 +78,14 @@ type Values = inferParserType<typeof PARSERS>;
 type Patch = { [K in keyof Values]?: Values[K] | null };
 type Go = (patch: Patch) => void;
 
-const HEADINGS: Record<ResultKind, string> = {
-  character: "Characters",
-  chat: "Your chats",
-  place: "Places",
-  group: "Groups",
-  command: "Go to",
-  page: "Wiki",
-  observed: "Other chats",
-};
-
 const SUGGESTED_CHATS = 5;
 
 /** A highlight the person moved, not one the list chose as they typed. */
 const PICKS = new Set(["list-navigation", "item-hover", "item-press"]);
 
 const SKIPS = [
-  { minutes: 60, label: "Skip ahead an hour" },
-  { minutes: 360, label: "Skip ahead six hours" },
+  { minutes: 60, key: "skipHour" },
+  { minutes: 360, key: "skipSixHours" },
 ] as const;
 
 interface PaletteEntry extends SearchEntry {
@@ -129,6 +118,7 @@ export function CommandPalette({
   /** A wiki page opened: on a phone, show the page rather than the sidebar. */
   onOpenedWiki?: () => void;
 }) {
+  const t = useTranslations("shell.commandPalette");
   const [query, setQuery] = useState("");
   // The top result is highlighted for each new search, so Enter opens the
   // best match; arrows and the pointer still move it.
@@ -151,10 +141,10 @@ export function CommandPalette({
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Search"
-      label="Search people, places, chats and actions"
-      placeholder="Search anything"
-      empty="Nothing by that name."
+      title={t("title")}
+      label={t("label")}
+      placeholder={t("placeholder")}
+      empty={t("empty")}
       query={query}
       onQueryChange={(next) => {
         setQuery(next);
@@ -193,6 +183,7 @@ function PaletteBody({
   onOpenedChat?: () => void;
   onOpenedWiki?: () => void;
 }) {
+  const t = useTranslations("shell.commandPalette");
   const deferred = useDeferredValue(query);
   const [, setParams] = useQueryStates(PARSERS);
   const go: Go = (patch) => {
@@ -250,7 +241,7 @@ function PaletteBody({
   return groups.map((group) => (
     <CommandGroup
       key={group.kind}
-      label={HEADINGS[group.kind]}
+      label={t(`groups.${group.kind}`)}
       more={group.more}
     >
       {group.results.map(({ entry }) => (
@@ -273,6 +264,7 @@ function PaletteBody({
 function useSuggestions(
   entries: readonly PaletteEntry[],
 ): (readonly [string, readonly PaletteEntry[]])[] {
+  const t = useTranslations("shell.commandPalette.suggestions");
   const watchlist = useWatchlist();
   return useMemo(() => {
     const byKey = new Map(entries.map((entry) => [entry.key, entry]));
@@ -291,13 +283,13 @@ function useSuggestions(
     );
     return (
       [
-        ["Your chats", chats],
-        ["Happening now", live],
-        ["Watching", watched],
-        ["Go to", sections],
+        [t("chats"), chats],
+        [t("happeningNow"), live],
+        [t("watching"), watched],
+        [t("goTo"), sections],
       ] as const
     ).filter(([, list]) => list.length > 0);
-  }, [entries, watchlist]);
+  }, [entries, t, watchlist]);
 }
 
 function Row({ entry }: { entry: PaletteEntry }) {
@@ -389,6 +381,7 @@ function CharacterActions({
   go: Go;
   onOpenedChat?: () => void;
 }) {
+  const t = useTranslations("shell.commandPalette.actions");
   const { resolved, watching, player, world } = useSources();
   const { canPlay } = useAccess();
   const { available: canObserve } = useObservedChats();
@@ -411,7 +404,7 @@ function CharacterActions({
         <ActionRow
           value={key("message")}
           icon={<MessageCircleIcon aria-hidden />}
-          label="Message"
+          label={t("message")}
           onSelect={() => {
             go({ view: "chats", "chats.dm": character.id });
             onOpenedChat?.();
@@ -424,7 +417,7 @@ function CharacterActions({
           icon={<MapIcon aria-hidden />}
           // Where they are is the news; the map icon says where it leads.
           label={placeName(places, placeId)}
-          spoken={`Show on map at ${placeName(places, placeId)}`}
+          spoken={t("showOnMap", { place: placeName(places, placeId) })}
           onSelect={() =>
             go({
               view: "world",
@@ -440,7 +433,7 @@ function CharacterActions({
         <ActionRow
           value={key("chats")}
           icon={<MessagesSquareIcon aria-hidden />}
-          label="Their chats"
+          label={t("theirChats")}
           onSelect={() =>
             go({
               view: "chats",
@@ -454,7 +447,7 @@ function CharacterActions({
         <ActionRow
           value={key("timeline")}
           icon={<HistoryIcon aria-hidden />}
-          label="Timeline"
+          label={t("timeline")}
           onSelect={() => go(timelinePatch([character.id]))}
         />
       ) : null}
@@ -463,13 +456,14 @@ function CharacterActions({
 }
 
 function PlaceActions({ id, go }: { id: string; go: Go }) {
+  const t = useTranslations("shell.commandPalette.actions");
   const { resolved } = useSources();
   if (resolved.wiki !== "live") return null;
   return (
     <ActionRow
       value={`action:page:${id}`}
       icon={<BookOpenIcon aria-hidden />}
-      label="Wiki page"
+      label={t("wikiPage")}
       onSelect={() => go(wikiPatch(id))}
     />
   );
@@ -543,9 +537,9 @@ function usePaletteEntries({
         boost: (watched.has(character.id) ? 0.6 : 0) - (offstage ? 0.4 : 0),
         detail:
           character.kind === "npc"
-            ? "NPC"
+            ? t("shell.commandPalette.details.npc")
             : offstage
-              ? "Inactive"
+              ? t("shell.commandPalette.details.inactive")
               : (groups[0] ?? undefined),
         character,
         icon: (
@@ -598,7 +592,7 @@ function usePaletteEntries({
           (live ? 0.5 : chat.ended ? -0.5 : 0) +
           0.5 * (1 - index / others.length),
         detail: chat.ended
-          ? "Earlier"
+          ? t("shell.commandPalette.details.earlier")
           : place && !chat.name.includes(place)
             ? place
             : undefined,
@@ -649,7 +643,11 @@ function usePaletteEntries({
           aliases: page.aliases,
           context: [page.summary],
           boost: person ? -0.3 : 0,
-          detail: person ? "Not simulated" : page.place ? "Place" : undefined,
+          detail: person
+            ? t("shell.commandPalette.details.notSimulated")
+            : page.place
+              ? t("shell.commandPalette.details.place")
+              : undefined,
           icon: group ? (
             <UsersRoundIcon aria-hidden />
           ) : person ? (
@@ -676,7 +674,10 @@ function usePaletteEntries({
         key: `settings:${category.id}`,
         kind: "command",
         name: t(`settings.tabs.${category.id}.label`),
-        context: [t(`settings.tabs.${category.id}.description`), "settings"],
+        context: [
+          t(`settings.tabs.${category.id}.description`),
+          t("sections.settings.label"),
+        ],
         detail: t("sections.settings.label"),
         icon: <category.icon aria-hidden />,
         select: () => go({ view: "settings", "settings.tab": category.id }),
@@ -686,8 +687,11 @@ function usePaletteEntries({
       list.push({
         key: "command:play-as",
         kind: "command",
-        name: "Play as…",
-        aliases: ["Switch character", "Observer"],
+        name: t("shell.commandPalette.commands.playAs"),
+        aliases: [
+          t("shell.commandPalette.keywords.switchCharacter"),
+          t("shell.commandPalette.keywords.observer"),
+        ],
         icon: <ArrowLeftRightIcon aria-hidden />,
         select: run(openPlayDialog),
       });
@@ -704,29 +708,32 @@ function usePaletteEntries({
           key: `clock:${key}`,
           kind: "command",
           name,
-          aliases: ["time", "clock"],
-          detail: "Clock",
+          aliases: [
+            t("shell.commandPalette.keywords.time"),
+            t("shell.commandPalette.keywords.clock"),
+          ],
+          detail: t("shell.commandPalette.details.clock"),
           disabled: !clockEnabled,
           icon,
           select: run(() => apply(action)),
         });
       clock(
         "toggle",
-        paused ? "Resume time" : "Pause time",
+        paused ? t("shell.clock.resume") : t("shell.clock.pause"),
         paused ? <PlayIcon aria-hidden /> : <PauseIcon aria-hidden />,
         { action: "set_speed", speed: paused ? 1 : 0 },
       );
       for (const speed of [10, 60])
         clock(
           `speed:${speed}`,
-          `Run at ${speed}× speed`,
+          t("shell.commandPalette.commands.runAtSpeed", { speed }),
           <FastForwardIcon aria-hidden />,
           { action: "set_speed", speed },
         );
       for (const skip of SKIPS)
         clock(
           `advance:${skip.minutes}`,
-          skip.label,
+          t(`shell.commandPalette.commands.${skip.key}`),
           <FastForwardIcon aria-hidden />,
           { action: "advance", minutes: skip.minutes },
         );
@@ -739,7 +746,11 @@ function usePaletteEntries({
         name: t("palettes.command", {
           palette: t(`palettes.${palette.value}.label`),
         }),
-        aliases: ["theme", "colour", "color"],
+        aliases: [
+          t("shell.commandPalette.keywords.theme"),
+          t("shell.commandPalette.keywords.colour"),
+          t("shell.commandPalette.keywords.color"),
+        ],
         icon: <PaletteIcon aria-hidden />,
         trailing: <PaletteSwatch palette={palette.value} size="sm" />,
         select: run(() => setPalette(palette.value)),

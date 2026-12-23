@@ -7,8 +7,10 @@ import type {
 } from "@kazusa/client";
 import { ArrowDownIcon, ArrowUpIcon, PauseIcon } from "lucide-react";
 import type { CSSProperties } from "react";
+import { useTranslations } from "use-intl";
 import { useSimNow } from "@/hooks/use-clock";
 import { useDesireConfig, useDesireRecord } from "@/hooks/use-desires";
+import { useFormatters } from "@/lib/i18n/format";
 import { setSectionOpen, useSectionOpen } from "@/lib/state/preferences-store";
 import {
   desireLabel,
@@ -18,7 +20,7 @@ import {
   stateIndex,
   trendOf,
 } from "@/lib/time/desires";
-import { formatSimDuration, formatSimTime } from "@/lib/time/sim";
+import { formatSimTime } from "@/lib/time/sim";
 import { Button } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { DetailSection } from "@/ui/detail";
@@ -36,6 +38,7 @@ const GRID = "grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2";
  * desire is and when it next changes.
  */
 export function Desires({ id }: { id: string }) {
+  const t = useTranslations("characters.desires");
   const config = useDesireConfig();
   const record = useDesireRecord(id);
   const { status } = usePresence({ id, kind: "agent" });
@@ -45,7 +48,7 @@ export function Desires({ id }: { id: string }) {
 
   if (!config || now <= 0) {
     return (
-      <DetailSection title="How they feel">
+      <DetailSection title={t("title")}>
         <ul className={GRID} aria-busy="true">
           {[0, 1].map((n) => (
             <li
@@ -80,16 +83,16 @@ export function Desires({ id }: { id: string }) {
 
   return (
     <DetailSection
-      title="How they feel"
+      title={t("title")}
       meta={
         offstage ? (
-          <Tooltip label="Desires stop changing while a character is inactive.">
+          <Tooltip label={t("pausedHint")}>
             <span
               tabIndex={0}
               className="inline-flex items-center gap-1 rounded-full bg-ui-tint px-2 py-px font-bold outline-none focus-visible:outline-2 focus-visible:outline-ui-primary"
             >
               <PauseIcon aria-hidden className="size-3" />
-              Paused
+              {t("paused")}
             </span>
           </Tooltip>
         ) : undefined
@@ -102,7 +105,9 @@ export function Desires({ id }: { id: string }) {
             aria-expanded={showAll}
             onClick={() => setSectionOpen(SHOW_ALL, !showAll)}
           >
-            {showAll ? "Fewer" : `All ${config.catalog.length}`}
+            {showAll
+              ? t("fewer")
+              : t("allCount", { count: config.catalog.length })}
           </Button>
         ) : undefined
       }
@@ -139,6 +144,8 @@ function DesireTile({
   paused: boolean;
   order: number;
 }) {
+  const t = useTranslations("characters.desires");
+  const fmt = useFormatters();
   const level = levelAt(config, record, desire, at);
   const index = stateIndex(config, level);
   const state = config.states[index]?.name ?? "";
@@ -150,12 +157,26 @@ function DesireTile({
   const drop = paused || trend ? undefined : dropOf(config, record, desire, at);
   const tone = index === 0 ? "pressing" : index < initial ? "low" : "fine";
   const when = trend
-    ? `${trend.direction === "up" ? "Rising" : "Falling"} to ${trend.targetState} by ${formatSimTime(trend.reachesAt)}`
+    ? trend.direction === "up"
+      ? t("risingTo", {
+          state: trend.targetState,
+          time: formatSimTime(trend.reachesAt),
+        })
+      : t("fallingTo", {
+          state: trend.targetState,
+          time: formatSimTime(trend.reachesAt),
+        })
     : drop
-      ? `Turns ${drop.state} in ${formatSimDuration(drop.at - at)}`
+      ? t("turnsIn", {
+          state: drop.state,
+          duration: fmt.duration(drop.at - at),
+        })
       : paused
-        ? "Holding while inactive"
+        ? t("holdingWhileInactive")
         : undefined;
+  const readingText = trend
+    ? t("movingTo", { state, target: trend.targetState })
+    : state;
   const TrendIcon = trend?.direction === "down" ? ArrowDownIcon : ArrowUpIcon;
 
   return (
@@ -175,7 +196,10 @@ function DesireTile({
       >
         <div
           tabIndex={0}
-          aria-label={`${desireLabel(desire.name)}: ${trend ? `${state}, moving to ${trend.targetState}` : state}`}
+          aria-label={t("tileLabel", {
+            name: desireLabel(desire.name),
+            reading: readingText,
+          })}
           className={cx(
             "block rounded-[0.875rem] px-2.5 pt-2 pb-2.5 inset-ring inset-ring-ui-line outline-none transition-shadow duration-150 focus-visible:outline-2 focus-visible:outline-ui-primary",
             tone === "pressing"
@@ -198,9 +222,7 @@ function DesireTile({
                 {state}
               </>
             }
-            readingText={
-              trend ? `${state}, moving to ${trend.targetState}` : state
-            }
+            readingText={readingText}
             notches={config.states.slice(1).map((s) => s.min)}
             heading={
               trend

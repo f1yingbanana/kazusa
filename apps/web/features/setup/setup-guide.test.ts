@@ -3,7 +3,6 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from "@testing-library/react";
@@ -17,6 +16,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { render } from "@/lib/i18n/testing";
 import type { SetupStatus, WorldOption } from "@/lib/setup/setup";
 import { resetPreferences } from "@/lib/state/preferences-store";
 import { createAgent } from "@/ui/agent";
@@ -463,7 +463,7 @@ describe("SetupGuide", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText("3 characters selected")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.getByText("1 characters selected")).toBeTruthy();
+    expect(screen.getByText("1 character selected")).toBeTruthy();
     if (!screen.queryByRole("button", { name: "ARONA" }))
       fireEvent.click(
         screen.getByRole("button", { name: "Show people in schale" }),
@@ -474,7 +474,7 @@ describe("SetupGuide", () => {
     });
     expect(fixed.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(fixed);
-    expect(screen.getByText("1 characters selected")).toBeTruthy();
+    expect(screen.getByText("1 character selected")).toBeTruthy();
   });
 
   it("lets an agent inspect and operate SetupGuide controls", async () => {

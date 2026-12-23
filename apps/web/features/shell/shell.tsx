@@ -68,6 +68,7 @@ function Frame() {
   const { resolved } = useSources();
   const active = useActiveSection();
   const t = useTranslations("sections");
+  const tShell = useTranslations("shell");
   const label = t(`${active.id}.label`);
   const listLabel = t(`${active.id}.list`);
   const docked = useMediaQuery("(min-width: 1024px)");
@@ -258,7 +259,7 @@ function Frame() {
         ) : null}
         {showDocked ? (
           <aside
-            aria-label="Details"
+            aria-label={tShell("details.title")}
             className="flex min-h-0 w-92 min-w-0 shrink-0 flex-col overflow-hidden rounded-3xl ui-raised *:min-h-0 *:flex-1"
           >
             <DetailsPanel docked />
@@ -277,7 +278,11 @@ function Frame() {
           <DrawerPanel
             title={listLabel}
             heading={tablet}
-            handle={tablet ? undefined : `Resize ${listLabel.toLowerCase()}`}
+            handle={
+              tablet
+                ? undefined
+                : tShell("resizePane", { label: listLabel.toLowerCase() })
+            }
           >
             <div className="flex min-h-0 flex-col px-3 pt-3">
               <Sidebar key={active.id} />
@@ -297,8 +302,8 @@ function Frame() {
           snapPoints={tablet ? undefined : [0.6, 1]}
         >
           <DrawerPanel
-            title="Details"
-            handle={tablet ? undefined : "Resize details"}
+            title={tShell("details.title")}
+            handle={tablet ? undefined : tShell("details.resize")}
           >
             {selection ? <DetailsPanel docked={false} /> : null}
           </DrawerPanel>
@@ -322,6 +327,7 @@ function Frame() {
 }
 
 function Loading() {
+  const t = useTranslations("shell");
   return (
     <div
       className="grid h-dvh place-content-center justify-items-center gap-4 text-ui-soft"
@@ -334,7 +340,7 @@ function Loading() {
         width={48}
         height={48}
       />
-      <p>Connecting…</p>
+      <p>{t("connecting")}</p>
     </div>
   );
 }

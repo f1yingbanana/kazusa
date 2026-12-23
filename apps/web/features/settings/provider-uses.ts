@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useTranslations } from "use-intl";
 import {
   useDecisionModels,
   useEmbeddingModels,
@@ -9,6 +10,7 @@ import {
   useVoiceSettings,
 } from "@/hooks/use-model-roles";
 import { useModels } from "@/hooks/use-models";
+import { andList } from "@/lib/format";
 import { useSources } from "@/lib/source/provider";
 
 /** What each model in force is for, in the page's order. */
@@ -27,29 +29,60 @@ export function usesByProvider(uses: Uses): ReadonlyMap<string, string[]> {
   return byProvider;
 }
 
-const list = new Intl.ListFormat("en", { type: "conjunction" });
+export interface RunsLineFormatter {
+  readonly runs: (uses: string) => string;
+  readonly notUsedYet: string;
+  readonly list: (uses: readonly string[]) => string;
+}
+
+const DEFAULT_RUNS_LINE: RunsLineFormatter = {
+  runs: (uses) => `Runs ${uses}`,
+  notUsedYet: "Not used yet",
+  list: (uses) => andList(uses, "en"),
+};
 
 /** "Runs characters, console and decisions". */
-export function runsLine(uses: readonly string[] | undefined): string {
-  return uses?.length ? `Runs ${list.format(uses)}` : "Not used yet";
+export function runsLine(
+  uses: readonly string[] | undefined,
+  format: RunsLineFormatter = DEFAULT_RUNS_LINE,
+): string {
+  return uses?.length ? format.runs(format.list(uses)) : format.notUsedYet;
 }
+
+export interface RemovalNoteFormatter {
+  readonly removalRuns: (uses: string) => string;
+  readonly removalRunsOwn: (uses: string) => string;
+  readonly removalUnused: string;
+  readonly removalUnusedOwn: string;
+  readonly list: (uses: readonly string[]) => string;
+}
+
+const DEFAULT_REMOVAL_NOTE: RemovalNoteFormatter = {
+  removalRuns: (uses) =>
+    `It runs ${uses}, which will need another model. So will any character set to one of its models.`,
+  removalRunsOwn: (uses) =>
+    `It runs ${uses}, which will need another model. So will any character set to one of its models. Its address and model list are forgotten.`,
+  removalUnused: "Any character set to one of its models will need another.",
+  removalUnusedOwn:
+    "Any character set to one of its models will need another. Its address and model list are forgotten.",
+  list: (uses) => andList(uses, "en"),
+};
 
 /** What removing a provider does, naming what it runs. */
 export function removalNote(
   uses: readonly string[] | undefined,
   own: boolean,
+  format: RemovalNoteFormatter = DEFAULT_REMOVAL_NOTE,
 ): string {
-  return [
-    uses?.length
-      ? `It runs ${list.format(uses)}, which will need another model. So will any character set to one of its models.`
-      : "Any character set to one of its models will need another.",
-    own ? "Its address and model list are forgotten." : undefined,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  if (uses?.length) {
+    const named = format.list(uses);
+    return own ? format.removalRunsOwn(named) : format.removalRuns(named);
+  }
+  return own ? format.removalUnusedOwn : format.removalUnused;
 }
 
 export function useProviderUses(): ReadonlyMap<string, string[]> {
+  const t = useTranslations("settingsPages.providers.uses");
   const consoleAgent = useSources().world?.console?.agent;
   const chat = useModels().data?.current;
   const console = useModels(consoleAgent).data?.current;
@@ -61,13 +94,13 @@ export function useProviderUses(): ReadonlyMap<string, string[]> {
   return useMemo(
     () =>
       usesByProvider([
-        ["characters", chat],
-        ["console", consoleAgent ? console : undefined],
-        ["decisions", decision],
-        ["memory search", memory],
-        ["pictures", picture],
-        ["voices", voice],
-        ["translation", translation || undefined],
+        [t("characters"), chat],
+        [t("console"), consoleAgent ? console : undefined],
+        [t("decisions"), decision],
+        [t("memorySearch"), memory],
+        [t("pictures"), picture],
+        [t("voices"), voice],
+        [t("translation"), translation || undefined],
       ]),
     [
       chat,
@@ -76,6 +109,7 @@ export function useProviderUses(): ReadonlyMap<string, string[]> {
       decision,
       memory,
       picture,
+      t,
       translation,
       voice,
     ],

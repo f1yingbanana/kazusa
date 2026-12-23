@@ -154,6 +154,12 @@ export type DraftResult =
   /** By field of the form; `""` for what belongs to none. */
   | { readonly stat?: undefined; readonly errors: Record<string, string> };
 
+export interface DraftErrorMessages {
+  readonly fields: Readonly<Record<string, string>>;
+  readonly nameTaken: string;
+  readonly nameOutfit: string;
+}
+
 /**
  * The state a draft describes, or what is wrong with it. `taken` are the names
  * other states already have.
@@ -161,6 +167,7 @@ export type DraftResult =
 export function fromDraft(
   draft: StatDraft,
   taken: ReadonlySet<string> = new Set(),
+  messages: DraftErrorMessages = DEFAULT_DRAFT_ERROR_MESSAGES,
 ): DraftResult {
   const common = {
     name: draft.name.trim(),
@@ -199,12 +206,10 @@ export function fromDraft(
   if (!parsed.success)
     for (const issue of parsed.error.issues) {
       const field = String(issue.path[0] ?? "");
-      errors[field] ??= MESSAGES[field] ?? issue.message;
+      errors[field] ??= messages.fields[field] ?? issue.message;
     }
-  if (taken.has(common.name)) errors.name = "Another state has this name.";
-  if (common.name === OUTFIT)
-    errors.name =
-      "Outfit is built in: every character with outfits already has it.";
+  if (taken.has(common.name)) errors.name = messages.nameTaken;
+  if (common.name === OUTFIT) errors.name = messages.nameOutfit;
   return Object.keys(errors).length || !parsed.success
     ? { errors }
     : { stat: parsed.data };
@@ -221,6 +226,13 @@ const MESSAGES: Record<string, string> = {
   bands:
     "One per line as `name: from`, lowest first, the first from the minimum and none above the maximum.",
   step: "A number above 0.",
+};
+
+const DEFAULT_DRAFT_ERROR_MESSAGES: DraftErrorMessages = {
+  fields: MESSAGES,
+  nameTaken: "Another state has this name.",
+  nameOutfit:
+    "Outfit is built in: every character with outfits already has it.",
 };
 
 /**

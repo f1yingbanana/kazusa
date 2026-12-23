@@ -34,6 +34,14 @@ export function isOneOnOne(chat: ChatInfo, userId: string): boolean {
   );
 }
 
+export interface ChatTitleLabels {
+  readonly justYou: string;
+}
+
+const DEFAULT_CHAT_TITLE_LABELS: ChatTitleLabels = {
+  justYou: "Just you",
+};
+
 /**
  * The server titles an untitled chat by the first other member's id (a direct
  * chat always, a huddle usually), so those are named from their members.
@@ -42,13 +50,14 @@ export function chatTitle(
   chat: ChatInfo,
   userId: string,
   nameOf: NameOf,
+  labels: ChatTitleLabels = DEFAULT_CHAT_TITLE_LABELS,
 ): string {
   const others = chat.members.filter((id) => id !== userId);
   if (chat.name && !chat.members.includes(chat.name)) return chat.name;
   if (chat.type === "direct" && others.length > 1)
     return others.map(nameOf).join(" & ");
   if (chat.type === "direct") return others[0] ? nameOf(others[0]) : chat.name;
-  return listNames(others.map(nameOf)) || "Just you";
+  return listNames(others.map(nameOf)) || labels.justYou;
 }
 
 /**
@@ -104,6 +113,20 @@ export function actionLine(
     : { subject: name, rest: ` ${body}` };
 }
 
+export interface MessagePreviewLabels {
+  readonly sticker: string;
+  readonly picture: string;
+  readonly you: (text: string) => string;
+  readonly sender?: (name: string, text: string) => string;
+}
+
+const DEFAULT_MESSAGE_PREVIEW_LABELS: MessagePreviewLabels = {
+  sticker: "Sticker",
+  picture: "Picture",
+  you: (text) => `You: ${text}`,
+  sender: (name, text) => `${name}: ${text}`,
+};
+
 /** The chat list's one-line preview: who said it when that isn't obvious. */
 export function messagePreview(
   message: Pick<ChatMessage, "text" | "type"> &
@@ -111,6 +134,7 @@ export function messagePreview(
   chat: ChatInfo,
   userId: string,
   nameOf: NameOf,
+  labels: MessagePreviewLabels = DEFAULT_MESSAGE_PREVIEW_LABELS,
 ): string {
   if (!message.senderId) return message.text;
   const name = nameOf(message.senderId) || message.senderName || "";
@@ -122,12 +146,13 @@ export function messagePreview(
   // A sticker's or picture's text describes it; a preview just says what it is.
   const text =
     message.type === "sticker"
-      ? "Sticker"
+      ? labels.sticker
       : message.type === "picture"
-        ? "Picture"
+        ? labels.picture
         : message.text;
-  if (message.senderId === userId) return `You: ${text}`;
-  return isOneOnOne(chat, userId) ? text : `${name}: ${text}`;
+  if (message.senderId === userId) return labels.you(text);
+  if (isOneOnOne(chat, userId)) return text;
+  return labels.sender ? labels.sender(name, text) : `${name}: ${text}`;
 }
 
 /**
@@ -164,6 +189,33 @@ export function messageReceipt(
   };
 }
 
+export interface ReceiptLabels {
+  readonly sent: string;
+  readonly notObservedYet: string;
+  readonly readAt: (time: string) => string;
+  readonly observedByAt: (names: string, time: string) => string;
+  readonly readByEveryoneAt: (time: string) => string;
+  readonly observedByEveryoneAt: (time: string) => string;
+  readonly readBySome: (names: string, read: number, total: number) => string;
+  readonly observedBySome: (
+    names: string,
+    read: number,
+    total: number,
+  ) => string;
+}
+
+const DEFAULT_RECEIPT_LABELS: ReceiptLabels = {
+  sent: "Sent",
+  notObservedYet: "Not observed yet",
+  readAt: (time) => `Read ${time}`,
+  observedByAt: (names, time) => `Observed by ${names} ${time}`,
+  readByEveryoneAt: (time) => `Read by everyone ${time}`,
+  observedByEveryoneAt: (time) => `Observed by everyone ${time}`,
+  readBySome: (names, read, total) => `Read by ${names} · ${read} of ${total}`,
+  observedBySome: (names, read, total) =>
+    `Observed by ${names} · ${read} of ${total}`,
+};
+
 /**
  * "Read 14:32", "Read by Airi · 1 of 3" or "Sent"; face to face, "Observed by
  * Airi 14:32", "Observed by everyone 14:32" or "Not observed yet".
@@ -173,14 +225,20 @@ export function receiptLabel(
   nameOf: NameOf,
   formatTime: (at: number) => string,
   inPerson = false,
+  labels: ReceiptLabels = DEFAULT_RECEIPT_LABELS,
 ): string {
   const names = listNames(receipt.readers.map(nameOf));
   if (receipt.read && receipt.readAt !== undefined) {
     const at = formatTime(receipt.readAt);
     if (receipt.total > 1)
-      return `${inPerson ? "Observed" : "Read"} by everyone ${at}`;
-    return inPerson ? `Observed by ${names} ${at}` : `Read ${at}`;
+      return inPerson
+        ? labels.observedByEveryoneAt(at)
+        : labels.readByEveryoneAt(at);
+    return inPerson ? labels.observedByAt(names, at) : labels.readAt(at);
   }
-  if (!receipt.readers.length) return inPerson ? "Not observed yet" : "Sent";
-  return `${inPerson ? "Observed" : "Read"} by ${names} · ${receipt.readers.length} of ${receipt.total}`;
+  if (!receipt.readers.length)
+    return inPerson ? labels.notObservedYet : labels.sent;
+  return inPerson
+    ? labels.observedBySome(names, receipt.readers.length, receipt.total)
+    : labels.readBySome(names, receipt.readers.length, receipt.total);
 }

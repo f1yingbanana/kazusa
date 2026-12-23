@@ -4,6 +4,7 @@ import type { WikiListItem } from "@kazusa/client";
 import { ChevronRightIcon } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { Fragment, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { usePlaces } from "@/hooks/use-location";
 import { useWikiLint } from "@/hooks/use-wiki";
 import { ancestors } from "@/lib/location/places";
@@ -15,14 +16,6 @@ import { wikiPatch } from "./open";
 import { wikiParsers } from "./search-params";
 import { SHELF_ICON } from "./shelf-icon";
 import { PaneBackButton } from "@/ui/pane-nav";
-
-const KIND_WORD = {
-  places: "Place",
-  people: "Character",
-  groups: "Group",
-  concepts: "Concept",
-  days: "Diary day",
-} as const;
 
 /**
  * Above a title, what it is: a place's areas, outermost first, each a link, and
@@ -36,6 +29,7 @@ export function Eyebrow({
   /** Words before it, like whose wiki this is. */
   lead?: ReactNode;
 }) {
+  const t = useTranslations("wiki");
   const places = usePlaces();
   const shelves = shelvesOf({ ...page, name: "", aliases: [], summary: "" });
   const areas =
@@ -87,7 +81,7 @@ export function Eyebrow({
           {at || areas.length ? <span aria-hidden>·</span> : null}
           <span className="inline-flex items-center gap-1.5 text-ui-primary [&_svg]:size-3.5">
             {SHELF_ICON[shelf]}
-            {KIND_WORD[shelf]}
+            {t(`eyebrowKind.${shelf}`)}
           </span>
         </Fragment>
       ))}
@@ -136,6 +130,10 @@ export function PageHead({
   );
 }
 
+/** Outside the CSS build, which can't parse this pseudo-element yet. */
+const SHEET_CLIP_CSS =
+  "::view-transition-group-children(wiki-sheet){overflow:clip}";
+
 /** The scrolling sheet a Wiki stage draws on, a page's width at most. */
 export function Sheet({
   label,
@@ -149,9 +147,8 @@ export function Sheet({
 }) {
   return (
     <div className="mt-px flex min-h-0 scrollbar-gutter-stable flex-col overflow-y-auto ui-vt-clip">
-      {/* Outside the CSS build, which can't parse this pseudo-element yet. */}
       <style href="wiki-sheet-clip" precedence="default">
-        {"::view-transition-group-children(wiki-sheet){overflow:clip}"}
+        {SHEET_CLIP_CSS}
       </style>
       <article
         aria-label={label}
@@ -171,13 +168,14 @@ export function Sheet({
  * fixed; hidden when the page has none.
  */
 export function PageProblems({ pages }: { pages: readonly string[] }) {
+  const t = useTranslations("wiki");
   const { data } = useWikiLint();
   const [, setParams] = useQueryStates({ ...wikiParsers, view: parseAsString });
   const hits = (data?.findings ?? []).filter((f) => pages.includes(f.page));
   if (!hits.length) return null;
   return (
     <aside
-      aria-label="Problems on this page"
+      aria-label={t("header.problemsLabel")}
       className="flex items-start gap-3 rounded-2xl bg-ui-ground px-3.5 py-2.5"
     >
       <ul className="flex min-w-0 flex-1 flex-col gap-1">
@@ -187,7 +185,11 @@ export function PageProblems({ pages }: { pages: readonly string[] }) {
             className="flex items-start gap-2.5 text-[0.8125rem] leading-snug"
           >
             <span
-              aria-label={finding.level === "error" ? "Error" : "Warning"}
+              aria-label={
+                finding.level === "error"
+                  ? t("actions.errorLevel")
+                  : t("actions.warningLevel")
+              }
               className={cx(
                 "mt-1.5 size-2 shrink-0 rounded-full",
                 finding.level === "error" ? "bg-ui-danger" : "bg-ui-accent",
@@ -202,7 +204,7 @@ export function PageProblems({ pages }: { pages: readonly string[] }) {
         onClick={() => void setParams(wikiPatch(null, { tab: "lint" }))}
         className="shrink-0 rounded-md text-xs font-bold text-ui-soft hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary"
       >
-        All
+        {t("header.allProblems")}
       </button>
     </aside>
   );

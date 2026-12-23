@@ -2,6 +2,7 @@
 
 import type { WikiListItem } from "@kazusa/client";
 import { useMemo, type ComponentProps } from "react";
+import { useTranslations } from "use-intl";
 import { shelfOf } from "@/lib/wiki/index-tree";
 import { SuggestTextarea } from "@/ui/suggest-textarea";
 import { SHELF_ICON } from "./shelf-icon";
@@ -42,6 +43,7 @@ export function LinkField({
 > & {
   pages: readonly WikiListItem[];
 }) {
+  const t = useTranslations("wiki");
   const byId = useMemo(
     () => new Map(pages.map((page) => [page.id, page])),
     [pages],
@@ -50,7 +52,7 @@ export function LinkField({
     <SuggestTextarea
       {...props}
       trigger="[["
-      emptyText="No page by that name."
+      emptyText={t("linkField.empty")}
       suggest={(query) =>
         linkMatches(pages, query).map((page) => ({
           value: page.id,

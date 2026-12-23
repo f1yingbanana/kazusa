@@ -2,7 +2,8 @@
 
 import type { CharacterSummary } from "@kazusa/client";
 import { EyeIcon } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { useCast, useCharacters } from "@/hooks/use-characters";
 import { usePlay } from "@/hooks/use-play";
@@ -12,15 +13,6 @@ import { closePlayDialog, useUiStore } from "@/lib/state/ui-store";
 import { Button } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
 import { CharacterChooser, NOBODY, type Nobody } from "./character-chooser";
-
-const OBSERVER: Nobody = {
-  group: "Watch",
-  label: "Observer",
-  sub: "Watch without playing anyone",
-  summary:
-    "See everything, everywhere, and talk to nobody but the world's console.",
-  icon: <EyeIcon />,
-};
 
 /**
  * Who the person is in the world: one of the cast, or nobody, watching. The
@@ -57,6 +49,7 @@ function PlayAsForm({
   switching: boolean;
   setSwitching: (switching: boolean) => void;
 }) {
+  const t = useTranslations("characters.playAs");
   const { byId } = useCharacters();
   const cast = useCast();
   const { player, watching, play } = usePlay();
@@ -64,6 +57,17 @@ function PlayAsForm({
   const systemAgent = world?.console?.member;
   const current = watching ? undefined : byId.get(player.id);
   const [chosen, setChosen] = useState(pick ?? current?.id ?? NOBODY);
+
+  const observer = useMemo<Nobody>(
+    () => ({
+      group: t("observer.group"),
+      label: t("observer.label"),
+      sub: t("observer.sub"),
+      summary: t("observer.summary"),
+      icon: <EyeIcon />,
+    }),
+    [t],
+  );
 
   const next = chosen === NOBODY ? undefined : byId.get(chosen);
   const playedElsewhere = (one: CharacterSummary) =>
@@ -73,27 +77,29 @@ function PlayAsForm({
   const unchanged = (next?.id ?? NOBODY) === (current?.id ?? NOBODY);
   const rowOf = (one: CharacterSummary) =>
     playedElsewhere(one)
-      ? { sub: "Played by someone else", disabled: true }
+      ? { sub: t("playedBySomeoneElse"), disabled: true }
       : {};
-  const outcome = (next: CharacterSummary | undefined) =>
-    next && next.id === systemAgent
-      ? `${firstName(next.name)} is the console operator. Pick someone else for that in Settings first.`
-      : next && playedElsewhere(next)
-        ? `Someone else is already playing as ${firstName(next.name)}.`
-        : (next?.id ?? NOBODY) === (current?.id ?? NOBODY)
-          ? next
-            ? `You're already playing as ${firstName(next.name)}.`
-            : "You're watching now."
-          : [
-              next
-                ? `You take over ${firstName(next.name)}: they say and do only what you choose, and become active if they were inactive.`
-                : "You stop playing and watch.",
-              current
-                ? `${firstName(current.name)} goes back to thinking for themselves, after looking back on what you did as them.`
-                : "",
-            ]
-              .filter(Boolean)
-              .join(" ");
+  const outcome = (target: CharacterSummary | undefined) => {
+    if (target && target.id === systemAgent)
+      return t("outcome.systemAgent", { name: firstName(target.name) });
+    if (target && playedElsewhere(target))
+      return t("outcome.playedElsewhere", { name: firstName(target.name) });
+    if ((target?.id ?? NOBODY) === (current?.id ?? NOBODY))
+      return target
+        ? t("outcome.alreadyPlaying", { name: firstName(target.name) })
+        : t("outcome.alreadyWatching");
+    if (target && current)
+      return t("outcome.takeOverFrom", {
+        next: firstName(target.name),
+        current: firstName(current.name),
+      });
+    if (target) return t("outcome.takeOver", { name: firstName(target.name) });
+    if (current)
+      return t("outcome.stopPlayingFrom", {
+        current: firstName(current.name),
+      });
+    return t("outcome.stopPlaying");
+  };
 
   async function confirm() {
     if (!play || unchanged || elsewhere || isSystemAgent) return;
@@ -102,7 +108,7 @@ function PlayAsForm({
       await play(next?.id ?? null);
       closePlayDialog();
     } catch (error) {
-      toast.error("Couldn't switch", {
+      toast.error(t("switchError"), {
         description: error instanceof Error ? error.message : String(error),
       });
     } finally {
@@ -112,15 +118,15 @@ function PlayAsForm({
 
   return (
     <DialogPanel
-      title="Play as character"
-      description="Be someone in the world, or watch it."
+      title={t("title")}
+      description={t("description")}
       size="lg"
       full
       className="sm:h-[min(34rem,90dvh)]"
       footer={
         <>
           <DialogClose render={<Button tone="ghost" disabled={switching} />}>
-            Cancel
+            {t("cancel")}
           </DialogClose>
           <Button
             tone="primary"
@@ -128,15 +134,15 @@ function PlayAsForm({
             pending={switching}
             onClick={() => void confirm()}
           >
-            Confirm
+            {t("confirm")}
           </Button>
         </>
       }
     >
       <CharacterChooser
-        label="Who to play"
-        group="Play"
-        nobody={OBSERVER}
+        label={t("chooserLabel")}
+        group={t("chooserGroup")}
+        nobody={observer}
         cast={cast}
         value={chosen}
         onValueChange={setChosen}

@@ -2,7 +2,6 @@
 import {
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -10,6 +9,7 @@ import {
 import { CUSTOM_MODELS_MAX, type ProviderSummary } from "@kazusa/client";
 import { createElement } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { render } from "@/lib/i18n/testing";
 import { createAgent } from "@/ui/agent";
 import { hostOf, modelFacts } from "./custom-provider-dialog";
 import { ModelSettings } from "./model-settings";

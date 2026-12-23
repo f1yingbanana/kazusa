@@ -8,6 +8,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useLocale, useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { toPictureName } from "@/lib/wiki/text";
 import { Button, buttonClass } from "@/ui/button";
@@ -60,7 +61,13 @@ function PictureDrop({
   limits?: PictureLimits;
   children: (state: { dragging: boolean }) => ReactNode;
 }) {
+  const t = useTranslations("wiki");
+  const locale = useLocale();
   const names = limits.types.map((type) => TYPE_NAMES[type] ?? type);
+  const formats = new Intl.ListFormat(locale, {
+    style: "long",
+    type: "disjunction",
+  }).format(names);
   return (
     <FileDrop
       accept={limits.types}
@@ -68,8 +75,11 @@ function PictureDrop({
       disabled={disabled}
       onFile={onFile}
       onReject={() =>
-        toast.error("That picture can't go in", {
-          description: `Use a ${names.slice(0, -1).join(", ")} or ${names.at(-1)} of at most ${Math.round(limits.maxBytes / 1024 / 1024)} MB.`,
+        toast.error(t("pictures.rejectTitle"), {
+          description: t("pictures.rejectDescription", {
+            formats,
+            maxMb: Math.round(limits.maxBytes / 1024 / 1024),
+          }),
         })
       }
     >
@@ -124,6 +134,7 @@ export function PictureTile({
   onRemove: () => Promise<void>;
   children?: ReactNode;
 }) {
+  const t = useTranslations("wiki");
   const [busy, run] = useBusy();
   const [asking, setAsking] = useState(false);
   const picture = (dragging: boolean) => (
@@ -153,14 +164,14 @@ export function PictureTile({
               className="size-5 motion-safe:animate-ui-spin"
             />
           ) : (
-            "Drop to replace"
+            t("pictures.dropToReplace")
           )}
         </div>
       ) : null}
       {editable ? (
         <div className="absolute inset-e-1.5 top-1.5 flex gap-1 opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 max-md:opacity-100">
           <FileInputTrigger
-            aria-label={`Replace ${what}`}
+            aria-label={t("pictures.replaceLabel", { what })}
             className={buttonClass({
               tone: "soft",
               size: "sm",
@@ -171,7 +182,7 @@ export function PictureTile({
           </FileInputTrigger>
           <button
             type="button"
-            aria-label={`Remove ${what}`}
+            aria-label={t("pictures.removeLabel", { what })}
             onClick={() => (confirmRemove ? setAsking(true) : run(onRemove))}
             className={buttonClass({
               tone: "soft",
@@ -205,8 +216,8 @@ export function PictureTile({
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertPanel
           danger
-          title={`Remove ${what}?`}
-          description="The picture is deleted. This can't be undone."
+          title={t("pictures.removeTitle", { what })}
+          description={t("pictures.removeDescription")}
           onConfirm={() => run(onRemove)}
         />
       </AlertDialog>
@@ -227,6 +238,7 @@ export function DropTile({
   limits?: PictureLimits;
   onFile: (file: File) => Promise<void>;
 }) {
+  const t = useTranslations("wiki");
   const [busy, run] = useBusy();
   return (
     <PictureDrop
@@ -252,7 +264,7 @@ export function DropTile({
             ) : (
               <ImagePlusIcon aria-hidden className="size-5" />
             )}
-            {dragging ? "Drop it here" : label}
+            {dragging ? t("pictures.dropHere") : label}
           </FileInputTrigger>
           <span
             aria-hidden
@@ -338,6 +350,7 @@ function AddPictureForm({
   onAdd: (name: string, file: File) => Promise<void>;
   onDone: () => void;
 }) {
+  const t = useTranslations("wiki");
   const [mood, setMood] = useState("");
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
@@ -356,7 +369,9 @@ function AddPictureForm({
     <DialogPanel
       title={title}
       description={
-        outfit ? `In the ${outfit} outfit.` : "In their usual clothes."
+        outfit
+          ? t("pictures.addDialog.outfitDescription", { outfit })
+          : t("pictures.addDialog.usualDescription")
       }
     >
       <form
@@ -373,17 +388,17 @@ function AddPictureForm({
         }}
       >
         <TextField
-          label="Mood"
+          label={t("pictures.addDialog.moodLabel")}
           value={mood}
           autoFocus
           autoComplete="off"
-          placeholder="happy"
+          placeholder={t("pictures.addDialog.moodPlaceholder")}
           error={
-            clash
-              ? `${name} is there already: replace it from its own tile.`
-              : undefined
+            clash ? t("pictures.addDialog.nameTaken", { name }) : undefined
           }
-          description={name ? `Saved as ${name}` : undefined}
+          description={
+            name ? t("pictures.addDialog.savedAs", { name }) : undefined
+          }
           onChange={(event) => setMood(event.target.value)}
         />
         <PictureDrop onFile={setFile}>
@@ -404,7 +419,7 @@ function AddPictureForm({
               ) : (
                 <span className="flex flex-col items-center gap-1.5">
                   <ImagePlusIcon aria-hidden className="size-6" />
-                  Choose or drop a picture
+                  {t("pictures.addDialog.chooseOrDrop")}
                 </span>
               )}
             </FileInputTrigger>
@@ -412,7 +427,7 @@ function AddPictureForm({
         </PictureDrop>
         <DialogFoot>
           <DialogClose render={<Button tone="ghost" disabled={busy} />}>
-            Cancel
+            {t("actions.cancel")}
           </DialogClose>
           <Button
             type="submit"
@@ -420,7 +435,7 @@ function AddPictureForm({
             pending={busy}
             disabled={!file || !name || clash}
           >
-            Confirm
+            {t("actions.confirm")}
           </Button>
         </DialogFoot>
       </form>

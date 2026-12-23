@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import type {
   CharacterSummary,
   Place,
@@ -24,6 +18,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { render } from "@/lib/i18n/testing";
 import { clearInspectorRequest, useUiStore } from "@/lib/state/ui-store";
 import { buildPlaceIndex } from "@/lib/location/places";
 import { createAgent } from "@/ui/agent";

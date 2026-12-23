@@ -10,6 +10,7 @@ import {
 import { ArrowRightIcon, ChevronDownIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
+import { useTranslations } from "use-intl";
 import { useCharacters } from "@/hooks/use-characters";
 import { useStats } from "@/hooks/use-stats";
 import { useWikiList, useWikiPage } from "@/hooks/use-wiki";
@@ -32,6 +33,7 @@ import { charactersParsers, profilePatch } from "./search-params";
  * guesses the other thinks, which is where people are most often wrong.
  */
 export function PeopleTab({ character }: { character: CharacterSummary }) {
+  const t = useTranslations("characters.people");
   const isAgent = character.kind === "agent";
   const own = useWikiList(isAgent ? character.id : undefined);
   const { data: list, isLoading } = own;
@@ -61,19 +63,19 @@ export function PeopleTab({ character }: { character: CharacterSummary }) {
     <div className="flex flex-col gap-8">
       {isAgent ? (
         <section
-          aria-label={`Who ${called} knows`}
+          aria-label={t("whoKnows", { name: called })}
           className="flex flex-col gap-3"
         >
           <SectionTitle
-            title={`Who ${called} knows`}
+            title={t("whoKnows", { name: called })}
             note={people.length ? String(people.length) : undefined}
           />
           {isLoading ? (
-            <Note>{`Reading ${called}'s notes on people…`}</Note>
+            <Note>{t("readingNotes", { name: called })}</Note>
           ) : own.error ? (
-            <Note>{`Couldn't read ${called}'s wiki.`}</Note>
+            <Note>{t("readWikiError", { name: called })}</Note>
           ) : people.length === 0 ? (
-            <Note>{`${called} hasn't written about anyone yet.`}</Note>
+            <Note>{t("empty", { name: called })}</Note>
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
               {people.map((one) => (
@@ -163,6 +165,7 @@ function Acquaintance({
   open: boolean;
   onToggle: () => void;
 }) {
+  const t = useTranslations("characters.people");
   const words = towardWords(stats, one.toward);
   const plain = usePlainText();
   return (
@@ -189,7 +192,7 @@ function Acquaintance({
                 {words.join(" · ")}
               </span>
             ) : !one.simulated ? (
-              <span className="text-xs text-ui-soft">Not simulated</span>
+              <span className="text-xs text-ui-soft">{t("notSimulated")}</span>
             ) : null}
           </span>
           <ChevronDownIcon
@@ -204,11 +207,11 @@ function Acquaintance({
               !open && "line-clamp-3",
             )}
           >
-            {`“${plain(one.take)}”`}
+            {t("quote", { text: plain(one.take) })}
           </span>
         ) : (
           <span className="text-[0.8125rem] text-ui-soft">
-            {`${firstName(self.name)} keeps a page on them, with no line about them yet.`}
+            {t("noTakeYet", { name: firstName(self.name) })}
           </span>
         )}
       </button>
@@ -227,6 +230,7 @@ function Mirror({
   one: Acquaintance;
   other: CharacterSummary | undefined;
 }) {
+  const t = useTranslations("characters.people");
   const [, setParams] = useQueryStates({
     ...charactersParsers,
     "wiki.part": wikiParsers["wiki.part"],
@@ -246,7 +250,7 @@ function Mirror({
           page={mine.data?.personal}
           loading={mine.isLoading}
           error={Boolean(mine.error)}
-          empty={`${selfName} has no more written on ${otherName}.`}
+          empty={t("noMoreWritten", { by: selfName, about: otherName })}
           face={<Face id={self.id} name={self.name} other={self} size="sm" />}
         />
         <View
@@ -257,8 +261,8 @@ function Mirror({
           error={one.simulated && Boolean(theirs.error)}
           empty={
             one.simulated
-              ? `${otherName} keeps no page on ${selfName}.`
-              : `${otherName} isn't simulated, so has no view of their own.`
+              ? t("noPageOn", { by: otherName, about: selfName })
+              : t("notSimulatedNoView", { name: otherName })
           }
           face={<Face id={one.id} name={one.name} other={other} size="sm" />}
         />
@@ -271,7 +275,7 @@ function Mirror({
           icon={<ArrowRightIcon aria-hidden className="rtl:-scale-x-100" />}
           onClick={() => void setParams(profilePatch(one.id))}
         >
-          {`${otherName}'s profile`}
+          {t("profileOf", { name: otherName })}
         </Button>
       ) : null}
     </div>
@@ -295,12 +299,13 @@ function View({
   empty: string;
   face: React.ReactNode;
 }) {
+  const t = useTranslations("characters.people");
   return (
     <figure className="flex flex-col gap-3 rounded-2xl bg-ui-surface p-3.5 inset-ring inset-ring-ui-line">
       <figcaption className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[0.8125rem] font-extrabold">
         <span className="flex min-w-0 items-center gap-2">
           {face}
-          <span className="truncate">{`${by} on ${about}`}</span>
+          <span className="truncate">{t("byOnAbout", { by, about })}</span>
         </span>
         {page?.relation ? (
           <span className="max-w-full truncate rounded-full bg-ui-tint px-2 py-0.5 text-xs font-bold text-ui-soft">
@@ -309,9 +314,9 @@ function View({
         ) : null}
       </figcaption>
       {loading ? (
-        <Note>Reading…</Note>
+        <Note>{t("reading")}</Note>
       ) : error ? (
-        <Note>{`Couldn't read ${by}'s notes.`}</Note>
+        <Note>{t("readNotesError", { name: by })}</Note>
       ) : !page ? (
         <Note>{empty}</Note>
       ) : (
@@ -326,7 +331,7 @@ function View({
           {page.theyThinkOfMe ? (
             <div className="flex flex-col gap-1 rounded-xl bg-ui-accent-tint px-3 py-2">
               <span className="text-xs font-extrabold text-ui-accent-ink">
-                {`${by} guesses ${about} thinks`}
+                {t("guessesThinks", { by, about })}
               </span>
               <span className="text-[0.875rem] leading-relaxed italic">
                 <RichText text={page.theyThinkOfMe} />
@@ -336,7 +341,7 @@ function View({
           {page.openThreads.length ? (
             <div className="flex flex-col gap-1">
               <span className="text-xs font-extrabold text-ui-soft">
-                Still to do with them
+                {t("openThreads")}
               </span>
               <ul className="flex list-disc flex-col gap-0.5 ps-5 text-[0.875rem] marker:text-ui-soft">
                 {page.openThreads.map((thread) => (

@@ -35,6 +35,7 @@ export const nearestGroup = (character: CharacterSummary): string =>
 export function groupByNearest(
   characters: readonly CharacterSummary[],
   nameOf: (id: string) => string,
+  noGroupLabel = "No group",
 ): Group[] {
   const groups = new Map<string, CharacterSummary[]>();
   for (const character of characters) {
@@ -44,7 +45,7 @@ export function groupByNearest(
   return [...groups.entries()]
     .map(([key, members]) => ({
       key,
-      label: key === NO_GROUP ? "No group" : nameOf(key),
+      label: key === NO_GROUP ? noGroupLabel : nameOf(key),
       members: sorted(members),
     }))
     .sort((a, b) =>
@@ -104,6 +105,7 @@ export function statusOf(status: CharacterStatus | undefined): Status {
 export function groupByStatus(
   characters: readonly CharacterSummary[],
   statusFor: (id: string) => CharacterStatus | undefined,
+  labelOf?: (status: Status) => string,
 ): Group[] {
   const groups = new Map<Status, CharacterSummary[]>();
   for (const character of characters) {
@@ -112,7 +114,15 @@ export function groupByStatus(
   }
   return STATUSES.flatMap(({ key, label }) => {
     const members = groups.get(key);
-    return members ? [{ key, label, members: sorted(members) }] : [];
+    return members
+      ? [
+          {
+            key,
+            label: labelOf ? labelOf(key) : label,
+            members: sorted(members),
+          },
+        ]
+      : [];
   });
 }
 
@@ -129,6 +139,7 @@ export function groupByActivity(
   statusFor: (id: string) => CharacterStatus | undefined,
   order: readonly string[],
   labelOf: (category: string) => string,
+  labels: { readonly offstage?: string; readonly none?: string } = {},
 ): Group[] {
   const groups = new Map<string, CharacterSummary[]>();
   for (const character of characters) {
@@ -150,9 +161,9 @@ export function groupByActivity(
       key,
       label:
         key === OFFSTAGE
-          ? "Offstage"
+          ? (labels.offstage ?? "Offstage")
           : key === NO_TASK
-            ? "Nothing in particular"
+            ? (labels.none ?? "Nothing in particular")
             : labelOf(key),
       members: sorted(members),
     }))

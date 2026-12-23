@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { parseAuthMode } from "@kazusa/client";
@@ -19,27 +19,30 @@ import { AuthError, isAllowedHost, resolveViewer } from "@/lib/auth/access";
 export default function Page() {
   return (
     <Suspense>
-      <InLanguage>
-        <Entry />
-      </InLanguage>
+      <InLanguage />
     </Suspense>
   );
 }
 
 /** The app's text in the language picked here, or the browser's own. */
-async function InLanguage({ children }: { children: ReactNode }) {
+async function InLanguage() {
   const locale = localeFor(
     (await cookies()).get(LOCALE_COOKIE)?.value,
     (await headers()).get("accept-language"),
   );
+  const messages = messagesFor(locale);
   return (
-    <I18nProvider locale={locale} messages={messagesFor(locale)}>
-      {children}
+    <I18nProvider locale={locale} messages={messages}>
+      <Entry messages={messages} />
     </I18nProvider>
   );
 }
 
-async function Entry() {
+async function Entry({
+  messages,
+}: {
+  messages: ReturnType<typeof messagesFor>;
+}) {
   // Only ever for the request at hand: who is signed in is checked against the
   // time, and whether a world is set up is read off the disk.
   await connection();
@@ -48,12 +51,12 @@ async function Entry() {
     const reqHeaders = await headers();
     viewer = resolveViewer(reqHeaders);
     if (!isAllowedHost(reqHeaders.get("host")))
-      return <p>Open Kazusa at localhost.</p>;
+      return <p>{messages.entry.openAtLocalhost}</p>;
   } catch (err) {
     if (err instanceof AuthError) {
       return <p>{err.message}</p>;
     }
-    return <p>Kazusa authentication is not configured correctly.</p>;
+    return <p>{messages.entry.authMisconfigured}</p>;
   }
   // Only this machine's Kazusa has a setup step: the desktop, or its public
   // frontend (`npm run public`). A hosted frontend learns whether its world is

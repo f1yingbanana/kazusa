@@ -2,17 +2,18 @@
 
 import type { CharacterSummary } from "@kazusa/client";
 import { memo, type CSSProperties, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { AvatarStack, avatarCountClass } from "@/ui/avatar";
 import { CanvasItem, CanvasSpot } from "@/ui/canvas";
 import { cx } from "@/ui/cx";
 import { Picture } from "@/ui/picture";
 import { usePageName } from "@/hooks/use-wiki";
 import { CharacterAvatar } from "../../characters/character-avatar";
-import { PRESENCE_TEXT, usePresence } from "../../characters/presence";
+import { usePresence } from "../../characters/presence";
 import { taskIcon, taskLabel } from "@/lib/state/task-icon";
 import { BACKDROP_POSITION } from "@/lib/scene/layout";
 import { firstName } from "@/lib/format";
-import { formatSimDuration } from "@/lib/time/sim";
+import { useFormatters } from "@/lib/i18n/format";
 import { usePlainText } from "../../wiki/links";
 
 /**
@@ -76,6 +77,16 @@ export const PlaceMarker = memo(function PlaceMarker({
   onDragStart: (id: string, event: React.PointerEvent<Element>) => void;
   onNudge: (id: string, dx: number, dy: number) => void;
 }) {
+  const t = useTranslations("world.map.marker");
+  const details = [
+    name,
+    playerHere ? t("youAreHere") : null,
+    count ? t("countHere", { count }) : null,
+    talking ? t("peopleTalking") : null,
+  ].filter((part): part is string => part !== null);
+  const ariaLabel = arranging
+    ? t("edit", { name })
+    : details.reduce((first, second) => t("join", { first, second }));
   return (
     <CanvasItem
       value={id}
@@ -85,11 +96,7 @@ export const PlaceMarker = memo(function PlaceMarker({
       aria-hidden={leaving || undefined}
       anchor="-50%, -8px"
       data-place={id}
-      aria-label={
-        arranging
-          ? `Edit ${name}`
-          : `${name}${playerHere ? ", you're here" : ""}${count ? `, ${count} here` : ""}${talking ? ", people talking" : ""}`
-      }
+      aria-label={ariaLabel}
       aria-current={selected ? "true" : undefined}
       data-canvas-hold={arranging ? "" : undefined}
       onClick={() => onSelect(id)}
@@ -207,11 +214,12 @@ export const PersonFace = memo(function PersonFace({
   /** The pointer is on this face, or left it. */
   onHover: (id: string, on: boolean) => void;
 }) {
+  const t = useTranslations("world.map.person");
   return (
     <CanvasSpot x={x} y={y} anchor="-50%, 0px" glide="settle" layer={layer}>
       <FaceButton
         person={person}
-        label={isPlayer ? `You (${person.name})` : person.name}
+        label={isPlayer ? t("youLabel", { name: person.name }) : person.name}
         selected={selected}
         onSelect={onSelect}
         onHover={(on) => {
@@ -395,6 +403,7 @@ export const Traveler = memo(function Traveler({
   onSelect: (id: string) => void;
   onHover: (id: string, on: boolean) => void;
 }) {
+  const t = useTranslations("world.map.traveler");
   return (
     <CanvasSpot
       x={x}
@@ -405,7 +414,7 @@ export const Traveler = memo(function Traveler({
     >
       <FaceButton
         person={person}
-        label={`${person.name}, on the way`}
+        label={t("label", { name: person.name })}
         selected={selected}
         onSelect={onSelect}
         onHover={(on) => onHover(person.id, on)}
@@ -546,8 +555,16 @@ export function PlacePeek({
   extra: number;
   hint: string | undefined;
 }) {
+  const t = useTranslations("world.map.placePeek");
   const plain = usePlainText();
   const here = people.length + extra;
+  const presenceText =
+    here === 0
+      ? t("nobodyHere")
+      : here === 1
+        ? firstName(people[0].name)
+        : t("countHere", { count: here });
+  const insideText = inside > 0 ? t("placesInside", { count: inside }) : null;
   return (
     <MapPeek x={x} y={y} anchor={anchor}>
       {picture ? (
@@ -587,18 +604,12 @@ export function PlacePeek({
             </AvatarStack>
           ) : null}
           <span className="min-w-0 truncate text-xs text-ui-soft">
-            {[
-              here === 0
-                ? "Nobody here"
-                : here === 1
-                  ? firstName(people[0].name)
-                  : `${here} here`,
-              inside > 0
-                ? `${inside} ${inside === 1 ? "place" : "places"} inside`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            {insideText
+              ? t("summaryJoin", {
+                  presence: presenceText,
+                  inside: insideText,
+                })
+              : presenceText}
           </span>
         </span>
 
@@ -614,7 +625,7 @@ export function PlacePeek({
             ))}
             {moreRoads > 0 ? (
               <li className="text-ui-soft">
-                {moreRoads} more {moreRoads === 1 ? "road" : "roads"}
+                {t("moreRoads", { count: moreRoads })}
               </li>
             ) : null}
           </ul>
@@ -651,6 +662,8 @@ export function PersonPeek({
   /** Sim ms, for how long their task has left. */
   now: number;
 }) {
+  const t = useTranslations("world.map.personPeek");
+  const fmt = useFormatters();
   const { status, presence } = usePresence(person);
   const task = status?.task;
   const groupName = usePageName();
@@ -664,7 +677,7 @@ export function PersonPeek({
     presence === "thinking" ||
     presence === "composing" ||
     presence === "offstage"
-      ? PRESENCE_TEXT[presence]
+      ? t(`presence.${presence}`)
       : null,
   ]
     .filter(Boolean)
@@ -682,7 +695,7 @@ export function PersonPeek({
           />
           <span className="flex min-w-0 flex-col">
             <span className="text-sm leading-tight font-extrabold">
-              {isPlayer ? `${person.name} (you)` : person.name}
+              {isPlayer ? t("youName", { name: person.name }) : person.name}
             </span>
             {group ? (
               <span className="text-[11px] leading-snug text-ui-soft">
@@ -704,7 +717,7 @@ export function PersonPeek({
             </span>
             {task.endAt > now ? (
               <span className="text-[11px] text-ui-soft">
-                {formatSimDuration(task.endAt - now)} left
+                {t("timeLeft", { duration: fmt.duration(task.endAt - now) })}
               </span>
             ) : null}
           </span>

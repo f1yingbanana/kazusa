@@ -9,14 +9,10 @@ import type {
 import { useMemo, type MouseEvent } from "react";
 import { BookUserIcon, HistoryIcon, MapIcon } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
+import { useTranslations } from "use-intl";
 import { isCast, useCharacters } from "@/hooks/use-characters";
 import { usePlaces } from "@/hooks/use-location";
-import {
-  connectionsOf,
-  describeWay,
-  placeName,
-  planesOf,
-} from "@/lib/location/places";
+import { connectionsOf, placeName, planesOf } from "@/lib/location/places";
 import { usePlacesResource } from "@/lib/source/provider";
 import { entityRefParser } from "@/lib/state/entity-ref";
 import { Avatar } from "@/ui/avatar";
@@ -29,14 +25,11 @@ import { PLACE_PREFIX, worldParsers } from "../world/world-state";
 import { askToShowOnMap } from "../world/map/show-on-map";
 import { RichText, WikiLink } from "./links";
 import { wikiPatch } from "./open";
-import { knownThrough, LEVEL_WORD, MEMBERSHIP_WORD } from "./reach";
+import { knownThrough, useLevelWord, useMembershipWord } from "./reach";
 import { wikiParsers } from "./search-params";
 
 const ANCHOR_LINK =
   "rounded-[0.3rem] font-semibold text-ui-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary";
-
-const countWord = (count: number, one: string, many: string) =>
-  `${count} ${count === 1 ? one : many}`;
 
 /** A set's picture to show it by: its plain daytime one, else its first. */
 export function backdropPreview(
@@ -68,6 +61,9 @@ export function PageFacts({
   reach?: WikiReachResponse | undefined;
   className?: string;
 }) {
+  const t = useTranslations("wiki");
+  const levelWord = useLevelWord();
+  const membershipWord = useMembershipWord();
   const places = usePlaces();
   const { data: placesData } = usePlacesResource();
   const { byId } = useCharacters();
@@ -136,7 +132,7 @@ export function PageFacts({
 
   return (
     <Infobox
-      label={`About ${name}`}
+      label={t("facts.infoboxLabel", { name })}
       picture={picture}
       initials={kind === "person" ? name : undefined}
       caption={caption}
@@ -156,7 +152,7 @@ export function PageFacts({
                     })
                   }
                 >
-                  Timeline
+                  {t("facts.timelineAction")}
                 </Button>
                 <Button
                   tone="soft"
@@ -166,7 +162,7 @@ export function PageFacts({
                     void setParams(wikiPatch(null, { agent: cast.id }))
                   }
                 >
-                  Their wiki
+                  {t("facts.theirWikiAction")}
                 </Button>
               </>
             ) : null}
@@ -187,7 +183,7 @@ export function PageFacts({
                   askToShowOnMap();
                 }}
               >
-                On the map
+                {t("facts.onTheMapAction")}
               </Button>
             ) : null}
           </>
@@ -196,59 +192,61 @@ export function PageFacts({
       className={className}
     >
       {aliases.length ? (
-        <InfoboxRow term="Also known as">{aliases.join(", ")}</InfoboxRow>
+        <InfoboxRow term={t("facts.aliasesTerm")}>
+          {aliases.join(", ")}
+        </InfoboxRow>
       ) : null}
       {page?.home ? (
-        <InfoboxRow term="Home">
+        <InfoboxRow term={t("facts.homeTerm")}>
           <WikiLink id={page.home} />
         </InfoboxRow>
       ) : null}
       {place?.parent ? (
-        <InfoboxRow term="Inside">
+        <InfoboxRow term={t("facts.insideTerm")}>
           <WikiLink id={place.parent} />
           {place.entryMinutes > 0 ? (
             <span className="block text-xs text-ui-soft">
-              {describeWay({ by: "walk", minutes: place.entryMinutes })}
+              {t("route.onFoot", { minutes: Math.round(place.entryMinutes) })}
             </span>
           ) : null}
         </InfoboxRow>
       ) : null}
       {hasMultiplePlanes && plane ? (
-        <InfoboxRow term="Plane">
+        <InfoboxRow term={t("facts.planeTerm")}>
           <span className="capitalize">{plane}</span>
         </InfoboxRow>
       ) : null}
       {inside.length ? (
-        <InfoboxRow term="Places inside">
+        <InfoboxRow term={t("facts.placesInsideTerm")}>
           <a
             href="#places-inside"
             onClick={(event) => jumpTo(event, "places-inside")}
             className={ANCHOR_LINK}
           >
-            {countWord(inside.length, "place", "places")}
+            {t("facts.placeCount", { count: inside.length })}
           </a>
         </InfoboxRow>
       ) : null}
       {routes.length ? (
-        <InfoboxRow term="Ways to">
+        <InfoboxRow term={t("facts.waysToTerm")}>
           <a
             href="#ways-to"
             onClick={(event) => jumpTo(event, "ways-to")}
             className={ANCHOR_LINK}
           >
-            {countWord(routes.length, "route", "routes")}
+            {t("facts.routeCount", { count: routes.length })}
           </a>
         </InfoboxRow>
       ) : null}
       {groups.length ? (
-        <InfoboxRow term="Groups">
+        <InfoboxRow term={t("facts.groupsTerm")}>
           <ul className="flex flex-col gap-1.5">
             {groups.map(({ ref, level }) => (
               <li key={ref}>
                 <WikiLink id={ref} />
                 {level ? (
                   <span className="block text-xs text-ui-soft">
-                    {MEMBERSHIP_WORD[level]}
+                    {membershipWord(level)}
                   </span>
                 ) : null}
               </li>
@@ -257,28 +255,28 @@ export function PageFacts({
         </InfoboxRow>
       ) : null}
       {members.length ? (
-        <InfoboxRow term="Members">
+        <InfoboxRow term={t("facts.membersTerm")}>
           <a
             href="#members"
             onClick={(event) => jumpTo(event, "members")}
             className={ANCHOR_LINK}
           >
-            {countWord(members.length, "member", "members")}
+            {t("facts.memberCount", { count: members.length })}
           </a>
         </InfoboxRow>
       ) : null}
       {knownBy.length ? (
-        <InfoboxRow term="Known by">
+        <InfoboxRow term={t("facts.knownByTerm")}>
           <ul className="flex flex-col gap-1.5">
             {knownBy.map(({ ref, level }) => (
               <li key={ref}>
                 {ref.toLowerCase() === "everyone" ? (
-                  <span className="font-semibold">Everyone</span>
+                  <span className="font-semibold">{t("actions.everyone")}</span>
                 ) : (
                   <WikiLink id={ref} />
                 )}
                 <span className="block text-xs text-ui-soft">
-                  {LEVEL_WORD[level]}
+                  {levelWord(level)}
                 </span>
               </li>
             ))}
@@ -301,6 +299,12 @@ export function PageDetails({
   page: WikiPage;
   reach?: WikiReachResponse | undefined;
 }) {
+  const t = useTranslations("wiki");
+  const membershipWord = useMembershipWord();
+  const formatWay = (way: { by: string; minutes: number }) =>
+    way.by === "walk"
+      ? t("route.onFoot", { minutes: Math.round(way.minutes) })
+      : t("route.byMode", { minutes: Math.round(way.minutes), mode: way.by });
   const places = usePlaces();
   const { byId } = useCharacters();
   const place = page.place ? places?.byId.get(page.id) : undefined;
@@ -325,11 +329,11 @@ export function PageDetails({
       {inside.length ? (
         <section
           id="places-inside"
-          aria-label="Places inside"
+          aria-label={t("facts.placesInsideHeading")}
           className="flex flex-col gap-3 border-t border-ui-line pt-5"
         >
           <h2 className="flex items-baseline gap-2 text-[1.0625rem] font-extrabold">
-            Places inside
+            {t("facts.placesInsideHeading")}
             <span className="text-xs font-bold text-ui-soft tabular-nums">
               {inside.length}
             </span>
@@ -343,9 +347,8 @@ export function PageDetails({
                     <WikiLink id={childId} />
                     {child && child.entryMinutes > 0 ? (
                       <span className="text-xs font-semibold text-ui-soft">
-                        {describeWay({
-                          by: "walk",
-                          minutes: child.entryMinutes,
+                        {t("route.onFoot", {
+                          minutes: Math.round(child.entryMinutes),
                         })}
                       </span>
                     ) : null}
@@ -365,11 +368,11 @@ export function PageDetails({
       {routes.length ? (
         <section
           id="ways-to"
-          aria-label="Getting around"
+          aria-label={t("facts.gettingAroundHeading")}
           className="flex flex-col gap-3 border-t border-ui-line pt-5"
         >
           <h2 className="flex items-baseline gap-2 text-[1.0625rem] font-extrabold">
-            Getting around
+            {t("facts.gettingAroundHeading")}
             <span className="text-xs font-bold text-ui-soft tabular-nums">
               {routes.length}
             </span>
@@ -380,7 +383,7 @@ export function PageDetails({
                 <div className="flex flex-wrap items-baseline gap-x-2 text-[0.9375rem]">
                   <WikiLink id={route.to} />
                   <span className="text-xs font-semibold text-ui-soft">
-                    {route.ways.map(describeWay).join(" · ")}
+                    {route.ways.map(formatWay).join(" · ")}
                   </span>
                 </div>
                 {route.note ? (
@@ -397,11 +400,11 @@ export function PageDetails({
       {members.length ? (
         <section
           id="members"
-          aria-label="Members"
+          aria-label={t("facts.membersHeading")}
           className="flex flex-col gap-3 border-t border-ui-line pt-5"
         >
           <h2 className="flex items-baseline gap-2 text-[1.0625rem] font-extrabold">
-            Members
+            {t("facts.membersHeading")}
             <span className="text-xs font-bold text-ui-soft tabular-nums">
               {members.length}
             </span>
@@ -429,7 +432,7 @@ export function PageDetails({
                   <WikiLink id={member.id} />
                   {member.level ? (
                     <span className="text-xs font-semibold text-ui-soft">
-                      {MEMBERSHIP_WORD[member.level]}
+                      {membershipWord(member.level)}
                     </span>
                   ) : null}
                 </li>

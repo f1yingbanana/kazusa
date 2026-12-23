@@ -1,14 +1,9 @@
 // @vitest-environment jsdom
 import type { VisitorNote } from "@kazusa/client";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { render } from "@/lib/i18n/testing";
 import { VisitorWelcome } from "./visitor-welcome";
 
 const mocks = vi.hoisted(() => ({

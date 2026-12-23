@@ -3,6 +3,7 @@
 import { parseAsString, useQueryStates } from "nuqs";
 import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
+import { useTranslations } from "use-intl";
 import type { WorldMeta } from "@kazusa/client";
 import type { WorldDownload } from "@/lib/run-script";
 import { useAccess } from "@/hooks/use-access";
@@ -28,12 +29,13 @@ export function useWorldUpdate(): {
   readonly asking: boolean;
   readonly ask: () => Promise<void>;
 } {
+  const t = useTranslations("hooks.worldUpdate");
   const { world, operator } = useSources();
   const update = world?.update;
   const systemAgent = world?.console?.member;
   const { byId } = useCharacters();
   const character = systemAgent ? byId.get(systemAgent) : undefined;
-  const admin = character?.name ?? "your admin";
+  const admin = character?.name ?? t("fallbackAdmin");
   const { canMaintain } = useAccess();
   const { mutate } = useSWRConfig();
   const [, setParams] = useQueryStates({
@@ -136,7 +138,10 @@ const WORLD_CHECK_KEY = "update/world";
 const BACKGROUND_CHECK_MS = 60 * 60_000;
 const DOWNLOADING_CHECK_MS = 1_000;
 
-async function fetchWorldCheck(fresh: boolean): Promise<WorldCheck> {
+async function fetchWorldCheck(
+  fresh: boolean,
+  fallbackError = "Couldn't check for a new version.",
+): Promise<WorldCheck> {
   const response = await fetch(
     fresh ? "/update/world?fresh=1" : "/update/world",
     { cache: "no-store" },
@@ -144,8 +149,7 @@ async function fetchWorldCheck(fresh: boolean): Promise<WorldCheck> {
   const body = (await response.json().catch(() => ({}))) as WorldCheck & {
     error?: string;
   };
-  if (!response.ok)
-    throw new Error(body.error ?? "Couldn't check for a new version.");
+  if (!response.ok) throw new Error(body.error ?? fallbackError);
   return body;
 }
 
@@ -171,12 +175,13 @@ export function recheckWorld({
  * (the local owner): nobody else is asked or told.
  */
 export function useWorldCheck() {
+  const t = useTranslations("hooks.worldUpdate");
   const { canMaintain } = useAccess();
   const { world, worldResource } = useSources();
   const enabled = canMaintain && Boolean(world?.package);
   const resource = useSWR<WorldCheck, Error>(
     enabled ? WORLD_CHECK_KEY : null,
-    () => fetchWorldCheck(false),
+    () => fetchWorldCheck(false, t("checkError")),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
@@ -194,7 +199,9 @@ export function useWorldCheck() {
   async function check() {
     setChecking(true);
     try {
-      await resource.mutate(fetchWorldCheck(true), { revalidate: false });
+      await resource.mutate(fetchWorldCheck(true, t("checkError")), {
+        revalidate: false,
+      });
     } finally {
       setChecking(false);
     }
@@ -206,7 +213,7 @@ export function useWorldCheck() {
       const body = (await response.json().catch(() => ({}))) as {
         error?: string;
       };
-      throw new Error(body.error ?? "Couldn't start the download.");
+      throw new Error(body.error ?? t("downloadError"));
     }
     await resource.mutate();
   }

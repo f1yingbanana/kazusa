@@ -8,6 +8,7 @@ import {
   type StatValue,
 } from "@kazusa/client";
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 import { formatSimTime } from "@/lib/time/sim";
 import { TextInput } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/ui/select";
@@ -35,6 +36,17 @@ export function statProvenance(
     : undefined;
 }
 
+/** Translated provenance formatter for a state entry. */
+export function useStatProvenance(): (
+  entry: StatEntry | undefined,
+) => string | undefined {
+  const t = useTranslations("stats");
+  return (entry) =>
+    entry
+      ? t(`provenance.${entry.by}`, { time: formatSimTime(entry.at) })
+      : undefined;
+}
+
 /**
  * One state's value with the control that changes it: a picker for a choice, a
  * box to type in for a number. Read-only when `onSet` is absent.
@@ -51,6 +63,7 @@ export function StatControl({
   /** What the control changes, for assistive technology. */
   label: string;
 }) {
+  const t = useTranslations("stats");
   const [busy, setBusy] = useState(false);
   const value = statValue(stat, entry);
 
@@ -62,9 +75,12 @@ export function StatControl({
       await onSet(next);
       return true;
     } catch (error) {
-      toast.error(`Couldn't change ${statLabel(stat.name).toLowerCase()}`, {
-        description: error instanceof Error ? error.message : String(error),
-      });
+      toast.error(
+        t("changeFailed", { stat: statLabel(stat.name).toLowerCase() }),
+        {
+          description: error instanceof Error ? error.message : String(error),
+        },
+      );
       return false;
     } finally {
       setBusy(false);

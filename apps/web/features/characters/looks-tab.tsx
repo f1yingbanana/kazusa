@@ -2,6 +2,7 @@
 
 import type { CharacterSummary, WikiPicture } from "@kazusa/client";
 import { useQueryStates } from "nuqs";
+import { useTranslations } from "use-intl";
 import { usePortraits } from "@/hooks/use-scene";
 import { useWornOutfit } from "@/hooks/use-stats";
 import { useWikiCharacter } from "@/hooks/use-wiki-editor";
@@ -41,6 +42,7 @@ export function LooksTab({
   editing?: boolean;
   onClose?: () => void;
 }) {
+  const t = useTranslations("characters.looks");
   const { data, error, isLoading, mutate } = useWikiCharacter(character.id);
   const { data: set } = usePortraits(character.id);
   const frames = new Map(
@@ -52,8 +54,8 @@ export function LooksTab({
   const [{ "chars.look": look }, setParams] = useQueryStates(charactersParsers);
   const worn = useWornOutfit(character.id);
   const called = firstName(character.name);
-  if (isLoading) return <Note>{`Fetching ${called}'s pictures…`}</Note>;
-  if (error || !data) return <Note>{"Couldn't read their pictures."}</Note>;
+  if (isLoading) return <Note>{t("loading", { name: called })}</Note>;
+  if (error || !data) return <Note>{t("readError")}</Note>;
   if (editing)
     return (
       <LooksEditor
@@ -63,10 +65,10 @@ export function LooksTab({
       />
     );
   if (!data.portraits.length && !data.stickers.length)
-    return <Note>{`${called} has no portraits or stickers yet.`}</Note>;
+    return <Note>{t("empty", { name: called })}</Note>;
 
   const outfitName = (key: string) =>
-    key === USUAL ? "Usual clothes" : key[0].toUpperCase() + key.slice(1);
+    key === USUAL ? t("usualClothes") : key[0].toUpperCase() + key.slice(1);
 
   return (
     <div className="flex flex-col gap-8">
@@ -89,7 +91,7 @@ export function LooksTab({
                   <button
                     type="button"
                     aria-pressed={on}
-                    title={on ? "Back to how they usually look" : "Try it on"}
+                    title={on ? t("resetLook") : t("tryItOn")}
                     onClick={() =>
                       void setParams(
                         { "chars.look": on ? null : picture.name },
@@ -120,10 +122,10 @@ export function LooksTab({
       ))}
 
       {data.stickers.length ? (
-        <section aria-label="Stickers" className="flex flex-col gap-3">
+        <section aria-label={t("stickers")} className="flex flex-col gap-3">
           <Heading
-            title="Stickers"
-            note={`What ${called} sends in chats, by what they show.`}
+            title={t("stickers")}
+            note={t("stickersNote", { name: called })}
           />
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-3">
             {data.stickers.map((sticker) => (
@@ -162,13 +164,14 @@ function Heading({
   note?: string | undefined;
   wearing?: boolean;
 }) {
+  const t = useTranslations("characters.looks");
   return (
     <div className="flex flex-col gap-0.5">
       <h3 className="flex items-center gap-2 text-[0.9375rem] font-extrabold">
         {title}
         {wearing ? (
           <span className="rounded-full bg-ui-accent-tint px-2 py-0.5 text-xs font-bold text-ui-accent-ink">
-            Wearing now
+            {t("wearingNow")}
           </span>
         ) : null}
       </h3>

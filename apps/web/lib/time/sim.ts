@@ -36,31 +36,45 @@ const pad = (value: number) => String(value).padStart(2, "0");
  * plugin's `ClockSnapshot.formatted`) regardless of the viewer's timezone.
  * "Day N" needs a world start time that the backend doesn't expose yet.
  */
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-const longDateFormatter = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  year: "numeric",
-  month: "long",
-  day: "numeric",
-  timeZone: "UTC",
-});
+const simDateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function simDateFormatter(locale: string, long: boolean): Intl.DateTimeFormat {
+  const key = `${locale}:${long ? "long" : "short"}`;
+  let formatter = simDateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(
+      locale,
+      long
+        ? {
+            weekday: "long",
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            timeZone: "UTC",
+          }
+        : {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+            timeZone: "UTC",
+          },
+    );
+    simDateFormatters.set(key, formatter);
+  }
+  return formatter;
+}
 
 export function formatSimTime(time: number) {
   const date = new Date(time);
   return `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 }
 
-export function formatSimDate(time: number) {
-  return dateFormatter.format(time);
+export function formatSimDate(time: number, locale = "en-US") {
+  return simDateFormatter(locale, false).format(time);
 }
 
-export function formatSimDateLong(time: number) {
-  return longDateFormatter.format(time);
+export function formatSimDateLong(time: number, locale = "en-US") {
+  return simDateFormatter(locale, true).format(time);
 }
 
 export function simPhase(time: number) {

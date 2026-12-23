@@ -1,5 +1,6 @@
 import type { RunFailure } from "@kazusa/client";
 import { useCallback } from "react";
+import { useTranslations } from "use-intl";
 import { useProviderLabel } from "@/hooks/use-providers";
 
 type Failure = Pick<RunFailure, "error" | "reason" | "provider">;
@@ -98,8 +99,79 @@ export function failureText(
   };
 }
 
-/** `failureText` with the provider names this world knows. */
+/** `failureText` with the provider names this world knows, translated. */
 export function useFailureText(): (failure: Failure) => FailureText {
   const label = useProviderLabel();
-  return useCallback((failure) => failureText(failure, label), [label]);
+  const t = useTranslations("shell.status.failures");
+  return useCallback(
+    (failure) => {
+      const known = failure.provider ? label(failure.provider) : undefined;
+      const provider =
+        known && known !== failure.provider ? known : t("aiService");
+      switch (failure.reason) {
+        case "billing":
+          return {
+            cause:
+              failure.provider === "openrp"
+                ? t("reasons.billingDiamonds.cause", { provider })
+                : t("reasons.billingCredit.cause", { provider }),
+            fix: t("reasons.billing.fix"),
+          };
+        case "auth":
+        case "auth_permanent":
+          return {
+            cause: t("reasons.auth.cause", { provider }),
+            fix: t("reasons.auth.fix"),
+          };
+        case "session_expired":
+          return {
+            cause: t("reasons.sessionExpired.cause", { provider }),
+            fix: t("reasons.sessionExpired.fix"),
+          };
+        case "no_key":
+          return {
+            cause: t("reasons.noKey.cause", { provider }),
+            fix: t("reasons.noKey.fix"),
+          };
+        case "model_not_found":
+          return {
+            cause: t("reasons.modelNotFound.cause", { provider }),
+            fix: t("reasons.modelNotFound.fix"),
+          };
+        case "context_overflow":
+          return {
+            cause: t("reasons.contextOverflow.cause"),
+            fix: t("reasons.contextOverflow.fix"),
+          };
+        case "rate_limit":
+          return { cause: t("reasons.rateLimit.cause", { provider }) };
+        case "overloaded":
+          return { cause: t("reasons.overloaded.cause", { provider }) };
+        case "server_error":
+          return { cause: t("reasons.serverError.cause", { provider }) };
+        case "timeout":
+          return { cause: t("reasons.timeout.cause", { provider }) };
+        case "tool_loop":
+          return { cause: t("reasons.toolLoop.cause") };
+        case "format":
+          return {
+            cause: t("reasons.format.cause", { provider }),
+            fix: t("reasons.format.fix"),
+          };
+        case "empty_response":
+          return { cause: t("reasons.emptyResponse.cause", { provider }) };
+        case "tls_certificate":
+          return { cause: t("reasons.tlsCertificate.cause", { provider }) };
+      }
+      return {
+        cause:
+          /openclaw|control ui|auth profile|unavailable profiles|api key/i.test(
+            failure.error,
+          )
+            ? t("reasons.generic.cause", { provider })
+            : failure.error,
+      };
+    },
+    [label, t],
+  );
 }

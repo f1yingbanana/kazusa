@@ -3,19 +3,19 @@
 import type { CharacterSummary } from "@kazusa/client";
 import { InfoIcon, MapPinIcon, SpeechIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { useCharacterStatus, useCharacters } from "@/hooks/use-characters";
 import { useSimNow } from "@/hooks/use-clock";
 import { usePlace, usePlayer, usePosition } from "@/hooks/use-location";
 import { useAccess } from "@/hooks/use-access";
 import { useSelection } from "@/hooks/use-selection";
-import { formatTypingLabel } from "@/lib/format";
+import { useFormatters } from "@/lib/i18n/format";
 import type { Typist } from "@/lib/live/realtime-state";
 import { chatSubject, isOneOnOne, listNames } from "@/lib/source/chats/display";
 import type { ChatInfo } from "@/lib/source/chats/types";
 import { sameEntity, type EntityRef } from "@/lib/state/entity-ref";
 import { taskIcon } from "@/lib/state/task-icon";
 import { requestInspector } from "@/lib/state/ui-store";
-import { formatSimDuration } from "@/lib/time/sim";
 import { AvatarStack } from "@/ui/avatar";
 import { IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
@@ -50,6 +50,7 @@ export function ConversationHeader({
   /** A DM partner standing where you are: talk face to face instead. */
   onTalkInPerson?: (id: string) => void;
 }) {
+  const t = useTranslations("chats.header");
   const { byId } = useCharacters();
   const [selection, select] = useSelection();
   const { canPlay } = useAccess();
@@ -78,7 +79,9 @@ export function ConversationHeader({
         <button
           type="button"
           aria-label={
-            direct && faces[0] ? `About ${faces[0].name}` : `People in ${title}`
+            direct && faces[0]
+              ? t("aboutCharacter", { name: faces[0].name })
+              : t("peopleIn", { title })
           }
           onClick={() =>
             show(
@@ -127,7 +130,7 @@ export function ConversationHeader({
         ) : null}
         {subject ? (
           <IconButton
-            label="Details"
+            label={t("details")}
             aria-pressed={showing}
             className={cx(showing && "bg-ui-tint text-ui-ink")}
             onClick={() => show(subject)}
@@ -153,6 +156,8 @@ export function ChatSubtitle({
   userId: string;
   typists: readonly Typist[];
 }) {
+  const t = useTranslations("chats.header");
+  const format = useFormatters();
   const { byId } = useCharacters();
   const direct = isOneOnOne(chat, userId);
   const others = chat.members.filter((id) => id !== userId);
@@ -162,10 +167,14 @@ export function ChatSubtitle({
 
   if (typists.length > 0) {
     const label = direct
-      ? `${typists[0]?.mode ?? "typing"}`
-      : formatTypingLabel(
-          typists.map((t) => t.senderName),
-          typists.every((t) => t.mode === "speaking") ? "speaking" : "typing",
+      ? typists[0]?.mode === "speaking"
+        ? t("speaking")
+        : t("typing")
+      : format.typing(
+          typists.map((item) => item.senderName),
+          typists.every((item) => item.mode === "speaking")
+            ? "speaking"
+            : "typing",
         );
     return (
       <p
@@ -199,7 +208,13 @@ export function ChatSubtitle({
       <p className={className}>
         <SpeechIcon aria-hidden />
         <span className="truncate">
-          {`${chat.ended ? "Was in person" : "In person"} · ${names || "just you"}`}
+          {names
+            ? chat.ended
+              ? t("wasInPersonWith", { names })
+              : t("inPersonWith", { names })
+            : chat.ended
+              ? t("wasInPersonAlone")
+              : t("inPersonAlone")}
         </span>
       </p>
     );
@@ -212,13 +227,16 @@ export function ChatSubtitle({
   return (
     <p className={className}>
       <span className="truncate">
-        {names || (chat.members.includes(userId) ? "Just you" : "No one here")}
+        {names ||
+          (chat.members.includes(userId) ? t("justYou") : t("noOneHere"))}
       </span>
     </p>
   );
 }
 
 function Activity({ character }: { character: CharacterSummary | undefined }) {
+  const t = useTranslations("chats.header");
+  const format = useFormatters();
   const status = useCharacterStatus(
     character?.kind === "agent" ? character.id : undefined,
   );
@@ -228,7 +246,7 @@ function Activity({ character }: { character: CharacterSummary | undefined }) {
   if (!task)
     return (
       <span className="truncate">
-        {character?.summary ? plain(character.summary) : "Direct message"}
+        {character?.summary ? plain(character.summary) : t("directMessage")}
       </span>
     );
   const Icon = taskIcon(task.type);
@@ -237,7 +255,9 @@ function Activity({ character }: { character: CharacterSummary | undefined }) {
       <Icon aria-hidden />
       <span className="truncate">{task.description}</span>
       {now > 0 && task.endAt > now ? (
-        <span className="shrink-0 tabular-nums">{`· ${formatSimDuration(task.endAt - now)} left`}</span>
+        <span className="shrink-0 tabular-nums">
+          {t("timeLeft", { duration: format.duration(task.endAt - now) })}
+        </span>
       ) : null}
     </>
   );
@@ -251,6 +271,7 @@ function TalkInPerson({
   id: string;
   onTalk: (id: string) => void;
 }) {
+  const t = useTranslations("chats.header");
   const player = usePlayer();
   const position = usePosition(id);
   const together =
@@ -259,7 +280,7 @@ function TalkInPerson({
     position.placeId === player.placeId;
   if (!together) return null;
   return (
-    <IconButton label="Talk in person" onClick={() => onTalk(id)}>
+    <IconButton label={t("talkInPerson")} onClick={() => onTalk(id)}>
       <SpeechIcon aria-hidden />
     </IconButton>
   );

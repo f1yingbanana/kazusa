@@ -60,17 +60,42 @@ export function pageId(
 const CHARACTER_MAX = 64;
 const PAGE_MAX = 128;
 
+export type IdProblemCode =
+  | { readonly code: "empty" }
+  | { readonly code: "taken" }
+  | { readonly code: "tooLong"; readonly max: number }
+  | { readonly code: "invalid" };
+
+/** Machine-readable reason `id` can't be used, or undefined when it can. */
+export function idProblemCode(
+  id: string,
+  taken: ReadonlySet<string>,
+  { character = false }: { character?: boolean } = {},
+): IdProblemCode | undefined {
+  if (!id) return { code: "empty" };
+  if (taken.has(id)) return { code: "taken" };
+  const max = character ? CHARACTER_MAX : PAGE_MAX;
+  if (id.length > max) return { code: "tooLong", max };
+  if (!WikiIdSchema.safeParse(id).success) return { code: "invalid" };
+  return undefined;
+}
+
 /** Why `id` can't be used, or undefined when it can. */
 export function idProblem(
   id: string,
   taken: ReadonlySet<string>,
   { character = false }: { character?: boolean } = {},
 ): string | undefined {
-  if (!id) return "Enter an id.";
-  if (taken.has(id)) return "Another page already uses this id.";
-  const max = character ? CHARACTER_MAX : PAGE_MAX;
-  if (id.length > max) return `Keep it to ${max} characters.`;
-  if (!WikiIdSchema.safeParse(id).success)
-    return "Use lowercase a–z, digits, - or _, starting with a letter or digit.";
-  return undefined;
+  const problem = idProblemCode(id, taken, { character });
+  if (!problem) return undefined;
+  switch (problem.code) {
+    case "empty":
+      return "Enter an id.";
+    case "taken":
+      return "Another page already uses this id.";
+    case "tooLong":
+      return `Keep it to ${problem.max} characters.`;
+    case "invalid":
+      return "Use lowercase a–z, digits, - or _, starting with a letter or digit.";
+  }
 }
