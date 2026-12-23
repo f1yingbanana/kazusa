@@ -16,14 +16,11 @@ import type { ChatInfo } from "@/lib/source/chats/types";
 import { sameEntity, type EntityRef } from "@/lib/state/entity-ref";
 import { taskIcon } from "@/lib/state/task-icon";
 import { requestInspector } from "@/lib/state/ui-store";
-import { AvatarStack } from "@/ui/avatar";
 import { IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
-import { CharacterAvatar } from "../characters/character-avatar";
+import { ChatAvatars, chatFaces, chatRoster } from "./chat-avatars";
 import { usePlainText } from "../wiki/links";
 import { PaneBackButton } from "@/ui/pane-nav";
-
-const MAX_FACES = 3;
 
 /**
  * Who a conversation is with and what they're up to. The faces open them (one
@@ -63,9 +60,8 @@ export function ConversationHeader({
     if (ref) void select(ref);
     requestInspector();
   };
-  const faces = others
-    .map((id) => byId.get(id))
-    .filter((c): c is CharacterSummary => Boolean(c));
+  const icon = chatFaces(chat, userId, byId);
+  const partner = direct ? icon.faces[0] : undefined;
   const title = chat.type === "huddle" && place ? place.name : chat.name;
 
   return (
@@ -75,20 +71,16 @@ export function ConversationHeader({
     >
       <PaneBackButton />
       {leading}
-      {faces.length > 0 ? (
+      {icon.faces.length > 0 ? (
         <button
           type="button"
           aria-label={
-            direct && faces[0]
-              ? t("aboutCharacter", { name: faces[0].name })
+            partner
+              ? t("aboutCharacter", { name: partner.name })
               : t("peopleIn", { title })
           }
           onClick={() =>
-            show(
-              direct && faces[0]
-                ? { kind: "character", id: faces[0].id }
-                : subject,
-            )
+            show(partner ? { kind: "character", id: partner.id } : subject)
           }
           // On a phone the names under the title say who's there.
           className={cx(
@@ -96,19 +88,7 @@ export function ConversationHeader({
             !direct && "max-sm:hidden",
           )}
         >
-          <AvatarStack>
-            {faces.slice(0, direct ? 1 : MAX_FACES).map((c) => (
-              <CharacterAvatar
-                key={c.id}
-                id={c.id}
-                name={c.name}
-                avatarUrl={c.avatarUrl}
-                kind={c.kind}
-                size={direct ? "md" : "sm"}
-                decorative
-              />
-            ))}
-          </AvatarStack>
+          <ChatAvatars {...icon} header direct={direct} />
         </button>
       ) : chat.type === "huddle" ? (
         <span className="grid size-10 shrink-0 place-items-center rounded-[0.875rem] bg-ui-tint text-ui-primary [&_svg]:size-5">
@@ -160,8 +140,11 @@ export function ChatSubtitle({
   const format = useFormatters();
   const { byId } = useCharacters();
   const direct = isOneOnOne(chat, userId);
-  const others = chat.members.filter((id) => id !== userId);
-  const names = listNames(others.map((id) => byId.get(id)?.name ?? id));
+  const { members, limit } = chatRoster(chat, userId);
+  const names = listNames(
+    members.map((id) => byId.get(id)?.name ?? id),
+    limit,
+  );
   const className =
     "flex min-w-0 items-center gap-1 text-[0.8125rem] leading-tight text-ui-soft [&_svg]:size-3.5 [&_svg]:shrink-0";
 
@@ -225,7 +208,7 @@ export function ChatSubtitle({
   if (direct)
     return (
       <p className={className}>
-        <Activity character={others[0] ? byId.get(others[0]) : undefined} />
+        <Activity character={members[0] ? byId.get(members[0]) : undefined} />
       </p>
     );
   return (

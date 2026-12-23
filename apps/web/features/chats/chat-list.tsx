@@ -22,7 +22,6 @@ import { serializeEntityRef } from "@/lib/state/entity-ref";
 import { matchesQuery } from "@/lib/state/grouping";
 import { useWatchlist } from "@/lib/state/preferences-store";
 import { markQuietSelection } from "@/lib/state/ui-store";
-import { AvatarStack } from "@/ui/avatar";
 import { Button, IconButton } from "@/ui/button";
 import { SearchInput } from "@/ui/input";
 import {
@@ -37,7 +36,7 @@ import { EmptySeats } from "@/ui/empty-seats";
 import { Note } from "@/ui/note";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { chatIcon } from "../entities/chat-meta";
-import { CharacterAvatar } from "../characters/character-avatar";
+import { ChatAvatars, chatFaces } from "./chat-avatars";
 import { CHAT_FILTERS, CONSOLE_DM, chatsParsers } from "./search-params";
 import { NewChat } from "./new-chat";
 import { conversationParsers, conversationPatch } from "./open";
@@ -347,11 +346,7 @@ function ChatRow({
   const t = useTranslations("chats.list");
   const previewT = useTranslations("chats.display.preview");
   const format = useFormatters();
-  const faces = chat.members
-    .filter((id) => id !== self)
-    .map((id) => byId.get(id))
-    .filter((c): c is CharacterSummary => Boolean(c))
-    .slice(0, 2);
+  const icon = chatFaces(chat, self, byId);
   const last = chat.lastMessage;
   const preview = last
     ? messagePreview(last, chat, self, (id) => byId.get(id)?.name ?? "", {
@@ -368,18 +363,8 @@ function ChatRow({
       current={current}
       onClick={onOpen}
       leading={
-        faces.length > 0 ? (
-          <AvatarStack>
-            {faces.map((c) => (
-              <CharacterAvatar
-                key={c.id}
-                id={c.id}
-                name={c.name}
-                avatarUrl={c.avatarUrl}
-                kind={c.kind}
-              />
-            ))}
-          </AvatarStack>
+        icon.faces.length > 0 ? (
+          <ChatAvatars {...icon} />
         ) : (
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ui-tint text-ui-soft [&_svg]:size-4.5">
             <ChatTypeIcon aria-hidden />
