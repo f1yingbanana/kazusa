@@ -655,6 +655,7 @@ connect these modules in process.
   none. Work from the stores it is built from (task, location, feelings, read
   receipts) and the transcript, or `trajectory_runtime_events`
   (`context.compiled`) in the agent's database, which holds each run's prompt.
+  The Docker image doesn't record those (`OPENCLAW_TRAJECTORY=0`).
 - Behavioral instructions belong in skills, not TypeScript prompt constants.
 - See [context-engine conventions](context_engine.md) for budgets, timestamps,
   SDK lifecycle requirements, and the messaging contract.
