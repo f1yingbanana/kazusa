@@ -4,7 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { speakLine } from "@/lib/source/voice/http";
 import { heardLook, type VoiceLook } from "@/lib/voice/marks";
-import { allowVoice, playVoice, stopVoice } from "@/lib/voice/player";
+import {
+  allowVoice,
+  playVoice,
+  resumeVoice,
+  seekVoice,
+  stopVoice,
+} from "@/lib/voice/player";
 import { toast } from "@/ui/toast";
 
 /** Hangs up the voice message being made or played, if any, app-wide. */
@@ -26,24 +32,41 @@ export function useVoiceMessage(line: {
   readonly phase: "idle" | "making" | "playing";
   /** How far it has played, 0 to 1. */
   readonly progress: number;
+  /** The furthest it got since it was last started, 0 to 1. */
+  readonly reached: number;
   /** Its length by the player, for when its look can't be read. */
   readonly seconds: number | undefined;
   /** Plays it, or stops it. True once it was heard, or couldn't be. */
   readonly toggle: () => Promise<boolean>;
+  /** Moves it to 0 to 1, silent until `settle`. */
+  readonly seek: (fraction: number) => void;
+  /**
+   * Goes on from there, playing it if it wasn't; not `meant`, it goes on as if
+   * it was never moved. True as in `toggle`.
+   */
+  readonly settle: (meant: boolean) => Promise<boolean>;
 } {
   const t = useTranslations("hooks.voice");
   const [phase, setPhase] = useState<"idle" | "making" | "playing">("idle");
   const [progress, setProgress] = useState(0);
+  const [reached, setReached] = useState(0);
+  /** Where it starts once its audio is here. */
+  const from = useRef(0);
+  /** Where it was when it was first moved, until it settles. */
+  const before = useRef<number | undefined>(undefined);
   const [seconds, setSeconds] = useState<number | undefined>(undefined);
   /** Hangs up this one, while it is the one being made or played. */
   const mine = useRef<(() => void) | undefined>(undefined);
   // Leaving the chat hangs up.
   useEffect(() => () => mine.current?.(), []);
 
-  const toggle = async () => {
-    const again = mine.current;
+  const moveTo = (fraction: number) => {
+    setProgress(fraction);
+    setReached((furthest) => Math.max(furthest, fraction));
+  };
+
+  const start = async (at: number) => {
     hangUp?.();
-    if (again) return false;
     stopVoice();
     allowVoice();
     const request = new AbortController();
@@ -53,14 +76,17 @@ export function useVoiceMessage(line: {
       hangUp = undefined;
       mine.current = undefined;
       setPhase("idle");
+      setProgress(0);
     };
     hangUp = mine.current = () => {
       request.abort();
       if (sounding) stopVoice();
       over();
     };
+    from.current = at;
     setPhase("making");
-    setProgress(0);
+    setProgress(at);
+    setReached(at);
     try {
       const clip = await speakLine(
         {
@@ -81,11 +107,15 @@ export function useVoiceMessage(line: {
       sounding = true;
       setPhase("playing");
       let heard = false;
-      const ended = await playVoice(clip, (fraction, length) => {
-        heard = true;
-        setProgress(fraction);
-        setSeconds(length);
-      });
+      const ended = await playVoice(
+        clip,
+        (fraction, length) => {
+          heard = true;
+          moveTo(fraction);
+          setSeconds(length);
+        },
+        from.current,
+      );
       if (!heard && !ended && !signal.aborted) toast.error(t("playError"));
       return !signal.aborted;
     } catch (failure) {
@@ -99,5 +129,25 @@ export function useVoiceMessage(line: {
       if (!signal.aborted) over();
     }
   };
-  return { phase, progress, seconds, toggle };
+
+  const toggle = async () => {
+    if (!mine.current) return start(0);
+    mine.current();
+    return false;
+  };
+  const seek = (fraction: number) => {
+    before.current ??= progress;
+    from.current = fraction;
+    moveTo(fraction);
+    if (phase === "playing") seekVoice(fraction);
+  };
+  const settle = async (meant: boolean) => {
+    if (!meant) seek(before.current ?? 0);
+    before.current = undefined;
+    if (!meant && !mine.current) return false;
+    if (!mine.current) return start(from.current);
+    if (phase === "playing") resumeVoice();
+    return false;
+  };
+  return { phase, progress, reached, seconds, toggle, seek, settle };
 }

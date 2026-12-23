@@ -44,10 +44,14 @@ export function VoiceMessageLine({
   const hidden = !opened && canHear !== false;
   const said =
     first && voice.phase === "playing"
-      ? sayingOf(text, voice.progress)
+      ? sayingOf(text, voice.reached)
       : hidden
         ? undefined
         : text;
+  const opens = (heard: boolean) => {
+    // Failed too: nobody is left without its words.
+    if (heard) openVoice(message.id);
+  };
   return (
     <VoiceMessage
       {...props}
@@ -63,12 +67,13 @@ export function VoiceMessageLine({
         ? {}
         : {
             onPlay: () => {
-              const starting = voice.phase === "idle";
-              if (starting) setFirst(!opened);
-              void voice.toggle().then((heard) => {
-                // Failed too: nobody is left without its words.
-                if (heard) openVoice(message.id);
-              });
+              if (voice.phase === "idle") setFirst(!opened);
+              void voice.toggle().then(opens);
+            },
+            onSeek: voice.seek,
+            onSeekEnd: (meant) => {
+              if (voice.phase === "idle") setFirst(false);
+              void voice.settle(meant).then(opens);
             },
             onShowWords: () => openVoice(message.id),
           })}
@@ -77,6 +82,7 @@ export function VoiceMessageLine({
         making: t("making"),
         stop: t("stop"),
         showWords: t("showWords"),
+        position: t("position"),
       }}
     />
   );

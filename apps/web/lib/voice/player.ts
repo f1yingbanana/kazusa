@@ -2,7 +2,13 @@
  * One voice heard at a time, in the whole app: a new line or a preview stops
  * whatever was playing.
  */
-let playing: { readonly done: (ended?: boolean) => void } | undefined;
+let playing:
+  | {
+      readonly done: (ended?: boolean) => void;
+      readonly seek: (fraction: number) => void;
+      readonly resume: () => void;
+    }
+  | undefined;
 /** The one player, so what a tap allowed it (`allowVoice`) lasts. */
 let audio: HTMLAudioElement | undefined;
 
@@ -25,6 +31,15 @@ export function stopVoice(): void {
   playing?.done();
 }
 
+/** Moves the playing voice, and holds it silent there until `resumeVoice`. */
+export function seekVoice(fraction: number): void {
+  playing?.seek(fraction);
+}
+
+export function resumeVoice(): void {
+  playing?.resume();
+}
+
 /** How far a playing voice has got, 0 to 1, and its length once known. */
 export type VoiceProgress = (fraction: number, seconds: number) => void;
 
@@ -35,6 +50,8 @@ export type VoiceProgress = (fraction: number, seconds: number) => void;
 export function playVoice(
   clip: Blob,
   onProgress?: VoiceProgress,
+  /** Where it starts, 0 to 1. */
+  from = 0,
 ): Promise<boolean> {
   stopVoice();
   const url = URL.createObjectURL(clip);
@@ -52,6 +69,18 @@ export function playVoice(
         URL.revokeObjectURL(url);
         resolve(ended);
       },
+      seek: (fraction: number) => {
+        player.pause();
+        if (!Number.isFinite(player.duration)) return;
+        // Held at its very end it would start over instead of ending.
+        player.currentTime = Math.min(
+          fraction * player.duration,
+          Math.max(0, player.duration - 0.05),
+        );
+      },
+      resume: () => {
+        player.play().catch(() => current.done());
+      },
     };
     playing = current;
     const follow = () => {
@@ -62,6 +91,14 @@ export function playVoice(
     const { signal } = over;
     player.addEventListener("ended", () => current.done(true), { signal });
     player.addEventListener("error", () => current.done(), { signal });
+    if (from > 0)
+      player.addEventListener(
+        "loadedmetadata",
+        () => {
+          player.currentTime = from * player.duration;
+        },
+        { signal, once: true },
+      );
     player.src = url;
     player.play().then(
       () => {

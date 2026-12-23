@@ -1028,7 +1028,8 @@
       "play": "Play voice message",
       "making": "Getting the voice…",
       "stop": "Stop",
-      "showWords": "Show the words"
+      "showWords": "Show the words",
+      "position": "Position"
     }
   },
   "world": {

@@ -1028,7 +1028,8 @@
       "play": "ボイスメッセージを再生",
       "making": "音声を準備中…",
       "stop": "停止",
-      "showWords": "文字で読む"
+      "showWords": "文字で読む",
+      "position": "再生位置"
     }
   },
   "world": {

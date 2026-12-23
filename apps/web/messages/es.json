@@ -1028,7 +1028,8 @@
       "play": "Reproducir mensaje de voz",
       "making": "Preparando la voz…",
       "stop": "Detener",
-      "showWords": "Ver el texto"
+      "showWords": "Ver el texto",
+      "position": "Posición"
     }
   },
   "world": {
