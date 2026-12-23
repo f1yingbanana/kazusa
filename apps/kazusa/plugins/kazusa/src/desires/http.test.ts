@@ -34,7 +34,6 @@ function setup() {
   const desires = {
     config,
     store: {
-      lookup: vi.fn(async (id: string) => records.get(id)),
       entries: vi.fn(async () =>
         [...records].map(([key, value]) => ({ key, value })),
       ),

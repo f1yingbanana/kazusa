@@ -604,7 +604,7 @@ export function registerVoices(
     ).catch(() => []);
     return voices.length > 0
       ? voices
-      : (getSpeechProvider(provider)?.voices ?? []).map((id) => ({
+      : (speechProvider(provider)?.voices ?? []).map((id) => ({
           id,
           name: id,
         }));

@@ -28,8 +28,10 @@ const KEPT_S: ReadonlyMap<string, number> = new Map([["wiki/lint", 5 * 60]]);
  * all (a timeout, a dropped connection) throws.
  */
 export function readShared(path: string, changes: number): Promise<Answer> {
-  const kept = KEPT_S.get(path);
-  return kept === undefined ? read(path, 1, changes) : read(path, kept, 0);
+  // These take no parameters: with any, it is still the same answer.
+  const [route = path] = path.split("?");
+  const kept = KEPT_S.get(route);
+  return kept === undefined ? read(path, 1, changes) : read(route, kept, 0);
 }
 
 /** `changes` is only there to be part of the key. */
