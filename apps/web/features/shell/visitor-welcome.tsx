@@ -2,6 +2,7 @@
 
 import { CloudIcon, ExternalLinkIcon } from "lucide-react";
 import { useEffect } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useSources } from "@/lib/source/provider";
 import {
@@ -48,8 +49,8 @@ function markSeen(said: string | undefined) {
  * answers, so the row holds four without spilling.
  */
 const COMMUNITY: readonly SocialLink[] = [
-  socialLink("GitHub"),
-  socialLink("Discord"),
+  socialLink("github"),
+  socialLink("discord"),
 ];
 
 /**
@@ -58,6 +59,8 @@ const COMMUNITY: readonly SocialLink[] = [
  * install's own note to visitors, when it has one, leads.
  */
 export function VisitorWelcome() {
+  const t = useTranslations("shell.visitorWelcome");
+  const tSocial = useTranslations("shell.social");
   const { open } = useUiStore((state) => state.visitorWelcome);
   const { isReadOnly, isLoading } = useAccess();
   const { world } = useSources();
@@ -81,21 +84,17 @@ export function VisitorWelcome() {
         title={
           note?.title ??
           (world?.title
-            ? `You're watching ${world.title}`
-            : "You're watching a live world")
+            ? t("watchingWorld", { world: world.title })
+            : t("watchingLive"))
         }
-        description={
-          note
-            ? note.text
-            : "The characters here get on with their lives on their own. You can watch everything they do, but nobody here can see you."
-        }
+        description={note ? note.text : t("defaultDescription")}
         footer={
           <>
             <div className="flex gap-1 max-sm:justify-center sm:me-auto">
               {COMMUNITY.map((link) => (
                 <IconButton
-                  key={link.title}
-                  label={link.title}
+                  key={link.id}
+                  label={tSocial(`links.${link.id}`)}
                   render={
                     <a
                       href={link.href}
@@ -119,9 +118,11 @@ export function VisitorWelcome() {
                 />
               }
             >
-              Run on {KAZUSA_CLOUD.title}
+              {t("runOnCloud", { cloud: tSocial("cloud") })}
             </Button>
-            <DialogClose render={<Button tone="soft" />}>Explore</DialogClose>
+            <DialogClose render={<Button tone="soft" />}>
+              {t("explore")}
+            </DialogClose>
           </>
         }
       >

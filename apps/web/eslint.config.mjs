@@ -12,13 +12,7 @@ const TEST_FILES = ["**/*.test.ts", "**/*.test.tsx"];
  * Files whose text all comes from `messages/`, so it can be translated. Add a
  * file once its text has moved there; a whole folder once all of it has.
  */
-const TRANSLATED_FILES = [
-  "features/settings/appearance-settings.tsx",
-  "features/settings/categories.ts",
-  "features/settings/settings-sidebar.tsx",
-  "features/shell/section-nav.tsx",
-  "features/shell/sections.ts",
-];
+const TRANSLATED_FILES = ["features/**/*.{ts,tsx}"];
 const TEXT_PROPS =
   "/^(alt|aria-label|description|detail|hint|label|placeholder|title)$/";
 /** Letters of any script: 保存 is as much a word as Save. */
@@ -121,6 +115,7 @@ export default defineConfig([
 
   {
     files: TRANSLATED_FILES,
+    ignores: TEST_FILES,
     rules: {
       "no-restricted-syntax": [
         "error",

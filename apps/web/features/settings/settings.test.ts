@@ -486,8 +486,10 @@ vi.mock("@/hooks/use-update", () => ({
 vi.mock("@/hooks/use-world-update", () => ({
   offered: () => false,
   reasonOf: () => undefined,
-  versionLabel: (version: { version?: string | null; commit: string }) =>
-    version.version ?? version.commit.slice(0, 7),
+  versionLabel: (
+    version: { version?: string | null; commit?: string | null },
+    unknown: string,
+  ) => version.version ?? version.commit?.slice(0, 7) ?? unknown,
   useWorldUpdate: () => ({
     update: undefined,
     admin: "System",

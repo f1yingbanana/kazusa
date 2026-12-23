@@ -6,6 +6,7 @@ import { createElement, Fragment, type ReactNode } from "react";
 import { IntlProvider } from "use-intl";
 import { SOURCE_LOCALE, type Locale } from "./locales";
 import { messagesFor } from "./messages";
+import { TranslatedUiLabels } from "./ui-labels";
 
 /** Testing Library's `render`, for components that read messages. */
 export function render(
@@ -23,7 +24,11 @@ export function render(
         locale,
         messages: messagesFor(locale),
         timeZone: "UTC",
-        children: createElement(Wrapper, null, children),
+        children: createElement(
+          TranslatedUiLabels,
+          null,
+          createElement(Wrapper, null, children),
+        ),
       }),
   });
 }

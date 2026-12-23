@@ -4,6 +4,7 @@ import type { CharacterSummary } from "@kazusa/client";
 import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useEffect } from "react";
+import { useTranslations } from "use-intl";
 import { useCharacters } from "@/hooks/use-characters";
 import { usePortraits } from "@/hooks/use-scene";
 import { entityRefParser } from "@/lib/state/entity-ref";
@@ -49,6 +50,7 @@ export function CastNav({
   id: string;
   onBack?: (leave: () => void) => void;
 }) {
+  const t = useTranslations("characters.nav");
   const { order } = useCastBook();
   const [, setParams] = useQueryStates({
     ...charactersParsers,
@@ -90,28 +92,30 @@ export function CastNav({
   }, [prev, next, setParams]);
 
   return (
-    <nav aria-label="Cast" className="flex items-center gap-1">
+    <nav aria-label={t("castLabel")} className="flex items-center gap-1">
       <Button
         tone="ghost"
         size="sm"
         icon={<ArrowLeftIcon aria-hidden className="rtl:-scale-x-100" />}
         className="-ms-3"
-        title="Back to everyone"
+        title={t("backTitle")}
         onClick={() => {
           const leave = () => void setParams(leaveProfile());
           if (onBack) onBack(leave);
           else leave();
         }}
       >
-        Back
+        {t("back")}
       </Button>
       {place && place.total > 1 ? (
         <>
           <span className="ms-auto text-xs font-bold text-ui-soft tabular-nums">
-            {`${place.index + 1} of ${place.total}`}
+            {t("position", { index: place.index + 1, total: place.total })}
           </span>
           <IconButton
-            label={prev ? `Previous: ${prev.name} (←)` : "Previous"}
+            label={
+              prev ? t("previousName", { name: prev.name }) : t("previous")
+            }
             tone="ghost"
             size="sm"
             disabled={!prev}
@@ -120,7 +124,7 @@ export function CastNav({
             <ChevronLeftIcon aria-hidden className="rtl:-scale-x-100" />
           </IconButton>
           <IconButton
-            label={next ? `Next: ${next.name} (→)` : "Next"}
+            label={next ? t("nextName", { name: next.name }) : t("next")}
             tone="ghost"
             size="sm"
             disabled={!next}

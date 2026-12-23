@@ -1,15 +1,10 @@
 // @vitest-environment jsdom
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import type { CharacterSummary } from "@kazusa/client";
 import { withNuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createElement } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { render } from "@/lib/i18n/testing";
 import { CharacterActions } from "./character-actions";
 
 let canManage = true;

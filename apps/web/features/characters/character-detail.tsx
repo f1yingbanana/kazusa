@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentType } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { useRunsOnModel } from "@/hooks/use-models";
@@ -47,13 +48,14 @@ export function CharacterFolds({
   /** The one you play: you think for them, so no recent turns, model or context. */
   yours?: boolean;
 }) {
+  const t = useTranslations("characters.detail");
   const { hasPermission } = useAccess();
   const runsOnModel = useRunsOnModel({ id });
   const entity: EntityRef = { kind: "character", id };
   const folds: FoldSpec[] = [
     {
       value: "states",
-      title: "States",
+      title: t("folds.states"),
       Section: CharacterStatesSection,
       Summary: CharacterStatesSummary,
     },
@@ -61,7 +63,7 @@ export function CharacterFolds({
       ? [
           {
             value: "recent",
-            title: "Recent",
+            title: t("folds.recent"),
             Section: CharacterRecentSection,
             Summary: CharacterRecentSummary,
           },
@@ -71,13 +73,13 @@ export function CharacterFolds({
       ? [
           {
             value: "model",
-            title: "Model",
+            title: t("folds.model"),
             Section: CharacterModelSection,
             Summary: CharacterModelSummary,
           },
           {
             value: "context",
-            title: "Context",
+            title: t("folds.context"),
             Section: CharacterContextSection,
             Summary: CharacterContextSummary,
           },
@@ -111,6 +113,7 @@ export function CharacterDetail({
   id: string;
   onClose?: () => void;
 }) {
+  const t = useTranslations("characters.detail");
   const { byId } = useCharacters();
   const character = byId.get(id);
   const { status, presence } = usePresence({ id, kind: character?.kind });
@@ -118,8 +121,7 @@ export function CharacterDetail({
   const { player } = useSources();
   const yours = id === player.id;
 
-  if (!character)
-    return <Note inset="panel">{`Nobody called "${id}" here.`}</Note>;
+  if (!character) return <Note inset="panel">{t("notFound", { id })}</Note>;
 
   const room = rooms.find((r) => r.members.some((m) => m.id === id));
   const company = room?.members.filter((m) => m.id !== id) ?? [];

@@ -3,6 +3,7 @@
 import { CheckIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
+import { useTranslations } from "use-intl";
 import { useAppearance } from "@/features/shell/use-palette";
 import { withTransition } from "@/features/wiki/motion";
 import { useSetupDownload } from "@/hooks/use-setup-download";
@@ -41,34 +42,18 @@ const START_POLL_MS = 1_000;
 
 type StepId = "world" | "cast" | "play" | "keys";
 
-interface StepMeta {
-  readonly id: StepId;
-  readonly short: string;
-}
-
 /**
  * Starting with no key is allowed: the world is there to look at, and any
  * provider can be connected from Settings later. What doesn't work until then
  * is said plainly.
  */
 function NoKeyWarning() {
+  const t = useTranslations("setup.guide.noKey");
   return (
-    <Callout
-      tone="info"
-      icon={<TriangleAlertIcon />}
-      title="Characters can't think yet"
-    >
+    <Callout tone="info" icon={<TriangleAlertIcon />} title={t("title")}>
       <div className="flex flex-col gap-2">
-        <p>
-          Until a provider has a key, nobody can reply or act, the admin
-          included. You&apos;ll land in Settings, under Models: paste a key for
-          any provider there, and its models are ready at once.
-        </p>
-        <p>
-          Decisions and memory search use whichever of your providers offers
-          them, such as OpenRP or OpenRouter. Without one, characters react to
-          everything (slower, and it costs more) and remember by keywords only.
-        </p>
+        <p>{t("body")}</p>
+        <p>{t("decisionsNote")}</p>
       </div>
     </Callout>
   );
@@ -88,6 +73,7 @@ function Starting({
   systemAgent: string;
   keyless: boolean;
 }) {
+  const t = useTranslations("setup.guide.starting");
   const [slow, setSlow] = useState(false);
   const [spot, setSpot] = useState<{ x: number; y: number } | null>(null);
   const { data } = useSWR(chatsKey(), fetchChats, {
@@ -154,16 +140,14 @@ function Starting({
       ) : null}
       <div className="relative flex flex-col items-center gap-2 bg-ui-ground px-8 py-5">
         <h1 className="flex items-center gap-4 font-mono text-sm font-bold tracking-[0.5em] text-ui-ink lowercase">
-          Start building your world
+          {t("title")}
           <span aria-hidden className="relative size-2.5">
             <span className="absolute inset-0 rounded-full border-2 border-ui-primary motion-safe:animate-ui-ping" />
             <span className="absolute inset-0 rounded-full border-2 border-ui-primary [animation-delay:1.2s] motion-safe:animate-ui-ping" />
           </span>
         </h1>
         <p className="max-w-sm text-xs leading-relaxed text-pretty text-ui-soft">
-          {slow
-            ? "This is taking longer than it should. Check Kazusa's terminal window."
-            : `This usually takes about 2 minutes.${paused ? " Time starts paused, so nothing is spent until you press play." : ""}`}
+          {slow ? t("slow") : paused ? t("normalPaused") : t("normal")}
         </p>
       </div>
     </main>
@@ -211,6 +195,7 @@ export function SetupGuide({
   intro?: boolean;
 }) {
   useAppearance();
+  const t = useTranslations("setup.guide");
   const [introDone, setIntroDone] = useState(!intro);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [revealing, setRevealing] = useState(false);
@@ -238,18 +223,13 @@ export function SetupGuide({
   const switchingTo = worlds.find(({ id }) => id === pendingSwitch);
   const pickingCast = Boolean(world?.characters.length);
 
-  const steps = useMemo<readonly StepMeta[]>(
+  const steps = useMemo<readonly StepId[]>(
     () => [
-      { id: "world", short: "World" },
-      ...(pickingCast
-        ? ([
-            { id: "cast", short: "Characters" },
-            { id: "play", short: "Your role" },
-          ] as const)
-        : []),
+      "world",
+      ...(pickingCast ? (["cast", "play"] as const) : []),
       // A key saved already, by an earlier run or given with a container
       // (`scripts/provider-key.mjs`), leaves nothing to ask.
-      ...(status.savedKey ? [] : ([{ id: "keys", short: "Model" }] as const)),
+      ...(status.savedKey ? [] : (["keys"] as const)),
     ],
     [pickingCast, status.savedKey],
   );
@@ -263,10 +243,7 @@ export function SetupGuide({
   );
 
   const [activeStep, setActiveStep] = useState<StepId>("world");
-  const stepIndex = Math.max(
-    0,
-    steps.findIndex((s) => s.id === activeStep),
-  );
+  const stepIndex = Math.max(0, steps.indexOf(activeStep));
   const prevStepIndex = useRef(stepIndex);
   const direction =
     stepIndex > prevStepIndex.current
@@ -343,7 +320,7 @@ export function SetupGuide({
       setPlayAs(downloaded.defaultUserCharacter ?? OBSERVER);
     } else
       setWorldError(
-        body?.error ?? `Couldn't download ${option.title}. Check the terminal.`,
+        body?.error ?? t("errors.downloadFailed", { title: option.title }),
       );
   };
 
@@ -411,7 +388,7 @@ export function SetupGuide({
 
   const goBack = () => {
     const prev = steps[stepIndex - 1];
-    if (prev) goTo(prev.id);
+    if (prev) goTo(prev);
   };
 
   const goNext = () => {
@@ -426,7 +403,7 @@ export function SetupGuide({
       !document.startViewTransition ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
-      goTo(next.id);
+      goTo(next);
       return;
     }
     withTransition(() => setRevealing(true));
@@ -434,7 +411,7 @@ export function SetupGuide({
       () =>
         withTransition(() => {
           setRevealing(false);
-          goTo(next.id);
+          goTo(next);
         }),
       REVEAL_MS,
     );
@@ -444,7 +421,7 @@ export function SetupGuide({
     if (!world || submitting) return;
     const typed = provider && !skipKey ? key.trim() : "";
     if (!status.savedKey && !skipKey && !typed) {
-      setError("Paste a key, or skip this for now.");
+      setError(t("errors.keyRequired"));
       return;
     }
     setError(null);
@@ -469,7 +446,7 @@ export function SetupGuide({
           (await response?.json().catch(() => null)) as {
             error?: string;
           } | null
-        )?.error ?? "Setup failed. Check the terminal.",
+        )?.error ?? t("errors.setupFailed"),
       );
   };
 
@@ -504,7 +481,7 @@ export function SetupGuide({
         />
       ) : null}
       <nav
-        aria-label="Setup steps"
+        aria-label={t("stepsNavLabel")}
         className="sticky top-0 z-10 grid auto-cols-fr grid-flow-col gap-3 bg-ui-ground px-4 pt-4 pb-2 sm:gap-6 sm:px-8 sm:pt-5"
       >
         {steps.map((step, index) => {
@@ -513,13 +490,13 @@ export function SetupGuide({
           const reachable = done && !downloading && !submitting;
           return (
             <Button
-              key={step.id}
+              key={step}
               tone="ghost"
               disabled={!reachable && !current}
               aria-current={current ? "step" : undefined}
               data-on={current || done || undefined}
               onClick={() => {
-                if (reachable) goTo(step.id);
+                if (reachable) goTo(step);
               }}
               className={cx(
                 "h-auto min-w-0 flex-col gap-2 rounded-none bg-transparent px-0 font-mono text-xs font-medium text-ui-soft/60 before:h-0.5 before:w-full before:rounded-full before:bg-ui-line before:transition-colors hover:bg-transparent active:scale-100 data-[disabled]:opacity-100 data-[on]:text-ui-ink data-[on]:before:bg-ui-primary sm:text-sm",
@@ -530,7 +507,7 @@ export function SetupGuide({
                 {done ? (
                   <CheckIcon aria-hidden className="size-3" strokeWidth={3} />
                 ) : null}
-                {step.short}
+                {t(`steps.${step}`)}
               </span>
             </Button>
           );
@@ -559,7 +536,7 @@ export function SetupGuide({
             />
             {worldError ? (
               <div className="mx-auto w-full max-w-md">
-                <Callout tone="danger" title="Download failed">
+                <Callout tone="danger" title={t("world.downloadFailedTitle")}>
                   {worldError}
                 </Callout>
               </div>
@@ -571,11 +548,14 @@ export function SetupGuide({
               }}
             >
               <AlertPanel
-                title="Switch world?"
+                title={t("world.switchTitle")}
                 description={
                   world && switchingTo
-                    ? `Downloading ${world.title} will stop, and we'll switch to ${switchingTo.title}.`
-                    : "Current download will stop."
+                    ? t("world.switchDescription", {
+                        current: world.title,
+                        next: switchingTo.title,
+                      })
+                    : t("world.switchFallbackDescription")
                 }
                 onConfirm={() => void confirmSwitch()}
               />
@@ -592,9 +572,9 @@ export function SetupGuide({
               />
             ) : null}
             <header className="flex shrink-0 flex-col gap-2">
-              <h1 className={STORY_TITLE}>Who starts active?</h1>
+              <h1 className={STORY_TITLE}>{t("cast.title")}</h1>
               <p className="text-center text-sm text-ui-soft">
-                You can customize the cast later in Settings.
+                {t("cast.subtitle")}
               </p>
             </header>
             <div className="flex h-[min(58dvh,38rem)] min-h-80 flex-col">
@@ -616,7 +596,7 @@ export function SetupGuide({
 
         {activeStep === "play" && world && pickingCast ? (
           <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-4">
-            <h1 className={STORY_TITLE}>Choose your role</h1>
+            <h1 className={STORY_TITLE}>{t("play.title")}</h1>
             <div className="flex h-[min(58dvh,38rem)] min-h-80 flex-col">
               <PlayAsPicker world={world} value={playAs} onChange={setPlayAs} />
             </div>
@@ -625,12 +605,12 @@ export function SetupGuide({
 
         {activeStep === "keys" ? (
           <div className="m-auto flex w-full max-w-xl flex-col gap-5">
-            <h1 className={STORY_TITLE}>Connect a model provider</h1>
+            <h1 className={STORY_TITLE}>{t("keys.title")}</h1>
             <div className="flex flex-col gap-3">
               {skipKey || !provider ? null : (
                 <>
                   <RadioList
-                    label="Model provider"
+                    label={t("keys.providerLabel")}
                     className="sm:grid sm:grid-cols-2"
                     value={providerId}
                     onValueChange={(next) => {
@@ -662,8 +642,10 @@ export function SetupGuide({
                     }}
                   >
                     <PasswordField
-                      label={`${provider.label} API key`}
-                      placeholder="Paste your key"
+                      label={t("keys.apiKeyLabel", {
+                        provider: provider.label,
+                      })}
+                      placeholder={t("keys.apiKeyPlaceholder")}
                       value={key}
                       error={error ?? undefined}
                       onValueChange={(next) => {
@@ -678,7 +660,7 @@ export function SetupGuide({
                             target="_blank"
                             rel="noreferrer"
                           >
-                            Get your {provider.label} key
+                            {t("keys.getKey", { provider: provider.label })}
                           </a>
                         ) : undefined
                       }
@@ -698,7 +680,7 @@ export function SetupGuide({
                     setError(null);
                   }}
                 >
-                  {skipKey ? "Add a key instead" : "Skip for now"}
+                  {skipKey ? t("keys.addKeyInstead") : t("keys.skipForNow")}
                 </Button>
               </div>
             </div>
@@ -709,7 +691,7 @@ export function SetupGuide({
       <footer className="sticky bottom-0 flex flex-col items-center gap-2 bg-ui-ground px-4 pt-3 pb-6 sm:pb-8">
         {activeStep === "cast" && pickingCast ? (
           <span className="text-sm text-ui-soft tabular-nums">
-            {`${cast.size} characters selected`}
+            {t("cast.selectedCount", { count: cast.size })}
           </span>
         ) : null}
         {/* With a key saved already, Start is on a step that shows no error of
@@ -720,7 +702,7 @@ export function SetupGuide({
         <div className="flex items-center gap-3">
           {!isFirst ? (
             <Button tone="ghost" disabled={submitting} onClick={goBack}>
-              <span aria-hidden>←</span> Back
+              <span aria-hidden>←</span> {t("actions.back")}
             </Button>
           ) : null}
           {!isLast ? (
@@ -731,7 +713,7 @@ export function SetupGuide({
               onClick={goNext}
               className="min-w-40"
             >
-              Continue <span aria-hidden>→</span>
+              {t("actions.continue")} <span aria-hidden>→</span>
             </Button>
           ) : (
             <Button
@@ -741,7 +723,7 @@ export function SetupGuide({
               onClick={() => void submit()}
               className="min-w-40"
             >
-              Start
+              {t("actions.start")}
             </Button>
           )}
         </div>

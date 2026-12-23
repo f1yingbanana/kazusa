@@ -17,6 +17,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { useUiLabels } from "./labels";
 
 export { toast } from "@ui-sdk/react/toast";
 
@@ -56,11 +57,17 @@ const TYPE_ICON =
 
 /** Where every `toast()` shows. Mount once, at the root of the shell. */
 export function Toasts({ side }: { side?: "top" | "bottom" } = {}) {
+  const labels = useUiLabels();
   const mobile = useMobileToasts();
   const resolvedSide = side ?? (mobile ? "bottom" : "top");
 
   return (
-    <ToastRegion side={resolvedSide} align="center" className={REGION}>
+    <ToastRegion
+      side={resolvedSide}
+      align="center"
+      aria-label={labels.notifications}
+      className={REGION}
+    >
       {() => (
         <Toast className={ITEM}>
           <CircleCheckIcon
@@ -89,7 +96,7 @@ export function Toasts({ side }: { side?: "top" | "bottom" } = {}) {
             <ToastAction className="mt-2 inline-flex h-7.5 items-center self-start rounded-full bg-ui-primary px-3 text-[0.8125rem] font-bold text-ui-on-primary transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary active:scale-95 data-pending:opacity-60" />
           </div>
           <ToastClose
-            aria-label="Dismiss"
+            aria-label={labels.dismiss}
             className="-me-1 grid size-7 shrink-0 place-items-center rounded-full text-ui-soft hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary [&_svg]:size-3.5"
           >
             <XIcon aria-hidden />

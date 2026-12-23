@@ -15,6 +15,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { useCharacter } from "@/hooks/use-characters";
 import { useSaves } from "@/hooks/use-saves";
 import { useSelection } from "@/hooks/use-selection";
@@ -33,10 +34,10 @@ import { WorldValuesFold } from "../stats/world-values";
 import { useInstall } from "./install";
 import { SocialLinks } from "./social-links";
 import { ActivityList, useActivity } from "./status/activity";
-import { CONNECTION, ConnectionDot } from "./status/connection";
+import { ConnectionDot, useConnectionLabel } from "./status/connection";
 import { FailureList, useFailures } from "./status/failures";
 import { HoldNotice, useHold, useHoldTitle } from "./status/hold";
-import { useProblems } from "./status/problems";
+import { useProblems, useProblemsSummary } from "./status/problems";
 import { STATUS_LINK } from "./status/look";
 import { useYouAre } from "./status/you-are";
 import { useStatusAccess } from "./status-bar";
@@ -61,6 +62,12 @@ export function MoreMenu({
   onOpenCommand: () => void;
   onOpenDetails: () => void;
 }) {
+  const t = useTranslations("shell.more");
+  const tStatus = useTranslations("shell.status");
+  const tSaves = useTranslations("shell.saves");
+  const tSections = useTranslations("sections");
+  const tTime = useTranslations("time");
+  const tUi = useTranslations("ui");
   const [open, setOpen] = useState(false);
   const { resolved } = useSources();
   const show = useStatusAccess();
@@ -71,9 +78,14 @@ export function MoreMenu({
   const hold = show.hold ? held : undefined;
   const holdTitle = useHoldTitle(hold);
   const problems = useProblems();
+  const problemsSummary = useProblemsSummary(
+    problems.errors,
+    problems.warnings,
+  );
   const saves = useSaves();
   const openSettings = useOpenSettings();
   const status = useRealtimeStore((state) => state.status);
+  const connectionLabel = useConnectionLabel(status);
   const install = useInstall();
   const [iosSteps, setIosSteps] = useState(false);
   const attention =
@@ -88,7 +100,7 @@ export function MoreMenu({
       <IosInstallSteps open={iosSteps} onOpenChange={setIosSteps} />
       <Drawer open={open} onOpenChange={setOpen} side="bottom">
         <DrawerTrigger
-          aria-label={attention ? "Menu, something needs a look" : "Menu"}
+          aria-label={attention ? t("triggerAttention") : t("trigger")}
           className="relative grid size-10 place-items-center rounded-full text-ui-soft hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-open:bg-ui-tint [&_svg]:size-5"
         >
           <MenuIcon aria-hidden />
@@ -99,7 +111,7 @@ export function MoreMenu({
             />
           ) : null}
         </DrawerTrigger>
-        <DrawerPanel title="Menu" handle="Close" fit>
+        <DrawerPanel title={t("title")} handle={tUi("close")} fit>
           <div className="flex flex-col gap-1 overflow-y-auto px-3 pt-2 pb-1">
             {you.shown ? (
               <YouRow
@@ -114,7 +126,7 @@ export function MoreMenu({
                   <Fold
                     value="hold"
                     title={holdTitle}
-                    summary="Paused"
+                    summary={tTime("paused")}
                     icon={<CirclePauseIcon className="text-ui-danger" />}
                   >
                     <div className="flex flex-col gap-2">
@@ -125,7 +137,7 @@ export function MoreMenu({
                 {show.activity ? (
                   <Fold
                     value="busy"
-                    title="Activities"
+                    title={tStatus("activity.title")}
                     summary={String(activity.total)}
                     icon={<ActivityIcon />}
                   >
@@ -135,8 +147,10 @@ export function MoreMenu({
                 {show.failures && failing.length > 0 ? (
                   <Fold
                     value="failed"
-                    title="Failed turns"
-                    summary={`${failing.length} failed`}
+                    title={tStatus("failures.foldTitle")}
+                    summary={tStatus("failures.count", {
+                      count: failing.length,
+                    })}
                     icon={
                       <CircleAlertIcon
                         className={urgent ? "text-ui-danger" : "text-ui-soft"}
@@ -166,15 +180,8 @@ export function MoreMenu({
                           )}
                         </Icon>
                       }
-                      title="Problems in the wiki"
-                      sub={[
-                        problems.errors ? `${problems.errors} errors` : null,
-                        problems.warnings
-                          ? `${problems.warnings} warnings`
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
+                      title={tStatus("problems.title")}
+                      sub={problemsSummary}
                       onClick={then(problems.open)}
                     />
                   </li>
@@ -186,7 +193,7 @@ export function MoreMenu({
                         <SearchIcon aria-hidden />
                       </Icon>
                     }
-                    title="Search"
+                    title={t("search")}
                     onClick={then(onOpenCommand)}
                   />
                 </li>
@@ -198,7 +205,7 @@ export function MoreMenu({
                           <SaveIcon aria-hidden />
                         </Icon>
                       }
-                      title="Save or load"
+                      title={tSaves("button")}
                       onClick={then(() => {
                         openSavesDialog();
                         void saves.refresh();
@@ -213,7 +220,7 @@ export function MoreMenu({
                         <SettingsIcon aria-hidden />
                       </Icon>
                     }
-                    title="Settings"
+                    title={tSections("settings.label")}
                     onClick={then(() => openSettings())}
                   />
                 </li>
@@ -225,7 +232,7 @@ export function MoreMenu({
                           <SquarePlusIcon aria-hidden />
                         </Icon>
                       }
-                      title="Add to home screen"
+                      title={t("addToHomeScreen")}
                       onClick={then(() =>
                         install.way === "prompt"
                           ? void install.install()
@@ -240,7 +247,7 @@ export function MoreMenu({
             <div className="mt-1 flex items-center justify-between gap-3 border-t border-ui-line px-2 pt-3 text-xs text-ui-soft">
               <span className="inline-flex items-center gap-1.5">
                 <ConnectionDot status={status} />
-                {CONNECTION[status].label}
+                {connectionLabel}
               </span>
               <SocialLinks />
             </div>
@@ -259,27 +266,33 @@ function IosInstallSteps({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useTranslations("shell.more.iosInstall");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPanel
-        title="Add Kazusa to your home screen"
-        description="It opens full screen, like an app, straight into your world."
+        title={t("title")}
+        description={t("description")}
         footer={
           <DialogClose className={buttonClass({ tone: "primary" })}>
-            Got it
+            {t("gotIt")}
           </DialogClose>
         }
       >
         <ol className="ms-5 flex list-decimal flex-col gap-2 text-sm leading-relaxed">
           <li>
-            Tap Share{" "}
-            <ShareIcon
-              aria-label="(the square with an arrow)"
-              className="inline size-4 align-[-0.15em] text-ui-primary"
-            />{" "}
-            in Safari&apos;s toolbar.
+            {t.rich("step1", {
+              share: (chunks) => (
+                <>
+                  {chunks}{" "}
+                  <ShareIcon
+                    aria-label={t("shareIconLabel")}
+                    className="inline size-4 align-[-0.15em] text-ui-primary"
+                  />
+                </>
+              ),
+            })}
           </li>
-          <li>Choose Add to Home Screen, then Add.</li>
+          <li>{t("step2")}</li>
         </ol>
       </DialogPanel>
     </Dialog>
@@ -297,6 +310,7 @@ function YouRow({
   onDone: () => void;
   onOpenDetails: () => void;
 }) {
+  const t = useTranslations("shell.more");
   const you = useYouAre();
   const me = useCharacter(you.id);
   const [, select] = useSelection();
@@ -310,7 +324,7 @@ function YouRow({
   return (
     <div className="flex items-center gap-3 px-3 py-2">
       <TextButton
-        aria-label={you.watching ? you.switchLabel : "Your details"}
+        aria-label={you.watching ? you.switchLabel : t("yourDetails")}
         className="shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary"
         onClick={then(openSelf)}
       >
@@ -334,37 +348,42 @@ function YouRow({
           className="truncate rounded-md text-start text-[0.9375rem] font-bold focus-visible:outline-2 focus-visible:outline-ui-primary"
           onClick={then(openSelf)}
         >
-          {you.watching ? (
-            "You're watching"
-          ) : (
-            <>
-              You are <span className="text-ui-primary">{you.name}</span>
-            </>
-          )}
+          {you.watching
+            ? t("youWatching")
+            : t.rich("youAre", {
+                name: you.name,
+                highlight: (chunks) => (
+                  <span className="text-ui-primary">{chunks}</span>
+                ),
+              })}
         </TextButton>
         <span className="flex min-w-0 items-center gap-1 text-[0.8125rem] text-ui-soft">
-          {you.watching ? (
-            "Nobody here can see you."
-          ) : you.place ? (
-            <>
-              at
-              <TextButton
-                className={`${STATUS_LINK} min-w-0`}
-                onClick={then(
-                  () => void select({ kind: "place", id: you.place?.id ?? "" }),
-                )}
-              >
-                <span className="truncate">{you.place.name}</span>
-              </TextButton>
-            </>
-          ) : (
-            "Somewhere in the world"
-          )}
+          {you.watching
+            ? t("watchingSub")
+            : you.place
+              ? t.rich("atPlace", {
+                  place: you.place.name,
+                  placeLink: (chunks) => (
+                    <TextButton
+                      className={`${STATUS_LINK} min-w-0`}
+                      onClick={then(
+                        () =>
+                          void select({
+                            kind: "place",
+                            id: you.place?.id ?? "",
+                          }),
+                      )}
+                    >
+                      <span className="truncate">{chunks}</span>
+                    </TextButton>
+                  ),
+                })
+              : t("somewhere")}
         </span>
       </div>
       {!you.watching && you.switchWho ? (
         <Button tone="ghost" size="sm" onClick={then(you.switchWho)}>
-          Switch
+          {t("switch")}
         </Button>
       ) : null}
     </div>

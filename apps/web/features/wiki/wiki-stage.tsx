@@ -4,6 +4,7 @@ import type { MemoryRunsResponse } from "@kazusa/client";
 import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useMemo } from "react";
+import { useTranslations } from "use-intl";
 import { useCharacters } from "@/hooks/use-characters";
 import {
   useMemoryRuns,
@@ -11,15 +12,10 @@ import {
   useWikiLint,
   useWikiList,
 } from "@/hooks/use-wiki";
+import { useFormatters } from "@/lib/i18n/format";
 import { useSources } from "@/lib/source/provider";
-import { formatSimTime } from "@/lib/time/sim";
 import { changedOnly, diffLines } from "@/lib/wiki/diff";
-import {
-  buildIndex,
-  SHELF_LABEL,
-  SHELVES,
-  type Shelf,
-} from "@/lib/wiki/index-tree";
+import { buildIndex, SHELVES, type Shelf } from "@/lib/wiki/index-tree";
 import { firstName } from "@/lib/format";
 import { cx } from "@/ui/cx";
 import { Fold, Folds } from "@/ui/fold";
@@ -40,13 +36,14 @@ import { WorldPage } from "./world-page";
  * or, with nothing open, the wiki's front page.
  */
 export function WikiStage() {
+  const t = useTranslations("wiki");
   const { resolved } = useSources();
   const [params] = useQueryStates(wikiParsers);
   const agent = params["wiki.agent"] ?? undefined;
   const page = params["wiki.page"];
   const tab = params["wiki.tab"];
   if (resolved.wiki !== "live")
-    return <Note inset="panel">The wiki isn&apos;t reachable right now.</Note>;
+    return <Note inset="panel">{t("stage.unreachable")}</Note>;
   if (tab === "lint") return <Problems />;
   if (tab === "nights" && agent) return <Nights key={agent} agent={agent} />;
   if (page && agent)
@@ -60,6 +57,7 @@ export function WikiStage() {
  * diary days. In a character's wiki, the same of what they keep.
  */
 function FrontPage({ agent }: { agent: string | undefined }) {
+  const t = useTranslations("wiki");
   const { data } = useWikiList(agent);
   const { data: lint } = useWikiLint();
   const { byId } = useCharacters();
@@ -83,13 +81,16 @@ function FrontPage({ agent }: { agent: string | undefined }) {
   const errors = findings.filter((f) => f.level === "error").length;
   const warnings = findings.length - errors;
   const summary = [
-    errors ? `${errors} ${errors === 1 ? "error" : "errors"}` : "",
-    warnings ? `${warnings} ${warnings === 1 ? "warning" : "warnings"}` : "",
+    errors ? t("stage.errorCount", { count: errors }) : "",
+    warnings ? t("stage.warningCount", { count: warnings }) : "",
   ]
     .filter(Boolean)
     .join(" · ");
+  const wikiTitle = called
+    ? t("actions.ownerWiki", { owner: called })
+    : t("actions.worldWiki");
   return (
-    <Sheet label={called ? `${called}'s wiki` : "World Wiki"}>
+    <Sheet label={wikiTitle}>
       <PageHead
         eyebrow={
           viewer ? (
@@ -102,15 +103,15 @@ function FrontPage({ agent }: { agent: string | undefined }) {
                 size="xs"
                 decorative
               />
-              Their own wiki
+              {t("stage.theirOwnWiki")}
             </span>
           ) : (
             <span className="text-[0.8125rem] font-bold text-ui-primary">
-              The world as it is
+              {t("stage.worldAsItIs")}
             </span>
           )
         }
-        title={called ? `${called}'s wiki` : "World Wiki"}
+        title={wikiTitle}
         under={
           findings.length ? (
             <button
@@ -146,7 +147,7 @@ function FrontPage({ agent }: { agent: string | undefined }) {
                   {index.counts[shelf]}
                 </span>
                 <span className="text-[0.8125rem] font-bold text-ui-soft">
-                  {SHELF_LABEL[shelf]}
+                  {t(`shelves.${shelf}`)}
                 </span>
               </span>
             </div>
@@ -154,9 +155,12 @@ function FrontPage({ agent }: { agent: string | undefined }) {
         ))}
       </ul>
       {recent.length ? (
-        <section aria-label="Latest diary days" className="flex flex-col gap-2">
+        <section
+          aria-label={t("stage.latestDiaryAria")}
+          className="flex flex-col gap-2"
+        >
           <h2 className="text-[0.9375rem] font-extrabold">
-            Latest in the diary
+            {t("stage.latestDiaryHeading")}
           </h2>
           <ul className="flex flex-col">
             {recent.map((page) => (
@@ -195,6 +199,7 @@ function FrontPage({ agent }: { agent: string | undefined }) {
  * own; each problem opens its page.
  */
 function Problems() {
+  const t = useTranslations("wiki");
   const lint = useWikiLint();
   const nameOf = usePageName();
   const { byId } = useCharacters();
@@ -215,89 +220,94 @@ function Problems() {
   }, [lint.data, byId]);
   const count = lint.data?.findings.length ?? 0;
   return (
-    <Sheet label="Problems">
+    <Sheet label={t("stage.problems.title")}>
       <PageHead
         eyebrow={
           <span className="inline-flex items-center gap-1.5 text-[0.8125rem] font-bold text-ui-primary [&_svg]:size-3.5">
             <TriangleAlertIcon aria-hidden />
-            Every wiki
+            {t("stage.problems.eyebrow")}
           </span>
         }
-        title="Problems"
+        title={t("stage.problems.title")}
         under={
           <p className="text-[0.9375rem] text-ui-soft">
             {lint.isLoading
               ? ""
               : lint.error && !lint.data
-                ? "Couldn't read problems"
+                ? t("stage.problems.loadError")
                 : count
-                  ? `${count} found`
-                  : "None"}
+                  ? t("stage.problems.countFound", { count })
+                  : t("stage.problems.none")}
           </p>
         }
       />
       {lint.error && !lint.data ? <Note>{failureText(lint.error)}</Note> : null}
-      {groups.map(([agent, findings]) => (
-        <section
-          key={agent}
-          aria-label={
-            agent ? `${byId.get(agent)?.name ?? agent}'s wiki` : "World Wiki"
-          }
-          className="flex flex-col gap-1"
-        >
-          <h2 className="flex items-baseline gap-2 px-3 text-sm font-extrabold">
-            {agent ? `${byId.get(agent)?.name ?? agent}'s wiki` : "World Wiki"}
-            <span className="text-xs font-bold text-ui-soft tabular-nums">
-              {findings.length}
-            </span>
-          </h2>
-          <ul className="flex flex-col">
-            {findings
-              .toSorted((a, b) => a.level.localeCompare(b.level))
-              .map((finding, at) => {
-                const id = finding.page.split("/").slice(1).join("/");
-                return (
-                  <li
-                    key={`${finding.page}${finding.message}`}
-                    style={{ animationDelay: `${Math.min(at, 12) * 30}ms` }}
-                    className="motion-safe:animate-ui-rise"
-                  >
-                    <button
-                      type="button"
-                      disabled={!id}
-                      onClick={() =>
-                        agent
-                          ? void setParams(wikiPatch(id, { agent }))
-                          : target({ id, kind: "concept" }).open()
-                      }
-                      className="flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-start transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary enabled:hover:bg-ui-tint"
+      {groups.map(([agent, findings]) => {
+        const groupTitle = agent
+          ? t("actions.ownerWiki", { owner: byId.get(agent)?.name ?? agent })
+          : t("actions.worldWiki");
+        return (
+          <section
+            key={agent}
+            aria-label={groupTitle}
+            className="flex flex-col gap-1"
+          >
+            <h2 className="flex items-baseline gap-2 px-3 text-sm font-extrabold">
+              {groupTitle}
+              <span className="text-xs font-bold text-ui-soft tabular-nums">
+                {findings.length}
+              </span>
+            </h2>
+            <ul className="flex flex-col">
+              {findings
+                .toSorted((a, b) => a.level.localeCompare(b.level))
+                .map((finding, at) => {
+                  const id = finding.page.split("/").slice(1).join("/");
+                  return (
+                    <li
+                      key={`${finding.page}${finding.message}`}
+                      style={{ animationDelay: `${Math.min(at, 12) * 30}ms` }}
+                      className="motion-safe:animate-ui-rise"
                     >
-                      <span
-                        aria-label={
-                          finding.level === "error" ? "Error" : "Warning"
+                      <button
+                        type="button"
+                        disabled={!id}
+                        onClick={() =>
+                          agent
+                            ? void setParams(wikiPatch(id, { agent }))
+                            : target({ id, kind: "concept" }).open()
                         }
-                        className={cx(
-                          "mt-1.5 size-2 shrink-0 rounded-full",
-                          finding.level === "error"
-                            ? "bg-ui-danger"
-                            : "bg-ui-accent",
-                        )}
-                      />
-                      <span className="flex min-w-0 flex-col">
-                        <span className="text-sm font-bold">
-                          {id ? nameOf(id) : "The world"}
+                        className="flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-start transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary enabled:hover:bg-ui-tint"
+                      >
+                        <span
+                          aria-label={
+                            finding.level === "error"
+                              ? t("actions.errorLevel")
+                              : t("actions.warningLevel")
+                          }
+                          className={cx(
+                            "mt-1.5 size-2 shrink-0 rounded-full",
+                            finding.level === "error"
+                              ? "bg-ui-danger"
+                              : "bg-ui-accent",
+                          )}
+                        />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-sm font-bold">
+                            {id ? nameOf(id) : t("stage.problems.theWorld")}
+                          </span>
+                          <span className="text-[0.8125rem] text-ui-soft">
+                            {finding.message}
+                          </span>
                         </span>
-                        <span className="text-[0.8125rem] text-ui-soft">
-                          {finding.message}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-          </ul>
-        </section>
-      ))}
+                      </button>
+                    </li>
+                  );
+                })}
+            </ul>
+          </section>
+        );
+      })}
     </Sheet>
   );
 }
@@ -347,47 +357,54 @@ function FileChange({ file }: { file: Run["files"][number] }) {
 
 /** Each night's sleep in a character's wiki, newest first, file by file. */
 function Nights({ agent }: { agent: string }) {
+  const t = useTranslations("wiki");
+  const format = useFormatters();
   const runs = useMemoryRuns(agent);
   const { byId } = useCharacters();
   const called = firstName(byId.get(agent)?.name ?? agent);
   return (
-    <Sheet label={`What each night changed for ${called}`}>
+    <Sheet label={t("stage.nights.sheetLabel", { name: called })}>
       <PageHead
         eyebrow={
-          <span className="text-[0.8125rem] font-bold text-ui-accent-ink">{`${called}'s wiki`}</span>
+          <span className="text-[0.8125rem] font-bold text-ui-accent-ink">
+            {t("actions.ownerWiki", { owner: called })}
+          </span>
         }
-        title="Nights"
+        title={t("stage.nights.title")}
         under={
           <p className="max-w-prose text-[0.9375rem] text-ui-soft">
-            What each night's sleep rewrote.
+            {t("stage.nights.description")}
           </p>
         }
       />
       {runs.isLoading ? null : runs.error && !runs.data ? (
         <Note>{failureText(runs.error)}</Note>
       ) : !runs.data?.runs.length ? (
-        <Note>{`${called} hasn't slept on anything yet.`}</Note>
+        <Note>{t("stage.nights.empty", { name: called })}</Note>
       ) : (
-        runs.data.runs.map((run, at) => (
-          <section
-            key={run.id}
-            aria-label={formatSimTime(run.at)}
-            style={{ animationDelay: `${Math.min(at, 6) * 50}ms` }}
-            className="flex flex-col gap-2 motion-safe:animate-ui-rise"
-          >
-            <h2 className="flex items-baseline gap-2 text-[0.9375rem] font-extrabold">
-              {formatSimTime(run.at)}
-              <span className="text-xs font-bold text-ui-soft">
-                {`${run.files.length} file${run.files.length === 1 ? "" : "s"}`}
-              </span>
-            </h2>
-            <Folds>
-              {run.files.map((file) => (
-                <FileChange key={file.path} file={file} />
-              ))}
-            </Folds>
-          </section>
-        ))
+        runs.data.runs.map((run, at) => {
+          const atLabel = format.time(run.at);
+          return (
+            <section
+              key={run.id}
+              aria-label={atLabel}
+              style={{ animationDelay: `${Math.min(at, 6) * 50}ms` }}
+              className="flex flex-col gap-2 motion-safe:animate-ui-rise"
+            >
+              <h2 className="flex items-baseline gap-2 text-[0.9375rem] font-extrabold">
+                {atLabel}
+                <span className="text-xs font-bold text-ui-soft">
+                  {t("stage.nights.fileCount", { count: run.files.length })}
+                </span>
+              </h2>
+              <Folds>
+                {run.files.map((file) => (
+                  <FileChange key={file.path} file={file} />
+                ))}
+              </Folds>
+            </section>
+          );
+        })
       )}
     </Sheet>
   );

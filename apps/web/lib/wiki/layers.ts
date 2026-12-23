@@ -93,13 +93,20 @@ export function leadAfterSummary(page: Pick<WikiPage, "summary" | "lead">) {
   return match ? lead.slice(match[0].length).trim() : lead;
 }
 
+export interface ReaderWordsLabels {
+  readonly onlySubject: (subject: string) => string;
+  readonly none: string;
+  readonly count: (count: number) => string;
+}
+
 /** How a layer's readers are counted, in words. */
 export function readerWords(
   layer: Layer,
   count: number,
   subject: string,
+  labels: ReaderWordsLabels,
 ): string {
-  if (layer === "self") return `Only ${subject}`;
-  if (count === 0) return "No readers";
-  return count === 1 ? "1 reader" : `${count} readers`;
+  if (layer === "self") return labels.onlySubject(subject);
+  if (count === 0) return labels.none;
+  return labels.count(count);
 }

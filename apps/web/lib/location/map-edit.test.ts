@@ -55,7 +55,7 @@ describe("newPlaceId", () => {
 
   it("names a new place apart from the others", () => {
     const named = buildPlaceIndex([...base, place("a", { name: "New place" })]);
-    expect(freshName(named)).toBe("New place 2");
+    expect(freshName(named, "New place")).toBe("New place 2");
   });
 });
 

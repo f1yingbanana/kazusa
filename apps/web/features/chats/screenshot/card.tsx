@@ -2,8 +2,10 @@
 
 import type { ChatMessage, WorldMeta } from "@kazusa/client";
 import type { ReactNode, Ref } from "react";
+import { useTranslations } from "use-intl";
 import { usePlace } from "@/hooks/use-location";
-import { formatDateTime, initials } from "@/lib/format";
+import { initials } from "@/lib/format";
+import { useFormatters } from "@/lib/i18n/format";
 import { actionLine, isOneOnOne } from "@/lib/source/chats/display";
 import { buildRuns } from "@/lib/source/chats/runs";
 import type { ChatInfo } from "@/lib/source/chats/types";
@@ -82,10 +84,11 @@ export function ScreenshotCard({
   resolve: Resolve;
 }) {
   const { world } = useSources();
+  const format = useFormatters();
   const place = usePlace(chat.placeId);
   const group = !isOneOnOne(chat, userId);
   const others = chat.members.filter((id) => id !== userId);
-  const runs = buildRuns([...messages], formatDateTime, NO_ACTIVITY);
+  const runs = buildRuns([...messages], format.dateTime, NO_ACTIVITY);
   const title = chat.type === "huddle" && place ? place.name : chat.name;
   const partner =
     !group && others[0] ? resolve(others[0], chat.name) : undefined;
@@ -217,6 +220,7 @@ function Face({
  * without even that.
  */
 function Credit({ world }: { world?: WorldMeta }) {
+  const t = useTranslations("chats.screenshot");
   const name = world?.package?.name ?? world?.title;
   if (!name) return null;
   const author = world?.package?.author;
@@ -227,7 +231,7 @@ function Credit({ world }: { world?: WorldMeta }) {
         <span className="text-xs leading-snug font-bold">{name}</span>
         {author ? (
           <span className="text-[0.6875rem] leading-snug text-ui-soft">
-            {`by ${author}`}
+            {t("byAuthor", { author })}
           </span>
         ) : null}
       </div>

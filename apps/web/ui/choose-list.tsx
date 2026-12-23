@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import { cx } from "./cx";
 import { SearchInput } from "./input";
+import { useUiLabels } from "./labels";
 import { filterPickGroups, type PickGroup } from "./pick-list";
 
 /**
@@ -23,7 +24,7 @@ export function ChooseList({
   value,
   onValueChange,
   placeholder,
-  empty = "Nobody by that name.",
+  empty,
   autoFocus,
   className,
 }: {
@@ -36,13 +37,14 @@ export function ChooseList({
   autoFocus?: boolean;
   className?: string;
 }) {
+  const labels = useUiLabels();
   const [query, setQuery] = useState("");
   const shown = filterPickGroups(groups, query);
 
   return (
     <div className={cx("flex min-h-0 flex-col gap-2", className)}>
       <SearchInput
-        aria-label="Search by name"
+        aria-label={labels.searchByName}
         placeholder={placeholder}
         value={query}
         autoFocus={autoFocus}
@@ -50,7 +52,9 @@ export function ChooseList({
         className="flex-none bg-ui-ground"
       />
       {shown.length === 0 ? (
-        <p className="px-3 py-6 text-center text-sm text-ui-soft">{empty}</p>
+        <p className="px-3 py-6 text-center text-sm text-ui-soft">
+          {empty ?? labels.nobodyByThatName}
+        </p>
       ) : (
         <Listbox
           aria-label={label}

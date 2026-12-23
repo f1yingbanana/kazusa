@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import type { WorldDownload } from "@/lib/run-script";
 import type { WorldOption } from "@/lib/setup/setup";
 import { Button } from "@/ui/button";
@@ -13,8 +14,6 @@ import { DownloadProgress } from "./download-progress";
 
 /** The picker's own choice: a world from a git URL nobody listed. */
 export const REPO = "repo";
-/** The picker's heading before a world is in view: the intro's last line. */
-export const PICK_HEADING = "Start exploring from a world";
 /** The intro's last line, which glides into the picker's heading. */
 export const TITLE_TRANSITION = { viewTransitionName: "setup-title" } as const;
 /** The picked world's cover, which flies from its card to fill the screen. */
@@ -22,9 +21,6 @@ export const COVER_TRANSITION = { viewTransitionName: "world-cover" } as const;
 /** Every setup step's heading: monospace, centred. */
 export const STORY_TITLE =
   "text-center font-mono text-2xl/8 font-normal tracking-tight text-balance text-ui-ink sm:text-[2rem]/10";
-
-const REPO_HINT =
-  "Paste the git URL of a world someone shared. Kazusa downloads its newest release.";
 
 /** A card with no art: glyph waves, its name on a band across them. */
 function Glyphs({ name, still }: { name: string; still: boolean }) {
@@ -62,18 +58,21 @@ export function WorldPicker({
   /** The picked world's download, while it runs. */
   download?: { title: string; progress: WorldDownload | undefined };
 }) {
+  const t = useTranslations("setup.worldPicker");
   const [hovered, setHovered] = useState<string | null>(null);
   const [url, setUrl] = useState("");
   const inView = hovered ?? value;
   const world = worlds.find(({ id }) => id === inView);
+  const defaultHeading = t("headingDefault");
   const heading = world
-    ? `Start exploring from ${world.title}`
+    ? t("headingWorld", { title: world.title })
     : inView === REPO
-      ? "Start exploring from a repo"
-      : PICK_HEADING;
+      ? t("headingRepo")
+      : defaultHeading;
   // Arriving from the intro, its last line is already typed.
-  const { shown } = useTypewriter(heading, PICK_HEADING);
-  const description = world?.description ?? (inView === REPO ? REPO_HINT : "");
+  const { shown } = useTypewriter(heading, defaultHeading);
+  const description =
+    world?.description ?? (inView === REPO ? t("repoDescription") : "");
 
   const card = (
     id: string,
@@ -136,7 +135,7 @@ export function WorldPicker({
         className="w-full sm:h-80 sm:w-[min(100%,calc(var(--n)*15rem+(var(--n)-1)*1.5rem))]"
       >
         <RadioList
-          label="World"
+          label={t("listLabel")}
           value={value}
           onValueChange={onValueChange}
           className="grid h-full grid-cols-2 gap-4 sm:flex sm:flex-row sm:gap-6"
@@ -154,21 +153,21 @@ export function WorldPicker({
                 />
               ) : (
                 <Glyphs
-                  name={option.bundled ? "[new]" : option.title}
+                  name={option.bundled ? t("newGlyph") : option.title}
                   still={inView !== option.id}
                 />
               ),
               option.downloaded && !option.bundled ? (
                 <span className="rounded-full bg-ui-accent-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-ui-accent-ink">
-                  Ready
+                  {t("ready")}
                 </span>
               ) : undefined,
             ),
           )}
           {card(
             REPO,
-            "From a repo",
-            <Glyphs name="[repo]" still={inView !== REPO} />,
+            t("repoLabel"),
+            <Glyphs name={t("repoGlyph")} still={inView !== REPO} />,
           )}
         </RadioList>
       </div>
@@ -196,8 +195,8 @@ export function WorldPicker({
           }}
         >
           <TextField
-            label="Git URL"
-            placeholder="https://github.com/someone/their-world.git"
+            label={t("repoUrlLabel")}
+            placeholder={t("repoUrlPlaceholder")}
             value={url}
             onValueChange={setUrl}
             className="flex-1"
@@ -207,7 +206,7 @@ export function WorldPicker({
             type="submit"
             disabled={disabled || !/^https:\/\/\S+$/.test(url.trim())}
           >
-            Download
+            {t("download")}
           </Button>
         </form>
       ) : null}

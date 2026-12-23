@@ -6,53 +6,62 @@ import type {
   ContextSettingsResponse,
 } from "@kazusa/client";
 import { useMemo, useState } from "react";
-import { toast } from "@/ui/toast";
+import { useTranslations } from "use-intl";
 import { z } from "zod";
 import { Button } from "@/ui/button";
 import { NumberField } from "@/ui/field";
 import { SettingsSection } from "@/ui/settings";
 import { SwitchRow } from "@/ui/switch";
+import { toast } from "@/ui/toast";
 
 export const CONTEXT_DOCS_URL =
   "https://github.com/f1yingbanana/kazusa/blob/main/.agents/skills/kazusa/references/context_engine.md#settings";
 
-const numbers = new Intl.NumberFormat("en-US");
-
 type SettingKey = keyof ContextConfig;
+type UnitKey = "tokens" | "characters" | "places";
 
-const whole = (min: number, max: number, unit: string) =>
-  z
-    .number({ error: "Enter a number." })
-    .int({ error: "Use a whole number." })
-    .min(min, { error: `At least ${numbers.format(min)} ${unit}.` })
-    .max(max, { error: `At most ${numbers.format(max)} ${unit}.` });
+type ContextTranslations = ReturnType<
+  typeof useTranslations<"settingsPages.context">
+>;
 
-const maxContextSchema = whole(16_000, 10_000_000, "tokens");
+function buildFormSchema(t: ContextTranslations) {
+  const whole = (min: number, max: number, unitKey: UnitKey) => {
+    const unit = t(`units.${unitKey}`);
+    return z
+      .number({ error: t("validation.enterNumber") })
+      .int({ error: t("validation.wholeNumber") })
+      .min(min, { error: t("validation.atLeast", { min, unit }) })
+      .max(max, { error: t("validation.atMost", { max, unit }) });
+  };
 
-const FormSchema = z
-  .object({
-    contextUnlimited: z.boolean(),
-    maxContextTokens: z.number().nullable(),
-    onYourMindTokens: whole(0, 32_000, "tokens"),
-    peopleLimit: whole(0, 200, "characters"),
-    placesLimit: whole(0, 50, "places"),
-    maxConcurrentBrains: whole(1, 200, "characters"),
-    answerPlayersFirst: z.boolean(),
-  })
-  .superRefine((values, ctx) => {
-    if (!values.contextUnlimited) {
-      const check = maxContextSchema.safeParse(values.maxContextTokens);
-      if (!check.success) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["maxContextTokens"],
-          message: check.error.issues[0]?.message ?? "Enter a number.",
-        });
+  const maxContextSchema = whole(16_000, 10_000_000, "tokens");
+
+  return z
+    .object({
+      contextUnlimited: z.boolean(),
+      maxContextTokens: z.number().nullable(),
+      onYourMindTokens: whole(0, 32_000, "tokens"),
+      peopleLimit: whole(0, 200, "characters"),
+      placesLimit: whole(0, 50, "places"),
+      maxConcurrentBrains: whole(1, 200, "characters"),
+      answerPlayersFirst: z.boolean(),
+    })
+    .superRefine((values, ctx) => {
+      if (!values.contextUnlimited) {
+        const check = maxContextSchema.safeParse(values.maxContextTokens);
+        if (!check.success) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["maxContextTokens"],
+            message:
+              check.error.issues[0]?.message ?? t("validation.enterNumber"),
+          });
+        }
       }
-    }
-  });
+    });
+}
 
-type FormValues = z.infer<typeof FormSchema>;
+type FormValues = z.infer<ReturnType<typeof buildFormSchema>>;
 type FieldName = keyof FormValues;
 type SwitchName = "contextUnlimited" | "answerPlayersFirst";
 type NumberName = Exclude<FieldName, SwitchName>;
@@ -70,79 +79,72 @@ const SETTING_OF: Record<FieldName, SettingKey> = {
   answerPlayersFirst: "answerPlayersFirst",
 };
 
-export const SETTING_LABELS: Record<SettingKey, string> = {
-  maxContextTokens: "Maximum context",
-  onYourMindTokens: "Wiki memories",
-  peopleLimit: "Characters",
-  placesLimit: "Places",
-  maxConcurrentBrains: "Thinking at once",
-  answerPlayersFirst: "Answer players first",
-};
-
 const NUMBERS: Record<
   NumberName,
   {
-    unit: string;
+    unitKey: UnitKey;
     min: number;
     max: number;
     step?: number;
-    description: string;
   }
 > = {
   maxContextTokens: {
-    unit: "tokens",
+    unitKey: "tokens",
     min: 16_000,
     max: 10_000_000,
     step: 1000,
-    description: "Hard ceiling on tokens sent per prompt.",
   },
   onYourMindTokens: {
-    unit: "tokens",
+    unitKey: "tokens",
     min: 0,
     max: 32_000,
     step: 250,
-    description:
-      "Room reserved for relevant wiki notes about people, places, and things.",
   },
   peopleLimit: {
-    unit: "characters",
+    unitKey: "characters",
     min: 0,
     max: 200,
-    description: "Maximum familiar people listed each turn.",
   },
   placesLimit: {
-    unit: "places",
+    unitKey: "places",
     min: 0,
     max: 50,
-    description: "Maximum familiar and nearby places listed each turn.",
   },
   maxConcurrentBrains: {
-    unit: "characters",
+    unitKey: "characters",
     min: 1,
     max: 200,
-    description:
-      "Raising it lets waiting characters start now. Lowering it lets turns already running finish first.",
   },
 };
 
-export function describeSetting(
+export function useContextSettingDisplay() {
+  const t = useTranslations("settingsPages.context");
+  return {
+    labelOf: (key: SettingKey) => t(`fields.${key}.label`),
+    describeOf: (key: SettingKey, value: ContextConfig[SettingKey]) =>
+      describeSettingTranslated(t, key, value),
+  };
+}
+
+function describeSettingTranslated(
+  t: ContextTranslations,
   key: SettingKey,
   value: ContextConfig[SettingKey],
 ): string {
   switch (key) {
     case "peopleLimit":
-      return `${value} people`;
+      return t("describe.people", { count: Number(value) });
     case "placesLimit":
-      return `${value} places`;
+      return t("describe.places", { count: Number(value) });
     case "maxConcurrentBrains":
-      return `${value} at once`;
+      return t("describe.atOnce", { count: Number(value) });
     case "answerPlayersFirst":
-      return value ? "On" : "Off";
+      return value ? t("describe.on") : t("describe.off");
     case "maxContextTokens":
-      if (value === "unlimited") return "The model's whole window";
-      return `${numbers.format(Number(value))} tokens`;
+      if (value === "unlimited") return t("describe.unlimited");
+      return t("describe.tokens", { count: Number(value) });
     default:
-      return `${numbers.format(Number(value))} tokens`;
+      return t("describe.tokens", { count: Number(value) });
   }
 }
 
@@ -231,6 +233,8 @@ export function useContextDraft({
   characterName?: string;
   onSave: (overrides: ContextOverrides) => Promise<boolean>;
 }): ContextDraft {
+  const t = useTranslations("settingsPages.context");
+  const formSchema = useMemo(() => buildFormSchema(t), [t]);
   const character = characterName !== undefined;
   const saved = useMemo<Draft>(
     () => ({
@@ -244,7 +248,7 @@ export function useContextDraft({
   const [saving, setSaving] = useState(false);
 
   const draft = edited ?? saved;
-  const parsed = FormSchema.safeParse(draft.values);
+  const parsed = formSchema.safeParse(draft.values);
   const errors: Partial<Record<FieldName, string>> = {};
   if (tried && !parsed.success) {
     for (const issue of parsed.error.issues) {
@@ -311,8 +315,8 @@ export function useContextDraft({
         setTried(false);
         toast.success(
           character
-            ? `Saved ${characterName}'s settings`
-            : "Context settings saved",
+            ? t("savedCharacterToast", { name: characterName })
+            : t("savedWorldToast"),
         );
         return true;
       } finally {
@@ -329,6 +333,7 @@ function FollowWorld({
   draft: ContextDraft;
   setting: SettingKey;
 }) {
+  const t = useTranslations("settingsPages.context");
   if (!draft.character || !draft.isOwn(setting)) return null;
   return (
     <Button
@@ -338,7 +343,9 @@ function FollowWorld({
       className="text-xs text-ui-soft hover:text-ui-ink"
       onClick={() => draft.followWorld(setting)}
     >
-      Use world default ({describeSetting(setting, draft.inherited[setting])})
+      {t("followWorld", {
+        value: describeSettingTranslated(t, setting, draft.inherited[setting]),
+      })}
     </Button>
   );
 }
@@ -350,13 +357,14 @@ function NumberSetting({
   draft: ContextDraft;
   name: NumberName;
 }) {
+  const t = useTranslations("settingsPages.context");
   const setting = SETTING_OF[name];
   const spec = NUMBERS[name];
   return (
     <NumberField
       horizontal
-      label={SETTING_LABELS[setting]}
-      unit={spec.unit}
+      label={t(`fields.${name}.label`)}
+      unit={t(`units.${spec.unitKey}`)}
       min={spec.min}
       max={spec.max}
       step={spec.step}
@@ -367,7 +375,7 @@ function NumberSetting({
       onValueChange={(next) => {
         if (next !== draft.values[name]) draft.update(name, next);
       }}
-      description={spec.description}
+      description={t(`fields.${name}.description`)}
     />
   );
 }
@@ -400,18 +408,19 @@ function UnlimitedSetting({
 }
 
 export function ContextFields({ draft }: { draft: ContextDraft }) {
+  const t = useTranslations("settingsPages.context");
   return (
     <>
       <SettingsSection
-        title="Prompt size"
-        description="Total tokens a character can send each turn. Recent activities, chats and every memory budget below fit inside this limit."
+        title={t("sections.promptSize.title")}
+        description={t("sections.promptSize.description")}
       >
         <div className="flex flex-col gap-4">
           <UnlimitedSetting
             draft={draft}
             name="contextUnlimited"
-            label="Use the model's whole window"
-            hint="Fill as much context as the selected model allows."
+            label={t("fields.contextUnlimited.label")}
+            hint={t("fields.contextUnlimited.hint")}
           />
           {draft.values.contextUnlimited ? null : (
             <NumberSetting draft={draft} name="maxContextTokens" />
@@ -420,8 +429,8 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
       </SettingsSection>
 
       <SettingsSection
-        title="Long-term memory"
-        description="Wiki facts brought to mind from who they're with, where they are, and what they're doing."
+        title={t("sections.longTermMemory.title")}
+        description={t("sections.longTermMemory.description")}
       >
         <div className="flex flex-col gap-4">
           <NumberSetting draft={draft} name="onYourMindTokens" />
@@ -432,14 +441,14 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
 
       {draft.character ? null : (
         <SettingsSection
-          title="Model requests"
-          description="Each thinking character waits on one chat model request at a time, so this limits requests in flight. When every place is taken, characters wait in line, and what reaches them while they wait joins the turn they then take. Quick checks on whether to respond aren't counted."
+          title={t("sections.modelRequests.title")}
+          description={t("sections.modelRequests.description")}
         >
           <div className="flex flex-col gap-4">
             <NumberSetting draft={draft} name="maxConcurrentBrains" />
             <SwitchRow
-              label={SETTING_LABELS.answerPlayersFirst}
-              hint="Characters replying to you or another player get a head start in line, a longer one when it's one-to-one. Off, everyone goes in the order they asked. Those already in line keep their place."
+              label={t("fields.answerPlayersFirst.label")}
+              hint={t("fields.answerPlayersFirst.hint")}
               checked={draft.values.answerPlayersFirst}
               onCheckedChange={(on) => draft.update("answerPlayersFirst", on)}
             />

@@ -2,12 +2,13 @@
 
 import type { WikiGroup, WikiLevel, WikiMember } from "@kazusa/client";
 import { XIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import type { Layer } from "@/lib/wiki/layers";
 import { IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/ui/select";
-import { Layered, LAYER_NAME } from "./article";
+import { Layered } from "./article";
 import { AddPicker, type PickOption } from "@/ui/combobox";
 
 /** One part of the form: its name, then its fields. */
@@ -54,12 +55,13 @@ export function LayerField({
   hint?: string;
   children: ReactNode;
 }) {
+  const t = useTranslations("wiki");
   return (
     <Layered layer={layer}>
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <label htmlFor={htmlFor} className="text-sm font-bold">
-            {name ?? LAYER_NAME[layer]}
+            {name ?? t(`layers.${layer}`)}
           </label>
           {readers ? (
             <span className="text-xs font-semibold text-ui-soft">
@@ -82,18 +84,30 @@ export interface LevelChoice {
 }
 
 /** How well a group knows a page. */
-export const KNOWING_LEVELS: readonly LevelChoice[] = [
-  { value: "heard of", label: "Heard of" },
-  { value: "knows", label: "Knows" },
-  { value: "close", label: "Knows well" },
-];
+export function useKnowingLevels(): readonly LevelChoice[] {
+  const t = useTranslations("wiki");
+  return useMemo(
+    () => [
+      { value: "heard of", label: t("levels.knowing.heardOf") },
+      { value: "knows", label: t("levels.knowing.knows") },
+      { value: "close", label: t("levels.knowing.close") },
+    ],
+    [t],
+  );
+}
 
 /** How involved someone is in a group, and so what they get through it. */
-export const MEMBER_LEVELS: readonly LevelChoice[] = [
-  { value: "heard of", label: "Associate" },
-  { value: "knows", label: "Member" },
-  { value: "close", label: "Close member" },
-];
+export function useMemberLevels(): readonly LevelChoice[] {
+  const t = useTranslations("wiki");
+  return useMemo(
+    () => [
+      { value: "heard of", label: t("levels.membership.heardOf") },
+      { value: "knows", label: t("levels.membership.knows") },
+      { value: "close", label: t("levels.membership.close") },
+    ],
+    [t],
+  );
+}
 
 function LevelSelect({
   label,
@@ -155,6 +169,7 @@ export function LevelRows<T extends { readonly level: WikiLevel }>({
     createLabel?: (query: string) => string;
   };
 }) {
+  const t = useTranslations("wiki");
   return (
     <div className="flex flex-col gap-2">
       {rows.length ? (
@@ -185,7 +200,7 @@ export function LevelRows<T extends { readonly level: WikiLevel }>({
                 />
               </span>
               <IconButton
-                label={`Take out ${nameOf(row)}`}
+                label={t("editor.removeItem", { name: nameOf(row) })}
                 size="sm"
                 onClick={() => onChange(rows.filter((_, at) => at !== index))}
               >
@@ -195,7 +210,10 @@ export function LevelRows<T extends { readonly level: WikiLevel }>({
           ))}
         </ul>
       ) : null}
-      <AddPicker createLabel={(query) => `New group “${query}”`} {...add} />
+      <AddPicker
+        createLabel={(query) => t("editor.newGroupOption", { query })}
+        {...add}
+      />
     </div>
   );
 }

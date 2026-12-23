@@ -16,13 +16,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { useCharacters } from "@/hooks/use-characters";
 import { useSimNow } from "@/hooks/use-clock";
 import type { useParticipantResolver } from "@/hooks/use-participants";
 import { useSelection } from "@/hooks/use-selection";
 import { useHearLine } from "@/hooks/use-voice";
-import { formatDayLabel, formatTime } from "@/lib/format";
+import { useFormatters } from "@/lib/i18n/format";
 import type { Typist } from "@/lib/live/realtime-state";
 import type { BrainActivity } from "@/lib/source/brain/activity";
 import {
@@ -67,25 +68,6 @@ import {
 } from "./screenshot/frame";
 
 type Resolve = ReturnType<typeof useParticipantResolver>;
-
-const EMPTY = {
-  direct: {
-    title: (name: string) => `Say hello to ${name}`,
-    body: "Messages here are private between you and them.",
-  },
-  group: {
-    title: (name: string) => `Welcome to ${name}`,
-    body: "Everyone in this group sees your message and can reply.",
-  },
-  huddle: {
-    title: () => "Nobody has spoken yet",
-    body: "You're face to face: everyone here can hear you.",
-  },
-} as const;
-const EMPTY_OBSERVED = {
-  title: () => "Nothing said yet",
-  body: "Messages appear here as they're sent.",
-};
 
 /**
  * A conversation as lines: each sender's run of bubbles under their name, what
@@ -138,6 +120,9 @@ export function Transcript({
   onReplay?: (messageId: string) => void;
   className?: string;
 }) {
+  const t = useTranslations("chats.transcript");
+  const ui = useTranslations("ui");
+  const format = useFormatters();
   const simNow = useSimNow();
   const group = !isOneOnOne(chat, userId);
   const inPerson = chat.type === "huddle";
@@ -155,7 +140,7 @@ export function Transcript({
   const trailing = activity.filter((a) => a.beforeSequence === undefined);
   const runs = buildRuns(
     [...messages, ...pending],
-    (timestamp) => formatDayLabel(timestamp, simNow),
+    (timestamp) => format.dayLabel(timestamp, simNow),
     before,
   );
   const pendingById = new Map(pending.map((m) => [m.id, m]));
@@ -177,15 +162,12 @@ export function Transcript({
       : [
           {
             key: "copy",
-            label: "Copy text",
+            label: t("actions.copy"),
             icon: <CopyIcon aria-hidden />,
             run: () =>
               void navigator.clipboard.writeText(message.text).then(
-                () => toast.success("Copied"),
-                () =>
-                  toast.error(
-                    "Couldn't copy: the browser blocked the clipboard.",
-                  ),
+                () => toast.success(t("actions.copied")),
+                () => toast.error(t("actions.copyFailed")),
               ),
           },
           // Said face to face by someone with a voice: heard again, or made now.
@@ -195,7 +177,7 @@ export function Transcript({
             ? [
                 {
                   key: "hear",
-                  label: "Read aloud",
+                  label: t("actions.readAloud"),
                   icon: <Volume2Icon aria-hidden />,
                   run: () =>
                     void voices.hear(message.id, {
@@ -210,7 +192,7 @@ export function Transcript({
             ? [
                 {
                   key: "replay",
-                  label: "Replay from here",
+                  label: t("actions.replay"),
                   icon: <PlayIcon aria-hidden />,
                   run: () => onReplay(message.id),
                 },
@@ -218,7 +200,7 @@ export function Transcript({
             : []),
           {
             key: "screenshot",
-            label: "Screenshot",
+            label: t("actions.screenshot"),
             icon: <CropIcon aria-hidden />,
             run: () => shot.start(message.id),
           },
@@ -248,13 +230,28 @@ export function Transcript({
   /** A sent line: picked while framing a shot. */
   const lineProps = (message: DisplayMessage) =>
     pendingById.has(message.id) ? {} : shot.rowProps(message.id);
-  const empty = observed ? EMPTY_OBSERVED : EMPTY[chat.type];
+  const empty = observed
+    ? { title: t("empty.observed.title"), body: t("empty.observed.body") }
+    : chat.type === "direct"
+      ? {
+          title: t("empty.direct.title", { name: chat.name }),
+          body: t("empty.direct.body"),
+        }
+      : chat.type === "group"
+        ? {
+            title: t("empty.group.title", { name: chat.name }),
+            body: t("empty.group.body"),
+          }
+        : {
+            title: t("empty.huddle.title"),
+            body: t("empty.huddle.body"),
+          };
 
   return (
     <>
       <ScrollLog
         key={chat.id}
-        label={`Messages in ${chat.name}`}
+        label={t("logLabel", { name: chat.name })}
         className={className}
         contentClassName="mx-auto w-full max-w-3xl gap-3 px-4 pt-6 pb-6 motion-safe:animate-ui-thread-in"
         history={{
@@ -283,7 +280,7 @@ export function Transcript({
       >
         <ContextMenu
           resolve={resolveLine}
-          label="Message actions"
+          label={ui("messageActions")}
           className="flex flex-1 flex-col"
           innerClassName="flex flex-1 flex-col"
         >
@@ -310,9 +307,7 @@ export function Transcript({
                 <span className="grid size-12 place-items-center rounded-2xl bg-ui-tint text-ui-primary motion-safe:animate-ui-bob [&_svg]:size-5">
                   <SparklesIcon aria-hidden />
                 </span>
-                <p className="text-[0.9375rem] font-extrabold">
-                  {empty.title(chat.name)}
-                </p>
+                <p className="text-[0.9375rem] font-extrabold">{empty.title}</p>
                 <p className="text-[0.8125rem] text-pretty text-ui-soft">
                   {empty.body}
                 </p>
@@ -360,7 +355,7 @@ export function Transcript({
                             side={side}
                             subject={line.subject}
                             rest={line.rest}
-                            title={formatTime(message.timestamp)}
+                            title={format.time(message.timestamp)}
                             failed={pend?.status === "failed"}
                             sending={pend?.status === "sending"}
                             enter={enter}
@@ -376,7 +371,7 @@ export function Transcript({
                             side={side}
                             src={message.picture.url}
                             description={message.text}
-                            title="What characters see"
+                            title={t("pictureCaptionTitle")}
                             position={positionOf(index, run.messages.length)}
                             sending={pend?.status === "sending"}
                             failed={pend?.status === "failed"}
@@ -456,11 +451,10 @@ export function Transcript({
                   name={group ? sender.name : undefined}
                 >
                   <TypingBubble
-                    label={
-                      typist.mode === "speaking"
-                        ? `${sender.name} is speaking`
-                        : `${sender.name} is typing`
-                    }
+                    label={format.typing(
+                      [sender.name],
+                      typist.mode === "speaking" ? "speaking" : "typing",
+                    )}
                   />
                   <MessageFoot>{null}</MessageFoot>
                 </MessageRun>
@@ -663,6 +657,7 @@ function SenderFace({
 }: {
   sender: { id: string; name: string; avatarUrl?: string; isSelf: boolean };
 }) {
+  const t = useTranslations("chats.transcript");
   const { byId } = useCharacters();
   const [, select] = useSelection();
   const character = sender.isSelf ? undefined : byId.get(sender.id);
@@ -671,7 +666,7 @@ function SenderFace({
   return (
     <button
       type="button"
-      aria-label={`About ${character.name}`}
+      aria-label={t("aboutCharacter", { name: character.name })}
       className="rounded-full transition-transform duration-150 hover:scale-108 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary active:scale-95"
       onClick={() => {
         void select({ kind: "character", id: character.id });
@@ -704,25 +699,28 @@ function Status({
   nameOf?: (id: string) => string;
   inPerson: boolean;
 }) {
-  if (pending?.status === "sending") return <span>Sending…</span>;
+  const t = useTranslations("chats.transcript.status");
+  const receiptT = useTranslations("chats.display.receipt");
+  const format = useFormatters();
+  if (pending?.status === "sending") return <span>{t("sending")}</span>;
   if (pending?.status === "failed")
     return (
       <>
-        <span className="text-ui-danger">Not delivered</span>
+        <span className="text-ui-danger">{t("notDelivered")}</span>
         {onRetry ? (
           <button
             type="button"
             className="font-bold text-ui-primary hover:underline"
             onClick={() => onRetry(pending)}
           >
-            Retry
+            {t("retry")}
           </button>
         ) : null}
       </>
     );
   const time = (
     <time dateTime={new Date(message.timestamp).toISOString()}>
-      {formatTime(message.timestamp)}
+      {format.time(message.timestamp)}
     </time>
   );
   const receipt = nameOf ? messageReceipt(message) : undefined;
@@ -731,7 +729,20 @@ function Status({
     <>
       <Receipt
         read={receipt.read}
-        label={receiptLabel(receipt, nameOf, formatTime, inPerson)}
+        label={receiptLabel(receipt, nameOf, format.time, inPerson, {
+          sent: receiptT("sent"),
+          notObservedYet: receiptT("notObservedYet"),
+          readAt: (at) => receiptT("readAt", { time: at }),
+          observedByAt: (names, at) =>
+            receiptT("observedByAt", { names, time: at }),
+          readByEveryoneAt: (at) => receiptT("readByEveryoneAt", { time: at }),
+          observedByEveryoneAt: (at) =>
+            receiptT("observedByEveryoneAt", { time: at }),
+          readBySome: (names, read, total) =>
+            receiptT("readBySome", { names, read, total }),
+          observedBySome: (names, read, total) =>
+            receiptT("observedBySome", { names, read, total }),
+        })}
       />
       {time}
     </>

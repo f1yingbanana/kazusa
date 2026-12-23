@@ -191,7 +191,7 @@ export function newPlaceId(name: string, taken: (id: string) => boolean) {
 }
 
 /** A name for a new place that no place on the map has yet. */
-export function freshName(index: PlaceIndex, base = "New place"): string {
+export function freshName(index: PlaceIndex, base: string): string {
   const names = new Set(index.places.map((place) => place.name));
   if (!names.has(base)) return base;
   for (let n = 2; ; n += 1)

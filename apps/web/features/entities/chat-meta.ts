@@ -7,6 +7,7 @@ import {
   UsersIcon,
   type LucideIcon,
 } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { useChats } from "@/hooks/use-chats";
 import { useObservedChat } from "@/hooks/use-observed-chats";
 import type { Chat } from "@/lib/source/chats/types";
@@ -46,6 +47,7 @@ export function useChatTitle(id: string): {
   joinable?: boolean;
   draft?: boolean;
 } {
+  const t = useTranslations("entities");
   const { chats } = useChats();
   const draft = useDraftChat();
   const mine: Chat | undefined =
@@ -77,7 +79,7 @@ export function useChatTitle(id: string): {
     };
   }
   return {
-    title: "A chat",
+    title: t("chatFallback"),
     type: typeOfId(id),
     mine: false,
     readable: false,

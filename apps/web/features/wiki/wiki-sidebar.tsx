@@ -13,15 +13,16 @@ import {
 } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { useSelection } from "@/hooks/use-selection";
 import { usePageName, useWikiList } from "@/hooks/use-wiki";
+import { useFormatters } from "@/lib/i18n/format";
 import type { SectionSidebarProps } from "../shell/sections";
 import {
   buildIndex,
   isShelfValue,
-  SHELF_LABEL,
   shelvesOf,
   type IndexNode,
   type Shelf,
@@ -49,7 +50,7 @@ import {
 } from "./new-page-dialog";
 import { wikiPatch } from "./open";
 import { DeletePageDialog, DuplicatePageDialog } from "./page-dialogs";
-import { copyMarkdown } from "./page-menu";
+import { useCopyMarkdown } from "./page-menu";
 import { wikiParsers } from "./search-params";
 import { SHELF_ICON } from "./shelf-icon";
 
@@ -62,13 +63,6 @@ const SHELF_KIND: Readonly<Partial<Record<Shelf, NewKind>>> = {
   concepts: "concept",
 };
 
-const NEW_WORD: Readonly<Record<NewKind, string>> = {
-  place: "New place",
-  person: "New character",
-  group: "New group",
-  concept: "New concept",
-};
-
 /**
  * The index of one wiki: the World Wiki's, or one character's own while reading
  * as them. Pages stand on shelves, places inside their areas; a search lays the
@@ -76,6 +70,7 @@ const NEW_WORD: Readonly<Record<NewKind, string>> = {
  * wiki.
  */
 export function WikiSidebar({ onNavigated }: SectionSidebarProps) {
+  const t = useTranslations("wiki");
   const [params, setParams] = useQueryStates(wikiParsers);
   const agent = params["wiki.agent"] ?? undefined;
   const { canManage } = useAccess();
@@ -102,15 +97,17 @@ export function WikiSidebar({ onNavigated }: SectionSidebarProps) {
       head={
         <>
           <SearchInput
-            aria-label="Search pages"
+            aria-label={t("sidebar.searchLabel")}
             placeholder={
-              pages.length ? `Search ${pages.length} pages` : "Search"
+              pages.length
+                ? t("sidebar.searchPlaceholderCount", { count: pages.length })
+                : t("sidebar.searchPlaceholder")
             }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
           <IconButton
-            label="New page"
+            label={t("sidebar.newPage")}
             disabled={!canManage}
             onClick={() => setCreating({})}
           >
@@ -132,12 +129,16 @@ export function WikiSidebar({ onNavigated }: SectionSidebarProps) {
 
       <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-2">
         {list.isLoading ? null : list.error ? (
-          <Note inset="list">{"Couldn't read this wiki."}</Note>
+          <Note inset="list">{t("sidebar.loadError")}</Note>
         ) : index.items.length === 0 ? (
           <Note inset="list">
             {searching
-              ? `Nothing matches “${query.trim()}”.`
-              : `${viewer ? viewer.name.split(" ")[0] : pageName(agent ?? "")} has no pages yet.`}
+              ? t("sidebar.noMatches", { query: query.trim() })
+              : agent
+                ? t("sidebar.ownerEmpty", {
+                    owner: viewer ? viewer.name.split(" ")[0] : pageName(agent),
+                  })
+                : t("sidebar.worldEmpty")}
           </Note>
         ) : (
           <IndexTree
@@ -162,7 +163,7 @@ export function WikiSidebar({ onNavigated }: SectionSidebarProps) {
                 <MoonIcon />
               </FootIcon>
             }
-            title="Nights"
+            title={t("sidebar.nights")}
             onClick={() => go(wikiPatch(null, { agent, tab: "nights" }))}
           />
         </div>
@@ -214,24 +215,28 @@ function WhoseWiki({
   agent: string | undefined;
   onChange: (agent: string | undefined) => void;
 }) {
+  const t = useTranslations("wiki");
   const { characters, byId } = useCharacters();
   const pageName = usePageName();
   const [query, setQuery] = useState("");
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const worldLabel = t("actions.worldWiki");
   const items = useMemo(
     () => [
-      { value: WORLD, label: "World Wiki" },
+      { value: WORLD, label: worldLabel },
       ...characters
         .filter((c) => c.kind === "agent")
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((c) => ({ value: c.id, label: c.name })),
     ],
-    [characters],
+    [characters, worldLabel],
   );
   const viewer = agent ? byId.get(agent) : undefined;
   const label = agent
-    ? `${(viewer?.name ?? pageName(agent)).split(" ")[0]}'s wiki`
-    : "World Wiki";
+    ? t("actions.ownerWiki", {
+        owner: (viewer?.name ?? pageName(agent)).split(" ")[0],
+      })
+    : worldLabel;
   return (
     <Combobox<string>
       items={items}
@@ -248,7 +253,7 @@ function WhoseWiki({
     >
       <ComboboxTrigger
         ref={setAnchor}
-        aria-label={`Whose wiki: ${label}`}
+        aria-label={t("sidebar.whoseWikiLabel", { label })}
         className={cx(
           "mb-3 flex h-11 shrink-0 items-center gap-2.5 rounded-[1rem] ps-2 pe-3 text-start text-sm font-extrabold transition-colors duration-200 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-open:inset-ring-2 data-open:inset-ring-ui-primary",
           agent
@@ -275,8 +280,8 @@ function WhoseWiki({
       </ComboboxTrigger>
       <ComboboxPopup
         anchor={anchor}
-        search="Read as…"
-        emptyText="Nobody by that name."
+        search={t("sidebar.readAsPlaceholder")}
+        emptyText={t("sidebar.nobodyByThatName")}
         className="max-h-[min(26rem,var(--available-height))]"
       >
         {(state) =>
@@ -357,6 +362,9 @@ function IndexTree({
   onOpen?: (() => void) | undefined;
   onCreate?: ((preset: NewPagePreset) => void) | undefined;
 }) {
+  const t = useTranslations("wiki");
+  const format = useFormatters();
+  const copyMarkdown = useCopyMarkdown();
   const [, setParams] = useQueryStates(wikiParsers);
   const target = usePageTarget();
   const { byId } = useCharacters();
@@ -424,7 +432,7 @@ function IndexTree({
           {
             key: "new",
             group: 1,
-            label: kind ? NEW_WORD[kind] : "New page",
+            label: kind ? t(`sidebar.newKind.${kind}`) : t("sidebar.newPage"),
             icon: <FilePlusIcon aria-hidden />,
             run: () => onCreate(kind ? { kind } : {}),
           },
@@ -436,7 +444,7 @@ function IndexTree({
       {
         key: "copy",
         group: 0,
-        label: "Copy as Markdown",
+        label: t("menu.copyAsMarkdown"),
         icon: <CopyIcon aria-hidden />,
         run: () => void copyMarkdown(page.id, agent),
       },
@@ -446,7 +454,7 @@ function IndexTree({
             {
               key: "inside",
               group: 1,
-              label: "New place inside",
+              label: t("menu.newPlaceInside"),
               icon: <MapPinPlusIcon aria-hidden />,
               run: () => onCreate({ kind: "place", parent: page.id }),
             },
@@ -457,14 +465,14 @@ function IndexTree({
             {
               key: "duplicate",
               group: 1,
-              label: "Duplicate…",
+              label: t("sidebar.duplicateAction"),
               icon: <CopyPlusIcon aria-hidden />,
               run: () => setDuplicating(page),
             },
             {
               key: "delete",
               group: 2,
-              label: "Delete…",
+              label: t("sidebar.deleteAction"),
               icon: <Trash2Icon aria-hidden />,
               danger: true,
               run: () => setDeleting(page),
@@ -500,7 +508,7 @@ function IndexTree({
         <TreeRow
           key={node.value}
           value={node.value}
-          label={node.label}
+          label={own ? t(`shelves.${own}`) : node.label}
           heading={Boolean(own)}
           marked={Boolean(
             page && page.id === current && node.value !== page.id,
@@ -537,7 +545,11 @@ function IndexTree({
             ) : others.length ? (
               <span
                 className="flex shrink-0 gap-1 text-ui-soft [&_svg]:size-3.5"
-                title={`Also a ${others.map((o) => (o === "places" ? "place" : "group")).join(" and ")}`}
+                title={t("sidebar.alsoA", {
+                  kinds: format.list(
+                    others.map((other) => t(`sidebar.alsoShelf.${other}`)),
+                  ),
+                })}
               >
                 {others.map((other) => (
                   <span key={other}>{SHELF_ICON[other]}</span>
@@ -558,14 +570,16 @@ function IndexTree({
           const hit = pressedAt(element);
           if (!hit) return undefined;
           return {
-            title: "page" in hit ? hit.page.name : SHELF_LABEL[hit.shelf],
+            title: "page" in hit ? hit.page.name : t(`shelves.${hit.shelf}`),
             actions: rowActions(hit),
           };
         }}
       >
         <Tree
           items={index.items}
-          aria-label={agent ? "Their pages" : "Pages"}
+          aria-label={
+            agent ? t("sidebar.theirPagesLabel") : t("sidebar.pagesLabel")
+          }
           mode="none"
           current={current}
           expanded={expanded}

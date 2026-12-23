@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from "react";
 import { IntlProvider } from "use-intl";
 import { LOCALE_COOKIE, type Locale } from "./locales";
 import type { Messages } from "./messages";
+import { TranslatedUiLabels } from "./ui-labels";
 
 export function I18nProvider({
   locale,
@@ -22,7 +23,7 @@ export function I18nProvider({
   return (
     // Every time on screen is the simulation's, shown in UTC.
     <IntlProvider locale={locale} messages={messages} timeZone="UTC">
-      {children}
+      <TranslatedUiLabels>{children}</TranslatedUiLabels>
     </IntlProvider>
   );
 }

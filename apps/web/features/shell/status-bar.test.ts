@@ -4,16 +4,11 @@ import type {
   CharacterSummary,
   ClockHold,
 } from "@kazusa/client";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { render } from "@/lib/i18n/testing";
 import { createAgent } from "@/ui/agent";
 import { Clock } from "./clock/clock";
 import { SkipDialog } from "./clock/skip-dialog";

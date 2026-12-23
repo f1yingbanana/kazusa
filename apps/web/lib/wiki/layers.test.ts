@@ -1,5 +1,7 @@
 import type { WikiPage, WikiReachResponse } from "@kazusa/client";
+import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
+import en from "@/messages/en.json";
 import {
   exclusiveReadersOf,
   isOwnSection,
@@ -94,11 +96,21 @@ describe("who reads a layer", () => {
   });
 
   it("says the count concisely", () => {
-    expect(readerWords("summary", 4, "Hina")).toBe("4 readers");
-    expect(readerWords("summary", 1, "Gehenna")).toBe("1 reader");
-    expect(readerWords("opening", 0, "Hina")).toBe("No readers");
-    expect(readerWords("close", 3, "Hina")).toBe("3 readers");
-    expect(readerWords("self", 0, "Hina")).toBe("Only Hina");
+    const tReaders = createTranslator({
+      locale: "en",
+      messages: en,
+      namespace: "wiki.layers.readers",
+    });
+    const labels = {
+      onlySubject: (subject: string) => tReaders("onlySubject", { subject }),
+      none: tReaders("none"),
+      count: (count: number) => tReaders("count", { count }),
+    };
+    expect(readerWords("summary", 4, "Hina", labels)).toBe("4 readers");
+    expect(readerWords("summary", 1, "Gehenna", labels)).toBe("1 reader");
+    expect(readerWords("opening", 0, "Hina", labels)).toBe("No readers");
+    expect(readerWords("close", 3, "Hina", labels)).toBe("3 readers");
+    expect(readerWords("self", 0, "Hina", labels)).toBe("Only Hina");
   });
 
   it("marks a section as their own only when the subject alone knows it", () => {

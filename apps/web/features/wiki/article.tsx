@@ -2,7 +2,8 @@
 
 import type { Knowledge, WikiPage, WikiReachResponse } from "@kazusa/client";
 import { EyeIcon, LockIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import {
   isOwnSection,
   leadAfterSummary,
@@ -27,12 +28,20 @@ export const RAIL: Readonly<Record<Layer, string>> = {
   self: "bg-ui-accent",
 };
 
-export const LAYER_NAME: Readonly<Record<Layer, string>> = {
-  summary: "Summary",
-  opening: "Opening",
-  close: "In depth",
-  self: "Inner voice",
-};
+/** Localized reader-count formatter for a layer. */
+export function useReaderWords() {
+  const t = useTranslations("wiki");
+  return useCallback(
+    (layer: Layer, count: number, subject: string) =>
+      readerWords(layer, count, subject, {
+        onlySubject: (name) =>
+          t("layers.readers.onlySubject", { subject: name }),
+        none: t("layers.readers.none"),
+        count: (n) => t("layers.readers.count", { count: n }),
+      }),
+    [t],
+  );
+}
 
 /**
  * One layer of a page with its rail at the inline start. Hovering the rail says
@@ -49,6 +58,7 @@ export function Layered({
   className?: string;
   children: ReactNode;
 }) {
+  const t = useTranslations("wiki");
   return (
     <div data-layer={layer} className={cx("relative ps-5", className)}>
       <span
@@ -63,7 +73,10 @@ export function Layered({
         />
         {label ? (
           <span className="pointer-events-none absolute inset-s-5 top-0 z-10 translate-y-[-calc(100%+0.25rem)] scale-95 rounded-full bg-ui-ink px-2.5 py-1 text-xs font-bold whitespace-nowrap text-ui-ground opacity-0 shadow-ui transition-[opacity,scale] duration-150 group-hover/rail:scale-100 group-hover/rail:opacity-100 motion-reduce:transition-none">
-            {`${LAYER_NAME[layer]} · ${label}`}
+            {t("layers.railLabel", {
+              layer: t(`layers.${layer}`),
+              readers: label,
+            })}
           </span>
         ) : null}
       </span>
@@ -77,6 +90,7 @@ export function Layered({
  * something here, not what. "Show anyway" brings it into focus.
  */
 function Veil({ why, children }: { why: string; children: ReactNode }) {
+  const t = useTranslations("wiki");
   const [shown, setShown] = useState(false);
   if (shown)
     return <div className="motion-safe:animate-ui-step-in">{children}</div>;
@@ -99,7 +113,7 @@ function Veil({ why, children }: { why: string; children: ReactNode }) {
           icon={<EyeIcon aria-hidden />}
           onClick={() => setShown(true)}
         >
-          Show anyway
+          {t("article.veil.showAnyway")}
         </Button>
       </div>
     </div>
@@ -111,20 +125,6 @@ export interface Reader {
   readonly id: string;
   readonly name: string;
   readonly depth: Knowledge["depth"];
-}
-
-function veilWords(
-  layer: Layer,
-  reader: Reader,
-  subject: string,
-  person: boolean,
-): string {
-  const them = person ? subject : "it";
-  if (layer === "self") return `Only ${subject} knows this`;
-  if (reader.depth === "none")
-    return `${reader.name} has never heard of ${them}`;
-  if (layer === "close") return `${reader.name} doesn't know ${them} this well`;
-  return `${reader.name} has only heard of ${them}`;
 }
 
 function SectionBody({ section }: { section: WikiPage["sections"][number] }) {
@@ -139,10 +139,11 @@ function SectionBody({ section }: { section: WikiPage["sections"][number] }) {
 }
 
 function OwnMark({ subject }: { subject: string }) {
+  const t = useTranslations("wiki");
   return (
     <span className="inline-flex items-center gap-1 self-start rounded-full bg-ui-accent-tint px-2 py-0.5 text-xs font-bold text-ui-accent-ink [&_svg]:size-3">
       <LockIcon aria-hidden />
-      {`Only ${subject}`}
+      {t("layers.readers.onlySubject", { subject })}
     </span>
   );
 }
@@ -167,6 +168,8 @@ export function PageArticle({
   reach?: WikiReachResponse | undefined;
   reader?: Reader | undefined;
 }) {
+  const t = useTranslations("wiki");
+  const formatReaders = useReaderWords();
   const person = page.kind === "person";
   const name = subjectName ?? page.name;
   const summary = page.summary.trim();
@@ -175,10 +178,28 @@ export function PageArticle({
   const own = page.sections.filter((s) => isOwnSection(s, subject));
   const label = (layer: Layer) =>
     reach
-      ? readerWords(layer, readersOf(layer, reach).length, name)
+      ? formatReaders(layer, readersOf(layer, reach).length, name)
       : layer === "self"
-        ? `Only ${name}`
+        ? t("layers.readers.onlySubject", { subject: name })
         : undefined;
+  const veilWords = (which: Layer, who: Reader): string => {
+    if (which === "self")
+      return t("article.veil.onlySubject", { subject: name });
+    if (who.depth === "none")
+      return person
+        ? t("article.veil.neverHeardPerson", {
+            reader: who.name,
+            subject: name,
+          })
+        : t("article.veil.neverHeardThing", { reader: who.name });
+    if (which === "close")
+      return person
+        ? t("article.veil.notClosePerson", { reader: who.name, subject: name })
+        : t("article.veil.notCloseThing", { reader: who.name });
+    return person
+      ? t("article.veil.onlyHeardPerson", { reader: who.name, subject: name })
+      : t("article.veil.onlyHeardThing", { reader: who.name });
+  };
   const shown = (layer: Layer) =>
     !reader || reads(reader.depth, layer, reader.id === subject);
   const layer = (which: Layer, content: ReactNode) => (
@@ -186,7 +207,7 @@ export function PageArticle({
       {shown(which) || !reader ? (
         content
       ) : (
-        <Veil why={veilWords(which, reader, name, person)}>{content}</Veil>
+        <Veil why={veilWords(which, reader)}>{content}</Veil>
       )}
     </Layered>
   );
@@ -232,12 +253,15 @@ export function PageArticle({
 }
 
 function History({ entries }: { entries: WikiPage["history"] }) {
+  const t = useTranslations("wiki");
   return (
     <section
-      aria-label="History"
+      aria-label={t("article.historyHeading")}
       className="flex flex-col gap-3 border-t border-ui-line pt-5"
     >
-      <h2 className="text-[1.0625rem] font-extrabold">History</h2>
+      <h2 className="text-[1.0625rem] font-extrabold">
+        {t("article.historyHeading")}
+      </h2>
       <ol className="flex flex-col gap-3">
         {entries.map((entry) => (
           <li
