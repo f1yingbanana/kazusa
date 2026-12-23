@@ -37,6 +37,9 @@ describe("problemWith", () => {
     expect(problemWith("Left", "{name}离开了", "zh-CN")).toBe(
       "differs in {name}",
     );
+    expect(problemWith("{name} left", "<name>离开了</name>", "zh-CN")).toBe(
+      "differs in {name}, <name>",
+    );
     expect(problemWith("{name} left", "{name", "zh-CN")).toContain(
       "can't be read",
     );

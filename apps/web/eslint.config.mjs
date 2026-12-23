@@ -21,6 +21,9 @@ const TRANSLATED_FILES = [
 ];
 const TEXT_PROPS =
   "/^(alt|aria-label|description|detail|hint|label|placeholder|title)$/";
+/** Letters of any script: 保存 is as much a word as Save. */
+const WORDS = "/\\p{L}/u";
+const CHOICE = " > :matches(ConditionalExpression, LogicalExpression)";
 const IN_MESSAGES =
   "Put text people see in messages/en.json, and read it with useTranslations.";
 
@@ -122,16 +125,19 @@ export default defineConfig([
       "no-restricted-syntax": [
         "error",
         ...[
-          "JSXText[value=/[A-Za-z]/]",
-          `JSXAttribute[name.name=${TEXT_PROPS}] > Literal[value=/[A-Za-z]/]`,
-          `Property[key.name=${TEXT_PROPS}] > Literal[value=/[A-Za-z]/]`,
+          `JSXText[value=${WORDS}]`,
+          `JSXAttribute[name.name=${TEXT_PROPS}] > Literal[value=${WORDS}]`,
           ...[
-            ":matches(JSXElement, JSXFragment)",
-            `JSXAttribute[name.name=${TEXT_PROPS}]`,
-          ].flatMap((parent) => [
-            `${parent} > JSXExpressionContainer > Literal[value=/[A-Za-z]/]`,
-            `${parent} > JSXExpressionContainer > TemplateLiteral > TemplateElement[value.raw=/[A-Za-z]/]`,
-          ]),
+            ":matches(JSXElement, JSXFragment) > JSXExpressionContainer",
+            `JSXAttribute[name.name=${TEXT_PROPS}] > JSXExpressionContainer`,
+            `Property[key.name=${TEXT_PROPS}]`,
+          ].flatMap((parent) =>
+            // The text itself, or either side of a choice (`a ? "x" : "y"`).
+            ["", CHOICE, CHOICE + CHOICE].flatMap((choice) => [
+              `${parent}${choice} > Literal[value=${WORDS}]`,
+              `${parent}${choice} > TemplateLiteral > TemplateElement[value.raw=${WORDS}]`,
+            ]),
+          ),
         ].map((selector) => ({ selector, message: IN_MESSAGES })),
       ],
     },

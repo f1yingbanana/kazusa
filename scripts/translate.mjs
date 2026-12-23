@@ -37,12 +37,15 @@ export const hash = (text) =>
 
 const LITERAL = 0;
 const POUND = 7;
+const TAG = 8;
 
-/** The values and tags a message is given, whatever order it uses them in. */
+/** The `{values}` and `<tags>` a message is given, in whatever order. */
 function slots(elements, found = new Set()) {
   for (const element of elements) {
     if (element.type === LITERAL || element.type === POUND) continue;
-    found.add(element.value);
+    found.add(
+      element.type === TAG ? `<${element.value}>` : `{${element.value}}`,
+    );
     for (const option of Object.values(element.options ?? {}))
       slots(option.value, found);
     if (element.children) slots(element.children, found);
@@ -61,7 +64,7 @@ export function problemWith(english, translation, locale) {
   }
   const wanted = slots(new IntlMessageFormat(english, SOURCE).getAst());
   const odd = [...wanted.symmetricDifference(given)];
-  return odd.length ? `differs in {${odd.join("}, {")}}` : undefined;
+  return odd.length ? `differs in ${odd.join(", ")}` : undefined;
 }
 
 /** What is left to do in one language, a line each. */
