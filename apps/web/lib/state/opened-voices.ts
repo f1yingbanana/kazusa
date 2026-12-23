@@ -35,10 +35,9 @@ export const useOpenedVoices = create<OpenedVoices>()(
           ? ids.filter((id): id is string => typeof id === "string")
           : now.ids,
         looks: Object.fromEntries(
-          Object.entries(looks ?? {}).filter((entry): entry is [
-            string,
-            VoiceLook,
-          ] => isLook(entry[1])),
+          Object.entries(looks ?? {}).filter(
+            (entry): entry is [string, VoiceLook] => isLook(entry[1]),
+          ),
         ),
       };
     },
