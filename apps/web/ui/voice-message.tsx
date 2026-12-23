@@ -22,7 +22,7 @@ export interface VoiceMessageLabels {
 
 /** Up to the next space, or nothing in scripts that break anywhere. */
 const REST_OF_WORD =
-  /^[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]*/u;
+  /^[^\s\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]*/u;
 
 /**
  * Something said into a phone. Until it is played its words stay hidden, as

@@ -12,6 +12,11 @@ interface OpenedVoices {
   readonly looks: Readonly<Record<string, VoiceLook>>;
 }
 
+function isLook(value: unknown): value is VoiceLook {
+  const look = value as Partial<VoiceLook> | null;
+  return Array.isArray(look?.bars) && typeof look.seconds === "number";
+}
+
 /**
  * The voice messages opened in this browser: their words stay out, their play
  * button no longer stands out, and their bars are the voice that was heard.
@@ -21,6 +26,22 @@ export const useOpenedVoices = create<OpenedVoices>()(
     name: "kazusa-opened-voices",
     version: 1,
     storage: createJSONStorage(() => window.localStorage),
+    merge: (kept, now) => {
+      const { ids, looks } = (kept ?? {}) as Partial<
+        Record<keyof OpenedVoices, unknown>
+      >;
+      return {
+        ids: Array.isArray(ids)
+          ? ids.filter((id): id is string => typeof id === "string")
+          : now.ids,
+        looks: Object.fromEntries(
+          Object.entries(looks ?? {}).filter((entry): entry is [
+            string,
+            VoiceLook,
+          ] => isLook(entry[1])),
+        ),
+      };
+    },
   }),
 );
 

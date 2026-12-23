@@ -78,7 +78,7 @@ describe("useVoiceMessage", () => {
     act(() => {
       mocks.playVoice.mock.calls[0][1](0.5, 7.2);
     });
-    expect(result.current.progress).toBe(0.5);
+    expect(result.current).toMatchObject({ progress: 0.5, seconds: 7.2 });
     await act(async () => playing.settle(true));
     expect(await heard).toBe(true);
     expect(result.current.phase).toBe("idle");

@@ -32,7 +32,6 @@ export function VoiceMessageLine({
   const opened = useOpenedVoices(({ ids }) => ids.includes(message.id));
   const expected = useMemo(() => expectedLook(text), [text]);
   const heard = useOpenedVoices(({ looks }) => looks[message.id]);
-  const look = heard ?? expected;
   const voice = useVoiceMessage({
     speakerId: message.senderId,
     text,
@@ -54,8 +53,8 @@ export function VoiceMessageLine({
       {...props}
       text={text}
       said={said}
-      bars={look.bars}
-      seconds={look.seconds}
+      bars={(heard ?? expected).bars}
+      seconds={heard?.seconds ?? voice.seconds ?? expected.seconds}
       {...(sound ? { sound } : {})}
       phase={voice.phase}
       progress={voice.progress}

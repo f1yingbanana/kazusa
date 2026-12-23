@@ -26,12 +26,15 @@ export function useVoiceMessage(line: {
   readonly phase: "idle" | "making" | "playing";
   /** How far it has played, 0 to 1. */
   readonly progress: number;
+  /** Its length by the player, for when its look can't be read. */
+  readonly seconds: number | undefined;
   /** Plays it, or stops it. True once it was heard, or couldn't be. */
   readonly toggle: () => Promise<boolean>;
 } {
   const t = useTranslations("hooks.voice");
   const [phase, setPhase] = useState<"idle" | "making" | "playing">("idle");
   const [progress, setProgress] = useState(0);
+  const [seconds, setSeconds] = useState<number | undefined>(undefined);
   /** Hangs up this one, while it is the one being made or played. */
   const mine = useRef<(() => void) | undefined>(undefined);
   // Leaving the chat hangs up.
@@ -78,9 +81,10 @@ export function useVoiceMessage(line: {
       sounding = true;
       setPhase("playing");
       let heard = false;
-      const ended = await playVoice(clip, (fraction) => {
+      const ended = await playVoice(clip, (fraction, length) => {
         heard = true;
         setProgress(fraction);
+        setSeconds(length);
       });
       if (!heard && !ended && !signal.aborted) toast.error(t("playError"));
       return !signal.aborted;
@@ -95,5 +99,5 @@ export function useVoiceMessage(line: {
       if (!signal.aborted) over();
     }
   };
-  return { phase, progress, toggle };
+  return { phase, progress, seconds, toggle };
 }
