@@ -64,6 +64,7 @@ import {
 } from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
 import { PLUGIN } from "./build-plugin.mjs";
 import { capitalDrive, relinkWorkspaces } from "./drive-letter.mjs";
+import { clearOldTraces } from "./old-traces.mjs";
 import { syncSystemAgent, syncSystemAgentSkills } from "./system-agent.mjs";
 import {
   applyPending,
@@ -444,6 +445,10 @@ async function carryOut(request) {
   }
   if (stopped && !stopping) {
     set("starting");
+    // A save made while traces were on brings them back.
+    await clearTraces();
+  }
+  if (stopped && !stopping) {
     startGateway({ paused: request.op === "load" });
     // Up once Kazusa's own routes answer, not just the port: the page that
     // asked reloads or refetches then. A few minutes at most.
@@ -687,6 +692,12 @@ function startGateway({ paused = false } = {}) {
   });
 }
 
+/** Old debug traces go before the Gateway opens the databases. */
+async function clearTraces() {
+  for (const line of await clearOldTraces(WORLD, { stopped: () => stopping }))
+    console.log(line);
+}
+
 if (!stopping) {
   // Starting over sets the old world's `.state/` aside, the token with it; the
   // frontend already has this one.
@@ -700,5 +711,6 @@ if (!stopping) {
   } catch (error) {
     console.warn(`Couldn't autosave the world's start: ${error.message}`);
   }
-  startGateway({ paused });
+  await clearTraces();
+  if (!stopping) startGateway({ paused });
 }
