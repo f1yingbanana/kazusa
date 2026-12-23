@@ -540,7 +540,21 @@ export function deleteSave(git: Git, world: string, ref: string): void {
 }
 
 /** What git leaves in `.git` while a merge or rebase by hand is unfinished. */
-const BY_HAND = /^(rebase-.+|(MERGE|CHERRY_PICK|REVERT)_HEAD)$/;
+const BY_HAND = /^(rebase-.+|sequencer|(MERGE|CHERRY_PICK|REVERT)_HEAD)$/;
+
+/** Whether one is, in the world or a work tree somebody added to it. */
+function openByHand(world: string): boolean {
+  const own = path.join(world, ".git");
+  const added = path.join(own, "worktrees");
+  const trees = existsSync(added)
+    ? readdirSync(added, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map(({ name }) => path.join(added, name))
+    : [];
+  return [own, ...trees].some((dir) =>
+    readdirSync(dir).some((name) => BY_HAND.test(name)),
+  );
+}
 
 const looseBytes = (git: Git): number =>
   1024 *
@@ -550,9 +564,9 @@ const looseBytes = (git: Git): number =>
  * Frees what no save holds any more: each stop's autosave replaces the last,
  * whose databases stay in the repository until something removes them. Git
  * decides what goes: nothing a ref, a reflog, an index or a work tree reaches,
- * and nothing from the last hour. It needs no free disk and never repacks, so
- * what an earlier `git gc` packed stays. A kill part way leaves the rest for
- * the next time.
+ * and nothing from the last hour, or as long as `gc.pruneExpire` says. It needs
+ * no free disk and never repacks, so what an earlier `git gc` packed stays. A
+ * kill part way leaves the rest for the next time.
  *
  * Nothing goes while a world update is open, or a merge or rebase by hand, or
  * when a listed save isn't whole (it throws). Turned off for a world by `git
@@ -565,16 +579,16 @@ export async function freeReplacedSaves(
   signal?: AbortSignal,
 ): Promise<{ readonly freed: number; readonly cutShort: boolean }> {
   const git = repoGit(bin, world);
-  let expire: string | undefined;
+  let expire = "1.hour.ago";
   try {
-    expire = text(git, ["config", "gc.pruneExpire"]);
+    expire = text(git, ["config", "gc.pruneExpire"]) || expire;
   } catch {
     // Not set.
   }
   if (
     expire === "never" ||
     existsSync(path.join(world, UPDATE_REPORT)) ||
-    readdirSync(path.join(world, ".git")).some((name) => BY_HAND.test(name))
+    openByHand(world)
   )
     return { freed: 0, cutShort: false };
   const before = looseBytes(git);
@@ -586,7 +600,7 @@ export async function freeReplacedSaves(
       ["rev-list", "--objects", "--all", "--quiet"],
       options,
     );
-    await streamGit(bin, ["prune", "--expire=1.hour.ago"], options);
+    await streamGit(bin, ["prune", `--expire=${expire}`], options);
   } catch (error) {
     if (!signal?.aborted) throw error;
   }

@@ -546,8 +546,8 @@ in a chat updates without one. That save is the only undo of an update (§4.7):
   Anything new that keeps an object by ID in a file, not a ref, for longer than
   an hour needs its own check there. Git's own automatic clean-up is off
   (`maintenance.auto`): it repacks, which a full disk has no room for.
-  `git config gc.pruneExpire never` in the world keeps everything, until a save
-  is deleted.
+  `git config gc.pruneExpire never` in the world keeps everything (or a time,
+  such as `2.weeks.ago`, that long), until a save is deleted.
 - **The dialog** (top bar, beside the clock, the owner only): one click opens
   it; Save takes an optional name. Autosaves come first, titled Autosave with
   which one beside it (World start, Last stop, Before update to <version>), and

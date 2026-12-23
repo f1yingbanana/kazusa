@@ -492,6 +492,7 @@ describe("freeing replaced saves", () => {
     ["a world update is open", ".state/kazusa/world-update/report.json"],
     ["a merge by hand is unfinished", ".git/MERGE_HEAD"],
     ["a rebase by hand is unfinished", ".git/rebase-merge/autostash"],
+    ["one is in a work tree", ".git/worktrees/side/rebase-merge/autostash"],
   ])("keeps everything while %s", async (_, file) => {
     const old = autosaveTwice();
     put(file, "{}");
@@ -503,12 +504,15 @@ describe("freeing replaced saves", () => {
     expect((await free()).freed).toBeGreaterThan(0);
   });
 
-  it("keeps everything where git is told never to", async () => {
-    const old = autosaveTwice();
-    run("config", "gc.pruneExpire", "never");
-    expect(await free()).toEqual({ freed: 0, cutShort: false });
-    expect(old.every(kept)).toBe(true);
-  });
+  it.each(["never", "10.years.ago"])(
+    "keeps what git is told to keep (%s)",
+    async (expire) => {
+      const old = autosaveTwice();
+      run("config", "gc.pruneExpire", expire);
+      expect(await free()).toEqual({ freed: 0, cutShort: false });
+      expect(old.every(kept)).toBe(true);
+    },
+  );
 
   it("keeps everything when a listed save isn't whole", async () => {
     for (const lost of [1, 2]) {
