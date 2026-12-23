@@ -141,7 +141,7 @@ describe("checkReleased", () => {
       );
     expect(wiki(5_000, 5_000)).toBeUndefined();
     expect(wiki(5_001, 1)).toBe("its wiki has over 5,000 pages");
-    expect(wiki(200, 200 * 1024)).toBe("its wiki is over 25 MB");
+    expect(wiki(1_000, 50 * 1024)).toBe("its wiki is over 25 MB");
   });
 
   it("refuses links and programs", () => {

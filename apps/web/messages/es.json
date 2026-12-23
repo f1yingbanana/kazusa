@@ -3279,18 +3279,19 @@
         "checking": "Comprobando"
       },
       "done": "Publicado",
-      "reviewing": "{registry} revisa los mundos nuevos antes de mostrarlos.",
+      "waiting": "Pendiente de revisión",
+      "reviewing": "Otros podrán verlo cuando {registry} lo apruebe.",
       "seePage": "Ver página",
       "failed": "No se pudo publicar",
       "wiki": "Revisa la wiki del mundo",
-      "wikiDetail": "Se publica entera, con lo que escribieron los personajes.",
+      "wikiDetail": "Se publica todo, incluido lo que escribieron los personajes.",
       "openWiki": "Abrir",
       "private": "No se publica",
       "privateDetail": "Chats, diarios, partidas guardadas, claves y lo que los personajes aprendieron al jugar.",
       "skipped": "{count, plural, one {# archivo excluido} other {# archivos excluidos}}",
       "problems": {
         "not-yours": "Solo puedes publicar mundos que hayas empezado tú.",
-        "unnamed": "Primero ponle nombre a tu mundo.",
+        "unnamed": "Primero ponle un nombre propio a tu mundo.",
         "too-big": "Demasiado grande. El límite es 1 GB, con 200 MB de voces y 5000 páginas de wiki (25 MB)."
       },
       "nameIt": "Ponerle nombre"

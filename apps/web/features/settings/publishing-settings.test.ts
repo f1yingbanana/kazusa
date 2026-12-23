@@ -118,7 +118,7 @@ it("publishes with the code from the page to confirm on", async () => {
   await type("ab21 ");
   expect(await screen.findByText(/^Wrong code/)).toBeTruthy();
   await type("AB12");
-  expect(await screen.findByText("Published")).toBeTruthy();
+  expect(await screen.findByText("Waiting for review")).toBeTruthy();
   expect(
     screen.getByRole("link", { name: "See page" }).getAttribute("href"),
   ).toBe("https://harbor.example/me/a");
@@ -148,7 +148,7 @@ it("says why a world can't be published, and how one failed", async () => {
   check = { ...CHECK, problem: "unnamed" };
   show();
   expect(
-    await screen.findByText("Your world needs a name first."),
+    await screen.findByText("Give your world its own name first."),
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull();
   fireEvent.click(await button("Name it"));

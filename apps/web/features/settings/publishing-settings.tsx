@@ -41,15 +41,15 @@ function Cover() {
   const t = useTranslations("settingsPages.publishing");
   const { data } = useGeneral();
   const openSettings = useOpenSettings();
-  if (!data) return <div className="aspect-video bg-ui-tint" />;
+  if (!data) return <div className="aspect-3/1 bg-ui-tint" />;
   return data.pictures.cover ? (
     <img
       src={worldPictureUrl("cover", data.pictures.cover)}
       alt=""
-      className="aspect-video w-full object-cover"
+      className="aspect-3/1 w-full object-cover"
     />
   ) : (
-    <div className="grid aspect-video place-items-center border-b border-ui-line">
+    <div className="grid aspect-3/1 place-items-center border-b border-ui-line">
       <Button onClick={() => openSettings("general")}>
         <ImagePlusIcon aria-hidden />
         {t("addCover")}
@@ -199,7 +199,7 @@ function PublishWorld({
     <>
       {last?.ok ? (
         <Callout
-          title={t("done")}
+          title={t(last.listed ? "done" : "waiting")}
           action={
             <Button
               size="sm"

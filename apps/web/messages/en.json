@@ -3279,18 +3279,19 @@
         "checking": "Checking"
       },
       "done": "Published",
-      "reviewing": "{registry} checks new worlds before others can see them.",
+      "waiting": "Waiting for review",
+      "reviewing": "Others can see it once {registry} approves it.",
       "seePage": "See page",
       "failed": "Couldn't publish",
       "wiki": "Check your World Wiki",
-      "wikiDetail": "All of it is published, with what characters wrote.",
+      "wikiDetail": "Everything in it is published, including what characters wrote.",
       "openWiki": "Open",
       "private": "Stays private",
       "privateDetail": "Chats, diaries, saves, keys and what characters learned while playing.",
       "skipped": "{count, plural, one {# file left out} other {# files left out}}",
       "problems": {
         "not-yours": "You can only publish worlds you started yourself.",
-        "unnamed": "Your world needs a name first.",
+        "unnamed": "Give your world its own name first.",
         "too-big": "Too big. The limit is 1 GB, with 200 MB of voices and 5,000 wiki pages (25 MB)."
       },
       "nameIt": "Name it"

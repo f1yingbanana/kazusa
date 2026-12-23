@@ -3279,18 +3279,19 @@
         "checking": "正在检查"
       },
       "done": "已发布",
-      "reviewing": "{registry} 会先检查新世界，其他人才能看到。",
+      "waiting": "等待审核",
+      "reviewing": "{registry} 通过后，其他人就能看到。",
       "seePage": "查看页面",
       "failed": "无法发布",
       "wiki": "检查世界 Wiki",
-      "wikiDetail": "会全部发布，包括角色写的内容。",
+      "wikiDetail": "其中所有内容都会发布，包括角色写的内容。",
       "openWiki": "打开",
       "private": "不会公开",
       "privateDetail": "聊天、日记、存档、密钥，以及角色在游玩中记住的事。",
       "skipped": "未包含 {count} 个文件",
       "problems": {
         "not-yours": "只能发布你自己创建的世界。",
-        "unnamed": "请先给世界起个名字。",
+        "unnamed": "请先给世界起一个自己的名字。",
         "too-big": "太大了。上限为 1 GB，其中语音 200 MB，Wiki 5,000 页（25 MB）。"
       },
       "nameIt": "起名"

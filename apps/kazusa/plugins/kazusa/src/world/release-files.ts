@@ -17,7 +17,8 @@ const MAX_VOICES_BYTES = 200 * 1024 ** 2;
 /** A registry can show the whole World Wiki, so it has limits of its own. */
 const MAX_PAGES = 5_000;
 const MAX_PAGES_BYTES = 25 * 1024 ** 2;
-const MAX_PAGE_BYTES = 200 * 1024;
+const MAX_PAGE_BYTES = 50 * 1024;
+const MAX_SETTINGS_BYTES = 200 * 1024;
 const MAX_PICTURE_BYTES = 5 * 1024 ** 2;
 const MAX_VOICE_BYTES = 3 * 1024 ** 2;
 
@@ -137,7 +138,7 @@ interface Rule {
 const settings = (path: RegExp, schema: z.ZodType): Rule => ({
   path,
   kind: "settings",
-  maxBytes: MAX_PAGE_BYTES,
+  maxBytes: MAX_SETTINGS_BYTES,
   schema,
 });
 
