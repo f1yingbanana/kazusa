@@ -2,7 +2,6 @@
 export const LOCALES = {
   en: "English",
   "zh-CN": "简体中文",
-  es: "Español",
   ja: "日本語",
   ko: "한국어",
 } as const;
@@ -18,7 +17,7 @@ export const LOCALE_COOKIE = "kazusa-locale";
 const languageOf = (tag: string): string =>
   tag.trim().toLowerCase().split("-")[0];
 
-/** The app's language nearest to `tag`: `es-MX` reads `es`, `zh-TW` `zh-CN`. */
+/** The app's language nearest to `tag`: `ja-JP` reads `ja`, `zh-TW` `zh-CN`. */
 function nearest(tag: string): Locale | undefined {
   return (Object.keys(LOCALES) as Locale[]).find(
     (locale) => languageOf(locale) === languageOf(tag),
