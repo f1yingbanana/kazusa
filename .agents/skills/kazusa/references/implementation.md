@@ -256,7 +256,10 @@ apps/kazusa/
     (`models.list` through `callGatewayFromCli`, re-read for ~10 s while a new
     world's catalog fills; never `refresh: true` there, which stopped the whole
     process tree) and on every world catalog read, which Settings does after
-    each key change; turns only read it, waiting for the start-up one.
+    each key change; turns only read it, waiting for the start-up one. OpenClaw
+    keeps a catalog per agent and a refresh renews only one, so a character
+    about to run a model theirs lacks has it renewed first
+    (`src/models/own-catalog.ts`).
   - **Decisions**: `agents.defaults.decisionModel` is fixed at `kazusa/jev`, our
     one decision provider (`src/decisions/jev.ts`), which reads the pick per
     call and posts to OpenRouter's, TypeSafe's or OpenRP's System One endpoint
