@@ -18,24 +18,20 @@ export interface ChatProfiles {
   isLoading: boolean;
 }
 
-/**
- * Keep the header names and the icon in sync, including the viewer in larger
- * groups.
- */
+/** Count the same other people for the icon and the header subtitle. */
 export function chatRoster(
   chat: Conversation,
   self: string,
   { byId, operator, isLoading }: ChatProfiles,
 ) {
-  const grid = chat.type === "group" && chat.members.length >= 3;
-  const members = grid
-    ? chat.members
-    : chat.members.filter((id) => id !== self);
+  const members = chat.members.filter((id) => id !== self);
+  const grid = chat.type === "group" && members.length >= 3;
   const limit = grid && members.length === 4 ? 4 : 3;
   // The operator can join groups in worlds without a console.
   const profile = (id: string) =>
     byId.get(id) ?? (id === operator.id ? operator : undefined);
-  return { members, grid, limit, profile, pending: grid && isLoading };
+  const pending = chat.type === "group" && isLoading;
+  return { members, grid, limit, profile, pending };
 }
 
 export function chatFaces(
@@ -50,11 +46,12 @@ export function chatFaces(
   );
   if (pending) return { faces: [], grid, more: 0 };
   const more = grid ? members.length - limit : 0;
-  const faces: Face[] = grid
-    ? members.slice(0, limit).map((id) => profile(id) ?? { id, name: "?" })
-    : members
-        .map((id) => profiles.byId.get(id))
-        .filter((face) => face !== undefined);
+  const faces: Face[] =
+    chat.type === "group"
+      ? members.slice(0, limit).map((id) => profile(id) ?? { id, name: "?" })
+      : members
+          .map((id) => profiles.byId.get(id))
+          .filter((face) => face !== undefined);
   return { faces, grid, more };
 }
 
@@ -65,7 +62,7 @@ export function ChatAvatars({
   header = false,
   direct = false,
 }: ReturnType<typeof chatFaces> & { header?: boolean; direct?: boolean }) {
-  const size = grid || (header && !direct) ? "sm" : "md";
+  const size = faces.length > 1 || (header && !direct) ? "sm" : "md";
   const visible = grid ? faces : faces.slice(0, header ? 3 : 2);
   const portraits = visible.map((face) => (
     <CharacterAvatar
@@ -78,11 +75,12 @@ export function ChatAvatars({
       decorative={header}
     />
   ));
-  if (!grid) return <AvatarStack>{portraits}</AvatarStack>;
+  if (!grid)
+    return <AvatarStack size={header ? "md" : size}>{portraits}</AvatarStack>;
 
   return (
     <span
-      className="flex w-12.5 shrink-0 flex-wrap justify-center p-0.75 *:-m-0.75"
+      className="flex w-12 shrink-0 flex-wrap justify-center p-1 *:-m-1"
       dir="ltr"
     >
       {portraits}

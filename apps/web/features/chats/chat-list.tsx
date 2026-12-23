@@ -349,13 +349,19 @@ function ChatRow({
   const icon = chatFaces(chat, self, profiles);
   const last = chat.lastMessage;
   const preview = last
-    ? messagePreview(last, chat, self, (id) => profiles.byId.get(id)?.name ?? "", {
-        sticker: previewT("sticker"),
-        picture: previewT("picture"),
-        voice: previewT("voice"),
-        you: (text) => previewT("you", { text }),
-        sender: (name, text) => previewT("sender", { name, text }),
-      })
+    ? messagePreview(
+        last,
+        chat,
+        self,
+        (id) => profiles.byId.get(id)?.name ?? "",
+        {
+          sticker: previewT("sticker"),
+          picture: previewT("picture"),
+          voice: previewT("voice"),
+          you: (text) => previewT("you", { text }),
+          sender: (name, text) => previewT("sender", { name, text }),
+        },
+      )
     : t("noMessages");
   const ChatTypeIcon = chatIcon(chat.type);
   return (
@@ -363,13 +369,15 @@ function ChatRow({
       current={current}
       onClick={onOpen}
       leading={
-        icon.faces.length > 0 ? (
-          <ChatAvatars {...icon} />
-        ) : (
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ui-tint text-ui-soft [&_svg]:size-4.5">
-            <ChatTypeIcon aria-hidden />
-          </span>
-        )
+        <span className="grid size-12 shrink-0 place-items-center">
+          {icon.faces.length > 0 ? (
+            <ChatAvatars {...icon} />
+          ) : (
+            <span className="grid size-10 place-items-center rounded-full bg-ui-tint text-ui-soft [&_svg]:size-4.5">
+              <ChatTypeIcon aria-hidden />
+            </span>
+          )}
+        </span>
       }
       title={
         <span className="flex items-baseline gap-2">

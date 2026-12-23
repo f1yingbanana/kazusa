@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
+import { render } from "@/lib/i18n/testing";
 import { createAgent } from "@/ui/agent";
 import { ListRow } from "@/ui/list";
 import { ChatAvatars, chatFaces, chatRoster } from "./chat-avatars";
@@ -29,23 +30,31 @@ describe("chat avatars", () => {
   );
 
   it.each([
+    [2, 2, 0],
     [3, 3, 0],
     [4, 4, 0],
     [5, 3, 2],
     [13, 3, 10],
   ])(
-    "represents all %i members, including the viewer",
+    "represents %i other members the same way for a participant and an observer",
     (count, shown, more) => {
       const ids = Array.from(
         { length: count },
         (_, i) => members[i] ?? String(i),
       );
-      const group = { type: "group" as const, members: ids };
-      const icon = chatFaces(group, "Ada", profiles);
-      expect(icon).toEqual(chatFaces(group, "", profiles));
+      const group = { type: "group" as const, members: ["me", ...ids] };
+      const icon = chatFaces(group, "me", profiles);
+      expect(icon).toEqual(
+        chatFaces({ type: "group", members: ids }, "", profiles),
+      );
       expect(icon.faces.map((face) => face.id)).toEqual(ids.slice(0, shown));
-      expect(icon.grid).toBe(true);
+      expect(icon.grid).toBe(count >= 3);
       expect(icon.more).toBe(more);
+      const roster = chatRoster(group, "me", profiles);
+      expect(roster.members).toEqual(ids);
+      expect(roster.members.slice(0, roster.limit)).toEqual(
+        ids.slice(0, shown),
+      );
     },
   );
 
@@ -54,18 +63,18 @@ describe("chat avatars", () => {
       type: "group" as const,
       members: ["Ada", operator.id, "Bea"],
     };
-    const icon = chatFaces(group, operator.id, profiles);
-    expect(icon.faces.map((face) => face.name)).toEqual(["Ada", "Sam", "Bea"]);
-    const { members, profile } = chatRoster(group, operator.id, profiles);
-    expect(members.map((id) => profile(id)?.name)).toEqual([
+    const icon = chatFaces(group, "Ada", profiles);
+    expect(icon.faces.map((face) => face.name)).toEqual(["Sam", "Bea"]);
+    const { members, profile } = chatRoster(group, "Ada", profiles);
+    expect(members.map((id) => profile(id)?.name)).toEqual(["Sam", "Bea"]);
+    expect(chatRoster(group, operator.id, profiles).members).toEqual([
       "Ada",
-      "Sam",
       "Bea",
     ]);
   });
 
   it("waits for profiles before showing group faces or overflow", () => {
-    const group = { type: "group" as const, members };
+    const group = { type: "group" as const, members: members.slice(0, 3) };
     const loading = { byId: new Map(), operator, isLoading: true };
     expect(chatFaces(group, "Ada", loading)).toMatchObject({
       faces: [],
@@ -90,6 +99,6 @@ describe("chat avatars", () => {
       .snapshot()
       .filter((item) => !item.offPage)
       .map((item) => item.label?.replace(/\s/g, ""));
-    expect(labels).toEqual(["?AdaBea+3Class"]);
+    expect(labels).toEqual(["?BeaCia+2Class"]);
   });
 });

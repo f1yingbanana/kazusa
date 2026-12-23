@@ -130,13 +130,13 @@ Each column narrows the one before it: **rail** (where) → **section sidebar**
   as a sheet from a Filters button.
 
 **Chats sidebar:** rows show a presence avatar for DMs (so you see who is
-thinking about a reply), last message or a typing shimmer, time, unread. Groups
-of two keep the same faces as DMs. Larger groups use overlapping portraits and
-count everyone, including you. Three faces form a triangle with two above and
-one centered below. Four fill a 2×2 grid. For five or more, the bottom-right
-circle shows "+N" for everyone beyond the first three (five members show "+2").
-Trailing action: New chat. Observed chats will appear below as a section (needs
-`observe`).
+thinking about a reply), last message or a typing shimmer, time, unread. Every
+row reserves 48 px for its icon. Show the other members, excluding the player.
+When reading along, show everyone. Two faces overlap. Three form a triangle with
+two above and one centered below. Four fill a 2×2 grid. For five or more other
+members, the bottom-right circle counts those beyond the first three (five
+others show "+2"). Trailing action: New chat. Observed chats will appear below
+as a section (needs `observe`).
 
 **World sidebar (who is where):** one row per person, never folded.
 
@@ -281,12 +281,12 @@ Each chat conversation opens inside its dedicated view (`features/chats/`).
   and current activity (task icon, "Reading · 34m left"; typing overrides it). A
   group's subtitle names the members; a huddle's title is the place (a link to
   it) over "In person · names". Groups reuse the sidebar icon and show the same
-  members and overflow count in the subtitle. Huddles stack up to three faces.
-  Both icons keep presence rings and open the chat details as one button, hidden
-  below `sm`. Then one contextual action (Add people in a group, Call people
-  over in a huddle, Talk in person in a DM when you stand together) and Details
-  (ⓘ), pressed while the inspector already shows the chat's subject. Observed
-  chats get faces and Details only.
+  other members and overflow count in the subtitle. Huddles stack up to three
+  faces. Both icons keep presence rings and open the chat details as one button,
+  hidden below `sm`. Then one contextual action (Add people in a group, Call
+  people over in a huddle, Talk in person in a DM when you stand together) and
+  Details (ⓘ), pressed while the inspector already shows the chat's subject.
+  Observed chats get faces and Details only.
 - **The inspector follows the open chat:** opening a chat selects its subject
   (the partner of a DM, otherwise the chat: members with their activity, and a
   huddle's place). It is a quiet selection: below `xl` it does not pop the

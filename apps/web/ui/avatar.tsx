@@ -58,6 +58,7 @@ export function Avatar({
     <span
       className={cx(
         "group/avatar relative inline-grid shrink-0 place-items-center",
+        "data-[presence=offstage]:opacity-60 data-[presence=offstage]:grayscale",
         SIZE[size],
       )}
       data-presence={presence}
@@ -94,10 +95,7 @@ export function Avatar({
           onError={(event) => {
             event.currentTarget.hidden = true;
           }}
-          className={cx(
-            FACE,
-            "group-data-[presence=offstage]/avatar:opacity-60 group-data-[presence=offstage]/avatar:grayscale",
-          )}
+          className={FACE}
         />
       ) : null}
       {decorative ? null : <VisuallyHidden>{label ?? name}</VisuallyHidden>}
