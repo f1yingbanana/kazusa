@@ -106,11 +106,14 @@ it("publishes with the code from the page to confirm on", async () => {
   expect(screen.getByText("Character")).toBeTruthy();
   expect(screen.getByText("Wiki pages")).toBeTruthy();
   expect(screen.queryByText("Voices")).toBeNull();
+  expect(await button("Add a cover")).toBeTruthy();
   const publish = await button(`Publish to ${HARBOR}`);
   await waitFor(() => expect(publish).toHaveProperty("disabled", false));
   fireEvent.click(publish);
   const link = await screen.findByRole("link", { name: `Open ${HARBOR}` });
   expect(link.getAttribute("href")).toBe(publishing.url);
+  // Leaving would lose the code.
+  expect(screen.queryByRole("button", { name: "Add a cover" })).toBeNull();
   const type = async (value: string) => {
     fireEvent.change(screen.getByLabelText("Code"), { target: { value } });
     fireEvent.click(await button("Confirm"));

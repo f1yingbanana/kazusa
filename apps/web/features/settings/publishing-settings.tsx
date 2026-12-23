@@ -36,8 +36,11 @@ import { useOpenSettings } from "./search-params";
 const POLL_MS = 1000;
 const ONCE = { revalidateOnFocus: false, shouldRetryOnError: false } as const;
 
-/** The top of the world's page: its cover, with its picture and name over it. */
-function Cover({ name }: { name: string }) {
+/**
+ * The top of the world's page: its cover, with its picture over it. Changing it
+ * leads elsewhere, so it's `fixed` while the world is being published.
+ */
+function Cover({ name, fixed }: { name: string; fixed: boolean }) {
   const t = useTranslations("settingsPages.publishing");
   const { data } = useGeneral();
   const openSettings = useOpenSettings();
@@ -45,7 +48,7 @@ function Cover({ name }: { name: string }) {
   const avatar = data?.pictures.avatar;
   return (
     <div className="relative">
-      <div className="grid aspect-3/1 place-items-center overflow-hidden border-b border-ui-line bg-ui-tint">
+      <div className="aspect-3/1 overflow-hidden border-b border-ui-line">
         {cover ? (
           <img
             src={worldPictureUrl("cover", cover)}
@@ -54,7 +57,7 @@ function Cover({ name }: { name: string }) {
           />
         ) : null}
       </div>
-      {data ? (
+      {data && !fixed ? (
         <Button
           size="sm"
           className="absolute end-3 top-3"
@@ -249,7 +252,7 @@ function PublishWorld({
         aria-label={check.name}
         className="overflow-hidden rounded-2xl bg-ui-ground inset-ring inset-ring-ui-line"
       >
-        <Cover name={check.name} />
+        <Cover name={check.name} fixed={Boolean(publishing)} />
         <div className="flex flex-col gap-4 p-4 pt-10 sm:p-5 sm:pt-10">
           <div className="flex flex-col gap-1">
             <h2 className="text-lg font-extrabold text-balance text-ui-ink">
