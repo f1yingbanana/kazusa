@@ -256,7 +256,10 @@ apps/kazusa/
     (`models.list` through `callGatewayFromCli`, re-read for ~10 s while a new
     world's catalog fills; never `refresh: true` there, which stopped the whole
     process tree) and on every world catalog read, which Settings does after
-    each key change; turns only read it, waiting for the start-up one.
+    each key change; turns only read it, waiting for the start-up one. OpenClaw
+    keeps a catalog per agent and a refresh renews only one, so a character
+    about to run a model theirs lacks has it renewed first
+    (`src/models/own-catalog.ts`).
   - **Decisions**: `agents.defaults.decisionModel` is fixed at `kazusa/jev`, our
     one decision provider (`src/decisions/jev.ts`), which reads the pick per
     call and posts to OpenRouter's, TypeSafe's or OpenRP's System One endpoint
@@ -655,6 +658,10 @@ connect these modules in process.
   none. Work from the stores it is built from (task, location, feelings, read
   receipts) and the transcript, or `trajectory_runtime_events`
   (`context.compiled`) in the agent's database, which holds each run's prompt.
+  The Docker image doesn't record those (`OPENCLAW_TRAJECTORY=0`), and with them
+  off `scripts/old-traces.mjs` removes a world's old ones before each Gateway
+  start. When OpenClaw's agent schema version moves, check the table there and
+  raise `AGENT_SCHEMA`.
 - Behavioral instructions belong in skills, not TypeScript prompt constants.
 - See [context-engine conventions](context_engine.md) for budgets, timestamps,
   SDK lifecycle requirements, and the messaging contract.

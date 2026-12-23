@@ -12,7 +12,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { GameSave, SaveKind, SaveRequest } from "@kazusa/client";
 import { SENT_PICTURES } from "../sent-pictures/place.ts";
-import { text, type Git } from "./git.ts";
+import { repoGit, streamGit, text, type Git, type GitBinary } from "./git.ts";
 import {
   commitOf,
   downloadedRelease,
@@ -537,6 +537,77 @@ export function deleteSave(git: Git, world: string, ref: string): void {
   } catch {
     // Deleted all the same; the space comes back at the next delete.
   }
+}
+
+/** What git leaves in `.git` while a merge or rebase by hand is unfinished. */
+const BY_HAND = /^(rebase-.+|sequencer|(MERGE|CHERRY_PICK|REVERT)_HEAD)$/;
+
+/** Whether one is, in the world or a work tree somebody added to it. */
+function openByHand(world: string): boolean {
+  const own = path.join(world, ".git");
+  const added = path.join(own, "worktrees");
+  const trees = existsSync(added)
+    ? readdirSync(added, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map(({ name }) => path.join(added, name))
+    : [];
+  return [own, ...trees].some((dir) =>
+    readdirSync(dir).some((name) => BY_HAND.test(name)),
+  );
+}
+
+const looseBytes = (git: Git): number =>
+  1024 *
+  Number(/^size: (\d+)$/m.exec(text(git, ["count-objects", "-v"]))?.[1] ?? 0);
+
+/**
+ * Frees what no save holds any more: each stop's autosave replaces the last,
+ * whose databases stay in the repository until something removes them. Git
+ * decides what goes: nothing a ref, a reflog, an index or a work tree reaches,
+ * and nothing from the last hour, or as long as `gc.pruneExpire` says. It needs
+ * no free disk and never repacks, so what an earlier `git gc` packed stays. A
+ * kill part way leaves the rest for the next time.
+ *
+ * Nothing goes while a world update is open, or a merge or rebase by hand, or
+ * when a listed save isn't whole (it throws). Turned off for a world by `git
+ * config gc.pruneExpire never`. Only with the Gateway stopped. Returns the
+ * bytes freed, and whether `signal` cut it short.
+ */
+export async function freeReplacedSaves(
+  bin: GitBinary,
+  world: string,
+  signal?: AbortSignal,
+): Promise<{ readonly freed: number; readonly cutShort: boolean }> {
+  const git = repoGit(bin, world);
+  let expire = "1.hour.ago";
+  try {
+    expire = text(git, ["config", "gc.pruneExpire"]) || expire;
+  } catch {
+    // Not set.
+  }
+  if (
+    expire === "never" ||
+    existsSync(path.join(world, UPDATE_REPORT)) ||
+    openByHand(world)
+  )
+    return { freed: 0, cutShort: false };
+  const before = looseBytes(git);
+  const options = { cwd: world, repo: world, signal };
+  try {
+    // `prune` stops at a missing commit or folder, but not a missing file.
+    await streamGit(
+      bin,
+      ["rev-list", "--objects", "--all", "--quiet"],
+      options,
+    );
+    await streamGit(bin, ["prune", `--expire=${expire}`], options);
+  } catch (error) {
+    if (!signal?.aborted) throw error;
+  }
+  return {
+    freed: Math.max(0, before - looseBytes(git)),
+    cutShort: signal?.aborted ?? false,
+  };
 }
 
 // ------------------------------------------------------------ the request
