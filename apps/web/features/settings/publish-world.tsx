@@ -2,7 +2,7 @@
 
 import { ArrowUpRightIcon } from "lucide-react";
 import { useId, useState, type ComponentProps } from "react";
-import useSWR from "swr";
+import useSWR, { useSWRConfig, type SWRResponse } from "swr";
 import { useFormatter, useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
@@ -134,13 +134,14 @@ function EnterCode({
 
 function PublishDialog({
   registry,
-  onClose,
+  state,
+  onCancel,
 }: {
   registry: string;
-  onClose: () => void;
+  state: SWRResponse<PublishState, Error>;
+  onCancel: () => void;
 }) {
   const t = useTranslations("general.publish");
-  const [started, setStarted] = useState(false);
   const [failed, setFailed] = useState<string>();
   const [code, setCode] = useState("");
   const [sending, setSending] = useState(false);
@@ -150,11 +151,9 @@ function PublishDialog({
     fetchPublishCheck,
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
-  const state = useSWR<PublishState, Error>(PUBLISH_KEY, fetchPublish, {
-    refreshInterval: (latest) => (latest?.publishing ? POLL_MS : 0),
-  });
   const publishing = state.data?.publishing;
-  const ended = started && !publishing ? state.data?.last : null;
+  // One that ended while this was closed is news too.
+  const ended = publishing ? null : state.data?.last;
   const error =
     failed ??
     (ended && !ended.ok ? ended.error : undefined) ??
@@ -165,18 +164,9 @@ function PublishDialog({
     try {
       await startPublish();
       await state.mutate();
-      setStarted(true);
     } catch (caught) {
       setFailed(caught instanceof Error ? caught.message : String(caught));
     }
-  }
-
-  // Opened again while one was under way: how that ends is news here too.
-  if (publishing && !started) setStarted(true);
-
-  async function cancel() {
-    await cancelPublish();
-    onClose();
   }
 
   async function send() {
@@ -200,7 +190,7 @@ function PublishDialog({
         description={t("confirmDetail")}
         footer={
           <>
-            <Button tone="ghost" onClick={cancel}>
+            <Button tone="ghost" onClick={onCancel}>
               {t("cancel")}
             </Button>
             <Button
@@ -241,7 +231,7 @@ function PublishDialog({
         description={t("progressDetail")}
         footer={
           <>
-            <Button tone="ghost" onClick={cancel}>
+            <Button tone="ghost" onClick={onCancel}>
               {t("cancel")}
             </Button>
             <DialogClose render={<Button />}>{t("close")}</DialogClose>
@@ -319,14 +309,28 @@ function PublishDialog({
 export function PublishWorld() {
   const t = useTranslations("general.publish");
   const { canMaintain } = useAccess();
+  const { mutate } = useSWRConfig();
   const [open, setOpen] = useState(false);
   const { data } = useSWR(
     canMaintain ? PUBLISH_REGISTRY_KEY : null,
     fetchPublishRegistry,
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
+  const state = useSWR<PublishState, Error>(
+    open ? PUBLISH_KEY : null,
+    fetchPublish,
+    { refreshInterval: (latest) => (latest?.publishing ? POLL_MS : 0) },
+  );
   const registry = data?.name;
   if (!registry) return null;
+
+  /** Stops the one under way, or forgets how the last one ended. */
+  async function clear() {
+    setOpen(false);
+    await cancelPublish();
+    await mutate(PUBLISH_KEY, undefined, { revalidate: false });
+  }
+
   return (
     <SettingsSection
       title={t("title", { registry })}
@@ -335,9 +339,15 @@ export function PublishWorld() {
       // After the form's sections, with their line above it.
       className="first-of-type:border-t first-of-type:pt-7"
     >
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next && state.data?.last) void clear();
+          else setOpen(next);
+        }}
+      >
         {open ? (
-          <PublishDialog registry={registry} onClose={() => setOpen(false)} />
+          <PublishDialog registry={registry} state={state} onCancel={clear} />
         ) : null}
       </Dialog>
     </SettingsSection>

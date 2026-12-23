@@ -166,6 +166,22 @@ it("says why a world can't be published, and how one failed", async () => {
   expect(await screen.findByText("Nobody confirmed it.")).toBeTruthy();
 });
 
+it("says how one ended that was going on without it, once", async () => {
+  states = [
+    { publishing: null, last: { ok: false, error: "The line went down." } },
+    { publishing: null, last: null },
+  ];
+  await open();
+  expect(await screen.findByText("The line went down.")).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+  await vi.waitFor(() =>
+    expect(sent).toEqual([{ method: "DELETE", body: undefined }]),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+  await screen.findByText("Mira Vale");
+  expect(screen.queryByText("The line went down.")).toBeNull();
+});
+
 it("is offered only to the owner, and where a registry takes worlds", async () => {
   registry = null;
   show();

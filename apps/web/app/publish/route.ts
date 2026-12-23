@@ -105,10 +105,14 @@ export async function PUT(request: Request): Promise<Response> {
   return Response.json({});
 }
 
-/** Stops it. What the registry already took stays there. */
+/**
+ * Stops it, or once it's over forgets how it ended. What the registry already
+ * took stays there.
+ */
 export function DELETE(request: Request): Response {
   const denied = requireMaintainer(request);
   if (denied) return denied;
   controller?.abort();
+  last = null;
   return Response.json({});
 }
