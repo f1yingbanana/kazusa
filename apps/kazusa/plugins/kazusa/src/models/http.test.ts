@@ -340,7 +340,24 @@ describe("registerModelsHttp", () => {
     const { routes, deps, selection } = setup(CONFIG);
     const added = { ...LIST.models[1], id: "glm-6", name: "GLM 6" };
     deps.list.mockImplementation(async ({ agentId }: { agentId?: string }) =>
-      agentId ? LIST : { ...LIST, models: [...LIST.models, added] },
+      agentId
+        ? LIST
+        : {
+            ...LIST,
+            // The world has a login for `claude-cli` that this character lacks.
+            models: [
+              ...LIST.models.map((model) =>
+                model.provider === "claude-cli"
+                  ? {
+                      ...LIST.models[1],
+                      id: model.id,
+                      provider: model.provider,
+                    }
+                  : model,
+              ),
+              added,
+            ],
+          },
     );
     const { body } = await call(
       routes["/kazusa/models"],
@@ -350,6 +367,7 @@ describe("registerModelsHttp", () => {
     const refs = ModelsResponseSchema.parse(body).models.map(({ ref }) => ref);
     expect(refs.filter((ref) => ref === "zai/glm-6")).toHaveLength(1);
     expect(new Set(refs).size).toBe(refs.length);
+    expect(refs).not.toContain("claude-cli/claude-opus");
     const picked = await call(routes["/kazusa/model"], "POST", "/", {
       agentId: "airi",
       ref: "zai/glm-6",
