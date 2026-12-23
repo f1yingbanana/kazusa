@@ -2,12 +2,12 @@
 # scores for UI, and `/review` on its last commit (`scripts/agent-rules.mjs`).
 # It runs again when the description is edited.
 #
-# `pull_request_target` checks out `main`, so a pull request can't change the
-# rules it's held to. Never check out the pull request's own code here.
+# It runs `main`'s copy of the script, so a pull request is held to `main`'s rules.
+# `pull_request_target` would never start: GitHub blocks it in public repositories.
 name: Agent rules
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, edited]
 
 permissions:
