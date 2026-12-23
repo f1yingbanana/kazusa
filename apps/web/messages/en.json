@@ -121,6 +121,10 @@
         "label": "General",
         "description": "Name, console and new games"
       },
+      "publishing": {
+        "label": "Publishing",
+        "description": "Share this world with others"
+      },
       "models": {
         "label": "Models",
         "description": "Chat, decision, and memory models"
@@ -3251,6 +3255,45 @@
         "saveBeforeUpdateFailed": "Couldn't save before the update",
         "askAnyway": "Ask {admin} anyway"
       }
+    },
+    "publishing": {
+      "title": "Publishing",
+      "loading": "Loading…",
+      "unavailable": "Publishing isn't available right now.",
+      "addCover": "Add a cover",
+      "counts": {
+        "characters": "{count, plural, one {Character} other {Characters}}",
+        "pages": "{count, plural, one {Wiki page} other {Wiki pages}}",
+        "pictures": "{count, plural, one {Picture} other {Pictures}}",
+        "voices": "{count, plural, one {Voice} other {Voices}}"
+      },
+      "publish": "Publish to {registry}",
+      "update": "Publish update",
+      "confirm": "Press Publish on {registry}, then enter the code it shows.",
+      "open": "Open {registry}",
+      "code": "Code",
+      "codeWrong": "Wrong code. Check it on {registry}.",
+      "stages": {
+        "starting": "Getting ready",
+        "sending": "Uploading",
+        "checking": "Checking"
+      },
+      "done": "Published",
+      "reviewing": "{registry} checks new worlds before others can see them.",
+      "seePage": "See page",
+      "failed": "Couldn't publish",
+      "wiki": "Check your World Wiki",
+      "wikiDetail": "All of it is published, with what characters wrote.",
+      "openWiki": "Open",
+      "private": "Stays private",
+      "privateDetail": "Chats, diaries, saves, keys and what characters learned while playing.",
+      "skipped": "{count, plural, one {# file left out} other {# files left out}}",
+      "problems": {
+        "not-yours": "You can only publish worlds you started yourself.",
+        "unnamed": "Your world needs a name first.",
+        "too-big": "Too big. The limit is 1 GB, with 200 MB of voices."
+      },
+      "nameIt": "Name it"
     }
   },
   "setup": {
@@ -3395,59 +3438,6 @@
       "title": "Characters' language",
       "description": "What characters speak and write from now on. They may still slip into another language.",
       "none": "Not set"
-    },
-    "publish": {
-      "title": "Publish to {registry}",
-      "description": "Others can find this world there and start their own copy.",
-      "updateTitle": "Publish an update",
-      "updateDescription": "Everyone with a copy can update to it.",
-      "start": "Publish",
-      "cancel": "Cancel",
-      "continue": "Confirm",
-      "close": "Close",
-      "reading": "Looking through your world…",
-      "failed": "Couldn't publish",
-      "goes": "Goes with it",
-      "counts": "{characters, plural, one {# character} other {# characters}}, {pages, plural, one {# wiki page} other {# wiki pages}}, {pictures, plural, one {# picture} other {# pictures}}{voices, plural, =0 {} one {, # voice} other {, # voices}}, {size}",
-      "stays": "Stays here",
-      "staysDetail": "Your chats, characters' diaries, saves, keys, skills and music.",
-      "skipped": "{count, plural, one {# file can't go} other {# files can't go}}",
-      "lived": {
-        "title": "What characters remember",
-        "first": "{count, plural, one {# character has} other {# characters have}} lived here, so their memories are left out.",
-        "update": "{count, plural, one {# character has} other {# characters have}} lived here. Their memories stay as you last published them."
-      },
-      "lookOver": "The World Wiki goes as it is now, with what your characters added. Check it for anything private.",
-      "confirm": "Confirm on {registry}",
-      "confirmDetail": "Sign in there and press Publish. Then type the code you get.",
-      "code": "Code",
-      "codeWrong": "That isn't the code. Check it on {registry}.",
-      "open": "Open {registry}",
-      "stages": {
-        "starting": "Getting ready",
-        "confirming": "Getting ready",
-        "sending": "Uploading",
-        "checking": "Checking"
-      },
-      "done": "Published",
-      "doneReviewing": "{registry} looks at every new world before others can find it.",
-      "doneUpdated": "Everyone with a copy can update to it now.",
-      "seePage": "See its page",
-      "problems": {
-        "not-yours": {
-          "title": "This is someone else's world",
-          "body": "You can publish worlds you started from scratch."
-        },
-        "unnamed": {
-          "title": "Name your world first",
-          "body": "Give it a name in General, save, then publish."
-        },
-        "too-big": {
-          "title": "This world is too big",
-          "body": "Worlds can be up to 1 GB, with 200 MB of voices. Take out some pictures or voices, then publish."
-        }
-      },
-      "progressDetail": "You can close this. It keeps going while Kazusa runs."
     }
   }
 }

@@ -11,10 +11,7 @@ export interface PublishCheck {
   readonly description: string;
   /** Whether it has been published before, so this is an update. */
   readonly published: boolean;
-  /** Everyone in it, by id. */
-  readonly characters: readonly string[];
-  /** How many of them have slept here, so remember more than was written. */
-  readonly lived: number;
+  readonly characters: number;
   readonly pages: number;
   readonly pictures: number;
   readonly voices: number;

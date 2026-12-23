@@ -785,8 +785,7 @@ export function checkPublish(root) {
     problem,
     ...title,
     published: published !== undefined,
-    characters: release.characters,
-    lived: release.lived.length,
+    characters: release.characters.length,
     ...contents,
     skipped: release.skipped,
   };

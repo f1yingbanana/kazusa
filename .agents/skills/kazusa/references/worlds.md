@@ -237,10 +237,10 @@ them that way: a plain Node script can't import a package's TypeScript.
 
 ### Publishing
 
-Settings → General → Publish (`world.mjs publish`, `POST /publish`, the owner
-only) puts a world on a registry, and publishing again updates it. It is offered
-where a registry this copy names takes worlds. The person needs an account there
-and nothing else: git and the repository their world goes to never come up. The
+Settings → Publishing (`world.mjs publish`, `POST /publish`, the owner only)
+puts a world on a registry, and publishing again updates it. It is offered where
+a registry this copy names takes worlds. The person needs an account there and
+nothing else: git and the repository their world goes to never come up. The
 steps, and the list of what a world may have, are in [registry](registry.md).
 
 Kazusa puts the files that go in the world's repository as blobs before it asks
@@ -262,7 +262,7 @@ their first night writes), since a night rewrites them, and the page of the
 person playing. They go out as the last published version had them, or the
 starter. Someone left with nothing goes with a new `MEMORY.md` holding only
 their name, since a folder is what puts them in the cast. The World Wiki goes as
-it is now, with what characters added, so the dialog asks its creator to look it
+it is now, with what characters added, so the page asks its creator to look it
 over.
 
 Only worlds started from the starter, or published by the same person, can be

@@ -121,6 +121,10 @@
         "label": "General",
         "description": "Nombre, consola y partidas nuevas"
       },
+      "publishing": {
+        "label": "Publicación",
+        "description": "Comparte este mundo"
+      },
       "models": {
         "label": "Modelos",
         "description": "Modelos de chat, decisión y memoria"
@@ -3251,6 +3255,45 @@
         "saveBeforeUpdateFailed": "No se pudo guardar antes de actualizar",
         "askAnyway": "Pedírselo a {admin} igual"
       }
+    },
+    "publishing": {
+      "title": "Publicación",
+      "loading": "Cargando…",
+      "unavailable": "Ahora no se puede publicar.",
+      "addCover": "Añadir portada",
+      "counts": {
+        "characters": "{count, plural, one {Personaje} other {Personajes}}",
+        "pages": "{count, plural, one {Página de la wiki} other {Páginas de la wiki}}",
+        "pictures": "{count, plural, one {Imagen} other {Imágenes}}",
+        "voices": "{count, plural, one {Voz} other {Voces}}"
+      },
+      "publish": "Publicar en {registry}",
+      "update": "Publicar actualización",
+      "confirm": "Pulsa Publicar en {registry} y escribe el código que aparece.",
+      "open": "Abrir {registry}",
+      "code": "Código",
+      "codeWrong": "Código incorrecto. Compruébalo en {registry}.",
+      "stages": {
+        "starting": "Preparando",
+        "sending": "Subiendo",
+        "checking": "Comprobando"
+      },
+      "done": "Publicado",
+      "reviewing": "{registry} revisa los mundos nuevos antes de mostrarlos.",
+      "seePage": "Ver página",
+      "failed": "No se pudo publicar",
+      "wiki": "Revisa la wiki del mundo",
+      "wikiDetail": "Se publica entera, con lo que escribieron los personajes.",
+      "openWiki": "Abrir",
+      "private": "No se publica",
+      "privateDetail": "Chats, diarios, partidas guardadas, claves y lo que los personajes aprendieron al jugar.",
+      "skipped": "{count, plural, one {# archivo excluido} other {# archivos excluidos}}",
+      "problems": {
+        "not-yours": "Solo puedes publicar mundos que hayas empezado tú.",
+        "unnamed": "Primero ponle nombre a tu mundo.",
+        "too-big": "Demasiado grande. El límite es 1 GB, con 200 MB de voces."
+      },
+      "nameIt": "Ponerle nombre"
     }
   },
   "setup": {
@@ -3395,59 +3438,6 @@
       "title": "Idioma de los personajes",
       "description": "El idioma en que hablan y escriben a partir de ahora. A veces se les puede escapar otro.",
       "none": "Sin elegir"
-    },
-    "publish": {
-      "title": "Publicar en {registry}",
-      "description": "Otras personas podrán encontrar allí este mundo y empezar su propia copia.",
-      "updateTitle": "Publicar una actualización",
-      "updateDescription": "Quienes tengan una copia podrán actualizarla.",
-      "start": "Publicar",
-      "cancel": "Cancelar",
-      "continue": "Confirmar",
-      "close": "Cerrar",
-      "reading": "Revisando tu mundo…",
-      "failed": "No se pudo publicar",
-      "goes": "Se publica",
-      "counts": "{characters, plural, one {# personaje} other {# personajes}}, {pages, plural, one {# página de la wiki} other {# páginas de la wiki}}, {pictures, plural, one {# imagen} other {# imágenes}}{voices, plural, =0 {} one {, # voz} other {, # voces}}, {size}",
-      "stays": "Se queda aquí",
-      "staysDetail": "Tus chats, los diarios de los personajes, las partidas guardadas, las claves, las habilidades y la música.",
-      "skipped": "{count, plural, one {# archivo no se puede publicar} other {# archivos no se pueden publicar}}",
-      "lived": {
-        "title": "Lo que recuerdan los personajes",
-        "first": "{count, plural, one {# personaje ha} other {# personajes han}} vivido aquí, así que sus recuerdos no se incluyen.",
-        "update": "{count, plural, one {# personaje ha} other {# personajes han}} vivido aquí. Sus recuerdos quedan como los publicaste la última vez."
-      },
-      "lookOver": "La wiki del mundo se publica como está ahora, con lo que añadieron tus personajes. Comprueba que no haya nada privado.",
-      "confirm": "Confirma en {registry}",
-      "confirmDetail": "Inicia sesión allí y pulsa Publicar. Luego escribe el código que recibas.",
-      "code": "Código",
-      "codeWrong": "Ese no es el código. Compruébalo en {registry}.",
-      "open": "Abrir {registry}",
-      "stages": {
-        "starting": "Preparando",
-        "confirming": "Preparando",
-        "sending": "Subiendo",
-        "checking": "Comprobando"
-      },
-      "done": "Publicado",
-      "doneReviewing": "{registry} revisa cada mundo nuevo antes de que otros puedan encontrarlo.",
-      "doneUpdated": "Quienes tengan una copia ya pueden actualizarla.",
-      "seePage": "Ver su página",
-      "problems": {
-        "not-yours": {
-          "title": "Este mundo es de otra persona",
-          "body": "Puedes publicar mundos que hayas empezado desde cero."
-        },
-        "unnamed": {
-          "title": "Primero ponle nombre a tu mundo",
-          "body": "Dale un nombre en General, guárdalo y publica."
-        },
-        "too-big": {
-          "title": "Este mundo es demasiado grande",
-          "body": "Los mundos pueden ocupar hasta 1 GB, con 200 MB de voces. Quita algunas imágenes o voces y publica."
-        }
-      },
-      "progressDetail": "Puedes cerrar esto. Sigue mientras Kazusa esté abierto."
     }
   }
 }

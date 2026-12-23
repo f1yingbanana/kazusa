@@ -41,7 +41,6 @@ import {
 } from "../characters/character-chooser";
 import { CastPicker } from "../setup/cast-picker";
 import { DropTile, PictureTile } from "../wiki/pictures";
-import { PublishWorld } from "./publish-world";
 import { Unavailable } from "./unavailable";
 
 const LABEL = "text-sm font-bold text-ui-ink";
@@ -686,18 +685,15 @@ export function GeneralSettings() {
       {!enabled ? (
         <Unavailable requires={["general"]} title={t("unavailableTitle")} />
       ) : data ? (
-        <>
-          <GeneralForm
-            // A new picture leaves the form's unsaved edits alone.
-            key={JSON.stringify({ ...data, pictures: undefined })}
-            saved={data}
-            onSave={save}
-            pictures={
-              <WorldPictures pictures={data.pictures} onChange={setPicture} />
-            }
-          />
-          <PublishWorld />
-        </>
+        <GeneralForm
+          // A new picture leaves the form's unsaved edits alone.
+          key={JSON.stringify({ ...data, pictures: undefined })}
+          saved={data}
+          onSave={save}
+          pictures={
+            <WorldPictures pictures={data.pictures} onChange={setPicture} />
+          }
+        />
       ) : error ? (
         <Callout tone="danger" title={t("loadErrorTitle")}>
           {error.message}

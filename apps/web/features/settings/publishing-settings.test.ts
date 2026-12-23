@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { createElement } from "react";
+import { SWRConfig } from "swr";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import type { PublishCheck, PublishState } from "@/lib/publish/publish";
+import { render } from "../../lib/i18n/testing";
+import { PublishingSettings } from "./publishing-settings";
+
+const openSettings = vi.fn();
+vi.mock("./search-params", () => ({ useOpenSettings: () => openSettings }));
+vi.mock("nuqs", async (actual) => ({
+  ...(await actual<object>()),
+  useQueryState: () => [null, vi.fn()],
+}));
+vi.mock("@/hooks/use-general", () => ({
+  useGeneral: () => ({ data: { pictures: { cover: null, avatar: null } } }),
+}));
+
+const CHECK: PublishCheck = {
+  problem: null,
+  name: "Harbor Light",
+  description: "A quiet harbor town.",
+  published: false,
+  characters: 1,
+  pages: 5,
+  pictures: 1,
+  voices: 0,
+  bytes: 600_000,
+  skipped: [],
+};
+
+const HARBOR = "Harbor Registry";
+
+let check: PublishCheck;
+let registry: string | null;
+/** What `GET /publish` answers next; the last one stays. */
+let states: PublishState[];
+let sent: { method: string; body: unknown }[];
+
+beforeAll(() => {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+beforeEach(() => {
+  openSettings.mockClear();
+  check = CHECK;
+  registry = HARBOR;
+  states = [{ publishing: null, last: null }];
+  sent = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method) {
+        sent.push({
+          method: init.method,
+          body:
+            typeof init.body === "string"
+              ? (JSON.parse(init.body) as unknown)
+              : undefined,
+        });
+        states.shift();
+        return Response.json({});
+      }
+      if (url.includes("registry")) return Response.json({ name: registry });
+      return Response.json(url.includes("check") ? check : states[0]);
+    }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const show = () =>
+  render(
+    createElement(
+      SWRConfig,
+      { value: { provider: () => new Map(), dedupingInterval: 0 } },
+      createElement(PublishingSettings),
+    ),
+  );
+const button = (name: string) => screen.findByRole("button", { name });
+
+it("publishes with the code from the page to confirm on", async () => {
+  const publishing = {
+    stage: "confirming",
+    percent: 0,
+    url: "https://harbor.example/publish/1",
+  } as const;
+  states.push(
+    { publishing, last: null },
+    { publishing: { ...publishing, wrong: true }, last: null },
+    {
+      publishing: null,
+      last: { ok: true, listed: false, page: "https://harbor.example/me/a" },
+    },
+  );
+  show();
+  expect(await screen.findByRole("heading", { name: CHECK.name })).toBeTruthy();
+  expect(screen.getByText("Character")).toBeTruthy();
+  expect(screen.getByText("Wiki pages")).toBeTruthy();
+  expect(screen.queryByText("Voices")).toBeNull();
+  const publish = await button(`Publish to ${HARBOR}`);
+  await waitFor(() => expect(publish).toHaveProperty("disabled", false));
+  fireEvent.click(publish);
+  const link = await screen.findByRole("link", { name: `Open ${HARBOR}` });
+  expect(link.getAttribute("href")).toBe(publishing.url);
+  const type = async (value: string) => {
+    fireEvent.change(screen.getByLabelText("Code"), { target: { value } });
+    fireEvent.click(await button("Confirm"));
+  };
+  await type("ab21 ");
+  expect(await screen.findByText(/^Wrong code/)).toBeTruthy();
+  await type("AB12");
+  expect(await screen.findByText("Published")).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: "See page" }).getAttribute("href"),
+  ).toBe("https://harbor.example/me/a");
+  expect(await button("Publish update")).toBeTruthy();
+  expect(sent).toEqual([
+    { method: "POST", body: undefined },
+    { method: "PUT", body: { code: "ab21" } },
+    { method: "PUT", body: { code: "AB12" } },
+  ]);
+});
+
+it("shows how far the upload is, and stops it", async () => {
+  states = [
+    { publishing: { stage: "sending", percent: 42 }, last: null },
+    { publishing: null, last: null },
+  ];
+  show();
+  expect(
+    (await screen.findByRole("progressbar")).getAttribute("aria-valuenow"),
+  ).toBe("42");
+  fireEvent.click(await button("Cancel"));
+  expect(await button(`Publish to ${HARBOR}`)).toBeTruthy();
+  expect(sent).toEqual([{ method: "DELETE", body: undefined }]);
+});
+
+it("says why a world can't be published, and how one failed", async () => {
+  check = { ...CHECK, problem: "unnamed" };
+  show();
+  expect(
+    await screen.findByText("Your world needs a name first."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull();
+  fireEvent.click(await button("Name it"));
+  expect(openSettings).toHaveBeenCalledWith("general");
+  cleanup();
+
+  check = { ...CHECK, published: true, skipped: ["shared/theme.flac"] };
+  states = [
+    { publishing: null, last: { ok: false, error: "The line went down." } },
+  ];
+  show();
+  expect(await screen.findByText("The line went down.")).toBeTruthy();
+  expect(await screen.findByText("1 file left out")).toBeTruthy();
+  expect(await button("Publish update")).toBeTruthy();
+});
+
+it("says so where no registry takes worlds", async () => {
+  registry = null;
+  show();
+  expect(
+    await screen.findByText("Publishing isn't available right now."),
+  ).toBeTruthy();
+});

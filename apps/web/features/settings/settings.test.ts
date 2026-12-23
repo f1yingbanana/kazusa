@@ -592,6 +592,7 @@ describe("settings categories", () => {
       "connection",
       "appearance",
       "general",
+      "publishing",
       "models",
       "voice",
       "context",
