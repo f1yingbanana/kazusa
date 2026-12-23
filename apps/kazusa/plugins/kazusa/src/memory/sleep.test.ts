@@ -195,7 +195,9 @@ describe("going to bed", () => {
     const aside = await start();
     cwd.mockRestore();
     expect(aside).toContain("### tobin-vell");
-    expect(aside?.split("\n\n").at(-1)).toContain("write it down in Japanese");
+    expect(aside?.split("\n\n").at(-1)).toContain(
+      "Speak, think and write in Japanese",
+    );
   });
 
   it("says nothing more for a nap, or for anything that isn't sleep", async () => {

@@ -102,7 +102,7 @@ export async function prepareContext(params: {
   readonly pageName?: (id: string) => string | undefined;
   /** Who they are and how they sound, said again just before the turn. */
   readonly voice?: CharacterVoice;
-  /** The language the world's characters speak, by name, when it picks one. */
+  /** What characters speak, by name, if the world picks a language. */
   readonly language?: string;
   readonly agentId: string;
   readonly workspaceDir?: string;
@@ -172,7 +172,6 @@ export async function prepareContext(params: {
       ? undefined
       : renderAuthoredPage(params.characterPage, nameOf);
   const text = createSkillText(skillLoader);
-  /** A line on the language they speak, or nothing where none is picked. */
   const inLanguage = (section: string): string | undefined =>
     params.language &&
     text.maybe(

@@ -170,8 +170,8 @@ Check these in order:
 - **Settings → Appearance:** the app's language (English, Chinese, Spanish,
   Japanese or Korean, partly translated so far; the browser's own until one is
   picked, or English), light/dark and colours. **General:** the language
-  characters speak, among the world's own settings. **Chat apps:** link a
-  Discord bot. **Voice:** spoken replies.
+  characters speak. **Chat apps:** link a Discord bot. **Voice:** spoken
+  replies.
 - On a phone, the status bar items, search, saves and settings are in **Menu**
   (top right). **Add to home screen** is there too.
 

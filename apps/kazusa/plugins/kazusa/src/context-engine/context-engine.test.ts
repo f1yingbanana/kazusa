@@ -517,16 +517,16 @@ describe("Context assembly", () => {
     const chinese = await assemble({ ...page, language: "Simplified Chinese" });
 
     const prompt = chinese.systemPrompt ?? "";
-    expect(prompt).toContain("You speak Simplified Chinese.");
+    expect(prompt).toContain("You speak Simplified Chinese");
     expect(prompt.indexOf("You speak")).toBeLessThan(prompt.indexOf("# Alice"));
     const last = contentOf(chinese.messages, "think and act as Alice");
     expect(last.trim().split("\n\n").at(-1)).toContain(
-      "Say it, think it and write it down in Simplified Chinese",
+      "Speak, think and write in Simplified Chinese",
     );
 
     expect(plain.systemPrompt).not.toContain("You speak");
     expect(contentOf(plain.messages, "think and act as Alice")).not.toContain(
-      "Say it, think it",
+      "Speak, think and write",
     );
   });
 

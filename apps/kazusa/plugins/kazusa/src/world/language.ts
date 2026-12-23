@@ -3,9 +3,8 @@ import { readWorldPackage } from "./package.ts";
 const LANGUAGES = new Intl.DisplayNames(["en"], { type: "language" });
 
 /**
- * The language the world's characters speak (`kazusa.language`), as its English
- * name: "Simplified Chinese" for `zh-Hans`. Undefined when the world picks
- * none.
+ * What characters speak (`kazusa.language`), by name: `zh-Hans` is "Simplified
+ * Chinese".
  */
 export function spokenByCharacters(
   dir: string = process.cwd(),

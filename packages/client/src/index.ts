@@ -631,10 +631,7 @@ export const WorldPackageSchema = z.looseObject({
     avatar: z.string().optional(),
     /** Who the system agent appears as: a character's id; absent, nobody. */
     systemAgent: z.string().optional(),
-    /**
-     * The language its characters speak and write, as a code (`zh-Hans`);
-     * absent, whatever their pages and the talk lead them to.
-     */
+    /** What characters speak and write, as a code (`zh-Hans`). */
     language: z.string().trim().min(1).optional(),
     /**
      * The group picked to start with: one its characters' pages name in
@@ -1483,10 +1480,7 @@ export const GeneralSettingsSchema = z.object({
   version: z.string().optional(),
   /** Who the system agent appears as; `null`, nobody. Never the one played. */
   systemAgent: z.string().nullable(),
-  /**
-   * The language characters speak and write, as a code (`zh-Hans`); `null`,
-   * none picked. The app's own language is each browser's.
-   */
+  /** What characters speak and write, as a code (`zh-Hans`). */
   language: z.string().nullable(),
   /** Who a new game plays at first; `null`, nobody. */
   defaultUserCharacter: z.string().nullable(),

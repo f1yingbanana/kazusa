@@ -88,7 +88,7 @@
     "description": "Idioma, modo de color y paleta de este navegador.",
     "language": {
       "title": "Idioma",
-      "description": "Cambia los textos de la aplicación. Lo que aún no está traducido aparece en inglés. El idioma de los personajes se elige en General."
+      "description": "Cambia los textos de la aplicación, no lo que dicen los personajes. Lo que aún no está traducido aparece en inglés."
     },
     "mode": {
       "title": "Modo de color",
@@ -124,7 +124,7 @@
   "general": {
     "language": {
       "title": "Idioma de los personajes",
-      "description": "El idioma en que los personajes hablan y escriben a partir de ahora. Lo que ya dijeron no cambia, y a veces se les puede escapar otro idioma.",
+      "description": "El idioma en que hablan y escriben a partir de ahora. A veces se les puede escapar otro.",
       "none": "Sin elegir"
     }
   }

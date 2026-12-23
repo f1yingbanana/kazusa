@@ -422,7 +422,7 @@ function StartsActive({
   );
 }
 
-/** What characters can be asked to speak; a world may name any other. */
+/** The languages offered; a world's `package.json` may name any other. */
 const CHARACTER_LANGUAGES = [
   "en",
   "zh-Hans",
@@ -437,7 +437,6 @@ const CHARACTER_LANGUAGES = [
 ];
 const NOT_PICKED = "none";
 
-/** The language characters speak and write, apart from the app's own. */
 function CharacterLanguage({
   value,
   disabled,

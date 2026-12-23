@@ -175,7 +175,7 @@ export interface SleepDeps {
     values: Readonly<Record<string, string | number>>,
     agentId: string,
   ) => string;
-  /** The language the world's characters speak, by name, when it picks one. */
+  /** What characters speak, by name, if the world picks a language. */
   readonly language?: () => string | undefined;
   /**
    * The world's states a night reviews: what to show of them, given the people
@@ -420,7 +420,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
       ...(played ? [section("played", { lines: played })] : []),
       ...(states ? [section("states", { states })] : []),
     ];
-    // Last, where it stands up to pages written in another language.
+    // Last, after pages that may be in another language.
     const language = deps.language?.();
     const footer = language
       ? [deps.text("kazusa-deliveries#language-footer", { language }, agentId)]

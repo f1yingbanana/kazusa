@@ -559,8 +559,7 @@ What has no translation shows in English, so nothing breaks in between.
 
 The server draws the first page in the language picked in Settings → Appearance
 (a cookie), else the first the browser asks for that the app has, else English
-(`localeFor`). What characters speak is another setting, the world's (Settings →
-General, `kazusa.language`): see `../kazusa/references/context_engine.md`.
+(`localeFor`).
 
 ## 7. Visual language (summary)
 
