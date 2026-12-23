@@ -117,6 +117,7 @@ export function actionLine(
 export interface MessagePreviewLabels {
   readonly sticker: string;
   readonly picture: string;
+  readonly voice: string;
   readonly you: (text: string) => string;
   readonly sender: (name: string, text: string) => string;
 }
@@ -143,7 +144,10 @@ export function messagePreview(
       ? labels.sticker
       : message.type === "picture"
         ? labels.picture
-        : message.text;
+        : // Nor what a voice message says: that is for whoever plays it.
+          message.type === "voice"
+          ? labels.voice
+          : message.text;
   if (message.senderId === userId) return labels.you(text);
   if (isOneOnOne(chat, userId)) return text;
   return labels.sender(name, text);

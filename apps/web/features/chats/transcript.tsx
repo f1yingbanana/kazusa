@@ -60,6 +60,7 @@ import { Note } from "@/ui/note";
 import { ScrollLog } from "@/ui/scroll-log";
 import { CharacterAvatar } from "../characters/character-avatar";
 import { BrainActivityRows, BrainThinking } from "./brain-activity";
+import { VoiceMessageLine } from "./voice-message-line";
 import { ScreenshotDialog } from "./screenshot/dialog";
 import {
   ScreenshotBar,
@@ -122,6 +123,7 @@ export function Transcript({
 }) {
   const t = useTranslations("chats.transcript");
   const ui = useTranslations("ui");
+  const preview = useTranslations("chats.display.preview");
   const format = useFormatters();
   const simNow = useSimNow();
   const group = !isOneOnOne(chat, userId);
@@ -222,7 +224,11 @@ export function Transcript({
     const actions = actionsOf(message);
     return actions.length
       ? {
-          title: `${nameOf(message.senderId)}: ${message.text.slice(0, 60)}`,
+          title: `${nameOf(message.senderId)}: ${
+            message.type === "voice"
+              ? preview("voice")
+              : message.text.slice(0, 60)
+          }`,
           actions,
         }
       : undefined;
@@ -394,6 +400,19 @@ export function Transcript({
                           />
                         );
                       }
+                      if (message.type === "voice")
+                        return (
+                          <VoiceMessageLine
+                            key={key}
+                            message={message}
+                            side={side}
+                            tone={mine ? "mine" : "theirs"}
+                            position={positionOf(index, run.messages.length)}
+                            enter={enter}
+                            actions={actionsFor(message)}
+                            {...lineProps(message)}
+                          />
+                        );
                       return (
                         <Bubble
                           key={key}
@@ -453,8 +472,13 @@ export function Transcript({
                   <TypingBubble
                     label={format.typing(
                       [sender.name],
-                      typist.mode === "speaking" ? "speaking" : "typing",
+                      typist.mode === "speaking"
+                        ? "speaking"
+                        : typist.recording
+                          ? "recording"
+                          : "typing",
                     )}
+                    recording={typist.recording}
                   />
                   <MessageFoot>{null}</MessageFoot>
                 </MessageRun>

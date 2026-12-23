@@ -1,0 +1,76 @@
+"use client";
+
+import { sayingOf } from "@kazusa/client";
+import { useMemo, useState, type ComponentProps } from "react";
+import { useTranslations } from "use-intl";
+import { useCanHear } from "@/hooks/use-voice";
+import { useVoiceMessage } from "@/hooks/use-voice-message";
+import type { DisplayMessage } from "@/lib/source/chats/runs";
+import { openVoice, useOpenedVoices } from "@/lib/state/opened-voices";
+import { voiceMarks, voiceSeconds } from "@/lib/voice/marks";
+import { VoiceMessage } from "@/ui/voice-message";
+
+/**
+ * A voice message in a chat, for this viewer: played where they can hear its
+ * sender, its words where they can't.
+ */
+export function VoiceMessageLine({
+  message,
+  ...props
+}: { message: DisplayMessage } & Pick<
+  ComponentProps<typeof VoiceMessage>,
+  "side" | "tone" | "position" | "enter" | "actions"
+>) {
+  const t = useTranslations("chats.voiceMessage");
+  const { text } = message;
+  const sound = message.voice?.sound;
+  const canHear = useCanHear(message.senderId);
+  const opened = useOpenedVoices(({ ids }) => ids.includes(message.id));
+  const voice = useVoiceMessage({
+    speakerId: message.senderId,
+    text,
+    ...(sound ? { sound } : {}),
+  });
+  /** Heard for the first time: its words come out as they are said. */
+  const [first, setFirst] = useState(false);
+  const marks = useMemo(() => voiceMarks(text), [text]);
+  const hidden = !opened && canHear !== false;
+  const said =
+    first && voice.phase === "playing"
+      ? sayingOf(text, voice.progress)
+      : hidden
+        ? undefined
+        : text;
+  return (
+    <VoiceMessage
+      {...props}
+      text={text}
+      said={said}
+      marks={marks}
+      seconds={voice.seconds ?? voiceSeconds(text)}
+      {...(sound ? { sound } : {})}
+      phase={voice.phase}
+      progress={voice.progress}
+      fresh={!opened}
+      {...(canHear === false
+        ? {}
+        : {
+            onPlay: () => {
+              const starting = voice.phase === "idle";
+              if (starting) setFirst(!opened);
+              void voice.toggle().then((heard) => {
+                // Failed too: nobody is left without its words.
+                if (heard) openVoice(message.id);
+              });
+            },
+            onShowWords: () => openVoice(message.id),
+          })}
+      labels={{
+        play: t("play"),
+        making: t("making"),
+        stop: t("stop"),
+        showWords: t("showWords"),
+      }}
+    />
+  );
+}

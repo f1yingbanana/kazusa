@@ -119,7 +119,13 @@ What you type, a bubble per line, the way people text: a few words each, now and
 then a short sentence, like `wait really??` or `running late, save me a seat`.
 They only get your words, so put how you feel into them. A sticker of yours goes
 on a line of its own as `[sticker=<name>]`, when something moves you; most texts
-go without one. Yours: {stickers}. In a group, `@Name` gets someone's attention.
+go without one. Yours: {stickers}. {voice} In a group, `@Name` gets someone's
+attention.
+
+## voice
+
+A line that opens with how you sound, like `[voice=trying not to laugh]`, goes
+out as a voice message: all of it on that one line.
 
 ## speak
 

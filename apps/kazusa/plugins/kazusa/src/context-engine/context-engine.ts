@@ -102,6 +102,8 @@ export async function prepareContext(params: {
   readonly pageName?: (id: string) => string | undefined;
   /** Who they are and how they sound, said again just before the turn. */
   readonly voice?: CharacterVoice;
+  /** They can be heard on the voice model in force, so may send their voice. */
+  readonly voiced?: boolean;
   /** What characters speak, by name, if the world picks a language. */
   readonly language?: string;
   readonly agentId: string;
@@ -217,6 +219,7 @@ export async function prepareContext(params: {
       "record-you",
       "record-unknown",
       "voice-anchor",
+      "voice-message",
       "with-you",
       "noted",
       "noted-row",
@@ -438,7 +441,11 @@ export async function prepareContext(params: {
           deliveries("voice-anchor", {
             name: params.voice.name,
             who: renderAuthoredPage(params.voice.who, nameOf),
-          }),
+            voiceMessage:
+              params.voiced && templates.get("voice-message")
+                ? deliveries("voice-message")
+                : "",
+          }).replace(/\n{3,}/g, "\n\n"),
           inLanguage("language-footer"),
         ]
           .filter(Boolean)

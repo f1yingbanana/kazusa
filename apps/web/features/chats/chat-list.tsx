@@ -357,6 +357,7 @@ function ChatRow({
     ? messagePreview(last, chat, self, (id) => byId.get(id)?.name ?? "", {
         sticker: previewT("sticker"),
         picture: previewT("picture"),
+        voice: previewT("voice"),
         you: (text) => previewT("you", { text }),
         sender: (name, text) => previewT("sender", { name, text }),
       })

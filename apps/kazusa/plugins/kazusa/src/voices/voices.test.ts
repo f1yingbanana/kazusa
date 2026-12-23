@@ -17,7 +17,9 @@ import {
   speakingCue,
   voiceFor,
 } from "./profiles.ts";
-import { followLines, translateLine } from "./register.ts";
+import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import { authProfileKeys } from "../providers/keys.ts";
+import { followLines, registerVoices, translateLine } from "./register.ts";
 import {
   elevenLabsModels,
   elevenLabsVoice,
@@ -32,6 +34,11 @@ import {
   takenOptions,
 } from "./speech-cpp.ts";
 import { libraryOf, openRpSpeechModels, openRpVoice } from "./openrp.ts";
+
+vi.mock("openclaw/plugin-sdk/speech", async (original) => ({
+  ...(await original<typeof import("openclaw/plugin-sdk/speech")>()),
+  getSpeechProvider: () => undefined,
+}));
 
 const temp = () => mkdtempSync(path.join(os.tmpdir(), "kazusa-voice-"));
 
@@ -227,6 +234,64 @@ describe("speech.cpp", () => {
         options: ["voice", "instructions"],
       },
     });
+  });
+
+  it("leaves voice messages to everyone with a voice, or to those the world names", async () => {
+    const { url } = await fake({
+      "GET /v1/models": () => ({
+        data: [{ id: IRODORI.name, speech: { ...IRODORI, task: "synthesis" } }],
+      }),
+    });
+    vi.spyOn(authProfileKeys, "read").mockReturnValue("key");
+    const workspaces: Record<string, string> = {
+      akane: temp(),
+      hina: temp(),
+      silent: temp(),
+    };
+    for (const id of ["akane", "hina"])
+      saveRecording(workspaces[id], wav(), { source: "recording" });
+    const senders = async (pluginConfig: object) => {
+      const voices = registerVoices(
+        {
+          pluginConfig,
+          registerHttpRoute: vi.fn(),
+          registerTool: vi.fn(),
+          lifecycle: {},
+          logger: {},
+          runtime: {
+            config: {
+              current: () => ({
+                agents: { list: Object.keys(workspaces).map((id) => ({ id })) },
+              }),
+            },
+            agent: {
+              resolveAgentWorkspaceDir: (_: unknown, id: string) =>
+                workspaces[id],
+            },
+          },
+        } as unknown as OpenClawPluginApi,
+        {
+          selection: {
+            read: async () => ({
+              voice: `speechcpp/${IRODORI.name}`,
+              addresses: { speechcpp: url },
+            }),
+          } as never,
+        },
+      );
+      const heard = [];
+      for (const id of Object.keys(workspaces)) {
+        const now = await voices.voiced(id);
+        expect(voices.wasVoiced(id)).toBe(now);
+        if (now) heard.push(id);
+      }
+      return heard;
+    };
+    expect(await senders({})).toEqual(["akane", "hina"]);
+    expect(await senders({ voices: { messages: ["hina", "silent"] } })).toEqual(
+      ["hina"],
+    );
+    vi.restoreAllMocks();
   });
 
   it("offers only what it holds when it keeps its catalog to itself", async () => {
