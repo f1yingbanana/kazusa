@@ -2450,7 +2450,10 @@
     "setup.guide.errors.setupFailed": "7261648b",
     "setup.guide.actions.back": "76900f1b",
     "setup.guide.actions.continue": "31fbef16",
-    "setup.guide.actions.start": "e4bb9f1e"
+    "setup.guide.actions.start": "e4bb9f1e",
+    "general.language.title": "ae31582a",
+    "general.language.description": "515f8164",
+    "general.language.none": "4895f731"
   },
   "ja": {
     "entry.openAtLocalhost": "075da2be",
@@ -4903,7 +4906,10 @@
     "setup.guide.errors.setupFailed": "7261648b",
     "setup.guide.actions.back": "76900f1b",
     "setup.guide.actions.continue": "31fbef16",
-    "setup.guide.actions.start": "e4bb9f1e"
+    "setup.guide.actions.start": "e4bb9f1e",
+    "general.language.title": "ae31582a",
+    "general.language.description": "515f8164",
+    "general.language.none": "4895f731"
   },
   "ko": {
     "entry.openAtLocalhost": "075da2be",
@@ -7356,7 +7362,10 @@
     "setup.guide.errors.setupFailed": "7261648b",
     "setup.guide.actions.back": "76900f1b",
     "setup.guide.actions.continue": "31fbef16",
-    "setup.guide.actions.start": "e4bb9f1e"
+    "setup.guide.actions.start": "e4bb9f1e",
+    "general.language.title": "ae31582a",
+    "general.language.description": "515f8164",
+    "general.language.none": "4895f731"
   },
   "zh-CN": {
     "entry.openAtLocalhost": "075da2be",
@@ -9809,6 +9818,9 @@
     "setup.guide.errors.setupFailed": "7261648b",
     "setup.guide.actions.back": "76900f1b",
     "setup.guide.actions.continue": "31fbef16",
-    "setup.guide.actions.start": "e4bb9f1e"
+    "setup.guide.actions.start": "e4bb9f1e",
+    "general.language.title": "ae31582a",
+    "general.language.description": "515f8164",
+    "general.language.none": "4895f731"
   }
 }
