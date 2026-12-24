@@ -2423,6 +2423,76 @@ describe("chats awaiting a reply", () => {
     ]);
   });
 
+  it("notices the silence after a private text, until someone breaks it", async () => {
+    const awaiting = vi.fn<NonNullable<MessagingDeps["awaiting"]>>(
+      async () => {},
+    );
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { awaiting, nameOf: async (id) => id.toUpperCase() },
+    );
+    const latest = () => {
+      const call = awaiting.mock.lastCall;
+      if (!call) throw new Error("Nobody is waiting.");
+      return { who: call[0], silence: call[1] };
+    };
+    await h.send();
+    await vi.waitFor(() => expect(awaiting).toHaveBeenCalledTimes(1));
+    const first = latest();
+    expect(first.who).toBe("alice");
+    expect(first.silence).toMatchObject({
+      sessionKey: "agent:alice:chat:direct:bob",
+      sender: "bob",
+      senderName: "BOB",
+      foreseen: true,
+      timestamp: NOW + 3 * 60_000,
+      silence: { looks: 0, since: NOW },
+    });
+    expect(await h.messaging.stillSilent("alice", first.silence)).toBe(NOW);
+
+    // Writing again without an answer counts as a look.
+    h.setNow(NOW + 4 * 60_000);
+    await h.send({
+      requestId: "again",
+      sessionKey: "chat:direct:bob",
+      text: "Hello??",
+    });
+    await vi.waitFor(() => expect(awaiting).toHaveBeenCalledTimes(2));
+    const second = latest();
+    expect(second.silence.silence?.looks).toBe(1);
+    expect(
+      await h.messaging.stillSilent("alice", first.silence),
+    ).toBeUndefined();
+
+    h.setNow(NOW + 5 * 60_000);
+    await h.send(
+      { requestId: "reply", sessionKey: "chat:direct:alice", text: "Hi!" },
+      "bob",
+    );
+    expect(
+      await h.messaging.stillSilent("alice", second.silence),
+    ).toBeUndefined();
+    await vi.waitFor(() => expect(latest().who).toBe("bob"));
+    expect(latest().silence.silence?.looks).toBe(0);
+    expect(await h.messaging.phone("alice", NOW + 6 * 60_000)).toEqual([
+      {
+        sessionKey: "agent:alice:chat:direct:bob",
+        with: "bob",
+        messages: 3,
+        bothWrote: true,
+        lastFromThem: true,
+        lastAt: NOW + 5 * 60_000,
+        newest: "Hi!",
+      },
+    ]);
+  });
+
   it("answers from what has committed, without waiting behind a send", async () => {
     const h = setup();
     await h.send();
@@ -3022,6 +3092,44 @@ describe("huddles", () => {
         "late",
       ),
     ).rejects.toThrow("That conversation is over");
+  });
+
+  it("still waits for someone who left the conversation before the text", async () => {
+    const awaiting = vi.fn<NonNullable<MessagingDeps["awaiting"]>>(
+      async () => {},
+    );
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { awaiting },
+    );
+    for (const who of ["alice", "bob", "carol"]) h.places.set(who, "club");
+    const table = await aloud(
+      h,
+      "alice",
+      { members: ["bob", "carol"], aloud: true },
+      "all",
+    );
+    const sessionKey = `chat:huddle:${table.chatId.slice("huddle:".length)}`;
+    h.places.set("bob", "gate");
+    await h.messaging.leavePlace("bob", "BOB", "club", { at: NOW });
+    h.setNow(NOW + 60_000);
+    await h.send({ requestId: "text" });
+    await vi.waitFor(() => expect(awaiting).toHaveBeenCalledTimes(1));
+    const silence = awaiting.mock.calls[0][1];
+    h.setNow(NOW + 120_000);
+    await aloud(h, "alice", { sessionKey }, "on");
+    expect(await h.messaging.stillSilent("alice", silence)).toBe(NOW + 60_000);
+
+    // Meeting after it is an answer.
+    h.places.set("bob", "club");
+    await aloud(h, "bob", { sessionKey }, "back");
+    expect(await h.messaging.stillSilent("alice", silence)).toBeUndefined();
   });
 
   it("talks to themselves on the way, but not to anyone else, and stops on arriving", async () => {

@@ -448,6 +448,7 @@ export function registerMessaging(
         systemConsole.brainFor(agentId, stimulus.sessionKey),
         stimulus,
       ),
+    awaiting: (agentId, silence) => deps.perception.receive(agentId, silence),
     ...(deps.perception.judgeSpeech
       ? {
           judgeSpeech: deps.perception.judgeSpeech.bind(deps.perception),

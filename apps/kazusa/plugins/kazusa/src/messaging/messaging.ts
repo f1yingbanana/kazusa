@@ -241,6 +241,29 @@ export interface ChatFacts {
   readonly unansweredBy?: Readonly<Record<string, number>>;
 }
 
+/** Bubbles of one message come closer together than this. */
+const BURST_MS = 90_000;
+/** A private chat quiet for longer than this starts a new exchange. */
+const EXCHANGE_GAP_MS = 20 * 60_000;
+
+/** A private chat older than this isn't one they have open. */
+const OPEN_CHAT_MS = 60 * 60_000;
+
+/** One of their private chats, as their phone shows it. */
+export interface OpenChat {
+  readonly sessionKey: string;
+  readonly with: string;
+  /** Messages since it was last quiet. */
+  readonly messages: number;
+  readonly bothWrote: boolean;
+  readonly lastFromThem: boolean;
+  readonly lastAt: number;
+  readonly newest: string;
+}
+
+/** Sim time after a private text of theirs before its silence is noticed. */
+const SILENCE_MS = 3 * 60_000;
+
 interface Speech {
   readonly planId: string;
   readonly controller: AbortController;
@@ -396,6 +419,8 @@ export interface MessagingDeps {
   >;
   /** A participant's display name, for membership lines; defaults to the id. */
   readonly nameOf?: (participantId: string) => Promise<string>;
+  /** They sent a private text: its silence, to be noticed later if it lasts. */
+  readonly awaiting?: (agentId: string, silence: Stimulus) => Promise<void>;
   /**
    * Who they saw go from where they stand just now
    * (`LocationService.justLeft`): a line to one of them is told it came too
@@ -3004,6 +3029,109 @@ export class Messaging {
     });
   }
 
+  /** Their private chats of the last hour, the latest first. */
+  async phone(agentId: string, simTime: number): Promise<OpenChat[]> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    return [...this.chats.values()]
+      .flatMap((chat): OpenChat[] => {
+        if (chat.kind !== "direct" || !chat.members.includes(agentId))
+          return [];
+        const other = chat.members.find((member) => member !== agentId);
+        // A person's own chat is the console's, never a character's.
+        if (!other || isUser(other)) return [];
+        const latest = this.deps.store.latest(chat.id, agentId)?.value;
+        if (!latest || simTime - latest.timestamp > OPEN_CHAT_MS) return [];
+        const mine = this.deps.store.exchange(
+          agentId,
+          chat.id,
+          EXCHANGE_GAP_MS,
+        );
+        return [
+          {
+            sessionKey: chatSummary(chat, agentId).sessionKey,
+            with: other,
+            messages: mine?.messages ?? 1,
+            bothWrote: Boolean(mine?.answered && mine.heard),
+            lastFromThem: latest.sender === other,
+            lastAt: latest.timestamp,
+            newest: heardAs(latest.params),
+          },
+        ];
+      })
+      .sort((a, b) => b.lastAt - a.lastAt);
+  }
+
+  /**
+   * When they sent the private text whose silence this is, if it is still the
+   * last word: nobody has written there since, and they haven't talked in
+   * person with whoever it went to.
+   */
+  async stillSilent(
+    agentId: string,
+    item: Stimulus,
+  ): Promise<number | undefined> {
+    PARTICIPANT_ID.parse(agentId);
+    if (!item.silence) return undefined;
+    await this.ready();
+    const chat = this.chats.get(conversationId(agentId, item.sessionKey));
+    if (!chat?.members.includes(agentId)) return undefined;
+    const latest = this.deps.store.latest(chat.id, agentId)?.value;
+    if (latest?.id !== item.silence.messageId) return undefined;
+    const met = this.deps.store
+      .sharedSince(agentId, latest.timestamp, "huddle:")
+      .some((huddle) =>
+        this.deps.store.together(
+          [agentId, item.sender],
+          huddle,
+          latest.timestamp,
+        ),
+      );
+    return met ? undefined : latest.timestamp;
+  }
+
+  /**
+   * They sent a private text: a while on, if nothing came, they may look at the
+   * phone again. How often they already wrote without an answer counts as
+   * looks, so nobody goes on for ever.
+   */
+  private async awaitAnswer(
+    delivery: MessageDelivery,
+    copy: MessageCopy,
+  ): Promise<void> {
+    const chat = this.chats.get(delivery.chatId);
+    const other = chat?.members.find((member) => member !== copy.agentId);
+    if (
+      !this.deps.awaiting ||
+      chat?.kind !== "direct" ||
+      !other ||
+      isUser(other) ||
+      isOutsider(copy.agentId) ||
+      delivery.byPlayer ||
+      // A line only they can see, such as one about a friendship, is no text.
+      !delivery.audience.includes(other)
+    )
+      return;
+    const looks = Math.max(
+      0,
+      this.deps.store.unansweredBursts(copy.agentId, chat.id, BURST_MS) - 1,
+    );
+    await this.deps.awaiting(copy.agentId, {
+      id: `silence:${delivery.id}:${looks}`,
+      sessionKey: copy.sessionKey,
+      sender: other,
+      senderName: await this.nameOf(other),
+      text: "nothing new",
+      timestamp: delivery.timestamp + SILENCE_MS,
+      foreseen: true,
+      silence: {
+        messageId: delivery.id,
+        looks,
+        since: delivery.timestamp,
+      },
+    });
+  }
+
   /** A chat's kind; undefined when there is no such chat. */
   async kindOf(chatId: string): Promise<ChatKind | undefined> {
     await this.ready();
@@ -3181,6 +3309,7 @@ export class Messaging {
       });
     }
     this.assertCurrent();
+    if (copy.role === "assistant") await this.awaitAnswer(delivery, copy);
     // A line they already read by opening the chat (`readChat`) is not news.
     if (copy.role === "user" && !copy.notified && copy.readAt !== undefined)
       await this.serial.enqueue("messages", async () => {

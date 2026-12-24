@@ -112,6 +112,8 @@ export function registerPerception(
     readonly broadcaster?: KazusaRealtimeBroadcaster;
     /** Confirms a foreseen stimulus when its moment comes. */
     readonly confirm?: PerceptionDeps["confirm"];
+    /** Whether someone's rubric scores private texts. */
+    readonly scoresTexts?: PerceptionDeps["scoresTexts"];
     /** Whether a character is simulated; offstage, input waits. */
     readonly onstage?: PerceptionDeps["onstage"];
     /** Whether a person plays them; their input goes to that person. */
@@ -165,6 +167,7 @@ export function registerPerception(
     slots: sharedBrainSlots(),
     outage: sharedBrainOutage(),
     ...(deps.confirm ? { confirm: deps.confirm } : {}),
+    ...(deps.scoresTexts ? { scoresTexts: deps.scoresTexts } : {}),
     ...(deps.onstage ? { onstage: deps.onstage } : {}),
     ...(deps.played ? { played: deps.played } : {}),
     speaksAs: (agentId) => systemConsole.speaksAs(agentId),

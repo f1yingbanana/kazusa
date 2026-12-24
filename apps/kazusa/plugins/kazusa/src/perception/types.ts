@@ -67,7 +67,11 @@ export interface DecisionTrace {
   readonly choice?: string;
   /** The model's response-latency score, mapped to `delayMs`. */
   readonly latencyScore?: number;
-  /** Why the fallback was taken. */
+  /** A private chat let go, unless its sender is still typing there. */
+  readonly rests?: boolean;
+  /** Sim time to look at an unanswered text of theirs again, when not yet. */
+  readonly lookAt?: number;
+  /** Why the fallback was taken, or a private text's scores. */
   readonly note?: string;
   /**
    * The conversation in person (its address) they stopped following: its lines

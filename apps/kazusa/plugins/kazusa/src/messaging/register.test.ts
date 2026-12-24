@@ -935,7 +935,14 @@ describe("send_message SDK integration", () => {
     expect(
       h.patchSessionEntry.mock.calls[0][0].fallbackEntry.updatedAt,
     ).toBeGreaterThan(123456);
-    await vi.waitFor(() => expect(h.receive).toHaveBeenCalledTimes(1));
+    // The line itself, and its silence, for whoever sent it.
+    await vi.waitFor(() => expect(h.receive).toHaveBeenCalledTimes(2));
+    expect(h.receive).toHaveBeenCalledWith(
+      "alice",
+      expect.objectContaining({
+        silence: expect.objectContaining({ looks: 0 }),
+      }),
+    );
     expect(publishSessionTranscriptUpdateByIdentity).toHaveBeenCalledTimes(2);
   });
 

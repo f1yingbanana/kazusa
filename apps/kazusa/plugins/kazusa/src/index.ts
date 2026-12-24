@@ -18,7 +18,11 @@ import {
   type OpenClawPluginApi,
 } from "openclaw/plugin-sdk/core";
 import type { CharacterStatus } from "@kazusa/client";
-import { createDecisionContextAssembler } from "./context-engine/decision-sources.ts";
+import {
+  createDecisionContextAssembler,
+  createReplyRubricCheck,
+} from "./context-engine/decision-sources.ts";
+import { formatSimTime } from "./context-engine/format.ts";
 import { registerClock } from "./clock/register.ts";
 import { DEFAULT_CAPABILITIES, registerClockHttp } from "./clock/http.ts";
 import { registerContextEngine, turnChats } from "./context-engine/register.ts";
@@ -327,6 +331,8 @@ export default definePluginEntry({
       clock,
       chatFacts: async (agentId, sessionKeys) =>
         (await messagingRef.current?.chatFacts(agentId, sessionKeys)) ?? [],
+      phone: async (agentId, simTime) =>
+        (await messagingRef.current?.phone(agentId, simTime)) ?? [],
       recollections: memory.recollections,
     });
     const perception = registerPerception(api, {
@@ -337,7 +343,17 @@ export default definePluginEntry({
       // The night a run went over ends with it (`memory/sleep.ts`).
       onRunStarted: memory.sleep.runStarted,
       onRunEnded: memory.sleep.runEnded,
-      confirm: location.confirm,
+      scoresTexts: createReplyRubricCheck(api),
+      confirm: async (agentId, item) => {
+        if (!item.silence) return location.confirm(agentId, item);
+        const wroteAt = await messagingRef.current?.stillSilent(agentId, item);
+        return wroteAt === undefined
+          ? undefined
+          : {
+              ...item,
+              text: `nothing new. You last wrote at ${formatSimTime(wroteAt)} and ${item.senderName ?? item.sender} hasn't answered.`,
+            };
+      },
       // The console is outside the world: never offstage.
       onstage: async (agentId) =>
         agentId === systemConsole.agent() || (await stage.isOnstage(agentId)),
