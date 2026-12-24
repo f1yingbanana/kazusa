@@ -51,6 +51,7 @@ import {
   LIST_CHATS,
   chatAddress,
   MANAGE_CHAT,
+  MANAGE_FRIEND,
   heardAs,
   lines,
   sendMessageSchema,
@@ -61,6 +62,7 @@ import {
   type ChatSummary,
 } from "./conversations.ts";
 import { COMPOSING_RATES } from "./composing.ts";
+import { Friends, type Friendship } from "./friends.ts";
 import { appendLedgerEntry } from "../ledger.ts";
 import { appendToLedger } from "../ledger-reads.ts";
 
@@ -237,6 +239,8 @@ export function registerMessaging(
     readonly wayOf?: MessagingDeps["wayOf"];
     /** Who someone saw go just now, for a line that comes too late. */
     readonly justLeft?: MessagingDeps["justLeft"];
+    /** Whether someone has always known someone (`Friends`); absent, no lists. */
+    readonly knownFromStart?: (a: string, b: string) => boolean;
     /** Lets go of anything frozen on a paused clock; the process's shutdown. */
     readonly release?: AbortSignal;
     /**
@@ -338,6 +342,19 @@ export function registerMessaging(
       namespace: "outbox",
       retention: "retained",
     }),
+    ...(deps.knownFromStart
+      ? {
+          friends: new Friends(
+            api.runtime.state.openKeyedStore<Friendship>({
+              namespace: "friends",
+              retention: "retained",
+            }),
+            deps.knownFromStart,
+          ),
+          friendsChanged: (pair: readonly string[]) =>
+            deps.broadcaster?.broadcast({ type: "friends", pair: [...pair] }),
+        }
+      : {}),
     clock: deps.clock,
     release,
     nameOf: (id) => personName(api, id, getConfig()),
@@ -988,6 +1005,44 @@ export function registerMessaging(
               };
             },
           },
+          {
+            ...worded("manage_friend", z.toJSONSchema(MANAGE_FRIEND)),
+            label: "Manage Friends",
+            // Before a text in the same turn: adding someone who asked lets
+            // the text go.
+            executionMode: "sequential",
+            async execute(_id, input: unknown) {
+              const { agentId, agents, console } = caller(context);
+              if (console)
+                throw new Error(
+                  text("kazusa-results#console-elsewhere", {}, { agentId }),
+                );
+              await untilRunning(deps.clock, release);
+              const params = parseArguments(MANAGE_FRIEND, input);
+              const change = await messaging.manageFriend(
+                agentId,
+                params,
+                context.assertInvocationCurrent,
+                agents,
+              );
+              return {
+                content: [
+                  {
+                    type: "text",
+                    text: text(
+                      `kazusa-results#friend-${change}`,
+                      {
+                        who: await personName(api, params.who, getConfig()),
+                        id: params.who,
+                      },
+                      { agentId },
+                    ),
+                  },
+                ],
+                details: { change },
+              };
+            },
+          },
         ];
       },
     },
@@ -998,6 +1053,7 @@ export function registerMessaging(
         "create_group",
         "list_chats",
         "manage_chat",
+        "manage_friend",
       ],
     },
   );

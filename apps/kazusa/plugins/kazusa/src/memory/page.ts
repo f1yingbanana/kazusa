@@ -84,6 +84,8 @@ export interface Page {
   readonly parent?: string;
   readonly home?: string;
   readonly relation?: string;
+  /** How they came to know it: `always known`, or `seen it`, `told by …`. */
+  readonly learned?: string;
   /**
    * How a person is addressed, when it differs from the id (an operator's
    * `user:<id>`).
@@ -192,6 +194,7 @@ const FRONTMATTER = z.looseObject({
   parent: text,
   home: text,
   relation: text,
+  learned: text,
   peer_id: text,
   seen: text,
   touched: texts,
@@ -477,6 +480,7 @@ export function parsePage(raw: string, relative: string): Page {
     ...(data.parent ? { parent: data.parent } : {}),
     ...(data.home ? { home: data.home } : {}),
     ...(data.relation ? { relation: data.relation } : {}),
+    ...(data.learned ? { learned: data.learned } : {}),
     ...(data.peer_id && data.peer_id !== id ? { personId: data.peer_id } : {}),
     ...(data.seen ? { seen: data.seen } : {}),
     touched: data.touched ?? [],

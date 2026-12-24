@@ -451,6 +451,7 @@ export default definePluginEntry({
     const messaging = registerMessaging(api, {
       clock,
       perception,
+      knownFromStart: memory.alwaysKnew,
       placeOf: location.placeOf,
       wayOf: location.wayOf,
       justLeft: async (id) => {

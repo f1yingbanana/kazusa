@@ -135,6 +135,13 @@ export interface RememberedPlace {
   readonly byName: boolean;
 }
 
+/** `learned` of a page they have had since before the world began. */
+const ALWAYS_KNOWN = "always known";
+/**
+ * How long who someone has always known is kept. Reading their pages walks the
+ * folder, and a friends list asks about the whole cast (v8: up to 470 ms).
+ */
+const ALWAYS_KNOWN_TTL_MS = 60_000;
 /** How long a started query embedding waits to be used. */
 const QUERY_VECTOR_TTL_MS = 120_000;
 /** At most this many recent query embeddings are kept. */
@@ -317,6 +324,8 @@ export interface MemoryService {
     agentId: string,
     now: number,
   ) => Promise<ReadonlyMap<string, number>>;
+  /** Whether `agentId` has always known `other`: their page on them says so. */
+  readonly alwaysKnew: (agentId: string, other: string) => boolean;
   /** World events at this place since they last saw it, in the world's words. */
   readonly placeChanges: (
     agentId: string,
@@ -457,6 +466,10 @@ export function registerMemory(
   );
   const nameOf = (id: string): string | undefined =>
     index.world().pages.get(id)?.name;
+  const alwaysKnown = new Map<
+    string,
+    { readonly ids: ReadonlySet<string>; readonly until: number }
+  >();
   const familiarity = createFamiliarity(
     api.runtime.state.openKeyedStore<FamiliarityRecord>({
       namespace: "familiarity",
@@ -855,6 +868,20 @@ export function registerMemory(
     fillIn: () => embedInBackground(),
     use: familiarity.use,
     familiarity: familiarTo,
+    alwaysKnew: (agentId, other) => {
+      const kept = alwaysKnown.get(agentId);
+      if (kept && Date.now() < kept.until) return kept.ids.has(other);
+      const ids = new Set(
+        [...index.personal(agentId).values()]
+          .filter((page) => page.learned === ALWAYS_KNOWN)
+          .map((page) => page.id),
+      );
+      alwaysKnown.set(agentId, {
+        ids,
+        until: Date.now() + ALWAYS_KNOWN_TTL_MS,
+      });
+      return ids.has(other);
+    },
     placeChanges: (agentId, placeId, now) =>
       changesSince(agentId, placeId, now).map((line) => line.text),
     visited: (agentId, placeId, now) => {

@@ -185,6 +185,23 @@ chat or a conversation in person. Leave after your goodbye has gone out.
 
 The address of the group chat or conversation
 
+## manage_friend
+
+Your friends list on your phone. You can only text friends, and only bring
+friends into a group; in person you can talk to anyone. Add someone you'd like
+to keep in touch with and they get a request. Add someone who asked you to say
+yes, or delete them to turn it down. Deleting a friend ends the texting between
+you, and nobody tells them.
+
+## manage_friend.who
+
+Their character ID
+
+## manage_friend.message
+
+With `add`, a few words to go with your request or your yes, e.g. "it's me from
+the bakery line". Optional.
+
 ## recall
 
 Dig through your memories and chat history to recall a name, place, promise, or

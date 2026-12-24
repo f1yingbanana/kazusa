@@ -49,6 +49,8 @@ Check these in order:
   they're made active. On their card: **⋯ → Make active**.
 - **The player is watching, not playing.** An observer can only talk to the
   console. See "Who you are" below.
+- **They aren't friends yet.** The chat shows **Friend request sent** until they
+  say yes, and they may never.
 - **No key, or the provider stopped.** If the status bar at the bottom says
   **Out of credit** or **Key rejected**, time has stopped by itself. Add credit
   or fix the key (Settings → Models → Providers), then resume time.
@@ -68,9 +70,15 @@ Check these in order:
 
 ## Talking
 
-- **Texting** works across the whole world: **Message** on a character, or **New
-  chat** in Chats.
-- **Group chats:** **New chat**, tick several people, give a **Group name** if
+- **Texting** works across the whole world, between friends: **Message** on a
+  character, or **New chat** in Chats.
+- **Friends:** characters can only text their friends, and so can whoever the
+  player is playing. Those who have always known each other start as friends.
+  With anyone else, their chat shows **Add friend** in place of the message box,
+  and they decide whether to say yes. Talking in person needs no friendship.
+  **Friends** on a character's card shows their friends and open requests, and
+  **⋯ → Delete friend** ends one without telling them.
+- **Group chats:** **New chat**, tick several friends, give a **Group name** if
   you like.
 - **In person:** when you're at the same place as them, their card shows **Talk
   in person**. In **World → Who's where**, a talk going on near you shows **Join

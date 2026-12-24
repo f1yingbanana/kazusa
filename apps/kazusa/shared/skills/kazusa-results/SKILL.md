@@ -167,6 +167,58 @@ An in-person conversation can only be left, so this did not run.
 {who} writes in from outside and can only be reached inside the chats they
 message into.
 
+## friend-needed
+
+You and {who} aren't friends on your phone, so this did not go through. Send a
+request with `manage_friend` (`{id}`), or talk when you're in the same place.
+
+## friend-waiting
+
+{who} hasn't answered your friend request, so this did not go through.
+
+## friend-unanswered
+
+{who} sent you a friend request you haven't answered, so this did not go
+through. Say yes with `manage_friend` (action `add`, `{id}`) to text them.
+
+## friend-gone
+
+This did not go through. You're not on {who}'s friends list any more.
+
+## friend-asked
+
+Your friend request to {who} is sent. You can text once they say yes.
+
+## friend-accepted
+
+You and {who} are friends now. Text them at `chat:direct:{id}`.
+
+## friend-already-friends
+
+You and {who} are friends already.
+
+## friend-already-asked
+
+{who} still hasn't answered your last request. Asking again so soon does
+nothing.
+
+## friend-deleted
+
+{who} is off your friends list. You can't text each other any more, and they
+haven't been told.
+
+## friend-declined
+
+You turned down {who}'s request. They haven't been told.
+
+## friend-withdrawn
+
+Your request to {who} is taken back.
+
+## friend-not-friends
+
+{who} isn't on your friends list, so there was nothing to delete.
+
 ## chat-not-joinable
 
 That chat isn't open to join, so this did not run.

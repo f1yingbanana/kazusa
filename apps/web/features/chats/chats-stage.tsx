@@ -40,7 +40,7 @@ export function ChatsStage() {
   }, [player.id]);
   const { canPlay, isLoading: accessLoading } = useAccess();
   const { chats, isLoading: chatsLoading, error: chatsError } = useChats();
-  const { byId } = useCharacters();
+  const { byId, isLoading: castLoading } = useCharacters();
   const { createChat } = useChatActions();
   const [params, setParams] = useQueryStates({
     ...conversationParsers,
@@ -110,8 +110,10 @@ export function ChatsStage() {
       handledDm.current = null;
       return;
     }
-    // With the chat list still loading, an existing DM looks like none: wait.
-    if (accessLoading || chatsLoading || handledDm.current === dmTarget) return;
+    // With the chats still loading, an existing DM looks like none, and with the
+    // cast still loading a new one has no name: wait.
+    if (accessLoading || chatsLoading || castLoading) return;
+    if (handledDm.current === dmTarget) return;
     handledDm.current = dmTarget;
     // You and them: the one you play, or you yourself while playing nobody (to
     // the console operator: your console). The console always is you.
@@ -165,6 +167,7 @@ export function ChatsStage() {
     canPlay,
     accessLoading,
     chatsLoading,
+    castLoading,
     t,
   ]);
 

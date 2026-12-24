@@ -8,7 +8,6 @@ import { useCharacterStatus } from "@/hooks/use-characters";
 import { useSimNow } from "@/hooks/use-clock";
 import { useLocationRecord, usePlaces } from "@/hooks/use-location";
 import { useSelection } from "@/hooks/use-selection";
-import { firstName } from "@/lib/format";
 import { useFormatters } from "@/lib/i18n/format";
 import { placeName, positionAt } from "@/lib/location/places";
 import { useActivityLabel } from "@/hooks/use-activity-label";
@@ -16,8 +15,7 @@ import { taskIcon } from "@/lib/state/task-icon";
 import { formatSimTime, progress } from "@/lib/time/sim";
 import { cx } from "@/ui/cx";
 import { DetailSection } from "@/ui/detail";
-import { Tooltip } from "@/ui/tooltip";
-import { CharacterAvatar } from "./character-avatar";
+import { PersonChip } from "./person-chip";
 
 /**
  * What they're doing, where, and with whom: a line each, under one heading.
@@ -114,25 +112,7 @@ export function RightNow({
               <ul className="flex flex-wrap gap-1">
                 {company.map((m) => (
                   <li key={m.id}>
-                    <Tooltip label={m.name} names>
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-ui-tint py-0.5 ps-0.5 pe-2.5 text-[0.8125rem] font-bold hover:inset-ring-2 hover:inset-ring-ui-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary"
-                        onClick={() =>
-                          void select({ kind: "character", id: m.id })
-                        }
-                      >
-                        <CharacterAvatar
-                          id={m.id}
-                          name={m.name}
-                          avatarUrl={m.avatarUrl}
-                          kind={m.kind}
-                          size="sm"
-                          decorative
-                        />
-                        <span>{firstName(m.name)}</span>
-                      </button>
-                    </Tooltip>
+                    <PersonChip person={m} />
                   </li>
                 ))}
               </ul>

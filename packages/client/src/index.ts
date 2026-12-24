@@ -294,6 +294,41 @@ export type OpenGroupPayload = z.infer<typeof OpenGroupPayloadSchema>;
 export const OpenGroupResponseSchema = z.object({ chatId: z.string() });
 export type OpenGroupResponse = z.infer<typeof OpenGroupResponseSchema>;
 
+/** GET /kazusa/friends: who a character can text, and requests not answered. */
+export const FriendsQuerySchema = z.object({ character: z.string().min(1) });
+export const FriendsResponseSchema = z.object({
+  friends: z.array(z.string()),
+  /** Asked them. */
+  incoming: z.array(z.string()),
+  /** They asked. */
+  outgoing: z.array(z.string()),
+});
+export type FriendsResponse = z.infer<typeof FriendsResponseSchema>;
+
+/**
+ * POST /kazusa/friends/manage, as whoever is played: `add` asks, or says yes to
+ * someone who asked; `delete` ends it, or turns a request down.
+ */
+export const ManageFriendPayloadSchema = z.object({
+  action: z.enum(["add", "delete"]),
+  who: z.string().min(1),
+  message: z.string().trim().max(200).optional(),
+});
+export type ManageFriendPayload = z.infer<typeof ManageFriendPayloadSchema>;
+export const ManageFriendResponseSchema = z.object({
+  change: z.enum([
+    "asked",
+    "accepted",
+    "already-friends",
+    "already-asked",
+    "deleted",
+    "declined",
+    "withdrawn",
+    "not-friends",
+  ]),
+});
+export type ManageFriendResponse = z.infer<typeof ManageFriendResponseSchema>;
+
 /** POST /kazusa/chats/settings: the owner's settings for a group. */
 export const ChatSettingsPayloadSchema = z.object({
   chatId: z.string().min(1),
@@ -2620,6 +2655,13 @@ export const PlayerStreamEventSchema = z.object({
 });
 export type PlayerStreamEvent = z.infer<typeof PlayerStreamEventSchema>;
 
+/** Something changed between two characters' friends lists. */
+export const FriendsStreamEventSchema = z.object({
+  type: z.literal("friends"),
+  pair: z.array(z.string()),
+});
+export type FriendsStreamEvent = z.infer<typeof FriendsStreamEventSchema>;
+
 /**
  * What happens in chats the player isn't in, wrapped so it is never applied as
  * the player's own: a message, someone composing, or a change to the chat
@@ -2653,6 +2695,7 @@ export const StreamEventSchema = z.discriminatedUnion("type", [
   StatusStreamEventSchema,
   JournalStreamEventSchema,
   ClockStreamEventSchema,
+  FriendsStreamEventSchema,
   DesiresStreamEventSchema,
   StatsStreamEventSchema,
   LocationStreamEventSchema,
