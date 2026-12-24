@@ -51,9 +51,9 @@ If people see no difference, that section is one line instead:
 
 ## Before you merge
 
-- Run `/review` on every pull request, with everything committed and no stray
-  files. Then add the line `Reviewed with /review at <commit>`. After any later
-  commit, run it again.
+- Run the `review` skill on every pull request, with everything committed and no
+  stray files. Then add the line it prints, `Reviewed with /review at <commit>`.
+  After any later commit, run it again.
 - Merge with `gh pr merge <number> --repo f1yingbanana/kazusa --squash`.
 
 `scripts/agent-rules.mjs` holds you to this. In Claude Code it refuses UI edits
