@@ -145,7 +145,9 @@ describe("prProblems", () => {
 
 describe("review", () => {
   it("counts only when it ends on the files it started on", () => {
-    vi.stubEnv("HOME", mkdtempSync(path.join(tmpdir(), "home-")));
+    const home = mkdtempSync(path.join(tmpdir(), "home-"));
+    vi.stubEnv("HOME", home);
+    vi.stubEnv("USERPROFILE", home); // Windows
     const repo = mkdtempSync(path.join(tmpdir(), "reviewed-"));
     const git = (...args) =>
       execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
@@ -161,6 +163,7 @@ describe("review", () => {
     const started = review("start", undefined, repo);
     expect(started).toBe(tree);
     expect(wasReviewed(tree)).toBe(false);
+    git("update-index", "--assume-unchanged", "a.ts");
     write("two");
     expect(() => review("finish", started, repo)).toThrow(/files changed/);
     expect(wasReviewed(tree)).toBe(false);

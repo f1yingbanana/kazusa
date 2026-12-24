@@ -9,13 +9,13 @@
  * - `review start` and `review finish <id>`: the `review` skill records what it
  *   finished on, which the hook looks for before a merge.
  *
- * The hook always runs the main folder's copy, so a branch is held to `main`.
- * Kazusa and OpenRP each keep a copy: change both. Its tests are in Kazusa.
+ * The hook and the skill run the main folder's copy, so a branch is held to
+ * `main` and can't vouch for itself. Kazusa and OpenRP each keep a copy: change
+ * both. Its tests are in Kazusa.
  */
 import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
-  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -218,23 +218,15 @@ export function wasReviewed(tree) {
  */
 function filesId(root) {
   const scratch = mkdtempSync(path.join(tmpdir(), "agent-rules-"));
-  const index = path.join(scratch, "index");
   const git = (...args) =>
     execFileSync("git", ["-C", root, ...args], {
       encoding: "utf8",
-      env: { ...process.env, GIT_INDEX_FILE: index },
+      env: { ...process.env, GIT_INDEX_FILE: path.join(scratch, "index") },
     }).trim();
   try {
-    // A copy, so what's staged stays as it is.
-    copyFileSync(
-      path.resolve(
-        root,
-        execFileSync("git", ["-C", root, "rev-parse", "--git-path", "index"], {
-          encoding: "utf8",
-        }).trim(),
-      ),
-      index,
-    );
+    // A new index: the folder's own can be told to overlook changes, and what's
+    // staged there stays as it is.
+    git("read-tree", "HEAD");
     git("add", "--all");
     return git("write-tree");
   } finally {
@@ -256,8 +248,9 @@ export function review(step, started, cwd = process.cwd()) {
   }
   mkdirSync(path.dirname(reviewLog()), { recursive: true });
   appendFileSync(reviewLog(), `${now} ${new Date().toISOString()} ${root}\n`);
-  return now === git("rev-parse", "HEAD^{tree}")
-    ? `Reviewed with /review at ${git("rev-parse", "--short=8", "HEAD")}`
+  const head = git("rev-parse", "HEAD");
+  return now === git("rev-parse", `${head}^{tree}`)
+    ? `Reviewed with /review at ${head.slice(0, 8)}`
     : "Recorded. Some of these files aren't committed: commit them all, unchanged, before you merge.";
 }
 

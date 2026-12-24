@@ -20,10 +20,13 @@ nothing.
 ## 1. Start
 
 ```bash
-node scripts/agent-rules.mjs review start
+rules="$(git rev-parse --path-format=absolute --git-common-dir)/../scripts/agent-rules.mjs"
+node "$rules" review start
 ```
 
-It prints an id for the files as they are now. Keep it for step 5.
+That is the main folder's copy of the script, run from the branch's folder: code
+you haven't read yet shouldn't record its own review. It prints an id for the
+files as they are now. Keep it for step 5.
 
 Then get the diff. The base is the pull request's
 (`gh pr view <number> --json baseRefName`), or `main` when there is no pull
@@ -113,7 +116,7 @@ Only when you read the whole diff, every reader answered, and nothing critical
 is open:
 
 ```bash
-node scripts/agent-rules.mjs review finish <id>
+node "$rules" review finish <id>   # set `rules` again in a new shell
 ```
 
 It refuses if the files changed since the start. Otherwise it records the review
