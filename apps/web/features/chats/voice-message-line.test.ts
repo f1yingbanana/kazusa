@@ -52,7 +52,7 @@ describe("VoiceMessageLine", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.canHear = true;
-    useOpenedVoices.setState({ ids: [] });
+    useOpenedVoices.setState({ ids: [], looks: {} });
   });
   afterEach(cleanup);
 

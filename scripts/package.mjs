@@ -76,6 +76,7 @@ const INCLUDED = [
   "scripts/build-plugin.mjs",
   "scripts/dev.mjs",
   "scripts/drive-letter.mjs",
+  "scripts/old-traces.mjs",
   "scripts/picture.mjs",
   "scripts/plugin-startup.mjs",
   "scripts/registry.mjs",

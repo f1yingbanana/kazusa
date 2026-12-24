@@ -54,6 +54,10 @@ const CONFIG: readonly (readonly [string, string])[] = [
   ["core.longpaths", "true"],
   ["core.quotePath", "false"],
   ["fetch.fsckObjects", "true"],
+  // Git's own clean-up copies every save into a new pack, on a disk that may
+  // not have the room, and packs replaced autosaves so they can't be freed
+  // (`freeReplacedSaves`).
+  ["maintenance.auto", "false"],
   ["commit.gpgSign", "false"],
   ["tag.gpgSign", "false"],
   ["user.name", "Kazusa"],
@@ -203,6 +207,8 @@ export function fetchInto(
       "http.lowSpeedTime=60",
       "fetch",
       "--progress",
+      // For worlds made before `CONFIG` said so.
+      "--no-auto-maintenance",
       "--no-tags",
       source.url,
       `+${source.from}:${source.to}`,

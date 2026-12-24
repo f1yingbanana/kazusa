@@ -20,11 +20,9 @@ export interface VoiceMessageLabels {
   readonly showWords: string;
 }
 
-export interface VoiceMessageMark {
-  readonly weight: number;
-  readonly at: number;
-  readonly pause: boolean;
-}
+/** Up to the next space, or nothing in scripts that break anywhere. */
+const REST_OF_WORD =
+  /^[^\s\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]*/u;
 
 /**
  * Something said into a phone. Until it is played its words stay hidden, as
@@ -38,7 +36,7 @@ export function VoiceMessage({
   position = "single",
   text,
   said,
-  marks,
+  bars,
   seconds,
   sound,
   phase = "idle",
@@ -55,7 +53,8 @@ export function VoiceMessage({
   text: string;
   /** How much of `text` shows, from its start; undefined while none does. */
   said?: string;
-  marks: readonly VoiceMessageMark[];
+  /** How loud it is along its length, 0 to 1 each; more make it wider. */
+  bars: readonly number[];
   seconds: number;
   /** How it sounded, for whoever can't hear it. */
   sound?: string;
@@ -86,106 +85,108 @@ export function VoiceMessage({
         : PlayIcon;
   return (
     <Bubble side={side} tone={tone} position={position} as="div" {...props}>
-      <div className="flex min-h-9 items-center gap-2.5">
-        {onPlay ? (
-          <TextButton
-            ref={play}
-            aria-label={
-              phase === "making"
-                ? labels?.making
-                : phase === "playing"
-                  ? labels?.stop
-                  : labels?.play
-            }
-            aria-busy={phase === "making"}
-            onClick={onPlay}
-            className={cx(
-              "-ms-1.5 grid size-9 shrink-0 place-items-center rounded-full outline-none transition-[scale,background-color,color] duration-200 hover:scale-106 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-94 [&_svg]:size-4 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-1",
-              mine
-                ? "bg-ui-on-primary/20 text-ui-on-primary focus-visible:outline-ui-on-primary"
-                : fresh || phase !== "idle"
-                  ? "bg-ui-primary text-ui-on-primary focus-visible:outline-ui-primary"
-                  : "bg-ui-surface text-ui-primary focus-visible:outline-ui-primary",
-            )}
-          >
-            <Icon
-              aria-hidden
+      <div
+        className="max-w-full"
+        style={{ width: `${7.5 + bars.length * 0.375}rem` }}
+      >
+        <div className="flex min-h-9 items-center gap-2.5">
+          {onPlay ? (
+            <TextButton
+              ref={play}
+              aria-label={
+                phase === "making"
+                  ? labels?.making
+                  : phase === "playing"
+                    ? labels?.stop
+                    : labels?.play
+              }
+              aria-busy={phase === "making"}
+              onClick={onPlay}
               className={cx(
-                "fill-current",
-                phase === "making" && "fill-none motion-safe:animate-ui-spin",
-                phase === "idle" && "translate-x-px",
-              )}
-            />
-          </TextButton>
-        ) : (
-          <MicIcon aria-hidden className={cx("size-4 shrink-0", soft)} />
-        )}
-        <span aria-hidden className="flex h-7 min-w-0 items-center">
-          {marks.map((mark, index) => (
-            // The space after a mark gives way first where the bubble is narrow.
-            <span
-              key={index}
-              className={cx(
-                "flex h-full min-w-[3.5px] items-center",
-                mark.pause ? "w-2.5" : "w-1.5",
+                "-ms-1.5 grid size-9 shrink-0 place-items-center rounded-full outline-none transition-[scale,background-color,color] duration-200 hover:scale-106 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-94 [&_svg]:size-4 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-1",
+                mine
+                  ? "bg-ui-on-primary/20 text-ui-on-primary focus-visible:outline-ui-on-primary"
+                  : fresh || phase !== "idle"
+                    ? "bg-ui-primary text-ui-on-primary focus-visible:outline-ui-primary"
+                    : "bg-ui-surface text-ui-primary focus-visible:outline-ui-primary",
               )}
             >
-              <span
-                style={{ height: `${20 + mark.weight * 80}%` }}
+              <Icon
+                aria-hidden
                 className={cx(
-                  "w-[3px] shrink-0 rounded-full bg-current transition-opacity duration-150",
-                  mine ? "text-ui-on-primary" : "text-ui-primary",
-                  phase === "playing" && mark.at > progress
-                    ? "opacity-30"
-                    : phase === "making"
-                      ? "opacity-30 motion-safe:animate-ui-pulse"
-                      : fresh || phase === "playing"
-                        ? "opacity-100"
-                        : "opacity-55",
+                  "fill-current",
+                  phase === "making" && "fill-none motion-safe:animate-ui-spin",
+                  phase === "idle" && "translate-x-px",
                 )}
               />
-            </span>
-          ))}
-        </span>
-        <span
-          className={cx("shrink-0 text-xs font-bold tabular-nums", soft)}
-        >{`${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`}</span>
-        {said === undefined && onShowWords ? (
-          <Tooltip label={labels?.showWords} names>
-            <TextButton
-              aria-label={labels?.showWords}
-              onClick={() => {
-                // This button goes away.
-                play.current?.focus({ preventScroll: true });
-                onShowWords();
-              }}
-              className={cx(
-                "-me-1.5 grid size-8 shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-ui-surface/60 focus-visible:outline-2 focus-visible:outline-current pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 [&_svg]:size-4",
-                soft,
-              )}
-            >
-              <CaptionsIcon aria-hidden />
             </TextButton>
-          </Tooltip>
-        ) : null}
-      </div>
-      {said === undefined ? null : (
-        <p
-          className={cx(
-            "pt-1 pb-0.5",
-            closed && "motion-safe:animate-ui-fade-in",
+          ) : (
+            <MicIcon aria-hidden className={cx("size-4 shrink-0", soft)} />
           )}
-        >
-          {!onPlay && sound ? (
-            <span className={cx("me-1.5 text-[0.8125rem] italic", soft)}>
-              {sound}
-            </span>
+          <span
+            aria-hidden
+            className="flex h-7 min-w-0 flex-1 items-center justify-between"
+          >
+            {bars.map((bar, index) => (
+              <span
+                key={index}
+                style={{ height: `max(3px, ${bar * 100}%)` }}
+                className={cx(
+                  "w-[3px] rounded-full bg-current transition-[height,opacity] duration-300 ease-out motion-reduce:transition-none",
+                  mine ? "text-ui-on-primary" : "text-ui-primary",
+                  phase === "playing" && index / bars.length > progress
+                    ? "opacity-35"
+                    : phase === "making"
+                      ? "opacity-35 motion-safe:animate-ui-pulse"
+                      : fresh || phase === "playing"
+                        ? "opacity-100"
+                        : "opacity-60",
+                )}
+              />
+            ))}
+          </span>
+          <span
+            className={cx("shrink-0 text-xs font-bold tabular-nums", soft)}
+          >{`${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`}</span>
+          {said === undefined && onShowWords ? (
+            <Tooltip label={labels?.showWords} names>
+              <TextButton
+                aria-label={labels?.showWords}
+                onClick={() => {
+                  // This button goes away.
+                  play.current?.focus({ preventScroll: true });
+                  onShowWords();
+                }}
+                className={cx(
+                  "-me-1.5 grid size-8 shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-ui-surface/60 focus-visible:outline-2 focus-visible:outline-current pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 [&_svg]:size-4",
+                  soft,
+                )}
+              >
+                <CaptionsIcon aria-hidden />
+              </TextButton>
+            </Tooltip>
           ) : null}
-          {said}
-          {/* The rest holds its place, so the bubble grows once, not per word. */}
-          <span className="opacity-0">{text.slice(said.length)}</span>
-        </p>
-      )}
+        </div>
+        {said === undefined ? null : (
+          <p
+            className={cx(
+              "pt-1 pb-0.5",
+              closed && "motion-safe:animate-ui-fade-in",
+            )}
+          >
+            {!onPlay && sound ? (
+              <span className={cx("me-1.5 text-[0.8125rem] italic", soft)}>
+                {sound}
+              </span>
+            ) : null}
+            {said}
+            {/* A word half said is already on the line it ends on. */}
+            <span aria-hidden className="invisible">
+              {REST_OF_WORD.exec(text.slice(said.length))?.[0]}
+            </span>
+          </p>
+        )}
+      </div>
     </Bubble>
   );
 }

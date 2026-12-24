@@ -10,7 +10,8 @@ import { actionLine, isOneOnOne } from "@/lib/source/chats/display";
 import { buildRuns } from "@/lib/source/chats/runs";
 import type { ChatInfo } from "@/lib/source/chats/types";
 import { useSources } from "@/lib/source/provider";
-import { voiceMarks, voiceSeconds } from "@/lib/voice/marks";
+import { useOpenedVoices } from "@/lib/state/opened-voices";
+import { expectedLook } from "@/lib/voice/marks";
 import {
   Bubble,
   DayMark,
@@ -86,6 +87,7 @@ export function ScreenshotCard({
   resolve: Resolve;
 }) {
   const { world } = useSources();
+  const looks = useOpenedVoices((state) => state.looks);
   const format = useFormatters();
   const place = usePlace(chat.placeId);
   const group = !isOneOnOne(chat, userId);
@@ -175,8 +177,7 @@ export function ScreenshotCard({
                         position={positionOf(index, run.messages.length)}
                         text={message.text}
                         said={message.text}
-                        marks={voiceMarks(message.text)}
-                        seconds={voiceSeconds(message.text)}
+                        {...(looks[message.id] ?? expectedLook(message.text))}
                       />
                     );
                   return (

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { speakLine } from "@/lib/source/voice/http";
+import { heardLook, type VoiceLook } from "@/lib/voice/marks";
 import { allowVoice, playVoice, stopVoice } from "@/lib/voice/player";
 import { toast } from "@/ui/toast";
 
@@ -17,11 +18,15 @@ export function useVoiceMessage(line: {
   readonly speakerId: string;
   readonly text: string;
   readonly sound?: string;
+  /** How many bars it is drawn with. */
+  readonly bars: number;
+  /** What its voice looks like, as soon as it is here. */
+  readonly onLook: (look: VoiceLook) => void;
 }): {
   readonly phase: "idle" | "making" | "playing";
   /** How far it has played, 0 to 1. */
   readonly progress: number;
-  /** Its length, once its audio is here. */
+  /** Its length by the player, for when its look can't be read. */
   readonly seconds: number | undefined;
   /** Plays it, or stops it. True once it was heard, or couldn't be. */
   readonly toggle: () => Promise<boolean>;
@@ -70,6 +75,9 @@ export function useVoiceMessage(line: {
         toast.error(t("noVoice"));
         return true;
       }
+      const look = await heardLook(clip, line.bars);
+      if (signal.aborted) return false;
+      if (look) line.onLook(look);
       sounding = true;
       setPhase("playing");
       let heard = false;

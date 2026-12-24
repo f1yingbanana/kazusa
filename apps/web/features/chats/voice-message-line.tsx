@@ -6,8 +6,12 @@ import { useTranslations } from "use-intl";
 import { useCanHear } from "@/hooks/use-voice";
 import { useVoiceMessage } from "@/hooks/use-voice-message";
 import type { DisplayMessage } from "@/lib/source/chats/runs";
-import { openVoice, useOpenedVoices } from "@/lib/state/opened-voices";
-import { voiceMarks, voiceSeconds } from "@/lib/voice/marks";
+import {
+  keepLook,
+  openVoice,
+  useOpenedVoices,
+} from "@/lib/state/opened-voices";
+import { expectedLook } from "@/lib/voice/marks";
 import { VoiceMessage } from "@/ui/voice-message";
 
 /**
@@ -26,14 +30,17 @@ export function VoiceMessageLine({
   const sound = message.voice?.sound;
   const canHear = useCanHear(message.senderId);
   const opened = useOpenedVoices(({ ids }) => ids.includes(message.id));
+  const expected = useMemo(() => expectedLook(text), [text]);
+  const heard = useOpenedVoices(({ looks }) => looks[message.id]);
   const voice = useVoiceMessage({
     speakerId: message.senderId,
     text,
+    bars: expected.bars.length,
+    onLook: (look) => keepLook(message.id, look),
     ...(sound ? { sound } : {}),
   });
   /** Heard for the first time: its words come out as they are said. */
   const [first, setFirst] = useState(false);
-  const marks = useMemo(() => voiceMarks(text), [text]);
   const hidden = !opened && canHear !== false;
   const said =
     first && voice.phase === "playing"
@@ -46,8 +53,8 @@ export function VoiceMessageLine({
       {...props}
       text={text}
       said={said}
-      marks={marks}
-      seconds={voice.seconds ?? voiceSeconds(text)}
+      bars={(heard ?? expected).bars}
+      seconds={heard?.seconds ?? voice.seconds ?? expected.seconds}
       {...(sound ? { sound } : {})}
       phase={voice.phase}
       progress={voice.progress}

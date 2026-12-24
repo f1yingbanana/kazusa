@@ -122,6 +122,7 @@ describe("listWorlds and cloneWorld", () => {
       ["refs/heads/play", "refs/tags/v0.2.0"].join("\n"),
     );
     expect(git(live, "config", "core.autocrlf")).toBe("false");
+    expect(git(live, "config", "maintenance.auto")).toBe("false");
     // The machine's config and runtime state are local.
     put(path.join(live, "openclaw.json"), "{}");
     put(path.join(live, ".state/db.sqlite"), "db");

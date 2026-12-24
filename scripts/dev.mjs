@@ -48,6 +48,7 @@ import {
   skipUnusedStartupWork,
   startProviderPlugins,
 } from "./plugin-startup.mjs";
+import { findGit } from "../apps/kazusa/plugins/kazusa/src/world/git.ts";
 import {
   isClone,
   worldGit,
@@ -55,6 +56,7 @@ import {
 import {
   AUTOSAVE,
   autosaveStart,
+  freeReplacedSaves,
   isRunning,
   loadGame,
   newSaveRef,
@@ -64,6 +66,7 @@ import {
 } from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
 import { PLUGIN } from "./build-plugin.mjs";
 import { capitalDrive, relinkWorkspaces } from "./drive-letter.mjs";
+import { clearOldTraces } from "./old-traces.mjs";
 import { syncSystemAgent, syncSystemAgentSkills } from "./system-agent.mjs";
 import {
   applyPending,
@@ -265,11 +268,14 @@ delete process.env.KAZUSA_OWNER_TOKEN;
 delete process.env.KAZUSA_PROVIDER_KEY;
 const children = new Map();
 let stopping = false;
+/** Aborted once Kazusa is stopping. */
+const halt = new AbortController();
 let updating = false;
 
 function stop(exitCode, { fromConsole = false } = {}) {
   if (stopping) return;
   stopping = true;
+  halt.abort();
   clearInterval(updateWatch);
   process.exitCode = exitCode;
   console.log(
@@ -444,6 +450,10 @@ async function carryOut(request) {
   }
   if (stopped && !stopping) {
     set("starting");
+    // A save made while traces were on brings them back.
+    await clearTraces();
+  }
+  if (stopped && !stopping) {
     startGateway({ paused: request.op === "load" });
     // Up once Kazusa's own routes answer, not just the port: the page that
     // asked reloads or refetches then. A few minutes at most.
@@ -558,33 +568,66 @@ if (PUBLIC && !PACKAGED && !HOT && !(CONTAINER && BUILT))
     stdio: "inherit",
   });
 
-start(
-  "web",
-  process.execPath,
-  [
-    NEXT,
-    PACKAGED || (PUBLIC && !HOT) ? "start" : "dev",
-    "--hostname",
-    CONTAINER ? "0.0.0.0" : "127.0.0.1",
-    "--port",
-    String(WEB_PORT),
-  ],
-  {
-    cwd: path.join(ROOT, "apps/web"),
-    env: {
-      ...process.env,
-      KAZUSA_GATEWAY_URL: `http://127.0.0.1:${GATEWAY_PORT}`,
-      OPENCLAW_GATEWAY_TOKEN: token,
-      // Scene art is read from here, so it never waits on a busy Gateway.
-      KAZUSA_WORLD_DIR: WORLD,
-      // Tells the updater someone can restart Kazusa once it's staged.
-      KAZUSA_SUPERVISED: "1",
-      ...(PUBLIC
-        ? { KAZUSA_AUTH_MODE: "public", KAZUSA_OWNER_SIGN_IN: "1" }
-        : {}),
+/**
+ * How long a start may spend freeing replaced autosaves; the next start carries
+ * on. With the old traces' two minutes, far under Kazusa Cloud's 30 for a
+ * start.
+ */
+const FREE_SAVES_MS = 2 * 60_000;
+
+/** The space of replaced autosaves comes back. Never in a world's way. */
+async function freeSaves() {
+  const bin = existsSync(CONFIG) && isClone(WORLD) ? findGit(ROOT) : undefined;
+  if (!bin) return;
+  try {
+    const { freed, cutShort } = await freeReplacedSaves(
+      bin,
+      WORLD,
+      AbortSignal.any([halt.signal, AbortSignal.timeout(FREE_SAVES_MS)]),
+    );
+    if (freed >= 1e6)
+      console.log(
+        `Freed ${Math.round(freed / 1e6)} MB of replaced or deleted saves.`,
+      );
+    if (cutShort && !stopping)
+      console.log("Some replaced saves are left for the next start.");
+  } catch (error) {
+    console.warn(`Couldn't free the space of replaced saves: ${error.message}`);
+  }
+}
+
+// Before the frontend, whose downloads and deleted saves use the repository
+// too, and before what needs the room: a save cut short, the old traces.
+await freeSaves();
+
+if (!stopping)
+  start(
+    "web",
+    process.execPath,
+    [
+      NEXT,
+      PACKAGED || (PUBLIC && !HOT) ? "start" : "dev",
+      "--hostname",
+      CONTAINER ? "0.0.0.0" : "127.0.0.1",
+      "--port",
+      String(WEB_PORT),
+    ],
+    {
+      cwd: path.join(ROOT, "apps/web"),
+      env: {
+        ...process.env,
+        KAZUSA_GATEWAY_URL: `http://127.0.0.1:${GATEWAY_PORT}`,
+        OPENCLAW_GATEWAY_TOKEN: token,
+        // Scene art is read from here, so it never waits on a busy Gateway.
+        KAZUSA_WORLD_DIR: WORLD,
+        // Tells the updater someone can restart Kazusa once it's staged.
+        KAZUSA_SUPERVISED: "1",
+        ...(PUBLIC
+          ? { KAZUSA_AUTH_MODE: "public", KAZUSA_OWNER_SIGN_IN: "1" }
+          : {}),
+      },
     },
-  },
-);
+  );
 
 while (!stopping && !(await isListening(WEB_PORT))) await sleep(POLL_MS);
 if (!stopping) {
@@ -687,6 +730,12 @@ function startGateway({ paused = false } = {}) {
   });
 }
 
+/** Old debug traces go before the Gateway opens the databases. */
+async function clearTraces() {
+  for (const line of await clearOldTraces(WORLD, { stopped: () => stopping }))
+    console.log(line);
+}
+
 if (!stopping) {
   // Starting over sets the old world's `.state/` aside, the token with it; the
   // frontend already has this one.
@@ -700,5 +749,6 @@ if (!stopping) {
   } catch (error) {
     console.warn(`Couldn't autosave the world's start: ${error.message}`);
   }
-  startGateway({ paused });
+  await clearTraces();
+  if (!stopping) startGateway({ paused });
 }
