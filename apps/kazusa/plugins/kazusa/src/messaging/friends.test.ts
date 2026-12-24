@@ -246,6 +246,7 @@ describe("texting friends", () => {
     await vi.waitFor(() => expect(awaiting).toHaveBeenCalledTimes(1));
     await messaging.manageFriend("airi", { action: "delete", who: "natsu" });
     // Nor does she wait for an answer to it.
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(awaiting).toHaveBeenCalledTimes(1);
     const [chat] = await messaging.listChats("natsu");
     const chatId = (await messaging.observeChats([], { kind: "text" }))[0].chat
