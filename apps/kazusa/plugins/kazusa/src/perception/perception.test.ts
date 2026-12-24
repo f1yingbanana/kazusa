@@ -782,6 +782,60 @@ describe("Scoring private texts", () => {
     expect(h.snapshot().pending).toEqual([]);
   });
 
+  it("leaves a look that waited for a slot out of a turn its answer came before", async () => {
+    let answered = false;
+    const h = setupWake({
+      scoresTexts: async () => true,
+      confirm: async (_agentId, item) => (answered ? undefined : item),
+    });
+    await h.router.receive("alice", silence());
+    const state = h.snapshot();
+    const { foreseen: _, ...look } = state.pending[0];
+    state.pending = [{ ...look, action: "QUEUE_NEXT" }];
+    h.states.set("alice", state);
+    const wake = h.evaluateDecision.getMockImplementation();
+    h.evaluateDecision.mockImplementation(async (...args: unknown[]) => {
+      answered = true;
+      return (await wake?.(...args)) as unknown;
+    });
+    h.setTime(NOW + 15 * 60_000);
+    await h.router.receive("alice", {
+      ...from("carol", "hey", NOW + 15 * 60_000),
+      sessionKey: "agent:alice:chat:group:club",
+    });
+    expect(h.deliveries.map((item) => item.ids)).toEqual([["carol-hey"]]);
+    expect(h.snapshot().pending.map((item) => item.id)).not.toContain(
+      "silence:m1:0",
+    );
+  });
+
+  it("plans the next look only once this one gets its slot", async () => {
+    const slots = new BrainSlots();
+    const h = phone(() => ({ left: "STUCK", pull: "FRIEND", free: "YES" }), {
+      maxConcurrentBrains: 1,
+    });
+    const router = h.restart({ slots });
+    slots.acquire("bob", 1, () => {}, 0);
+    slots.dispatch("bob");
+    await router.receive("alice", silence());
+    for (const minute of [3, 6, 9, 30]) {
+      h.setTime(NOW + minute * 60_000);
+      await router.drain("alice");
+      expect(h.snapshot().pending.map((item) => item.id)).toEqual([
+        "silence:m1:0",
+      ]);
+    }
+    expect(h.deliveries).toEqual([]);
+    slots.release("bob", 1);
+    await vi.waitFor(() =>
+      expect(h.deliveries.map((item) => item.ids)).toEqual([["silence:m1:0"]]),
+    );
+    expect(h.snapshot().pending.map((item) => item.id)).toContain(
+      "silence:m1:1",
+    );
+    router.dispose();
+  });
+
   it("still delivers private texts when the rubric can't be read", async () => {
     const h = setupWake({
       scoresTexts: async () => {

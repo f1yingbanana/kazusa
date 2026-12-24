@@ -1766,10 +1766,11 @@ export class Perception {
         activeTask,
         heard,
       );
-      // An answer can come while the silence is being scored.
+      // An answer can come while they decide, also to a look that waited for a
+      // slot and would go along.
       const answered = new Set<string>();
       if (action === "STEER" && this.deps.confirm)
-        for (const item of current)
+        for (const item of [...current, ...looking])
           if (item.silence && !(await this.confirmed(agentId, item)))
             answered.add(stimulusKey(item));
       if (answered.size) {
@@ -1777,7 +1778,7 @@ export class Perception {
           (item) => !answered.has(stimulusKey(item)),
         );
         await this.save(agentId, state);
-        continue;
+        if (current.some((item) => answered.has(stimulusKey(item)))) continue;
       }
       if (action === "STEER" && current.length && !busy && delayMs > 0) {
         const notBefore = this.deps.clock.time() + delayMs;
@@ -1802,18 +1803,9 @@ export class Perception {
             this.isCurrent(item, currentTask) &&
             item.action &&
             !item.reviewAfterRun &&
+            !answered.has(stimulusKey(item)) &&
             !current.some((entry) => stimulusKey(entry) === stimulusKey(item)),
         );
-        // One look, and if still nothing comes, a later one.
-        for (const item of current) {
-          if (!item.silence) continue;
-          const later = this.nextLook(item, item.silence);
-          // There already when this look had to be handed over again.
-          state.pending = state.pending.filter(
-            (entry) => stimulusKey(entry) !== stimulusKey(later),
-          );
-          state.pending.push(later);
-        }
         const admitted = this.batchWithPlayers([
           ...current,
           ...approved.filter((item) => item.action === "STEER"),
@@ -2530,6 +2522,17 @@ export class Perception {
         this.slots.dispatch(agentId);
       } else steerCustody().set(delivery.id, new AbortController());
       state.deliveries = [...(state.deliveries ?? []), delivery];
+      // One look, and if still nothing comes, a later one: planned as this one
+      // is handed over, so it never comes due while this one waits for a slot.
+      for (const item of bundle) {
+        if (!item.silence) continue;
+        const later = this.nextLook(item, item.silence);
+        // There already when this look had to be handed over again.
+        state.pending = state.pending.filter(
+          (entry) => stimulusKey(entry) !== stimulusKey(later),
+        );
+        state.pending.push(later);
+      }
       await this.save(agentId, state);
       return delivery;
     } catch (error) {
