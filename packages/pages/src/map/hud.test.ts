@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { LookingAt } from "./map-hud";
+import { LookingAt } from "./hud";
 
 afterEach(cleanup);
 

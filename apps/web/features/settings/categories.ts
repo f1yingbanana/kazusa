@@ -66,14 +66,6 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     component: GeneralSettings,
   },
   {
-    id: "publishing",
-    group: "world",
-    icon: Share2Icon,
-    requiresPermission: "manage",
-    requiresMaintain: true,
-    component: PublishingSettings,
-  },
-  {
     id: "models",
     group: "world",
     icon: BoxesIcon,
@@ -122,6 +114,14 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     requiresPermission: "manage",
     requiresMaintain: true,
     component: UpdateSettings,
+  },
+  {
+    id: "publishing",
+    group: "system",
+    icon: Share2Icon,
+    requiresPermission: "manage",
+    requiresMaintain: true,
+    component: PublishingSettings,
   },
 ];
 

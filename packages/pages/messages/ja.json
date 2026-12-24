@@ -98,5 +98,39 @@
     "previousName": "前へ：{name} (←)",
     "next": "次へ",
     "nextName": "次へ：{name} (→)"
+  },
+  "map": {
+    "canvasLabel": "ワールドマップ",
+    "roleDescription": "マップ",
+    "zoomMessage": "マップ倍率 {percent}%",
+    "controls": {
+      "toolbarLabel": "マップ",
+      "zoomIn": "拡大",
+      "zoomOut": "縮小",
+      "fitAll": "全体を表示",
+      "findMe": "現在地へ"
+    },
+    "planes": {
+      "label": "マップ階層",
+      "elsewhere": "その他"
+    },
+    "marker": {
+      "edit": "{name}を編集",
+      "youAreHere": "現在地",
+      "countHere": "{count}人",
+      "peopleTalking": "会話中",
+      "join": "{first}、{second}"
+    },
+    "youLabel": "あなた（{name}）",
+    "liveHere": "住民{count}人",
+    "livesAt": "住まい：{place}",
+    "placePeek": {
+      "nobodyHere": "誰もいません",
+      "placesInside": "{count, plural, other {中に#か所}}",
+      "summaryJoin": "{presence} · {inside}",
+      "moreRoads": "{count, plural, other {ほか#本の道}}",
+      "youAreHere": "現在地",
+      "clickToLookInside": "クリックして中を見る"
+    }
   }
 }

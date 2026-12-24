@@ -98,5 +98,39 @@
     "previousName": "上一个：{name} (←)",
     "next": "下一个",
     "nextName": "下一个：{name} (→)"
+  },
+  "map": {
+    "canvasLabel": "世界地图",
+    "roleDescription": "地图",
+    "zoomMessage": "地图缩放至 {percent}%",
+    "controls": {
+      "toolbarLabel": "地图",
+      "zoomIn": "放大",
+      "zoomOut": "缩小",
+      "fitAll": "显示完整地图",
+      "findMe": "定位自己"
+    },
+    "planes": {
+      "label": "地图位面",
+      "elsewhere": "其他区域"
+    },
+    "marker": {
+      "edit": "编辑 {name}",
+      "youAreHere": "你在这里",
+      "countHere": "{count} 人在此",
+      "peopleTalking": "有人交谈",
+      "join": "{first}，{second}"
+    },
+    "youLabel": "你（{name}）",
+    "liveHere": "{count} 位居民",
+    "livesAt": "住在{place}",
+    "placePeek": {
+      "nobodyHere": "这里没人",
+      "placesInside": "内有 {count, plural, other {# 个地点}}",
+      "summaryJoin": "{presence} · {inside}",
+      "moreRoads": "另有 {count, plural, other {# 条路线}}",
+      "youAreHere": "你在这里",
+      "clickToLookInside": "点击查看内部"
+    }
   }
 }

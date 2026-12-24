@@ -21,13 +21,8 @@ import { useLiveStore } from "@/lib/live/state";
 import { ListRow } from "@/ui/list";
 import { useOccupancy, usePlaces, usePlayer } from "@/hooks/use-location";
 import { useBackdrop } from "@/hooks/use-scene";
-import {
-  ancestors,
-  connectionsOf,
-  headingTo,
-  peopleWithin,
-  placeName,
-} from "@/lib/location/places";
+import { ancestors, connectionsOf, placeName } from "@kazusa/pages/map";
+import { headingTo, peopleWithin } from "@/lib/location/positions";
 import { BACKDROP_POSITION } from "@/lib/scene/layout";
 import { useSources } from "@/lib/source/provider";
 import { entityRefParser } from "@/lib/state/entity-ref";

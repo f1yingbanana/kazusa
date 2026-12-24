@@ -612,13 +612,14 @@ describe("a registry", () => {
     expect(checkPublish(root)).toMatchObject({
       problem: null,
       page: null,
+      version: null,
     });
     const before = git(live, "rev-parse", PLAY);
     const progress = [];
     const page = `${seen.origin}/me/harbor`;
     await expect(
       publishWorld(root, { codes: codes() }, (at) => progress.push(at)),
-    ).resolves.toEqual({ version: "1.0.0", listed: false, page });
+    ).resolves.toEqual({ version: 1, listed: false, page });
     const url = `${seen.origin}/confirm`;
     expect(progress.slice(0, 2)).toEqual([
       { stage: "confirming", percent: 0, url },
@@ -638,7 +639,7 @@ describe("a registry", () => {
     expect((await sharp(cover).metadata()).exif).toBeUndefined();
 
     put(path.join(live, "shared/wiki/concepts/tides.md"), "# Tides\n");
-    expect(checkPublish(root).page).toBe(page);
+    expect(checkPublish(root)).toMatchObject({ page, version: 1 });
     // Its own copy of the last version isn't needed to go on from it.
     git(live, "update-ref", "-d", "refs/kazusa/published");
     // Nor to keep what someone who has since lived in it was published knowing.

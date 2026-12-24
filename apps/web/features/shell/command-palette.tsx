@@ -33,7 +33,7 @@ import { usePlaces, usePosition } from "@/hooks/use-location";
 import { useObservedChats } from "@/hooks/use-observed-chats";
 import { useSelfIn } from "@/hooks/use-self";
 import { useWikiList } from "@/hooks/use-wiki";
-import { placeName } from "@/lib/location/places";
+import { placeName } from "@kazusa/pages/map";
 import {
   groupRanked,
   KIND_WEIGHT,

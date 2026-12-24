@@ -1,32 +1,32 @@
-import { describe, expect, it } from "vitest";
-import type { LocationRecord, Place } from "@kazusa/client";
+import type { LocationRecord } from "@kazusa/client";
 import {
-  ancestors,
   buildPlaceIndex,
-  connectionsOf,
-  describeWay,
+  computeMapGeometry,
+  curveBetween,
+  pointOnCurve,
+  type MapPlace,
+} from "@kazusa/pages/map";
+import { describe, expect, it } from "vitest";
+import {
   headingTo,
-  isWithin,
   occupancy,
   peopleWithin,
-  placesOnPlane,
-  planesOf,
   positionAt,
-} from "./places";
+  routeStops,
+  travelerPoint,
+} from "./positions";
 
 const place = (
   id: string,
   parent?: string,
-  connections: Place["connections"] = [],
-): Place => ({
+  connections: MapPlace["connections"] = [],
+): MapPlace => ({
   id,
   name: id.toUpperCase(),
-  aliases: [],
   ...(parent ? { parent } : {}),
   summary: "",
   entryMinutes: 1,
   connections,
-  bodyMarkdown: "",
 });
 
 const index = buildPlaceIndex([
@@ -55,29 +55,6 @@ const trip = (
     usualMinutes: 10,
     ...extra,
   },
-});
-
-describe("place tree", () => {
-  it("indexes depth, children and ancestors", () => {
-    expect(index.depth.get("town")).toBe(0);
-    expect(index.depth.get("cafe")).toBe(2);
-    expect(index.children.get("town")).toEqual(["square"]);
-    expect(ancestors(index, "cafe")).toEqual(["square", "town"]);
-    expect(isWithin(index, "cafe", "town")).toBe(true);
-    expect(isWithin(index, "tower", "town")).toBe(false);
-  });
-
-  it("survives a parent cycle without looping", () => {
-    const looped = buildPlaceIndex([place("a", "b"), place("b", "a")]);
-    expect(ancestors(looped, "a")).toEqual(["b"]);
-  });
-
-  it("lists connections declared from either end", () => {
-    expect(connectionsOf(index, "hill").map(({ to }) => to)).toEqual(["town"]);
-    expect(connectionsOf(index, "town").map(({ to }) => to)).toEqual(["hill"]);
-    expect(describeWay({ by: "walk", minutes: 3 })).toBe("3 min on foot");
-    expect(describeWay({ by: "bike", minutes: 2.4 })).toBe("2 min by bike");
-  });
 });
 
 describe("positionAt", () => {
@@ -149,35 +126,42 @@ describe("occupancy", () => {
   });
 });
 
-describe("planes", () => {
-  const onMap = (id: string, plane?: string, parent?: string): Place => ({
-    id,
-    name: id,
-    aliases: [],
-    ...(parent ? { parent } : {}),
-    summary: "",
-    entryMinutes: 1,
-    connections: [],
-    ...(plane ? { map: { plane, x: 0, y: 0 } } : {}),
-    bodyMarkdown: "",
-  });
-  const index = buildPlaceIndex([
-    onMap("land", "over"),
-    onMap("cave", undefined, "land"),
-    onMap("deep", "under", "land"),
-    onMap("loose"),
-  ]);
+describe("travelers", () => {
+  const geometry = computeMapGeometry(
+    buildPlaceIndex([
+      place("square", undefined, [
+        { to: "market", ways: [{ by: "walk", minutes: 1 }] },
+      ]),
+      place("market", undefined, [
+        { to: "dock", ways: [{ by: "walk", minutes: 20 }] },
+      ]),
+      place("dock"),
+    ]),
+    {},
+  );
+  const record: LocationRecord = {
+    placeId: "square",
+    since: 0,
+    trip: {
+      to: "dock",
+      departAt: 100,
+      arriveAt: 300,
+      legs: [{ placeId: "market", at: 200 }],
+    },
+  } as unknown as LocationRecord;
 
-  it("inherits an area's plane and falls back to a shared default", () => {
-    const planes = planesOf(index);
-    expect(planes.get("cave")).toBe("over");
-    expect(planes.get("deep")).toBe("under");
-    expect(planes.get("loose")).toBe("");
+  it("lists a trip's stops in order", () => {
+    expect(routeStops(record)).toEqual(["square", "market", "dock"]);
   });
 
-  it("treats a place whose area is on another plane as top level", () => {
-    const under = placesOnPlane(index, planesOf(index), "under");
-    expect(under.order).toEqual(["deep"]);
-    expect(under.depth.get("deep")).toBe(0);
+  it("puts a traveler on the road between stops", () => {
+    const a = geometry.nodes.get("square")!;
+    const b = geometry.nodes.get("market")!;
+    const mid = travelerPoint(record, 150, geometry)!;
+    const expected = pointOnCurve(curveBetween(a, b), 0.5);
+    expect(mid.x).toBeCloseTo(expected.x);
+    expect(mid.y).toBeCloseTo(expected.y);
+    expect(travelerPoint(record, 50, geometry)).toBeUndefined();
+    expect(travelerPoint(record, 400, geometry)).toBeUndefined();
   });
 });

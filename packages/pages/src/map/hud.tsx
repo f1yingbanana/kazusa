@@ -3,16 +3,14 @@
 import {
   LocateFixedIcon,
   MinusIcon,
-  MoveIcon,
   NavigationIcon,
   PlusIcon,
 } from "lucide-react";
 import { memo } from "react";
 import { useTranslations } from "use-intl";
-import { Button } from "@/ui/button";
-import { cx } from "@/ui/cx";
-import { Segmented, SegmentedItem } from "@/ui/segmented";
-import { Toolbar, ToolbarIconButton, ToolbarSeparator } from "@/ui/toolbar";
+import { cx } from "../cx";
+import { Segmented, SegmentedItem } from "../segmented";
+import { Toolbar, ToolbarIconButton, ToolbarSeparator } from "../toolbar";
 import { useLingering } from "./use-lingering";
 
 /**
@@ -30,7 +28,7 @@ export const MapControls = memo(function MapControls({
   onFit: () => void;
   onFindMe?: () => void;
 }) {
-  const t = useTranslations("world.map.controls");
+  const t = useTranslations("pages.map.controls");
   return (
     <Toolbar
       label={t("toolbarLabel")}
@@ -87,7 +85,7 @@ export function PlanePicker({
   people: ReadonlyMap<string, number>;
   onPlaneChange: (plane: string) => void;
 }) {
-  const t = useTranslations("world.map.planes");
+  const t = useTranslations("pages.map.planes");
   return (
     <Segmented
       aria-label={t("label")}
@@ -145,59 +143,6 @@ export function LookingAt({ trail }: { trail: readonly string[] }) {
         </>
       ) : null}
       <span className="shrink-0 text-ui-ink">{here}</span>
-    </div>
-  );
-}
-
-export function ArrangeButton({
-  disabled,
-  onClick,
-}: {
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  const t = useTranslations("world.map.arrange");
-  return (
-    <Button
-      icon={<MoveIcon aria-hidden />}
-      disabled={disabled}
-      onClick={onClick}
-      className="ui-raised max-md:hidden"
-    >
-      {t("button")}
-    </Button>
-  );
-}
-
-export function ArrangeBar({
-  replacedAll,
-  onAutoArrange,
-  onCancel,
-  onSave,
-}: {
-  replacedAll: boolean;
-  onAutoArrange: () => void;
-  onCancel: () => void;
-  onSave: () => Promise<void>;
-}) {
-  const t = useTranslations("world.map.arrange");
-  return (
-    <div
-      className={cx(
-        "flex w-full flex-wrap items-center gap-2 rounded-[1.25rem] p-1.5 ps-4 motion-safe:animate-ui-enter",
-        "ui-raised",
-      )}
-    >
-      <p className="me-auto min-w-48 text-xs text-ui-soft">
-        {replacedAll ? t("replacedAllNote") : t("dragNote")}
-      </p>
-      <Button tone="ghost" onClick={onAutoArrange}>
-        {t("autoArrange")}
-      </Button>
-      <Button onClick={onCancel}>{t("cancel")}</Button>
-      <Button tone="primary" pendingAnnouncement={t("saving")} onClick={onSave}>
-        {t("saveLayout")}
-      </Button>
     </div>
   );
 }

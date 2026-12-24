@@ -27,6 +27,7 @@ const CHECK: PublishCheck = {
   name: "Harbor Light",
   description: "A quiet harbor town.",
   page: null,
+  version: null,
   characters: 1,
   pages: 5,
   pictures: 1,
@@ -102,7 +103,12 @@ it("publishes with the code from the page to confirm on", async () => {
     { publishing: { ...publishing, wrong: true }, last: null },
     {
       publishing: null,
-      last: { ok: true, listed: false, page: "https://harbor.example/me/a" },
+      last: {
+        ok: true,
+        version: 1,
+        listed: false,
+        page: "https://harbor.example/me/a",
+      },
     },
   );
   show();
@@ -173,12 +179,13 @@ it("says why a world can't be published, and how one failed", async () => {
   cleanup();
 
   const page = "https://harbor.example/me/a";
-  check = { ...CHECK, page, skipped: ["shared/theme.flac"] };
+  check = { ...CHECK, page, version: 3, skipped: ["shared/theme.flac"] };
   states = [
     { publishing: null, last: { ok: false, error: "The line went down." } },
   ];
   show();
   expect(await screen.findByText("The line went down.")).toBeTruthy();
+  expect(screen.getByText("Version 3")).toBeTruthy();
   expect(await screen.findByText("1 file left out")).toBeTruthy();
   expect(screen.getByText(/^Wrong file type.*theme\.flac$/)).toBeTruthy();
   expect(

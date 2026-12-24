@@ -22,7 +22,7 @@ import {
 import { render as renderBare } from "@/lib/i18n/testing";
 import en from "@/messages/en.json";
 import { clearInspectorRequest, useUiStore } from "@/lib/state/ui-store";
-import { buildPlaceIndex } from "@/lib/location/places";
+import { buildPlaceIndex } from "@kazusa/pages/map";
 import { createAgent } from "@/ui/agent";
 import { WorldPageLinks } from "./links";
 import { PageDetails, PageFacts } from "./page-facts";

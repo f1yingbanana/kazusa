@@ -2,10 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-/**
- * How each kind of name on the map is set; mirrors the classes in
- * map-marker.tsx.
- */
+/** How each kind of name on the map is set; mirrors the classes in marker.tsx. */
 const STYLES = {
   place: { weight: 700, size: 11.5, tracking: 0, upper: false, padding: 10 },
   area: { weight: 800, size: 10.5, tracking: 0.16, upper: true, padding: 14 },

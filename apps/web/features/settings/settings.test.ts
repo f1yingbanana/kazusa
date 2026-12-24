@@ -592,7 +592,6 @@ describe("settings categories", () => {
       "connection",
       "appearance",
       "general",
-      "publishing",
       "models",
       "voice",
       "context",
@@ -600,6 +599,7 @@ describe("settings categories", () => {
       "chat-apps",
       "usage",
       "updates",
+      "publishing",
     ]);
   });
 });

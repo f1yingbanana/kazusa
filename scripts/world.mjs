@@ -796,13 +796,25 @@ async function publishingRegistry(root, signal) {
   );
 }
 
+/** Which version was last published from here: 2 for a release's "2.0.0". */
+function publishedVersion(git) {
+  const commit = commitOf(git, PUBLISHED);
+  return commit
+    ? parseInt(
+        JSON.parse(text(git, ["show", `${commit}:package.json`])).version,
+      )
+    : null;
+}
+
 /** What `publish` would send, for its creator to look over. */
 export function checkPublish(root) {
-  const { title, published, release, contents, problem } = readPublish(root);
+  const { git, title, published, release, contents, problem } =
+    readPublish(root);
   return {
     problem,
     ...title,
     page: published?.page ?? null,
+    version: published?.page ? publishedVersion(git) : null,
     characters: release.characters.length,
     ...contents,
     skipped: release.skipped,
@@ -976,7 +988,7 @@ export async function publishWorld(root, { codes }, report, signal) {
   const { status, page } = await publish.finish(commit);
   git(["update-ref", PUBLISHED, commit]);
   setRegistryEntry(git, "published", { ...entry, page });
-  return { version, listed: status === "released", page };
+  return { version: upload.version, listed: status === "released", page };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

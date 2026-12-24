@@ -1,5 +1,4 @@
-import type { Place } from "@kazusa/client";
-import type { PlaceIndex } from "./places";
+import type { MapPlace, PlaceIndex } from "./places";
 
 /*
  * Where each place goes on the map. A page can say where it is (`map` in its
@@ -117,7 +116,7 @@ function topLevel(index: PlaceIndex): string[] {
 }
 
 /** The usual way between each pair of places, once per pair. */
-export function collectEdges(places: readonly Place[]): MapEdge[] {
+export function collectEdges(places: readonly MapPlace[]): MapEdge[] {
   const byId = new Set(places.map((place) => place.id));
   const edges = new Map<string, MapEdge>();
   for (const place of places) {

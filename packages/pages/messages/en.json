@@ -98,5 +98,39 @@
     "previousName": "Previous: {name} (←)",
     "next": "Next",
     "nextName": "Next: {name} (→)"
+  },
+  "map": {
+    "canvasLabel": "World map",
+    "roleDescription": "map",
+    "zoomMessage": "Map at {percent}%",
+    "controls": {
+      "toolbarLabel": "Map",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fitAll": "Show the whole map",
+      "findMe": "Where you are"
+    },
+    "planes": {
+      "label": "Map plane",
+      "elsewhere": "Elsewhere"
+    },
+    "marker": {
+      "edit": "Edit {name}",
+      "youAreHere": "you're here",
+      "countHere": "{count} here",
+      "peopleTalking": "people talking",
+      "join": "{first}, {second}"
+    },
+    "youLabel": "You ({name})",
+    "liveHere": "{count, plural, one {# lives here} other {# live here}}",
+    "livesAt": "Lives at {place}",
+    "placePeek": {
+      "nobodyHere": "Nobody here",
+      "placesInside": "{count, plural, one {# place inside} other {# places inside}}",
+      "summaryJoin": "{presence} · {inside}",
+      "moreRoads": "{count, plural, one {# more road} other {# more roads}}",
+      "youAreHere": "You're here",
+      "clickToLookInside": "Click to look inside"
+    }
   }
 }

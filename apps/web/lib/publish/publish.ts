@@ -11,6 +11,8 @@ export interface PublishCheck {
   readonly description: string;
   /** Its page at the registry, once it has been published: this is an update. */
   readonly page: string | null;
+  /** The version last published from here. */
+  readonly version: number | null;
   readonly characters: number;
   readonly pages: number;
   readonly pictures: number;
@@ -34,6 +36,7 @@ export interface PublishState {
   readonly last:
     | {
         readonly ok: true;
+        readonly version: number;
         /** Whether others can start it now, or a person looks at it first. */
         readonly listed: boolean;
         /** Its page there. */

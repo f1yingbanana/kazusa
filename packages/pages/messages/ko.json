@@ -98,5 +98,39 @@
     "previousName": "이전: {name} (←)",
     "next": "다음",
     "nextName": "다음: {name} (→)"
+  },
+  "map": {
+    "canvasLabel": "월드 지도",
+    "roleDescription": "지도",
+    "zoomMessage": "지도 배율 {percent}%",
+    "controls": {
+      "toolbarLabel": "지도",
+      "zoomIn": "확대",
+      "zoomOut": "축소",
+      "fitAll": "전체 지도 보기",
+      "findMe": "내 위치"
+    },
+    "planes": {
+      "label": "지도 레이어",
+      "elsewhere": "그 외"
+    },
+    "marker": {
+      "edit": "{name} 편집",
+      "youAreHere": "현재 위치",
+      "countHere": "{count}명",
+      "peopleTalking": "대화 중",
+      "join": "{first}, {second}"
+    },
+    "youLabel": "나 ({name})",
+    "liveHere": "주민 {count}명",
+    "livesAt": "{place} 거주",
+    "placePeek": {
+      "nobodyHere": "아무도 없음",
+      "placesInside": "{count, plural, other {내부 장소 #곳}}",
+      "summaryJoin": "{presence} · {inside}",
+      "moreRoads": "{count, plural, other {경로 #개 더}}",
+      "youAreHere": "현재 위치",
+      "clickToLookInside": "클릭하여 내부 보기"
+    }
   }
 }

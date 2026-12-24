@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { Canvas, CanvasItem } from "./canvas";
+import { Canvas, CanvasItem, type CanvasViewport } from "./canvas";
 import { createCanvasCamera, gridAt } from "./canvas-primitive";
 
 beforeAll(() => {
@@ -59,6 +59,8 @@ function renderCanvas(options: Partial<Parameters<typeof Canvas>[0]> = {}) {
   );
 }
 
+const onMove = () => vi.fn<(viewport: CanvasViewport) => void>();
+
 describe("Canvas", () => {
   it("gives its items one tab stop and moves to the nearest one an arrow points at", () => {
     const view = renderCanvas();
@@ -79,7 +81,7 @@ describe("Canvas", () => {
   });
 
   it("zooms with + and -, and shows everything with 0", () => {
-    const onViewportChange = vi.fn();
+    const onViewportChange = onMove();
     const onHome = vi.fn();
     const view = renderCanvas({ onViewportChange, onHome });
     const map = view.getByLabelText("Map");
@@ -93,13 +95,13 @@ describe("Canvas", () => {
   });
 
   it("pans on a scroll by default, and zooms at the pointer when asked to", () => {
-    const panned = vi.fn();
+    const panned = onMove();
     const view = renderCanvas({ onViewportChange: panned });
     fireEvent.wheel(view.getByLabelText("Map"), { deltaY: 120 });
     expect(panned.mock.lastCall?.[0].zoom).toBe(1);
     cleanup();
 
-    const zoomed = vi.fn();
+    const zoomed = onMove();
     const next = renderCanvas({ onViewportChange: zoomed, zoomOnScroll: true });
     fireEvent.wheel(next.getByLabelText("Map"), { deltaY: -120 });
     expect(zoomed.mock.lastCall?.[0].zoom).toBeGreaterThan(1);

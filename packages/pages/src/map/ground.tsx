@@ -1,14 +1,10 @@
 "use client";
 
 import { memo, useMemo } from "react";
-import type { MapGeometry } from "@/lib/location/map-layout";
-import {
-  curveBetween,
-  curvePath,
-  type Region,
-  type ShownEdge,
-} from "@/lib/location/map-view";
-import { cx } from "@/ui/cx";
+import type { MapGeometry } from "./layout";
+import { curveBetween, curvePath, type Region, type ShownEdge } from "./view";
+import { cx } from "../cx";
+import type { MapDragging } from "./marker";
 
 /*
  * What lies under the places, in canvas units: areas as tinted islands whose
@@ -26,20 +22,19 @@ export const MapRegions = memo(function MapRegions({
   regions,
   selectedId,
   hoveredId,
-  arranging,
+  onDragStart,
   carried,
   targetId,
-  onDragStart,
 }: {
   regions: readonly { readonly item: Region; readonly leaving: boolean }[];
   selectedId: string | null;
   /** Where what's dragged would go if let go now. */
   targetId?: string | null | undefined;
   hoveredId: string | null;
-  arranging: boolean;
+  /** Set while the map is edited: areas drag. */
+  onDragStart?: MapDragging["onDragStart"] | undefined;
   /** Areas being dragged: see-through, so where they'd land shows. */
   carried?: ReadonlySet<string> | undefined;
-  onDragStart: (id: string, event: React.PointerEvent<Element>) => void;
 }) {
   return (
     <g>
@@ -50,7 +45,6 @@ export const MapRegions = memo(function MapRegions({
           leaving={leaving}
           selected={selectedId === region.id}
           hovered={hoveredId === region.id}
-          arranging={arranging}
           carried={carried?.has(region.id) ?? false}
           target={targetId === region.id}
           onDragStart={onDragStart}
@@ -66,7 +60,6 @@ const RegionShape = memo(function RegionShape({
   leaving,
   selected,
   hovered,
-  arranging,
   carried,
   target,
   onDragStart,
@@ -75,10 +68,9 @@ const RegionShape = memo(function RegionShape({
   leaving: boolean;
   selected: boolean;
   hovered: boolean;
-  arranging: boolean;
   carried: boolean;
   target: boolean;
-  onDragStart: (id: string, event: React.PointerEvent<Element>) => void;
+  onDragStart: MapDragging["onDragStart"] | undefined;
 }) {
   return (
     // Faded by fill and stroke opacity, never the group's: a group's opacity
@@ -100,14 +92,14 @@ const RegionShape = memo(function RegionShape({
       <path
         d={region.path}
         data-region={region.id}
-        data-canvas-hold={arranging ? "" : undefined}
+        data-canvas-hold={onDragStart ? "" : undefined}
         onPointerDown={(event) => {
-          if (arranging) onDragStart(region.id, event);
+          onDragStart?.(region.id, event);
         }}
         className={cx(
           "fill-[color-mix(in_oklch,var(--ui-primary)_7%,transparent)] stroke-[color-mix(in_oklch,var(--ui-primary)_28%,var(--ui-line))] transition-[fill,stroke] duration-300",
           HAIRLINE,
-          arranging ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+          onDragStart ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
           hovered &&
             "fill-[color-mix(in_oklch,var(--ui-primary)_13%,transparent)]",
           selected &&

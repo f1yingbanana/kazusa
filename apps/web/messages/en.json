@@ -1127,54 +1127,8 @@
       }
     },
     "map": {
-      "canvasLabel": "World map",
-      "roleDescription": "map",
-      "zoomMessage": "Map at {percent}%",
-      "controls": {
-        "toolbarLabel": "Map",
-        "zoomIn": "Zoom in",
-        "zoomOut": "Zoom out",
-        "fitAll": "Show the whole map",
-        "findMe": "Where you are"
-      },
-      "planes": {
-        "label": "Map plane",
-        "elsewhere": "Elsewhere"
-      },
-      "arrange": {
-        "button": "Arrange",
-        "replacedAllNote": "Saving replaces where every place on this map is drawn.",
-        "dragNote": "Drag places, or focus one and use the arrow keys. Travel times stay the same.",
-        "autoArrange": "Auto-arrange",
-        "cancel": "Cancel",
-        "saving": "Saving",
-        "saveLayout": "Save layout"
-      },
-      "road": {
-        "onFoot": "{minutes} min on foot",
-        "byMode": "{minutes} min by {by}"
-      },
-      "marker": {
-        "edit": "Edit {name}",
-        "youAreHere": "you're here",
-        "countHere": "{count} here",
-        "peopleTalking": "people talking",
-        "join": "{first}, {second}"
-      },
-      "person": {
-        "youLabel": "You ({name})"
-      },
       "traveler": {
         "label": "{name}, on the way"
-      },
-      "placePeek": {
-        "nobodyHere": "Nobody here",
-        "countHere": "{count} here",
-        "placesInside": "{count, plural, one {# place inside} other {# places inside}}",
-        "summaryJoin": "{presence} · {inside}",
-        "moreRoads": "{count, plural, one {# more road} other {# more roads}}",
-        "youAreHere": "You're here",
-        "clickToLookInside": "Click to look inside"
       },
       "personPeek": {
         "youName": "{name} (you)",
@@ -3176,6 +3130,7 @@
       "publish": "Publish to {registry}",
       "update": "Publish update",
       "size": "{size} to upload",
+      "version": "Version {version}",
       "confirm": "Press Publish on {registry}, then enter the code it shows.",
       "open": "Open {registry}",
       "code": "Code",

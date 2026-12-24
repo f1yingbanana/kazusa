@@ -11,7 +11,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { usePlaces } from "@/hooks/use-location";
 import { useWikiLint } from "@/hooks/use-wiki";
-import { ancestors } from "@/lib/location/places";
+import { ancestors } from "@kazusa/pages/map";
 import { cx } from "@/ui/cx";
 import { TITLE_TRANSITION } from "./motion";
 import { wikiPatch } from "./open";

@@ -1127,54 +1127,8 @@
       }
     },
     "map": {
-      "canvasLabel": "월드 지도",
-      "roleDescription": "지도",
-      "zoomMessage": "지도 배율 {percent}%",
-      "controls": {
-        "toolbarLabel": "지도",
-        "zoomIn": "확대",
-        "zoomOut": "축소",
-        "fitAll": "전체 지도 보기",
-        "findMe": "내 위치"
-      },
-      "planes": {
-        "label": "지도 레이어",
-        "elsewhere": "그 외"
-      },
-      "arrange": {
-        "button": "배치",
-        "replacedAllNote": "저장하면 이 지도 위 모든 장소의 위치가 새 배치로 덮어씌워집니다.",
-        "dragNote": "장소를 드래그하거나 선택한 뒤 방향키로 이동하세요. 이동 시간은 바뀌지 않습니다.",
-        "autoArrange": "자동 배치",
-        "cancel": "취소",
-        "saving": "저장 중",
-        "saveLayout": "배치 저장"
-      },
-      "road": {
-        "onFoot": "도보 {minutes}분",
-        "byMode": "{by} {minutes}분"
-      },
-      "marker": {
-        "edit": "{name} 편집",
-        "youAreHere": "현재 위치",
-        "countHere": "{count}명",
-        "peopleTalking": "대화 중",
-        "join": "{first}, {second}"
-      },
-      "person": {
-        "youLabel": "나 ({name})"
-      },
       "traveler": {
         "label": "{name}, 이동 중"
-      },
-      "placePeek": {
-        "nobodyHere": "아무도 없음",
-        "countHere": "{count}명 있음",
-        "placesInside": "{count, plural, other {내부 장소 #곳}}",
-        "summaryJoin": "{presence} · {inside}",
-        "moreRoads": "{count, plural, other {경로 #개 더}}",
-        "youAreHere": "현재 위치",
-        "clickToLookInside": "클릭하여 내부 보기"
       },
       "personPeek": {
         "youName": "{name} (나)",
@@ -3176,6 +3130,7 @@
       "publish": "{registry}에 게시",
       "update": "업데이트 게시",
       "size": "업로드할 크기 {size}",
+      "version": "버전 {version}",
       "confirm": "{registry}에서 게시를 누르고 표시된 코드를 입력하세요.",
       "open": "{registry} 열기",
       "code": "코드",

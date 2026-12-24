@@ -1127,54 +1127,8 @@
       }
     },
     "map": {
-      "canvasLabel": "Mapa del mundo",
-      "roleDescription": "mapa",
-      "zoomMessage": "Mapa al {percent}%",
-      "controls": {
-        "toolbarLabel": "Mapa",
-        "zoomIn": "Acercar",
-        "zoomOut": "Alejar",
-        "fitAll": "Ver todo el mapa",
-        "findMe": "Dónde estás"
-      },
-      "planes": {
-        "label": "Plano del mapa",
-        "elsewhere": "Otro plano"
-      },
-      "arrange": {
-        "button": "Ordenar",
-        "replacedAllNote": "Al guardar se reemplaza la posición de todos los lugares de este mapa.",
-        "dragNote": "Arrastra los lugares, o enfoca uno y usa las flechas. Los tiempos de viaje no cambian.",
-        "autoArrange": "Autoordenar",
-        "cancel": "Cancelar",
-        "saving": "Guardando",
-        "saveLayout": "Guardar diseño"
-      },
-      "road": {
-        "onFoot": "{minutes} min a pie",
-        "byMode": "{minutes} min en {by}"
-      },
-      "marker": {
-        "edit": "Editar {name}",
-        "youAreHere": "estás aquí",
-        "countHere": "{count} aquí",
-        "peopleTalking": "hablando",
-        "join": "{first}, {second}"
-      },
-      "person": {
-        "youLabel": "Tú ({name})"
-      },
       "traveler": {
         "label": "{name}, en camino"
-      },
-      "placePeek": {
-        "nobodyHere": "Nadie aquí",
-        "countHere": "{count} aquí",
-        "placesInside": "{count, plural, one {# lugar dentro} other {# lugares dentro}}",
-        "summaryJoin": "{presence} · {inside}",
-        "moreRoads": "{count, plural, one {# camino más} other {# caminos más}}",
-        "youAreHere": "Estás aquí",
-        "clickToLookInside": "Haz clic para ver dentro"
       },
       "personPeek": {
         "youName": "{name} (tú)",
@@ -3176,6 +3130,7 @@
       "publish": "Publicar en {registry}",
       "update": "Publicar actualización",
       "size": "{size} por subir",
+      "version": "Versión {version}",
       "confirm": "Pulsa Publicar en {registry} y escribe el código que aparece.",
       "open": "Abrir {registry}",
       "code": "Código",

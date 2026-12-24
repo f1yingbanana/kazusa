@@ -11,7 +11,7 @@ import {
   areaPath,
   connectionsOf,
   placeName,
-} from "@/lib/location/places";
+} from "@kazusa/pages/map";
 import { Button, IconButton } from "@/ui/button";
 import { NumberField } from "@/ui/field";
 import { TextInput } from "@/ui/input";

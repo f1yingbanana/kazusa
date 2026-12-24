@@ -18,7 +18,7 @@ import { parseAsString, useQueryStates } from "nuqs";
 import { useTranslations } from "use-intl";
 import { isCast, useCharacters } from "@/hooks/use-characters";
 import { usePlaces } from "@/hooks/use-location";
-import { connectionsOf, placeName, planesOf } from "@/lib/location/places";
+import { connectionsOf, placeName, planesOf } from "@kazusa/pages/map";
 import { usePlacesResource } from "@/lib/source/provider";
 import { entityRefParser } from "@/lib/state/entity-ref";
 import { Avatar } from "@/ui/avatar";

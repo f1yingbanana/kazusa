@@ -1127,54 +1127,8 @@
       }
     },
     "map": {
-      "canvasLabel": "世界地图",
-      "roleDescription": "地图",
-      "zoomMessage": "地图缩放至 {percent}%",
-      "controls": {
-        "toolbarLabel": "地图",
-        "zoomIn": "放大",
-        "zoomOut": "缩小",
-        "fitAll": "显示完整地图",
-        "findMe": "定位自己"
-      },
-      "planes": {
-        "label": "地图位面",
-        "elsewhere": "其他区域"
-      },
-      "arrange": {
-        "button": "调整布局",
-        "replacedAllNote": "保存后会覆盖此地图上所有地点的绘制位置。",
-        "dragNote": "拖动地点，或选中后用方向键移动。路程耗时不会改变。",
-        "autoArrange": "自动排布",
-        "cancel": "取消",
-        "saving": "保存中",
-        "saveLayout": "保存布局"
-      },
-      "road": {
-        "onFoot": "步行 {minutes} 分钟",
-        "byMode": "{by} {minutes} 分钟"
-      },
-      "marker": {
-        "edit": "编辑 {name}",
-        "youAreHere": "你在这里",
-        "countHere": "{count} 人在此",
-        "peopleTalking": "有人交谈",
-        "join": "{first}，{second}"
-      },
-      "person": {
-        "youLabel": "你（{name}）"
-      },
       "traveler": {
         "label": "{name}，在路上"
-      },
-      "placePeek": {
-        "nobodyHere": "这里没人",
-        "countHere": "{count} 人在此",
-        "placesInside": "内有 {count, plural, other {# 个地点}}",
-        "summaryJoin": "{presence} · {inside}",
-        "moreRoads": "另有 {count, plural, other {# 条路线}}",
-        "youAreHere": "你在这里",
-        "clickToLookInside": "点击查看内部"
       },
       "personPeek": {
         "youName": "{name}（你）",
@@ -3176,6 +3130,7 @@
       "publish": "发布到 {registry}",
       "update": "发布更新",
       "size": "需上传 {size}",
+      "version": "版本 {version}",
       "confirm": "在 {registry} 上点击“发布”，然后输入显示的代码。",
       "open": "打开 {registry}",
       "code": "代码",

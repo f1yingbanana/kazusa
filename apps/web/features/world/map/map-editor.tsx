@@ -23,11 +23,14 @@ import {
 } from "react";
 import { useTranslations } from "use-intl";
 import type { DraftSummary, Road, Way } from "@/lib/location/map-edit";
-import type { MapGeometry } from "@/lib/location/map-layout";
-import { roadPath, type ShownEdge } from "@/lib/location/map-view";
+import {
+  CanvasSpot,
+  type MapGeometry,
+  type ShownEdge,
+  roadPath,
+} from "@kazusa/pages/map";
 import type { MapEditFocus } from "@/lib/state/map-edit-store";
 import { Button, IconButton, TextButton } from "@/ui/button";
-import { CanvasSpot } from "@/ui/canvas";
 import { AddPicker, OnePicker, type PickOption } from "@/ui/combobox";
 import { cx } from "@/ui/cx";
 import { InlineNumber } from "@/ui/field";

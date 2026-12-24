@@ -1127,54 +1127,8 @@
       }
     },
     "map": {
-      "canvasLabel": "ワールドマップ",
-      "roleDescription": "マップ",
-      "zoomMessage": "マップ倍率 {percent}%",
-      "controls": {
-        "toolbarLabel": "マップ",
-        "zoomIn": "拡大",
-        "zoomOut": "縮小",
-        "fitAll": "全体を表示",
-        "findMe": "現在地へ"
-      },
-      "planes": {
-        "label": "マップ階層",
-        "elsewhere": "その他"
-      },
-      "arrange": {
-        "button": "配置",
-        "replacedAllNote": "保存すると、このマップ上のすべての場所の配置が置き換わります。",
-        "dragNote": "場所をドラッグするか、選択して矢印キーで動かします。移動時間は変わりません。",
-        "autoArrange": "自動整列",
-        "cancel": "キャンセル",
-        "saving": "保存中",
-        "saveLayout": "配置を保存"
-      },
-      "road": {
-        "onFoot": "徒歩{minutes}分",
-        "byMode": "{by}で{minutes}分"
-      },
-      "marker": {
-        "edit": "{name}を編集",
-        "youAreHere": "現在地",
-        "countHere": "{count}人",
-        "peopleTalking": "会話中",
-        "join": "{first}、{second}"
-      },
-      "person": {
-        "youLabel": "あなた（{name}）"
-      },
       "traveler": {
         "label": "{name}（移動中）"
-      },
-      "placePeek": {
-        "nobodyHere": "誰もいません",
-        "countHere": "{count}人",
-        "placesInside": "{count, plural, other {中に#か所}}",
-        "summaryJoin": "{presence} · {inside}",
-        "moreRoads": "{count, plural, other {ほか#本の道}}",
-        "youAreHere": "現在地",
-        "clickToLookInside": "クリックして中を見る"
       },
       "personPeek": {
         "youName": "{name}（あなた）",
@@ -3176,6 +3130,7 @@
       "publish": "{registry}に公開",
       "update": "更新を公開",
       "size": "アップロード：{size}",
+      "version": "バージョン{version}",
       "confirm": "{registry}で「公開」を押し、表示されたコードを入力してください。",
       "open": "{registry}を開く",
       "code": "コード",

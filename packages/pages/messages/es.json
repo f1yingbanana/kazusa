@@ -98,5 +98,39 @@
     "previousName": "Anterior: {name} (←)",
     "next": "Siguiente",
     "nextName": "Siguiente: {name} (→)"
+  },
+  "map": {
+    "canvasLabel": "Mapa del mundo",
+    "roleDescription": "mapa",
+    "zoomMessage": "Mapa al {percent}%",
+    "controls": {
+      "toolbarLabel": "Mapa",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "fitAll": "Ver todo el mapa",
+      "findMe": "Dónde estás"
+    },
+    "planes": {
+      "label": "Plano del mapa",
+      "elsewhere": "Otro plano"
+    },
+    "marker": {
+      "edit": "Editar {name}",
+      "youAreHere": "estás aquí",
+      "countHere": "{count} aquí",
+      "peopleTalking": "hablando",
+      "join": "{first}, {second}"
+    },
+    "youLabel": "Tú ({name})",
+    "liveHere": "{count, plural, one {# vive aquí} other {# viven aquí}}",
+    "livesAt": "Vive en {place}",
+    "placePeek": {
+      "nobodyHere": "Nadie aquí",
+      "placesInside": "{count, plural, one {# lugar dentro} other {# lugares dentro}}",
+      "summaryJoin": "{presence} · {inside}",
+      "moreRoads": "{count, plural, one {# camino más} other {# caminos más}}",
+      "youAreHere": "Estás aquí",
+      "clickToLookInside": "Haz clic para ver dentro"
+    }
   }
 }

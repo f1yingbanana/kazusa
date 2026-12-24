@@ -78,6 +78,7 @@ export function POST(request: Request): Response {
     last = result.ok
       ? {
           ok: true,
+          version: Number(result.value.version),
           listed: result.value.listed === true,
           page: String(result.value.page),
         }

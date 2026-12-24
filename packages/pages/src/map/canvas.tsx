@@ -13,7 +13,7 @@ import {
   createCanvasCamera,
   type CanvasOptions,
 } from "./canvas-primitive";
-import { cx } from "./cx";
+import { cx } from "../cx";
 
 export {
   type CanvasApi,

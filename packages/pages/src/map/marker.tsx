@@ -1,21 +1,51 @@
 "use client";
 
-import type { CharacterSummary } from "@kazusa/client";
-import { usePlainText } from "@kazusa/pages";
-import { memo, type CSSProperties, type ReactNode } from "react";
+import {
+  memo,
+  type ComponentType,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { useTranslations } from "use-intl";
-import { AvatarStack, avatarCountClass } from "@/ui/avatar";
-import { CanvasItem, CanvasSpot } from "@/ui/canvas";
-import { cx } from "@/ui/cx";
-import { Picture } from "@/ui/picture";
-import { usePageName } from "@/hooks/use-wiki";
-import { CharacterAvatar } from "../../characters/character-avatar";
-import { usePresence } from "../../characters/presence";
-import { useActivityLabel } from "@/hooks/use-activity-label";
-import { taskIcon } from "@/lib/state/task-icon";
-import { BACKDROP_POSITION } from "@/lib/scene/layout";
-import { firstName } from "@/lib/format";
-import { useFormatters } from "@/lib/i18n/format";
+import { Avatar, AvatarStack, avatarCountClass } from "../avatar";
+import { cx } from "../cx";
+import { usePlainText } from "../links";
+import { Picture } from "../picture";
+import { CanvasItem, CanvasSpot } from "./canvas";
+
+/** Someone the map can draw. */
+export interface MapPerson {
+  readonly id: string;
+  readonly name: string;
+  readonly avatarUrl?: string | undefined;
+}
+
+/** How a person's face is drawn; it never names them, what holds it does. */
+export type MapFace<P extends MapPerson> = ComponentType<{
+  person: P;
+  size?: "sm" | "md";
+}>;
+
+export function PlainFace({
+  person,
+  size = "sm",
+}: {
+  person: MapPerson;
+  size?: "sm" | "md";
+}) {
+  return (
+    <Avatar name={person.name} src={person.avatarUrl} size={size} decorative />
+  );
+}
+
+/** How a place answers to being dragged about, while the map is edited. */
+export interface MapDragging {
+  readonly onDragStart: (
+    id: string,
+    event: React.PointerEvent<Element>,
+  ) => void;
+  readonly onNudge: (id: string, dx: number, dy: number) => void;
+}
 
 /**
  * Words on the map stay readable over roads and regions without a box: an
@@ -37,17 +67,16 @@ const FADE_IN =
 export const PlaceMarker = memo(function PlaceMarker({
   id,
   name,
+  label,
   x,
   y,
   isArea,
   labeled,
-  count,
   occupied,
   playerHere,
   talking = false,
   selected,
-  arranging,
-  dragging,
+  dragging = false,
   target = false,
   onSelect,
   onOpen,
@@ -57,37 +86,28 @@ export const PlaceMarker = memo(function PlaceMarker({
 }: {
   id: string;
   name: string;
+  /** What a screen reader hears: its name, and who's there. */
+  label: string;
   x: number;
   y: number;
   /** Fading out where it stands, on its way out. */
   leaving?: boolean;
   isArea: boolean;
   labeled: boolean;
-  count: number;
   occupied: boolean;
   playerHere: boolean;
   /** People are talking there face to face. */
   talking?: boolean;
   selected: boolean;
-  arranging: boolean;
-  dragging: boolean;
+  dragging?: boolean;
   /** Where what's dragged would go if let go now. */
   target?: boolean;
   onSelect: (id: string) => void;
   onOpen: (id: string) => void;
-  onDragStart: (id: string, event: React.PointerEvent<Element>) => void;
-  onNudge: (id: string, dx: number, dy: number) => void;
+  /** Set while the map is edited: the place drags, and arrow keys move it. */
+  onDragStart?: MapDragging["onDragStart"] | undefined;
+  onNudge?: MapDragging["onNudge"] | undefined;
 }) {
-  const t = useTranslations("world.map.marker");
-  const details = [
-    name,
-    playerHere ? t("youAreHere") : null,
-    count ? t("countHere", { count }) : null,
-    talking ? t("peopleTalking") : null,
-  ].filter((part): part is string => part !== null);
-  const ariaLabel = arranging
-    ? t("edit", { name })
-    : details.reduce((first, second) => t("join", { first, second }));
   return (
     <CanvasItem
       value={id}
@@ -97,16 +117,16 @@ export const PlaceMarker = memo(function PlaceMarker({
       aria-hidden={leaving || undefined}
       anchor="-50%, -8px"
       data-place={id}
-      aria-label={ariaLabel}
+      aria-label={label}
       aria-current={selected ? "true" : undefined}
-      data-canvas-hold={arranging ? "" : undefined}
+      data-canvas-hold={onDragStart ? "" : undefined}
       onClick={() => onSelect(id)}
       onDoubleClick={() => onOpen(id)}
       onPointerDown={(event) => {
-        if (arranging) onDragStart(id, event);
+        onDragStart?.(id, event);
       }}
       onKeyDown={(event) => {
-        if (!arranging) {
+        if (!onNudge) {
           if (event.key === "f" || event.key === "F") {
             event.preventDefault();
             onOpen(id);
@@ -129,7 +149,7 @@ export const PlaceMarker = memo(function PlaceMarker({
         "group/place flex w-max touch-none flex-col items-center gap-1 rounded-[0.5rem] outline-none",
         dragging && "z-20",
         selected && "z-10",
-        arranging && "cursor-grab active:cursor-grabbing",
+        onDragStart && "cursor-grab active:cursor-grabbing",
       )}
     >
       <span className="flex flex-col items-center gap-1">
@@ -156,7 +176,7 @@ export const PlaceMarker = memo(function PlaceMarker({
               occupied && "border-ui-primary bg-ui-primary",
               playerHere && "border-ui-accent bg-ui-accent",
               selected && "outline-2 outline-offset-2 outline-ui-primary",
-              arranging && "border-dashed border-ui-primary",
+              onDragStart && "border-dashed border-ui-primary",
               target &&
                 "scale-140 border-solid border-ui-accent bg-ui-accent outline-2 outline-offset-2 outline-ui-accent",
               "group-focus-visible/place:outline-2 group-focus-visible/place:outline-offset-3 group-focus-visible/place:outline-ui-primary",
@@ -179,27 +199,10 @@ export const PlaceMarker = memo(function PlaceMarker({
   );
 });
 
-/**
- * One face in a place's stack. Each person is drawn on their own, so when the
- * place they count toward changes (zooming into an area, or arriving somewhere)
- * the face glides there, and a stack fans out or folds into its count. Pointer
- * only: the place itself says how many are there.
- */
-export const PersonFace = memo(function PersonFace({
-  person,
-  x,
-  y,
-  dx,
-  dy,
-  layer,
-  isPlayer,
-  selected,
-  onSelect,
-  placeId,
-  onReach,
-  onHover,
-}: {
-  person: CharacterSummary;
+interface PersonFaceProps<P extends MapPerson> {
+  person: P;
+  label: string;
+  Face: MapFace<P>;
   x: number;
   y: number;
   /** Its seat in the stack, in screen pixels from the place's dot. */
@@ -214,15 +217,36 @@ export const PersonFace = memo(function PersonFace({
   onReach: (placeId: string, reaching: boolean) => void;
   /** The pointer is on this face, or left it. */
   onHover: (id: string, on: boolean) => void;
-}) {
-  const t = useTranslations("world.map.person");
+}
+
+/**
+ * One face in a place's stack. Each person is drawn on their own, so when the
+ * place they count toward changes (zooming into an area, or arriving somewhere)
+ * the face glides there, and a stack fans out or folds into its count. Pointer
+ * only: the place itself says how many are there.
+ */
+export const PersonFace = memo(function PersonFace<P extends MapPerson>({
+  person,
+  label,
+  Face,
+  x,
+  y,
+  dx,
+  dy,
+  layer,
+  isPlayer,
+  selected,
+  onSelect,
+  placeId,
+  onReach,
+  onHover,
+}: PersonFaceProps<P>) {
   return (
     <CanvasSpot x={x} y={y} anchor="-50%, 0px" glide="settle" layer={layer}>
       <FaceButton
-        person={person}
-        label={isPlayer ? t("youLabel", { name: person.name }) : person.name}
+        label={label}
         selected={selected}
-        onSelect={onSelect}
+        onPress={() => onSelect(person.id)}
         onHover={(on) => {
           onReach(placeId, on);
           onHover(person.id, on);
@@ -232,10 +256,12 @@ export const PersonFace = memo(function PersonFace({
           "pointer-events-auto transition-[translate,opacity,scale] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] starting:scale-90 starting:opacity-0 hover:scale-112 motion-reduce:transition-none",
           isPlayer && !selected && "outline-2 outline-ui-accent",
         )}
-      />
+      >
+        <Face person={person} />
+      </FaceButton>
     </CanvasSpot>
   );
-});
+}) as <P extends MapPerson>(props: PersonFaceProps<P>) => ReactNode;
 
 /** How many more are at a place than its stack has room for. */
 export const CountBubble = memo(function CountBubble({
@@ -284,29 +310,29 @@ export const CountBubble = memo(function CountBubble({
 });
 
 /** A face you can press on the map, ringed while it's the one picked. */
-function FaceButton({
-  person,
+export function FaceButton({
   label,
   selected,
-  onSelect,
+  onPress,
   onHover,
   className,
   style,
+  children,
 }: {
-  person: CharacterSummary;
   label: string;
   selected: boolean;
-  onSelect: (id: string) => void;
+  onPress: () => void;
   onHover: (on: boolean) => void;
   className?: string;
   style?: CSSProperties;
+  children: ReactNode;
 }) {
   return (
     <button
       type="button"
       tabIndex={-1}
       aria-label={label}
-      onClick={() => onSelect(person.id)}
+      onClick={onPress}
       onPointerEnter={() => onHover(true)}
       onPointerLeave={() => onHover(false)}
       style={style}
@@ -316,14 +342,7 @@ function FaceButton({
         className,
       )}
     >
-      <CharacterAvatar
-        id={person.id}
-        name={person.name}
-        avatarUrl={person.avatarUrl}
-        kind={person.kind}
-        size="sm"
-        decorative
-      />
+      {children}
       {selected ? <Found /> : null}
     </button>
   );
@@ -384,43 +403,6 @@ export const AreaLabel = memo(function AreaLabel({
       >
         {name}
       </button>
-    </CanvasSpot>
-  );
-});
-
-/** Someone between places, gliding along the road with the clock. */
-export const Traveler = memo(function Traveler({
-  person,
-  x,
-  y,
-  selected,
-  onSelect,
-  onHover,
-}: {
-  person: CharacterSummary;
-  x: number;
-  y: number;
-  selected: boolean;
-  onSelect: (id: string) => void;
-  onHover: (id: string, on: boolean) => void;
-}) {
-  const t = useTranslations("world.map.traveler");
-  return (
-    <CanvasSpot
-      x={x}
-      y={y}
-      glide="steady"
-      layer={selected ? 10 : 1}
-      className="pointer-events-auto"
-    >
-      <FaceButton
-        person={person}
-        label={t("label", { name: person.name })}
-        selected={selected}
-        onSelect={onSelect}
-        onHover={(on) => onHover(person.id, on)}
-        className="transition-[scale] duration-200 hover:scale-115"
-      />
     </CanvasSpot>
   );
 });
@@ -520,11 +502,10 @@ function SpeechDots() {
 }
 
 /**
- * A quiet preview beside the place under the pointer or keyboard: its picture
- * at this hour, where it sits, what it is, who's there and the nearest places a
- * road leads to.
+ * A quiet preview beside the place under the pointer or keyboard: its picture,
+ * where it sits, what it is, who's there and the nearest places a road leads
+ * to.
  */
-
 export function PlacePeek({
   x,
   y,
@@ -533,11 +514,10 @@ export function PlacePeek({
   path,
   summary,
   picture,
-  inside,
+  note,
+  faces,
   roads,
   moreRoads,
-  people,
-  extra,
   hint,
 }: {
   x: number;
@@ -548,32 +528,19 @@ export function PlacePeek({
   path: string;
   summary: string;
   picture: string | undefined;
-  /** Places inside an area; 0 for a place. */
-  inside: number;
+  /** Who is there, and how many places are inside. */
+  note: string | undefined;
+  faces: readonly ReactNode[];
   roads: readonly PeekRoad[];
   moreRoads: number;
-  people: readonly CharacterSummary[];
-  extra: number;
   hint: string | undefined;
 }) {
-  const t = useTranslations("world.map.placePeek");
+  const t = useTranslations("pages.map.placePeek");
   const plain = usePlainText();
-  const here = people.length + extra;
-  const presenceText =
-    here === 0
-      ? t("nobodyHere")
-      : here === 1
-        ? firstName(people[0].name)
-        : t("countHere", { count: here });
-  const insideText = inside > 0 ? t("placesInside", { count: inside }) : null;
   return (
     <MapPeek x={x} y={y} anchor={anchor}>
       {picture ? (
-        <Picture
-          src={picture}
-          position={BACKDROP_POSITION}
-          className="aspect-16/7"
-        />
+        <Picture src={picture} position="50% 40%" className="aspect-16/7" />
       ) : null}
       <div className="flex flex-col gap-1.5 p-3">
         {path ? (
@@ -588,31 +555,14 @@ export function PlacePeek({
           </span>
         ) : null}
 
-        <span className="mt-0.5 flex items-center gap-2">
-          {people.length > 0 ? (
-            <AvatarStack>
-              {people.map((person) => (
-                <CharacterAvatar
-                  key={person.id}
-                  id={person.id}
-                  name={person.name}
-                  avatarUrl={person.avatarUrl}
-                  kind={person.kind}
-                  decorative
-                  size="sm"
-                />
-              ))}
-            </AvatarStack>
-          ) : null}
-          <span className="min-w-0 truncate text-xs text-ui-soft">
-            {insideText
-              ? t("summaryJoin", {
-                  presence: presenceText,
-                  inside: insideText,
-                })
-              : presenceText}
+        {note ? (
+          <span className="mt-0.5 flex items-center gap-2">
+            {faces.length > 0 ? <AvatarStack>{faces}</AvatarStack> : null}
+            <span className="min-w-0 truncate text-xs text-ui-soft">
+              {note}
+            </span>
           </span>
-        </span>
+        ) : null}
 
         {roads.length > 0 ? (
           <ul className="flex flex-col gap-0.5 border-t border-ui-line pt-1.5 text-[11px]">
@@ -640,93 +590,53 @@ export function PlacePeek({
   );
 }
 
-/**
- * The same quiet preview for someone on the map: who they are, what they're
- * doing and for how long, and where they are or are headed.
- */
+/** The same quiet preview for someone on the map. */
 export function PersonPeek({
   x,
   y,
   anchor,
-  person,
+  face,
+  name,
+  group,
+  doing,
+  summary,
   where,
-  isPlayer,
-  now,
+  children,
 }: {
   x: number;
   y: number;
   anchor: string;
-  person: CharacterSummary;
-  /** "At the library", "On the way to the station · 4 min". */
+  face: ReactNode;
+  name: string;
+  group?: string | undefined;
+  /** What they're at right now, where anything runs. */
+  doing?: ReactNode;
+  summary: string | undefined;
+  /** "At the library". */
   where: string;
-  isPlayer: boolean;
-  /** Sim ms, for how long their task has left. */
-  now: number;
+  /** More about what they're doing, under who they are. */
+  children?: ReactNode;
 }) {
-  const t = useTranslations("world.map.personPeek");
-  const fmt = useFormatters();
-  const activityLabel = useActivityLabel();
-  const { status, presence } = usePresence(person);
-  const task = status?.task;
-  const groupName = usePageName();
   const plain = usePlainText();
-  // Only the nearest group, so it never outweighs the name.
-  const group = person.groups?.[0] ? groupName(person.groups[0]) : undefined;
-  const TaskIcon = taskIcon(task?.type);
-  // What they're at, and what their mind is doing only while it's busy.
-  const doing = [
-    task ? activityLabel(task.type, true) : null,
-    presence === "thinking" ||
-    presence === "composing" ||
-    presence === "offstage"
-      ? t(`presence.${presence}`)
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
   return (
     <MapPeek x={x} y={y} anchor={anchor}>
       <div className="flex flex-col gap-1.5 p-3">
         <span className="flex items-center gap-2.5">
-          <CharacterAvatar
-            id={person.id}
-            name={person.name}
-            avatarUrl={person.avatarUrl}
-            kind={person.kind}
-            decorative
-          />
+          {face}
           <span className="flex min-w-0 flex-col">
-            <span className="text-sm leading-tight font-extrabold">
-              {isPlayer ? t("youName", { name: person.name }) : person.name}
-            </span>
+            <span className="text-sm leading-tight font-extrabold">{name}</span>
             {group ? (
               <span className="text-[11px] leading-snug text-ui-soft">
                 {group}
               </span>
             ) : null}
-            {doing ? (
-              <span className="flex items-center gap-1 text-[11px] font-bold text-ui-accent-ink">
-                {task ? <TaskIcon aria-hidden className="size-3" /> : null}
-                {doing}
-              </span>
-            ) : null}
+            {doing}
           </span>
         </span>
-        {task ? (
-          <span className="flex flex-col gap-0.5">
-            <span className="line-clamp-3 text-xs leading-snug font-bold">
-              {task.description}
-            </span>
-            {task.endAt > now ? (
-              <span className="text-[11px] text-ui-soft">
-                {t("timeLeft", { duration: fmt.duration(task.endAt - now) })}
-              </span>
-            ) : null}
-          </span>
-        ) : null}
-        {person.summary ? (
+        {children}
+        {summary ? (
           <span className="text-xs leading-snug text-ui-ink/80">
-            {plain(person.summary)}
+            {plain(summary)}
           </span>
         ) : null}
         <span className="border-t border-ui-line pt-1.5 text-[11px] text-ui-soft">

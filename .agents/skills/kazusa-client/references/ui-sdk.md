@@ -9,15 +9,17 @@ Kazusa's web interface is built natively on [ui-sdk](https://ui-sdk.dev)
 ```text
 packages/pages/          # @kazusa/pages: how a world's pages are drawn, for this app and any
                          #   other site that shows a world. Props in, no hooks into the app
+  src/map/               # @kazusa/pages/map: the world map. `useMapView` decides what shows,
+                         #   `MapCanvas` draws it; `PlaceMap` is the whole thing read-only
+  src/map/canvas*.ts(x)  # pannable canvas: ui-sdk createViewport + spatial roving focus,
+                         #   with a camera that flies (van Wijk), glides (springs) and
+                         #   coasts after a fling; reduced motion jumps
 ui/                      # generic component library built on ui-sdk: no Kazusa data
   theme.css              # two-hue palettes on <html data-palette>, --ui-* tokens, light/dark
   tailwind.css           # the app's own animations, over @kazusa/pages/styles.css (ui-* colours)
   palettes.ts            # palette list (stable values, shown labels, swatches)
-  cx.ts, avatar.tsx      # from @kazusa/pages, for the many files here that use them
+  cx.ts, avatar.tsx, …   # from @kazusa/pages, for the many files here that use them
   <name>.tsx             # one component (or family) per file, wrapping @ui-sdk/react parts
-  canvas*.ts(x)          # pannable canvas: ui-sdk createViewport + spatial roving focus,
-                         #   with a camera that flies (van Wijk), glides (springs) and
-                         #   coasts after a fling; reduced motion jumps. The world map uses it.
 features/                # the application, built strictly from ui/ + lib/ + hooks/
   shell/                 # frame, sections, top bar, clock/, status bar + status/, More sheet,
                          #   saves, visitor welcome, command palette, details panel

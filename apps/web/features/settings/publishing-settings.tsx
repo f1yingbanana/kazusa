@@ -239,14 +239,14 @@ function PublishWorld({
     {
       refreshInterval: (latest) => (latest?.publishing ? POLL_MS : 0),
       onSuccess: ({ last }) => {
-        if (last?.ok && last.page !== check.page)
+        if (last?.ok && last.version !== check.version)
           void refresh(PUBLISH_CHECK_KEY);
       },
     },
   );
   const publishing = state?.publishing;
   const last = state?.last;
-  const isUpdate = Boolean(check.page) || last?.ok === true;
+  const version = last?.ok ? last.version : check.version;
   const error = failed ?? (last && !last.ok ? last.error : undefined);
 
   async function run(change: () => Promise<unknown>) {
@@ -349,7 +349,7 @@ function PublishWorld({
                   disabled={!state}
                   onClick={() => run(startPublish)}
                 >
-                  {isUpdate ? t("update") : t("publish", { registry })}
+                  {version ? t("update") : t("publish", { registry })}
                 </Button>
                 {check.page && !last?.ok ? (
                   <Button
@@ -361,17 +361,17 @@ function PublishWorld({
                     <ArrowUpRightIcon aria-hidden />
                   </Button>
                 ) : null}
-                {isUpdate ? null : (
-                  <span className="text-sm text-ui-soft tabular-nums">
-                    {t("size", {
-                      size: format.number(Math.max(check.bytes / 1e6, 0.1), {
-                        style: "unit",
-                        unit: "megabyte",
-                        maximumFractionDigits: check.bytes < 1e7 ? 1 : 0,
-                      }),
-                    })}
-                  </span>
-                )}
+                <span className="text-sm text-ui-soft tabular-nums">
+                  {version
+                    ? t("version", { version })
+                    : t("size", {
+                        size: format.number(Math.max(check.bytes / 1e6, 0.1), {
+                          style: "unit",
+                          unit: "megabyte",
+                          maximumFractionDigits: check.bytes < 1e7 ? 1 : 0,
+                        }),
+                      })}
+                </span>
               </div>
             )}
           </div>

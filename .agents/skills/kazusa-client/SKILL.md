@@ -63,9 +63,10 @@ tab bar below `md`), sidebars, inspector (a sheet below `xl`), status bar
 kind breaking ties). Lists that re-sort keep their animations (`ui/steady.ts`,
 `[data-steady]`).
 
-**World**: the map (`features/world/map/*`: regions by `parent`, roads by
-`connections`, travellers on roads, the map editor in `map-editor.tsx` with its
-draft in `lib/location/map-edit.ts` and history in
+**World**: the map (drawn by `@kazusa/pages/map`, which other sites use too to
+show a world's map; `features/world/map/*` adds everyone living on it: regions
+by `parent`, roads by `connections`, travellers on roads, the map editor in
+`map-editor.tsx` with its draft in `lib/location/map-edit.ts` and history in
 `lib/state/map-edit-store.ts`, saved by `POST /kazusa/places/edit`) and the
 who's-where sidebar (`whos-where.tsx`, `place-people.tsx`). Talks show under
 their place; a talk of one (thinking aloud) shows once something is said, after

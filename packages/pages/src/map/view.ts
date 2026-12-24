@@ -1,12 +1,10 @@
-import type { LocationRecord } from "@kazusa/client";
 import {
   PLACE_RADIUS,
   type MapEdge,
   type MapGeometry,
   type MapNode,
   type Point,
-} from "./map-layout";
-import { positionAt } from "./places";
+} from "./layout";
 
 /*
  * What the map shows at a zoom level, and the shapes it draws. A region's inside
@@ -517,37 +515,6 @@ export function computeRegions(geometry: MapGeometry): Region[] {
     const island = built.get(id);
     return island ? [island.region] : [];
   });
-}
-
-/** Where someone on a trip is drawn, between the last place passed and the next. */
-export function travelerPoint(
-  record: LocationRecord,
-  at: number,
-  geometry: MapGeometry,
-): Point | undefined {
-  const position = positionAt(record, at);
-  if (position.kind !== "traveling") return undefined;
-  const a = geometry.nodes.get(position.passed);
-  const b = geometry.nodes.get(position.next);
-  if (!a || !b) return undefined;
-  const { trip } = position;
-  const startAt =
-    trip.legs.filter((leg) => leg.at <= at).at(-1)?.at ?? trip.departAt;
-  const endAt = trip.legs.find((leg) => leg.at > at)?.at ?? trip.arriveAt;
-  const t = endAt > startAt ? (at - startAt) / (endAt - startAt) : 0;
-  const curve = curveBetween(a, b);
-  return pointOnCurve(curve, a.id < b.id ? t : 1 - t);
-}
-
-/** Every stop of a trip in order, for drawing its route. */
-export function routeStops(record: LocationRecord): string[] {
-  const { trip } = record;
-  if (!trip) return [];
-  const stops = [record.placeId];
-  for (const id of [...trip.legs.map((leg) => leg.placeId), trip.to]) {
-    if (stops[stops.length - 1] !== id) stops.push(id);
-  }
-  return stops;
 }
 
 /* Screen-space label placement ------------------------------------------- */

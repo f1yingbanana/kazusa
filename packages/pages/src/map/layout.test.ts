@@ -1,6 +1,5 @@
-import type { Place } from "@kazusa/client";
 import { describe, expect, it } from "vitest";
-import { buildPlaceIndex } from "./places";
+import { buildPlaceIndex, type MapPlace } from "./places";
 import {
   PLACE_RADIUS,
   collectEdges,
@@ -10,17 +9,16 @@ import {
   positionsToSave,
   shiftPlace,
   type MapNode,
-} from "./map-layout";
+} from "./layout";
 
 function place(
   id: string,
   parent?: string,
   connections: Record<string, number> = {},
-): Place {
+): MapPlace {
   return {
     id,
     name: id,
-    aliases: [],
     ...(parent ? { parent } : {}),
     summary: "",
     entryMinutes: 2,
@@ -28,7 +26,6 @@ function place(
       to,
       ways: [{ by: "walk", minutes }],
     })),
-    bodyMarkdown: "",
   };
 }
 

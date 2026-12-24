@@ -1,35 +1,25 @@
-import type { LocationRecord, Place } from "@kazusa/client";
 import { describe, expect, it } from "vitest";
-import {
-  computeMapGeometry,
-  type MapGeometry,
-  type MapNode,
-} from "./map-layout";
+import { computeMapGeometry, type MapGeometry, type MapNode } from "./layout";
 import {
   computeRegions,
   computeReveal,
-  curveBetween,
   edgesAt,
   markerFor,
   planLabels,
-  pointOnCurve,
   revealAt,
   REVEAL_STEP,
   roadPath,
-  routeStops,
-  travelerPoint,
-} from "./map-view";
-import { buildPlaceIndex } from "./places";
+} from "./view";
+import { buildPlaceIndex, type MapPlace } from "./places";
 
 function place(
   id: string,
   parent?: string,
   connections: Record<string, number> = {},
-): Place {
+): MapPlace {
   return {
     id,
     name: id,
-    aliases: [],
     ...(parent ? { parent } : {}),
     summary: "",
     entryMinutes: 2,
@@ -37,7 +27,6 @@ function place(
       to,
       ways: [{ by: "walk", minutes }],
     })),
-    bodyMarkdown: "",
   };
 }
 
@@ -201,34 +190,6 @@ describe("computeRegions", () => {
     const regions = computeRegions(geometry);
     expect(regions.map((region) => region.id).sort()).toEqual(["port", "town"]);
     for (const region of regions) expect(region.path.endsWith("Z")).toBe(true);
-  });
-});
-
-describe("travelers", () => {
-  const record: LocationRecord = {
-    placeId: "square",
-    since: 0,
-    trip: {
-      to: "dock",
-      departAt: 100,
-      arriveAt: 300,
-      legs: [{ placeId: "market", at: 200 }],
-    },
-  } as unknown as LocationRecord;
-
-  it("lists a trip's stops in order", () => {
-    expect(routeStops(record)).toEqual(["square", "market", "dock"]);
-  });
-
-  it("puts a traveler on the road between stops", () => {
-    const a = geometry.nodes.get("square")!;
-    const b = geometry.nodes.get("market")!;
-    const mid = travelerPoint(record, 150, geometry)!;
-    const expected = pointOnCurve(curveBetween(a, b), 0.5);
-    expect(mid.x).toBeCloseTo(expected.x);
-    expect(mid.y).toBeCloseTo(expected.y);
-    expect(travelerPoint(record, 50, geometry)).toBeUndefined();
-    expect(travelerPoint(record, 400, geometry)).toBeUndefined();
   });
 });
 
