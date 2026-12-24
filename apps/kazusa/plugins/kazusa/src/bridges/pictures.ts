@@ -1,5 +1,7 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
-import { readStickers, type Sticker } from "../stickers/stickers.ts";
+import { AVATAR_TYPES } from "../characters/avatar.ts";
+import { readStickers } from "../stickers/stickers.ts";
 import {
   commitOf,
   githubRepo,
@@ -7,26 +9,6 @@ import {
   PLAY,
   worldGit,
 } from "../world/repo.ts";
-
-/** What a character looks like when no face is named: the calmest sticker. */
-const RESTING = ["neutral", "calm", "content", "happy"];
-
-/** The sticker to show for `face`, or the resting one in the usual clothes. */
-export function avatarSticker(
-  stickers: ReadonlyMap<string, Sticker>,
-  face?: string,
-): Sticker | undefined {
-  if (face) {
-    const named = stickers.get(face);
-    if (named) return named;
-  }
-  for (const name of RESTING) {
-    const resting = stickers.get(name);
-    if (resting) return resting;
-  }
-  const all = [...stickers.values()];
-  return all.find((sticker) => !sticker.outfitWord) ?? all[0];
-}
 
 /** A file in the world on GitHub, at the creator's commit the world stands on. */
 export interface WorldOnGitHub {
@@ -55,16 +37,16 @@ export function rawUrl(world: WorldOnGitHub, file: string): string | undefined {
 }
 
 /**
- * Characters' stickers as pictures anyone on the internet can fetch: the
- * world's own files on GitHub, which Discord shows as avatars and images. A
- * picture the creator never committed has no address there, and shows nothing.
- * The repository and commit are looked up at most once a minute.
+ * Characters' avatars and stickers as pictures anyone on the internet can
+ * fetch: the world's own files on GitHub, which Discord shows. A picture the
+ * creator never committed has no address there, and shows nothing. The
+ * repository and commit are looked up at most once a minute.
  */
 export function publicPictures(deps: {
   readonly world: string;
   readonly workspaceOf: (agentId: string) => string | undefined;
 }): {
-  readonly avatarOf: (agentId: string, face?: string) => string | undefined;
+  readonly avatarOf: (agentId: string) => string | undefined;
   readonly stickerOf: (agentId: string, name: string) => string | undefined;
 } {
   let cached: { at: number; value: WorldOnGitHub | undefined } | undefined;
@@ -75,18 +57,25 @@ export function publicPictures(deps: {
   };
   const urlOf = (
     agentId: string,
-    pick: (set: ReadonlyMap<string, Sticker>) => Sticker | undefined,
+    pick: (workspace: string) => string | undefined,
   ) => {
     const world = github();
     const workspace = deps.workspaceOf(agentId);
     if (!world || !workspace) return undefined;
-    const sticker = pick(readStickers(workspace).stickers);
-    return sticker ? rawUrl(world, sticker.file) : undefined;
+    const file = pick(workspace);
+    return file ? rawUrl(world, file) : undefined;
   };
   return {
-    avatarOf: (agentId, face) =>
-      urlOf(agentId, (stickers) => avatarSticker(stickers, face)),
+    avatarOf: (agentId) =>
+      urlOf(agentId, (workspace) =>
+        AVATAR_TYPES.map(([ext]) => path.join(workspace, `avatar.${ext}`)).find(
+          (file) => existsSync(file),
+        ),
+      ),
     stickerOf: (agentId, name) =>
-      urlOf(agentId, (stickers) => stickers.get(name)),
+      urlOf(
+        agentId,
+        (workspace) => readStickers(workspace).stickers.get(name)?.file,
+      ),
   };
 }
