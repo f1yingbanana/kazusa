@@ -2,7 +2,13 @@
  * One voice heard at a time, in the whole app: a new line or a preview stops
  * whatever was playing.
  */
-let playing: { readonly done: (ended?: boolean) => void } | undefined;
+let playing:
+  | {
+      readonly done: (ended?: boolean) => void;
+      readonly seek: (fraction: number) => void;
+      readonly resume: () => void;
+    }
+  | undefined;
 /** The one player, so what a tap allowed it (`allowVoice`) lasts. */
 let audio: HTMLAudioElement | undefined;
 
@@ -25,6 +31,15 @@ export function stopVoice(): void {
   playing?.done();
 }
 
+/** Moves the playing voice, and holds it silent there until `resumeVoice`. */
+export function seekVoice(fraction: number): void {
+  playing?.seek(fraction);
+}
+
+export function resumeVoice(): void {
+  playing?.resume();
+}
+
 /** How far a playing voice has got, 0 to 1, and its length once known. */
 export type VoiceProgress = (fraction: number, seconds: number) => void;
 
@@ -35,6 +50,8 @@ export type VoiceProgress = (fraction: number, seconds: number) => void;
 export function playVoice(
   clip: Blob,
   onProgress?: VoiceProgress,
+  /** Where it starts, 0 to 1. */
+  from = 0,
 ): Promise<boolean> {
   stopVoice();
   const url = URL.createObjectURL(clip);
@@ -42,6 +59,28 @@ export function playVoice(
   return new Promise<boolean>((resolve) => {
     const over = new AbortController();
     let frame = 0;
+    let start = from;
+    /** Paused by a seek, until it goes on. */
+    let held = false;
+    const play = () => {
+      player.play().then(
+        () => {
+          if (onProgress && !frame && playing === current) follow();
+        },
+        (failure: unknown) => {
+          // A seek's pause ends a `play` still on its way.
+          if (failure instanceof Error && failure.name === "AbortError") return;
+          current.done();
+        },
+      );
+    };
+    // At its very end it would start over instead of ending.
+    const jump = () => {
+      player.currentTime = Math.min(
+        start * player.duration,
+        Math.max(0, player.duration - 0.05),
+      );
+    };
     const current = {
       done: (ended = false) => {
         if (playing !== current) return;
@@ -52,22 +91,34 @@ export function playVoice(
         URL.revokeObjectURL(url);
         resolve(ended);
       },
+      seek: (fraction: number) => {
+        held = true;
+        start = fraction;
+        player.pause();
+        if (Number.isFinite(player.duration)) jump();
+      },
+      resume: () => {
+        held = false;
+        play();
+      },
     };
     playing = current;
     const follow = () => {
-      if (Number.isFinite(player.duration) && player.duration > 0)
+      if (!held && Number.isFinite(player.duration) && player.duration > 0)
         onProgress?.(player.currentTime / player.duration, player.duration);
       frame = requestAnimationFrame(follow);
     };
     const { signal } = over;
     player.addEventListener("ended", () => current.done(true), { signal });
     player.addEventListener("error", () => current.done(), { signal });
-    player.src = url;
-    player.play().then(
+    player.addEventListener(
+      "loadedmetadata",
       () => {
-        if (onProgress && playing === current) follow();
+        if (start > 0) jump();
       },
-      () => current.done(),
+      { signal, once: true },
     );
+    player.src = url;
+    play();
   });
 }

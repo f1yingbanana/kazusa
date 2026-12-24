@@ -297,9 +297,13 @@ Each chat conversation opens inside its dedicated view (`features/chats/`).
   message"); played, its words come out as they are said and stay, on this
   browser, and the bubble grows a line at a time: never leave room for words not
   said yet. A captions button shows them without playing. While one is made the
-  bars pulse; the button stops it. Whoever can't hear its sender gets its words,
-  after how it sounded. While one is recorded the header says so and the typing
-  bubble has a microphone. A screenshot shows its words.
+  bars pulse; the button stops it. Its bars are a slider (`ui-sdk`) while it
+  plays and once it was opened: dragging or pressing them moves it, silent until
+  let go, and starts one that wasn't playing; words already out stay out. Before
+  that a press on them plays it from its start. A touch that turns into
+  scrolling the chat moves nothing. Whoever can't hear its sender gets its
+  words, after how it sounded. While one is recorded the header says so and the
+  typing bubble has a microphone. A screenshot shows its words.
 - **Scene or Transcript:** a sent huddle (yours or observed) can be drawn as a
   scene instead of the transcript. Behind the people is the place's backdrop for
   the sim hour; a place without one has no picture, only the app's background

@@ -1032,7 +1032,8 @@
       "play": "ボイスメッセージを再生",
       "making": "音声を準備中…",
       "stop": "停止",
-      "showWords": "文字で読む"
+      "showWords": "文字で読む",
+      "position": "再生位置"
     }
   },
   "world": {
@@ -2691,7 +2692,7 @@
         "voiceNoneHint": "シーンは無音になります",
         "translationTitle": "翻訳",
         "translationModelLabel": "翻訳モデル",
-        "translationDescription": "音声に翻訳先の言語が設定されている場合、読み上げ前にセリフを翻訳します。",
+        "translationDescription": "音声に翻訳先の言語が設定されている場合、読み上げるセリフを翻訳します。ボイスメッセージに息づかいや笑い声を加えることもあります。",
         "translationNoneLabel": "ワールドのチャットモデル",
         "switchTitle": "音声に{name}を使いますか？",
         "switchTitleFallback": "切り替えますか？",

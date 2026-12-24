@@ -1032,7 +1032,8 @@
       "play": "Play voice message",
       "making": "Getting the voice…",
       "stop": "Stop",
-      "showWords": "Show the words"
+      "showWords": "Show the words",
+      "position": "Position"
     }
   },
   "world": {
@@ -2691,7 +2692,7 @@
         "voiceNoneHint": "Scenes are silent",
         "translationTitle": "Translation",
         "translationModelLabel": "Translation model",
-        "translationDescription": "Translates lines before they are spoken, when Voice has a target language.",
+        "translationDescription": "Translates speech when Voice has a target language. Can add breaths and laughs to voice messages.",
         "translationNoneLabel": "World chat model",
         "switchTitle": "Use {name} for voices?",
         "switchTitleFallback": "Switch?",

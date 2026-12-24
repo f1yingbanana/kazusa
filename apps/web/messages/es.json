@@ -1032,7 +1032,8 @@
       "play": "Reproducir mensaje de voz",
       "making": "Preparando la voz…",
       "stop": "Detener",
-      "showWords": "Ver el texto"
+      "showWords": "Ver el texto",
+      "position": "Posición"
     }
   },
   "world": {
@@ -2691,7 +2692,7 @@
         "voiceNoneHint": "Las escenas no tienen voz",
         "translationTitle": "Traducción",
         "translationModelLabel": "Modelo de traducción",
-        "translationDescription": "Traduce las líneas antes de decirlas cuando Voz tiene un idioma destino.",
+        "translationDescription": "Traduce las líneas habladas cuando Voz tiene un idioma destino. Puede añadir respiraciones y risas a los mensajes de voz.",
         "translationNoneLabel": "Modelo de chat del mundo",
         "switchTitle": "¿Usar {name} para las voces?",
         "switchTitleFallback": "¿Cambiar?",
