@@ -124,6 +124,8 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["chats/manage", policy("POST", "play")],
   ["chats/settings", policy("POST", "manage")],
   ["chats/open", policy("POST", "play")],
+  ["friends", policy("GET", "observe")],
+  ["friends/manage", policy("POST", "play")],
   ["bridges", policy("GET", "manage")],
   ["bridges/token", policy("POST", "manage")],
   ["bridges/link", policy("POST", "manage")],

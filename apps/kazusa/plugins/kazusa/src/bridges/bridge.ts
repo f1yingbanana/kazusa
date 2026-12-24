@@ -719,6 +719,9 @@ export class Bridge {
     const link = this.links.get(delivery.chatId);
     const transport = this.transport;
     if (!link || !transport || isGuest(delivery.sender)) return;
+    // Told to nobody in the chat but its own sender, as deleting a friend is.
+    if (delivery.chatId.startsWith("direct:") && delivery.audience.length < 2)
+      return;
     if (this.posted.has(delivery.id)) return;
     this.posted.add(delivery.id);
     if (this.posted.size > 5_000)

@@ -185,6 +185,20 @@ chat or a conversation in person. Leave after your goodbye has gone out.
 
 The address of the group chat or conversation
 
+## manage_friend
+
+Your friends list. You can only message friends, or add them to a group chat.
+`add` sends a friend request, or accepts theirs. `delete` removes a friend,
+declines their request or cancels yours. They aren't notified.
+
+## manage_friend.who
+
+Their character ID
+
+## manage_friend.message
+
+Optional. A short message to send with `add`.
+
 ## recall
 
 Dig through your memories and chat history to recall a name, place, promise, or

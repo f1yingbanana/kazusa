@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isGuest, isOutsider, isUser } from "../identity.ts";
 import { inBackground } from "../background.ts";
 import { bundledSkillText, type SkillText } from "../skill-text.ts";
@@ -31,6 +32,12 @@ import {
   type ComposingRates,
   type Medium,
 } from "./composing.ts";
+import {
+  NotFriends,
+  type FriendChange,
+  type FriendList,
+  type Friends,
+} from "./friends.ts";
 import { Floors, type SpeechFacts, type SpeechJudgment } from "./floor.ts";
 import {
   DELIVERY,
@@ -40,6 +47,7 @@ import {
   heardAs,
   readAs,
   MANAGE_CHAT,
+  MANAGE_FRIEND,
   PARTICIPANT_ID,
   chatSummary,
   conversationId,
@@ -52,6 +60,7 @@ import {
   type ChatKind,
   type ChatSummary,
   type ManageChatParams,
+  type ManageFriendParams,
   type FaceRef,
   type PictureRef,
   type SendMessageParams,
@@ -399,6 +408,10 @@ export interface MessagingDeps {
    * with anyone.
    */
   readonly consoleMember?: () => string | undefined;
+  /** Who can text whom. Absent: everyone can text everyone. */
+  readonly friends?: Friends;
+  /** Something changed between these two: a request, an answer, an ending. */
+  readonly friendsChanged?: (pair: readonly string[]) => void;
   /** Shared by every instance in the process; each test gets its own. */
   readonly state?: MessagingState;
   /**
@@ -865,6 +878,7 @@ export class Messaging {
       if (existing) {
         if (!existing.members.includes(sender))
           throw new Error(this.notMember(sender, existing));
+        if (kind === "direct") await this.requireFriends(sender, [peer]);
         return existing;
       }
       if (kind === "direct") {
@@ -874,6 +888,7 @@ export class Messaging {
           );
         const members = [sender, peer].sort();
         this.validateMembers(members, configuredAgents, sender);
+        await this.requireFriends(sender, [peer]);
         const chat: ChatConversation = {
           id: chatId,
           kind: "direct",
@@ -898,6 +913,116 @@ export class Messaging {
     );
   }
 
+  /** Texting someone, or bringing them into a group, takes being friends. */
+  private async requireFriends(
+    sender: string,
+    others: readonly string[],
+  ): Promise<void> {
+    const { friends } = this.deps;
+    if (!friends) return;
+    for (const other of others) {
+      if (await friends.canText(sender, other)) continue;
+      const { asked, endedBy } = await friends.between(sender, other);
+      throw new NotFriends(
+        this.refusal(
+          asked?.by === sender
+            ? "friend-waiting"
+            : asked && !asked.declined
+              ? "friend-unanswered"
+              : endedBy && endedBy !== sender
+                ? "friend-gone"
+                : "friend-needed",
+          sender,
+          { who: await this.nameOf(other), id: other },
+        ),
+      );
+    }
+  }
+
+  /**
+   * Add someone as a friend or delete them (`Friends`). A request and a yes are
+   * told in the two's direct chat; a no or a goodbye is only in the actor's own
+   * copy of it, so the other learns of it by a text that doesn't go.
+   */
+  async manageFriend(
+    agentId: string,
+    input: ManageFriendParams,
+    assertInvocationCurrent?: () => void,
+    configuredAgents?: ReadonlySet<string>,
+  ): Promise<FriendChange> {
+    PARTICIPANT_ID.parse(agentId);
+    const { action, who, message } = MANAGE_FRIEND.parse(input);
+    const { friends } = this.deps;
+    if (!friends) throw new Error("This world has no friend lists.");
+    const change = await this.serial.enqueue("messages", async () => {
+      await this.init();
+      this.assertCurrent();
+      assertInvocationCurrent?.();
+      if (who === agentId) throw new Error("That's you.");
+      const members = [agentId, who].sort();
+      this.validateMembers(members, configuredAgents, agentId);
+      const name = await this.nameOf(who);
+      const words = message?.replace(/\s+/g, " ").replace(/"/g, "'");
+      const saying = words ? `: "${words}"` : "";
+      const told: Partial<Record<FriendChange, string>> = {
+        asked: `sends a friend request${saying}`,
+        accepted: `accepts the friend request${saying}`,
+        deleted: `deletes ${name} as a friend`,
+        declined: `turns down ${name}'s friend request`,
+        withdrawn: `takes back the friend request to ${name}`,
+      };
+      const tell = async (change: FriendChange): Promise<void> => {
+        const text = told[change];
+        if (!text) return;
+        const shared = change === "asked" || change === "accepted";
+        const id = `direct:${messagingId(members)}`;
+        let chat = this.chats.get(id);
+        if (!chat) {
+          // A new, empty chat in the other's list would give it away.
+          if (!shared) return;
+          chat = {
+            id,
+            kind: "direct",
+            members,
+            title: null,
+            needsProjection: true,
+          };
+          await this.saveChat(chat);
+        }
+        await this.tell(
+          chat,
+          agentId,
+          // Its own each time: a paused clock can't tell two requests apart.
+          ["friend", randomUUID()],
+          text,
+          shared ? undefined : [agentId],
+        );
+      };
+      const change =
+        action === "add"
+          ? await friends.add(agentId, who, tell)
+          : await friends.remove(agentId, who, tell);
+      await this.projectChats();
+      await this.flushLedgers();
+      return change;
+    });
+    this.notify();
+    this.scheduleRetry();
+    this.deps.friendsChanged?.([agentId, who]);
+    return change;
+  }
+
+  /** `id`'s friends and open requests, among `others`. */
+  async friendsOf(id: string, others: readonly string[]): Promise<FriendList> {
+    return (
+      (await this.deps.friends?.listOf(id, others)) ?? {
+        friends: others.filter((other) => other !== id),
+        incoming: [],
+        outgoing: [],
+      }
+    );
+  }
+
   /** A text chat with others: a group, or with one other your direct chat. */
   private async textChat(
     sender: string,
@@ -912,6 +1037,7 @@ export class Messaging {
       );
     const members = [sender, ...others].sort();
     this.validateMembers(members, configuredAgents, sender);
+    await this.requireFriends(sender, others);
     // A group of two is a direct chat with a name: one other person is always
     // the direct chat, whatever the title.
     const kind = others.length === 1 ? "direct" : "group";
@@ -1303,6 +1429,7 @@ export class Messaging {
       if (params.action === "add_members") {
         this.validateMembers(params.members, configuredAgents, agentId);
         const added = params.members.filter((id) => !members.includes(id));
+        await this.requireFriends(agentId, added);
         members = [...new Set([...members, ...params.members])].sort();
         if (added.length)
           change = {
@@ -1684,11 +1811,13 @@ export class Messaging {
     params: SendMessageParams,
     assertInvocationCurrent?: () => void,
     byPlayer?: boolean,
+    /** Who hears it, when not everyone in the chat. */
+    only?: readonly string[],
   ): Promise<MessageDelivery> {
     const timestamp = this.deps.clock.time();
     const owners = [
       sender,
-      ...chat.members.filter((member) => member !== sender),
+      ...(only ?? chat.members).filter((member) => member !== sender),
     ];
     const copies: MessageCopy[] = owners
       .filter((agentId) => !isOutsider(agentId))
@@ -1743,17 +1872,37 @@ export class Messaging {
     // may be reading (a linked Discord channel).
     if (!chat.members.includes(actor)) return;
     if (chat.members.length < 2 && !chat.joinable) return;
+    await this.tell(chat, actor, key, text);
+  }
+
+  /** A line of what the actor did, to the whole chat or to `only` some of it. */
+  private async tell(
+    chat: ChatConversation,
+    actor: string,
+    key: readonly string[],
+    text: string,
+    only?: readonly string[],
+  ): Promise<void> {
     const requestId = messagingId(["notice", ...key]);
     const id = messagingId([actor, requestId]);
     if (this.deliveries.has(id) || (await this.deps.store.lookup(id))) return;
     // Something the actor does, not says: told as an action.
-    await this.accept(actor, await this.nameOf(actor), chat, id, {
-      sessionKey: chatSummary(chat, actor).sessionKey,
-      text,
-      type: "action",
-      requestId,
-      title: null,
-    });
+    await this.accept(
+      actor,
+      await this.nameOf(actor),
+      chat,
+      id,
+      {
+        sessionKey: chatSummary(chat, actor).sessionKey,
+        text,
+        type: "action",
+        requestId,
+        title: null,
+      },
+      undefined,
+      undefined,
+      only,
+    );
   }
 
   /** "Natsu", "Airi and Natsu", "Airi, Natsu and Yoshimi". */

@@ -401,6 +401,11 @@ where the drama comes from. Relations are words; don't use numbers. For a human
 player, name the file after their id without `user:` and add
 `peer_id: user:<id>`.
 
+Characters can only text their friends. Two people start as friends when
+**each** has a page on the other with `learned: always known`; otherwise they
+must meet or send a request. So when you add someone, also write the pages
+others have on them, and leave out whoever they haven't met.
+
 **A place** (`wiki/concepts/<place_id>.md`). The places a character knows are
 exactly the ones they have a card for, so give them their home and everyday
 haunts. Anywhere else, they take in the whole description on their first visit.

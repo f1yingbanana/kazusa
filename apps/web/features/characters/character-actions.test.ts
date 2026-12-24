@@ -8,6 +8,7 @@ import { render } from "@/lib/i18n/testing";
 import { CharacterActions } from "./character-actions";
 
 let canManage = true;
+let friendship: string | undefined;
 
 vi.mock("@/hooks/use-access", () => ({
   useAccess: () => ({ canPlay: true, canManage, canObserve: true }),
@@ -16,6 +17,10 @@ vi.mock("@/hooks/use-characters", () => ({
   useCharacterStatus: () => ({ onstage: true }),
 }));
 vi.mock("@/hooks/use-chats", () => ({ useChats: () => ({ chats: [] }) }));
+vi.mock("@/hooks/use-friends", () => ({
+  useFriendship: () => () => friendship,
+  useManageFriend: () => async () => "deleted",
+}));
 vi.mock("@/hooks/use-location", () => ({
   usePlace: () => undefined,
   usePlayer: () => ({ id: "operator", live: true }),
@@ -98,5 +103,18 @@ describe("CharacterActions staging", () => {
     const items = await more();
     expect(items).toContain("Wiki page");
     expect(items).not.toContain("Make inactive");
+  });
+});
+
+describe("CharacterActions friends", () => {
+  afterEach(() => {
+    friendship = undefined;
+  });
+
+  it("offers to delete a friend, and only a friend", async () => {
+    expect(await more()).not.toContain("Delete friend");
+    cleanup();
+    friendship = "friends";
+    expect(await more()).toContain("Delete friend");
   });
 });

@@ -6,11 +6,15 @@ import { z } from "zod";
 import {
   ChatSettingsPayloadSchema,
   ChatTypeSchema,
+  FriendsQuerySchema,
+  ManageFriendPayloadSchema,
   OpenGroupPayloadSchema,
   SentPictureSendPayloadSchema,
   type Agent,
   type AgentsResponse,
   type CharacterStatus,
+  type FriendsResponse,
+  type ManageFriendResponse,
   type Chat,
   type ChatsResponse,
   type ManageChatResponse,
@@ -496,6 +500,37 @@ export function registerMessagingHttp(
     sendJson(res, 200, {
       chat: clientChat(summary, actor.id),
     } satisfies ManageChatResponse);
+  });
+  /** Everyone who can be on a friends list: the cast, never the console. */
+  route("friends", "GET", async (req, res) => {
+    const { character } = FriendsQuerySchema.parse(
+      Object.fromEntries(
+        new URL(req.url ?? "/", "http://localhost").searchParams,
+      ),
+    );
+    const cast = castOf(getConfig());
+    const { friends, incoming, outgoing } = await messaging.friendsOf(
+      character,
+      cast.includes(character) ? cast : [],
+    );
+    sendJson(res, 200, {
+      friends: [...friends],
+      incoming: [...incoming],
+      outgoing: [...outgoing],
+    } satisfies FriendsResponse);
+  });
+  route("friends/manage", "POST", async (req, res) => {
+    const params = ManageFriendPayloadSchema.parse(await readJsonBody(req));
+    const actor = await player.playing();
+    if (!actor) throw new WatchingError();
+    sendJson(res, 200, {
+      change: await messaging.manageFriend(
+        actor.id,
+        params,
+        undefined,
+        new Set(castOf(getConfig())),
+      ),
+    } satisfies ManageFriendResponse);
   });
   // An open group nobody is in yet, for people to join: anyone who plays can
   // make one, playing someone or only watching.

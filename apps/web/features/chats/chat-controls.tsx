@@ -17,6 +17,7 @@ import { useBridges } from "@/hooks/use-bridges";
 import { useCastPicks } from "@/hooks/use-cast-picks";
 import { useCharacters } from "@/hooks/use-characters";
 import { useChatActions } from "@/hooks/use-chats";
+import { useFriendship } from "@/hooks/use-friends";
 import { useOccupancy } from "@/hooks/use-location";
 import { useObservedChats } from "@/hooks/use-observed-chats";
 import { useFormatters } from "@/lib/i18n/format";
@@ -175,7 +176,8 @@ function useCandidates(chat: Chat): readonly PickGroup[] {
   );
   const occupied = useOccupancy(agentIds);
   const { chats: observed } = useObservedChats();
-  const cast = useCastPicks(chat.members);
+  const everyone = useCastPicks(chat.members);
+  const friendshipWith = useFriendship();
 
   return useMemo(() => {
     const face = (id: string, name: string, avatarUrl?: string) => (
@@ -189,8 +191,13 @@ function useCandidates(chat: Chat): readonly PickGroup[] {
       />
     );
     if (chat.type !== "huddle") {
-      const item = (one: (typeof cast)[number]) =>
+      const item = (one: (typeof everyone)[number]) =>
         castPickItem(one, one.offstage ? t("inactiveHint") : undefined);
+      // Only your own friends can be brought into a group.
+      const cast = everyone.filter((one) => {
+        const friendship = friendshipWith(one.id);
+        return friendship === undefined || friendship === "friends";
+      });
       return [
         {
           label: t("active"),
@@ -239,7 +246,7 @@ function useCandidates(chat: Chat): readonly PickGroup[] {
           a.label.localeCompare(b.label),
       );
     return items.length ? [{ label: t("here"), items }] : [];
-  }, [chat, cast, occupied, observed, byId, t, format]);
+  }, [chat, everyone, friendshipWith, occupied, observed, byId, t, format]);
 }
 
 /**

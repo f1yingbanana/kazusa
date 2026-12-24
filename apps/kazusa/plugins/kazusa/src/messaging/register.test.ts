@@ -794,6 +794,7 @@ describe("send_message SDK integration", () => {
         "create_group",
         "list_chats",
         "manage_chat",
+        "manage_friend",
       ],
     });
     const first = await h.inGroup("Tea", ["Hello"]);

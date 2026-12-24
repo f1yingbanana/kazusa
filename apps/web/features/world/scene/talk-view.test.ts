@@ -288,6 +288,7 @@ const textView = (chat: Chat) =>
   createElement(Conversation, {
     chat,
     onSent: vi.fn(),
+    onAsked: vi.fn(),
     onTalkInPerson: vi.fn(),
   });
 

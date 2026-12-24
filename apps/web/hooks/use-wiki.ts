@@ -25,6 +25,7 @@ import {
   WIKI_KEY,
 } from "@/lib/source/wiki/http";
 import { useAccess } from "@/hooks/use-access";
+import { isFriendsKey } from "@/lib/source/friends/http";
 import { useSources } from "@/lib/source/provider";
 
 /** Wiki reads. Only live: Markdown on the server is the one truth. */
@@ -134,6 +135,8 @@ function useWikiWrite<Payload, Result>(
         (key) =>
           Array.isArray(key) && key[0] === WIKI_KEY && key[1] !== "source",
       );
+      // A page can say they have always known someone, which makes friends.
+      void mutate(isFriendsKey());
       return result;
     },
     [canManage, mutate, write],

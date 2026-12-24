@@ -861,7 +861,7 @@
         "addTitle": "Añadir personajes",
         "emptyAtPlace": "No hay nadie más en {place} a quien llamar.",
         "emptyHere": "No hay nadie más aquí a quien llamar.",
-        "emptyGroup": "Ya están todos dentro.",
+        "emptyGroup": "No queda nadie por añadir.",
         "listLabel": "Personajes",
         "searchHere": "Buscar entre {count} aquí",
         "searchGroup": "Buscar entre {count}",
@@ -966,18 +966,41 @@
     },
     "newChat": {
       "title": "Nuevo chat",
-      "description": "Escribe a cualquier personaje del mundo, esté donde esté.",
+      "description": "Escribe a un amigo o pide amistad a alguien.",
       "listLabel": "Personajes",
       "searchPlaceholder": "Buscar entre {count}",
       "groupNameLabel": "Nombre del grupo",
       "groupNamePlaceholder": "Nombre del grupo (opcional)",
       "hereWithYou": "Aquí contigo",
       "inactiveHint": "Inactivo: no responderá enseguida",
+      "groupNeedsFriends": "Solo tus amigos pueden entrar. Quita a {names}.",
       "groups": {
         "hereWithYou": "Aquí contigo",
+        "friends": "Amigos",
         "everyone": "Todos",
+        "strangers": "No son amigos",
         "inactive": "Inactivos"
       }
+    },
+    "friends": {
+      "noneTitle": "{name} y tú no son amigos",
+      "noneBody": "Podrás escribirle cuando {name} acepte tu solicitud.",
+      "messageLabel": "Mensaje para tu solicitud",
+      "messagePlaceholder": "Mensaje (opcional)",
+      "add": "Añadir amigo",
+      "outgoingTitle": "Solicitud de amistad enviada",
+      "takeBack": "Cancelar solicitud",
+      "incomingTitle": "{name} quiere ser tu amigo",
+      "incomingBody": "Acepta para poder escribirse.",
+      "accept": "Aceptar",
+      "acceptName": "Aceptar a {name}",
+      "decline": "Rechazar",
+      "declineName": "Rechazar a {name}",
+      "failed": "No se pudo actualizar tu lista de amigos",
+      "deleteTitle": "¿Eliminar a {name} de tus amigos?",
+      "deleteBody": "No podrán escribirse hasta que vuelvan a ser amigos. {name} no recibe ningún aviso.",
+      "deleteAgentConfirm": "Elimina a {name} de los amigos",
+      "deleted": "{name} ya no está entre tus amigos"
     },
     "brain": {
       "showEarlierCalls": "Ver {count, plural, one {# llamada anterior al modelo} other {# llamadas anteriores al modelo}}",
@@ -1522,6 +1545,7 @@
       "wikiPage": "Página Wiki",
       "theirChats": "Sus chats",
       "timeline": "Cronología",
+      "deleteFriend": "Eliminar amigo",
       "makeActive": "Activar",
       "makeInactive": "Desactivar",
       "latestTurnFailed": "El último turno falló"
@@ -1539,10 +1563,21 @@
       "notFound": "No hay nadie llamado «{id}» aquí.",
       "folds": {
         "states": "Estados",
+        "friends": "Amigos",
         "recent": "Reciente",
         "model": "Modelo",
         "context": "Contexto"
       }
+    },
+    "friends": {
+      "loading": "Cargando amigos…",
+      "loadError": "No se pudieron cargar los amigos",
+      "incoming": "Solicitudes de amistad",
+      "outgoing": "Solicitudes enviadas",
+      "empty": "Aún no tiene amigos.",
+      "showAll": "Mostrar los {count}",
+      "showFewer": "Mostrar menos",
+      "summaryWithRequests": "{count} · {requests, plural, one {# solicitud} other {# solicitudes}}"
     },
     "stage": {
       "loading": "Buscando…",
