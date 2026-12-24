@@ -319,8 +319,10 @@ export function useMapView<P extends MapPerson>({
       const rect = wholeMap();
       if (!rect) return;
       showingAll.current = true;
-      // Room past the islands for the names set on their edges.
-      const options = { maxZoom: MAX_ZOOM, padding: 88 };
+      // Room past the islands for the names set on their edges; less of it on a
+      // phone, where it would take half the screen.
+      const width = camera.current?.surface()?.clientWidth ?? Infinity;
+      const options = { maxZoom: MAX_ZOOM, padding: Math.min(88, width / 8) };
       if (animate) camera.current?.flyTo(rect, options);
       else camera.current?.jumpTo(rect, options);
     },
