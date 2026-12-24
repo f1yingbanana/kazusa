@@ -1424,6 +1424,8 @@ export const VoiceSpeakPayloadSchema = z.object({
   face: z.string().optional(),
   /** A mood to say it with, without a face: `shy`. */
   mood: z.string().max(40).optional(),
+  /** It is a voice message, so it is acted (the `voice-acting` skill). */
+  message: z.boolean().optional(),
 });
 export type VoiceSpeakPayload = z.infer<typeof VoiceSpeakPayloadSchema>;
 
