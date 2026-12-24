@@ -1028,7 +1028,8 @@
       "play": "播放语音消息",
       "making": "正在生成语音…",
       "stop": "停止",
-      "showWords": "显示文字"
+      "showWords": "显示文字",
+      "position": "播放进度"
     }
   },
   "world": {

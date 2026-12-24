@@ -1028,7 +1028,8 @@
       "play": "음성 메시지 재생",
       "making": "음성 준비 중…",
       "stop": "정지",
-      "showWords": "글로 보기"
+      "showWords": "글로 보기",
+      "position": "재생 위치"
     }
   },
   "world": {
