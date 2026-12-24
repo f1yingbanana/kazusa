@@ -21,6 +21,7 @@ export function Infobox({
   picture,
   caption,
   initials,
+  underPicture,
   actions,
   className,
   children,
@@ -30,6 +31,8 @@ export function Infobox({
   caption?: ReactNode;
   /** A name whose initials stand in for a missing picture, as an avatar's do. */
   initials?: string | undefined;
+  /** What goes with the picture, like someone's voice. */
+  underPicture?: ReactNode;
   /** Buttons under the facts, like where else to see what the page is about. */
   actions?: ReactNode;
   className?: string;
@@ -43,7 +46,8 @@ export function Infobox({
   const rows = Array.isArray(children)
     ? children.some(Boolean)
     : Boolean(children);
-  if (!visiblePicture && !rows && !actions && !initials) return null;
+  if (!visiblePicture && !rows && !underPicture && !actions && !initials)
+    return null;
   return (
     <aside
       aria-label={label}
@@ -83,6 +87,7 @@ export function Infobox({
           ) : null}
         </figure>
       ) : null}
+      {underPicture}
       {rows ? (
         <dl className="flex flex-col gap-3 px-1 pb-1">{children}</dl>
       ) : null}

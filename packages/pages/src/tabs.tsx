@@ -62,11 +62,11 @@ export function TabsTab({
   return (
     <Tab
       {...props}
-      className="group/tab flex h-10 shrink-0 items-center gap-1.5 rounded-lg text-[0.9375rem] font-bold text-ui-soft transition-colors duration-150 outline-none hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-disabled:opacity-50 data-selected:text-ui-ink"
+      className="group/tab flex h-10 shrink-0 items-center gap-1.5 rounded-lg text-[0.9375rem] font-bold text-ui-soft transition-colors duration-150 outline-none hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-disabled:opacity-50 aria-selected:text-ui-ink"
     >
       {children}
       {count ? (
-        <span className="rounded-full bg-ui-tint px-1.5 text-xs leading-5 tabular-nums group-data-selected/tab:bg-ui-accent-tint group-data-selected/tab:text-ui-accent-ink">
+        <span className="rounded-full bg-ui-tint px-1.5 text-xs leading-5 tabular-nums group-aria-selected/tab:bg-ui-accent-tint group-aria-selected/tab:text-ui-accent-ink">
           {count}
         </span>
       ) : null}

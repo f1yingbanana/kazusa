@@ -20,17 +20,20 @@ export function columnsFor(width: number, min: number, gap: number): number {
 /**
  * Groups of equal tiles packed on one grid: every group's tiles sit on the same
  * columns and rows, so tiles line up across groups, and a small group fills a
- * gap beside a big one rather than taking a row of its own.
+ * gap beside a big one rather than taking a row of its own. With `inOrder` no
+ * group moves up past another, for groups read in order, like letters.
  */
 export function PackedGrid({
   min,
   gap = 12,
+  inOrder = false,
   className,
   children,
 }: {
   /** A column's least width, in px. */
   min: number;
   gap?: number;
+  inOrder?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -49,7 +52,11 @@ export function PackedGrid({
     <Columns value={columns}>
       <div
         ref={ref}
-        className={cx("grid grid-flow-row-dense content-start", className)}
+        className={cx(
+          "grid content-start",
+          !inOrder && "grid-flow-row-dense",
+          className,
+        )}
         style={{
           gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
           columnGap: gap,

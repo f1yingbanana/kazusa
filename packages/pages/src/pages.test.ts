@@ -10,14 +10,15 @@ import { createElement, type ReactNode } from "react";
 import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import pages from "../messages/en.json";
-import { PageArticle } from "./article";
+import { PageArticle, PageSummary } from "./article";
 import { CastNav } from "./cast";
 import { PageDetails, PageFacts } from "./facts";
 import { buildIndex } from "./index-tree";
 import { PageLinksProvider, plainText, type PageTarget } from "./links";
 import { Looks } from "./looks";
 import type { PageItem, PageText } from "./page";
-import { PageTree } from "./page-tree";
+import { PageColumns } from "./page-frame";
+import { PageTree, ShelfTiles } from "./page-tree";
 import { Prose } from "./prose";
 
 afterEach(cleanup);
@@ -309,5 +310,83 @@ describe("PageTree", () => {
     const link = tree.querySelector('a[href="/hq"]');
     expect(link?.textContent).toContain("Prefect HQ");
     expect(link?.closest("[aria-current]")).toBeTruthy();
+  });
+});
+
+describe("PageColumns", () => {
+  const columns = (reading: boolean) =>
+    render(
+      createElement(PageColumns, {
+        reading,
+        summary: createElement(PageSummary, { summary: "Head of the team." }),
+        facts: () => createElement("aside", null, "Facts"),
+        children: "The rest",
+      }),
+    );
+
+  it("says the summary first, and only with the page itself", () => {
+    const { container } = columns(true);
+    expect(container.textContent).toMatch(
+      /Head of the team\..*The rest.*Facts/,
+    );
+    cleanup();
+    columns(false);
+    expect(screen.queryByText("Head of the team.")).toBeNull();
+  });
+});
+
+describe("ShelfTiles", () => {
+  const counts = { places: 2, people: 0, groups: 1, concepts: 0, days: 0 };
+
+  it("leads to a shelf when it is told where", () => {
+    const open = vi.fn();
+    render(
+      createElement(ShelfTiles, {
+        counts,
+        target: (shelf) => ({ href: `?shelf=${shelf}`, open }),
+      }),
+    );
+    const places = screen.getByRole("link", { name: /Places/ });
+    expect(places.getAttribute("href")).toBe("?shelf=places");
+    fireEvent.click(places);
+    expect(open).toHaveBeenCalledOnce();
+    cleanup();
+    render(createElement(ShelfTiles, { counts }));
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+});
+
+describe("PageTree shelves", () => {
+  // jsdom has no animations to wait for.
+  Element.prototype.getAnimations ??= () => [];
+
+  it("opens the shelf asked for in place of the last", () => {
+    const tree = (shelf: "places" | "groups") =>
+      createElement(PageTree, {
+        index: buildIndex(PAGES, ""),
+        pages: PAGES,
+        label: "Pages",
+        current: null,
+        searching: false,
+        unfolded: [shelf],
+        target: ({ id }: PageItem) => ({ href: `#${id}` }),
+        face: () => null,
+      });
+    const isOpen = (name: string) =>
+      screen
+        .getByRole("treeitem", { name: new RegExp(`^${name}`) })
+        .getAttribute("aria-expanded");
+    const { rerender } = renderBare(tree("places"), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(IntlProvider, {
+          locale: "en",
+          timeZone: "UTC",
+          messages: { pages } as never,
+          children,
+        }),
+    });
+    expect([isOpen("Places"), isOpen("Groups")]).toEqual(["true", "false"]);
+    rerender(tree("groups"));
+    expect([isOpen("Places"), isOpen("Groups")]).toEqual(["false", "true"]);
   });
 });

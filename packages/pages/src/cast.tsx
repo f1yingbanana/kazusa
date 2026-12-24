@@ -11,8 +11,19 @@ import { Portrait } from "./portrait";
 const TILE = 124;
 
 /** Everyone in a world, face first, like a yearbook. Holds `PackedGroup`s. */
-export function Yearbook({ children }: { children: ReactNode }) {
-  return <PackedGrid min={TILE}>{children}</PackedGrid>;
+export function Yearbook({
+  byName = false,
+  children,
+}: {
+  /** Arranged by letter, so the letters stay in order. */
+  byName?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <PackedGrid min={TILE} inOrder={byName}>
+      {children}
+    </PackedGrid>
+  );
 }
 
 /**

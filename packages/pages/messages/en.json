@@ -5,7 +5,12 @@
     "close": "In depth",
     "self": "Inner voice",
     "railLabel": "{layer} · {readers}",
-    "onlySubject": "Only {subject}"
+    "onlySubject": "Only {subject}",
+    "readers": {
+      "summary": "Anyone who has heard of it",
+      "opening": "Anyone who knows it",
+      "close": "Those who know it well"
+    }
   },
   "history": "History",
   "facts": {
@@ -16,7 +21,6 @@
     "plane": "Plane",
     "placesInside": "Places inside",
     "placeCount": "{count, plural, one {# place} other {# places}}",
-    "waysTo": "Ways to",
     "routeCount": "{count, plural, one {# route} other {# routes}}",
     "groups": "Groups",
     "members": "Members",
@@ -62,7 +66,7 @@
     "backdrop": "Backdrop"
   },
   "knowing": {
-    "heardOf": "Heard of",
+    "heardOf": "By name only",
     "knows": "Knows",
     "close": "Knows well"
   },

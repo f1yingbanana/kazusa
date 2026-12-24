@@ -27,6 +27,7 @@ export function PageFacts({
   person,
   picture,
   caption,
+  underPicture,
   actions,
   aliases = [],
   home,
@@ -44,6 +45,7 @@ export function PageFacts({
   person: boolean;
   picture?: InfoboxPicture | undefined;
   caption?: ReactNode;
+  underPicture?: ReactNode;
   actions?: ReactNode;
   aliases?: readonly string[] | undefined;
   /** Where a person lives. */
@@ -84,6 +86,7 @@ export function PageFacts({
       picture={picture}
       initials={person ? name : undefined}
       caption={caption}
+      underPicture={underPicture}
       actions={actions}
       className={className}
     >
@@ -112,7 +115,7 @@ export function PageFacts({
       )}
       {count(
         "ways-to",
-        t("facts.waysTo"),
+        t("facts.gettingAround"),
         t("facts.routeCount", { count: counts["ways-to"] ?? 0 }),
       )}
       {groups.length ? (

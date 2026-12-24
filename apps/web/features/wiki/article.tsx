@@ -75,6 +75,7 @@ export function PageArticle({
   subjectName,
   reach,
   reader,
+  withSummary,
 }: {
   page: WikiPage;
   /** Whose page it is, when it is someone's: their own sections are marked. */
@@ -82,6 +83,8 @@ export function PageArticle({
   subjectName?: string | undefined;
   reach?: WikiReachResponse | undefined;
   reader?: Reader | undefined;
+  /** Off where the summary stands before the page. */
+  withSummary?: boolean | undefined;
 }) {
   const t = useTranslations("wiki");
   const formatReaders = useReaderWords();
@@ -110,6 +113,7 @@ export function PageArticle({
       page={page}
       subject={subject}
       subjectName={name}
+      withSummary={withSummary}
       readers={
         reach
           ? (layer) =>

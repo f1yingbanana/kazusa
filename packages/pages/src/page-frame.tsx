@@ -157,15 +157,18 @@ export function PageSheet({
 
 /**
  * A page's text with the box of facts beside it. In one column the box heads
- * the page itself, and no other tab.
+ * the page itself, under its summary, and no other tab.
  */
 export function PageColumns({
+  summary,
   facts,
   reading,
   style,
   className,
   children,
 }: {
+  /** The page's summary, which its text then leaves out. */
+  summary?: ReactNode;
   /** The box, given the classes that place it. */
   facts?: ((className: string) => ReactNode) | undefined;
   /** The page itself is shown, not another tab. */
@@ -174,18 +177,22 @@ export function PageColumns({
   className?: string | undefined;
   children: ReactNode;
 }) {
+  const heads = reading && Boolean(summary);
   return (
     <div
       style={style}
       className={cx(
-        "grid items-start gap-6 pt-6 lg:motion-safe:animate-ui-enter @min-[34rem]:grid-cols-[minmax(0,1fr)_14rem] @min-[48rem]:grid-cols-[minmax(0,40rem)_16rem] @min-[48rem]:gap-10",
+        "grid items-start gap-6 pt-6 lg:motion-safe:animate-ui-enter @min-[34rem]:grid-cols-[minmax(0,1fr)_14rem] @min-[48rem]:grid-cols-[minmax(0,40rem)_16rem] @min-[48rem]:gap-x-10",
+        heads && "@min-[34rem]:grid-rows-[auto_minmax(0,1fr)]",
         className,
       )}
     >
+      {heads ? <div className="min-w-0">{summary}</div> : null}
       <div
         className={cx(
           "min-w-0",
           reading && facts ? "order-2 @min-[34rem]:order-1" : "order-1",
+          heads && "@min-[34rem]:col-start-1 @min-[34rem]:row-start-2",
         )}
       >
         {children}
@@ -196,6 +203,8 @@ export function PageColumns({
           reading
             ? "order-1 @min-[34rem]:order-2"
             : "order-2 @max-[34rem]:hidden",
+          heads &&
+            "@min-[34rem]:col-start-2 @min-[34rem]:row-span-2 @min-[34rem]:row-start-1",
         ),
       )}
     </div>

@@ -7,9 +7,8 @@ import typescript from "typescript-eslint";
 const TEST_FILES = ["**/*.test.ts"];
 
 /**
- * The wire contract shared by the server and the browser, so it assumes neither
- * runtime's globals: anything it needs must come from the standard library or
- * its own imports.
+ * Layouts drawn by Kazusa's app and by other sites, on a server and in a
+ * browser, so the package takes all it needs from its own imports.
  */
 export default defineConfig([
   globalIgnores(["**/node_modules/**", "**/dist/**"]),

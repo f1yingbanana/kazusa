@@ -72,6 +72,35 @@ function OwnMark({ subject }: { subject: string }) {
   );
 }
 
+/** Who reads a layer, in words, where that is known. */
+type LayerReaders = (layer: Layer) => string;
+
+/** A page's summary, in bold. */
+export function PageSummary({
+  summary,
+  readers,
+  wrap = (content) => content,
+}: {
+  summary: string;
+  readers?: LayerReaders | undefined;
+  /** Draws the text, to keep it back from someone who doesn't know it. */
+  wrap?: (content: ReactNode) => ReactNode;
+}) {
+  const t = useTranslations("pages");
+  return (
+    <Layered
+      layer="summary"
+      label={readers?.("summary") ?? t("layers.readers.summary")}
+    >
+      {wrap(
+        <p className="text-[1.0625rem] leading-[1.6] font-bold text-pretty">
+          <RichText text={summary.trim()} />
+        </p>,
+      )}
+    </Layered>
+  );
+}
+
 /**
  * A World Wiki page below its title, in the order its readers reach it: the
  * summary in bold, the rest of the opening, the sections those close to it get,
@@ -83,19 +112,20 @@ export function PageArticle({
   subject,
   subjectName = page.name,
   readers,
+  withSummary = true,
   wrap = (_, content) => content,
 }: {
   page: PageText;
   /** Whose page it is, when it is someone's: their own sections are marked. */
   subject?: string | undefined;
   subjectName?: string | undefined;
-  /** Who reads a layer, in words, where that is known. */
-  readers?: ((layer: Layer) => string) | undefined;
+  readers?: LayerReaders | undefined;
+  /** Off where a `PageSummary` stands before the page. */
+  withSummary?: boolean | undefined;
   /** Draws a layer's text, to keep back what someone doesn't know. */
   wrap?: (layer: Layer, content: ReactNode) => ReactNode;
 }) {
   const t = useTranslations("pages");
-  const summary = page.summary.trim();
   const lead = leadAfterSummary(page);
   const close = page.sections.filter((s) => !isOwnSection(s, subject));
   const own = page.sections.filter((s) => isOwnSection(s, subject));
@@ -106,7 +136,7 @@ export function PageArticle({
         readers?.(which) ??
         (which === "self"
           ? t("layers.onlySubject", { subject: subjectName })
-          : undefined)
+          : t(`layers.readers.${which}`))
       }
     >
       {wrap(which, content)}
@@ -120,14 +150,13 @@ export function PageArticle({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      {summary
-        ? layer(
-            "summary",
-            <p className="text-[1.0625rem] leading-[1.6] font-bold text-pretty">
-              <RichText text={summary} />
-            </p>,
-          )
-        : null}
+      {withSummary && page.summary.trim() ? (
+        <PageSummary
+          summary={page.summary}
+          readers={readers}
+          wrap={(content) => wrap("summary", content)}
+        />
+      ) : null}
       {lead ? layer("opening", <Prose text={lead} />) : null}
       {close.length
         ? layer(

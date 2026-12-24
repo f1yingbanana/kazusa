@@ -5,7 +5,12 @@
     "close": "상세",
     "self": "내면",
     "railLabel": "{layer} · {readers}",
-    "onlySubject": "{subject} 본인만"
+    "onlySubject": "{subject} 본인만",
+    "readers": {
+      "summary": "이름을 들어본 사람",
+      "opening": "아는 사람",
+      "close": "잘 아는 사람"
+    }
   },
   "history": "역사",
   "facts": {
@@ -16,7 +21,6 @@
     "plane": "지도 레이어",
     "placesInside": "내부 장소",
     "placeCount": "{count, plural, other {#곳}}",
-    "waysTo": "연결 경로",
     "routeCount": "경로 {count, plural, other {#개}}",
     "groups": "소속 그룹",
     "members": "구성원",
@@ -62,7 +66,7 @@
     "backdrop": "배경"
   },
   "knowing": {
-    "heardOf": "들어봄",
+    "heardOf": "이름만 앎",
     "knows": "알고 있음",
     "close": "잘 앎"
   },

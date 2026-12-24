@@ -5,7 +5,12 @@
     "close": "深入了解",
     "self": "内心独白",
     "railLabel": "{layer} · {readers}",
-    "onlySubject": "仅 {subject} 可见"
+    "onlySubject": "仅 {subject} 可见",
+    "readers": {
+      "summary": "听说过的人",
+      "opening": "了解的人",
+      "close": "熟悉的人"
+    }
   },
   "history": "历史记录",
   "facts": {
@@ -16,7 +21,6 @@
     "plane": "位面",
     "placesInside": "内部地点",
     "placeCount": "{count, plural, other {# 个地点}}",
-    "waysTo": "到达路线",
     "routeCount": "{count, plural, other {# 条路线}}",
     "groups": "所属群组",
     "members": "成员",
@@ -62,7 +66,7 @@
     "backdrop": "背景图"
   },
   "knowing": {
-    "heardOf": "听说过",
+    "heardOf": "仅知其名",
     "knows": "了解",
     "close": "熟知"
   },

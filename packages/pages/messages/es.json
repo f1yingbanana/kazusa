@@ -5,7 +5,12 @@
     "close": "A fondo",
     "self": "Voz interior",
     "railLabel": "{layer} · {readers}",
-    "onlySubject": "Solo {subject}"
+    "onlySubject": "Solo {subject}",
+    "readers": {
+      "summary": "Quien ha oído hablar de ello",
+      "opening": "Quien lo conoce",
+      "close": "Quien lo conoce bien"
+    }
   },
   "history": "Historia",
   "facts": {
@@ -16,7 +21,6 @@
     "plane": "Plano",
     "placesInside": "Lugares dentro",
     "placeCount": "{count, plural, one {# lugar} other {# lugares}}",
-    "waysTo": "Rutas hacia",
     "routeCount": "{count, plural, one {# ruta} other {# rutas}}",
     "groups": "Grupos",
     "members": "Miembros",
@@ -62,7 +66,7 @@
     "backdrop": "Fondo"
   },
   "knowing": {
-    "heardOf": "De oídas",
+    "heardOf": "Solo de nombre",
     "knows": "Conoce",
     "close": "Conoce bien"
   },

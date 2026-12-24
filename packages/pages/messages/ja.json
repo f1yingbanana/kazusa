@@ -5,7 +5,12 @@
     "close": "詳細",
     "self": "内面",
     "railLabel": "{layer} · {readers}",
-    "onlySubject": "{subject}のみ"
+    "onlySubject": "{subject}のみ",
+    "readers": {
+      "summary": "名前を知っている人",
+      "opening": "知っている人",
+      "close": "よく知っている人"
+    }
   },
   "history": "出来事",
   "facts": {
@@ -16,7 +21,6 @@
     "plane": "階層",
     "placesInside": "中の場所",
     "placeCount": "{count, plural, other {#か所}}",
-    "waysTo": "接続ルート",
     "routeCount": "{count, plural, other {#本}}",
     "groups": "グループ",
     "members": "メンバー",
@@ -62,7 +66,7 @@
     "backdrop": "背景"
   },
   "knowing": {
-    "heardOf": "名前を知っている",
+    "heardOf": "名前だけ知っている",
     "knows": "知っている",
     "close": "よく知っている"
   },

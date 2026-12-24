@@ -8,6 +8,7 @@ import type {
 import {
   isOwnSection,
   PageColumns,
+  PageSummary,
   Tabs,
   TabsList,
   TabsPanel,
@@ -24,6 +25,7 @@ import { isCast, useCharacters } from "@/hooks/use-characters";
 import { useSelection } from "@/hooks/use-selection";
 import { useWikiReach } from "@/hooks/use-wiki-editor";
 import { usePageLookup, useWikiList, useWikiPage } from "@/hooks/use-wiki";
+import { readersOf } from "@/lib/wiki/layers";
 import { serializeEntityRef } from "@/lib/state/entity-ref";
 import { markQuietSelection, requestInspector } from "@/lib/state/ui-store";
 import { Button, IconButton } from "@/ui/button";
@@ -32,7 +34,7 @@ import { LooksTab } from "../characters/looks-tab";
 import { MemoryTab } from "../characters/memory-tab";
 import { PeopleTab } from "../characters/people-tab";
 import { VoiceTab } from "../characters/voice-tab";
-import { PageArticle } from "./article";
+import { PageArticle, useReaderWords } from "./article";
 import { BackdropPanel } from "./backdrop";
 import { NewPageDialog } from "./new-page-dialog";
 import { PageEditor } from "./page-editor";
@@ -67,6 +69,7 @@ export function WorldPage({
 }) {
   const t = useTranslations("wiki");
   const tPages = useTranslations("pages");
+  const formatReaders = useReaderWords();
   const read = useWikiPage(id);
   const { data: reach } = useWikiReach(id);
   const [params, setParams] = useQueryStates({
@@ -261,6 +264,7 @@ export function WorldPage({
       page={page}
       subject={page.kind === "person" ? id : undefined}
       reach={reach}
+      withSummary={false}
     />
   ) : (
     <Note
@@ -329,6 +333,23 @@ export function WorldPage({
           style={BODY_TRANSITION}
           className={part === "backdrop" ? "hidden" : undefined}
           reading={part === "page"}
+          summary={
+            page?.summary.trim() ? (
+              <PageSummary
+                summary={page.summary}
+                readers={
+                  reach
+                    ? (layer) =>
+                        formatReaders(
+                          layer,
+                          readersOf(layer, reach).length,
+                          name,
+                        )
+                    : undefined
+                }
+              />
+            ) : null
+          }
           facts={
             showFacts
               ? (className) => (

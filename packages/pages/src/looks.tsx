@@ -39,7 +39,8 @@ function byOutfit(looks: readonly Look[]) {
 
 /**
  * Every way someone can be drawn and the stickers they send. Pressing a
- * portrait tries it on: the figure beside the page changes until you leave.
+ * portrait tries it on: the figure beside the page changes until you leave, or
+ * in one column the portrait itself grows.
  */
 export function Looks({
   name,
@@ -88,7 +89,11 @@ export function Looks({
             {pictures.map((picture) => {
               const on = tried === picture.name;
               return (
-                <li key={picture.name}>
+                <li
+                  key={picture.name}
+                  // One column has no figure beside the page: it grows here.
+                  className={on ? "@max-[34rem]:col-span-full" : undefined}
+                >
                   <button
                     type="button"
                     aria-pressed={on}

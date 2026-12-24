@@ -264,7 +264,7 @@ export function Gallery({
             )}
           </div>
         ) : (
-          <Yearbook>
+          <Yearbook byName={by === "name"}>
             {groups.map(({ key, label, members }) => {
               const named = by === "group" && key !== NO_GROUP;
               const page = named ? groupPage(key) : undefined;

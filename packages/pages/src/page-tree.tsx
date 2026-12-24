@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "use-intl";
+import { cx } from "./cx";
 import {
   isShelfValue,
   shelfValue,
@@ -15,6 +16,9 @@ import { isPlainPress, type PageTarget } from "./links";
 import type { PageItem } from "./page";
 import { SHELF_ICON } from "./shelf-icon";
 import { Tree, TreeRow } from "./tree";
+
+/** How long `TreeGroup` takes to unfold, in ms. */
+const SHELF_OPENS = 200;
 
 /** The rows that hold a page's own row, outermost first. */
 function pathTo(nodes: readonly IndexNode[], page: string | null): string[] {
@@ -51,7 +55,7 @@ export function PageTree<T extends PageItem>({
   label: string;
   current: string | null;
   searching: boolean;
-  /** Shelves that start open. */
+  /** Shelves that start open; naming others opens those instead. */
   unfolded?: readonly Shelf[];
   target: (page: T) => PageTarget;
   /** The picture before a person's name. */
@@ -70,6 +74,12 @@ export function PageTree<T extends PageItem>({
       : unfolded.map(shelfValue)),
     ...pathTo(index.items, current),
   ]);
+  const asked = unfolded.join();
+  const [shownShelves, setShownShelves] = useState(asked);
+  if (asked && asked !== shownShelves) {
+    setShownShelves(asked);
+    if (!searching) setExpanded(unfolded.map(shelfValue));
+  }
   const shelfKey = index.items.map((item) => item.value).join("\0");
   const [searchKey, setSearchKey] = useState(searching ? shelfKey : "");
   if (searching) {
@@ -90,6 +100,28 @@ export function PageTree<T extends PageItem>({
     if (path.some((value) => !expanded.includes(value)))
       setExpanded([...new Set([...expanded, ...path])]);
   }
+
+  // The list alone scrolls to the open page, never the window around it.
+  const tree = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const show = () => {
+      const row = [
+        ...(tree.current?.querySelectorAll<HTMLElement>("[data-page]") ?? []),
+      ].find((one) => one.dataset.page === current);
+      let list = tree.current?.parentElement;
+      while (list && !/auto|scroll/.test(getComputedStyle(list).overflowY))
+        list = list.parentElement;
+      if (!row || !list) return;
+      const top = row.getBoundingClientRect().top;
+      const frame = list.getBoundingClientRect();
+      if (top < frame.top || top > frame.bottom - 40)
+        list.scrollTop += top - frame.top - frame.height / 3;
+    };
+    show();
+    // Again once its shelf is open: until then the list is too short to scroll.
+    const opened = setTimeout(show, SHELF_OPENS + 50);
+    return () => clearTimeout(opened);
+  }, [current]);
 
   const pageOf = (node: IndexNode) =>
     node.page ? byPage.get(node.page) : undefined;
@@ -166,6 +198,7 @@ export function PageTree<T extends PageItem>({
 
   return (
     <Tree
+      ref={tree}
       items={index.items}
       aria-label={label}
       mode="none"
@@ -191,18 +224,25 @@ export function PageTree<T extends PageItem>({
   );
 }
 
+const SHELF_TILE =
+  "flex h-full flex-col gap-3 rounded-[1.25rem] bg-ui-ground p-4";
+
 /** How much each shelf holds, for a wiki with no page open. */
-export function ShelfTiles({ counts }: { counts: WikiIndex["counts"] }) {
+export function ShelfTiles({
+  counts,
+  target,
+}: {
+  counts: WikiIndex["counts"];
+  /** Where a shelf opens, when a tile leads to it. */
+  target?: ((shelf: Shelf) => PageTarget) | undefined;
+}) {
   const t = useTranslations("pages");
   return (
     <ul className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
-      {SHELVES.filter((shelf) => counts[shelf]).map((shelf, at) => (
-        <li
-          key={shelf}
-          style={{ animationDelay: `${at * 60}ms` }}
-          className="motion-safe:animate-ui-rise"
-        >
-          <div className="flex h-full flex-col gap-3 rounded-[1.25rem] bg-ui-ground p-4">
+      {SHELVES.filter((shelf) => counts[shelf]).map((shelf, at) => {
+        const to = target?.(shelf);
+        const tile = (
+          <>
             <span className="grid size-9 place-items-center rounded-[0.875rem] bg-ui-surface text-ui-primary shadow-ui [&_svg]:size-4.5">
               {SHELF_ICON[shelf]}
             </span>
@@ -214,9 +254,35 @@ export function ShelfTiles({ counts }: { counts: WikiIndex["counts"] }) {
                 {t(`shelves.${shelf}`)}
               </span>
             </span>
-          </div>
-        </li>
-      ))}
+          </>
+        );
+        return (
+          <li
+            key={shelf}
+            style={{ animationDelay: `${at * 60}ms` }}
+            className="motion-safe:animate-ui-rise"
+          >
+            {to ? (
+              <a
+                href={to.href}
+                className={cx(
+                  SHELF_TILE,
+                  "transition-colors hover:bg-ui-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary",
+                )}
+                onClick={(event) => {
+                  if (!to.open || !isPlainPress(event)) return;
+                  event.preventDefault();
+                  to.open();
+                }}
+              >
+                {tile}
+              </a>
+            ) : (
+              <div className={SHELF_TILE}>{tile}</div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
