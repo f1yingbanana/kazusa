@@ -338,6 +338,44 @@ describe("message database", () => {
     expect(store.conversation("bob", "group:b").unanswered).toBe(1);
   });
 
+  it("measures a chat back to its last silence", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    const minute = 60_000;
+    const lines: [string, string, number][] = [
+      ["bob", "direct:a", 0],
+      // 21 minutes of quiet, then a new exchange.
+      ["alice", "direct:a", 21],
+      ["bob", "direct:a", 24],
+      // Exactly 20 is still the same one.
+      ["bob", "direct:a", 44],
+      ["bob", "group:b", 45],
+      ["bob", "huddle:c", 46],
+    ];
+    for (const [index, [sender, chat, at]] of lines.entries()) {
+      const said = message(
+        index + 1,
+        sender,
+        chat,
+        ["alice", "bob"],
+        at * minute,
+      );
+      await store.register(said.id, said);
+    }
+    const gap = 20 * minute;
+    expect(store.exchange("bob", "direct:a", gap)).toEqual({
+      messages: 3,
+      minutes: 23,
+      answered: true,
+    });
+    // One of them has only listened there.
+    expect(store.exchange("alice", "group:b", gap)).toEqual({
+      messages: 1,
+      minutes: 0,
+      answered: false,
+    });
+    expect(store.exchange("alice", "direct:nobody", gap)).toBeUndefined();
+  });
+
   it("refuses a write once its owner is no longer current", async () => {
     const store = openMessageDatabase({ path: ":memory:" });
     const first = message(1, "alice", "group:b", ["alice", "bob"]);

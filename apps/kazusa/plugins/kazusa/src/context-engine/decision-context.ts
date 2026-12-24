@@ -7,7 +7,12 @@ import type {
 import type { SessionCatalogTranscriptItem } from "openclaw/plugin-sdk/session-catalog";
 import { z } from "zod";
 import type { SpeechFacts } from "../messaging/floor.ts";
-import type { ChatFacts } from "../messaging/messaging.ts";
+import type { ChatFacts, OpenChat } from "../messaging/messaging.ts";
+import {
+  REPLY_RUBRIC,
+  type ReplyFacts,
+  type ReplyRubric,
+} from "../perception/reply-score.ts";
 import type { CurrentSpeech } from "../perception/types.ts";
 import type { Stimulus } from "../stimulus.ts";
 import type { ActiveTask } from "../taskman/types.ts";
@@ -40,7 +45,10 @@ export interface DecisionContextRequest {
 export type DecisionContextAssembler = (
   agentId: string,
   request: DecisionContextRequest,
-) => Promise<DecisionBatch>;
+) => Promise<PerceptionBatch>;
+
+/** A decision, and what Perception weighs its scores with. */
+export type PerceptionBatch = DecisionBatch & { readonly reply?: ReplyFacts };
 
 export interface CharacterFiles {
   readonly identity: string | null;
@@ -79,6 +87,8 @@ export function assembleDecisionContext(
     readonly wiki?: readonly string[];
     /** Canonical facts for the chats in the incoming bundle. */
     readonly chats?: readonly ChatFacts[];
+    /** Shown only when their private texts are scored. */
+    readonly phone?: readonly OpenChat[];
     /** The conversation asked about by `still_following`, if any. */
     readonly quietIn?: QuietConversation;
     /** Every name they answer to (`namesOf`), to tell a line meant for them. */
@@ -262,6 +272,22 @@ export function assembleDecisionContext(
             : null,
         }
       : null,
+    ...(params.phone
+      ? {
+          phone: {
+            openChats: params.phone.map((chat) => ({
+              with: chat.with,
+              thisIsTheChatWithTheNewText:
+                chat.sessionKey === incomingBundle[0]?.sessionKey,
+              textsSoFar: chat.messages,
+              bothHaveWritten: chat.bothWrote,
+              lastTextFrom: chat.lastFromThem ? chat.with : "you",
+              minutesSinceLastText: minutesAgo(chat.lastAt),
+              newestText: truncateText(chat.newest, 64),
+            })),
+          },
+        }
+      : {}),
   };
   // Account for JSON wrappers too. Optional background yields to current input
   // and personality. If even those cannot fit, the caller admits attention.
@@ -330,6 +356,8 @@ export function addressesThem(
 
 export const PerceptionRubricSchema = z.object({
   instructions: z.string().min(1),
+  /** Optional: without it, private texts are judged like anything else. */
+  reply: REPLY_RUBRIC.optional(),
   questions: z.object({
     wake_decision: z.object({
       description: z.string().optional(),
@@ -516,11 +544,91 @@ export function quietConversationOf(batch: DecisionBatch): string | undefined {
   return typeof conversation === "string" ? conversation : undefined;
 }
 
+/**
+ * Whether these lines are scored (`reply-score.ts`): all from one private chat,
+ * for someone not thinking, under a rubric that scores them.
+ */
+export function scoresReply(
+  rubric: PerceptionSkillRubric,
+  request: DecisionContextRequest,
+): boolean {
+  const { incomingBundle: incoming, brainStatus, speech } = request;
+  const sessionKey = incoming[0]?.sessionKey;
+  return (
+    rubric.reply !== undefined &&
+    brainStatus === "idle" &&
+    !speech &&
+    sessionKey !== undefined &&
+    sessionKey.includes(":chat:direct:") &&
+    incoming.every(
+      (item) => item.sessionKey === sessionKey && !item.deadline && !item.idle,
+    )
+  );
+}
+
+interface ScoredQuestion {
+  readonly description: string;
+  readonly criteria: Readonly<Record<string, string>>;
+}
+
+/** Each scored thing is its own question, seeing none of the others. */
+function replyQuestions(
+  { questions }: ReplyRubric,
+  incoming: readonly Stimulus[],
+): Record<string, DecisionQuestion> {
+  const { need, pull, free, spark, left } = questions;
+  const asked: Record<string, ScoredQuestion> = incoming.some(
+    (item) => item.silence,
+  )
+    ? { ...(left ? { left } : {}), pull, free }
+    : { need, pull, free, spark };
+  const batch: Record<string, DecisionQuestion> = {};
+  for (const [name, { description, criteria }] of Object.entries(asked))
+    batch[name] = { type: "choice", instructions: description, criteria };
+  return batch;
+}
+
+/** Another private chat is going on when it had a message this lately. */
+const LIVE_MS = 10 * 60_000;
+
+function replyFacts(
+  params: Pick<
+    Parameters<typeof assembleDecisionContext>[0],
+    "agentId" | "simTime" | "activeTask" | "incomingBundle" | "chats" | "phone"
+  >,
+  { habits, weights, again }: ReplyRubric,
+): ReplyFacts {
+  const { simTime, activeTask: task, incomingBundle, phone = [] } = params;
+  const sessionKey = incomingBundle[0]?.sessionKey;
+  const here = phone.find((chat) => chat.sessionKey === sessionKey);
+  const spokeAt = params.chats?.find(
+    (chat) => chat.sessionKey === sessionKey,
+  )?.lastSpokeAt;
+  const left = task ? Date.parse(task.endAt) - simTime : 0;
+  return {
+    about: incomingBundle.some((item) => item.silence) ? "silence" : "text",
+    habit: habits[params.agentId] ?? "ORDINARY",
+    counts: {
+      texts: here?.messages ?? incomingBundle.length,
+      live: phone.filter(
+        (chat) =>
+          chat.sessionKey !== sessionKey && simTime - chat.lastAt < LIVE_MS,
+      ).length,
+      ago: spokeAt == null ? null : (simTime - spokeAt) / 60_000,
+      minutesLeft: left > 0 ? left / 60_000 : null,
+      asleep: task?.type === "sleeping" && left > 0,
+      player: incomingBundle.some((item) => item.byPlayer),
+    },
+    weights,
+    again,
+  };
+}
+
 export function assembleDecisionBatch(
   params: Parameters<typeof assembleDecisionContext>[0] & {
     readonly rubric: PerceptionSkillRubric | ParsedSkillDocument | string;
   },
-): DecisionBatch {
+): PerceptionBatch {
   const rubric =
     typeof params.rubric === "object" && "instructions" in params.rubric
       ? params.rubric
@@ -541,6 +649,13 @@ export function assembleDecisionBatch(
     ...params,
     ...(quietIn ? { quietIn } : {}),
   });
+  const scored = params.phone && rubric.reply;
+  if (scored)
+    return {
+      state,
+      questions: replyQuestions(scored, params.incomingBundle),
+      reply: replyFacts(params, scored),
+    };
   const questions = buildDecisionQuestions(
     params.brainStatus,
     rubric,

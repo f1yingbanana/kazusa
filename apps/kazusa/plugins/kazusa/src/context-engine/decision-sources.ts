@@ -2,16 +2,21 @@ import { currentConfig } from "../current-config.ts";
 import { constants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import type {
+  OpenClawConfig,
+  OpenClawPluginApi,
+} from "openclaw/plugin-sdk/core";
 import type { SessionCatalogTranscriptItem } from "openclaw/plugin-sdk/session-catalog";
 import type { Clock } from "../clock/clock.ts";
 import { readLedgerRows } from "../ledger-reads.ts";
-import type { ChatFacts } from "../messaging/messaging.ts";
+import type { ChatFacts, OpenChat } from "../messaging/messaging.ts";
 import type { MemoryService } from "../memory/register.ts";
 import { CONTEXT_ENGINE_CONFIG } from "./config.ts";
 import {
   assembleDecisionBatch,
   namesOf,
+  parsePerceptionSkill,
+  scoresReply,
   type CharacterFiles,
   type DecisionContextAssembler,
 } from "./decision-context.ts";
@@ -84,6 +89,11 @@ export function createDecisionContextAssembler(
       agentId: string,
       sessionKeys: readonly string[],
     ) => Promise<readonly ChatFacts[]>;
+    /** Their private chats of the last hour; read only when texts are scored. */
+    readonly phone?: (
+      agentId: string,
+      simTime: number,
+    ) => Promise<readonly OpenChat[]>;
     /** What comes to mind about these stimuli, one string per thing. */
     readonly recollections?: MemoryService["recollections"];
   },
@@ -205,6 +215,10 @@ export function createDecisionContextAssembler(
             .filter((key) => key.includes(":chat:")),
         ) ?? [],
       ]);
+    const rubric = parsePerceptionSkill(skillMarkdown);
+    const phone = scoresReply(rubric, request)
+      ? await deps.phone?.(agentId, simTime)
+      : undefined;
     request.signal?.throwIfAborted();
     return assembleDecisionBatch({
       ...request,
@@ -215,8 +229,31 @@ export function createDecisionContextAssembler(
       wiki,
       chats,
       names: namesOf(agentId, card?.page),
-      rubric: skillMarkdown,
+      ...(phone ? { phone } : {}),
+      rubric,
       sessionsContext: Object.fromEntries(streams),
     });
+  };
+}
+
+/** Whether their perception rubric scores private texts (`reply-score.ts`). */
+export function createReplyRubricCheck(
+  api: OpenClawPluginApi,
+  skillLoader: SkillLoader = pluginSkillLoader(api),
+): (agentId: string) => Promise<boolean> {
+  // Asked whenever a text comes in; a skill is kept as read until it changes.
+  const known = new WeakMap<object, boolean>();
+  return async (agentId) => {
+    const document = await skillLoader.loadSkillDocument("perception", {
+      agentId,
+      workspaceDir: api.runtime.agent.resolveAgentWorkspaceDir(
+        api.runtime.config.current() as OpenClawConfig,
+        agentId,
+      ),
+    });
+    const scores =
+      known.get(document) ?? parsePerceptionSkill(document).reply !== undefined;
+    known.set(document, scores);
+    return scores;
   };
 }

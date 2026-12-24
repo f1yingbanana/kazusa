@@ -8,6 +8,7 @@ import {
   namesOf,
   buildDecisionQuestions,
   parsePerceptionSkill,
+  scoresReply,
   quietConversationOf,
   textTokens,
   truncateText,
@@ -472,6 +473,121 @@ describe("Bounded decision evidence", () => {
     expect(
       batch({ rubric: { ...older, questions } }).questions.still_following,
     ).toBeUndefined();
+  });
+
+  it("scores a private text by itself, and shows the other chats on the phone", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const shipped = parsePerceptionSkill(
+      await readFile(
+        new URL(
+          "../../../../shared/skills/perception/SKILL.md",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    const one = (...choices: string[]) => ({
+      description: `Which of ${choices.join(", ")}?`,
+      criteria: Object.fromEntries(choices.map((choice) => [choice, "It is."])),
+    });
+    const scoring = parsePerceptionSkill({
+      frontmatter: {
+        rubric: {
+          ...shipped,
+          reply: {
+            questions: {
+              need: one("NOTHING", "TALK", "ASK", "STUCK"),
+              pull: one("NONE", "SOME", "FRIEND", "COMPELS"),
+              free: one("NO", "PEEK", "YES"),
+              spark: one("NO", "SOME", "STRONG"),
+              left: one("NOTHING", "TALK", "ASK", "STUCK"),
+            },
+            habits: { alice: "FLOODS" },
+          },
+        },
+      },
+    } as unknown as Parameters<typeof parsePerceptionSkill>[0]);
+    const { sessionKey } = message;
+    const open = (key: string, other: string, minutes: number) => ({
+      sessionKey: key,
+      with: other,
+      messages: 12,
+      bothWrote: true,
+      lastFromThem: true,
+      lastAt: NOW - minutes * 60_000,
+      newest: "lol",
+    });
+    const base = {
+      agentId: "alice",
+      simTime: NOW,
+      brainStatus: "idle" as const,
+      incomingBundle: [message],
+      pendingQueue: [],
+      sessionsContext: {},
+      rubric: scoring,
+      phone: [
+        open(sessionKey, "bob", 0),
+        open("agent:alice:chat:direct:carol", "carol", 4),
+        open("agent:alice:chat:direct:dave", "dave", 30),
+      ],
+    };
+    const batch = assembleDecisionBatch(base);
+    expect(Object.keys(batch.questions)).toEqual([
+      "need",
+      "pull",
+      "free",
+      "spark",
+    ]);
+    expect(batch.reply).toMatchObject({
+      about: "text",
+      habit: "FLOODS",
+      counts: {
+        texts: 12,
+        live: 1,
+        ago: null,
+        minutesLeft: null,
+        asleep: false,
+        player: false,
+      },
+    });
+    expect(batch.state).toMatchObject({
+      phone: {
+        openChats: [
+          { with: "bob", thisIsTheChatWithTheNewText: true, textsSoFar: 12 },
+          { with: "carol", minutesSinceLastText: 4 },
+          { with: "dave" },
+        ],
+      },
+    });
+    const silence = {
+      ...message,
+      silence: { messageId: "m1", looks: 0, since: NOW },
+    };
+    expect(
+      Object.keys(
+        assembleDecisionBatch({ ...base, incomingBundle: [silence] }).questions,
+      ),
+    ).toEqual(["left", "pull", "free"]);
+
+    const request = {
+      brainStatus: "idle" as const,
+      incomingBundle: [message],
+      pendingQueue: [],
+    };
+    expect(scoresReply(scoring, request)).toBe(true);
+    expect(scoresReply(shipped, request)).toBe(false);
+    expect(
+      scoresReply(scoring, { ...request, brainStatus: "busy_thinking" }),
+    ).toBe(false);
+    expect(
+      scoresReply(scoring, {
+        ...request,
+        incomingBundle: [
+          message,
+          { ...message, sessionKey: "agent:alice:chat:group:club" },
+        ],
+      }),
+    ).toBe(false);
   });
 
   it("shows who has the floor, and refuses to judge speech without a rubric for it", () => {
