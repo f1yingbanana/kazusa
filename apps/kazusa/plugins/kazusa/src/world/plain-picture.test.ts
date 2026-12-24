@@ -178,5 +178,8 @@ describe("plainRecording", () => {
 
   it("refuses what isn't one", () => {
     expect(() => plainRecording(SECRET)).toThrow("isn't a WAV");
+    expect(() => plainRecording(wav(format, part("data", sound, 0)))).toThrow(
+      "broken",
+    );
   });
 });

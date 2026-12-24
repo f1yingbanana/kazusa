@@ -221,9 +221,9 @@ export function readRelease(world: string): Release {
   for (const id of ids) {
     const home = `workspaces/${id}`;
     // Without a page in the World Wiki, a workspace is what's left of someone
-    // taken out of the cast.
-    if (!existsSync(path.join(world, `shared/wiki/characters/${id}.md`)))
-      continue;
+    // taken out of the cast. One whose page can't go stays here with it.
+    const page = `shared/wiki/characters/${id}.md`;
+    if (!existsSync(path.join(world, page)) || skipped.includes(page)) continue;
     characters.push(id);
     const own = filesIn(path.join(world, home));
     for (const name of own)
@@ -520,6 +520,6 @@ export function signedIn(
     // Many send all of GitHub over SSH, with a key of theirs.
     [`url.${to.repository}.insteadOf`]: to.repository,
     [`url.${to.repository}.pushInsteadOf`]: to.repository,
-    "http.followRedirects": "false",
+    [`http.${to.repository}.followRedirects`]: "false",
   });
 }

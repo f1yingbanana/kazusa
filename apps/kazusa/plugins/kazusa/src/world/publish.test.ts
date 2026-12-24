@@ -192,6 +192,13 @@ describe("readRelease", () => {
     expect(readRelease(world).skipped).toEqual([]);
     write(5000);
     expect(readRelease(world).skipped).toEqual(pages);
+    // Nor does anything of someone whose own page can't go.
+    put(
+      "shared/wiki/characters/ana.md",
+      `---\nsummary: ${"a".repeat(5000)}\n---\n# Ana\n`,
+    );
+    expect(readRelease(world).characters).toEqual([]);
+    expect(paths()).toEqual([]);
   });
 
   it("holds back the pages of someone in their first night", () => {
@@ -263,12 +270,19 @@ describe("signedIn", () => {
       ["--all", "--push"].map((which) =>
         text(repoGit(bin, world), ["remote", "get-url", which, "origin"]),
       );
+    git(["config", "http.https://example.com/.followRedirects", "true"]);
     const own = findGit("/nowhere")!;
     expect(urls(own)).not.toContain(repository);
-    expect(urls(signedIn(own, { repository, key: "k" }))).toEqual([
-      repository,
-      repository,
-    ]);
+    const bin = signedIn(own, { repository, key: "k" });
+    expect(urls(bin)).toEqual([repository, repository]);
+    expect(
+      text(repoGit(bin, world), [
+        "config",
+        "--get-urlmatch",
+        "http.followRedirects",
+        repository,
+      ]),
+    ).toBe("false");
   });
 
   it("gives git the key for that repository alone", () => {

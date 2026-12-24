@@ -24,7 +24,7 @@ function exif(orientation: number): Buffer {
   return tiff;
 }
 
-const broken = () => new Error("This picture's file is broken.");
+const broken = () => new Error("This file is broken.");
 
 const PNG_PARTS = new Set([
   ...["IHDR", "PLTE", "tRNS", "IDAT", "IEND"],
@@ -199,7 +199,9 @@ export function plainRecording(file: Buffer): Buffer {
   for (let at = 12; at + 8 <= file.length;) {
     const name = file.toString("latin1", at, at + 4);
     // A program that streams it out can't say its size, and says too much.
-    const end = Math.min(at + 8 + file.readUInt32LE(at + 4), file.length);
+    const size = file.readUInt32LE(at + 4);
+    if (name === "data" && size === 0) throw broken();
+    const end = Math.min(at + 8 + size, file.length);
     if (name === "fmt " || name === "data")
       parts.push(riffPart(name, file.subarray(at + 8, end)));
     at = end + (end % 2);

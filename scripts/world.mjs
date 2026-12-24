@@ -464,7 +464,7 @@ async function findRegistryWorld(root, address, signal) {
   const registry = await findRegistry(origin, signal);
   if (!registry) {
     // Taken for a repository, its files wouldn't be checked.
-    if (registryOrigins(root).some((one) => new URL(one).origin === origin))
+    if (registryOrigins(root).some((one) => URL.parse(one)?.origin === origin))
       throw new Error(`Couldn't reach ${origin}. Try again later.`);
     return undefined;
   }

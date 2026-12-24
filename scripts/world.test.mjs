@@ -777,7 +777,7 @@ describe("a registry", () => {
     }
     // Nor is one's page, while the registry doesn't answer.
     const page = "http://127.0.0.1:9/me/harbor";
-    vi.stubEnv("KAZUSA_REGISTRIES", "http://127.0.0.1:9/");
+    vi.stubEnv("KAZUSA_REGISTRIES", "not an address,http://127.0.0.1:9/");
     await expect(cloneWorld(root, page)).rejects.toThrow("Couldn't reach");
     expect(existsSync(path.join(live, "package.json"))).toBe(false);
   });

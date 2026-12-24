@@ -241,7 +241,7 @@ export async function fetchReleased(
   const git = repoGit(bin, world);
   await fetchInto(
     // So it can't lead to what runs on this machine or beside it.
-    withConfig(bin, { "http.followRedirects": "false" }),
+    withConfig(bin, { [`http.${release.url}.followRedirects`]: "false" }),
     world,
     { url: release.url, from: release.commit, to: INCOMING },
     onProgress,

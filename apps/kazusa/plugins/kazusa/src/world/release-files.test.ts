@@ -162,6 +162,7 @@ describe("checkReleased", () => {
     expect(taken("shared/wiki/characters/aux.md")).toBe(true);
     expect(taken("shared/wiki/Con/ana.md")).toBe(true);
     expect(taken("shared/wiki/lpt1.old.md")).toBe(true);
+    expect(taken("shared/wiki/aux .md")).toBe(true);
     expect(taken("shared/wiki/characters/auxiliary.md")).toBe(false);
     expect(taken("shared/wiki/concepts/the con.md")).toBe(false);
   });
