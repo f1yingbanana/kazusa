@@ -84,7 +84,7 @@ function Cover({ name, fixed }: { name: string; fixed: boolean }) {
     );
   return (
     <div className="relative mb-6">
-      <div className="aspect-3/1 overflow-hidden border-b border-ui-line">
+      <div className="aspect-3/1 overflow-hidden border-b border-ui-line bg-ui-tint">
         <img
           src={worldPictureUrl("cover", cover)}
           alt=""
@@ -413,6 +413,9 @@ export function PublishingSettings() {
     fetchPublishCheck,
     ONCE,
   );
+  // The card is another height with a cover, so it waits to know of one.
+  const { enabled, data, error } = useGeneral();
+  const isReady = !enabled || data || error;
   const name = registry.data?.name;
   return (
     <SettingsPage title={t("title")}>
@@ -420,7 +423,7 @@ export function PublishingSettings() {
         <Callout>{t("unavailable")}</Callout>
       ) : check.error ? (
         <Callout tone="danger">{check.error.message}</Callout>
-      ) : name && check.data ? (
+      ) : name && check.data && isReady ? (
         <PublishWorld registry={name} check={check.data} />
       ) : (
         <Note>{t("loading")}</Note>
