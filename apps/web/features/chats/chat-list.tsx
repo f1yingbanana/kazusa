@@ -1,6 +1,5 @@
 "use client";
 
-import type { CharacterSummary } from "@kazusa/client";
 import { EyeIcon, SquarePenIcon, TerminalIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -22,7 +21,6 @@ import { serializeEntityRef } from "@/lib/state/entity-ref";
 import { matchesQuery } from "@/lib/state/grouping";
 import { useWatchlist } from "@/lib/state/preferences-store";
 import { markQuietSelection } from "@/lib/state/ui-store";
-import { AvatarStack } from "@/ui/avatar";
 import { Button, IconButton } from "@/ui/button";
 import { SearchInput } from "@/ui/input";
 import {
@@ -37,7 +35,7 @@ import { EmptySeats } from "@/ui/empty-seats";
 import { Note } from "@/ui/note";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { chatIcon } from "../entities/chat-meta";
-import { CharacterAvatar } from "../characters/character-avatar";
+import { ChatAvatars, chatFaces, type ChatProfiles } from "./chat-avatars";
 import { CHAT_FILTERS, CONSOLE_DM, chatsParsers } from "./search-params";
 import { NewChat } from "./new-chat";
 import { conversationParsers, conversationPatch } from "./open";
@@ -56,12 +54,13 @@ interface Row {
  */
 export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
   const t = useTranslations("chats.list");
-  const { world } = useSources();
+  const { world, operator } = useSources();
   const { canManage } = useAccess();
   const selfOf = useSelfIn();
   const { canAct } = usePlay();
   const { chats: mine, isLoading, error, reload } = useChats();
-  const { characters, byId } = useCharacters();
+  const { characters, byId, isLoading: loadingProfiles } = useCharacters();
+  const profiles = { byId, operator, isLoading: loadingProfiles };
   const now = useSimNow();
   const unread = useRealtimeStore((state) => state.unreadByChat);
   const [params, setParams] = useQueryStates({
@@ -258,7 +257,7 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
                   chat={chat}
                   own={own}
                   self={own ? selfOf(chat) : ""}
-                  byId={byId}
+                  profiles={profiles}
                   unread={unread[chat.id] ?? 0}
                   now={now}
                   current={params["chats.id"] === chat.id}
@@ -329,7 +328,7 @@ function ChatRow({
   chat,
   own,
   self,
-  byId,
+  profiles,
   unread,
   now,
   current,
@@ -338,7 +337,7 @@ function ChatRow({
   chat: ChatInfo;
   own: boolean;
   self: string;
-  byId: ReadonlyMap<string, CharacterSummary>;
+  profiles: ChatProfiles;
   unread: number;
   now: number;
   current: boolean;
@@ -347,20 +346,22 @@ function ChatRow({
   const t = useTranslations("chats.list");
   const previewT = useTranslations("chats.display.preview");
   const format = useFormatters();
-  const faces = chat.members
-    .filter((id) => id !== self)
-    .map((id) => byId.get(id))
-    .filter((c): c is CharacterSummary => Boolean(c))
-    .slice(0, 2);
+  const icon = chatFaces(chat, self, profiles);
   const last = chat.lastMessage;
   const preview = last
-    ? messagePreview(last, chat, self, (id) => byId.get(id)?.name ?? "", {
-        sticker: previewT("sticker"),
-        picture: previewT("picture"),
-        voice: previewT("voice"),
-        you: (text) => previewT("you", { text }),
-        sender: (name, text) => previewT("sender", { name, text }),
-      })
+    ? messagePreview(
+        last,
+        chat,
+        self,
+        (id) => profiles.byId.get(id)?.name ?? "",
+        {
+          sticker: previewT("sticker"),
+          picture: previewT("picture"),
+          voice: previewT("voice"),
+          you: (text) => previewT("you", { text }),
+          sender: (name, text) => previewT("sender", { name, text }),
+        },
+      )
     : t("noMessages");
   const ChatTypeIcon = chatIcon(chat.type);
   return (
@@ -368,23 +369,15 @@ function ChatRow({
       current={current}
       onClick={onOpen}
       leading={
-        faces.length > 0 ? (
-          <AvatarStack>
-            {faces.map((c) => (
-              <CharacterAvatar
-                key={c.id}
-                id={c.id}
-                name={c.name}
-                avatarUrl={c.avatarUrl}
-                kind={c.kind}
-              />
-            ))}
-          </AvatarStack>
-        ) : (
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ui-tint text-ui-soft [&_svg]:size-4.5">
-            <ChatTypeIcon aria-hidden />
-          </span>
-        )
+        <span className="grid size-12 shrink-0 place-items-center">
+          {icon.faces.length > 0 ? (
+            <ChatAvatars {...icon} />
+          ) : (
+            <span className="grid size-10 place-items-center rounded-full bg-ui-tint text-ui-soft [&_svg]:size-4.5">
+              <ChatTypeIcon aria-hidden />
+            </span>
+          )}
+        </span>
       }
       title={
         <span className="flex items-baseline gap-2">
