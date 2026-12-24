@@ -16,7 +16,8 @@ import { publishSessionTranscriptUpdateByIdentity } from "openclaw/plugin-sdk/se
 import type { Agent } from "@kazusa/client";
 import { registerMessagingHttp } from "./http.ts";
 import type { SentPictures } from "../sent-pictures/register.ts";
-import type { Player } from "../player.ts";
+import type { Players } from "../player.ts";
+import type { Absence } from "../stage/absence.ts";
 import { characterName, personName } from "../identity.ts";
 import { localAvatarUrl } from "../characters/avatar.ts";
 import { z } from "zod";
@@ -221,13 +222,15 @@ export function registerMessaging(
       >;
     readonly broadcaster?: KazusaRealtimeBroadcaster;
     readonly getStatuses?: () => Promise<Record<string, CharacterStatus>>;
-    /** The person at the keyboard and the character they play. */
-    readonly player: Player;
-    /** Let the player read chats they aren't in (`observer.enabled`). */
+    /** Everyone who plays, and the character each does. */
+    readonly players: Players;
+    /** Told when someone invited opens a page, and when it closes. */
+    readonly absence?: Pick<Absence, "here">;
+    /** Let people read chats they aren't in (`observer.enabled`). */
     readonly observer?: boolean;
     /** Lets people send pictures, described by the world's picture model. */
     readonly pictures?: SentPictures;
-    /** The person at the keyboard sent something. */
+    /** The operator sent something. */
     readonly onSent?: () => Promise<void>;
     /** The outfit word a character wears, or nothing in the usual clothes. */
     readonly wearing?: (agentId: string) => string | undefined;
@@ -518,40 +521,6 @@ export function registerMessaging(
         deps.broadcaster?.broadcast({
           type: "journal",
           event: withJournalSeq(messageJournal(event.delivery)),
-        });
-      }
-      if (!deps.observer) return;
-      // The person's own chats, and those of the character they play, already
-      // reach them by the audience-filtered stream. A chat-list change goes
-      // both ways: joining one leaves this list.
-      const theirs = (audience: readonly string[]) =>
-        deps.player.owns(audience);
-      // A chat a person is in is never named to someone watching, unless
-      // they could see it until now: it leaves their lists. The person hears
-      // of their own by their own stream.
-      if (event.type === "chats") {
-        const seen =
-          !event.members.some(isUser) ||
-          (event.previous !== undefined && !event.previous.some(isUser));
-        if (seen)
-          deps.broadcaster?.broadcast({
-            type: "observed",
-            event: { type: "chats", chatId: event.chatId },
-          });
-      } else if (event.type === "typing") {
-        if (!theirs(event.audience))
-          deps.broadcaster?.broadcast({
-            type: "observed",
-            event: event.typing,
-          });
-      } else if (event.type === "message" && !theirs(event.delivery.audience)) {
-        deps.broadcaster?.broadcast({
-          type: "observed",
-          event: {
-            type: "message",
-            chatId: event.delivery.chatId,
-            message: clientMessage(event.delivery),
-          },
         });
       }
     });
@@ -1063,13 +1032,14 @@ export function registerMessaging(
     api,
     messaging,
     (id) => rosterAgent(api, id, getConfig()),
-    deps.player,
+    deps.players,
     {
       broadcaster: deps.broadcaster,
       getStatuses: deps.getStatuses,
       ...(deps.observer ? { observer: true } : {}),
       ...(deps.pictures ? { pictures: deps.pictures } : {}),
       ...(deps.onSent ? { onSent: deps.onSent } : {}),
+      ...(deps.absence ? { absence: deps.absence } : {}),
     },
   );
   return messaging;

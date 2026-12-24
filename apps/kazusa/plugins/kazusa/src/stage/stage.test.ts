@@ -9,6 +9,8 @@ import { createStage, type StageRecord, type StageStore } from "./stage.ts";
 
 const T0 = Date.parse("2026-10-24T12:00:00Z");
 const HOUR = 3_600_000;
+const SENSEI = { id: "user:sensei", name: "Sensei" };
+const OTHER = { id: "user:other", name: "Other" };
 
 function memoryStore(): StageStore {
   const records = new Map<string, StageRecord>();
@@ -50,16 +52,14 @@ describe("stage", () => {
       defaultOnstage: true,
       cast: [],
     });
-    await stage.setPlayer("airi", "user:sensei", T0);
+    await stage.setPlayer("airi", SENSEI, T0);
     expect(await stage.isOnstage("airi")).toBe(true);
     expect(await stage.isSimulated("airi")).toBe(false);
     expect(await stage.simulated(["airi", "natsu"])).toEqual(["natsu"]);
     expect(await stage.playing("user:sensei")).toBe("airi");
     await expect(stage.set("airi", false, T0)).rejects.toThrow(/played/);
-    await expect(stage.setPlayer("airi", "user:other", T0)).rejects.toThrow(
-      /already/,
-    );
-    await expect(stage.setPlayer("natsu", "user:sensei", T0)).rejects.toThrow(
+    await expect(stage.setPlayer("airi", OTHER, T0)).rejects.toThrow(/already/);
+    await expect(stage.setPlayer("natsu", SENSEI, T0)).rejects.toThrow(
       /someone else/,
     );
     await stage.setPlayer("airi", undefined, T0 + HOUR);
@@ -197,8 +197,8 @@ describe("playControl", () => {
       handBack: async (id, since) => {
         calls.push(`hand back ${id} ${since}`);
       },
-      changed: (person, id) => {
-        calls.push(`changed ${person} ${id ?? "-"}`);
+      changed: () => {
+        calls.push("changed");
       },
     };
     return {
@@ -213,22 +213,22 @@ describe("playControl", () => {
 
   it("takes a character over: stops them, ends their activity, no wake", async () => {
     const h = setup();
-    await h.play("user:sensei", "airi");
+    await h.play(SENSEI, "airi");
     expect(h.calls).toEqual([
       "stop airi",
       `end airi ${T0}`,
       "reschedule airi false",
       "drain airi",
-      "changed user:sensei airi",
+      "changed",
     ]);
   });
 
   it("hands the one left back before taking the next", async () => {
     const h = setup();
-    await h.play("user:sensei", "airi");
+    await h.play(SENSEI, "airi");
     h.calls.length = 0;
     h.advance(HOUR);
-    await h.play("user:sensei", "natsu");
+    await h.play(SENSEI, "natsu");
     expect(h.calls).toEqual([
       `desires airi ${T0}->${T0 + HOUR}`,
       "reschedule airi true",
@@ -237,22 +237,22 @@ describe("playControl", () => {
       `end natsu ${T0 + HOUR}`,
       "reschedule natsu false",
       "drain natsu",
-      "changed user:sensei natsu",
+      "changed",
     ]);
   });
 
   it("watches: hands back and plays nobody", async () => {
     const h = setup();
-    await h.play("user:sensei", "airi");
+    await h.play(SENSEI, "airi");
     h.calls.length = 0;
-    await h.play("user:sensei", undefined);
-    expect(h.calls.at(-1)).toBe("changed user:sensei -");
+    await h.play(SENSEI, undefined);
+    expect(h.calls.at(-1)).toBe("changed");
     expect(await h.stage.playing("user:sensei")).toBeUndefined();
   });
 
   it("brings an offstage character on already played", async () => {
     const h = setup(false);
-    await h.play("user:sensei", "airi");
+    await h.play(SENSEI, "airi");
     expect(h.calls[0]).toBe("on airi");
     expect(await h.stage.isSimulated("airi")).toBe(false);
   });
@@ -282,7 +282,7 @@ describe("playControl", () => {
       handBack: async () => {},
       warn: (message) => warned.push(message),
     });
-    await play("user:sensei", "airi");
+    await play(SENSEI, "airi");
     expect(await stage.playing("user:sensei")).toBe("airi");
     expect(calls).toEqual(["reschedule airi", "drain airi"]);
     expect(warned).toEqual([
@@ -292,7 +292,7 @@ describe("playControl", () => {
 
   it("never puts two people in one character", async () => {
     const h = setup();
-    await h.play("user:sensei", "airi");
-    await expect(h.play("user:other", "airi")).rejects.toThrow(/already/);
+    await h.play(SENSEI, "airi");
+    await expect(h.play(OTHER, "airi")).rejects.toThrow(/already/);
   });
 });

@@ -44,8 +44,7 @@ function setup(earlier?: SendMessageParams, onSent?: () => Promise<void>) {
     vi.fn(),
     {
       operator: { id: "operator", name: "Sensei" },
-      playing,
-      actorIn: vi.fn(),
+      of: () => ({ playing }),
     } as never,
     { pictures: { describe }, ...(onSent ? { onSent } : {}) },
   );

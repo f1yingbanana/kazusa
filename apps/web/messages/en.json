@@ -1504,13 +1504,16 @@
       "theirChats": "Their chats",
       "timeline": "Timeline",
       "deleteFriend": "Delete friend",
+      "endPlay": "Stop {name} playing",
+      "endPlayError": "Couldn't stop them playing",
       "makeActive": "Make active",
       "makeInactive": "Make inactive",
       "latestTurnFailed": "Latest turn failed"
     },
     "statusLine": {
       "notSimulated": "Not simulated",
-      "npc": "NPC"
+      "npc": "NPC",
+      "playedBy": "Played by {name}"
     },
     "chooser": {
       "nobodyKeyword": "nobody",
@@ -1714,16 +1717,19 @@
       "confirm": "Confirm",
       "chooserLabel": "Who to play",
       "chooserGroup": "Play",
+      "playedBy": "Played by {name}",
       "playedBySomeoneElse": "Played by someone else",
       "switchError": "Couldn't switch",
       "observer": {
         "group": "Watch",
         "label": "Observer",
         "sub": "Watch without playing anyone",
-        "summary": "See everything, everywhere, and talk to nobody but the world's console."
+        "summary": "See everything, everywhere, and talk to nobody but the world's console.",
+        "summaryInvited": "See everything, everywhere, and talk to nobody."
       },
       "outcome": {
         "systemAgent": "{name} is the console operator. Pick someone else for that in Settings first.",
+        "reserved": "{name} runs the owner's console, so nobody can play them.",
         "playedElsewhere": "Someone else is already playing as {name}.",
         "alreadyPlaying": "You're already playing as {name}.",
         "alreadyWatching": "You're watching now.",

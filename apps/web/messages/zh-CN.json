@@ -1504,13 +1504,16 @@
       "theirChats": "TA 的聊天",
       "timeline": "时间线",
       "deleteFriend": "删除好友",
+      "endPlay": "让 {name} 停止扮演",
+      "endPlayError": "无法结束对方的扮演",
       "makeActive": "让其登场",
       "makeInactive": "让其退场",
       "latestTurnFailed": "最近一回合失败"
     },
     "statusLine": {
       "notSimulated": "未模拟",
-      "npc": "NPC"
+      "npc": "NPC",
+      "playedBy": "由 {name} 扮演"
     },
     "chooser": {
       "nobodyKeyword": "无",
@@ -1714,16 +1717,19 @@
       "confirm": "确认",
       "chooserLabel": "选择扮演角色",
       "chooserGroup": "扮演",
+      "playedBy": "由 {name} 扮演",
       "playedBySomeoneElse": "正由他人扮演",
       "switchError": "无法切换",
       "observer": {
         "group": "旁观",
         "label": "旁观者",
         "sub": "不扮演任何人，自由观看",
-        "summary": "随时随地查看一切，但只能与世界控制台对话。"
+        "summary": "随时随地查看一切，但只能与世界控制台对话。",
+        "summaryInvited": "随时随地查看一切，但不能与任何人对话。"
       },
       "outcome": {
         "systemAgent": "{name} 当前是控制台操作员。请先在“设置”中更换控制台操作员。",
+        "reserved": "{name} 是所有者的控制台操作员，任何人都无法扮演。",
         "playedElsewhere": "已有其他人正在扮演 {name}。",
         "alreadyPlaying": "你已经在扮演 {name} 了。",
         "alreadyWatching": "你现在已经是旁观者了。",

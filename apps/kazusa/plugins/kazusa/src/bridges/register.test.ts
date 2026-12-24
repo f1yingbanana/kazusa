@@ -150,7 +150,7 @@ function setup() {
     {
       messaging: messaging as unknown as Messaging,
       player: {
-        operator: { id: "user:sensei", name: "Sensei" },
+        person: { id: "user:sensei", name: "Sensei" },
         playing: async () => playing,
       },
       userSettings: createUserSettings(settingsStore),

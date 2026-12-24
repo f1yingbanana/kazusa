@@ -1,7 +1,9 @@
 import {
   hasPermission,
   KAZUSA_ROUTES,
+  VIEWER_PERSON_HEADER,
   VIEWER_ROLE_HEADER,
+  writePerson,
 } from "@kazusa/client";
 import {
   accessError,
@@ -94,6 +96,8 @@ async function forward(request: Request, context: Context): Promise<Response> {
     return accessError(503, "The Kazusa Gateway credential is missing.");
   headers.set("Authorization", `Bearer ${token}`);
   headers.set(VIEWER_ROLE_HEADER, viewer.role);
+  if (viewer.person)
+    headers.set(VIEWER_PERSON_HEADER, writePerson(viewer.person));
   // Every visitor is shown the same: one read, kept in Next's cache, answers
   // all of them (`visitor-read`).
   if (

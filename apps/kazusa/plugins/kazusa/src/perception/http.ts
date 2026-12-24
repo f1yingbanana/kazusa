@@ -55,7 +55,7 @@ export function registerBrainTraceHttp(
   api: OpenClawPluginApi,
   failureOf: (agentId: string) => Promise<RunFailure | undefined>,
 ): void {
-  createRouteRegistrar(api)("brain/trace", "GET", async (req, res, role) => {
+  createRouteRegistrar(api)("brain/trace", "GET", async (req, res, viewer) => {
     const params = new URL(req.url ?? "/", "http://localhost").searchParams;
     const agentId = params.get("id") ?? "";
     const config = currentConfig(api);
@@ -65,7 +65,7 @@ export function registerBrainTraceHttp(
     }
     if (
       agentId === config.agents?.defaults?.systemAgent?.agentId &&
-      !hasPermission(role, "manage")
+      !hasPermission(viewer.role, "manage")
     ) {
       sendJson(res, 403, {
         error: "Only the owner can read the system agent's brain trace.",

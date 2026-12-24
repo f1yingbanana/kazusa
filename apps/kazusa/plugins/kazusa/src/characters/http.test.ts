@@ -98,7 +98,8 @@ describe("registerCharactersHttp", () => {
         lookup: vi.fn(async () => undefined),
       },
       setOnstage: vi.fn(async () => {}),
-      player: watching,
+      players: watching,
+      absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
     });
 
@@ -252,7 +253,8 @@ describe("registerCharactersHttp", () => {
         lookup: async () => undefined,
       },
       setOnstage,
-      player: watching,
+      players: watching,
+      absence: { expect: vi.fn() },
       play,
     });
     const post = async (
@@ -292,7 +294,10 @@ describe("registerCharactersHttp", () => {
       expect(await post("console")).toBe(404);
       expect(play).not.toHaveBeenCalled();
       expect(await post("airi")).toBe(200);
-      expect(play).toHaveBeenCalledWith("user:sensei", "airi");
+      expect(play).toHaveBeenCalledWith(
+        { id: "user:sensei", name: "Sensei" },
+        "airi",
+      );
     } finally {
       cwd.mockRestore();
     }
@@ -345,7 +350,8 @@ describe("registerCharactersHttp", () => {
               : undefined,
       },
       setOnstage,
-      player: watching,
+      players: watching,
+      absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
     });
 
@@ -475,7 +481,8 @@ describe("making and deleting a character", () => {
       broadcaster: new KazusaRealtimeBroadcaster(),
       stage: { isOnstage: async () => true, lookup: async () => undefined },
       setOnstage,
-      player: watching,
+      players: watching,
+      absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
     });
     const post = async (route: string, body: unknown) => {

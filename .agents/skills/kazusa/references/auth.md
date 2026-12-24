@@ -29,9 +29,9 @@ authority. Preserve that distinction when consolidating route guards.
 | Use the system admin agent                                                | Yes   | No           | No      |
 
 Use a small fixed permission map, separate from feature availability
-(`capabilities`). Do not add a configurable ACL engine. Collaborator play needs
-request-specific player identities before it can be enabled; the demo has no
-collaborator accounts.
+(`capabilities`). Do not add a configurable ACL engine. A collaborator is
+someone the owner invited to play; they need no account here, only the server in
+front to vouch for them (below).
 
 - `local`: zero-login owner, with the desktop frontend bound to loopback. Keep
   Gateway token authentication even here. Never infer ownership from a request's
@@ -44,18 +44,18 @@ collaborator accounts.
   desktop/tunnel owner-sign-in flow below grants owner through a signed cookie;
   it is not enabled by public mode alone.
 
-A viewer without `play` only watches (`watchesOnly(role)` in `http/helpers.ts`):
-they are an observer, whoever the operator plays. Who "you" are is the
-operator's, so every route that answers it reads the role: `world` and `chats`
-give `player: null` and no chats of their own, `observe/chats` lists the played
-character's chats with everyone else's, and both history routes read any chat as
-an observer does. A chat a person outside the world is in (`user:<id>`: only
-ever the operator's console with the system agent) is never shown to a watcher:
-not listed, its history refused, its messages and the attention decisions about
-its lines left out of the timeline's windows themselves (`without`, so a page
-still fills), and kept out of the event stream, `journal` and `player` events
-included. Add a route or event that carries chat text or the player's identity
-and it must do the same.
+A viewer without `play` only watches (`watchesOnly(viewer)` in
+`http/helpers.ts`): they are an observer, whoever anyone plays. Who "you" are
+belongs to each person, so every route that answers it reads the viewer: `world`
+and `chats` give `player: null` and no chats of their own, `observe/chats` lists
+the played character's chats with everyone else's, and both history routes read
+any chat as an observer does. A chat a person outside the world is in
+(`user:<id>`: only ever the operator's console with the system agent) is never
+shown to a watcher: not listed, its history refused, its messages and the
+attention decisions about its lines left out of the timeline's windows
+themselves (`without`, so a page still fills), and kept out of the event stream,
+`journal` and `player` events included. Add a route or event that carries chat
+text or the player's identity and it must do the same.
 
 - `trusted-proxy`: the cloud wrapper authenticates the user, checks membership
   for the destination world, overwrites identity headers, and passes a
@@ -114,15 +114,38 @@ mutations, including shortcuts and deep links. Gate action hooks as well as
 controls. Preserve browsing, search, screenshots, watchlists, and browser-local
 preferences. Extend registries and hooks rather than fork the UI.
 
-## Follow-up boundaries
+## Several players
 
-Before collaborators can play, replace configured-player assumptions in chat,
-movement, profiles, and SSE with authenticated request identity. Keep canonical
-conversation IDs and frozen audiences; do not migrate to invented `dm:*` or
-`group:*` session namespaces. Never accept a sender ID from a request body.
-Prevent collaborator sends and invitations to the admin agent, including group
-and in-person delivery paths. Future DM privacy must cover history, previews,
-timeline, and SSE together; hiding a chat row is insufficient.
+Each person who plays has their own character; two never share one.
+
+- **Who is asking.** A route's handler gets a `Viewer`: the owner, a visitor, or
+  a collaborator with their `person` (id and name). `players.of(viewer)` is that
+  person's player; `players.all()` is everyone who plays. Never read who acts
+  from a request body.
+- **How Next knows.** In public mode with owner sign-in on, the server in front
+  adds `x-kazusa-player` for someone whose invitation stands: their id and name,
+  signed with the Gateway token (`lib/auth/player-pass.ts`). Next checks it and
+  passes `x-kazusa-role: collaborator` and `x-kazusa-person` to the plugin,
+  which refuses that role without a person. The browser never sees the signed
+  value, so an invitation taken back stops working on the next request. The
+  owner's cookie wins over it. Trusted-proxy mode still refuses collaborators.
+- **The console is the owner's.** A collaborator can't play the character it
+  wears, or write in, manage or type in any chat its agent is in, whoever they
+  play: that agent has the admin tools.
+- **What they read.** Everything a visitor can: every chat in the world, but
+  none a person outside it is in.
+- **When play ends.** The owner ends anyone's with `player/release`. Someone
+  invited with no page open for `AWAY_MS` (`stage/absence.ts`) gives their
+  character back too, which also covers an invitation taken back. The owner's
+  own character stays theirs.
+- **Discord** links one account, the owner's: a link would outlive an
+  invitation.
+
+Keep canonical conversation IDs and frozen audiences; do not migrate to invented
+`dm:*` or `group:*` session namespaces. Future DM privacy must cover history,
+previews, timeline, and SSE together; hiding a chat row is insufficient.
+
+## Follow-up boundaries
 
 Scalability is a separate, deferred PR: selected shared visitor snapshots, short
 cache lifetimes, request coalescing, and an upstream SSE subscription per world
@@ -173,13 +196,13 @@ historical checks, not a fresh assertion that a deployment is ready. Each PR
 must work with its predecessors; demo publication depends on the server and UI
 acceptance milestones.
 
-| Work                             | Recorded status               | Required behavior                                                                                                                                                                                          |
-| -------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PR 1, `codex/auth-server-access` | Implemented; ready for review | Shared role/route policy; guards before side effects; local/public resolution; protected setup, diagnostics and SSE.                                                                                       |
-| PR 2, `codex/auth-readonly-ui`   | Implemented; ready for review | Permission-based registries and disabled mutation controls; observer features remain available; real Gateway/browser acceptance.                                                                           |
-| PR 3, trusted-proxy adapter      | Implemented; ready for review | Authenticated wrapper identity, per-world boundary, HTTP/SSE, CSRF and local-host isolation; no OSS Supabase implementation.                                                                               |
-| PR 4, collaborator identities    | Pending                       | Stable subject-to-player binding; request-specific messaging/movement/profile/SSE; sender spoofing and audience isolation tests; no admin-agent access. Define private-chat visibility before enabling it. |
-| PR 5, visitor scaling            | Deferred                      | Measure reads/connections first; cloud caching, upstream SSE fan-out, recovery and load limits remain separate work.                                                                                       |
+| Work                             | Recorded status               | Required behavior                                                                                                                                          |
+| -------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR 1, `codex/auth-server-access` | Implemented; ready for review | Shared role/route policy; guards before side effects; local/public resolution; protected setup, diagnostics and SSE.                                       |
+| PR 2, `codex/auth-readonly-ui`   | Implemented; ready for review | Permission-based registries and disabled mutation controls; observer features remain available; real Gateway/browser acceptance.                           |
+| PR 3, trusted-proxy adapter      | Implemented; ready for review | Authenticated wrapper identity, per-world boundary, HTTP/SSE, CSRF and local-host isolation; no OSS Supabase implementation.                               |
+| PR 4, collaborator identities    | Implemented                   | A person per request for messaging, movement, reads and SSE; signed identity from the server in front; no admin-agent access; play that ends when they go. |
+| PR 5, visitor scaling            | Deferred                      | Measure reads/connections first; cloud caching, upstream SSE fan-out, recovery and load limits remain separate work.                                       |
 
 ### Recorded evidence and review fixes
 

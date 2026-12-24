@@ -582,7 +582,7 @@ describe("settings categories", () => {
       (permission) => hasPermission("collaborator", permission),
       false,
     ).map((item) => item.id);
-    expect(collaborator).toEqual(["connection", "appearance", "chat-apps"]);
+    expect(collaborator).toEqual(["connection", "appearance"]);
 
     const owner = filterAllowedCategories(
       (permission) => hasPermission("owner", permission),

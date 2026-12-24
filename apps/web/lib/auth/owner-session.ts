@@ -20,7 +20,8 @@ export function ownerSignInEnabled(): boolean {
   return key() !== undefined;
 }
 
-function same(a: string, b: string): boolean {
+/** Two strings compared in the same time wherever they differ. */
+export function same(a: string, b: string): boolean {
   const left = Buffer.from(a);
   const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);

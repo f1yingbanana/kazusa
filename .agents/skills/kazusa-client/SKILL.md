@@ -111,6 +111,10 @@ world).
 **Visitors** (no `play`): always observers, told once what this is
 (`shell/visitor-welcome.tsx`).
 
+**Several players**: someone the owner invited is asked who to play when they
+arrive (`characters/play-as-dialog.tsx`). A character someone else plays says so
+under their name, and the owner can end that play from their More menu.
+
 **Not built**: the Social view, Attention and Relationships in the inspector,
 entity hover cards, the Player lens, timeline histogram and replay, a status
 ticker and cost meter. See `references/roadmap.md` for their slots.

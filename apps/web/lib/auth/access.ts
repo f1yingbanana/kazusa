@@ -9,6 +9,7 @@ import {
   type Access,
 } from "@kazusa/client";
 import { isSameOrigin } from "../same-origin";
+import { invitedPerson, PLAYER_PASS_HEADER } from "./player-pass";
 import { hasOwnerSession, ownerSignInEnabled } from "./owner-session";
 
 export class AuthError extends Error {
@@ -40,7 +41,8 @@ function getHeader(
  *
  * - In local mode, zero-login owner with local: true.
  * - In public mode, every browser is a visitor with local: false, except one
- *   holding a signed owner cookie when owner sign-in is on (`owner-session`).
+ *   holding a signed owner cookie when owner sign-in is on (`owner-session`),
+ *   and one the server in front vouches was invited to play (`player-pass`).
  * - In trusted-proxy mode, requires private wrapper authentication with
  *   timing-safe secret check, rejecting forged or duplicate identity headers.
  */
@@ -52,10 +54,13 @@ export function resolveViewer(request?: Request | Headers): Access {
   if (mode === "public") {
     if (!ownerSignInEnabled())
       return accessForRole("visitor", { local: false });
-    const owner = hasOwnerSession(getHeader(request, "cookie"));
+    if (hasOwnerSession(getHeader(request, "cookie")))
+      return { ...accessForRole("owner", { local: false }), signIn: true };
+    const person = invitedPerson(getHeader(request, PLAYER_PASS_HEADER));
     return {
-      ...accessForRole(owner ? "owner" : "visitor", { local: false }),
+      ...accessForRole(person ? "collaborator" : "visitor", { local: false }),
       signIn: true,
+      ...(person ? { person } : {}),
     };
   }
   if (mode === "trusted-proxy") {

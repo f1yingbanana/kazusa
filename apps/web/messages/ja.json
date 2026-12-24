@@ -1504,13 +1504,16 @@
       "theirChats": "チャット一覧",
       "timeline": "タイムライン",
       "deleteFriend": "フレンドを削除",
+      "endPlay": "{name}のプレイを終了",
+      "endPlayError": "プレイを終了できませんでした",
       "makeActive": "アクティブにする",
       "makeInactive": "非アクティブにする",
       "latestTurnFailed": "直前のターンに失敗"
     },
     "statusLine": {
       "notSimulated": "シミュレート対象外",
-      "npc": "NPC"
+      "npc": "NPC",
+      "playedBy": "{name}が操作中"
     },
     "chooser": {
       "nobodyKeyword": "なし",
@@ -1714,16 +1717,19 @@
       "confirm": "確定",
       "chooserLabel": "操作する対象",
       "chooserGroup": "参加",
+      "playedBy": "{name}が操作中",
       "playedBySomeoneElse": "ほかのプレイヤーが操作中",
       "switchError": "切り替えられませんでした",
       "observer": {
         "group": "観戦",
         "label": "オブザーバー",
         "sub": "誰にもなりきらずに見守る",
-        "summary": "あらゆる場所の出来事を見られます。話せる相手はワールドのコンソールだけです。"
+        "summary": "あらゆる場所の出来事を見られます。話せる相手はワールドのコンソールだけです。",
+        "summaryInvited": "あらゆる場所の出来事を見られます。誰とも話せません。"
       },
       "outcome": {
         "systemAgent": "{name}はコンソール担当です。先に「設定」で別の担当を選んでください。",
+        "reserved": "{name}はオーナーのコンソール担当なので、誰も操作できません。",
         "playedElsewhere": "すでに別の人が{name}として参加しています。",
         "alreadyPlaying": "すでに{name}として参加中です。",
         "alreadyWatching": "現在観戦中です。",

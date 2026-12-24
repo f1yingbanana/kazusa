@@ -1,4 +1,5 @@
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import type { Person } from "@kazusa/client";
 import type { Clock } from "../clock/clock.ts";
 import { cachedStore } from "../state.ts";
 import {
@@ -61,7 +62,7 @@ export function stageControl(effects: StageEffects): (
   onstage: boolean,
   together?: readonly string[],
   /** Coming on to be played by this person: their model never runs. */
-  person?: string,
+  person?: Person,
 ) => Promise<void> {
   const { stage, clock } = effects;
   return async (id, onstage, together = [], person) => {
@@ -89,7 +90,7 @@ export interface PlayEffects {
   readonly stage: Stage;
   readonly clock: Pick<Clock, "init" | "time">;
   /** Brings an offstage character on, already played by `person`. */
-  readonly bringOn: (id: string, person: string) => Promise<void>;
+  readonly bringOn: (id: string, person: Person) => Promise<void>;
   /**
    * Stops the turn they are in and anything they are saying; a turn that starts
    * while they are played stops as it starts.
@@ -113,7 +114,7 @@ export interface PlayEffects {
    */
   readonly handBack: (id: string, since: number) => Promise<void>;
   /** Told after every switch, for clients. */
-  readonly changed?: (person: string, id: string | undefined) => void;
+  readonly changed?: () => void;
   /** Where an effect that failed is said; the switch stands regardless. */
   readonly warn?: (message: string) => void;
 }
@@ -126,7 +127,7 @@ export interface PlayEffects {
  */
 export function playControl(
   effects: PlayEffects,
-): (person: string, id: string | undefined) => Promise<void> {
+): (person: Person, id: string | undefined) => Promise<void> {
   const { stage, clock } = effects;
   let queue: Promise<unknown> = Promise.resolve();
   /**
@@ -157,7 +158,7 @@ export function playControl(
     await step("handing back", id, () => effects.handBack(id, since));
   };
 
-  const take = async (person: string, id: string): Promise<void> => {
+  const take = async (person: Person, id: string): Promise<void> => {
     const at = clock.time();
     if (await stage.isOnstage(id)) await stage.setPlayer(id, person, at);
     else await effects.bringOn(id, person);
@@ -167,18 +168,18 @@ export function playControl(
     await step("their inbox", id, () => effects.drain(id));
   };
 
-  const play = async (person: string, id: string | undefined) => {
+  const play = async (person: Person, id: string | undefined) => {
     await clock.init();
-    const current = await stage.playing(person);
+    const current = await stage.playing(person.id);
     if (current === id) return;
     if (id !== undefined) {
       const record = await stage.lookup(id);
-      if (record?.playedBy && record.playedBy !== person)
+      if (record?.playedBy && record.playedBy !== person.id)
         throw new Error(`${id} is already being played.`);
     }
     if (current !== undefined) await release(current);
     if (id !== undefined) await take(person, id);
-    effects.changed?.(person, id);
+    effects.changed?.();
   };
 
   return (person, id) => {
