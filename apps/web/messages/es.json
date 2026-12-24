@@ -2783,7 +2783,7 @@
         "voiceNoneHint": "Las escenas no tienen voz",
         "translationTitle": "Traducción",
         "translationModelLabel": "Modelo de traducción",
-        "translationDescription": "Traduce las líneas antes de decirlas cuando Voz tiene un idioma destino, y dirige los mensajes de voz.",
+        "translationDescription": "Traduce las líneas habladas cuando Voz tiene un idioma destino. Puede añadir respiraciones y risas a los mensajes de voz.",
         "translationNoneLabel": "Modelo de chat del mundo",
         "switchTitle": "¿Usar {name} para las voces?",
         "switchTitleFallback": "¿Cambiar?",
