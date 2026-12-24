@@ -52,6 +52,8 @@ export interface TextExchange {
   readonly minutes: number;
   /** Whether they have written in it: before that there is nothing to end. */
   readonly answered: boolean;
+  /** Whether anyone else has, that they could see. */
+  readonly heard: boolean;
 }
 
 /** A message as stored, with the real time it was first saved. */
@@ -254,6 +256,12 @@ export interface MessageStore {
    * with their latest message first.
    */
   sharedSince(participant: string, since: number, prefix: string): string[];
+  /** Whether both received one same message in the chat from `since` on. */
+  together(
+    participants: readonly [string, string],
+    chatId: string,
+    since: number,
+  ): boolean;
   /**
    * The agent's messages in the chat from the oldest one of theirs still unread
    * on, oldest first; none when everything there is read.
@@ -895,6 +903,12 @@ function createStore({
                      AND (o.participant < :who OR o.participant > :who))
      ORDER BY r.last DESC`,
   );
+  const bothReceived = db.prepare(
+    `SELECT 1 FROM received r
+     JOIN received o ON o.participant = ? AND o.chat = r.chat
+       AND o.sequence = r.sequence AND o.n = r.n
+     WHERE r.participant = ? AND r.chat = ? AND r.timestamp >= ? LIMIT 1`,
+  );
   const oldestUnread = db.prepare(
     "SELECT min(sequence) AS n FROM unread WHERE agent_id = ? AND chat = ?",
   );
@@ -1443,6 +1457,7 @@ function createStore({
       let first = 0;
       let messages = 0;
       let answered = false;
+      let heard = false;
       for (const row of backwards.iterate(participant, chat)) {
         const { own, timestamp } = row as { own: number; timestamp: number };
         if (latest === undefined) latest = timestamp;
@@ -1450,6 +1465,7 @@ function createStore({
         first = timestamp;
         messages += 1;
         answered ||= own === 1;
+        heard ||= own !== 1;
       }
       return latest === undefined
         ? undefined
@@ -1457,6 +1473,7 @@ function createStore({
             messages,
             minutes: Math.round((latest - first) / 60_000),
             answered,
+            heard,
           };
     },
     unansweredBursts(participant, chatId, gapMs) {
@@ -1529,6 +1546,13 @@ function createStore({
           chat_id: string;
         }[]
       ).map((row) => row.chat_id),
+    together([one, other], chatId, since) {
+      const chat = numberOf(chatId);
+      return (
+        chat !== undefined &&
+        bothReceived.get(other, one, chat, since) !== undefined
+      );
+    },
     // Their oldest unread message in the chat, from `unread`, then every
     // message they received from there on: read receipts need the read ones in
     // between to know how far a shown message reaches.

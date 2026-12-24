@@ -3047,17 +3047,12 @@ export class Messaging {
           chat.id,
           EXCHANGE_GAP_MS,
         );
-        const theirs = this.deps.store.exchange(
-          other,
-          chat.id,
-          EXCHANGE_GAP_MS,
-        );
         return [
           {
             sessionKey: chatSummary(chat, agentId).sessionKey,
             with: other,
             messages: mine?.messages ?? 1,
-            bothWrote: Boolean(mine?.answered && theirs?.answered),
+            bothWrote: Boolean(mine?.answered && mine.heard),
             lastFromThem: latest.sender === other,
             lastAt: latest.timestamp,
             newest: heardAs(latest.params),
@@ -3083,14 +3078,15 @@ export class Messaging {
     if (!chat?.members.includes(agentId)) return undefined;
     const latest = this.deps.store.latest(chat.id, agentId)?.value;
     if (latest?.id !== item.silence.messageId) return undefined;
-    const theirs = this.deps.store.sharedSince(
-      item.sender,
-      latest.timestamp,
-      "huddle:",
-    );
     const met = this.deps.store
       .sharedSince(agentId, latest.timestamp, "huddle:")
-      .some((huddle) => theirs.includes(huddle));
+      .some((huddle) =>
+        this.deps.store.together(
+          [agentId, item.sender],
+          huddle,
+          latest.timestamp,
+        ),
+      );
     return met ? undefined : latest.timestamp;
   }
 

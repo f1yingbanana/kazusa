@@ -240,6 +240,15 @@ describe("texting friends", () => {
     expect(friendsChanged).toHaveBeenCalledTimes(2);
   });
 
+  it("doesn't count an ending as something they wrote", async () => {
+    const { messaging, text } = world();
+    await text("airi", "natsu", "morning");
+    await messaging.manageFriend("natsu", { action: "delete", who: "airi" });
+    expect(await messaging.phone("airi", 2000)).toMatchObject([
+      { with: "natsu", messages: 1, bothWrote: false },
+    ]);
+  });
+
   it("keeps an ending from the other, who learns of it when a text doesn't go", async () => {
     const { messaging, text, heard, awaiting } = world();
     await text("airi", "natsu", "morning");
