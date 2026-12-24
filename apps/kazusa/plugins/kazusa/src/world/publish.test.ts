@@ -179,6 +179,14 @@ describe("readRelease", () => {
     expect(skipped).toEqual(["workspaces/ana/stickers/stickers.json"]);
   });
 
+  it("leaves out a page with more front matter than a registry reads", () => {
+    const page = "shared/wiki/characters/ben.md";
+    put(page, `---\nsummary: ${"a".repeat(4000)}\n---\n# Ben\n`);
+    expect(readRelease(world).skipped).toEqual([]);
+    put(page, `---\nsummary: ${"a".repeat(5000)}\n---\n# Ben\n`);
+    expect(readRelease(world).skipped).toEqual([page]);
+  });
+
   it("holds back the pages of someone in their first night", () => {
     mkdirSync(path.join(world, "workspaces/ana/wiki/days"));
     expect(readRelease(world).lived).toEqual(["ana"]);
@@ -235,6 +243,27 @@ describe("releaseManifest", () => {
 });
 
 describe("signedIn", () => {
+  it("sends it where the registry says, whatever its owner's git rewrites", () => {
+    const repository = "https://example.com/me/harbor";
+    git(["config", "url.git@example.com:.insteadOf", "https://example.com/"]);
+    git([
+      "config",
+      "url.ssh://example.com/.pushInsteadOf",
+      "https://example.com/",
+    ]);
+    git(["remote", "add", "origin", repository]);
+    const urls = (bin: Parameters<typeof repoGit>[0]) =>
+      ["--all", "--push"].map((which) =>
+        text(repoGit(bin, world), ["remote", "get-url", which, "origin"]),
+      );
+    const own = findGit("/nowhere")!;
+    expect(urls(own)).not.toContain(repository);
+    expect(urls(signedIn(own, { repository, key: "k" }))).toEqual([
+      repository,
+      repository,
+    ]);
+  });
+
   it("gives git the key for that repository alone", () => {
     const repository = "https://example.com/me/harbor.git";
     const bin = signedIn(findGit("/nowhere")!, { repository, key: "k" });
@@ -262,6 +291,11 @@ describe("commitRelease", () => {
     const release = storeRelease(git, world, readRelease(world));
     // Play goes on while its creator confirms: none of that goes out.
     put("shared/wiki/characters/ana.md", "# Ana\n\nA later secret.\n");
+    // Git takes these over `user.email`, here or in the owner's own settings.
+    for (const role of ["author", "committer"]) {
+      git(["config", `${role}.name`, "My Name"]);
+      git(["config", `${role}.email`, "me@example.com"]);
+    }
     const first = commitRelease(
       git,
       world,
@@ -271,7 +305,10 @@ describe("commitRelease", () => {
       undefined,
     );
     expect(text(git, ["rev-list", "--count", first])).toBe("1");
-    // Nor where its creator lives.
+    // Nor who its creator is, or where they live.
+    expect(
+      text(git, ["show", "--no-patch", "--format=%an %ae %cn %ce", first]),
+    ).toBe("Kazusa kazusa@localhost Kazusa kazusa@localhost");
     expect(
       text(git, ["show", "--no-patch", "--format=%ai %ci", first]),
     ).toMatch(/^\S+ \S+ \+0000 \S+ \S+ \+0000$/);

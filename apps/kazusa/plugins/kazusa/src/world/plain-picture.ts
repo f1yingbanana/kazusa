@@ -5,7 +5,7 @@ import { crc32 } from "node:zlib";
  * taken, whose camera, the words an image model was given, who edited it. Only
  * the parts that draw it are kept, so nothing gets out for being in a part
  * nobody thought of. They're kept as they are: the picture isn't drawn again,
- * and never gets bigger or worse.
+ * and never gets bigger or worse. A recording's file goes the same way.
  */
 
 const RIFF = Buffer.from("RIFF");
@@ -72,7 +72,7 @@ function* webpParts(file: Buffer, at: number, end: number) {
   }
 }
 
-function webpPart(name: string, data: Buffer): Buffer {
+function riffPart(name: string, data: Buffer): Buffer {
   const head = Buffer.alloc(8);
   head.write(name, "latin1");
   head.writeUInt32LE(data.length, 4);
@@ -96,19 +96,19 @@ function plainWebp(file: Buffer, orientation: number): Buffer {
       const head = Buffer.from(data);
       head[0] &= ~(HAS_EXIF | HAS_XMP);
       if (orientation > 1) head[0] |= HAS_EXIF;
-      parts.push(webpPart(name, head));
+      parts.push(riffPart(name, head));
     } else if (name === "ANMF") {
       const frame = [...webpParts(data, 16, data.length)]
         .filter((part) => WEBP_FRAME.has(part.name))
-        .map((part) => webpPart(part.name, part.data));
+        .map((part) => riffPart(part.name, part.data));
       parts.push(
-        webpPart(name, Buffer.concat([data.subarray(0, 16), ...frame])),
+        riffPart(name, Buffer.concat([data.subarray(0, 16), ...frame])),
       );
-    } else if (WEBP_PARTS.has(name)) parts.push(webpPart(name, data));
+    } else if (WEBP_PARTS.has(name)) parts.push(riffPart(name, data));
   // A file without `VP8X` can't have said which way up it goes.
   if (extended && orientation > 1)
-    parts.push(webpPart("EXIF", exif(orientation)));
-  return webpPart("RIFF", Buffer.concat([Buffer.from("WEBP"), ...parts]));
+    parts.push(riffPart("EXIF", exif(orientation)));
+  return riffPart("RIFF", Buffer.concat([Buffer.from("WEBP"), ...parts]));
 }
 
 function jpegPart(marker: number, data: Buffer): Buffer {
@@ -186,4 +186,23 @@ export function plainPicture(file: Buffer, orientation = 1): Buffer {
   )
     return plainWebp(file, orientation);
   throw new Error("This isn't a PNG, WebP or JPEG picture.");
+}
+
+/** `file`, a WAV, with only its sound: no title, artist or program. */
+export function plainRecording(file: Buffer): Buffer {
+  if (
+    !file.subarray(0, 4).equals(RIFF) ||
+    file.toString("latin1", 8, 12) !== "WAVE"
+  )
+    throw new Error("This isn't a WAV recording.");
+  const parts: Buffer[] = [];
+  for (let at = 12; at + 8 <= file.length;) {
+    const name = file.toString("latin1", at, at + 4);
+    // A program that streams it out can't say its size, and says too much.
+    const end = Math.min(at + 8 + file.readUInt32LE(at + 4), file.length);
+    if (name === "fmt " || name === "data")
+      parts.push(riffPart(name, file.subarray(at + 8, end)));
+    at = end + (end % 2);
+  }
+  return riffPart("RIFF", Buffer.concat([Buffer.from("WAVE"), ...parts]));
 }

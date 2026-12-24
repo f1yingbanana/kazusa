@@ -53,7 +53,8 @@ A world:
 
 Setup shows the four newest worlds of each registry beside the listed ones, and
 takes the address of any world's page: the site at that address is asked whether
-it is a registry, listed here or not.
+it is a registry, listed here or not. So a world shown there needs a `page` on
+the registry's own origin, and one is never shown without it.
 
 **Only `commit` is ever used.** Whatever else is in the repository (a branch, a
 tag, a later push) is no version until the registry says so. Kazusa fetches that
@@ -112,8 +113,9 @@ the rest too. It starts strict: anything not on it is refused.
 
 Pictures go out as only the parts of their files that draw them
 (`src/world/plain-picture.ts`): where a photo was taken or the words an image
-model was given stay behind, and nothing is drawn again. The name of the file a
-voice was recorded in stays behind too.
+model was given stay behind, and nothing is drawn again. A recording goes out as
+only its sound, and the name of the file it came from stays behind too. No name
+may be one Windows keeps for itself, such as `aux.md`.
 
 Skills, music, plugins and any other code stay out: Kazusa takes a world's
 settings and skills into its own, so they'd run on the machine of whoever starts

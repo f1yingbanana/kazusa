@@ -84,6 +84,28 @@ export function findGit(
   return result;
 }
 
+/**
+ * `bin` with `config` over every file's; not on a command line, others can
+ * read.
+ */
+export function withConfig(
+  bin: GitBinary,
+  config: Readonly<Record<string, string>>,
+): GitBinary {
+  const entries = Object.entries(config).flatMap(([key, value], at) => [
+    [`GIT_CONFIG_KEY_${at}`, key],
+    [`GIT_CONFIG_VALUE_${at}`, value],
+  ]);
+  return {
+    ...bin,
+    env: {
+      ...bin.env,
+      GIT_CONFIG_COUNT: String(entries.length / 2),
+      ...Object.fromEntries(entries),
+    },
+  };
+}
+
 /** The environment that pins git to one repository: `dir`'s own. */
 function pinnedTo(bin: GitBinary, dir: string): NodeJS.ProcessEnv {
   return {

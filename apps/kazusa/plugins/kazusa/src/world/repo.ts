@@ -13,6 +13,7 @@ import {
   repoGit,
   streamGit,
   text,
+  withConfig,
   type Git,
   type GitBinary,
   type GitProgress,
@@ -239,7 +240,8 @@ export async function fetchReleased(
 ): Promise<void> {
   const git = repoGit(bin, world);
   await fetchInto(
-    bin,
+    // So it can't lead to what runs on this machine or beside it.
+    withConfig(bin, { "http.followRedirects": "false" }),
     world,
     { url: release.url, from: release.commit, to: INCOMING },
     onProgress,
@@ -406,7 +408,8 @@ function described(git: Git, release: Release): DownloadedRelease {
   } catch {
     // A tag without a message: no notes.
   }
-  const origin = originOf(git);
+  // A registry's world has its versions there, not on GitHub's pages.
+  const origin = registryEntry(git, "installed") ? undefined : originOf(git);
   return {
     ...release,
     notes,

@@ -13,6 +13,7 @@ import { isDeepStrictEqual } from "node:util";
 import {
   streamGit,
   text,
+  withConfig,
   type Git,
   type GitBinary,
   type GitProgress,
@@ -20,6 +21,7 @@ import {
 import {
   filesOf,
   RELEASE_MANIFEST,
+  hasLongFront,
   releasedSettings,
   releaseRule,
 } from "./release-files.ts";
@@ -173,7 +175,11 @@ export function readRelease(world: string): Release {
     }
     const raw = rule && readFileSync(full, "utf8");
     const content =
-      raw !== undefined && rule?.schema ? releasedSettings(rule, raw) : raw;
+      raw === undefined || (rule?.kind === "page" && hasLongFront(raw))
+        ? undefined
+        : rule?.schema
+          ? releasedSettings(rule, raw)
+          : raw;
     if (content === undefined) {
       skipped.push(file);
       return;
@@ -414,8 +420,17 @@ export function commitRelease(
         "-m",
         `Release ${version}`,
       ],
-      // Anyone can read a commit's time zone.
-      { env: { TZ: "UTC" } },
+      // Anyone can read who made a commit, and their time zone. These come
+      // before any name in the owner's own git settings.
+      {
+        env: {
+          TZ: "UTC",
+          GIT_AUTHOR_NAME: "Kazusa",
+          GIT_AUTHOR_EMAIL: "kazusa@localhost",
+          GIT_COMMITTER_NAME: "Kazusa",
+          GIT_COMMITTER_EMAIL: "kazusa@localhost",
+        },
+      },
     );
   } finally {
     rmSync(index, { force: true });
@@ -498,16 +513,13 @@ export function signedIn(
   to: { readonly repository: string; readonly key: string },
 ): GitBinary {
   const login = Buffer.from(`x-access-token:${to.key}`).toString("base64");
-  return {
-    ...bin,
-    env: {
-      ...bin.env,
-      GIT_CONFIG_COUNT: "2",
-      GIT_CONFIG_KEY_0: `http.${to.repository}.extraHeader`,
-      GIT_CONFIG_VALUE_0: `Authorization: Basic ${login}`,
-      // Never this machine's own.
-      GIT_CONFIG_KEY_1: "credential.helper",
-      GIT_CONFIG_VALUE_1: "",
-    },
-  };
+  return withConfig(bin, {
+    [`http.${to.repository}.extraHeader`]: `Authorization: Basic ${login}`,
+    // Never this machine's own.
+    "credential.helper": "",
+    // Many send all of GitHub over SSH, with a key of theirs.
+    [`url.${to.repository}.insteadOf`]: to.repository,
+    [`url.${to.repository}.pushInsteadOf`]: to.repository,
+    "http.followRedirects": "false",
+  });
 }

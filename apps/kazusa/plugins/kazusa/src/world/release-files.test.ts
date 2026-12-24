@@ -157,6 +157,15 @@ describe("checkReleased", () => {
     );
   });
 
+  it("refuses names Windows keeps for itself", () => {
+    const taken = (file: string) => releaseRule(file, 1) === undefined;
+    expect(taken("shared/wiki/characters/aux.md")).toBe(true);
+    expect(taken("shared/wiki/Con/ana.md")).toBe(true);
+    expect(taken("shared/wiki/lpt1.old.md")).toBe(true);
+    expect(taken("shared/wiki/characters/auxiliary.md")).toBe(false);
+    expect(taken("shared/wiki/concepts/the con.md")).toBe(false);
+  });
+
   it("refuses links and programs", () => {
     symlinkSync("/etc/passwd", path.join(world, "shared/wiki/link.md"));
     expect(check).toThrow("shared/wiki/link.md");

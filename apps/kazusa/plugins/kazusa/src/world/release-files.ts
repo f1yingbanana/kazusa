@@ -18,6 +18,7 @@ const MAX_VOICES_BYTES = 200 * 1024 ** 2;
 const MAX_PAGES = 5_000;
 const MAX_PAGES_BYTES = 25 * 1024 ** 2;
 const MAX_PAGE_BYTES = 50 * 1024;
+const MAX_FRONT_LENGTH = 4 * 1024;
 /** And what its characters know, since it can show that too. */
 const MAX_MEMORY_BYTES = 25 * 1024 ** 2;
 const MAX_SETTINGS_BYTES = 200 * 1024;
@@ -26,7 +27,8 @@ const MAX_PICTURE_BYTES = 5 * 1024 ** 2;
 const MAX_VOICE_BYTES = 3 * 1024 ** 2;
 
 /** Hidden files, and names Windows can't have or reads as something else. */
-const BAD_NAME = /(?:^|\/)\.|[\\:*?"<>|\p{Cc}]|[. ](?:\/|$)/u;
+const BAD_NAME =
+  /(?:^|\/)(?:\.|(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|\/|$))|[\\:*?"<>|\p{Cc}]|[. ](?:\/|$)/iu;
 
 /** Whether `id` can be a page's: its file's name, which leads to no folder. */
 export const isPageId = (id: string): boolean =>
@@ -175,6 +177,11 @@ export function releaseRule(file: string, bytes: number): Rule | undefined {
   const rule = RULES.find((candidate) => candidate.path.test(file));
   return rule && bytes <= rule.maxBytes ? rule : undefined;
 }
+
+/** Whether a page's front matter is longer than a registry reads. */
+export const hasLongFront = (raw: string): boolean =>
+  (/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw)?.[1].length ?? 0) >
+  MAX_FRONT_LENGTH;
 
 /** Which limit on a whole release `files` are over, if any. */
 export function overLimit(

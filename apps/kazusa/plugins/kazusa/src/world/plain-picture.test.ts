@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { crc32 } from "node:zlib";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { plainPicture } from "./plain-picture.ts";
+import { plainPicture, plainRecording } from "./plain-picture.ts";
 
 const SECRET = Buffer.from("made at 12 Main St");
 
@@ -145,5 +145,38 @@ describe("plainPicture", () => {
         "broken",
       );
     }
+  });
+});
+
+describe("plainRecording", () => {
+  const part = (name: string, data: Buffer, size = data.length) => {
+    const head = Buffer.alloc(8);
+    head.write(name, "latin1");
+    head.writeUInt32LE(size, 4);
+    return Buffer.concat([head, data, Buffer.alloc(data.length % 2)]);
+  };
+  const wav = (...parts: Buffer[]) =>
+    part("RIFF", Buffer.concat([Buffer.from("WAVE"), ...parts]));
+  const format = part("fmt ", randomBytes(16));
+  const sound = randomBytes(64);
+
+  it("keeps the sound and nothing said about it", () => {
+    const clean = wav(format, part("data", sound));
+    const tagged = wav(
+      format,
+      part("LIST", Buffer.concat([Buffer.from("INFOIART"), SECRET])),
+      part("data", sound),
+      part("id3 ", SECRET),
+    );
+    expect(plainRecording(tagged)).toEqual(clean);
+    expect(plainRecording(clean)).toEqual(clean);
+    // One written as it was made has no size.
+    expect(
+      plainRecording(wav(format, part("data", sound, 0xffffffff))),
+    ).toEqual(clean);
+  });
+
+  it("refuses what isn't one", () => {
+    expect(() => plainRecording(SECRET)).toThrow("isn't a WAV");
   });
 });

@@ -559,7 +559,12 @@ describe("a registry", () => {
     // Git reads its repositories off the disk.
     put(
       path.join(folder, ".gitconfig"),
-      `[url "${folder}/"]\n\tinsteadOf = ${seen.origin}/git/\n`,
+      [
+        `[url "${folder}/"]\n\tinsteadOf = ${seen.origin}/git/\n`,
+        // As exact as the rule an upload has, which would win over the one above.
+        `[url "${repository}"]\n\tinsteadOf = ${seen.origin}/git/harbor\n`,
+        `\tpushInsteadOf = ${seen.origin}/git/harbor\n`,
+      ].join(""),
     );
     vi.stubEnv("HOME", folder);
     return seen;
@@ -749,6 +754,30 @@ describe("a registry", () => {
       newer: false,
     });
   }, 40_000);
+
+  it("never takes a registry's world for a repository nobody checks", async () => {
+    const seen = await registry();
+    const { root, live } = kazusa();
+    seen.world = {
+      id: "1",
+      name: "Harbor",
+      page: `${seen.origin}/me/harbor`,
+      repository: `${seen.origin}/git/harbor`,
+      version: 1,
+      commit: "a".repeat(40),
+    };
+    expect((await listWorlds(root)).at(-1)?.id).toBe(seen.world.page);
+    // One that leads to a site that isn't a registry isn't shown.
+    seen.world.page = "http://localhost:9/me/harbor";
+    expect((await listWorlds(root)).map(({ id }) => id)).not.toContain(
+      seen.world.page,
+    );
+    // Nor is one's page, while the registry doesn't answer.
+    const page = "http://127.0.0.1:9/me/harbor";
+    vi.stubEnv("KAZUSA_REGISTRIES", "http://127.0.0.1:9/");
+    await expect(cloneWorld(root, page)).rejects.toThrow("Couldn't reach");
+    expect(existsSync(path.join(live, "package.json"))).toBe(false);
+  });
 
   it("refuses a version with what a world may not have", async () => {
     const seen = await registry();

@@ -57,7 +57,10 @@ import {
   streamGit,
   text,
 } from "../apps/kazusa/plugins/kazusa/src/world/git.ts";
-import { plainPicture } from "../apps/kazusa/plugins/kazusa/src/world/plain-picture.ts";
+import {
+  plainPicture,
+  plainRecording,
+} from "../apps/kazusa/plugins/kazusa/src/world/plain-picture.ts";
 import {
   commitRelease,
   contentsOf,
@@ -132,14 +135,15 @@ const readSourcesFile = (root) => {
 /** `[{ id, provider, url }]`: the worlds this copy offers. */
 export const readSources = (root) => readSourcesFile(root).worlds ?? [];
 
+const registryOrigins = (root) =>
+  process.env.KAZUSA_REGISTRIES?.split(",").filter(Boolean) ??
+  readSourcesFile(root).registries ??
+  [];
+
 /** The registries this copy asks that answer, in the order it names them. */
 async function readRegistries(root, signal) {
-  const origins =
-    process.env.KAZUSA_REGISTRIES?.split(",").filter(Boolean) ??
-    readSourcesFile(root).registries ??
-    [];
   const found = await Promise.all(
-    origins.map((origin) => findRegistry(origin, signal)),
+    registryOrigins(root).map((origin) => findRegistry(origin, signal)),
   );
   return found.filter(Boolean);
 }
@@ -271,7 +275,11 @@ async function listRegistryWorlds(root) {
   const listed = await Promise.all(
     (await readRegistries(root)).map(async (registry) => {
       try {
-        return (await registry.list()).slice(0, REGISTRY_CARDS);
+        // One is picked by its page, so that must be where this registry answers.
+        const { origin } = new URL(registry.origin);
+        return (await registry.list())
+          .filter(({ page }) => new URL(page).origin === origin)
+          .slice(0, REGISTRY_CARDS);
       } catch {
         // Setup still has the rest, and says what it can't reach if picked.
         return [];
@@ -447,9 +455,15 @@ export async function fetchWorld(root, id, report, signal) {
  * The world whose page is at `address`, when a registry is there: any site can
  * be one. Undefined for a site that isn't, whose address is a repository's.
  */
-async function findRegistryWorld(address, signal) {
-  const registry = await findRegistry(new URL(address).origin, signal);
-  if (!registry) return undefined;
+async function findRegistryWorld(root, address, signal) {
+  const { origin } = new URL(address);
+  const registry = await findRegistry(origin, signal);
+  if (!registry) {
+    // Taken for a repository, its files wouldn't be checked.
+    if (registryOrigins(root).some((one) => new URL(one).origin === origin))
+      throw new Error(`Couldn't reach ${origin}. Try again later.`);
+    return undefined;
+  }
   const world = await registry.at(address);
   // Its host may hold repositories too.
   if (!world && address.endsWith(".git")) return undefined;
@@ -513,7 +527,7 @@ export async function cloneWorld(root, picked, report, signal) {
   if (!starter && clonedFrom(bin, world) === (listing?.url ?? id))
     return here();
   const registered =
-    starter || listing ? undefined : await findRegistryWorld(id, signal);
+    starter || listing ? undefined : await findRegistryWorld(root, id, signal);
   const source = registered
     ? { id: registered.page, url: registered.repository }
     : (listing ?? { id, url: id });
@@ -659,7 +673,8 @@ export async function checkLiveWorld(root) {
   const latest = {
     commit: release.commit,
     version: release.version,
-    url: releasePage(url, release.tag),
+    // A registry's world has its versions there, not on GitHub's pages.
+    url: release.registered ? null : releasePage(url, release.tag),
   };
   if (!newer) return { checked: true, current, latest, newer: false };
   const here = downloaded(git, release);
@@ -797,38 +812,39 @@ const blobId = (content) =>
     .update(content)
     .digest("hex");
 
-/** `release` with what its pictures hide taken out, a few at a time. */
-async function cleanPictures(world, release) {
-  const files = [...release.files];
-  const waiting = files
-    .map((file, at) => ({ file, at }))
-    .filter(
-      ({ file }) =>
-        file.blob === undefined &&
-        file.content === undefined &&
-        !file.path.endsWith(".wav"),
-    );
-  await Promise.all(
-    Array.from({ length: 4 }, async () => {
-      for (let next; (next = waiting.pop());) {
-        const { file, at } = next;
-        try {
-          const picture = readFileSync(path.join(world, file.path));
-          const { orientation } = await sharp(picture).metadata();
-          const content = plainPicture(picture, orientation);
-          // One with nothing to hide goes from where it is, if it's still that.
-          files[at] = content.equals(picture)
-            ? { ...file, seen: blobId(picture) }
-            : { ...file, content, bytes: content.length };
-        } catch (error) {
-          throw new Error(`${file.path} isn't a picture that can be read.`, {
-            cause: error,
-          });
-        }
-      }
-    }),
+/** How many are in memory at once, since a world's can be 1 GB. */
+const ART_AT_ONCE = 50;
+
+/** `release` with its pictures and recordings stored, without what they hide. */
+async function storeArt(git, world, release) {
+  const files = new Map(release.files.map((file) => [file.path, file]));
+  const waiting = release.files.filter(
+    (file) => file.blob === undefined && file.content === undefined,
   );
-  return { ...release, files };
+  const clean = async (file) => {
+    try {
+      const raw = readFileSync(path.join(world, file.path));
+      const content = file.path.endsWith(".wav")
+        ? plainRecording(raw)
+        : plainPicture(raw, (await sharp(raw).metadata()).orientation);
+      // One with nothing to hide goes from where it is, if it's still that.
+      return content.equals(raw)
+        ? { ...file, seen: blobId(raw) }
+        : { ...file, content, bytes: content.length };
+    } catch (error) {
+      throw new Error(`${file.path} can't be read.`, { cause: error });
+    }
+  };
+  for (let at = 0; at < waiting.length; at += ART_AT_ONCE) {
+    const cleaned = await Promise.all(
+      waiting.slice(at, at + ART_AT_ONCE).map(clean),
+    );
+    for (const { path, bytes, blob } of storeRelease(git, world, {
+      files: cleaned,
+    }))
+      files.set(path, { path, bytes, blob });
+  }
+  return { ...release, files: [...files.values()] };
 }
 
 /** How often an upload that fails starts again, with a new key. */
@@ -859,7 +875,7 @@ export async function publishWorld(root, { codes }, report, signal) {
   const bin = gitOrFail(root);
   const stored = {
     ...own,
-    files: storeRelease(git, world, await cleanPictures(world, own)),
+    files: storeRelease(git, world, await storeArt(git, world, own)),
   };
   const start = (id) =>
     registry.publish({
