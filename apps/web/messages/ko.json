@@ -1714,6 +1714,7 @@
       "title": "캐릭터로 플레이",
       "description": "월드 속 인물이 되어 플레이하거나 관전하세요.",
       "cancel": "취소",
+      "justWatch": "관전만 하기",
       "confirm": "확인",
       "chooserLabel": "플레이할 캐릭터",
       "chooserGroup": "플레이",

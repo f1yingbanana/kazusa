@@ -92,8 +92,11 @@ afterEach(() => {
 describe("Play as", () => {
   it("asks someone invited who to play when they arrive", async () => {
     render(createElement(PlayAsDialog));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Play as character",
+    });
     expect(
-      await screen.findByRole("dialog", { name: "Play as character" }),
+      within(dialog).getByRole("button", { name: "Just watch" }),
     ).toBeDefined();
   });
 

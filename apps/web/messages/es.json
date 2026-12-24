@@ -1714,6 +1714,7 @@
       "title": "Jugar como personaje",
       "description": "Encarna a alguien del mundo u obsérvalo.",
       "cancel": "Cancelar",
+      "justWatch": "Solo observar",
       "confirm": "Confirmar",
       "chooserLabel": "Con quién jugar",
       "chooserGroup": "Jugar",

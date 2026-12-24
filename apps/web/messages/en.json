@@ -1714,6 +1714,7 @@
       "title": "Play as character",
       "description": "Be someone in the world, or watch it.",
       "cancel": "Cancel",
+      "justWatch": "Just watch",
       "confirm": "Confirm",
       "chooserLabel": "Who to play",
       "chooserGroup": "Play",

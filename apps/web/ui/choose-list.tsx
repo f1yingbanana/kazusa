@@ -75,11 +75,15 @@ export function ChooseList({
                   value={item.value}
                   label={item.label}
                   disabled={item.disabled}
-                  className="group/choose flex min-h-12 cursor-default items-center gap-3 rounded-[0.875rem] px-2 py-1.5 outline-none data-disabled:opacity-55 data-highlighted:bg-ui-tint data-selected:bg-ui-accent-tint"
+                  className="group/choose flex min-h-12 cursor-default items-center gap-3 rounded-[0.875rem] px-2 py-1.5 outline-none data-highlighted:bg-ui-tint data-selected:bg-ui-accent-tint"
                 >
-                  {item.media}
+                  {item.media ? (
+                    <span className="shrink-0 group-data-disabled/choose:opacity-55">
+                      {item.media}
+                    </span>
+                  ) : null}
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="flex min-w-0 items-center gap-1.5 group-data-disabled/choose:opacity-55">
                       <span
                         className={cx(
                           "truncate text-[0.9375rem] font-bold",
@@ -100,7 +104,7 @@ export function ChooseList({
                       </span>
                     ) : null}
                   </span>
-                  <span className="grid size-5 shrink-0 place-items-center rounded-full inset-ring-2 inset-ring-ui-line group-data-selected/choose:inset-ring-ui-primary">
+                  <span className="grid size-5 shrink-0 place-items-center rounded-full inset-ring-2 inset-ring-ui-line group-data-disabled/choose:opacity-55 group-data-selected/choose:inset-ring-ui-primary">
                     <ListboxItemIndicator className="size-2.5 rounded-full bg-ui-primary motion-safe:animate-ui-pop" />
                   </span>
                 </ListboxItem>

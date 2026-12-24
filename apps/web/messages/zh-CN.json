@@ -1714,6 +1714,7 @@
       "title": "扮演角色",
       "description": "化身世界中的某个人，或以旁观者身份观看。",
       "cancel": "取消",
+      "justWatch": "只观看",
       "confirm": "确认",
       "chooserLabel": "选择扮演角色",
       "chooserGroup": "扮演",

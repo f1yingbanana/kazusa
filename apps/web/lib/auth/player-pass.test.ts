@@ -59,6 +59,15 @@ describe("someone invited, vouched for by the server in front", () => {
     });
   });
 
+  it("is read as openrp.ai signs them", () => {
+    // The same value is in OpenRP's `lib/kazusa/gate.test.ts`.
+    expect(
+      viewerWith(
+        "eyJpZCI6Imludml0ZS0xIiwibmFtZSI6IkljaGlrYSDkuIDoirEifQ.PuP5xVgJiq13TgHXp80txPIh5DbF1coZLsFgb3Rf_tc",
+      ).person,
+    ).toEqual({ id: "user:invited-invite-1", name: "Ichika 一花" });
+  });
+
   it("is a visitor on anything forged, malformed or doubled", () => {
     const good = passFor(ICHIKA);
     const [body, signature] = good.split(".");

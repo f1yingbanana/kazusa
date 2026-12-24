@@ -1714,6 +1714,7 @@
       "title": "キャラクターとして参加",
       "description": "ワールドの誰かになりきるか、オブザーバーとして見守ります。",
       "cancel": "キャンセル",
+      "justWatch": "観戦だけする",
       "confirm": "確定",
       "chooserLabel": "操作する対象",
       "chooserGroup": "参加",

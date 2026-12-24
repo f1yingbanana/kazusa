@@ -147,7 +147,7 @@ function PlayAsForm({
       footer={
         <>
           <DialogClose render={<Button tone="ghost" disabled={switching} />}>
-            {t("cancel")}
+            {watching && !isOwner ? t("justWatch") : t("cancel")}
           </DialogClose>
           <Button
             tone="primary"
