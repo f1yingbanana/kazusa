@@ -3174,6 +3174,7 @@
       },
       "publish": "Publish to {registry}",
       "update": "Publish update",
+      "size": "{size} to upload",
       "confirm": "Press Publish on {registry}, then enter the code it shows.",
       "open": "Open {registry}",
       "code": "Code",
@@ -3188,15 +3189,15 @@
       "reviewing": "Others can see it once {registry} approves it.",
       "seePage": "See page",
       "failed": "Couldn't publish",
-      "wiki": "Check your World Wiki",
-      "wikiDetail": "Everything in it is published, including what characters wrote.",
-      "openWiki": "Open",
+      "public": "Goes public",
+      "publicDetail": "The whole World Wiki, including pages characters added, plus looks, voices and what characters know at the start.",
+      "openWiki": "Open Wiki",
       "private": "Stays private",
-      "privateDetail": "Chats, diaries, saves, keys and what characters learned while playing.",
+      "privateDetail": "Chats, diaries, saves, keys and what characters remember from playing.",
       "skipped": "{count, plural, one {# file left out} other {# files left out}}",
       "problems": {
         "not-yours": "You can only publish worlds you started yourself.",
-        "unnamed": "Rename your world first.",
+        "unnamed": "Every new world starts with this name. Rename yours to publish it.",
         "too-big": "Too big. The limit is 1 GB, with 200 MB of voices and 5,000 wiki pages (25 MB)."
       },
       "nameIt": "Rename"

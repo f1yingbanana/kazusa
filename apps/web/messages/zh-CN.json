@@ -3174,6 +3174,7 @@
       },
       "publish": "发布到 {registry}",
       "update": "发布更新",
+      "size": "需上传 {size}",
       "confirm": "在 {registry} 上点击“发布”，然后输入显示的代码。",
       "open": "打开 {registry}",
       "code": "代码",
@@ -3188,15 +3189,15 @@
       "reviewing": "{registry} 通过后，其他人就能看到。",
       "seePage": "查看页面",
       "failed": "无法发布",
-      "wiki": "检查世界 Wiki",
-      "wikiDetail": "其中所有内容都会发布，包括角色写的内容。",
-      "openWiki": "打开",
+      "public": "会公开",
+      "publicDetail": "整个世界 Wiki（包括角色添加的页面），以及外观、语音和角色一开始就知道的事。",
+      "openWiki": "打开 Wiki",
       "private": "不会公开",
-      "privateDetail": "聊天、日记、存档、密钥，以及角色在游玩中记住的事。",
+      "privateDetail": "聊天、日记、存档、密钥，以及角色在游玩中的记忆。",
       "skipped": "未包含 {count} 个文件",
       "problems": {
         "not-yours": "只能发布你自己创建的世界。",
-        "unnamed": "请先给世界改名。",
+        "unnamed": "每个新世界一开始都叫这个名字。改名后才能发布。",
         "too-big": "太大了。上限为 1 GB，其中语音 200 MB，Wiki 5,000 页（25 MB）。"
       },
       "nameIt": "改名"

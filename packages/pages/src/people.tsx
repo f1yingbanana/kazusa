@@ -152,8 +152,8 @@ export function Opinion({
   const t = useTranslations("pages.people");
   return (
     <figure className="flex flex-col gap-3 rounded-2xl bg-ui-surface p-3.5 inset-ring inset-ring-ui-line">
-      <figcaption className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[0.8125rem] font-extrabold">
-        <span className="flex min-w-0 items-center gap-2">
+      <figcaption className="flex min-w-0 flex-col items-start gap-1.5 text-[0.8125rem] font-extrabold">
+        <span className="flex max-w-full items-center gap-2">
           {face}
           <span className="truncate">{t("byOnAbout", { by, about })}</span>
         </span>

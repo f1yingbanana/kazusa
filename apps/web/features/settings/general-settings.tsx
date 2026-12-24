@@ -45,7 +45,7 @@ import { Unavailable } from "./unavailable";
 
 const LABEL = "text-sm font-bold text-ui-ink";
 
-const WORLD_PICTURES = {
+export const WORLD_PICTURES = {
   types: WORLD_PICTURE_TYPES,
   maxBytes: WORLD_MAX_PICTURE_BYTES,
 };

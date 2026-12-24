@@ -9,13 +9,17 @@ import { render } from "../../lib/i18n/testing";
 import { PublishingSettings } from "./publishing-settings";
 
 const openSettings = vi.fn();
+const setPicture = vi.fn(async () => {});
 vi.mock("./search-params", () => ({ useOpenSettings: () => openSettings }));
 vi.mock("nuqs", async (actual) => ({
   ...(await actual<object>()),
   useQueryState: () => [null, vi.fn()],
 }));
 vi.mock("@/hooks/use-general", () => ({
-  useGeneral: () => ({ data: { pictures: { cover: null, avatar: null } } }),
+  useGeneral: () => ({
+    data: { pictures: { cover: null, avatar: null } },
+    setPicture,
+  }),
 }));
 
 const CHECK: PublishCheck = {
@@ -106,7 +110,11 @@ it("publishes with the code from the page to confirm on", async () => {
   expect(screen.getByText("Character")).toBeTruthy();
   expect(screen.getByText("Wiki pages")).toBeTruthy();
   expect(screen.queryByText("Voices")).toBeNull();
-  expect(await button("Add a cover")).toBeTruthy();
+  const cover = new File(["a"], "cover.webp", { type: "image/webp" });
+  fireEvent.drop(await button("Add a cover"), {
+    dataTransfer: { files: [cover], types: ["Files"] },
+  });
+  await waitFor(() => expect(setPicture).toHaveBeenCalledWith("cover", cover));
   const publish = await button(`Publish to ${HARBOR}`);
   await waitFor(() => expect(publish).toHaveProperty("disabled", false));
   fireEvent.click(publish);
@@ -150,7 +158,7 @@ it("shows how far the upload is, and stops it", async () => {
 it("says why a world can't be published, and how one failed", async () => {
   check = { ...CHECK, problem: "unnamed" };
   show();
-  expect(await screen.findByText("Rename your world first.")).toBeTruthy();
+  expect(await screen.findByText(/^Every new world starts/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull();
   fireEvent.click(await button("Rename"));
   expect(openSettings).toHaveBeenCalledWith("general");
@@ -160,7 +168,7 @@ it("says why a world can't be published, and how one failed", async () => {
   states = [{ publishing: { stage: "sending", percent: 42 }, last: null }];
   show();
   expect(await button("Cancel")).toBeTruthy();
-  expect(screen.queryByText("Rename your world first.")).toBeNull();
+  expect(screen.queryByText(/^Every new world starts/)).toBeNull();
   cleanup();
 
   check = { ...CHECK, published: true, skipped: ["shared/theme.flac"] };

@@ -22,6 +22,7 @@ import {
 import { worldPictureUrl } from "@/lib/source/general/http";
 import { Button } from "@/ui/button";
 import { ClampText } from "@/ui/clamp-text";
+import { cx } from "@/ui/cx";
 import { TextField } from "@/ui/field";
 import { Note } from "@/ui/note";
 import { ProgressBar } from "@/ui/progress";
@@ -31,10 +32,15 @@ import {
   SettingsPage,
   SettingsRow,
 } from "@/ui/settings";
+import { DropTile } from "../wiki/pictures";
+import { WORLD_PICTURES } from "./general-settings";
 import { useOpenSettings } from "./search-params";
 
 const POLL_MS = 1000;
 const ONCE = { revalidateOnFocus: false, shouldRetryOnError: false } as const;
+
+const FACE =
+  "grid size-20 place-items-center overflow-hidden rounded-2xl bg-ui-surface sm:size-24";
 
 /**
  * The top of the world's page: its cover, with its picture over it. Changing it
@@ -42,46 +48,66 @@ const ONCE = { revalidateOnFocus: false, shouldRetryOnError: false } as const;
  */
 function Cover({ name, fixed }: { name: string; fixed: boolean }) {
   const t = useTranslations("settingsPages.publishing");
-  const { data } = useGeneral();
+  const { data, setPicture } = useGeneral();
   const openSettings = useOpenSettings();
   const cover = data?.pictures.cover;
   const avatar = data?.pictures.avatar;
-  return (
-    <div className="relative">
-      <div className="aspect-3/1 overflow-hidden border-b border-ui-line">
-        {cover ? (
-          <img
-            src={worldPictureUrl("cover", cover)}
-            alt=""
-            className="size-full object-cover"
-          />
+  const face = avatar ? (
+    <img
+      src={worldPictureUrl("avatar", avatar)}
+      alt=""
+      className="size-full object-cover"
+    />
+  ) : (
+    <span
+      aria-hidden
+      className="text-3xl font-extrabold text-ui-primary uppercase"
+    >
+      {[...name][0]}
+    </span>
+  );
+  if (!cover)
+    return (
+      <div className="flex items-start gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
+        <div className={cx(FACE, "shrink-0")}>{face}</div>
+        {data && !fixed ? (
+          <div className="min-w-0 flex-1">
+            <DropTile
+              label={t("addCover")}
+              aspect="h-20 sm:h-24"
+              limits={WORLD_PICTURES}
+              onFile={(file) => setPicture("cover", file)}
+            />
+          </div>
         ) : null}
       </div>
-      {data && !fixed ? (
+    );
+  return (
+    <div className="relative mb-6">
+      <div className="aspect-3/1 overflow-hidden border-b border-ui-line">
+        <img
+          src={worldPictureUrl("cover", cover)}
+          alt=""
+          className="size-full object-cover"
+        />
+      </div>
+      {fixed ? null : (
         <Button
           size="sm"
           className="absolute end-3 top-3"
           onClick={() => openSettings("general")}
         >
           <ImagePlusIcon aria-hidden />
-          {t(cover ? "changeCover" : "addCover")}
+          {t("changeCover")}
         </Button>
-      ) : null}
-      <div className="absolute start-4 -bottom-6 grid size-20 place-items-center overflow-hidden rounded-2xl bg-ui-surface ring-4 ring-ui-ground sm:start-5 sm:size-24">
-        {avatar ? (
-          <img
-            src={worldPictureUrl("avatar", avatar)}
-            alt=""
-            className="size-full object-cover"
-          />
-        ) : (
-          <span
-            aria-hidden
-            className="text-3xl font-extrabold text-ui-primary uppercase"
-          >
-            {[...name][0]}
-          </span>
+      )}
+      <div
+        className={cx(
+          FACE,
+          "absolute start-4 -bottom-6 ring-4 ring-ui-ground sm:start-5",
         )}
+      >
+        {face}
       </div>
     </div>
   );
@@ -165,6 +191,7 @@ function EnterCode({
       <TextField
         label={t("code")}
         mono
+        className="max-w-48"
         autoComplete="off"
         autoCapitalize="characters"
         maxLength={8}
@@ -232,6 +259,7 @@ function PublishWorld({
           action={
             <Button
               size="sm"
+              tone="primary"
               render={<a href={last.page} target="_blank" rel="noreferrer" />}
             >
               {t("seePage")}
@@ -242,18 +270,12 @@ function PublishWorld({
           {last.listed ? null : t("reviewing", { registry })}
         </Callout>
       ) : null}
-      {error ? (
-        <Callout tone="danger" title={t("failed")}>
-          {error}
-        </Callout>
-      ) : null}
-
       <section
         aria-label={check.name}
         className="overflow-hidden rounded-2xl bg-ui-ground inset-ring inset-ring-ui-line"
       >
         <Cover name={check.name} fixed={Boolean(publishing)} />
-        <div className="flex flex-col gap-4 p-4 pt-10 sm:p-5 sm:pt-10">
+        <div className="flex flex-col gap-4 p-4 sm:p-5">
           <div className="flex flex-col gap-1">
             <h2 className="text-lg font-extrabold text-balance text-ui-ink">
               {check.name}
@@ -265,7 +287,12 @@ function PublishWorld({
             ) : null}
           </div>
           <Counts check={check} />
-          <div className="border-t border-ui-line pt-4">
+          <div className="flex flex-col gap-4 border-t border-ui-line pt-4">
+            {error ? (
+              <Callout tone="danger" title={t("failed")}>
+                {error}
+              </Callout>
+            ) : null}
             {check.problem && !publishing ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p
@@ -310,7 +337,7 @@ function PublishWorld({
             ) : (
               <div className="flex flex-wrap items-center gap-3">
                 <Button
-                  tone="primary"
+                  tone={last?.ok ? "soft" : "primary"}
                   disabled={!state}
                   onClick={() => run(startPublish)}
                 >
@@ -319,10 +346,12 @@ function PublishWorld({
                     : t("publish", { registry })}
                 </Button>
                 <span className="text-sm text-ui-soft tabular-nums">
-                  {format.number(Math.max(check.bytes / 1e6, 0.1), {
-                    style: "unit",
-                    unit: "megabyte",
-                    maximumFractionDigits: check.bytes < 1e7 ? 1 : 0,
+                  {t("size", {
+                    size: format.number(Math.max(check.bytes / 1e6, 0.1), {
+                      style: "unit",
+                      unit: "megabyte",
+                      maximumFractionDigits: check.bytes < 1e7 ? 1 : 0,
+                    }),
                   })}
                 </span>
               </div>
@@ -333,8 +362,8 @@ function PublishWorld({
 
       <SettingsGroup>
         <SettingsRow
-          title={t("wiki")}
-          detail={t("wikiDetail")}
+          title={t("public")}
+          detail={t("publicDetail")}
           action={
             <Button size="sm" onClick={() => void setView("wiki")}>
               {t("openWiki")}
