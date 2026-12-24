@@ -16,7 +16,7 @@ import {
   useWorldUpdate,
   versionLabel,
 } from "@/hooks/use-world-update";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, shortVersion } from "@/lib/format";
 import type { WorldDownload } from "@/lib/run-script";
 import { useSources } from "@/lib/source/provider";
 import { openUpdateSaveDialog } from "@/lib/state/ui-store";
@@ -300,7 +300,9 @@ function WorldVersion() {
                   },
                   unknownVersion,
                 )
-              : (credit.version ?? null)
+              : credit.version
+                ? shortVersion(credit.version)
+                : null
           }
           note={yourNote}
           action={

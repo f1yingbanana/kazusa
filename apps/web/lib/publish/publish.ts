@@ -6,7 +6,8 @@ export interface PublishRegistry {
 /** What publishing the world would send (`scripts/world.mjs publish-check`). */
 export interface PublishCheck {
   /** Why it can't be published as it is, if it can't. */
-  readonly problem: "not-yours" | "behind" | "unnamed" | "too-big" | null;
+  readonly problem:
+    "not-yours" | "updating" | "behind" | "unnamed" | "too-big" | null;
   readonly name: string;
   readonly description: string;
   /** Whether it was started from its page there, so it may be somebody else's. */
@@ -15,6 +16,8 @@ export interface PublishCheck {
   readonly page: string | null;
   /** The published version this world is on. */
   readonly version: number | null;
+  /** The newest version there, when the registry answered. */
+  readonly newest: number | null;
   readonly characters: number;
   readonly pages: number;
   readonly pictures: number;

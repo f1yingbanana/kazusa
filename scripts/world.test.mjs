@@ -761,6 +761,7 @@ describe("a registry", () => {
     await expect(checkPublish(first.root)).resolves.toMatchObject({
       problem: "behind",
       version: 1,
+      newest: 2,
     });
     await expect(publishWorld(first.root, {}, () => {})).rejects.toThrow(
       "behind",
@@ -781,6 +782,13 @@ describe("a registry", () => {
     );
     applyUpdate(first.live, theirs, plan);
     standOn(repo, seen.world.commit);
+    const report = path.join(
+      first.live,
+      ".state/kazusa/world-update/report.json",
+    );
+    put(report, "{}");
+    expect((await checkPublish(first.root)).problem).toBe("updating");
+    rmSync(report);
     await publishWorld(first.root, { codes: codes() }, () => {});
     expect(git(seen.repository, "show", `main:${TIDES}`)).toBe("# Tides");
     expect(git(seen.repository, "show", `main:${MOON}`)).toBe("# Moon");

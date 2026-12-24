@@ -29,6 +29,7 @@ const CHECK: PublishCheck = {
   copy: false,
   page: null,
   version: null,
+  newest: null,
   characters: 1,
   pages: 5,
   pictures: 1,
@@ -172,9 +173,9 @@ it("says why a world can't be published, and how one failed", async () => {
   expect(openSettings).toHaveBeenCalledWith("general");
   cleanup();
 
-  check = { ...CHECK, problem: "behind", version: 1 };
+  check = { ...CHECK, problem: "updating", version: 1 };
   show();
-  expect(await screen.findByText(/^Update this world/)).toBeTruthy();
+  expect(await screen.findByText(/^Finish updating/)).toBeTruthy();
   fireEvent.click(await button("Open Updates"));
   expect(openSettings).toHaveBeenCalledWith("updates");
   cleanup();
@@ -204,14 +205,55 @@ it("says why a world can't be published, and how one failed", async () => {
   expect(screen.queryByText(/to upload$/)).toBeNull();
 });
 
-it("tells whoever started a copy that its creator alone can publish it", async () => {
+it("lets the creator of a copy publish it, signed in as who published it", async () => {
   check = { ...CHECK, copy: true, version: 1 };
+  states.push({
+    publishing: { stage: "confirming", percent: 0, url: "https://a.example" },
+    last: null,
+  });
   show();
-  expect(await screen.findByText(/^Only this world's creator/)).toBeTruthy();
-  fireEvent.click(await button("Publish update"));
-  await waitFor(() =>
-    expect(sent).toEqual([{ method: "POST", body: undefined }]),
-  );
+  expect(await screen.findByText(/^If you made this world/)).toBeTruthy();
+  const publish = await button("Publish update");
+  await waitFor(() => expect(publish).toHaveProperty("disabled", false));
+  fireEvent.click(publish);
+  expect(
+    await screen.findByText(/the account that published this world/),
+  ).toBeTruthy();
+  expect(sent).toEqual([{ method: "POST", body: undefined }]);
+});
+
+it("asks for the newest version first, and doesn't call an older one published", async () => {
+  const page = "https://harbor.example/me/a";
+  check = { ...CHECK, problem: "behind", page, version: 1, newest: 2 };
+  states = [
+    { publishing: null, last: { ok: true, version: 1, listed: true, page } },
+  ];
+  show();
+  expect(
+    await screen.findByText("Version 2 is out. Update first, then publish."),
+  ).toBeTruthy();
+  expect(screen.queryByText("Published")).toBeNull();
+  expect(screen.getByText("Version 1")).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: "See page" }).getAttribute("href"),
+  ).toBe(page);
+  expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull();
+  fireEvent.click(await button("Open Updates"));
+  expect(openSettings).toHaveBeenCalledWith("updates");
+  cleanup();
+
+  check = { ...check, copy: true };
+  show();
+  expect(
+    await screen.findByText(/^Version 2 is out\. If you made this world,/),
+  ).toBeTruthy();
+  cleanup();
+
+  // Updated since: the last one published from here is an old one.
+  check = { ...check, problem: null, copy: false, version: 2 };
+  show();
+  expect(await screen.findByText("Version 2")).toBeTruthy();
+  expect(screen.queryByText("Published")).toBeNull();
 });
 
 it("says so where no registry takes worlds", async () => {

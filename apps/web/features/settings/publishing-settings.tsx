@@ -137,12 +137,14 @@ function Counts({ check }: { check: PublishCheck }) {
 /** Where its creator confirms it, and the code they bring back. */
 function EnterCode({
   registry,
+  copy,
   url,
   wrong,
   onSent,
   onCancel,
 }: {
   registry: string;
+  copy: boolean;
   url: string | undefined;
   wrong: boolean;
   onSent: () => Promise<unknown>;
@@ -176,9 +178,9 @@ function EnterCode({
         void send();
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-40 flex-1 text-sm text-pretty text-ui-ink">
-          {t("confirm", { registry })}
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-sm text-pretty text-ui-ink">
+          {t(copy ? "confirmCopy" : "confirm", { registry })}
         </p>
         <Button
           tone={code ? "soft" : "primary"}
@@ -246,7 +248,22 @@ function PublishWorld({
   );
   const publishing = state?.publishing;
   const last = state?.last;
-  const version = last?.ok ? last.version : check.version;
+  const { problem } = check;
+  // Out until a newer version is, from here or from elsewhere.
+  const done =
+    last?.ok && problem !== "behind" && last.version >= (check.version ?? 0)
+      ? last
+      : undefined;
+  const version = done?.version ?? check.version;
+  const newest = check.newest ?? "";
+  const step =
+    problem === "behind"
+      ? t(check.copy ? "behindCopy" : "behind", { version: newest })
+      : problem
+        ? t(`problems.${problem}`)
+        : check.copy
+          ? t("copy")
+          : null;
   const error = failed ?? (last && !last.ok ? last.error : undefined);
 
   async function run(change: () => Promise<unknown>) {
@@ -261,21 +278,21 @@ function PublishWorld({
 
   return (
     <>
-      {last?.ok ? (
+      {done ? (
         <Callout
-          title={t(last.listed ? "done" : "waiting")}
+          title={t(done.listed ? "done" : "waiting")}
           action={
             <Button
               size="sm"
               tone="primary"
-              render={<a href={last.page} target="_blank" rel="noreferrer" />}
+              render={<a href={done.page} target="_blank" rel="noreferrer" />}
             >
               {t("seePage")}
               <ArrowUpRightIcon aria-hidden />
             </Button>
           }
         >
-          {last.listed ? null : t("reviewing", { registry })}
+          {done.listed ? null : t("reviewing", { registry })}
         </Callout>
       ) : null}
       <section
@@ -301,27 +318,10 @@ function PublishWorld({
                 {error}
               </Callout>
             ) : null}
-            {check.problem && !publishing ? (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p
-                  role="alert"
-                  className="min-w-40 flex-1 text-sm font-bold text-ui-ink"
-                >
-                  {t(`problems.${check.problem}`)}
-                </p>
-                {check.problem === "unnamed" ? (
-                  <Button onClick={() => openSettings("general")}>
-                    {t("nameIt")}
-                  </Button>
-                ) : check.problem === "behind" ? (
-                  <Button onClick={() => openSettings("updates")}>
-                    {t("openUpdates")}
-                  </Button>
-                ) : null}
-              </div>
-            ) : publishing?.stage === "confirming" ? (
+            {publishing?.stage === "confirming" ? (
               <EnterCode
                 registry={registry}
+                copy={check.copy}
                 url={publishing.url}
                 wrong={publishing.wrong ?? false}
                 onSent={() => mutate()}
@@ -347,40 +347,61 @@ function PublishWorld({
                 </Button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                {check.copy ? (
-                  <p className="w-full text-sm font-bold text-ui-ink">
-                    {t("copy")}
+              <div className="flex flex-col gap-3">
+                {step ? (
+                  <p
+                    role={problem ? "alert" : undefined}
+                    className="text-sm font-bold text-pretty text-ui-ink"
+                  >
+                    {step}
                   </p>
                 ) : null}
-                <Button
-                  tone={last?.ok || check.copy ? "soft" : "primary"}
-                  disabled={!state}
-                  onClick={() => run(startPublish)}
-                >
-                  {version ? t("update") : t("publish", { registry })}
-                </Button>
-                {check.page && !last?.ok ? (
-                  <Button
-                    render={
-                      <a href={check.page} target="_blank" rel="noreferrer" />
-                    }
-                  >
-                    {t("seePage")}
-                    <ArrowUpRightIcon aria-hidden />
-                  </Button>
-                ) : null}
-                <span className="text-sm text-ui-soft tabular-nums">
-                  {version
-                    ? t("version", { version })
-                    : t("size", {
-                        size: format.number(Math.max(check.bytes / 1e6, 0.1), {
-                          style: "unit",
-                          unit: "megabyte",
-                          maximumFractionDigits: check.bytes < 1e7 ? 1 : 0,
-                        }),
-                      })}
-                </span>
+                <div className="flex flex-wrap items-center gap-3 empty:hidden">
+                  {problem === "unnamed" ? (
+                    <Button onClick={() => openSettings("general")}>
+                      {t("nameIt")}
+                    </Button>
+                  ) : problem === "behind" || problem === "updating" ? (
+                    <Button onClick={() => openSettings("updates")}>
+                      {t("openUpdates")}
+                    </Button>
+                  ) : problem ? null : (
+                    <Button
+                      tone={done || check.copy ? "soft" : "primary"}
+                      disabled={!state}
+                      onClick={() => run(startPublish)}
+                    >
+                      {version ? t("update") : t("publish", { registry })}
+                    </Button>
+                  )}
+                  {check.page && !done ? (
+                    <Button
+                      render={
+                        <a href={check.page} target="_blank" rel="noreferrer" />
+                      }
+                    >
+                      {t("seePage")}
+                      <ArrowUpRightIcon aria-hidden />
+                    </Button>
+                  ) : null}
+                  {version || !problem ? (
+                    <span className="text-sm text-ui-soft tabular-nums">
+                      {version
+                        ? t("version", { version })
+                        : t("size", {
+                            size: format.number(
+                              Math.max(check.bytes / 1e6, 0.1),
+                              {
+                                style: "unit",
+                                unit: "megabyte",
+                                maximumFractionDigits:
+                                  check.bytes < 1e7 ? 1 : 0,
+                              },
+                            ),
+                          })}
+                    </span>
+                  ) : null}
+                </div>
               </div>
             )}
           </div>

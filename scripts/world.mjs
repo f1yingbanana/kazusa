@@ -800,13 +800,15 @@ async function readPublish(root, signal) {
     : originOf(git) !== STARTER_ORIGIN;
   const problem = elsewhere
     ? "not-yours"
-    : isUpdating(world) || (newest && !goesOnFrom(git, newest.commit))
-      ? "behind"
-      : title.name === starterName(root)
-        ? "unnamed"
-        : overLimit([...release.files, { path: "package.json", bytes: 0 }])
-          ? "too-big"
-          : null;
+    : isUpdating(world)
+      ? "updating"
+      : newest && !goesOnFrom(git, newest.commit)
+        ? "behind"
+        : title.name === starterName(root)
+          ? "unnamed"
+          : overLimit([...release.files, { path: "package.json", bytes: 0 }])
+            ? "too-big"
+            : null;
   return {
     world,
     git,
@@ -815,6 +817,7 @@ async function readPublish(root, signal) {
     published,
     entry,
     known,
+    newest,
     own,
     release,
     contents,
@@ -824,7 +827,7 @@ async function readPublish(root, signal) {
 
 /** What `publish` would send, for its creator to look over. */
 export async function checkPublish(root) {
-  const { git, title, published, entry, release, contents, problem } =
+  const { git, title, published, entry, newest, release, contents, problem } =
     await readPublish(root);
   return {
     problem,
@@ -832,6 +835,7 @@ export async function checkPublish(root) {
     copy: !published && entry !== undefined,
     page: entry?.page ?? null,
     version: entry?.page ? Number.parseInt(versionOf(git) ?? "") || null : null,
+    newest: newest?.version ?? null,
     characters: release.characters.length,
     ...contents,
     skipped: release.skipped,

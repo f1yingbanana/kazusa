@@ -9,7 +9,7 @@ import {
   useWorldUpdate,
   versionLabel,
 } from "@/hooks/use-world-update";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, shortVersion } from "@/lib/format";
 import { useSources } from "@/lib/source/provider";
 import { openUpdateSaveDialog } from "@/lib/state/ui-store";
 import { toast } from "@/ui/toast";
@@ -57,7 +57,7 @@ export function WorldUpdateNotice() {
     const reason = latest ? reasonOf(latest) : null;
     toast.info(
       latest?.version
-        ? t("versionOut", { name, version: latest.version })
+        ? t("versionOut", { name, version: shortVersion(latest.version) })
         : t("newVersionOut", { name }),
       {
         description: [
