@@ -222,9 +222,9 @@ describe("texting friends", () => {
         "*sends a friend request: \"the 'cake' girl\"*",
       ]),
     );
-    await expect(text("yoshimi", "natsu")).rejects.toThrow(/hasn't answered/);
+    await expect(text("yoshimi", "natsu")).rejects.toThrow(/hasn't accepted/);
     await expect(text("natsu", "yoshimi")).rejects.toThrow(
-      /you haven't answered/,
+      /You haven't accepted/,
     );
     await messaging.manageFriend("natsu", {
       action: "add",

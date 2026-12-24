@@ -169,55 +169,53 @@ message into.
 
 ## friend-needed
 
-You and {who} aren't friends on your phone, so this did not go through. Send a
-request with `manage_friend` (`{id}`), or talk when you're in the same place.
+You and {who} aren't friends, so this did not go through. Send a friend request
+with `manage_friend` (`{id}`).
 
 ## friend-waiting
 
-{who} hasn't answered your friend request, so this did not go through.
+{who} hasn't accepted your friend request yet, so this did not go through.
 
 ## friend-unanswered
 
-{who} sent you a friend request you haven't answered, so this did not go
-through. Say yes with `manage_friend` (action `add`, `{id}`) to text them.
+You haven't accepted {who}'s friend request, so this did not go through. Accept
+it with `manage_friend` (action `add`, `{id}`) to send them a message.
 
 ## friend-gone
 
-This did not go through. You're not on {who}'s friends list any more.
+You're not on {who}'s friends list any more, so this did not go through.
 
 ## friend-asked
 
-Your friend request to {who} is sent. You can text once they say yes.
+Your friend request to {who} is sent.
 
 ## friend-accepted
 
-You and {who} are friends now. Text them at `chat:direct:{id}`.
+You and {who} are now friends. Message them at `chat:direct:{id}`.
 
 ## friend-already-friends
 
-You and {who} are friends already.
+You and {who} are already friends.
 
 ## friend-already-asked
 
-{who} still hasn't answered your last request. Asking again so soon does
-nothing.
+{who} still hasn't answered your last request.
 
 ## friend-deleted
 
-{who} is off your friends list. You can't text each other any more, and they
-haven't been told.
+You deleted {who} from your friends list.
 
 ## friend-declined
 
-You turned down {who}'s request. They haven't been told.
+You declined {who}'s friend request.
 
 ## friend-withdrawn
 
-Your request to {who} is taken back.
+You cancelled your friend request to {who}.
 
 ## friend-not-friends
 
-{who} isn't on your friends list, so there was nothing to delete.
+{who} isn't on your friends list.
 
 ## chat-not-joinable
 

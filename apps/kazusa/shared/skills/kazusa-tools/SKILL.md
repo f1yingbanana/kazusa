@@ -187,11 +187,9 @@ The address of the group chat or conversation
 
 ## manage_friend
 
-Your friends list on your phone. You can only text friends, and only bring
-friends into a group; in person you can talk to anyone. Add someone you'd like
-to keep in touch with and they get a request. Add someone who asked you to say
-yes, or delete them to turn it down. Deleting a friend ends the texting between
-you, and nobody tells them.
+Your friends list. You can only message friends, or add them to a group chat.
+`add` sends a friend request, or accepts theirs. `delete` removes a friend,
+declines their request or cancels yours. They aren't notified.
 
 ## manage_friend.who
 
@@ -199,8 +197,7 @@ Their character ID
 
 ## manage_friend.message
 
-With `add`, a few words to go with your request or your yes, e.g. "it's me from
-the bakery line". Optional.
+Optional. A short message to send with `add`.
 
 ## recall
 
