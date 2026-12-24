@@ -865,7 +865,7 @@
         "addTitle": "添加角色",
         "emptyAtPlace": "{place} 没有其他人可以喊过来。",
         "emptyHere": "这里没有其他人可以喊过来。",
-        "emptyGroup": "所有人都在这个群里了。",
+        "emptyGroup": "没有可以添加的人了。",
         "listLabel": "角色",
         "searchHere": "在场共 {count} 人，输入搜索",
         "searchGroup": "共 {count} 人，输入搜索",
@@ -970,18 +970,41 @@
     },
     "newChat": {
       "title": "发起聊天",
-      "description": "无论对方身在世界何处，都能发消息联系。",
+      "description": "给好友发消息，或向别人发送好友申请。",
       "listLabel": "角色",
       "searchPlaceholder": "共 {count} 人，输入搜索",
       "groupNameLabel": "群聊名称",
       "groupNamePlaceholder": "为群聊起个名字（选填）",
       "hereWithYou": "与你同处一地",
       "inactiveHint": "已退场：不会立即回复",
+      "groupNeedsFriends": "只有好友才能加入，请移除 {names}。",
       "groups": {
         "hereWithYou": "与你同处一地",
+        "friends": "好友",
         "everyone": "所有人",
+        "strangers": "非好友",
         "inactive": "已退场"
       }
+    },
+    "friends": {
+      "noneTitle": "你和 {name} 不是好友",
+      "noneBody": "{name} 同意申请后就能发消息。",
+      "messageLabel": "申请附言",
+      "messagePlaceholder": "附言（选填）",
+      "add": "加好友",
+      "outgoingTitle": "好友申请已发送",
+      "takeBack": "撤回申请",
+      "incomingTitle": "{name} 想加你为好友",
+      "incomingBody": "同意后即可互发消息。",
+      "accept": "同意",
+      "acceptName": "同意 {name} 的申请",
+      "decline": "拒绝",
+      "declineName": "拒绝 {name} 的申请",
+      "failed": "无法更新好友列表",
+      "deleteTitle": "删除好友 {name}？",
+      "deleteBody": "在重新成为好友之前，你们无法互发消息。{name} 不会收到通知。",
+      "deleteAgentConfirm": "将 {name} 从好友中删除",
+      "deleted": "已删除好友 {name}"
     },
     "brain": {
       "showEarlierCalls": "展开更早的 {count, plural, other {# 次模型调用}}",
@@ -1480,6 +1503,7 @@
       "wikiPage": "百科页面",
       "theirChats": "TA 的聊天",
       "timeline": "时间线",
+      "deleteFriend": "删除好友",
       "makeActive": "让其登场",
       "makeInactive": "让其退场",
       "latestTurnFailed": "最近一回合失败"
@@ -1497,10 +1521,21 @@
       "notFound": "这里找不到叫“{id}”的角色。",
       "folds": {
         "states": "状态",
+        "friends": "好友",
         "recent": "近期动态",
         "model": "模型",
         "context": "上下文"
       }
+    },
+    "friends": {
+      "loading": "正在加载好友…",
+      "loadError": "无法加载好友",
+      "incoming": "好友申请",
+      "outgoing": "已发送的申请",
+      "empty": "还没有好友。",
+      "showAll": "显示全部 {count} 人",
+      "showFewer": "收起",
+      "summaryWithRequests": "{count} · {requests, plural, other {# 个申请}}"
     },
     "stage": {
       "loading": "正在查找…",

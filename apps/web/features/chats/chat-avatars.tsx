@@ -1,0 +1,99 @@
+"use client";
+
+import type { Actor, CharacterSummary } from "@kazusa/client";
+import type { ChatInfo } from "@/lib/source/chats/types";
+import { AvatarStack, avatarCountClass } from "@/ui/avatar";
+import { cx } from "@/ui/cx";
+import { CharacterAvatar } from "../characters/character-avatar";
+
+type Face = Pick<CharacterSummary, "id" | "name" | "avatarUrl"> & {
+  kind?: CharacterSummary["kind"];
+};
+
+type Conversation = Pick<ChatInfo, "type" | "members">;
+
+export interface ChatProfiles {
+  byId: ReadonlyMap<string, Face>;
+  operator: Actor;
+  isLoading: boolean;
+}
+
+/** Count the same other people for the icon and the header subtitle. */
+export function chatRoster(
+  chat: Conversation,
+  self: string,
+  { byId, operator, isLoading }: ChatProfiles,
+) {
+  const members = chat.members.filter((id) => id !== self);
+  const grid = chat.type === "group" && members.length >= 3;
+  const limit = grid && members.length === 4 ? 4 : 3;
+  // The operator can be a participant without a character profile.
+  const profile = (id: string) =>
+    byId.get(id) ?? (id === operator.id ? operator : undefined);
+  const pending = chat.type === "group" && isLoading;
+  return { members, grid, limit, profile, pending };
+}
+
+export function chatFaces(
+  chat: Conversation,
+  self: string,
+  profiles: ChatProfiles,
+) {
+  const { members, grid, limit, profile, pending } = chatRoster(
+    chat,
+    self,
+    profiles,
+  );
+  if (pending) return { faces: [], grid, more: 0 };
+  const more = grid ? members.length - limit : 0;
+  const faces: Face[] =
+    chat.type === "group"
+      ? members.slice(0, limit).map((id) => profile(id) ?? { id, name: "?" })
+      : members.map(profile).filter((face) => face !== undefined);
+  return { faces, grid, more };
+}
+
+export function ChatAvatars({
+  faces,
+  grid,
+  more,
+  header = false,
+  direct = false,
+}: ReturnType<typeof chatFaces> & { header?: boolean; direct?: boolean }) {
+  const size = faces.length > 1 || (header && !direct) ? "sm" : "md";
+  const visible = grid ? faces : faces.slice(0, header ? 3 : 2);
+  const portraits = visible.map((face) => (
+    <CharacterAvatar
+      key={face.id}
+      id={face.id}
+      name={face.name}
+      avatarUrl={face.avatarUrl}
+      kind={face.kind}
+      size={size}
+      decorative={header}
+    />
+  ));
+  if (!grid)
+    return <AvatarStack size={header ? "md" : size}>{portraits}</AvatarStack>;
+
+  return (
+    <span
+      className="flex w-12 shrink-0 flex-wrap justify-center p-1 *:-m-1"
+      dir="ltr"
+    >
+      {portraits}
+      {more > 0 ? (
+        <span
+          aria-hidden={header}
+          className={cx(
+            avatarCountClass("sm"),
+            "relative size-7 min-w-0 bg-ui-tint px-0",
+            more >= 1000 ? "text-[7px]" : more >= 100 && "text-[9px]",
+          )}
+        >
+          +{more}
+        </span>
+      ) : null}
+    </span>
+  );
+}

@@ -23,6 +23,7 @@
         "speak",
         "create_group",
         "manage_chat",
+        "manage_friend",
         "change_state"
       ],
       "exec": {
@@ -413,6 +414,7 @@
         "speak",
         "list_chats",
         "manage_chat",
+        "manage_friend",
         "recall",
         "remember",
         "reflect",

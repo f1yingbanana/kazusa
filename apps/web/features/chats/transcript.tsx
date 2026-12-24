@@ -92,6 +92,7 @@ export function Transcript({
   userId,
   activity = [],
   activityRunning = false,
+  welcome,
   after,
   onShooting,
   onReplay,
@@ -113,6 +114,12 @@ export function Transcript({
   /** The system admin's model calls, placed among its messages. */
   activity?: readonly BrainActivity[];
   activityRunning?: boolean;
+  /** What an empty conversation says, instead of its usual greeting. */
+  welcome?: {
+    readonly title: string;
+    readonly body: string;
+    readonly media: ReactNode;
+  };
   /** At the end of the conversation, after the last line. */
   after?: ReactNode;
   /** Choosing a screenshot began or ended: the reply box gives way to its bar. */
@@ -236,7 +243,7 @@ export function Transcript({
   /** A sent line: picked while framing a shot. */
   const lineProps = (message: DisplayMessage) =>
     pendingById.has(message.id) ? {} : shot.rowProps(message.id);
-  const empty = observed
+  const greeting = observed
     ? { title: t("empty.observed.title"), body: t("empty.observed.body") }
     : chat.type === "direct"
       ? {
@@ -310,12 +317,16 @@ export function Transcript({
             {error && !isLoading ? <Note>{error.message}</Note> : null}
             {!isLoading && !error && runs.length === 0 && !after ? (
               <div className="m-auto flex max-w-80 flex-col items-center gap-2 py-10 text-center">
-                <span className="grid size-12 place-items-center rounded-2xl bg-ui-tint text-ui-primary motion-safe:animate-ui-bob [&_svg]:size-5">
-                  <SparklesIcon aria-hidden />
-                </span>
-                <p className="text-[0.9375rem] font-extrabold">{empty.title}</p>
+                {welcome?.media ?? (
+                  <span className="grid size-12 place-items-center rounded-2xl bg-ui-tint text-ui-primary motion-safe:animate-ui-bob [&_svg]:size-5">
+                    <SparklesIcon aria-hidden />
+                  </span>
+                )}
+                <p className="text-[0.9375rem] font-extrabold">
+                  {(welcome ?? greeting).title}
+                </p>
                 <p className="text-[0.8125rem] text-pretty text-ui-soft">
-                  {empty.body}
+                  {(welcome ?? greeting).body}
                 </p>
               </div>
             ) : null}

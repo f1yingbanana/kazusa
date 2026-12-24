@@ -16,6 +16,7 @@ import {
   SpeechIcon,
   SquareIcon,
   StarIcon,
+  UserMinusIcon,
 } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -23,6 +24,7 @@ import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacterStatus } from "@/hooks/use-characters";
 import { useChats } from "@/hooks/use-chats";
+import { useFriendship } from "@/hooks/use-friends";
 import { usePlace, usePlayer, usePosition } from "@/hooks/use-location";
 import { useObservedChat } from "@/hooks/use-observed-chats";
 import { useStage } from "@/hooks/use-stage";
@@ -45,6 +47,7 @@ import { BrainSheet } from "./brain-sheet";
 import { useStopBrain } from "./stop";
 import { chatsParsers } from "../chats/search-params";
 import { wikiParsers } from "../wiki/search-params";
+import { DeleteFriend } from "../chats/friend-gate";
 import { conversationParsers } from "../chats/open";
 import { timelineParsers, timelinePatch } from "../timeline/search-params";
 import { wikiPatch } from "../wiki/open";
@@ -80,6 +83,8 @@ export function CharacterActions({
   const { chats } = useChats();
   const draft = useDraftChat();
   const [brainOpen, setBrainOpen] = useState(false);
+  const isFriend = useFriendship()(id) === "friends";
+  const [deleting, setDeleting] = useState(false);
   const [cast, setCast] = useState<StageRequest | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
@@ -349,22 +354,28 @@ export function CharacterActions({
               >
                 {t("timeline")}
               </MenuItem>
+              {(isFriend && canPlay) || canStage ? <MenuSeparator /> : null}
+              {isFriend && canPlay ? (
+                <MenuItem
+                  icon={<UserMinusIcon aria-hidden />}
+                  onSelect={() => setDeleting(true)}
+                >
+                  {t("deleteFriend")}
+                </MenuItem>
+              ) : null}
               {canStage ? (
-                <>
-                  <MenuSeparator />
-                  <MenuItem
-                    icon={<PowerIcon aria-hidden />}
-                    onSelect={() =>
-                      setCast({
-                        label: character.name,
-                        cast: [character],
-                        intent: offstage ? "onstage" : "offstage",
-                      })
-                    }
-                  >
-                    {offstage ? t("makeActive") : t("makeInactive")}
-                  </MenuItem>
-                </>
+                <MenuItem
+                  icon={<PowerIcon aria-hidden />}
+                  onSelect={() =>
+                    setCast({
+                      label: character.name,
+                      cast: [character],
+                      intent: offstage ? "onstage" : "offstage",
+                    })
+                  }
+                >
+                  {offstage ? t("makeActive") : t("makeInactive")}
+                </MenuItem>
               ) : null}
             </MenuContent>
           </Menu>
@@ -379,6 +390,12 @@ export function CharacterActions({
           onOpenChange={setBrainOpen}
         />
       ) : null}
+      <DeleteFriend
+        id={id}
+        name={character.name}
+        open={deleting}
+        onOpenChange={setDeleting}
+      />
       <StageDialog request={cast} onOpenChange={() => setCast(null)} />
     </>
   );

@@ -7,6 +7,7 @@ import {
 } from "@kazusa/client";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { NotFriends } from "../messaging/friends.ts";
 import type { Messaging, MessagingEvent } from "../messaging/messaging.ts";
 import type { ProviderKeys } from "../providers/keys.ts";
 import { createUserSettings, type UserSettings } from "../user-settings.ts";
@@ -97,7 +98,7 @@ function setup() {
             sender,
             senderName,
             chatId,
-            audience: [sender],
+            audience: [...new Set([sender, ...(members.get(chatId) ?? [])])],
             timestamp: 0,
             copies: [],
             params: { ...input, title: null },
@@ -456,6 +457,39 @@ describe("registerBridges", () => {
       ]),
     );
     expect(h.messaging.send).not.toHaveBeenCalled();
+    expect(h.removed).toEqual([]);
+  });
+
+  it("tells a linked person when whoever they play isn't friends with the other", async () => {
+    const h = setup();
+    h.tokens.set("discord", "good");
+    h.links.set("direct:dm", { platform: "discord", channelId: "555" });
+    h.members.set("direct:dm", ["hina", "sensei"]);
+    h.messaging.send.mockRejectedValueOnce(new NotFriends("Not friends."));
+    for (const start of h.starts) start({}, {});
+    await vi.waitFor(async () =>
+      expect((await h.call("/kazusa/bridges/account")).body).toMatchObject({
+        bot: "Office Bot",
+      }),
+    );
+    const { code } = BridgeLinkCodeResponseSchema.parse(
+      (await h.call("/kazusa/bridges/account/code", {})).body,
+    );
+    await h.link(code, { id: "42", name: "Flying_Banana" });
+    h.write({
+      channelId: "555",
+      messageId: "1",
+      author: { id: "42", name: "Flying_Banana" },
+      text: "Hina, are you free?",
+    });
+    await vi.waitFor(() =>
+      expect(h.undelivered).toEqual([
+        [
+          "1",
+          "Sensei, whom you play in Kazusa, isn't friends with hina, so nobody heard that.",
+        ],
+      ]),
+    );
     expect(h.removed).toEqual([]);
   });
 

@@ -78,9 +78,11 @@ someone playing can walk somewhere.
 **Chats**: your chats and observed ones (`features/chats/`, sections in
 `lib/source/chats/sections.ts`), header, composer, read receipts, stickers,
 message actions and screenshots, the system agent's model calls between its
-messages. A huddle draws as a **scene** (`features/world/scene/*`: backdrop by
-sim hour, five slots or one, dialogue box that types each line out, reading mode
-advancing on click or Space) or as its transcript.
+messages. With someone who isn't a friend of whoever is played,
+`friend-gate.tsx` stands where the reply box would: ask, wait or answer. A
+huddle draws as a **scene** (`features/world/scene/*`: backdrop by sim hour,
+five slots or one, dialogue box that types each line out, reading mode advancing
+on click or Space) or as its transcript.
 
 **Characters**: the cast as a contact list (`features/characters/*`), New
 character, Who's active, Play as character; a character's page tabs (Page,
@@ -88,8 +90,9 @@ Memory, Looks, Stickers, their own wiki).
 
 **Inspector**: character header and toolbar (Message, Talk in person or Go
 there, Stop while thinking, Watch, Wiki, Memory, Chats, Timeline, Brain), Now,
-Desires, Recent, Model; Place (people here, ways); Chat (rename, add, leave,
-open to join). The Brain sheet traces a brain session's model calls live.
+Desires, Friends (`features/characters/friends.tsx`: friends and open requests,
+live), Recent, Model; Place (people here, ways); Chat (rename, add, leave, open
+to join). The Brain sheet traces a brain session's model calls live.
 
 **Timeline**: the journal stream (`features/timeline/*`,
 `GET /kazusa/timeline`), filters, paged 50 events at a time with the live tail

@@ -12,6 +12,7 @@ import { Detail, DetailAbout, DetailHeader } from "@/ui/detail";
 import { Fold, Folds } from "@/ui/fold";
 import { Note } from "@/ui/note";
 import { CharacterRecentSection, CharacterRecentSummary } from "./recent";
+import { CharacterFriendsSection, CharacterFriendsSummary } from "./friends";
 import { CharacterStatesSection, CharacterStatesSummary } from "./states";
 import { useWorldNow } from "../world/world-state";
 import { CharacterActions, FailureLine, StatusLine } from "./character-actions";
@@ -34,9 +35,9 @@ type FoldSpec = {
 };
 
 /**
- * The folds under someone's live state: their states, and for whoever runs the
- * world their model and context. `recent` adds their latest events, which a
- * profile shows as its Story instead.
+ * The folds under someone's live state: their states and friends, and for
+ * whoever runs the world their model and context. `recent` adds their latest
+ * events, which a profile shows as its Story instead.
  */
 export function CharacterFolds({
   id,
@@ -51,6 +52,7 @@ export function CharacterFolds({
   const t = useTranslations("characters.detail");
   const { hasPermission } = useAccess();
   const runsOnModel = useRunsOnModel({ id });
+  const { byId } = useCharacters();
   const entity: EntityRef = { kind: "character", id };
   const folds: FoldSpec[] = [
     {
@@ -59,6 +61,16 @@ export function CharacterFolds({
       Section: CharacterStatesSection,
       Summary: CharacterStatesSummary,
     },
+    ...(byId.get(id)?.kind === "agent"
+      ? [
+          {
+            value: "friends",
+            title: t("folds.friends"),
+            Section: CharacterFriendsSection,
+            Summary: CharacterFriendsSummary,
+          },
+        ]
+      : []),
     ...(recent && !yours
       ? [
           {

@@ -331,9 +331,9 @@ connect these modules in process.
   while the clock is stopped (`drainState` returns early; `resume()` runs on the
   clock's restart, from a listener owned by the first registration: a per-turn
   registration has no decision runtime). `start_task`, `delay_task`,
-  `send_message`, `create_group`, `speak` and `manage_chat` wait in
-  `untilRunning` before acting, and the typing gap between bubbles waits in
-  `sleepSim` instead of sending the rest at once. A turn already generating
+  `send_message`, `create_group`, `speak`, `manage_chat` and `manage_friend`
+  wait in `untilRunning` before acting, and the typing gap between bubbles waits
+  in `sleepSim` instead of sending the rest at once. A turn already generating
   finishes its model call and then holds at its next tool call. Live, before
   this, a paused four-person meeting ran a hundred bubbles at one sim instant.
   **Stopping while paused**: `shutdownSignal()` (`src/shutdown.ts`, one per
@@ -1277,8 +1277,8 @@ connect these modules in process.
   `#console-nobody` is its page and no roleplay prompt is loaded. Its tools act
   as them: `send_message` and `list_chats` only in the console chat,
   `recall`/`remember`/`reflect` on their memory. `start_task`, `delay_task`,
-  `speak`, `create_group`, `manage_chat` and `change_state` are denied in
-  `base.json`, and the messaging ones refused in code too.
+  `speak`, `create_group`, `manage_chat`, `manage_friend` and `change_state` are
+  denied in `base.json`, and the messaging ones refused in code too.
 - **A person's chat is the console's.** Every other brain, the worn character's
   own included, never sees a direct chat with a `user:` member in its inbox,
   recent chats or `list_chats`, and can't write in one
@@ -1331,13 +1331,14 @@ deferred OpenRP PR.
 - **Character Tool Surface (`tools.profile` + `tools.alsoAllow`)**: characters
   inherit native `minimal` plus `tools.alsoAllow`: `start_task`, `delay_task`,
   `send_message`, `create_group`, `speak`, `list_chats`, `manage_chat`,
-  `recall`, `remember`, `view_image`, `skills_read`. Memory goes through tools,
-  not files; ARONA keeps file access. **Character skills**: OpenClaw shows each
-  character the world's `shared/skills` (`skills.load.extraDirs`) and their own
-  workspace's `skills/` and `.agents/skills`, a copy there replacing the world's
-  for them alone. There is no `agents.defaults.skills` list: Kazusa's own ten
-  skills are `skills.entries.<name>.enabled: false` (Kazusa reads them itself),
-  and OpenClaw's bundled ones are hidden by
+  `manage_friend`, `recall`, `remember`, `view_image`, `skills_read`. Memory
+  goes through tools, not files; ARONA keeps file access. **Character skills**:
+  OpenClaw shows each character the world's `shared/skills`
+  (`skills.load.extraDirs`) and their own workspace's `skills/` and
+  `.agents/skills`, a copy there replacing the world's for them alone. There is
+  no `agents.defaults.skills` list: Kazusa's own ten skills are
+  `skills.entries.<name>.enabled: false` (Kazusa reads them itself), and
+  OpenClaw's bundled ones are hidden by
   `skills.allowBundled: ["kazusa:no-bundled-skills"]`, a name no skill has,
   since OpenClaw reads an empty list as "all" (set by setup from
   `apps/kazusa/base.json`). Repo skills (`kazusa`, `typescript`,

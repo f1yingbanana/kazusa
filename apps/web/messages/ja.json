@@ -865,7 +865,7 @@
         "addTitle": "キャラクターを追加",
         "emptyAtPlace": "{place}にはほかに呼び寄せられる人がいません。",
         "emptyHere": "ここにはほかに呼び寄せられる人がいません。",
-        "emptyGroup": "全員すでにこのグループに参加しています。",
+        "emptyGroup": "追加できる相手がいません。",
         "listLabel": "キャラクター",
         "searchHere": "ここにいる{count}人から検索",
         "searchGroup": "{count}人から検索",
@@ -970,18 +970,41 @@
     },
     "newChat": {
       "title": "新規チャット",
-      "description": "どこにいる相手にもメッセージを送れます。",
+      "description": "フレンドにメッセージを送るか、フレンド申請を送りましょう。",
       "listLabel": "キャラクター",
       "searchPlaceholder": "{count}人から検索",
       "groupNameLabel": "グループ名",
       "groupNamePlaceholder": "グループ名（任意）",
       "hereWithYou": "今いっしょにいる",
       "inactiveHint": "非アクティブ：すぐには返信しません",
+      "groupNeedsFriends": "グループに入れるのはフレンドだけです。{names}を外してください。",
       "groups": {
         "hereWithYou": "今いっしょにいる",
+        "friends": "フレンド",
         "everyone": "全員",
+        "strangers": "フレンド以外",
         "inactive": "非アクティブ"
       }
+    },
+    "friends": {
+      "noneTitle": "{name}とはフレンドではありません",
+      "noneBody": "{name}が申請を承認すると、メッセージを送れます。",
+      "messageLabel": "申請に添えるメッセージ",
+      "messagePlaceholder": "メッセージ（任意）",
+      "add": "フレンド申請",
+      "outgoingTitle": "フレンド申請を送りました",
+      "takeBack": "申請を取り消す",
+      "incomingTitle": "{name}からフレンド申請が届いています",
+      "incomingBody": "承認すると、メッセージを送り合えます。",
+      "accept": "承認",
+      "acceptName": "{name}を承認",
+      "decline": "断る",
+      "declineName": "{name}の申請を断る",
+      "failed": "フレンドリストを更新できませんでした",
+      "deleteTitle": "{name}をフレンドから削除しますか？",
+      "deleteBody": "もう一度フレンドになるまで、メッセージを送り合えません。{name}に通知は届きません。",
+      "deleteAgentConfirm": "{name}をフレンドから削除します",
+      "deleted": "{name}をフレンドから削除しました"
     },
     "brain": {
       "showEarlierCalls": "以前のモデル呼び出しを{count, plural, other {#件}}表示",
@@ -1480,6 +1503,7 @@
       "wikiPage": "Wikiページ",
       "theirChats": "チャット一覧",
       "timeline": "タイムライン",
+      "deleteFriend": "フレンドを削除",
       "makeActive": "アクティブにする",
       "makeInactive": "非アクティブにする",
       "latestTurnFailed": "直前のターンに失敗"
@@ -1497,10 +1521,21 @@
       "notFound": "「{id}」というキャラクターはいません。",
       "folds": {
         "states": "ステート",
+        "friends": "フレンド",
         "recent": "最近の出来事",
         "model": "モデル",
         "context": "コンテキスト"
       }
+    },
+    "friends": {
+      "loading": "フレンドを読み込み中…",
+      "loadError": "フレンドを読み込めませんでした",
+      "incoming": "フレンド申請",
+      "outgoing": "送った申請",
+      "empty": "まだフレンドがいません。",
+      "showAll": "{count}人すべて表示",
+      "showFewer": "表示を減らす",
+      "summaryWithRequests": "{count} · 申請{requests, plural, other {#件}}"
     },
     "stage": {
       "loading": "探しています…",

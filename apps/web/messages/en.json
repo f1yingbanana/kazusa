@@ -865,7 +865,7 @@
         "addTitle": "Add characters",
         "emptyAtPlace": "Nobody else is at {place} to call over.",
         "emptyHere": "Nobody else is here to call over.",
-        "emptyGroup": "Everyone is in it already.",
+        "emptyGroup": "Nobody left to add.",
         "listLabel": "Characters",
         "searchHere": "Find among {count} here",
         "searchGroup": "Find among {count}",
@@ -970,18 +970,41 @@
     },
     "newChat": {
       "title": "New chat",
-      "description": "Text anyone in the world, wherever they are.",
+      "description": "Text a friend, or ask someone to be friends.",
       "listLabel": "Characters",
       "searchPlaceholder": "Find among {count}",
       "groupNameLabel": "Group name",
       "groupNamePlaceholder": "Name the group (optional)",
       "hereWithYou": "Here with you",
       "inactiveHint": "Inactive: won't reply right away",
+      "groupNeedsFriends": "Only your friends can join. Remove {names}.",
       "groups": {
         "hereWithYou": "Here with you",
+        "friends": "Friends",
         "everyone": "Everyone",
+        "strangers": "Not friends",
         "inactive": "Inactive"
       }
+    },
+    "friends": {
+      "noneTitle": "You and {name} aren't friends",
+      "noneBody": "You can text once {name} accepts your request.",
+      "messageLabel": "A message with your request",
+      "messagePlaceholder": "Message (optional)",
+      "add": "Add friend",
+      "outgoingTitle": "Friend request sent",
+      "takeBack": "Cancel request",
+      "incomingTitle": "{name} wants to be friends",
+      "incomingBody": "Accept to text each other.",
+      "accept": "Accept",
+      "acceptName": "Accept {name}",
+      "decline": "Decline",
+      "declineName": "Decline {name}",
+      "failed": "Couldn't update your friends list",
+      "deleteTitle": "Delete {name} as a friend?",
+      "deleteBody": "You can't text each other until you're friends again. {name} isn't told.",
+      "deleteAgentConfirm": "Deletes {name} as a friend",
+      "deleted": "{name} is no longer your friend"
     },
     "brain": {
       "showEarlierCalls": "Show {count, plural, one {# earlier model call} other {# earlier model calls}}",
@@ -1480,6 +1503,7 @@
       "wikiPage": "Wiki page",
       "theirChats": "Their chats",
       "timeline": "Timeline",
+      "deleteFriend": "Delete friend",
       "makeActive": "Make active",
       "makeInactive": "Make inactive",
       "latestTurnFailed": "Latest turn failed"
@@ -1497,10 +1521,21 @@
       "notFound": "Nobody called \"{id}\" here.",
       "folds": {
         "states": "States",
+        "friends": "Friends",
         "recent": "Recent",
         "model": "Model",
         "context": "Context"
       }
+    },
+    "friends": {
+      "loading": "Loading friends…",
+      "loadError": "Couldn't load friends",
+      "incoming": "Friend requests",
+      "outgoing": "Requests sent",
+      "empty": "No friends yet.",
+      "showAll": "Show all {count}",
+      "showFewer": "Show fewer",
+      "summaryWithRequests": "{count} · {requests, plural, one {# request} other {# requests}}"
     },
     "stage": {
       "loading": "Finding them…",

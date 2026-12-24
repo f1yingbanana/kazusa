@@ -40,7 +40,7 @@ export function ChatsStage() {
   }, [player.id]);
   const { canPlay, isLoading: accessLoading } = useAccess();
   const { chats, isLoading: chatsLoading, error: chatsError } = useChats();
-  const { byId } = useCharacters();
+  const { byId, isLoading: castLoading } = useCharacters();
   const { createChat } = useChatActions();
   const [params, setParams] = useQueryStates({
     ...conversationParsers,
@@ -53,6 +53,10 @@ export function ChatsStage() {
   const showing = useRef(chatId);
   useEffect(() => {
     showing.current = chatId;
+    // Leaving Chats is moving on too.
+    return () => {
+      showing.current = null;
+    };
   }, [chatId]);
   const dmTarget = params["chats.dm"];
   const talkTarget = params["chats.talk"];
@@ -110,8 +114,10 @@ export function ChatsStage() {
       handledDm.current = null;
       return;
     }
-    // With the chat list still loading, an existing DM looks like none: wait.
-    if (accessLoading || chatsLoading || handledDm.current === dmTarget) return;
+    // With the chats still loading, an existing DM looks like none, and with the
+    // cast still loading a new one has no name: wait.
+    if (accessLoading || chatsLoading || castLoading) return;
+    if (handledDm.current === dmTarget) return;
     handledDm.current = dmTarget;
     // You and them: the one you play, or you yourself while playing nobody (to
     // the console operator: your console). The console always is you.
@@ -165,6 +171,7 @@ export function ChatsStage() {
     canPlay,
     accessLoading,
     chatsLoading,
+    castLoading,
     t,
   ]);
 
@@ -230,17 +237,22 @@ export function ChatsStage() {
     // failed line kept for retry never goes out as the next character.
     const sentAs = player.id;
     const sentFrom = selected.id;
+    // Moved on (another chat, another draft): leave that be; the list picks
+    // the sent chat up on its own.
+    const movedOn = () =>
+      playing.current !== sentAs || showing.current !== sentFrom;
     return (
       <Conversation
         key={`${selected.id}:${selfOf(selected)}`}
         chat={selected}
         onSent={(chat) => {
-          // Moved on (another chat, another draft): leave that be; the list
-          // picks the sent chat up on its own.
-          if (playing.current !== sentAs || showing.current !== sentFrom)
-            return;
+          if (movedOn()) return;
           setDraftChat(chat);
           void setParams({ "chats.id": chat.id });
+        }}
+        onAsked={(id) => {
+          if (!movedOn())
+            void setParams({ "chats.dm": id }, { history: "replace" });
         }}
         onTalkInPerson={(id) =>
           void setParams({ view: "world", "world.with": id, "chats.id": null })

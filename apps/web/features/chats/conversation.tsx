@@ -6,7 +6,9 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useBrainTrace } from "@/hooks/use-brain";
-import { useCharacterStatus } from "@/hooks/use-characters";
+import { useCharacters, useCharacterStatus } from "@/hooks/use-characters";
+import { useChatActions } from "@/hooks/use-chats";
+import { useFriendship } from "@/hooks/use-friends";
 import { useObservedMessages } from "@/hooks/use-observed-chats";
 import { useParticipantResolver } from "@/hooks/use-participants";
 import { useTyping } from "@/lib/live/realtime-state";
@@ -16,7 +18,9 @@ import { useSources } from "@/lib/source/provider";
 import { openVisitorWelcome } from "@/lib/state/ui-store";
 import { COMPOSER_DOCK } from "@/ui/composer";
 import { cx } from "@/ui/cx";
+import { CharacterAvatar } from "../characters/character-avatar";
 import { ConversationHeader } from "./conversation-header";
+import { FriendGate, useStrangersCopy } from "./friend-gate";
 import { ChatAlone, ChatFailure, EmptyRoom } from "./notices";
 import { ReplyBox } from "./reply-box";
 import { Transcript } from "./transcript";
@@ -46,14 +50,21 @@ function latestFailure(
 export function Conversation({
   chat,
   onSent,
+  onAsked,
   onTalkInPerson,
 }: {
   chat: Chat;
   onSent: (chat: Chat) => void;
+  /** A friend request made a draft with this person a real chat. */
+  onAsked: (id: string) => void;
   onTalkInPerson: (id: string) => void;
 }) {
   const t = useTranslations("chats.conversation");
-  const { world } = useSources();
+  const { player, world } = useSources();
+  const { byId } = useCharacters();
+  const { refreshChats } = useChatActions();
+  const friendshipWith = useFriendship();
+  const strangersCopy = useStrangersCopy();
   const typists = useTyping(chat.id);
   const resolve = useParticipantResolver();
   const { history, pending, retry, reply, self, others, canPlay } =
@@ -76,6 +87,29 @@ export function Conversation({
     [trace, history.messages],
   );
   const alone = !chat.draft && chat.type === "group" && others.length === 0;
+  const [other] = others;
+  const friendship =
+    chat.type === "direct" && self === player.id && other
+      ? friendshipWith(other)
+      : undefined;
+  const person = byId.get(other ?? "");
+  const strangers =
+    friendship === "none" && person
+      ? {
+          ...strangersCopy(person.name),
+          media: (
+            <CharacterAvatar
+              id={person.id}
+              name={person.name}
+              avatarUrl={person.avatarUrl}
+              kind={person.kind}
+              size="lg"
+              decorative
+            />
+          ),
+        }
+      : undefined;
+  const blank = !history.isLoading && history.messages.length === 0;
   // Choosing a screenshot, nothing is sent: its bar takes the reply box's place.
   const [shooting, setShooting] = useState(false);
 
@@ -105,6 +139,7 @@ export function Conversation({
         userId={self}
         activity={activity}
         activityRunning={adminThinking}
+        welcome={strangers}
         after={alone ? <ChatAlone chat={chat} canAdd={canPlay} /> : null}
         onShooting={setShooting}
       />
@@ -123,11 +158,25 @@ export function Conversation({
               : undefined
           }
         />
-        <ReplyBox
-          {...reply}
-          placeholder={t("messagePlaceholder", { name: chat.name })}
-          className="mx-auto max-w-3xl"
-        />
+        {other && friendship && friendship !== "friends" ? (
+          <FriendGate
+            key={friendship}
+            id={other}
+            name={person?.name ?? chat.name}
+            friendship={friendship}
+            bare={Boolean(strangers) && blank}
+            onAsked={() => {
+              // The request is the chat's first line: open the real one.
+              if (chat.draft) void refreshChats().then(() => onAsked(other));
+            }}
+          />
+        ) : (
+          <ReplyBox
+            {...reply}
+            placeholder={t("messagePlaceholder", { name: chat.name })}
+            className="mx-auto max-w-3xl"
+          />
+        )}
       </div>
     </section>
   );

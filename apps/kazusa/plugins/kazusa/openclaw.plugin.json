@@ -694,6 +694,7 @@
       "speak",
       "list_chats",
       "manage_chat",
+      "manage_friend",
       "recall",
       "remember",
       "reflect",

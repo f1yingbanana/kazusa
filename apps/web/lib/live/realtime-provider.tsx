@@ -17,6 +17,7 @@ import {
 } from "./realtime-state";
 import { eventsUrl } from "@/lib/source/chats/http";
 import { isDesiresKey } from "@/lib/source/desires/http";
+import { isFriendsKey } from "@/lib/source/friends/http";
 import { STATS_KEY, fetchStats } from "@/lib/source/stats/http";
 import { liveStats, statsSync } from "@/lib/source/stats/sync";
 import { isLocationsKey, isPlacesKey } from "@/lib/source/location/http";
@@ -59,6 +60,7 @@ const OBSERVER_EVENTS = [
   "location",
   "places",
   "observed",
+  "friends",
 ] as const;
 const PLAYER_EVENTS = [
   "message",
@@ -190,6 +192,9 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           // One record replaced in place; new definitions are read whole.
           stats.event(data);
           break;
+        case "friends":
+          void mutate(isFriendsKey(data.pair));
+          break;
         case "places":
           // A new home moves whoever hasn't gone anywhere yet.
           void mutate(isPlacesKey);
@@ -225,6 +230,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           // Desire records and the map changed while disconnected are only in the
           // snapshot.
           void mutate(isDesiresKey);
+          void mutate(isFriendsKey());
           // Only where something reads them: an older Gateway has none.
           if (cache.get(STATS_KEY)) stats.refresh();
           void mutate(isPlacesKey);

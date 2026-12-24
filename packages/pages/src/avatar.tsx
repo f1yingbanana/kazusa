@@ -14,8 +14,7 @@ const SIZE = {
   lg: "size-17 [--size:4.25rem]",
 } as const;
 
-const FACE =
-  "[grid-area:1/1] size-full rounded-full bg-ui-tint object-cover shadow-[0_0_0_2px_var(--ui-surface)]";
+const FACE = "[grid-area:1/1] size-full rounded-full bg-ui-tint object-cover";
 
 /** Up to two initials for a fallback portrait or avatar; "?" when blank. */
 export function initialsOf(name: string): string {
@@ -57,7 +56,7 @@ export function Avatar({
   return (
     <span
       className={cx(
-        "group/avatar relative inline-grid shrink-0 place-items-center",
+        "group/avatar relative inline-grid shrink-0 rounded-full bg-ui-surface shadow-[0_0_0_2px_var(--ui-surface)]",
         SIZE[size],
       )}
       data-presence={presence}
@@ -72,34 +71,36 @@ export function Avatar({
           )}
         />
       ) : null}
+      {/* Fade the photo and initials together over a solid surface in a stack. */}
       <span
         aria-hidden="true"
-        className={cx(
-          FACE,
-          "grid place-items-center text-[calc(var(--size)*0.36)] font-extrabold text-ui-primary",
-        )}
+        className="grid size-full group-data-[presence=offstage]/avatar:opacity-60 group-data-[presence=offstage]/avatar:grayscale"
       >
-        {initialsOf(name)}
-      </span>
-      {src ? (
-        <img
-          // A new picture gets a new element: one that failed stays hidden.
-          key={src}
-          src={src}
-          alt=""
-          decoding="async"
-          // Lists draw hundreds (the timeline 338, 19 on screen): fetch what
-          // is seen.
-          loading="lazy"
-          onError={(event) => {
-            event.currentTarget.hidden = true;
-          }}
+        <span
           className={cx(
             FACE,
-            "group-data-[presence=offstage]/avatar:opacity-60 group-data-[presence=offstage]/avatar:grayscale",
+            "grid place-items-center text-[calc(var(--size)*0.36)] font-extrabold text-ui-primary",
           )}
-        />
-      ) : null}
+        >
+          {initialsOf(name)}
+        </span>
+        {src ? (
+          <img
+            // A new picture gets a new element: one that failed stays hidden.
+            key={src}
+            src={src}
+            alt=""
+            decoding="async"
+            // Lists draw hundreds (the timeline 338, 19 on screen): fetch what
+            // is seen.
+            loading="lazy"
+            onError={(event) => {
+              event.currentTarget.hidden = true;
+            }}
+            className={FACE}
+          />
+        ) : null}
+      </span>
       {decorative ? null : <VisuallyHidden>{label ?? name}</VisuallyHidden>}
     </span>
   );

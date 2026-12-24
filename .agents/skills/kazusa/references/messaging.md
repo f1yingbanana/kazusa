@@ -1,12 +1,13 @@
 # Messaging — Conversations and Delivery
 
 `src/messaging/` implements `send_message`, `speak`, `create_group`,
-`list_chats`, `manage_chat` and `set_typing`, registered by the unified plugin.
-Messaging owns conversation routing metadata and direct/group chat persistence;
-Perception only admits stimuli after their ledger writes have committed. Never
-dispatch a character turn in a chat ledger or ask Perception to append the chat
-again. All character inference belongs to `agent:<id>:brain`; private monologue
-or final brain prose never substitutes for `send_message` or `speak`.
+`list_chats`, `manage_chat`, `manage_friend` and `set_typing`, registered by the
+unified plugin. Messaging owns conversation routing metadata and direct/group
+chat persistence; Perception only admits stimuli after their ledger writes have
+committed. Never dispatch a character turn in a chat ledger or ask Perception to
+append the chat again. All character inference belongs to `agent:<id>:brain`;
+private monologue or final brain prose never substitutes for `send_message` or
+`speak`.
 
 ## Authorship and roles
 
@@ -256,6 +257,35 @@ creation whose first delivery acceptance fails may leave discoverable empty
 routing metadata; an internal retry with the retained request ID reuses it.
 Re-executing the tool starts a new send. There is no cross-store atomic
 transaction.
+
+## Friends
+
+Characters only text their friends (`src/messaging/friends.ts`). `Messaging`
+checks it in one place, `requireFriends`, for a direct chat, a new group and
+`add_members` (you bring in your own friends; the others needn't know each
+other). Being in a group already, joining an open one and talking in person take
+no friendship, so strangers meet face to face or in a group. People outside the
+world (`user:`, `guest:`) are exempt. Whoever a person plays is held to it like
+anyone.
+
+- **Who starts as friends:** a pair with no record is friends when each has a
+  page on the other with `learned: always known` (`Memory.alwaysKnew`). Nothing
+  is seeded, so it holds for characters added later too. Someone met in play has
+  to be added.
+- **`manage_friend`** `add` sends a request, or says yes to theirs; `delete`
+  ends a friendship, turns a request down or takes yours back. A request and a
+  yes can carry a `message`. A request stays open until it is answered or taken
+  back, and only then can they ask again.
+- **What the other sees:** a request and a yes are action lines in their direct
+  chat, and reach them like a text. A deletion or a no is a line only in the
+  actor's own copy (watchers see it), and with no chat between them yet there is
+  no line, since a new, empty chat would give it away. The other learns of it
+  when a text is refused (`friend-gone`), and a request turned down looks
+  unanswered to whoever sent it.
+- **Kept** in the retained keyed store `friends`, by pair.
+  `GET /kazusa/friends?character=` (`observe`) lists friends and open requests,
+  `POST /kazusa/friends/manage` (`play`) acts as the played character, and the
+  SSE event `friends` names the pair that changed.
 
 ## Guests and linked channels (`guest:`, `src/bridges/`)
 

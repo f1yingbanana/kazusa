@@ -536,6 +536,15 @@ export const MANAGE_CHAT = z.discriminatedUnion("action", [
 ]);
 export type ManageChatParams = z.infer<typeof MANAGE_CHAT>;
 
+/** `manage_friend`: add someone (or say yes to them), or delete them. */
+export const MANAGE_FRIEND = z.strictObject({
+  action: z.enum(["add", "delete"]),
+  who: shown(AGENT_ID),
+  /** Goes with a request. */
+  message: z.string().trim().max(200).optional(),
+});
+export type ManageFriendParams = z.infer<typeof MANAGE_FRIEND>;
+
 /**
  * `huddle`: a face-to-face conversation among people at one place. It forms
  * when someone speaks aloud, people join by speaking into it, walking away
