@@ -10,6 +10,7 @@ import {
   merges,
   onHook,
   prProblems,
+  review,
   SKILLS,
   wasReviewed,
 } from "./agent-rules.mjs";
@@ -142,36 +143,45 @@ describe("prProblems", () => {
   });
 });
 
-describe("wasReviewed", () => {
-  const row = (fields) =>
-    JSON.stringify({
-      skill: "review",
-      completed: true,
-      converged: true,
-      dirty: false,
-      ...fields,
-    });
-  it("goes by the files the review ended on, committed since or not", () => {
-    expect(wasReviewed(row({ tree: "aaa" }), "aaa")).toBe(true);
-    expect(
-      wasReviewed(
-        row({ tree: "old", dirty: true, review_binding: { end_wtree: "aaa" } }),
-        "aaa",
-      ),
-    ).toBe(true);
-    expect(
-      wasReviewed(
-        row({ tree: "aaa", dirty: true, review_binding: { end_wtree: "bbb" } }),
-        "aaa",
-      ),
-    ).toBe(false);
-    expect(wasReviewed(row({ tree: "aaa", converged: false }), "aaa")).toBe(
-      false,
+describe("review", () => {
+  it("counts only when it ends on the files it started on", () => {
+    const home = mkdtempSync(path.join(tmpdir(), "home-"));
+    vi.stubEnv("HOME", home);
+    vi.stubEnv("USERPROFILE", home); // Windows
+    const repo = mkdtempSync(path.join(tmpdir(), "reviewed-"));
+    const git = (...args) =>
+      execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
+    const write = (text) => writeFileSync(path.join(repo, "a.ts"), text);
+    git("init", "-q");
+    git("config", "user.email", "a@b.c");
+    git("config", "user.name", "a");
+    write("one");
+    git("add", ".");
+    git("commit", "-qm", "one");
+    const tree = git("rev-parse", "HEAD^{tree}");
+
+    const started = review("start", undefined, repo);
+    expect(started).toBe(tree);
+    expect(wasReviewed(tree)).toBe(false);
+    git("update-index", "--assume-unchanged", "a.ts");
+    write("two");
+    expect(() => review("finish", started, repo)).toThrow(/files changed/);
+    expect(wasReviewed(tree)).toBe(false);
+
+    write("one");
+    expect(review("finish", started, repo)).toBe(
+      `Reviewed with /review at ${git("rev-parse", "--short=8", "HEAD")}`,
     );
-    expect(
-      wasReviewed(row({ tree: "aaa", skill: "edge-case-audit" }), "aaa"),
-    ).toBe(false);
-    expect(wasReviewed("not json aaa", "aaa")).toBe(false);
+    expect(wasReviewed(tree)).toBe(true);
+
+    // A new file counts too, before it's committed and after.
+    writeFileSync(path.join(repo, "b.ts"), "new");
+    const more = review("start", undefined, repo);
+    expect(git("status", "--porcelain")).toBe("?? b.ts");
+    expect(review("finish", more, repo)).toMatch(/aren't committed/);
+    git("add", ".");
+    git("commit", "-qm", "two");
+    expect(wasReviewed(git("rev-parse", "HEAD^{tree}"))).toBe(true);
   });
 });
 

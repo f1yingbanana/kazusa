@@ -1,21 +1,24 @@
 /**
  * Holds agents to `AGENTS.md`: the design skills on every UI change, and
- * `/review` before a merge. It runs in two places:
+ * `/review` before a merge. It runs in three places:
  *
  * - `hook`: Claude Code calls it around tool calls (`.claude/settings.json`), and
  *   it refuses the ones that break a rule.
  * - `pr <number> <owner/repo>`: checks one pull request, in
  *   `.github/workflows/agent-rules.yml` or by hand.
+ * - `review start` and `review finish <id>`: the `review` skill records what it
+ *   finished on, which the hook looks for before a merge.
  *
- * The hook always runs the main folder's copy, so a branch is held to `main`.
- * Kazusa and OpenRP each keep a copy: change both. Its tests are in Kazusa.
+ * The hook and the skill run the main folder's copy, so a branch is held to
+ * `main` and can't vouch for itself. Kazusa and OpenRP each keep a copy: change
+ * both. Its tests are in Kazusa.
  */
 import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
   existsSync,
   mkdirSync,
-  readdirSync,
+  mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -193,35 +196,62 @@ async function readPr(repo, number, after = null) {
   };
 }
 
-/**
- * Whether `/review` finished on exactly these files. It notes the tree it ended
- * on, which stays the same when its last fixes are then committed.
- */
-export function wasReviewed(log, tree) {
-  return log.split("\n").some((line) => {
-    if (!line.includes(tree)) return false;
-    try {
-      const row = JSON.parse(line);
-      return (
-        row.skill === "review" &&
-        row.completed === true &&
-        row.converged === true &&
-        (row.review_binding?.end_wtree === tree ||
-          (row.tree === tree && row.dirty === false))
-      );
-    } catch {
-      return false;
-    }
-  });
+// Reviews ---------------------------------------------------------------------
+
+/** One line for each finished review: the id of its files, when and where. */
+const reviewLog = () => path.join(homedir(), ".agent-rules/reviews.log");
+
+/** Whether `/review` finished on exactly these files. */
+export function wasReviewed(tree) {
+  const log = reviewLog();
+  return (
+    existsSync(log) &&
+    readFileSync(log, "utf8")
+      .split("\n")
+      .some((line) => line.split(" ")[0] === tree)
+  );
 }
 
-function reviewLogs() {
-  const root = path.join(homedir(), ".gstack/projects");
-  if (!existsSync(root)) return "";
-  return readdirSync(root, { recursive: true })
-    .filter((file) => file.endsWith("-reviews.jsonl"))
-    .map((file) => readFileSync(path.join(root, file), "utf8"))
-    .join("\n");
+/**
+ * The id git gives a folder's files as they are now, committed or not. A commit
+ * of the same files has the same one.
+ */
+function filesId(root) {
+  const scratch = mkdtempSync(path.join(tmpdir(), "agent-rules-"));
+  const git = (...args) =>
+    execFileSync("git", ["-C", root, ...args], {
+      encoding: "utf8",
+      env: { ...process.env, GIT_INDEX_FILE: path.join(scratch, "index") },
+    }).trim();
+  try {
+    // A new index: the folder's own can be told to overlook changes, and what's
+    // staged there stays as it is.
+    git("read-tree", "HEAD");
+    git("add", "--all");
+    return git("write-tree");
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/** Starts or finishes a review of the folder it's run in. */
+export function review(step, started, cwd = process.cwd()) {
+  const git = (...args) =>
+    execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
+  const root = git("rev-parse", "--show-toplevel");
+  const now = filesId(root);
+  if (step === "start") return now;
+  if (now !== started) {
+    throw new Error(
+      "The files changed since this review started, so it doesn't count. Commit, then start again.",
+    );
+  }
+  mkdirSync(path.dirname(reviewLog()), { recursive: true });
+  appendFileSync(reviewLog(), `${now} ${new Date().toISOString()} ${root}\n`);
+  const head = git("rev-parse", "HEAD");
+  return now === git("rev-parse", `${head}^{tree}`)
+    ? `Reviewed with /review at ${head.slice(0, 8)}`
+    : "Recorded. Some of these files aren't committed: commit them all, unchanged, before you merge.";
 }
 
 // The hook --------------------------------------------------------------------
@@ -320,7 +350,7 @@ async function mergeRefusal(command) {
     try {
       const pr = await readPr(repo, number);
       problems = prProblems(pr);
-      if (!wasReviewed(reviewLogs(), pr.tree)) {
+      if (!wasReviewed(pr.tree)) {
         problems.push(
           `/review has no finished run on what's at ${pr.head.slice(0, 8)}. Commit everything, leave no stray files, then run the skill.`,
         );
@@ -489,21 +519,28 @@ export async function onHook(input) {
 
 // Running it ------------------------------------------------------------------
 
-async function main([mode, number, repo]) {
+async function main([mode, ...args]) {
   if (mode === "hook") {
     const output = await onHook(JSON.parse(readFileSync(0, "utf8")));
     if (output) console.log(JSON.stringify(output));
-    return;
+  } else if (
+    mode === "review" &&
+    (args[0] === "start" || (args[0] === "finish" && args[1]))
+  ) {
+    console.log(review(...args));
+  } else if (mode === "pr" && args.length === 2) {
+    const [number, repo] = args;
+    const problems = prProblems(await readPr(repo, number));
+    for (const problem of problems) {
+      console.log(process.env.CI ? `::error::${problem}` : `- ${problem}`);
+    }
+    if (problems.length === 0) console.log("It follows AGENTS.md.");
+    else process.exitCode = 1;
+  } else {
+    throw new Error(
+      "Usage: agent-rules.mjs hook | pr <number> <owner/repo> | review start | review finish <id>",
+    );
   }
-  if (mode !== "pr" || !number || !repo) {
-    throw new Error("Usage: agent-rules.mjs hook | pr <number> <owner/repo>");
-  }
-  const problems = prProblems(await readPr(repo, number));
-  for (const problem of problems) {
-    console.log(process.env.CI ? `::error::${problem}` : `- ${problem}`);
-  }
-  if (problems.length === 0) console.log("It follows AGENTS.md.");
-  else process.exitCode = 1;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
