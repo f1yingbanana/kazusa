@@ -35,6 +35,8 @@ const AREA_PADDING = 22;
 /** Long trips shouldn't stretch the map: length grows with the root of the time. */
 const UNITS_PER_ROOT_MINUTE = 12;
 const ITERATIONS = 30;
+/** Side by side in one area, more than this take too long to solve. */
+const MAX_SOLVED = 400;
 const OVERLAP_PASSES = 200;
 const COMPACT_ROUNDS = 40;
 const COMPACT_PULL = 0.07;
@@ -230,6 +232,18 @@ function allPairs(
     }
   }
   return distance;
+}
+
+/** Items with no place yet, on a spiral out from the middle: no two touch. */
+function spreadOut(items: readonly Item[], middle: Point): void {
+  const widest = Math.max(...items.map((item) => item.radius));
+  const step = (widest * 2 + SIBLING_GAP) / 1.6;
+  items.forEach((item, i) => {
+    if (item.pinned) return;
+    const angle = i * Math.PI * (3 - Math.sqrt(5));
+    item.x = middle.x + Math.cos(angle) * step * Math.sqrt(i);
+    item.y = middle.y + Math.sin(angle) * step * Math.sqrt(i);
+  });
 }
 
 /** Moves unpinned items so their distances approach the shortest-path lengths. */
@@ -461,7 +475,9 @@ export function computeMapGeometry(
       }),
     ];
 
-    if (items.some((item) => !item.pinned)) {
+    if (items.length > MAX_SOLVED) {
+      spreadOut(items, middle);
+    } else if (items.some((item) => !item.pinned)) {
       const indexOf = new Map(items.map((item, i) => [item.id, i]));
       const links = new Map<string, number>();
       const link = (a: string, b: string, minutes: number) => {

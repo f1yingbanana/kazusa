@@ -58,6 +58,21 @@ describe("computeMapGeometry", () => {
     expect(one.coordinates).toEqual(two.coordinates);
   });
 
+  it("lays out thousands of places side by side without waiting on it", () => {
+    const { order, nodes } = computeMapGeometry(
+      buildPlaceIndex(Array.from({ length: 3_000 }, (_, i) => place(`p${i}`))),
+      {},
+    );
+    const all = order.map((id) => nodes.get(id)!);
+    let nearest = Infinity;
+    all.forEach((a, i) => {
+      for (const b of all.slice(i + 1)) {
+        nearest = Math.min(nearest, distance(a, b));
+      }
+    });
+    expect(nearest).toBeGreaterThan(PLACE_RADIUS * 2);
+  });
+
   it("keeps siblings apart at every level and children inside their area", () => {
     const { nodes } = computeMapGeometry(world, {});
     const all = [...nodes.values()];
