@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findGit, repoGit, text, type Git } from "./git.ts";
 import {
   authoredPage,
@@ -19,6 +19,17 @@ import {
   storeRelease,
   withEarlier,
 } from "./publish.ts";
+
+/** Called with each file as it's read. */
+let onRead: ((file: unknown) => void) | undefined;
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  const readFileSync = (...args: Parameters<typeof fs.readFileSync>) => {
+    onRead?.(args[0]);
+    return fs.readFileSync(...args);
+  };
+  return { ...fs, readFileSync };
+});
 
 let world: string;
 let git: Git;
@@ -204,6 +215,19 @@ describe("readRelease", () => {
   it("holds back the pages of someone in their first night", () => {
     mkdirSync(path.join(world, "workspaces/ana/wiki/days"));
     expect(readRelease(world).lived).toEqual(["ana"]);
+  });
+
+  it("holds them back when that night begins while they are read", () => {
+    onRead = (file) => {
+      if (String(file).endsWith("workspaces/ana/MEMORY.md"))
+        mkdirSync(path.join(world, "workspaces/ana/wiki/days"));
+    };
+    const { files, lived } = readRelease(world);
+    onRead = undefined;
+    expect(lived).toEqual(["ana"]);
+    expect(files.filter(({ path }) => /ana\/(wiki|MEMORY)/.test(path))).toEqual(
+      [],
+    );
   });
 
   it("leaves out the own pages of someone who has slept", () => {

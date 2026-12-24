@@ -535,7 +535,15 @@ export async function cloneWorld(root, picked, report, signal) {
   const source = registered
     ? { id: registered.page, url: registered.repository }
     : (listing ?? { id, url: id });
-  if (!starter && clonedFrom(bin, world) === source.url) return here();
+  if (!starter && clonedFrom(bin, world) === source.url) {
+    const entry = registered && registryEntry(repoGit(bin, world), "installed");
+    // A repository may hold other worlds, or have been cloned unchecked.
+    if (
+      !registered ||
+      (entry?.registry === registered.registry && entry.world === registered.id)
+    )
+      return here();
+  }
   if (starter && clonedFrom(bin, world) === STARTER_ORIGIN) return id;
   if (existsSync(path.join(world, "openclaw.json")))
     throw new Error("A world is set up already.");
@@ -982,7 +990,17 @@ export async function publishWorld(root, { codes }, report, signal) {
       break;
     } catch (error) {
       if (signal?.aborted || tries === UPLOADS) throw error;
-      upload = await publish.upload(right);
+      const next = await publish.upload(right);
+      // The commit is made for these, and would replace someone else's.
+      if (
+        ["world", "package", "version", "parent"].some(
+          (key) => next[key] !== upload[key],
+        )
+      )
+        throw new Error(
+          "It was published from elsewhere meanwhile. Try again.",
+        );
+      upload = next;
     }
   report({ stage: "checking", percent: 100 });
   const { status, page } = await publish.finish(commit);

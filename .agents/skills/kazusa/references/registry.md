@@ -74,10 +74,10 @@ registry goes on here as it is.
    where `world` is the ID from the last time, or null. The answer is
    `{ id, secret, page }`; `secret` goes with what follows as
    `Authorization: Bearer`.
-2. The creator opens `page`, signs in, confirms, and gets a short code, which
-   they type into Kazusa. The code goes from the registry to Kazusa and never
-   the other way: without it, a link somebody sent them could publish a
-   stranger's world as theirs.
+2. The creator opens `page`, signs in, confirms, and gets a code of at most 8
+   letters and digits, which they type into Kazusa. The code goes from the
+   registry to Kazusa and never the other way: without it, a link somebody sent
+   them could publish a stranger's world as theirs.
 3. `POST /<id>/upload` with `{ code }`. A wrong one is the error
    `kazusa_publish_code_wrong`, and may be tried again. The answer is
    `{ world, repository, key, package, version, parent }`: where to push, a

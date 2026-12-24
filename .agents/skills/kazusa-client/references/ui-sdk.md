@@ -131,14 +131,15 @@ and `features/characters` give them this world's live data and its actions.
   typed lines, "Skip intro"); its last line glides into `WorldPicker`'s heading.
   Worlds are portrait `RadioCard`s (a real radio group; two to a row on a phone,
   names under them) showing their `cover` (the picture their `package.json`'s
-  `kazusa.cover` names), or a `GlyphField` with their name on a band. The one
-  hovered or picked grows over a glow in `--ui-primary`; once one is picked the
-  rest dim and its download runs inside its card. "From a link" takes the
-  address of a world's page at any registry, or any `https://` git URL.
-  Continuing flies the picked cover to fill the screen, holds it, and dissolves
-  into the cast step, where the starting cast's faces scatter and then fly into
-  the list (`CastReveal`). Every motion is a view transition or CSS, and none
-  plays when the system asks for reduced motion.
+  `kazusa.cover` names), or a `GlyphField`, with words on a band only for a
+  blank world or a link. The one hovered or picked grows over a glow in
+  `--ui-primary`; once one is picked the rest dim and its download runs inside
+  its card. "From a link" takes the address of a world's page at any registry,
+  or any `https://` git URL. Continuing flies the picked cover to fill the
+  screen, holds it, and dissolves into the cast step, where the starting cast's
+  faces scatter and then fly into the list (`CastReveal`). Every motion is a
+  view transition or CSS, and none plays when the system asks for reduced
+  motion.
 
 ### Dialogs, Buttons, and Feedback
 

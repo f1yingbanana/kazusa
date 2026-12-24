@@ -92,10 +92,12 @@ export function withConfig(
   bin: GitBinary,
   config: Readonly<Record<string, string>>,
 ): GitBinary {
-  const entries = Object.entries(config).flatMap(([key, value], at) => [
-    [`GIT_CONFIG_KEY_${at}`, key],
-    [`GIT_CONFIG_VALUE_${at}`, value],
-  ]);
+  const entries = Object.entries(config).flatMap<[string, string]>(
+    ([key, value], at) => [
+      [`GIT_CONFIG_KEY_${at}`, key],
+      [`GIT_CONFIG_VALUE_${at}`, value],
+    ],
+  );
   return {
     ...bin,
     env: {

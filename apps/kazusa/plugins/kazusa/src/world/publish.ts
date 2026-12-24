@@ -230,15 +230,20 @@ export function readRelease(world: string): Release {
       if (name.startsWith("avatar.")) add(`${home}/${name}`);
     for (const folder of LOOKS) addAll(`${home}/${folder}`);
     // Made by their first night, before it writes anything (`createSleep`).
-    if (existsSync(path.join(world, home, "wiki/days"))) {
+    const slept = () => existsSync(path.join(world, home, "wiki/days"));
+    const before = files.length;
+    if (!slept()) {
+      const pages: string[] = [];
+      for (const folder of KNOWS) walk(world, `${home}/wiki/${folder}`, pages);
+      if (own.includes("MEMORY.md")) pages.push(`${home}/MEMORY.md`);
+      for (const file of pages) add(file, authoredPage);
+    }
+    // Looked for again, since that night may begin while they are read.
+    if (slept()) {
+      files.length = before;
       lived.push(id);
       withheld.push(`${home}/wiki`, `${home}/MEMORY.md`);
-      continue;
     }
-    const pages: string[] = [];
-    for (const folder of KNOWS) walk(world, `${home}/wiki/${folder}`, pages);
-    if (own.includes("MEMORY.md")) pages.push(`${home}/MEMORY.md`);
-    for (const file of pages) add(file, authoredPage);
   }
 
   return {

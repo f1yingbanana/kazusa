@@ -666,6 +666,22 @@ describe("a registry", () => {
     ]);
   }, 40_000);
 
+  it("sends nothing made for a version that has since gone out", async () => {
+    const seen = await registry();
+    const { root, name } = await started();
+    name("Harbor");
+    // Out from another machine, while the first upload here fails.
+    const other = (at) => {
+      if (at.stage !== "sending") return;
+      seen.world = { version: 1, commit: "a".repeat(40) };
+    };
+    await expect(publishWorld(root, { codes: codes() }, other)).rejects.toThrow(
+      "from elsewhere",
+    );
+    expect(seen.keys).toBe(2);
+    expect(git(seen.repository, "for-each-ref")).toBe("");
+  }, 40_000);
+
   it("won't publish a world somebody else made", async () => {
     await registry();
     const { root } = kazusa();
@@ -695,6 +711,10 @@ describe("a registry", () => {
     ).rejects.not.toThrow("has no world at");
     await expect(cloneWorld(root, page)).resolves.toBe(page);
     await expect(cloneWorld(root, page)).resolves.toBe(page);
+    // Another world of the same repository isn't this one.
+    git(live, "config", "kazusa.installed.world", "2");
+    await cloneWorld(root, page);
+    expect(git(live, "config", "kazusa.installed.world")).toBe("1");
     expect(git(live, "rev-parse", PLAY)).toBe(seen.world.commit);
     const installed = {
       id: page,
