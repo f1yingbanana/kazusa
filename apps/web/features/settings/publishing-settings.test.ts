@@ -156,6 +156,13 @@ it("says why a world can't be published, and how one failed", async () => {
   expect(openSettings).toHaveBeenCalledWith("general");
   cleanup();
 
+  // Changed while it was going out, which doesn't stop it.
+  states = [{ publishing: { stage: "sending", percent: 42 }, last: null }];
+  show();
+  expect(await button("Cancel")).toBeTruthy();
+  expect(screen.queryByText("Rename your world first.")).toBeNull();
+  cleanup();
+
   check = { ...CHECK, published: true, skipped: ["shared/theme.flac"] };
   states = [
     { publishing: null, last: { ok: false, error: "The line went down." } },

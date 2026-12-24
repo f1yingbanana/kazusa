@@ -266,7 +266,7 @@ function PublishWorld({
           </div>
           <Counts check={check} />
           <div className="border-t border-ui-line pt-4">
-            {check.problem ? (
+            {check.problem && !publishing ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p
                   role="alert"

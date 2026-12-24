@@ -9,7 +9,7 @@ import { z } from "zod";
 
 /** Whether it leads to this machine. */
 const isLocal = (url) =>
-  /^(.+\.)?localhost\.?$|^127\.|^0\.0\.0\.0$|^\[::(1|ffff:7f.*)?\]$/.test(
+  /^(.+\.)?localhost\.?$|^127(\.\d+){3}$|^0\.0\.0\.0$|^\[::(1|ffff:7f.*)?\]$/.test(
     URL.parse(url)?.hostname ?? "",
   );
 /** Http only on this machine, for a registry being built. */

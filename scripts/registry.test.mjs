@@ -14,6 +14,7 @@ describe("isAddress", () => {
     ["http://example.com#.localhost/", false],
     ["http://localhost@example.com/", false],
     ["http://localhost.example.com/", false],
+    ["http://127.0.0.1.example.com/", false],
     ["https://", false],
     ["ext::sh -c id", false],
     ["file:///etc/passwd", false],
