@@ -1576,25 +1576,24 @@ export class Perception {
       const gathering = gatherUntil !== undefined && gatherUntil > now;
       // Each private chat is scored by itself: who writes, and what they need,
       // differ. Whatever is answered, that one look shows them all of it.
+      // An unanswered text of their own comes last: judged with a text that
+      // waits in that chat, it took the text down with it.
+      const due = queuedReview ? review : happened;
+      const others = due.filter((item) => !item.silence);
+      const next = others.length ? others : due;
       const chatNow =
-        scored && !busy
-          ? (queuedReview ? review : happened).find(isPrivate)?.sessionKey
-          : undefined;
+        scored && !busy ? next.find(isPrivate)?.sessionKey : undefined;
       const fresh = chatNow
-        ? (queuedReview ? review : happened).filter(
-            (item) => isPrivate(item) && item.sessionKey === chatNow,
-          )
+        ? next.filter((item) => isPrivate(item) && item.sessionKey === chatNow)
         : queuedReview
-          ? review
+          ? next
           : typedInto.length
             ? typedInto
             : gathering
               ? []
               : first
-                ? happened.filter(
-                    (item) => item.sessionKey === first.sessionKey,
-                  )
-                : happened;
+                ? next.filter((item) => item.sessionKey === first.sessionKey)
+                : next;
       // An interruption already approved goes into what they are saying
       // before another conversation is judged: that judgment can take seconds,
       // and the words would be out by then.
@@ -1710,7 +1709,9 @@ export class Perception {
             item.heldAt === undefined || now - item.heldAt < BURST_WINDOW_MS,
         )
       ) {
-        for (const item of fresh) item.heldAt ??= now;
+        // From here, not from before the judgment: at 10x that took the hold.
+        const heldAt = this.deps.clock.time();
+        for (const item of fresh) item.heldAt ??= heldAt;
         this.api?.logger.info(
           `Perception ${agentId}: held a text until its sender is done typing`,
         );
@@ -1804,9 +1805,15 @@ export class Perception {
             !current.some((entry) => stimulusKey(entry) === stimulusKey(item)),
         );
         // One look, and if still nothing comes, a later one.
-        for (const item of current)
-          if (item.silence)
-            state.pending.push(this.nextLook(item, item.silence));
+        for (const item of current) {
+          if (!item.silence) continue;
+          const later = this.nextLook(item, item.silence);
+          // There already when this look had to be handed over again.
+          state.pending = state.pending.filter(
+            (entry) => stimulusKey(entry) !== stimulusKey(later),
+          );
+          state.pending.push(later);
+        }
         const admitted = this.batchWithPlayers([
           ...current,
           ...approved.filter((item) => item.action === "STEER"),

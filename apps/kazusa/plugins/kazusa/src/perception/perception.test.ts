@@ -860,6 +860,95 @@ describe("Scoring private texts", () => {
     expect(h.judged.map((item) => item.choice)).toEqual(["NOW"]);
   });
 
+  it("reads a text that came before their own last one, and looks for an answer after it", async () => {
+    const h = phone(
+      (texts): Scores =>
+        texts.includes("are you coming?")
+          ? { ...talk, need: "ASK" }
+          : { left: "NOTHING", pull: "FRIEND", free: "YES" },
+      {
+        // As the plugin's own: only a silence, or something seen, is confirmed.
+        confirm: async (_agentId, item) => (item.silence ? item : undefined),
+      },
+    );
+    await h.router.started("alice", "run");
+    await h.router.receive("alice", from("bob", "are you coming?"));
+    // They write there without having seen it, and the turn goes on.
+    await h.router.receive("alice", silence());
+    h.setTime(NOW + 4 * 60_000);
+    await h.router.ended("alice", "run", false);
+    expect(h.batches).toEqual([["are you coming?"], ["nothing new"]]);
+    expect(h.judged.map((item) => item.choice)).toEqual(["NOW", "LEAVE_IT"]);
+    h.setTime(NOW + 5 * 60_000);
+    await h.router.drain("alice");
+    expect(h.deliveries.map((item) => item.ids)).toEqual([
+      ["bob-are you coming?"],
+    ]);
+  });
+
+  it("looks at the phone after everything else there is to take in", async () => {
+    const h = phone(
+      (texts): Scores =>
+        texts.includes("lol")
+          ? talk
+          : { left: "STUCK", pull: "FRIEND", free: "YES" },
+      { coalesceWindowMs: 60_000 },
+    );
+    await h.router.receive("alice", silence());
+    await h.router.receive("alice", from("carol", "lol", NOW + 60_000));
+    h.setTime(NOW + 3 * 60_000);
+    await h.router.drain("alice");
+    expect(h.deliveries.map((item) => item.ids)).toEqual([
+      ["silence:m1:0", "carol-lol"],
+    ]);
+    h.router.dispose();
+  });
+
+  it("plans one later look, however often a look has to be handed over", async () => {
+    const h = phone(() => ({ left: "STUCK", pull: "FRIEND", free: "YES" }));
+    h.deliver.mockRejectedValueOnce(new Error("refused"));
+    await h.router.receive("alice", silence());
+    h.setTime(NOW + 3 * 60_000);
+    await expect(h.router.drain("alice")).rejects.toThrow("refused");
+    // Nothing reached the brain: found so after a restart, it is handed over.
+    const restarted = h.restart({ adopted: async () => false });
+    await restarted.recover();
+    expect(h.deliveries.map((item) => item.ids)).toEqual([["silence:m1:0"]]);
+    expect(h.snapshot().pending.map((item) => item.id)).toEqual([
+      "silence:m1:1",
+    ]);
+  });
+
+  it("holds a text for the next bubble from when it was judged, however long that took", async () => {
+    let typing = true;
+    let late: Promise<void> | undefined;
+    const h = phone((texts) => {
+      // At 10x, a second of judging is ten in the world.
+      if (!late) {
+        h.setTime(NOW + 10_000);
+        typing = false;
+        late = h.router.receive(
+          "alice",
+          from("bob", "where are you?", NOW + 9_000),
+        );
+      }
+      return {
+        ...talk,
+        need: texts.join(" ").includes("where") ? "ASK" : "NOTHING",
+      };
+    });
+    h.router.attachSpeech({
+      current: () => undefined,
+      interrupt: () => false,
+      peerTyping: () => typing,
+    });
+    await h.router.receive("alice", from("bob", "ok"));
+    await late;
+    h.setTime(NOW + 16_000);
+    await h.router.drain("alice");
+    expect(h.batches).toEqual([["ok"], ["ok\nwhere are you?"]]);
+  });
+
   it("chases nobody when the scores can't be had", async () => {
     const h = phone(() => talk);
     h.evaluateDecision.mockResolvedValue({
