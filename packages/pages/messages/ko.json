@@ -5,12 +5,7 @@
     "close": "상세",
     "self": "내면",
     "railLabel": "{layer} · {readers}",
-    "onlySubject": "{subject} 본인만",
-    "readers": {
-      "summary": "이름을 들어본 사람",
-      "opening": "아는 사람",
-      "close": "잘 아는 사람"
-    }
+    "onlySubject": "{subject} 본인만"
   },
   "history": "역사",
   "facts": {
@@ -67,7 +62,7 @@
   },
   "knowing": {
     "heardOf": "이름만 앎",
-    "knows": "알고 있음",
+    "knows": "기본은 앎",
     "close": "잘 앎"
   },
   "membership": {
@@ -84,6 +79,15 @@
     "wearingNow": "현재 착용 중"
   },
   "whoKnows": "{name}의 인간관계",
+  "people": {
+    "byOnAbout": "{by} → {about}",
+    "guessesThinks": "{by}의 추측: {about}의 생각",
+    "openThreads": "남은 할 일",
+    "profileOf": "{name} 프로필",
+    "noPageOn": "{by} 캐릭터에게는 {about} 문서가 없습니다.",
+    "reading": "불러오는 중…",
+    "readNotesError": "{name}의 메모를 읽을 수 없습니다."
+  },
   "quote": "“{text}”",
   "cast": {
     "label": "출연진",

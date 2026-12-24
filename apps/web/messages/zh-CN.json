@@ -1715,14 +1715,7 @@
       "notSimulated": "未模拟",
       "noTakeYet": "{name} 为对方建了页面，但还没写下评价。",
       "noMoreWritten": "{by} 没有写下更多关于 {about} 的内容。",
-      "noPageOn": "{by} 没有为 {about} 建立页面。",
-      "notSimulatedNoView": "{name} 未参与模拟，没有自己的看法。",
-      "profileOf": "{name} 的资料",
-      "byOnAbout": "{by} 眼中的 {about}",
-      "reading": "读取中…",
-      "readNotesError": "无法读取 {name} 的笔记。",
-      "guessesThinks": "{by} 猜测 {about} 的想法",
-      "openThreads": "未了之事"
+      "notSimulatedNoView": "{name} 未参与模拟，没有自己的看法。"
     },
     "playAs": {
       "title": "扮演角色",

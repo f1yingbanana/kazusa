@@ -1715,14 +1715,7 @@
       "notSimulated": "No simulado",
       "noTakeYet": "{name} tiene una página sobre esta persona, pero aún sin notas.",
       "noMoreWritten": "{by} no ha escrito nada más sobre {about}.",
-      "noPageOn": "{by} no tiene página sobre {about}.",
-      "notSimulatedNoView": "A {name} no se le simula, así que no tiene opinión propia.",
-      "profileOf": "Perfil de {name}",
-      "byOnAbout": "{by} sobre {about}",
-      "reading": "Leyendo…",
-      "readNotesError": "No se pudieron leer las notas de {name}.",
-      "guessesThinks": "{by} cree que {about} piensa",
-      "openThreads": "Pendiente con esta persona"
+      "notSimulatedNoView": "A {name} no se le simula, así que no tiene opinión propia."
     },
     "playAs": {
       "title": "Jugar como personaje",

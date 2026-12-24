@@ -5,12 +5,7 @@
     "close": "In depth",
     "self": "Inner voice",
     "railLabel": "{layer} · {readers}",
-    "onlySubject": "Only {subject}",
-    "readers": {
-      "summary": "Anyone who has heard of it",
-      "opening": "Anyone who knows it",
-      "close": "Those who know it well"
-    }
+    "onlySubject": "Only {subject}"
   },
   "history": "History",
   "facts": {
@@ -67,7 +62,7 @@
   },
   "knowing": {
     "heardOf": "By name only",
-    "knows": "Knows",
+    "knows": "Knows the basics",
     "close": "Knows well"
   },
   "membership": {
@@ -84,6 +79,15 @@
     "wearingNow": "Wearing now"
   },
   "whoKnows": "Who {name} knows",
+  "people": {
+    "byOnAbout": "{by} on {about}",
+    "guessesThinks": "{by} guesses {about} thinks",
+    "openThreads": "Still to do with them",
+    "profileOf": "{name}'s profile",
+    "noPageOn": "{by} keeps no page on {about}.",
+    "reading": "Reading…",
+    "readNotesError": "Couldn't read {name}'s notes."
+  },
   "quote": "“{text}”",
   "cast": {
     "label": "Cast",

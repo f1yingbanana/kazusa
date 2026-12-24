@@ -10,42 +10,49 @@ import type { PageSection, PageText } from "./page";
 import { Prose } from "./prose";
 
 /**
- * One layer of a page with its rail at the inline start. Hovering the rail says
- * who reads it.
+ * One layer of a page, with a rail at the inline start that says who reads it
+ * when hovered.
  */
 export function Layered({
   layer,
   label,
+  rail = true,
   className,
   children,
 }: {
   layer: Layer;
   label?: string | undefined;
+  rail?: boolean | undefined;
   className?: string;
   children: ReactNode;
 }) {
   const t = useTranslations("pages");
   return (
-    <div data-layer={layer} className={cx("relative ps-5", className)}>
-      <span
-        aria-hidden
-        className="group/rail absolute inset-y-0 -inset-s-2 w-5 cursor-default"
-      >
+    <div
+      data-layer={layer}
+      className={cx("relative", rail && "ps-5", className)}
+    >
+      {rail ? (
         <span
-          className={cx(
-            "absolute inset-y-1 start-2 w-[3px] rounded-full transition-[width,inset] duration-200 ease-out group-hover/rail:start-[0.4375rem] group-hover/rail:w-[5px] motion-reduce:transition-none",
-            RAIL[layer],
-          )}
-        />
-        {label ? (
-          <span className="pointer-events-none absolute inset-s-5 top-0 z-10 translate-y-[-calc(100%+0.25rem)] scale-95 rounded-full bg-ui-ink px-2.5 py-1 text-xs font-bold whitespace-nowrap text-ui-ground opacity-0 shadow-ui transition-[opacity,scale] duration-150 group-hover/rail:scale-100 group-hover/rail:opacity-100 motion-reduce:transition-none">
-            {t("layers.railLabel", {
-              layer: t(`layers.${layer}`),
-              readers: label,
-            })}
-          </span>
-        ) : null}
-      </span>
+          aria-hidden
+          className="group/rail absolute inset-y-0 -inset-s-2 w-5 cursor-default"
+        >
+          <span
+            className={cx(
+              "absolute inset-y-1 start-2 w-[3px] rounded-full transition-[width,inset] duration-200 ease-out group-hover/rail:start-[0.4375rem] group-hover/rail:w-[5px] motion-reduce:transition-none",
+              RAIL[layer],
+            )}
+          />
+          {label ? (
+            <span className="pointer-events-none absolute inset-s-5 top-0 z-10 translate-y-[-calc(100%+0.25rem)] scale-95 rounded-full bg-ui-ink px-2.5 py-1 text-xs font-bold whitespace-nowrap text-ui-ground opacity-0 shadow-ui transition-[opacity,scale] duration-150 group-hover/rail:scale-100 group-hover/rail:opacity-100 motion-reduce:transition-none">
+              {t("layers.railLabel", {
+                layer: t(`layers.${layer}`),
+                readers: label,
+              })}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
       {children}
     </div>
   );
@@ -79,19 +86,18 @@ type LayerReaders = (layer: Layer) => string;
 export function PageSummary({
   summary,
   readers,
+  rail = true,
   wrap = (content) => content,
 }: {
   summary: string;
   readers?: LayerReaders | undefined;
+  /** Off where who reads a page means nothing to its reader. */
+  rail?: boolean | undefined;
   /** Draws the text, to keep it back from someone who doesn't know it. */
   wrap?: (content: ReactNode) => ReactNode;
 }) {
-  const t = useTranslations("pages");
   return (
-    <Layered
-      layer="summary"
-      label={readers?.("summary") ?? t("layers.readers.summary")}
-    >
+    <Layered layer="summary" label={readers?.("summary")} rail={rail}>
       {wrap(
         <p className="text-[1.0625rem] leading-[1.6] font-bold text-pretty">
           <RichText text={summary.trim()} />
@@ -113,6 +119,7 @@ export function PageArticle({
   subjectName = page.name,
   readers,
   withSummary = true,
+  rail = true,
   wrap = (_, content) => content,
 }: {
   page: PageText;
@@ -122,6 +129,8 @@ export function PageArticle({
   readers?: LayerReaders | undefined;
   /** Off where a `PageSummary` stands before the page. */
   withSummary?: boolean | undefined;
+  /** Off where who reads a page means nothing to its reader. */
+  rail?: boolean | undefined;
   /** Draws a layer's text, to keep back what someone doesn't know. */
   wrap?: (layer: Layer, content: ReactNode) => ReactNode;
 }) {
@@ -136,8 +145,9 @@ export function PageArticle({
         readers?.(which) ??
         (which === "self"
           ? t("layers.onlySubject", { subject: subjectName })
-          : t(`layers.readers.${which}`))
+          : undefined)
       }
+      rail={rail}
     >
       {wrap(which, content)}
     </Layered>
@@ -154,6 +164,7 @@ export function PageArticle({
         <PageSummary
           summary={page.summary}
           readers={readers}
+          rail={rail}
           wrap={(content) => wrap("summary", content)}
         />
       ) : null}

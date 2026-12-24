@@ -19,6 +19,7 @@ import { Looks } from "./looks";
 import type { PageItem, PageText } from "./page";
 import { PageColumns } from "./page-frame";
 import { PageTree, ShelfTiles } from "./page-tree";
+import { AcquaintanceCard, Opinion, Opinions } from "./people";
 import { Prose } from "./prose";
 
 afterEach(cleanup);
@@ -201,6 +202,15 @@ describe("PageArticle", () => {
     expect(screen.getByText("Hidden")).toBeTruthy();
     expect(screen.queryByText("Sleep.")).toBeNull();
     expect(screen.getByText("Long days.")).toBeTruthy();
+  });
+});
+
+describe("PageSummary", () => {
+  it("has a rail only where it is asked for", () => {
+    const { container } = render(
+      createElement(PageSummary, { summary: "Strict.", rail: false }),
+    );
+    expect(container.querySelector("[aria-hidden]")).toBeNull();
   });
 });
 
@@ -390,5 +400,57 @@ describe("PageTree shelves", () => {
     expect([isOpen("Places"), isOpen("Groups")]).toEqual(["true", "false"]);
     rerender(tree("groups"));
     expect([isOpen("Places"), isOpen("Groups")]).toEqual(["false", "true"]);
+  });
+});
+
+describe("AcquaintanceCard", () => {
+  it("opens to how each sees the other", () => {
+    const card = (open: boolean, onToggle = vi.fn()) =>
+      createElement(AcquaintanceCard, {
+        name: "Hina",
+        face: null,
+        take: "Works at [[hq]].",
+        open,
+        onToggle,
+        children: createElement(
+          Opinions,
+          null,
+          createElement(Opinion, {
+            by: "Aru",
+            about: "Hina",
+            face: null,
+            opinion: {
+              relation: "Rival",
+              summary: "Strict.",
+              lead: "She guards [[gehenna]].",
+              theyThinkOfMe: "A nuisance.",
+              openThreads: ["Pay the fine."],
+            },
+          }),
+          createElement(
+            Opinion,
+            { by: "Hina", about: "Aru", face: null, opinion: undefined },
+            "Nothing yet.",
+          ),
+        ),
+      });
+    const onToggle = vi.fn();
+    const { unmount } = render(card(false, onToggle));
+    const closed = screen.getByRole("button", { expanded: false });
+    expect(closed.textContent).toContain("“Works at Prefect HQ.”");
+    expect(screen.queryByText("Aru on Hina")).toBeNull();
+    fireEvent.click(closed);
+    expect(onToggle).toHaveBeenCalledOnce();
+    unmount();
+
+    render(card(true));
+    expect(screen.getByRole("button", { expanded: true })).toBeTruthy();
+    const [mine, theirs] = screen.getAllByRole("figure");
+    expect(mine.textContent).toContain("Rival");
+    expect(within(mine).getByRole("link", { name: "Gehenna" })).toBeTruthy();
+    expect(mine.textContent).not.toContain("Strict.");
+    expect(within(mine).getByText("Aru guesses Hina thinks")).toBeTruthy();
+    expect(within(mine).getByText("Pay the fine.")).toBeTruthy();
+    expect(theirs.textContent).toContain("Nothing yet.");
   });
 });

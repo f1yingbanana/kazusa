@@ -5,12 +5,7 @@
     "close": "A fondo",
     "self": "Voz interior",
     "railLabel": "{layer} · {readers}",
-    "onlySubject": "Solo {subject}",
-    "readers": {
-      "summary": "Quien ha oído hablar de ello",
-      "opening": "Quien lo conoce",
-      "close": "Quien lo conoce bien"
-    }
+    "onlySubject": "Solo {subject}"
   },
   "history": "Historia",
   "facts": {
@@ -67,7 +62,7 @@
   },
   "knowing": {
     "heardOf": "Solo de nombre",
-    "knows": "Conoce",
+    "knows": "Conoce lo básico",
     "close": "Conoce bien"
   },
   "membership": {
@@ -84,6 +79,15 @@
     "wearingNow": "Puesto ahora"
   },
   "whoKnows": "A quién conoce {name}",
+  "people": {
+    "byOnAbout": "{by} sobre {about}",
+    "guessesThinks": "{by} cree que {about} piensa",
+    "openThreads": "Pendiente con esta persona",
+    "profileOf": "Perfil de {name}",
+    "noPageOn": "{by} no tiene página sobre {about}.",
+    "reading": "Leyendo…",
+    "readNotesError": "No se pudieron leer las notas de {name}."
+  },
   "quote": "«{text}»",
   "cast": {
     "label": "Elenco",

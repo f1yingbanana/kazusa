@@ -1715,14 +1715,7 @@
       "notSimulated": "Not simulated",
       "noTakeYet": "{name} keeps a page on them, with no line about them yet.",
       "noMoreWritten": "{by} has no more written on {about}.",
-      "noPageOn": "{by} keeps no page on {about}.",
-      "notSimulatedNoView": "{name} isn't simulated, so has no view of their own.",
-      "profileOf": "{name}'s profile",
-      "byOnAbout": "{by} on {about}",
-      "reading": "Reading…",
-      "readNotesError": "Couldn't read {name}'s notes.",
-      "guessesThinks": "{by} guesses {about} thinks",
-      "openThreads": "Still to do with them"
+      "notSimulatedNoView": "{name} isn't simulated, so has no view of their own."
     },
     "playAs": {
       "title": "Play as character",

@@ -5,12 +5,7 @@
     "close": "詳細",
     "self": "内面",
     "railLabel": "{layer} · {readers}",
-    "onlySubject": "{subject}のみ",
-    "readers": {
-      "summary": "名前を知っている人",
-      "opening": "知っている人",
-      "close": "よく知っている人"
-    }
+    "onlySubject": "{subject}のみ"
   },
   "history": "出来事",
   "facts": {
@@ -67,7 +62,7 @@
   },
   "knowing": {
     "heardOf": "名前だけ知っている",
-    "knows": "知っている",
+    "knows": "ある程度知っている",
     "close": "よく知っている"
   },
   "membership": {
@@ -84,6 +79,15 @@
     "wearingNow": "着用中"
   },
   "whoKnows": "{name}の知り合い",
+  "people": {
+    "byOnAbout": "{by}から見た{about}",
+    "guessesThinks": "{by}が想像する{about}の気持ち",
+    "openThreads": "今後やりたいこと・未解決",
+    "profileOf": "{name}のプロフィール",
+    "noPageOn": "{by}は{about}のページを持っていません。",
+    "reading": "読み込み中…",
+    "readNotesError": "{name}のメモを読み込めませんでした。"
+  },
   "quote": "「{text}」",
   "cast": {
     "label": "キャラクター",

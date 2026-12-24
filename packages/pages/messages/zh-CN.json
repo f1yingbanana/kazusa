@@ -5,12 +5,7 @@
     "close": "深入了解",
     "self": "内心独白",
     "railLabel": "{layer} · {readers}",
-    "onlySubject": "仅 {subject} 可见",
-    "readers": {
-      "summary": "听说过的人",
-      "opening": "了解的人",
-      "close": "熟悉的人"
-    }
+    "onlySubject": "仅 {subject} 可见"
   },
   "history": "历史记录",
   "facts": {
@@ -67,7 +62,7 @@
   },
   "knowing": {
     "heardOf": "仅知其名",
-    "knows": "了解",
+    "knows": "略知一二",
     "close": "熟知"
   },
   "membership": {
@@ -84,6 +79,15 @@
     "wearingNow": "当前穿着"
   },
   "whoKnows": "{name} 认识的人",
+  "people": {
+    "byOnAbout": "{by} 眼中的 {about}",
+    "guessesThinks": "{by} 猜测 {about} 的想法",
+    "openThreads": "未了之事",
+    "profileOf": "{name} 的资料",
+    "noPageOn": "{by} 没有为 {about} 建立页面。",
+    "reading": "读取中…",
+    "readNotesError": "无法读取 {name} 的笔记。"
+  },
   "quote": "“{text}”",
   "cast": {
     "label": "角色列表",

@@ -1715,14 +1715,7 @@
       "notSimulated": "시뮬레이션 안 함",
       "noTakeYet": "{name} 캐릭터가 쓴 문서는 있지만 아직 한 줄 평이 없습니다.",
       "noMoreWritten": "{by} 캐릭터가 {about}에 대해 더 써 둔 내용이 없습니다.",
-      "noPageOn": "{by} 캐릭터에게는 {about} 문서가 없습니다.",
-      "notSimulatedNoView": "{name} 캐릭터는 시뮬레이션되지 않으므로 고유한 시각이 없습니다.",
-      "profileOf": "{name} 프로필",
-      "byOnAbout": "{by} → {about}",
-      "reading": "불러오는 중…",
-      "readNotesError": "{name}의 메모를 읽을 수 없습니다.",
-      "guessesThinks": "{by}의 추측: {about}의 생각",
-      "openThreads": "남은 할 일"
+      "notSimulatedNoView": "{name} 캐릭터는 시뮬레이션되지 않으므로 고유한 시각이 없습니다."
     },
     "playAs": {
       "title": "캐릭터로 플레이",
