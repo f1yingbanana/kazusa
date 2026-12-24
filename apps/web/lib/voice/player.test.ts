@@ -44,6 +44,20 @@ describe("moving a playing voice", () => {
     expect(play).toHaveBeenCalledTimes(2);
   });
 
+  it("outlives a move made before it started sounding", async () => {
+    play.mockRejectedValueOnce(
+      Object.assign(new Error("paused"), { name: "AbortError" }),
+    );
+    const heard = vi.fn();
+    const ended = vi.fn();
+    void playVoice(new Blob(["wav"]), heard).then(ended);
+    seekVoice(0.5);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(ended).not.toHaveBeenCalled();
+    resumeVoice();
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledWith(0.5, 10));
+  });
+
   it("does nothing when nothing plays", () => {
     seekVoice(0.5);
     resumeVoice();

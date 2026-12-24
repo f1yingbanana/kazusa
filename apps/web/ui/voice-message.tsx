@@ -13,7 +13,13 @@ import {
   SliderThumb,
   SliderTrack,
 } from "@ui-sdk/react/slider";
-import { useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { TextButton } from "./button";
 import { cx } from "./cx";
 import { Bubble, type RunPosition, type Side } from "./message";
@@ -38,8 +44,9 @@ const REST_OF_WORD =
  * Something said into a phone. Until it is played its words stay hidden, as
  * they would be; they come out as they are said, and stay. Whoever can't listen
  * can open them with the button at its end. Pressing or dragging its bars moves
- * it, once it was opened or while it plays. Where it can't be played at all
- * (`play` left out) it is its words, under how they sounded.
+ * it, once it was opened or while it plays; before, a press plays it. Where it
+ * can't be played at all (`onPlay` left out) it is its words, under how they
+ * sounded.
  */
 export function VoiceMessage({
   side,
@@ -89,12 +96,31 @@ export function VoiceMessage({
   actions?: ReactNode;
 }) {
   const mine = tone === "mine";
-  /** Playing, or about to from where it is being dragged. */
-  const underWay = phase === "playing" || progress > 0;
   /** Opened while on screen, so its words fade in; else they were there. */
   const [closed] = useState(said === undefined);
   const soft = mine ? "text-ui-on-primary/80" : "text-ui-soft";
   const play = useRef<HTMLButtonElement>(null);
+  /** Pressed or dragged right now. */
+  const [moving, setMoving] = useState(false);
+  /** Focused by a press, which browsers can take for the keyboard. */
+  const [pressed, setPressed] = useState(false);
+  /** Playing, or about to from where it is held. */
+  const underWay = phase === "playing" || moving || progress > 0;
+  // The slider commits nothing when it is let go where it was.
+  useEffect(() => {
+    if (!moving) return;
+    const letGo = ({ type }: PointerEvent) => {
+      setMoving(false);
+      // Canceled, it was a touch that turned out to scroll the page.
+      onSeekEnd?.(type === "pointerup");
+    };
+    window.addEventListener("pointerup", letGo);
+    window.addEventListener("pointercancel", letGo);
+    return () => {
+      window.removeEventListener("pointerup", letGo);
+      window.removeEventListener("pointercancel", letGo);
+    };
+  }, [moving, onSeekEnd]);
   const Icon =
     phase === "making"
       ? LoaderCircleIcon
@@ -141,14 +167,28 @@ export function VoiceMessage({
           ) : (
             <MicIcon aria-hidden className={cx("size-4 shrink-0", soft)} />
           )}
-          <span className="relative flex h-7 min-w-0 flex-1 items-center justify-between">
+          <span
+            // Not opened, there is only playing it from its start.
+            onClick={fresh && phase === "idle" ? onPlay : undefined}
+            className={cx(
+              "relative flex h-7 min-w-0 flex-1 items-center justify-between",
+              fresh &&
+                phase === "idle" &&
+                onPlay &&
+                "cursor-pointer pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2",
+            )}
+          >
             {bars.map((bar, index) => (
               <span
                 key={index}
                 aria-hidden
                 style={{ height: `max(3px, ${bar * 100}%)` }}
                 className={cx(
-                  "w-[3px] rounded-full bg-current transition-[height,opacity] duration-300 ease-out motion-reduce:transition-none",
+                  "w-[3px] rounded-full bg-current duration-300 ease-out motion-reduce:transition-none",
+                  // What is held keeps up with the hand.
+                  moving
+                    ? "transition-[height]"
+                    : "transition-[height,opacity]",
                   mine ? "text-ui-on-primary" : "text-ui-primary",
                   underWay && index / bars.length > progress
                     ? "opacity-35"
@@ -167,15 +207,23 @@ export function VoiceMessage({
                 largeStep={5}
                 format={(bar) => clock((bar / bars.length) * seconds)}
                 onValueChange={(bar) => onSeek(bar / bars.length)}
-                onValueCommit={(_, { event }) =>
-                  // A touch that turned out to scroll the page.
-                  onSeekEnd?.(event?.type !== "pointercancel")
-                }
+                onValueCommit={(_, { event }) => {
+                  if (!(event instanceof PointerEvent)) onSeekEnd?.(true);
+                }}
                 className="absolute inset-0"
               >
                 <SliderControl
+                  onPointerDown={({ button }) => {
+                    if (button !== 0) return;
+                    setMoving(true);
+                    setPressed(true);
+                  }}
+                  onKeyDown={() => setPressed(false)}
+                  onBlur={() => setPressed(false)}
                   className={cx(
-                    "h-full cursor-pointer touch-pan-y! rounded-md has-focus-visible:outline-2 has-focus-visible:outline-offset-2 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2 pointer-coarse:after:inset-x-0",
+                    "h-full cursor-pointer touch-pan-y! rounded-md pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2 pointer-coarse:after:inset-x-0",
+                    !pressed &&
+                      "has-focus-visible:outline-2 has-focus-visible:outline-offset-2",
                     mine
                       ? "has-focus-visible:outline-ui-on-primary"
                       : "has-focus-visible:outline-ui-primary",

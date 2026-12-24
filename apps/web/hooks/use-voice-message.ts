@@ -54,6 +54,8 @@ export function useVoiceMessage(line: {
   const from = useRef(0);
   /** Where it was when it was first moved, until it settles. */
   const before = useRef<number | undefined>(undefined);
+  /** Lets audio that came while it was being moved go on. */
+  const settled = useRef<(() => void) | undefined>(undefined);
   const [seconds, setSeconds] = useState<number | undefined>(undefined);
   /** Hangs up this one, while it is the one being made or played. */
   const mine = useRef<(() => void) | undefined>(undefined);
@@ -80,6 +82,7 @@ export function useVoiceMessage(line: {
     };
     hangUp = mine.current = () => {
       request.abort();
+      settled.current?.();
       if (sounding) stopVoice();
       over();
     };
@@ -104,6 +107,11 @@ export function useVoiceMessage(line: {
       const look = await heardLook(clip, line.bars);
       if (signal.aborted) return false;
       if (look) line.onLook(look);
+      if (before.current !== undefined) {
+        await new Promise<void>((resolve) => (settled.current = resolve));
+        settled.current = undefined;
+        if (signal.aborted) return false;
+      }
       sounding = true;
       setPhase("playing");
       let heard = false;
@@ -138,14 +146,18 @@ export function useVoiceMessage(line: {
   const seek = (fraction: number) => {
     before.current ??= progress;
     from.current = fraction;
-    moveTo(fraction);
+    // Its words wait: it may be a touch on its way to scrolling the page.
+    setProgress(fraction);
     if (phase === "playing") seekVoice(fraction);
   };
   const settle = async (meant: boolean) => {
-    if (!meant) seek(before.current ?? 0);
+    const moved = before.current !== undefined;
+    if (!meant && moved) seek(before.current!);
     before.current = undefined;
-    if (!meant && !mine.current) return false;
-    if (!mine.current) return start(from.current);
+    if (!mine.current) return meant ? start(moved ? from.current : 0) : false;
+    if (!moved) return false;
+    moveTo(from.current);
+    settled.current?.();
     if (phase === "playing") resumeVoice();
     return false;
   };

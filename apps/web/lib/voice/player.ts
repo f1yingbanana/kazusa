@@ -59,6 +59,21 @@ export function playVoice(
   return new Promise<boolean>((resolve) => {
     const over = new AbortController();
     let frame = 0;
+    let start = from;
+    /** Paused by a seek, until it goes on. */
+    let held = false;
+    const play = () => {
+      player.play().then(
+        () => {
+          if (onProgress && !frame && playing === current) follow();
+        },
+        (failure: unknown) => {
+          // A seek's pause ends a `play` still on its way.
+          if (failure instanceof Error && failure.name === "AbortError") return;
+          current.done();
+        },
+      );
+    };
     const current = {
       done: (ended = false) => {
         if (playing !== current) return;
@@ -70,6 +85,8 @@ export function playVoice(
         resolve(ended);
       },
       seek: (fraction: number) => {
+        held = true;
+        start = fraction;
         player.pause();
         if (!Number.isFinite(player.duration)) return;
         // Held at its very end it would start over instead of ending.
@@ -79,32 +96,27 @@ export function playVoice(
         );
       },
       resume: () => {
-        player.play().catch(() => current.done());
+        held = false;
+        play();
       },
     };
     playing = current;
     const follow = () => {
-      if (Number.isFinite(player.duration) && player.duration > 0)
+      if (!held && Number.isFinite(player.duration) && player.duration > 0)
         onProgress?.(player.currentTime / player.duration, player.duration);
       frame = requestAnimationFrame(follow);
     };
     const { signal } = over;
     player.addEventListener("ended", () => current.done(true), { signal });
     player.addEventListener("error", () => current.done(), { signal });
-    if (from > 0)
-      player.addEventListener(
-        "loadedmetadata",
-        () => {
-          player.currentTime = from * player.duration;
-        },
-        { signal, once: true },
-      );
-    player.src = url;
-    player.play().then(
+    player.addEventListener(
+      "loadedmetadata",
       () => {
-        if (onProgress && playing === current) follow();
+        if (start > 0) player.currentTime = start * player.duration;
       },
-      () => current.done(),
+      { signal, once: true },
     );
+    player.src = url;
+    play();
   });
 }
