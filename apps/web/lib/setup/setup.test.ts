@@ -360,6 +360,38 @@ describe("setup", () => {
     expect(fetched).toEqual([]);
   });
 
+  it("fetches ahead only the world a container was given", async () => {
+    const page = "https://openrp.ai/worlds/harbor";
+    const fetchedWith = async (given: string) => {
+      vi.stubEnv("KAZUSA_WORLD", given);
+      const app = fixture();
+      const fetched: string[] = [];
+      const setup = createSetupHere(app, {
+        ...folderCatalog(
+          app,
+          new Map([[page, path.join(app, "worlds/starter")]]),
+        ),
+        prefetch: async (id) => {
+          fetched.push(id);
+        },
+      });
+      await setup.status();
+      if (given) await setup.prepare(given);
+      // Its world is here now, and a reload still fetches no other.
+      await setup.status();
+      return fetched;
+    };
+    const [first, second] = readdirSync(path.join(app, "worlds"));
+    try {
+      expect(await fetchedWith(page)).toEqual([]);
+      expect(await fetchedWith(second)).toEqual([]);
+      expect(await fetchedWith(first)).toEqual([first]);
+      expect(await fetchedWith("")).toEqual([first]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("downloads a world chosen without picking it first", async () => {
     const elsewhere = mkdtempSync(path.join(tmpdir(), "kazusa-remote-"));
     renameSync(
