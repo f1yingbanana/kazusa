@@ -7,7 +7,7 @@ import {
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "@/lib/i18n/testing";
-import { buildPlaceIndex } from "@/lib/location/places";
+import { buildPlaceIndex } from "@kazusa/pages/map";
 import {
   resetPreferences,
   usePreferencesStore,

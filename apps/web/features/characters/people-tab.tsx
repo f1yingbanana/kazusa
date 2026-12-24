@@ -5,9 +5,15 @@ import {
   statWord,
   type CharacterSummary,
   type StatDefinition,
-  type WikiPage,
 } from "@kazusa/client";
-import { ArrowRightIcon, ChevronDownIcon } from "lucide-react";
+import {
+  AcquaintanceCard,
+  ACQUAINTANCES,
+  Opinion,
+  Opinions,
+  PeopleSection,
+} from "@kazusa/pages";
+import { ArrowRightIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
@@ -20,10 +26,8 @@ import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { Note } from "@/ui/note";
-import { RichText, usePlainText } from "../wiki/links";
 import { wikiParsers } from "../wiki/search-params";
 import { WhoKnows } from "../wiki/who-knows";
-import { Prose } from "../entities/prose";
 import { CharacterAvatar } from "./character-avatar";
 import { charactersParsers, profilePatch } from "./search-params";
 
@@ -34,6 +38,7 @@ import { charactersParsers, profilePatch } from "./search-params";
  */
 export function PeopleTab({ character }: { character: CharacterSummary }) {
   const t = useTranslations("characters.people");
+  const tPages = useTranslations("pages");
   const isAgent = character.kind === "agent";
   const own = useWikiList(isAgent ? character.id : undefined);
   const { data: list, isLoading } = own;
@@ -62,14 +67,10 @@ export function PeopleTab({ character }: { character: CharacterSummary }) {
   return (
     <div className="flex flex-col gap-8">
       {isAgent ? (
-        <section
-          aria-label={t("whoKnows", { name: called })}
-          className="flex flex-col gap-3"
+        <PeopleSection
+          title={tPages("whoKnows", { name: called })}
+          count={people.length}
         >
-          <SectionTitle
-            title={t("whoKnows", { name: called })}
-            note={people.length ? String(people.length) : undefined}
-          />
           {isLoading ? (
             <Note>{t("readingNotes", { name: called })}</Note>
           ) : own.error ? (
@@ -77,7 +78,7 @@ export function PeopleTab({ character }: { character: CharacterSummary }) {
           ) : people.length === 0 ? (
             <Note>{t("empty", { name: called })}</Note>
           ) : (
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
+            <ul className={ACQUAINTANCES}>
               {people.map((one) => (
                 <li
                   key={one.id}
@@ -95,23 +96,10 @@ export function PeopleTab({ character }: { character: CharacterSummary }) {
               ))}
             </ul>
           )}
-        </section>
+        </PeopleSection>
       ) : null}
       <WhoKnows id={character.id} />
     </div>
-  );
-}
-
-function SectionTitle({ title, note }: { title: string; note?: string }) {
-  return (
-    <h3 className="flex items-baseline gap-2 text-[0.9375rem] font-extrabold">
-      {title}
-      {note ? (
-        <span className="text-xs font-bold text-ui-soft tabular-nums">
-          {note}
-        </span>
-      ) : null}
-    </h3>
   );
 }
 
@@ -167,56 +155,26 @@ function Acquaintance({
 }) {
   const t = useTranslations("characters.people");
   const words = towardWords(stats, one.toward);
-  const plain = usePlainText();
   return (
-    <div
-      className={cx(
-        "flex h-full flex-col rounded-[1.25rem] bg-ui-ground transition-shadow",
-        open && "inset-ring-2 inset-ring-ui-primary",
-      )}
+    <AcquaintanceCard
+      name={one.name}
+      face={<Face id={one.id} name={one.name} other={other} />}
+      under={
+        words.length ? (
+          <span className="truncate text-xs font-bold text-ui-accent-ink">
+            {words.join(" · ")}
+          </span>
+        ) : !one.simulated ? (
+          <span className="text-xs text-ui-soft">{t("notSimulated")}</span>
+        ) : null
+      }
+      take={one.take}
+      empty={t("noTakeYet", { name: firstName(self.name) })}
+      open={open}
+      onToggle={onToggle}
     >
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        className="group/who flex size-full flex-col gap-2.5 rounded-[1.25rem] p-3.5 text-start transition-colors hover:bg-ui-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary"
-      >
-        <span className="flex min-w-0 items-center gap-2.5">
-          <Face id={one.id} name={one.name} other={other} />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[0.9375rem] font-bold">
-              {one.name}
-            </span>
-            {words.length ? (
-              <span className="truncate text-xs font-bold text-ui-accent-ink">
-                {words.join(" · ")}
-              </span>
-            ) : !one.simulated ? (
-              <span className="text-xs text-ui-soft">{t("notSimulated")}</span>
-            ) : null}
-          </span>
-          <ChevronDownIcon
-            aria-hidden
-            className="size-4 shrink-0 text-ui-soft transition-transform duration-200 group-aria-expanded/who:rotate-180"
-          />
-        </span>
-        {one.take ? (
-          <span
-            className={cx(
-              "text-[0.875rem] leading-relaxed text-ui-ink italic",
-              !open && "line-clamp-3",
-            )}
-          >
-            {t("quote", { text: plain(one.take) })}
-          </span>
-        ) : (
-          <span className="text-[0.8125rem] text-ui-soft">
-            {t("noTakeYet", { name: firstName(self.name) })}
-          </span>
-        )}
-      </button>
-      {open ? <Mirror self={self} one={one} other={other} /> : null}
-    </div>
+      <Mirror self={self} one={one} other={other} />
+    </AcquaintanceCard>
   );
 }
 
@@ -231,6 +189,7 @@ function Mirror({
   other: CharacterSummary | undefined;
 }) {
   const t = useTranslations("characters.people");
+  const tPages = useTranslations("pages.people");
   const [, setParams] = useQueryStates({
     ...charactersParsers,
     "wiki.part": wikiParsers["wiki.part"],
@@ -242,118 +201,51 @@ function Mirror({
   const selfName = firstName(self.name);
   const otherName = firstName(one.name);
   return (
-    <div className="flex flex-col gap-3 px-3.5 pb-3.5 motion-safe:animate-ui-enter">
-      <div className="grid gap-3 md:grid-cols-2">
-        <View
-          by={selfName}
-          about={otherName}
-          page={mine.data?.personal}
-          loading={mine.isLoading}
-          error={Boolean(mine.error)}
-          empty={t("noMoreWritten", { by: selfName, about: otherName })}
-          face={<Face id={self.id} name={self.name} other={self} size="sm" />}
-        />
-        <View
-          by={otherName}
-          about={selfName}
-          page={theirs.data?.personal}
-          loading={one.simulated && theirs.isLoading}
-          error={one.simulated && Boolean(theirs.error)}
-          empty={
-            one.simulated
-              ? t("noPageOn", { by: otherName, about: selfName })
-              : t("notSimulatedNoView", { name: otherName })
-          }
-          face={<Face id={one.id} name={one.name} other={other} size="sm" />}
-        />
-      </div>
-      {other && other.kind === "agent" ? (
-        <Button
-          tone="ghost"
-          size="sm"
-          className="self-end"
-          icon={<ArrowRightIcon aria-hidden className="rtl:-scale-x-100" />}
-          onClick={() => void setParams(profilePatch(one.id))}
-        >
-          {t("profileOf", { name: otherName })}
-        </Button>
-      ) : null}
-    </div>
-  );
-}
-
-function View({
-  by,
-  about,
-  page,
-  loading,
-  error,
-  empty,
-  face,
-}: {
-  by: string;
-  about: string;
-  page: WikiPage | undefined;
-  loading: boolean;
-  error: boolean;
-  empty: string;
-  face: React.ReactNode;
-}) {
-  const t = useTranslations("characters.people");
-  return (
-    <figure className="flex flex-col gap-3 rounded-2xl bg-ui-surface p-3.5 inset-ring inset-ring-ui-line">
-      <figcaption className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[0.8125rem] font-extrabold">
-        <span className="flex min-w-0 items-center gap-2">
-          {face}
-          <span className="truncate">{t("byOnAbout", { by, about })}</span>
-        </span>
-        {page?.relation ? (
-          <span className="max-w-full truncate rounded-full bg-ui-tint px-2 py-0.5 text-xs font-bold text-ui-soft">
-            {page.relation}
-          </span>
-        ) : null}
-      </figcaption>
-      {loading ? (
-        <Note>{t("reading")}</Note>
-      ) : error ? (
-        <Note>{t("readNotesError", { name: by })}</Note>
-      ) : !page ? (
-        <Note>{empty}</Note>
-      ) : (
-        <>
-          {page.lead.trim() ? (
-            <Prose text={page.lead} className="text-[0.875rem]" />
-          ) : page.summary ? (
-            <p className="text-[0.875rem] italic">
-              <RichText text={page.summary} />
-            </p>
-          ) : null}
-          {page.theyThinkOfMe ? (
-            <div className="flex flex-col gap-1 rounded-xl bg-ui-accent-tint px-3 py-2">
-              <span className="text-xs font-extrabold text-ui-accent-ink">
-                {t("guessesThinks", { by, about })}
-              </span>
-              <span className="text-[0.875rem] leading-relaxed italic">
-                <RichText text={page.theyThinkOfMe} />
-              </span>
-            </div>
-          ) : null}
-          {page.openThreads.length ? (
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-extrabold text-ui-soft">
-                {t("openThreads")}
-              </span>
-              <ul className="flex list-disc flex-col gap-0.5 ps-5 text-[0.875rem] marker:text-ui-soft">
-                {page.openThreads.map((thread) => (
-                  <li key={thread}>
-                    <RichText text={thread} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </>
-      )}
-    </figure>
+    <Opinions
+      end={
+        other && other.kind === "agent" ? (
+          <Button
+            tone="ghost"
+            size="sm"
+            className="self-end"
+            icon={<ArrowRightIcon aria-hidden className="rtl:-scale-x-100" />}
+            onClick={() => void setParams(profilePatch(one.id))}
+          >
+            {tPages("profileOf", { name: otherName })}
+          </Button>
+        ) : null
+      }
+    >
+      <Opinion
+        by={selfName}
+        about={otherName}
+        face={<Face id={self.id} name={self.name} other={self} size="sm" />}
+        opinion={mine.data?.personal}
+      >
+        <Note>
+          {mine.isLoading
+            ? tPages("reading")
+            : mine.error
+              ? tPages("readNotesError", { name: selfName })
+              : t("noMoreWritten", { by: selfName, about: otherName })}
+        </Note>
+      </Opinion>
+      <Opinion
+        by={otherName}
+        about={selfName}
+        face={<Face id={one.id} name={one.name} other={other} size="sm" />}
+        opinion={theirs.data?.personal}
+      >
+        <Note>
+          {!one.simulated
+            ? t("notSimulatedNoView", { name: otherName })
+            : theirs.isLoading
+              ? tPages("reading")
+              : theirs.error
+                ? tPages("readNotesError", { name: otherName })
+                : tPages("noPageOn", { by: otherName, about: selfName })}
+        </Note>
+      </Opinion>
+    </Opinions>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { BACKDROPS, WikiLink } from "@kazusa/pages";
 import { ImagePlusIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
@@ -20,7 +21,6 @@ import { Note } from "@/ui/note";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/ui/select";
 import { failureText } from "./failure";
 import { useLeaveGuard } from "./leave-guard";
-import { WikiLink } from "./links";
 import { DropTile, PictureTile } from "./pictures";
 import { useRefreshWiki } from "./refresh";
 
@@ -169,7 +169,7 @@ function BackdropSet({
               </p>
             </div>
           ) : null}
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+          <ul className={BACKDROPS}>
             {data.times.map((time) => {
               const picture = state ? `${state}-${time}` : time;
               const file = set?.files.find(
@@ -188,7 +188,7 @@ function BackdropSet({
           <h3 className="text-[0.9375rem] font-extrabold">
             {t("backdrop.otherPictures")}
           </h3>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+          <ul className={BACKDROPS}>
             {others.map((file) => (
               <li key={file.name}>{slot(file.name, file.name, file.url)}</li>
             ))}

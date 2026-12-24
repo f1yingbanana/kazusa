@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
+import type { Readable } from "node:stream";
 
 /**
  * The repository's root: the frontend runs from `apps/web`. Untraced, or
@@ -24,6 +25,7 @@ export interface ScriptProgress {
  * Runs one of the repository's `scripts/`, which ends with one JSON object
  * (with `error` when it fails) and may first print `{"progress": …}` lines,
  * handed to `onProgress` as they come. `timeout` 0 waits as long as it takes.
+ * One that asks for something on its way reads it from `input`.
  */
 export function runScript(
   script: string,
@@ -31,6 +33,7 @@ export function runScript(
   timeout: number,
   onProgress?: (progress: ScriptProgress) => void,
   signal?: AbortSignal,
+  input?: Readable,
 ): Promise<ScriptResult> {
   return new Promise((resolve) => {
     if (signal?.aborted) {
@@ -40,8 +43,12 @@ export function runScript(
     const child = spawn(
       process.execPath,
       [path.join(ROOT, "scripts", script), ...args],
-      { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] },
+      { cwd: ROOT, stdio: "pipe" },
     );
+    // Written to after it ended: nobody is listening any more.
+    child.stdin.on("error", () => input?.unpipe());
+    if (input) input.pipe(child.stdin);
+    else child.stdin.end();
     const onAbort = () => child.kill("SIGTERM");
     signal?.addEventListener("abort", onAbort, { once: true });
     let buffered = "";

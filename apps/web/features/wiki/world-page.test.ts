@@ -8,7 +8,7 @@ import type {
   WikiPage,
   WikiReachResponse,
 } from "@kazusa/client";
-import { createElement, useState } from "react";
+import { createElement, useState, type ReactElement } from "react";
 import { createTranslator } from "use-intl";
 import {
   afterEach,
@@ -19,15 +19,20 @@ import {
   it,
   vi,
 } from "vitest";
-import { render } from "@/lib/i18n/testing";
+import { render as renderBare } from "@/lib/i18n/testing";
 import en from "@/messages/en.json";
 import { clearInspectorRequest, useUiStore } from "@/lib/state/ui-store";
-import { buildPlaceIndex } from "@/lib/location/places";
+import { buildPlaceIndex } from "@kazusa/pages/map";
 import { createAgent } from "@/ui/agent";
+import { WorldPageLinks } from "./links";
 import { PageDetails, PageFacts } from "./page-facts";
 import { ReachLine } from "./reach";
 import { filterReachEntries, formatWhy } from "./who-knows";
 import { WorldPage } from "./world-page";
+
+/** With this world's links, as the shell gives every page. */
+const render = (ui: ReactElement) =>
+  renderBare(ui, { wrapper: WorldPageLinks });
 
 declare global {
   var __UI_SDK_STRICT__: boolean | undefined;
@@ -459,12 +464,12 @@ describe("PageFacts", () => {
     expect(screen.queryByText(/prefect office/i)).toBeNull();
     expect(screen.getByText("Inside")).toBeTruthy();
     expect(screen.getByText("3 min on foot")).toBeTruthy();
-    expect(screen.getByText("Ways to")).toBeTruthy();
+    expect(screen.getByText("Getting around")).toBeTruthy();
     expect(screen.getByRole("link", { name: "1 route" })).toBeTruthy();
     expect(screen.queryByText(/only by day/)).toBeNull();
     expect(screen.getByText("Known by")).toBeTruthy();
     expect(screen.getByText("Everyone")).toBeTruthy();
-    expect(screen.getByText("Heard of")).toBeTruthy();
+    expect(screen.getByText("By name only")).toBeTruthy();
     expect(screen.getByText("Knows well")).toBeTruthy();
 
     const controls = agent.snapshot().filter((entry) => !entry.offPage);

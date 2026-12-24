@@ -1,4 +1,5 @@
 {
+  "registries": ["https://openrp.ai"],
   "worlds": [
     {
       "id": "blue-archive",

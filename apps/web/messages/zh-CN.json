@@ -121,6 +121,10 @@
         "label": "通用",
         "description": "名称、控制台和新游戏"
       },
+      "publishing": {
+        "label": "发布",
+        "description": "与他人分享这个世界"
+      },
       "models": {
         "label": "模型",
         "description": "聊天、决策和记忆模型"
@@ -1146,54 +1150,8 @@
       }
     },
     "map": {
-      "canvasLabel": "世界地图",
-      "roleDescription": "地图",
-      "zoomMessage": "地图缩放至 {percent}%",
-      "controls": {
-        "toolbarLabel": "地图",
-        "zoomIn": "放大",
-        "zoomOut": "缩小",
-        "fitAll": "显示完整地图",
-        "findMe": "定位自己"
-      },
-      "planes": {
-        "label": "地图位面",
-        "elsewhere": "其他区域"
-      },
-      "arrange": {
-        "button": "调整布局",
-        "replacedAllNote": "保存后会覆盖此地图上所有地点的绘制位置。",
-        "dragNote": "拖动地点，或选中后用方向键移动。路程耗时不会改变。",
-        "autoArrange": "自动排布",
-        "cancel": "取消",
-        "saving": "保存中",
-        "saveLayout": "保存布局"
-      },
-      "road": {
-        "onFoot": "步行 {minutes} 分钟",
-        "byMode": "{by} {minutes} 分钟"
-      },
-      "marker": {
-        "edit": "编辑 {name}",
-        "youAreHere": "你在这里",
-        "countHere": "{count} 人在此",
-        "peopleTalking": "有人交谈",
-        "join": "{first}，{second}"
-      },
-      "person": {
-        "youLabel": "你（{name}）"
-      },
       "traveler": {
         "label": "{name}，在路上"
-      },
-      "placePeek": {
-        "nobodyHere": "这里没人",
-        "countHere": "{count} 人在此",
-        "placesInside": "内有 {count, plural, other {# 个地点}}",
-        "summaryJoin": "{presence} · {inside}",
-        "moreRoads": "另有 {count, plural, other {# 条路线}}",
-        "youAreHere": "你在这里",
-        "clickToLookInside": "点击查看内部"
       },
       "personPeek": {
         "youName": "{name}（你）",
@@ -1684,13 +1642,7 @@
     "looks": {
       "loading": "正在获取 {name} 的图片…",
       "readError": "无法读取 TA 的图片。",
-      "empty": "{name} 还没有立绘或贴纸。",
-      "usualClothes": "日常服装",
-      "resetLook": "恢复日常装扮",
-      "tryItOn": "试穿",
-      "stickers": "贴纸",
-      "stickersNote": "{name} 在聊天中会按画面内容选用这些贴纸。",
-      "wearingNow": "当前穿着"
+      "empty": "{name} 还没有立绘或贴纸。"
     },
     "memoryEditor": {
       "saved": "已保存 TA 记在心里的事",
@@ -1747,22 +1699,13 @@
       }
     },
     "people": {
-      "whoKnows": "{name} 认识的人",
       "readingNotes": "正在读取 {name} 写的角色笔记…",
       "readWikiError": "无法读取 {name} 的百科。",
       "empty": "{name} 还没有写过关于任何人的笔记。",
       "notSimulated": "未模拟",
-      "quote": "“{text}”",
       "noTakeYet": "{name} 为对方建了页面，但还没写下评价。",
       "noMoreWritten": "{by} 没有写下更多关于 {about} 的内容。",
-      "noPageOn": "{by} 没有为 {about} 建立页面。",
-      "notSimulatedNoView": "{name} 未参与模拟，没有自己的看法。",
-      "profileOf": "{name} 的资料",
-      "byOnAbout": "{by} 眼中的 {about}",
-      "reading": "读取中…",
-      "readNotesError": "无法读取 {name} 的笔记。",
-      "guessesThinks": "{by} 猜测 {about} 的想法",
-      "openThreads": "未了之事"
+      "notSimulatedNoView": "{name} 未参与模拟，没有自己的看法。"
     },
     "playAs": {
       "title": "扮演角色",
@@ -1789,16 +1732,6 @@
         "stopPlaying": "你将结束扮演，转为旁观。",
         "stopPlayingFrom": "你将结束扮演，转为旁观。{current} 在回顾你代为做过的事后，会恢复自主思考。"
       }
-    },
-    "nav": {
-      "castLabel": "角色列表",
-      "back": "返回",
-      "backTitle": "返回全部角色",
-      "position": "{index} / {total}",
-      "previous": "上一个",
-      "previousName": "上一个：{name} (←)",
-      "next": "下一个",
-      "nextName": "下一个：{name} (→)"
     },
     "recent": {
       "loading": "加载中…",
@@ -1972,30 +1905,10 @@
       "loadError": "无法读取此页面。"
     },
     "layers": {
-      "summary": "摘要",
-      "opening": "概览",
-      "close": "深入了解",
-      "self": "内心独白",
-      "railLabel": "{layer} · {readers}",
       "readers": {
-        "onlySubject": "仅 {subject} 可见",
         "none": "无人可见",
         "count": "{count, plural, other {# 位读者}}"
       }
-    },
-    "shelves": {
-      "places": "地点",
-      "people": "角色",
-      "groups": "群组",
-      "concepts": "概念",
-      "days": "日记"
-    },
-    "eyebrowKind": {
-      "places": "地点",
-      "people": "角色",
-      "groups": "群组",
-      "concepts": "概念",
-      "days": "日记"
     },
     "pageKind": {
       "place": "地点",
@@ -2004,16 +1917,6 @@
       "person": "角色"
     },
     "levels": {
-      "knowing": {
-        "heardOf": "听说过",
-        "knows": "了解",
-        "close": "熟知"
-      },
-      "membership": {
-        "heardOf": "相关人士",
-        "knows": "成员",
-        "close": "核心成员"
-      },
       "depth": {
         "none": "从未听说",
         "heardOf": "听说过",
@@ -2028,12 +1931,9 @@
       "invalid": "仅限小写字母 a–z、数字、- 或 _，且须以字母或数字开头。"
     },
     "route": {
-      "onFoot": "步行 {minutes} 分钟",
-      "byMode": "{mode} {minutes} 分钟",
       "minuteUnit": "分钟"
     },
     "article": {
-      "historyHeading": "历史记录",
       "veil": {
         "showAnyway": "仍然显示",
         "onlySubject": "只有 {subject} 知道这些",
@@ -2077,9 +1977,6 @@
     },
     "linkField": {
       "empty": "没有叫这个名字的页面。"
-    },
-    "links": {
-      "missingPage": "尚未创建名为 {id} 的页面"
     },
     "newPage": {
       "title": "新建页面",
@@ -2178,25 +2075,9 @@
       "newGroupOption": "新建群组“{query}”"
     },
     "facts": {
-      "infoboxLabel": "关于 {name}",
       "timelineAction": "时间线",
       "theirWikiAction": "TA 的百科",
-      "onTheMapAction": "在地图上查看",
-      "aliasesTerm": "别名",
-      "homeTerm": "住所",
-      "insideTerm": "位于",
-      "planeTerm": "位面",
-      "placesInsideTerm": "内部地点",
-      "placeCount": "{count, plural, other {# 个地点}}",
-      "waysToTerm": "到达路线",
-      "routeCount": "{count, plural, other {# 条路线}}",
-      "groupsTerm": "所属群组",
-      "membersTerm": "成员",
-      "memberCount": "{count, plural, other {# 位成员}}",
-      "knownByTerm": "谁知道",
-      "placesInsideHeading": "内部地点",
-      "gettingAroundHeading": "周边路线",
-      "membersHeading": "成员"
+      "onTheMapAction": "在地图上查看"
     },
     "header": {
       "problemsLabel": "此页面的问题",
@@ -2354,16 +2235,7 @@
       },
       "duplicateAction": "复制…",
       "deleteAction": "删除…",
-      "alsoA": "同时也是{kinds}",
-      "alsoShelf": {
-        "places": "地点",
-        "groups": "群组",
-        "people": "角色",
-        "concepts": "概念",
-        "days": "日记"
-      },
-      "theirPagesLabel": "TA 的页面",
-      "pagesLabel": "页面"
+      "theirPagesLabel": "TA 的页面"
     },
     "stage": {
       "unreachable": "目前无法访问百科。",
@@ -2392,17 +2264,7 @@
     "worldPage": {
       "editingSheetLabel": "正在编辑 {name}",
       "writeIt": "开始撰写",
-      "empty": "尚无内容。",
-      "partsLabel": "{name} 的各部分",
-      "parts": {
-        "page": "页面",
-        "people": "角色",
-        "relationships": "人际关系",
-        "looks": "形象",
-        "memory": "记忆",
-        "voice": "语音",
-        "backdrop": "背景图"
-      }
+      "empty": "尚无内容。"
     }
   },
   "settingsPages": {
@@ -3287,6 +3149,50 @@
         "saveBeforeUpdateFailed": "更新前存档失败",
         "askAnyway": "仍让 {admin} 处理"
       }
+    },
+    "publishing": {
+      "title": "发布",
+      "loading": "加载中…",
+      "unavailable": "目前无法发布。",
+      "addCover": "添加封面",
+      "changeCover": "更换封面",
+      "counts": {
+        "characters": "{count, plural, other {角色}}",
+        "pages": "{count, plural, other {Wiki 页面}}",
+        "pictures": "{count, plural, other {图片}}",
+        "voices": "{count, plural, other {语音}}"
+      },
+      "publish": "发布到 {registry}",
+      "update": "发布更新",
+      "size": "需上传 {size}",
+      "version": "版本 {version}",
+      "confirm": "在 {registry} 上点击“发布”，然后输入显示的代码。",
+      "open": "打开 {registry}",
+      "code": "代码",
+      "codeWrong": "代码不对。请在 {registry} 上核对。",
+      "stages": {
+        "starting": "正在准备",
+        "sending": "正在上传",
+        "checking": "正在检查"
+      },
+      "done": "已发布",
+      "waiting": "等待审核",
+      "reviewing": "{registry} 通过后，其他人就能看到。",
+      "seePage": "查看页面",
+      "failed": "无法发布",
+      "public": "会公开",
+      "publicDetail": "世界 Wiki（含角色添加的页面）、外观、语音，以及角色一开始就知道的事。",
+      "openWiki": "打开 Wiki",
+      "private": "不会公开",
+      "privateDetail": "聊天、日记、存档、密钥，以及角色在游玩中的记忆。",
+      "skipped": "未包含 {count} 个文件",
+      "skippedWhy": "文件类型不支持或太大：{files}",
+      "problems": {
+        "not-yours": "只能发布你自己创建的世界。",
+        "unnamed": "请先给这个世界改名，再发布。",
+        "too-big": "太大了。上限为总计 1 GB、语音 200 MB、Wiki 5,000 页（25 MB）。"
+      },
+      "nameIt": "改名"
     }
   },
   "setup": {
@@ -3302,13 +3208,13 @@
       "listLabel": "世界",
       "headingDefault": "选择一个世界开始探索",
       "headingWorld": "从 {title} 开始探索",
-      "headingRepo": "从仓库开始探索",
+      "headingRepo": "从链接开始探索",
       "newGlyph": "[新建]",
       "ready": "就绪",
-      "repoLabel": "来自 Git 仓库",
-      "repoGlyph": "[仓库]",
-      "repoDescription": "粘贴他人分享的世界 Git 仓库 URL，Kazusa 会自动下载最新版本。",
-      "repoUrlLabel": "Git URL",
+      "repoLabel": "来自链接",
+      "repoGlyph": "[链接]",
+      "repoDescription": "粘贴世界页面的网址或它的 Git URL，Kazusa 会自动下载最新版本。",
+      "repoUrlLabel": "网址",
       "repoUrlPlaceholder": "https://github.com/someone/their-world.git",
       "download": "下载"
     },

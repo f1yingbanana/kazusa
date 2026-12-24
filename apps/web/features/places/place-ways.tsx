@@ -2,7 +2,7 @@
 
 import { useTranslations } from "use-intl";
 import { usePlaces } from "@/hooks/use-location";
-import { connectionsOf } from "@/lib/location/places";
+import { connectionsOf } from "@kazusa/pages/map";
 import { Note } from "@/ui/note";
 import { PlaceChip } from "../entities/chips";
 

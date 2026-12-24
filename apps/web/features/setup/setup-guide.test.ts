@@ -360,6 +360,19 @@ describe("SetupGuide", () => {
     expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
   });
 
+  it("draws a pattern where a cover won't load", () => {
+    const cover = "https://harbor.example/cover.webp";
+    const { container } = render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({ worlds: [{ ...WORLD_WITH_DEFAULT, cover }] }),
+      }),
+    );
+    fireEvent.error(container.querySelector(`img[src="${cover}"]`)!);
+    expect(container.querySelector(`img[src="${cover}"]`)).toBeNull();
+    expect(screen.getByRole("radio", { name: "Kivotos" })).toBeTruthy();
+  });
+
   it("says why Start failed when a key saved already leaves no key step", async () => {
     vi.stubGlobal(
       "fetch",

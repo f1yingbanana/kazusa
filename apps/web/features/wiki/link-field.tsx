@@ -1,11 +1,10 @@
 "use client";
 
 import type { WikiListItem } from "@kazusa/client";
+import { SHELF_ICON, shelfOf } from "@kazusa/pages";
 import { useMemo, type ComponentProps } from "react";
 import { useTranslations } from "use-intl";
-import { shelfOf } from "@/lib/wiki/index-tree";
 import { SuggestTextarea } from "@/ui/suggest-textarea";
-import { SHELF_ICON } from "./shelf-icon";
 
 /** The pages that answer a link being typed, names that start with it first. */
 export function linkMatches(

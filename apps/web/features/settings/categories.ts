@@ -9,6 +9,7 @@ import {
   PaletteIcon,
   PlugIcon,
   GlobeIcon,
+  Share2Icon,
   SlidersHorizontalIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -20,6 +21,7 @@ import { ConnectionSettings } from "./connection-settings";
 import { ContextSettings } from "./context-settings";
 import { GeneralSettings } from "./general-settings";
 import { ModelSettings } from "./model-settings";
+import { PublishingSettings } from "./publishing-settings";
 import { StateSettings } from "./state-settings";
 import { UpdateSettings } from "./update-settings";
 import { UsageSettings } from "./usage-settings";
@@ -112,6 +114,14 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     requiresPermission: "manage",
     requiresMaintain: true,
     component: UpdateSettings,
+  },
+  {
+    id: "publishing",
+    group: "system",
+    icon: Share2Icon,
+    requiresPermission: "manage",
+    requiresMaintain: true,
+    component: PublishingSettings,
   },
 ];
 

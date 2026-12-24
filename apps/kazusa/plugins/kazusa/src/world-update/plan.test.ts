@@ -191,6 +191,22 @@ describe("world update", () => {
     expect(readReport(live)?.conflicts).toEqual([]);
   });
 
+  it.each(["../../../../../outside", "../../../../../../openclaw", ".."])(
+    "won't rename a page to %s",
+    (to) => {
+      const { live, v2 } = setup();
+      put(
+        v2,
+        "package.json",
+        pkg({ version: "2.0.0" }, { renames: { old_market: to } }),
+      );
+      const { changes } = planOf(live, v2);
+      expect(changes.filter(({ path: file }) => file.includes(".."))).toEqual(
+        [],
+      );
+    },
+  );
+
   it("with the new version as the base, nothing is left to do", () => {
     const { live, v2 } = setup();
     apply(live, v2, planOf(live, v2));

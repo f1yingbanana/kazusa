@@ -1,6 +1,7 @@
 "use client";
 
 import type { CharacterSummary } from "@kazusa/client";
+import { usePlainText } from "@kazusa/pages";
 import { InfoIcon, MapPinIcon, SpeechIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
@@ -20,7 +21,6 @@ import { requestInspector } from "@/lib/state/ui-store";
 import { IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { ChatAvatars, chatFaces, chatRoster } from "./chat-avatars";
-import { usePlainText } from "../wiki/links";
 import { PaneBackButton } from "@/ui/pane-nav";
 
 /**

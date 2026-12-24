@@ -3,10 +3,11 @@
  * The frontend's world commands, each run as its own process (`runScript`):
  *
  * - `list`: the worlds `apps/kazusa/world-sources.json` offers, each peeked at
- *   for its `package.json` without downloading it.
+ *   for its `package.json` without downloading it, and the newest ones of the
+ *   registries it names (`registry.mjs`).
  * - `clone <id>`: setup's download of the picked world, its newest release cloned
- *   into `apps/kazusa/world/`. An `https://` git URL in place of an id clones a
- *   world nobody listed.
+ *   into `apps/kazusa/world/`. In place of an id, the address of a world's page
+ *   at any registry, or an `https://` git URL, for a world nobody listed.
  * - `prefetch <id>`: the same into `apps/kazusa/library/<id>/` ahead of the pick,
  *   while setup's intro plays. `clone` moves it in from there.
  * - `check`: whether the creator released something newer than the world stands
@@ -18,12 +19,19 @@
  *   which owns the Gateway, to stop it, save or load, and start it again
  *   (`src/world/saves.ts`). The save before an update goes in its own slot.
  * - `delete-save <ref>`: deletes a save, freeing what only it held.
+ * - `publish-registry`: the name of the registry this copy publishes worlds to,
+ *   if there is one.
+ * - `publish-check`: what publishing the world would send, nothing sent.
+ * - `publish`: publishes it, once its creator confirms on the registry's page
+ *   that it names in its progress, and the code shown there comes in, a line on
+ *   stdin.
  *
- * `clone`, `prefetch` and `download` print git's progress as JSON lines
- * (`{"progress":{stage,percent}}`); every command ends with one JSON object, `{
- * error }` when it fails. The git work itself is the plugin's
+ * `clone`, `prefetch`, `download` and `publish` print git's progress as JSON
+ * lines (`{"progress":{stage,percent}}`); every command ends with one JSON
+ * object, `{ error }` when it fails. The git work itself is the plugin's
  * (`src/world/repo.ts`), which this imports as it is: Node runs TypeScript.
  */
+import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
@@ -37,7 +45,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import sharp from "sharp";
+import { findRegistry, isAddress } from "./registry.mjs";
 import { kazusaVersion } from "./update.mjs";
 import { WorldPackageSchema } from "../packages/client/src/index.ts";
 import {
@@ -47,19 +58,43 @@ import {
   text,
 } from "../apps/kazusa/plugins/kazusa/src/world/git.ts";
 import {
+  plainPicture,
+  plainRecording,
+} from "../apps/kazusa/plugins/kazusa/src/world/plain-picture.ts";
+import {
+  commitRelease,
+  contentsOf,
+  PUBLISHED,
+  pushRelease,
+  readRelease,
+  releaseManifest,
+  releaseTitle,
+  signedIn,
+  storeRelease,
+  withEarlier,
+} from "../apps/kazusa/plugins/kazusa/src/world/publish.ts";
+import {
+  checkReleased,
+  overLimit,
+} from "../apps/kazusa/plugins/kazusa/src/world/release-files.ts";
+import {
   cloneRelease,
   commitOf,
   compareVersions,
   contains,
   downloaded,
-  fetchRelease,
+  fetchInto,
+  fetchReleased,
   githubRepo,
   initBundledClone,
+  initWorld,
   isClone,
   newestRemoteRelease,
   originOf,
   PLAY,
+  registryEntry,
   releasePage,
+  setRegistryEntry,
   versionOf,
 } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
 import {
@@ -69,11 +104,11 @@ import {
   stageRequest,
 } from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
 
-/** Which worlds there are and where each lives; later, providers such as OpenRP. */
 const appDir = (root) =>
   process.env.KAZUSA_APP_DIR
     ? path.resolve(process.env.KAZUSA_APP_DIR)
     : path.join(root, "apps/kazusa");
+/** Which worlds there are and where each lives, and the registries to ask. */
 export const SOURCES = "apps/kazusa/world-sources.json";
 export const WORLD = "apps/kazusa/world";
 const STARTER_ID = "starter";
@@ -92,11 +127,36 @@ function bundledStarter(root) {
   return undefined;
 }
 
-/** `[{ id, provider, url }]`: the worlds this copy offers. */
-export function readSources(root) {
+const readSourcesFile = (root) => {
   const file = path.join(appDir(root), "world-sources.json");
-  return existsSync(file) ? (readJson(file).worlds ?? []) : [];
+  return existsSync(file) ? readJson(file) : {};
+};
+
+/** `[{ id, provider, url }]`: the worlds this copy offers. */
+export const readSources = (root) => readSourcesFile(root).worlds ?? [];
+
+const registryOrigins = (root) =>
+  process.env.KAZUSA_REGISTRIES?.split(",").filter(Boolean) ??
+  readSourcesFile(root).registries ??
+  [];
+
+/** The registries this copy asks that answer, in the order it names them. */
+async function readRegistries(root, signal) {
+  const found = await Promise.all(
+    registryOrigins(root).map((origin) => findRegistry(origin, signal)),
+  );
+  return found.filter(Boolean);
 }
+
+/** The most registry worlds setup shows; the rest open by their address. */
+const REGISTRY_CARDS = 4;
+
+/** A registry's numbered version, as the release tag and version it is here. */
+const releaseOf = ({ version, commit }) => ({
+  tag: `v${version}.0.0`,
+  version: `${version}.0.0`,
+  commit,
+});
 
 function gitOrFail(root) {
   const bin = findGit(root);
@@ -210,31 +270,75 @@ function coverOf(pkg, read) {
   }
 }
 
+/** The newest worlds of the registries, as `listWorlds` gives them. */
+async function listRegistryWorlds(root) {
+  const listed = await Promise.all(
+    (await readRegistries(root)).map(async (registry) => {
+      try {
+        // One is picked by its page, so that must be where this registry
+        // answers, and not where a repository could be (`findRegistryWorld`).
+        const { origin } = new URL(registry.origin);
+        return (await registry.list())
+          .filter(
+            ({ page }) =>
+              new URL(page).origin === origin && !page.endsWith(".git"),
+          )
+          .slice(0, REGISTRY_CARDS);
+      } catch {
+        // Setup still has the rest, and says what it can't reach if picked.
+        return [];
+      }
+    }),
+  );
+  return listed.flat().map((world) => ({
+    id: world.page,
+    url: world.repository,
+    downloaded: false,
+    ...(world.cover ? { cover: world.cover } : {}),
+    package: {
+      name: world.id,
+      displayName: world.name,
+      description: world.description,
+      kazusa: {},
+    },
+  }));
+}
+
 /**
  * Every listed world with its `package.json`: the one cloned into `world/`
  * already reads its own, the rest are peeked at, all at once. One that can't be
- * reached says why instead.
+ * reached says why instead. A registry's worlds come after, by what it says of
+ * them, each going by its page's address.
  */
 export async function listWorlds(root) {
   const bin = gitOrFail(root);
   const world = path.join(appDir(root), "world");
   const here = clonedFrom(bin, world);
   const sources = readSources(root);
-  const remote = await Promise.all(
-    sources.map(async ({ id, url }) => {
-      try {
-        return here === url
-          ? { id, url, downloaded: true, ...readWorld(world) }
-          : { id, url, downloaded: false, ...(await peek(bin, url)) };
-      } catch (error) {
-        return { id, url, error: error.message.trim() };
-      }
-    }),
-  );
-  // A world cloned from a repository nobody listed goes by its URL.
-  if (here && here !== STARTER_ORIGIN && !sources.some((s) => s.url === here))
+  const [remote, registered] = await Promise.all([
+    Promise.all(
+      sources.map(async ({ id, url }) => {
+        try {
+          return here === url
+            ? { id, url, downloaded: true, ...readWorld(world) }
+            : { id, url, downloaded: false, ...(await peek(bin, url)) };
+        } catch (error) {
+          return { id, url, error: error.message.trim() };
+        }
+      }),
+    ),
+    listRegistryWorlds(root),
+  ]);
+  // The world here, unless it's a listed one, goes by its page at the registry
+  // it came from, or by its repository's URL.
+  const own =
+    here && here !== STARTER_ORIGIN && !sources.some((s) => s.url === here)
+      ? (registryEntry(repoGit(bin, world), "installed")?.page ?? here)
+      : undefined;
+  remote.push(...registered.filter(({ id }) => id !== own));
+  if (own)
     remote.push(
-      listed(here, here, () => ({ downloaded: true, ...readWorld(world) })),
+      listed(own, here, () => ({ downloaded: true, ...readWorld(world) })),
     );
   const starter = bundledStarter(root);
   if (starter && !sources.some((entry) => entry.id === STARTER_ID)) {
@@ -352,16 +456,61 @@ export async function fetchWorld(root, id, report, signal) {
 }
 
 /**
+ * The world whose page is at `address`, when a registry is there: any site can
+ * be one. Undefined for a site that isn't, whose address is a repository's.
+ */
+async function findRegistryWorld(root, address, signal) {
+  const { origin } = new URL(address);
+  const registry = await findRegistry(origin, signal);
+  if (!registry) {
+    // Taken for a repository, its files wouldn't be checked.
+    if (registryOrigins(root).some((one) => URL.parse(one)?.origin === origin))
+      throw new Error(`Couldn't reach ${origin}. Try again later.`);
+    return undefined;
+  }
+  const world = await registry.at(address);
+  // Its host may hold repositories too.
+  if (!world && address.endsWith(".git")) return undefined;
+  if (!world)
+    throw new Error(`${registry.name} has no world at ${address} to start.`);
+  return { ...world, registry: registry.origin };
+}
+
+/**
+ * A registry's world in `into`: exactly the commit it names, its files checked
+ * before any of them is written out.
+ */
+async function cloneRegistryWorld(bin, world, into, report, signal) {
+  mkdirSync(into);
+  const git = initWorld(bin, into, world.repository);
+  const release = releaseOf(world);
+  await fetchReleased(
+    bin,
+    into,
+    { url: world.repository, ...release },
+    report,
+    signal,
+  );
+  git(["checkout", "--quiet", "-B", PLAY, release.commit]);
+  setRegistryEntry(git, "installed", {
+    registry: world.registry,
+    world: world.id,
+    page: world.page,
+  });
+}
+
+/**
  * Setup's download: the picked world cloned at its newest release into
  * `world/`, branch `play` at that commit. Cloned in `library/` and moved in
  * whole, so a failed clone leaves nothing (`library/` and `world/` are all a
  * container on a read-only image can write to; see `Dockerfile`). It replaces
  * all that is in `world/` but what this machine keeps there (`.state/`, the
  * Gateway's token), so an install cut short is finished by the next. A world
- * already set up is never replaced; another pick that wasn't is. An `https://`
- * URL clones a world nobody listed, or the listed one it names. One fetched
- * ahead (`fetchWorld`) moves in from `library/`, and a listed one it replaces
- * goes back there. Returns the id the world is listed by.
+ * already set up is never replaced; another pick that wasn't is. An address
+ * clones a world nobody listed, by its page at a registry or its git URL, or
+ * the listed one it names. One fetched ahead (`fetchWorld`) moves in from
+ * `library/`, and a listed one it replaces goes back there. Returns the id the
+ * world is listed by.
  */
 export async function cloneWorld(root, picked, report, signal) {
   const bin = gitOrFail(root);
@@ -371,11 +520,30 @@ export async function cloneWorld(root, picked, report, signal) {
     sources.find((entry) => entry.id === picked || sameRepo(entry.url, picked))
       ?.id ?? (sameRepo(picked, STARTER_ORIGIN) ? STARTER_ID : picked);
   const starter = id === STARTER_ID ? bundledStarter(root) : undefined;
-  const source =
-    sources.find((entry) => entry.id === id) ??
-    (/^https:\/\/\S+$/.test(id) ? { id, url: id } : undefined);
-  if (!starter && !source) throw new Error(`No world ${id} is listed.`);
-  if (source && clonedFrom(bin, world) === source.url) return id;
+  const listing = sources.find((entry) => entry.id === id);
+  if (!starter && !listing && !isAddress(id))
+    throw new Error(`No world ${id} is listed.`);
+  /** What the world here is listed by, when `id` is only its repository. */
+  const here = () =>
+    listing
+      ? id
+      : (registryEntry(repoGit(bin, world), "installed")?.page ?? id);
+  if (!starter && clonedFrom(bin, world) === (listing?.url ?? id))
+    return here();
+  const registered =
+    starter || listing ? undefined : await findRegistryWorld(root, id, signal);
+  const source = registered
+    ? { id: registered.page, url: registered.repository }
+    : (listing ?? { id, url: id });
+  if (!starter && clonedFrom(bin, world) === source.url) {
+    const entry = registered && registryEntry(repoGit(bin, world), "installed");
+    // A repository may hold other worlds, or have been cloned unchecked.
+    if (
+      !registered ||
+      (entry?.registry === registered.registry && entry.world === registered.id)
+    )
+      return here();
+  }
   if (starter && clonedFrom(bin, world) === STARTER_ORIGIN) return id;
   if (existsSync(path.join(world, "openclaw.json")))
     throw new Error("A world is set up already.");
@@ -385,7 +553,10 @@ export async function cloneWorld(root, picked, report, signal) {
   try {
     if (starter) {
       initBundledClone(bin, starter, STARTER_ORIGIN, partial);
-    } else if (clonedFrom(bin, libraryOf(root, id)) === source.url) {
+    } else if (registered) {
+      await cloneRegistryWorld(bin, registered, partial, report, signal);
+      checkWorld(partial, registered.page);
+    } else if (listing && clonedFrom(bin, libraryOf(root, id)) === source.url) {
       move(libraryOf(root, id), partial, libraryStaging(root));
     } else {
       const release = newestRemoteRelease(bin, source.url);
@@ -435,7 +606,7 @@ export async function cloneWorld(root, picked, report, signal) {
   for (const part of gitLast(readdirSync(partial)))
     move(path.join(partial, part), path.join(world, part), staging);
   rmSync(partial, { recursive: true, force: true });
-  return id;
+  return source.id;
 }
 
 /** Every file of a commit, `path → { sha, size }`, from GitHub's API. */
@@ -473,9 +644,22 @@ export function downloadSize(from, to) {
   return size;
 }
 
+/** The newest release of the live world: its registry's word, or its tags. */
+async function newestRelease(bin, git, url) {
+  const entry = registryEntry(git, "installed");
+  if (!entry) return newestRemoteRelease(bin, url);
+  const registry = await findRegistry(entry.registry);
+  if (!registry) throw new Error(`Couldn't reach ${entry.registry}.`);
+  const world = await registry.world(entry.world);
+  // Taken down there, it stays as it is here.
+  return (
+    world && { url: world.repository, registered: true, ...releaseOf(world) }
+  );
+}
+
 /**
  * Whether the creator released something newer than the commit the world stands
- * on, nothing fetched: the newest release by `ls-remote`, new unless it's
+ * on, nothing fetched: the newest release (`newestRelease`), new unless it's
  * `play`'s commit or in its history. Downloaded (its tag is here, as
  * `world_update` reads it): with its notes. Not downloaded: its size from
  * GitHub's file lists, display only, absent when GitHub can't say.
@@ -489,7 +673,7 @@ export async function checkLiveWorld(root) {
   const head = commitOf(git, PLAY);
   if (!head) return { checked: false };
   const current = { commit: head, version: versionOf(git) ?? null };
-  const release = newestRemoteRelease(bin, url);
+  const release = await newestRelease(bin, git, url);
   if (!release) return { checked: true, current, latest: null, newer: false };
   // Newer by version when the world stands on one: a release tag moved to
   // another commit (a re-release, a local dry run) is not a new version, and
@@ -501,7 +685,8 @@ export async function checkLiveWorld(root) {
   const latest = {
     commit: release.commit,
     version: release.version,
-    url: releasePage(url, release.tag),
+    // A registry's world has its versions there, not on GitHub's pages.
+    url: release.registered ? null : releasePage(url, release.tag),
   };
   if (!newer) return { checked: true, current, latest, newer: false };
   const here = downloaded(git, release);
@@ -541,10 +726,12 @@ export async function downloadLiveWorld(root, report) {
   const bin = gitOrFail(root);
   const url = clonedFrom(bin, world);
   if (!url) throw new Error("This world isn't a clone, so it can't download.");
-  const release = newestRemoteRelease(bin, url);
+  const release = await newestRelease(bin, repoGit(bin, world), url);
   if (!release) throw new Error("The creator hasn't released anything yet.");
+  const tag = `refs/tags/${release.tag}`;
   try {
-    await fetchRelease(bin, world, url, release.tag, report);
+    if (release.registered) await fetchReleased(bin, world, release, report);
+    else await fetchInto(bin, world, { url, from: tag, to: tag }, report);
   } catch (error) {
     throw new Error(`Couldn't download it: ${error.message}`);
   }
@@ -572,6 +759,254 @@ export function liveSaves(root) {
       version: versionOf(git) ?? null,
     },
   };
+}
+
+/** What a world started from scratch is called until its creator names it. */
+function starterName(root) {
+  const starter = bundledStarter(root);
+  return starter && readJson(path.join(starter, "package.json")).displayName;
+}
+
+/** What publishing the live world would send, and why it can't, if it can't. */
+function readPublish(root) {
+  const { world, git } = liveGit(root);
+  const title = releaseTitle(world);
+  const published = registryEntry(git, "published");
+  const own = readRelease(world);
+  const earlier = commitOf(git, PUBLISHED) ?? PLAY;
+  const release = withEarlier(git, own, earlier);
+  const contents = contentsOf(release.files);
+  const problem =
+    !published && originOf(git) !== STARTER_ORIGIN
+      ? "not-yours"
+      : title.name === starterName(root)
+        ? "unnamed"
+        : overLimit([...release.files, { path: "package.json", bytes: 0 }])
+          ? "too-big"
+          : null;
+  return {
+    world,
+    git,
+    title,
+    published,
+    own,
+    earlier,
+    release,
+    contents,
+    problem,
+  };
+}
+
+/** The registry this copy publishes worlds to: the first that takes them. */
+async function publishingRegistry(root, signal) {
+  return (await readRegistries(root, signal)).find(
+    ({ publishes }) => publishes,
+  );
+}
+
+/** Which version was last published from here: 2 for a release's "2.0.0". */
+function publishedVersion(git) {
+  const commit = commitOf(git, PUBLISHED);
+  return commit
+    ? parseInt(
+        JSON.parse(text(git, ["show", `${commit}:package.json`])).version,
+      )
+    : null;
+}
+
+/** What `publish` would send, for its creator to look over. */
+export function checkPublish(root) {
+  const { git, title, published, release, contents, problem } =
+    readPublish(root);
+  return {
+    problem,
+    ...title,
+    page: published?.page ?? null,
+    version: published?.page ? publishedVersion(git) : null,
+    characters: release.characters.length,
+    ...contents,
+    skipped: release.skipped,
+  };
+}
+
+/** What git calls a file that holds `content`. */
+const blobId = (content) =>
+  createHash("sha1")
+    .update(`blob ${content.length}\0`)
+    .update(content)
+    .digest("hex");
+
+/** How many are in memory at once, since a world's can be 1 GB. */
+const ART_AT_ONCE = 50;
+
+/** `release` with its pictures and recordings stored, without what they hide. */
+async function storeArt(git, world, release) {
+  const files = new Map(release.files.map((file) => [file.path, file]));
+  const waiting = release.files.filter(
+    (file) => file.blob === undefined && file.content === undefined,
+  );
+  const clean = async (file) => {
+    try {
+      const raw = readFileSync(path.join(world, file.path));
+      const content = file.path.endsWith(".wav")
+        ? plainRecording(raw)
+        : plainPicture(raw, (await sharp(raw).metadata()).orientation);
+      // One with nothing to hide goes from where it is, if it's still that.
+      return content.equals(raw)
+        ? { ...file, seen: blobId(raw) }
+        : { ...file, content, bytes: content.length };
+    } catch (error) {
+      throw new Error(`${file.path} can't be read.`, { cause: error });
+    }
+  };
+  for (let at = 0; at < waiting.length; at += ART_AT_ONCE) {
+    const cleaned = await Promise.all(
+      waiting.slice(at, at + ART_AT_ONCE).map(clean),
+    );
+    for (const { path, bytes, blob } of storeRelease(git, world, {
+      files: cleaned,
+    }))
+      files.set(path, { path, bytes, blob });
+  }
+  return { ...release, files: [...files.values()] };
+}
+
+/** How often an upload that fails starts again, with a new key. */
+const UPLOADS = 3;
+
+/**
+ * Publishes the live world: the registry is told what's coming, its creator
+ * confirms there and gives Kazusa the code it shows them (`codes`), and Kazusa
+ * uploads it to where the registry says. The world, its game and its saves stay
+ * as they are.
+ */
+export async function publishWorld(root, { codes }, report, signal) {
+  const {
+    world,
+    git,
+    title,
+    published,
+    own,
+    earlier,
+    release,
+    contents,
+    problem,
+  } = readPublish(root);
+  if (problem) throw new Error(`This world can't be published: ${problem}.`);
+  const registry = await publishingRegistry(root, signal);
+  if (!registry)
+    throw new Error("Couldn't reach anywhere to publish it. Try again later.");
+  const bin = gitOrFail(root);
+  const stored = {
+    ...own,
+    files: storeRelease(git, world, await storeArt(git, world, own)),
+  };
+  const start = (id) =>
+    registry.publish({
+      ...title,
+      world: id,
+      contents: { characters: release.characters.length, ...contents },
+    });
+  // Another registry has none of the last one's IDs.
+  const known =
+    published?.registry === registry.origin ? published.world : null;
+  const publish = await start(known).catch((error) => {
+    // Gone there, so it's a new world.
+    if (known && error.status === 404) return start(null);
+    throw error;
+  });
+  report({ stage: "confirming", percent: 0, url: publish.page });
+  let right;
+  let upload;
+  for await (const code of codes) {
+    try {
+      upload = await publish.upload(code);
+      right = code;
+      break;
+    } catch (error) {
+      if (error.code !== "kazusa_publish_code_wrong") throw error;
+      report({
+        stage: "confirming",
+        percent: 0,
+        url: publish.page,
+        wrong: true,
+      });
+    }
+  }
+  if (!upload) throw new Error("Cancelled.");
+  // Before anything is sent, so trying again goes to the same place.
+  const entry = { registry: registry.origin, world: upload.world };
+  setRegistryEntry(git, "published", {
+    ...entry,
+    page: upload.world === known ? published.page : undefined,
+  });
+  report({ stage: "sending", percent: 0 });
+  // Published from another machine, or the last answer never came.
+  if (upload.parent && !commitOf(git, upload.parent))
+    await fetchInto(
+      signedIn(bin, upload),
+      world,
+      { url: upload.repository, from: upload.parent, to: PUBLISHED },
+      undefined,
+      signal,
+    );
+  // What the registry has now, whatever this copy knew of it.
+  const files = storeRelease(
+    git,
+    world,
+    withEarlier(git, stored, upload.parent ?? earlier),
+  );
+  const version = `${upload.version}.0.0`;
+  const commit = commitRelease(
+    git,
+    world,
+    files,
+    releaseManifest(
+      world,
+      {
+        package: upload.package,
+        version,
+        repository: upload.repository,
+        files,
+      },
+      bundledStarter(root),
+    ),
+    version,
+    upload.parent ?? undefined,
+  );
+  // As the registry will, before anything is sent.
+  checkReleased(git, commit);
+  for (let tries = 1; ; tries++)
+    try {
+      await pushRelease(
+        bin,
+        world,
+        upload,
+        commit,
+        // Git first counts and packs what it sends, in no time to speak of.
+        (sent) => sent.stage === "sending" && report(sent),
+        signal,
+      );
+      break;
+    } catch (error) {
+      if (signal?.aborted || tries === UPLOADS) throw error;
+      const next = await publish.upload(right);
+      // The commit is made for these, and would replace someone else's.
+      if (
+        ["world", "package", "version", "parent"].some(
+          (key) => next[key] !== upload[key],
+        )
+      )
+        throw new Error(
+          "It was published from elsewhere meanwhile. Try again.",
+        );
+      upload = next;
+    }
+  report({ stage: "checking", percent: 100 });
+  const { status, page } = await publish.finish(commit);
+  git(["update-ref", PUBLISHED, commit]);
+  setRegistryEntry(git, "published", { ...entry, page });
+  return { version: upload.version, listed: status === "released", page };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -616,6 +1051,23 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       deleteSave(git, world, id ?? "");
       return {};
     },
+    "publish-registry": async () => ({
+      name: (await publishingRegistry(root))?.name ?? null,
+    }),
+    "publish-check": () => checkPublish(root),
+    publish: () =>
+      publishWorld(
+        root,
+        {
+          codes: createInterface({
+            input: process.stdin,
+            signal: controller.signal,
+          }),
+        },
+        progress,
+        controller.signal,
+        // Left open, it would keep this running after the last code.
+      ).finally(() => process.stdin.destroy()),
   };
   if (command in commands)
     try {

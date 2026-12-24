@@ -1,0 +1,123 @@
+# World registries
+
+A registry is a site that lists worlds and takes new ones. Kazusa knows none of
+them by more than an address: whatever a registry is called, and wherever it
+keeps its worlds, it says itself. Kazusa's side is `scripts/registry.mjs` (the
+protocol) and `scripts/world.mjs` (what's done with it).
+
+`registries` in `apps/kazusa/world-sources.json` names the ones a copy asks,
+each an origin; `KAZUSA_REGISTRIES` (separated by commas) takes its place, for a
+registry being built. Addresses are https. One on this machine may be http, and
+only a registry on this machine may name such an address.
+
+## Finding one
+
+`GET <origin>/.well-known/kazusa-registry.json`, plain JSON:
+
+```json
+{
+  "name": "Harbor",
+  "worlds.v1": "https://harbor.example/api/worlds",
+  "publish.v1": "https://harbor.example/api/publishes"
+}
+```
+
+An address may be relative to the origin. This file may redirect, three times at
+most and never to this machine; the addresses in it may not. A registry that
+takes no worlds leaves `publish.v1` out. A change that an older Kazusa couldn't
+read gets a new key (`worlds.v2`) beside the old one.
+
+Everything else answers `{ "data": … }`, or an error status with
+`{ "error": { "code", "message" } }`. `message` is shown to the player as it is.
+A request that got no answer is sent again, so each must answer the same the
+second time.
+
+## `worlds.v1`
+
+| Request             | Answer                                            |
+| :------------------ | :------------------------------------------------ |
+| `GET`               | Its worlds, newest first, 100 at most             |
+| `GET ?search=words` | Those that match                                  |
+| `GET ?page=<url>`   | The one whose page is at that address, or nothing |
+| `GET /<id>`         | One world; 404 when it's gone                     |
+
+A world:
+
+| Field                         | Meaning                                                            |
+| :---------------------------- | :----------------------------------------------------------------- |
+| `id`                          | Lasting, letters, digits, `-` and `_`; its address may change      |
+| `name`, `description`, `page` | What people read, and its page there                               |
+| `cover`                       | A picture's address, or null                                       |
+| `repository`                  | Where git fetches it, without signing in                           |
+| `version`, `commit`           | The newest released version, a whole number, and exactly its files |
+
+Setup shows the four newest worlds of each registry beside the listed ones, and
+takes the address of any world's page: the site at that address is asked whether
+it is a registry, listed here or not. So a world shown there needs a `page` on
+the registry's own origin that doesn't end in `.git`, and isn't shown without.
+
+**Only `commit` is ever used.** Whatever else is in the repository (a branch, a
+tag, a later push) is no version until the registry says so. Kazusa fetches that
+commit, checks every file of it (below) before any is written out, and only then
+tags it `v<version>.0.0`. From there an update is like any other world's
+([worlds §2](worlds.md)): the player is told, and chooses.
+
+`kazusa.installed.registry`, `kazusa.installed.world` and
+`kazusa.installed.page` in the world's git config say whom to ask for newer
+versions, and which world setup shows as this one. A world that's gone from its
+registry goes on here as it is.
+
+## `publish.v1`
+
+1. `POST` with
+   `{ name, description, contents: { characters, pages, pictures, voices, bytes }, world }`,
+   where `world` is the ID from the last time, or null. The answer is
+   `{ id, secret, page }`; `secret` goes with what follows as
+   `Authorization: Bearer`.
+2. The creator opens `page`, signs in, confirms, and gets a code of at most 8
+   letters and digits, which they type into Kazusa. The code goes from the
+   registry to Kazusa and never the other way: without it, a link somebody sent
+   them could publish a stranger's world as theirs.
+3. `POST /<id>/upload` with `{ code }`. A wrong one is the error
+   `kazusa_publish_code_wrong`, and may be tried again. The answer is
+   `{ world, repository, key, package, version, parent }`: where to push, a
+   short-lived key for that repository alone, the name and version its
+   `package.json` must have, and the commit it goes on top of (null for the
+   first). Asking again gives a new key and ends the last.
+4. Kazusa pushes one commit on `parent` to `main`, straight to `repository`. The
+   key goes in git's environment, never on a command line or in a file.
+5. `POST /<id>/finish` with `{ commit }`. The registry ends the key, checks the
+   files by the same list, and answers `{ status, page }`: `released`, or
+   `reviewing` when a person looks at it first.
+
+`kazusa.published.registry` and `kazusa.published.world` say where the next
+version goes, and `refs/kazusa/published` is the last one the registry took.
+What play wrote in goes as `parent` had it, so publishing from another machine
+keeps what characters were published knowing.
+
+## What a world may have
+
+`src/world/release-files.ts` is the list, held twice: to what goes out, and to
+what comes in from a registry. A registry holds its own copy and should refuse
+the rest too. It starts strict: anything not on it is refused.
+
+| Files                                                                         | Limits                                                     |
+| :---------------------------------------------------------------------------- | :--------------------------------------------------------- |
+| `package.json`                                                                | Listed fields only; `renames` only from page ID to page ID |
+| `shared/wiki/**.md`                                                           | 50 KB each, 4 KB of it front matter; 5,000 pages, 25 MB    |
+| `MEMORY.md` and `wiki/{characters,concepts,entities}/**.md` of each character | 50 KB each, 4 KB of it front matter; 25 MB together        |
+| `stickers.json`, `portraits.json`, `backdrops.json`, `voice.json`             | Known fields only, 5 MB together; voices only a provider's |
+| Cover, display pictures, stickers, portraits and backdrops: WebP, PNG, JPEG   | 5 MB each                                                  |
+| `voice/reference.wav`                                                         | 3 MB each, 200 MB together                                 |
+| All of it                                                                     | 1 GB and 20,000 files; plain files, no links or programs   |
+
+Pictures go out as only the parts of their files that draw them
+(`src/world/plain-picture.ts`): where a photo was taken or the words an image
+model was given stay behind, and nothing is drawn again. A recording goes out as
+only its sound, and the name of the file it came from stays behind too. No name
+may be one Windows keeps for itself, such as `aux.md`.
+
+Skills, music, plugins and any other code stay out: Kazusa takes a world's
+settings and skills into its own, so they'd run on the machine of whoever starts
+it. `kazusa.config` is held to a list for the same reason: a setting such as
+`memory.embedding.baseUrl` would send its players' keys elsewhere.

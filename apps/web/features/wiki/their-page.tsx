@@ -6,6 +6,7 @@ import type {
   WikiPage,
   WikiSourceResponse,
 } from "@kazusa/client";
+import { Prose, RichText, WikiLink } from "@kazusa/pages";
 import { GlobeIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useState, type ReactNode } from "react";
@@ -18,9 +19,7 @@ import { Button, IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { Note } from "@/ui/note";
 import { CharacterAvatar } from "../characters/character-avatar";
-import { Prose } from "../entities/prose";
 import { PageArticle } from "./article";
-import { RichText, WikiLink } from "./links";
 import { BODY_TRANSITION, withTransition } from "./motion";
 import { PageEditor } from "./page-editor";
 import { Eyebrow, PageHead, PageProblems, Sheet } from "./page-header";

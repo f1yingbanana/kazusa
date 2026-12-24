@@ -12,7 +12,7 @@ import { RadioCard, RadioList } from "@/ui/radio-list";
 import { useTypewriter } from "@/hooks/use-typewriter";
 import { DownloadProgress } from "./download-progress";
 
-/** The picker's own choice: a world from a git URL nobody listed. */
+/** The picker's own choice: a world nobody listed, by its address. */
 export const REPO = "repo";
 /** The intro's last line, which glides into the picker's heading. */
 export const TITLE_TRANSITION = { viewTransitionName: "setup-title" } as const;
@@ -22,19 +22,25 @@ export const COVER_TRANSITION = { viewTransitionName: "world-cover" } as const;
 export const STORY_TITLE =
   "text-center font-mono text-2xl/8 font-normal tracking-tight text-balance text-ui-ink sm:text-[2rem]/10";
 
-/** A card with no art: glyph waves, its name on a band across them. */
-function Glyphs({ name, still }: { name: string; still: boolean }) {
+/** A card with no art: glyph waves, with what it does on a band across them. */
+function Glyphs({ action, still }: { action?: string; still: boolean }) {
   return (
     <>
       <GlyphField paused={still} className="text-ui-primary" />
-      <span className="absolute inset-0 grid place-items-center">
-        <span className="max-w-[80%] truncate bg-ui-tint px-2 font-mono text-lg text-ui-ink sm:text-2xl">
-          {name}
+      {action ? (
+        <span className="absolute inset-0 grid place-items-center">
+          <span className="max-w-[80%] truncate bg-ui-tint px-2 font-mono text-lg text-ui-ink sm:text-2xl">
+            {action}
+          </span>
         </span>
-      </span>
+      ) : null}
     </>
   );
 }
+
+/** On a phone the address field opens below the fold, under the last card. */
+const showForm = (form: HTMLFormElement | null) =>
+  form?.scrollIntoView({ block: "center" });
 
 /**
  * Worlds as portrait cards in a row (two to a row on a phone). The one hovered
@@ -61,6 +67,8 @@ export function WorldPicker({
   const t = useTranslations("setup.worldPicker");
   const [hovered, setHovered] = useState<string | null>(null);
   const [url, setUrl] = useState("");
+  /** Covers that wouldn't load: a registry's come from wherever it keeps them. */
+  const [missing, setMissing] = useState<readonly string[]>([]);
   const inView = hovered ?? value;
   const world = worlds.find(({ id }) => id === inView);
   const defaultHeading = t("headingDefault");
@@ -93,7 +101,6 @@ export function WorldPicker({
         data-open={open || undefined}
         className="motion-reduce:transition-none max-sm:aspect-3/4 sm:h-full sm:grow sm:basis-0 sm:transition-[flex-grow] sm:duration-500 sm:ease-[cubic-bezier(0.2,0.9,0.3,1)] sm:data-open:grow-3 sm:motion-reduce:transition-none"
         frameClassName="shadow-[0_0_90px_-12px_transparent] transition-shadow duration-500 motion-reduce:transition-none group-data-[open]/card:shadow-[0_0_90px_-12px_var(--ui-primary)]"
-        labelClassName="sm:sr-only"
       >
         <span
           className={cx(
@@ -144,16 +151,18 @@ export function WorldPicker({
             card(
               option.id,
               option.title,
-              option.cover ? (
+              option.cover && !missing.includes(option.cover) ? (
                 <img
                   src={option.cover}
                   alt=""
+                  referrerPolicy="no-referrer"
+                  onError={() => setMissing([...missing, option.cover!])}
                   style={option.id === value ? COVER_TRANSITION : undefined}
                   className="size-full object-cover"
                 />
               ) : (
                 <Glyphs
-                  name={option.bundled ? t("newGlyph") : option.title}
+                  action={option.bundled ? t("newGlyph") : undefined}
                   still={inView !== option.id}
                 />
               ),
@@ -167,7 +176,7 @@ export function WorldPicker({
           {card(
             REPO,
             t("repoLabel"),
-            <Glyphs name={t("repoGlyph")} still={inView !== REPO} />,
+            <Glyphs action={t("repoGlyph")} still={inView !== REPO} />,
           )}
         </RadioList>
       </div>
@@ -188,6 +197,7 @@ export function WorldPicker({
       </p>
       {value === REPO ? (
         <form
+          ref={showForm}
           className="flex w-full max-w-md items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();

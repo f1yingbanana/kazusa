@@ -10,17 +10,21 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import sharp from "sharp";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PLAY } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   checkLiveWorld,
+  checkPublish,
   cloneWorld,
   downloadLiveWorld,
   downloadSize,
   fetchWorld,
   listWorlds,
+  publishWorld,
   SOURCES,
   WORLD,
 } from "./world.mjs";
@@ -452,5 +456,374 @@ describe("downloadSize", () => {
     });
     // The same picture twice is downloaded once.
     expect(downloadSize(from, to)).toBe(11 + 120 + 5000);
+  });
+});
+
+describe("a registry", () => {
+  let server;
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    server?.close();
+    server = undefined;
+  });
+
+  /** What a creator types: a wrong code, then the right one. */
+  async function* codes() {
+    yield "nope";
+    yield "AB12";
+  }
+
+  /**
+   * A stand-in registry with one world, which loses its first answer to
+   * `finish` and whose git isn't there for the first upload.
+   */
+  async function registry() {
+    const folder = mkdtempSync(path.join(tmpdir(), "kazusa-registry-"));
+    const repository = path.join(folder, "harbor");
+    git(folder, "init", "--quiet", "--bare", "--initial-branch=main", "harbor");
+    const seen = {
+      started: [],
+      finished: [],
+      keys: 0,
+      repository,
+      world: null,
+    };
+    server = createServer(async (request, response) => {
+      let raw = "";
+      for await (const chunk of request) raw += chunk;
+      const body = raw ? JSON.parse(raw) : undefined;
+      const answer = (data) => response.end(JSON.stringify({ data }));
+      const refuse = (status, code, message) => {
+        response.statusCode = status;
+        response.end(JSON.stringify({ error: { code, message } }));
+      };
+      const { pathname, searchParams } = new URL(request.url, seen.origin);
+      const page = `${seen.origin}/me/harbor`;
+      if (pathname === "/.well-known/kazusa-registry.json")
+        return response.end(
+          JSON.stringify({
+            name: "Harbor Registry",
+            "worlds.v1": "/worlds",
+            "publish.v1": `${seen.origin}/publishes`,
+          }),
+        );
+      if (pathname === "/worlds")
+        return answer(
+          seen.world && [null, page].includes(searchParams.get("page"))
+            ? [seen.world]
+            : [],
+        );
+      if (pathname === "/worlds/1")
+        return seen.world ? answer(seen.world) : refuse(404, "gone", "Gone.");
+      if (pathname === "/publishes") {
+        seen.started.push(body);
+        if (body.world === "gone") return refuse(404, "gone", "Gone.");
+        return answer({ id: "1", secret: "s", page: `${seen.origin}/confirm` });
+      }
+      if (request.headers.authorization !== "Bearer s")
+        return refuse(403, "not_yours", "No.");
+      if (pathname.endsWith("/finish")) {
+        seen.finished.push(body.commit);
+        if (seen.finished.length === 1) return request.socket.destroy();
+        const version = (seen.world?.version ?? 0) + 1;
+        const main = git(repository, "rev-parse", "main");
+        if (seen.world?.commit !== body.commit)
+          seen.world = {
+            id: "1",
+            name: "Harbor",
+            description: "By the sea.",
+            author: "Me",
+            cover: null,
+            page,
+            repository: `${seen.origin}/git/harbor`,
+            version,
+            commit: main,
+          };
+        return answer({ status: "reviewing", version, page });
+      }
+      if (body.code !== "AB12")
+        return refuse(403, "kazusa_publish_code_wrong", "Wrong.");
+      seen.keys++;
+      answer({
+        world: "1",
+        repository: `${seen.origin}/git/${seen.keys === 1 ? "down" : "harbor"}`,
+        key: "k",
+        package: "harbor",
+        version: (seen.world?.version ?? 0) + 1,
+        parent: seen.world?.commit ?? null,
+      });
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    seen.origin = `http://127.0.0.1:${server.address().port}`;
+    vi.stubEnv("KAZUSA_REGISTRIES", seen.origin);
+    // Git reads its repositories off the disk.
+    put(
+      path.join(folder, ".gitconfig"),
+      [
+        `[url "${folder}/"]\n\tinsteadOf = ${seen.origin}/git/\n`,
+        // As exact as the rule an upload has, which would win over the one above.
+        `[url "${repository}"]\n\tinsteadOf = ${seen.origin}/git/harbor\n`,
+        `\tpushInsteadOf = ${seen.origin}/git/harbor\n`,
+      ].join(""),
+    );
+    vi.stubEnv("HOME", folder);
+    return seen;
+  }
+
+  /** A world started from the starter, as setup leaves it. */
+  async function started() {
+    const { root, live } = kazusa();
+    cpSync(
+      path.join(import.meta.dirname, "../apps/kazusa/starter"),
+      path.join(root, "apps/kazusa/starter"),
+      { recursive: true },
+    );
+    await cloneWorld(root, "starter");
+    const manifest = path.join(live, "package.json");
+    const name = (displayName) =>
+      put(
+        manifest,
+        JSON.stringify({
+          ...JSON.parse(readFileSync(manifest, "utf8")),
+          displayName,
+        }),
+      );
+    return { root, live, name };
+  }
+
+  it("takes what its creator confirmed, then updates the same world", async () => {
+    const seen = await registry();
+    const { root, live, name } = await started();
+    expect(checkPublish(root).problem).toBe("unnamed");
+    name("Harbor");
+    // A picture that says how it was made.
+    const drawn = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: "red" },
+    })
+      .withExif({ IFD0: { ImageDescription: "my address" } })
+      .webp()
+      .toBuffer();
+    put(path.join(live, "shared/cover.webp"), drawn);
+    put(path.join(live, "shared/wiki/characters/arona.md"), "# Arona\n");
+    put(
+      path.join(live, "workspaces/arona/MEMORY.md"),
+      "# Arona\n\nI know the harbor.\n",
+    );
+    expect(checkPublish(root)).toMatchObject({
+      problem: null,
+      page: null,
+      version: null,
+    });
+    const before = git(live, "rev-parse", PLAY);
+    const progress = [];
+    const page = `${seen.origin}/me/harbor`;
+    await expect(
+      publishWorld(root, { codes: codes() }, (at) => progress.push(at)),
+    ).resolves.toEqual({ version: 1, listed: false, page });
+    const url = `${seen.origin}/confirm`;
+    expect(progress.slice(0, 2)).toEqual([
+      { stage: "confirming", percent: 0, url },
+      { stage: "confirming", percent: 0, url, wrong: true },
+    ]);
+    // The first upload failed, and the first answer was lost.
+    expect(seen.keys).toBe(2);
+    expect(seen.finished).toHaveLength(2);
+    // Only stages the dialog has words for.
+    expect(new Set(progress.map(({ stage }) => stage))).toEqual(
+      new Set(["confirming", "sending", "checking"]),
+    );
+    expect(git(seen.repository, "rev-parse", "main")).toBe(seen.finished[0]);
+    const cover = execFileSync("git", ["show", "main:shared/cover.webp"], {
+      cwd: seen.repository,
+    });
+    expect((await sharp(cover).metadata()).exif).toBeUndefined();
+
+    put(path.join(live, "shared/wiki/concepts/tides.md"), "# Tides\n");
+    expect(checkPublish(root)).toMatchObject({ page, version: 1 });
+    // Its own copy of the last version isn't needed to go on from it.
+    git(live, "update-ref", "-d", "refs/kazusa/published");
+    // Nor to keep what someone who has since lived in it was published knowing.
+    put(path.join(live, "workspaces/arona/wiki/days/2026-10-24.md"), "A day");
+    put(
+      path.join(live, "workspaces/arona/MEMORY.md"),
+      "# Arona\n\nA secret.\n",
+    );
+    await publishWorld(root, { codes: codes() }, () => {});
+    expect(
+      git(seen.repository, "show", "main:workspaces/arona/MEMORY.md"),
+    ).toBe("# Arona\n\nI know the harbor.");
+    expect(seen.started.map(({ world }) => world)).toEqual([null, "1"]);
+    expect(git(seen.repository, "rev-parse", "main^")).toBe(seen.finished[0]);
+    // The world itself stands where it did.
+    expect(git(live, "rev-parse", PLAY)).toBe(before);
+
+    // One that's gone from the registry starts again as a new world.
+    git(live, "config", "kazusa.published.world", "gone");
+    await publishWorld(root, { codes: codes() }, () => {});
+    expect(seen.started.slice(-2).map(({ world }) => world)).toEqual([
+      "gone",
+      null,
+    ]);
+  }, 40_000);
+
+  it("sends nothing made for a version that has since gone out", async () => {
+    const seen = await registry();
+    const { root, name } = await started();
+    name("Harbor");
+    // Out from another machine, while the first upload here fails.
+    const other = (at) => {
+      if (at.stage !== "sending") return;
+      seen.world = { version: 1, commit: "a".repeat(40) };
+    };
+    await expect(publishWorld(root, { codes: codes() }, other)).rejects.toThrow(
+      "from elsewhere",
+    );
+    expect(seen.keys).toBe(2);
+    expect(git(seen.repository, "for-each-ref")).toBe("");
+  }, 40_000);
+
+  it("won't publish a world somebody else made", async () => {
+    await registry();
+    const { root } = kazusa();
+    await cloneWorld(root, "demo");
+    expect(checkPublish(root).problem).toBe("not-yours");
+    await expect(publishWorld(root, {}, () => {})).rejects.toThrow("not-yours");
+  });
+
+  it("gives a world to start and later versions of it", async () => {
+    const seen = await registry();
+    const creator = await started();
+    creator.name("Harbor");
+    await publishWorld(creator.root, { codes: codes() }, () => {});
+
+    const { root, live } = kazusa();
+    const page = `${seen.origin}/me/harbor`;
+    expect((await listWorlds(root)).at(-1)).toMatchObject({
+      id: page,
+      downloaded: false,
+      package: { displayName: "Harbor" },
+    });
+    await expect(cloneWorld(root, `${page}/lore`)).rejects.toThrow(
+      "Harbor Registry has no world at",
+    );
+    await expect(
+      cloneWorld(root, `${seen.origin}/git/other.git`),
+    ).rejects.not.toThrow("has no world at");
+    await expect(cloneWorld(root, page)).resolves.toBe(page);
+    await expect(cloneWorld(root, page)).resolves.toBe(page);
+    // Another world of the same repository isn't this one.
+    git(live, "config", "kazusa.installed.world", "2");
+    await cloneWorld(root, page);
+    expect(git(live, "config", "kazusa.installed.world")).toBe("1");
+    expect(git(live, "rev-parse", PLAY)).toBe(seen.world.commit);
+    const installed = {
+      id: page,
+      downloaded: true,
+      package: { displayName: "Harbor", version: "1.0.0" },
+    };
+    expect((await listWorlds(root)).at(-1)).toMatchObject(installed);
+    // Not one of those setup shows, or with nobody there to ask.
+    vi.stubEnv("KAZUSA_REGISTRIES", "http://127.0.0.1:9");
+    expect((await listWorlds(root)).at(-1)).toMatchObject(installed);
+    vi.stubEnv("KAZUSA_REGISTRIES", seen.origin);
+    await expect(checkLiveWorld(root)).resolves.toMatchObject({
+      checked: true,
+      current: { version: "1.0.0" },
+      newer: false,
+    });
+
+    put(path.join(creator.live, "shared/wiki/concepts/tides.md"), "# Tides\n");
+    await publishWorld(creator.root, { codes: codes() }, () => {});
+    // Whatever else reaches its repository isn't a version.
+    git(seen.repository, "tag", "v9.0.0", "main");
+    await expect(checkLiveWorld(root)).resolves.toMatchObject({
+      latest: { version: "2.0.0", commit: seen.world.commit },
+      newer: true,
+      downloaded: false,
+    });
+    await downloadLiveWorld(root, () => {});
+    await expect(checkLiveWorld(root)).resolves.toMatchObject({
+      newer: true,
+      downloaded: true,
+    });
+    expect(git(live, "tag")).toBe("v1.0.0\nv2.0.0");
+
+    // Going by its repository's address, it's still the same world.
+    await expect(cloneWorld(root, seen.world.repository)).resolves.toBe(page);
+
+    // A bad later version is refused, and the world stays as it is.
+    const good = seen.world;
+    const bad = published();
+    git(bad, "push", "--quiet", "--force", seen.repository, "HEAD:main");
+    seen.world = { ...good, version: 3, commit: git(bad, "rev-parse", "HEAD") };
+    await expect(downloadLiveWorld(root, () => {})).rejects.toThrow(
+      "This world can't be used",
+    );
+    expect(git(live, "tag")).toBe("v1.0.0\nv2.0.0");
+    expect(git(live, "rev-parse", PLAY)).not.toBe(seen.world.commit);
+
+    // Nor does it go by its repository's tags when its registry isn't known.
+    seen.world = good;
+    git(live, "config", "kazusa.installed.world", "");
+    await expect(checkLiveWorld(root)).rejects.toThrow("record");
+    git(live, "config", "kazusa.installed.world", "1");
+
+    // Taken down, the copy here goes on as it is.
+    seen.world = null;
+    await expect(checkLiveWorld(root)).resolves.toMatchObject({
+      latest: null,
+      newer: false,
+    });
+  }, 40_000);
+
+  it("never takes a registry's world for a repository nobody checks", async () => {
+    const seen = await registry();
+    const { root, live } = kazusa();
+    seen.world = {
+      id: "1",
+      name: "Harbor",
+      page: `${seen.origin}/me/harbor`,
+      repository: `${seen.origin}/git/harbor`,
+      version: 1,
+      commit: "a".repeat(40),
+    };
+    expect((await listWorlds(root)).at(-1)?.id).toBe(seen.world.page);
+    // One that leads to another site, or to a repository, isn't shown.
+    for (const page of [
+      "http://localhost:9/me/harbor",
+      `${seen.origin}/git/other.git`,
+    ]) {
+      seen.world.page = page;
+      expect((await listWorlds(root)).map(({ id }) => id)).not.toContain(page);
+    }
+    // Nor is one's page, while the registry doesn't answer.
+    const page = "http://127.0.0.1:9/me/harbor";
+    vi.stubEnv("KAZUSA_REGISTRIES", "not an address,http://127.0.0.1:9/");
+    await expect(cloneWorld(root, page)).rejects.toThrow("Couldn't reach");
+    expect(existsSync(path.join(live, "package.json"))).toBe(false);
+  });
+
+  it("refuses a version with what a world may not have", async () => {
+    const seen = await registry();
+    const bad = published();
+    seen.world = {
+      id: "1",
+      name: "Harbor",
+      page: `${seen.origin}/me/harbor`,
+      repository: `${seen.origin}/git/harbor`,
+      version: 1,
+      commit: git(bad, "rev-parse", "HEAD"),
+    };
+    git(bad, "push", "--quiet", seen.repository, "HEAD:main");
+    const { root, live } = kazusa();
+    seen.world.id = " ";
+    await expect(cloneWorld(root, seen.world.page)).rejects.toThrow(
+      "in a way this Kazusa doesn't know",
+    );
+    seen.world.id = "1";
+    await expect(cloneWorld(root, seen.world.page)).rejects.toThrow(
+      "This world can't be used",
+    );
+    expect(existsSync(path.join(live, "package.json"))).toBe(false);
   });
 });

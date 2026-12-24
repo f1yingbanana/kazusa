@@ -1,6 +1,7 @@
 "use client";
 
 import type { CharacterSummary } from "@kazusa/client";
+import { usePlainText } from "@kazusa/pages";
 import { EyeIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useTranslations } from "use-intl";
@@ -20,7 +21,6 @@ import { TalkGroup } from "@/ui/talk-group";
 import { CharacterAvatar } from "../characters/character-avatar";
 import { usePresence } from "../characters/presence";
 import { conversationParsers, conversationPatch } from "../chats/open";
-import { usePlainText } from "../wiki/links";
 import { rememberTalkOrigin } from "./talk-origin";
 import type { Talk } from "./talks";
 

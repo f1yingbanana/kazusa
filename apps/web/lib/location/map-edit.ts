@@ -1,19 +1,17 @@
 import type { Place, PlaceEdit } from "@kazusa/client";
 import {
+  type MapGeometry,
+  type PlaceIndex,
+  type Point,
+  buildPlaceIndex,
   computeMapGeometry,
   coordinatesOf,
   own,
+  placesOnPlane,
+  planesOf,
   positionsToSave,
   roundToMap,
-  type MapGeometry,
-  type Point,
-} from "./map-layout";
-import {
-  buildPlaceIndex,
-  planesOf,
-  placesOnPlane,
-  type PlaceIndex,
-} from "./places";
+} from "@kazusa/pages/map";
 
 /*
  * The map editor's draft: what the creator changed, kept apart from the map as

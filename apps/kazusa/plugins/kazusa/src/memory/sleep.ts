@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import type { TaskExtension } from "../taskman/types.ts";
@@ -280,9 +286,15 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     const night = held?.waiting && !held.offered ? undefined : held;
     if (night) {
       delete night.waiting;
+      const before = read(file) ?? null;
+      // Their diary's folder, before its first page: from a first night's first
+      // change on, publishing knows their pages aren't their creator's alone. A
+      // save keeps no empty folder, so there's a file in it.
+      const days = path.dirname(fileOf(agentId, "day", night.day));
+      mkdirSync(days, { recursive: true });
+      writeFileSync(path.join(days, ".gitkeep"), "");
       const relative = path.relative(deps.workspaceOf(agentId), file);
-      if (!(relative in night.preimages))
-        night.preimages[relative] = read(file) ?? null;
+      if (!(relative in night.preimages)) night.preimages[relative] = before;
       if (noted) {
         night.pages.add(noted.page);
         if (night.preimages[relative] === null) night.newPages.add(noted.page);

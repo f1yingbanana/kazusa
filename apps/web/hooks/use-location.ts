@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { useTranslations } from "use-intl";
-import type { LocationRecord } from "@kazusa/client";
+import type { LocationRecord, Place } from "@kazusa/client";
 import { toast } from "@/ui/toast";
 import { useCharacterStatus } from "@/hooks/use-characters";
 import { useSimNow } from "@/hooks/use-clock";
@@ -11,16 +11,15 @@ import { updateLocation, useLiveStore } from "@/lib/live/state";
 import { useAccess } from "@/hooks/use-access";
 import { movePlayer } from "@/lib/source/location/http";
 import { useSources, usePlacesResource } from "@/lib/source/provider";
+import { type PlaceIndex, buildPlaceIndex } from "@kazusa/pages/map";
 import {
-  buildPlaceIndex,
+  type Occupancy,
+  type Position,
   occupancy,
   positionAt,
-  type Occupancy,
-  type PlaceIndex,
-  type Position,
-} from "@/lib/location/places";
+} from "@/lib/location/positions";
 
-export function usePlaces(): PlaceIndex | null {
+export function usePlaces(): PlaceIndex<Place> | null {
   const { data } = usePlacesResource();
   return useMemo(() => (data ? buildPlaceIndex(data.places) : null), [data]);
 }

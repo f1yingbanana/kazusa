@@ -63,9 +63,10 @@ tab bar below `md`), sidebars, inspector (a sheet below `xl`), status bar
 kind breaking ties). Lists that re-sort keep their animations (`ui/steady.ts`,
 `[data-steady]`).
 
-**World**: the map (`features/world/map/*`: regions by `parent`, roads by
-`connections`, travellers on roads, the map editor in `map-editor.tsx` with its
-draft in `lib/location/map-edit.ts` and history in
+**World**: the map (drawn by `@kazusa/pages/map`, which other sites use too to
+show a world's map; `features/world/map/*` adds everyone living on it: regions
+by `parent`, roads by `connections`, travellers on roads, the map editor in
+`map-editor.tsx` with its draft in `lib/location/map-edit.ts` and history in
 `lib/state/map-edit-store.ts`, saved by `POST /kazusa/places/edit`) and the
 who's-where sidebar (`whos-where.tsx`, `place-people.tsx`). Talks show under
 their place; a talk of one (thinking aloud) shows once something is said, after
@@ -103,7 +104,9 @@ diary, night diffs, lint, Markdown editing (`features/wiki/*`).
 **Settings**: Connection, Models (providers, including a player's own
 OpenAI-compatible servers, and a model for each job), Context, States, General
 (the world's `package.json`: name, what characters speak, who the system agent
-appears as, new games), Usage, Updates (Kazusa and the world).
+appears as, new games), Publishing (the world as others will find it on a
+registry, and putting it there; the owner only), Usage, Updates (Kazusa and the
+world).
 
 **Visitors** (no `play`): always observers, told once what this is
 (`shell/visitor-welcome.tsx`).
@@ -503,11 +506,12 @@ resolves `@/` to `apps/web` for hook and component integration tests.
 
 ### 6.1 Component architecture on ui-sdk
 
-All UI primitives live in `ui/` (wrapping `@ui-sdk/react` and `@ui-sdk/core`),
-and application screens live in `features/`, served at `/`. Read
-`references/ui-sdk.md` before working in either: the layering rules ESLint
-enforces, how to style with Tailwind v4 and `--ui-*` tokens, and how panels and
-overlays behave.
+A world's pages are drawn by `packages/pages` (`@kazusa/pages`), shared with
+other sites; change a page's layout there. All other UI primitives live in `ui/`
+(wrapping `@ui-sdk/react` and `@ui-sdk/core`), and application screens live in
+`features/`, served at `/`. Read `references/ui-sdk.md` before working in
+either: the layering rules ESLint enforces, how to style with Tailwind v4 and
+`--ui-*` tokens, and how panels and overlays behave.
 
 - **Dialog buttons (`Confirm` / `Cancel`)**: Confirming dialogs (`AlertPanel`,
   `DialogPanel`) use `Cancel` and `Confirm`, relying on the dialog's title,
@@ -534,7 +538,8 @@ last step, once the English is settled:
    fails the type check.
 2. Compare screenshots before and after, as for any change people can see.
 3. `npm run translate` lists what is new, or changed in English, for each
-   language. Translate those in `messages/<locale>.json`.
+   language. Translate those in the `<locale>.json` beside its English (the
+   app's `messages/`, or `packages/pages/messages` for the shared pages).
 4. `npm run translate -- --done` records it (`messages/translated.json`; don't
    edit it by hand). It fails on a translation that drops a `{value}` or
    `<tag>`, and `npm test` fails while anything is left.

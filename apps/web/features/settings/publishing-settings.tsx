@@ -1,0 +1,433 @@
+"use client";
+
+import { ArrowUpRightIcon, ImagePlusIcon } from "lucide-react";
+import { parseAsString, useQueryState } from "nuqs";
+import { useState } from "react";
+import useSWR, { useSWRConfig } from "swr";
+import { useFormatter, useTranslations } from "use-intl";
+import { useGeneral } from "@/hooks/use-general";
+import {
+  cancelPublish,
+  fetchPublish,
+  fetchPublishCheck,
+  fetchPublishRegistry,
+  PUBLISH_CHECK_KEY,
+  PUBLISH_KEY,
+  PUBLISH_REGISTRY_KEY,
+  sendCode,
+  startPublish,
+  type PublishCheck,
+  type PublishState,
+} from "@/lib/publish/publish";
+import { worldPictureUrl } from "@/lib/source/general/http";
+import { Button } from "@/ui/button";
+import { ClampText } from "@/ui/clamp-text";
+import { cx } from "@/ui/cx";
+import { TextField } from "@/ui/field";
+import { Note } from "@/ui/note";
+import { ProgressBar } from "@/ui/progress";
+import {
+  Callout,
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+} from "@/ui/settings";
+import { DropTile } from "../wiki/pictures";
+import { WORLD_PICTURES } from "./general-settings";
+import { useOpenSettings } from "./search-params";
+
+const POLL_MS = 1000;
+const ONCE = { revalidateOnFocus: false, shouldRetryOnError: false } as const;
+
+const FACE =
+  "grid size-20 place-items-center overflow-hidden rounded-2xl bg-ui-surface sm:size-24";
+
+/**
+ * The top of the world's page: its cover, with its picture over it. Changing it
+ * leads elsewhere, so it's `fixed` while the world is being published.
+ */
+function Cover({ name, fixed }: { name: string; fixed: boolean }) {
+  const t = useTranslations("settingsPages.publishing");
+  const { data, setPicture } = useGeneral();
+  const openSettings = useOpenSettings();
+  const cover = data?.pictures.cover;
+  const avatar = data?.pictures.avatar;
+  const face = avatar ? (
+    <img
+      src={worldPictureUrl("avatar", avatar)}
+      alt=""
+      className="size-full object-cover"
+    />
+  ) : (
+    <span
+      aria-hidden
+      className="text-3xl font-extrabold text-ui-primary uppercase"
+    >
+      {[...name][0]}
+    </span>
+  );
+  if (!cover)
+    return (
+      <div className="flex items-start gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
+        <div className={cx(FACE, "shrink-0")}>{face}</div>
+        {data && !fixed ? (
+          <div className="h-20 min-w-0 flex-1 sm:h-24">
+            <DropTile
+              label={t("addCover")}
+              aspect="h-20 sm:h-24"
+              limits={WORLD_PICTURES}
+              onFile={(file) => setPicture("cover", file)}
+            />
+          </div>
+        ) : null}
+      </div>
+    );
+  return (
+    <div className="relative mb-6">
+      <div className="aspect-3/1 overflow-hidden border-b border-ui-line bg-ui-tint">
+        <img
+          src={worldPictureUrl("cover", cover)}
+          alt=""
+          className="size-full object-cover"
+        />
+      </div>
+      {fixed ? null : (
+        <Button
+          size="sm"
+          className="absolute end-3 top-3"
+          onClick={() => openSettings("general")}
+        >
+          <ImagePlusIcon aria-hidden />
+          {t("changeCover")}
+        </Button>
+      )}
+      <div
+        className={cx(
+          FACE,
+          "absolute start-4 -bottom-6 ring-4 ring-ui-ground sm:start-5",
+        )}
+      >
+        {face}
+      </div>
+    </div>
+  );
+}
+
+function Counts({ check }: { check: PublishCheck }) {
+  const t = useTranslations("settingsPages.publishing.counts");
+  const format = useFormatter();
+  return (
+    <dl className="flex flex-wrap gap-x-6 gap-y-3">
+      {(["characters", "pages", "pictures", "voices"] as const)
+        .filter((what) => check[what] > 0)
+        .map((what) => (
+          <div key={what} className="flex flex-col-reverse">
+            <dt className="text-xs text-ui-soft">
+              {t(what, { count: check[what] })}
+            </dt>
+            <dd className="text-lg font-extrabold text-ui-ink tabular-nums">
+              {format.number(check[what])}
+            </dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+/** Where its creator confirms it, and the code they bring back. */
+function EnterCode({
+  registry,
+  url,
+  wrong,
+  onSent,
+  onCancel,
+}: {
+  registry: string;
+  url: string | undefined;
+  wrong: boolean;
+  onSent: () => Promise<unknown>;
+  onCancel: () => void;
+}) {
+  const t = useTranslations("settingsPages.publishing");
+  const ui = useTranslations("ui");
+  const [code, setCode] = useState("");
+  const [failed, setFailed] = useState<string>();
+  const [sending, setSending] = useState(false);
+
+  async function send() {
+    setFailed(undefined);
+    setSending(true);
+    try {
+      await sendCode(code.trim());
+      setCode("");
+      await onSent();
+    } catch (caught) {
+      setFailed(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void send();
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-40 flex-1 text-sm text-pretty text-ui-ink">
+          {t("confirm", { registry })}
+        </p>
+        <Button
+          tone={code ? "soft" : "primary"}
+          render={<a href={url} target="_blank" rel="noreferrer" />}
+        >
+          {t("open", { registry })}
+          <ArrowUpRightIcon aria-hidden />
+        </Button>
+      </div>
+      <TextField
+        label={t("code")}
+        mono
+        className="max-w-48"
+        autoComplete="off"
+        autoCapitalize="characters"
+        maxLength={8}
+        value={code}
+        error={
+          failed ?? (wrong && !code ? t("codeWrong", { registry }) : undefined)
+        }
+        onChange={(event) => setCode(event.target.value)}
+      />
+      <div className="flex gap-2">
+        <Button
+          tone={code ? "primary" : "soft"}
+          type="submit"
+          pending={sending}
+          disabled={!code.trim()}
+        >
+          {ui("confirm")}
+        </Button>
+        <Button tone="ghost" onClick={onCancel}>
+          {ui("cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** The world as others will find it, over what to do next about it. */
+function PublishWorld({
+  registry,
+  check,
+}: {
+  registry: string;
+  check: PublishCheck;
+}) {
+  const t = useTranslations("settingsPages.publishing");
+  const ui = useTranslations("ui");
+  const format = useFormatter();
+  const openSettings = useOpenSettings();
+  const [, setView] = useQueryState("view", parseAsString);
+  const { mutate: refresh } = useSWRConfig();
+  const [failed, setFailed] = useState<string>();
+  const { data: state, mutate } = useSWR<PublishState, Error>(
+    PUBLISH_KEY,
+    fetchPublish,
+    {
+      refreshInterval: (latest) => (latest?.publishing ? POLL_MS : 0),
+      onSuccess: ({ last }) => {
+        if (last?.ok && last.version !== check.version)
+          void refresh(PUBLISH_CHECK_KEY);
+      },
+    },
+  );
+  const publishing = state?.publishing;
+  const last = state?.last;
+  const version = last?.ok ? last.version : check.version;
+  const error = failed ?? (last && !last.ok ? last.error : undefined);
+
+  async function run(change: () => Promise<unknown>) {
+    setFailed(undefined);
+    try {
+      await change();
+      await mutate();
+    } catch (caught) {
+      setFailed(caught instanceof Error ? caught.message : String(caught));
+    }
+  }
+
+  return (
+    <>
+      {last?.ok ? (
+        <Callout
+          title={t(last.listed ? "done" : "waiting")}
+          action={
+            <Button
+              size="sm"
+              tone="primary"
+              render={<a href={last.page} target="_blank" rel="noreferrer" />}
+            >
+              {t("seePage")}
+              <ArrowUpRightIcon aria-hidden />
+            </Button>
+          }
+        >
+          {last.listed ? null : t("reviewing", { registry })}
+        </Callout>
+      ) : null}
+      <section
+        aria-label={check.name}
+        className="overflow-hidden rounded-2xl bg-ui-ground inset-ring inset-ring-ui-line"
+      >
+        <Cover name={check.name} fixed={Boolean(publishing)} />
+        <div className="flex flex-col gap-4 p-4 sm:p-5">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-lg font-extrabold text-balance text-ui-ink">
+              {check.name}
+            </h2>
+            {check.description ? (
+              <ClampText lines={2} className="text-sm text-ui-soft">
+                {check.description}
+              </ClampText>
+            ) : null}
+          </div>
+          <Counts check={check} />
+          <div className="flex flex-col gap-4 border-t border-ui-line pt-4">
+            {error ? (
+              <Callout tone="danger" title={t("failed")}>
+                {error}
+              </Callout>
+            ) : null}
+            {check.problem && !publishing ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p
+                  role="alert"
+                  className="min-w-40 flex-1 text-sm font-bold text-ui-ink"
+                >
+                  {t(`problems.${check.problem}`)}
+                </p>
+                {check.problem === "unnamed" ? (
+                  <Button onClick={() => openSettings("general")}>
+                    {t("nameIt")}
+                  </Button>
+                ) : null}
+              </div>
+            ) : publishing?.stage === "confirming" ? (
+              <EnterCode
+                registry={registry}
+                url={publishing.url}
+                wrong={publishing.wrong ?? false}
+                onSent={() => mutate()}
+                onCancel={() => void run(cancelPublish)}
+              />
+            ) : publishing ? (
+              <div className="flex items-end gap-4">
+                <ProgressBar
+                  className="flex-1"
+                  label={t(`stages.${publishing.stage}`)}
+                  value={
+                    publishing.stage === "sending" ? publishing.percent : null
+                  }
+                  statusText={publishing.stage === "sending" ? undefined : ""}
+                />
+                <Button
+                  tone="ghost"
+                  size="sm"
+                  className="-mb-2.5"
+                  onClick={() => run(cancelPublish)}
+                >
+                  {ui("cancel")}
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  tone={last?.ok ? "soft" : "primary"}
+                  disabled={!state}
+                  onClick={() => run(startPublish)}
+                >
+                  {version ? t("update") : t("publish", { registry })}
+                </Button>
+                {check.page && !last?.ok ? (
+                  <Button
+                    render={
+                      <a href={check.page} target="_blank" rel="noreferrer" />
+                    }
+                  >
+                    {t("seePage")}
+                    <ArrowUpRightIcon aria-hidden />
+                  </Button>
+                ) : null}
+                <span className="text-sm text-ui-soft tabular-nums">
+                  {version
+                    ? t("version", { version })
+                    : t("size", {
+                        size: format.number(Math.max(check.bytes / 1e6, 0.1), {
+                          style: "unit",
+                          unit: "megabyte",
+                          maximumFractionDigits: check.bytes < 1e7 ? 1 : 0,
+                        }),
+                      })}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <SettingsGroup>
+        <SettingsRow
+          title={t("public")}
+          detail={t("publicDetail")}
+          action={
+            <Button size="sm" onClick={() => void setView("wiki")}>
+              {t("openWiki")}
+            </Button>
+          }
+        />
+        <SettingsRow title={t("private")} detail={t("privateDetail")} />
+        {check.skipped.length ? (
+          <SettingsRow
+            title={t("skipped", { count: check.skipped.length })}
+            detail={
+              <ClampText>
+                {t("skippedWhy", { files: format.list(check.skipped) })}
+              </ClampText>
+            }
+          />
+        ) : null}
+      </SettingsGroup>
+    </>
+  );
+}
+
+/** Puts the world on a registry, for others to start their own copy of. */
+export function PublishingSettings() {
+  const t = useTranslations("settingsPages.publishing");
+  const registry = useSWR(PUBLISH_REGISTRY_KEY, fetchPublishRegistry, ONCE);
+  const check = useSWR<PublishCheck, Error>(
+    PUBLISH_CHECK_KEY,
+    fetchPublishCheck,
+    ONCE,
+  );
+  // The card is another height with a cover, so it waits to know of one.
+  const { enabled, data, error } = useGeneral();
+  const isReady = !enabled || data || error;
+  const name = registry.data?.name;
+  return (
+    <SettingsPage title={t("title")}>
+      {registry.error || name === null ? (
+        <Callout>{t("unavailable")}</Callout>
+      ) : check.error ? (
+        <Callout tone="danger">{check.error.message}</Callout>
+      ) : name && check.data && isReady ? (
+        <PublishWorld registry={name} check={check.data} />
+      ) : (
+        <Note>{t("loading")}</Note>
+      )}
+    </SettingsPage>
+  );
+}

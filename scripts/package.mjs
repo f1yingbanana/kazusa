@@ -79,6 +79,7 @@ const INCLUDED = [
   "scripts/old-traces.mjs",
   "scripts/picture.mjs",
   "scripts/plugin-startup.mjs",
+  "scripts/registry.mjs",
   "scripts/system-agent.mjs",
   "scripts/update.mjs",
   "scripts/world.mjs",

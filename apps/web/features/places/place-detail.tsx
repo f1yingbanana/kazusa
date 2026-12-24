@@ -8,6 +8,7 @@ import {
   MapPinIcon,
 } from "lucide-react";
 import type { CharacterSummary } from "@kazusa/client";
+import { RichText } from "@kazusa/pages";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useMemo } from "react";
 import { useTranslations } from "use-intl";
@@ -20,13 +21,8 @@ import { useLiveStore } from "@/lib/live/state";
 import { ListRow } from "@/ui/list";
 import { useOccupancy, usePlaces, usePlayer } from "@/hooks/use-location";
 import { useBackdrop } from "@/hooks/use-scene";
-import {
-  ancestors,
-  connectionsOf,
-  headingTo,
-  peopleWithin,
-  placeName,
-} from "@/lib/location/places";
+import { ancestors, connectionsOf, placeName } from "@kazusa/pages/map";
+import { headingTo, peopleWithin } from "@/lib/location/positions";
 import { BACKDROP_POSITION } from "@/lib/scene/layout";
 import { useSources } from "@/lib/source/provider";
 import { entityRefParser } from "@/lib/state/entity-ref";
@@ -47,7 +43,6 @@ import { Tooltip } from "@/ui/tooltip";
 import { VisuallyHidden } from "@/ui/visually-hidden";
 import { PlaceWays } from "./place-ways";
 import { PLACE_PREFIX, worldParsers } from "../world/world-state";
-import { RichText } from "../wiki/links";
 import { wikiParsers } from "../wiki/search-params";
 import { CharacterAvatar } from "../characters/character-avatar";
 import { PlaceChip } from "../entities/chips";

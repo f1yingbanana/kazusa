@@ -599,6 +599,7 @@ describe("settings categories", () => {
       "chat-apps",
       "usage",
       "updates",
+      "publishing",
     ]);
   });
 });

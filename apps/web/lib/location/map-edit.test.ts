@@ -15,7 +15,7 @@ import {
   setRoad,
   toEdit,
 } from "./map-edit";
-import { buildPlaceIndex } from "./places";
+import { buildPlaceIndex } from "@kazusa/pages/map";
 
 const place = (id: string, extra: Partial<Place> = {}): Place => ({
   id,

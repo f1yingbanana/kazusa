@@ -121,6 +121,10 @@
         "label": "General",
         "description": "Nombre, consola y partidas nuevas"
       },
+      "publishing": {
+        "label": "Publicación",
+        "description": "Comparte este mundo"
+      },
       "models": {
         "label": "Modelos",
         "description": "Modelos de chat, decisión y memoria"
@@ -1146,54 +1150,8 @@
       }
     },
     "map": {
-      "canvasLabel": "Mapa del mundo",
-      "roleDescription": "mapa",
-      "zoomMessage": "Mapa al {percent}%",
-      "controls": {
-        "toolbarLabel": "Mapa",
-        "zoomIn": "Acercar",
-        "zoomOut": "Alejar",
-        "fitAll": "Ver todo el mapa",
-        "findMe": "Dónde estás"
-      },
-      "planes": {
-        "label": "Plano del mapa",
-        "elsewhere": "Otro plano"
-      },
-      "arrange": {
-        "button": "Ordenar",
-        "replacedAllNote": "Al guardar se reemplaza la posición de todos los lugares de este mapa.",
-        "dragNote": "Arrastra los lugares, o enfoca uno y usa las flechas. Los tiempos de viaje no cambian.",
-        "autoArrange": "Autoordenar",
-        "cancel": "Cancelar",
-        "saving": "Guardando",
-        "saveLayout": "Guardar diseño"
-      },
-      "road": {
-        "onFoot": "{minutes} min a pie",
-        "byMode": "{minutes} min en {by}"
-      },
-      "marker": {
-        "edit": "Editar {name}",
-        "youAreHere": "estás aquí",
-        "countHere": "{count} aquí",
-        "peopleTalking": "hablando",
-        "join": "{first}, {second}"
-      },
-      "person": {
-        "youLabel": "Tú ({name})"
-      },
       "traveler": {
         "label": "{name}, en camino"
-      },
-      "placePeek": {
-        "nobodyHere": "Nadie aquí",
-        "countHere": "{count} aquí",
-        "placesInside": "{count, plural, one {# lugar dentro} other {# lugares dentro}}",
-        "summaryJoin": "{presence} · {inside}",
-        "moreRoads": "{count, plural, one {# camino más} other {# caminos más}}",
-        "youAreHere": "Estás aquí",
-        "clickToLookInside": "Haz clic para ver dentro"
       },
       "personPeek": {
         "youName": "{name} (tú)",
@@ -1684,13 +1642,7 @@
     "looks": {
       "loading": "Cargando imágenes de {name}…",
       "readError": "No se pudieron leer sus imágenes.",
-      "empty": "{name} aún no tiene retratos ni stickers.",
-      "usualClothes": "Ropa habitual",
-      "resetLook": "Volver a su aspecto habitual",
-      "tryItOn": "Probar",
-      "stickers": "Stickers",
-      "stickersNote": "Lo que {name} envía en chats, según lo que muestran.",
-      "wearingNow": "Puesto ahora"
+      "empty": "{name} aún no tiene retratos ni stickers."
     },
     "memoryEditor": {
       "saved": "Guardado lo que tiene en mente",
@@ -1747,22 +1699,13 @@
       }
     },
     "people": {
-      "whoKnows": "A quién conoce {name}",
       "readingNotes": "Leyendo notas de {name} sobre personas…",
       "readWikiError": "No se pudo leer la wiki de {name}.",
       "empty": "{name} aún no ha escrito sobre nadie.",
       "notSimulated": "No simulado",
-      "quote": "«{text}»",
       "noTakeYet": "{name} tiene una página sobre esta persona, pero aún sin notas.",
       "noMoreWritten": "{by} no ha escrito nada más sobre {about}.",
-      "noPageOn": "{by} no tiene página sobre {about}.",
-      "notSimulatedNoView": "A {name} no se le simula, así que no tiene opinión propia.",
-      "profileOf": "Perfil de {name}",
-      "byOnAbout": "{by} sobre {about}",
-      "reading": "Leyendo…",
-      "readNotesError": "No se pudieron leer las notas de {name}.",
-      "guessesThinks": "{by} cree que {about} piensa",
-      "openThreads": "Pendiente con esta persona"
+      "notSimulatedNoView": "A {name} no se le simula, así que no tiene opinión propia."
     },
     "playAs": {
       "title": "Jugar como personaje",
@@ -1789,16 +1732,6 @@
         "stopPlaying": "Dejas de jugar y pasas a observar.",
         "stopPlayingFrom": "Dejas de jugar y pasas a observar. {current} volverá a pensar por su cuenta tras repasar lo que hiciste en su lugar."
       }
-    },
-    "nav": {
-      "castLabel": "Elenco",
-      "back": "Atrás",
-      "backTitle": "Volver a todos",
-      "position": "{index} de {total}",
-      "previous": "Anterior",
-      "previousName": "Anterior: {name} (←)",
-      "next": "Siguiente",
-      "nextName": "Siguiente: {name} (→)"
     },
     "recent": {
       "loading": "Cargando…",
@@ -1972,30 +1905,10 @@
       "loadError": "No se pudo leer esta página."
     },
     "layers": {
-      "summary": "Resumen",
-      "opening": "Inicio",
-      "close": "A fondo",
-      "self": "Voz interior",
-      "railLabel": "{layer} · {readers}",
       "readers": {
-        "onlySubject": "Solo {subject}",
         "none": "Sin lectores",
         "count": "{count, plural, one {# lector} other {# lectores}}"
       }
-    },
-    "shelves": {
-      "places": "Lugares",
-      "people": "Personajes",
-      "groups": "Grupos",
-      "concepts": "Conceptos",
-      "days": "Diario"
-    },
-    "eyebrowKind": {
-      "places": "Lugar",
-      "people": "Personaje",
-      "groups": "Grupo",
-      "concepts": "Concepto",
-      "days": "Día de diario"
     },
     "pageKind": {
       "place": "Lugar",
@@ -2004,16 +1917,6 @@
       "person": "Personaje"
     },
     "levels": {
-      "knowing": {
-        "heardOf": "De oídas",
-        "knows": "Conoce",
-        "close": "Conoce bien"
-      },
-      "membership": {
-        "heardOf": "Asociado",
-        "knows": "Miembro",
-        "close": "Miembro cercano"
-      },
       "depth": {
         "none": "No lo conoce",
         "heardOf": "De oídas",
@@ -2028,12 +1931,9 @@
       "invalid": "Usa minúsculas a–z, dígitos, - o _, empezando por letra o dígito."
     },
     "route": {
-      "onFoot": "{minutes} min a pie",
-      "byMode": "{minutes} min en {mode}",
       "minuteUnit": "min"
     },
     "article": {
-      "historyHeading": "Historia",
       "veil": {
         "showAnyway": "Mostrar igual",
         "onlySubject": "Solo {subject} sabe esto",
@@ -2077,9 +1977,6 @@
     },
     "linkField": {
       "empty": "No hay ninguna página con ese nombre."
-    },
-    "links": {
-      "missingPage": "Todavía no existe la página {id}"
     },
     "newPage": {
       "title": "Nueva página",
@@ -2178,25 +2075,9 @@
       "newGroupOption": "Nuevo grupo «{query}»"
     },
     "facts": {
-      "infoboxLabel": "Sobre {name}",
       "timelineAction": "Cronología",
       "theirWikiAction": "Su wiki",
-      "onTheMapAction": "En el mapa",
-      "aliasesTerm": "Otros nombres",
-      "homeTerm": "Hogar",
-      "insideTerm": "Dentro de",
-      "planeTerm": "Plano",
-      "placesInsideTerm": "Lugares dentro",
-      "placeCount": "{count, plural, one {# lugar} other {# lugares}}",
-      "waysToTerm": "Rutas hacia",
-      "routeCount": "{count, plural, one {# ruta} other {# rutas}}",
-      "groupsTerm": "Grupos",
-      "membersTerm": "Miembros",
-      "memberCount": "{count, plural, one {# miembro} other {# miembros}}",
-      "knownByTerm": "Quién lo conoce",
-      "placesInsideHeading": "Lugares dentro",
-      "gettingAroundHeading": "Cómo llegar",
-      "membersHeading": "Miembros"
+      "onTheMapAction": "En el mapa"
     },
     "header": {
       "problemsLabel": "Problemas en esta página",
@@ -2354,16 +2235,7 @@
       },
       "duplicateAction": "Duplicar…",
       "deleteAction": "Eliminar…",
-      "alsoA": "También es: {kinds}",
-      "alsoShelf": {
-        "places": "lugar",
-        "groups": "grupo",
-        "people": "personaje",
-        "concepts": "concepto",
-        "days": "día de diario"
-      },
-      "theirPagesLabel": "Sus páginas",
-      "pagesLabel": "Páginas"
+      "theirPagesLabel": "Sus páginas"
     },
     "stage": {
       "unreachable": "No se puede acceder a la wiki ahora mismo.",
@@ -2392,17 +2264,7 @@
     "worldPage": {
       "editingSheetLabel": "Editando {name}",
       "writeIt": "Escribir",
-      "empty": "Nada escrito aún.",
-      "partsLabel": "Partes de {name}",
-      "parts": {
-        "page": "Página",
-        "people": "Personajes",
-        "relationships": "Relaciones",
-        "looks": "Aspecto",
-        "memory": "Memoria",
-        "voice": "Voz",
-        "backdrop": "Fondo"
-      }
+      "empty": "Nada escrito aún."
     }
   },
   "settingsPages": {
@@ -3287,6 +3149,50 @@
         "saveBeforeUpdateFailed": "No se pudo guardar antes de actualizar",
         "askAnyway": "Pedírselo a {admin} igual"
       }
+    },
+    "publishing": {
+      "title": "Publicación",
+      "loading": "Cargando…",
+      "unavailable": "Ahora no se puede publicar.",
+      "addCover": "Añadir portada",
+      "changeCover": "Cambiar portada",
+      "counts": {
+        "characters": "{count, plural, one {Personaje} other {Personajes}}",
+        "pages": "{count, plural, one {Página de la wiki} other {Páginas de la wiki}}",
+        "pictures": "{count, plural, one {Imagen} other {Imágenes}}",
+        "voices": "{count, plural, one {Voz} other {Voces}}"
+      },
+      "publish": "Publicar en {registry}",
+      "update": "Publicar actualización",
+      "size": "{size} por subir",
+      "version": "Versión {version}",
+      "confirm": "Pulsa Publicar en {registry} y escribe el código que aparece.",
+      "open": "Abrir {registry}",
+      "code": "Código",
+      "codeWrong": "Código incorrecto. Compruébalo en {registry}.",
+      "stages": {
+        "starting": "Preparando",
+        "sending": "Subiendo",
+        "checking": "Comprobando"
+      },
+      "done": "Publicado",
+      "waiting": "Pendiente de revisión",
+      "reviewing": "Otros podrán verlo cuando {registry} lo apruebe.",
+      "seePage": "Ver página",
+      "failed": "No se pudo publicar",
+      "public": "Se publica",
+      "publicDetail": "La wiki del mundo con las páginas que añadieron los personajes, los aspectos, las voces y lo que los personajes saben al empezar.",
+      "openWiki": "Abrir wiki",
+      "private": "No se publica",
+      "privateDetail": "Chats, diarios, partidas guardadas, claves y lo que los personajes recuerdan de haber jugado.",
+      "skipped": "{count, plural, one {# archivo excluido} other {# archivos excluidos}}",
+      "skippedWhy": "Tipo de archivo no válido o demasiado grande: {files}",
+      "problems": {
+        "not-yours": "Solo puedes publicar mundos que hayas empezado tú.",
+        "unnamed": "Cambia el nombre de este mundo para publicarlo.",
+        "too-big": "Demasiado grande. El límite es 1 GB, 200 MB de voces y 5000 páginas de wiki (25 MB)."
+      },
+      "nameIt": "Cambiar nombre"
     }
   },
   "setup": {
@@ -3302,13 +3208,13 @@
       "listLabel": "Mundo",
       "headingDefault": "Empieza a explorar desde un mundo",
       "headingWorld": "Empieza a explorar desde {title}",
-      "headingRepo": "Empieza a explorar desde un repositorio",
+      "headingRepo": "Empieza a explorar desde un enlace",
       "newGlyph": "[nuevo]",
       "ready": "Listo",
-      "repoLabel": "Desde un repo",
-      "repoGlyph": "[repo]",
-      "repoDescription": "Pega la URL de git de un mundo compartido. Kazusa descarga su versión más reciente.",
-      "repoUrlLabel": "URL de Git",
+      "repoLabel": "Desde un enlace",
+      "repoGlyph": "[enlace]",
+      "repoDescription": "Pega la dirección de la página de un mundo o su URL de git. Kazusa descarga su versión más reciente.",
+      "repoUrlLabel": "Dirección",
       "repoUrlPlaceholder": "https://github.com/alguien/su-mundo.git",
       "download": "Descargar"
     },

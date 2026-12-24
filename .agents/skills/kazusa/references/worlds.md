@@ -54,7 +54,7 @@ npm's own fields say what the world is; everything Kazusa needs sits under one
 | `private`                     | Always `true`: a world is never published to the npm registry.                                                                                                                    |
 | `kazusa.title`                | The setup guide's label when it shouldn't be `displayName`.                                                                                                                       |
 | `kazusa.cover`                | The setup guide's picture of the world: a PNG, JPEG, WebP or AVIF in the repository, at most 1 MB.                                                                                |
-| `kazusa.avatar`               | The world's square display picture, as OpenRP's world avatar; same rules as `cover`. Both are set in Settings → General.                                                          |
+| `kazusa.avatar`               | The world's square display picture; same rules as `cover`. Both are set in Settings → General.                                                                                    |
 | `kazusa.systemAgent`          | Who the console wears (Settings → General): a cast id; absent, nobody.                                                                                                            |
 | `kazusa.language`             | What characters speak and write (Settings → General), as a code such as `zh-Hans`.                                                                                                |
 | `kazusa.defaultGroup`         | The group the setup guide picks to start with: a value of one of the world's anchors.                                                                                             |
@@ -137,8 +137,9 @@ Where it lives, by layer:
 | The world's repository  | `src/world/repo.ts`                                                 | `play`, releases (newest on the remote, downloaded here, the world's version), `isClone`, clone and fetch of a release, `standOn`.                                                                     |
 | The manifest            | `src/world/package.ts`                                              | `package.json`, the credit and the Ready signal.                                                                                                                                                       |
 | The update              | `src/world-update/`                                                 | `tree.ts` reads a commit or folder as one side, `plan.ts` decides file by file (`merge.ts`, `parts.ts` per page), `apply.ts` writes it and keeps the report, `register.ts` is the system agent's tool. |
-| The frontend's commands | `scripts/world.mjs`                                                 | `list`, `clone`, `check`, `download`, each its own process through `runScript`, importing `src/world/` as it is (Node runs TypeScript).                                                                |
+| The frontend's commands | `scripts/world.mjs`                                                 | `list`, `clone`, `check`, `download`, `publish`, each its own process through `runScript`, importing `src/world/` as it is (Node runs TypeScript).                                                     |
 | The frontend            | `apps/web/lib/setup/`, `app/update/world/`, `app/setup/start-over/` | Setup, the check and download, Start a new world.                                                                                                                                                      |
+| Publishing              | `src/world/publish.ts`, `app/publish/`                              | What of the world goes out, as a commit, and its upload to a registry. What a world from one may have: `src/world/release-files.ts`.                                                                   |
 | Saves                   | `src/world/saves.ts`, `scripts/dev.mjs`, `app/saves/`               | Saving, loading, listing and deleting a game (§4.6): the save module, the Gateway restart around it, the frontend's route and the top bar's dialog (`components/shell/saves-dialog.tsx`).              |
 
 `git.ts` and `repo.ts` import only Node's own modules, so the plugin,
@@ -149,6 +150,7 @@ them that way: a plain Node script can't import a package's TypeScript.
 - **Setup** (`apps/web/lib/setup/setup.ts`, `world.mjs list` and `clone`): lists
   the worlds in `apps/kazusa/world-sources.json` by peeking at each one's
   `package.json` (a shallow clone with no file contents, about a second each),
+  with the newest worlds of the registries it names ([registry](registry.md)),
   and on a pick clones that world's newest release into `world/` (`cloneWorld`:
   cloned beside as `world.cloning`, then its `.git`, `package.json`, `shared/`
   and `workspaces/` moved in, replacing another pick that wasn't set up and
@@ -168,14 +170,15 @@ them that way: a plain Node script can't import a package's TypeScript.
 - **Checking** (`world.mjs check`, `checkLiveWorld`, through
   `GET /update/world`, cached 2 minutes): hourly in the client (`useWorldCheck`,
   mounted with the notice) and from Settings → Updates → World's Check again,
-  only for the local owner. `ls-remote --tags` gives the newest version tag;
-  it's new unless `play` is on it or has it. Downloaded means its tag is here
-  and names its commit (`isDownloaded`, the one test of it): then its notes, the
-  tag's message. Not downloaded: its size from GitHub's file lists of `play` and
-  the release (display only, absent when GitHub can't say) and a link to its
-  release page.
-- **Downloading** (`POST /update/world`, `world.mjs download`, `fetchRelease`),
-  once the player says so: `git fetch` of the release's tag only, with a
+  only for the local owner. `ls-remote --tags` gives the newest version tag, or
+  its registry says which commit is the newest version; it's new unless `play`
+  is on it or has it. Downloaded means its tag is here and names its commit
+  (`isDownloaded`, the one test of it): then its notes, the tag's message. Not
+  downloaded: its size from GitHub's file lists of `play` and the release
+  (display only, absent when GitHub can't say) and a link to its release page.
+- **Downloading** (`POST /update/world`, `world.mjs download`, `fetchInto`),
+  once the player says so: `git fetch` of the release's tag only (from a
+  registry, its commit, checked before it is tagged: `fetchReleased`), with a
   minimum-speed limit, git's progress kept in memory and served with the check.
   Nothing in the world changes.
 - **Ready** (`availableUpdate` in `src/world/package.ts`, `downloadedRelease` in
@@ -231,6 +234,39 @@ them that way: a plain Node script can't import a package's TypeScript.
   `GIT_WORK_TREE`, so a half-made `world/.git` fails rather than finding an
   enclosing repository. Progress is git's own `--progress` output, parsed in
   `streamGit`.
+
+### Publishing
+
+Settings → Publishing (`world.mjs publish`, `POST /publish`, the owner only)
+puts a world on a registry, and publishing again updates it. It is offered where
+a registry this copy names takes worlds. The person needs an account there and
+nothing else: git and the repository their world goes to never come up. The
+steps, and the list of what a world may have, are in [registry](registry.md).
+
+Kazusa puts the files that go in the world's repository as blobs before it asks
+anyone to confirm, so what play writes from then on isn't in them, and commits
+them on top of the last version published. `play`, `origin`, the game and its
+saves aren't touched.
+
+**What goes** (`readRelease`) is a list of what may, never of what may not: the
+World Wiki, backdrops, cover and display picture; each character's pictures,
+stickers and voice; and their own pages with only what was `always known`.
+**Never**: chats, diaries, saves, keys, skills, music and code. `package.json`
+is written anew (`releaseManifest`), with the person playing as nobody in
+particular, and pictures lose what their files say of how they were made (where
+a photo was taken, the words an image model was given).
+
+**What play has written in is withheld** (`withheld`, `withEarlier`): the own
+pages of anyone who has slept here (`wiki/days` exists, made by the first thing
+their first night writes), since a night rewrites them, and the page of the
+person playing. They go out as the last published version had them, or the
+starter. Someone left with nothing goes with a new `MEMORY.md` holding only
+their name, since a folder is what puts them in the cast. The World Wiki goes as
+it is now, with what characters added, so the page asks its creator to look it
+over.
+
+Only worlds started from the starter, or published by the same person, can be
+published. Checkpoints and the review of §4.4 aren't part of it.
 
 ## 3. Worlds an older Kazusa made
 
@@ -439,10 +475,11 @@ a player's world:     play = B1 + uncommitted changes
 ```
 
 **Sources**: which worlds a copy offers is a list of providers
-(`apps/kazusa/world-sources.json`): `git` repositories now, OpenRP's catalog
-later. The setup guide lists them by peeking at each one's `package.json`
-(`list`, a shallow clone with no file contents) and clones only the one picked.
-Kazusa's own worlds live in `f1yingbanana/kazusa-<name>` on GitHub.
+(`apps/kazusa/world-sources.json`): `git` repositories, and the registries to
+ask ([registry](registry.md)). The setup guide lists them by peeking at each
+one's `package.json` (`list`, a shallow clone with no file contents) and clones
+only the one picked. Kazusa's own worlds live in `f1yingbanana/kazusa-<name>` on
+GitHub.
 
 **Git itself**: the real `git` binary (shipped in the installers; macOS needs
 the developer tools). Without git, a world can't be set up or updated.
@@ -672,9 +709,12 @@ Saves and loading built 2026-11-23 (§4.6): Save now, load, delete, one autosave
 slot at every clean stop, one before an update when the player asks for it, this
 machine's keys and settings kept over a load.
 
+Publishing `main` to a registry built 2026-12-23 (§2), without checkpoints or
+the review.
+
 **Later**: splitting `openclaw.json` between the save and the machine (§4.6),
-checkpoint branches and a playthrough's followed line, "start it fresh",
-publishing, the disk savings, and worlds off GitHub (no size shown).
+checkpoint branches and a playthrough's followed line, "start it fresh", the
+disk savings, and worlds off GitHub (no size shown).
 
 ## 5. Known edges
 

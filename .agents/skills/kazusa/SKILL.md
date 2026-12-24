@@ -129,6 +129,7 @@ instructions. Knowledge eligibility does not guarantee retrieval.
 | A world's art and voices from a game or wiki: the files, the world's own `tools/`, lessons | [Importing](references/importing.md)                                                                                |
 | Stats, mood, outfit and character/pair/world state                                         | [States](references/status.md)                                                                                      |
 | Template manifests/plugins, setup, updates, saves, publishing and migrations               | [Worlds](references/worlds.md)                                                                                      |
+| World registries: their protocol, and what a published world may have                      | [Registry](references/registry.md)                                                                                  |
 | Browser auth, roles, server modes, wrapper boundary and recorded acceptance                | [Auth](references/auth.md)                                                                                          |
 | Measuring chat quality: slop, drift, voice, turn endings, replayed nights                  | [`tools/quality/README.md`](../../../tools/quality/README.md)                                                       |
 | OpenClaw primitive mapping                                                                 | [Primitives](references/primitives_mapping.md)                                                                      |
