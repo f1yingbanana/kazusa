@@ -32,7 +32,12 @@ import {
   type ComposingRates,
   type Medium,
 } from "./composing.ts";
-import type { FriendChange, FriendList, Friends } from "./friends.ts";
+import {
+  NotFriends,
+  type FriendChange,
+  type FriendList,
+  type Friends,
+} from "./friends.ts";
 import { Floors, type SpeechFacts, type SpeechJudgment } from "./floor.ts";
 import {
   DELIVERY,
@@ -918,7 +923,7 @@ export class Messaging {
     for (const other of others) {
       if (await friends.canText(sender, other)) continue;
       const { asked, endedBy } = await friends.between(sender, other);
-      throw new Error(
+      throw new NotFriends(
         this.refusal(
           asked?.by === sender
             ? "friend-waiting"

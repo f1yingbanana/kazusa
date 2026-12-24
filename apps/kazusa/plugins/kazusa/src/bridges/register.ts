@@ -17,7 +17,9 @@ import {
   sendJson,
 } from "../http/helpers.ts";
 import { inBackground } from "../background.ts";
+import { personName } from "../identity.ts";
 import type { PictureRef } from "../messaging/conversations.ts";
+import { NotFriends } from "../messaging/friends.ts";
 import type { Messaging } from "../messaging/messaging.ts";
 import type { SentPictures } from "../sent-pictures/register.ts";
 import { keepSentPicture } from "../sent-pictures/store.ts";
@@ -225,20 +227,28 @@ export function registerBridges(
                 );
               });
         }
-        const { messageId } = await messaging.send(
-          actor.id,
-          actor.name,
-          {
-            sessionKey,
-            text,
-            requestId,
-            ...(picture ? { type: "picture" as const, picture } : {}),
-          },
-          undefined,
-          roster(),
-          true,
-        );
-        return messageId;
+        try {
+          const { messageId } = await messaging.send(
+            actor.id,
+            actor.name,
+            {
+              sessionKey,
+              text,
+              requestId,
+              ...(picture ? { type: "picture" as const, picture } : {}),
+            },
+            undefined,
+            roster(),
+            true,
+          );
+          return messageId;
+        } catch (error) {
+          if (!(error instanceof NotFriends)) throw error;
+          const peer = members.find((member) => member !== actor.id) ?? "";
+          throw new NotDelivered(
+            `${actor.name}, whom you play in Kazusa, isn't friends with ${await personName(api, peer, currentConfig(api))}, so nobody heard that.`,
+          );
+        }
       },
       linkAccount: async (person, account) => {
         // One account is one person's: whoever had it before loses it.

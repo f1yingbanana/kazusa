@@ -40,6 +40,9 @@ export interface FriendList {
   readonly outgoing: readonly string[];
 }
 
+/** A text, or a place in a group, refused for not being friends. */
+export class NotFriends extends Error {}
+
 const pairKey = (a: string, b: string): string => [a, b].sort().join(":");
 
 export class Friends {

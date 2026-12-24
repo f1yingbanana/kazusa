@@ -708,6 +708,29 @@ describe("Bridge", () => {
     expect(discord.transport.stop).toHaveBeenCalled();
   });
 
+  it("keeps what one side of a direct chat did alone out of its channel", async () => {
+    const h = setup();
+    const discord = fakeTransport();
+    await h.bridge.connect(discord.transport);
+    h.bridge.setLinks(
+      new Map([["direct:dm", { platform: "discord", channelId: "111" }]]),
+    );
+    const dm = (id: string, text: string, audience: string[]) =>
+      h.bridge.outgoing({
+        type: "message",
+        delivery: delivery({
+          id,
+          chatId: "direct:dm",
+          audience,
+          params: { text },
+        }),
+      });
+    dm("m1", "deletes Ako as a friend", ["hina-sorasaki"]);
+    dm("m2", "Good night.", ["hina-sorasaki", "ako-amau"]);
+    await h.bridge.settled();
+    expect(discord.posts.map(([, line]) => line.text)).toEqual(["Good night."]);
+  });
+
   it("keeps a failed post from stopping the ones after it", async () => {
     const h = setup();
     const discord = fakeTransport();
