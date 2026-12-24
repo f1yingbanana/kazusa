@@ -165,7 +165,7 @@ it("shows how far the upload is, and stops it", async () => {
 it("says why a world can't be published, and how one failed", async () => {
   check = { ...CHECK, problem: "unnamed" };
   show();
-  expect(await screen.findByText(/^Every new world starts/)).toBeTruthy();
+  expect(await screen.findByText(/^Rename this world/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull();
   fireEvent.click(await button("Rename"));
   expect(openSettings).toHaveBeenCalledWith("general");
@@ -175,7 +175,7 @@ it("says why a world can't be published, and how one failed", async () => {
   states = [{ publishing: { stage: "sending", percent: 42 }, last: null }];
   show();
   expect(await button("Cancel")).toBeTruthy();
-  expect(screen.queryByText(/^Every new world starts/)).toBeNull();
+  expect(screen.queryByText(/^Rename this world/)).toBeNull();
   cleanup();
 
   const page = "https://harbor.example/me/a";

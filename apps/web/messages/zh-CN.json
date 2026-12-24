@@ -3146,7 +3146,7 @@
       "seePage": "查看页面",
       "failed": "无法发布",
       "public": "会公开",
-      "publicDetail": "整个世界 Wiki（包括角色添加的页面），以及外观、语音和角色一开始就知道的事。",
+      "publicDetail": "世界 Wiki（含角色添加的页面）、外观、语音，以及角色一开始就知道的事。",
       "openWiki": "打开 Wiki",
       "private": "不会公开",
       "privateDetail": "聊天、日记、存档、密钥，以及角色在游玩中的记忆。",
@@ -3154,8 +3154,8 @@
       "skippedWhy": "文件类型不支持或太大：{files}",
       "problems": {
         "not-yours": "只能发布你自己创建的世界。",
-        "unnamed": "每个新世界一开始都叫这个名字。改名后才能发布。",
-        "too-big": "太大了。上限为 1 GB，其中语音 200 MB，Wiki 5,000 页（25 MB）。"
+        "unnamed": "请先给这个世界改名，再发布。",
+        "too-big": "太大了。上限为总计 1 GB、语音 200 MB、Wiki 5,000 页（25 MB）。"
       },
       "nameIt": "改名"
     }

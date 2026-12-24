@@ -3146,16 +3146,16 @@
       "seePage": "See page",
       "failed": "Couldn't publish",
       "public": "Goes public",
-      "publicDetail": "The whole World Wiki, including pages characters added, plus looks, voices and what characters know at the start.",
+      "publicDetail": "The World Wiki with the pages characters added, looks, voices, and what characters know at the start.",
       "openWiki": "Open Wiki",
       "private": "Stays private",
       "privateDetail": "Chats, diaries, saves, keys and what characters remember from playing.",
       "skipped": "{count, plural, one {# file left out} other {# files left out}}",
       "skippedWhy": "Wrong file type or too big: {files}",
       "problems": {
-        "not-yours": "You can only publish worlds you started yourself.",
-        "unnamed": "Every new world starts with this name. Rename yours to publish it.",
-        "too-big": "Too big. The limit is 1 GB, with 200 MB of voices and 5,000 wiki pages (25 MB)."
+        "not-yours": "You can only publish worlds you started.",
+        "unnamed": "Rename this world to publish it.",
+        "too-big": "Too big. The limit is 1 GB, 200 MB of voices and 5,000 wiki pages (25 MB)."
       },
       "nameIt": "Rename"
     }
