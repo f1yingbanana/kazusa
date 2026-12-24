@@ -90,7 +90,7 @@ function setup() {
     linkAccount,
     personOf: async (accountId) => people.get(accountId),
     chatExists: async (chatId) => chats.has(chatId),
-    avatarOf: (agentId, face) => `https://pics/${agentId}/${face ?? "rest"}`,
+    avatarOf: (agentId) => `https://pics/${agentId}/avatar`,
     stickerOf: (agentId, name) => `https://pics/${agentId}/stickers/${name}`,
     warn,
   };
@@ -218,7 +218,7 @@ describe("Bridge", () => {
         "111",
         {
           name: "Hina",
-          avatarUrl: "https://pics/hina-sorasaki/rest",
+          avatarUrl: "https://pics/hina-sorasaki/avatar",
           text: "SCHALE office, Hina speaking.",
         },
       ],
@@ -226,7 +226,7 @@ describe("Bridge", () => {
         "111",
         {
           name: "Hina",
-          avatarUrl: "https://pics/hina-sorasaki/annoyed",
+          avatarUrl: "https://pics/hina-sorasaki/avatar",
           text: "*signs in*",
         },
       ],
@@ -234,7 +234,7 @@ describe("Bridge", () => {
         "111",
         {
           name: "Hina",
-          avatarUrl: "https://pics/hina-sorasaki/rest",
+          avatarUrl: "https://pics/hina-sorasaki/avatar",
           text: "https://pics/hina-sorasaki/stickers/happy",
         },
       ],

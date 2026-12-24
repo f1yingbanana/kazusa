@@ -198,8 +198,8 @@ export interface BridgeDeps {
     picture: IncomingPicture,
     caption: string,
   ) => Promise<{ readonly picture: PictureRef; readonly text: string }>;
-  /** A public picture of a character, wearing a face, or none. */
-  readonly avatarOf: (agentId: string, face?: string) => string | undefined;
+  /** A character's avatar as a public picture, or none. */
+  readonly avatarOf: (agentId: string) => string | undefined;
   /** A sticker as a public picture, or none. */
   readonly stickerOf: (agentId: string, name: string) => string | undefined;
   readonly warn: (message: string) => void;
@@ -254,7 +254,7 @@ export function lineOf(
   deps: Pick<BridgeDeps, "avatarOf" | "stickerOf">,
 ): OutgoingLine | undefined {
   const { params, sender, senderName } = delivery;
-  const avatarUrl = deps.avatarOf(sender, params.face?.name);
+  const avatarUrl = deps.avatarOf(sender);
   if (params.type === "picture" && params.picture)
     return {
       name: senderName,

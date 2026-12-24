@@ -311,12 +311,11 @@ client shows a guest by name only.
 
 Everything said in a linked group goes the other way, from any instance
 (`onAnyEvent`): one webhook per channel posts it under the speaker's name, with
-their sticker for the line's face (or their resting one) as the avatar, as a
-GitHub raw link to the world's repository at the commit `play` names
-(`bridges/pictures.ts`): only committed art shows. Actions are italic, a sticker
-is its picture's link, nobody is ever pinged. A guest's own line is never posted
-back. An open group posts `*joins the chat*` even when nobody else is in it, so
-the channel sees who signs in.
+their own avatar, as a GitHub raw link to the world's repository at the commit
+`play` names (`bridges/pictures.ts`): only committed art shows. Actions are
+italic, a sticker is its picture's link, nobody is ever pinged. A guest's own
+line is never posted back. An open group posts `*joins the chat*` even when
+nobody else is in it, so the channel sees who signs in.
 
 One connection per process (`kazusa.bridges` cell), made at `gateway_start` and
 whenever the owner saves the bot token (`POST /kazusa/bridges/token`, an auth
