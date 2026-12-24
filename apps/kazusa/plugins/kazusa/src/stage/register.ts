@@ -91,6 +91,10 @@ export interface PlayEffects {
   readonly clock: Pick<Clock, "init" | "time">;
   /** Brings an offstage character on, already played by `person`. */
   readonly bringOn: (id: string, person: Person) => Promise<void>;
+  /** Sends a character off again. */
+  readonly sendOff: (id: string) => Promise<void>;
+  /** The world's owner, who decides who is active in it. */
+  readonly operator: string;
   /**
    * Stops the turn they are in and anything they are saying; a turn that starts
    * while they are played stops as it starts.
@@ -154,6 +158,12 @@ export function playControl(
     await step("resuming desires", id, () =>
       effects.resumeDesires(id, since, at),
     );
+    // Someone invited leaves the cast as it was: whoever they brought on would
+    // otherwise go on thinking at the owner's cost.
+    if (previous?.broughtOn && previous.playedBy !== effects.operator) {
+      await step("sending them off", id, () => effects.sendOff(id));
+      return;
+    }
     await step("their wake", id, () => effects.reschedule(id));
     await step("handing back", id, () => effects.handBack(id, since));
   };

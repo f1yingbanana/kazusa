@@ -569,6 +569,8 @@ export default definePluginEntry({
       stage,
       clock,
       bringOn: (id, person) => setOnstage(id, true, [], person),
+      sendOff: (id) => setOnstage(id, false),
+      operator: operator.id,
       stop: (id) => {
         stopBrainRuns(id, "a person took them over");
         messaging.interrupt(id);

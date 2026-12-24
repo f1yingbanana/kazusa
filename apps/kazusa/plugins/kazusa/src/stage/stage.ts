@@ -32,6 +32,8 @@ export interface StageRecord {
   readonly playerName?: string;
   /** Sim time the person took them over. */
   readonly playedSince?: number;
+  /** They were offstage, and came on to be played by that person. */
+  readonly broughtOn?: true;
 }
 
 /** A person and the character they play. */
@@ -202,6 +204,7 @@ export function createStage(
               playedBy,
               ...(playerName ? { playerName } : {}),
               playedSince: person ? at : (previous?.playedSince ?? at),
+              ...(person ? { broughtOn: true as const } : {}),
             }
           : {}),
       });

@@ -1,4 +1,4 @@
-import { isGuest, isOutsider, isUser } from "../identity.ts";
+import { isGuest, isOutsider } from "../identity.ts";
 import { personLabel } from "../person-label.ts";
 import { formatClock } from "../context-engine/format.ts";
 import { castOf, createConsole } from "../console.ts";
@@ -37,7 +37,6 @@ import { faceMoods, knownMoods, sayFaces } from "./faces.ts";
 import type { Perception } from "../perception/perception.ts";
 import {
   Messaging,
-  clientMessage,
   createMessagingState,
   messageJournal,
   type MessagingState,

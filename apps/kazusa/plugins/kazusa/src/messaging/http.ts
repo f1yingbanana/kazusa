@@ -361,9 +361,12 @@ export function registerMessagingHttp(
     // with characters from before they played characters is read-only history,
     // with everyone else's.
     const seen = new Set<string>();
-    const once = listed.flat().filter(({ summary, viewer }) => {
-      if (viewer === operator.id && !isConsole(summary.members)) return false;
-      const id = conversationId(viewer, summary.sessionKey);
+    // Nobody else sees one a person is in, not even as the character who is in
+    // it: the console may have worn them.
+    const once = listed.flat().filter(({ summary, viewer: side }) => {
+      if (side === operator.id && !isConsole(summary.members)) return false;
+      if (viewer.role !== "owner" && summary.members.some(isUser)) return false;
+      const id = conversationId(side, summary.sessionKey);
       if (seen.has(id)) return false;
       seen.add(id);
       return true;
@@ -664,7 +667,9 @@ export function registerMessagingHttp(
       const audience =
         event.type === "message" ? event.delivery.audience : event.audience;
       // Who they see as themselves, read per event: they may switch mid-stream.
-      const own = player?.owns(audience) ?? false;
+      const own =
+        (player?.owns(audience) ?? false) &&
+        (viewer.role === "owner" || !audience.some(isUser));
       if (event.type === "chats") {
         // Both ways: joining one takes it off the list of everyone else's. One
         // a person is in is never named there, unless it could be seen until

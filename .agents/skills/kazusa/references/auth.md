@@ -137,7 +137,9 @@ Each person who plays has their own character; two never share one.
 - **When play ends.** The owner ends anyone's with `player/release`. Someone
   invited with no page open for `AWAY_MS` (`stage/absence.ts`) gives their
   character back too, which also covers an invitation taken back. The owner's
-  own character stays theirs.
+  own character stays theirs. Who is active is the owner's to decide, so a
+  character someone invited brought on goes off again when their play ends
+  (`broughtOn`).
 - **Discord** links one account, the owner's: a link would outlive an
   invitation.
 

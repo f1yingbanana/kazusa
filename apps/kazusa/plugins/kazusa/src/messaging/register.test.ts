@@ -1269,8 +1269,17 @@ describe("send_message SDK integration", () => {
       ({ type }) => type === "group",
     );
     const before = h.retained.size;
-    for (const target of [
-      { sessionKey: "chat:direct:alice", as: "alice" },
+    // To Alice herself, who the console only wears, Bob may write as Bob.
+    expect(
+      (
+        await ask(h, "send", ichika, {
+          requestId: "to-alice",
+          sessionKey: "chat:direct:alice",
+          text: "hello",
+        })
+      ).body,
+    ).toMatchObject({ message: { senderId: "bob" } });
+    for (const where of [
       { members: ["console"] },
       { members: ["user:sensei"] },
       { members: ["user:sensei", "alice"] },
@@ -1280,17 +1289,11 @@ describe("send_message SDK integration", () => {
       { sessionKey: "agent:carol:chat:direct:bob" },
       { sessionKey: group?.sessionKey },
     ]) {
-      const { as, ...where } = target as { as?: string };
       const answer = await ask(h, "send", ichika, {
         requestId: `try-${JSON.stringify(where)}`.replace(/\W+/g, "-"),
         ...where,
         text: "let me in",
       });
-      // To Alice herself, who the console only wears, Bob may write as Bob.
-      if (as) {
-        expect(answer.body).toMatchObject({ message: { senderId: "bob" } });
-        continue;
-      }
       expect(answer.status).toBe(400);
     }
     expect(h.retained.size).toBe(before + 1);
@@ -1320,6 +1323,25 @@ describe("send_message SDK integration", () => {
     friend.close();
     owner.close();
     expect(gone).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the owner's console from whoever plays the character it wore", async () => {
+    const h = await setup(
+      { user: { id: "user:sensei", name: "Sensei" } },
+      { players: fakePlayers({ "user:ichika": "alice" }) },
+    );
+    await wearing(h, "alice");
+    await ask(h, "send", undefined, {
+      requestId: "console",
+      members: ["user:sensei", "alice"],
+      text: "a secret",
+    });
+    await wearing(h, "bob");
+    const { body } = await ask(h, "chats", invited("ichika"));
+    expect(ChatsResponseSchema.parse(body)).toMatchObject({
+      player: { id: "alice" },
+      chats: [],
+    });
   });
 
   it("serves observed chats and any chat's history only when observing is on", async () => {

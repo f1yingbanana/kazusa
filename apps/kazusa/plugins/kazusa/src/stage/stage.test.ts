@@ -179,6 +179,11 @@ describe("playControl", () => {
         await stage.set(id, true, now, person);
         calls.push(`on ${id}`);
       },
+      sendOff: async (id) => {
+        await stage.set(id, false, now);
+        calls.push(`off ${id}`);
+      },
+      operator: SENSEI.id,
       stop: (id) => {
         calls.push(`stop ${id}`);
       },
@@ -257,6 +262,23 @@ describe("playControl", () => {
     expect(await h.stage.isSimulated("airi")).toBe(false);
   });
 
+  it("leaves someone inactive as they were once an invited player is done", async () => {
+    const h = setup(false);
+    await h.play(OTHER, "airi");
+    await h.play(OTHER, "natsu");
+    expect(h.calls).toContain("off airi");
+    await h.play(OTHER, undefined);
+    expect(await h.stage.onstage(["airi", "natsu"])).toEqual([]);
+    expect(h.calls.join()).not.toContain("hand back");
+
+    // Whoever the owner brings on stays, and so does anyone who was active.
+    await h.play(SENSEI, "airi");
+    await h.play(SENSEI, undefined);
+    await h.play(OTHER, "airi");
+    await h.play(OTHER, undefined);
+    expect(await h.stage.simulated(["airi"])).toEqual(["airi"]);
+  });
+
   it("finishes a switch whose effect fails, and says so", async () => {
     const stage = createStage(memoryStore(), {
       defaultOnstage: true,
@@ -268,6 +290,8 @@ describe("playControl", () => {
       stage,
       clock: { init: async () => {}, time: () => T0 },
       bringOn: async () => {},
+      sendOff: async () => {},
+      operator: SENSEI.id,
       stop: () => {},
       endActivity: async () => {
         throw new Error("database still starting");
