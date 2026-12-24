@@ -313,6 +313,10 @@ function PublishWorld({
                   <Button onClick={() => openSettings("general")}>
                     {t("nameIt")}
                   </Button>
+                ) : check.problem === "behind" ? (
+                  <Button onClick={() => openSettings("updates")}>
+                    {t("openUpdates")}
+                  </Button>
                 ) : null}
               </div>
             ) : publishing?.stage === "confirming" ? (
@@ -344,8 +348,13 @@ function PublishWorld({
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
+                {check.copy ? (
+                  <p className="w-full text-sm font-bold text-ui-ink">
+                    {t("copy")}
+                  </p>
+                ) : null}
                 <Button
-                  tone={last?.ok ? "soft" : "primary"}
+                  tone={last?.ok || check.copy ? "soft" : "primary"}
                   disabled={!state}
                   onClick={() => run(startPublish)}
                 >

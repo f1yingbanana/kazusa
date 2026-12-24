@@ -26,6 +26,7 @@ const CHECK: PublishCheck = {
   problem: null,
   name: "Harbor Light",
   description: "A quiet harbor town.",
+  copy: false,
   page: null,
   version: null,
   characters: 1,
@@ -171,6 +172,13 @@ it("says why a world can't be published, and how one failed", async () => {
   expect(openSettings).toHaveBeenCalledWith("general");
   cleanup();
 
+  check = { ...CHECK, problem: "behind", version: 1 };
+  show();
+  expect(await screen.findByText(/^Update this world/)).toBeTruthy();
+  fireEvent.click(await button("Open Updates"));
+  expect(openSettings).toHaveBeenCalledWith("updates");
+  cleanup();
+
   // Changed while it was going out, which doesn't stop it.
   states = [{ publishing: { stage: "sending", percent: 42 }, last: null }];
   show();
@@ -194,6 +202,16 @@ it("says why a world can't be published, and how one failed", async () => {
   expect(await button("Publish update")).toBeTruthy();
   // Only what changed is sent, which nobody knows yet.
   expect(screen.queryByText(/to upload$/)).toBeNull();
+});
+
+it("tells whoever started a copy that its creator alone can publish it", async () => {
+  check = { ...CHECK, copy: true, version: 1 };
+  show();
+  expect(await screen.findByText(/^Only this world's creator/)).toBeTruthy();
+  fireEvent.click(await button("Publish update"));
+  await waitFor(() =>
+    expect(sent).toEqual([{ method: "POST", body: undefined }]),
+  );
 });
 
 it("says so where no registry takes worlds", async () => {

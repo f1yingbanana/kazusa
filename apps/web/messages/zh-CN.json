@@ -3166,6 +3166,7 @@
       "update": "发布更新",
       "size": "需上传 {size}",
       "version": "版本 {version}",
+      "copy": "只有这个世界的作者才能发布它。",
       "confirm": "在 {registry} 上点击“发布”，然后输入显示的代码。",
       "open": "打开 {registry}",
       "code": "代码",
@@ -3189,10 +3190,12 @@
       "skippedWhy": "文件类型不支持或太大：{files}",
       "problems": {
         "not-yours": "只能发布你自己创建的世界。",
+        "behind": "请先更新这个世界，再发布。",
         "unnamed": "请先给这个世界改名，再发布。",
         "too-big": "太大了。上限为总计 1 GB、语音 200 MB、Wiki 5,000 页（25 MB）。"
       },
-      "nameIt": "改名"
+      "nameIt": "改名",
+      "openUpdates": "打开更新"
     }
   },
   "setup": {

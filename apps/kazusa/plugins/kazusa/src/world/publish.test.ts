@@ -167,6 +167,23 @@ describe("readRelease", () => {
     ]);
   });
 
+  it("holds back the page of whoever plays here", () => {
+    const page = "shared/wiki/characters/kim.md";
+    put(page, "# Kim\n");
+    expect(paths()).toContain(page);
+    // By their config: a later version puts its own player in the manifest.
+    put(
+      "openclaw.json",
+      JSON.stringify({
+        plugins: {
+          entries: { kazusa: { config: { user: { id: "user:kim" } } } },
+        },
+      }),
+    );
+    expect(paths()).not.toContain(page);
+    expect(readRelease(world).withheld).toContain(page);
+  });
+
   it("takes only what's known of a settings file", () => {
     const voice = "workspaces/ana/voice/voice.json";
     put(

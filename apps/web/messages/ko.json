@@ -3166,6 +3166,7 @@
       "update": "업데이트 게시",
       "size": "업로드할 크기 {size}",
       "version": "버전 {version}",
+      "copy": "이 월드는 제작자만 게시할 수 있습니다.",
       "confirm": "{registry}에서 게시를 누르고 표시된 코드를 입력하세요.",
       "open": "{registry} 열기",
       "code": "코드",
@@ -3189,10 +3190,12 @@
       "skippedWhy": "지원하지 않는 형식이거나 너무 큰 파일입니다: {files}",
       "problems": {
         "not-yours": "직접 시작한 월드만 게시할 수 있습니다.",
+        "behind": "게시하려면 이 월드를 업데이트하세요.",
         "unnamed": "게시하려면 이 월드의 이름을 바꾸세요.",
         "too-big": "너무 큽니다. 최대 전체 1GB, 음성 200MB, 위키 5,000쪽(25MB)입니다."
       },
-      "nameIt": "이름 바꾸기"
+      "nameIt": "이름 바꾸기",
+      "openUpdates": "업데이트 열기"
     }
   },
   "setup": {

@@ -25,6 +25,15 @@ import {
   releasedSettings,
   releaseRule,
 } from "./release-files.ts";
+import {
+  commitOf,
+  contains,
+  PLAY,
+  RELEASE_TAG,
+  setRegistryEntry,
+  standOn,
+  type RegistryEntry,
+} from "./repo.ts";
 
 /**
  * What of a world its creator publishes (the kazusa skill's
@@ -34,8 +43,8 @@ import {
  * nothing else, so no chat, diary or save can travel with it.
  */
 
-/** The last version published from here. */
-export const PUBLISHED = "refs/kazusa/published";
+/** What was last sent, until the registry's answer has come. */
+export const SENT = "refs/kazusa/sent";
 
 /** Folders of a character's workspace that are the creator's work. */
 const LOOKS = ["stickers", "portraits", "voice"] as const;
@@ -202,10 +211,9 @@ export function readRelease(world: string): Release {
   // The cover and display picture Settings saves sit right under `shared/`.
   for (const name of filesIn(path.join(world, "shared")))
     if (/^(cover|avatar)\./.test(name)) add(`shared/${name}`);
-  const person = readManifest(world).kazusa?.config?.user?.id;
-  const withheld = person
-    ? [`shared/wiki/characters/${person.replace(/^user:/, "")}.md`]
-    : [];
+  const withheld = playing(world).map(
+    (id) => `shared/wiki/characters/${id.replace(/^user:/, "")}.md`,
+  );
   addAll("shared/wiki");
   addAll("shared/backdrops");
 
@@ -287,6 +295,24 @@ const readManifest = (world: string) =>
   JSON.parse(
     readFileSync(path.join(world, "package.json"), "utf8"),
   ) as Manifest;
+
+/**
+ * Who the person playing is: here, by this machine's config, and in the world's
+ * own manifest, which can name somebody else once a version was taken over it.
+ */
+function playing(world: string): string[] {
+  let config: { plugins?: { entries?: { kazusa?: Manifest["kazusa"] } } } = {};
+  try {
+    config = JSON.parse(
+      readFileSync(path.join(world, "openclaw.json"), "utf8"),
+    ) as typeof config;
+  } catch {
+    // Not set up yet.
+  }
+  return [readManifest(world).kazusa, config.plugins?.entries?.kazusa].flatMap(
+    (kazusa) => kazusa?.config?.user?.id ?? [],
+  );
+}
 
 /** What people know a world by, as it's published. */
 export function releaseTitle(world: string) {
@@ -389,9 +415,8 @@ export function storeRelease(
 }
 
 /**
- * Commits a release on top of the last one published from here, or as the first
- * commit of a new history. The live files, the index and `play` aren't
- * touched.
+ * Commits a release on top of the last one published, or as the first commit of
+ * a new history. The live files, the index and `play` aren't touched.
  */
 export function commitRelease(
   git: Git,
@@ -510,6 +535,42 @@ export function pushRelease(
     ],
     { cwd: world, repo: world, onProgress, signal },
   );
+}
+
+/**
+ * Whether the world goes on from version `commit`: `play` has it, or it was
+ * sent from here and the answer never came. Published without it, what it
+ * changed would be undone.
+ */
+export const goesOnFrom = (git: Git, commit: string): boolean =>
+  contains(git, PLAY, commit) || commitOf(git, SENT) === commit;
+
+/**
+ * Stands the world on the version just published from it, as its copies do, so
+ * what is published elsewhere next reaches it as an update. Unless `play` left
+ * `from` meanwhile: a save was loaded, whose files are older than the version.
+ */
+export function standOnPublished(
+  git: Git,
+  release: {
+    readonly commit: string;
+    readonly version: number;
+    readonly repository: string;
+    readonly entry: RegistryEntry;
+  },
+  from: string | undefined,
+): void {
+  const { commit, version, repository, entry } = release;
+  // A world's first version: any here are of one that's gone.
+  if (version === 1)
+    for (const tag of text(git, ["tag", "--list"]).split("\n"))
+      if (RELEASE_TAG.test(tag)) git(["update-ref", "-d", `refs/tags/${tag}`]);
+  git(["update-ref", `refs/tags/v${version}.0.0`, commit]);
+  git(["config", "remote.origin.url", repository]);
+  setRegistryEntry(git, "installed", entry);
+  setRegistryEntry(git, "published", entry);
+  if (commitOf(git, PLAY) === from) standOn(git, commit);
+  git(["update-ref", "-d", SENT]);
 }
 
 /** Git with a registry's key for one repository, and no other sign-in. */

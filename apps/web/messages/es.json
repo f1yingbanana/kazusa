@@ -3166,6 +3166,7 @@
       "update": "Publicar actualización",
       "size": "{size} por subir",
       "version": "Versión {version}",
+      "copy": "Solo quien creó este mundo puede publicarlo.",
       "confirm": "Pulsa Publicar en {registry} y escribe el código que aparece.",
       "open": "Abrir {registry}",
       "code": "Código",
@@ -3189,10 +3190,12 @@
       "skippedWhy": "Tipo de archivo no válido o demasiado grande: {files}",
       "problems": {
         "not-yours": "Solo puedes publicar mundos que hayas empezado tú.",
+        "behind": "Actualiza este mundo para publicarlo.",
         "unnamed": "Cambia el nombre de este mundo para publicarlo.",
         "too-big": "Demasiado grande. El límite es 1 GB, 200 MB de voces y 5000 páginas de wiki (25 MB)."
       },
-      "nameIt": "Cambiar nombre"
+      "nameIt": "Cambiar nombre",
+      "openUpdates": "Abrir actualizaciones"
     }
   },
   "setup": {

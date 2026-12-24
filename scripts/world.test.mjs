@@ -15,7 +15,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PLAY } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
+import { applyUpdate } from "../apps/kazusa/plugins/kazusa/src/world-update/apply.ts";
+import { planUpdate } from "../apps/kazusa/plugins/kazusa/src/world-update/plan.ts";
+import { commitTree } from "../apps/kazusa/plugins/kazusa/src/world-update/tree.ts";
+import {
+  PLAY,
+  standOn,
+  worldGit,
+} from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   checkLiveWorld,
   checkPublish,
@@ -525,7 +532,6 @@ describe("a registry", () => {
       if (pathname.endsWith("/finish")) {
         seen.finished.push(body.commit);
         if (seen.finished.length === 1) return request.socket.destroy();
-        const version = (seen.world?.version ?? 0) + 1;
         const main = git(repository, "rev-parse", "main");
         if (seen.world?.commit !== body.commit)
           seen.world = {
@@ -536,10 +542,12 @@ describe("a registry", () => {
             cover: null,
             page,
             repository: `${seen.origin}/git/harbor`,
-            version,
+            version: (seen.world?.version ?? 0) + 1,
             commit: main,
           };
-        return answer({ status: "reviewing", version, page });
+        // Took it, and can't say so.
+        if (seen.mute) return refuse(500, "down", "Down.");
+        return answer({ status: "reviewing", page });
       }
       if (body.code !== "AB12")
         return refuse(403, "kazusa_publish_code_wrong", "Wrong.");
@@ -594,7 +602,7 @@ describe("a registry", () => {
   it("takes what its creator confirmed, then updates the same world", async () => {
     const seen = await registry();
     const { root, live, name } = await started();
-    expect(checkPublish(root).problem).toBe("unnamed");
+    expect((await checkPublish(root)).problem).toBe("unnamed");
     name("Harbor");
     // A picture that says how it was made.
     const drawn = await sharp({
@@ -609,12 +617,12 @@ describe("a registry", () => {
       path.join(live, "workspaces/arona/MEMORY.md"),
       "# Arona\n\nI know the harbor.\n",
     );
-    expect(checkPublish(root)).toMatchObject({
+    await expect(checkPublish(root)).resolves.toMatchObject({
       problem: null,
+      copy: false,
       page: null,
       version: null,
     });
-    const before = git(live, "rev-parse", PLAY);
     const progress = [];
     const page = `${seen.origin}/me/harbor`;
     await expect(
@@ -639,10 +647,13 @@ describe("a registry", () => {
     expect((await sharp(cover).metadata()).exif).toBeUndefined();
 
     put(path.join(live, "shared/wiki/concepts/tides.md"), "# Tides\n");
-    expect(checkPublish(root)).toMatchObject({ page, version: 1 });
-    // Its own copy of the last version isn't needed to go on from it.
-    git(live, "update-ref", "-d", "refs/kazusa/published");
-    // Nor to keep what someone who has since lived in it was published knowing.
+    await expect(checkPublish(root)).resolves.toMatchObject({
+      problem: null,
+      copy: false,
+      page,
+      version: 1,
+    });
+    // Someone who has since lived in it goes as they were published.
     put(path.join(live, "workspaces/arona/wiki/days/2026-10-24.md"), "A day");
     put(
       path.join(live, "workspaces/arona/MEMORY.md"),
@@ -654,16 +665,26 @@ describe("a registry", () => {
     ).toBe("# Arona\n\nI know the harbor.");
     expect(seen.started.map(({ world }) => world)).toEqual([null, "1"]);
     expect(git(seen.repository, "rev-parse", "main^")).toBe(seen.finished[0]);
-    // The world itself stands where it did.
-    expect(git(live, "rev-parse", PLAY)).toBe(before);
+    // The world stands on it, its game as it was.
+    expect(git(live, "rev-parse", PLAY)).toBe(seen.world.commit);
+    expect(
+      readFileSync(path.join(live, "workspaces/arona/MEMORY.md"), "utf8"),
+    ).toContain("A secret.");
+    await expect(checkLiveWorld(root)).resolves.toMatchObject({
+      current: { version: "2.0.0" },
+      newer: false,
+    });
 
     // One that's gone from the registry starts again as a new world.
     git(live, "config", "kazusa.published.world", "gone");
+    seen.world = null;
     await publishWorld(root, { codes: codes() }, () => {});
     expect(seen.started.slice(-2).map(({ world }) => world)).toEqual([
       "gone",
       null,
     ]);
+    // The old one's versions would be taken for later ones of the new.
+    expect(git(live, "tag")).toBe("v1.0.0");
   }, 40_000);
 
   it("sends nothing made for a version that has since gone out", async () => {
@@ -686,9 +707,154 @@ describe("a registry", () => {
     await registry();
     const { root } = kazusa();
     await cloneWorld(root, "demo");
-    expect(checkPublish(root).problem).toBe("not-yours");
+    expect((await checkPublish(root)).problem).toBe("not-yours");
     await expect(publishWorld(root, {}, () => {})).rejects.toThrow("not-yours");
   });
+
+  const TIDES = "shared/wiki/concepts/tides.md";
+  const MOON = "shared/wiki/concepts/moon.md";
+  const MEMORY = "workspaces/arona/MEMORY.md";
+
+  /** Two machines with one creator's world: made on `first`, `second` a copy. */
+  async function twoMachines() {
+    const seen = await registry();
+    const first = await started();
+    first.name("Harbor");
+    put(path.join(first.live, "shared/wiki/characters/arona.md"), "# Arona\n");
+    put(path.join(first.live, MEMORY), "# Arona\n\nI know the harbor.\n");
+    await publishWorld(first.root, { codes: codes() }, () => {});
+    const second = kazusa();
+    await cloneWorld(second.root, seen.world.page);
+    return { seen, first, second };
+  }
+
+  it("goes on from a fresh copy of its creator's own world", async () => {
+    const { seen, first, second } = await twoMachines();
+    await expect(checkPublish(second.root)).resolves.toMatchObject({
+      problem: null,
+      copy: true,
+      page: seen.world.page,
+      version: 1,
+    });
+    put(path.join(second.live, TIDES), "# Tides\n");
+    // Played with there, who knows what they were published knowing.
+    put(path.join(second.live, "workspaces/arona/wiki/days/2027-01-01.md"), "");
+    put(path.join(second.live, MEMORY), "# Arona\n\nA secret.\n");
+    await expect(
+      publishWorld(second.root, { codes: codes() }, () => {}),
+    ).resolves.toMatchObject({ version: 2 });
+    expect(seen.started.at(-1).world).toBe("1");
+    expect(git(seen.repository, "show", `main:${TIDES}`)).toBe("# Tides");
+    expect(git(seen.repository, "show", `main:${MEMORY}`)).toBe(
+      "# Arona\n\nI know the harbor.",
+    );
+    await expect(checkPublish(second.root)).resolves.toMatchObject({
+      copy: false,
+      version: 2,
+    });
+    await expect(checkLiveWorld(second.root)).resolves.toMatchObject({
+      newer: false,
+    });
+
+    // The first machine, behind now, would take the tides away again.
+    put(path.join(first.live, MOON), "# Moon\n");
+    await expect(checkPublish(first.root)).resolves.toMatchObject({
+      problem: "behind",
+      version: 1,
+    });
+    await expect(publishWorld(first.root, {}, () => {})).rejects.toThrow(
+      "behind",
+    );
+    await expect(checkLiveWorld(first.root)).resolves.toMatchObject({
+      latest: { version: "2.0.0" },
+      newer: true,
+    });
+    await downloadLiveWorld(first.root, () => {});
+    // What `world_update` does.
+    const repo = worldGit(first.live);
+    const theirs = commitTree(repo, seen.world.commit);
+    const plan = planUpdate(first.live, theirs, commitTree(repo, PLAY), {
+      layout: "keep",
+    });
+    expect(plan.changes.filter(({ conflicts }) => conflicts?.length)).toEqual(
+      [],
+    );
+    applyUpdate(first.live, theirs, plan);
+    standOn(repo, seen.world.commit);
+    await publishWorld(first.root, { codes: codes() }, () => {});
+    expect(git(seen.repository, "show", `main:${TIDES}`)).toBe("# Tides");
+    expect(git(seen.repository, "show", `main:${MOON}`)).toBe("# Moon");
+    expect(seen.world.version).toBe(3);
+  }, 40_000);
+
+  it("finds out it's behind before anything is sent, if not before", async () => {
+    const { seen, second } = await twoMachines();
+    const newest = { ...seen.world, version: 2, commit: "a".repeat(40) };
+    // Out from the other machine while its creator types the code.
+    async function* late() {
+      seen.world = newest;
+      yield "AB12";
+    }
+    const sent = git(seen.repository, "rev-parse", "main");
+    await expect(
+      publishWorld(second.root, { codes: late() }, () => {}),
+    ).rejects.toThrow("Version 2 was published from elsewhere");
+    expect(git(seen.repository, "rev-parse", "main")).toBe(sent);
+  }, 40_000);
+
+  it("never makes a new world of somebody else's copy", async () => {
+    const { seen, second } = await twoMachines();
+    // Whoever isn't its creator gets no code from the registry.
+    async function* none() {}
+    await expect(
+      publishWorld(second.root, { codes: none() }, () => {}),
+    ).rejects.toThrow("Cancelled");
+    expect((await checkPublish(second.root)).copy).toBe(true);
+    git(second.live, "config", "kazusa.installed.world", "gone");
+    const asked = seen.started.length;
+    await expect(
+      publishWorld(second.root, { codes: codes() }, () => {}),
+    ).rejects.toThrow("doesn't have this world any more");
+    expect(seen.started.slice(asked).map(({ world }) => world)).toEqual([
+      "gone",
+    ]);
+    // Nor is it for another registry to take.
+    git(
+      second.live,
+      "config",
+      "kazusa.installed.registry",
+      "https://b.example",
+    );
+    expect((await checkPublish(second.root)).problem).toBe("not-yours");
+  }, 40_000);
+
+  it("goes on from a version whose answer never came", async () => {
+    const { seen, first } = await twoMachines();
+    seen.mute = true;
+    await expect(
+      publishWorld(first.root, { codes: codes() }, () => {}),
+    ).rejects.toThrow("Down.");
+    seen.mute = false;
+    expect(seen.world.version).toBe(2);
+    expect((await checkPublish(first.root)).problem).toBeNull();
+    await expect(
+      publishWorld(first.root, { codes: codes() }, () => {}),
+    ).resolves.toMatchObject({ version: 3 });
+  }, 40_000);
+
+  it("leaves a world that loaded a save meanwhile where the save put it", async () => {
+    const { first } = await twoMachines();
+    // Where the world stood before its first version.
+    const start = git(first.live, "commit-tree", `${PLAY}^{tree}`, "-m", "Old");
+    const load = ({ stage }) => {
+      if (stage === "checking")
+        git(first.live, "update-ref", `refs/heads/${PLAY}`, start);
+    };
+    await publishWorld(first.root, { codes: codes() }, load);
+    expect(git(first.live, "rev-parse", PLAY)).toBe(start);
+    // What the version has isn't in the save's files.
+    expect((await checkPublish(first.root)).problem).toBe("behind");
+  }, 40_000);
 
   it("gives a world to start and later versions of it", async () => {
     const seen = await registry();

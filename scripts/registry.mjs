@@ -171,7 +171,8 @@ export async function findRegistry(origin, signal) {
   };
 
   return {
-    origin,
+    // As a page there has it, however it was written.
+    origin: new URL(origin).origin,
     name,
     publishes: publish !== undefined,
     /** The worlds it offers, newest first. */

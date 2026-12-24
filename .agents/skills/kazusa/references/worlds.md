@@ -245,8 +245,10 @@ steps, and the list of what a world may have, are in [registry](registry.md).
 
 Kazusa puts the files that go in the world's repository as blobs before it asks
 anyone to confirm, so what play writes from then on isn't in them, and commits
-them on top of the last version published. `play`, `origin`, the game and its
-saves aren't touched.
+them on top of the last version published. The game and its saves aren't
+touched. Once it's out, `play` moves to it and `origin` to its repository, so
+what the creator publishes from another machine arrives as an update. A save
+from before stands on the older version, as after any update.
 
 **What goes** (`readRelease`) is a list of what may, never of what may not: the
 World Wiki, backdrops, cover and display picture; each character's pictures,
@@ -265,8 +267,10 @@ their name, since a folder is what puts them in the cast. The World Wiki goes as
 it is now, with what characters added, so the page asks its creator to look it
 over.
 
-Only worlds started from the starter, or published by the same person, can be
-published. Checkpoints and the review of §4.4 aren't part of it.
+Only worlds started from the starter, or from their own page at the registry,
+can be published, and the registry takes the second kind only from their
+creator. One that is behind its newest version is updated first
+([registry](registry.md)). Checkpoints and the review of §4.4 aren't part of it.
 
 ## 3. Worlds an older Kazusa made
 

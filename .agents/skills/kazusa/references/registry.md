@@ -90,10 +90,23 @@ registry goes on here as it is.
    files by the same list, and answers `{ status, page }`: `released`, or
    `reviewing` when a person looks at it first.
 
-`kazusa.published.registry` and `kazusa.published.world` say where the next
-version goes, and `refs/kazusa/published` is the last one the registry took.
-What play wrote in goes as `parent` had it, so publishing from another machine
-keeps what characters were published knowing.
+Once the registry took it, the world stands on that version like any copy of it
+(`standOnPublished`): tagged, `play` on it, and `kazusa.installed` naming it. So
+a creator can go on from another machine, or from a fresh copy started from
+their world's page, and each machine is offered what the other published as an
+update. `kazusa.published.registry` and `kazusa.published.world` say where the
+next version goes.
+
+A copy without `kazusa.published` may be somebody else's. Its next version goes
+to the world it was started from, never to a new one, and the registry refuses
+anyone but its creator at step 2. Kazusa can't tell who that is before.
+
+A version replaces all of the last one, so a world must go on from `parent`
+(`goesOnFrom`) or what was published since would be undone: Kazusa asks
+`worlds.v1` before it starts, and holds `parent` against `play` before it sends
+anything. `refs/kazusa/sent` is a version whose answer never came, which counts
+too. What play wrote in goes as `parent` had it, so publishing from another
+machine keeps what characters were published knowing.
 
 ## What a world may have
 

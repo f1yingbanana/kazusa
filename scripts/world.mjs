@@ -64,12 +64,13 @@ import {
 import {
   commitRelease,
   contentsOf,
-  PUBLISHED,
+  goesOnFrom,
   pushRelease,
   readRelease,
   releaseManifest,
   releaseTitle,
-  signedIn,
+  SENT,
+  standOnPublished,
   storeRelease,
   withEarlier,
 } from "../apps/kazusa/plugins/kazusa/src/world/publish.ts";
@@ -99,6 +100,7 @@ import {
 } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   deleteSave,
+  isUpdating,
   listSaves,
   readRequest,
   stageRequest,
@@ -277,11 +279,11 @@ async function listRegistryWorlds(root) {
       try {
         // One is picked by its page, so that must be where this registry
         // answers, and not where a repository could be (`findRegistryWorld`).
-        const { origin } = new URL(registry.origin);
         return (await registry.list())
           .filter(
             ({ page }) =>
-              new URL(page).origin === origin && !page.endsWith(".git"),
+              new URL(page).origin === registry.origin &&
+              !page.endsWith(".git"),
           )
           .slice(0, REGISTRY_CARDS);
       } catch {
@@ -767,18 +769,39 @@ function starterName(root) {
   return starter && readJson(path.join(starter, "package.json")).displayName;
 }
 
-/** What publishing the live world would send, and why it can't, if it can't. */
-function readPublish(root) {
+/** The registry this copy publishes worlds to: the first that takes them. */
+async function publishingRegistry(root, signal) {
+  return (await readRegistries(root, signal)).find(
+    ({ publishes }) => publishes,
+  );
+}
+
+/**
+ * What publishing the live world would send, and why it can't, if it can't. A
+ * world goes where it was last published, or where this copy was started from:
+ * the registry only takes it from its creator, so a copy never becomes a new
+ * world there.
+ */
+async function readPublish(root, signal) {
   const { world, git } = liveGit(root);
+  const registry = await publishingRegistry(root, signal);
   const title = releaseTitle(world);
   const published = registryEntry(git, "published");
+  const entry = published ?? registryEntry(git, "installed");
+  // Another registry has none of the last one's IDs.
+  const known = entry?.registry === registry?.origin ? entry?.world : undefined;
+  // Without an answer, `publishWorld` finds out before it sends anything.
+  const newest = known && (await registry.world(known).catch(() => undefined));
   const own = readRelease(world);
-  const earlier = commitOf(git, PUBLISHED) ?? PLAY;
-  const release = withEarlier(git, own, earlier);
+  const release = withEarlier(git, own, PLAY);
   const contents = contentsOf(release.files);
-  const problem =
-    !published && originOf(git) !== STARTER_ORIGIN
-      ? "not-yours"
+  const elsewhere = entry
+    ? !published && registry && !known
+    : originOf(git) !== STARTER_ORIGIN;
+  const problem = elsewhere
+    ? "not-yours"
+    : isUpdating(world) || (newest && !goesOnFrom(git, newest.commit))
+      ? "behind"
       : title.name === starterName(root)
         ? "unnamed"
         : overLimit([...release.files, { path: "package.json", bytes: 0 }])
@@ -787,42 +810,28 @@ function readPublish(root) {
   return {
     world,
     git,
+    registry,
     title,
     published,
+    entry,
+    known,
     own,
-    earlier,
     release,
     contents,
     problem,
   };
 }
 
-/** The registry this copy publishes worlds to: the first that takes them. */
-async function publishingRegistry(root, signal) {
-  return (await readRegistries(root, signal)).find(
-    ({ publishes }) => publishes,
-  );
-}
-
-/** Which version was last published from here: 2 for a release's "2.0.0". */
-function publishedVersion(git) {
-  const commit = commitOf(git, PUBLISHED);
-  return commit
-    ? parseInt(
-        JSON.parse(text(git, ["show", `${commit}:package.json`])).version,
-      )
-    : null;
-}
-
 /** What `publish` would send, for its creator to look over. */
-export function checkPublish(root) {
-  const { git, title, published, release, contents, problem } =
-    readPublish(root);
+export async function checkPublish(root) {
+  const { git, title, published, entry, release, contents, problem } =
+    await readPublish(root);
   return {
     problem,
     ...title,
-    page: published?.page ?? null,
-    version: published?.page ? publishedVersion(git) : null,
+    copy: !published && entry !== undefined,
+    page: entry?.page ?? null,
+    version: entry?.page ? Number.parseInt(versionOf(git) ?? "") || null : null,
     characters: release.characters.length,
     ...contents,
     skipped: release.skipped,
@@ -877,25 +886,27 @@ const UPLOADS = 3;
 /**
  * Publishes the live world: the registry is told what's coming, its creator
  * confirms there and gives Kazusa the code it shows them (`codes`), and Kazusa
- * uploads it to where the registry says. The world, its game and its saves stay
- * as they are.
+ * uploads it to where the registry says. The game and its saves stay as they
+ * are; `play` moves to the version once it's out (`standOnPublished`).
  */
 export async function publishWorld(root, { codes }, report, signal) {
   const {
     world,
     git,
+    registry,
     title,
     published,
+    entry,
+    known,
     own,
-    earlier,
     release,
     contents,
     problem,
-  } = readPublish(root);
-  if (problem) throw new Error(`This world can't be published: ${problem}.`);
-  const registry = await publishingRegistry(root, signal);
+  } = await readPublish(root, signal);
   if (!registry)
     throw new Error("Couldn't reach anywhere to publish it. Try again later.");
+  if (problem) throw new Error(`This world can't be published: ${problem}.`);
+  const stood = commitOf(git, PLAY);
   const bin = gitOrFail(root);
   const stored = {
     ...own,
@@ -907,13 +918,11 @@ export async function publishWorld(root, { codes }, report, signal) {
       world: id,
       contents: { characters: release.characters.length, ...contents },
     });
-  // Another registry has none of the last one's IDs.
-  const known =
-    published?.registry === registry.origin ? published.world : null;
-  const publish = await start(known).catch((error) => {
-    // Gone there, so it's a new world.
-    if (known && error.status === 404) return start(null);
-    throw error;
+  const publish = await start(known ?? null).catch((error) => {
+    if (!known || error.status !== 404) throw error;
+    // Gone there, so it's a new world, for the one who made it.
+    if (published) return start(null);
+    throw new Error(`${registry.name} doesn't have this world any more.`);
   });
   report({ stage: "confirming", percent: 0, url: publish.page });
   let right;
@@ -934,27 +943,23 @@ export async function publishWorld(root, { codes }, report, signal) {
     }
   }
   if (!upload) throw new Error("Cancelled.");
+  if (known && !published && upload.world !== known)
+    throw new Error(`${registry.name} took it for another world.`);
   // Before anything is sent, so trying again goes to the same place.
-  const entry = { registry: registry.origin, world: upload.world };
   setRegistryEntry(git, "published", {
-    ...entry,
-    page: upload.world === known ? published.page : undefined,
+    registry: registry.origin,
+    world: upload.world,
+    page: upload.world === known ? entry.page : undefined,
   });
-  report({ stage: "sending", percent: 0 });
-  // Published from another machine, or the last answer never came.
-  if (upload.parent && !commitOf(git, upload.parent))
-    await fetchInto(
-      signedIn(bin, upload),
-      world,
-      { url: upload.repository, from: upload.parent, to: PUBLISHED },
-      undefined,
-      signal,
+  if (upload.parent && !goesOnFrom(git, upload.parent))
+    throw new Error(
+      `Version ${upload.version - 1} was published from elsewhere. Update this world, then publish.`,
     );
-  // What the registry has now, whatever this copy knew of it.
+  report({ stage: "sending", percent: 0 });
   const files = storeRelease(
     git,
     world,
-    withEarlier(git, stored, upload.parent ?? earlier),
+    withEarlier(git, stored, upload.parent ?? PLAY),
   );
   const version = `${upload.version}.0.0`;
   const commit = commitRelease(
@@ -1003,9 +1008,18 @@ export async function publishWorld(root, { codes }, report, signal) {
       upload = next;
     }
   report({ stage: "checking", percent: 100 });
+  git(["update-ref", SENT, commit]);
   const { status, page } = await publish.finish(commit);
-  git(["update-ref", PUBLISHED, commit]);
-  setRegistryEntry(git, "published", { ...entry, page });
+  standOnPublished(
+    git,
+    {
+      commit,
+      version: upload.version,
+      repository: upload.repository,
+      entry: { registry: registry.origin, world: upload.world, page },
+    },
+    stood,
+  );
   return { version: upload.version, listed: status === "released", page };
 }
 

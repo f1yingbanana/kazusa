@@ -3166,6 +3166,7 @@
       "update": "Publish update",
       "size": "{size} to upload",
       "version": "Version {version}",
+      "copy": "Only this world's creator can publish it.",
       "confirm": "Press Publish on {registry}, then enter the code it shows.",
       "open": "Open {registry}",
       "code": "Code",
@@ -3189,10 +3190,12 @@
       "skippedWhy": "Wrong file type or too big: {files}",
       "problems": {
         "not-yours": "You can only publish worlds you started.",
+        "behind": "Update this world to publish it.",
         "unnamed": "Rename this world to publish it.",
         "too-big": "Too big. The limit is 1 GB, 200 MB of voices and 5,000 wiki pages (25 MB)."
       },
-      "nameIt": "Rename"
+      "nameIt": "Rename",
+      "openUpdates": "Open Updates"
     }
   },
   "setup": {
