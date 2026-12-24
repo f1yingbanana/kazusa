@@ -54,7 +54,7 @@ A world:
 Setup shows the four newest worlds of each registry beside the listed ones, and
 takes the address of any world's page: the site at that address is asked whether
 it is a registry, listed here or not. So a world shown there needs a `page` on
-the registry's own origin, and one is never shown without it.
+the registry's own origin that doesn't end in `.git`, and isn't shown without.
 
 **Only `commit` is ever used.** Whatever else is in the repository (a branch, a
 tag, a later push) is no version until the registry says so. Kazusa fetches that
@@ -105,7 +105,7 @@ the rest too. It starts strict: anything not on it is refused.
 | :---------------------------------------------------------------------------- | :--------------------------------------------------------- |
 | `package.json`                                                                | Listed fields only; `renames` only from page ID to page ID |
 | `shared/wiki/**.md`                                                           | 50 KB each, 4 KB of it front matter; 5,000 pages, 25 MB    |
-| `MEMORY.md` and `wiki/{characters,concepts,entities}/**.md` of each character | 50 KB each, 25 MB together                                 |
+| `MEMORY.md` and `wiki/{characters,concepts,entities}/**.md` of each character | 50 KB each, 4 KB of it front matter; 25 MB together        |
 | `stickers.json`, `portraits.json`, `backdrops.json`, `voice.json`             | Known fields only, 5 MB together; voices only a provider's |
 | Cover, display pictures, stickers, portraits and backdrops: WebP, PNG, JPEG   | 5 MB each                                                  |
 | `voice/reference.wav`                                                         | 3 MB each, 200 MB together                                 |

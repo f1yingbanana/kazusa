@@ -180,11 +180,18 @@ describe("readRelease", () => {
   });
 
   it("leaves out a page with more front matter than a registry reads", () => {
-    const page = "shared/wiki/characters/ben.md";
-    put(page, `---\nsummary: ${"a".repeat(4000)}\n---\n# Ben\n`);
+    const pages = [
+      "shared/wiki/characters/ben.md",
+      "workspaces/ana/wiki/characters/ben.md",
+    ];
+    const write = (length: number) => {
+      for (const page of pages)
+        put(page, `---\nsummary: ${"a".repeat(length)}\n---\n# Ben\n`);
+    };
+    write(4000);
     expect(readRelease(world).skipped).toEqual([]);
-    put(page, `---\nsummary: ${"a".repeat(5000)}\n---\n# Ben\n`);
-    expect(readRelease(world).skipped).toEqual([page]);
+    write(5000);
+    expect(readRelease(world).skipped).toEqual(pages);
   });
 
   it("holds back the pages of someone in their first night", () => {

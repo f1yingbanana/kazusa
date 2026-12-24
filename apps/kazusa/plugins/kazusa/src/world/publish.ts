@@ -175,7 +175,7 @@ export function readRelease(world: string): Release {
     }
     const raw = rule && readFileSync(full, "utf8");
     const content =
-      raw === undefined || (rule?.kind === "page" && hasLongFront(raw))
+      raw === undefined || hasLongFront(raw)
         ? undefined
         : rule?.schema
           ? releasedSettings(rule, raw)

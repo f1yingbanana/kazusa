@@ -767,11 +767,14 @@ describe("a registry", () => {
       commit: "a".repeat(40),
     };
     expect((await listWorlds(root)).at(-1)?.id).toBe(seen.world.page);
-    // One that leads to a site that isn't a registry isn't shown.
-    seen.world.page = "http://localhost:9/me/harbor";
-    expect((await listWorlds(root)).map(({ id }) => id)).not.toContain(
-      seen.world.page,
-    );
+    // One that leads to another site, or to a repository, isn't shown.
+    for (const page of [
+      "http://localhost:9/me/harbor",
+      `${seen.origin}/git/other.git`,
+    ]) {
+      seen.world.page = page;
+      expect((await listWorlds(root)).map(({ id }) => id)).not.toContain(page);
+    }
     // Nor is one's page, while the registry doesn't answer.
     const page = "http://127.0.0.1:9/me/harbor";
     vi.stubEnv("KAZUSA_REGISTRIES", "http://127.0.0.1:9/");

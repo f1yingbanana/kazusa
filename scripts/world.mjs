@@ -275,10 +275,14 @@ async function listRegistryWorlds(root) {
   const listed = await Promise.all(
     (await readRegistries(root)).map(async (registry) => {
       try {
-        // One is picked by its page, so that must be where this registry answers.
+        // One is picked by its page, so that must be where this registry
+        // answers, and not where a repository could be (`findRegistryWorld`).
         const { origin } = new URL(registry.origin);
         return (await registry.list())
-          .filter(({ page }) => new URL(page).origin === origin)
+          .filter(
+            ({ page }) =>
+              new URL(page).origin === origin && !page.endsWith(".git"),
+          )
           .slice(0, REGISTRY_CARDS);
       } catch {
         // Setup still has the rest, and says what it can't reach if picked.
