@@ -53,6 +53,10 @@ export function ChatsStage() {
   const showing = useRef(chatId);
   useEffect(() => {
     showing.current = chatId;
+    // Leaving Chats is moving on too.
+    return () => {
+      showing.current = null;
+    };
   }, [chatId]);
   const dmTarget = params["chats.dm"];
   const talkTarget = params["chats.talk"];
