@@ -273,9 +273,9 @@ anyone.
   is seeded, so it holds for characters added later too. Someone met in play has
   to be added.
 - **`manage_friend`** `add` sends a request, or says yes to theirs; `delete`
-  ends a friendship, turns a request down or takes yours back. Both can carry a
-  `message`. A request stays open until it is answered or taken back, and only
-  then can they ask again.
+  ends a friendship, turns a request down or takes yours back. A request and a
+  yes can carry a `message`. A request stays open until it is answered or taken
+  back, and only then can they ask again.
 - **What the other sees:** a request and a yes are action lines in their direct
   chat, and reach them like a text. A deletion or a no is a line only in the
   actor's own copy (watchers see it), and with no chat between them yet there is
