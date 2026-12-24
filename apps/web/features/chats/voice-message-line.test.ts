@@ -211,6 +211,8 @@ describe("VoiceMessageLine", () => {
     await waitFor(() => expect(mocks.seekVoice).toHaveBeenCalled());
     fireEvent.pointerMove(control, at(0));
     await waitFor(() => expect(mocks.seekVoice).toHaveBeenLastCalledWith(0));
+    // Another finger isn't the one holding it.
+    fireEvent.pointerUp(document.body, { ...at(0), pointerId: 8 });
     expect(mocks.resumeVoice).not.toHaveBeenCalled();
     // Off its bars, too.
     await act(async () => fireEvent.pointerUp(document.body, at(0)));

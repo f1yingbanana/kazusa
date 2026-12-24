@@ -74,6 +74,13 @@ export function playVoice(
         },
       );
     };
+    // At its very end it would start over instead of ending.
+    const jump = () => {
+      player.currentTime = Math.min(
+        start * player.duration,
+        Math.max(0, player.duration - 0.05),
+      );
+    };
     const current = {
       done: (ended = false) => {
         if (playing !== current) return;
@@ -88,12 +95,7 @@ export function playVoice(
         held = true;
         start = fraction;
         player.pause();
-        if (!Number.isFinite(player.duration)) return;
-        // Held at its very end it would start over instead of ending.
-        player.currentTime = Math.min(
-          fraction * player.duration,
-          Math.max(0, player.duration - 0.05),
-        );
+        if (Number.isFinite(player.duration)) jump();
       },
       resume: () => {
         held = false;
@@ -112,7 +114,7 @@ export function playVoice(
     player.addEventListener(
       "loadedmetadata",
       () => {
-        if (start > 0) player.currentTime = start * player.duration;
+        if (start > 0) jump();
       },
       { signal, once: true },
     );

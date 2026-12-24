@@ -100,17 +100,19 @@ export function VoiceMessage({
   const [closed] = useState(said === undefined);
   const soft = mine ? "text-ui-on-primary/80" : "text-ui-soft";
   const play = useRef<HTMLButtonElement>(null);
-  /** Pressed or dragged right now. */
-  const [moving, setMoving] = useState(false);
+  /** The pointer pressing or dragging it right now. */
+  const [mover, setMover] = useState<number | undefined>(undefined);
+  const moving = mover !== undefined;
   /** Focused by a press, which browsers can take for the keyboard. */
   const [pressed, setPressed] = useState(false);
   /** Playing, or about to from where it is held. */
   const underWay = phase === "playing" || moving || progress > 0;
   // The slider commits nothing when it is let go where it was.
   useEffect(() => {
-    if (!moving) return;
-    const letGo = ({ type }: PointerEvent) => {
-      setMoving(false);
+    if (mover === undefined) return;
+    const letGo = ({ type, pointerId }: PointerEvent) => {
+      if (pointerId !== mover) return;
+      setMover(undefined);
       // Canceled, it was a touch that turned out to scroll the page.
       onSeekEnd?.(type === "pointerup");
     };
@@ -120,7 +122,7 @@ export function VoiceMessage({
       window.removeEventListener("pointerup", letGo);
       window.removeEventListener("pointercancel", letGo);
     };
-  }, [moving, onSeekEnd]);
+  }, [mover, onSeekEnd]);
   const Icon =
     phase === "making"
       ? LoaderCircleIcon
@@ -213,9 +215,9 @@ export function VoiceMessage({
                 className="absolute inset-0"
               >
                 <SliderControl
-                  onPointerDown={({ button }) => {
-                    if (button !== 0) return;
-                    setMoving(true);
+                  onPointerDown={({ button, pointerId }) => {
+                    if (button !== 0 || moving) return;
+                    setMover(pointerId);
                     setPressed(true);
                   }}
                   onKeyDown={() => setPressed(false)}

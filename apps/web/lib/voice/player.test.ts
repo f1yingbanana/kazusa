@@ -30,6 +30,9 @@ describe("moving a playing voice", () => {
     void playVoice(new Blob(["wav"]), undefined, 0.4);
     player.dispatchEvent(new Event("loadedmetadata"));
     expect(player.currentTime).toBe(4);
+    void playVoice(new Blob(["wav"]), undefined, 1);
+    player.dispatchEvent(new Event("loadedmetadata"));
+    expect(player.currentTime).toBeLessThan(10);
   });
 
   it("holds where it is moved, never at its very end, until it goes on", () => {
