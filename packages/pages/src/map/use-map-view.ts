@@ -1,5 +1,6 @@
 "use client";
 
+import type { CanvasRect } from "@ui-sdk/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useCanvasCamera,
@@ -16,14 +17,17 @@ import {
   edgesAt,
   isClosed,
   markerFor,
-  opensAt,
   planLabels,
   revealAt,
   revealBand,
+  type Bounds,
 } from "./view";
 
 /** Faces drawn at a place before the rest become "+N". */
 const SHOWN_PEOPLE = 4;
+/** Pixels kept around a place flown to, for the faces and names on its edge. */
+const FLIGHT_ROOM = 80;
+const FLIGHT_ZOOM = 1.6;
 /**
  * The camera reports zoom in steps: everything that depends on it changes only
  * then.
@@ -41,6 +45,8 @@ export const MIN_ZOOM = 0.002;
  */
 export interface View {
   readonly zoom: number;
+  /** The screen's, in pixels. */
+  readonly width: number;
   readonly minX: number;
   readonly minY: number;
   readonly maxX: number;
@@ -94,7 +100,9 @@ export function useMapView<P extends MapPerson>({
   personOf,
   compare,
   pinned,
+  selected,
   pickedPerson,
+  namesFirst = false,
 }: {
   places: PlaceIndex;
   /** Which map this is: another one is looked at from its whole. */
@@ -110,11 +118,19 @@ export function useMapView<P extends MapPerson>({
   compare: (a: P, b: P) => number;
   /** Places that show however far out. */
   pinned: readonly (string | null | undefined)[];
+  /** The place whose roads are called out. */
+  selected: string | null;
   /** Has a face wherever they are, room or not. */
   pickedPerson: string | null;
+  /** Areas are named before faces take the room: a map to read, not to watch. */
+  namesFirst?: boolean;
 }) {
   const camera = useCanvasCamera();
   const [view, setView] = useState<View | null>(null);
+  // Where a flight lands, until the viewer moves on from there.
+  const [landing, setLanding] = useState<(Bounds & { zoom: number }) | null>(
+    null,
+  );
   const zoom = view?.zoom ?? 0;
   const regions = useMemo(() => computeRegions(geometry), [geometry]);
   // Where each area would open with nothing competing: how far a flight zooms.
@@ -159,9 +175,10 @@ export function useMapView<P extends MapPerson>({
         zoom: band,
         weight: (id) => peopleWithin.get(id) ?? 0,
         nameWidth,
+        counted: namesFirst,
         pinned: pinnedKey.split("\n").filter((id) => revealFrom.nodes.has(id)),
       }),
-    [revealFrom, band, peopleWithin, nameWidth, pinnedKey],
+    [revealFrom, band, peopleWithin, nameWidth, namesFirst, pinnedKey],
   );
   const edges = useMemo(
     () => edgesAt(geometry, reveal, zoom),
@@ -195,6 +212,10 @@ export function useMapView<P extends MapPerson>({
         nameOf,
         peopleAt: (id) => clusters.get(id)?.length ?? 0,
         maxAvatars: SHOWN_PEOPLE,
+        namesFirst,
+        selected,
+        canvasWidth: view?.width,
+        frame: landing && stepOf(landing.zoom) === zoom ? landing : undefined,
         nameWidth,
         areaNameWidth,
       }),
@@ -208,6 +229,10 @@ export function useMapView<P extends MapPerson>({
       clusters,
       nameWidth,
       areaNameWidth,
+      namesFirst,
+      selected,
+      view?.width,
+      landing,
     ],
   );
 
@@ -236,6 +261,7 @@ export function useMapView<P extends MapPerson>({
     const seen = api.viewport.visible();
     const width = seen.right - seen.left;
     const height = seen.bottom - seen.top;
+    const screen = api.surface()?.clientWidth ?? 0;
     const step = stepOf(viewport.zoom);
     const cx = (seen.left + seen.right) / 2;
     const cy = (seen.top + seen.bottom) / 2;
@@ -243,6 +269,7 @@ export function useMapView<P extends MapPerson>({
     if (
       last &&
       last.zoom === step &&
+      last.width === screen &&
       Math.abs(last.cx - cx) < width / 3 &&
       Math.abs(last.cy - cy) < height / 3 &&
       seen.left >= last.minX &&
@@ -256,6 +283,7 @@ export function useMapView<P extends MapPerson>({
     // reaches what wasn't drawn, and fewer markers restyle every frame.
     const next = {
       zoom: step,
+      width: screen,
       minX: seen.left - width / 2,
       minY: seen.top - height / 2,
       maxX: seen.right + width / 2,
@@ -269,7 +297,10 @@ export function useMapView<P extends MapPerson>({
   }, [camera]);
   const onViewportChange = useCallback(
     (_viewport: Viewport, reason: CanvasMoveReason) => {
-      if (reason !== "imperative") showingAll.current = false;
+      if (reason !== "imperative") {
+        showingAll.current = false;
+        setLanding(null);
+      }
       const wait = planned.current + PLAN_EVERY - performance.now();
       if (wait <= 0) {
         clearTimeout(trailing.current);
@@ -289,23 +320,51 @@ export function useMapView<P extends MapPerson>({
   const flyTo = useCallback(
     (id: string) => {
       const node = geometry.nodes.get(id);
-      if (!node) return;
+      const surface = camera.current?.surface();
+      if (!node || !surface) return;
       showingAll.current = false;
-      camera.current?.flyTo(
-        {
-          left: node.x - node.radius,
-          top: node.y - node.radius,
-          right: node.x + node.radius,
-          bottom: node.y + node.radius,
-        },
-        // A step past where an area opens, so its inside shows on landing.
-        {
-          maxZoom: 1.6,
-          minZoom: node.isArea ? opensAt(thresholds, id) * 1.2 : 0,
-        },
+      const region = regions.find((region) => region.id === id);
+      const around = (points: readonly Point[]) => ({
+        left: Math.min(...points.map(({ x }) => x)),
+        top: Math.min(...points.map(({ y }) => y)),
+        right: Math.max(...points.map(({ x }) => x)),
+        bottom: Math.max(...points.map(({ y }) => y)),
+      });
+      const zoomFor = (box: CanvasRect) =>
+        Math.min(
+          FLIGHT_ZOOM,
+          (surface.clientWidth - FLIGHT_ROOM * 2) / (box.right - box.left),
+          (surface.clientHeight - FLIGHT_ROOM * 2) / (box.bottom - box.top),
+        );
+      const own = region?.points ?? [
+        { x: node.x - node.radius, y: node.y - node.radius },
+        { x: node.x + node.radius, y: node.y + node.radius },
+      ];
+      // Where its roads lead in the same area too, nearest first, while it
+      // still shows large.
+      const ends = geometry.edges
+        .flatMap(({ a, b }) => (a === id ? [b] : b === id ? [a] : []))
+        .flatMap((end) => geometry.nodes.get(end) ?? [])
+        .filter(({ parent }) => parent && parent === node.parent)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - node.x, a.y - node.y) -
+            Math.hypot(b.x - node.x, b.y - node.y),
+        );
+      let framed: readonly Point[] = own;
+      for (const end of ends) {
+        const more = [...framed, end];
+        if (zoomFor(around(more)) < zoomFor(around(own)) / 2) break;
+        framed = more;
+      }
+      setLanding(
+        camera.current?.flyTo(around(framed), {
+          maxZoom: FLIGHT_ZOOM,
+          padding: FLIGHT_ROOM,
+        }) ?? null,
       );
     },
-    [camera, geometry, thresholds],
+    [camera, geometry, regions],
   );
 
   const wholeMap = useCallback(() => {
@@ -319,6 +378,7 @@ export function useMapView<P extends MapPerson>({
       const rect = wholeMap();
       if (!rect) return;
       showingAll.current = true;
+      setLanding(null);
       // Room past the islands for the names set on their edges; less of it on a
       // phone, where it would take half the screen.
       const width = camera.current?.surface()?.clientWidth ?? Infinity;
@@ -414,6 +474,7 @@ export function useMapView<P extends MapPerson>({
       if (!node || !shown(placeId) || !inView(node)) continue;
       // Someone picked always has a face here, room or not.
       const picked = people.some((person) => person.id === pickedPerson);
+      if (!picked && !plan.avatars.has(placeId)) continue;
       const fits = Math.max(plan.avatars.get(placeId) ?? 0, picked ? 1 : 0);
       // A count of one ("1", "+1") says less than the face it hides.
       const room = people.length === fits + 1 ? fits + 1 : fits;
@@ -422,7 +483,7 @@ export function useMapView<P extends MapPerson>({
       const slots = seated.length + (extra > 0 ? 1 : 0);
       const step = reaching === placeId ? 31 : 15;
       const seat = (i: number) => (i - (slots - 1) / 2) * step;
-      const dy = plan.names.has(placeId) ? 30 : 14;
+      const dy = plan.names.has(placeId) ? 27 : 11;
       seated.forEach((person, i) =>
         faces.push({
           person,

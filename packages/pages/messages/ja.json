@@ -124,8 +124,10 @@
     "youLabel": "あなた（{name}）",
     "liveHere": "住民{count}人",
     "livesAt": "住まい：{place}",
+    "openPlace": "{place}を開く",
     "placePeek": {
       "nobodyHere": "誰もいません",
+      "nobodyLivesHere": "誰も住んでいません",
       "placesInside": "{count, plural, other {中に#か所}}",
       "summaryJoin": "{presence} · {inside}",
       "moreRoads": "{count, plural, other {ほか#本の道}}",

@@ -124,8 +124,10 @@
     "youLabel": "You ({name})",
     "liveHere": "{count, plural, one {# lives here} other {# live here}}",
     "livesAt": "Lives at {place}",
+    "openPlace": "Open {place}",
     "placePeek": {
       "nobodyHere": "Nobody here",
+      "nobodyLivesHere": "Nobody lives here",
       "placesInside": "{count, plural, one {# place inside} other {# places inside}}",
       "summaryJoin": "{presence} · {inside}",
       "moreRoads": "{count, plural, one {# more road} other {# more roads}}",

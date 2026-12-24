@@ -320,6 +320,7 @@ export function WorldMap({
     personOf,
     compare,
     pinned: [pinnedPlace, pickedPlace, ...editPinned],
+    selected: selectedPlace,
     pickedPerson: pickedCharacter,
   });
   const {

@@ -243,14 +243,26 @@ function buildApi(
     viewport,
     roving,
     stop,
-    /** Flies to show `rect`: rises, travels and lands when it's far. */
+    /**
+     * Flies to show `rect`: rises, travels and lands when it's far. Returns
+     * what the screen shows once there.
+     */
     flyTo(
       rect: CanvasRect,
       options?: { padding?: number; maxZoom?: number; minZoom?: number },
     ) {
       const from = cameraOf(viewport.get());
       const to = framing(rect, options);
-      play(flight(from, to, size().width), to);
+      const { width, height } = size();
+      play(flight(from, to, width), to);
+      const { cx, cy, zoom } = to;
+      return {
+        zoom,
+        left: cx - width / 2 / zoom,
+        top: cy - height / 2 / zoom,
+        right: cx + (width / 2 - covered) / zoom,
+        bottom: cy + height / 2 / zoom,
+      };
     },
     /** Shows `rect` at once, for the first frame of a page. */
     jumpTo(
@@ -303,10 +315,16 @@ function buildApi(
       };
       play(glide(from, to), to);
     },
-    /** Zooms about the screen's centre with a spring. */
-    zoomBy(factor: number) {
+    /** Zooms with a spring about a point that stays put, or the centre. */
+    zoomBy(factor: number, around?: CanvasPoint) {
       const from = cameraOf(viewport.get());
-      const to = { ...from, zoom: clampZoom(from.zoom * factor) };
+      const zoom = clampZoom(from.zoom * factor);
+      const { x, y } = around ?? { x: from.cx, y: from.cy };
+      const to = {
+        cx: x + ((from.cx - x) * from.zoom) / zoom,
+        cy: y + ((from.cy - y) * from.zoom) / zoom,
+        zoom,
+      };
       play(glide(from, to, undefined, 0.32), to);
       const message =
         ctx.options().zoomMessage?.(to.zoom) ??

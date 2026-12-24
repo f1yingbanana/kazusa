@@ -124,8 +124,10 @@
     "youLabel": "你（{name}）",
     "liveHere": "{count} 位居民",
     "livesAt": "住在{place}",
+    "openPlace": "打开{place}",
     "placePeek": {
       "nobodyHere": "这里没人",
+      "nobodyLivesHere": "这里没人住",
       "placesInside": "内有 {count, plural, other {# 个地点}}",
       "summaryJoin": "{presence} · {inside}",
       "moreRoads": "另有 {count, plural, other {# 条路线}}",

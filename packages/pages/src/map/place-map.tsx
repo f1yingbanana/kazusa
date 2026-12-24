@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { LookingAt, MapControls, PlanePicker } from "./hud";
@@ -112,7 +113,9 @@ export function PlaceMap({
     personOf,
     compare,
     pinned: [selected],
+    selected,
     pickedPerson: null,
+    namesFirst: true,
   });
 
   const { camera, fitAll, flyTo, ready, reveal, stacks, trail, view, zoom } =
@@ -136,6 +139,19 @@ export function PlaceMap({
     } else {
       onOpenPlace(id);
     }
+  };
+  // The selected place stays where it is on screen, not the screen's middle.
+  const zoomBy = (factor: number) => {
+    const node = selected ? geometry.nodes.get(selected) : undefined;
+    const seen = camera.current?.viewport.visible();
+    const isSeen =
+      node &&
+      seen &&
+      node.x > seen.left &&
+      node.x < seen.right &&
+      node.y > seen.top &&
+      node.y < seen.bottom;
+    camera.current?.zoomBy(factor, isSeen ? node : undefined);
   };
   const face = stacks.faces.find(({ person }) => person.id === hoveredPerson);
   return (
@@ -169,10 +185,22 @@ export function PlaceMap({
               />
             ) : null}
             <LookingAt trail={trail} />
+            {selected ? (
+              <button
+                type="button"
+                onClick={() => onOpenPlace(selected)}
+                className="flex max-w-full min-w-0 items-center gap-1 rounded-full ui-raised py-1.5 ps-3.5 pe-2.5 text-xs font-bold text-ui-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary pointer-coarse:py-3"
+              >
+                <span className="truncate">
+                  {t("openPlace", { place: nameOf(selected) })}
+                </span>
+                <ChevronRightIcon aria-hidden className="size-3.5 shrink-0" />
+              </button>
+            ) : null}
           </div>
           <MapControls
-            onZoomIn={() => camera.current?.zoomBy(1.5)}
-            onZoomOut={() => camera.current?.zoomBy(1 / 1.5)}
+            onZoomIn={() => zoomBy(1.5)}
+            onZoomOut={() => zoomBy(1 / 1.5)}
             onFit={() => fitAll()}
           />
         </>

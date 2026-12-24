@@ -28,7 +28,7 @@ import {
 import { areaPath, connectionsOf, type PlaceIndex } from "./places";
 import { useLingering } from "./use-lingering";
 import { MAX_ZOOM, MIN_ZOOM, type MapView, type View } from "./use-map-view";
-import { edgeMiddle, isClosed, roadPath } from "./view";
+import { isClosed, roadPath } from "./view";
 
 /** Roads a peek lists, nearest first. */
 const PEEK_ROADS = 3;
@@ -214,15 +214,10 @@ export function MapCanvas<P extends MapPerson>({
     [hovered, selectedPlace, editing, roadsFrom],
   );
 
-  // Times on the roads of the picked place; the hovered one's are in its peek.
   const timeLabels = edges.flatMap((edge) => {
-    if (!edge.exact) return [];
-    const called =
-      selectedPlace !== null &&
-      (edge.from === selectedPlace || edge.to === selectedPlace);
-    if (!called && !plan.times.has(edge.key)) return [];
-    const point = edgeMiddle(edge, geometry);
+    const point = plan.times.get(edge.key);
     if (!point || !inView(point)) return [];
+    const called = edge.from === selectedPlace || edge.to === selectedPlace;
     return [{ key: edge.key, point, called, text: formatWay(edge) }];
   });
 
@@ -250,7 +245,9 @@ export function MapCanvas<P extends MapPerson>({
     regions.flatMap((region) => {
       const spot =
         plan.areaNames.get(region.id) ??
-        (selectedPlace === region.id ? region.top : undefined);
+        (selectedPlace === region.id
+          ? { ...region.top, dx: 0, dy: 0, lines: [nameOf(region.id)] }
+          : undefined);
       return spot && inView(spot) ? [{ region, spot }] : [];
     }),
     ({ region }) => region.id,
@@ -297,7 +294,7 @@ export function MapCanvas<P extends MapPerson>({
     homes
       ? count > 0
         ? t("liveHere", { count })
-        : null
+        : t("placePeek.nobodyLivesHere")
       : count === 0
         ? t("placePeek.nobodyHere")
         : count === 1
@@ -349,9 +346,11 @@ export function MapCanvas<P extends MapPerson>({
         <AreaLabel
           key={`label:${region.id}`}
           id={region.id}
-          name={nameOf(region.id)}
+          name={spot.lines.join("\n")}
           x={spot.x}
           y={spot.y}
+          dx={spot.dx}
+          dy={spot.dy}
           depth={region.depth}
           leaving={leaving}
           selected={selectedPlace === region.id}

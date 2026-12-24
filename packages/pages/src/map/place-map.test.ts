@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { createElement } from "react";
 import { IntlProvider } from "use-intl";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -99,7 +105,7 @@ it("shows who lives where, and opens a place or a person", async () => {
 
 it("looks inside an area before it opens its page", async () => {
   const { onOpenPlace } = show();
-  const town = await screen.findByRole("button", { name: "Town" });
+  const [town] = await screen.findAllByRole("button", { name: "Town" });
   fireEvent.click(town);
   fireEvent.click(await screen.findByRole("button", { name: "Square" }));
   expect(onOpenPlace.mock.calls).toEqual([["square"]]);
@@ -107,11 +113,12 @@ it("looks inside an area before it opens its page", async () => {
 
 it("says who someone is and where they live", async () => {
   show();
-  fireEvent.pointerEnter(
-    await screen.findByRole("button", { name: "Ada Keeper" }),
-  );
-  expect(await screen.findByText("Keeps the light.")).toBeTruthy();
-  expect(screen.getByText("Lives at Lighthouse")).toBeTruthy();
+  // Until the map has framed itself, faces come and go.
+  await waitFor(() => {
+    fireEvent.pointerEnter(screen.getByRole("button", { name: "Ada Keeper" }));
+    expect(screen.getByText("Keeps the light.")).toBeTruthy();
+    expect(screen.getByText("Lives at Lighthouse")).toBeTruthy();
+  });
 });
 
 it("starts on the plane of the place it was asked for", async () => {

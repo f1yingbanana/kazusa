@@ -364,6 +364,8 @@ export const AreaLabel = memo(function AreaLabel({
   name,
   x,
   y,
+  dx,
+  dy,
   depth,
   selected,
   onSelect,
@@ -373,6 +375,9 @@ export const AreaLabel = memo(function AreaLabel({
   name: string;
   x: number;
   y: number;
+  /** Pixels from there to the name's middle. */
+  dx: number;
+  dy: number;
   leaving?: boolean;
   depth: number;
   selected: boolean;
@@ -382,6 +387,7 @@ export const AreaLabel = memo(function AreaLabel({
     <CanvasSpot
       x={x}
       y={y}
+      anchor={`calc(-50% + ${dx}px), calc(-50% + ${dy}px)`}
       leaving={leaving}
       className={leaving ? undefined : "pointer-events-auto"}
     >
@@ -392,12 +398,12 @@ export const AreaLabel = memo(function AreaLabel({
         disabled={leaving}
         onClick={() => onSelect(id)}
         className={cx(
-          "block rounded-[0.375rem] px-1.5 whitespace-nowrap uppercase outline-none hover:text-ui-primary",
+          "block rounded-[0.375rem] px-1.5 text-center leading-tight whitespace-pre uppercase outline-none hover:text-ui-primary",
           FADE_IN,
           HALO,
           depth === 0
-            ? "text-[12.5px] font-extrabold tracking-[0.2em] text-ui-ink"
-            : "text-[10.5px] font-extrabold tracking-[0.16em] text-ui-soft",
+            ? "text-[12.5px] font-extrabold tracking-[0.2em] text-ui-ink max-sm:text-[11px] max-sm:tracking-[0.08em]"
+            : "text-[10.5px] font-extrabold tracking-[0.16em] text-ui-soft max-sm:tracking-[0.08em]",
           selected && "text-ui-primary",
         )}
       >

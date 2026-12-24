@@ -95,6 +95,7 @@ export function revealAt(
     zoom,
     weight = () => 0,
     nameWidth,
+    counted = false,
     pinned = [],
   }: {
     readonly zoom: number;
@@ -102,6 +103,8 @@ export function revealAt(
     readonly weight?: (id: string) => number;
     /** A place's name on screen, in pixels; a place shows only with room for it. */
     readonly nameWidth?: (id: string) => number;
+    /** Places with people need room for their count too. */
+    readonly counted?: boolean;
     readonly pinned?: readonly string[];
   },
 ): Reveal {
@@ -157,10 +160,27 @@ export function revealAt(
         y1: node.y * at + LABEL_GAP + LABEL_HEIGHT + NAME_ROOM / 2,
       };
     };
+    const countRect = (node: MapNode) => {
+      const top =
+        node.y * at +
+        LABEL_GAP +
+        AVATAR_GAP +
+        (node.isArea ? 0 : LABEL_HEIGHT + 2);
+      return {
+        x0: node.x * at - AVATAR_SIZE / 2 - NAME_ROOM / 2,
+        y0: top,
+        x1: node.x * at + AVATAR_SIZE / 2 + NAME_ROOM / 2,
+        y1: top + AVATAR_SIZE,
+      };
+    };
+    const rectsOf = (node: MapNode) => [
+      markerRect(node),
+      ...(nameWidth && !node.isArea ? [nameRect(node)] : []),
+      ...(counted && weight(node.id) > 0 ? [countRect(node)] : []),
+    ];
     const take = (node: MapNode) => {
       shown.add(node.id);
-      occupied.add(markerRect(node));
-      if (nameWidth && !node.isArea) occupied.add(nameRect(node));
+      for (const rect of rectsOf(node)) occupied.add(rect);
     };
     const fits = (node: MapNode) => {
       const parent = geometry.nodes.get(node.parent!);
@@ -170,10 +190,7 @@ export function revealAt(
         parent.radius * 2 * at < AREA_ROOM
       )
         return false;
-      return [
-        markerRect(node),
-        ...(nameWidth && !node.isArea ? [nameRect(node)] : []),
-      ].every((rect) => occupied.free(rect));
+      return rectsOf(node).every((rect) => occupied.free(rect));
     };
     // The top of the map, and whatever was asked for, always show; then what
     // showed a step out; then anything new that finds room.
@@ -194,10 +211,6 @@ export function revealAt(
   }
   return reveal;
 }
-
-/** The zoom at which an area's inside shows. */
-export const opensAt = (reveal: Reveal, id: string) =>
-  reveal.get(`open:${id}`) ?? 0;
 
 /** Whether an area's inside isn't showing yet at this zoom. */
 export const isClosed = (reveal: Reveal, id: string, zoom: number) =>
@@ -406,6 +419,8 @@ export interface Region {
   /** Where the area's name can sit: its upper edge, or else its lower. */
   readonly top: Point;
   readonly bottom: Point;
+  /** Its island's corners, before they're rounded. */
+  readonly points: readonly Point[];
 }
 
 /** An area's own open space, the same size however far its places spread. */
@@ -508,6 +523,7 @@ export function computeRegions(geometry: MapGeometry): Region[] {
         contour: outer.path,
         top: shape.top,
         bottom: shape.bottom,
+        points: shape.points,
       },
     });
   }
@@ -524,7 +540,26 @@ const LABEL_HEIGHT = 15;
 const MARKER_SIZE = 12;
 const LABEL_GAP = 9;
 const AVATAR_STEP = 16;
-const AVATAR_SIZE = 23;
+const AVATAR_SIZE = 30;
+/** Faces start this far under the dot, or under the place's name. */
+const AVATAR_GAP = 2;
+/** An area's name may always reach this far past the outermost places. */
+const AREA_NAME_OUT = 24;
+/** Kept free between an area's name and other places, along the line. */
+const NAME_CLEAR = 6;
+/**
+ * How much nearer a name is to its own place than to one right over or under
+ * it.
+ */
+const NAME_NEARER = 7;
+/** A marker this close over or under a name takes it for its own. */
+const NAME_OVER = 28;
+/** One this close beside a name does too, so the name moves over if it can. */
+const NAME_BESIDE = 26;
+/** Where on a road its time may go, the first with room. */
+const TIME_SPOTS = [0.5, 0.6, 0.4, 0.7, 0.3, 0.8, 0.2];
+/** Kept between a road's time and places it doesn't lead to. */
+const TIME_CLEAR = 16;
 const LABEL_MAX_WIDTH = 144;
 const AREA_LABEL_MAX_WIDTH = 208;
 const CELL = 96;
@@ -534,6 +569,34 @@ interface Rect {
   readonly y0: number;
   readonly x1: number;
   readonly y1: number;
+  /** The place it belongs to, where its own things may share the room. */
+  readonly owner?: string;
+}
+
+const overlap = (a: Rect, b: Rect) =>
+  a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+
+/** Whether an outline reaches into a box already overlapping its bounds. */
+function touches({ x0, y0, x1, y1 }: Rect, outline: readonly Point[]): boolean {
+  const corners = [
+    { x: x0, y: y0 },
+    { x: x1, y: y0 },
+    { x: x1, y: y1 },
+    { x: x0, y: y1 },
+  ];
+  const sides = outline.map((point, at) => {
+    const next = outline[(at + 1) % outline.length];
+    return { x: next.y - point.y, y: point.x - next.x };
+  });
+  return sides.every((axis) => {
+    const along = ({ x, y }: Point) => x * axis.x + y * axis.y;
+    const box = corners.map(along);
+    const area = outline.map(along);
+    return (
+      Math.min(...box) < Math.max(...area) &&
+      Math.min(...area) < Math.max(...box)
+    );
+  });
 }
 
 /** A bucket grid of what's been placed, so each test only looks nearby. */
@@ -548,14 +611,13 @@ class Occupied {
     }
   }
 
-  free(rect: Rect): boolean {
+  /** Whether nothing is there, but for what `owner` took itself. */
+  free(rect: Rect, owner?: string): boolean {
     for (const key of this.keys(rect)) {
       for (const other of this.cells.get(key) ?? []) {
         if (
-          rect.x0 < other.x1 &&
-          rect.x1 > other.x0 &&
-          rect.y0 < other.y1 &&
-          rect.y1 > other.y0
+          (owner === undefined || other.owner !== owner) &&
+          overlap(rect, other)
         ) {
           return false;
         }
@@ -573,18 +635,54 @@ class Occupied {
   }
 }
 
+/** How far a point is from a box; 0 inside it. */
+const distance = ({ x, y }: Point, { x0, y0, x1, y1 }: Rect) =>
+  Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
+
 const textWidth = (text: string, max: number) =>
   Math.min(text.length * CHAR_WIDTH + 4, max);
+
+/** Where a name's middle goes: a point on the map, then pixels from it. */
+export interface NameSpot extends Point {
+  readonly dx: number;
+  readonly dy: number;
+  /** Two when it only finds room broken in half. */
+  readonly lines: readonly string[];
+}
+
+/** A name in two lines, as even as its words allow. */
+function inHalf(name: string): readonly string[] {
+  const words = name.split(" ");
+  const longer = (at: number) =>
+    Math.max(
+      words.slice(0, at).join(" ").length,
+      words.slice(at).join(" ").length,
+    );
+  let best = 1;
+  for (let at = 2; at < words.length; at += 1)
+    if (longer(at) < longer(best)) best = at;
+  return [words.slice(0, best).join(" "), words.slice(best).join(" ")];
+}
+
+export interface Bounds {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
 
 export interface LabelPlan {
   /** Places whose names show. */
   readonly names: ReadonlySet<string>;
   /** Areas whose names show, and on which edge of the region. */
-  readonly areaNames: ReadonlyMap<string, Point>;
-  /** Avatars to draw per place; the rest of its people become a count. */
+  readonly areaNames: ReadonlyMap<string, NameSpot>;
+  /**
+   * Avatars to draw per place; the rest of its people become a count. A place
+   * left out has no room for either.
+   */
   readonly avatars: ReadonlyMap<string, number>;
-  /** Roads with room for their travel time. */
-  readonly times: ReadonlySet<string>;
+  /** Roads with room for their travel time, and where on them it goes. */
+  readonly times: ReadonlyMap<string, Point>;
 }
 
 /**
@@ -592,7 +690,8 @@ export interface LabelPlan {
  * screen pixels: as much as fits without anything landing on anything else. A
  * fixed reveal threshold would leave a sparse overview empty and a dense one
  * unreadable. Everywhere a person is matters most, then big areas, then the
- * rest.
+ * rest; with `namesFirst`, areas are named before anyone's face takes the
+ * room.
  */
 export function planLabels({
   geometry,
@@ -603,6 +702,10 @@ export function planLabels({
   nameOf,
   peopleAt,
   maxAvatars,
+  namesFirst = false,
+  selected = null,
+  canvasWidth = 0,
+  frame,
   nameWidth = (id) => textWidth(nameOf(id), LABEL_MAX_WIDTH),
   areaNameWidth = (id) => textWidth(nameOf(id), AREA_LABEL_MAX_WIDTH) * 1.15,
 }: {
@@ -615,6 +718,13 @@ export function planLabels({
   /** How many people are drawn at each place. */
   readonly peopleAt: (id: string) => number;
   readonly maxAvatars: number;
+  readonly namesFirst?: boolean;
+  /** A place whose own roads are timed, and where they lead named first. */
+  readonly selected?: string | null;
+  /** Names may use the empty ground beside a map narrower than this, in pixels. */
+  readonly canvasWidth?: number;
+  /** What the screen shows, in map units: no name crosses its edge. */
+  readonly frame?: Bounds;
   /** A place's name on screen, in pixels, when the page can measure it. */
   readonly nameWidth?: (id: string) => number;
   /** An area's name on screen, in pixels, when the page can measure it. */
@@ -632,11 +742,34 @@ export function planLabels({
       y0: node.y * zoom - MARKER_SIZE / 2,
       x1: node.x * zoom + MARKER_SIZE / 2,
       y1: node.y * zoom + MARKER_SIZE / 2,
+      owner: node.id,
     });
   }
 
+  const roads = edges.filter(({ from, to }) =>
+    [from, to].some((id) => id === selected),
+  );
+  const isRoadEnd = new Set(roads.flatMap(({ from, to }) => [from, to]));
+  const roadEndsFirst = (a: string, b: string) =>
+    Number(isRoadEnd.has(b)) - Number(isRoadEnd.has(a));
+
+  const isCut = ({ x0, y0, x1, y1 }: Rect) =>
+    frame !== undefined &&
+    [
+      { x0: frame.left, x1: frame.left, y0: frame.top, y1: frame.bottom },
+      { x0: frame.right, x1: frame.right, y0: frame.top, y1: frame.bottom },
+      { x0: frame.left, x1: frame.right, y0: frame.top, y1: frame.top },
+      { x0: frame.left, x1: frame.right, y0: frame.bottom, y1: frame.bottom },
+    ].some(
+      (edge) =>
+        x0 < edge.x1 * zoom &&
+        x1 > edge.x0 * zoom &&
+        y0 < edge.y1 * zoom &&
+        y1 > edge.y0 * zoom,
+    );
+
   const names = new Set<string>();
-  const areaNames = new Map<string, Point>();
+  const areaNames = new Map<string, NameSpot>();
   const avatars = new Map<string, number>();
 
   const below = (
@@ -650,6 +783,10 @@ export function planLabels({
     x1: node.x * zoom + width / 2,
     y1: node.y * zoom + top + height,
   });
+  const tallyOf = (node: MapNode) => ({
+    ...below(node, AVATAR_SIZE, LABEL_GAP + AVATAR_GAP, AVATAR_SIZE + 2),
+    owner: node.id,
+  });
   const clusterWidth = (count: number) => {
     const faces = Math.min(count, maxAvatars);
     return (
@@ -659,60 +796,282 @@ export function planLabels({
     );
   };
 
-  // Places with people: name and faces, else just faces, else a count.
   const busy = shown
     .filter((node) => peopleAt(node.id) > 0)
     .sort((a, b) => peopleAt(b.id) - peopleAt(a.id));
-  for (const node of busy) {
-    const count = peopleAt(node.id);
-    const width = clusterWidth(count);
-    const name = node.isArea ? undefined : nameOf(node.id);
-    const nameRect =
-      name === undefined
-        ? undefined
-        : below(node, nameWidth(node.id), LABEL_GAP, LABEL_HEIGHT);
-    const under = nameRect ? LABEL_GAP + LABEL_HEIGHT + 2 : LABEL_GAP;
-    const faces = below(node, width, under, AVATAR_SIZE);
-    if ((!nameRect || occupied.free(nameRect)) && occupied.free(faces)) {
-      if (nameRect) {
-        occupied.add(nameRect);
-        names.add(node.id);
-      }
-      occupied.add(faces);
-      avatars.set(node.id, Math.min(count, maxAvatars));
-      continue;
-    }
-    const alone = below(node, width, LABEL_GAP, AVATAR_SIZE);
-    if (occupied.free(alone)) {
-      occupied.add(alone);
-      avatars.set(node.id, Math.min(count, maxAvatars));
-      continue;
-    }
-    occupied.add(below(node, AVATAR_SIZE, LABEL_GAP, AVATAR_SIZE));
+
+  const countAlone = (node: MapNode) => {
+    const tally = tallyOf(node);
+    if (!occupied.free(tally, node.id)) return;
+    occupied.add(tally);
     avatars.set(node.id, 0);
-  }
+  };
+
+  // Places with people: name and faces, else just faces, else a count.
+  const seatPeople = () => {
+    for (const node of busy) {
+      if (namesFirst && node.isArea && !areaNames.has(node.id)) continue;
+      const count = peopleAt(node.id);
+      const faces = Math.min(count, maxAvatars);
+      const tries = [
+        { named: true, faces, width: clusterWidth(count) },
+        namesFirst
+          ? { named: true, faces: 0, width: AVATAR_SIZE }
+          : { named: false, faces, width: clusterWidth(count) },
+      ];
+      const seated = tries.some(({ named, faces, width }) => {
+        const nameRect =
+          named && !node.isArea
+            ? below(node, nameWidth(node.id), LABEL_GAP, LABEL_HEIGHT)
+            : undefined;
+        const under = nameRect ? LABEL_GAP + LABEL_HEIGHT + 2 : LABEL_GAP;
+        const people = below(node, width, under + AVATAR_GAP, AVATAR_SIZE);
+        if (
+          (nameRect && !occupied.free(nameRect, node.id)) ||
+          !occupied.free(people, node.id)
+        )
+          return false;
+        if (nameRect) {
+          occupied.add(nameRect);
+          names.add(node.id);
+        }
+        occupied.add({ ...people, owner: node.id });
+        avatars.set(node.id, faces);
+        return true;
+      });
+      if (seated) continue;
+      if (namesFirst) {
+        countAlone(node);
+        continue;
+      }
+      occupied.add(tallyOf(node));
+      avatars.set(node.id, 0);
+    }
+  };
 
   // Area names, outermost and largest first.
-  const byImportance = [...regions].sort(
-    (a, b) =>
-      a.depth - b.depth ||
-      geometry.nodes.get(b.id)!.radius - geometry.nodes.get(a.id)!.radius,
+  const xs = [...geometry.nodes.values()].map(({ x }) => x);
+  const left = Math.min(...xs);
+  const right = Math.max(...xs);
+  const out = Math.max(
+    AREA_NAME_OUT,
+    (canvasWidth - (right - left) * zoom) / 2 - NAME_ROOM,
   );
-  for (const region of byImportance) {
-    if ((reveal.get(region.id) ?? 0) > zoom) continue;
-    const width = areaNameWidth(region.id);
-    for (const spot of [region.top, region.bottom]) {
-      const rect = {
-        x0: spot.x * zoom - width / 2,
-        y0: spot.y * zoom - LABEL_HEIGHT / 2 - 1,
-        x1: spot.x * zoom + width / 2,
-        y1: spot.y * zoom + LABEL_HEIGHT / 2 + 1,
+  const islands = regions
+    .filter(({ id }) => (reveal.get(id) ?? 0) <= zoom)
+    .map(({ id, points }) => {
+      const onScreen = points.map(({ x, y }) => ({ x: x * zoom, y: y * zoom }));
+      const across = onScreen.map(({ x }) => x);
+      const down = onScreen.map(({ y }) => y);
+      return {
+        id,
+        points: onScreen,
+        x0: Math.min(...across),
+        y0: Math.min(...down),
+        x1: Math.max(...across),
+        y1: Math.max(...down),
       };
-      if (!occupied.free(rect)) continue;
-      occupied.add(rect);
-      areaNames.set(region.id, spot);
-      break;
+    });
+  const isWithin = (id: string | undefined, area: string): boolean =>
+    id !== undefined &&
+    (id === area || isWithin(geometry.nodes.get(id)?.parent, area));
+  const named = new Occupied();
+  const roomFor = (
+    region: Region,
+    lines: readonly string[],
+    whole: number,
+    centred: boolean,
+    counted = true,
+  ): (NameSpot & { rect: Rect }) | undefined => {
+    const letters = Math.max(...lines.map((line) => line.length));
+    const half = (whole * letters) / lines.join(" ").length / 2;
+    const tall = (LABEL_HEIGHT * lines.length) / 2 + 1;
+    const node = geometry.nodes.get(region.id)!;
+    const { x, y } = node;
+    const beside = half + AVATAR_SIZE / 2 + 2;
+    const hasTally = counted && peopleAt(node.id) > 0;
+    // Toward the selected place, which the camera is on.
+    const inward = x > (geometry.nodes.get(selected ?? "")?.x ?? x) ? -1 : 1;
+    const over = -(MARKER_SIZE / 2 + NAME_ROOM / 2 + tall);
+    const under =
+      LABEL_GAP + tall - 1 + (hasTally ? AVATAR_GAP + AVATAR_SIZE + 8 : 0);
+    const edges = [
+      { ...region.top, dx: 0, dy: 0 },
+      { ...region.bottom, dx: 0, dy: 0 },
+    ];
+    const apartEdges = edges.flatMap((spot) =>
+      [0, -NAME_BESIDE, NAME_BESIDE].map((dx) => ({ ...spot, dx })),
+    );
+    const around = centred
+      ? [
+          { x, y, dx: 0, dy: over },
+          { x, y, dx: 0, dy: under },
+        ]
+      : [
+          { x, y, dx: inward * beside, dy: 0 },
+          { x, y, dx: -inward * beside, dy: 0 },
+          { x, y, dx: half, dy: over },
+          { x, y, dx: -half, dy: over },
+          { ...region.top, dx: half, dy: 0 },
+          { ...region.top, dx: -half, dy: 0 },
+        ];
+    // Off its area's edge only where the first view still shows all of it.
+    const nearby = around.filter(
+      (spot) =>
+        spot.x * zoom + spot.dx - half >= left * zoom - out &&
+        spot.x * zoom + spot.dx + half <= right * zoom + out,
+    );
+    const isNearest = (rect: Rect, onEdge: boolean, beside: number) => {
+      const people = tallyOf(node);
+      const own = Math.min(
+        distance({ x: x * zoom, y: y * zoom }, rect),
+        hasTally && occupied.free(people, node.id)
+          ? distance({ x: x * zoom, y: people.y1 }, rect)
+          : Infinity,
+      );
+      return shown.every((other) => {
+        if (isWithin(other.id, region.id)) return true;
+        const at = { x: other.x * zoom, y: other.y * zoom };
+        const inLine = at.x > rect.x0 && at.x < rect.x1;
+        const away = distance(at, rect);
+        // On its area's edge the outline says whose it is, but for a marker
+        // right over or under it, or the selected one beside it.
+        if (onEdge)
+          return (
+            away > NAME_OVER ||
+            (at.y < rect.y0 && own < NAME_OVER) ||
+            (!inLine && away > beside && (other.id !== selected || away > own))
+          );
+        const isLevel = at.y > rect.y0 && at.y < rect.y1;
+        return (
+          away > own + (inLine ? NAME_NEARER : 0) &&
+          !(isLevel && away < NAME_BESIDE)
+        );
+      });
+    };
+    for (const spot of centred
+      ? [...apartEdges, ...edges, ...nearby]
+      : nearby) {
+      const middle = { x: spot.x * zoom + spot.dx, y: spot.y * zoom + spot.dy };
+      const rect = {
+        x0: middle.x - half,
+        y0: middle.y - tall,
+        x1: middle.x + half,
+        y1: middle.y + tall,
+      };
+      // Clear of other places and off other areas, or it reads as theirs.
+      // Farther out needs more: zoom is planned in steps, and between two of
+      // them places draw nearer but the name stays its size.
+      const isApart = apartEdges.includes(spot);
+      const above = spot.dx !== 0 ? 6 : 3;
+      const apart = {
+        x0: rect.x0 - Math.abs(spot.dx - half) / 10,
+        y0: rect.y0 - above,
+        x1: rect.x1 + Math.abs(spot.dx + half) / 10,
+        y1: rect.y1 + above,
+      };
+      const margin = {
+        ...apart,
+        x0: apart.x0 - NAME_CLEAR,
+        x1: apart.x1 + NAME_CLEAR,
+      };
+      if (
+        !isCut(rect) &&
+        occupied.free(rect) &&
+        named.free(apart) &&
+        !(hasTally && overlap(rect, tallyOf(node))) &&
+        occupied.free(margin, region.id) &&
+        isNearest(rect, !nearby.includes(spot), isApart ? NAME_BESIDE : 0) &&
+        !(
+          isApart &&
+          busy.some(
+            (other) => other !== node && overlap(margin, tallyOf(other)),
+          )
+        ) &&
+        !islands.some(
+          (other) =>
+            !(lines.length > 1 && isRoadEnd.has(region.id)) &&
+            overlap(rect, other) &&
+            !isWithin(region.id, other.id) &&
+            touches(rect, other.points),
+        )
+      )
+        return { ...spot, lines, rect };
     }
+    return undefined;
+  };
+  const nameAreas = () => {
+    const byImportance = [...regions].sort(
+      (a, b) =>
+        roadEndsFirst(a.id, b.id) ||
+        a.depth - b.depth ||
+        (namesFirst ? peopleAt(b.id) - peopleAt(a.id) : 0) ||
+        geometry.nodes.get(b.id)!.radius - geometry.nodes.get(a.id)!.radius,
+    );
+    for (const region of byImportance) {
+      if ((reveal.get(region.id) ?? 0) > zoom) continue;
+      const node = geometry.nodes.get(region.id)!;
+      const name = nameOf(region.id);
+      const whole = areaNameWidth(region.id);
+      const halves = name.includes(" ") ? inHalf(name) : undefined;
+      const one = [name];
+      // The first view shows all of an outermost name. An inner one can start
+      // past the screen's edge, so beside its place it's broken in half first.
+      const tries: readonly (readonly [readonly string[], boolean])[] = !halves
+        ? [
+            [one, true],
+            [one, false],
+          ]
+        : region.depth === 0
+          ? [
+              [one, true],
+              [one, false],
+              [halves, true],
+              [halves, false],
+            ]
+          : [
+              [one, true],
+              [halves, true],
+              [halves, false],
+              [one, false],
+            ];
+      let found: ReturnType<typeof roomFor>;
+      for (const [lines, centred] of tries) {
+        found = roomFor(region, lines, whole, centred);
+        if (found) break;
+      }
+      // With room for only one of them, its name says more than its count.
+      if (namesFirst)
+        for (const lines of halves ? [one, halves] : [one])
+          found ??= roomFor(region, lines, whole, true, false);
+      if (!found) {
+        // Inside another area, a bare count reads as that area's.
+        if (namesFirst && region.depth === 0 && peopleAt(node.id) > 0)
+          countAlone(node);
+        continue;
+      }
+      const { rect, ...spot } = found;
+      occupied.add({ ...rect, y0: rect.y0 - 2, y1: rect.y1 + 2 });
+      // Farther from the next name than its own two lines are from each other.
+      named.add({
+        x0: rect.x0 - NAME_ROOM,
+        y0: rect.y0 - NAME_ROOM,
+        x1: rect.x1 + NAME_ROOM,
+        y1: rect.y1 + NAME_ROOM,
+      });
+      const tally = tallyOf(node);
+      if (peopleAt(node.id) > 0 && occupied.free(tally, node.id))
+        occupied.add(tally);
+      areaNames.set(region.id, spot);
+    }
+  };
+
+  if (namesFirst) {
+    nameAreas();
+    seatPeople();
+  } else {
+    seatPeople();
+    nameAreas();
   }
 
   // Remaining places, shallowest first.
@@ -720,39 +1079,52 @@ export function planLabels({
     .filter(
       (node) => !node.isArea && !names.has(node.id) && !avatars.has(node.id),
     )
-    .sort((a, b) => a.depth - b.depth);
+    .sort((a, b) => roadEndsFirst(a.id, b.id) || a.depth - b.depth);
   for (const node of quiet) {
     const rect = below(node, nameWidth(node.id), LABEL_GAP, LABEL_HEIGHT);
-    if (!occupied.free(rect)) continue;
+    if (isCut(rect) || !occupied.free(rect)) continue;
     occupied.add(rect);
     names.add(node.id);
   }
 
-  // Travel times take whatever room is left along their roads.
-  const times = new Set<string>();
-  for (const edge of edges) {
+  // Travel times take whatever room is left along their roads; with a place
+  // selected only its own have one, where no other of them runs through it.
+  const times = new Map<string, Point>();
+  const curveOf = (edge: ShownEdge) =>
+    curveBetween(geometry.nodes.get(edge.from)!, geometry.nodes.get(edge.to)!);
+  const drawn = roads.map((edge) => ({
+    key: edge.key,
+    points: Array.from({ length: 49 }, (_, i) => {
+      const { x, y } = pointOnCurve(curveOf(edge), i / 48);
+      return { x: x * zoom, y: y * zoom };
+    }),
+  }));
+  for (const edge of selected === null ? edges : roads) {
     if (!edge.exact) continue;
-    const point = edgeMiddle(edge, geometry);
-    if (!point) continue;
-    const half = 26;
-    const rect = {
-      x0: point.x * zoom - half,
-      y0: point.y * zoom - 7,
-      x1: point.x * zoom + half,
-      y1: point.y * zoom + 7,
-    };
-    if (!occupied.free(rect)) continue;
-    occupied.add(rect);
-    times.add(edge.key);
+    const curve = curveOf(edge);
+    for (const along of selected === null ? [0.5] : TIME_SPOTS) {
+      const point = pointOnCurve(curve, along);
+      const rect = {
+        x0: point.x * zoom - 34,
+        y0: point.y * zoom - 7,
+        x1: point.x * zoom + 34,
+        y1: point.y * zoom + 7,
+      };
+      const isCrossed = drawn.some(
+        ({ key, points }) =>
+          key !== edge.key && points.some((at) => distance(at, rect) === 0),
+      );
+      const isBesideOther = shown.some(
+        ({ id, x, y }) =>
+          id !== edge.from &&
+          id !== edge.to &&
+          distance({ x: x * zoom, y: y * zoom }, rect) < TIME_CLEAR,
+      );
+      if (isCrossed || isBesideOther || !occupied.free(rect)) continue;
+      occupied.add(rect);
+      times.set(edge.key, point);
+      break;
+    }
   }
   return { names, areaNames, avatars, times };
-}
-
-export function edgeMiddle(
-  edge: ShownEdge,
-  geometry: MapGeometry,
-): Point | undefined {
-  const a = geometry.nodes.get(edge.from);
-  const b = geometry.nodes.get(edge.to);
-  return a && b ? pointOnCurve(curveBetween(a, b), 0.5) : undefined;
 }

@@ -124,8 +124,10 @@
     "youLabel": "나 ({name})",
     "liveHere": "주민 {count}명",
     "livesAt": "{place} 거주",
+    "openPlace": "{place} 열기",
     "placePeek": {
       "nobodyHere": "아무도 없음",
+      "nobodyLivesHere": "거주자 없음",
       "placesInside": "{count, plural, other {내부 장소 #곳}}",
       "summaryJoin": "{presence} · {inside}",
       "moreRoads": "{count, plural, other {경로 #개 더}}",
