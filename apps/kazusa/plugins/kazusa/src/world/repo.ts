@@ -292,7 +292,7 @@ export interface RegistryEntry {
   readonly registry: string;
   /** The world's ID there, which never changes. */
   readonly world: string;
-  /** For one installed from there: the address of its page then. */
+  /** The address of its page there, once it has been installed or published. */
   readonly page?: string;
 }
 
@@ -316,7 +316,7 @@ export function registryEntry(
   const world = read("world");
   // Going on without it would skip what a registry's world is checked for.
   if (!world) throw new Error("This world's record of its registry is broken.");
-  return { registry, world, page: read("page") };
+  return { registry, world, page: read("page") || undefined };
 }
 
 export function setRegistryEntry(
@@ -324,7 +324,7 @@ export function setRegistryEntry(
   as: "installed" | "published",
   entry: RegistryEntry,
 ): void {
-  if (entry.page) git(["config", `kazusa.${as}.page`, entry.page]);
+  git(["config", `kazusa.${as}.page`, entry.page ?? ""]);
   git(["config", `kazusa.${as}.world`, entry.world]);
   // Last, since without it there's no entry.
   git(["config", `kazusa.${as}.registry`, entry.registry]);

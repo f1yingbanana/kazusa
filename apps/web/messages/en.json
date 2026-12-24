@@ -3195,6 +3195,7 @@
       "private": "Stays private",
       "privateDetail": "Chats, diaries, saves, keys and what characters remember from playing.",
       "skipped": "{count, plural, one {# file left out} other {# files left out}}",
+      "skippedWhy": "Wrong file type or too big: {files}",
       "problems": {
         "not-yours": "You can only publish worlds you started yourself.",
         "unnamed": "Every new world starts with this name. Rename yours to publish it.",

@@ -3,7 +3,7 @@
 import { ArrowUpRightIcon, ImagePlusIcon } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import { useState } from "react";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { useFormatter, useTranslations } from "use-intl";
 import { useGeneral } from "@/hooks/use-general";
 import {
@@ -71,7 +71,7 @@ function Cover({ name, fixed }: { name: string; fixed: boolean }) {
       <div className="flex items-start gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
         <div className={cx(FACE, "shrink-0")}>{face}</div>
         {data && !fixed ? (
-          <div className="min-w-0 flex-1">
+          <div className="h-20 min-w-0 flex-1 sm:h-24">
             <DropTile
               label={t("addCover")}
               aspect="h-20 sm:h-24"
@@ -231,14 +231,22 @@ function PublishWorld({
   const format = useFormatter();
   const openSettings = useOpenSettings();
   const [, setView] = useQueryState("view", parseAsString);
+  const { mutate: refresh } = useSWRConfig();
   const [failed, setFailed] = useState<string>();
   const { data: state, mutate } = useSWR<PublishState, Error>(
     PUBLISH_KEY,
     fetchPublish,
-    { refreshInterval: (latest) => (latest?.publishing ? POLL_MS : 0) },
+    {
+      refreshInterval: (latest) => (latest?.publishing ? POLL_MS : 0),
+      onSuccess: ({ last }) => {
+        if (last?.ok && last.page !== check.page)
+          void refresh(PUBLISH_CHECK_KEY);
+      },
+    },
   );
   const publishing = state?.publishing;
   const last = state?.last;
+  const isUpdate = Boolean(check.page) || last?.ok === true;
   const error = failed ?? (last && !last.ok ? last.error : undefined);
 
   async function run(change: () => Promise<unknown>) {
@@ -341,19 +349,29 @@ function PublishWorld({
                   disabled={!state}
                   onClick={() => run(startPublish)}
                 >
-                  {check.published || last?.ok
-                    ? t("update")
-                    : t("publish", { registry })}
+                  {isUpdate ? t("update") : t("publish", { registry })}
                 </Button>
-                <span className="text-sm text-ui-soft tabular-nums">
-                  {t("size", {
-                    size: format.number(Math.max(check.bytes / 1e6, 0.1), {
-                      style: "unit",
-                      unit: "megabyte",
-                      maximumFractionDigits: check.bytes < 1e7 ? 1 : 0,
-                    }),
-                  })}
-                </span>
+                {check.page && !last?.ok ? (
+                  <Button
+                    render={
+                      <a href={check.page} target="_blank" rel="noreferrer" />
+                    }
+                  >
+                    {t("seePage")}
+                    <ArrowUpRightIcon aria-hidden />
+                  </Button>
+                ) : null}
+                {isUpdate ? null : (
+                  <span className="text-sm text-ui-soft tabular-nums">
+                    {t("size", {
+                      size: format.number(Math.max(check.bytes / 1e6, 0.1), {
+                        style: "unit",
+                        unit: "megabyte",
+                        maximumFractionDigits: check.bytes < 1e7 ? 1 : 0,
+                      }),
+                    })}
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -374,7 +392,11 @@ function PublishWorld({
         {check.skipped.length ? (
           <SettingsRow
             title={t("skipped", { count: check.skipped.length })}
-            detail={<ClampText>{format.list(check.skipped)}</ClampText>}
+            detail={
+              <ClampText>
+                {t("skippedWhy", { files: format.list(check.skipped) })}
+              </ClampText>
+            }
           />
         ) : null}
       </SettingsGroup>

@@ -26,7 +26,7 @@ const CHECK: PublishCheck = {
   problem: null,
   name: "Harbor Light",
   description: "A quiet harbor town.",
-  published: false,
+  page: null,
   characters: 1,
   pages: 5,
   pictures: 1,
@@ -115,6 +115,7 @@ it("publishes with the code from the page to confirm on", async () => {
     dataTransfer: { files: [cover], types: ["Files"] },
   });
   await waitFor(() => expect(setPicture).toHaveBeenCalledWith("cover", cover));
+  expect(await screen.findByText("0.6 MB to upload")).toBeTruthy();
   const publish = await button(`Publish to ${HARBOR}`);
   await waitFor(() => expect(publish).toHaveProperty("disabled", false));
   fireEvent.click(publish);
@@ -171,14 +172,21 @@ it("says why a world can't be published, and how one failed", async () => {
   expect(screen.queryByText(/^Every new world starts/)).toBeNull();
   cleanup();
 
-  check = { ...CHECK, published: true, skipped: ["shared/theme.flac"] };
+  const page = "https://harbor.example/me/a";
+  check = { ...CHECK, page, skipped: ["shared/theme.flac"] };
   states = [
     { publishing: null, last: { ok: false, error: "The line went down." } },
   ];
   show();
   expect(await screen.findByText("The line went down.")).toBeTruthy();
   expect(await screen.findByText("1 file left out")).toBeTruthy();
+  expect(screen.getByText(/^Wrong file type.*theme\.flac$/)).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: "See page" }).getAttribute("href"),
+  ).toBe(page);
   expect(await button("Publish update")).toBeTruthy();
+  // Only what changed is sent, which nobody knows yet.
+  expect(screen.queryByText(/to upload$/)).toBeNull();
 });
 
 it("says so where no registry takes worlds", async () => {

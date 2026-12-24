@@ -3195,6 +3195,7 @@
       "private": "不会公开",
       "privateDetail": "聊天、日记、存档、密钥，以及角色在游玩中的记忆。",
       "skipped": "未包含 {count} 个文件",
+      "skippedWhy": "文件类型不支持或太大：{files}",
       "problems": {
         "not-yours": "只能发布你自己创建的世界。",
         "unnamed": "每个新世界一开始都叫这个名字。改名后才能发布。",

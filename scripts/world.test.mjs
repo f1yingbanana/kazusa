@@ -606,7 +606,7 @@ describe("a registry", () => {
     );
     expect(checkPublish(root)).toMatchObject({
       problem: null,
-      published: false,
+      page: null,
     });
     const before = git(live, "rev-parse", PLAY);
     const progress = [];
@@ -633,7 +633,7 @@ describe("a registry", () => {
     expect((await sharp(cover).metadata()).exif).toBeUndefined();
 
     put(path.join(live, "shared/wiki/concepts/tides.md"), "# Tides\n");
-    expect(checkPublish(root).published).toBe(true);
+    expect(checkPublish(root).page).toBe(page);
     // Its own copy of the last version isn't needed to go on from it.
     git(live, "update-ref", "-d", "refs/kazusa/published");
     // Nor to keep what someone who has since lived in it was published knowing.

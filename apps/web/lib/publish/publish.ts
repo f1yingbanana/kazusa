@@ -9,8 +9,8 @@ export interface PublishCheck {
   readonly problem: "not-yours" | "unnamed" | "too-big" | null;
   readonly name: string;
   readonly description: string;
-  /** Whether it has been published before, so this is an update. */
-  readonly published: boolean;
+  /** Its page at the registry, once it has been published: this is an update. */
+  readonly page: string | null;
   readonly characters: number;
   readonly pages: number;
   readonly pictures: number;

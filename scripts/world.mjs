@@ -783,7 +783,7 @@ export function checkPublish(root) {
   return {
     problem,
     ...title,
-    published: published !== undefined,
+    page: published?.page ?? null,
     characters: release.characters.length,
     ...contents,
     skipped: release.skipped,
@@ -895,9 +895,10 @@ export async function publishWorld(root, { codes }, report, signal) {
   }
   if (!upload) throw new Error("Cancelled.");
   // Before anything is sent, so trying again goes to the same place.
+  const entry = { registry: registry.origin, world: upload.world };
   setRegistryEntry(git, "published", {
-    registry: registry.origin,
-    world: upload.world,
+    ...entry,
+    page: upload.world === known ? published.page : undefined,
   });
   report({ stage: "sending", percent: 0 });
   // Published from another machine, or the last answer never came.
@@ -954,6 +955,7 @@ export async function publishWorld(root, { codes }, report, signal) {
   report({ stage: "checking", percent: 100 });
   const { status, page } = await publish.finish(commit);
   git(["update-ref", PUBLISHED, commit]);
+  setRegistryEntry(git, "published", { ...entry, page });
   return { version, listed: status === "released", page };
 }
 
