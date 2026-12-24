@@ -66,7 +66,7 @@ export const REPLY_RUBRIC = z.object({
     free: question("NO", "PEEK", "YES"),
     spark: question("NO", "SOME", "STRONG"),
     /** Of their own unanswered text: what does it leave open? */
-    left: question("NOTHING", "TALK", "ASK", "STUCK").optional(),
+    left: question("NOTHING", "TALK", "ASK", "STUCK"),
   }),
   habits: z.record(z.string(), HABIT).default({}),
   weights: WEIGHTS.prefault({}),

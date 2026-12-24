@@ -783,14 +783,46 @@ describe("Scoring private texts", () => {
   });
 
   it("still delivers private texts when the rubric can't be read", async () => {
-    const h = phone(() => talk, {
+    const h = setupWake({
       scoresTexts: async () => {
         throw new Error("bad rubric");
       },
     });
     await h.router.receive("alice", from("bob", "hey"));
-    expect(h.snapshot().pending.length + h.deliveries.length).toBe(1);
-    expect(h.evaluateDecision).toHaveBeenCalled();
+    expect(h.judged.map((item) => item.choice)).toEqual(["WAKE"]);
+    expect(h.deliveries.map((item) => item.ids)).toEqual([["bob-hey"]]);
+  });
+
+  it("takes no more looks once the rubric is gone", async () => {
+    let scores = true;
+    const h = phone(() => ({ left: "ASK", pull: "FRIEND", free: "YES" }), {
+      scoresTexts: async () => scores,
+    });
+    await h.router.receive("alice", silence());
+    scores = false;
+    h.setTime(NOW + 15 * 60_000);
+    await h.router.drain("alice");
+    expect(h.evaluateDecision).not.toHaveBeenCalled();
+    expect(h.deliveries).toEqual([]);
+    expect(h.snapshot().pending).toEqual([]);
+  });
+
+  it("drops a look when the answer comes while it is scored", async () => {
+    let answered = false;
+    const h = phone(
+      () => {
+        answered = true;
+        return { left: "ASK", pull: "FRIEND", free: "YES" };
+      },
+      { confirm: async (_agentId, item) => (answered ? undefined : item) },
+      "FLOODS",
+    );
+    await h.router.receive("alice", silence());
+    h.setTime(NOW + 15 * 60_000);
+    await h.router.drain("alice");
+    expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
+    expect(h.deliveries).toEqual([]);
+    expect(h.snapshot().pending).toEqual([]);
   });
 
   it("drops a silence that an answer ended, and any without the rubric", async () => {

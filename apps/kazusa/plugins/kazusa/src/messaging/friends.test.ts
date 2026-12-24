@@ -114,6 +114,9 @@ describe("texting friends", () => {
     const retained = new Map<string, MessageDelivery>();
     const receive = vi.fn<MessagingDeps["receive"]>(async () => {});
     const friendsChanged = vi.fn();
+    const awaiting = vi.fn<NonNullable<MessagingDeps["awaiting"]>>(
+      async () => {},
+    );
     const messaging = new Messaging({
       api: {
         lifecycle: {
@@ -137,6 +140,7 @@ describe("texting friends", () => {
       placeOf: async () => ({ placeId: "park", title: "Park" }),
       friends: new Friends(store<Friendship>(), knows),
       friendsChanged,
+      awaiting,
     });
     active.push(messaging);
     let sent = 0;
@@ -151,7 +155,7 @@ describe("texting friends", () => {
       receive.mock.calls
         .filter(([id]) => id === reader)
         .map(([, stimulus]) => stimulus.text);
-    return { messaging, text, heard, friendsChanged };
+    return { messaging, text, heard, friendsChanged, awaiting };
   }
 
   it("gives a deletion away to nobody they have never texted", async () => {
@@ -237,9 +241,12 @@ describe("texting friends", () => {
   });
 
   it("keeps an ending from the other, who learns of it when a text doesn't go", async () => {
-    const { messaging, text, heard } = world();
+    const { messaging, text, heard, awaiting } = world();
     await text("airi", "natsu", "morning");
+    await vi.waitFor(() => expect(awaiting).toHaveBeenCalledTimes(1));
     await messaging.manageFriend("airi", { action: "delete", who: "natsu" });
+    // Nor does she wait for an answer to it.
+    expect(awaiting).toHaveBeenCalledTimes(1);
     const [chat] = await messaging.listChats("natsu");
     const chatId = (await messaging.observeChats([], { kind: "text" }))[0].chat
       .id;

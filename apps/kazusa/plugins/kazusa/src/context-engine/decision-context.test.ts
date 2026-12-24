@@ -576,6 +576,12 @@ describe("Bounded decision evidence", () => {
     };
     expect(scoresReply(scoring, request)).toBe(true);
     expect(scoresReply(shipped, request)).toBe(false);
+    // One that can't be read leaves the other questions as they were.
+    const broken = parsePerceptionSkill({
+      frontmatter: { rubric: { ...shipped, reply: { questions: {} } } },
+    } as unknown as Parameters<typeof parsePerceptionSkill>[0]);
+    expect(broken).toEqual({ ...shipped, reply: undefined });
+    expect(scoresReply(broken, request)).toBe(false);
     expect(
       scoresReply(scoring, { ...request, brainStatus: "busy_thinking" }),
     ).toBe(false);

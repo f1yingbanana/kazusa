@@ -1499,12 +1499,7 @@ export class Perception {
       const unconfirmed = new Set<string>();
       for (const item of [...happened, ...looking]) {
         if (!(item.foreseen || item.silence) || !this.deps.confirm) continue;
-        let happened: Stimulus | undefined;
-        try {
-          happened = await this.deps.confirm(agentId, item);
-        } catch (error) {
-          this.warn(error);
-        }
+        const happened = await this.confirmed(agentId, item);
         // Confirmed once is confirmed: it happened as told, and is now ordinary.
         if (happened) {
           item.text = happened.text;
@@ -1770,6 +1765,19 @@ export class Perception {
         activeTask,
         heard,
       );
+      // An answer can come while the silence is being scored.
+      const answered = new Set<string>();
+      if (action === "STEER" && this.deps.confirm)
+        for (const item of current)
+          if (item.silence && !(await this.confirmed(agentId, item)))
+            answered.add(stimulusKey(item));
+      if (answered.size) {
+        state.pending = state.pending.filter(
+          (item) => !answered.has(stimulusKey(item)),
+        );
+        await this.save(agentId, state);
+        continue;
+      }
       if (action === "STEER" && current.length && !busy && delayMs > 0) {
         const notBefore = this.deps.clock.time() + delayMs;
         for (const item of current) {
@@ -1843,6 +1851,21 @@ export class Perception {
     } catch (error) {
       this.warn(error);
       return false;
+    }
+  }
+
+  /** What a foreseen stimulus comes to now; undefined when it doesn't happen. */
+  private async confirmed(
+    agentId: string,
+    item: PendingItem,
+  ): Promise<Stimulus | undefined> {
+    // The rubric was taken out while they waited: no more looks.
+    if (item.silence && !(await this.scoresTexts(agentId))) return undefined;
+    try {
+      return await this.deps.confirm?.(agentId, item);
+    } catch (error) {
+      this.warn(error);
+      return undefined;
     }
   }
 

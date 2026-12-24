@@ -11,6 +11,7 @@ import type { Clock } from "../clock/clock.ts";
 import { readLedgerRows } from "../ledger-reads.ts";
 import type { ChatFacts, OpenChat } from "../messaging/messaging.ts";
 import type { MemoryService } from "../memory/register.ts";
+import { z } from "zod";
 import { CONTEXT_ENGINE_CONFIG } from "./config.ts";
 import {
   assembleDecisionBatch,
@@ -251,9 +252,17 @@ export function createReplyRubricCheck(
         agentId,
       ),
     });
-    const scores =
-      known.get(document) ?? parsePerceptionSkill(document).reply !== undefined;
+    const before = known.get(document);
+    if (before !== undefined) return before;
+    const scores = parsePerceptionSkill(document).reply !== undefined;
     known.set(document, scores);
+    const written = z
+      .object({ rubric: z.object({ reply: z.unknown() }) })
+      .safeParse(document.frontmatter).data?.rubric.reply;
+    if (written != null && !scores)
+      api.logger.warn(
+        `Perception ${agentId}: the rubric's reply part can't be read, so private texts are judged like anything else`,
+      );
     return scores;
   };
 }

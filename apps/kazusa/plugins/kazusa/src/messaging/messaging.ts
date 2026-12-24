@@ -3083,11 +3083,14 @@ export class Messaging {
     if (!chat?.members.includes(agentId)) return undefined;
     const latest = this.deps.store.latest(chat.id, agentId)?.value;
     if (latest?.id !== item.silence.messageId) return undefined;
+    const theirs = this.deps.store.sharedSince(
+      item.sender,
+      latest.timestamp,
+      "huddle:",
+    );
     const met = this.deps.store
       .sharedSince(agentId, latest.timestamp, "huddle:")
-      .some((huddle) =>
-        this.deps.store.audienceOf(huddle).includes(item.sender),
-      );
+      .some((huddle) => theirs.includes(huddle));
     return met ? undefined : latest.timestamp;
   }
 
@@ -3108,7 +3111,9 @@ export class Messaging {
       !other ||
       isUser(other) ||
       isOutsider(copy.agentId) ||
-      delivery.byPlayer
+      delivery.byPlayer ||
+      // A line only they can see, such as one about a friendship, is no text.
+      !delivery.audience.includes(other)
     )
       return;
     const looks = Math.max(

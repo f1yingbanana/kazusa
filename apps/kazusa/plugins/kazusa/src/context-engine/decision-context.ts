@@ -356,8 +356,11 @@ export function addressesThem(
 
 export const PerceptionRubricSchema = z.object({
   instructions: z.string().min(1),
-  /** Optional: without it, private texts are judged like anything else. */
-  reply: REPLY_RUBRIC.optional(),
+  /**
+   * Optional: without it, or with one that can't be read, private texts are
+   * judged like anything else (`createReplyRubricCheck` warns).
+   */
+  reply: REPLY_RUBRIC.optional().catch(undefined),
   questions: z.object({
     wake_decision: z.object({
       description: z.string().optional(),
@@ -580,7 +583,7 @@ function replyQuestions(
   const asked: Record<string, ScoredQuestion> = incoming.some(
     (item) => item.silence,
   )
-    ? { ...(left ? { left } : {}), pull, free }
+    ? { left, pull, free }
     : { need, pull, free, spark };
   const batch: Record<string, DecisionQuestion> = {};
   for (const [name, { description, criteria }] of Object.entries(asked))
