@@ -11,6 +11,7 @@ import {
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { PassThrough, type Readable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import {
@@ -21,6 +22,11 @@ import {
 import { z } from "zod";
 import { mergeWorldPlugins } from "./world-plugins.ts";
 import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
+import {
+  openedWorld,
+  safePackage,
+  type GameSettings,
+} from "../../../kazusa/plugins/kazusa/src/world/world-file.ts";
 import {
   runScript,
   tracking,
@@ -176,8 +182,13 @@ const BaseSchema = z.object({
   }),
 });
 
+/** The world opened from a file, which setup goes on with as it is. */
+export const FILE_ID = "file";
+
 export const SetupRequestSchema = z.object({
   world: z.string(),
+  /** An opened file's skills, plugins and settings are used too. */
+  trusted: z.boolean().optional(),
   cast: z.array(z.string()).default([]),
   /** The character the person plays from the first start; absent, nobody. */
   play: z.string().min(1).optional(),
@@ -236,6 +247,12 @@ export interface WorldOption {
   readonly defaultCast: readonly string[];
   /** The template's `defaultUserCharacter`, when it is one of `characters`. */
   readonly defaultUserCharacter?: string;
+  /**
+   * From a file: its game goes on, so there is no cast to choose. `runs` when
+   * it has skills, plugins or settings that are used only if its owner is
+   * `trusted`.
+   */
+  readonly file?: { readonly runs: boolean };
 }
 
 /** A world on offer: `scripts/world.mjs list` gives one per source. */
@@ -268,6 +285,17 @@ export interface Catalog {
     id: string,
     onProgress?: (progress: ScriptProgress) => void,
   ) => Promise<void>;
+  /** Opens a world's file, `bytes` long, into `world/`: its cover. */
+  readonly open?: (
+    input: Readable,
+    bytes: number,
+    onProgress: (progress: ScriptProgress) => void,
+    signal: AbortSignal,
+  ) => Promise<{ readonly cover?: string }>;
+  /** Puts an opened file's game in place: its settings. */
+  readonly place?: (trusted: boolean) => Promise<GameSettings>;
+  /** Lets go of the opened file, once its world is set up. */
+  readonly placed?: () => Promise<void>;
 }
 
 const ListedSchema = z.object({
@@ -310,6 +338,31 @@ export const scriptCatalog: Catalog = {
       0,
       onProgress,
     );
+    if (!result.ok) throw new Error(result.error);
+  },
+  open: async (input, bytes, onProgress, signal) => {
+    const result = await runScript(
+      "world.mjs",
+      ["open", String(bytes)],
+      0,
+      onProgress,
+      signal,
+      input,
+    );
+    if (!result.ok) throw new Error(result.error);
+    return z.object({ cover: z.string().optional() }).parse(result.value);
+  },
+  place: async (trusted) => {
+    const result = await runScript(
+      "world.mjs",
+      ["place-game", ...(trusted ? ["trusted"] : [])],
+      0,
+    );
+    if (!result.ok) throw new Error(result.error);
+    return result.value.settings as GameSettings;
+  },
+  placed: async () => {
+    const result = await runScript("world.mjs", ["opened"], 60_000);
     if (!result.ok) throw new Error(result.error);
   },
 };
@@ -536,6 +589,18 @@ export function createSetup(
   async function worldOption(id: string): Promise<WorldOption> {
     const dir = liveDir;
     const world = await readWorld(dir);
+    if (id === FILE_ID)
+      return {
+        id,
+        downloaded: true,
+        title: world.kazusa.title ?? world.displayName ?? world.name,
+        description: world.description ?? "",
+        systemAgent: world.kazusa.systemAgent ?? CONSOLE_ID,
+        characters: [],
+        groups: [],
+        defaultCast: [],
+        file: { runs: openedWorld(dir)?.runs ?? false },
+      };
     const workspaces = path.join(dir, "workspaces");
     const wiki = path.join(dir, "shared/wiki");
     const ids = await directories(workspaces);
@@ -737,6 +802,97 @@ export function createSetup(
     ahead = running;
   }
 
+  /** The file being sent, how much of it is here, and what came of it. */
+  let sending:
+    | {
+        readonly bytes: number;
+        readonly input: PassThrough;
+        received: number;
+        cover?: string;
+        error?: unknown;
+      }
+    | undefined;
+  /** One part at a time, whoever sends them. */
+  let taking: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Takes the part of a world's file that starts at `from`, of `bytes` in all;
+   * `from` 0 starts it over. In parts, since what is in front of Kazusa may let
+   * no more through at once, and one cut short is sent again from where it
+   * stopped: this answers how much is here. `prepare(FILE_ID)` then waits for
+   * the world in it.
+   */
+  function receive(
+    from: number,
+    bytes: number,
+    part: AsyncIterable<Uint8Array>,
+  ): Promise<{ readonly received: number }> {
+    const taken = taking.then(async () => {
+      if (from === 0) {
+        await cancelDownload();
+        startOpening(bytes);
+      }
+      const file = sending;
+      if (!file || file.bytes !== bytes) return { received: 0 };
+      if (file.received === from)
+        for await (const chunk of part) {
+          if (file.input.destroyed) break;
+          file.received += chunk.length;
+          if (file.input.write(chunk)) continue;
+          await new Promise<void>((resolve) => {
+            const go = () => {
+              file.input.off("drain", go).off("close", go);
+              resolve();
+            };
+            file.input.on("drain", go).on("close", go);
+          });
+        }
+      if (file.received >= bytes) file.input.end();
+      if (file.error) throw failedOpening();
+      return { received: file.received };
+    });
+    taking = taken.catch(() => {});
+    return taken;
+  }
+
+  /** Why the file couldn't be opened, told once. */
+  function failedOpening(): unknown {
+    const error = sending?.error;
+    sending = undefined;
+    return error;
+  }
+
+  function startOpening(bytes: number): void {
+    const controller = new AbortController();
+    const file: NonNullable<typeof sending> = {
+      bytes,
+      input: new PassThrough(),
+      received: 0,
+    };
+    const done = catalog.open!(
+      file.input,
+      bytes,
+      tracking((download) => {
+        if (sending === file) progress = download;
+      }),
+      controller.signal,
+    )
+      .then(({ cover }) => {
+        file.cover = cover;
+      })
+      .finally(() => {
+        if (sending === file) progress = undefined;
+        if (active === opening) active = undefined;
+      });
+    const opening = { id: FILE_ID, controller, done };
+    done.catch((error: unknown) => {
+      file.error = error;
+      file.input.destroy();
+    });
+    sending = file;
+    active = opening;
+  }
+
   async function cancelDownload(): Promise<void> {
     for (const wait of waitingOnAhead) wait.abort();
     const running = active;
@@ -754,6 +910,8 @@ export function createSetup(
     signal?: AbortSignal,
   ): Promise<WorldOption> {
     if (active && active.id !== id) await cancelDownload();
+    // It failed before this asked: opening it says so once more.
+    if (id === FILE_ID && sending?.error) throw failedOpening();
     if (ahead?.id === id) {
       // Already on its way: its progress is this download's. Stopping the wait
       // leaves the fetch running.
@@ -798,7 +956,9 @@ export function createSetup(
     // router) drops one after a minute or two, and the guide asks again, which
     // waits on this same download. Switching worlds cancels it.
     const listedAs = await current.done;
-    return worldOption(listedAs || id);
+    const option = await worldOption(listedAs || id);
+    const cover = id === FILE_ID && sending?.cover;
+    return cover ? { ...option, cover } : option;
   }
 
   async function status(): Promise<SetupStatus> {
@@ -856,8 +1016,13 @@ export function createSetup(
     await keys.set(typed.provider, typed.value);
   }
 
-  async function writeConfig(request: SetupRequest): Promise<void> {
-    const { kazusa: world } = await readWorld(liveDir);
+  /** `game` is an opened file's settings: who is there, and who is played. */
+  async function writeConfig(
+    request: SetupRequest,
+    game?: GameSettings,
+  ): Promise<void> {
+    const { kazusa: own } = await readWorld(liveDir);
+    const world: typeof own = game && !request.trusted ? safePackage(own) : own;
     const base = await readBase();
     const agents = await directories(path.join(liveDir, "workspaces"));
     const entries: Record<string, unknown> = Object.fromEntries(
@@ -900,8 +1065,9 @@ export function createSetup(
       agents.includes(world.systemAgent)
         ? world.systemAgent
         : undefined;
-    const chosen =
-      agents.length > 1
+    const chosen = game
+      ? { ...game, clock: { speed: 0 } }
+      : agents.length > 1
         ? {
             stage: {
               defaultOnstage: false,
@@ -943,8 +1109,8 @@ export function createSetup(
               memory,
               ...chosen,
               // Who is played comes from the pick alone: nobody clears any
-              // the template's config named.
-              ...(world.config.user || played
+              // the template's config named. A game from a file has its own.
+              ...(!game && (world.config.user || played)
                 ? {
                     user: {
                       ...withoutDefaultCharacter(world.config.user),
@@ -975,9 +1141,15 @@ export function createSetup(
       throw new Error(`Unknown provider: ${request.key.provider}`);
     await prepare(request.world);
     await saveKey(request.key);
+    const fromFile = request.world === FILE_ID;
+    const game = fromFile
+      ? await catalog.place!(request.trusted ?? false)
+      : undefined;
     // The world is set up once this exists. The system agent's skills come
     // with every start that follows (`scripts/system-agent.mjs`).
-    await writeConfig(request);
+    await writeConfig(request, game);
+    // Only its room on the disk is at stake.
+    if (fromFile) await catalog.placed!().catch(() => {});
   }
 
   /** How far the picked world's download has got, while one runs. */
@@ -1073,6 +1245,7 @@ export function createSetup(
     startOver,
     status,
     prepare,
+    receive,
     cancelDownload,
     apply,
     downloads,

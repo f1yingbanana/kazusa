@@ -391,7 +391,9 @@
         "resuming": "Resuming",
         "loading": "Loading",
         "resumingPaused": "Resuming, paused"
-      }
+      },
+      "download": "Download",
+      "preparingFile": "Getting the file ready… {percent}%"
     },
     "more": {
       "trigger": "Menu",
@@ -3216,7 +3218,12 @@
       "repoDescription": "Paste the address of a world's page, or its git URL. Kazusa downloads its newest version.",
       "repoUrlLabel": "Address",
       "repoUrlPlaceholder": "https://github.com/someone/their-world.git",
-      "download": "Download"
+      "download": "Download",
+      "headingFile": "Start exploring from a file",
+      "fileLabel": "From a file",
+      "fileGlyph": "[file]",
+      "fileDescription": "Carry on with a world you downloaded from Saves: chats, characters and what they remember.",
+      "chooseFile": "Choose file"
     },
     "downloadProgress": {
       "downloading": "Downloading {title}",
@@ -3226,7 +3233,8 @@
       "percent": "{percent}%",
       "percentWithRemaining": "{percent}% · {remaining}",
       "lessThanMinuteLeft": "less than a minute left",
-      "minutesLeft": "{minutes, plural, one {about a minute left} other {about # minutes left}}"
+      "minutesLeft": "{minutes, plural, one {about a minute left} other {about # minutes left}}",
+      "opening": "Opening {title}"
     },
     "characterCard": {
       "observerName": "Observer",
@@ -3290,7 +3298,11 @@
         "downloadFailedTitle": "Download failed",
         "switchTitle": "Switch world?",
         "switchDescription": "Downloading {current} will stop, and we'll switch to {next}.",
-        "switchFallbackDescription": "Current download will stop."
+        "switchFallbackDescription": "Current download will stop.",
+        "openFailedTitle": "Couldn't open that file",
+        "switchFileDescription": "Opening {current} will stop, and we'll switch to {next}.",
+        "trust": "Use its skills, plugins and settings",
+        "trustHint": "They can run code and use your keys. Turn this on only if you trust whoever made the file."
       },
       "cast": {
         "title": "Who starts active?",
@@ -3323,7 +3335,10 @@
       "errors": {
         "downloadFailed": "Couldn't download {title}. Check the terminal.",
         "keyRequired": "Paste a key, or skip this for now.",
-        "setupFailed": "Setup failed. Check the terminal."
+        "setupFailed": "Setup failed. Check the terminal.",
+        "fileOther": "It isn't a Kazusa world.",
+        "fileNewer": "It's from Kazusa {version}, and this is {here}. Update Kazusa first.",
+        "sendFailed": "Sending it stopped. Check your connection and try again."
       },
       "actions": {
         "back": "Back",

@@ -1,0 +1,789 @@
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statfsSync,
+  writeFileSync,
+} from "node:fs";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import type { Readable } from "node:stream";
+import { DatabaseSync } from "node:sqlite";
+import { z } from "zod";
+import { WorldPackageSchema } from "@kazusa/client";
+import { readBlobs } from "../world-update/tree.ts";
+import { SENT_PICTURES } from "../sent-pictures/place.ts";
+import {
+  copyAgent,
+  copyMessages,
+  GAME_STORES,
+  readStores,
+  REMOVED,
+  secretsIn,
+  withoutConsole,
+  type GameStores,
+} from "./game-data.ts";
+import {
+  pipeGit,
+  repoGit,
+  text,
+  withConfig,
+  type Git,
+  type GitBinary,
+  type GitProgress,
+} from "./git.ts";
+import { ANONYMOUS, SECRET } from "./publish.ts";
+import { BAD_NAME, filesOf, RELEASE_MANIFEST } from "./release-files.ts";
+import {
+  commitOf,
+  compareVersions,
+  initWorld,
+  originOf,
+  registryEntry,
+  RELEASE_TAG,
+  setRegistryEntry,
+  standOn,
+} from "./repo.ts";
+import { findSave, SHARED_DB, trailersOf } from "./saves.ts";
+
+/**
+ * A whole world as one file, to carry on with elsewhere (the kazusa skill's
+ * `references/worlds.md` §4.8). It is a git bundle of one commit, made from a
+ * save: what the game changed on top of the creator's commit, with that one's
+ * history. Unlike a save it holds no more than is listed here and in
+ * `game-data.ts`, so nothing of this machine's leaves with it, and opening one
+ * takes no more, since anybody could have made it.
+ *
+ * Node's own modules only at run time, and the wire contract's schemas.
+ */
+
+/** The one ref a file has; its last part is the Kazusa that made it. */
+const PACKED = "refs/kazusa/file/";
+/** A file opened here whose game isn't in place yet. */
+const OPENED = "refs/kazusa/opened";
+/** Beside it: what setup says of it, and that `world/` came from one. */
+const OPENED_NOTE = "kazusa-opened.json";
+
+const GAME = ".state/kazusa/game.json";
+const MESSAGES = ".state/kazusa/messages.sqlite";
+const AGENT =
+  /^\.state\/agents\/(?!(?:console|main)\/)([a-z0-9][a-z0-9_-]*)\/agent\/openclaw-agent\.sqlite$/;
+const agentDb = (id: string) =>
+  `.state/agents/${id}/agent/openclaw-agent.sqlite`;
+
+/** Stands for the world's folder, whose own path is nobody else's business. */
+const HERE = "{kazusa-world}";
+
+const MAX_FILES = 200_000;
+/** Room to leave on the disk, so what else runs there goes on. */
+const SPARE = 200 * 1024 ** 2;
+
+/**
+ * The game's part of `openclaw.json`: who is there, who is played and what the
+ * world is called.
+ */
+const SETTINGS = z.object({
+  stage: z
+    .object({
+      defaultOnstage: z.boolean().optional(),
+      cast: z.array(z.string().min(1)).optional(),
+    })
+    .optional(),
+  user: z
+    .object({
+      id: z.string().regex(/^user:[a-z0-9][a-z0-9_-]*$/),
+      name: z.string().min(1),
+      defaultCharacter: z.string().min(1).optional(),
+    })
+    .optional(),
+  world: RELEASE_MANIFEST.shape.kazusa.shape.config.shape.world,
+});
+export type GameSettings = z.infer<typeof SETTINGS>;
+
+/** What `game.json` holds. */
+interface Game {
+  readonly settings: GameSettings;
+  readonly stores: GameStores;
+}
+
+/** A database's opener, from OpenClaw's SDK: a new one, with its schema. */
+export type NewAgentDatabase = (agentId: string, file: string) => DatabaseSync;
+
+const freeBytes = (dir: string): number => {
+  const { bavail, bsize } = statfsSync(dir);
+  return bavail * bsize;
+};
+
+const gigabytes = (bytes: number): string =>
+  `${Math.max(0.1, bytes / 1024 ** 3).toFixed(1)} GB`;
+
+function needRoom(dir: string, bytes: number): void {
+  const free = freeBytes(dir);
+  if (free < bytes + SPARE)
+    throw new Error(
+      `There isn't enough free space: it needs ${gigabytes(bytes + SPARE)}, and ${gigabytes(free)} is free.`,
+    );
+}
+
+/** This machine's own, in whatever case: some disks read them all alike. */
+const MACHINES = /^(?:\.state(?:\/|$)|openclaw\.json)/iu;
+
+/** Whether a file may be in one: an ordinary file with an ordinary name. */
+const isOrdinary = (file: { readonly mode: string; readonly path: string }) =>
+  (file.mode === "100644" || file.mode === "100755") &&
+  !BAD_NAME.test(file.path) &&
+  !MACHINES.test(file.path);
+
+/** Part of the game that isn't a file of the world's: a database, a picture. */
+const isState = ({ path: file, mode }: { path: string; mode: string }) => {
+  if (mode !== "100644") return false;
+  const picture = file.startsWith(`${SENT_PICTURES}/`)
+    ? file.slice(SENT_PICTURES.length + 1)
+    : undefined;
+  return (
+    file === GAME ||
+    file === MESSAGES ||
+    AGENT.test(file) ||
+    (picture !== undefined && !picture.includes("/") && !BAD_NAME.test(picture))
+  );
+};
+
+// ----------------------------------------------------------------- out
+
+/** Writes the blob `id` to `file`, without holding it. */
+function extract(bin: GitBinary, git: Git, id: string, file: string): void {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const dir = text(git, ["rev-parse", "--absolute-git-dir"]);
+  const out = openSync(file, "w", 0o600);
+  try {
+    execFileSync(bin.binary, ["cat-file", "blob", id], {
+      env: { ...bin.env, GIT_DIR: dir },
+      stdio: ["ignore", out, "pipe"],
+    });
+  } finally {
+    closeSync(out);
+  }
+}
+
+/** A commit of `entries` on `parent`, touching no file and no index. */
+function commitFiles(
+  git: Git,
+  scratch: string,
+  entries: readonly { mode: string; blob: string; path: string }[],
+  parent: string,
+  message: string,
+): string {
+  const index = path.join(scratch, "index");
+  git(["update-index", "-z", "--index-info"], {
+    index,
+    input: entries
+      .map(({ mode, blob, path: file }) => `${mode} ${blob}\t${file}\0`)
+      .join(""),
+  });
+  const tree = text(git, ["write-tree"], { index });
+  return text(git, ["commit-tree", tree, "-p", parent, "-m", message], {
+    env: ANONYMOUS,
+  });
+}
+
+/** An address without what signs in to it; undefined unless it's `https`. */
+function publicAddress(address: string | undefined): string | undefined {
+  const url = address ? URL.parse(address) : null;
+  if (url?.protocol !== "https:") return undefined;
+  url.username = "";
+  url.password = "";
+  return url.href;
+}
+
+/**
+ * Makes the save `ref` into what its file holds, ready to be read out with
+ * `readPacked`. The save itself, the world and its Gateway are left alone.
+ * Returns what to call it.
+ */
+export function packSave(
+  bin: GitBinary,
+  world: string,
+  ref: string,
+  {
+    kazusaVersion,
+    newAgentDatabase,
+    report = () => {},
+  }: {
+    readonly kazusaVersion: string | null;
+    readonly newAgentDatabase: NewAgentDatabase;
+    readonly report?: (progress: GitProgress) => void;
+  },
+): string {
+  const git = repoGit(bin, world);
+  const save = findSave(git, ref);
+  if (!save) throw new Error("That save is gone.");
+  const origin = publicAddress(originOf(git));
+  if (!origin)
+    throw new Error(
+      "The address this world updates from doesn't start with https://.",
+    );
+  forgetPacked(git);
+  const files = filesOf(git, save.commit);
+  const blobs = new Map(files.map((file) => [file.path, file]));
+  const databases = files.filter(({ path: file }) => file.endsWith(".sqlite"));
+  // Each is taken out in turn, copied, and stored again, packed.
+  needRoom(
+    world,
+    databases.reduce((sum, { bytes }) => sum + bytes / 2, 0) +
+      2 * Math.max(0, ...databases.map(({ bytes }) => bytes)),
+  );
+  const scratch = path.join(world, ".git", "kazusa-file");
+  rmSync(scratch, { recursive: true, force: true });
+  mkdirSync(scratch);
+  try {
+    const store = (file: string) =>
+      text(git, ["hash-object", "-w", "--no-filters", file]);
+    const take = (file: string): string | undefined => {
+      const blob = blobs.get(file)?.blob;
+      if (!blob) return undefined;
+      const to = path.join(scratch, "old.sqlite");
+      for (const suffix of ["", "-wal", "-shm"])
+        rmSync(`${to}${suffix}`, { force: true });
+      extract(bin, git, blob, to);
+      return to;
+    };
+    const readBlob = (file: string) =>
+      text(git, ["cat-file", "blob", blobs.get(file)!.blob]);
+
+    const entries = files.filter(isOrdinary);
+    const pkg = WorldPackageSchema.parse(JSON.parse(readBlob("package.json")));
+    const cast = new Set(
+      entries.flatMap(({ path: file }) => {
+        const [folder, id, inside] = file.split("/");
+        return folder === "workspaces" && inside ? [id] : [];
+      }),
+    );
+
+    const sharedFile = take(SHARED_DB);
+    if (!sharedFile) throw new Error("That save has no game in it yet.");
+    const shared = new DatabaseSync(sharedFile, { readOnly: true });
+    let stores: GameStores;
+    let replacements: ReadonlyMap<string, string>;
+    try {
+      const secrets = [...secretsIn(shared), ...secretsHere(world)];
+      refuseSecrets(git, entries, secrets);
+      replacements = new Map([
+        ...secrets.map((secret) => [secret, REMOVED] as const),
+        // And as it is inside JSON, where Windows' `\` is written twice.
+        ...[world, realpathSync(world)].flatMap((dir) => [
+          [dir, HERE] as const,
+          [JSON.stringify(dir).slice(1, -1), HERE] as const,
+        ]),
+      ]);
+      stores = readStores(shared, replacements);
+    } finally {
+      shared.close();
+    }
+
+    const add = (name: string, file: string) =>
+      entries.push({
+        path: name,
+        mode: "100644",
+        blob: store(file),
+        bytes: 0,
+      });
+    const { kazusa } = (
+      JSON.parse(readBlob("openclaw.json")) as {
+        plugins: { entries: { kazusa: { config: Record<string, unknown> } } };
+      }
+    ).plugins.entries;
+    const game: Game = {
+      settings: SETTINGS.parse(kazusa.config),
+      stores,
+    };
+    const gameFile = path.join(scratch, "game.json");
+    writeFileSync(gameFile, JSON.stringify(game));
+    add(GAME, gameFile);
+
+    const messages = take(MESSAGES);
+    if (messages) {
+      const to = path.join(scratch, "messages.sqlite");
+      copyMessages(messages, to, stores, replacements);
+      add(MESSAGES, to);
+      rmSync(to);
+    }
+    let done = 0;
+    for (const id of cast) {
+      const from = take(agentDb(id));
+      report({
+        stage: "packing",
+        percent: Math.round((100 * done++) / cast.size),
+      });
+      if (!from) continue;
+      const to = path.join(scratch, "agents", id, "openclaw-agent.sqlite");
+      const db = newAgentDatabase(id, to);
+      copyAgent(db, id, from, replacements);
+      db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+      add(agentDb(id), to);
+      db.close();
+      rmSync(path.dirname(to), { recursive: true, force: true });
+    }
+    entries.push(
+      ...files.filter(
+        (file) => file.path.startsWith(`${SENT_PICTURES}/`) && isState(file),
+      ),
+    );
+
+    // Where this world is published, its creator goes on with that one.
+    const at =
+      registryEntry(git, "published") ?? registryEntry(git, "installed");
+    const trailers = Object.entries({
+      "Sim-Time": save.simTime,
+      "World-Version": save.version,
+      "Kazusa-Version": kazusaVersion,
+      Origin: origin,
+      Registry: at?.registry,
+      "Registry-World": at?.world,
+      "Registry-Page": at?.page,
+    }).flatMap(([key, value]) =>
+      value === null || value === undefined ? [] : [`${key}: ${value}`],
+    );
+    const commit = commitFiles(
+      git,
+      scratch,
+      entries,
+      save.base,
+      `World file\n\n${trailers.join("\n")}\n`,
+    );
+    git(["update-ref", `${PACKED}${kazusaVersion ?? "0"}`, commit]);
+    const title = pkg.kazusa.title ?? pkg.displayName ?? pkg.name;
+    // As every system and browser takes it.
+    return `${title.replace(/[\p{Cc}<>:"/\\|?*]+/gu, " ").trim()} ${save.savedAt.slice(0, 10)}.kazusa`;
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/** What this machine keeps beside the world: the Gateway's own token. */
+function secretsHere(world: string): string[] {
+  try {
+    return readFileSync(path.join(world, ".state/.env"), "utf8")
+      .split("\n")
+      .map((line) => line.slice(line.indexOf("=") + 1).trim())
+      .filter((value) => value.length >= 16);
+  } catch {
+    return [];
+  }
+}
+
+const TEXT = /\.(?:md|json|txt|ya?ml|m?[jt]s|sh|py)$/i;
+
+/** Refuses a world whose own pages hold a key: only its owner can say which. */
+function refuseSecrets(
+  git: Git,
+  files: readonly { path: string; blob: string; bytes: number }[],
+  secrets: readonly string[],
+): void {
+  const pages = files.filter(
+    (file) => TEXT.test(file.path) && file.bytes <= 5 * 1024 ** 2,
+  );
+  const contents = readBlobs(
+    git,
+    pages.map(({ blob }) => blob),
+  );
+  for (const file of pages) {
+    const content = contents.get(file.blob)!.toString("utf8");
+    if (
+      SECRET.test(content) ||
+      secrets.some((secret) => content.includes(secret))
+    )
+      throw new Error(
+        `${file.path} holds what looks like a key. Take it out, save, and download that.`,
+      );
+  }
+}
+
+const packedRef = (git: Git): string | undefined =>
+  text(git, ["for-each-ref", "--format=%(refname)", PACKED]).split("\n")[0] ||
+  undefined;
+
+/** Forgets the last one made; its space comes back with the old saves'. */
+export function forgetPacked(git: Git): void {
+  const ref = packedRef(git);
+  if (ref) git(["update-ref", "-d", ref]);
+}
+
+/** The file itself, as it is made. */
+export function readPacked(
+  bin: GitBinary,
+  world: string,
+  signal?: AbortSignal,
+): { readonly stdout: Readable; readonly done: Promise<void> } {
+  const ref = packedRef(repoGit(bin, world));
+  if (!ref) throw new Error("There's no file to download.");
+  return pipeGit(
+    // Looking for likenesses between files takes far longer than it saves.
+    withConfig(bin, { "pack.window": "0" }),
+    world,
+    ["bundle", "create", "--quiet", "--version=2", "-", ref],
+    { signal },
+  );
+}
+
+// ------------------------------------------------------------------ in
+
+/** A bundle's first lines: its signature, its one ref, and an empty line. */
+const HEADER = new RegExp(
+  `^# v2 git bundle\\n([0-9a-f]{40}) ${PACKED}([\\w.+-]+)\\n\\n`,
+);
+const MAX_HEADER = 1024;
+
+/** The Kazusa a file is from, by its first bytes; undefined for no such file. */
+export const packedWith = (start: string): string | undefined =>
+  HEADER.exec(start)?.[2];
+
+/** Whether a file from Kazusa `version` is too new for this one. */
+export const isNewer = (version: string, here: string | null): boolean =>
+  // A development copy with no release behind it is named for its commit.
+  [version, here].every((one) => one && /^v?\d+\./.test(one)) &&
+  compareVersions(version, here!) > 0;
+
+/** A file's first lines off `input`, leaving the rest there. */
+async function readHeader(
+  input: Readable,
+): Promise<{ readonly commit: string; readonly version: string }> {
+  let start = Buffer.alloc(0);
+  for (;;) {
+    const chunk = input.read() as Buffer | null;
+    if (chunk) start = Buffer.concat([start, chunk]);
+    const end = start.indexOf("\n\n");
+    if (
+      end >= 0 ||
+      start.length > MAX_HEADER ||
+      (!chunk && input.readableEnded)
+    ) {
+      const header = HEADER.exec(start.subarray(0, end + 2).toString("latin1"));
+      if (!header) throw new Error("That isn't a Kazusa world file.");
+      input.unshift(start.subarray(end + 2));
+      return { commit: header[1], version: header[2] };
+    }
+    if (!chunk)
+      await new Promise<void>((resolve, reject) => {
+        const settle = (error?: Error) => {
+          for (const event of ["readable", "end"]) input.off(event, go);
+          input.off("error", settle);
+          if (error) reject(error);
+          else resolve();
+        };
+        const go = () => settle();
+        input.once("readable", go).once("end", go).once("error", settle);
+      });
+  }
+}
+
+/** `commit`'s files, given up on once there are too many to be a world's. */
+async function listFiles(
+  bin: GitBinary,
+  dir: string,
+  commit: string,
+): Promise<{ mode: string; blob: string; bytes: number; path: string }[]> {
+  const controller = new AbortController();
+  const { stdout, done } = pipeGit(
+    bin,
+    dir,
+    ["ls-tree", "-r", "-l", "-z", "--full-tree", commit],
+    { signal: controller.signal },
+  );
+  const files = [];
+  let rest = "";
+  const ended = done.catch((error: unknown) => error);
+  for await (const chunk of stdout.setEncoding("utf8")) {
+    const entries = (rest + chunk).split("\0");
+    rest = entries.pop() ?? "";
+    for (const entry of entries) {
+      const tab = entry.indexOf("\t");
+      const [mode, , blob, size] = entry.slice(0, tab).split(/ +/);
+      files.push({
+        mode,
+        blob,
+        bytes: Number(size) || 0,
+        path: entry.slice(tab + 1),
+      });
+    }
+    if (files.length > MAX_FILES || rest.length > 64 * 1024) {
+      controller.abort();
+      await ended;
+      throw new Error("That file can't be used: it has too many files.");
+    }
+  }
+  const error = await ended;
+  if (error instanceof Error) throw error;
+  return files;
+}
+
+/**
+ * What Kazusa runs, or does as told by, rather than shows; in whatever case, as
+ * above.
+ */
+const RUNS = /^(?:shared\/(?:skills|plugins)|workspaces\/[^/]+\/skills)\//iu;
+/** The world's own files that are safe from anybody. */
+const isSafe = (file: string): boolean =>
+  /^(?:package\.json$|shared\/|workspaces\/)/.test(file) && !RUNS.test(file);
+
+/** A package's settings that are safe from anybody. */
+const SAFE_SETTINGS = RELEASE_MANIFEST.shape.kazusa.shape.config.pick({
+  welcome: true,
+  world: true,
+});
+
+/** What of a file's `package.json` setup may use without its owner's trust. */
+export function safePackage<
+  T extends { readonly plugins?: unknown; readonly config?: unknown },
+>(
+  kazusa: T,
+): Omit<T, "plugins" | "config"> & { config: Record<string, unknown> } {
+  const { plugins: _plugins, config, ...rest } = kazusa;
+  return { ...rest, config: SAFE_SETTINGS.safeParse(config).data ?? {} };
+}
+
+export interface OpenedWorld {
+  /** It has skills, plugins or settings that only a trusted one's are used. */
+  readonly runs: boolean;
+}
+
+/** The file `world/` came from, until its game is in place. */
+export function openedWorld(world: string): OpenedWorld | undefined {
+  try {
+    return JSON.parse(
+      readFileSync(path.join(world, ".git", OPENED_NOTE), "utf8"),
+    ) as OpenedWorld;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Reads a world's file from `input` into the new folder `into`, `bytes` long: a
+ * world as setup clones one, with the game's own changes on top, less what
+ * would run here. The rest of the game waits in git for `placeGame`.
+ */
+export async function openWorldFile(
+  bin: GitBinary,
+  into: string,
+  input: Readable,
+  {
+    bytes,
+    kazusaVersion,
+    report = () => {},
+    signal,
+  }: {
+    readonly bytes: number;
+    readonly kazusaVersion: string | null;
+    readonly report?: (progress: GitProgress) => void;
+    readonly signal?: AbortSignal;
+  },
+): Promise<void> {
+  mkdirSync(into, { recursive: true });
+  needRoom(into, bytes);
+  const { commit, version } = await readHeader(input);
+  if (isNewer(version, kazusaVersion))
+    throw new Error(
+      `That file is from Kazusa ${version}, and this is ${kazusaVersion}. Update Kazusa, then open it.`,
+    );
+  // Names that another system would read as something else are refused here
+  // too, whatever this one is.
+  const strict = withConfig(bin, {
+    "core.protectNTFS": "true",
+    "core.protectHFS": "true",
+    // A big file is unpacked in passing, never held.
+    "core.bigFileThreshold": "16m",
+  });
+  const git = initWorld(strict, into, "https://unknown.invalid");
+  let received = 0;
+  let percent = -1;
+  input.on("data", (chunk: Buffer) => {
+    received += chunk.length;
+    const now = Math.min(85, Math.floor((85 * received) / bytes));
+    if (now > percent) report({ stage: "receiving", percent: (percent = now) });
+  });
+  const { stdout, done } = pipeGit(
+    strict,
+    into,
+    ["index-pack", "--stdin", "--strict", `--max-input-size=${bytes}`],
+    { input, signal },
+  );
+  stdout.resume();
+  try {
+    await done;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new Error("That file is damaged. Download it again.", {
+      cause: error,
+    });
+  }
+  report({ stage: "checking", percent: 90 });
+  const refuse = (what: string, cause?: unknown) =>
+    new Error(`That file can't be used: ${what}.`, { cause });
+  const [, base, ...others] = text(git, [
+    "rev-list",
+    "--parents",
+    "--max-count=1",
+    commit,
+  ]).split(" ");
+  if (!base || others.length) throw refuse("it isn't one world");
+  const about = trailersOf(text(git, ["cat-file", "commit", commit]));
+  const origin = publicAddress(about.get("Origin"));
+  if (!origin) throw refuse("it doesn't say where its world is from");
+
+  // A save made here holds the rest of the creator's own files too, and
+  // loading one writes them out.
+  const own = (await listFiles(strict, into, base)).find(({ path: file }) =>
+    MACHINES.test(file),
+  );
+  if (own) throw refuse(`it carries ${own.path}, which is this machine's own`);
+  const files = await listFiles(strict, into, commit);
+  const odd = files.find((file) => !isOrdinary(file) && !isState(file));
+  if (odd) throw refuse(`${odd.path} isn't something a world may have`);
+  needRoom(into, 2 * files.reduce((sum, file) => sum + file.bytes, 0));
+
+  const kept = files.filter((file) => isSafe(file.path) && !isState(file));
+  writeOut(git, into, kept);
+  let pkg;
+  try {
+    pkg = WorldPackageSchema.parse(
+      JSON.parse(readFileSync(path.join(into, "package.json"), "utf8")),
+    );
+  } catch (error) {
+    throw refuse("its package.json doesn't describe a world", error);
+  }
+
+  git(["config", "remote.origin.url", origin]);
+  const worldVersion = about.get("World-Version");
+  if (worldVersion && RELEASE_TAG.test(worldVersion))
+    git(["update-ref", `refs/tags/v${worldVersion.replace(/^v/, "")}`, base]);
+  const registry = publicAddress(about.get("Registry"));
+  const id = about.get("Registry-World");
+  if (registry && id && /^[\w-]{1,100}$/.test(id))
+    setRegistryEntry(git, "installed", {
+      registry: new URL(registry).origin,
+      world: id,
+      page: publicAddress(about.get("Registry-Page")),
+    });
+  git(["update-ref", OPENED, commit]);
+  standOn(git, base);
+  const { config, plugins } = pkg.kazusa;
+  const note: OpenedWorld = {
+    runs:
+      files.some(({ path: file }) => RUNS.test(file)) ||
+      Boolean(plugins) ||
+      Object.keys(config).some(
+        (name) => !["welcome", "world", "user"].includes(name),
+      ),
+  };
+  writeFileSync(path.join(into, ".git", OPENED_NOTE), JSON.stringify(note));
+}
+
+/** Writes files of a commit out into the world, and touches no index. */
+function writeOut(
+  git: Git,
+  world: string,
+  files: readonly { mode: string; blob: string; path: string }[],
+): void {
+  if (!files.length) return;
+  const index = path.join(world, ".git", "kazusa-file-index");
+  rmSync(index, { force: true });
+  try {
+    git(["update-index", "-z", "--index-info"], {
+      index,
+      input: files
+        .map(({ mode, blob, path: file }) => `${mode} ${blob}\t${file}\0`)
+        .join(""),
+    });
+    git(["checkout-index", "--all", "--force", "--quiet"], { index });
+  } finally {
+    rmSync(index, { force: true });
+  }
+}
+
+/**
+ * Puts an opened file's game in place, once its world is the one picked and
+ * before its first start: chats, what everyone thought and did, and where the
+ * clock stood, paused. `trusted` brings what it would run too. Returns the
+ * game's own settings, for `openclaw.json`. Can run again.
+ */
+export async function placeGame(
+  bin: GitBinary,
+  world: string,
+  {
+    trusted,
+    newAgentDatabase,
+    putStore,
+  }: {
+    readonly trusted: boolean;
+    readonly newAgentDatabase: NewAgentDatabase;
+    /** Keeps one entry in one of Kazusa's stores, through OpenClaw. */
+    readonly putStore: (
+      store: string,
+      key: string,
+      value: unknown,
+    ) => Promise<void>;
+  },
+): Promise<GameSettings> {
+  const git = repoGit(bin, world);
+  const commit = commitOf(git, OPENED);
+  if (!commit) throw new Error("Open the file again.");
+  const files = filesOf(git, commit);
+  if (trusted)
+    writeOut(
+      git,
+      world,
+      files.filter((file) => !isSafe(file.path) && !isState(file)),
+    );
+  const scratch = path.join(world, ".git", "kazusa-file");
+  rmSync(scratch, { recursive: true, force: true });
+  mkdirSync(scratch);
+  const here = new Map([[HERE, JSON.stringify(world).slice(1, -1)] as const]);
+  try {
+    writeOut(
+      git,
+      world,
+      files.filter(({ path: file }) => file.startsWith(`${SENT_PICTURES}/`)),
+    );
+    const game = JSON.parse(
+      text(git, ["cat-file", "blob", `${commit}:${GAME}`]).replaceAll(
+        HERE,
+        here.get(HERE)!,
+      ),
+    ) as Game;
+    const stores = withoutConsole(game.stores);
+    const cast = new Set(readdirSync(path.join(world, "workspaces")));
+    for (const { path: file, blob } of files) {
+      const id = AGENT.exec(file)?.[1];
+      if (file !== MESSAGES && !(id && cast.has(id))) continue;
+      const from = path.join(scratch, "old.sqlite");
+      extract(bin, git, blob, from);
+      const to = path.join(world, file);
+      for (const suffix of ["", "-wal", "-shm"])
+        rmSync(`${to}${suffix}`, { force: true });
+      mkdirSync(path.dirname(to), { recursive: true });
+      if (id) copyAgent(newAgentDatabase(id, to), id, from, here);
+      else copyMessages(from, to, stores, here);
+      rmSync(from);
+    }
+    for (const store of GAME_STORES)
+      for (const [key, value] of stores[store] ?? [])
+        await putStore(
+          store,
+          key,
+          store === "clock" ? { ...(value as object), speed: 0 } : value,
+        );
+    return SETTINGS.parse(game.settings);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/** The game is in place, so the file it came in can go. */
+export function forgetOpened(git: Git, world: string): void {
+  if (commitOf(git, OPENED)) git(["update-ref", "-d", OPENED]);
+  rmSync(path.join(world, ".git", OPENED_NOTE), { force: true });
+}

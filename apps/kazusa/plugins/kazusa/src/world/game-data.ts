@@ -1,0 +1,311 @@
+import { createHash } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+import { DatabaseSync as Database } from "node:sqlite";
+import {
+  CHUNKS,
+  MESSAGES,
+  MESSAGES_VERSION,
+} from "../messaging/message-tables.ts";
+import { SECRET } from "./publish.ts";
+
+/**
+ * What of a game's databases goes in a world's file (`world-file.ts`), and how:
+ * always as rows of the tables and stores listed here, put into a new database
+ * with a schema of our own. So nothing unlisted leaves this machine with one,
+ * and none of a stranger's schema gets in with one. Node's own modules only,
+ * like `saves.ts`.
+ */
+
+/** The stores (`openKeyedStore`) that are the game's. */
+export const GAME_STORES: readonly string[] = [
+  "chats",
+  "clock",
+  "desires",
+  "familiarity",
+  "friends",
+  "inbox",
+  "location",
+  "memory",
+  "migrations",
+  "milestones",
+  "records",
+  "stage",
+  "stats",
+  "tasks",
+  "turn-notes",
+];
+
+/**
+ * The rest, which stay: this machine's keys, links and settings, what sending a
+ * message is in the middle of, and what the models cost.
+ */
+export const OWN_STORES: readonly string[] = [
+  "bridges",
+  "contextSettings",
+  "decisions",
+  "models",
+  "outbox",
+  "providerSettings",
+  "userSettings",
+];
+
+/** The console's own agent, as setup names it. */
+const CONSOLE = "console";
+
+/** What the world's chats and characters' stores keep, by store and key. */
+export type GameStores = Readonly<
+  Record<string, readonly (readonly [key: string, value: unknown])[]>
+>;
+
+/** Text to put in place of other text, wherever it is. */
+export type Replacements = ReadonlyMap<string, string>;
+
+const SECRETS = new RegExp(SECRET, "g");
+
+/** With what looks like a key taken out too, whoever's it is. */
+const replaceIn = (value: string, replacements: Replacements): string => {
+  let out = value;
+  for (const [from, to] of replacements) out = out.replaceAll(from, to);
+  return out.replace(SECRETS, REMOVED);
+};
+/** What stands where a key was. */
+export const REMOVED = "[key removed]";
+
+/**
+ * The game's stores less what is the console's, which runs commands for its
+ * owner and may have been given a key: what is kept of it, and its chat, the
+ * only one a person has (`brainFor`). Asked of a stranger's too, whose word on
+ * what was said there the console would take for its owner's.
+ */
+export const withoutConsole = (stores: GameStores): GameStores =>
+  Object.fromEntries(
+    GAME_STORES.map((name) => [
+      name,
+      (stores[name] ?? []).filter(([key, value]) => {
+        if (key === CONSOLE) return false;
+        if (name !== "chats" || !key.startsWith("direct:")) return true;
+        const { members } = value as { members: string[] };
+        const id = createHash("sha256")
+          .update(JSON.stringify(members.toSorted()))
+          .digest("hex");
+        return (
+          key === `direct:${id}` &&
+          !members.some((member) => member.startsWith("user:"))
+        );
+      }),
+    ]).filter(([, entries]) => entries.length),
+  ) as GameStores;
+
+/** The game's stores from OpenClaw's shared database. */
+export function readStores(
+  shared: DatabaseSync,
+  replacements: Replacements,
+): GameStores {
+  const read = shared.prepare(
+    "SELECT entry_key, value_json FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND namespace = ? ORDER BY entry_key",
+  );
+  return withoutConsole(
+    Object.fromEntries(
+      GAME_STORES.map((name) => [
+        name,
+        read
+          .all(`@retained.${name}`)
+          .map(({ entry_key: key, value_json: json }) => [
+            String(key),
+            JSON.parse(replaceIn(String(json), replacements)) as unknown,
+          ]),
+      ]),
+    ),
+  );
+}
+
+/**
+ * Every secret this machine keeps in OpenClaw's shared database: the strings
+ * under a key's or a token's name, wherever they are.
+ */
+export function secretsIn(shared: DatabaseSync): string[] {
+  const secrets = new Set<string>();
+  const walk = (value: unknown, secret: boolean): void => {
+    if (typeof value === "string") {
+      if (secret && value.length >= 16) secrets.add(value);
+    } else if (value && typeof value === "object") {
+      for (const [name, inner] of Object.entries(value))
+        walk(
+          inner,
+          secret ||
+            /^(key|access|refresh)$|api_?key|token|secret|password/i.test(name),
+        );
+    }
+  };
+  for (const sql of [
+    "SELECT value_json FROM config_machine_state WHERE state_key LIKE 'authProfiles.%'",
+    `SELECT value_json FROM plugin_state_entries WHERE plugin_id = 'kazusa'
+       AND namespace IN (${OWN_STORES.map((name) => `'@retained.${name}'`).join(", ")})`,
+  ])
+    for (const { value_json: json } of shared.prepare(sql).all())
+      try {
+        walk(JSON.parse(String(json)), false);
+      } catch {
+        // Not JSON, so not where a key is kept.
+      }
+  return [...secrets];
+}
+
+/** Puts `file`'s tables beside `db`'s, as `old`, for `run`. */
+function beside(db: DatabaseSync, file: string, run: () => void): void {
+  // What a stranger's views may call is only what can't do harm.
+  db.exec("PRAGMA trusted_schema = OFF; PRAGMA foreign_keys = OFF;");
+  db.prepare("ATTACH DATABASE ? AS old").run(file);
+  try {
+    db.exec("BEGIN");
+    run();
+    db.exec("COMMIT");
+  } finally {
+    if (db.isTransaction) db.exec("ROLLBACK");
+    db.exec("DETACH DATABASE old");
+  }
+}
+
+const columnsOf = (db: DatabaseSync, schema: string, table: string) =>
+  db
+    .prepare("SELECT name FROM pragma_table_info(?, ?)")
+    .all(table, schema)
+    .map(({ name }) => String(name));
+
+/** Copies a table's rows from `old`: the columns both have, by name. */
+function copyTable(
+  db: DatabaseSync,
+  table: string,
+  where: string,
+  select: (column: string) => string = (column) => column,
+): void {
+  // A view of that name could be anything.
+  if (
+    !db
+      .prepare(
+        "SELECT 1 FROM old.sqlite_master WHERE type = 'table' AND name = ?",
+      )
+      .get(table)
+  )
+    return;
+  const had = new Set(columnsOf(db, "old", table));
+  const columns = columnsOf(db, "main", table).filter((one) => had.has(one));
+  db.exec(
+    `INSERT OR REPLACE INTO main.${table} (${columns.join(", ")})
+     SELECT ${columns.map(select).join(", ")} FROM old.${table} WHERE ${where}`,
+  );
+}
+
+const MESSAGE_TABLES = [
+  ["chats", "n"],
+  ["messages", "chat"],
+  ["received", "chat"],
+  ["unread", "chat"],
+  ["chunks", "chat"],
+] as const;
+
+/**
+ * The message database at `from` as a new one at `to`, with only the direct
+ * chats in `stores`.
+ */
+export function copyMessages(
+  from: string,
+  to: string,
+  stores: GameStores,
+  replacements: Replacements,
+): void {
+  const db = new Database(to);
+  try {
+    db.exec(MESSAGES);
+    db.exec(CHUNKS);
+    replacing(db, replacements);
+    beside(db, from, () => {
+      db.exec(
+        "CREATE TEMP TABLE left_out AS SELECT n, chat_id FROM old.chats WHERE chat_id LIKE 'direct:%'",
+      );
+      const keep = db.prepare("DELETE FROM left_out WHERE chat_id = ?");
+      for (const [chat] of stores.chats ?? []) keep.run(chat);
+      const clean = (column: string) =>
+        ["body", "words"].includes(column) ? `replaced(${column})` : column;
+      for (const [table, chat] of MESSAGE_TABLES)
+        copyTable(
+          db,
+          table,
+          `${chat} NOT IN (SELECT n FROM temp.left_out)`,
+          clean,
+        );
+      copyTable(db, "unsettled", "n IN (SELECT n FROM main.messages)");
+      copyTable(db, "chunk_audience", "chunk IN (SELECT n FROM main.chunks)");
+      copyTable(db, "chunk_vectors", "hash IN (SELECT hash FROM main.chunks)");
+      copyTable(db, "chunk_progress", "1");
+    });
+    db.exec(`PRAGMA user_version = ${MESSAGES_VERSION}`);
+  } finally {
+    db.close();
+  }
+}
+
+/** Gives `db` the function `replaced`, which does `replaceIn`. */
+const replacing = (db: DatabaseSync, replacements: Replacements): void =>
+  db.function("replaced", { deterministic: true }, (value) =>
+    typeof value === "string" ? replaceIn(value, replacements) : value,
+  );
+
+/**
+ * What of an agent's own database is the game: what they were told, thought and
+ * did, session by session. OpenClaw makes its indexes of it again.
+ */
+const AGENT_TABLES = [
+  "conversations",
+  "session_nodes",
+  "session_windows",
+  "session_conversations",
+  "session_participants",
+  "session_key_contract",
+  "transcript_events",
+  "transcript_event_identities",
+  "transcript_rewrite_watermarks",
+  "session_transcript_archives",
+  "session_transcript_cold_archives",
+] as const;
+
+/**
+ * An agent's database at `from` into `db`, a new one of OpenClaw's own making,
+ * without the chat the console may have as them.
+ */
+export function copyAgent(
+  db: DatabaseSync,
+  agentId: string,
+  from: string,
+  replacements: Replacements,
+): void {
+  replacing(db, replacements);
+  beside(db, from, () => {
+    const versions = ["main", "old"].map(
+      (schema) =>
+        db.prepare(`PRAGMA ${schema}.user_version`).get()!
+          .user_version as number,
+    );
+    if (versions[1] > versions[0])
+      throw new Error("Its game is from a newer Kazusa than this one.");
+    const own = `session_key LIKE 'agent:${agentId.replaceAll("'", "''")}:chat:direct:user:%'`;
+    for (const table of AGENT_TABLES) {
+      const columns = columnsOf(db, "main", table);
+      copyTable(
+        db,
+        table,
+        columns.includes("session_key")
+          ? `NOT ${own}`
+          : columns.includes("session_id")
+            ? `session_id NOT IN (SELECT session_id FROM old.session_windows WHERE ${own})`
+            : "1",
+        (column) =>
+          column === "event_utf8_bytes"
+            ? "coalesce(octet_length(replaced(event_json)), event_utf8_bytes)"
+            : column === "event_json" || column === "entry_json"
+              ? `replaced(${column})`
+              : column,
+      );
+    }
+  });
+}

@@ -7,13 +7,15 @@ import type { WorldOption } from "@/lib/setup/setup";
 import { Button } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { TextField } from "@/ui/field";
+import { FileDrop, FileDropTrigger } from "@/ui/file-drop";
 import { GlyphField } from "@/ui/glyph-field";
 import { RadioCard, RadioList } from "@/ui/radio-list";
 import { useTypewriter } from "@/hooks/use-typewriter";
 import { DownloadProgress } from "./download-progress";
 
-/** The picker's own choice: a world nobody listed, by its address. */
+/** The picker's own choices: a world nobody listed, by its address or a file. */
 export const REPO = "repo";
+export const FROM_FILE = "from-file";
 /** The intro's last line, which glides into the picker's heading. */
 export const TITLE_TRANSITION = { viewTransitionName: "setup-title" } as const;
 /** The picked world's cover, which flies from its card to fill the screen. */
@@ -38,8 +40,8 @@ function Glyphs({ action, still }: { action?: string; still: boolean }) {
   );
 }
 
-/** On a phone the address field opens below the fold, under the last card. */
-const showForm = (form: HTMLFormElement | null) =>
+/** On a phone what a card asks for opens below the fold, under the last one. */
+export const showForm = (form: HTMLElement | null) =>
   form?.scrollIntoView({ block: "center" });
 
 /**
@@ -53,6 +55,7 @@ export function WorldPicker({
   value,
   onValueChange,
   onRepo,
+  onFile,
   disabled,
   download,
 }: {
@@ -60,9 +63,14 @@ export function WorldPicker({
   value: string | null;
   onValueChange: (id: string) => void;
   onRepo: (url: string) => void;
+  onFile: (file: File) => void;
   disabled: boolean;
-  /** The picked world's download, while it runs. */
-  download?: { title: string; progress: WorldDownload | undefined };
+  /** The picked world's download, or its file's opening, while it runs. */
+  download?: {
+    title: string;
+    opening: boolean;
+    progress: WorldDownload | undefined;
+  };
 }) {
   const t = useTranslations("setup.worldPicker");
   const [hovered, setHovered] = useState<string | null>(null);
@@ -76,11 +84,18 @@ export function WorldPicker({
     ? t("headingWorld", { title: world.title })
     : inView === REPO
       ? t("headingRepo")
-      : defaultHeading;
+      : inView === FROM_FILE
+        ? t("headingFile")
+        : defaultHeading;
   // Arriving from the intro, its last line is already typed.
   const { shown } = useTypewriter(heading, defaultHeading);
   const description =
-    world?.description ?? (inView === REPO ? t("repoDescription") : "");
+    world?.description ??
+    (inView === REPO
+      ? t("repoDescription")
+      : inView === FROM_FILE
+        ? t("fileDescription")
+        : "");
 
   const card = (
     id: string,
@@ -114,6 +129,7 @@ export function WorldPicker({
           <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent px-4 pt-14 pb-4">
             <DownloadProgress
               title={download.title}
+              opening={download.opening}
               download={download.progress}
               className="**:text-white"
             />
@@ -138,7 +154,7 @@ export function WorldPicker({
         </span>
       </h1>
       <div
-        style={{ "--n": worlds.length + 1 } as CSSProperties}
+        style={{ "--n": worlds.length + 2 } as CSSProperties}
         className="w-full sm:h-80 sm:w-[min(100%,calc(var(--n)*15rem+(var(--n)-1)*1.5rem))]"
       >
         <RadioList
@@ -177,6 +193,11 @@ export function WorldPicker({
             REPO,
             t("repoLabel"),
             <Glyphs action={t("repoGlyph")} still={inView !== REPO} />,
+          )}
+          {card(
+            FROM_FILE,
+            t("fileLabel"),
+            <Glyphs action={t("fileGlyph")} still={inView !== FROM_FILE} />,
           )}
         </RadioList>
       </div>
@@ -219,6 +240,25 @@ export function WorldPicker({
             {t("download")}
           </Button>
         </form>
+      ) : null}
+      {value === FROM_FILE ? (
+        // Any file: what it is shows in it, not in its name.
+        <FileDrop accept={[]} disabled={disabled} onFile={onFile}>
+          {({ dragging }) => (
+            <div
+              ref={showForm}
+              className={cx(
+                "rounded-full",
+                dragging &&
+                  "outline-2 outline-offset-4 outline-ui-primary outline-dashed",
+              )}
+            >
+              <FileDropTrigger render={<Button tone="primary" />}>
+                {t("chooseFile")}
+              </FileDropTrigger>
+            </div>
+          )}
+        </FileDrop>
       ) : null}
     </div>
   );

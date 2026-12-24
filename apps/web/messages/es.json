@@ -391,7 +391,9 @@
         "resuming": "Reanudando",
         "loading": "Cargando",
         "resumingPaused": "Reanudando en pausa"
-      }
+      },
+      "download": "Descargar",
+      "preparingFile": "Preparando el archivo… {percent}%"
     },
     "more": {
       "trigger": "Menú",
@@ -3216,7 +3218,12 @@
       "repoDescription": "Pega la dirección de la página de un mundo o su URL de git. Kazusa descarga su versión más reciente.",
       "repoUrlLabel": "Dirección",
       "repoUrlPlaceholder": "https://github.com/alguien/su-mundo.git",
-      "download": "Descargar"
+      "download": "Descargar",
+      "headingFile": "Empieza a explorar desde un archivo",
+      "fileLabel": "Desde un archivo",
+      "fileGlyph": "[archivo]",
+      "fileDescription": "Continúa con un mundo que descargaste desde Partidas guardadas: chats, personajes y lo que recuerdan.",
+      "chooseFile": "Elegir archivo"
     },
     "downloadProgress": {
       "downloading": "Descargando {title}",
@@ -3226,7 +3233,8 @@
       "percent": "{percent}%",
       "percentWithRemaining": "{percent}% · {remaining}",
       "lessThanMinuteLeft": "queda menos de un minuto",
-      "minutesLeft": "{minutes, plural, one {queda cerca de un minuto} other {quedan unos # minutos}}"
+      "minutesLeft": "{minutes, plural, one {queda cerca de un minuto} other {quedan unos # minutos}}",
+      "opening": "Abriendo {title}"
     },
     "characterCard": {
       "observerName": "Observador",
@@ -3290,7 +3298,11 @@
         "downloadFailedTitle": "Error en la descarga",
         "switchTitle": "¿Cambiar de mundo?",
         "switchDescription": "Se detendrá la descarga de {current} y pasaremos a {next}.",
-        "switchFallbackDescription": "Se detendrá la descarga actual."
+        "switchFallbackDescription": "Se detendrá la descarga actual.",
+        "openFailedTitle": "No se pudo abrir el archivo",
+        "switchFileDescription": "Se dejará de abrir {current} y pasaremos a {next}.",
+        "trust": "Usar sus habilidades, plugins y ajustes",
+        "trustHint": "Pueden ejecutar código y usar tus claves. Actívalo solo si confías en quien hizo el archivo."
       },
       "cast": {
         "title": "¿Quién empieza activo?",
@@ -3323,7 +3335,10 @@
       "errors": {
         "downloadFailed": "No se pudo descargar {title}. Revisa la terminal.",
         "keyRequired": "Pega una clave u omite este paso por ahora.",
-        "setupFailed": "Falló la configuración. Revisa la terminal."
+        "setupFailed": "Falló la configuración. Revisa la terminal.",
+        "fileOther": "No es un mundo de Kazusa.",
+        "fileNewer": "Es de Kazusa {version} y esta es la {here}. Actualiza Kazusa primero.",
+        "sendFailed": "El envío se detuvo. Revisa tu conexión e inténtalo de nuevo."
       },
       "actions": {
         "back": "Atrás",

@@ -2,6 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { Readable } from "node:stream";
 
 /**
  * Running git for the world, the one way everything does: the plugin
@@ -16,7 +17,7 @@ export type Git = (
   options?: {
     readonly input?: string | Buffer;
     readonly index?: string;
-    readonly env?: NodeJS.ProcessEnv;
+    readonly env?: Readonly<Record<string, string>>;
   },
 ) => Buffer;
 
@@ -138,6 +139,44 @@ export function repoGit(bin: GitBinary, dir: string): Git {
       maxBuffer: 1024 * 1024 * 1024,
       stdio: ["pipe", "pipe", "pipe"],
     });
+}
+
+/**
+ * Starts git pinned to the repository in `dir`, for what is too big to hold: it
+ * reads `input` and its output is the child's `stdout`. Resolves once git ends
+ * well, and rejects with its own words when it doesn't.
+ */
+export function pipeGit(
+  bin: GitBinary,
+  dir: string,
+  args: readonly string[],
+  { input, signal }: { input?: Readable; signal?: AbortSignal } = {},
+): { readonly stdout: Readable; readonly done: Promise<void> } {
+  const child = spawn(bin.binary, args, {
+    cwd: dir,
+    env: pinnedTo(bin, dir),
+    stdio: [input ? "pipe" : "ignore", "pipe", "pipe"],
+    signal,
+  });
+  const { stdin, stdout, stderr } = child;
+  let said = "";
+  stderr!.setEncoding("utf8").on("data", (chunk: string) => {
+    said = (said + chunk).slice(-4000);
+  });
+  const done = new Promise<void>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", (code) =>
+      code === 0
+        ? resolve()
+        : reject(new Error(said.trim() || `git ${args[0]} failed (${code}).`)),
+    );
+  });
+  if (input && stdin) {
+    // Gone before it read everything: `done` says why.
+    stdin.on("error", () => input.unpipe(stdin));
+    input.pipe(stdin);
+  }
+  return { stdout: stdout!, done };
 }
 
 /** Git outside any repository, for what only names a URL (`ls-remote`). */

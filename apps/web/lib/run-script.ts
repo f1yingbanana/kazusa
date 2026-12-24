@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 
 /**
  * The repository's root: the frontend runs from `apps/web`. Untraced, or
@@ -101,6 +101,34 @@ export function runScript(
         });
     });
   });
+}
+
+/**
+ * What a script writes, as it writes it, for what is too big to hold. One that
+ * fails breaks the stream off, so nobody takes a part for the whole; `onEnd` is
+ * called after the last of it was read.
+ */
+export function streamScript(
+  script: string,
+  args: readonly string[],
+  signal: AbortSignal,
+  onEnd: () => Promise<void>,
+): ReadableStream<Uint8Array> {
+  const child = spawn(
+    process.execPath,
+    [path.join(ROOT, "scripts", script), ...args],
+    { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"], signal },
+  );
+  const ended = new Promise<number | null>((resolve) => {
+    child.once("error", () => resolve(null));
+    child.once("close", resolve);
+  });
+  async function* written() {
+    yield* child.stdout;
+    if ((await ended) !== 0) throw new Error(`${script} didn't finish.`);
+    await onEnd();
+  }
+  return Readable.toWeb(Readable.from(written())) as ReadableStream<Uint8Array>;
 }
 
 /**

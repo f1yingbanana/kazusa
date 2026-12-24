@@ -12,13 +12,18 @@ function remainingMinutes(download: WorldDownload): number | null {
   return Math.round(left / 60_000);
 }
 
-/** A template's download as git reports it: a bar, a percent, time left. */
+/**
+ * A world's download as git reports it, or its file `opening`: a bar, a
+ * percent, time left.
+ */
 export function DownloadProgress({
   title,
+  opening = false,
   download,
   className,
 }: {
   title: string;
+  opening?: boolean;
   download: WorldDownload | undefined;
   className?: string;
 }) {
@@ -45,7 +50,7 @@ export function DownloadProgress({
   return (
     <div role="status" className={className}>
       <ProgressBar
-        label={t("downloading", { title })}
+        label={t(opening ? "opening" : "downloading", { title })}
         value={indeterminate ? null : percent}
         statusText={status}
       />

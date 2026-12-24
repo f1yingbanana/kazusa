@@ -1,7 +1,7 @@
 # World Packages and Versioning
 
 Status (2026-11-14): §1–§3 built; §4 is the agreed design, built through step 1
-of its roadmap (§4.8). Read this before changing a world's `package.json`, how a
+of its roadmap (§4.9). Read this before changing a world's `package.json`, how a
 world is set up or updated, or anything about versions, forks, history or saves.
 
 Goal: a world is a thing people make, share, fork and keep playing. It should
@@ -292,7 +292,7 @@ repository (no `origin` in `.git/config`) is an older Kazusa's:
 ## 4. Design: canon, play, checkpoints and saves
 
 Agreed 2026-11-05, with repositories, saves and updates redesigned 2026-11-14
-(§4.5–§4.7); not built (§4.10). It replaces the earlier roadmap (isomorphic-git,
+(§4.5–§4.7); not built (§4.11). It replaces the earlier roadmap (isomorphic-git,
 commits on a timer). Designed from the people who use it first, then fitted with
 git.
 
@@ -352,7 +352,8 @@ key); most of it is machinery a player doesn't need; and it would tie every
 player to the creator's OpenClaw schema.
 
 Private saves (§4.6) do keep the databases: a player expects to resume
-mid-conversation.
+mid-conversation. A whole world as one file (§4.8) has what of them is the game,
+copied out row by row.
 
 ### 4.4 Separating canon from play
 
@@ -678,7 +679,71 @@ Agreed 2026-11-14.
   as dated `told by` notes, `(news)` History lines or plans, and characters take
   them as news.
 
-### 4.8 Roadmap
+### 4.8 A whole world as one file
+
+Built 2026-12-24 (`src/world/world-file.ts`, `game-data.ts`): **Download** on a
+save in Saves makes a `.kazusa` file, and **From a file** in setup goes on with
+the game in it, on another computer or in a container. Publishing (§2) is for
+other people's players and leaves the game out; this is the game.
+
+**The format is a git bundle** (v2) with one ref, `refs/kazusa/file/<version>`,
+whose last part is the Kazusa that made it, so the first line says whether this
+one can open it. The ref is one commit on the creator's commit the save stands
+on, with that one's history, so updates and publishing go on from it. Trailers
+say the origin, the world's version and its entry at a registry. Making it
+leaves the save, the world and the running Gateway alone.
+
+**What goes is a list**, and everything else of the machine's stays. The save
+itself would not do: its databases hold keys, and git keeps every version.
+
+| In the file                                                                          | Left out                                                                      |
+| :----------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| The world's files, skills, music and plugins too                                     | `openclaw.json`, but for who is there, who is played and what it's called     |
+| Kazusa's stores in `GAME_STORES`: the clock, places, chats, desires, friends, states | `OWN_STORES`: models and the pauses' settings, Discord and QQ, usage          |
+| Every message, in a new database made with today's schema                            | The person's chat with the console, and its brain: a key may be pasted there  |
+| Each character's sessions, copied row by row into a new database of OpenClaw's       | OpenClaw's own tables: auth profiles, devices, cron, logs, caches, embeddings |
+| Pictures sent in chats                                                               | Every other save                                                              |
+
+A new store goes in one of the two lists; a test fails until it does. The keys
+this machine holds are also looked for in every row that goes and written as
+`[key removed]`, as is anything shaped like one (`SECRET`). A page of the
+world's with one stops the download and is named, since only its owner can say
+what it should be. The world's own folder is written `{kazusa-world}`, and put
+back as the new one's.
+
+**Anybody could have made one**, so opening takes no more than that list either:
+
+- git checks every object (`index-pack --strict`), and no more bytes are read
+  than were announced. Links, submodules, names that leave the world or mean
+  something else on Windows or macOS, over 200,000 files, and anything of this
+  machine's (`.state/`, `openclaw.json`) in the file or in the commit under it
+  are refused, before anything is written out.
+- Databases aren't used as they are: rows are copied into new ones, so no
+  trigger, view or table of theirs comes with them. The direct chat a person has
+  with the console never does: what is said there is an order.
+- What Kazusa would run waits for a tick in setup: skills, plugins, and any of
+  `package.json`'s settings but its title and welcome. Without it they aren't
+  put in the world. The file still has them.
+- Its registry entry comes as `installed`, never `published`: the registry says
+  who may publish it.
+- The game starts paused.
+
+**In a container** the browser sends the file in parts of 16 MB, the first one
+alone being its first lines, and goes on after one that was cut off. It is
+streamed into git and unpacked on the world's own disk, with room for it checked
+first. The file to download is streamed out of git too, and forgotten once it
+was read to its end; its space comes back when old saves are cleared.
+
+A world whose origin isn't `https://` can't be downloaded, since nobody else
+could update it. A file from an older Kazusa opens as long as its tables' names
+do: nothing is migrated.
+
+**A folder without git** (a creator pack's `world/`, zipped) isn't one of these.
+It would need its own way in: unzipped with the same checks, then made a clone
+of its own as the starter is (`initBundledClone`), which also makes it
+publishable by whoever opened it.
+
+### 4.9 Roadmap
 
 1. **Worlds as clones, updates over git** (§4.5, §4.7): setup clones; check,
    download and update as above; older worlds start again.
@@ -691,11 +756,11 @@ Agreed 2026-11-14.
    requests; remotes on the platform.
 5. **Story beats, seeded chats.**
 
-### 4.9 Open
+### 4.10 Open
 
 - Story beats in the first chapters release, or fresh starts only.
 
-### 4.10 Status
+### 4.11 Status
 
 Built 2026-11-14 (PR #70) for `main` only: setup clones, checking, downloading
 with git's progress, the update (merge, move `play`, `finish`; its own

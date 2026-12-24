@@ -7,10 +7,13 @@ import { useTranslations } from "use-intl";
 import { useAppearance } from "@/features/shell/use-palette";
 import { withTransition } from "@/features/wiki/motion";
 import { useSetupDownload } from "@/hooks/use-setup-download";
+import { sendFile } from "@/lib/setup/send-file";
 import type { SetupStatus, WorldOption } from "@/lib/setup/setup";
 import { chatsKey } from "@/lib/source/chats/cache";
 import { fetchChats } from "@/lib/source/chats/http";
 import { Button } from "@/ui/button";
+import { releaseOf } from "@/hooks/use-saves";
+import { CheckBox } from "@/ui/checkbox";
 import { cx } from "@/ui/cx";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { PasswordField } from "@/ui/field";
@@ -24,7 +27,9 @@ import { Intro } from "./intro";
 import { OBSERVER, PlayAsPicker } from "./play-as-picker";
 import {
   COVER_TRANSITION,
+  FROM_FILE,
   REPO,
+  showForm,
   STORY_TITLE,
   WorldPicker,
 } from "./world-picker";
@@ -39,6 +44,8 @@ const SLOW_START_MS = 300_000;
  */
 const WELCOME_WAIT_MS = 5_000;
 const START_POLL_MS = 1_000;
+/** What the server calls the world in a file (`FILE_ID`). */
+const FILE_ID = "file";
 
 type StepId = "world" | "cast" | "play" | "keys";
 
@@ -217,6 +224,7 @@ export function SetupGuide({
   const [downloading, setDownloading] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<string | null>(null);
   const [worldError, setWorldError] = useState<string | null>(null);
+  const [trusted, setTrusted] = useState(false);
   const downloadAbort = useRef<AbortController | null>(null);
   const downloadProgress = useSetupDownload(downloading);
   const world = worlds.find(({ id }) => id === worldId);
@@ -275,17 +283,38 @@ export function SetupGuide({
   const isLast = stepIndex === steps.length - 1;
   const canAdvance = Boolean(world?.downloaded) && !downloading && !revealing;
 
-  const startWorld = async (option: WorldOption) => {
+  /** Sends a world's file here to be opened; what went wrong, if it did. */
+  const send = async (
+    file: File,
+    signal: AbortSignal,
+  ): Promise<string | null> => {
+    const failed = await sendFile(file, signal).catch(() => ({ error: "" }));
+    if (!failed) return null;
+    if ("error" in failed) return failed.error || t("errors.sendFailed");
+    return failed.problem === "newer"
+      ? t("errors.fileNewer", {
+          version: releaseOf(failed.version),
+          here: releaseOf(failed.here),
+        })
+      : t("errors.fileOther");
+  };
+
+  const startWorld = async (option: WorldOption, file?: File) => {
     setWorldId(option.id);
     setCast(new Set(option.defaultCast));
     setPlayAs(option.defaultUserCharacter ?? OBSERVER);
     setWorldError(null);
+    setTrusted(false);
     if (option.downloaded) return;
     downloadAbort.current?.abort();
     const controller = new AbortController();
     downloadAbort.current = controller;
     setDownloading(true);
-    const response = await downloadWorld(option.id, controller.signal);
+    const unsent = file ? await send(file, controller.signal) : null;
+    const response =
+      unsent === null
+        ? await downloadWorld(option.id, controller.signal)
+        : null;
     if (downloadAbort.current === controller) {
       downloadAbort.current = null;
       setDownloading(false);
@@ -318,15 +347,22 @@ export function SetupGuide({
       setWorldId(downloaded.id);
       setCast(new Set(downloaded.defaultCast));
       setPlayAs(downloaded.defaultUserCharacter ?? OBSERVER);
-    } else
+    } else {
+      // Back to choosing one.
+      if (file) setWorldId(FROM_FILE);
       setWorldError(
-        body?.error ?? t("errors.downloadFailed", { title: option.title }),
+        unsent ??
+          body?.error ??
+          t("errors.downloadFailed", { title: option.title }),
       );
+    }
   };
 
   const chooseWorld = (id: string) => {
-    if (id === REPO) {
-      if (!downloading) setWorldId(REPO);
+    if (id === REPO || id === FROM_FILE) {
+      if (downloading) return;
+      setWorldId(id);
+      setWorldError(null);
       return;
     }
     const option = worlds.find((entry) => entry.id === id);
@@ -338,24 +374,31 @@ export function SetupGuide({
     void startWorld(option);
   };
 
-  /** A world nobody listed: a card for it while it downloads, kept if it does. */
-  const fromRepo = async (url: string) => {
+  /**
+   * A world nobody listed, at an address or in a file: a card for it while it
+   * comes in, kept if it does.
+   */
+  const fromElsewhere = async (id: string, title: string, file?: File) => {
     const option: WorldOption = {
-      id: url,
+      id,
       downloaded: false,
-      title: url,
+      title,
       description: "",
       systemAgent: "",
       characters: [],
       groups: [],
       defaultCast: [],
     };
-    setWorlds((current) => [...current.filter(({ id }) => id !== url), option]);
-    await startWorld(option);
+    setWorlds((current) => [
+      ...current.filter((entry) => entry.id !== id),
+      option,
+    ]);
+    await startWorld(option, file);
     setWorlds((current) =>
-      current.filter(({ id, downloaded }) => id !== url || downloaded),
+      current.filter((entry) => entry.id !== id || entry.downloaded),
     );
   };
+  const fromRepo = (url: string) => fromElsewhere(url, url);
 
   // A world picked before the guide opens on its own, downloading while the
   // intro plays.
@@ -432,6 +475,7 @@ export function SetupGuide({
       body: JSON.stringify({
         world: world.id,
         cast: [...cast],
+        ...(world.file?.runs ? { trusted } : {}),
         ...(pickingCast && playAs !== OBSERVER ? { play: playAs } : {}),
         ...(provider && typed
           ? { key: { provider: provider.id, value: typed } }
@@ -463,7 +507,7 @@ export function SetupGuide({
   if (starting && world)
     return (
       <Starting
-        paused={pickingCast}
+        paused={pickingCast || Boolean(world.file)}
         systemAgent={world.systemAgent}
         keyless={!status.savedKey && skipKey}
       />
@@ -527,16 +571,47 @@ export function SetupGuide({
               value={worldId}
               onValueChange={chooseWorld}
               onRepo={(url) => void fromRepo(url)}
+              onFile={(file) => void fromElsewhere(FILE_ID, file.name, file)}
               disabled={submitting}
               download={
                 downloading && world
-                  ? { title: world.title, progress: downloadProgress }
+                  ? {
+                      title: world.title,
+                      opening: world.id === FILE_ID,
+                      progress: downloadProgress,
+                    }
                   : undefined
               }
             />
+            {world?.file?.runs ? (
+              <label
+                ref={showForm}
+                className="mx-auto flex max-w-md cursor-pointer items-start gap-3 text-sm"
+              >
+                <CheckBox
+                  checked={trusted}
+                  onCheckedChange={(next) => setTrusted(next === true)}
+                  disabled={submitting}
+                  className="mt-0.5"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-bold">{t("world.trust")}</span>
+                  <span className="leading-relaxed text-pretty text-ui-soft">
+                    {t("world.trustHint")}
+                  </span>
+                </span>
+              </label>
+            ) : null}
             {worldError ? (
               <div className="mx-auto w-full max-w-md">
-                <Callout tone="danger" title={t("world.downloadFailedTitle")}>
+                <Callout
+                  tone="danger"
+                  title={t(
+                    worldId === FROM_FILE
+                      ? "world.openFailedTitle"
+                      : "world.downloadFailedTitle",
+                  )}
+                >
                   {worldError}
                 </Callout>
               </div>
@@ -551,10 +626,15 @@ export function SetupGuide({
                 title={t("world.switchTitle")}
                 description={
                   world && switchingTo
-                    ? t("world.switchDescription", {
-                        current: world.title,
-                        next: switchingTo.title,
-                      })
+                    ? t(
+                        world.id === FILE_ID
+                          ? "world.switchFileDescription"
+                          : "world.switchDescription",
+                        {
+                          current: world.title,
+                          next: switchingTo.title,
+                        },
+                      )
                     : t("world.switchFallbackDescription")
                 }
                 onConfirm={() => void confirmSwitch()}

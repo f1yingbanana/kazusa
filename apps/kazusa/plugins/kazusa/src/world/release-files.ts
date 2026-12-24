@@ -27,7 +27,7 @@ const MAX_PICTURE_BYTES = 5 * 1024 ** 2;
 const MAX_VOICE_BYTES = 3 * 1024 ** 2;
 
 /** Hidden files, and names Windows can't have or reads as something else. */
-const BAD_NAME =
+export const BAD_NAME =
   /(?:^|\/)(?:\.|(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[\d¹²³]) *(?:\.|\/|$))|[\\:*?"<>|\p{Cc}]|[. ](?:\/|$)/iu;
 
 /** Whether `id` can be a page's: its file's name, which leads to no folder. */

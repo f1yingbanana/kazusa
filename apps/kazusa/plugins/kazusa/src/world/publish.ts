@@ -43,8 +43,20 @@ const LOOKS = ["stickers", "portraits", "voice"] as const;
 /** Folders of a character's own wiki that hold what they know. */
 const KNOWS = ["characters", "concepts", "entities"] as const;
 
+/**
+ * For a commit that leaves this machine: anyone can read who made it, and their
+ * time zone. These come before any name in the owner's own git settings.
+ */
+export const ANONYMOUS = {
+  TZ: "UTC",
+  GIT_AUTHOR_NAME: "Kazusa",
+  GIT_AUTHOR_EMAIL: "kazusa@localhost",
+  GIT_COMMITTER_NAME: "Kazusa",
+  GIT_COMMITTER_EMAIL: "kazusa@localhost",
+};
+
 /** What a provider key or token looks like, wherever it was pasted. */
-const SECRET =
+export const SECRET =
   /\b(sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|AIza[\w-]{30,}|xox[abpr]-[\w-]{20,})/;
 
 /**
@@ -425,17 +437,7 @@ export function commitRelease(
         "-m",
         `Release ${version}`,
       ],
-      // Anyone can read who made a commit, and their time zone. These come
-      // before any name in the owner's own git settings.
-      {
-        env: {
-          TZ: "UTC",
-          GIT_AUTHOR_NAME: "Kazusa",
-          GIT_AUTHOR_EMAIL: "kazusa@localhost",
-          GIT_COMMITTER_NAME: "Kazusa",
-          GIT_COMMITTER_EMAIL: "kazusa@localhost",
-        },
-      },
+      { env: ANONYMOUS },
     );
   } finally {
     rmSync(index, { force: true });

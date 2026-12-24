@@ -391,7 +391,9 @@
         "resuming": "再開中",
         "loading": "ロード中",
         "resumingPaused": "一時停止のまま再開中"
-      }
+      },
+      "download": "ダウンロード",
+      "preparingFile": "ファイルを準備中… {percent}%"
     },
     "more": {
       "trigger": "メニュー",
@@ -3216,7 +3218,12 @@
       "repoDescription": "ワールドのページのアドレスか、git URLを貼り付けてください。Kazusaが最新バージョンをダウンロードします。",
       "repoUrlLabel": "アドレス",
       "repoUrlPlaceholder": "https://github.com/someone/their-world.git",
-      "download": "ダウンロード"
+      "download": "ダウンロード",
+      "headingFile": "ファイルから始める",
+      "fileLabel": "ファイルから",
+      "fileGlyph": "[ファイル]",
+      "fileDescription": "「セーブ」からダウンロードしたワールドの続きを始めます。チャット、キャラクター、記憶もそのままです。",
+      "chooseFile": "ファイルを選択"
     },
     "downloadProgress": {
       "downloading": "{title}をダウンロード中",
@@ -3226,7 +3233,8 @@
       "percent": "{percent}%",
       "percentWithRemaining": "{percent}% · {remaining}",
       "lessThanMinuteLeft": "残り1分未満",
-      "minutesLeft": "{minutes, plural, other {残り約#分}}"
+      "minutesLeft": "{minutes, plural, other {残り約#分}}",
+      "opening": "{title}を開いています"
     },
     "characterCard": {
       "observerName": "オブザーバー",
@@ -3290,7 +3298,11 @@
         "downloadFailedTitle": "ダウンロード失敗",
         "switchTitle": "ワールドを切り替えますか？",
         "switchDescription": "{current}のダウンロードを中止し、{next}に切り替えます。",
-        "switchFallbackDescription": "現在のダウンロードを中止します。"
+        "switchFallbackDescription": "現在のダウンロードを中止します。",
+        "openFailedTitle": "ファイルを開けませんでした",
+        "switchFileDescription": "{current}を開くのを中止し、{next}に切り替えます。",
+        "trust": "スキル、プラグイン、設定も使う",
+        "trustHint": "コードを実行し、あなたのキーを使えます。ファイルの作成者を信頼できる場合だけオンにしてください。"
       },
       "cast": {
         "title": "最初にアクティブにするのは？",
@@ -3323,7 +3335,10 @@
       "errors": {
         "downloadFailed": "{title}をダウンロードできませんでした。ターミナルを確認してください。",
         "keyRequired": "キーを貼り付けるか、「あとで設定する」を選んでください。",
-        "setupFailed": "セットアップに失敗しました。ターミナルを確認してください。"
+        "setupFailed": "セットアップに失敗しました。ターミナルを確認してください。",
+        "fileOther": "Kazusaのワールドではありません。",
+        "fileNewer": "Kazusa {version}のファイルです。このKazusaは{here}なので、先に更新してください。",
+        "sendFailed": "送信が中断されました。接続を確認して、もう一度お試しください。"
       },
       "actions": {
         "back": "戻る",

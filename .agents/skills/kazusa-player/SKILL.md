@@ -134,6 +134,9 @@ Check these in order:
   both ask you to **Confirm**. There's also an **Autosave**.
 - Everyone pauses while it saves or loads. Loading replaces the world with that
   moment.
+- **Download** on a save makes a file of the whole world, to carry on with on
+  another computer: a new Kazusa takes it under **From a file** when it's set
+  up. Keys, model choices, Discord and your chat with me don't go with it.
 
 ## Models, keys and cost
 

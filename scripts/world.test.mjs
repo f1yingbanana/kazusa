@@ -13,6 +13,7 @@ import {
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PLAY } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
@@ -24,6 +25,7 @@ import {
   downloadSize,
   fetchWorld,
   listWorlds,
+  openFile,
   publishWorld,
   SOURCES,
   WORLD,
@@ -346,6 +348,51 @@ describe("listWorlds and cloneWorld", () => {
     // It is whole again, so picking it back is a move.
     expect(await cloneWorld(root, "demo")).toBe("demo");
     expect(existsSync(path.join(live, "shared/note.md"))).toBe(true);
+  });
+
+  it("opens a whole world's file in place of a pick, and lists it as its own", async () => {
+    const { root, source, live } = kazusa();
+    await cloneWorld(root, "demo");
+    put(path.join(live, ".state/.env"), "OPENCLAW_GATEWAY_TOKEN=t\n");
+    put(path.join(source, "shared/wiki/concepts/lore.md"), "Played.\n");
+    git(source, "add", "-A");
+    git(
+      source,
+      "commit",
+      "--quiet",
+      "-m",
+      "World file\n\nOrigin: https://git.example/demo.git",
+    );
+    git(source, "update-ref", "refs/kazusa/file/0.1.0", "HEAD");
+    const made = path.join(source, "made.kazusa");
+    git(source, "bundle", "create", "--quiet", made, "refs/kazusa/file/0.1.0");
+    const open = (content) =>
+      openFile(root, Readable.from([content]), content.length);
+    const bytes = readFileSync(made);
+
+    await expect(open(bytes.subarray(0, -20))).rejects.toThrow("damaged");
+    expect((await listWorlds(root))[0]).toMatchObject({
+      id: "demo",
+      downloaded: true,
+    });
+
+    expect(await open(bytes)).toMatchObject({ id: "file" });
+    expect(
+      readFileSync(path.join(live, "shared/wiki/concepts/lore.md"), "utf8"),
+    ).toBe("Played.\n");
+    expect(readFileSync(path.join(live, ".state/.env"), "utf8")).toContain(
+      "OPENCLAW_GATEWAY_TOKEN",
+    );
+    expect(existsSync(path.join(live, ".state/opening"))).toBe(false);
+    expect(await listWorlds(root)).toMatchObject([
+      { id: "demo" },
+      { id: "file", downloaded: true },
+    ]);
+    expect(await cloneWorld(root, "file")).toBe("file");
+    // Another is still a pick away, and nothing opens over a set up world.
+    expect(await cloneWorld(root, "demo")).toBe("demo");
+    put(path.join(live, "openclaw.json"), "{}");
+    await expect(open(bytes)).rejects.toThrow("set up already");
   });
 
   it("leaves nothing when a clone fails", async () => {

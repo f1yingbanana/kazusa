@@ -9,6 +9,7 @@ import {
 } from "@kazusa/client";
 import {
   CheckIcon,
+  DownloadIcon,
   LoaderCircleIcon,
   RotateCcwIcon,
   SaveIcon,
@@ -17,6 +18,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSWRConfig } from "swr";
 import { useLocale, useTranslations } from "use-intl";
+import { useSaveFile } from "@/hooks/use-save-file";
 import { mismatchOf, releaseOf, useSaves } from "@/hooks/use-saves";
 import { useFormatters } from "@/lib/i18n/format";
 import {
@@ -198,7 +200,9 @@ function SaveRow({
   current,
   disabled,
   deleting,
+  preparing,
   canLoad,
+  onDownload,
   onLoad,
   onDelete,
 }: {
@@ -206,8 +210,11 @@ function SaveRow({
   current: RunningVersions | null;
   disabled: boolean;
   deleting: boolean;
+  /** How far the file of it is, in percent, while it's being made. */
+  preparing: number | null;
   /** Loading needs `scripts/dev.mjs`, which restarts the Gateway. */
   canLoad: boolean;
+  onDownload: () => void;
   onLoad: () => void;
   onDelete: () => void;
 }) {
@@ -243,58 +250,73 @@ function SaveRow({
     mismatch.world ? t("cautionWorld", { version: save.version ?? "" }) : null,
   ].filter((line): line is string => Boolean(line));
   return (
-    <li className="flex items-start gap-3 rounded-2xl bg-ui-ground px-3.5 py-3 inset-ring inset-ring-ui-line">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="flex min-w-0 items-baseline gap-1.5">
+    <li className="flex flex-col gap-0.5 rounded-2xl bg-ui-ground px-3.5 py-3 inset-ring inset-ring-ui-line">
+      <div className="flex items-center gap-3">
+        <p className="flex min-w-0 flex-1 items-baseline gap-1.5">
           <span className="truncate font-bold">{title}</span>
           {autosave && save.name ? (
             <span className="truncate text-xs text-ui-soft">{save.name}</span>
           ) : null}
         </p>
-        <div className="flex flex-col text-xs leading-relaxed text-ui-soft">
-          {simTime && title !== simTime ? (
-            <span>{t("worldTime", { time: simTime })}</span>
-          ) : null}
-          <span>
-            {t("savedAt", {
-              time: formatRealTime(Date.parse(save.savedAt), locale),
-            })}
-          </span>
-          {facts.length ? <span>{facts.join(" · ")}</span> : null}
-          {caution.map((line) => (
-            <span key={line} className="font-bold text-ui-accent-ink">
-              {line}
-            </span>
-          ))}
+        <div className="flex shrink-0 items-center gap-1">
+          <IconButton
+            label={t("download")}
+            tone="ghost"
+            size="sm"
+            pending={preparing !== null}
+            disabled={disabled || deleting}
+            onClick={onDownload}
+          >
+            <DownloadIcon aria-hidden />
+          </IconButton>
+          {autosave ? null : deleting ? (
+            <LoaderCircleIcon
+              aria-label={t("deleting")}
+              className="m-2 size-4 text-ui-soft motion-safe:animate-ui-spin"
+            />
+          ) : (
+            <ConfirmButton
+              armed={confirming === "delete"}
+              icon={<Trash2Icon aria-hidden />}
+              label={t("delete")}
+              danger
+              disabled={disabled}
+              onArm={() => setConfirming("delete")}
+              onDisarm={() => setConfirming(null)}
+              onConfirm={onDelete}
+            />
+          )}
+          <ConfirmButton
+            armed={confirming === "load"}
+            icon={<RotateCcwIcon aria-hidden />}
+            label={t("load")}
+            disabled={disabled || !canLoad || deleting}
+            onArm={() => setConfirming("load")}
+            onDisarm={() => setConfirming(null)}
+            onConfirm={onLoad}
+          />
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
-        {autosave ? null : deleting ? (
-          <LoaderCircleIcon
-            aria-label={t("deleting")}
-            className="m-2 size-4 text-ui-soft motion-safe:animate-ui-spin"
-          />
-        ) : (
-          <ConfirmButton
-            armed={confirming === "delete"}
-            icon={<Trash2Icon aria-hidden />}
-            label={t("delete")}
-            danger
-            disabled={disabled}
-            onArm={() => setConfirming("delete")}
-            onDisarm={() => setConfirming(null)}
-            onConfirm={onDelete}
-          />
-        )}
-        <ConfirmButton
-          armed={confirming === "load"}
-          icon={<RotateCcwIcon aria-hidden />}
-          label={t("load")}
-          disabled={disabled || !canLoad || deleting}
-          onArm={() => setConfirming("load")}
-          onDisarm={() => setConfirming(null)}
-          onConfirm={onLoad}
-        />
+      <div className="flex flex-col text-xs leading-relaxed text-ui-soft">
+        {simTime && title !== simTime ? (
+          <span>{t("worldTime", { time: simTime })}</span>
+        ) : null}
+        <span>
+          {t("savedAt", {
+            time: formatRealTime(Date.parse(save.savedAt), locale),
+          })}
+        </span>
+        {facts.length ? <span>{facts.join(" · ")}</span> : null}
+        {preparing !== null ? (
+          <span role="status" className="text-ui-ink tabular-nums">
+            {t("preparingFile", { percent: preparing })}
+          </span>
+        ) : null}
+        {caution.map((line) => (
+          <span key={line} className="font-bold text-ui-accent-ink">
+            {line}
+          </span>
+        ))}
       </div>
     </li>
   );
@@ -341,6 +363,7 @@ export function SavesDialog() {
     load,
     remove,
   } = useSaves();
+  const file = useSaveFile();
   const open = useUiStore((state) => state.savesDialog.open);
   const { mutate } = useSWRConfig();
   const [name, setName] = useState("");
@@ -483,9 +506,20 @@ export function SavesDialog() {
                       key={entry.ref}
                       save={entry}
                       current={current}
-                      disabled={busy}
+                      disabled={busy || file.preparing !== null}
                       deleting={posting === entry.ref}
+                      preparing={
+                        file.preparing?.ref === entry.ref
+                          ? file.preparing.percent
+                          : null
+                      }
                       canLoad={supervised}
+                      onDownload={() => {
+                        setFailure(null);
+                        file.download(entry.ref).catch((caught: Error) => {
+                          setFailure(caught.message);
+                        });
+                      }}
                       onLoad={() => void run("load", () => load(entry.ref))}
                       onDelete={() =>
                         void run(entry.ref, () => remove(entry.ref))

@@ -109,7 +109,7 @@ apps/kazusa/
 - **Canon, play, checkpoints, saves and updates** (design agreed 2026-11-05,
   repositories, saves and updates redesigned 2026-11-14; worlds as clones and
   updates built for `main`, the rest not: [worlds](worlds.md) §2, §4, status in
-  §4.10). Creators make worlds, playtest, cut checkpoints (chapter starts) and
+  §4.11). Creators make worlds, playtest, cut checkpoints (chapter starts) and
   release; players pick a start, play, and take updates. Truth is timeless canon
   (from the beginning, `main`), story canon (from a checkpoint on) or play (one
   playthrough), using memory's retcon/event rules. Everything pushed is text;

@@ -808,4 +808,113 @@ describe("setup", () => {
     expect(aborted).toBe(true);
     expect(setup.downloads()).toEqual({ progress: null });
   });
+
+  describe("with a world's file", () => {
+    let sent: string;
+    let placed: string[];
+
+    /** Opens `cast-world` once the whole file is here; "bad" isn't one. */
+    const opening = () =>
+      createSetupHere(app, {
+        ...folderCatalog(app),
+        // What `world.mjs` lists and downloads of a file: it's in `world/`.
+        list: async () =>
+          existsSync(path.join(app, "world/package.json"))
+            ? [
+                {
+                  id: "file",
+                  downloaded: true,
+                  package: readPackage(path.join(app, "world")),
+                },
+              ]
+            : [],
+        download: async () => {},
+        open: async (input, _bytes, _progress, signal) => {
+          signal.addEventListener("abort", () => input.destroy());
+          for await (const chunk of input) sent += String(chunk);
+          if (sent === "bad") throw new Error("That file is damaged.");
+          cpSync(path.join(app, "worlds/cast-world"), path.join(app, "world"), {
+            recursive: true,
+          });
+          return { cover: "data:cover" };
+        },
+        place: async (trusted) => {
+          placed.push(`game, ${trusted ? "" : "un"}trusted`);
+          return {
+            user: { id: "user:me", name: "Me", defaultCharacter: "bo" },
+            stage: { cast: ["ann", "bo"] },
+            world: { title: "My harbor" },
+          };
+        },
+        placed: async () => {
+          placed.push("done");
+        },
+      });
+    async function* part(text: string) {
+      yield Buffer.from(text);
+    }
+    beforeEach(() => {
+      sent = "";
+      placed = [];
+      const template = path.join(app, "worlds/cast-world/package.json");
+      const pkg = JSON.parse(readFileSync(template, "utf8"));
+      pkg.kazusa.config.models = { chat: "theirs" };
+      writeFileSync(template, JSON.stringify(pkg));
+    });
+
+    it("takes it in parts, goes on where one stopped, and opens it", async () => {
+      const setup = opening();
+      expect(await setup.receive(0, 10, part("abc"))).toEqual({ received: 3 });
+      // From 0 starts over; a part from anywhere else but the end is dropped.
+      expect(await setup.receive(0, 11, part("abc"))).toEqual({ received: 3 });
+      expect(await setup.receive(1, 11, part("zz"))).toEqual({ received: 3 });
+      expect(await setup.receive(3, 11, part("defgh"))).toEqual({
+        received: 8,
+      });
+      const picked = setup.prepare("file");
+      expect(await setup.receive(8, 11, part("ijk"))).toEqual({ received: 11 });
+      expect(await picked).toMatchObject({
+        id: "file",
+        downloaded: true,
+        cover: "data:cover",
+        file: { runs: false },
+      });
+      expect(sent).toContain("abcdefghijk");
+    });
+
+    it("says once why it couldn't be opened", async () => {
+      const setup = opening();
+      await setup.receive(0, 3, part("bad")).catch(() => {});
+      await expect(setup.prepare("file")).rejects.toThrow("damaged");
+      sent = "";
+      await setup.receive(0, 4, part("good"));
+      await expect(setup.prepare("file")).resolves.toMatchObject({
+        id: "file",
+      });
+    });
+
+    it("goes on with its game, paused, and only a trusted one's settings", async () => {
+      const setup = opening();
+      await setup.receive(0, 4, part("good"));
+      await setup.prepare("file");
+      await setup.apply({ world: "file", cast: [] });
+      const kazusa = () => config().plugins.entries.kazusa.config;
+      expect(placed).toEqual(["game, untrusted", "done"]);
+      expect(kazusa()).toMatchObject({
+        user: { id: "user:me", name: "Me", defaultCharacter: "bo" },
+        stage: { cast: ["ann", "bo"] },
+        world: { title: "My harbor" },
+        clock: { speed: 0 },
+      });
+      expect(JSON.stringify(config())).not.toContain("theirs");
+      rmSync(path.join(app, "world"), { recursive: true });
+
+      const again = opening();
+      await again.receive(0, 4, part("good"));
+      await again.prepare("file");
+      await again.apply({ world: "file", cast: [], trusted: true });
+      expect(placed.at(-2)).toBe("game, trusted");
+      expect(kazusa().models).toMatchObject({ chat: "theirs" });
+    });
+  });
 });

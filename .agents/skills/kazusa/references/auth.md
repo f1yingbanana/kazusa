@@ -84,12 +84,12 @@ quota and must never be `observe`.
 Protect all mutations, including send/typing/group membership, movement, clock,
 Stop, onstage/offstage, wiki changes, map layout, profile, providers, models,
 and context settings. Operational reads also need explicit classification; GET
-is not automatically public. Protect `/setup`, `/setup/world`, `/reveal`, and
-both methods of `/update` outside the plugin proxy. Desktop setup/reveal/update
-are local-owner-only. Hosted frontends never run setup machinery (catalog,
-subprocesses, local world config); their readiness comes from the Gateway. The
-local page checks only that `world/openclaw.json` exists and enumerates setup
-choices only when it renders the guide.
+is not automatically public. Protect `/setup`, `/setup/world`, `/setup/file`,
+`/saves/file`, `/reveal`, and both methods of `/update` outside the plugin
+proxy. Desktop setup/reveal/update are local-owner-only. Hosted frontends never
+run setup machinery (catalog, subprocesses, local world config); their readiness
+comes from the Gateway. The local page checks only that `world/openclaw.json`
+exists and enumerates setup choices only when it renders the guide.
 
 Ordinary character brain traces remain observable. The current native system
 agent's trace requires `manage`, because its tool inputs and outputs can contain

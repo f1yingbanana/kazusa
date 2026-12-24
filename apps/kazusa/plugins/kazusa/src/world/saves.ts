@@ -132,7 +132,7 @@ function settleDatabases(world: string): void {
   }
 }
 
-const SHARED_DB = ".state/state/openclaw.sqlite";
+export const SHARED_DB = ".state/state/openclaw.sqlite";
 
 function readRow(world: string, sql: string, ...params: string[]) {
   const file = path.join(world, SHARED_DB);
@@ -404,7 +404,7 @@ export function autosaveStart(
  * by git's `%(trailers:key=…)`: git 2.39 (Debian's, the container image's)
  * prints every trailer for each such atom when a format has more than one.
  */
-function trailersOf(message: string): Map<string, string> {
+export function trailersOf(message: string): Map<string, string> {
   const trailers = new Map<string, string>();
   const paragraphs = message.trim().split(/\n\s*\n/);
   for (const line of (paragraphs.at(-1) ?? "").split("\n")) {
@@ -485,7 +485,7 @@ function releaseVersions(git: Git): Map<string, string> {
 }
 
 /** The save `ref` names, if it's a game save. */
-function findSave(git: Git, ref: string): GameSave | undefined {
+export function findSave(git: Git, ref: string): GameSave | undefined {
   return listSaves(git).find((save) => save.ref === ref);
 }
 

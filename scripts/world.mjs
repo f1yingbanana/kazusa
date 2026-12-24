@@ -19,6 +19,13 @@
  *   which owns the Gateway, to stop it, save or load, and start it again
  *   (`src/world/saves.ts`). The save before an update goes in its own slot.
  * - `delete-save <ref>`: deletes a save, freeing what only it held.
+ * - `pack <ref>`: makes a save into a file of the whole world
+ *   (`src/world/world-file.ts`), which `read-file` then writes to stdout, as it
+ *   is, and `forget-file` lets go of.
+ * - `open <bytes>`: such a file, that long, from stdin into `world/`, in place of
+ *   setup's download. `place-game [trusted]` puts its game in place once setup
+ *   is finishing, and `opened` says that's done. `is-newer <version>`: whether
+ *   that Kazusa's files are too new for this one.
  * - `publish-registry`: the name of the registry this copy publishes worlds to,
  *   if there is one.
  * - `publish-check`: what publishing the world would send, nothing sent.
@@ -26,10 +33,11 @@
  *   that it names in its progress, and the code shown there comes in, a line on
  *   stdin.
  *
- * `clone`, `prefetch`, `download` and `publish` print git's progress as JSON
- * lines (`{"progress":{stage,percent}}`); every command ends with one JSON
- * object, `{ error }` when it fails. The git work itself is the plugin's
- * (`src/world/repo.ts`), which this imports as it is: Node runs TypeScript.
+ * `clone`, `prefetch`, `download`, `pack`, `open` and `publish` print git's
+ * progress as JSON lines (`{"progress":{stage,percent}}`); every command but
+ * `read-file` ends with one JSON object, `{ error }` when it fails. The git
+ * work itself is the plugin's (`src/world/repo.ts`), which this imports as it
+ * is: Node runs TypeScript.
  */
 import { createHash } from "node:crypto";
 import {
@@ -46,6 +54,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { findRegistry, isAddress } from "./registry.mjs";
@@ -103,6 +112,16 @@ import {
   readRequest,
   stageRequest,
 } from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
+import {
+  forgetOpened,
+  forgetPacked,
+  isNewer,
+  openedWorld,
+  openWorldFile,
+  packSave,
+  placeGame,
+  readPacked,
+} from "../apps/kazusa/plugins/kazusa/src/world/world-file.ts";
 
 const appDir = (root) =>
   process.env.KAZUSA_APP_DIR
@@ -112,6 +131,8 @@ const appDir = (root) =>
 export const SOURCES = "apps/kazusa/world-sources.json";
 export const WORLD = "apps/kazusa/world";
 const STARTER_ID = "starter";
+/** What setup calls the world somebody opened from a file. */
+const FILE_ID = "file";
 const STARTER_ORIGIN = "https://github.com/f1yingbanana/kazusa-new-world.git";
 
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -164,9 +185,14 @@ function gitOrFail(root) {
   return bin;
 }
 
-/** The URL the live world was cloned from; undefined when it isn't a clone. */
+/**
+ * The URL the live world was cloned from; undefined when it isn't a clone, or
+ * is somebody's game from a file, which is none of the worlds on offer.
+ */
 function clonedFrom(bin, world) {
-  return isClone(world) ? originOf(repoGit(bin, world)) : undefined;
+  return isClone(world) && !openedWorld(world)
+    ? originOf(repoGit(bin, world))
+    : undefined;
 }
 
 /**
@@ -339,6 +365,13 @@ export async function listWorlds(root) {
   if (own)
     remote.push(
       listed(own, here, () => ({ downloaded: true, ...readWorld(world) })),
+    );
+  if (openedWorld(world))
+    remote.push(
+      listed(FILE_ID, undefined, () => ({
+        downloaded: true,
+        ...readWorld(world),
+      })),
     );
   const starter = bundledStarter(root);
   if (starter && !sources.some((entry) => entry.id === STARTER_ID)) {
@@ -515,6 +548,10 @@ async function cloneRegistryWorld(bin, world, into, report, signal) {
 export async function cloneWorld(root, picked, report, signal) {
   const bin = gitOrFail(root);
   const world = path.join(appDir(root), "world");
+  if (picked === FILE_ID) {
+    if (openedWorld(world)) return FILE_ID;
+    throw new Error("Choose the file again.");
+  }
   const sources = readSources(root);
   const id =
     sources.find((entry) => entry.id === picked || sameRepo(entry.url, picked))
@@ -547,6 +584,7 @@ export async function cloneWorld(root, picked, report, signal) {
   if (starter && clonedFrom(bin, world) === STARTER_ORIGIN) return id;
   if (existsSync(path.join(world, "openclaw.json")))
     throw new Error("A world is set up already.");
+  rmSync(opening(world), { recursive: true, force: true });
   const partial = path.join(appDir(root), "library", ".world.cloning");
   rmSync(partial, { recursive: true, force: true });
   mkdirSync(path.dirname(partial), { recursive: true });
@@ -574,6 +612,16 @@ export async function cloneWorld(root, picked, report, signal) {
     rmSync(partial, { recursive: true, force: true });
     throw error;
   }
+  moveIn(root, bin, partial);
+  return source.id;
+}
+
+/**
+ * Puts the whole world at `partial` in `world/`, in place of all but what is
+ * this machine's.
+ */
+function moveIn(root, bin, partial) {
+  const world = path.join(appDir(root), "world");
   // Another page may have set a world up while this one downloaded.
   if (existsSync(path.join(world, "openclaw.json"))) {
     rmSync(partial, { recursive: true, force: true });
@@ -587,7 +635,7 @@ export async function cloneWorld(root, picked, report, signal) {
   // is whole (`move`), so what is left of it here is only what a stop kept
   // from being removed, and never replaces it.
   const before = clonedFrom(bin, world);
-  const shelf = sources.find((entry) => entry.url === before);
+  const shelf = readSources(root).find((entry) => entry.url === before);
   if (shelf && clonedFrom(bin, libraryOf(root, shelf.id)) !== shelf.url) {
     const into = libraryOf(root, shelf.id);
     mkdirSync(into, { recursive: true });
@@ -606,7 +654,73 @@ export async function cloneWorld(root, picked, report, signal) {
   for (const part of gitLast(readdirSync(partial)))
     move(path.join(partial, part), path.join(world, part), staging);
   rmSync(partial, { recursive: true, force: true });
-  return source.id;
+}
+
+/** Where a file is opened: on `world/`'s own disk, which it may nearly fill. */
+const opening = (world) => path.join(world, ".state", "opening");
+
+/**
+ * Setup's way in for a file of a whole world, `bytes` long, moved in whole as a
+ * clone is.
+ */
+export async function openFile(root, input, bytes, report, signal) {
+  const bin = gitOrFail(root);
+  const world = path.join(appDir(root), "world");
+  if (existsSync(path.join(world, "openclaw.json")))
+    throw new Error("A world is set up already.");
+  const partial = opening(world);
+  rmSync(partial, { recursive: true, force: true });
+  try {
+    await openWorldFile(bin, partial, input, {
+      bytes,
+      kazusaVersion: kazusaVersion(root),
+      report,
+      signal,
+    });
+    moveIn(root, bin, partial);
+  } finally {
+    rmSync(partial, { recursive: true, force: true });
+  }
+  return { id: FILE_ID, cover: readWorld(world).cover };
+}
+
+/** Makes an agent's database as OpenClaw does, with its state at `stateDir`. */
+async function agentDatabases(stateDir) {
+  // Before it loads: it reads where its state is as it does.
+  process.env.OPENCLAW_STATE_DIR = stateDir;
+  const { openOpenClawAgentDatabase } =
+    await import("openclaw/plugin-sdk/sqlite-runtime");
+  return (agentId, file) =>
+    openOpenClawAgentDatabase({ agentId, path: file, env: process.env }).db;
+}
+
+/** Makes the save `ref` into a file for `read-file`, and names it. */
+export async function packFile(root, ref, report) {
+  const { world } = liveGit(root);
+  const state = mkdtempSync(path.join(tmpdir(), "kazusa-pack-"));
+  process.once("exit", () => rmSync(state, { recursive: true, force: true }));
+  return packSave(gitOrFail(root), world, ref, {
+    kazusaVersion: kazusaVersion(root),
+    newAgentDatabase: await agentDatabases(state),
+    report,
+  });
+}
+
+/** Puts an opened file's game in place; its settings for `openclaw.json`. */
+export async function placeOpened(root, trusted) {
+  const world = path.join(appDir(root), "world");
+  const newAgentDatabase = await agentDatabases(path.join(world, ".state"));
+  const { createPluginStateKeyedStore } =
+    await import("openclaw/plugin-sdk/plugin-state-store-runtime");
+  return placeGame(gitOrFail(root), world, {
+    trusted,
+    newAgentDatabase,
+    putStore: (namespace, key, value) =>
+      createPluginStateKeyedStore("kazusa", {
+        namespace,
+        retention: "retained",
+      }).register(key, value),
+  });
 }
 
 /** Every file of a commit, `path → { sha, size }`, from GitHub's API. */
@@ -1051,6 +1165,22 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       deleteSave(git, world, id ?? "");
       return {};
     },
+    pack: async () => ({ name: await packFile(root, id ?? "", progress) }),
+    "forget-file": () => (forgetPacked(liveGit(root).git), {}),
+    open: () =>
+      openFile(root, process.stdin, Number(id), progress, controller.signal),
+    "is-newer": () => {
+      const here = kazusaVersion(root);
+      return { newer: isNewer(id ?? "", here), here };
+    },
+    "place-game": async () => ({
+      settings: await placeOpened(root, id === "trusted"),
+    }),
+    opened: () => {
+      const { world, git } = liveGit(root);
+      forgetOpened(git, world);
+      return {};
+    },
     "publish-registry": async () => ({
       name: (await publishingRegistry(root))?.name ?? null,
     }),
@@ -1069,7 +1199,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         // Left open, it would keep this running after the last code.
       ).finally(() => process.stdin.destroy()),
   };
-  if (command in commands)
+  if (command === "read-file") {
+    const { world } = liveGit(root);
+    const { stdout, done } = readPacked(
+      gitOrFail(root),
+      world,
+      controller.signal,
+    );
+    await Promise.all([pipeline(stdout, process.stdout), done]);
+  } else if (command in commands)
     try {
       process.stdout.write(`${JSON.stringify(await commands[command]())}\n`);
     } catch (error) {

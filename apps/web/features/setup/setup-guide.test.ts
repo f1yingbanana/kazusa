@@ -5,6 +5,7 @@ import {
   fireEvent,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { createElement } from "react";
 import {
@@ -655,13 +656,80 @@ describe("SetupGuide", () => {
     });
   });
 
+  it("opens a world's file, and asks before using what it would run", async () => {
+    const opened: WorldOption = {
+      ...WORLD_WITH_DEFAULT,
+      id: "file",
+      title: "My harbor",
+      characters: [],
+      groups: [],
+      defaultCast: [],
+      file: { runs: true },
+    };
+    let problem: unknown = {
+      problem: "newer",
+      version: "0.12.0",
+      here: "0.11.0",
+    };
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, _init?: RequestInit) => {
+        const url = urlOf(input);
+        if (url.startsWith("/setup/file"))
+          return Response.json(problem ?? { received: 4 });
+        if (url === "/setup/world") return Response.json(opened);
+        return Response.json({ progress: null });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({ savedKey: { id: "openrp", label: "OpenRP" } }),
+      }),
+    );
+    const choose = async () => {
+      fireEvent.click(screen.getByRole("radio", { name: "From a file" }));
+      await screen.findByRole("button", { name: "Choose file" });
+      fireEvent.change(container.querySelector('input[type="file"]')!, {
+        target: { files: [new File(["game"], "My harbor.kazusa")] },
+      });
+    };
+    await choose();
+    expect(await screen.findByText(/0\.12\.0/)).toBeTruthy();
+    // It can be chosen again.
+    expect(
+      screen.queryByRole("radio", { name: "My harbor.kazusa" }),
+    ).toBeNull();
+
+    problem = undefined;
+    await choose();
+    const trust = await screen.findByRole("checkbox");
+    expect(trust.getAttribute("aria-checked")).toBe("false");
+    // Its game goes on, so nobody is picked and nobody is played.
+    expect(screen.queryByRole("button", { name: "Characters" })).toBeNull();
+    fireEvent.click(trust);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitFor(() => {
+      const start = fetchMock.mock.calls.find(
+        ([url]) => urlOf(url) === "/setup",
+      );
+      expect(bodyJson(start?.[1])).toEqual({
+        world: "file",
+        cast: [],
+        trusted: true,
+      });
+    });
+  });
+
   it("shows a busy status instead of an indeterminate progress bar while starting", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() => Promise.resolve(Response.json({ ok: true }))),
     );
 
-    render(createElement(SetupGuide, { status: makeStatus(), intro: false }));
+    const { container } = render(
+      createElement(SetupGuide, { status: makeStatus(), intro: false }),
+    );
 
     fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -678,7 +746,7 @@ describe("SetupGuide", () => {
       expect(screen.getByText("Start building your world")).toBeTruthy();
     });
     expect(screen.queryByRole("progressbar")).toBeNull();
-    const status = screen.getByRole("status");
+    const status = within(container).getByRole("status");
     expect(status.getAttribute("aria-busy")).toBe("true");
     expect(status.querySelector("canvas")).toBeTruthy();
   });
