@@ -233,17 +233,22 @@ export function ChatsStage() {
     // failed line kept for retry never goes out as the next character.
     const sentAs = player.id;
     const sentFrom = selected.id;
+    // Moved on (another chat, another draft): leave that be; the list picks
+    // the sent chat up on its own.
+    const movedOn = () =>
+      playing.current !== sentAs || showing.current !== sentFrom;
     return (
       <Conversation
         key={`${selected.id}:${selfOf(selected)}`}
         chat={selected}
         onSent={(chat) => {
-          // Moved on (another chat, another draft): leave that be; the list
-          // picks the sent chat up on its own.
-          if (playing.current !== sentAs || showing.current !== sentFrom)
-            return;
+          if (movedOn()) return;
           setDraftChat(chat);
           void setParams({ "chats.id": chat.id });
+        }}
+        onAsked={(id) => {
+          if (!movedOn())
+            void setParams({ "chats.dm": id }, { history: "replace" });
         }}
         onTalkInPerson={(id) =>
           void setParams({ view: "world", "world.with": id, "chats.id": null })

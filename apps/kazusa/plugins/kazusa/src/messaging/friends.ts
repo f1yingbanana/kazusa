@@ -29,6 +29,9 @@ export type FriendChange =
   | "withdrawn"
   | "not-friends";
 
+/** Puts a change in the two's chat. */
+type Tell = (change: FriendChange) => Promise<void>;
+
 /** Someone's friends, and the requests between them and others. */
 export interface FriendList {
   readonly friends: readonly string[];
@@ -68,40 +71,56 @@ export class Friends {
     return (await this.between(a, b)).friends;
   }
 
-  /** Ask `other`, or say yes to their request. */
-  async add(actor: string, other: string, now: number): Promise<FriendChange> {
+  /**
+   * Ask `other`, or say yes to their request. `tell` runs before the change is
+   * kept, so one that couldn't be told can simply be tried again.
+   */
+  async add(
+    actor: string,
+    other: string,
+    now: number,
+    tell?: Tell,
+  ): Promise<FriendChange> {
     const { friends, asked } = await this.between(actor, other);
     if (friends) return "already-friends";
-    if (asked?.by === other) {
-      await this.save(actor, other, { friends: true });
-      return "accepted";
-    }
+    if (asked?.by === other)
+      return this.change(actor, other, "accepted", { friends: true }, tell);
     if (asked && now - asked.at < ASK_AGAIN_MS) return "already-asked";
-    await this.save(actor, other, {
-      friends: false,
-      asked: { by: actor, at: now },
-    });
-    return "asked";
+    return this.change(
+      actor,
+      other,
+      "asked",
+      { friends: false, asked: { by: actor, at: now } },
+      tell,
+    );
   }
 
   /** End it, turn their request down, or take back your own. */
-  async remove(actor: string, other: string): Promise<FriendChange> {
+  async remove(
+    actor: string,
+    other: string,
+    tell?: Tell,
+  ): Promise<FriendChange> {
     const { friends, asked } = await this.between(actor, other);
-    if (friends) {
-      await this.save(actor, other, { friends: false, endedBy: actor });
-      return "deleted";
-    }
+    if (friends)
+      return this.change(
+        actor,
+        other,
+        "deleted",
+        { friends: false, endedBy: actor },
+        tell,
+      );
     if (!asked) return "not-friends";
-    if (asked.by === other) {
-      if (asked.declined) return "not-friends";
-      await this.save(actor, other, {
-        friends: false,
-        asked: { ...asked, declined: true },
-      });
-      return "declined";
-    }
-    await this.save(actor, other, { friends: false });
-    return "withdrawn";
+    if (asked.by !== other)
+      return this.change(actor, other, "withdrawn", { friends: false }, tell);
+    if (asked.declined) return "not-friends";
+    return this.change(
+      actor,
+      other,
+      "declined",
+      { friends: false, asked: { ...asked, declined: true } },
+      tell,
+    );
   }
 
   async listOf(id: string, others: readonly string[]): Promise<FriendList> {
@@ -118,7 +137,15 @@ export class Friends {
     return { friends, incoming, outgoing };
   }
 
-  private async save(a: string, b: string, pair: Friendship): Promise<void> {
+  private async change(
+    a: string,
+    b: string,
+    change: FriendChange,
+    pair: Friendship,
+    tell?: Tell,
+  ): Promise<FriendChange> {
+    await tell?.(change);
     await this.store.register(pairKey(a, b), pair);
+    return change;
   }
 }

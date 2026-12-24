@@ -957,11 +957,6 @@ export class Messaging {
       const members = [agentId, who].sort();
       this.validateMembers(members, configuredAgents, agentId);
       const name = await this.nameOf(who);
-      // From here it is done and must be told, even if the turn ends now.
-      const change =
-        action === "add"
-          ? await friends.add(agentId, who, this.deps.clock.time())
-          : await friends.remove(agentId, who);
       const words = message?.replace(/\s+/g, " ").replace(/"/g, "'");
       const saying = words ? `: "${words}"` : "";
       const told: Partial<Record<FriendChange, string>> = {
@@ -971,31 +966,37 @@ export class Messaging {
         declined: `turns down ${name}'s friend request`,
         withdrawn: `takes back the friend request to ${name}`,
       };
-      const text = told[change];
-      if (!text) return change;
-      const shared = change === "asked" || change === "accepted";
-      const id = `direct:${messagingId(members)}`;
-      let chat = this.chats.get(id);
-      if (!chat) {
-        // A new, empty chat in the other's list would give it away.
-        if (!shared) return change;
-        chat = {
-          id,
-          kind: "direct",
-          members,
-          title: null,
-          needsProjection: true,
-        };
-        await this.saveChat(chat);
-      }
-      await this.tell(
-        chat,
-        agentId,
-        // Its own each time: a paused clock can't tell two requests apart.
-        ["friend", randomUUID()],
-        text,
-        shared ? undefined : [agentId],
-      );
+      const tell = async (change: FriendChange): Promise<void> => {
+        const text = told[change];
+        if (!text) return;
+        const shared = change === "asked" || change === "accepted";
+        const id = `direct:${messagingId(members)}`;
+        let chat = this.chats.get(id);
+        if (!chat) {
+          // A new, empty chat in the other's list would give it away.
+          if (!shared) return;
+          chat = {
+            id,
+            kind: "direct",
+            members,
+            title: null,
+            needsProjection: true,
+          };
+          await this.saveChat(chat);
+        }
+        await this.tell(
+          chat,
+          agentId,
+          // Its own each time: a paused clock can't tell two requests apart.
+          ["friend", randomUUID()],
+          text,
+          shared ? undefined : [agentId],
+        );
+      };
+      const change =
+        action === "add"
+          ? await friends.add(agentId, who, this.deps.clock.time(), tell)
+          : await friends.remove(agentId, who, tell);
       await this.projectChats();
       await this.flushLedgers();
       return change;

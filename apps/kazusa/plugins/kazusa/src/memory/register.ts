@@ -1545,6 +1545,7 @@ export function registerMemory(
         ...(payload.base !== undefined ? { base: payload.base } : {}),
       });
       index.invalidateWorld();
+      alwaysKnown.clear();
       return saved;
     }
   };
@@ -1712,6 +1713,7 @@ export function registerMemory(
       }
       deleteSource(root, payload);
       index.invalidateWorld();
+      alwaysKnown.clear();
       sendJson(res, 200, {
         id: payload.id,
         changed: [],

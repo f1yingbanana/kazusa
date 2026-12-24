@@ -528,7 +528,7 @@ export function registerMessagingHttp(
         actor.id,
         params,
         undefined,
-        roster(),
+        new Set(castOf(getConfig())),
       ),
     } satisfies ManageFriendResponse);
   });

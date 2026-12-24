@@ -24,7 +24,10 @@ function setup(playing: { id: string; name: string } | undefined) {
       runtime: {
         config: {
           current: () => ({
-            agents: { list: ["hina", "ako", "iori"].map((id) => ({ id })) },
+            agents: {
+              defaults: { systemAgent: { agentId: "arona" } },
+              list: ["hina", "ako", "iori", "arona"].map((id) => ({ id })),
+            },
           }),
         },
       },
@@ -88,10 +91,13 @@ describe("friends routes", () => {
       status: 200,
       body: { change: "asked" },
     });
-    expect(h.manageFriend.mock.calls[0]?.slice(0, 2)).toEqual([
+    // Among the cast: the console is on nobody's list.
+    expect(h.manageFriend).toHaveBeenCalledWith(
       "hina",
       payload,
-    ]);
+      undefined,
+      new Set(["hina", "ako", "iori"]),
+    );
   });
 
   it("changes nobody's friends while only watching", async () => {

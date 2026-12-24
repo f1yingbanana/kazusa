@@ -1,7 +1,7 @@
 import { isGuest, isOutsider, isUser } from "../identity.ts";
 import { personLabel } from "../person-label.ts";
 import { formatClock } from "../context-engine/format.ts";
-import { createConsole } from "../console.ts";
+import { castOf, createConsole } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
 import { forgetRegistration, inBackground, standing } from "../background.ts";
 import path from "node:path";
@@ -1012,7 +1012,7 @@ export function registerMessaging(
             // the text go.
             executionMode: "sequential",
             async execute(_id, input: unknown) {
-              const { agentId, agents, console } = caller(context);
+              const { agentId, config, console } = caller(context);
               if (console)
                 throw new Error(
                   text("kazusa-results#console-elsewhere", {}, { agentId }),
@@ -1023,7 +1023,7 @@ export function registerMessaging(
                 agentId,
                 params,
                 context.assertInvocationCurrent,
-                agents,
+                new Set(castOf(config)),
               );
               return {
                 content: [

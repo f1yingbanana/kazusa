@@ -2,7 +2,6 @@
 
 import type { BrainTurn } from "@kazusa/client";
 import { EyeIcon } from "lucide-react";
-import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
@@ -24,7 +23,6 @@ import { ConversationHeader } from "./conversation-header";
 import { FriendGate, useStrangersCopy } from "./friend-gate";
 import { ChatAlone, ChatFailure, EmptyRoom } from "./notices";
 import { ReplyBox } from "./reply-box";
-import { chatsParsers } from "./search-params";
 import { Transcript } from "./transcript";
 import { useConversation } from "./use-conversation";
 
@@ -52,19 +50,19 @@ function latestFailure(
 export function Conversation({
   chat,
   onSent,
+  onAsked,
   onTalkInPerson,
 }: {
   chat: Chat;
   onSent: (chat: Chat) => void;
+  /** A friend request made a draft with this person a real chat. */
+  onAsked: (id: string) => void;
   onTalkInPerson: (id: string) => void;
 }) {
   const t = useTranslations("chats.conversation");
   const { player, world } = useSources();
   const { byId } = useCharacters();
   const { refreshChats } = useChatActions();
-  const [, setParams] = useQueryStates({
-    "chats.dm": chatsParsers["chats.dm"],
-  });
   const friendshipWith = useFriendship();
   const strangersCopy = useStrangersCopy();
   const typists = useTyping(chat.id);
@@ -169,10 +167,7 @@ export function Conversation({
             bare={Boolean(strangers) && blank}
             onAsked={() => {
               // The request is the chat's first line: open the real one.
-              if (chat.draft)
-                void refreshChats().then(() =>
-                  setParams({ "chats.dm": other }, { history: "replace" }),
-                );
+              if (chat.draft) void refreshChats().then(() => onAsked(other));
             }}
           />
         ) : (

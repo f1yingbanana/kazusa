@@ -92,6 +92,18 @@ describe("Friends", () => {
     expect(await friends.remove("yoshimi", "natsu")).toBe("withdrawn");
   });
 
+  it("keeps nothing it couldn't tell, so trying again works", async () => {
+    const friends = new Friends(store<Friendship>(), knows);
+    const tell = vi
+      .fn(async () => {})
+      .mockRejectedValueOnce(new Error("The store is busy."));
+    await expect(friends.add("yoshimi", "natsu", 0, tell)).rejects.toThrow(
+      /busy/,
+    );
+    expect(await friends.add("yoshimi", "natsu", 1, tell)).toBe("asked");
+    expect(tell).toHaveBeenCalledTimes(2);
+  });
+
   it("ends a friendship they started with", async () => {
     const friends = new Friends(store<Friendship>(), knows);
     expect(await friends.remove("airi", "natsu")).toBe("deleted");
