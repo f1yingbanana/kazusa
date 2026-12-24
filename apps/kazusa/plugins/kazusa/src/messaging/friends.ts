@@ -7,10 +7,9 @@ import { cachedStore, type StateStore } from "../state.ts";
  */
 export interface Friendship {
   readonly friends: boolean;
-  /** Who asked, and when (sim time), until it is answered. */
+  /** Who asked, until it is answered or taken back. */
   readonly asked?: {
     readonly by: string;
-    readonly at: number;
     /** Turned down. The one who asked is never told. */
     readonly declined?: true;
   };
@@ -40,9 +39,6 @@ export interface FriendList {
   /** They asked, and wait for one; a request turned down stays here. */
   readonly outgoing: readonly string[];
 }
-
-/** An unanswered request can be sent again after this long, in sim time. */
-const ASK_AGAIN_MS = 24 * 3_600_000;
 
 const pairKey = (a: string, b: string): string => [a, b].sort().join(":");
 
@@ -75,22 +71,17 @@ export class Friends {
    * Ask `other`, or say yes to their request. `tell` runs before the change is
    * kept, so one that couldn't be told can simply be tried again.
    */
-  async add(
-    actor: string,
-    other: string,
-    now: number,
-    tell?: Tell,
-  ): Promise<FriendChange> {
+  async add(actor: string, other: string, tell?: Tell): Promise<FriendChange> {
     const { friends, asked } = await this.between(actor, other);
     if (friends) return "already-friends";
     if (asked?.by === other)
       return this.change(actor, other, "accepted", { friends: true }, tell);
-    if (asked && now - asked.at < ASK_AGAIN_MS) return "already-asked";
+    if (asked) return "already-asked";
     return this.change(
       actor,
       other,
       "asked",
-      { friends: false, asked: { by: actor, at: now } },
+      { friends: false, asked: { by: actor } },
       tell,
     );
   }

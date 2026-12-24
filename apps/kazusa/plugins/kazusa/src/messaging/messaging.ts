@@ -995,7 +995,7 @@ export class Messaging {
       };
       const change =
         action === "add"
-          ? await friends.add(agentId, who, this.deps.clock.time(), tell)
+          ? await friends.add(agentId, who, tell)
           : await friends.remove(agentId, who, tell);
       await this.projectChats();
       await this.flushLedgers();

@@ -5,8 +5,6 @@ import type { MessagingDeps, OutboxPlan } from "./messaging.ts";
 import type { ChatConversation } from "./conversations.ts";
 import { mirroredStore } from "./message-store.fake.ts";
 
-const HOUR = 3_600_000;
-
 function store<T>() {
   const map = new Map<string, T>();
   return {
@@ -55,30 +53,29 @@ describe("Friends", () => {
 
   it("takes a request and a yes", async () => {
     const friends = new Friends(store<Friendship>(), knows);
-    expect(await friends.add("yoshimi", "natsu", 0)).toBe("asked");
+    expect(await friends.add("yoshimi", "natsu")).toBe("asked");
     expect(await friends.canText("yoshimi", "natsu")).toBe(false);
     expect(await friends.listOf("natsu", ["airi", "yoshimi"])).toEqual({
       friends: ["airi"],
       incoming: ["yoshimi"],
       outgoing: [],
     });
-    expect(await friends.add("natsu", "yoshimi", 1)).toBe("accepted");
+    expect(await friends.add("natsu", "yoshimi")).toBe("accepted");
     expect(await friends.canText("yoshimi", "natsu")).toBe(true);
-    expect(await friends.add("natsu", "yoshimi", 2)).toBe("already-friends");
+    expect(await friends.add("natsu", "yoshimi")).toBe("already-friends");
   });
 
-  it("never tells who asked that they were turned down, and lets them ask again a day later", async () => {
+  it("never tells who asked that they were turned down, and lets them take it back and ask again", async () => {
     const friends = new Friends(store<Friendship>(), knows);
-    await friends.add("yoshimi", "natsu", 0);
+    await friends.add("yoshimi", "natsu");
     expect(await friends.remove("natsu", "yoshimi")).toBe("declined");
     expect((await friends.listOf("yoshimi", ["natsu"])).outgoing).toEqual([
       "natsu",
     ]);
     expect((await friends.listOf("natsu", ["yoshimi"])).incoming).toEqual([]);
-    expect(await friends.add("yoshimi", "natsu", 23 * HOUR)).toBe(
-      "already-asked",
-    );
-    expect(await friends.add("yoshimi", "natsu", 24 * HOUR)).toBe("asked");
+    expect(await friends.add("yoshimi", "natsu")).toBe("already-asked");
+    expect(await friends.remove("yoshimi", "natsu")).toBe("withdrawn");
+    expect(await friends.add("yoshimi", "natsu")).toBe("asked");
     expect((await friends.listOf("natsu", ["yoshimi"])).incoming).toEqual([
       "yoshimi",
     ]);
@@ -86,7 +83,7 @@ describe("Friends", () => {
 
   it("lets a request turned down be taken back like any other", async () => {
     const friends = new Friends(store<Friendship>(), knows);
-    await friends.add("yoshimi", "natsu", 0);
+    await friends.add("yoshimi", "natsu");
     await friends.remove("natsu", "yoshimi");
     expect(await friends.remove("natsu", "yoshimi")).toBe("not-friends");
     expect(await friends.remove("yoshimi", "natsu")).toBe("withdrawn");
@@ -97,10 +94,8 @@ describe("Friends", () => {
     const tell = vi
       .fn(async () => {})
       .mockRejectedValueOnce(new Error("The store is busy."));
-    await expect(friends.add("yoshimi", "natsu", 0, tell)).rejects.toThrow(
-      /busy/,
-    );
-    expect(await friends.add("yoshimi", "natsu", 1, tell)).toBe("asked");
+    await expect(friends.add("yoshimi", "natsu", tell)).rejects.toThrow(/busy/);
+    expect(await friends.add("yoshimi", "natsu", tell)).toBe("asked");
     expect(tell).toHaveBeenCalledTimes(2);
   });
 
@@ -109,7 +104,7 @@ describe("Friends", () => {
     expect(await friends.remove("airi", "natsu")).toBe("deleted");
     expect(await friends.canText("natsu", "airi")).toBe(false);
     expect(await friends.remove("airi", "natsu")).toBe("not-friends");
-    expect(await friends.add("airi", "natsu", 0)).toBe("asked");
+    expect(await friends.add("airi", "natsu")).toBe("asked");
     expect(await friends.remove("airi", "natsu")).toBe("withdrawn");
   });
 });
