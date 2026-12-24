@@ -684,6 +684,9 @@ describe("a registry", () => {
     await expect(cloneWorld(root, `${page}/lore`)).rejects.toThrow(
       "Harbor Registry has no world at",
     );
+    await expect(
+      cloneWorld(root, `${seen.origin}/git/other.git`),
+    ).rejects.not.toThrow("has no world at");
     await expect(cloneWorld(root, page)).resolves.toBe(page);
     await expect(cloneWorld(root, page)).resolves.toBe(page);
     expect(git(live, "rev-parse", PLAY)).toBe(seen.world.commit);

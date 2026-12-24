@@ -451,6 +451,8 @@ async function findRegistryWorld(address, signal) {
   const registry = await findRegistry(new URL(address).origin, signal);
   if (!registry) return undefined;
   const world = await registry.at(address);
+  // Its host may hold repositories too.
+  if (!world && address.endsWith(".git")) return undefined;
   if (!world)
     throw new Error(`${registry.name} has no world at ${address} to start.`);
   return { ...world, registry: registry.origin };
