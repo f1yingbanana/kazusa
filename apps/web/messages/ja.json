@@ -2783,7 +2783,7 @@
         "voiceNoneHint": "シーンは無音になります",
         "translationTitle": "翻訳",
         "translationModelLabel": "翻訳モデル",
-        "translationDescription": "音声に翻訳先の言語が設定されている場合に読み上げ前のセリフを翻訳し、ボイスメッセージの演技もつけます。",
+        "translationDescription": "音声に翻訳先の言語が設定されている場合に、読み上げ前のセリフを翻訳します。ボイスメッセージの演技もつけます。",
         "translationNoneLabel": "ワールドのチャットモデル",
         "switchTitle": "音声に{name}を使いますか？",
         "switchTitleFallback": "切り替えますか？",

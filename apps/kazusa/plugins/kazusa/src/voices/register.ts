@@ -795,36 +795,32 @@ export function registerVoices(
         how ? `${how} ${words}` : words;
       const name = into && (LANGUAGES.of(into) ?? into);
       // A voice message is acted, and translated by the same call.
-      const script =
-        directions &&
-        (await rework(
-          opened(input, speakingCue(undefined, voice, mood)),
-          text("voice-acting#prompt", {
-            language: name
-              ? text("voice-acting#into", { name })
-              : text("voice-acting#as-written"),
-            always:
-              voice.source === "preset" && profile.style
-                ? text("voice-acting#always", { style: profile.style })
-                : "",
-            directions,
-          }),
-        ).catch((error: unknown) => {
-          if (name) throw error;
-          return undefined;
-        }));
-      if (directions && !script && name)
+      const reworked = directions
+        ? await rework(
+            opened(input, speakingCue(undefined, voice, mood)),
+            text("voice-acting#prompt", {
+              language: name
+                ? text("voice-acting#into", { name })
+                : text("voice-acting#as-written"),
+              always:
+                voice.source === "preset" && profile.style
+                  ? text("voice-acting#always", { style: profile.style })
+                  : "",
+              directions,
+            }),
+          ).catch((error: unknown) => {
+            if (name) throw error;
+            return undefined;
+          })
+        : name &&
+          (await rework(
+            input,
+            text("voice-translation#prompt", { language: name }),
+          ));
+      if (message && name && !reworked)
         throw new Error("The translation model said nothing.");
       const said =
-        script ??
-        opened(
-          name
-            ? ((await rework(
-                input,
-                text("voice-translation#prompt", { language: name }),
-              )) ?? input)
-            : input,
-        );
+        directions && reworked ? reworked : opened(reworked || input);
       const extras = {
         seed: LINE_SEED,
         // Only a language the model says it speaks: it refuses others.
@@ -848,7 +844,7 @@ export function registerVoices(
         },
       );
       // Heard unacted for once: the next play asks again.
-      if (directions && !script) return clip;
+      if (directions && !reworked) return clip;
       writeWhole(path.join(clipsDir(), `${key}.${clip.format}`), clip.audio);
       clipFormats?.set(key, clip.format);
       return clip;

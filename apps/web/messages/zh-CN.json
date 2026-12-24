@@ -2783,7 +2783,7 @@
         "voiceNoneHint": "场景保持静音",
         "translationTitle": "翻译",
         "translationModelLabel": "翻译模型",
-        "translationDescription": "当语音设置了目标语言时，在朗读前翻译台词，并为语音消息设计演绎。",
+        "translationDescription": "当语音设置了目标语言时，在朗读前翻译台词。也为语音消息设计演绎。",
         "translationNoneLabel": "世界聊天模型",
         "switchTitle": "使用 {name} 生成语音？",
         "switchTitleFallback": "切换模型？",

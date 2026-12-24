@@ -673,6 +673,7 @@ describe("acting a voice message", () => {
     })),
     plays = 1,
     style?: string,
+    model = "irodori-tts-v5-mf",
   ) => {
     vi.stubEnv("OPENCLAW_STATE_DIR", temp());
     vi.spyOn(authProfileKeys, "read").mockReturnValue("key");
@@ -681,9 +682,9 @@ describe("acting a voice message", () => {
         ? Response.json({
             data: [
               {
-                id: "irodori-tts-v5-mf",
+                id: model,
                 speech: {
-                  name: "irodori-tts-v5-mf",
+                  name: model,
                   task: "synthesis",
                   languages: ["ja"],
                   voice_recordings: true,
@@ -730,7 +731,7 @@ describe("acting a voice message", () => {
       {
         selection: {
           read: async () => ({
-            voice: "speechcpp/irodori-tts-v5-mf",
+            voice: `speechcpp/${model}`,
             addresses: { speechcpp: "http://127.0.0.1:1" },
             ...selection,
           }),
@@ -798,9 +799,12 @@ describe("acting a voice message", () => {
     ]);
   });
 
-  it("isn't heard in the wrong language when it can't be translated", async () => {
+  it.each([
+    ["irodori-tts-v5-mf", "[amused]着いた!", "[amused]着いた!"],
+    ["untagged-tts", "着いた!", "[out of breath] 着いた!"],
+  ])("isn't heard untranslated by %s", async (model, text, heard) => {
     const complete = vi
-      .fn(async (_: { systemPrompt: string }) => ({ text: "[amused]着いた!" }))
+      .fn(async (_: { systemPrompt: string }) => ({ text }))
       .mockRejectedValueOnce(new Error("Out of credit"))
       .mockResolvedValueOnce({ text: "" });
     const { said, statuses } = await spoken(
@@ -808,9 +812,11 @@ describe("acting a voice message", () => {
       message,
       complete,
       3,
+      undefined,
+      model,
     );
     expect(statuses).toEqual([400, 400, 200]);
-    expect(said).toEqual(["[amused]着いた!"]);
+    expect(said).toEqual([heard]);
   });
 
   it("keeps how a provider's voice speaks in every direction", async () => {
