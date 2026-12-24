@@ -358,7 +358,9 @@ describe("ShelfTiles", () => {
 
 describe("PageTree shelves", () => {
   // jsdom has no animations to wait for.
-  Element.prototype.getAnimations ??= () => [];
+  if (!("getAnimations" in Element.prototype)) {
+    Object.assign(Element.prototype, { getAnimations: () => [] });
+  }
 
   it("opens the shelf asked for in place of the last", () => {
     const tree = (shelf: "places" | "groups") =>

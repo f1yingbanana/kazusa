@@ -464,12 +464,12 @@ describe("PageFacts", () => {
     expect(screen.queryByText(/prefect office/i)).toBeNull();
     expect(screen.getByText("Inside")).toBeTruthy();
     expect(screen.getByText("3 min on foot")).toBeTruthy();
-    expect(screen.getByText("Ways to")).toBeTruthy();
+    expect(screen.getByText("Getting around")).toBeTruthy();
     expect(screen.getByRole("link", { name: "1 route" })).toBeTruthy();
     expect(screen.queryByText(/only by day/)).toBeNull();
     expect(screen.getByText("Known by")).toBeTruthy();
     expect(screen.getByText("Everyone")).toBeTruthy();
-    expect(screen.getByText("Heard of")).toBeTruthy();
+    expect(screen.getByText("By name only")).toBeTruthy();
     expect(screen.getByText("Knows well")).toBeTruthy();
 
     const controls = agent.snapshot().filter((entry) => !entry.offPage);
