@@ -135,8 +135,9 @@ row reserves 48 px for its icon. Show the other members, excluding the player.
 When reading along, show everyone. Two faces overlap. Three form a triangle with
 two above and one centered below. Four fill a 2×2 grid. For five or more other
 members, the bottom-right circle counts those beyond the first three (five
-others show "+2"). Trailing action: New chat. Observed chats will appear below
-as a section (needs `observe`).
+others show "+2"). Offstage portraits fade against a solid circle so faces
+behind them stay hidden. Trailing action: New chat. Observed chats will appear
+below as a section (needs `observe`).
 
 **World sidebar (who is where):** one row per person, never folded.
 
