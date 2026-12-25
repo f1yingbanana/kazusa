@@ -551,6 +551,8 @@ export function pushRelease(
       "push",
       "--progress",
       "--force",
+      // A tag there says a version is approved, whatever this machine's git does.
+      "--no-follow-tags",
       to.repository,
       `${commit}:refs/heads/main`,
     ],

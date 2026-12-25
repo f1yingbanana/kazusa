@@ -101,8 +101,8 @@ registry goes on here as it is.
    `last`, which leaves it out of the history. Asking again gives a new key and
    ends the last.
 4. Kazusa pushes one commit on `parent` to `main`, straight to `repository`, its
-   version in its `package.json`. The key goes in git's environment, never on a
-   command line or in a file.
+   version in its `package.json`. It never pushes a tag. The key goes in git's
+   environment, never on a command line or in a file.
 5. `POST /<id>/finish` with `{ commit, version }`. The registry ends the key,
    checks the files by the same list, and answers `{ status, version, page }`:
    `released`, or `reviewing` when a person looks at it first. A version that
@@ -115,8 +115,10 @@ registry goes on here as it is.
 Kazusa works the version out (`nextVersion` in `src/world/versions.ts`): `1.0.0`
 first, then the next major when a page of the World Wiki is gone or renamed,
 minor when one is new, and patch otherwise. Its creator can type another before
-publishing, and one that isn't higher than the last goes nowhere. One they
-didn't type is worked out again from the last version the registry names.
+publishing, and one that isn't higher than the last goes nowhere. The last is
+the last one sent from here, when that goes on from the one the registry lists:
+it's waiting for approval, or was refused. One they didn't type is worked out
+again from the last version the registry names.
 
 Once the registry took it, the world stands on that version like any copy of it
 (`standOnPublished`): tagged, `play` on it, and `kazusa.installed` naming it.

@@ -821,6 +821,10 @@ async function readPublish(root, signal, over) {
     known &&
     ((await registry.world(known).catch(() => undefined)) ??
       (published && downloadedRelease(git)));
+  // Sent from here on top of that one, so waiting for approval or refused.
+  const sent = entry?.page ? lastRelease(git) : undefined;
+  const isListed =
+    newest && !(sent && contains(git, sent.commit, newest.commit));
   const own = readRelease(world);
   const release = withEarlier(git, own, PLAY);
   const contents = contentsOf(release.files);
@@ -848,7 +852,7 @@ async function readPublish(root, signal, over) {
     known,
     newest,
     /** Its newest version, as far as is known here. */
-    latest: newest ?? (entry?.page ? lastRelease(git) : undefined),
+    latest: isListed ? newest : sent,
     own,
     release,
     contents,
@@ -1076,19 +1080,15 @@ export async function publishWorld(
   const last = lastRelease(git)?.commit;
   const isLater =
     last && (!upload.parent || contains(git, last, upload.parent));
-  const earlier = isLater ? last : (upload.parent ?? stood);
+  const before = isLater ? last : upload.parent;
   const files = storeRelease(
     git,
     world,
-    withEarlier(git, stored, isBehind ? stood : earlier),
+    withEarlier(git, stored, isBehind ? stood : (before ?? stood)),
   );
   const version =
     typed ??
-    nextVersion(
-      upload.last,
-      upload.parent ? pagesOf(git, upload.parent) : [],
-      files,
-    );
+    nextVersion(upload.last, before ? pagesOf(git, before) : [], files);
   const commit = commitRelease(
     git,
     world,

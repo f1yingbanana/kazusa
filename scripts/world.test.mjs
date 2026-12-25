@@ -1458,16 +1458,34 @@ describe("a registry", () => {
     await publishWorld(root, { codes: codes() }, () => {});
     const refused = seen.world.commit;
     Object.assign(seen, { world: approved, last: "1.1.0" });
+    // Counted from it, though the registry shows 1.0.0.
+    await expect(checkPublish(root)).resolves.toMatchObject({
+      problem: null,
+      version: "1.1.0",
+      next: "1.1.1",
+    });
+    const asked = seen.started.length;
+    await expect(
+      publishWorld(root, { version: "1.1.0" }, () => {}),
+    ).rejects.toMatchObject({
+      about: { problem: "too-low", version: "1.1.0" },
+    });
+    expect(seen.started).toHaveLength(asked);
 
     put(path.join(live, "workspaces/mika/wiki/days/2027-01-01.md"), "");
     put(path.join(live, memory), "# Mika\n\nA secret.\n");
     // Nor is what its creator commits on top a version.
     git(live, "add", memory);
     git(live, "commit", "--quiet", "--message", "Mine");
-    expect((await checkPublish(root)).problem).toBeNull();
+    put(path.join(live, TIDES), "# Tides\n");
+    // As some have git do: this one would go along.
+    git(live, "config", "--global", "push.followTags", "true");
+    git(live, "tag", "--annotate", "--message", "Mine", "v9", approved.commit);
+    expect((await checkPublish(root)).next).toBe("1.2.0");
     await expect(
       publishWorld(root, { codes: codes() }, () => {}),
     ).resolves.toMatchObject({ version: "1.2.0" });
+    expect(git(seen.repository, "tag")).toBe("");
     expect(git(seen.repository, "show", `main:${memory}`)).toBe(
       "# Mika\n\nI know the stars.",
     );
@@ -1492,12 +1510,15 @@ describe("a registry", () => {
     Object.assign(seen, { world: null, last: "1.2.0" });
     git(live, "add", memory);
     git(live, "commit", "--quiet", "--message", "Mine");
-    await publishWorld(root, { codes: codes() }, () => {});
+    const { next } = await checkPublish(root);
+    await expect(
+      publishWorld(root, { codes: codes() }, () => {}),
+    ).resolves.toMatchObject({ version: next });
+    expect(next).toBe("1.2.1");
     expect(git(seen.repository, "show", `main:${memory}`)).toBe(
       "# Mika\n\nI know the stars.",
     );
     expect(git(seen.repository, "rev-list", "main")).toBe(seen.world.commit);
-    expect(isHigher(seen.world.version, "1.2.0")).toBe(true);
   }, 40_000);
 
   it("knows its last version under what its creator commits and tags", async () => {
