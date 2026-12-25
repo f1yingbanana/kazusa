@@ -1,13 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
-import {
-  accessForRole,
-  parseAuthMode,
-  PROXY_SECRET_HEADER,
-  RoleSchema,
-  VIEWER_ROLE_HEADER,
-  WORLD_ID_HEADER,
-  type Access,
-} from "@kazusa/client";
+import { accessForRole, parseAuthMode, type Access } from "@kazusa/client";
 import { isSameOrigin } from "../same-origin";
 import {
   checkGatewayToken,
@@ -16,24 +7,15 @@ import {
 } from "./owner-session";
 import { memberOf, personOf, readWorldAccess } from "./world-access";
 
-export class AuthError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = "AuthError";
-  }
-}
-
 /**
  * The world is its owner's and whoever they let in (`world-access`).
  * `resolveViewer` throws it, so whatever asks who is there refuses them without
  * a check of its own.
  */
-export class PrivateWorldError extends AuthError {
+export class PrivateWorldError extends Error {
+  readonly status = 401;
   constructor() {
-    super(401, "This world is private.");
+    super("This world is private.");
     this.name = "PrivateWorldError";
   }
 }
@@ -60,87 +42,25 @@ function getHeader(
  *   (`owner-session`), one that entered someone's access code plays or views as
  *   they may (`world-access`), and any other is a visitor to a public world, or
  *   refused. A server with no owner sign-in is a read-only demo: all visitors.
- * - In trusted-proxy mode, requires private wrapper authentication with
- *   timing-safe secret check, rejecting forged or duplicate identity headers.
  */
 export function resolveViewer(request?: Request | Headers): Access {
-  const mode = parseAuthMode(process.env.KAZUSA_AUTH_MODE);
-  if (mode === "local") {
+  if (parseAuthMode(process.env.KAZUSA_AUTH_MODE) === "local")
     return accessForRole("owner", { local: true });
-  }
-  if (mode === "public") {
-    if (!hasOwner()) return accessForRole("visitor", { local: false });
-    if (ownerSessionIssued(getHeader(request, "cookie")) !== undefined)
-      return { ...accessForRole("owner", { local: false }), signIn: true };
-    const member = memberOf(getHeader(request, "cookie"));
-    if (member)
-      return {
-        ...accessForRole(member.role === "play" ? "collaborator" : "visitor", {
-          local: false,
-        }),
-        signIn: true,
-        person: personOf(member),
-      };
-    if (!readWorldAccess().public && !vouched(request))
-      throw new PrivateWorldError();
-    return { ...accessForRole("visitor", { local: false }), signIn: true };
-  }
-  if (mode === "trusted-proxy") {
-    const expectedSecret = process.env.KAZUSA_TRUSTED_PROXY_SECRET?.trim();
-    if (!expectedSecret) {
-      throw new AuthError(
-        503,
-        "Kazusa authentication is not configured correctly.",
-      );
-    }
-    const proxyHeader = getHeader(request, PROXY_SECRET_HEADER);
-    if (!proxyHeader) {
-      throw new AuthError(
-        401,
-        "Unauthorized: Invalid or missing proxy credentials.",
-      );
-    }
-    const providedSecret = proxyHeader.trim();
-    const actualBuf = Buffer.from(providedSecret);
-    const expectedBuf = Buffer.from(expectedSecret);
-    if (
-      actualBuf.length !== expectedBuf.length ||
-      !timingSafeEqual(actualBuf, expectedBuf)
-    ) {
-      throw new AuthError(
-        401,
-        "Unauthorized: Invalid or missing proxy credentials.",
-      );
-    }
-
-    const expectedWorldId = process.env.KAZUSA_WORLD_ID?.trim();
-    if (expectedWorldId) {
-      const providedWorldId = getHeader(request, WORLD_ID_HEADER)?.trim();
-      if (!providedWorldId || providedWorldId !== expectedWorldId) {
-        throw new AuthError(
-          401,
-          "Unauthorized: Request world does not match destination instance.",
-        );
-      }
-    }
-
-    const rawRole = getHeader(request, VIEWER_ROLE_HEADER);
-    if (!rawRole) {
-      throw new AuthError(401, "Missing viewer role header.");
-    }
-    if (rawRole.includes(",")) {
-      throw new AuthError(401, "Invalid or unsupported viewer identity.");
-    }
-    const parsed = RoleSchema.safeParse(rawRole.trim());
-    if (!parsed.success || parsed.data === "collaborator") {
-      throw new AuthError(401, "Invalid or unsupported viewer identity.");
-    }
-    return accessForRole(parsed.data, { local: false });
-  }
-  throw new AuthError(
-    503,
-    "Kazusa authentication is not configured correctly.",
-  );
+  if (!hasOwner()) return accessForRole("visitor", { local: false });
+  if (ownerSessionIssued(getHeader(request, "cookie")) !== undefined)
+    return { ...accessForRole("owner", { local: false }), signIn: true };
+  const member = memberOf(getHeader(request, "cookie"));
+  if (member)
+    return {
+      ...accessForRole(member.role === "play" ? "collaborator" : "visitor", {
+        local: false,
+      }),
+      signIn: true,
+      person: personOf(member),
+    };
+  if (!readWorldAccess().public && !vouched(request))
+    throw new PrivateWorldError();
+  return { ...accessForRole("visitor", { local: false }), signIn: true };
 }
 
 /** Whoever hosts the world may look in with its token, as `/status` does. */
@@ -214,7 +134,7 @@ function requireOwner(
     if (!allowed || viewer.role !== "owner") return denied;
     if (!isAllowedHost(hostOf(request))) return hostError();
   } catch (err) {
-    if (err instanceof AuthError) {
+    if (err instanceof PrivateWorldError) {
       return accessError(err.status, err.message);
     }
     return accessError(

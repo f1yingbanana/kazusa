@@ -7,10 +7,10 @@ import {
 } from "@kazusa/client";
 import {
   accessError,
-  AuthError,
   hostError,
   hostOf,
   isAllowedHost,
+  PrivateWorldError,
   resolveViewer,
 } from "../../../lib/auth/access";
 import { hasOwner, ownerSignInUrl } from "../../../lib/auth/owner-session";
@@ -45,7 +45,7 @@ async function forward(request: Request, context: Context): Promise<Response> {
     viewer = resolveViewer(request);
     if (!isAllowedHost(hostOf(request))) return hostError();
   } catch (err) {
-    if (err instanceof AuthError) {
+    if (err instanceof PrivateWorldError) {
       return accessError(err.status, err.message);
     }
     return accessError(

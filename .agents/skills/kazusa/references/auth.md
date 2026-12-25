@@ -8,22 +8,22 @@ decisions do not establish current deployment or validation.
 
 Keep roles, permission enforcement, the viewer contract, permission-aware
 controls and who may enter a world in open-source Kazusa. Keep Supabase
-authentication, accounts, billing, and visitor caching/SSE fan-out in the
-private OpenRP / Kazusa Cloud wrapper. One UI serves every mode.
+authentication, accounts, billing, and visitor caching/SSE fan-out in OpenRP /
+Kazusa Cloud. One UI serves every mode.
 
 A private world and friends to play with are for everyone who runs Kazusa, never
 something a host adds and charges for (decided 2026-12-24; until then letting
-people in was the wrapper's). A host only hosts: it signs its owner in, and
-nobody needs an account with it to join a world.
+people in was the host's). A host only hosts: it signs its owner in, and nobody
+needs an account with it to join a world.
 
 The browser uses the Next `/kazusa/*` proxy and the plugin HTTP/SSE read model,
 always same-origin. There is no direct browser-to-Gateway transport: no browser
 Gateway URL or token, no query-string tokens, and no plugin CORS. Keep the
 native OpenClaw Gateway private and its credential server-side; the plugin
-accepts only the server's `Authorization: Bearer` header. Reuse the
-trusted-proxy principle, not OpenClaw operator scopes as application roles: most
-Kazusa routes use `auth: "plugin"`; some need native `auth: "gateway"` caller
-authority. Preserve that distinction when consolidating route guards.
+accepts only the server's `Authorization: Bearer` header. Don't use OpenClaw
+operator scopes as application roles: most Kazusa routes use `auth: "plugin"`;
+some need native `auth: "gateway"` caller authority. Preserve that distinction
+when consolidating route guards.
 
 ## Roles and deployment modes
 
@@ -66,12 +66,9 @@ themselves (`without`, so a page still fills), and kept out of the event stream,
 `journal` and `player` events included. Add a route or event that carries chat
 text or the player's identity and it must do the same.
 
-- `trusted-proxy`: the cloud wrapper authenticates the user, checks membership
-  for the destination world, overwrites identity headers, and passes a
-  normalized identity/role through an authenticated private connection using
-  `KAZUSA_TRUSTED_PROXY_SECRET`. Missing/invalid credentials or mode fails
-  closed and never falls back to owner. No Supabase SDK, passcode login, JWT
-  framework, or provider registry is needed in OSS.
+There is no mode for a host that logs people in itself and vouches for them in a
+header. `trusted-proxy` was one, from 2026-11-06 to 2026-12-25: Kazusa Cloud
+runs worlds in public mode with owner sign-in, so nothing ever used it.
 
 Local mode is a deployment choice, not a security boundary against someone
 already holding the private Gateway credential. Do not publish a local-mode
@@ -176,7 +173,7 @@ Each person who plays has their own character; two never share one.
 - **How the plugin knows.** Next finds the friend their cookie belongs to and
   passes `x-kazusa-role: collaborator` and `x-kazusa-person` to the plugin,
   which refuses that role without a person. The owner's cookie wins over a
-  friend's. Trusted-proxy mode still refuses collaborators.
+  friend's.
 - **The console is the owner's.** A collaborator can't play the character it
   wears, or write in, manage or type in any chat its agent is in, whoever they
   play: that agent has the admin tools.
@@ -236,14 +233,8 @@ The signed-in desktop owner may maintain setup/start-over and app/world updates
 `/reveal` stays loopback-local only. Cloud deployments do not gain desktop
 maintenance from an owner role. Desktop update polling requires local mode.
 
-For a trusted wrapper, run both Next and Gateway in `trusted-proxy` mode.
-Require a unique `KAZUSA_TRUSTED_PROXY_SECRET` per world and authenticated
-`x-kazusa-proxy-secret`; the wrapper strips client identity headers and supplies
-`x-kazusa-role` (owner or visitor). Missing roles are 401. Optional
-`KAZUSA_WORLD_ID` must match `x-kazusa-world-id`. Set `KAZUSA_PUBLIC_ORIGIN` for
-CSRF checks through an internal Host; never trust forwarded host headers as
-identity. The wrapper terminates SSE on revocation. Unknown modes fail closed
-with 503. Server-only Gateway credentials are still required in every mode.
+Unknown modes fail closed with 503. Never trust forwarded host headers as
+identity. Server-only Gateway credentials are required in every mode.
 
 ## Implementation status and acceptance
 
@@ -256,7 +247,6 @@ acceptance milestones.
 | -------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | PR 1, `codex/auth-server-access` | Implemented; ready for review | Shared role/route policy; guards before side effects; local/public resolution; protected setup, diagnostics and SSE.              |
 | PR 2, `codex/auth-readonly-ui`   | Implemented; ready for review | Permission-based registries and disabled mutation controls; observer features remain available; real Gateway/browser acceptance.  |
-| PR 3, trusted-proxy adapter      | Implemented; ready for review | Authenticated wrapper identity, per-world boundary, HTTP/SSE, CSRF and local-host isolation; no OSS Supabase implementation.      |
 | PR 4, collaborator identities    | Implemented                   | A person per request for messaging, movement, reads and SSE; signed identity; no admin-agent access; play that ends when they go. |
 | PR 5, visitor scaling            | Deferred                      | Measure reads/connections first; cloud caching, upstream SSE fan-out, recovery and load limits remain separate work.              |
 
@@ -279,12 +269,8 @@ acceptance milestones.
   movement, clock, Stop, cast, wiki/map editing and administrative settings
   respect permissions; observation, preferences, search and screenshots remain.
   Hooks avoid unauthorized background fetches and direct-link bypasses.
-- PR 3: trusted-proxy integration tests (8), proxy tests (12), Gateway registrar
-  tests (10), including a live TCP reverse proxy, SSE cancellation, world-id
-  mismatch, missing roles, bypass denial and public-Origin/internal-Host CSRF.
-  The tracker recorded all 116 test files passing at that stage.
 
 Before declaring acceptance current, rerun the affected checks and actual
 Gateway/Next/browser paths. Unit tests, source inspection and historical test
-counts are distinct evidence. Keep cloud accounts, billing and scaling in the
-wrapper.
+counts are distinct evidence. Keep cloud accounts, billing and scaling in
+OpenRP.

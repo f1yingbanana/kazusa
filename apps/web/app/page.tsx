@@ -11,7 +11,6 @@ import { messagesFor } from "@/lib/i18n/messages";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { setup } from "@/lib/setup/setup";
 import {
-  AuthError,
   isAllowedHost,
   PrivateWorldError,
   resolveViewer,
@@ -66,9 +65,6 @@ async function Entry({
           signInUrl={ownerSignInUrl()}
         />
       );
-    if (err instanceof AuthError) {
-      return <p>{err.message}</p>;
-    }
     return <p>{messages.entry.authMisconfigured}</p>;
   }
   // Only this machine's Kazusa has a setup step: the desktop, or its public
