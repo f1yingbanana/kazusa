@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmdirSync,
   symlinkSync,
   rmSync,
   utimesSync,
@@ -1117,7 +1118,11 @@ describe("a registry", () => {
     for (const name of left) lock(name, old);
     // Somebody may be running git.
     const held = lock("refs/heads/mine");
-    worldGit(first.live);
+    // A folder that git deletes as it's looked through can't be read either.
+    const gone = path.join(first.live, ".git/refs/gone");
+    mkdirSync(gone, { mode: 0 });
+    expect(worldGit(first.live)).toBeDefined();
+    rmdirSync(gone);
     save.load();
     expect(existsSync(held)).toBe(true);
     for (const name of left) lock(name, old);

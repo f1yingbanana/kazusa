@@ -8,6 +8,7 @@ import {
   rmSync,
   statSync,
   writeFileSync,
+  type Dirent,
 } from "node:fs";
 import path from "node:path";
 import {
@@ -114,7 +115,13 @@ const STALE_LOCK_MS = 10 * 60_000;
 export function clearStaleLocks(world: string): void {
   const root = path.join(world, ".git");
   const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    let entries: Dirent[] = [];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      // A git at work deletes folders it empties.
+    }
+    for (const entry of entries) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (full !== path.join(root, "objects")) walk(full);
