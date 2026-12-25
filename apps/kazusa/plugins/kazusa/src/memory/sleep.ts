@@ -1,9 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  existsSync,
-  readFileSync,
-  rmSync,
-} from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import type { TaskExtension } from "../taskman/types.ts";
