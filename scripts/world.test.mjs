@@ -1561,6 +1561,34 @@ describe("a registry", () => {
     }, 40_000);
   });
 
+  it("keeps what characters were published knowing, from a save older than any version", async () => {
+    const seen = await registry();
+    const first = await started();
+    first.name("Harbor");
+    const save = await saved(first);
+    const memory = "workspaces/mika/MEMORY.md";
+    const page = "shared/wiki/characters/mika.md";
+    put(path.join(first.live, page), "# Mika\n");
+    put(path.join(first.live, memory), "# Mika\n\nI know the harbor.\n");
+    await publishWorld(first.root, { codes: codes() }, () => {});
+    seen.listed = true;
+    save.load();
+    put(path.join(first.live, page), "# Mika\n");
+    put(path.join(first.live, memory), "# Mika\n\nA secret.\n");
+    put(path.join(first.live, "workspaces/mika/wiki/days/a.md"), "");
+    await expect(checkPublish(first.root)).resolves.toMatchObject({
+      problem: "behind",
+    });
+    await publishWorld(
+      first.root,
+      { codes: codes(), over: seen.world.commit },
+      () => {},
+    );
+    expect(git(seen.repository, "show", `main:${memory}`)).toBe(
+      "# Mika\n\nI know the harbor.",
+    );
+  }, 40_000);
+
   it("keeps what a refused version gave, and not that version", async () => {
     const { seen, first } = await twoMachines();
     const { root, live } = first;

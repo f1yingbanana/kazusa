@@ -840,11 +840,13 @@ async function readPublish(root, signal, over) {
   const isListed =
     newest && !(last && contains(git, last.commit, newest.commit));
   const isBehind = newest && !goesOnFrom(git, newest.commit);
+  // Undefined until it's downloaded.
+  const theirs = newest && commitOf(git, newest.commit);
   const own = readRelease(world);
   const release = withEarlier(
     git,
     own,
-    isListed && !isBehind ? newest.commit : last?.commit,
+    isListed && !isBehind ? newest.commit : (last?.commit ?? theirs),
     bundledStarter(root),
   );
   const contents = contentsOf(release.files);
@@ -1108,7 +1110,7 @@ export async function publishWorld(
     withEarlier(
       git,
       stored,
-      isBehind ? last?.commit : before,
+      isBehind ? (last?.commit ?? upload.parent) : before,
       bundledStarter(root),
     ),
   );
