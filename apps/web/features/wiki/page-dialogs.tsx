@@ -181,10 +181,12 @@ export function DeletePageDialog({
                 count: known.count,
               })}
             >
-              {t("dialogs.delete.stillRemembered", { name: called })}
-              {canRest
-                ? ` ${t("dialogs.delete.orInactive", { name: called })}`
-                : null}
+              {t(
+                canRest
+                  ? "dialogs.delete.orInactive"
+                  : "dialogs.delete.stillRemembered",
+                { name: called },
+              )}
             </Callout>
           ) : null}
         </AlertPanel>

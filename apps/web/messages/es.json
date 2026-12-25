@@ -2029,7 +2029,7 @@
         "knownBy": "{names} {count, plural, one {conoce} other {conocen}} a este personaje",
         "others": "{count, plural, one {# más} other {# más}}",
         "stillRemembered": "Seguirán recordando a {name}, pero no podrán contactar.",
-        "orInactive": "Si desactivas a {name}, queda en pausa y se conserva todo.",
+        "orInactive": "Seguirán recordando a {name}, pero no podrán contactar. Si desactivas a {name}, queda en pausa y se conserva todo.",
         "makeInactive": "Desactivar",
         "madeInactive": "{name} ya no está activo"
       },

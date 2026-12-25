@@ -2029,7 +2029,7 @@
         "knownBy": "{names} {count, plural, one {knows} other {know}} them",
         "others": "{count, plural, one {# other} other {# others}}",
         "stillRemembered": "They'll still remember {name}, but can't reach them.",
-        "orInactive": "Making {name} inactive pauses them and keeps everything.",
+        "orInactive": "They'll still remember {name}, but can't reach them. Making {name} inactive pauses them and keeps everything.",
         "makeInactive": "Make inactive",
         "madeInactive": "{name} is now inactive"
       },

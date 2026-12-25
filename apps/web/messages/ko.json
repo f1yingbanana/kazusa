@@ -2029,7 +2029,7 @@
         "knownBy": "{count, plural, other {아는 캐릭터: {names}}}",
         "others": "{count, plural, other {다른 #명}}",
         "stillRemembered": "{name}에 대한 기억은 남지만 더는 연락할 수 없습니다.",
-        "orInactive": "비활성화하면 모든 것을 그대로 두고 {name}의 활동만 멈춥니다.",
+        "orInactive": "{name}에 대한 기억은 남지만 더는 연락할 수 없습니다. 비활성화하면 모든 것을 그대로 두고 {name}의 활동만 멈춥니다.",
         "makeInactive": "비활성화",
         "madeInactive": "{name} 비활성화됨"
       },

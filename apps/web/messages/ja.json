@@ -2029,7 +2029,7 @@
         "knownBy": "{count, plural, other {{names}と知り合いです}}",
         "others": "{count, plural, other {ほか#人}}",
         "stillRemembered": "{name}のことは覚えたままですが、連絡は取れなくなります。",
-        "orInactive": "非アクティブにすれば、すべて残したまま{name}を休ませられます。",
+        "orInactive": "{name}のことは覚えたままですが、連絡は取れなくなります。非アクティブにすれば、すべて残したまま{name}を休ませられます。",
         "makeInactive": "非アクティブにする",
         "madeInactive": "{name}を非アクティブにしました"
       },

@@ -2029,7 +2029,7 @@
         "knownBy": "{count, plural, other {{names}认识该角色}}",
         "others": "{count, plural, other {另外 # 人}}",
         "stillRemembered": "他们仍会记得 {name}，但再也联系不上。",
-        "orInactive": "改为退场可以让 {name} 暂停活动，并保留一切。",
+        "orInactive": "他们仍会记得 {name}，但再也联系不上。改为退场可以让 {name} 暂停活动，并保留一切。",
         "makeInactive": "让其退场",
         "madeInactive": "{name} 已退场"
       },
