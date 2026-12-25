@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST as PROXY_POST } from "../../app/kazusa/[...path]/route";
+import { POST as HOST_POST } from "../../app/owner/route";
 import { DELETE, POST } from "../../app/sign-in/route";
 import {
   PrivateWorldError,
@@ -66,6 +67,24 @@ describe("owner sign-in on a public frontend", () => {
     const viewer = viewerWith(sessionOf(response));
     expect(viewer.role).toBe("owner");
     expect(viewer.local).toBe(false);
+  });
+
+  it("signs in the server that hosts it, as Kazusa Cloud asks", async () => {
+    // A server's request has no Origin.
+    const ask = (token: unknown) =>
+      HOST_POST(
+        new Request(`${ORIGIN}/owner`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token }),
+        }),
+      );
+    const response = await ask(TOKEN);
+    expect(response.ok).toBe(true);
+    expect(sessionOf(response)).toMatch(/^kazusa_owner=/);
+    expect(viewerWith(sessionOf(response)).role).toBe("owner");
+    expect((await ask("b".repeat(64))).status).toBe(401);
+    expect((await ask(undefined)).headers.get("set-cookie")).toBeNull();
   });
 
   it("refuses a wrong, missing, oversized or cross-site sign-in", async () => {

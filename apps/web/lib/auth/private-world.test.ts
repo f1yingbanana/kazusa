@@ -25,11 +25,12 @@ type Handler = (
 
 /**
  * What a stranger may ask of a private world: to enter a code, or sign out. Add
- * a route here only if anyone at all should reach it.
+ * a route here only if anyone at all should reach it. `owner` is the host's.
  */
 const OPEN: Readonly<Record<string, number>> = {
   "POST sign-in": 401,
   "DELETE sign-in": 204,
+  "POST owner": 401,
 };
 
 const upstream = vi.fn<typeof fetch>();

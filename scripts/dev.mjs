@@ -257,7 +257,7 @@ const firstRun = !existsSync(CONFIG);
 const given = process.env.KAZUSA_OWNER_TOKEN?.trim() || undefined;
 // It is the only thing between a visitor and the owner's seat, becomes a line
 // of the env file, and has to fit the sign-in request
-// (`apps/web/app/owner/route.ts`).
+// (`apps/web/app/sign-in/route.ts`).
 if (given !== undefined && !/^[\w.~+/=-]{32,512}$/.test(given))
   fail(
     "KAZUSA_OWNER_TOKEN must be 32 to 512 characters, none of them a space or a line break.",

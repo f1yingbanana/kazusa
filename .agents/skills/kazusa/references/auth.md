@@ -215,8 +215,10 @@ the Gateway token: `POST /sign-in` compares it in constant time and issues
 HttpOnly, SameSite=Lax (arriving by a link from elsewhere must not show the
 owner a private page), Secure under HTTPS, valid 30 days. The token itself is
 not stored in the cookie. Token rotation signs out every device;
-`DELETE /sign-in` signs out that browser. This optional desktop/tunnel flow is
-separate from a read-only public demo.
+`DELETE /sign-in` signs out that browser. A host's server signs in at
+`POST /owner` with `{token}`: Kazusa Cloud calls it on worlds of every version,
+so keep its address and shape. This optional desktop/tunnel flow is separate
+from a read-only public demo.
 
 The signed-in desktop owner may maintain setup/start-over and app/world updates
 (`requireMaintainer`, `canMaintain`); setup/start-over refuse an existing world.
