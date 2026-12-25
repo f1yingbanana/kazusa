@@ -687,6 +687,8 @@ export function createSetup(
    * The first listed world, fetched into `library/` from the moment setup is
    * first shown: most players pick it, and the rest leave it for the system
    * agent to learn from. Picking it waits on this instead of starting again.
+   * Where a world was picked already, only that one: a hosted world's disk may
+   * not hold both.
    */
   type Ahead = {
     readonly id: string;
@@ -696,6 +698,9 @@ export function createSetup(
   let ahead: Ahead | undefined;
   /** Picks waiting on `ahead`, each stoppable without stopping the fetch. */
   const waitingOnAhead = new Set<AbortController>();
+
+  /** The world picked before the guide, as a container is given one. */
+  const givenWorld = () => process.env.KAZUSA_WORLD?.trim() || null;
 
   /** Off when the installer was told not to (`install.json`), else on. */
   function fetchingAhead(): boolean {
@@ -715,7 +720,8 @@ export function createSetup(
     const first = listed.find(
       (world) => !("error" in world) && !world.downloaded && !world.bundled,
     );
-    if (!first) return;
+    const given = givenWorld();
+    if (!first || (given && given !== first.id)) return;
     const running: Ahead = {
       id: first.id,
       done: Promise.resolve(),
@@ -819,9 +825,7 @@ export function createSetup(
         : {
             providers: await offered(),
             savedKey: await savedKey(),
-            preset: isClone(liveDir)
-              ? null
-              : process.env.KAZUSA_WORLD?.trim() || null,
+            preset: isClone(liveDir) ? null : givenWorld(),
           }),
     };
   }

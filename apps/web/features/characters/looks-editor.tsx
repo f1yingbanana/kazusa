@@ -1,12 +1,13 @@
 "use client";
 
-import type {
-  WikiCharacterResponse,
-  WikiPicture,
-  WikiSticker,
+import {
+  takenByOutfit,
+  type WikiCharacterResponse,
+  type WikiPicture,
+  type WikiSticker,
 } from "@kazusa/client";
 import { PlusIcon, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import {
@@ -16,12 +17,13 @@ import {
 } from "@/lib/source/wiki/editor";
 import { toPictureName } from "@/lib/wiki/text";
 import { Button } from "@/ui/button";
+import { cx } from "@/ui/cx";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
-import { TextInput } from "@/ui/input";
+import { TextArea, TextInput } from "@/ui/input";
 import { failureText } from "../wiki/failure";
 import { AddPictureDialog, AddTile, PictureTile } from "../wiki/pictures";
 
-/** Pictures grouped by what is worn: the usual clothes first, then each outfit. */
+/** Pictures by outfit: those that name none first, then each outfit. */
 export function byOutfit<P extends WikiPicture>(
   pictures: readonly P[],
   outfits: Readonly<Record<string, string>>,
@@ -32,7 +34,7 @@ export function byOutfit<P extends WikiPicture>(
   }));
 }
 
-/** A text saved when the field is left, put back if the save fails. */
+/** One line of words, shown whole. Saved on leaving, put back if that fails. */
 function SavedOnLeave({
   value,
   label,
@@ -49,7 +51,8 @@ function SavedOnLeave({
   const [text, setText] = useState(value);
   const [saving, setSaving] = useState(false);
   return (
-    <TextInput
+    <TextArea
+      rows={1}
       value={text}
       aria-label={label}
       placeholder={placeholder}
@@ -57,8 +60,8 @@ function SavedOnLeave({
       className={className}
       onChange={(event) => setText(event.target.value)}
       onBlur={() => {
-        if (saving) return;
-        const next = text.trim();
+        if (saving || text === value) return;
+        const next = text.trim().replace(/\s+/g, " ");
         if (next === value) return;
         setSaving(true);
         void onSave(next)
@@ -69,7 +72,9 @@ function SavedOnLeave({
           .finally(() => setSaving(false));
       }}
       onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.currentTarget.blur();
       }}
     />
   );
@@ -97,13 +102,13 @@ function OutfitHead({
   return (
     <div className="flex flex-col gap-1.5">
       <h3 className="text-[0.9375rem] font-extrabold capitalize">{outfit}</h3>
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         <SavedOnLeave
           key={worn}
           value={worn}
           label={t("outfitDescriptionLabel", { outfit })}
           placeholder={t("whatIsWorn")}
-          className="h-9 max-w-xl flex-1"
+          className="max-w-xl flex-1 resize-none py-2 text-sm leading-normal"
           onSave={async (text) => {
             if (!text) throw new Error(t("outfitDescriptionRequired"));
             await saveStickers({ id, outfits: { [outfit]: text } });
@@ -138,10 +143,10 @@ function OutfitHead({
 }
 
 /**
- * Their looks, opened to be changed: each outfit's portraits and stickers,
- * pictures replaced by dropping one on them, new ones added by mood, what a
- * sticker shows and what an outfit is said in words, and outfits added and
- * taken away. Each change saves as it is made.
+ * Their looks, opened to be changed: each outfit's portraits, then the
+ * stickers, pictures replaced by dropping one on them, new ones added by mood,
+ * what a sticker shows and what an outfit is said in words, and outfits added
+ * and taken away. Each change saves as it is made.
  */
 export function LooksEditor({
   character,
@@ -160,12 +165,22 @@ export function LooksEditor({
   }>();
   const [word, setWord] = useState("");
   const [worn, setWorn] = useState("");
+  const wordError = useId();
   const { id, name } = character;
   const portraits = byOutfit(character.portraits, character.outfits);
   const stickers = byOutfit<WikiSticker>(character.stickers, character.outfits);
   const newWord = toPictureName(word);
-  const canAdd =
-    Boolean(newWord) && Boolean(worn.trim()) && !(newWord in character.outfits);
+  const outfits = Object.keys(character.outfits);
+  const known = outfits.includes(newWord);
+  const moved =
+    newWord && !known
+      ? takenByOutfit(
+          newWord,
+          outfits,
+          [...character.portraits, ...character.stickers].map((p) => p.name),
+        )
+      : undefined;
+  const canAdd = Boolean(newWord) && Boolean(worn.trim()) && !known && !moved;
   const taken = new Set(
     adding?.kind === "sticker"
       ? character.stickers.map((s) => s.name)
@@ -176,8 +191,9 @@ export function LooksEditor({
     kind: "portrait" | "sticker",
     picture: string,
     file: File,
+    mood?: string,
   ) => {
-    await uploadPicture({ kind, owner: id, name: picture }, file);
+    await uploadPicture({ kind, owner: id, name: picture, mood }, file);
     await onChanged();
   };
   const remove = async (kind: "portrait" | "sticker", picture: string) => {
@@ -187,106 +203,47 @@ export function LooksEditor({
 
   return (
     <div className="flex flex-col gap-9">
-      {portraits.map(({ outfit, pictures }, index) => {
-        const sent = stickers[index]?.pictures ?? [];
-        return (
-          <section
-            key={outfit ?? ""}
-            aria-label={outfit ?? t("usualClothes")}
-            className="flex flex-col gap-4 motion-safe:animate-ui-rise"
-          >
-            <OutfitHead
-              id={id}
-              outfit={outfit}
-              worn={outfit ? (character.outfits[outfit] ?? "") : ""}
-              empty={pictures.length === 0 && sent.length === 0}
-              onChanged={onChanged}
-            />
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-bold text-ui-soft">
-                {t("portraits")}
-              </span>
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
-                {pictures.map((portrait) => (
-                  <li key={portrait.name}>
-                    <PictureTile
-                      url={portrait.url}
-                      name={portrait.mood}
-                      what={t("portraitWhat", {
-                        name,
-                        picture: portrait.name,
-                      })}
-                      aspect="aspect-[4/5]"
-                      fit="face"
-                      editable
-                      onReplace={(file) =>
-                        upload("portrait", portrait.name, file)
-                      }
-                      onRemove={() => remove("portrait", portrait.name)}
-                    />
-                  </li>
-                ))}
-                <li>
-                  <AddTile
-                    label={t("addLook")}
-                    aspect="aspect-[4/5]"
-                    onClick={() => setAdding({ kind: "portrait", outfit })}
-                  />
-                </li>
-              </ul>
-            </div>
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-bold text-ui-soft">
-                {t("stickers")}
-              </span>
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3">
-                {sent.map((sticker) => (
-                  <li key={sticker.name}>
-                    <PictureTile
-                      url={sticker.url}
-                      name={sticker.mood}
-                      what={t("stickerWhat", {
-                        name,
-                        picture: sticker.name,
-                      })}
-                      editable
-                      onReplace={(file) =>
-                        upload("sticker", sticker.name, file)
-                      }
-                      onRemove={() => remove("sticker", sticker.name)}
-                    >
-                      <SavedOnLeave
-                        key={sticker.look ?? ""}
-                        value={sticker.look ?? ""}
-                        label={t("stickerShowsLabel", {
-                          sticker: sticker.name,
-                        })}
-                        placeholder={t("stickerShowsPlaceholder", {
-                          mood: sticker.mood,
-                        })}
-                        className="h-8 px-2.5 text-xs"
-                        onSave={async (text) => {
-                          await saveStickers({
-                            id,
-                            looks: { [sticker.name]: text || null },
-                          });
-                          await onChanged();
-                        }}
-                      />
-                    </PictureTile>
-                  </li>
-                ))}
-                <li>
-                  <AddTile
-                    label={t("addSticker")}
-                    onClick={() => setAdding({ kind: "sticker", outfit })}
-                  />
-                </li>
-              </ul>
-            </div>
-          </section>
-        );
-      })}
+      {portraits.map(({ outfit, pictures }, index) => (
+        <section
+          key={outfit ?? ""}
+          aria-label={outfit ?? t("usualClothes")}
+          className="flex flex-col gap-4 motion-safe:animate-ui-rise"
+        >
+          <OutfitHead
+            id={id}
+            outfit={outfit}
+            worn={outfit ? (character.outfits[outfit] ?? "") : ""}
+            empty={pictures.length === 0 && !stickers[index]?.pictures.length}
+            onChanged={onChanged}
+          />
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
+            {pictures.map((portrait) => (
+              <li key={portrait.name}>
+                <PictureTile
+                  url={portrait.url}
+                  name={portrait.mood}
+                  what={t("portraitWhat", {
+                    name,
+                    picture: portrait.name,
+                  })}
+                  aspect="aspect-[4/5]"
+                  fit="face"
+                  editable
+                  onReplace={(file) => upload("portrait", portrait.name, file)}
+                  onRemove={() => remove("portrait", portrait.name)}
+                />
+              </li>
+            ))}
+            <li>
+              <AddTile
+                label={t("addLook")}
+                aspect="aspect-[4/5]"
+                onClick={() => setAdding({ kind: "portrait", outfit })}
+              />
+            </li>
+          </ul>
+        </section>
+      ))}
 
       <form
         noValidate
@@ -308,10 +265,21 @@ export function LooksEditor({
           <TextInput
             value={word}
             placeholder={t("newOutfitPlaceholder")}
-            className="h-9"
+            aria-invalid={moved ? true : undefined}
+            aria-describedby={moved ? wordError : undefined}
+            className={cx("h-9", moved && "inset-ring-ui-danger")}
             onChange={(event) => setWord(event.target.value)}
           />
         </label>
+        {moved ? (
+          <p
+            id={wordError}
+            role="alert"
+            className="basis-full text-xs font-semibold text-ui-danger sm:order-last"
+          >
+            {t("outfitTakesPicture", { picture: moved })}
+          </p>
+        ) : null}
         <label className="flex min-w-60 flex-1 flex-col gap-1.5 text-sm font-bold">
           {t("whatIsWorn")}
           <TextInput
@@ -331,6 +299,68 @@ export function LooksEditor({
         </Button>
       </form>
 
+      <section
+        aria-label={t("stickers")}
+        className="flex flex-col gap-6 border-t border-ui-line pt-6"
+      >
+        <h3 className="text-[0.9375rem] font-extrabold">{t("stickers")}</h3>
+        {stickers.map(({ outfit, pictures }) => (
+          <section
+            key={outfit ?? ""}
+            aria-label={outfit ?? t("stickers")}
+            className="flex flex-col gap-2"
+          >
+            {outfit ? (
+              <h4 className="text-[0.8125rem] font-bold text-ui-soft capitalize">
+                {outfit}
+              </h4>
+            ) : null}
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
+              {pictures.map((sticker) => (
+                <li key={sticker.name}>
+                  <PictureTile
+                    url={sticker.url}
+                    name={sticker.mood}
+                    what={t("stickerWhat", {
+                      name,
+                      picture: sticker.name,
+                    })}
+                    editable
+                    onReplace={(file) => upload("sticker", sticker.name, file)}
+                    onRemove={() => remove("sticker", sticker.name)}
+                  >
+                    <SavedOnLeave
+                      key={sticker.look ?? ""}
+                      value={sticker.look ?? ""}
+                      label={t("stickerShowsLabel", {
+                        sticker: sticker.name,
+                      })}
+                      placeholder={t("stickerShowsPlaceholder", {
+                        mood: sticker.mood,
+                      })}
+                      className="resize-none px-2.5 py-1.5 text-xs leading-normal"
+                      onSave={async (text) => {
+                        await saveStickers({
+                          id,
+                          looks: { [sticker.name]: text || null },
+                        });
+                        await onChanged();
+                      }}
+                    />
+                  </PictureTile>
+                </li>
+              ))}
+              <li>
+                <AddTile
+                  label={t("addSticker")}
+                  onClick={() => setAdding({ kind: "sticker", outfit })}
+                />
+              </li>
+            </ul>
+          </section>
+        ))}
+      </section>
+
       <AddPictureDialog
         open={adding !== undefined}
         onOpenChange={(open) => !open && setAdding(undefined)}
@@ -339,11 +369,13 @@ export function LooksEditor({
             ? t("addStickerTitle", { name })
             : t("addLookTitle", { name })
         }
+        kind={adding?.kind ?? "portrait"}
         outfit={adding?.outfit}
+        outfits={outfits}
         taken={taken}
-        onAdd={async (picture, file) => {
+        onAdd={async (picture, mood, file) => {
           if (!adding) return;
-          await upload(adding.kind, picture, file);
+          await upload(adding.kind, picture, file, mood);
           toast.success(t("addedPicture", { picture }));
         }}
       />

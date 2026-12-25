@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import type { PortraitsResponse } from "@kazusa/client";
+import { splitPictureName } from "@kazusa/client";
 import { z } from "zod";
 import {
   fileMtime,
   pictureEntry,
   pictureVersion,
   readPictures,
-  splitPictureName,
 } from "../pictures.ts";
 import { declaredOutfits } from "../stickers/stickers.ts";
 

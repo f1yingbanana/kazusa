@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitPictureName } from "./pictures.ts";
+import { splitPictureName, takenByOutfit } from "./picture-names.ts";
 
 describe("a picture's name", () => {
   const outfits = new Map([
@@ -31,5 +31,14 @@ describe("a picture's name", () => {
     expect(splitPictureName("swimming-happy", outfits)).toEqual({
       rest: "swimming-happy",
     });
+  });
+
+  it("is taken by an outfit added later that it starts with", () => {
+    const added = (word: string, ...names: string[]) =>
+      takenByOutfit(word, outfits.keys(), names);
+    expect(added("band", "happy", "band-practice")).toBe("band-practice");
+    // Out of another outfit, too.
+    expect(added("swim-meet", "swim-meet-happy")).toBe("swim-meet-happy");
+    expect(added("band", "band", "bandana-happy", "swim-band")).toBeUndefined();
   });
 });

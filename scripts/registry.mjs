@@ -76,7 +76,7 @@ const MAX_REDIRECTS = 3;
 /** Waits between tries when a registry can't be reached. */
 const RETRY_MS = [1000, 5000, 15_000];
 
-async function request(name, url, { secret, body, signal, timeout }) {
+async function request(url, { secret, body, signal, timeout }) {
   let response;
   let answer;
   try {
@@ -97,21 +97,21 @@ async function request(name, url, { secret, body, signal, timeout }) {
     answer = await response.json();
   } catch (error) {
     if (signal?.aborted) throw new Error("Cancelled.");
-    throw new Error(`Couldn't reach ${name}. Check your connection.`, {
+    throw new Error("Couldn't connect. Check your connection.", {
       cause: error,
     });
   }
   if (response.ok) return answer?.data;
   throw Object.assign(
-    new Error(answer?.error?.message ?? `${name} refused it.`),
+    new Error(answer?.error?.message ?? "The server refused it."),
     { code: answer?.error?.code ?? "unknown", status: response.status },
   );
 }
 
 /**
- * The registry at `origin`: its name, whether it takes worlds (`publishes`),
- * and what it can be asked. Undefined when that site isn't one. A registry
- * answers the same when asked again, so a lost answer is no loss.
+ * The registry at `origin`: whether it takes worlds (`publishes`), and what it
+ * can be asked. Undefined when that site isn't one. A registry answers the same
+ * when asked again, so a lost answer is no loss.
  */
 export async function findRegistry(origin, signal) {
   // One elsewhere has no business with what runs on this machine.
@@ -136,7 +136,6 @@ export async function findRegistry(origin, signal) {
     // No such file, no JSON, or nobody there.
   }
   if (!found) return undefined;
-  const { name } = found;
   const { World, Upload, Start, Result } = answers(allowed);
   const at = (service) => {
     const url = service && URL.parse(service, origin)?.href;
@@ -149,11 +148,11 @@ export async function findRegistry(origin, signal) {
     for (let tries = 0; ; tries++)
       try {
         const answer = schema.safeParse(
-          await request(name, url, { timeout: 60_000, ...options }),
+          await request(url, { timeout: 60_000, ...options }),
         );
         if (answer.success) return answer.data;
         throw Object.assign(
-          new Error(`${name} answered in a way this Kazusa doesn't know.`),
+          new Error("The server answered in a way this Kazusa doesn't know."),
           { code: "unknown" },
         );
       } catch (error) {
@@ -171,8 +170,8 @@ export async function findRegistry(origin, signal) {
   };
 
   return {
-    origin,
-    name,
+    // As a page there has it, however it was written.
+    origin: new URL(origin).origin,
     publishes: publish !== undefined,
     /** The worlds it offers, newest first. */
     list: async () =>

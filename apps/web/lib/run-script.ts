@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import type { Readable } from "node:stream";
+import type { PublishTrouble } from "./publish/publish.ts";
 
 /**
  * The repository's root: the frontend runs from `apps/web`. Untraced, or
@@ -13,7 +14,12 @@ export const ROOT = path.resolve(
 
 export type ScriptResult =
   | { readonly ok: true; readonly value: Record<string, unknown> }
-  | { readonly ok: false; readonly error: string };
+  | {
+      readonly ok: false;
+      readonly error: string;
+      /** What went wrong, for the page to say in the reader's language. */
+      readonly about?: PublishTrouble;
+    };
 
 /** How far a long script has got, as it reports it (`{"progress": …}`). */
 export interface ScriptProgress {
@@ -98,6 +104,7 @@ export function runScript(
             typeof body?.error === "string"
               ? body.error
               : stderr.trim() || `${script} didn't answer.`,
+          about: body?.about as PublishTrouble | undefined,
         });
     });
   });
