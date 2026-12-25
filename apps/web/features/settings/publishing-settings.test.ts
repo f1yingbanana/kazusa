@@ -283,7 +283,8 @@ it("warns that a newer version is out, and publishes without it if told to", asy
   show();
   expect(await screen.findByText(isOut(2))).toBeTruthy();
   expect(screen.queryByText("Published")).toBeNull();
-  expect(screen.getByText("Version 1")).toBeTruthy();
+  // It would read as the one about to go out.
+  expect(screen.queryByText("Version 1")).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
   fireEvent.click(await button("Update"));
   expect(openSettings).toHaveBeenCalledWith("updates");
@@ -301,7 +302,7 @@ it("warns that a newer version is out, and publishes without it if told to", asy
     );
   await anyway();
   expect(await screen.findByText("Publish without version 2?")).toBeTruthy();
-  expect(screen.getByText(/^It changed 12 files\./)).toBeTruthy();
+  expect(screen.getByText("This undoes its changes to 12 files.")).toBeTruthy();
   await answer("Cancel");
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(sent).toEqual([]);
@@ -321,7 +322,7 @@ it("warns that a newer version is out, and publishes without it if told to", asy
   );
   await anyway();
   expect(await screen.findByText("Publish without version 3?")).toBeTruthy();
-  expect(screen.getByText("Your version won't have its changes.")).toBeTruthy();
+  expect(screen.getByText("This undoes its changes.")).toBeTruthy();
   cleanup();
 
   // Updated since: the last one published from here is an old one.

@@ -401,7 +401,7 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                       <ArrowUpRightIcon aria-hidden />
                     </Button>
                   ) : null}
-                  {version ? (
+                  {version && !behind ? (
                     <span className="text-sm text-ui-soft tabular-nums">
                       {t("version", { version })}
                     </span>
@@ -441,6 +441,7 @@ function PublishWorld({ check }: { check: PublishCheck }) {
         onOpenChange={setIsAsking}
       >
         <AlertPanel
+          danger
           title={t("anywayTitle", { version: behind?.version ?? "" })}
           description={
             behind?.changed
