@@ -263,6 +263,8 @@ describe("CommandPalette", () => {
 
   it.each([
     ["naptime", "Hoshino Takanashi (Naptime)"],
+    ["nap time", "Hoshino Takanashi (Naptime)"],
+    ["hosh ino", "Hoshino Takanashi"],
     ["bob", "Robert Smith (Bob)"],
     ["smith", "Robert Smith"],
   ])("searches for %s and labels the result %s", async (query, name) => {

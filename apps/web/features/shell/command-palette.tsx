@@ -37,6 +37,7 @@ import { placeName } from "@kazusa/pages/map";
 import {
   groupRanked,
   KIND_WEIGHT,
+  matchesName,
   normalize,
   rank,
   type SearchEntry,
@@ -300,8 +301,8 @@ function Row({ entry, needle }: { entry: PaletteEntry; needle?: string }) {
   const label =
     needle &&
     entry.shortName &&
-    normalize(entry.shortName).includes(needle) &&
-    !normalize(entry.name).includes(needle)
+    matchesName(needle, entry.shortName) &&
+    !matchesName(needle, entry.name)
       ? `${entry.name} (${entry.shortName})`
       : entry.name;
   return (

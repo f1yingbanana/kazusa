@@ -238,18 +238,11 @@ describe("retrieve", () => {
   });
 
   it("recalls a world short name through a personal page unless that page has its own", () => {
-    write(
-      "world/characters/robert-smith.md",
-      "---\nname: Robert Smith\nshort_name: Bob\n---\n",
-    );
-    write(
-      "agents/ann/wiki/characters/robert-smith.md",
-      "---\nname: Robert Smith\n---\nMy neighbour.\n",
-    );
-    write(
-      "agents/joe/wiki/characters/robert-smith.md",
-      "---\nname: Robert Smith\nshort_name: Bobby\n---\nMy friend.\n",
-    );
+    const file = "characters/robert-smith.md";
+    const card = (short = "") => `---\nname: Robert Smith\n${short}\n---\n`;
+    write(`world/${file}`, card("short_name: Bob"));
+    write(`agents/ann/wiki/${file}`, card());
+    write(`agents/joe/wiki/${file}`, card("short_name: Bobby"));
     const mentioned = (agentId: string, stimulus: string) =>
       retrieve(index, { agentId, stimulus, now: NOW })
         .find(({ id }) => id === "robert-smith")
@@ -258,6 +251,14 @@ describe("retrieve", () => {
     expect(mentioned("ann", "The boats bob up and down.")).toBe(false);
     expect(mentioned("joe", "We invited Bobby.")).toBe(true);
     expect(mentioned("joe", "We invited Bob.")).toBe(false);
+  });
+
+  it("does not expand a hyphenated name part into a write target", () => {
+    const watson = parsePage("# Mary-Jane Watson", "characters/watson.md");
+    expect(mentionsIn("Mary Jane", [watson], "write")).toEqual([]);
+    expect(mentionsIn("Mary-Jane Watson", [watson], "write")).toEqual([
+      "watson",
+    ]);
   });
 
   it("recalls a person by a capitalized short name outside their full name", () => {

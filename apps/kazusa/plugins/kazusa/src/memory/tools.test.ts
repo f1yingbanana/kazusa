@@ -399,6 +399,19 @@ describe("a turn's query embeddings", () => {
 });
 
 describe("remember", () => {
+  it("does not treat a world short name alone as a known subject", async () => {
+    const file = "characters/robert-smith.md";
+    writeFileSync(
+      path.join(root, "world", file),
+      "---\nname: Robert Smith\nshort_name: Bob\n---\nA stranger.\n",
+    );
+    await call("remember", "mara-vell", { about: "Bob", note: "He arrived." });
+    expect(page("mara-vell", "concepts/bob.md")).toContain("He arrived.");
+    expect(existsSync(path.join(root, "agents/mara-vell/wiki", file))).toBe(
+      false,
+    );
+  });
+
   it("adds a note to an existing page, resolved by name", async () => {
     await call("remember", "mara-vell", {
       about: "Tobin",

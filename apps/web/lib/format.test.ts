@@ -2,16 +2,12 @@ import { describe, expect, it } from "vitest";
 import { formatBytes, shortName, shortVersion } from "./format";
 
 describe("shortName", () => {
-  it("uses the character's preferred label regardless of full name order", () => {
-    expect(shortName({ name: "Tsukiyuki Miyako", shortName: "Miyako" })).toBe(
-      "Miyako",
-    );
-    expect(shortName({ name: "Saiba Momoi", shortName: "Momoi" })).toBe(
-      "Momoi",
-    );
-    expect(shortName({ name: "Saiba Midori", shortName: "Midori" })).toBe(
-      "Midori",
-    );
+  it.each([
+    ["Tsukiyuki Miyako", "Miyako"],
+    ["Saiba Momoi", "Momoi"],
+    ["Saiba Midori", "Midori"],
+  ])("uses the preferred label for %s", (name, preferred) => {
+    expect(shortName({ name, shortName: preferred })).toBe(preferred);
   });
 
   it("preserves single names and the first-word default for other worlds", () => {

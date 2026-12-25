@@ -13,7 +13,7 @@ import {
   useDeleteWikiPage,
   useSaveWikiPage,
 } from "@/hooks/use-wiki";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { useFormatters } from "@/lib/i18n/format";
 import { fetchCharacterPast } from "@/lib/source/characters/http";
 import { useSources } from "@/lib/source/provider";
@@ -111,7 +111,7 @@ export function DeletePageDialog({
   const known = useKnownBy(character ? page.id : undefined);
   const { apply } = useStage();
   const offstage = useOffstage();
-  const called = firstName(page?.name ?? "");
+  const called = page ? shortName(byId.get(page.id) ?? page) : "";
   const canRest = page && known.count > 0 && !offstage.has(page.id) && apply;
 
   async function remove({ id, name }: Pick<WikiListItem, "id" | "name">) {

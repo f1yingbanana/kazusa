@@ -11,6 +11,7 @@ const PLACE = { id: "rooftop", kind: "concept", personal: false } as const;
 
 const YUUKA = `---
 name: Yuuka Hayase
+short_name: Yuu
 known: { everyone: heard of }
 in: { Seminar: close, Millennium: knows }
 home: room_yuuka
@@ -66,40 +67,13 @@ describe("a page in the Wiki's form", () => {
     const text = composePage(YUUKA, form, false, SPOT);
     const before = parsePage(YUUKA, "characters/yuuka-hayase.md");
     const after = parsePage(text, "characters/yuuka-hayase.md");
+    expect(after.shortName).toBe("Yuu");
     expect(after.in).toEqual(before.in);
     expect(after.known).toEqual(before.known);
     expect(after.everyone).toBe("heard of");
     expect(after.sections).toEqual(before.sections);
     expect(after.lead).toBe(before.lead);
     expect(text).toContain("halo: a visor-like ring");
-  });
-
-  it("keeps the familiar name on the card when extra fields move to the text", () => {
-    const source = YUUKA.replaceAll("Yuuka Hayase", "Hayase Yuuka").replace(
-      "name: Hayase Yuuka",
-      "name: Hayase Yuuka\nshort_name: Yuuka",
-    );
-    const form = splitPage(source, SPOT);
-    const saved = composePage(source, form, true, SPOT);
-    expect(parsePage(saved, "characters/yuuka-hayase.md")).toMatchObject({
-      name: "Hayase Yuuka",
-      shortName: "Yuuka",
-    });
-  });
-
-  it("drops a hidden short name on rename and keeps the old full name as an alias", () => {
-    const source = YUUKA.replace(
-      "name: Yuuka Hayase",
-      "name: Yuuka Hayase\nshort_name: Yuu",
-    );
-    const form = splitPage(source, SPOT);
-    const renamed = { ...form, fields: { ...form.fields, name: "Ada Lee" } };
-    const saved = composePage(source, renamed, false, SPOT);
-    const page = parsePage(saved, "characters/yuuka-hayase.md");
-    expect(page.name).toBe("Ada Lee");
-    expect(page.aliases).toContain("Yuuka Hayase");
-    expect(page.shortName).toBeUndefined();
-    expect(saved).not.toContain("short_name");
   });
 
   it("keeps an author's short_name as ordinary metadata when renaming a concept", () => {
@@ -119,6 +93,10 @@ describe("a page in the Wiki's form", () => {
   it("moves fields Kazusa doesn't read into the text", () => {
     const form = splitPage(YUUKA, SPOT);
     const text = composePage(YUUKA, form, true, SPOT);
+    expect(parsePage(text, "characters/yuuka-hayase.md")).toMatchObject({
+      name: "Yuuka Hayase",
+      shortName: "Yuu",
+    });
     expect(text).not.toContain("halo:");
     expect(text).toContain(
       "## Details\n\n- Year: 2nd\n- Halo: a visor-like ring",
@@ -227,7 +205,7 @@ Windy.
     expect(renamed).toContain("\n# Cake Club\n");
   });
 
-  it("keeps the old name as another name when renamed", () => {
+  it("keeps the old name as an alias and clears the short name on rename", () => {
     const form = splitPage(YUUKA, SPOT);
     const text = composePage(
       YUUKA,
@@ -238,6 +216,8 @@ Windy.
     const page = parsePage(text, "characters/yuuka-hayase.md");
     expect(page.name).toBe("Yuuka");
     expect(page.aliases).toEqual(["Yuuka Hayase"]);
+    expect(page.shortName).toBeUndefined();
+    expect(text).not.toContain("short_name");
   });
 
   it("titles text written before any heading, and keeps a page's own voice its own", () => {
