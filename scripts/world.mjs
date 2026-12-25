@@ -95,11 +95,13 @@ import {
   downloaded,
   fetchInto,
   fetchReleased,
+  forgetOpened,
   githubRepo,
   initBundledClone,
   initWorld,
   isClone,
   newestRemoteRelease,
+  openedWorld,
   originOf,
   PLAY,
   registryEntry,
@@ -114,10 +116,9 @@ import {
   stageRequest,
 } from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
 import {
-  forgetOpened,
+  clearPlaced,
   forgetPacked,
   isNewer,
-  openedWorld,
   openWorldFile,
   packSave,
   placeGame,
@@ -629,6 +630,8 @@ function moveIn(root, bin, partial) {
     throw new Error("A world is set up already.");
   }
   mkdirSync(world, { recursive: true });
+  // Before anything of it goes: what says which of `.state/` is a file's.
+  if (isClone(world)) clearPlaced(repoGit(bin, world), world);
   const parts = readdirSync(world).filter((part) => !machines(part));
   // A listed world picked before, never set up, goes back to the library
   // whole; only this machine's config and state stay. A shelf without its

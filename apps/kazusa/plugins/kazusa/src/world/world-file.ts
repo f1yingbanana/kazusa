@@ -1,11 +1,14 @@
+import { randomUUID } from "node:crypto";
 import {
   closeSync,
+  existsSync,
   mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
   readSync,
   realpathSync,
+  rmdirSync,
   rmSync,
   statfsSync,
   writeFileSync,
@@ -22,9 +25,9 @@ import { SENT_PICTURES } from "../sent-pictures/place.ts";
 import {
   copyAgent,
   copyMessages,
-  GAME_STORES,
   readStores,
   REMOVED,
+  removeStores,
   replaceIn,
   secretsIn,
   secretsOf,
@@ -47,12 +50,16 @@ import {
   commitOf,
   compareVersions,
   initWorld,
+  OPENED,
+  OPENED_NOTE,
   originOf,
+  PLACING,
   registryEntry,
   RELEASE_TAG,
   setRegistryEntry,
   setUntrusted,
   standOn,
+  type OpenedWorld,
 } from "./repo.ts";
 import { findSave, SHARED_DB, trailersOf } from "./saves.ts";
 
@@ -94,11 +101,6 @@ export class WorldFileError extends Error {
 
 /** The one ref a file has; its last part is the Kazusa that made it. */
 const PACKED = "refs/kazusa/file/";
-/** A file opened here whose game isn't in place yet. */
-const OPENED = "refs/kazusa/opened";
-/** Beside it: what setup says of it, and that `world/` came from one. */
-const OPENED_NOTE = "kazusa-opened.json";
-
 const GAME = ".state/kazusa/game.json";
 const MESSAGES = ".state/kazusa/messages.sqlite";
 const AGENT =
@@ -145,6 +147,10 @@ const SETTINGS = z.object({
 export type GameSettings = z.infer<typeof SETTINGS>;
 
 /** What `game.json` holds. */
+const GAME_FILE = z.object({
+  settings: SETTINGS,
+  stores: z.record(z.string(), z.array(z.tuple([z.string(), z.unknown()]))),
+});
 interface Game {
   readonly settings: GameSettings;
   readonly stores: GameStores;
@@ -702,22 +708,6 @@ function safePackage({
   return { ...rest, config: SAFE_SETTINGS.safeParse(config).data ?? {} };
 }
 
-export interface OpenedWorld {
-  /** When its game was saved. */
-  readonly savedAt?: string;
-}
-
-/** The file `world/` came from, until its game is in place. */
-export function openedWorld(world: string): OpenedWorld | undefined {
-  try {
-    return JSON.parse(
-      readFileSync(path.join(world, ".git", OPENED_NOTE), "utf8"),
-    ) as OpenedWorld;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * Reads a world's file from `input` into the new folder `into`, `bytes` long: a
  * world as setup clones one, with the game's own changes on top, less what
@@ -817,6 +807,11 @@ export async function openWorldFile(
   if (worldVersion && RELEASE_TAG.test(worldVersion))
     git(["update-ref", `refs/tags/v${worldVersion.replace(/^v/, "")}`, base]);
   git(["update-ref", OPENED, commit]);
+  try {
+    gameOf(git, into);
+  } catch (error) {
+    throw refuse("its game can't be read", error);
+  }
   standOn(git, base);
   const savedAt = Date.parse(about.get("Saved-At") ?? "");
   const note: OpenedWorld = Number.isNaN(savedAt)
@@ -883,6 +878,85 @@ function writeOut(
 }
 
 /**
+ * What of an opened file's game goes in `.state/`, where this machine keeps its
+ * own. Throws when it isn't one, so it is asked before anything is put there.
+ */
+function gameOf(git: Git, world: string) {
+  const commit = commitOf(git, OPENED);
+  if (!commit) throw new Error("Open the file again.");
+  const files = filesOf(git, commit);
+  const { settings, stores } = GAME_FILE.parse(
+    JSON.parse(
+      text(git, ["cat-file", "blob", `${commit}:${GAME}`]).replaceAll(
+        HERE,
+        JSON.stringify(world).slice(1, -1),
+      ),
+    ),
+  );
+  return {
+    commit,
+    files,
+    settings,
+    stores: withoutConsole(stores),
+    pictures: files.filter(({ path: file }) =>
+      file.startsWith(`${SENT_PICTURES}/`),
+    ),
+  };
+}
+
+/** The databases among `files` that somebody in the world here has. */
+function databasesOf(files: ReturnType<typeof filesOf>, world: string) {
+  const cast = new Set(readdirSync(path.join(world, "workspaces")));
+  return files.flatMap(({ path: file, blob }) => {
+    const id = AGENT.exec(file)?.[1];
+    return file === MESSAGES || (id && cast.has(id))
+      ? [{ file, blob, id }]
+      : [];
+  });
+}
+
+/** Removes a file of the world's, and the folders it leaves empty. */
+function removeFile(world: string, file: string): void {
+  rmSync(path.join(world, file), { force: true });
+  for (let dir = path.dirname(file); dir !== "."; dir = path.dirname(dir))
+    try {
+      rmdirSync(path.join(world, dir));
+    } catch {
+      return;
+    }
+}
+
+const removeDatabase = (world: string, file: string): void => {
+  for (const suffix of ["-wal", "-shm", "-journal", ""])
+    removeFile(world, `${file}${suffix}`);
+};
+
+/**
+ * Takes out of `.state/` what `placeGame` put there of a file's game whose
+ * world was never set up, before another takes its place: `.state/` stays for
+ * that one, with the keys in it, and would bring this game along. Only what the
+ * file holds goes, by name, and nothing if none of it was put there. Can run
+ * again.
+ */
+export function clearPlaced(git: Git, world: string): void {
+  const placing = path.join(world, ".git", PLACING);
+  if (!existsSync(placing)) return;
+  const { files, pictures, stores } = gameOf(git, world);
+  for (const { file } of databasesOf(files, world)) removeDatabase(world, file);
+  for (const { path: file } of pictures) removeFile(world, file);
+  if (existsSync(path.join(world, SHARED_DB))) {
+    const shared = new DatabaseSync(path.join(world, SHARED_DB));
+    try {
+      shared.exec("PRAGMA busy_timeout = 5000");
+      removeStores(shared, stores);
+    } finally {
+      shared.close();
+    }
+  }
+  rmSync(placing);
+}
+
+/**
  * Puts an opened file's game in place, once its world is the one picked and
  * before its first start: chats, what everyone thought and did, and where the
  * clock stood, paused. `trusted` brings what it would run too, who the console
@@ -911,9 +985,17 @@ export async function placeGame(
   },
 ): Promise<GameSettings> {
   const git = repoGit(bin, world);
-  const commit = commitOf(git, OPENED);
-  if (!commit) throw new Error("Open the file again.");
-  const files = filesOf(git, commit);
+  const { commit, files, settings, stores, pictures } = gameOf(git, world);
+  // What an earlier try left, which may have been trusted.
+  clearPlaced(git, world);
+  const placing = path.join(world, ".git", PLACING);
+  const mine = randomUUID();
+  writeFileSync(placing, mine);
+  /** Asked before each part: this may take minutes, and another be picked. */
+  const isMine = () => {
+    if (!existsSync(placing) || readFileSync(placing, "utf8") !== mine)
+      throw new Error("Setup went on with another world.");
+  };
   placeAddresses(git, commit, trusted ? () => true : isOffered);
   setUntrusted(git, !trusted);
   if (trusted)
@@ -929,8 +1011,7 @@ export async function placeGame(
   else {
     // An earlier try may have been trusted.
     for (const file of files)
-      if (!isSafe(file.path) && !isState(file))
-        rmSync(path.join(world, file.path), { force: true });
+      if (!isSafe(file.path) && !isState(file)) removeFile(world, file.path);
     const pkg = JSON.parse(
       text(git, ["cat-file", "blob", `${commit}:package.json`]),
     ) as { kazusa: Record<string, unknown> };
@@ -944,47 +1025,30 @@ export async function placeGame(
   mkdirSync(scratch);
   const here = new Map([[HERE, JSON.stringify(world).slice(1, -1)] as const]);
   try {
-    writeOut(
-      git,
-      world,
-      files.filter(({ path: file }) => file.startsWith(`${SENT_PICTURES}/`)),
-    );
-    const game = JSON.parse(
-      text(git, ["cat-file", "blob", `${commit}:${GAME}`]).replaceAll(
-        HERE,
-        here.get(HERE)!,
-      ),
-    ) as Game;
-    const stores = withoutConsole(game.stores);
-    const cast = new Set(readdirSync(path.join(world, "workspaces")));
-    for (const { path: file, blob } of files) {
-      const id = AGENT.exec(file)?.[1];
-      if (file !== MESSAGES && !(id && cast.has(id))) continue;
+    writeOut(git, world, pictures);
+    for (const { file, blob, id } of databasesOf(files, world)) {
+      isMine();
       const from = path.join(scratch, "old.sqlite");
       extract(bin, git, blob, from);
       const to = path.join(world, file);
-      for (const suffix of ["", "-wal", "-shm"])
-        rmSync(`${to}${suffix}`, { force: true });
+      removeDatabase(world, file);
       mkdirSync(path.dirname(to), { recursive: true });
       if (id) copyAgent(newAgentDatabase(id, to), id, from, here);
       else copyMessages(from, to, stores, here);
       rmSync(from);
     }
-    for (const store of GAME_STORES)
-      for (const [key, value] of stores[store] ?? [])
+    for (const [store, entries] of Object.entries(stores))
+      for (const [key, value] of entries) {
+        isMine();
         await putStore(
           store,
           key,
           store === "clock" ? { ...(value as object), speed: 0 } : value,
         );
-    return SETTINGS.parse(game.settings);
+      }
+    isMine();
+    return settings;
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-}
-
-/** The game is in place, so the file it came in can go. */
-export function forgetOpened(git: Git, world: string): void {
-  if (commitOf(git, OPENED)) git(["update-ref", "-d", OPENED]);
-  rmSync(path.join(world, ".git", OPENED_NOTE), { force: true });
 }

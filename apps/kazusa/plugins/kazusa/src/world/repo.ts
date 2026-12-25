@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -330,6 +331,37 @@ export function setRegistryEntry(
   git(["config", `kazusa.${as}.world`, entry.world]);
   // Last, since without it there's no entry.
   git(["config", `kazusa.${as}.registry`, entry.registry]);
+}
+
+/** A file opened here whose game isn't in place yet. */
+export const OPENED = "refs/kazusa/opened";
+/** Beside it: what setup says of it, and that `world/` came from one. */
+export const OPENED_NOTE = "kazusa-opened.json";
+/** Beside them from before its game is put in place: which try is doing so. */
+export const PLACING = "kazusa-placing";
+
+export interface OpenedWorld {
+  /** When its game was saved. */
+  readonly savedAt?: string;
+}
+
+/** The file `world/` came from, until its game is in place. */
+export function openedWorld(world: string): OpenedWorld | undefined {
+  try {
+    return JSON.parse(
+      readFileSync(path.join(world, ".git", OPENED_NOTE), "utf8"),
+    ) as OpenedWorld;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Its world is set up, so the file it came in can go. */
+export function forgetOpened(git: Git, world: string): void {
+  // First: from here on the game is its owner's.
+  rmSync(path.join(world, ".git", PLACING), { force: true });
+  if (commitOf(git, OPENED)) git(["update-ref", "-d", OPENED]);
+  rmSync(path.join(world, ".git", OPENED_NOTE), { force: true });
 }
 
 /**

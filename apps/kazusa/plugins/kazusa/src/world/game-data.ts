@@ -124,6 +124,24 @@ export function readStores(shared: DatabaseSync): GameStores {
   );
 }
 
+/** Takes the entries of `stores` out of OpenClaw's shared database again. */
+export function removeStores(shared: DatabaseSync, stores: GameStores): void {
+  // Ended before OpenClaw had made its tables.
+  if (
+    !shared
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE name = 'plugin_state_entries'",
+      )
+      .get()
+  )
+    return;
+  const remove = shared.prepare(
+    "DELETE FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND namespace = ? AND entry_key = ?",
+  );
+  for (const [name, entries] of Object.entries(stores))
+    for (const [key] of entries) remove.run(`@retained.${name}`, key);
+}
+
 /** The strings under a key's or a token's name in some JSON, wherever. */
 export function secretsOf(value: unknown, secret = false): string[] {
   if (typeof value === "string")

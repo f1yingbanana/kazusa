@@ -26,20 +26,21 @@ import { commitTree } from "../world-update/tree.ts";
 import { GAME_STORES, OWN_STORES, writtenAs } from "./game-data.ts";
 import { findGit, repoGit, text, type Git } from "./git.ts";
 import {
+  forgetOpened,
   initWorld,
   isClone,
   isUntrusted,
+  openedWorld,
   originOf,
   PLAY,
   registryEntry,
   setRegistryEntry,
 } from "./repo.ts";
 import { plainPicture } from "./plain-picture.ts";
-import { loadGame, newSaveRef, saveGame } from "./saves.ts";
+import { loadGame, newSaveRef, saveGame, SHARED_DB } from "./saves.ts";
 import {
-  forgetOpened,
+  clearPlaced,
   isNewer,
-  openedWorld,
   openWorldFile,
   packedWith,
   packSave,
@@ -708,6 +709,131 @@ describe("a world's file", () => {
     expect(isUntrusted(opened)).toBe(false);
   });
 
+  describe("whose world was never set up", () => {
+    /** Puts the game in `into`'s own databases, after `at` each part of it. */
+    const placing = (into: string, at: (part: string) => void) => {
+      const db = new DatabaseSync(path.join(into, SHARED_DB));
+      const insert = db.prepare(
+        "INSERT OR REPLACE INTO plugin_state_entries VALUES ('kazusa', ?, ?, ?)",
+      );
+      return placeGame(bin, into, {
+        trusted: false,
+        isOffered: () => false,
+        newAgentDatabase: (id, file) => {
+          at(id);
+          // Each try is a process of its own, and OpenClaw's keeps them open.
+          const made = path.join(
+            mkdtempSync(path.join(root, "db-")),
+            "a.sqlite",
+          );
+          newAgentDatabase(id, made).exec("PRAGMA wal_checkpoint(TRUNCATE)");
+          cpSync(made, file);
+          return new DatabaseSync(file);
+        },
+        putStore: async (store, key, value) => {
+          at(store);
+          insert.run(`@retained.${store}`, key, JSON.stringify(value));
+        },
+      }).finally(() => db.close());
+    };
+    const dying = (part: string) => (at: string) => {
+      if (at === part) throw new Error("killed");
+    };
+    /** What is in `.state/`: its files, and what the shared database holds. */
+    const kept = (into: string) => {
+      const db = new DatabaseSync(path.join(into, SHARED_DB));
+      const rows = [
+        ...db
+          .prepare("SELECT namespace, entry_key FROM plugin_state_entries")
+          .all(),
+        ...db.prepare("SELECT value_json FROM config_machine_state").all(),
+      ].map((row) => Object.values(row).join(" "));
+      db.close();
+      return [
+        ...readdirSync(path.join(into, ".state"), {
+          recursive: true,
+          encoding: "utf8",
+        }).filter((file) => !/-(?:wal|shm)$/.test(file)),
+        ...rows,
+      ].toSorted();
+    };
+    /** The file opened, where there are keys and something of another's. */
+    const opened = async () => {
+      const into = await open(await download());
+      const file = path.join(into, SHARED_DB);
+      mkdirSync(path.dirname(file), { recursive: true });
+      cpSync(path.join(world, SHARED_DB), file);
+      const db = new DatabaseSync(file);
+      db.exec(`DELETE FROM plugin_state_entries WHERE namespace <> '@retained.models';
+        INSERT INTO plugin_state_entries VALUES ('kazusa', '@retained.desires', 'zed', '{}');`);
+      db.close();
+      put(".state/.env", "OPENCLAW_GATEWAY_TOKEN=t\n", into);
+      put(".state/agents/zed/agent/openclaw-agent.sqlite", "zed's", into);
+      put(".state/kazusa/sent-pictures/zed.gif", "zed's", into);
+      return into;
+    };
+
+    it.each(["amy", "chats", "desires"])(
+      "leaves nothing for the next one when it ended at %s",
+      async (part) => {
+        await play();
+        const into = await opened();
+        const opening = repoGit(bin, into);
+        const before = kept(into);
+        expect(before.join()).toContain(KEYS.provider);
+        await expect(placing(into, dying(part))).rejects.toThrow("killed");
+        expect(kept(into)).not.toEqual(before);
+        clearPlaced(opening, into);
+        expect(kept(into)).toEqual(before);
+
+        // Tried again it is all there, and stays once its world is set up.
+        await placing(into, () => {});
+        const placed = kept(into);
+        expect(placed.join()).toContain("@retained.chats group:g");
+        await expect(placing(into, dying(part))).rejects.toThrow("killed");
+        await placing(into, () => {});
+        expect(kept(into)).toEqual(placed);
+        forgetOpened(opening, into);
+        clearPlaced(opening, into);
+        expect(kept(into)).toEqual(placed);
+      },
+    );
+
+    it("goes on when it ended before OpenClaw had made its tables", async () => {
+      await play();
+      const into = await open(await download());
+      const file = path.join(into, SHARED_DB);
+      mkdirSync(path.dirname(file), { recursive: true });
+      new DatabaseSync(file).close();
+      put(".git/kazusa-placing", "", into);
+      clearPlaced(repoGit(bin, into), into);
+      expect(existsSync(path.join(into, ".git/kazusa-placing"))).toBe(false);
+    });
+
+    it("takes nothing away before any of it was put there", async () => {
+      await play();
+      const into = await opened();
+      // As a game of somebody's has it, with the same people in it.
+      put(".state/agents/amy/agent/openclaw-agent.sqlite", "hers", into);
+      put(".state/kazusa/messages.sqlite", "theirs", into);
+      const before = kept(into);
+      clearPlaced(repoGit(bin, into), into);
+      expect(kept(into)).toEqual(before);
+    });
+
+    it("stops when another is picked meanwhile", async () => {
+      await play();
+      const into = await opened();
+      const before = kept(into);
+      const put = placing(into, (at) => {
+        // Only what was on its way in already still gets there.
+        if (at === "chats") clearPlaced(repoGit(bin, into), into);
+      });
+      await expect(put).rejects.toThrow("another world");
+      expect(kept(into).filter((one) => !before.includes(one))).toHaveLength(1);
+    });
+  });
+
   it("lists every store Kazusa keeps as the game's or this machine's", () => {
     const src = path.resolve(import.meta.dirname, "..");
     const kept = readdirSync(src, { recursive: true, encoding: "utf8" })
@@ -836,6 +962,27 @@ describe("a stranger's file", () => {
     await expect(open(await fileOf([pkg], [own, pkg]))).rejects.toThrow(
       "it carries openclaw.json",
     );
+  });
+
+  it("is refused when its game isn't one, before any of it is put in place", async () => {
+    const game = (value: unknown) => {
+      const file = blob(JSON.stringify(value));
+      const kazusa = tree([["100644", "game.json", file]]);
+      return fileOf([
+        ["40000", ".state", tree([["40000", "kazusa", kazusa]])],
+        ["100644", "package.json", blob(PACKAGE)],
+      ]);
+    };
+    const user = { id: "user:me", name: "Me" };
+    await open(await game({ settings: { user }, stores: {} }));
+    for (const bad of [
+      { settings: { user: { ...user, id: "../me" } }, stores: {} },
+      { settings: { user }, stores: { desires: [[{}, 1]] } },
+      { settings: { user }, stores: { chats: [["direct:x", {}]] } },
+    ])
+      await expect(open(await game(bad))).rejects.toThrow(
+        "its game can't be read",
+      );
   });
 
   it("is refused with more files than a world has, before listing them all", async () => {

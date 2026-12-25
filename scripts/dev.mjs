@@ -50,6 +50,7 @@ import {
 } from "./plugin-startup.mjs";
 import { findGit } from "../apps/kazusa/plugins/kazusa/src/world/git.ts";
 import {
+  forgetOpened,
   isClone,
   worldGit,
 } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
@@ -748,6 +749,13 @@ if (!stopping) {
       console.log("Autosaved the world's start.");
   } catch (error) {
     console.warn(`Couldn't autosave the world's start: ${error.message}`);
+  }
+  // Setup does this last, and may have been stopped before it.
+  try {
+    const git = worldGit(WORLD);
+    if (git) forgetOpened(git, WORLD);
+  } catch (error) {
+    console.warn(`Couldn't let go of the world's file: ${error.message}`);
   }
   await clearTraces();
   if (!stopping) startGateway({ paused });

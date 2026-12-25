@@ -751,6 +751,12 @@ or AVIF, and the pictures among the world's files, go as they are.
 - Its registry entry comes as `installed`, never `published`: the registry says
   who may publish it.
 - The game starts paused.
+- A file whose game isn't one (`GAME_FILE`) is refused when it's opened. If
+  setup still ends halfway, its game is in `.state/`, which stays for the next
+  pick with the keys in it. So `placeGame` marks `.git` before it puts anything
+  there (`PLACING`), and whatever replaces that world first takes out the file's
+  own databases, pictures and entries, by name (`clearPlaced`). The mark goes
+  when the world is set up, or at its first start.
 
 **In a container** the browser sends the file in parts of 16 MB, the first one
 alone being its first lines, and goes on after one that was cut off. It is

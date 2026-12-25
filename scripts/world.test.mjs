@@ -13,6 +13,7 @@ import {
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +28,7 @@ import {
   isOffered,
   listWorlds,
   openFile,
+  placeOpened,
   publishWorld,
   SOURCES,
   WORLD,
@@ -356,6 +358,17 @@ describe("listWorlds and cloneWorld", () => {
     await cloneWorld(root, "demo");
     put(path.join(live, ".state/.env"), "OPENCLAW_GATEWAY_TOKEN=t\n");
     put(path.join(source, "shared/wiki/concepts/lore.md"), "Played.\n");
+    put(
+      path.join(source, ".state/kazusa/game.json"),
+      JSON.stringify({
+        settings: {},
+        stores: {
+          clock: [["primary", { simTime: 1 }]],
+          desires: [["amy", {}]],
+        },
+      }),
+    );
+    put(path.join(source, ".state/kazusa/sent-pictures/a.gif"), "Theirs.");
     git(source, "add", "-A");
     git(
       source,
@@ -390,11 +403,41 @@ describe("listWorlds and cloneWorld", () => {
       { id: "file", downloaded: true },
     ]);
     expect(await cloneWorld(root, "file")).toBe("file");
-    // Another is still a pick away, and nothing opens over a set up world.
+
+    // Its game is put in place, and then setup fails.
+    const stores = () => {
+      const file = path.join(live, ".state/state/openclaw.sqlite");
+      const db = new DatabaseSync(file, { readOnly: true });
+      const rows = db
+        .prepare("SELECT namespace FROM plugin_state_entries ORDER BY 1")
+        .all();
+      db.close();
+      return rows.map(({ namespace }) => namespace);
+    };
+    const picture = path.join(live, ".state/kazusa/sent-pictures/a.gif");
+    await placeOpened(root, false);
+    expect(stores()).toEqual(["@retained.clock", "@retained.desires"]);
+    expect(existsSync(picture)).toBe(true);
+    // Another is still a pick away, without anything of it.
     expect(await cloneWorld(root, "demo")).toBe("demo");
+    expect(stores()).toEqual([]);
+    expect(existsSync(picture)).toBe(false);
+    // And so is another file, or this one again.
+    await open(bytes);
+    await placeOpened(root, false);
+    await open(bytes);
+    expect(stores()).toEqual([]);
+    await placeOpened(root, false);
+    expect(stores()).toHaveLength(2);
+    expect(await cloneWorld(root, "demo")).toBe("demo");
+    expect(readFileSync(path.join(live, ".state/.env"), "utf8")).toContain(
+      "OPENCLAW_GATEWAY_TOKEN",
+    );
+
+    // Nothing opens over a set up world.
     put(path.join(live, "openclaw.json"), "{}");
     await expect(open(bytes)).rejects.toThrow("set up already");
-  });
+  }, 20_000);
 
   it("knows which addresses in a file are ones it offers itself", () => {
     const { root } = kazusa();

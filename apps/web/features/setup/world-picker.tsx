@@ -193,7 +193,7 @@ export function WorldPicker({
           still={inView !== option.id}
         />
       ),
-      option.downloaded && !option.bundled ? (
+      option.downloaded && !option.bundled && option.id !== FILE_ID ? (
         <span className="rounded-full bg-ui-accent-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-ui-accent-ink">
           {t("ready")}
         </span>
