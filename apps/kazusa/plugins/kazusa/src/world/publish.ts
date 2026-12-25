@@ -489,21 +489,30 @@ export function commitRelease(
 }
 
 /**
- * `release` with what it withholds as `earlier` had it, the release before it
- * or the starter it was made from: living in a world doesn't take away what a
- * character was published knowing. One left with nothing starts over as
- * somebody new, since who has a folder is who is in the cast.
+ * `release` with what it withholds as `earlier` had it, a version that was
+ * published, or without one as the folder `starter` has it: living in a world
+ * doesn't take away what a character was published knowing. Never as a commit
+ * its creator made has it, which may hold what they lived through. One left
+ * with nothing starts over as somebody new, since who has a folder is who is in
+ * the cast.
  */
 export function withEarlier(
   git: Git,
   release: Release,
-  earlier: string,
+  earlier: string | undefined,
+  starter?: string,
 ): Release {
   const files = [...release.files];
   const skipped = [...release.skipped];
-  if (release.withheld.length)
+  if (!earlier && starter)
+    files.push(
+      ...readRelease(starter).files.filter((file) =>
+        release.withheld.some((held) => `${file.path}/`.startsWith(`${held}/`)),
+      ),
+    );
+  if (earlier && release.withheld.length)
     for (const file of filesOf(git, earlier, release.withheld)) {
-      // The starter's may hold more than can be published.
+      // It may hold more than can be published by now.
       const kind = releaseRule(file.path, file.bytes)?.kind;
       if (!kind) continue;
       // Nobody can take a key out of an earlier version, so the file stays.

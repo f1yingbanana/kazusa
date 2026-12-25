@@ -155,8 +155,10 @@ registry takes a version, when nobody could say whether it's out.
 
 What play wrote in goes as `parent` had it, or as the last version sent from
 here did when `parent` is one before it, or as this world's own version did when
-that goes out without `parent`'s changes. So publishing from another machine
-keeps what characters were published knowing.
+that goes out without `parent`'s changes. Before any version, it goes as the
+starter Kazusa comes with has it. So publishing from another machine keeps what
+characters were published knowing. It never goes as a commit its creator made
+has it: that may hold what a character lived through, and can't be taken back.
 
 The creator's world keeps its original pictures and settings, and stands on the
 version without what they hide. An update reads a file that differs the way

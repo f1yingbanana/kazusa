@@ -1523,6 +1523,62 @@ describe("a registry", () => {
     expect(git(seen.repository, "rev-list", "main")).toBe(seen.world.commit);
   }, 40_000);
 
+  describe("never sends what a character lived through, though its creator committed it", () => {
+    /** Lives on in `live`, all of it committed and tagged as a version. */
+    async function livesOn({ root, live }) {
+      put(path.join(live, "workspaces/arona/wiki/days/2027-01-01.md"), "");
+      put(path.join(live, MEMORY), "# Arona\n\nA secret.\n");
+      const { bytes } = await checkPublish(root);
+      git(live, "add", "--force", "workspaces/arona");
+      git(live, "commit", "--quiet", "--message", "Mine");
+      git(live, "tag", "--force", "v1.0.0");
+      // Nor is it looked over.
+      expect((await checkPublish(root)).bytes).toBe(bytes);
+    }
+    const publish = ({ root }, over) =>
+      publishWorld(root, { codes: codes(), over }, () => {});
+    const sent = (seen) => git(seen.repository, "show", `main:${MEMORY}`);
+    const HARBOR = "# Arona\n\nI know the harbor.";
+
+    it("at first", async () => {
+      const seen = await registry();
+      const first = await started();
+      first.name("Harbor");
+      const page = "shared/wiki/characters/mika.md";
+      put(path.join(first.live, page), "---\nname: Mika\n---\n\nA star.\n");
+      const memory = "workspaces/mika/MEMORY.md";
+      put(path.join(first.live, memory), "# Mika\n\nA secret.\n");
+      put(path.join(first.live, "workspaces/mika/wiki/days/a.md"), "");
+      git(first.live, "add", "--force", "workspaces/mika");
+      const starter = readFileSync(path.join(first.live, MEMORY), "utf8");
+      await livesOn(first);
+      await publish(first);
+      expect(sent(seen)).toBe(starter.trim());
+      expect(git(seen.repository, "show", `main:${memory}`)).toBe("# Mika");
+    }, 40_000);
+
+    it("as an update, from any machine", async () => {
+      const { seen, first, second } = await twoMachines();
+      await livesOn(second);
+      await publish(second);
+      expect(sent(seen)).toBe(HARBOR);
+      // Behind now, and published anyway.
+      await livesOn(first);
+      await publish(first, seen.world.commit);
+      expect(sent(seen)).toBe(HARBOR);
+    }, 40_000);
+
+    it("as a new world, when the last one is gone", async () => {
+      const { seen, first } = await twoMachines();
+      git(first.live, "config", "kazusa.published.world", "gone");
+      seen.world = null;
+      await livesOn(first);
+      await publish(first);
+      expect(seen.started.at(-1).world).toBeNull();
+      expect(sent(seen)).toBe(HARBOR);
+    }, 40_000);
+  });
+
   it("knows its last version under what its creator commits and tags", async () => {
     const seen = await registry();
     const { root, live, name } = await started();

@@ -821,12 +821,19 @@ async function readPublish(root, signal, over) {
     known &&
     ((await registry.world(known).catch(() => undefined)) ??
       (published && downloadedRelease(git)));
-  // Sent from here on top of that one, so waiting for approval or refused.
-  const sent = entry?.page ? lastRelease(git) : undefined;
+  // Until it's in a registry, any version here is a tag its creator made.
+  const last = entry && lastRelease(git);
+  // Else it was sent from here on top of that one, and waits or was refused.
   const isListed =
-    newest && !(sent && contains(git, sent.commit, newest.commit));
+    newest && !(last && contains(git, last.commit, newest.commit));
+  const isBehind = newest && !goesOnFrom(git, newest.commit);
   const own = readRelease(world);
-  const release = withEarlier(git, own, sent?.commit ?? PLAY);
+  const release = withEarlier(
+    git,
+    own,
+    isListed && !isBehind ? newest.commit : last?.commit,
+    bundledStarter(root),
+  );
   const contents = contentsOf(release.files);
   const elsewhere = entry
     ? !published && registry && !known
@@ -835,7 +842,7 @@ async function readPublish(root, signal, over) {
     ? "not-yours"
     : isUpdating(world)
       ? "updating"
-      : newest && newest.commit !== over && !goesOnFrom(git, newest.commit)
+      : isBehind && newest.commit !== over
         ? "behind"
         : title.name === starterName(root)
           ? "unnamed"
@@ -852,7 +859,8 @@ async function readPublish(root, signal, over) {
     known,
     newest,
     /** Its newest version, as far as is known here. */
-    latest: isListed ? newest : sent,
+    latest: isListed ? newest : entry?.page ? last : undefined,
+    last,
     own,
     release,
     contents,
@@ -986,6 +994,7 @@ export async function publishWorld(
     contents,
     problem,
     latest,
+    last,
   } = await readPublish(root, signal, over);
   if (!registry) throw new Error("Couldn't connect. Check your connection.");
   if (problem)
@@ -1077,14 +1086,18 @@ export async function publishWorld(
   checkTyped(upload.last);
   report({ stage: "sending", percent: 0 });
   // Later than `parent` when the registry goes back past one it refused.
-  const last = lastRelease(git)?.commit;
   const isLater =
-    last && (!upload.parent || contains(git, last, upload.parent));
-  const before = isLater ? last : upload.parent;
+    last && (!upload.parent || contains(git, last.commit, upload.parent));
+  const before = isLater ? last.commit : upload.parent;
   const files = storeRelease(
     git,
     world,
-    withEarlier(git, stored, isBehind ? stood : (before ?? stood)),
+    withEarlier(
+      git,
+      stored,
+      isBehind ? last?.commit : before,
+      bundledStarter(root),
+    ),
   );
   const version =
     typed ??
