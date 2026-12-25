@@ -554,7 +554,9 @@ it("goes on without what was wrong with the version typed before", async () => {
   expect(
     (await screen.findByLabelText<HTMLInputElement>("Version")).value,
   ).toBe("2.0.2");
-  expect(screen.queryByText(/^Use three numbers/)).toBeNull();
+  // Screen readers may still be hearing it.
+  const ignore = "[data-ui-sdk-announcer]";
+  expect(screen.queryByText(/^Use three numbers/, { ignore })).toBeNull();
 });
 
 it("says so where no registry takes worlds", async () => {
