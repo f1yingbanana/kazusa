@@ -2979,12 +2979,11 @@
       },
       "people": {
         "title": "사람",
-        "description": "이 사람들이 플레이할 때 드는 AI 비용은 내가 냅니다.",
+        "empty": "아직 아무도 없습니다.",
+        "addPerson": "사람 추가",
+        "addDescription": "이 사람이 플레이할 때 드는 AI 비용은 내가 냅니다.",
         "nameLabel": "이름",
-        "addNameAria": "추가할 사람의 이름",
-        "addRoleAria": "추가할 사람의 역할",
-        "add": "추가",
-        "addAria": "사람 추가",
+        "roleLabel": "역할",
         "roles": {
           "play": "플레이 가능",
           "view": "보기만 가능"

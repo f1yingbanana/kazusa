@@ -2979,12 +2979,11 @@
       },
       "people": {
         "title": "成员",
-        "description": "他们游玩时的 AI 费用由你承担。",
+        "empty": "还没有人。",
+        "addPerson": "添加成员",
+        "addDescription": "对方游玩时的 AI 费用由你承担。",
         "nameLabel": "名字",
-        "addNameAria": "新成员的名字",
-        "addRoleAria": "新成员的权限",
-        "add": "添加",
-        "addAria": "添加成员",
+        "roleLabel": "权限",
         "roles": {
           "play": "可以游玩",
           "view": "仅可观看"

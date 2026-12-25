@@ -92,8 +92,9 @@ describe("AccessSettings", () => {
     await screen.findByText(/Only you and the people below/);
     const added = await agent.act({
       steps: [
-        { ref: "New person's name", action: "setValue", args: ["Mina"] },
-        { ref: "Add a person", action: "press" },
+        { ref: "Add person", action: "press" },
+        { ref: "Name", action: "setValue", args: ["Mina"] },
+        { ref: "Confirm", action: "press" },
       ],
     });
     expect(added.ok).toBe(true);
@@ -133,14 +134,46 @@ describe("AccessSettings", () => {
     await screen.findByText(/Only you and the people below/);
     const added = await agent.act({
       steps: [
-        { ref: "New person's name", action: "setValue", args: ["Tomo"] },
-        { ref: "New person's role", action: "setValue", args: ["Can view"] },
-        { ref: "Add a person", action: "press" },
+        { ref: "Add person", action: "press" },
+        { ref: "Name", action: "setValue", args: ["Tomo"] },
+        { ref: "Role", action: "setValue", args: ["Can view"] },
+        { ref: "Confirm", action: "press" },
       ],
     });
     expect(added.error).toBeUndefined();
     await screen.findByRole("combobox", { name: "Tomo's role" });
     expect(sent).toEqual([{ add: "Tomo", role: "view" }]);
+  });
+
+  it("moves to the newest person's link, and back to the button on Cancel", async () => {
+    show();
+    await screen.findByText("No one yet.");
+    const add = (name: string) =>
+      agent.act({
+        steps: [
+          { ref: "Add person", action: "press" },
+          { ref: "Name", action: "setValue", args: [name] },
+          { ref: "Confirm", action: "press" },
+        ],
+      });
+    const focused = (name: string) =>
+      waitFor(() =>
+        expect(document.activeElement).toBe(
+          screen.getByRole("button", { name }),
+        ),
+      );
+    await add("Mina");
+    await focused("Copy Mina's link");
+    world.members.push({ id: "Rin", name: "Rin", role: "play", code: "r1n" });
+    await add("Tomo");
+    await focused("Copy Tomo's link");
+    expect(document.querySelectorAll("[data-new-link]")).toHaveLength(1);
+
+    const trigger = screen.getByRole("button", { name: "Add person" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    await focused("Add person");
   });
 
   it("makes the world public, and says so", async () => {

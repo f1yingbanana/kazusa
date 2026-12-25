@@ -1,7 +1,7 @@
 "use client";
 
-import { CopyIcon, Trash2Icon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { CopyIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import useSWR from "swr";
 import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
@@ -11,8 +11,17 @@ import {
   type WorldAccess,
 } from "@/lib/source/access/http";
 import { Button, buttonClass } from "@/ui/button";
-import { AlertDialog, AlertDialogTrigger, AlertPanel } from "@/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogTrigger,
+  AlertPanel,
+  Dialog,
+  DialogClose,
+  DialogPanel,
+  DialogTrigger,
+} from "@/ui/dialog";
 import { TextField } from "@/ui/field";
+import { Note } from "@/ui/note";
 import {
   Callout,
   SettingsGroup,
@@ -21,6 +30,7 @@ import {
   SettingsSection,
 } from "@/ui/settings";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/ui/select";
+import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { SwitchRow } from "@/ui/switch";
 import { toast } from "@/ui/toast";
 
@@ -42,36 +52,6 @@ function failed(what: string, error: unknown) {
   toast.error(what, {
     description: error instanceof Error ? error.message : String(error),
   });
-}
-
-function RoleSelect({
-  label,
-  value,
-  onValueChange,
-}: {
-  label: string;
-  value: Role;
-  onValueChange: (role: Role) => void;
-}) {
-  const t = useTranslations("settingsPages.access.people.roles");
-  return (
-    <Select<Role>
-      items={ROLES.map((role) => ({ value: role, label: t(role) }))}
-      value={value}
-      onValueChange={(next) => {
-        if (next) onValueChange(next);
-      }}
-    >
-      <SelectTrigger aria-label={label} className="h-8 min-w-33 px-3" />
-      <SelectContent>
-        {ROLES.map((role) => (
-          <SelectItem key={role} value={role}>
-            {t(role)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
 }
 
 function MemberRow({
@@ -114,17 +94,33 @@ function MemberRow({
       title={name}
       action={
         <>
-          <RoleSelect
-            label={t("people.roleAria", { name })}
+          <Select<Role>
+            items={ROLES.map((one) => ({
+              value: one,
+              label: t(`people.roles.${one}`),
+            }))}
             value={role}
             onValueChange={(next) => {
-              if (next !== role) void change({ member: id, role: next });
+              if (next && next !== role)
+                void change({ member: id, role: next });
             }}
-          />
+          >
+            <SelectTrigger
+              aria-label={t("people.roleAria", { name })}
+              className="h-8 min-w-33 px-3"
+            />
+            <SelectContent>
+              {ROLES.map((one) => (
+                <SelectItem key={one} value={one}>
+                  {t(`people.roles.${one}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Button
             tone={copied ? "soft" : "primary"}
             size="sm"
-            autoFocus={fresh}
+            data-new-link={fresh ? "" : undefined}
             icon={<CopyIcon aria-hidden />}
             aria-label={t("people.copyLinkAria", { name })}
             onClick={() => void copy()}
@@ -160,9 +156,12 @@ function MemberRow({
   );
 }
 
-/** The list's first row, laid out like the people under it. */
-function AddRow({ onChange }: { onChange: Change }) {
+function AddPerson({ onChange }: { onChange: Change }) {
   const t = useTranslations("settingsPages.access.people");
+  const ui = useTranslations("ui");
+  const formId = useId();
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("play");
   const [busy, setBusy] = useState(false);
@@ -174,7 +173,8 @@ function AddRow({ onChange }: { onChange: Change }) {
     setError(undefined);
     try {
       await onChange({ add: name.trim(), role });
-      setName("");
+      setDone(true);
+      setOpen(false);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -183,48 +183,84 @@ function AddRow({ onChange }: { onChange: Change }) {
   }
 
   return (
-    <li className="px-4 py-3">
-      <form
-        className="flex items-start gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (busy) return;
+        if (next) {
+          setName("");
+          setRole("play");
+          setError(undefined);
+          setDone(false);
+        }
+        setOpen(next);
+      }}
+    >
+      <DialogTrigger className={buttonClass({ tone: "primary", size: "sm" })}>
+        <PlusIcon aria-hidden />
+        {t("addPerson")}
+      </DialogTrigger>
+      <DialogPanel
+        size="sm"
+        title={t("addPerson")}
+        description={t("addDescription")}
+        finalFocus={done ? "[data-new-link]" : undefined}
+        footer={
+          <>
+            <DialogClose
+              render={<Button type="button" tone="soft" disabled={busy} />}
+            >
+              {ui("cancel")}
+            </DialogClose>
+            <Button
+              type="submit"
+              form={formId}
+              tone="primary"
+              pending={busy}
+              disabled={!name.trim()}
+            >
+              {ui("confirm")}
+            </Button>
+          </>
+        }
       >
-        <TextField
-          className="max-w-56 min-w-0 flex-1"
-          label={t("addNameAria")}
-          labelHidden
-          placeholder={t("nameLabel")}
-          maxLength={100}
-          autoComplete="off"
-          value={name}
-          disabled={busy}
-          error={error}
-          onValueChange={(next) => {
-            setName(next);
-            setError(undefined);
+        <form
+          id={formId}
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
           }}
-        />
-        <div className="flex h-10 shrink-0 items-center gap-2">
-          <RoleSelect
-            label={t("addRoleAria")}
-            value={role}
-            onValueChange={setRole}
+        >
+          <TextField
+            label={t("nameLabel")}
+            maxLength={100}
+            autoComplete="off"
+            autoFocus
+            value={name}
+            disabled={busy}
+            error={error}
+            onValueChange={(next) => {
+              setName(next);
+              setError(undefined);
+            }}
           />
-          <Button
-            type="submit"
-            tone="primary"
-            size="sm"
-            pending={busy}
-            disabled={!name.trim()}
-            aria-label={t("addAria")}
+          <Segmented<Role>
+            aria-label={t("roleLabel")}
+            stretch
+            value={role}
+            onValueChange={(next) => next && setRole(next)}
           >
-            {t("add")}
-          </Button>
-        </div>
-      </form>
-    </li>
+            {ROLES.map((one) => (
+              <SegmentedItem key={one} value={one}>
+                {t(`roles.${one}`)}
+              </SegmentedItem>
+            ))}
+          </Segmented>
+        </form>
+      </DialogPanel>
+    </Dialog>
   );
 }
 
@@ -236,7 +272,7 @@ export function AccessSettings() {
     access.signIn ? "kazusa/world-access" : null,
     fetchWorldAccess,
   );
-  const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
+  const [added, setAdded] = useState<string>();
 
   if (!access.signIn)
     return (
@@ -255,11 +291,8 @@ export function AccessSettings() {
     );
 
   const change: Change = async (sent) => {
-    const known = new Set(data?.members.map(({ id }) => id));
     const next = await changeWorldAccess(sent);
-    setAdded(
-      new Set(next.members.map(({ id }) => id).filter((id) => !known.has(id))),
-    );
+    if ("add" in sent) setAdded(next.members.at(-1)?.id);
     await mutate(next, { revalidate: false });
   };
 
@@ -292,24 +325,29 @@ export function AccessSettings() {
           />
           <SettingsSection
             title={t("people.title")}
-            description={t("people.description")}
+            action={<AddPerson onChange={change} />}
           >
             {LOOPBACK.has(window.location.hostname) ? (
               <Callout title={t("loopback.title")}>
                 {t("loopback.description")}
               </Callout>
             ) : null}
-            <SettingsGroup>
-              <AddRow onChange={change} />
-              {data.members.map((member) => (
-                <MemberRow
-                  key={member.id}
-                  member={member}
-                  fresh={added.has(member.id)}
-                  onChange={change}
-                />
-              ))}
-            </SettingsGroup>
+            {data.members.length ? (
+              <SettingsGroup>
+                {data.members.map((member) => (
+                  <MemberRow
+                    key={member.id}
+                    member={member}
+                    fresh={added === member.id}
+                    onChange={change}
+                  />
+                ))}
+              </SettingsGroup>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-ui-line p-4">
+                <Note>{t("people.empty")}</Note>
+              </div>
+            )}
           </SettingsSection>
         </>
       ) : null}

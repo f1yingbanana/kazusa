@@ -2979,12 +2979,11 @@
       },
       "people": {
         "title": "Personas",
-        "description": "Tú pagas la IA cuando juegan.",
+        "empty": "Todavía no hay nadie.",
+        "addPerson": "Añadir persona",
+        "addDescription": "Tú pagas la IA cuando juega.",
         "nameLabel": "Nombre",
-        "addNameAria": "Nombre de la nueva persona",
-        "addRoleAria": "Rol de la nueva persona",
-        "add": "Añadir",
-        "addAria": "Añadir una persona",
+        "roleLabel": "Rol",
         "roles": {
           "play": "Puede jugar",
           "view": "Puede ver"

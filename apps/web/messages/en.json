@@ -2979,12 +2979,11 @@
       },
       "people": {
         "title": "People",
-        "description": "You pay for the AI when they play.",
+        "empty": "No one yet.",
+        "addPerson": "Add person",
+        "addDescription": "You pay for the AI when they play.",
         "nameLabel": "Name",
-        "addNameAria": "New person's name",
-        "addRoleAria": "New person's role",
-        "add": "Add",
-        "addAria": "Add a person",
+        "roleLabel": "Role",
         "roles": {
           "play": "Can play",
           "view": "Can view"
