@@ -242,22 +242,76 @@ describe("readRelease", () => {
     expect(paths()).toEqual([]);
   });
 
-  it("holds back the pages of someone in their first night", () => {
-    mkdirSync(path.join(world, "workspaces/ana/wiki/days"));
-    expect(readRelease(world).lived).toEqual(["ana"]);
-  });
-
-  it("holds them back when that night begins while they are read", () => {
-    onRead = (file) => {
-      if (String(file).endsWith("workspaces/ana/MEMORY.md"))
-        mkdirSync(path.join(world, "workspaces/ana/wiki/days"));
+  describe("of someone who has slept", () => {
+    const START = "workspaces/ana/.start";
+    const known = [
+      ["workspaces/ana/MEMORY.md", "# Ana\n\n## Long-Term Goals\n\n- Bake.\n"],
+      ["workspaces/ana/wiki/characters/ben.md", authoredPage(VIEW)],
+    ];
+    const sent = () =>
+      readRelease(world)
+        .files.filter(({ path }) => /^workspaces\/ana\/(?!avatar)/.test(path))
+        .map(({ path, content }) => [path, content]);
+    /** As a first night leaves her folder, a secret in all it can write in. */
+    const night = () => {
+      put(`${START}/MEMORY.md`, "# Ana\n\n## Long-Term Goals\n\n- Bake.\n");
+      put(`${START}/wiki/characters/ben.md`, VIEW);
+      // Met before it, by day.
+      put(
+        `${START}/wiki/characters/cy.md`,
+        "---\nlearned: seen it\n---\n# Cy\n\nA secret.\n",
+      );
+      const secret = "\nA secret.\n";
+      put(
+        "workspaces/ana/MEMORY.md",
+        `# Ana\n\n## Lately\n${secret}\n## Long-Term Goals\n\n- A secret.\n`,
+      );
+      put(
+        "workspaces/ana/wiki/characters/ben.md",
+        `${VIEW}${secret}\n## What they think of me\n${secret}\n## Open threads\n\n- A secret.\n`,
+      );
+      for (const page of [
+        "characters/cy",
+        "concepts/cafe",
+        "entities/places/x",
+      ])
+        put(`workspaces/ana/wiki/${page}.md`, `# X\n${secret}`);
+      put("workspaces/ana/wiki/days/2026-10-24.md", `# A day\n${secret}`);
     };
-    const { files, lived } = readRelease(world);
-    onRead = undefined;
-    expect(lived).toEqual(["ana"]);
-    expect(files.filter(({ path }) => /ana\/(wiki|MEMORY)/.test(path))).toEqual(
-      [],
-    );
+
+    it("sends what they knew before their first night, and no more", () => {
+      const before = sent();
+      expect(before).toEqual(known);
+      night();
+      keepNight("ana");
+      expect(sent()).toEqual(before);
+      expect(readRelease(world)).toMatchObject({ lived: [], withheld: [] });
+    });
+
+    it("sends the same when that night begins while they are read", () => {
+      onRead = (file) => {
+        if (!String(file).endsWith("workspaces/ana/MEMORY.md")) return;
+        onRead = undefined;
+        night();
+      };
+      expect(sent()).toEqual(known);
+      expect(readRelease(world).lived).toEqual([]);
+    });
+
+    it("names what's wrong in it by where it is", () => {
+      put(`${START}/MEMORY.md`, `sk-${"a".repeat(32)}`);
+      expect(() => readRelease(world)).toThrow(`${START}/MEMORY.md holds`);
+    });
+
+    it("won't follow it out of the world", () => {
+      night();
+      rmSync(path.join(world, START), { recursive: true });
+      const outside = mkdtempSync(path.join(tmpdir(), "kazusa-outside-"));
+      writeFileSync(path.join(outside, "MEMORY.md"), "A secret");
+      symlinkSync(outside, path.join(world, START));
+      expect(sent()).toEqual([]);
+      rmSync(outside, { recursive: true });
+    });
   });
 
   it("leaves out the own pages of someone who has slept", () => {

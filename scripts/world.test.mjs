@@ -17,7 +17,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { applyUpdate } from "../apps/kazusa/plugins/kazusa/src/world-update/apply.ts";
+import {
+  applyUpdate,
+  dropOldStarts,
+} from "../apps/kazusa/plugins/kazusa/src/world-update/apply.ts";
 import { planUpdate } from "../apps/kazusa/plugins/kazusa/src/world-update/plan.ts";
 import { commitTree } from "../apps/kazusa/plugins/kazusa/src/world-update/tree.ts";
 import {
@@ -1237,11 +1240,13 @@ describe("a registry", () => {
     const { latest } = await checkLiveWorld(root);
     await downloadLiveWorld(root, () => {});
     const theirs = commitTree(repo, latest.commit);
+    const ours = commitTree(repo, PLAY);
     applyUpdate(
       live,
       theirs,
-      planUpdate(live, theirs, commitTree(repo, PLAY), { layout: "keep" }),
+      planUpdate(live, theirs, ours, { layout: "keep" }),
     );
+    dropOldStarts(live, ours, theirs);
     standOn(repo, latest.commit);
   }
 
@@ -1501,6 +1506,60 @@ describe("a registry", () => {
     },
     40_000,
   );
+
+  describe("sends how someone started", () => {
+    /** A first night in `live`, before which they knew `known`. */
+    const night = ({ live }, known) => {
+      put(path.join(live, `workspaces/arona/.start/MEMORY.md`), known);
+      put(path.join(live, MEMORY), "# Arona\n\nA secret.\n");
+      put(path.join(live, "workspaces/arona/wiki/days/a.md"), "A secret.\n");
+    };
+    const publish = ({ root }, over) =>
+      publishWorld(root, { codes: codes(), over }, () => {});
+    const sent = (seen) => git(seen.repository, "show", `main:${MEMORY}`);
+
+    it("at first, and as their creator changes it since", async () => {
+      const seen = await registry();
+      const first = await started();
+      first.name("Harbor");
+      const page = "shared/wiki/characters/arona.md";
+      put(path.join(first.live, page), "# Arona\n");
+      night(first, "# Arona\n\nI know the harbor.\n");
+      await publish(first);
+      expect(sent(seen)).toBe("# Arona\n\nI know the harbor.");
+      expect(git(seen.repository, "ls-tree", "-r", "main")).not.toMatch(
+        /\.start|days/,
+      );
+      night(first, "# Arona\n\nI know the tides.\n");
+      await publish(first);
+      expect(sent(seen)).toBe("# Arona\n\nI know the tides.");
+    }, 40_000);
+
+    it("as a newer version from another machine has it", async () => {
+      const { seen, first, second } = await twoMachines();
+      night(second, "# Arona\n\nI know the harbor.\n");
+      night(first, "# Arona\n\nI know the tides.\n");
+      await publish(first);
+      await update(second);
+      put(path.join(second.live, TIDES), "# Tides\n");
+      await publish(second);
+      expect(sent(seen)).toBe("# Arona\n\nI know the tides.");
+    }, 40_000);
+
+    it("as an older save has it", async () => {
+      const { first } = await twoMachines();
+      const start = path.join(first.live, "workspaces/arona/.start/MEMORY.md");
+      const before = await saved(first);
+      night(first, "# Arona\n\nI know the harbor.\n");
+      before.load();
+      expect(existsSync(start)).toBe(false);
+      night(first, "# Arona\n\nI know the harbor.\n");
+      const after = await saved(first);
+      night(first, "# Arona\n\nI know the tides.\n");
+      after.load();
+      expect(readFileSync(start, "utf8")).toContain("harbor");
+    }, 40_000);
+  });
 
   it("keeps what a refused version gave, and not that version", async () => {
     const { seen, first } = await twoMachines();

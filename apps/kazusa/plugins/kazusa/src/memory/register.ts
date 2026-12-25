@@ -126,6 +126,7 @@ import {
   type FamiliarityService,
 } from "./familiarity.ts";
 import { spokenByCharacters } from "../world/language.ts";
+import { withStart } from "../wiki-layout.ts";
 
 export interface MemoryPrefetch {
   /** `On your mind`, empty when nothing came up. */
@@ -1719,7 +1720,9 @@ export function registerMemory(
         name !== nameIn(source.text)
       ) {
         renameCards({
-          workspaces: listAgentIds(currentConfig(api)).map(workspaceOf),
+          workspaces: listAgentIds(currentConfig(api))
+            .map(workspaceOf)
+            .flatMap(withStart),
           id: placeIdIn(after.text)!,
           name,
           cwd: process.cwd(),

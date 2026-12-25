@@ -154,12 +154,14 @@ back as an update. They are changed together with `play` in one git transaction,
 and one left by a crash stops nothing. Publishing can't be cancelled while the
 registry takes a version, when nobody could say whether it's out.
 
-What play wrote in goes as `parent` had it, or as the last version sent from
-here did when `parent` is one before it, or as this world's own version did when
-that goes out without `parent`'s changes. Before any version, it goes as the
-starter Kazusa comes with has it. So publishing from another machine keeps what
-characters were published knowing. It never goes as a commit its creator made
-has it: that may hold what a character lived through, and can't be taken back.
+How each character started is kept here and goes with every version
+([worlds](worlds.md), `.start/`). For someone who slept before Kazusa kept that,
+their own pages go as `parent` had them, or as the last version sent from here
+did when `parent` is one before it, or as this world's own version did when that
+goes out without `parent`'s changes. Before any version, they go as the starter
+Kazusa comes with has them. So publishing from another machine keeps what
+characters were published knowing. They never go as a commit the creator made
+has them: that may hold what a character lived through, and can't be taken back.
 
 The creator's world keeps its original pictures and settings, and stands on the
 version without what they hide. An update reads a file that differs the way

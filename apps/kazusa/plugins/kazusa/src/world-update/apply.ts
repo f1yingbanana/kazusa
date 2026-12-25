@@ -11,6 +11,7 @@ import {
 import path from "node:path";
 import type { MergePolicy, PartConflict } from "./merge.ts";
 import type { Plan } from "./plan.ts";
+import { START } from "../wiki-layout.ts";
 import { blobId, type Tree } from "./tree.ts";
 
 /**
@@ -161,4 +162,27 @@ export function finishUpdate(live: string): Report {
   if (!report) throw new Error("No update to finish.");
   rmSync(path.join(live, REPORT), { force: true });
   return report;
+}
+
+/**
+ * Drops the copy of how someone started (`START`) where the new version gives
+ * them other memories, for a world its creator publishes from more than one
+ * machine: they go out as that version has them from then on.
+ */
+export function dropOldStarts(live: string, base: Tree, template: Tree): void {
+  const memoriesIn = ({ ids }: Tree) => {
+    const memories = new Map<string, string>();
+    for (const [file, blob] of ids) {
+      const id = /^workspaces\/([^/]+)\/(?:wiki\/|MEMORY\.md$)/.exec(file)?.[1];
+      if (id) memories.set(id, `${memories.get(id) ?? ""}${file} ${blob}\n`);
+    }
+    return memories;
+  };
+  const before = memoriesIn(base);
+  for (const [id, memories] of memoriesIn(template))
+    if (memories !== before.get(id))
+      rmSync(path.join(live, "workspaces", id, START), {
+        recursive: true,
+        force: true,
+      });
 }

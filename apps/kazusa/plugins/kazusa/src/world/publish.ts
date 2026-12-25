@@ -41,6 +41,7 @@ import {
   type RegistryEntry,
 } from "./repo.ts";
 import { everyoneWhoSlept, isUpdating } from "./saves.ts";
+import { START } from "../wiki-layout.ts";
 
 /**
  * What of a world its creator publishes (the kazusa skill's
@@ -106,9 +107,10 @@ export interface Release {
   readonly files: readonly ReleaseFile[];
   readonly characters: readonly string[];
   /**
-   * Characters who have slept in this world. A night rewrites what they think
-   * of people and places, so nothing in their own pages is sure to be the
-   * creator's writing: they're `withheld`.
+   * Characters who slept in this world before Kazusa kept how they started
+   * (`START`). A night rewrites what they think of people and places, so
+   * nothing in their own pages is sure to be the creator's writing: they're
+   * `withheld`.
    */
   readonly lived: readonly string[];
   /**
@@ -154,7 +156,7 @@ const NOTE =
 /**
  * A character's own page as its creator wrote it: without the notes, contact
  * dates and plans that living adds by day. Undefined for a page that playing
- * made. Only for a character who hasn't slept (`Release.lived`).
+ * made. Only for one no night has rewritten.
  */
 export function authoredPage(raw: string): string | undefined {
   const learned = /^learned:\s*(.+?)\s*$/m.exec(
@@ -213,10 +215,14 @@ export function readRelease(world: string): Release {
   const skipped: string[] = [];
   const inside = realpathSync(world);
 
-  const add = (file: string, change?: (raw: string) => string | undefined) => {
-    const full = path.join(world, file);
+  const add = (
+    file: string,
+    change?: (raw: string) => string | undefined,
+    from = file,
+  ) => {
+    const full = path.join(world, from);
     // Some folder on the way is a link, and could lead anywhere.
-    if (realpathSync(full) !== path.join(inside, file)) return;
+    if (realpathSync(full) !== path.join(inside, from)) return;
     const { size } = statSync(full);
     const rule = releaseRule(file, size);
     if (rule?.kind === "picture" || rule?.kind === "voice") {
@@ -237,7 +243,7 @@ export function readRelease(world: string): Release {
     }
     const written = change ? change(content) : content;
     if (written === undefined) return;
-    refuseSecrets(file, written);
+    refuseSecrets(from, written);
     files.push({
       path: file,
       content: written,
@@ -278,22 +284,31 @@ export function readRelease(world: string): Release {
     for (const name of own)
       if (name.startsWith("avatar.")) add(`${home}/${name}`);
     for (const folder of LOOKS) addAll(`${home}/${folder}`);
-    // The folder is there from their first night's first change (`createSleep`),
-    // and that night in the store once it's over.
-    const slept = () =>
-      nights.has(id) || existsSync(path.join(world, home, "wiki/days"));
-    const before = files.length;
-    if (!slept()) {
+    const start = `${home}/${START}`;
+    /** Adds what they know as `folder` has it: theirs, or how they started. */
+    const addKnown = (folder: string) => {
       const pages: string[] = [];
-      for (const folder of KNOWS) walk(world, `${home}/wiki/${folder}`, pages);
-      if (own.includes("MEMORY.md")) pages.push(`${home}/MEMORY.md`);
-      for (const file of pages) add(file, authoredPage);
-    }
-    // Looked for again, since that night may begin while they are read.
+      for (const kind of KNOWS) walk(world, `${folder}/wiki/${kind}`, pages);
+      if (filesIn(path.join(world, folder)).includes("MEMORY.md"))
+        pages.push(`${folder}/MEMORY.md`);
+      for (const page of pages)
+        add(`${home}${page.slice(folder.length)}`, authoredPage, page);
+    };
+    const hasStart = () => existsSync(path.join(world, start));
+    const slept = () =>
+      hasStart() ||
+      nights.has(id) ||
+      existsSync(path.join(world, home, "wiki/days"));
+    const before = [files.length, skipped.length] as const;
+    if (!slept()) addKnown(home);
+    // Looked for again, since their first night may begin while they are read.
     if (slept()) {
-      files.length = before;
-      lived.push(id);
-      withheld.push(`${home}/wiki`, `${home}/MEMORY.md`);
+      [files.length, skipped.length] = before;
+      if (hasStart()) addKnown(start);
+      else {
+        lived.push(id);
+        withheld.push(`${home}/wiki`, `${home}/MEMORY.md`);
+      }
     }
   }
 

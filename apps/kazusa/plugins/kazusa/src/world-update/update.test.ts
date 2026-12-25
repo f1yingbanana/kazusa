@@ -17,7 +17,7 @@ import {
   standOn,
   worldGit,
 } from "../world/repo.ts";
-import { applyUpdate } from "./apply.ts";
+import { applyUpdate, dropOldStarts } from "./apply.ts";
 import { planUpdate } from "./plan.ts";
 import { commitTree } from "./tree.ts";
 
@@ -119,6 +119,27 @@ describe("a world update over git", () => {
         .sort(),
     ).toEqual(["?? workspaces/amy/wiki/", "M workspaces/amy/MEMORY.md"]);
     expect(downloadedRelease(git)).toBeUndefined();
+  });
+
+  it("drops how someone started only where the release remembers otherwise", () => {
+    const base = world();
+    const git = worldGit(live)!;
+    run("reset", "--quiet", "--hard", "v2.0.0");
+    put("workspaces/amy/MEMORY.md", "# Amy\n\nI know the hub.\n");
+    put("workspaces/bo/MEMORY.md", "# Bo\n");
+    run("add", "-A");
+    run("commit", "--quiet", "-m", "Release 3.0.0");
+    const starts = ["amy", "bo", "cy"].map((id) => `workspaces/${id}/.start`);
+    const kept = () =>
+      starts.filter((start) => existsSync(path.join(live, start)));
+    const update = (from: string, to: string) =>
+      dropOldStarts(live, commitTree(git, from), commitTree(git, to));
+    for (const start of starts) put(`${start}/MEMORY.md`, "# Before\n");
+    update(base, "v2.0.0");
+    expect(kept()).toEqual(starts);
+    update(base, "HEAD");
+    // Nobody's in no version yet but this one.
+    expect(kept()).toEqual(["workspaces/cy/.start"]);
   });
 
   it("finishes an update cut short before `play` moved by applying it again", () => {

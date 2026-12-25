@@ -13,6 +13,7 @@ import {
   commitOf,
   downloadedRelease,
   PLAY,
+  registryEntry,
   standOn,
   versionOf,
   worldGit,
@@ -20,6 +21,7 @@ import {
 import { saveBeforeUpdate } from "../world/saves.ts";
 import {
   applyUpdate,
+  dropOldStarts,
   finishUpdate,
   openReport,
   readReport,
@@ -381,9 +383,8 @@ export function registerWorldUpdate(
         template: label(git, release.commit, release.version),
         ...(release.notes ? { notes: release.notes } : {}),
       };
-      const plan = planUpdate(world, template, commitTree(git, base), {
-        layout,
-      });
+      const stood = commitTree(git, base);
+      const plan = planUpdate(world, template, stood, { layout });
       // Whether the user can go back if it goes wrong.
       const saved = before
         ? { saved: { name: before.name, at: before.savedAt } }
@@ -409,6 +410,8 @@ export function registerWorldUpdate(
         cancel();
         throw error;
       }
+      if (registryEntry(git, "published"))
+        dropOldStarts(world, stood, template);
       standOn(git, release.commit);
       deps.broadcaster?.broadcast({ type: "world" });
       return textResult({
