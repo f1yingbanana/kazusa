@@ -262,7 +262,8 @@ a photo was taken, the words an image model was given).
 pages of anyone who has slept here (`wiki/days` exists, made by the first thing
 their first night writes), since a night rewrites them, and the page of the
 person playing. They go out as the last published version had them, or the
-starter. Someone left with nothing goes with a new `MEMORY.md` holding only
+starter. Publishing is refused when `openclaw.json` doesn't plainly say who is
+playing. Someone left with nothing goes with a new `MEMORY.md` holding only
 their name, since a folder is what puts them in the cast. The World Wiki goes as
 it is now, with what characters added, so the page asks its creator to look it
 over.

@@ -24,6 +24,10 @@ import {
   worldGit,
 } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
 import {
+  loadGame,
+  saveGame,
+} from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
+import {
   checkLiveWorld,
   checkPublish,
   cloneWorld,
@@ -481,8 +485,9 @@ describe("a registry", () => {
   }
 
   /**
-   * A stand-in registry with one world, which loses its first answer to
-   * `finish` and whose git isn't there for the first upload.
+   * A stand-in registry with one world, which nobody finds there until it's
+   * `listed`. It loses its first answer to `finish`, and its git isn't there
+   * for the first upload.
    */
   async function registry() {
     const folder = mkdtempSync(path.join(tmpdir(), "kazusa-registry-"));
@@ -494,6 +499,7 @@ describe("a registry", () => {
       keys: 0,
       repository,
       world: null,
+      listed: false,
     };
     server = createServer(async (request, response) => {
       let raw = "";
@@ -516,12 +522,16 @@ describe("a registry", () => {
         );
       if (pathname === "/worlds")
         return answer(
-          seen.world && [null, page].includes(searchParams.get("page"))
+          seen.world &&
+            seen.listed &&
+            [null, page].includes(searchParams.get("page"))
             ? [seen.world]
             : [],
         );
       if (pathname === "/worlds/1")
-        return seen.world ? answer(seen.world) : refuse(404, "gone", "Gone.");
+        return seen.world && seen.listed
+          ? answer(seen.world)
+          : refuse(404, "gone", "Gone.");
       if (pathname === "/publishes") {
         seen.started.push(body);
         if (body.world === "gone") return refuse(404, "gone", "Gone.");
@@ -547,13 +557,13 @@ describe("a registry", () => {
           };
         // Took it, and can't say so.
         if (seen.mute) return refuse(500, "down", "Down.");
-        return answer({ status: "reviewing", page });
+        return answer({ status: seen.listed ? "released" : "reviewing", page });
       }
       if (body.code !== "AB12")
         return refuse(403, "kazusa_publish_code_wrong", "Wrong.");
       seen.keys++;
       answer({
-        world: "1",
+        world: seen.answersFor ?? "1",
         repository: `${seen.origin}/git/${seen.keys === 1 ? "down" : "harbor"}`,
         key: "k",
         package: "harbor",
@@ -670,10 +680,11 @@ describe("a registry", () => {
     expect(
       readFileSync(path.join(live, "workspaces/arona/MEMORY.md"), "utf8"),
     ).toContain("A secret.");
-    await expect(checkLiveWorld(root)).resolves.toMatchObject({
-      current: { version: "2.0.0" },
-      newer: false,
-    });
+    for (seen.listed of [false, true])
+      await expect(checkLiveWorld(root)).resolves.toMatchObject({
+        current: { version: "2.0.0" },
+        newer: false,
+      });
 
     // One that's gone from the registry starts again as a new world.
     git(live, "config", "kazusa.published.world", "gone");
@@ -723,6 +734,7 @@ describe("a registry", () => {
     put(path.join(first.live, "shared/wiki/characters/arona.md"), "# Arona\n");
     put(path.join(first.live, MEMORY), "# Arona\n\nI know the harbor.\n");
     await publishWorld(first.root, { codes: codes() }, () => {});
+    seen.listed = true;
     const second = kazusa();
     await cloneWorld(second.root, seen.world.page);
     return { seen, first, second };
@@ -850,18 +862,160 @@ describe("a registry", () => {
     ).resolves.toMatchObject({ version: 3 });
   }, 40_000);
 
-  it("leaves a world that loaded a save meanwhile where the save put it", async () => {
-    const { first } = await twoMachines();
-    // Where the world stood before its first version.
-    const start = git(first.live, "commit-tree", `${PLAY}^{tree}`, "-m", "Old");
-    const load = ({ stage }) => {
-      if (stage === "checking")
-        git(first.live, "update-ref", `refs/heads/${PLAY}`, start);
+  /** Saves `first`'s game, then adds a page and publishes it as version 2. */
+  async function saved({ live }) {
+    const repo = worldGit(live);
+    const config = { user: { id: "user:me", name: "Me" } };
+    put(
+      path.join(live, "openclaw.json"),
+      JSON.stringify({ plugins: { entries: { kazusa: { config } } } }),
+    );
+    const ref = "refs/saves/older";
+    saveGame(repo, live, ref, { kind: "save" });
+    return {
+      load: () => loadGame(repo, live, ref),
+      page: () => put(path.join(live, TIDES), "# Tides\n"),
     };
-    await publishWorld(first.root, { codes: codes() }, load);
-    expect(git(first.live, "rev-parse", PLAY)).toBe(start);
-    // What the version has isn't in the save's files.
+  }
+
+  /** Takes the newest version as `world_update` does, and finishes. */
+  async function update({ root, live }) {
+    const repo = worldGit(live);
+    const { latest } = await checkLiveWorld(root);
+    await downloadLiveWorld(root, () => {});
+    const theirs = commitTree(repo, latest.commit);
+    applyUpdate(
+      live,
+      theirs,
+      planUpdate(live, theirs, commitTree(repo, PLAY), { layout: "keep" }),
+    );
+    standOn(repo, latest.commit);
+  }
+
+  it.each([
+    ["the code is awaited", ({ wrong }) => wrong],
+    ["the files are gathered", ({ stage }) => stage === "sending"],
+    ["it is sent", ({ stage, percent }) => stage === "sending" && percent],
+    ["the registry takes it", ({ stage }) => stage === "checking"],
+  ])(
+    "undoes nothing when an older save is loaded while %s",
+    async (_, isThen) => {
+      const { seen, first } = await twoMachines();
+      const save = await saved(first);
+      save.page();
+      const stood = git(first.live, "rev-parse", PLAY);
+      let loaded = false;
+      let sent = false;
+      const load = (at) => {
+        sent ||= at.percent > 0;
+        if (loaded || !isThen(at)) return;
+        loaded = true;
+        save.load();
+      };
+      const publish = publishWorld(first.root, { codes: codes() }, load);
+      await publish.catch(({ message }) =>
+        expect(message).toContain("changed meanwhile"),
+      );
+      expect(loaded).toBe(true);
+      // Before anything was sent, nothing is; after that, it's out.
+      expect(seen.world.version).toBe(sent ? 2 : 1);
+      if (!sent) return;
+      // It has none of what went out, so it doesn't stand on it.
+      expect(git(first.live, "rev-parse", PLAY)).toBe(stood);
+      expect((await checkPublish(first.root)).problem).toBe("behind");
+      await update(first);
+      await publishWorld(first.root, { codes: codes() }, () => {});
+      expect(git(seen.repository, "show", `main:${TIDES}`)).toBe("# Tides");
+    },
+    40_000,
+  );
+
+  it("undoes nothing when one is loaded after an answer that never came", async () => {
+    const { seen, first } = await twoMachines();
+    const save = await saved(first);
+    save.page();
+    seen.mute = true;
+    await expect(
+      publishWorld(first.root, { codes: codes() }, () => {}),
+    ).rejects.toThrow("Down.");
+    seen.mute = false;
+    expect((await checkPublish(first.root)).problem).toBeNull();
+    save.load();
     expect((await checkPublish(first.root)).problem).toBe("behind");
+    await update(first);
+    expect(readFileSync(path.join(first.live, TIDES), "utf8")).toBe(
+      "# Tides\n",
+    );
+  }, 40_000);
+
+  it("undoes nothing when an update is taken while the code is awaited", async () => {
+    const { seen, first, second } = await twoMachines();
+    async function* late() {
+      put(path.join(second.live, TIDES), "# Tides\n");
+      await publishWorld(second.root, { codes: codes() }, () => {});
+      await update(first);
+      yield "AB12";
+    }
+    await expect(
+      publishWorld(first.root, { codes: late() }, () => {}),
+    ).rejects.toThrow("changed meanwhile");
+    expect(seen.world.version).toBe(2);
+    // Nothing is left in the way of the next try.
+    await publishWorld(first.root, { codes: codes() }, () => {});
+    expect(git(seen.repository, "show", `main:${TIDES}`)).toBe("# Tides");
+  }, 40_000);
+
+  it("can be updated to a version nobody is shown yet", async () => {
+    const seen = await registry();
+    const first = await started();
+    first.name("Harbor");
+    const save = await saved(first);
+    save.page();
+    seen.mute = true;
+    await expect(
+      publishWorld(first.root, { codes: codes() }, () => {}),
+    ).rejects.toThrow("Down.");
+    seen.mute = false;
+    save.load();
+    first.name("Harbor");
+    await expect(
+      publishWorld(first.root, { codes: codes() }, () => {}),
+    ).rejects.toMatchObject({ about: { problem: "behind", version: 1 } });
+    await expect(checkPublish(first.root)).resolves.toMatchObject({
+      problem: "behind",
+      newest: 1,
+    });
+    await expect(checkLiveWorld(first.root)).resolves.toMatchObject({
+      latest: { version: "1.0.0" },
+      newer: true,
+      downloaded: true,
+    });
+    await update(first);
+    await publishWorld(first.root, { codes: codes() }, () => {});
+    expect(git(seen.repository, "show", `main:${TIDES}`)).toBe("# Tides");
+  }, 40_000);
+
+  it("takes no answer for another world", async () => {
+    const { seen, first } = await twoMachines();
+    seen.answersFor = "2";
+    await expect(
+      publishWorld(first.root, { codes: codes() }, () => {}),
+    ).rejects.toThrow("took it for another world");
+    expect(git(first.live, "config", "kazusa.published.world")).toBe("1");
+  }, 40_000);
+
+  it("keeps the history its creator made by hand", async () => {
+    const seen = await registry();
+    const { root, live, name } = await started();
+    name("Harbor");
+    git(live, "commit", "--quiet", "--all", "--message", "By hand");
+    git(live, "tag", "v0.5.0");
+    const own = git(live, "rev-parse", PLAY);
+    await publishWorld(root, { codes: codes() }, () => {});
+    expect(git(live, "rev-parse", PLAY)).toBe(seen.world.commit);
+    expect(git(live, "tag")).toBe("v1.0.0");
+    const kept = git(live, "for-each-ref", "--format=%(objectname)");
+    expect(kept.split("\n").filter((id) => id === own)).toHaveLength(2);
   }, 40_000);
 
   it("gives a world to start and later versions of it", async () => {
@@ -871,6 +1025,10 @@ describe("a registry", () => {
     await publishWorld(creator.root, { codes: codes() }, () => {});
 
     const { root, live } = kazusa();
+    expect((await listWorlds(root)).map(({ id }) => id)).not.toContain(
+      seen.world.page,
+    );
+    seen.listed = true;
     const page = `${seen.origin}/me/harbor`;
     expect((await listWorlds(root)).at(-1)).toMatchObject({
       id: page,
@@ -942,8 +1100,14 @@ describe("a registry", () => {
     await expect(checkLiveWorld(root)).rejects.toThrow("record");
     git(live, "config", "kazusa.installed.world", "1");
 
-    // Taken down, the copy here goes on as it is.
-    seen.world = null;
+    // Taken down, the copy here goes on with what it has.
+    seen.listed = false;
+    await expect(checkLiveWorld(root)).resolves.toMatchObject({
+      latest: { version: "2.0.0", url: null },
+      downloaded: true,
+    });
+    await downloadLiveWorld(root, () => {});
+    git(live, "tag", "--delete", "v2.0.0");
     await expect(checkLiveWorld(root)).resolves.toMatchObject({
       latest: null,
       newer: false,
@@ -953,6 +1117,7 @@ describe("a registry", () => {
   it("never takes a registry's world for a repository nobody checks", async () => {
     const seen = await registry();
     const { root, live } = kazusa();
+    seen.listed = true;
     seen.world = {
       id: "1",
       name: "Harbor",
@@ -980,6 +1145,7 @@ describe("a registry", () => {
   it("refuses a version with what a world may not have", async () => {
     const seen = await registry();
     const bad = published();
+    seen.listed = true;
     seen.world = {
       id: "1",
       name: "Harbor",

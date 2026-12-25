@@ -321,6 +321,10 @@ export function registryEntry(
   return { registry, world, page: read("page") || undefined };
 }
 
+/** Which of a registry's worlds this is: the one it goes to, or came from. */
+export const registeredAs = (git: Git): RegistryEntry | undefined =>
+  registryEntry(git, "published") ?? registryEntry(git, "installed");
+
 export function setRegistryEntry(
   git: Git,
   as: "installed" | "published",
@@ -409,7 +413,7 @@ function described(git: Git, release: Release): DownloadedRelease {
     // A tag without a message: no notes.
   }
   // A registry's world has its versions there, not on GitHub's pages.
-  const origin = registryEntry(git, "installed") ? undefined : originOf(git);
+  const origin = registeredAs(git) ? undefined : originOf(git);
   return {
     ...release,
     notes,
@@ -477,4 +481,22 @@ export function versionOf(git: Git): string | undefined {
 export function standOn(git: Git, commit: string): void {
   git(["update-ref", `refs/heads/${PLAY}`, commit]);
   git(["read-tree", commit]);
+  leaveSent(git);
+}
+
+/** Here while the world's files are still those being published. */
+export const PUBLISHING = "refs/kazusa/publishing";
+/**
+ * The version last sent, until the registry's answer has come: the world's
+ * files go on from it, whether or not it was taken.
+ */
+export const SENT = "refs/kazusa/sent";
+
+/**
+ * For whatever puts other files in the world's place. They may lack what went
+ * out, so nothing being published goes on, and the world goes on from no more
+ * than `play` does.
+ */
+export function leaveSent(git: Git): void {
+  for (const ref of [PUBLISHING, SENT]) git(["update-ref", "-d", ref]);
 }

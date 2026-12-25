@@ -42,7 +42,10 @@ export async function GET(request: Request): Promise<Response> {
     const result = await runScript("world.mjs", ["publish-check"], 60_000);
     return result.ok
       ? Response.json(result.value)
-      : Response.json({ error: result.error }, { status: 500 });
+      : Response.json(
+          { error: result.error, about: result.about },
+          { status: 500 },
+        );
   }
   return Response.json({ publishing: progress, last } satisfies PublishState);
 }
@@ -82,7 +85,7 @@ export function POST(request: Request): Response {
           listed: result.value.listed === true,
           page: String(result.value.page),
         }
-      : { ok: false, error: result.error };
+      : { ok: false, error: result.error, about: result.about };
   });
   return Response.json({ started: true }, { status: 202 });
 }
@@ -107,13 +110,13 @@ export async function PUT(request: Request): Promise<Response> {
 }
 
 /**
- * Stops it, or once it's over forgets how it ended. What the registry already
- * took stays there.
+ * Stops it, or once it's over forgets how it ended. Not while the registry
+ * takes it, since nobody could say then whether it's out.
  */
 export function DELETE(request: Request): Response {
   const denied = requireMaintainer(request);
   if (denied) return denied;
-  controller?.abort();
+  if (progress?.stage !== "checking") controller?.abort();
   last = null;
   return Response.json({});
 }

@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { USER_ID } from "../user-id.ts";
 import {
   streamGit,
   text,
@@ -29,11 +30,13 @@ import {
   commitOf,
   contains,
   PLAY,
+  PUBLISHING,
   RELEASE_TAG,
+  SENT,
   setRegistryEntry,
-  standOn,
   type RegistryEntry,
 } from "./repo.ts";
+import { isUpdating } from "./saves.ts";
 
 /**
  * What of a world its creator publishes (the kazusa skill's
@@ -43,8 +46,35 @@ import {
  * nothing else, so no chat, diary or save can travel with it.
  */
 
-/** What was last sent, until the registry's answer has come. */
-export const SENT = "refs/kazusa/sent";
+/**
+ * What a world leaves behind when it goes on from a published version: its
+ * creator's own commits and version tags, which git would clear away.
+ */
+const OWN = "refs/kazusa/own/";
+
+/** Why a world can't be published, named for the interface to say. */
+export type PublishProblem =
+  | "not-yours"
+  | "updating"
+  | "behind"
+  | "unnamed"
+  | "too-big"
+  /** Nobody can say whose page is the player's. */
+  | "no-user"
+  /** Other files are in the world's place by now. */
+  | "changed";
+
+export class PublishError extends Error {
+  readonly about: {
+    readonly problem: PublishProblem;
+    /** The version it's `behind`. */
+    readonly version?: number;
+  };
+  constructor(message: string, about: PublishError["about"]) {
+    super(message);
+    this.about = about;
+  }
+}
 
 /** Folders of a character's workspace that are the creator's work. */
 const LOOKS = ["stickers", "portraits", "voice"] as const;
@@ -301,20 +331,33 @@ const readManifest = (world: string) =>
  * own manifest, which can name somebody else once a version was taken over it.
  */
 function playing(world: string): string[] {
+  const theirs = readManifest(world).kazusa?.config?.user?.id;
+  const ids = theirs === undefined ? [] : [theirs];
   const file = path.join(world, "openclaw.json");
-  let config: { plugins?: { entries?: { kazusa?: Manifest["kazusa"] } } } = {};
-  try {
-    if (existsSync(file))
-      config = JSON.parse(readFileSync(file, "utf8")) as typeof config;
-  } catch {
+  if (existsSync(file)) {
+    const here = operatorIn(readFileSync(file, "utf8"));
     // Their page would go out, and can't be taken back.
-    throw new Error(
-      "openclaw.json isn't plain JSON, so Kazusa can't tell whose page to leave out. Fix it, then publish.",
-    );
+    if (here === undefined)
+      throw new PublishError("openclaw.json doesn't say who the player is.", {
+        problem: "no-user",
+      });
+    ids.push(here);
   }
-  return [readManifest(world).kazusa, config.plugins?.entries?.kazusa].flatMap(
-    (kazusa) => kazusa?.config?.user?.id ?? [],
-  );
+  return ids;
+}
+
+/** The id of the person playing in a config; undefined unless it's plain. */
+function operatorIn(raw: string): string | undefined {
+  try {
+    const { id } = (
+      JSON.parse(raw) as {
+        plugins: { entries: { kazusa: { config: { user: { id: unknown } } } } };
+      }
+    ).plugins.entries.kazusa.config.user;
+    return typeof id === "string" && USER_ID.test(id) ? id : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** What people know a world by, as it's published. */
@@ -546,12 +589,56 @@ export function pushRelease(
  * changed would be undone.
  */
 export const goesOnFrom = (git: Git, commit: string): boolean =>
-  contains(git, PLAY, commit) || commitOf(git, SENT) === commit;
+  contains(git, PLAY, commit) || contains(git, SENT, commit);
+
+/** Changes refs all at once, or none when one isn't as `changes` has it. */
+function changeRefs(git: Git, changes: readonly string[]): boolean {
+  try {
+    git(["update-ref", "--stdin"], { input: `${changes.join("\n")}\n` });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Before a version's files are read: whatever takes their place until it's sent
+ * lets go of `PUBLISHING` (`leaveSent`). Returns the commit they stand on.
+ */
+export function startPublishing(git: Git): string {
+  const from = commitOf(git, PLAY);
+  if (!from) throw new Error("This world isn't standing on a release.");
+  git(["update-ref", PUBLISHING, from]);
+  return from;
+}
+
+/**
+ * Before `commit` is sent, made of the files that stood on `from`. Refused when
+ * they aren't the world's any more: a save was loaded, or an update taken.
+ */
+export function startSending(
+  git: Git,
+  world: string,
+  commit: string,
+  from: string,
+): void {
+  if (
+    isUpdating(world) ||
+    !changeRefs(git, [
+      `verify refs/heads/${PLAY} ${from}`,
+      `delete ${PUBLISHING} ${from}`,
+      `update ${SENT} ${commit}`,
+    ])
+  )
+    throw new PublishError("The world changed meanwhile.", {
+      problem: "changed",
+    });
+}
 
 /**
  * Stands the world on the version just published from it, as its copies do, so
- * what is published elsewhere next reaches it as an update. Unless `play` left
- * `from` meanwhile: a save was loaded, whose files are older than the version.
+ * what is published elsewhere next reaches it as an update. Unless it has other
+ * files by now (`leaveSent`), which may lack what the version has.
  */
 export function standOnPublished(
   git: Git,
@@ -561,19 +648,28 @@ export function standOnPublished(
     readonly repository: string;
     readonly entry: RegistryEntry;
   },
-  from: string | undefined,
+  from: string,
 ): void {
   const { commit, version, repository, entry } = release;
   // A world's first version: any here are of one that's gone.
   if (version === 1)
     for (const tag of text(git, ["tag", "--list"]).split("\n"))
-      if (RELEASE_TAG.test(tag)) git(["update-ref", "-d", `refs/tags/${tag}`]);
+      if (RELEASE_TAG.test(tag)) {
+        git(["update-ref", `${OWN}tags/${tag}`, `refs/tags/${tag}`]);
+        git(["update-ref", "-d", `refs/tags/${tag}`]);
+      }
   git(["update-ref", `refs/tags/v${version}.0.0`, commit]);
   git(["config", "remote.origin.url", repository]);
   setRegistryEntry(git, "installed", entry);
   setRegistryEntry(git, "published", entry);
-  if (commitOf(git, PLAY) === from) standOn(git, commit);
-  git(["update-ref", "-d", SENT]);
+  if (!contains(git, commit, from)) git(["update-ref", `${OWN}${from}`, from]);
+  if (
+    changeRefs(git, [
+      `update refs/heads/${PLAY} ${commit} ${from}`,
+      `delete ${SENT} ${commit}`,
+    ])
+  )
+    git(["read-tree", commit]);
 }
 
 /** Git with a registry's key for one repository, and no other sign-in. */

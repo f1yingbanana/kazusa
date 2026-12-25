@@ -3195,7 +3195,9 @@
         "not-yours": "只能发布你自己创建的世界。",
         "updating": "请先完成这个世界的更新，再发布。",
         "unnamed": "请先给这个世界改名，再发布。",
-        "too-big": "太大了。上限为总计 1 GB、语音 200 MB、Wiki 5,000 页（25 MB）。"
+        "too-big": "太大了。上限为总计 1 GB、语音 200 MB、Wiki 5,000 页（25 MB）。",
+        "no-user": "openclaw.json 里没有写明你是谁，Kazusa 无法把你自己的页面排除在外。请先改好其中的用户 ID，再发布。",
+        "changed": "这个世界在此期间有变动，请重试。"
       },
       "nameIt": "改名",
       "openUpdates": "打开更新"

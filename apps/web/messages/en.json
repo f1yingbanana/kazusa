@@ -3195,7 +3195,9 @@
         "not-yours": "You can only publish worlds you started.",
         "updating": "Finish updating this world, then publish.",
         "unnamed": "Rename this world to publish it.",
-        "too-big": "Too big. The limit is 1 GB, 200 MB of voices and 5,000 wiki pages (25 MB)."
+        "too-big": "Too big. The limit is 1 GB, 200 MB of voices and 5,000 wiki pages (25 MB).",
+        "no-user": "openclaw.json doesn't say who you are, so Kazusa can't leave your own page out. Fix the user ID there, then publish.",
+        "changed": "This world changed meanwhile. Try again."
       },
       "nameIt": "Rename",
       "openUpdates": "Open Updates"

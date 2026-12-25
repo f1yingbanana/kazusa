@@ -3195,7 +3195,9 @@
         "not-yours": "Solo puedes publicar mundos que hayas empezado tú.",
         "updating": "Termina de actualizar este mundo y luego publica.",
         "unnamed": "Cambia el nombre de este mundo para publicarlo.",
-        "too-big": "Demasiado grande. El límite es 1 GB, 200 MB de voces y 5000 páginas de wiki (25 MB)."
+        "too-big": "Demasiado grande. El límite es 1 GB, 200 MB de voces y 5000 páginas de wiki (25 MB).",
+        "no-user": "openclaw.json no dice quién eres, así que Kazusa no puede dejar fuera tu propia página. Corrige ahí el ID de usuario y luego publica.",
+        "changed": "Este mundo cambió mientras tanto. Inténtalo de nuevo."
       },
       "nameIt": "Cambiar nombre",
       "openUpdates": "Abrir actualizaciones"

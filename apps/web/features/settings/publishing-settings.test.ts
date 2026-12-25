@@ -162,6 +162,13 @@ it("shows how far the upload is, and stops it", async () => {
   fireEvent.click(await button("Cancel"));
   expect(await button(`Publish to ${HARBOR}`)).toBeTruthy();
   expect(sent).toEqual([{ method: "DELETE", body: undefined }]);
+  cleanup();
+
+  // Nobody can say whether it's out while the registry takes it.
+  states = [{ publishing: { stage: "checking", percent: 100 }, last: null }];
+  show();
+  expect(await screen.findByText("Checking")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 });
 
 it("says why a world can't be published, and how one failed", async () => {
@@ -185,6 +192,28 @@ it("says why a world can't be published, and how one failed", async () => {
   show();
   expect(await button("Cancel")).toBeTruthy();
   expect(screen.queryByText(/^Rename this world/)).toBeNull();
+  cleanup();
+
+  // Found out while publishing: said once, with what to do about it.
+  const about = { problem: "behind", version: 2 } as const;
+  states = [{ publishing: null, last: { ok: false, error: "Raw", about } }];
+  check = { ...CHECK, problem: "behind", newest: 2 };
+  show();
+  expect(await button("Open Updates")).toBeTruthy();
+  expect(screen.getAllByText(/^Version 2 is out/)).toHaveLength(1);
+  expect(screen.queryByText("Couldn't publish")).toBeNull();
+  cleanup();
+
+  check = CHECK;
+  states = [
+    {
+      publishing: null,
+      last: { ok: false, error: "Raw", about: { problem: "changed" } },
+    },
+  ];
+  show();
+  expect(await screen.findByText(/^This world changed meanwhile/)).toBeTruthy();
+  expect(await button(`Publish to ${HARBOR}`)).toBeTruthy();
   cleanup();
 
   const page = "https://harbor.example/me/a";

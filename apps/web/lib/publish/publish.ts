@@ -1,3 +1,16 @@
+import type {
+  PublishError,
+  PublishProblem,
+} from "../../../kazusa/plugins/kazusa/src/world/publish.ts";
+
+export type PublishTrouble = PublishError["about"];
+
+/** Why something failed: `about`, where the page has words for it. */
+export interface PublishFailure {
+  readonly error: string;
+  readonly about?: PublishTrouble;
+}
+
 /** Where worlds are published to; null where nowhere takes them. */
 export interface PublishRegistry {
   readonly name: string | null;
@@ -6,8 +19,7 @@ export interface PublishRegistry {
 /** What publishing the world would send (`scripts/world.mjs publish-check`). */
 export interface PublishCheck {
   /** Why it can't be published as it is, if it can't. */
-  readonly problem:
-    "not-yours" | "updating" | "behind" | "unnamed" | "too-big" | null;
+  readonly problem: Exclude<PublishProblem, "no-user" | "changed"> | null;
   readonly name: string;
   readonly description: string;
   /** Whether it was started from its page there, so it may be somebody else's. */
@@ -47,16 +59,16 @@ export interface PublishState {
         /** Its page there. */
         readonly page: string;
       }
-    | { readonly ok: false; readonly error: string }
+    | ({ readonly ok: false } & PublishFailure)
     | null;
 }
 
 async function ask<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
-  const body = (await response.json().catch(() => ({}))) as T & {
-    error?: string;
-  };
-  if (!response.ok) throw new Error(body.error ?? response.statusText);
+  const body = (await response.json().catch(() => ({}))) as T &
+    Partial<PublishFailure>;
+  if (!response.ok)
+    throw new Error(body.error ?? response.statusText, { cause: body.about });
   return body;
 }
 

@@ -17,7 +17,9 @@ import {
   sendCode,
   startPublish,
   type PublishCheck,
+  type PublishFailure,
   type PublishState,
+  type PublishTrouble,
 } from "@/lib/publish/publish";
 import { worldPictureUrl } from "@/lib/source/general/http";
 import { Button } from "@/ui/button";
@@ -220,6 +222,17 @@ function EnterCode({
   );
 }
 
+/** Why publishing failed, in the reader's own words if we have any. */
+function useWhy() {
+  const t = useTranslations("settingsPages.publishing");
+  return ({ error, about }: PublishFailure): string =>
+    !about
+      ? error
+      : about.problem === "behind"
+        ? t("behind", { version: about.version ?? "" })
+        : t(`problems.${about.problem}`);
+}
+
 /** The world as others will find it, over what to do next about it. */
 function PublishWorld({
   registry,
@@ -234,6 +247,8 @@ function PublishWorld({
   const openSettings = useOpenSettings();
   const [, setView] = useQueryState("view", parseAsString);
   const { mutate: refresh } = useSWRConfig();
+  const why = useWhy();
+  const { problem } = check;
   const [failed, setFailed] = useState<string>();
   const { data: state, mutate } = useSWR<PublishState, Error>(
     PUBLISH_KEY,
@@ -241,14 +256,13 @@ function PublishWorld({
     {
       refreshInterval: (latest) => (latest?.publishing ? POLL_MS : 0),
       onSuccess: ({ last }) => {
-        if (last?.ok && last.version !== check.version)
+        if (last?.ok ? last.version !== check.version : last?.about && !problem)
           void refresh(PUBLISH_CHECK_KEY);
       },
     },
   );
   const publishing = state?.publishing;
   const last = state?.last;
-  const { problem } = check;
   // Out until a newer version is, from here or from elsewhere.
   const done =
     last?.ok && problem !== "behind" && last.version >= (check.version ?? 0)
@@ -264,7 +278,12 @@ function PublishWorld({
         : check.copy
           ? t("copy")
           : null;
-  const error = failed ?? (last && !last.ok ? last.error : undefined);
+  // What's said under it, with what to do, isn't said over it too.
+  const error =
+    failed ??
+    (last && !last.ok && !(problem && last.about?.problem === problem)
+      ? why(last)
+      : undefined);
 
   async function run(change: () => Promise<unknown>) {
     setFailed(undefined);
@@ -337,14 +356,16 @@ function PublishWorld({
                   }
                   statusText={publishing.stage === "sending" ? undefined : ""}
                 />
-                <Button
-                  tone="ghost"
-                  size="sm"
-                  className="-mb-2.5"
-                  onClick={() => run(cancelPublish)}
-                >
-                  {ui("cancel")}
-                </Button>
+                {publishing.stage === "checking" ? null : (
+                  <Button
+                    tone="ghost"
+                    size="sm"
+                    className="-mb-2.5"
+                    onClick={() => run(cancelPublish)}
+                  >
+                    {ui("cancel")}
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="flex flex-col gap-3">
@@ -443,6 +464,7 @@ export function PublishingSettings() {
     fetchPublishCheck,
     ONCE,
   );
+  const why = useWhy();
   // The card is another height with a cover, so it waits to know of one.
   const { enabled, data, error } = useGeneral();
   const isReady = !enabled || data || error;
@@ -452,7 +474,12 @@ export function PublishingSettings() {
       {registry.error || name === null ? (
         <Callout>{t("unavailable")}</Callout>
       ) : check.error ? (
-        <Callout tone="danger">{check.error.message}</Callout>
+        <Callout tone="danger">
+          {why({
+            error: check.error.message,
+            about: check.error.cause as PublishTrouble | undefined,
+          })}
+        </Callout>
       ) : name && check.data && isReady ? (
         <PublishWorld registry={name} check={check.data} />
       ) : (

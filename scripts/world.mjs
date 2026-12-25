@@ -65,12 +65,15 @@ import {
   commitRelease,
   contentsOf,
   goesOnFrom,
+  PublishError,
   pushRelease,
   readRelease,
   releaseManifest,
   releaseTitle,
-  SENT,
+  signedIn,
   standOnPublished,
+  startPublishing,
+  startSending,
   storeRelease,
   withEarlier,
 } from "../apps/kazusa/plugins/kazusa/src/world/publish.ts";
@@ -84,6 +87,7 @@ import {
   compareVersions,
   contains,
   downloaded,
+  downloadedRelease,
   fetchInto,
   fetchReleased,
   githubRepo,
@@ -93,6 +97,7 @@ import {
   newestRemoteRelease,
   originOf,
   PLAY,
+  registeredAs,
   registryEntry,
   releasePage,
   setRegistryEntry,
@@ -648,15 +653,16 @@ export function downloadSize(from, to) {
 
 /** The newest release of the live world: its registry's word, or its tags. */
 async function newestRelease(bin, git, url) {
-  const entry = registryEntry(git, "installed");
+  const entry = registeredAs(git);
   if (!entry) return newestRemoteRelease(bin, url);
   const registry = await findRegistry(entry.registry);
   if (!registry) throw new Error(`Couldn't reach ${entry.registry}.`);
   const world = await registry.world(entry.world);
-  // Taken down there, it stays as it is here.
-  return (
-    world && { url: world.repository, registered: true, ...releaseOf(world) }
-  );
+  if (world)
+    return { url: world.repository, registered: true, ...releaseOf(world) };
+  // Taken down there, or not shown to anyone yet: what is here already.
+  const here = downloadedRelease(git);
+  return here && { ...here, registered: true };
 }
 
 /**
@@ -728,8 +734,10 @@ export async function downloadLiveWorld(root, report) {
   const bin = gitOrFail(root);
   const url = clonedFrom(bin, world);
   if (!url) throw new Error("This world isn't a clone, so it can't download.");
-  const release = await newestRelease(bin, repoGit(bin, world), url);
+  const git = repoGit(bin, world);
+  const release = await newestRelease(bin, git, url);
   if (!release) throw new Error("The creator hasn't released anything yet.");
+  if (downloaded(git, release)) return;
   const tag = `refs/tags/${release.tag}`;
   try {
     if (release.registered) await fetchReleased(bin, world, release, report);
@@ -776,6 +784,14 @@ async function publishingRegistry(root, signal) {
   );
 }
 
+/** The newest version here that the world hasn't taken, as a registry has it. */
+function downloadedVersion(git) {
+  const here = downloadedRelease(git);
+  return (
+    here && { version: Number.parseInt(here.version), commit: here.commit }
+  );
+}
+
 /**
  * What publishing the live world would send, and why it can't, if it can't. A
  * world goes where it was last published, or where this copy was started from:
@@ -787,11 +803,15 @@ async function readPublish(root, signal) {
   const registry = await publishingRegistry(root, signal);
   const title = releaseTitle(world);
   const published = registryEntry(git, "published");
-  const entry = published ?? registryEntry(git, "installed");
+  const entry = registeredAs(git);
   // Another registry has none of the last one's IDs.
   const known = entry?.registry === registry?.origin ? entry?.world : undefined;
-  // Without an answer, `publishWorld` finds out before it sends anything.
-  const newest = known && (await registry.world(known).catch(() => undefined));
+  // Without an answer, `publishWorld` finds out before it sends anything. One
+  // nobody is shown yet is known here once it was sent or fetched.
+  const newest =
+    known &&
+    ((await registry.world(known).catch(() => undefined)) ??
+      (published && downloadedVersion(git)));
   const own = readRelease(world);
   const release = withEarlier(git, own, PLAY);
   const contents = contentsOf(release.files);
@@ -894,6 +914,7 @@ const UPLOADS = 3;
  * are; `play` moves to the version once it's out (`standOnPublished`).
  */
 export async function publishWorld(root, { codes }, report, signal) {
+  const stood = startPublishing(liveGit(root).git);
   const {
     world,
     git,
@@ -906,23 +927,30 @@ export async function publishWorld(root, { codes }, report, signal) {
     release,
     contents,
     problem,
+    newest,
   } = await readPublish(root, signal);
   if (!registry)
     throw new Error("Couldn't reach anywhere to publish it. Try again later.");
-  if (problem) throw new Error(`This world can't be published: ${problem}.`);
-  const stood = commitOf(git, PLAY);
+  if (problem)
+    throw new PublishError(`This world can't be published: ${problem}.`, {
+      problem,
+      version: newest?.version,
+    });
   const bin = gitOrFail(root);
   const stored = {
     ...own,
     files: storeRelease(git, world, await storeArt(git, world, own)),
   };
-  const start = (id) =>
-    registry.publish({
+  let asked = known ?? null;
+  const start = (id) => {
+    asked = id;
+    return registry.publish({
       ...title,
       world: id,
       contents: { characters: release.characters.length, ...contents },
     });
-  const publish = await start(known ?? null).catch((error) => {
+  };
+  const publish = await start(asked).catch((error) => {
     if (!known || error.status !== 404) throw error;
     // Gone there, so it's a new world, for the one who made it.
     if (published) return start(null);
@@ -947,7 +975,7 @@ export async function publishWorld(root, { codes }, report, signal) {
     }
   }
   if (!upload) throw new Error("Cancelled.");
-  if (known && !published && upload.world !== known)
+  if (asked && upload.world !== asked)
     throw new Error(`${registry.name} took it for another world.`);
   // Before anything is sent, so trying again goes to the same place.
   setRegistryEntry(git, "published", {
@@ -955,15 +983,29 @@ export async function publishWorld(root, { codes }, report, signal) {
     world: upload.world,
     page: upload.world === known ? entry.page : undefined,
   });
-  if (upload.parent && !goesOnFrom(git, upload.parent))
-    throw new Error(
-      `Version ${upload.version - 1} was published from elsewhere. Update this world, then publish.`,
-    );
+  if (upload.parent && !goesOnFrom(git, upload.parent)) {
+    const url = upload.repository;
+    const tag = `v${upload.version - 1}.0.0`;
+    // Nobody is shown a world's first version until it's approved, so that one
+    // is fetched now, to update to. If it can't be, Updates may still find it.
+    await fetchReleased(
+      signedIn(bin, upload),
+      world,
+      { url, commit: upload.parent, tag },
+      undefined,
+      signal,
+    ).catch(() => {});
+    const newer = upload.version - 1;
+    throw new PublishError(`Version ${newer} was published from elsewhere.`, {
+      problem: "behind",
+      version: newer,
+    });
+  }
   report({ stage: "sending", percent: 0 });
   const files = storeRelease(
     git,
     world,
-    withEarlier(git, stored, upload.parent ?? PLAY),
+    withEarlier(git, stored, upload.parent ?? stood),
   );
   const version = `${upload.version}.0.0`;
   const commit = commitRelease(
@@ -985,6 +1027,7 @@ export async function publishWorld(root, { codes }, report, signal) {
   );
   // As the registry will, before anything is sent.
   checkReleased(git, commit);
+  startSending(git, world, commit, stood);
   for (let tries = 1; ; tries++)
     try {
       await pushRelease(
@@ -1012,7 +1055,6 @@ export async function publishWorld(root, { codes }, report, signal) {
       upload = next;
     }
   report({ stage: "checking", percent: 100 });
-  git(["update-ref", SENT, commit]);
   const { status, page } = await publish.finish(commit);
   standOnPublished(
     git,
@@ -1093,7 +1135,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     } catch (error) {
       process.exitCode = 1;
       process.stdout.write(
-        `${JSON.stringify({ error: error.message.trim() })}\n`,
+        `${JSON.stringify({ error: error.message.trim(), about: error.about })}\n`,
       );
     }
   else {

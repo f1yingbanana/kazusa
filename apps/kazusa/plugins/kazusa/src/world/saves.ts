@@ -16,6 +16,7 @@ import { repoGit, streamGit, text, type Git, type GitBinary } from "./git.ts";
 import {
   commitOf,
   downloadedRelease,
+  leaveSent,
   PLAY,
   RELEASE_TAG,
   standOn,
@@ -502,6 +503,8 @@ export function loadGame(git: Git, world: string, ref: string): string[] {
   if (!save) throw new Error(`There's no save ${ref}.`);
   const head = commitOf(git, PLAY);
   if (!head) throw new Error("This world isn't standing on a release.");
+  // First, for a publish that ends while the files are half in.
+  leaveSent(git);
   const machine = readMachine(world);
   // Every database of the game being left goes, logs first: an old log over
   // another database corrupts it, and one the save lacks isn't the save's.

@@ -39,7 +39,7 @@ second time.
 | `GET`               | Its worlds, newest first, 100 at most             |
 | `GET ?search=words` | Those that match                                  |
 | `GET ?page=<url>`   | The one whose page is at that address, or nothing |
-| `GET /<id>`         | One world; 404 when it's gone                     |
+| `GET /<id>`         | One world; 404 when it's gone or not shown yet    |
 
 A world:
 
@@ -91,11 +91,12 @@ registry goes on here as it is.
    `reviewing` when a person looks at it first.
 
 Once the registry took it, the world stands on that version like any copy of it
-(`standOnPublished`): tagged, `play` on it, and `kazusa.installed` naming it. So
-a creator can go on from another machine, or from a fresh copy started from
-their world's page, and each machine is offered what the other published as an
-update. `kazusa.published.registry` and `kazusa.published.world` say where the
-next version goes.
+(`standOnPublished`): tagged, `play` on it, and `kazusa.installed` naming it.
+Commits and version tags its creator had made by hand stay under
+`refs/kazusa/own/`. So a creator can go on from another machine, or from a fresh
+copy started from their world's page, and each machine is offered what the other
+published as an update. `kazusa.published.registry` and `kazusa.published.world`
+say where the next version goes.
 
 A copy without `kazusa.published` may be somebody else's. Its next version goes
 to the world it was started from, never to a new one, and the registry refuses
@@ -104,9 +105,20 @@ anyone but its creator at step 2. Kazusa can't tell who that is before.
 A version replaces all of the last one, so a world must go on from `parent`
 (`goesOnFrom`) or what was published since would be undone: Kazusa asks
 `worlds.v1` before it starts, and holds `parent` against `play` before it sends
-anything. `refs/kazusa/sent` is a version whose answer never came, which counts
-too. What play wrote in goes as `parent` had it, so publishing from another
-machine keeps what characters were published knowing.
+anything. That one may be in review, and shown to nobody: Kazusa then fetches it
+with the upload's key, so there's an update to take first.
+
+`refs/kazusa/sent` is a version whose answer never came. The world goes on from
+it too, but only while it has the files that were sent. Those are read long
+before the code is typed in, so `refs/kazusa/publishing` is set before the first
+is read. Loading a save or taking an update drops both (`leaveSent`): nothing is
+sent then, and a version already sent isn't stood on, so it comes back as an
+update. Both are changed together with `play` in one git transaction, and one
+left by a crash stops nothing. Publishing can't be cancelled while the registry
+takes a version, when nobody could say whether it's out.
+
+What play wrote in goes as `parent` had it, so publishing from another machine
+keeps what characters were published knowing.
 
 ## What a world may have
 

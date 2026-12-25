@@ -38,6 +38,9 @@ const put = (file: string, content: string) => {
   mkdirSync(path.dirname(full), { recursive: true });
   writeFileSync(full, content);
 };
+/** A world's `openclaw.json` with Kazusa's own part `config`. */
+const by = (config: unknown) =>
+  JSON.stringify({ plugins: { entries: { kazusa: { config } } } });
 const paths = () => readRelease(world).files.map((file) => file.path);
 
 const VIEW = `---
@@ -130,7 +133,7 @@ const PLAYER = { id: "user:player", name: "Player" };
 describe("readRelease", () => {
   it("takes only a world's own files", () => {
     put(".state/state/openclaw.sqlite", "chats");
-    put("openclaw.json", "{}");
+    put("openclaw.json", by({ user: { id: "user:me" } }));
     put("shared/stats.json", "{}");
     put("shared/cover.webp", "picture");
     put("shared/code/index.ts", "code");
@@ -172,19 +175,25 @@ describe("readRelease", () => {
     put(page, "# Kim\n");
     expect(paths()).toContain(page);
     // By their config: a later version puts its own player in the manifest.
-    put(
-      "openclaw.json",
-      JSON.stringify({
-        plugins: {
-          entries: { kazusa: { config: { user: { id: "user:kim" } } } },
-        },
-      }),
-    );
+    put("openclaw.json", by({ user: { id: "user:kim" } }));
     expect(paths()).not.toContain(page);
     expect(readRelease(world).withheld).toContain(page);
     // OpenClaw reads one with comments, and who plays is in there.
-    put("openclaw.json", "{ /* mine */ }");
-    expect(() => readRelease(world)).toThrow("openclaw.json");
+    for (const config of [
+      "{ /* mine */ }",
+      "{}",
+      "[]",
+      "null",
+      '{ "$include": "./mine.json" }',
+      by({ $include: "./mine.json" }),
+      by({ user: { name: "Kim" } }),
+      by({ user: { id: "${ME}" } }),
+      by({ user: { id: "kim" } }),
+      by({ user: { id: ["user:kim"] } }),
+    ]) {
+      put("openclaw.json", config);
+      expect(() => readRelease(world)).toThrow("who the player is");
+    }
   });
 
   it("takes only what's known of a settings file", () => {

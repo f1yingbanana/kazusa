@@ -16,7 +16,7 @@ export type Git = (
   options?: {
     readonly input?: string | Buffer;
     readonly index?: string;
-    readonly env?: NodeJS.ProcessEnv;
+    readonly env?: Readonly<Record<string, string>>;
   },
 ) => Buffer;
 
