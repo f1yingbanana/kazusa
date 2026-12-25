@@ -541,6 +541,12 @@ function deliveryParams(
 }
 
 /**
+ * Who is in the world, read when it is checked: someone may be deleted while a
+ * message waits its turn.
+ */
+export type Roster = () => ReadonlySet<string>;
+
+/**
  * Owns canonical messages and conversation membership. Native transcripts are
  * private agent projections; Perception owns attention. One queue serializes
  * membership edits with send acceptance so each message freezes one audience.
@@ -847,10 +853,10 @@ export class Messaging {
     );
   }
 
-  /** Reject unknown members against the runtime roster captured by the tool. */
+  /** Reject unknown members, against who is in the world right now. */
   private validateMembers(
     members: readonly string[],
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
     /** Who is asking, for a refusal in their words. */
     actor?: string,
   ): void {
@@ -867,9 +873,10 @@ export class Messaging {
       );
     const gone = members.find((member) => this.shared.leaving.has(member));
     if (gone) throw new Error(`Unknown character agent: ${gone}.`);
-    if (configuredAgents) {
+    const known = configuredAgents?.();
+    if (known) {
       for (const member of members) {
-        if (!isUser(member) && !configuredAgents.has(member))
+        if (!isUser(member) && !known.has(member))
           throw new Error(`Unknown character agent: ${member}.`);
       }
     }
@@ -898,7 +905,7 @@ export class Messaging {
     sender: string,
     params: SendMessageParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatConversation> {
     if (params.sessionKey) {
       const { kind, peerOrGroupId: peer } = parseChatSession(params.sessionKey);
@@ -978,7 +985,7 @@ export class Messaging {
     agentId: string,
     input: ManageFriendParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<FriendChange> {
     PARTICIPANT_ID.parse(agentId);
     const { action, who, message } = MANAGE_FRIEND.parse(input);
@@ -1059,7 +1066,7 @@ export class Messaging {
     others: readonly string[],
     title: string | null,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatConversation> {
     if (others.includes(sender))
       throw new Error(
@@ -1102,7 +1109,7 @@ export class Messaging {
     others: readonly string[],
     title: string | null,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatSummary> {
     PARTICIPANT_ID.parse(agentId);
     return await this.openChat(agentId, assertInvocationCurrent, () =>
@@ -1404,7 +1411,7 @@ export class Messaging {
     agentId: string,
     input: ManageChatParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatSummary> {
     PARTICIPANT_ID.parse(agentId);
     const params = MANAGE_CHAT.parse(input);
@@ -2058,7 +2065,7 @@ export class Messaging {
     senderName: string,
     input: SendMessageParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
     /** A person typed it, as the sender they play (`byPlayer`). */
     byPlayer?: boolean,
   ): Promise<SendMessageResult> {
@@ -2180,7 +2187,7 @@ export class Messaging {
     senderName: string,
     input: SpeechParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
     /** The console's: outside the world's time, sent at once. */
     unpaced = false,
     abortSignal?: AbortSignal,
@@ -2211,7 +2218,7 @@ export class Messaging {
     plan: OutboxPlan,
     live: boolean,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
     unpaced = false,
     abortSignal?: AbortSignal,
   ): Promise<SpeechResult> {
@@ -2585,7 +2592,7 @@ export class Messaging {
     bubble: SendMessageParams,
     first: SendMessageResult | undefined,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatConversation | undefined> {
     if (first) {
       const chat = this.liveChat(first.chatId);

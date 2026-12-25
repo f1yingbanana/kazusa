@@ -499,7 +499,7 @@ export function registerMessagingHttp(
       actor.name,
       params,
       undefined,
-      roster(viewer),
+      () => roster(viewer),
       actor.id !== operator.id,
     );
     if (viewer.role === "owner") await options?.onSent?.();
@@ -540,7 +540,7 @@ export function registerMessagingHttp(
         actor.name,
         { ...target, requestId, type: "picture", picture: ref, text },
         undefined,
-        roster(viewer),
+        () => roster(viewer),
         byPlayer,
       );
       // The picture was sent, whatever happens to its words.
@@ -558,7 +558,7 @@ export function registerMessagingHttp(
               text: words,
             },
             undefined,
-            roster(viewer),
+            () => roster(viewer),
             byPlayer,
           )
         : undefined;
@@ -580,7 +580,7 @@ export function registerMessagingHttp(
       actor.id,
       params,
       undefined,
-      roster(viewer),
+      () => roster(viewer),
     );
     sendJson(res, 200, {
       chat: clientChat(summary, actor.id),
@@ -613,7 +613,7 @@ export function registerMessagingHttp(
         actor.id,
         params,
         undefined,
-        new Set(castOf(getConfig())),
+        () => new Set(castOf(getConfig())),
       ),
     } satisfies ManageFriendResponse);
   });

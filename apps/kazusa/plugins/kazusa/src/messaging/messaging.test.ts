@@ -767,12 +767,29 @@ describe("conversation routing and management", () => {
           members: ["bob"],
         },
         undefined,
-        cast,
+        () => cast,
       );
     await expect(bring()).rejects.toThrow("Unknown character agent: bob.");
     const settle = await leaving;
+    // Asked before they are out of the cast, and reached only after.
+    const register = h.register.getMockImplementation()!;
+    let free = () => {};
+    const busy = new Promise<void>((resolve) => (free = resolve));
+    h.register.mockImplementationOnce(async (...args) => {
+      await busy;
+      await register(...args);
+    });
+    const said = h.messaging.send("alice", "Alice", {
+      requestId: "busy",
+      text: "Hi",
+      sessionKey: group.sessionKey,
+    });
+    const answer = bring().catch(String);
     cast = new Set(["alice", "carol"]);
     await settle(true);
+    free();
+    await said;
+    expect(await answer).toContain("Unknown character agent: bob.");
     await expect(bring()).rejects.toThrow("Unknown character agent: bob.");
     expect(
       (await h.messaging.listChats("alice")).map(({ members }) => members),
@@ -785,7 +802,7 @@ describe("conversation routing and management", () => {
       "Alice",
       { requestId: "later", text: "Hi", sessionKey: group.sessionKey },
       undefined,
-      cast,
+      () => cast,
     );
     expect(later.recipients).toEqual(["carol"]);
     expect(
