@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useTranslations } from "use-intl";
+import { formatBytes } from "@/lib/format";
+import type { FileProblem } from "../../kazusa/plugins/kazusa/src/world/world-file.ts";
 
 const POLL_MS = 1_000;
 
@@ -10,6 +12,7 @@ interface Packing {
   readonly progress?: { readonly percent: number };
   readonly name?: string;
   readonly error?: string;
+  readonly about?: FileProblem;
 }
 
 /**
@@ -34,6 +37,18 @@ export function useSaveFile() {
     return body;
   };
 
+  /** Why it couldn't be made, in the reader's own words if we have any. */
+  const failure = (file: Packing | null): string => {
+    const about = file?.about;
+    if (about?.problem === "key") return t("fileHasKey", { file: about.file });
+    if (about?.problem === "no-room")
+      return t("noRoom", {
+        needed: formatBytes(about.needed),
+        free: formatBytes(about.free),
+      });
+    return file?.error ?? t("actionError");
+  };
+
   const download = async (ref: string) => {
     setPreparing({ ref, percent: 0 });
     try {
@@ -47,7 +62,7 @@ export function useSaveFile() {
         await new Promise((resolve) => setTimeout(resolve, POLL_MS));
         file = await ask();
       }
-      if (!file || file.error) throw new Error(file?.error ?? t("actionError"));
+      if (!file || file.error) throw new Error(failure(file));
       const link = document.createElement("a");
       link.href = "/saves/file/download";
       link.download = "";

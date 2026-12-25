@@ -1,3 +1,4 @@
+import type { FileProblem } from "../../kazusa/plugins/kazusa/src/world/world-file.ts";
 import { runScript, tracking, type WorldDownload } from "./run-script";
 
 /** The save being made into a file to download, or the last one that was. */
@@ -7,6 +8,7 @@ interface Packing {
   /** What the browser calls it, once it's ready. */
   name?: string;
   error?: string;
+  about?: FileProblem;
 }
 
 // One per process: Next loads this module apart for each route.
@@ -30,7 +32,10 @@ export function pack(ref: string): Packing {
     }),
   ).then((result) => {
     if (result.ok) mine.name = String(result.value.name);
-    else mine.error = result.error;
+    else {
+      mine.about = result.about;
+      mine.error = result.error;
+    }
   });
   return mine;
 }

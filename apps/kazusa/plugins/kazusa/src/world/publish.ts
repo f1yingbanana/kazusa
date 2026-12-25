@@ -56,8 +56,24 @@ export const ANONYMOUS = {
 };
 
 /** What a provider key or token looks like, wherever it was pasted. */
-export const SECRET =
-  /\b(sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|AIza[\w-]{30,}|xox[abpr]-[\w-]{20,})/;
+export const SECRET = new RegExp(
+  `\\b(?:${[
+    // OpenAI, Anthropic, OpenRouter and those after them.
+    "sk-[A-Za-z0-9_-]{20,}",
+    "gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\\w{30,}|glpat-[\\w-]{20,}",
+    "AIza[\\w-]{30,}|ya29\\.[\\w-]{20,}|GOCSPX-[\\w-]{20,}",
+    "(?:AKIA|ASIA)[A-Z0-9]{16}\\b",
+    "x(?:ox[abeprs]|app)-[\\w-]{20,}",
+    "[rs]k_live_[A-Za-z0-9]{20,}",
+    // Hugging Face, Groq, npm, Replicate, xAI, Perplexity, NVIDIA.
+    "(?:hf|gsk|npm|r8)_[A-Za-z0-9]{30,}|(?:xai|pplx)-[A-Za-z0-9]{40,}|nvapi-[\\w-]{40,}",
+    // A Discord bot's, and a signed token (JWT).
+    "[MNO][\\w-]{22,27}\\.[\\w-]{6}\\.[\\w-]{27,}",
+    "eyJ[\\w-]{10,}\\.eyJ[\\w-]{10,}\\.[\\w-]{10,}",
+  ].join("|")})` +
+    // Whole, with its lines as they are or as they are inside JSON.
+    "|-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----(?:(?:[\\w+/=\\s:,-]|\\\\+[nr])*?-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----|(?:[\\w+/=\\s:,-]|\\\\+[nr])*)",
+);
 
 /**
  * One file of a release: its `content` as it goes out, or as the last release

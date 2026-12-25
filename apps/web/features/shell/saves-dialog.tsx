@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSWRConfig } from "swr";
-import { useLocale, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
 import { useSaveFile } from "@/hooks/use-save-file";
 import { mismatchOf, releaseOf, useSaves } from "@/hooks/use-saves";
 import { useFormatters } from "@/lib/i18n/format";
@@ -29,26 +29,11 @@ import {
 import { formatSimTime } from "@/lib/time/sim";
 import { Button, IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
-import { Dialog, DialogPanel } from "@/ui/dialog";
+import { AlertDialog, AlertPanel, Dialog, DialogPanel } from "@/ui/dialog";
 import { TextInput } from "@/ui/input";
 import { Note } from "@/ui/note";
 import { Callout } from "@/ui/settings";
 import { toast } from "@/ui/toast";
-
-/** When a save was made: the viewer's own clock, not the world's. */
-const realTimeFormatters = new Map<string, Intl.DateTimeFormat>();
-
-function formatRealTime(timestamp: number, locale: string): string {
-  let formatter = realTimeFormatters.get(locale);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat(locale, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-    realTimeFormatters.set(locale, formatter);
-  }
-  return formatter.format(timestamp);
-}
 
 /** Autosaves first, always; then the player's, newest first. */
 const pinned = (saves: readonly GameSave[]): GameSave[] =>
@@ -194,6 +179,7 @@ function ConfirmButton({
  * A save: an autosave by which one it is, one the player made by their name,
  * else by the world's time then. Delete and Load each turn into Confirm when
  * pressed; an autosave is a slot that's written over, so it isn't deleted.
+ * Download asks in full, since what is in the file isn't plain to see.
  */
 function SaveRow({
   save,
@@ -219,9 +205,9 @@ function SaveRow({
   onDelete: () => void;
 }) {
   const t = useTranslations("shell.saves");
-  const locale = useLocale();
   const fmt = useFormatters();
   const [confirming, setConfirming] = useState<"load" | "delete" | null>(null);
+  const [asking, setAsking] = useState(false);
   useEffect(() => {
     if (!confirming) return;
     const timer = setTimeout(() => setConfirming(null), 4_000);
@@ -253,7 +239,9 @@ function SaveRow({
     <li className="flex flex-col gap-0.5 rounded-2xl bg-ui-ground px-3.5 py-3 inset-ring inset-ring-ui-line">
       <div className="flex items-center gap-3">
         <p className="flex min-w-0 flex-1 items-baseline gap-1.5">
-          <span className="truncate font-bold">{title}</span>
+          <span className="line-clamp-3 min-w-0 font-bold wrap-anywhere">
+            {title}
+          </span>
           {autosave && save.name ? (
             <span className="truncate text-xs text-ui-soft">{save.name}</span>
           ) : null}
@@ -265,10 +253,17 @@ function SaveRow({
             size="sm"
             pending={preparing !== null}
             disabled={disabled || deleting}
-            onClick={onDownload}
+            onClick={() => setAsking(true)}
           >
             <DownloadIcon aria-hidden />
           </IconButton>
+          <AlertDialog open={asking} onOpenChange={setAsking}>
+            <AlertPanel
+              title={t("downloadTitle")}
+              description={t("downloadDescription")}
+              onConfirm={onDownload}
+            />
+          </AlertDialog>
           {autosave ? null : deleting ? (
             <LoaderCircleIcon
               aria-label={t("deleting")}
@@ -303,7 +298,7 @@ function SaveRow({
         ) : null}
         <span>
           {t("savedAt", {
-            time: formatRealTime(Date.parse(save.savedAt), locale),
+            time: fmt.realTime(Date.parse(save.savedAt)),
           })}
         </span>
         {facts.length ? <span>{facts.join(" · ")}</span> : null}
@@ -484,7 +479,7 @@ export function SavesDialog() {
                 type="submit"
                 tone="primary"
                 pending={posting === "save"}
-                disabled={busy || !supervised}
+                disabled={busy || !supervised || file.preparing !== null}
               >
                 {t("saveNow")}
               </Button>

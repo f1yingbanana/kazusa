@@ -15,6 +15,7 @@ import {
   commitRelease,
   readRelease,
   releaseManifest,
+  SECRET,
   signedIn,
   storeRelease,
   withEarlier,
@@ -126,6 +127,37 @@ const RELEASE = {
   files: [{ path: "shared/cover.webp" }],
 };
 const PLAYER = { id: "user:player", name: "Player" };
+
+describe("SECRET", () => {
+  const key = (length: number) => "a1B2".repeat(20).slice(0, length);
+  it.each([
+    `sk-${key(32)}`,
+    `github_pat_${key(40)}`,
+    `AKIA${"A1B2".repeat(4)}`,
+    `nvapi-${key(64)}`,
+    `hf_${key(34)}`,
+    `M${key(25)}.G${key(5)}.${key(38)}`,
+    `eyJ${key(20)}.eyJ${key(30)}.${key(43)}`,
+    `-----BEGIN PRIVATE KEY-----\n${key(64)}\n${key(9)}==\n-----END PRIVATE KEY-----`,
+    `-----BEGIN RSA PRIVATE KEY-----\\n${key(64)}\\n-----END RSA PRIVATE KEY-----`,
+    // One cut short.
+    `-----BEGIN OPENSSH PRIVATE KEY-----\\n${key(64)}\\n`,
+  ])("takes all of %s", (secret) => {
+    expect(`{"a":"it is ${secret}"}`.replace(SECRET, "")).toBe(
+      '{"a":"it is "}',
+    );
+  });
+
+  it.each([
+    "task-oriented-and-other-long-hyphenated-words",
+    "npm_config_registry, hf_home and r8_x",
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI is public",
+    "a sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    "-----BEGIN PUBLIC KEY-----",
+  ])("leaves %s", (text) => {
+    expect(SECRET.test(text)).toBe(false);
+  });
+});
 
 describe("readRelease", () => {
   it("takes only a world's own files", () => {

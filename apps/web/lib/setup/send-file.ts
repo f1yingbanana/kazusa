@@ -1,14 +1,13 @@
+import type { FileProblem } from "../../../kazusa/plugins/kazusa/src/world/world-file.ts";
+
+/** Why a file can't be opened: `about`, where the page has words for it. */
+export interface FileFailure {
+  readonly error: string;
+  readonly about?: FileProblem;
+}
+
 /** What `/setup/file` answers a part with. */
-export type FileAnswer =
-  | { readonly received: number }
-  /** Not a world's file at all, or a newer Kazusa's. */
-  | { readonly problem: "other" }
-  | {
-      readonly problem: "newer";
-      readonly version: string;
-      readonly here: string;
-    }
-  | { readonly error: string };
+export type FileAnswer = { readonly received: number } | FileFailure;
 
 /** The file's own first lines, sent alone (`src/world/world-file.ts`). */
 const START = 1024;
@@ -24,7 +23,7 @@ const TRIES = 30;
 export async function sendFile(
   file: File,
   signal: AbortSignal,
-): Promise<Exclude<FileAnswer, { readonly received: number }> | null> {
+): Promise<FileFailure | null> {
   let at = 0;
   let failed = 0;
   while (at < file.size) {

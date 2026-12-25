@@ -58,6 +58,7 @@ describe("findRegistry", () => {
       "127.0.0.1",
       "[::1]",
       "[::ffff:127.0.0.1]",
+      "192.168.0.5",
     ]) {
       const secure = await registryAt(elsewhere, `https://${host}/harbor.git`);
       await expect(secure.list()).rejects.toThrow("doesn't know");

@@ -21,10 +21,11 @@ import {
 } from "@kazusa/client";
 import { z } from "zod";
 import { mergeWorldPlugins } from "./world-plugins.ts";
+import { isPageId } from "../../../kazusa/plugins/kazusa/src/world/release-files.ts";
 import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   openedWorld,
-  safePackage,
+  type FileProblem,
   type GameSettings,
 } from "../../../kazusa/plugins/kazusa/src/world/world-file.ts";
 import {
@@ -33,6 +34,7 @@ import {
   type ScriptProgress,
   type WorldDownload,
 } from "../run-script.ts";
+import type { FileFailure } from "./send-file.ts";
 
 /**
  * Where a world's config includes its system agent's tools from;
@@ -185,9 +187,16 @@ const BaseSchema = z.object({
 /** The world opened from a file, which setup goes on with as it is. */
 export const FILE_ID = "file";
 
+/** Why something went wrong, as the routes tell it. */
+export function whyNot(error: unknown): FileFailure {
+  if (!(error instanceof Error)) return { error: String(error) };
+  const about = error.cause as FileProblem | undefined;
+  return { error: error.message, ...(about?.problem ? { about } : {}) };
+}
+
 export const SetupRequestSchema = z.object({
   world: z.string(),
-  /** An opened file's skills, plugins and settings are used too. */
+  /** An opened file's skills, plugins, settings and address are used too. */
   trusted: z.boolean().optional(),
   cast: z.array(z.string()).default([]),
   /** The character the person plays from the first start; absent, nobody. */
@@ -248,11 +257,10 @@ export interface WorldOption {
   /** The template's `defaultUserCharacter`, when it is one of `characters`. */
   readonly defaultUserCharacter?: string;
   /**
-   * From a file: its game goes on, so there is no cast to choose. `runs` when
-   * it has skills, plugins or settings that are used only if its owner is
-   * `trusted`.
+   * From a file: its game goes on, so there is no cast to choose. With when it
+   * was saved, and the name of who its console is if its maker is `trusted`.
    */
-  readonly file?: { readonly runs: boolean };
+  readonly file?: { readonly savedAt?: string; readonly console?: string };
 }
 
 /** A world on offer: `scripts/world.mjs list` gives one per source. */
@@ -349,7 +357,7 @@ export const scriptCatalog: Catalog = {
       signal,
       input,
     );
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) throw new Error(result.error, { cause: result.about });
     return z.object({ cover: z.string().optional() }).parse(result.value);
   },
   place: async (trusted) => {
@@ -589,18 +597,26 @@ export function createSetup(
   async function worldOption(id: string): Promise<WorldOption> {
     const dir = liveDir;
     const world = await readWorld(dir);
-    if (id === FILE_ID)
+    if (id === FILE_ID) {
+      const face = world.kazusa.systemAgent;
+      const card =
+        face && isPageId(face)
+          ? await readCard(path.join(dir, "shared/wiki"), face)
+          : undefined;
+      // A stranger's word, in a sentence of Kazusa's own.
+      const name = card && frontmatterField(card, "name")?.slice(0, 40);
       return {
         id,
         downloaded: true,
         title: world.kazusa.title ?? world.displayName ?? world.name,
         description: world.description ?? "",
-        systemAgent: world.kazusa.systemAgent ?? CONSOLE_ID,
+        systemAgent: face ?? CONSOLE_ID,
         characters: [],
         groups: [],
         defaultCast: [],
-        file: { runs: openedWorld(dir)?.runs ?? false },
+        file: { ...openedWorld(dir), ...(name ? { console: name } : {}) },
       };
+    }
     const workspaces = path.join(dir, "workspaces");
     const wiki = path.join(dir, "shared/wiki");
     const ids = await directories(workspaces);
@@ -1021,8 +1037,7 @@ export function createSetup(
     request: SetupRequest,
     game?: GameSettings,
   ): Promise<void> {
-    const { kazusa: own } = await readWorld(liveDir);
-    const world: typeof own = game && !request.trusted ? safePackage(own) : own;
+    const { kazusa: world } = await readWorld(liveDir);
     const base = await readBase();
     const agents = await directories(path.join(liveDir, "workspaces"));
     const entries: Record<string, unknown> = Object.fromEntries(

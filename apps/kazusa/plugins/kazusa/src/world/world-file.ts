@@ -4,6 +4,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  readSync,
   realpathSync,
   rmSync,
   statfsSync,
@@ -16,6 +17,7 @@ import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { WorldPackageSchema } from "@kazusa/client";
 import { readBlobs } from "../world-update/tree.ts";
+import { isPrivate } from "./address.ts";
 import { SENT_PICTURES } from "../sent-pictures/place.ts";
 import {
   copyAgent,
@@ -23,7 +25,9 @@ import {
   GAME_STORES,
   readStores,
   REMOVED,
+  replaceIn,
   secretsIn,
+  secretsOf,
   withoutConsole,
   type GameStores,
 } from "./game-data.ts";
@@ -61,6 +65,31 @@ import { findSave, SHARED_DB, trailersOf } from "./saves.ts";
  * Node's own modules only at run time, and the wire contract's schemas.
  */
 
+/** What can be wrong with one that people can do something about. */
+export type FileProblem =
+  | { readonly problem: "other" | "damaged" }
+  | {
+      readonly problem: "newer";
+      readonly version: string;
+      readonly here: string;
+    }
+  | {
+      readonly problem: "no-room";
+      readonly needed: number;
+      readonly free: number;
+    }
+  /** A page of the world's holds a key. */
+  | { readonly problem: "key"; readonly file: string };
+
+/** One that says which, so the interface can say it in the reader's language. */
+export class WorldFileError extends Error {
+  readonly about: FileProblem;
+  constructor(message: string, about: FileProblem, cause?: unknown) {
+    super(message, { cause });
+    this.about = about;
+  }
+}
+
 /** The one ref a file has; its last part is the Kazusa that made it. */
 const PACKED = "refs/kazusa/file/";
 /** A file opened here whose game isn't in place yet. */
@@ -96,7 +125,16 @@ const SETTINGS = z.object({
   user: z
     .object({
       id: z.string().regex(/^user:[a-z0-9][a-z0-9_-]*$/),
-      name: z.string().min(1),
+      // The console is told it, so it is a name and nothing more.
+      name: z
+        .string()
+        .transform((name) =>
+          name
+            .replace(/[\p{C}\s]+/gu, " ")
+            .trim()
+            .slice(0, 80),
+        )
+        .pipe(z.string().min(1)),
       defaultCharacter: z.string().min(1).optional(),
     })
     .optional(),
@@ -124,8 +162,9 @@ const gigabytes = (bytes: number): string =>
 function needRoom(dir: string, bytes: number): void {
   const free = freeBytes(dir);
   if (free < bytes + SPARE)
-    throw new Error(
+    throw new WorldFileError(
       `There isn't enough free space: it needs ${gigabytes(bytes + SPARE)}, and ${gigabytes(free)} is free.`,
+      { problem: "no-room", needed: bytes + SPARE, free },
     );
 }
 
@@ -154,6 +193,9 @@ const isState = ({ path: file, mode }: { path: string; mode: string }) => {
 
 // ----------------------------------------------------------------- out
 
+/** Git holds a file up to this big whole, and reads a bigger one in passing. */
+const IN_PASSING = { "core.bigFileThreshold": "16m" };
+
 /** Writes the blob `id` to `file`, without holding it. */
 function extract(bin: GitBinary, git: Git, id: string, file: string): void {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -161,7 +203,7 @@ function extract(bin: GitBinary, git: Git, id: string, file: string): void {
   const out = openSync(file, "w", 0o600);
   try {
     execFileSync(bin.binary, ["cat-file", "blob", id], {
-      env: { ...bin.env, GIT_DIR: dir },
+      env: { ...withConfig(bin, IN_PASSING).env, GIT_DIR: dir },
       stdio: ["ignore", out, "pipe"],
     });
   } finally {
@@ -190,10 +232,13 @@ function commitFiles(
   });
 }
 
-/** An address without what signs in to it; undefined unless it's `https`. */
+/**
+ * An address without what signs in to it; undefined unless it's `https` and
+ * somewhere on the internet.
+ */
 function publicAddress(address: string | undefined): string | undefined {
   const url = address ? URL.parse(address) : null;
-  if (url?.protocol !== "https:") return undefined;
+  if (url?.protocol !== "https:" || isPrivate(url.href)) return undefined;
   url.username = "";
   url.password = "";
   return url.href;
@@ -221,11 +266,6 @@ export function packSave(
   const git = repoGit(bin, world);
   const save = findSave(git, ref);
   if (!save) throw new Error("That save is gone.");
-  const origin = publicAddress(originOf(git));
-  if (!origin)
-    throw new Error(
-      "The address this world updates from doesn't start with https://.",
-    );
   forgetPacked(git);
   const files = filesOf(git, save.commit);
   const blobs = new Map(files.map((file) => [file.path, file]));
@@ -266,11 +306,18 @@ export function packSave(
     const sharedFile = take(SHARED_DB);
     if (!sharedFile) throw new Error("That save has no game in it yet.");
     const shared = new DatabaseSync(sharedFile, { readOnly: true });
+    const config = JSON.parse(readBlob("openclaw.json")) as {
+      plugins: { entries: { kazusa: { config: Record<string, unknown> } } };
+    };
     let stores: GameStores;
     let replacements: ReadonlyMap<string, string>;
     try {
-      const secrets = [...secretsIn(shared), ...secretsHere(world)];
-      refuseSecrets(git, entries, secrets);
+      const secrets = [
+        ...secretsIn(shared),
+        ...secretsOf(config),
+        ...secretsHere(world),
+      ];
+      refuseSecrets(bin, git, scratch, entries, secrets);
       replacements = new Map([
         ...secrets.map((secret) => [secret, REMOVED] as const),
         // And as it is inside JSON, where Windows' `\` is written twice.
@@ -279,7 +326,7 @@ export function packSave(
           [JSON.stringify(dir).slice(1, -1), HERE] as const,
         ]),
       ]);
-      stores = readStores(shared, replacements);
+      stores = readStores(shared);
     } finally {
       shared.close();
     }
@@ -291,17 +338,12 @@ export function packSave(
         blob: store(file),
         bytes: 0,
       });
-    const { kazusa } = (
-      JSON.parse(readBlob("openclaw.json")) as {
-        plugins: { entries: { kazusa: { config: Record<string, unknown> } } };
-      }
-    ).plugins.entries;
     const game: Game = {
-      settings: SETTINGS.parse(kazusa.config),
+      settings: SETTINGS.parse(config.plugins.entries.kazusa.config),
       stores,
     };
     const gameFile = path.join(scratch, "game.json");
-    writeFileSync(gameFile, JSON.stringify(game));
+    writeFileSync(gameFile, replaceIn(JSON.stringify(game), replacements));
     add(GAME, gameFile);
 
     const messages = take(MESSAGES);
@@ -337,10 +379,11 @@ export function packSave(
     const at =
       registryEntry(git, "published") ?? registryEntry(git, "installed");
     const trailers = Object.entries({
+      "Saved-At": save.savedAt,
       "Sim-Time": save.simTime,
       "World-Version": save.version,
       "Kazusa-Version": kazusaVersion,
-      Origin: origin,
+      Origin: publicAddress(originOf(git)),
       Registry: at?.registry,
       "Registry-World": at?.world,
       "Registry-Page": at?.page,
@@ -356,8 +399,9 @@ export function packSave(
     );
     git(["update-ref", `${PACKED}${kazusaVersion ?? "0"}`, commit]);
     const title = pkg.kazusa.title ?? pkg.displayName ?? pkg.name;
+    const [date, time] = save.savedAt.split("T");
     // As every system and browser takes it.
-    return `${title.replace(/[\p{Cc}<>:"/\\|?*]+/gu, " ").trim()} ${save.savedAt.slice(0, 10)}.kazusa`;
+    return `${title.replace(/[\p{Cc}<>:"/\\|?*]+/gu, " ").trim()} ${date} ${time.slice(0, 5).replace(":", ".")}.kazusa`;
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -375,31 +419,66 @@ function secretsHere(world: string): string[] {
   }
 }
 
-const TEXT = /\.(?:md|json|txt|ya?ml|m?[jt]s|sh|py)$/i;
+/** Pictures, recordings, films and typefaces, where nobody writes a key. */
+const MEDIA =
+  /\.(?:webp|png|jpe?g|gif|avif|ico|mp3|ogg|opus|wav|flac|m4a|aac|mp4|webm|mov|woff2?|ttf|otf)$/i;
+/** How much of the world's own files is read at once. */
+const READ_AT_ONCE = 8 * 1024 ** 2;
 
-/** Refuses a world whose own pages hold a key: only its owner can say which. */
+/** Refuses a world whose own files hold a key: only its owner can say which. */
 function refuseSecrets(
+  bin: GitBinary,
   git: Git,
+  scratch: string,
   files: readonly { path: string; blob: string; bytes: number }[],
   secrets: readonly string[],
 ): void {
-  const pages = files.filter(
-    (file) => TEXT.test(file.path) && file.bytes <= 5 * 1024 ** 2,
-  );
-  const contents = readBlobs(
-    git,
-    pages.map(({ blob }) => blob),
-  );
-  for (const file of pages) {
-    const content = contents.get(file.blob)!.toString("utf8");
+  const refuse = (file: string, content: string) => {
     if (
       SECRET.test(content) ||
       secrets.some((secret) => content.includes(secret))
     )
-      throw new Error(
-        `${file.path} holds what looks like a key. Take it out, save, and download that.`,
+      throw new WorldFileError(
+        `${file} holds what looks like a key. Take it out, save, and download that.`,
+        { problem: "key", file },
       );
+  };
+  let batch: (typeof files)[number][] = [];
+  let bytes = 0;
+  const flush = () => {
+    const contents = readBlobs(
+      git,
+      batch.map(({ blob }) => blob),
+    );
+    for (const file of batch)
+      refuse(file.path, contents.get(file.blob)!.toString("utf8"));
+    batch = [];
+    bytes = 0;
+  };
+  for (const file of files) {
+    if (MEDIA.test(file.path)) continue;
+    if (file.bytes <= READ_AT_ONCE) {
+      if (bytes + file.bytes > READ_AT_ONCE) flush();
+      batch.push(file);
+      bytes += file.bytes;
+      continue;
+    }
+    const whole = path.join(scratch, "whole");
+    extract(bin, git, file.blob, whole);
+    const input = openSync(whole, "r");
+    try {
+      const part = Buffer.alloc(READ_AT_ONCE);
+      // Each starts a little before the last one's end, for a key across it.
+      for (let at = 0; at < file.bytes; at += READ_AT_ONCE - 4096) {
+        const read = readSync(input, part, 0, READ_AT_ONCE, at);
+        refuse(file.path, part.toString("latin1", 0, read));
+      }
+    } finally {
+      closeSync(input);
+      rmSync(whole);
+    }
   }
+  flush();
 }
 
 const packedRef = (git: Git): string | undefined =>
@@ -422,7 +501,7 @@ export function readPacked(
   if (!ref) throw new Error("There's no file to download.");
   return pipeGit(
     // Looking for likenesses between files takes far longer than it saves.
-    withConfig(bin, { "pack.window": "0" }),
+    withConfig(bin, { "pack.window": "0", ...IN_PASSING }),
     world,
     ["bundle", "create", "--quiet", "--version=2", "-", ref],
     { signal },
@@ -462,7 +541,10 @@ async function readHeader(
       (!chunk && input.readableEnded)
     ) {
       const header = HEADER.exec(start.subarray(0, end + 2).toString("latin1"));
-      if (!header) throw new Error("That isn't a Kazusa world file.");
+      if (!header)
+        throw new WorldFileError("That isn't a Kazusa world file.", {
+          problem: "other",
+        });
       input.unshift(start.subarray(end + 2));
       return { commit: header[1], version: header[2] };
     }
@@ -535,19 +617,23 @@ const SAFE_SETTINGS = RELEASE_MANIFEST.shape.kazusa.shape.config.pick({
   world: true,
 });
 
-/** What of a file's `package.json` setup may use without its owner's trust. */
-export function safePackage<
-  T extends { readonly plugins?: unknown; readonly config?: unknown },
->(
-  kazusa: T,
-): Omit<T, "plugins" | "config"> & { config: Record<string, unknown> } {
-  const { plugins: _plugins, config, ...rest } = kazusa;
+/**
+ * What of a package's own part is used without its owner's trust. The console
+ * wears nobody from it: it runs commands, and would be told their page and what
+ * they remember as its own.
+ */
+function safePackage({
+  plugins: _plugins,
+  systemAgent: _systemAgent,
+  config,
+  ...rest
+}: Readonly<Record<string, unknown>>): Record<string, unknown> {
   return { ...rest, config: SAFE_SETTINGS.safeParse(config).data ?? {} };
 }
 
 export interface OpenedWorld {
-  /** It has skills, plugins or settings that only a trusted one's are used. */
-  readonly runs: boolean;
+  /** When its game was saved. */
+  readonly savedAt?: string;
 }
 
 /** The file `world/` came from, until its game is in place. */
@@ -586,18 +672,19 @@ export async function openWorldFile(
   needRoom(into, bytes);
   const { commit, version } = await readHeader(input);
   if (isNewer(version, kazusaVersion))
-    throw new Error(
+    throw new WorldFileError(
       `That file is from Kazusa ${version}, and this is ${kazusaVersion}. Update Kazusa, then open it.`,
+      { problem: "newer", version, here: kazusaVersion! },
     );
   // Names that another system would read as something else are refused here
   // too, whatever this one is.
   const strict = withConfig(bin, {
     "core.protectNTFS": "true",
     "core.protectHFS": "true",
-    // A big file is unpacked in passing, never held.
-    "core.bigFileThreshold": "16m",
+    ...IN_PASSING,
   });
-  const git = initWorld(strict, into, "https://unknown.invalid");
+  // From nowhere, until `placeGame` knows whether to take the file's word.
+  const git = initWorld(strict, into, "");
   let received = 0;
   let percent = -1;
   input.on("data", (chunk: Buffer) => {
@@ -616,9 +703,11 @@ export async function openWorldFile(
     await done;
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new Error("That file is damaged. Download it again.", {
-      cause: error,
-    });
+    throw new WorldFileError(
+      "That file is damaged. Download it again.",
+      { problem: "damaged" },
+      error,
+    );
   }
   report({ stage: "checking", percent: 90 });
   const refuse = (what: string, cause?: unknown) =>
@@ -631,8 +720,6 @@ export async function openWorldFile(
   ]).split(" ");
   if (!base || others.length) throw refuse("it isn't one world");
   const about = trailersOf(text(git, ["cat-file", "commit", commit]));
-  const origin = publicAddress(about.get("Origin"));
-  if (!origin) throw refuse("it doesn't say where its world is from");
 
   // A save made here holds the rest of the creator's own files too, and
   // loading one writes them out.
@@ -647,39 +734,59 @@ export async function openWorldFile(
 
   const kept = files.filter((file) => isSafe(file.path) && !isState(file));
   writeOut(git, into, kept);
-  let pkg;
   try {
-    pkg = WorldPackageSchema.parse(
+    WorldPackageSchema.parse(
       JSON.parse(readFileSync(path.join(into, "package.json"), "utf8")),
     );
   } catch (error) {
     throw refuse("its package.json doesn't describe a world", error);
   }
 
-  git(["config", "remote.origin.url", origin]);
   const worldVersion = about.get("World-Version");
   if (worldVersion && RELEASE_TAG.test(worldVersion))
     git(["update-ref", `refs/tags/v${worldVersion.replace(/^v/, "")}`, base]);
-  const registry = publicAddress(about.get("Registry"));
-  const id = about.get("Registry-World");
-  if (registry && id && /^[\w-]{1,100}$/.test(id))
-    setRegistryEntry(git, "installed", {
-      registry: new URL(registry).origin,
-      world: id,
-      page: publicAddress(about.get("Registry-Page")),
-    });
   git(["update-ref", OPENED, commit]);
   standOn(git, base);
-  const { config, plugins } = pkg.kazusa;
-  const note: OpenedWorld = {
-    runs:
-      files.some(({ path: file }) => RUNS.test(file)) ||
-      Boolean(plugins) ||
-      Object.keys(config).some(
-        (name) => !["welcome", "world", "user"].includes(name),
-      ),
-  };
+  const savedAt = Date.parse(about.get("Saved-At") ?? "");
+  const note: OpenedWorld = Number.isNaN(savedAt)
+    ? {}
+    : { savedAt: new Date(savedAt).toISOString() };
   writeFileSync(path.join(into, ".git", OPENED_NOTE), JSON.stringify(note));
+}
+
+/**
+ * Sets where an opened file's world updates from, by its own word. That address
+ * is called again and again, and what it answers with goes into the world, so
+ * without its owner's trust it has to be one that Kazusa offers itself.
+ */
+function placeAddresses(
+  git: Git,
+  commit: string,
+  isUsable: (address: string) => boolean,
+): void {
+  const about = trailersOf(text(git, ["cat-file", "commit", commit]));
+  const usable = (name: string): string | undefined => {
+    const address = publicAddress(about.get(name));
+    return address && isUsable(address) ? address : undefined;
+  };
+  const origin = usable("Origin");
+  const registry = URL.parse(usable("Registry") ?? "")?.origin;
+  const id = about.get("Registry-World");
+  const page = usable("Registry-Page");
+  // Empty is none: an earlier try may have been trusted.
+  setRegistryEntry(
+    git,
+    "installed",
+    registry && id && /^[\w-]{1,100}$/.test(id)
+      ? {
+          registry,
+          world: id,
+          page: page && new URL(page).origin === registry ? page : undefined,
+        }
+      : { registry: "", world: "" },
+  );
+  // A registry says itself where its worlds are.
+  git(["config", "remote.origin.url", origin ?? registry ?? ""]);
 }
 
 /** Writes files of a commit out into the world, and touches no index. */
@@ -707,18 +814,22 @@ function writeOut(
 /**
  * Puts an opened file's game in place, once its world is the one picked and
  * before its first start: chats, what everyone thought and did, and where the
- * clock stood, paused. `trusted` brings what it would run too. Returns the
- * game's own settings, for `openclaw.json`. Can run again.
+ * clock stood, paused. `trusted` brings what it would run too, who the console
+ * is, and where it updates from. Returns the game's own settings, for
+ * `openclaw.json`. Can run again.
  */
 export async function placeGame(
   bin: GitBinary,
   world: string,
   {
     trusted,
+    isOffered,
     newAgentDatabase,
     putStore,
   }: {
     readonly trusted: boolean;
+    /** Whether Kazusa itself offers worlds from that address. */
+    readonly isOffered: (address: string) => boolean;
     readonly newAgentDatabase: NewAgentDatabase;
     /** Keeps one entry in one of Kazusa's stores, through OpenClaw. */
     readonly putStore: (
@@ -732,12 +843,26 @@ export async function placeGame(
   const commit = commitOf(git, OPENED);
   if (!commit) throw new Error("Open the file again.");
   const files = filesOf(git, commit);
+  placeAddresses(git, commit, trusted ? () => true : isOffered);
   if (trusted)
     writeOut(
       git,
       world,
-      files.filter((file) => !isSafe(file.path) && !isState(file)),
+      files.filter(
+        (file) =>
+          (file.path === "package.json" || !isSafe(file.path)) &&
+          !isState(file),
+      ),
     );
+  else {
+    const pkg = JSON.parse(
+      text(git, ["cat-file", "blob", `${commit}:package.json`]),
+    ) as { kazusa: Record<string, unknown> };
+    writeFileSync(
+      path.join(world, "package.json"),
+      `${JSON.stringify({ ...pkg, kazusa: safePackage(pkg.kazusa) }, null, 2)}\n`,
+    );
+  }
   const scratch = path.join(world, ".git", "kazusa-file");
   rmSync(scratch, { recursive: true, force: true });
   mkdirSync(scratch);

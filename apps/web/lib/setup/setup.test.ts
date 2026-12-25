@@ -856,10 +856,6 @@ describe("setup", () => {
     beforeEach(() => {
       sent = "";
       placed = [];
-      const template = path.join(app, "worlds/cast-world/package.json");
-      const pkg = JSON.parse(readFileSync(template, "utf8"));
-      pkg.kazusa.config.models = { chat: "theirs" };
-      writeFileSync(template, JSON.stringify(pkg));
     });
 
     it("takes it in parts, goes on where one stopped, and opens it", async () => {
@@ -877,7 +873,7 @@ describe("setup", () => {
         id: "file",
         downloaded: true,
         cover: "data:cover",
-        file: { runs: false },
+        file: {},
       });
       expect(sent).toContain("abcdefghijk");
     });
@@ -893,7 +889,7 @@ describe("setup", () => {
       });
     });
 
-    it("goes on with its game, paused, and only a trusted one's settings", async () => {
+    it("goes on with its game, paused, and says whether it is trusted", async () => {
       const setup = opening();
       await setup.receive(0, 4, part("good"));
       await setup.prepare("file");
@@ -906,7 +902,6 @@ describe("setup", () => {
         world: { title: "My harbor" },
         clock: { speed: 0 },
       });
-      expect(JSON.stringify(config())).not.toContain("theirs");
       rmSync(path.join(app, "world"), { recursive: true });
 
       const again = opening();
@@ -914,7 +909,6 @@ describe("setup", () => {
       await again.prepare("file");
       await again.apply({ world: "file", cast: [], trusted: true });
       expect(placed.at(-2)).toBe("game, trusted");
-      expect(kazusa().models).toMatchObject({ chat: "theirs" });
     });
   });
 });

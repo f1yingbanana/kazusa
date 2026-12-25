@@ -40,8 +40,10 @@ it("sends the start alone, then the rest in parts", async () => {
 });
 
 it("stops at the start of a file that can't be opened", async () => {
-  answers = [() => ({ problem: "other" })];
-  expect(await send(40 * MB)).toEqual({ problem: "other" });
+  answers = [() => ({ error: "", about: { problem: "other" } })];
+  expect(await send(40 * MB)).toMatchObject({
+    about: { problem: "other" },
+  });
   expect(parts).toHaveLength(1);
 });
 

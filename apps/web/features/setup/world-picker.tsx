@@ -80,12 +80,15 @@ export function WorldPicker({
   const inView = hovered ?? value;
   const world = worlds.find(({ id }) => id === inView);
   const defaultHeading = t("headingDefault");
-  const heading = world
-    ? t("headingWorld", { title: world.title })
-    : inView === REPO
-      ? t("headingRepo")
-      : inView === FROM_FILE
-        ? t("headingFile")
+  // What is in a file has no name until it's open.
+  const fromFile =
+    inView === FROM_FILE || (inView === value && Boolean(download?.opening));
+  const heading = fromFile
+    ? t("headingFile")
+    : world
+      ? t("headingWorld", { title: world.title })
+      : inView === REPO
+        ? t("headingRepo")
         : defaultHeading;
   // Arriving from the intro, its last line is already typed.
   const { shown } = useTypewriter(heading, defaultHeading);
@@ -131,7 +134,6 @@ export function WorldPicker({
               title={download.title}
               opening={download.opening}
               download={download.progress}
-              className="**:text-white"
             />
           </span>
         ) : null}
@@ -144,7 +146,11 @@ export function WorldPicker({
       <h1
         aria-label={heading}
         style={TITLE_TRANSITION}
-        className={cx(STORY_TITLE, "min-h-[2lh] sm:min-h-0")}
+        // Under the steps, so it stays while what a card asks for scrolls in.
+        className={cx(
+          STORY_TITLE,
+          "sticky top-12 z-5 break-keep min-h-[2lh] w-full py-1 before:absolute before:-inset-x-4 before:top-0 before:-bottom-5 before:-z-1 before:bg-linear-to-b before:from-ui-ground before:from-75% before:to-transparent sm:top-14 sm:min-h-0",
+        )}
       >
         <span aria-hidden>
           {shown}

@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  cpSync,
   createReadStream,
   existsSync,
   mkdirSync,
@@ -13,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
+import { zstdDecompressSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
 import { openOpenClawAgentDatabase } from "openclaw/plugin-sdk/sqlite-runtime";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -20,7 +23,14 @@ import { openMessageDatabase } from "../messaging/message-database.ts";
 import { CHUNKS, MESSAGES } from "../messaging/message-tables.ts";
 import { GAME_STORES, OWN_STORES } from "./game-data.ts";
 import { findGit, repoGit, text, type Git } from "./git.ts";
-import { initWorld, PLAY, registryEntry, setRegistryEntry } from "./repo.ts";
+import {
+  initWorld,
+  isClone,
+  originOf,
+  PLAY,
+  registryEntry,
+  setRegistryEntry,
+} from "./repo.ts";
 import { newSaveRef, saveGame } from "./saves.ts";
 import {
   forgetOpened,
@@ -31,7 +41,6 @@ import {
   packSave,
   placeGame,
   readPacked,
-  safePackage,
 } from "./world-file.ts";
 
 const bin = findGit(process.cwd())!;
@@ -41,6 +50,8 @@ const KEYS = {
   bridge: "planted-bridge-token-0002",
   gateway: "planted-gateway-token-0003",
   pasted: "sk-planted00000000000000004",
+  // OpenClaw itself takes the one above out of what it keeps, but not this.
+  other: `nvapi-planted${"0".repeat(48)}5`,
 };
 
 let root: string;
@@ -83,6 +94,50 @@ function agent(id: string, sessions: Record<string, string>): void {
   }
   db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
   db.close();
+}
+
+/**
+ * What the installed OpenClaw makes of Bo's database in the world at `dir`: Bo
+ * is told each of `lines`, and what they then have is read back.
+ */
+function openclaw(dir: string, lines: readonly string[]): string[] {
+  const at = path.join(dir, ".state/agents/bo");
+  const stateDir = mkdtempSync(path.join(root, "openclaw-"));
+  const own = path.join(stateDir, "agents/bo");
+  if (existsSync(at)) cpSync(at, own, { recursive: true });
+  const out = execFileSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+      import { patchSessionEntry } from "openclaw/plugin-sdk/session-store-runtime";
+      import {
+        appendSessionTranscriptMessageByIdentityStrict as append,
+        readVisibleSessionTranscriptMessageEntries as read,
+      } from "openclaw/plugin-sdk/session-transcript-runtime";
+      const target = { agentId: "bo", sessionKey: "agent:bo:chat:group:g", sessionId: "told" };
+      const lines = JSON.parse(process.argv[1]);
+      if (lines.length)
+        await patchSessionEntry({ ...target, fallbackEntry: { sessionId: "told", updatedAt: 1 }, update: () => ({ sessionId: "told" }) });
+      for (const [n, text] of lines.entries())
+        await append({ ...target, message: { role: "user", content: [{ type: "text", text }], timestamp: n + 1, idempotencyKey: "k" + n } });
+      const entries = await read(target);
+      process.stdout.write(JSON.stringify(entries.map(({ message }) => message.content[0].text)));
+      `,
+      JSON.stringify(lines),
+    ],
+    {
+      env: {
+        ...process.env,
+        OPENCLAW_STATE_DIR: stateDir,
+        OPENCLAW_CONFIG_PATH: path.join(root, "none.json"),
+      },
+      encoding: "utf8",
+    },
+  );
+  cpSync(own, at, { recursive: true });
+  return JSON.parse(out) as string[];
 }
 
 /** The address of two people's own chat (`messagingId`). */
@@ -259,10 +314,15 @@ async function open(file: string, kazusaVersion = "0.11.0"): Promise<string> {
   return into;
 }
 
-const place = async (into: string, trusted: boolean) => {
+const place = async (
+  into: string,
+  trusted: boolean,
+  offered: readonly string[] = [],
+) => {
   const stores: Record<string, Record<string, unknown>> = {};
   const settings = await placeGame(bin, into, {
     trusted,
+    isOffered: (address) => offered.some((one) => address.startsWith(one)),
     newAgentDatabase,
     putStore: async (store, key, value) => {
       (stores[store] ??= {})[key] = value;
@@ -270,6 +330,36 @@ const place = async (into: string, trusted: boolean) => {
   });
   return { settings, stores };
 };
+
+const ZSTD = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
+
+/** A file's text, a database's row by row and unpacked. */
+function readable(content: Buffer): string {
+  if (!content.subarray(0, 15).equals(Buffer.from("SQLite format 3")))
+    return content.toString("latin1");
+  const file = path.join(root, "readable.sqlite");
+  for (const suffix of ["", "-wal", "-shm"])
+    rmSync(`${file}${suffix}`, { force: true });
+  writeFileSync(file, content);
+  const db = new DatabaseSync(file);
+  const values = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+    .all()
+    .flatMap(({ name }) => db.prepare(`SELECT * FROM "${String(name)}"`).all())
+    .flatMap((row) => Object.values(row));
+  db.close();
+  return [
+    content.toString("latin1"),
+    ...values.map((value) =>
+      !(value instanceof Uint8Array)
+        ? String(value)
+        : (ZSTD.equals(value.subarray(0, 4))
+            ? zstdDecompressSync(value)
+            : Buffer.from(value)
+          ).toString("latin1"),
+    ),
+  ].join("\n");
+}
 
 /** Every file under `dir`, and every version of one its repository holds. */
 function everything(dir: string): string {
@@ -284,13 +374,17 @@ function everything(dir: string): string {
       .map((file) => path.join(dir, file))
       .filter((file) => !file.includes(`${path.sep}.git${path.sep}`))
       .filter((file) => statSync(file).isFile())
-      .map((file) => readFileSync(file, "latin1")),
+      .map((file) => readable(readFileSync(file))),
     ...objects.map((line) => {
       const [id, type] = line.split(" ");
-      return repo(["cat-file", type, id]).toString("latin1");
+      return readable(repo(["cat-file", type, id]));
     }),
   ].join("\n");
 }
+
+/** What must never leave this machine that is in `all`. */
+const leaked = (all: string) =>
+  [...Object.values(KEYS), world].filter((one) => all.includes(one));
 
 beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), "kazusa-world-file-"));
@@ -311,15 +405,6 @@ describe("a world's file", () => {
       text(git, ["rev-parse", "v1.0.0"]),
     );
     expect(text(opened, ["tag"])).toBe("v1.0.0");
-    // The registry says whether they may publish it, so it's no more than what
-    // a copy started there has.
-    expect(registryEntry(opened, "published")).toBeUndefined();
-    expect(registryEntry(opened, "installed")).toEqual({
-      registry: "https://registry.example",
-      world: "w1",
-      page: "https://registry.example/w1",
-    });
-
     const { settings, stores } = await place(into, false);
     expect(settings).toEqual({
       user: { id: "user:player", name: "Player" },
@@ -365,7 +450,7 @@ describe("a world's file", () => {
     ]);
     expect(existsSync(path.join(into, ".state/agents/console"))).toBe(false);
 
-    expect(openedWorld(into)).toEqual({ runs: true });
+    expect(openedWorld(into)?.savedAt).toMatch(/^20\d\d-.*Z$/);
     forgetOpened(opened, into);
     expect(openedWorld(into)).toBeUndefined();
   });
@@ -376,20 +461,67 @@ describe("a world's file", () => {
     const into = await open(file);
     await place(into, true);
     const all = everything(into) + readFileSync(file, "latin1");
-    for (const key of Object.values(KEYS)) expect(all).not.toContain(key);
-    expect(all).not.toContain(world);
+    expect(leaked(all)).toEqual([]);
     expect(all).not.toContain("between us");
     expect(all).not.toContain("the console thought");
     expect(all).not.toContain("Here is my key");
     expect(all).toContain("The lighthouse! [key removed]");
   });
 
+  it("cleans what OpenClaw keeps compressed", async () => {
+    await play();
+    const long = (text: string) =>
+      `${text} ${"and so it went on, ".repeat(99)}`;
+    const said = [
+      long("The tide came in."),
+      long(`The key is ${KEYS.provider}, or ${KEYS.other}.`),
+      long(`It is in ${world}/shared.`),
+    ];
+    expect(openclaw(world, said)).toEqual(said);
+    const file = "agents/bo/agent/openclaw-agent.sqlite";
+    const packed = (dir: string) => {
+      const db = new DatabaseSync(path.join(dir, ".state", file));
+      const rows = db
+        .prepare(
+          "SELECT event_zstd IS NOT NULL packed FROM transcript_events WHERE event_utf8_bytes > 1024 ORDER BY seq",
+        )
+        .all();
+      db.close();
+      return rows.map((row) => row.packed);
+    };
+    // Else this shows nothing.
+    expect(packed(world)).toEqual([1, 1, 1]);
+
+    const into = await open(await download());
+    await place(into, false);
+    const all = everything(into);
+    expect(leaked(all)).toEqual([]);
+    expect(all).toContain("The tide came in.");
+    expect(packed(into)).toEqual([1, 0, 0]);
+    expect(openclaw(into, [])).toEqual([
+      said[0],
+      long("The key is [key removed], or [key removed]."),
+      long(`It is in ${into}/shared.`),
+    ]);
+  }, 40_000);
+
   it("isn't made while a page holds a key", async () => {
     await play();
-    put("workspaces/bo/notes.md", `Mine: ${KEYS.provider}\n`);
-    await expect(download()).rejects.toThrow(
-      "workspaces/bo/notes.md holds what looks like a key",
-    );
+    for (const [file, holds] of [
+      ["workspaces/bo/notes.md", `Mine: ${KEYS.provider}\n`],
+      ["workspaces/amy/skills/dance/settings.toml", `KEY=${KEYS.pasted}\n`],
+      // Across the first part of one too big to read whole.
+      [
+        "shared/plugins/mine/data.bin",
+        `${"-".repeat(32 * 1024 ** 2 - 10)} ${KEYS.pasted}`,
+      ],
+    ] as const) {
+      put(file, holds);
+      await expect(download()).rejects.toMatchObject({
+        about: { problem: "key", file },
+      });
+      rmSync(path.join(world, file));
+    }
   });
 
   it("brings what it would run only from someone trusted", async () => {
@@ -405,13 +537,61 @@ describe("a world's file", () => {
       expect(existsSync(path.join(into, one))).toBe(false);
     await place(into, true);
     for (const one of runs) expect(existsSync(path.join(into, one))).toBe(true);
-    expect(
-      safePackage({
-        title: "Harbor",
-        plugins: { load: { paths: ["shared/plugins/mine"] } },
-        config: { world: { title: "Harbor" }, models: { chat: ["x"] } },
-      }),
-    ).toEqual({ title: "Harbor", config: { world: { title: "Harbor" } } });
+  });
+
+  it("updates from its own address only for someone trusted, else from one Kazusa offers", async () => {
+    await play();
+    const into = await open(await download());
+    const opened = repoGit(bin, into);
+    const from = () => [
+      originOf(opened),
+      registryEntry(opened, "installed")?.registry,
+    ];
+    expect(from()).toEqual([undefined, undefined]);
+    await place(into, true);
+    expect(from()).toEqual([ORIGIN, "https://registry.example"]);
+    // The registry says whether they may publish it, so it's no more than what
+    // a copy started there has.
+    expect(registryEntry(opened, "published")).toBeUndefined();
+    expect(registryEntry(opened, "installed")).toEqual({
+      registry: "https://registry.example",
+      world: "w1",
+      page: "https://registry.example/w1",
+    });
+    await place(into, false);
+    expect(from()).toEqual([undefined, undefined]);
+    expect(isClone(into)).toBe(true);
+    await place(into, false, ["https://registry.example"]);
+    expect(from()).toEqual([
+      "https://registry.example",
+      "https://registry.example",
+    ]);
+  });
+
+  it("has no address of this machine's network", async () => {
+    await play();
+    git(["config", "remote.origin.url", "https://192.168.0.5/harbor.git"]);
+    setRegistryEntry(git, "published", {
+      registry: "https://10.0.0.9",
+      world: "w1",
+    });
+    const file = await download();
+    expect(readFileSync(file, "latin1")).not.toContain("192.168.0.5");
+    const into = await open(file);
+    await place(into, true);
+    expect(originOf(repoGit(bin, into))).toBeUndefined();
+    expect(registryEntry(repoGit(bin, into), "installed")).toBeUndefined();
+  });
+
+  it("dresses the console as nobody unless someone trusted made it", async () => {
+    await play();
+    const into = await open(await download());
+    const kazusa = () =>
+      (JSON.parse(read(into, "package.json")) as { kazusa: unknown }).kazusa;
+    await place(into, false);
+    expect(kazusa()).toEqual({ config: { world: { title: "Harbor" } } });
+    await place(into, true);
+    expect(kazusa()).toMatchObject({ systemAgent: "amy" });
   });
 
   it("lists every store Kazusa keeps as the game's or this machine's", () => {

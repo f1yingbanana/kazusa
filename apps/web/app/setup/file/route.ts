@@ -5,7 +5,7 @@ import { packedWith } from "../../../../kazusa/plugins/kazusa/src/world/world-fi
 import { requireMaintainer } from "../../../lib/auth/access";
 import { runScript } from "../../../lib/run-script";
 import type { FileAnswer } from "../../../lib/setup/send-file";
-import { setup } from "../../../lib/setup/setup";
+import { setup, whyNot } from "../../../lib/setup/setup";
 
 const PartSchema = z.object({
   at: z.coerce.number().int().min(0),
@@ -36,11 +36,19 @@ export async function POST(request: Request): Promise<Response> {
   if (at === 0) {
     const start = Buffer.concat(await Array.fromAsync(part));
     const version = packedWith(start.toString("latin1"));
-    if (!version) return answer({ problem: "other" }, 400);
+    if (!version)
+      return answer({ error: "", about: { problem: "other" } }, 400);
     const checked = await runScript("world.mjs", ["is-newer", version], 30_000);
     if (checked.ok && checked.value.newer)
       return answer(
-        { problem: "newer", version, here: String(checked.value.here) },
+        {
+          error: "",
+          about: {
+            problem: "newer",
+            version,
+            here: String(checked.value.here),
+          },
+        },
         400,
       );
     part = Readable.from([start]);
@@ -48,9 +56,6 @@ export async function POST(request: Request): Promise<Response> {
   try {
     return answer(await setup.receive(at, bytes, part));
   } catch (error) {
-    return answer(
-      { error: error instanceof Error ? error.message : String(error) },
-      400,
-    );
+    return answer(whyNot(error), 400);
   }
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireMaintainer } from "../../../lib/auth/access";
-import { FILE_ID, setup } from "../../../lib/setup/setup";
+import { FILE_ID, setup, whyNot } from "../../../lib/setup/setup";
 
 const PrepareSchema = z.object({ id: z.string().trim().min(1) });
 
@@ -28,14 +28,11 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     if (request.signal.aborted)
       return Response.json({ cancelled: true }, { status: 409 });
-    const message = error instanceof Error ? error.message : String(error);
+    const why = whyNot(error);
     return Response.json(
-      {
-        error:
-          parsed.data.id === FILE_ID
-            ? message
-            : `Couldn't download that world: ${message}`,
-      },
+      parsed.data.id === FILE_ID
+        ? why
+        : { error: `Couldn't download that world: ${why.error}` },
       { status: 502 },
     );
   }

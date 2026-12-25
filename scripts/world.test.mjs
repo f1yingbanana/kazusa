@@ -24,6 +24,7 @@ import {
   downloadLiveWorld,
   downloadSize,
   fetchWorld,
+  isOffered,
   listWorlds,
   openFile,
   publishWorld,
@@ -393,6 +394,32 @@ describe("listWorlds and cloneWorld", () => {
     expect(await cloneWorld(root, "demo")).toBe("demo");
     put(path.join(live, "openclaw.json"), "{}");
     await expect(open(bytes)).rejects.toThrow("set up already");
+  });
+
+  it("knows which addresses in a file are ones it offers itself", () => {
+    const { root } = kazusa();
+    put(
+      path.join(root, "apps/kazusa/world-sources.json"),
+      JSON.stringify({
+        registries: ["https://worlds.example"],
+        worlds: [
+          { id: "demo", provider: "git", url: "https://git.example/demo.git" },
+        ],
+      }),
+    );
+    for (const address of [
+      "https://github.com/f1yingbanana/kazusa-new-world.git",
+      "https://git.example/demo.git",
+      "https://worlds.example/worlds/1",
+    ])
+      expect(isOffered(root, address), address).toBe(true);
+    for (const address of [
+      "https://git.example/other.git",
+      "https://worlds.example.evil.example/worlds/1",
+      "https://worlds.example@evil.example/",
+      "http://worlds.example/worlds/1",
+    ])
+      expect(isOffered(root, address), address).toBe(false);
   });
 
   it("leaves nothing when a clone fails", async () => {

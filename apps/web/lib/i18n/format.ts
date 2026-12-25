@@ -36,7 +36,22 @@ export function formatDuration(ms: number, t: TimeTranslator): string {
     : t("duration.days", { days });
 }
 
-/** Locale-aware simulation time and list formatting helpers. */
+const realTimes = new Map<string, Intl.DateTimeFormat>();
+
+/** When something happened by the viewer's own clock, not the world's. */
+function formatRealTime(timestamp: number, locale: string): string {
+  let formatter = realTimes.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    realTimes.set(locale, formatter);
+  }
+  return formatter.format(timestamp);
+}
+
+/** Locale-aware time and list formatting helpers. */
 export function useFormatters() {
   const locale = useLocale();
   const t = useTranslations("time");
@@ -65,6 +80,11 @@ export function useFormatters() {
 
   const dateTime = useCallback(
     (timestamp: number) => formatDateTime(timestamp, locale),
+    [locale],
+  );
+
+  const realTime = useCallback(
+    (timestamp: number) => formatRealTime(timestamp, locale),
     [locale],
   );
 
@@ -129,6 +149,7 @@ export function useFormatters() {
     listTimestamp,
     dayLabel,
     dateTime,
+    realTime,
     simDate,
     simDateLong,
     phase,

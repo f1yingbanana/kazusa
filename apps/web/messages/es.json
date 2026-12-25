@@ -234,7 +234,9 @@
     },
     "saves": {
       "listError": "No se pudieron cargar las partidas guardadas.",
-      "actionError": "No funcionó."
+      "actionError": "No funcionó.",
+      "fileHasKey": "{file} contiene lo que parece una clave API. Quítala, guarda la partida y descarga ese guardado.",
+      "noRoom": "No hay suficiente espacio libre. Se necesitan {needed} y quedan {free}."
     },
     "worldUpdate": {
       "fallbackAdmin": "tu administrador",
@@ -393,7 +395,9 @@
         "resumingPaused": "Reanudando en pausa"
       },
       "download": "Descargar",
-      "preparingFile": "Preparando el archivo… {percent}%"
+      "preparingFile": "Preparando el archivo… {percent}%",
+      "downloadTitle": "¿Descargar esta partida?",
+      "downloadDescription": "Quien tenga el archivo podrá leer sus chats y lo que recuerdan los personajes, y ver las imágenes que enviaste. Las claves API que guardaste en Kazusa no están en él."
     },
     "more": {
       "trigger": "Menú",
@@ -3222,7 +3226,7 @@
       "headingFile": "Empieza a explorar desde un archivo",
       "fileLabel": "Desde un archivo",
       "fileGlyph": "[archivo]",
-      "fileDescription": "Continúa con un mundo que descargaste desde Partidas guardadas: chats, personajes y lo que recuerdan.",
+      "fileDescription": "Continúa con un mundo descargado desde Partidas guardadas: sus chats, personajes y lo que recuerdan.",
       "chooseFile": "Elegir archivo"
     },
     "downloadProgress": {
@@ -3234,7 +3238,7 @@
       "percentWithRemaining": "{percent}% · {remaining}",
       "lessThanMinuteLeft": "queda menos de un minuto",
       "minutesLeft": "{minutes, plural, one {queda cerca de un minuto} other {quedan unos # minutos}}",
-      "opening": "Abriendo {title}"
+      "opening": "Abriendo"
     },
     "characterCard": {
       "observerName": "Observador",
@@ -3301,8 +3305,12 @@
         "switchFallbackDescription": "Se detendrá la descarga actual.",
         "openFailedTitle": "No se pudo abrir el archivo",
         "switchFileDescription": "Se dejará de abrir {current} y pasaremos a {next}.",
-        "trust": "Usar sus habilidades, plugins y ajustes",
-        "trustHint": "Pueden ejecutar código y usar tus claves. Actívalo solo si confías en quien hizo el archivo."
+        "trust": "Usar sus habilidades, plugins y actualizaciones",
+        "trustHint": "Pueden ejecutar comandos y usar tus claves API. Marca esta casilla solo si hiciste el archivo o confías en quien lo hizo. Sin ellos, puede que algo no funcione, y no podrás añadirlos después.",
+        "fileSavedAt": "Una partida en curso, guardada el {time}",
+        "fileWarningTitle": "Abre solo archivos de personas en quienes confíes",
+        "fileWarning": "{name} lee este mundo y puede ejecutar comandos en el ordenador donde funciona Kazusa.",
+        "fileConsole": "La consola"
       },
       "cast": {
         "title": "¿Quién empieza activo?",
@@ -3336,9 +3344,11 @@
         "downloadFailed": "No se pudo descargar {title}. Revisa la terminal.",
         "keyRequired": "Pega una clave u omite este paso por ahora.",
         "setupFailed": "Falló la configuración. Revisa la terminal.",
-        "fileOther": "No es un mundo de Kazusa.",
-        "fileNewer": "Es de Kazusa {version} y esta es la {here}. Actualiza Kazusa primero.",
-        "sendFailed": "El envío se detuvo. Revisa tu conexión e inténtalo de nuevo."
+        "fileOther": "No es un mundo de Kazusa. Elige un archivo que termine en .kazusa.",
+        "fileNewer": "Creado con Kazusa {version} y esta es la {here}. Actualiza Kazusa primero.",
+        "sendFailed": "El envío se detuvo. Revisa tu conexión e inténtalo de nuevo.",
+        "fileDamaged": "Está dañado. Descárgalo de nuevo.",
+        "noRoom": "No hay suficiente espacio libre. Se necesitan {needed} y quedan {free}."
       },
       "actions": {
         "back": "Atrás",

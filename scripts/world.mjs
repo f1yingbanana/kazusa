@@ -35,9 +35,10 @@
  *
  * `clone`, `prefetch`, `download`, `pack`, `open` and `publish` print git's
  * progress as JSON lines (`{"progress":{stage,percent}}`); every command but
- * `read-file` ends with one JSON object, `{ error }` when it fails. The git
- * work itself is the plugin's (`src/world/repo.ts`), which this imports as it
- * is: Node runs TypeScript.
+ * `read-file` ends with one JSON object, `{ error }` when it fails, with what a
+ * file's trouble is `about` (`FileProblem`) where there's something to do. The
+ * git work itself is the plugin's (`src/world/repo.ts`), which this imports as
+ * it is: Node runs TypeScript.
  */
 import { createHash } from "node:crypto";
 import {
@@ -706,6 +707,18 @@ export async function packFile(root, ref, report) {
   });
 }
 
+/** Whether this Kazusa offers worlds from `address` itself. */
+export function isOffered(root, address) {
+  return (
+    [STARTER_ORIGIN, ...readSources(root).map(({ url }) => url)].some((url) =>
+      sameRepo(url, address),
+    ) ||
+    registryOrigins(root).some(
+      (one) => URL.parse(one)?.origin === new URL(address).origin,
+    )
+  );
+}
+
 /** Puts an opened file's game in place; its settings for `openclaw.json`. */
 export async function placeOpened(root, trusted) {
   const world = path.join(appDir(root), "world");
@@ -714,6 +727,7 @@ export async function placeOpened(root, trusted) {
     await import("openclaw/plugin-sdk/plugin-state-store-runtime");
   return placeGame(gitOrFail(root), world, {
     trusted,
+    isOffered: (address) => isOffered(root, address),
     newAgentDatabase,
     putStore: (namespace, key, value) =>
       createPluginStateKeyedStore("kazusa", {
@@ -1213,7 +1227,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     } catch (error) {
       process.exitCode = 1;
       process.stdout.write(
-        `${JSON.stringify({ error: error.message.trim() })}\n`,
+        `${JSON.stringify({ error: error.message.trim(), about: error.about })}\n`,
       );
     }
   else {

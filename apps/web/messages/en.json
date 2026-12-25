@@ -234,7 +234,9 @@
     },
     "saves": {
       "listError": "Couldn't list the saves.",
-      "actionError": "That didn't work."
+      "actionError": "That didn't work.",
+      "fileHasKey": "{file} holds what looks like an API key. Take it out, save, and download that save.",
+      "noRoom": "There isn't enough free space. It needs {needed}, and {free} is free."
     },
     "worldUpdate": {
       "fallbackAdmin": "your admin",
@@ -393,7 +395,9 @@
         "resumingPaused": "Resuming, paused"
       },
       "download": "Download",
-      "preparingFile": "Getting the file ready… {percent}%"
+      "preparingFile": "Getting the file ready… {percent}%",
+      "downloadTitle": "Download this save?",
+      "downloadDescription": "Anyone with the file can read its chats and what characters remember, and see the pictures you sent. The API keys you saved in Kazusa aren't in it."
     },
     "more": {
       "trigger": "Menu",
@@ -3222,7 +3226,7 @@
       "headingFile": "Start exploring from a file",
       "fileLabel": "From a file",
       "fileGlyph": "[file]",
-      "fileDescription": "Carry on with a world you downloaded from Saves: chats, characters and what they remember.",
+      "fileDescription": "Carry on with a world downloaded from Saves: its chats, characters and what they remember.",
       "chooseFile": "Choose file"
     },
     "downloadProgress": {
@@ -3234,7 +3238,7 @@
       "percentWithRemaining": "{percent}% · {remaining}",
       "lessThanMinuteLeft": "less than a minute left",
       "minutesLeft": "{minutes, plural, one {about a minute left} other {about # minutes left}}",
-      "opening": "Opening {title}"
+      "opening": "Opening"
     },
     "characterCard": {
       "observerName": "Observer",
@@ -3301,8 +3305,12 @@
         "switchFallbackDescription": "Current download will stop.",
         "openFailedTitle": "Couldn't open that file",
         "switchFileDescription": "Opening {current} will stop, and we'll switch to {next}.",
-        "trust": "Use its skills, plugins and settings",
-        "trustHint": "They can run code and use your keys. Turn this on only if you trust whoever made the file."
+        "trust": "Use its skills, plugins and updates",
+        "trustHint": "They can run commands and use your API keys. Tick this only if you made the file or trust who did. Without them, some things may not work, and you can't add them later.",
+        "fileSavedAt": "A game in progress, saved {time}",
+        "fileWarningTitle": "Only open files from people you trust",
+        "fileWarning": "{name} reads this world and can run commands on the computer running Kazusa.",
+        "fileConsole": "The console"
       },
       "cast": {
         "title": "Who starts active?",
@@ -3336,9 +3344,11 @@
         "downloadFailed": "Couldn't download {title}. Check the terminal.",
         "keyRequired": "Paste a key, or skip this for now.",
         "setupFailed": "Setup failed. Check the terminal.",
-        "fileOther": "It isn't a Kazusa world.",
-        "fileNewer": "It's from Kazusa {version}, and this is {here}. Update Kazusa first.",
-        "sendFailed": "Sending it stopped. Check your connection and try again."
+        "fileOther": "It isn't a Kazusa world. Choose a file that ends in .kazusa.",
+        "fileNewer": "Made with Kazusa {version}, and this is {here}. Update Kazusa first.",
+        "sendFailed": "Sending it stopped. Check your connection and try again.",
+        "fileDamaged": "It's damaged. Download it again.",
+        "noRoom": "There isn't enough free space. It needs {needed}, and {free} is free."
       },
       "actions": {
         "back": "Back",

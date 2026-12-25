@@ -6,6 +6,7 @@
  */
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
+import { isPrivate } from "../apps/kazusa/plugins/kazusa/src/world/address.ts";
 
 /** Whether it leads to this machine. */
 const isLocal = (url) =>
@@ -17,9 +18,9 @@ export const isAddress = (url) =>
   URL.canParse(url) &&
   (/^https:\/\/\S+$/.test(url) || (/^http:\/\/\S+$/.test(url) && isLocal(url)));
 
-/** Where one at `origin` may lead: elsewhere, never to this machine. */
+/** Where one at `origin` may lead: never to this machine or its network. */
 const leadsFrom = (origin) => (url) =>
-  isAddress(url) && (isLocal(origin) || !isLocal(url));
+  isAddress(url) && (isPrivate(origin) || !isPrivate(url));
 
 const RegistrySchema = z.object({
   name: z.string().trim().min(1).max(60),

@@ -14,18 +14,17 @@ function remainingMinutes(download: WorldDownload): number | null {
 
 /**
  * A world's download as git reports it, or its file `opening`: a bar, a
- * percent, time left.
+ * percent, time left. On a dark shade over the world's cover, whatever the
+ * theme.
  */
 export function DownloadProgress({
   title,
   opening = false,
   download,
-  className,
 }: {
   title: string;
   opening?: boolean;
   download: WorldDownload | undefined;
-  className?: string;
 }) {
   const t = useTranslations("setup.downloadProgress");
   const percent = download?.percent ?? 0;
@@ -48,11 +47,12 @@ export function DownloadProgress({
           : t("percent", { percent });
 
   return (
-    <div role="status" className={className}>
+    <div role="status">
       <ProgressBar
-        label={t(opening ? "opening" : "downloading", { title })}
+        label={opening ? t("opening") : t("downloading", { title })}
         value={indeterminate ? null : percent}
         statusText={status}
+        className="**:text-white **:data-[slot=progress-indicator]:bg-white **:data-[slot=progress-track]:bg-white/30"
       />
     </div>
   );

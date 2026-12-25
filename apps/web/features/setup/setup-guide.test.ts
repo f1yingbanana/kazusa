@@ -664,18 +664,18 @@ describe("SetupGuide", () => {
       characters: [],
       groups: [],
       defaultCast: [],
-      file: { runs: true },
+      systemAgent: "amy",
+      file: { savedAt: "2026-12-24T15:30:00.000Z", console: "Amy" },
     };
-    let problem: unknown = {
-      problem: "newer",
-      version: "0.12.0",
-      here: "0.11.0",
+    let failure: unknown = {
+      error: "",
+      about: { problem: "newer", version: "0.12.0", here: "0.11.0" },
     };
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, _init?: RequestInit) => {
         const url = urlOf(input);
         if (url.startsWith("/setup/file"))
-          return Response.json(problem ?? { received: 4 });
+          return Response.json(failure ?? { received: 4 });
         if (url === "/setup/world") return Response.json(opened);
         return Response.json({ progress: null });
       },
@@ -697,17 +697,19 @@ describe("SetupGuide", () => {
     await choose();
     expect(await screen.findByText(/0\.12\.0/)).toBeTruthy();
     // It can be chosen again.
-    expect(
-      screen.queryByRole("radio", { name: "My harbor.kazusa" }),
-    ).toBeNull();
+    expect(screen.queryByRole("radio", { name: "My harbor" })).toBeNull();
 
-    problem = undefined;
+    failure = undefined;
     await choose();
     const trust = await screen.findByRole("checkbox");
     expect(trust.getAttribute("aria-checked")).toBe("false");
     // Its game goes on, so nobody is picked and nobody is played.
     expect(screen.queryByRole("button", { name: "Characters" })).toBeNull();
+    expect(screen.getByText(/saved Dec 24, 2026/)).toBeTruthy();
+    // It's the console that reads it, and who that is is the file's own word.
+    expect(screen.getByText(/^The console reads this world/)).toBeTruthy();
     fireEvent.click(trust);
+    expect(screen.getByText(/^Amy reads this world/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() => {
       const start = fetchMock.mock.calls.find(

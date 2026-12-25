@@ -234,7 +234,9 @@
     },
     "saves": {
       "listError": "セーブ一覧を取得できませんでした。",
-      "actionError": "処理に失敗しました。"
+      "actionError": "処理に失敗しました。",
+      "fileHasKey": "{file}にAPIキーらしきものが含まれています。取り除いてセーブし直し、そのセーブをダウンロードしてください。",
+      "noRoom": "空き容量が足りません。{needed}必要ですが、空きは{free}です。"
     },
     "worldUpdate": {
       "fallbackAdmin": "管理者",
@@ -393,7 +395,9 @@
         "resumingPaused": "一時停止のまま再開中"
       },
       "download": "ダウンロード",
-      "preparingFile": "ファイルを準備中… {percent}%"
+      "preparingFile": "ファイルを準備中… {percent}%",
+      "downloadTitle": "このセーブをダウンロードしますか？",
+      "downloadDescription": "ファイルを受け取った人は、チャット、キャラクターの記憶、あなたが送った画像を見られます。Kazusaに保存したAPIキーは含まれません。"
     },
     "more": {
       "trigger": "メニュー",
@@ -3234,7 +3238,7 @@
       "percentWithRemaining": "{percent}% · {remaining}",
       "lessThanMinuteLeft": "残り1分未満",
       "minutesLeft": "{minutes, plural, other {残り約#分}}",
-      "opening": "{title}を開いています"
+      "opening": "開いています"
     },
     "characterCard": {
       "observerName": "オブザーバー",
@@ -3301,8 +3305,12 @@
         "switchFallbackDescription": "現在のダウンロードを中止します。",
         "openFailedTitle": "ファイルを開けませんでした",
         "switchFileDescription": "{current}を開くのを中止し、{next}に切り替えます。",
-        "trust": "スキル、プラグイン、設定も使う",
-        "trustHint": "コードを実行し、あなたのキーを使えます。ファイルの作成者を信頼できる場合だけオンにしてください。"
+        "trust": "スキル、プラグイン、アップデートも使う",
+        "trustHint": "コマンドを実行し、あなたのAPIキーを使えます。自分で作ったファイルか、作成者を信頼できる場合だけチェックしてください。使わない場合は一部が動かないことがあり、後から追加することもできません。",
+        "fileSavedAt": "途中まで進んだゲーム（{time}にセーブ）",
+        "fileWarningTitle": "信頼できる人のファイルだけを開いてください",
+        "fileWarning": "{name}はこのワールドを読み、Kazusaが動いているコンピューターでコマンドを実行できます。",
+        "fileConsole": "コンソール"
       },
       "cast": {
         "title": "最初にアクティブにするのは？",
@@ -3336,9 +3344,11 @@
         "downloadFailed": "{title}をダウンロードできませんでした。ターミナルを確認してください。",
         "keyRequired": "キーを貼り付けるか、「あとで設定する」を選んでください。",
         "setupFailed": "セットアップに失敗しました。ターミナルを確認してください。",
-        "fileOther": "Kazusaのワールドではありません。",
-        "fileNewer": "Kazusa {version}のファイルです。このKazusaは{here}なので、先に更新してください。",
-        "sendFailed": "送信が中断されました。接続を確認して、もう一度お試しください。"
+        "fileOther": "Kazusaのワールドではありません。末尾が.kazusaのファイルを選んでください。",
+        "fileNewer": "Kazusa {version} で作成されたファイルです。このKazusaは{here}なので、先に更新してください。",
+        "sendFailed": "送信が中断されました。接続を確認して、もう一度お試しください。",
+        "fileDamaged": "ファイルが壊れています。もう一度ダウンロードしてください。",
+        "noRoom": "空き容量が足りません。{needed}必要ですが、空きは{free}です。"
       },
       "actions": {
         "back": "戻る",

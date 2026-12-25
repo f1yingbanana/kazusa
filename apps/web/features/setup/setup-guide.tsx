@@ -7,7 +7,9 @@ import { useTranslations } from "use-intl";
 import { useAppearance } from "@/features/shell/use-palette";
 import { withTransition } from "@/features/wiki/motion";
 import { useSetupDownload } from "@/hooks/use-setup-download";
-import { sendFile } from "@/lib/setup/send-file";
+import { useFormatters } from "@/lib/i18n/format";
+import { formatBytes } from "@/lib/format";
+import { sendFile, type FileFailure } from "@/lib/setup/send-file";
 import type { SetupStatus, WorldOption } from "@/lib/setup/setup";
 import { chatsKey } from "@/lib/source/chats/cache";
 import { fetchChats } from "@/lib/source/chats/http";
@@ -161,6 +163,60 @@ function Starting({
   );
 }
 
+/**
+ * What there is to know before going on with a world somebody saved to a file.
+ * Its text reaches the console, which can run commands, whatever is ticked.
+ */
+function OpenedFile({
+  file,
+  trusted,
+  onTrustedChange,
+  disabled,
+}: {
+  file: NonNullable<WorldOption["file"]>;
+  trusted: boolean;
+  onTrustedChange: (trusted: boolean) => void;
+  disabled: boolean;
+}) {
+  const t = useTranslations("setup.guide.world");
+  const fmt = useFormatters();
+  return (
+    <div
+      ref={showForm}
+      className="mx-auto flex w-full max-w-md flex-col gap-4 text-sm"
+    >
+      {file.savedAt ? (
+        <p className="text-center text-ui-soft">
+          {t("fileSavedAt", { time: fmt.realTime(Date.parse(file.savedAt)) })}
+        </p>
+      ) : null}
+      <Callout
+        tone="info"
+        icon={<TriangleAlertIcon />}
+        title={t("fileWarningTitle")}
+      >
+        {t("fileWarning", {
+          name: (trusted && file.console) || t("fileConsole"),
+        })}
+      </Callout>
+      <label className="flex cursor-pointer items-start gap-3">
+        <CheckBox
+          checked={trusted}
+          onCheckedChange={(next) => onTrustedChange(next === true)}
+          disabled={disabled}
+          className="mt-0.5"
+        />
+        <span className="flex flex-col gap-0.5">
+          <span className="font-bold">{t("trust")}</span>
+          <span className="leading-relaxed text-pretty text-ui-soft">
+            {t("trustHint")}
+          </span>
+        </span>
+      </label>
+    </div>
+  );
+}
+
 /** What a proxy in front answers when it gives up on a request itself. */
 const CUT_OFF = new Set([502, 503, 504, 520, 522, 524]);
 
@@ -283,20 +339,26 @@ export function SetupGuide({
   const isLast = stepIndex === steps.length - 1;
   const canAdvance = Boolean(world?.downloaded) && !downloading && !revealing;
 
-  /** Sends a world's file here to be opened; what went wrong, if it did. */
-  const send = async (
-    file: File,
-    signal: AbortSignal,
-  ): Promise<string | null> => {
-    const failed = await sendFile(file, signal).catch(() => ({ error: "" }));
-    if (!failed) return null;
-    if ("error" in failed) return failed.error || t("errors.sendFailed");
-    return failed.problem === "newer"
-      ? t("errors.fileNewer", {
-          version: releaseOf(failed.version),
-          here: releaseOf(failed.here),
-        })
-      : t("errors.fileOther");
+  /** Why a file couldn't be opened, in the reader's own words if we have any. */
+  const fileError = ({ error, about }: FileFailure): string => {
+    switch (about?.problem) {
+      case "other":
+        return t("errors.fileOther");
+      case "newer":
+        return t("errors.fileNewer", {
+          version: releaseOf(about.version),
+          here: releaseOf(about.here),
+        });
+      case "damaged":
+        return t("errors.fileDamaged");
+      case "no-room":
+        return t("errors.noRoom", {
+          needed: formatBytes(about.needed),
+          free: formatBytes(about.free),
+        });
+      default:
+        return error || t("errors.sendFailed");
+    }
   };
 
   const startWorld = async (option: WorldOption, file?: File) => {
@@ -310,7 +372,9 @@ export function SetupGuide({
     const controller = new AbortController();
     downloadAbort.current = controller;
     setDownloading(true);
-    const unsent = file ? await send(file, controller.signal) : null;
+    const unsent = file
+      ? await sendFile(file, controller.signal).catch(() => ({ error: "" }))
+      : null;
     const response =
       unsent === null
         ? await downloadWorld(option.id, controller.signal)
@@ -321,7 +385,7 @@ export function SetupGuide({
     }
     if (controller.signal.aborted) return;
     const body = (await response?.json().catch(() => null)) as
-      (WorldOption & { error?: undefined }) | { error: string } | null;
+      (WorldOption & { error?: undefined }) | FileFailure | null;
     if (response?.ok && body && !body.error) {
       const downloaded = body as WorldOption;
       setWorlds((current) => {
@@ -350,10 +414,11 @@ export function SetupGuide({
     } else {
       // Back to choosing one.
       if (file) setWorldId(FROM_FILE);
+      const failure = unsent ?? (body?.error === undefined ? null : body);
       setWorldError(
-        unsent ??
-          body?.error ??
-          t("errors.downloadFailed", { title: option.title }),
+        failure
+          ? fileError(failure)
+          : t("errors.downloadFailed", { title: option.title }),
       );
     }
   };
@@ -475,7 +540,7 @@ export function SetupGuide({
       body: JSON.stringify({
         world: world.id,
         cast: [...cast],
-        ...(world.file?.runs ? { trusted } : {}),
+        ...(world.file ? { trusted } : {}),
         ...(pickingCast && playAs !== OBSERVER ? { play: playAs } : {}),
         ...(provider && typed
           ? { key: { provider: provider.id, value: typed } }
@@ -508,7 +573,8 @@ export function SetupGuide({
     return (
       <Starting
         paused={pickingCast || Boolean(world.file)}
-        systemAgent={world.systemAgent}
+        // A file's console is somebody only if its maker is trusted.
+        systemAgent={world.file && !trusted ? "console" : world.systemAgent}
         keyless={!status.savedKey && skipKey}
       />
     );
@@ -571,7 +637,13 @@ export function SetupGuide({
               value={worldId}
               onValueChange={chooseWorld}
               onRepo={(url) => void fromRepo(url)}
-              onFile={(file) => void fromElsewhere(FILE_ID, file.name, file)}
+              onFile={(file) =>
+                void fromElsewhere(
+                  FILE_ID,
+                  file.name.replace(/\.kazusa$/i, ""),
+                  file,
+                )
+              }
               disabled={submitting}
               download={
                 downloading && world
@@ -583,24 +655,13 @@ export function SetupGuide({
                   : undefined
               }
             />
-            {world?.file?.runs ? (
-              <label
-                ref={showForm}
-                className="mx-auto flex max-w-md cursor-pointer items-start gap-3 text-sm"
-              >
-                <CheckBox
-                  checked={trusted}
-                  onCheckedChange={(next) => setTrusted(next === true)}
-                  disabled={submitting}
-                  className="mt-0.5"
-                />
-                <span className="flex flex-col gap-0.5">
-                  <span className="font-bold">{t("world.trust")}</span>
-                  <span className="leading-relaxed text-pretty text-ui-soft">
-                    {t("world.trustHint")}
-                  </span>
-                </span>
-              </label>
+            {world?.file ? (
+              <OpenedFile
+                file={world.file}
+                trusted={trusted}
+                onTrustedChange={setTrusted}
+                disabled={submitting}
+              />
             ) : null}
             {worldError ? (
               <div className="mx-auto w-full max-w-md">

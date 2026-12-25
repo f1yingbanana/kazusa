@@ -12,7 +12,7 @@ import { cx } from "./cx";
 export { createCheckboxGroupController } from "@ui-sdk/react/checkbox";
 
 const BOX =
-  "grid size-4.5 shrink-0 place-items-center rounded-[0.375rem] bg-ui-surface inset-ring-2 inset-ring-ui-line transition-[background-color,box-shadow,transform] duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary active:scale-90 data-indeterminate:bg-ui-primary data-indeterminate:text-ui-on-primary data-indeterminate:inset-ring-0 data-checked:bg-ui-primary data-checked:text-ui-on-primary data-checked:inset-ring-0 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50";
+  "grid size-4.5 shrink-0 place-items-center rounded-[0.375rem] bg-ui-surface inset-ring-2 inset-ring-ui-soft transition-[background-color,box-shadow,transform] duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary active:scale-90 data-indeterminate:bg-ui-primary data-indeterminate:text-ui-on-primary data-indeterminate:inset-ring-0 data-checked:bg-ui-primary data-checked:text-ui-on-primary data-checked:inset-ring-0 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50";
 
 /** Standalone checkbox box wrapping ui-sdk Checkbox + CheckboxIndicator. */
 export function CheckBox({

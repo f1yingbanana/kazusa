@@ -60,3 +60,18 @@ it("says why it couldn't be made", async () => {
   expect(clicked).toEqual([]);
   expect(hook.preparing).toBeNull();
 });
+
+it("says which page holds a key", async () => {
+  serving([
+    {
+      ref: "a",
+      error: "English",
+      about: { problem: "key", file: "workspaces/bo/notes.md" },
+    },
+  ]);
+  await act(() =>
+    expect(hook.download("a")).rejects.toThrow(
+      "workspaces/bo/notes.md holds what looks like an API key",
+    ),
+  );
+});

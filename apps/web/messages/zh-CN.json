@@ -234,7 +234,9 @@
     },
     "saves": {
       "listError": "无法加载存档列表。",
-      "actionError": "操作失败。"
+      "actionError": "操作失败。",
+      "fileHasKey": "{file} 中疑似含有 API 密钥。请将其删除并重新存档，然后下载新的存档。",
+      "noRoom": "可用空间不足：需要 {needed}，仅剩 {free}。"
     },
     "worldUpdate": {
       "fallbackAdmin": "你的管理员",
@@ -393,7 +395,9 @@
         "resumingPaused": "正在恢复（保持暂停）"
       },
       "download": "下载",
-      "preparingFile": "正在准备文件… {percent}%"
+      "preparingFile": "正在准备文件… {percent}%",
+      "downloadTitle": "下载此存档？",
+      "downloadDescription": "任何拿到该文件的人都能看到其中的聊天、角色的记忆和你发送的图片。你保存在 Kazusa 中的 API 密钥不在其中。"
     },
     "more": {
       "trigger": "菜单",
@@ -3222,7 +3226,7 @@
       "headingFile": "从文件开始探索",
       "fileLabel": "来自文件",
       "fileGlyph": "[文件]",
-      "fileDescription": "继续你从“存档”下载的世界：聊天、角色和他们的记忆都在。",
+      "fileDescription": "继续从“存档”下载的世界：聊天、角色和他们的记忆都在。",
       "chooseFile": "选择文件"
     },
     "downloadProgress": {
@@ -3234,7 +3238,7 @@
       "percentWithRemaining": "{percent}% · {remaining}",
       "lessThanMinuteLeft": "剩余不到 1 分钟",
       "minutesLeft": "{minutes, plural, other {预计剩余 # 分钟}}",
-      "opening": "正在打开 {title}"
+      "opening": "正在打开"
     },
     "characterCard": {
       "observerName": "旁观者",
@@ -3301,8 +3305,12 @@
         "switchFallbackDescription": "当前下载将会停止。",
         "openFailedTitle": "无法打开该文件",
         "switchFileDescription": "将停止打开 {current}，并切换到 {next}。",
-        "trust": "使用其中的技能、插件和设置",
-        "trustHint": "它们可以运行代码并使用你的密钥。只有在你信任文件制作者时才开启。"
+        "trust": "使用其中的技能、插件和更新",
+        "trustHint": "它们可以执行命令并使用你的 API 密钥。只有文件是你自己制作的，或者你信任制作者时才勾选。不勾选的话，部分功能可能无法使用，之后也无法再添加。",
+        "fileSavedAt": "进行中的游戏，保存于 {time}",
+        "fileWarningTitle": "只打开你信任的人提供的文件",
+        "fileWarning": "{name}会读取这个世界，并能在运行 Kazusa 的电脑上执行命令。",
+        "fileConsole": "控制台"
       },
       "cast": {
         "title": "哪些角色初始登场？",
@@ -3336,9 +3344,11 @@
         "downloadFailed": "无法下载 {title}，请检查终端。",
         "keyRequired": "请粘贴密钥，或选择暂时跳过。",
         "setupFailed": "初始化失败，请检查终端。",
-        "fileOther": "这不是 Kazusa 世界。",
-        "fileNewer": "它来自 Kazusa {version}，而当前版本是 {here}。请先更新 Kazusa。",
-        "sendFailed": "传输中断。请检查网络后重试。"
+        "fileOther": "这不是 Kazusa 世界。请选择以 .kazusa 结尾的文件。",
+        "fileNewer": "此文件创建于 Kazusa {version}，而当前版本是 {here}。请先更新 Kazusa。",
+        "sendFailed": "传输中断。请检查网络后重试。",
+        "fileDamaged": "文件已损坏，请重新下载。",
+        "noRoom": "可用空间不足：需要 {needed}，仅剩 {free}。"
       },
       "actions": {
         "back": "上一步",

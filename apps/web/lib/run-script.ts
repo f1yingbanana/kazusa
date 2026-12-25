@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { Readable } from "node:stream";
+import type { FileProblem } from "../../kazusa/plugins/kazusa/src/world/world-file.ts";
 
 /**
  * The repository's root: the frontend runs from `apps/web`. Untraced, or
@@ -13,7 +14,12 @@ export const ROOT = path.resolve(
 
 export type ScriptResult =
   | { readonly ok: true; readonly value: Record<string, unknown> }
-  | { readonly ok: false; readonly error: string };
+  | {
+      readonly ok: false;
+      readonly error: string;
+      /** What a world's file has wrong with it, for the page to say. */
+      readonly about?: FileProblem;
+    };
 
 /** How far a long script has got, as it reports it (`{"progress": …}`). */
 export interface ScriptProgress {
@@ -98,6 +104,7 @@ export function runScript(
             typeof body?.error === "string"
               ? body.error
               : stderr.trim() || `${script} didn't answer.`,
+          about: body?.about as FileProblem | undefined,
         });
     });
   });

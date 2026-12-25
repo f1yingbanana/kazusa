@@ -705,11 +705,15 @@ itself would not do: its databases hold keys, and git keeps every version.
 | Pictures sent in chats                                                               | Every other save                                                              |
 
 A new store goes in one of the two lists; a test fails until it does. The keys
-this machine holds are also looked for in every row that goes and written as
-`[key removed]`, as is anything shaped like one (`SECRET`). A page of the
-world's with one stops the download and is named, since only its owner can say
-what it should be. The world's own folder is written `{kazusa-world}`, and put
-back as the new one's.
+this machine holds are also looked for in every text of every row that goes and
+written as `[key removed]`, as is anything shaped like one (`SECRET`). OpenClaw
+keeps a transcript entry over 1 KB compressed: each is unpacked and looked
+through, and stored as plain text if something in it was replaced. One that
+can't be unpacked stops the download. A file of the world's with a key in it
+(any but a picture, recording or typeface) stops it too and is named, since only
+its owner can say what it should be. A key of no known shape that somebody
+pasted into a chat still goes. The world's own folder is written
+`{kazusa-world}`, and put back as the new one's.
 
 **Anybody could have made one**, so opening takes no more than that list either:
 
@@ -723,7 +727,18 @@ back as the new one's.
   with the console never does: what is said there is an order.
 - What Kazusa would run waits for a tick in setup: skills, plugins, and any of
   `package.json`'s settings but its title and welcome. Without it they aren't
-  put in the world. The file still has them.
+  put in the world, and can't be later: the game goes on without them.
+- Nor is the console anybody of the world's without it (`kazusa.systemAgent`).
+  It runs commands without asking, and their page and `MEMORY.md` would be in
+  its system prompt. It can still read the world's pages, so setup warns of any
+  file, ticked or not. A world opened by its git address has no such question.
+- Where it updates from is the file's word too (its trailers), called every
+  hour, and an update brings skills and plugins. Without the tick, only an
+  address Kazusa offers itself is used (`world-sources.json`, the starter's);
+  from any other the world gets no updates. With it, any `https` one that isn't
+  on this machine or its network (`isPrivate`). That goes by the name alone: a
+  public name that leads to a private address is still asked, though it would
+  have to answer with a certificate for that name.
 - Its registry entry comes as `installed`, never `published`: the registry says
   who may publish it.
 - The game starts paused.
@@ -734,9 +749,8 @@ streamed into git and unpacked on the world's own disk, with room for it checked
 first. The file to download is streamed out of git too, and forgotten once it
 was read to its end; its space comes back when old saves are cleared.
 
-A world whose origin isn't `https://` can't be downloaded, since nobody else
-could update it. A file from an older Kazusa opens as long as its tables' names
-do: nothing is migrated.
+A file from an older Kazusa opens as long as its tables' names do: nothing is
+migrated.
 
 **A folder without git** (a creator pack's `world/`, zipped) isn't one of these.
 It would need its own way in: unzipped with the same checks, then made a clone
