@@ -526,7 +526,7 @@ export function withEarlier(
 } {
   const files = [...release.files];
   const skipped = [...release.skipped];
-  /** Each `MEMORY.md` of an earlier version that holds only a name. */
+  /** Each `MEMORY.md` of an earlier version that holds a name at most. */
   const bare = new Set<string>();
   if (!earlier && starter)
     files.push(
@@ -539,7 +539,7 @@ export function withEarlier(
       // It may hold more than can be published by now.
       if (!releaseRule(file.path, file.bytes)) continue;
       const raw = text(git, ["cat-file", "blob", file.blob]);
-      if (/^#.*$/.test(raw)) bare.add(file.path);
+      if (/^(#.*)?$/.test(raw)) bare.add(file.path);
       // Nobody can take a key out of an earlier version, so the file stays.
       if (SECRET.test(raw)) skipped.push(file.path);
       else files.push(file);

@@ -792,6 +792,8 @@ export function registerMemory(
     };
 
   /** Deletes a page of the world's wiki, or of a character's own. */
+  /** Nobody sees the pages kept as someone started (`START`). */
+  const isShown = (file: string) => !file.includes(`/${START}/`);
   const removePage = (input: {
     readonly id: string;
     readonly agent?: string;
@@ -822,7 +824,9 @@ export function registerMemory(
               ],
           page: parsePage(gone.text, gone.path),
           cwd: process.cwd(),
-        }).map((edit) => edit.path);
+        })
+          .map((edit) => edit.path)
+          .filter(isShown);
       });
     } finally {
       index.invalidateWorld();
@@ -1737,8 +1741,6 @@ export function registerMemory(
       conflict(res, error);
     }
   });
-  /** Nobody sees the pages kept as someone started (`START`). */
-  const isShown = (file: string) => !file.includes(`/${START}/`);
   route("wiki/delete", "POST", async (req, res) => {
     const payload = WikiDeletePayloadSchema.parse(await readJsonBody(req));
     const root = wikiRoot(payload.agent);
@@ -1779,7 +1781,7 @@ export function registerMemory(
       }
       sendJson(res, 200, {
         id: payload.id,
-        changed: removePage(payload).filter(isShown),
+        changed: removePage(payload),
         relocated: [],
       } satisfies WikiEditResult);
     } catch (error) {

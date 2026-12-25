@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -21,6 +22,7 @@ import {
   storeRelease,
   withEarlier,
 } from "./publish.ts";
+import { wentOverADay } from "./saves.ts";
 
 /** Called with each file as it's read. */
 let onRead: ((file: unknown) => void) | undefined;
@@ -386,6 +388,14 @@ describe("readRelease", () => {
   it("sends nobody while it can't tell who slept", () => {
     put(".state/state/openclaw.sqlite", "broken".repeat(1000));
     expect(() => readRelease(world)).toThrow(/not a database/);
+    const folder = path.join(world, ".state");
+    chmodSync(folder, 0o000);
+    try {
+      expect(() => readRelease(world)).toThrow("EACCES");
+      expect(wentOverADay(world, "ana")).toBe(true);
+    } finally {
+      chmodSync(folder, 0o755);
+    }
   });
 
   it("refuses a world with a key in it", () => {
@@ -593,4 +603,20 @@ describe("commitRelease", () => {
       { path: "workspaces/ben/MEMORY.md", content: "# Ben Ito\n" },
     ]);
   });
+
+  it.each([
+    ["", ["ben"]],
+    ["# Ben\n", ["ben"]],
+    ["# Ben\n\nA sailor.\n", []],
+  ])(
+    "tells from an earlier %j who starts with no memories",
+    (memory, blank) => {
+      put("shared/wiki/characters/ben.md", "# Ben\n");
+      put("workspaces/ben/MEMORY.md", memory);
+      git(["add", "--force", "workspaces/ben"]);
+      git(["commit", "--quiet", "--message", "1.0.0"]);
+      put("workspaces/ben/wiki/days/2026-10-24.md", "A secret");
+      expect(withEarlier(git, readRelease(world), "HEAD").blank).toEqual(blank);
+    },
+  );
 });

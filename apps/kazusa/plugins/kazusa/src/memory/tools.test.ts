@@ -108,7 +108,7 @@ describe("deleting a page", () => {
       path.join(start, "zed.md"),
       "# Zed\n\nFlies the [[zeppelin]].\n",
     );
-    service.removePage("zeppelin");
+    expect(service.removePage("zeppelin")).toEqual([]);
     expect(readFileSync(path.join(start, "zed.md"), "utf8")).not.toContain(
       "[[",
     );

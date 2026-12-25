@@ -6,6 +6,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -138,9 +139,13 @@ function settleDatabases(world: string): void {
 
 const SHARED_DB = ".state/state/openclaw.sqlite";
 
+/** Throws when a folder on the way can't be looked in. */
+const isMissing = (file: string): boolean =>
+  statSync(file, { throwIfNoEntry: false }) === undefined;
+
 function readRows(world: string, sql: string): Record<string, unknown>[] {
   const file = path.join(world, SHARED_DB);
-  if (!existsSync(file)) return [];
+  if (isMissing(file)) return [];
   const handle = new DatabaseSync(file, { readOnly: true, timeout: 5_000 });
   try {
     return handle.prepare(sql).all();
@@ -173,9 +178,9 @@ export function wentOverADay(world: string, id: string): boolean {
     world,
     `.state/agents/${id}/agent/openclaw-agent.sqlite`,
   );
-  if (!existsSync(file)) return false;
   const ran = ['"toolName":"reflect"', '"isError":false'] as const;
   try {
+    if (isMissing(file)) return false;
     const handle = new DatabaseSync(file, { readOnly: true, timeout: 5_000 });
     try {
       if (
