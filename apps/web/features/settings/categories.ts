@@ -38,7 +38,6 @@ export interface SettingsCategoryItem {
   readonly icon: LucideIcon;
   readonly component: ComponentType;
   readonly requiresPermission?: Permission;
-  readonly requiresMaintain?: boolean;
 }
 
 export const SETTINGS_GROUP_ORDER: readonly SettingsGroupId[] = [
@@ -72,7 +71,6 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     group: "world",
     icon: UsersIcon,
     requiresPermission: "manage",
-    requiresMaintain: true,
     component: AccessSettings,
   },
   {
@@ -122,7 +120,6 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     group: "system",
     icon: CircleArrowUpIcon,
     requiresPermission: "manage",
-    requiresMaintain: true,
     component: UpdateSettings,
   },
   {
@@ -130,7 +127,6 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     group: "system",
     icon: Share2Icon,
     requiresPermission: "manage",
-    requiresMaintain: true,
     component: PublishingSettings,
   },
 ];
@@ -139,11 +135,9 @@ export const DEFAULT_SETTINGS_TAB = "connection";
 
 export function filterAllowedCategories(
   hasPermission: (permission: Permission) => boolean,
-  canMaintain: boolean,
 ): SettingsCategoryItem[] {
   return SETTINGS_ITEMS.filter(
     (item) =>
-      (!item.requiresPermission || hasPermission(item.requiresPermission)) &&
-      (!item.requiresMaintain || canMaintain),
+      !item.requiresPermission || hasPermission(item.requiresPermission),
   );
 }

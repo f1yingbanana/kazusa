@@ -15,7 +15,7 @@ import { YouAreItem } from "./status/you-are";
 /** Which signals this viewer gets; shared with the phone's More sheet. */
 export function useStatusAccess() {
   const { resolved } = useSources();
-  const { hasPermission, canMaintain } = useAccess();
+  const { hasPermission } = useAccess();
   const statuses = satisfies(resolved, ["status"]);
   return {
     activity: statuses,
@@ -23,7 +23,7 @@ export function useStatusAccess() {
     // Why it paused itself is the owner's to fix.
     hold: hasPermission("manage"),
     problems: satisfies(resolved, ["wiki"]) && hasPermission("manage"),
-    update: hasPermission("manage") && canMaintain,
+    update: hasPermission("manage"),
   };
 }
 

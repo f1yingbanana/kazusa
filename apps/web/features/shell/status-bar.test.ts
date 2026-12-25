@@ -33,7 +33,6 @@ vi.mock("@/hooks/use-access", () => ({
   useAccess: () => ({
     canPlay: mocks.role === "owner",
     canManage: mocks.role === "owner",
-    canMaintain: false,
     isReadOnly: mocks.role === "visitor",
     isLoading: false,
     hasPermission: () => mocks.role === "owner",

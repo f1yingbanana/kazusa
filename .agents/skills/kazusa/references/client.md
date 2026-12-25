@@ -53,8 +53,7 @@ that role and its permissions with `Cache-Control: no-store`. The proxy replaces
 incoming identity headers with its resolved role. Plugin routes use the shared
 permission registrar and require the service token (or native Gateway auth on
 the routes needing caller authority). Actor identity remains the configured
-player. The trusted-proxy login adapter and collaborator identities are later
-PRs; no browser supplies a trusted identity itself.
+player. No browser supplies a trusted identity itself.
 
 Scene art (`portraits`, `portrait`, `backdrop`) is the exception: the route
 reads it from the world's folder itself (`lib/world-pictures.ts`), after the

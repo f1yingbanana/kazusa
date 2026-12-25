@@ -123,7 +123,7 @@ vi.mock("@/hooks/use-wiki", () => ({
 vi.mock("@/hooks/use-access", () => ({
   useAccess: () => ({
     canPlay: true,
-    canMaintain: true,
+    canManage: true,
     hasPermission: () => true,
   }),
 }));
