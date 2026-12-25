@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { parseAuthMode } from "@kazusa/client";
-import { OwnerGate } from "@/features/setup/owner-gate";
-import { PrivateWorld } from "@/features/setup/private-world";
+import { AccessGate } from "@/features/setup/access-gate";
 import { SetupGuide } from "@/features/setup/setup-guide";
 import { StartOver } from "@/features/setup/start-over";
 import { Shell } from "@/features/shell/shell";
@@ -61,10 +60,11 @@ async function Entry({
       return <p>{messages.entry.openAtLocalhost}</p>;
   } catch (err) {
     if (err instanceof PrivateWorldError)
-      return setup.outdated() || !setup.configured() ? (
-        <OwnerGate signInUrl={ownerSignInUrl()} />
-      ) : (
-        <PrivateWorld signInUrl={ownerSignInUrl()} />
+      return (
+        <AccessGate
+          setup={setup.outdated() || !setup.configured()}
+          signInUrl={ownerSignInUrl()}
+        />
       );
     if (err instanceof AuthError) {
       return <p>{err.message}</p>;
@@ -81,7 +81,7 @@ async function Entry({
   if (ownMachine && (setup.outdated() || !setup.configured())) {
     // Setting up writes keys and downloads worlds: the owner signs in first.
     if (viewer.role !== "owner")
-      return <OwnerGate signInUrl={ownerSignInUrl()} />;
+      return <AccessGate setup signInUrl={ownerSignInUrl()} />;
     if (setup.outdated()) return <StartOver />;
     return <SetupGuide status={await setup.status()} />;
   }

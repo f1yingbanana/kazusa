@@ -24,7 +24,7 @@ features/                # the application, built strictly from ui/ + lib/ + hoo
   shell/                 # frame, sections, top bar, clock/, status bar + status/, More sheet,
                          #   saves, visitor welcome, command palette, details panel
   setup/                 # SetupFrame, first-run SetupGuide, CastPicker, PlayAsPicker,
-                         #   OwnerGate, StartOver
+                         #   AccessGate, StartOver
   characters/ places/ chats/ world/ stats/ timeline/ wiki/ settings/
 app/globals.css          # @layer ui-sdk; @import "tailwindcss"; @import "../ui/tailwind.css";
 app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, NuqsAdapter

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST as PROXY_POST } from "../../app/kazusa/[...path]/route";
-import { DELETE, POST } from "../../app/owner/route";
+import { DELETE, POST } from "../../app/sign-in/route";
 import {
   PrivateWorldError,
   requireLocalOwner,
@@ -25,12 +25,12 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function signIn(token: unknown, headers?: HeadersInit): Promise<Response> {
+function signIn(code: unknown, headers?: HeadersInit): Promise<Response> {
   return POST(
-    new Request(`${ORIGIN}/owner`, {
+    new Request(`${ORIGIN}/sign-in`, {
       method: "POST",
       headers: { Origin: ORIGIN, Host: "kazusa.example", ...headers },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ code }),
     }),
   );
 }
@@ -56,8 +56,7 @@ describe("owner sign-in on a public frontend", () => {
 
   it("signs in with the Gateway token into an HttpOnly, same-site cookie", async () => {
     const response = await signIn(TOKEN, { "x-forwarded-proto": "https" });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ role: "owner" });
+    expect(response.status).toBe(204);
     const header = response.headers.get("set-cookie") ?? "";
     expect(header).toContain("HttpOnly");
     expect(header).toContain("SameSite=Lax");
@@ -90,7 +89,7 @@ describe("owner sign-in on a public frontend", () => {
       },
     });
     const response = await POST(
-      new Request(`${ORIGIN}/owner`, {
+      new Request(`${ORIGIN}/sign-in`, {
         method: "POST",
         headers: { Origin: ORIGIN },
         body,
@@ -100,7 +99,7 @@ describe("owner sign-in on a public frontend", () => {
     expect(response.status).toBe(413);
     expect(pulls).toBeLessThan(10);
     const declared = await POST(
-      new Request(`${ORIGIN}/owner`, {
+      new Request(`${ORIGIN}/sign-in`, {
         method: "POST",
         headers: { Origin: ORIGIN, "Content-Length": "999999" },
         body: "{}",
@@ -145,7 +144,7 @@ describe("owner sign-in on a public frontend", () => {
 
   it("signs out by clearing the cookie", () => {
     const response = DELETE(
-      new Request(`${ORIGIN}/owner`, {
+      new Request(`${ORIGIN}/sign-in`, {
         method: "DELETE",
         headers: { Origin: ORIGIN, Host: "kazusa.example" },
       }),

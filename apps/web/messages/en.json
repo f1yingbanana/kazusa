@@ -121,9 +121,9 @@
         "label": "General",
         "description": "Name, console and new games"
       },
-      "sharing": {
-        "label": "Sharing",
-        "description": "Who can watch and play"
+      "access": {
+        "label": "Access",
+        "description": "Who can open this world"
       },
       "publishing": {
         "label": "Publishing",
@@ -2335,12 +2335,12 @@
       "owner": {
         "accessTitle": "Owner access",
         "accessDescription": "This browser is signed in as the owner.",
-        "signOut": "Sign out",
-        "signInTitle": "Owner sign-in",
-        "signInDescription": "You're viewing this world. To play and change settings, sign in with {tokenVar} in {envPath}.",
-        "tokenLabel": "Owner Gateway token",
-        "tokenPlaceholder": "Paste Gateway token",
-        "signIn": "Sign in"
+        "signOut": "Sign out"
+      },
+      "access": {
+        "title": "Access code",
+        "description": "Paste the link you were given, or the Gateway token if you own this world.",
+        "linkOnly": "Paste the link you were given."
       }
     },
     "general": {
@@ -2958,12 +2958,12 @@
         "reviewedTogether": "{count, plural, =2 {{names} are both reviewed toward someone, so the same events move them together. Keep more than one only if you can say what moves one and not the other.} other {{names} are all reviewed toward someone, so the same events move them together. Keep more than one only if you can say what moves one and not the other.}}"
       }
     },
-    "sharing": {
-      "title": "Sharing",
-      "privateDescription": "Only you and friends you invite can open this world.",
-      "openDescription": "Anyone with the address can watch. Friends you invite can play.",
-      "loadErrorTitle": "Couldn't load who can join",
+    "access": {
+      "title": "Access",
+      "description": "Everyone you let in can read every chat, yours included.",
+      "loadErrorTitle": "Couldn't load who has access",
       "tryAgain": "Try again",
+      "failedToast": "Couldn't save that",
       "local": {
         "title": "Only this computer can open this world",
         "description": "To let friends in, run <code>{command}</code> and follow what it prints."
@@ -2972,26 +2972,30 @@
         "title": "Links copied here only work on this computer",
         "description": "Open Kazusa at your tunnel's address, then copy them there."
       },
-      "friends": {
-        "title": "Friends",
-        "description": "Friends can play a character, which you pay for, and see every chat, yours included.",
-        "nameLabel": "Friend's name",
-        "createLink": "Create link",
+      "public": {
+        "label": "Public",
+        "off": "Only you and the people below can open it.",
+        "on": "Anyone with the address can view this world."
+      },
+      "people": {
+        "title": "People",
+        "description": "You pay for the AI when they play.",
+        "nameLabel": "Name",
+        "add": "Add",
+        "roles": {
+          "play": "Can play",
+          "view": "Can view"
+        },
+        "roleAria": "{name}'s role",
         "copyLink": "Copy link",
         "copyLinkAria": "Copy {name}'s link",
         "copiedToast": "{name}'s link copied",
         "copyFailedToast": "Couldn't copy the link",
         "removeAria": "Remove {name}",
         "removeTitle": "Remove {name}?",
-        "removeDescription": "Their link stops working right away, and the character they play goes back to the AI.",
-        "removeAgentConfirm": "Ends {name}'s access to this world",
-        "removeFailedToast": "Couldn't remove them"
-      },
-      "watching": {
-        "title": "Watching",
-        "label": "Anyone with the address can watch",
-        "hint": "They see every chat, yours included, but can't play.",
-        "failedToast": "Couldn't change who can watch"
+        "removePlayer": "Their link stops working right away, and the character they play goes back to the AI.",
+        "removeViewer": "Their link stops working right away.",
+        "removeAgentConfirm": "Ends {name}'s access to this world"
       }
     },
     "chatApps": {
@@ -3308,24 +3312,20 @@
       "worldDefault": "World default",
       "charactersGroup": "Characters"
     },
-    "ownerGate": {
-      "title": "Sign in to set up Kazusa",
-      "description": "This Kazusa has no world yet. Only its owner can set one up."
-    },
-    "privateWorld": {
+    "accessGate": {
       "title": "This world is private",
-      "description": "To join, ask its owner for an invite link.",
-      "refusedTitle": "This invite link no longer works",
-      "refusedDescription": "Ask the world's owner for a new one.",
-      "opening": "Opening your invite",
-      "ownerTitle": "Is this your world?"
+      "hint": "Ask the owner for a link. If you own this world, use the Gateway token.",
+      "askHint": "Ask the owner for a link.",
+      "ownerSignIn": "Is this your world? <link>Sign in at {host}</link>",
+      "setupTitle": "Sign in to set up Kazusa",
+      "setupHint": "The terminal running Kazusa says where to find the Gateway token.",
+      "setupLabel": "Gateway token",
+      "setupSignIn": "<link>Sign in at {host}</link>"
     },
-    "ownerSignIn": {
-      "tokenLabel": "Gateway token",
-      "tokenPlaceholder": "Paste Gateway token",
-      "tokenDescription": "<code>{envVar}</code> in <code>{path}</code> on the computer running Kazusa.",
-      "signIn": "Sign in",
-      "signInAt": "Sign in at {host}",
+    "accessCode": {
+      "label": "Access code",
+      "enter": "Enter",
+      "refused": "This code doesn't work.",
       "unreachable": "Couldn't reach Kazusa. Try again."
     },
     "startOver": {

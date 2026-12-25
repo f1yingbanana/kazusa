@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { ComponentType } from "react";
 import type { Messages } from "@/lib/i18n/messages";
+import { AccessSettings } from "./access-settings";
 import { AppearanceSettings } from "./appearance-settings";
 import { ChatAppsSettings } from "./chat-apps-settings";
 import { ConnectionSettings } from "./connection-settings";
@@ -23,7 +24,6 @@ import { ContextSettings } from "./context-settings";
 import { GeneralSettings } from "./general-settings";
 import { ModelSettings } from "./model-settings";
 import { PublishingSettings } from "./publishing-settings";
-import { SharingSettings } from "./sharing-settings";
 import { StateSettings } from "./state-settings";
 import { UpdateSettings } from "./update-settings";
 import { UsageSettings } from "./usage-settings";
@@ -68,12 +68,12 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     component: GeneralSettings,
   },
   {
-    id: "sharing",
+    id: "access",
     group: "world",
     icon: UsersIcon,
     requiresPermission: "manage",
     requiresMaintain: true,
-    component: SharingSettings,
+    component: AccessSettings,
   },
   {
     id: "models",

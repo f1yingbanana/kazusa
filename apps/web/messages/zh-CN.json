@@ -121,9 +121,9 @@
         "label": "通用",
         "description": "名称、控制台和新游戏"
       },
-      "sharing": {
-        "label": "共享",
-        "description": "谁可以观看和游玩"
+      "access": {
+        "label": "访问权限",
+        "description": "谁可以打开这个世界"
       },
       "publishing": {
         "label": "发布",
@@ -2335,12 +2335,12 @@
       "owner": {
         "accessTitle": "所有者权限",
         "accessDescription": "此浏览器已作为世界所有者登录。",
-        "signOut": "退出登录",
-        "signInTitle": "所有者登录",
-        "signInDescription": "你当前处于旁观模式。如需扮演角色或修改设置，请使用 {envPath} 中的 {tokenVar} 登录。",
-        "tokenLabel": "所有者 Gateway Token",
-        "tokenPlaceholder": "粘贴 Gateway Token",
-        "signIn": "登录"
+        "signOut": "退出登录"
+      },
+      "access": {
+        "title": "访问码",
+        "description": "粘贴你收到的链接；如果这是你的世界，请使用 Gateway Token。",
+        "linkOnly": "粘贴你收到的链接。"
       }
     },
     "general": {
@@ -2958,12 +2958,12 @@
         "reviewedTogether": "{count, plural, =2 {{names} 这两项都会在夜间针对同一对象做回顾，因此同样的事件会让它们一起变动。只有你能明确区分什么事只影响其中一个时，才建议同时保留。} other {{names} 这些状态都会在夜间针对同一对象做回顾，因此同样的事件会让它们一起变动。只有你能明确区分各自受什么事件影响时，才建议同时保留多个。}}"
       }
     },
-    "sharing": {
-      "title": "共享",
-      "privateDescription": "只有你和你邀请的朋友可以打开这个世界。",
-      "openDescription": "知道地址的任何人都可以观看。你邀请的朋友可以游玩。",
-      "loadErrorTitle": "无法加载可以加入的人",
+    "access": {
+      "title": "访问权限",
+      "description": "进来的每个人都能看到所有聊天，包括你的。",
+      "loadErrorTitle": "无法加载有访问权限的人",
       "tryAgain": "重试",
+      "failedToast": "无法保存",
       "local": {
         "title": "只有这台电脑可以打开这个世界",
         "description": "要让朋友加入，请运行 <code>{command}</code>，并按照显示的提示操作。"
@@ -2972,26 +2972,30 @@
         "title": "在这里复制的链接只有这台电脑可以打开",
         "description": "请用隧道的地址打开 Kazusa，再复制链接。"
       },
-      "friends": {
-        "title": "朋友",
-        "description": "朋友可以扮演角色（费用由你承担），也能看到所有聊天，包括你的。",
-        "nameLabel": "朋友的名字",
-        "createLink": "创建链接",
+      "public": {
+        "label": "公开",
+        "off": "只有你和下面的人可以打开。",
+        "on": "知道地址的任何人都可以观看这个世界。"
+      },
+      "people": {
+        "title": "成员",
+        "description": "他们游玩时的 AI 费用由你承担。",
+        "nameLabel": "名字",
+        "add": "添加",
+        "roles": {
+          "play": "可以游玩",
+          "view": "仅可观看"
+        },
+        "roleAria": "{name} 的权限",
         "copyLink": "复制链接",
         "copyLinkAria": "复制 {name} 的链接",
         "copiedToast": "已复制 {name} 的链接",
         "copyFailedToast": "无法复制链接",
         "removeAria": "移除 {name}",
         "removeTitle": "要移除 {name} 吗？",
-        "removeDescription": "对方的链接会立即失效，所扮演的角色会交还给 AI。",
-        "removeAgentConfirm": "将 {name} 移出这个世界",
-        "removeFailedToast": "无法移除"
-      },
-      "watching": {
-        "title": "观看",
-        "label": "知道地址的任何人都可以观看",
-        "hint": "他们能看到所有聊天，包括你的，但不能游玩。",
-        "failedToast": "无法更改谁可以观看"
+        "removePlayer": "对方的链接会立即失效，所扮演的角色会交还给 AI。",
+        "removeViewer": "对方的链接会立即失效。",
+        "removeAgentConfirm": "将 {name} 移出这个世界"
       }
     },
     "chatApps": {
@@ -3308,24 +3312,20 @@
       "worldDefault": "世界默认",
       "charactersGroup": "角色"
     },
-    "ownerGate": {
-      "title": "登录以配置 Kazusa",
-      "description": "这个 Kazusa 还没有世界。只有所有者可以创建。"
-    },
-    "privateWorld": {
+    "accessGate": {
       "title": "这个世界是私密的",
-      "description": "想加入的话，请向世界的所有者要一个邀请链接。",
-      "refusedTitle": "这个邀请链接已失效",
-      "refusedDescription": "请向世界的所有者要一个新链接。",
-      "opening": "正在打开邀请",
-      "ownerTitle": "这是你的世界吗？"
+      "hint": "请向所有者索取链接。如果这是你的世界，请使用 Gateway Token。",
+      "askHint": "请向所有者索取链接。",
+      "ownerSignIn": "这是你的世界吗？<link>在 {host} 登录</link>",
+      "setupTitle": "登录以配置 Kazusa",
+      "setupHint": "运行 Kazusa 的终端里写明了 Gateway Token 的位置。",
+      "setupLabel": "Gateway Token",
+      "setupSignIn": "<link>在 {host} 登录</link>"
     },
-    "ownerSignIn": {
-      "tokenLabel": "Gateway Token",
-      "tokenPlaceholder": "粘贴 Gateway Token",
-      "tokenDescription": "运行 Kazusa 的电脑上 <code>{path}</code> 里的 <code>{envVar}</code>。",
-      "signIn": "登录",
-      "signInAt": "在 {host} 登录",
+    "accessCode": {
+      "label": "访问码",
+      "enter": "进入",
+      "refused": "这个访问码无效。",
       "unreachable": "无法连接到 Kazusa，请重试。"
     },
     "startOver": {

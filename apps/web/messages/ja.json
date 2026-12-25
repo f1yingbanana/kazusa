@@ -121,9 +121,9 @@
         "label": "一般",
         "description": "名前、コンソール、新しいゲーム"
       },
-      "sharing": {
-        "label": "共有",
-        "description": "観戦と操作ができる人"
+      "access": {
+        "label": "アクセス",
+        "description": "このワールドを開ける人"
       },
       "publishing": {
         "label": "公開",
@@ -2335,12 +2335,12 @@
       "owner": {
         "accessTitle": "オーナー権限",
         "accessDescription": "このブラウザーはオーナーとしてサインイン済みです。",
-        "signOut": "サインアウト",
-        "signInTitle": "オーナーサインイン",
-        "signInDescription": "現在このワールドを閲覧中です。操作や設定変更を行うには、{envPath} にある {tokenVar} でサインインしてください。",
-        "tokenLabel": "オーナーGatewayトークン",
-        "tokenPlaceholder": "Gatewayトークンを貼り付け",
-        "signIn": "サインイン"
+        "signOut": "サインアウト"
+      },
+      "access": {
+        "title": "アクセスコード",
+        "description": "もらったリンクを貼り付けてください。所有者は Gateway トークンを使います。",
+        "linkOnly": "もらったリンクを貼り付けてください。"
       }
     },
     "general": {
@@ -2958,12 +2958,12 @@
         "reviewedTogether": "{count, plural, other {{names}はいずれも相手への振り返りで更新されるため、同じ出来事で連動して変化します。一方だけが動く条件を明確に分けられる場合のみ併用してください。}}"
       }
     },
-    "sharing": {
-      "title": "共有",
-      "privateDescription": "このワールドを開けるのは、あなたと招待した友だちだけです。",
-      "openDescription": "アドレスを知っている人は誰でも観戦できます。招待した友だちは操作もできます。",
-      "loadErrorTitle": "参加できる人を読み込めませんでした",
+    "access": {
+      "title": "アクセス",
+      "description": "参加した人は全員、あなたのチャットを含むすべてのチャットを読めます。",
+      "loadErrorTitle": "アクセスできる人を読み込めませんでした",
       "tryAgain": "もう一度試す",
+      "failedToast": "保存できませんでした",
       "local": {
         "title": "このワールドを開けるのは、このパソコンだけです",
         "description": "友だちを招待するには、<code>{command}</code> を実行し、表示される手順に従ってください。"
@@ -2972,26 +2972,30 @@
         "title": "ここでコピーしたリンクは、このパソコンでしか開けません",
         "description": "トンネルのアドレスで Kazusa を開いてから、リンクをコピーしてください。"
       },
-      "friends": {
-        "title": "友だち",
-        "description": "友だちはキャラクターを操作でき（費用はあなたの負担です）、あなたのチャットを含むすべてのチャットを見られます。",
-        "nameLabel": "友だちの名前",
-        "createLink": "リンクを作成",
+      "public": {
+        "label": "公開",
+        "off": "開けるのは、あなたと下のメンバーだけです。",
+        "on": "アドレスを知っている人は誰でも、このワールドを閲覧できます。"
+      },
+      "people": {
+        "title": "メンバー",
+        "description": "メンバーが操作するときの AI の費用は、あなたの負担です。",
+        "nameLabel": "名前",
+        "add": "追加",
+        "roles": {
+          "play": "操作可",
+          "view": "閲覧のみ"
+        },
+        "roleAria": "{name} の権限",
         "copyLink": "リンクをコピー",
         "copyLinkAria": "{name} のリンクをコピー",
         "copiedToast": "{name} のリンクをコピーしました",
         "copyFailedToast": "リンクをコピーできませんでした",
         "removeAria": "{name} を削除",
         "removeTitle": "{name} を削除しますか？",
-        "removeDescription": "リンクはすぐに使えなくなり、操作していたキャラクターは AI に戻ります。",
-        "removeAgentConfirm": "このワールドから {name} を削除",
-        "removeFailedToast": "削除できませんでした"
-      },
-      "watching": {
-        "title": "観戦",
-        "label": "アドレスを知っていれば誰でも観戦可能",
-        "hint": "あなたのチャットを含むすべてのチャットが見えますが、操作はできません。",
-        "failedToast": "観戦できる人を変更できませんでした"
+        "removePlayer": "リンクはすぐに使えなくなり、操作していたキャラクターは AI に戻ります。",
+        "removeViewer": "リンクはすぐに使えなくなります。",
+        "removeAgentConfirm": "このワールドから {name} を削除"
       }
     },
     "chatApps": {
@@ -3308,24 +3312,20 @@
       "worldDefault": "ワールド既定",
       "charactersGroup": "キャラクター"
     },
-    "ownerGate": {
-      "title": "サインインしてKazusaをセットアップ",
-      "description": "この Kazusa にはまだワールドがありません。作成できるのは所有者だけです。"
-    },
-    "privateWorld": {
+    "accessGate": {
       "title": "このワールドは非公開です",
-      "description": "参加するには、所有者に招待リンクをもらってください。",
-      "refusedTitle": "この招待リンクは使えなくなりました",
-      "refusedDescription": "ワールドの所有者に新しいリンクをもらってください。",
-      "opening": "招待を開いています",
-      "ownerTitle": "あなたのワールドですか？"
+      "hint": "所有者にリンクをもらってください。所有者は Gateway トークンを使います。",
+      "askHint": "所有者にリンクをもらってください。",
+      "ownerSignIn": "あなたのワールドですか？<link>{host} でサインイン</link>",
+      "setupTitle": "サインインしてKazusaをセットアップ",
+      "setupHint": "Gateway トークンの場所は、Kazusaを実行しているターミナルに表示されています。",
+      "setupLabel": "Gateway トークン",
+      "setupSignIn": "<link>{host} でサインイン</link>"
     },
-    "ownerSignIn": {
-      "tokenLabel": "Gatewayトークン",
-      "tokenPlaceholder": "Gatewayトークンを貼り付け",
-      "tokenDescription": "Kazusa を動かしているパソコンの <code>{path}</code> にある <code>{envVar}</code> です。",
-      "signIn": "サインイン",
-      "signInAt": "{host} でサインイン",
+    "accessCode": {
+      "label": "アクセスコード",
+      "enter": "入る",
+      "refused": "このコードは使えません。",
       "unreachable": "Kazusaに接続できませんでした。もう一度お試しください。"
     },
     "startOver": {

@@ -225,8 +225,9 @@ one in `apps/kazusa/old-worlds/`.)
 
 `npm run public` serves your world for a tunnel such as Cloudflare's. You sign
 in with the Gateway token to run it from anywhere, your phone included. It stays
-private: in Settings > Sharing you make a link for each friend, who then plays a
-character of their own. You can also let anyone with the address watch.
+private: under Settings > Access you make a link for each friend and choose
+whether they can play a character of their own or only view. Turn on Public to
+let anyone with the address view it.
 
 ### Talk to ARONA
 

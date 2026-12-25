@@ -1,19 +1,19 @@
 # Authentication and permissions
 
-Agreed 2026-11-06; privacy and invitations moved here on 2026-12-24. The
+Agreed 2026-11-06; privacy and letting people in moved here on 2026-12-24. The
 recorded implementation status and acceptance evidence are below; design
 decisions do not establish current deployment or validation.
 
 ## Ownership boundary
 
 Keep roles, permission enforcement, the viewer contract, permission-aware
-controls, who may enter a world and its invitations in open-source Kazusa. Keep
-Supabase authentication, accounts, billing, and visitor caching/SSE fan-out in
-the private OpenRP / Kazusa Cloud wrapper. One UI serves every mode.
+controls and who may enter a world in open-source Kazusa. Keep Supabase
+authentication, accounts, billing, and visitor caching/SSE fan-out in the
+private OpenRP / Kazusa Cloud wrapper. One UI serves every mode.
 
 A private world and friends to play with are for everyone who runs Kazusa, never
-something a host adds and charges for (decided 2026-12-24; until then
-invitations were the wrapper's). A host only hosts: it signs its owner in, and
+something a host adds and charges for (decided 2026-12-24; until then letting
+people in was the wrapper's). A host only hosts: it signs its owner in, and
 nobody needs an account with it to join a world.
 
 The browser uses the Next `/kazusa/*` proxy and the plugin HTTP/SSE read model,
@@ -36,8 +36,8 @@ authority. Preserve that distinction when consolidating route guards.
 
 Use a small fixed permission map, separate from feature availability
 (`capabilities`). Do not add a configurable ACL engine. A collaborator is
-someone the owner invited to play; they need no account, only their link
-(below).
+someone the owner lets play, and someone they let view is a visitor; neither
+needs an account, only their code (below).
 
 - `local`: zero-login owner, with the desktop frontend bound to loopback. Keep
   Gateway token authentication even here. Never infer ownership from a request's
@@ -46,9 +46,9 @@ someone the owner invited to play; they need no account, only their link
   `127.0.0.1`, `[::1]`) on the page, proxy and host routes, so a DNS-rebound
   name cannot borrow the owner's proxy; that check only rejects, never grants.
 - `public` with owner sign-in (`KAZUSA_OWNER_SIGN_IN=1`: `npm run public`, a
-  container): **private until its owner shares it** (below). The owner's signed
-  cookie makes a browser the owner, a friend's makes it a collaborator, and
-  anyone else is refused, or a visitor once the owner lets anyone watch.
+  container): **private until its owner lets others in** (below). The owner's
+  signed cookie makes a browser the owner, a friend's makes it a collaborator or
+  a visitor, and anyone else is refused, or a visitor once the world is public.
 - `public` without it: a read-only demo with no owner to ask, so every browser
   is a visitor, with no sends, typing, movement or mutations. It uses a private
   operator path.
@@ -131,26 +131,30 @@ preferences. Extend registries and hooks rather than fork the UI.
   is there refuses them without a check of its own. Every page and route must
   ask it, or ask for the Gateway token. `lib/auth/private-world.test.ts` walks
   every `app/**/route.ts` as a stranger and fails on a route that forgot; only
-  signing in or out and opening an invite are open.
-- **Where it is kept.** `sharing.json` beside the world's state
-  (`.state/kazusa/`), written only by Next (`lib/auth/sharing.ts`): whether
-  anyone may watch, and each friend's name and link token. So a world stays
-  private while its Gateway starts or is down, loading a save changes nobody's
-  access, and a new world starts private. A file that can't be read lets in only
-  the owner. Kazusa never puts a link in the world, its saves or a log.
-- **A friend's link** is `/#invite=<token>`: the page posts the token to `/join`
-  and gets an HttpOnly cookie. Whoever holds the link is that friend.
-- **Taking access back** (`/sharing`, owner only) counts from the next request
-  and ends open event streams at once (`lib/auth/open-streams.ts`): a stream
-  outlives the check on its request, so anything else long-lived must be held
-  there too. The friend's character is handed back in the same step.
+  signing in and out is open.
+- **Where it is kept.** `access.json` beside the world's state
+  (`.state/kazusa/`), written only by Next (`lib/auth/world-access.ts`): whether
+  the world is public, and each member's name, role (`play` or `view`) and code.
+  So a world stays private while its Gateway starts or is down, loading a save
+  changes nobody's access, and a new world starts private. A file that can't be
+  read lets in only the owner. Kazusa never puts a code in the world, its saves
+  or a log.
+- **One code to enter.** The private page has one box, for an access code: a
+  member's, or the owner's Gateway token. `POST /sign-in` tells which it is and
+  answers with an HttpOnly cookie. A link fills the box in: `/#code=<code>` for
+  a member, `/#owner=<token>` for the owner. Whoever holds a code is that
+  person.
+- **Changing or taking access back** (`/access`, owner only) counts from the
+  next request and ends open event streams at once (`lib/auth/open-streams.ts`):
+  a stream outlives the check on its request, so anything else long-lived must
+  be held there too. The character of someone who may no longer play is handed
+  back in the same step.
 - **Caches in front.** The proxy marks everything `private` where a world has an
   owner, pictures included, so no CDN keeps what it later may not show.
 - **Whoever hosts the world** may read it as a visitor with
   `Authorization: Bearer <Gateway token>`, as `/status` asks.
   `KAZUSA_SIGN_IN_URL` is where such a host signs its owner in: the private page
-  and the setup guide's gate link there instead of asking for a token its owner
-  was never shown.
+  links there, since its owner was never shown a token.
 
 ## Several players
 
@@ -170,13 +174,13 @@ Each person who plays has their own character; two never share one.
 - **What they read.** Everything a visitor can: every chat in the world, but
   none a person outside it is in.
 - **When play ends.** The owner ends anyone's with `player/release`. Someone
-  invited with no page open for `AWAY_MS` (`stage/absence.ts`) gives their
+  else with no page open for `AWAY_MS` (`stage/absence.ts`) gives their
   character back too, which also covers one removed while the Gateway was down.
   The owner's own character stays theirs. Who is active is the owner's to
-  decide, so a character someone invited brought on goes off again when their
-  play ends (`broughtOn`).
-- **Discord** links one account, the owner's: a link would outlive an
-  invitation.
+  decide, so a character someone else brought on goes off again when their play
+  ends (`broughtOn`).
+- **Discord** links one account, the owner's: a link would outlive someone's
+  access.
 
 Keep canonical conversation IDs and frozen audiences; do not migrate to invented
 `dm:*` or `group:*` session namespaces. Future DM privacy must cover history,
@@ -205,14 +209,14 @@ Record local tests separately from native Gateway and browser evidence.
 
 `npm run public` builds and serves Next with `KAZUSA_AUTH_MODE=public` and
 `KAZUSA_OWNER_SIGN_IN=1`, keeping the Gateway local on loopback. An owner signs
-in on the private page, or under Settings → Connection in a world anyone may
-watch, with the Gateway token: `POST /owner` compares it in constant time and
-issues `kazusa_owner`, an issue timestamp signed with token-keyed HMAC-SHA256,
+in on the private page, or under Settings → Connection in a public world, with
+the Gateway token: `POST /sign-in` compares it in constant time and issues
+`kazusa_owner`, an issue timestamp signed with token-keyed HMAC-SHA256,
 HttpOnly, SameSite=Lax (arriving by a link from elsewhere must not show the
 owner a private page), Secure under HTTPS, valid 30 days. The token itself is
-not stored in the cookie. Token rotation signs out every device; `DELETE /owner`
-signs out that browser. This optional desktop/tunnel flow is separate from a
-read-only public demo.
+not stored in the cookie. Token rotation signs out every device;
+`DELETE /sign-in` signs out that browser. This optional desktop/tunnel flow is
+separate from a read-only public demo.
 
 The signed-in desktop owner may maintain setup/start-over and app/world updates
 (`requireMaintainer`, `canMaintain`); setup/start-over refuse an existing world.

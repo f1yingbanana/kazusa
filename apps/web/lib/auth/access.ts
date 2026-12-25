@@ -10,7 +10,7 @@ import {
 } from "@kazusa/client";
 import { isSameOrigin } from "../same-origin";
 import { checkGatewayToken, hasOwner, hasOwnerSession } from "./owner-session";
-import { invitedPerson, readSharing } from "./sharing";
+import { memberOf, personOf, readWorldAccess } from "./world-access";
 
 export class AuthError extends Error {
   constructor(
@@ -23,9 +23,9 @@ export class AuthError extends Error {
 }
 
 /**
- * The world is its owner's and their friends' (`sharing`). `resolveViewer`
- * throws it, so whatever asks who is there refuses them without a check of its
- * own.
+ * The world is its owner's and whoever they let in (`world-access`).
+ * `resolveViewer` throws it, so whatever asks who is there refuses them without
+ * a check of its own.
  */
 export class PrivateWorldError extends AuthError {
   constructor() {
@@ -53,8 +53,8 @@ function getHeader(
  *
  * - In local mode, zero-login owner with local: true.
  * - In public mode, a browser with a signed owner cookie is the owner
- *   (`owner-session`), one that opened an invite link is that friend
- *   (`sharing`), and any other is a visitor if the owner lets anyone watch, or
+ *   (`owner-session`), one that entered someone's access code plays or views as
+ *   they may (`world-access`), and any other is a visitor to a public world, or
  *   refused. A server with no owner sign-in is a read-only demo: all visitors.
  * - In trusted-proxy mode, requires private wrapper authentication with
  *   timing-safe secret check, rejecting forged or duplicate identity headers.
@@ -68,14 +68,18 @@ export function resolveViewer(request?: Request | Headers): Access {
     if (!hasOwner()) return accessForRole("visitor", { local: false });
     if (hasOwnerSession(getHeader(request, "cookie")))
       return { ...accessForRole("owner", { local: false }), signIn: true };
-    const person = invitedPerson(getHeader(request, "cookie"));
-    if (!person && !readSharing().watch && !vouched(request))
+    const member = memberOf(getHeader(request, "cookie"));
+    if (member)
+      return {
+        ...accessForRole(member.role === "play" ? "collaborator" : "visitor", {
+          local: false,
+        }),
+        signIn: true,
+        person: personOf(member),
+      };
+    if (!readWorldAccess().public && !vouched(request))
       throw new PrivateWorldError();
-    return {
-      ...accessForRole(person ? "collaborator" : "visitor", { local: false }),
-      signIn: true,
-      ...(person ? { person } : {}),
-    };
+    return { ...accessForRole("visitor", { local: false }), signIn: true };
   }
   if (mode === "trusted-proxy") {
     const expectedSecret = process.env.KAZUSA_TRUSTED_PROXY_SECRET?.trim();

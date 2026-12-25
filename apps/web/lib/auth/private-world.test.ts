@@ -24,13 +24,12 @@ type Handler = (
 ) => Response | Promise<Response>;
 
 /**
- * What a stranger may ask of a private world: to sign in, sign out or open an
- * invite. Add a route here only if anyone at all should reach it.
+ * What a stranger may ask of a private world: to enter a code, or sign out. Add
+ * a route here only if anyone at all should reach it.
  */
 const OPEN: Readonly<Record<string, number>> = {
-  "POST owner": 401,
-  "DELETE owner": 204,
-  "POST join": 404,
+  "POST sign-in": 401,
+  "DELETE sign-in": 204,
 };
 
 const upstream = vi.fn<typeof fetch>();

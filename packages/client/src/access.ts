@@ -21,11 +21,13 @@ export type Person = z.infer<typeof PersonSchema>;
 export const AccessSchema = z.object({
   role: RoleSchema,
   permissions: z.array(PermissionSchema),
-  /** Who a collaborator is: the person their invitation names. */
+  /** Whom the owner let in, by the name they gave them, to play or to view. */
   person: PersonSchema.optional(),
   local: z.boolean().optional(),
   /** This server lets its owner sign in from elsewhere (`--public`). */
   signIn: z.boolean().optional(),
+  /** Where whoever hosts this world signs its owner in instead. */
+  signInUrl: z.string().optional(),
 });
 export type Access = z.infer<typeof AccessSchema>;
 
@@ -159,7 +161,7 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["bridges/token", policy("POST", "manage")],
   ["bridges/link", policy("POST", "manage")],
   // A Discord account writes in for good, so it is the owner's: someone whose
-  // invitation is taken back must not go on speaking from there.
+  // access is taken back must not go on speaking from there.
   ["bridges/account", policy("GET", "manage")],
   ["bridges/account/code", policy("POST", "manage")],
   ["bridges/account/unlink", policy("POST", "manage")],

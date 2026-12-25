@@ -9,7 +9,7 @@ interface Held {
 }
 
 // One per process: Next loads this module apart for each route, and the route
-// that takes an invite back isn't the one streaming.
+// that takes access back isn't the one streaming.
 const HELD = Symbol.for("kazusa.openStreams");
 
 function held(): Set<Held> {
@@ -19,7 +19,7 @@ function held(): Set<Held> {
 
 const name = ({ role, person }: Access): string => `${role} ${person?.id}`;
 
-/** Whether these headers are still from who they were: an invite can go. */
+/** Whether these headers are still from who they were: access can go. */
 export function isStill(headers: Headers, viewer: Access): boolean {
   try {
     return name(resolveViewer(headers)) === name(viewer);

@@ -9,12 +9,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { readPerson, VIEWER_PERSON_HEADER } from "@kazusa/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { POST as join } from "../../app/join/route";
+import { GET as read, POST as change } from "../../app/access/route";
 import { GET as proxy, POST as play } from "../../app/kazusa/[...path]/route";
-import { GET as read, POST as change } from "../../app/sharing/route";
+import { POST as signIn } from "../../app/sign-in/route";
 import { PrivateWorldError, resolveViewer } from "./access";
 import { ownerCookie } from "./owner-session";
-import { readSharing, type Sharing } from "./sharing";
+import { readWorldAccess, type WorldAccess } from "./world-access";
 
 const TOKEN = "a".repeat(64);
 const ORIGIN = "https://kazusa.example";
@@ -23,7 +23,7 @@ let world: string;
 let owner: string;
 
 beforeEach(() => {
-  world = mkdtempSync(path.join(tmpdir(), "kazusa-sharing-"));
+  world = mkdtempSync(path.join(tmpdir(), "kazusa-access-"));
   vi.stubEnv("KAZUSA_AUTH_MODE", "public");
   vi.stubEnv("KAZUSA_OWNER_SIGN_IN", "1");
   vi.stubEnv("OPENCLAW_GATEWAY_TOKEN", TOKEN);
@@ -53,15 +53,15 @@ function post(
   );
 }
 
-async function asOwner(body: unknown): Promise<Sharing> {
+async function asOwner(body: unknown): Promise<WorldAccess> {
   const response = await post(change, body, { cookie: owner });
   expect(response.status).toBe(200);
-  return (await response.json()) as Sharing;
+  return (await response.json()) as WorldAccess;
 }
 
-/** Opens an invite link, as the cookie the browser sends from then on. */
-async function open(token: string): Promise<string> {
-  const response = await post(join, { token });
+/** Enters someone's code, as the cookie the browser sends from then on. */
+async function open(code: string): Promise<string> {
+  const response = await post(signIn, { code });
   expect(response.status).toBe(204);
   return (response.headers.get("set-cookie") ?? "").split(";")[0];
 }
@@ -101,35 +101,35 @@ function stillOpen(response: Response): Promise<boolean> {
   ]);
 }
 
-describe("a world's sharing", () => {
+describe("who may enter a world", () => {
   it("is private, and shut when its file can't be read", async () => {
-    expect(readSharing()).toEqual({ watch: false, invites: [] });
-    await asOwner({ watch: true });
+    expect(readWorldAccess()).toEqual({ public: false, members: [] });
+    await asOwner({ public: true });
     expect(viewer("").role).toBe("visitor");
-    writeFileSync(path.join(world, ".state/kazusa/sharing.json"), "{ broken");
+    writeFileSync(path.join(world, ".state/kazusa/access.json"), "{ broken");
     expect(() => viewer("")).toThrow(PrivateWorldError);
   });
 
-  it("lets a friend in to play with their link, under their own name", async () => {
-    const { invites } = await asOwner({ invite: "  Mina  " });
-    const [mina] = invites;
+  it("lets someone in to play with their code, under their own name", async () => {
+    const { members } = await asOwner({ add: "  Mina  " });
+    const [mina] = members;
     expect(mina.name).toBe("Mina");
-    const cookie = await open(mina.token);
+    const cookie = await open(mina.code);
     expect(viewer(cookie)).toMatchObject({
       role: "collaborator",
       local: false,
       person: { id: `user:invited-${mina.id}`, name: "Mina" },
     });
-    expect((await post(change, { watch: true }, { cookie })).status).toBe(403);
-    // Links are the owner's: a friend can't read the others'.
+    expect((await post(change, { public: true }, { cookie })).status).toBe(403);
+    // Codes are the owner's: a friend can't read the others'.
     expect(
-      read(new Request(`${ORIGIN}/sharing`, { headers: { cookie } })).status,
+      read(new Request(`${ORIGIN}/access`, { headers: { cookie } })).status,
     ).toBe(403);
   });
 
   it("asks the world for a friend's own chats, never the visitors' copy", async () => {
-    const { invites } = await asOwner({ invite: "Mina" });
-    const cookie = await open(invites[0].token);
+    const { members } = await asOwner({ add: "Mina" });
+    const cookie = await open(members[0].code);
     upstream.mockClear();
     upstream.mockImplementation(async () => new Response("{}"));
     for (let i = 0; i < 2; i++)
@@ -143,35 +143,35 @@ describe("a world's sharing", () => {
     ).toBe("collaborator");
   });
 
-  it("keeps the links where nobody else on the machine reads them", async () => {
-    await asOwner({ invite: "Mina" });
-    const file = path.join(world, ".state/kazusa/sharing.json");
+  it("keeps the codes where nobody else on the machine reads them", async () => {
+    await asOwner({ add: "Mina" });
+    const file = path.join(world, ".state/kazusa/access.json");
     expect(readFileSync(file, "utf8")).toContain("Mina");
     if (process.platform !== "win32")
       // eslint-disable-next-line vitest/no-conditional-expect
       expect(statSync(file).mode & 0o077).toBe(0);
   });
 
-  it("refuses a made-up, doubled or cross-site link", async () => {
-    const { invites } = await asOwner({ invite: "Mina" });
-    expect((await post(join, { token: "nope" })).status).toBe(404);
-    expect((await post(join, {})).status).toBe(404);
+  it("refuses a made-up, doubled or cross-site code", async () => {
+    const { members } = await asOwner({ add: "Mina" });
+    expect((await post(signIn, { code: "nope" })).status).toBe(401);
+    expect((await post(signIn, {})).status).toBe(401);
     const crossSite = await post(
-      join,
-      { token: invites[0].token },
+      signIn,
+      { code: members[0].code },
       { Origin: "https://evil.example" },
     );
     expect(crossSite.status).toBe(403);
     expect(crossSite.headers.get("set-cookie")).toBeNull();
-    const cookie = await open(invites[0].token);
+    const cookie = await open(members[0].code);
     expect(() => viewer(`${cookie}; ${cookie}`)).toThrow(PrivateWorldError);
   });
 
-  it("leaves the owner the owner when they open a friend's link", async () => {
-    const { invites } = await asOwner({ invite: "Mina" });
+  it("leaves the owner the owner when they try a friend's code", async () => {
+    const { members } = await asOwner({ add: "Mina" });
     const response = await post(
-      join,
-      { token: invites[0].token },
+      signIn,
+      { code: members[0].code },
       { cookie: owner },
     );
     expect(response.status).toBe(204);
@@ -179,17 +179,17 @@ describe("a world's sharing", () => {
   });
 
   it("cuts a removed friend off at once and hands back who they played", async () => {
-    await asOwner({ invite: "Mina" });
-    const { invites } = await asOwner({ invite: "Ren" });
-    const [mina, ren] = await Promise.all(invites.map((i) => open(i.token)));
+    await asOwner({ add: "Mina" });
+    const { members } = await asOwner({ add: "Ren" });
+    const [mina, ren] = await Promise.all(members.map((i) => open(i.code)));
     const minaStream = await events(mina);
     const renStream = await events(ren);
     const ownerStream = await events(owner);
     upstream.mockClear();
-    const left = await asOwner({ uninvite: invites[0].id });
-    expect(left.invites.map(({ name }) => name)).toEqual(["Ren"]);
+    const left = await asOwner({ remove: members[0].id });
+    expect(left.members.map(({ name }) => name)).toEqual(["Ren"]);
     expect(() => viewer(mina)).toThrow(PrivateWorldError);
-    expect((await post(join, { token: invites[0].token })).status).toBe(404);
+    expect((await post(signIn, { code: members[0].code })).status).toBe(401);
     expect(await stillOpen(minaStream)).toBe(false);
     expect(await stillOpen(renStream)).toBe(true);
     expect(await stillOpen(ownerStream)).toBe(true);
@@ -199,12 +199,81 @@ describe("a world's sharing", () => {
     expect(init?.body).toBe('{"characterId":null}');
     expect(
       readPerson(new Headers(init?.headers).get(VIEWER_PERSON_HEADER) ?? ""),
-    ).toEqual({ id: `user:invited-${invites[0].id}`, name: "Mina" });
+    ).toEqual({ id: `user:invited-${members[0].id}`, name: "Mina" });
+  });
+
+  it("lets someone only view a private world", async () => {
+    const { members } = await asOwner({ add: "Ren" });
+    const cookie = await open(members[0].code);
+    await asOwner({ member: members[0].id, role: "view" });
+    expect(viewer(cookie)).toEqual({
+      role: "visitor",
+      permissions: ["observe"],
+      local: false,
+      signIn: true,
+      person: { id: `user:invited-${members[0].id}`, name: "Ren" },
+    });
+    expect(() => viewer("")).toThrow(PrivateWorldError);
+    upstream.mockClear();
+    const response = await post(
+      (request) =>
+        play(request, { params: Promise.resolve({ path: ["player"] }) }),
+      { characterId: "hina" },
+      { cookie },
+    );
+    expect(response.status).toBe(403);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("stops someone playing once they may only view, but keeps them in", async () => {
+    await asOwner({ add: "Mina" });
+    const { members } = await asOwner({ add: "Ren" });
+    const [mina, ren] = await Promise.all(members.map((i) => open(i.code)));
+    const minaStream = await events(mina);
+    const renStream = await events(ren);
+    upstream.mockClear();
+    await asOwner({ member: members[0].id, role: "view" });
+    expect(await stillOpen(minaStream)).toBe(false);
+    expect(await stillOpen(renStream)).toBe(true);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    const [url, init] = upstream.mock.calls[0];
+    expect(url).toBe("http://127.0.0.1:18789/kazusa/player");
+    expect(
+      readPerson(new Headers(init?.headers).get(VIEWER_PERSON_HEADER) ?? "")
+        ?.name,
+    ).toBe("Mina");
+    expect(viewer(mina).role).toBe("visitor");
+
+    // And back: nobody's play ends for it.
+    upstream.mockClear();
+    await asOwner({ member: members[0].id, role: "play" });
+    expect(viewer(mina).person?.name).toBe("Mina");
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("makes whoever enters the Gateway token the owner, a friend included", async () => {
+    const { members } = await asOwner({ add: "Mina" });
+    const mina = await open(members[0].code);
+    const response = await post(signIn, { code: TOKEN }, { cookie: mina });
+    const cookie = (response.headers.get("set-cookie") ?? "").split(";")[0];
+    expect(viewer(`${mina}; ${cookie}`).role).toBe("owner");
+  });
+
+  it("tells a visitor where a host signs its owner in", async () => {
+    vi.stubEnv("KAZUSA_SIGN_IN_URL", "https://host.example/worlds");
+    await asOwner({ public: true });
+    const response = await proxy(new Request(`${ORIGIN}/kazusa/access`), {
+      params: Promise.resolve({ path: ["access"] }),
+    });
+    expect(await response.json()).toMatchObject({
+      role: "visitor",
+      signInUrl: "https://host.example/worlds",
+    });
   });
 
   it("refuses what a removed friend was still sending", async () => {
-    const { invites } = await asOwner({ invite: "Mina" });
-    const cookie = await open(invites[0].token);
+    const { members } = await asOwner({ add: "Mina" });
+    const cookie = await open(members[0].code);
     let finish = () => {};
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -224,36 +293,36 @@ describe("a world's sharing", () => {
       } as RequestInit),
       { params: Promise.resolve({ path: ["player"] }) },
     );
-    await asOwner({ uninvite: invites[0].id });
+    await asOwner({ remove: members[0].id });
     upstream.mockClear();
     finish();
     expect((await sending).status).toBe(401);
     expect(upstream).not.toHaveBeenCalled();
   });
 
-  it("changes nothing when the invites there can't be read", async () => {
-    await asOwner({ invite: "Mina" });
-    const file = path.join(world, ".state/kazusa/sharing.json");
+  it("changes nothing when the people there can't be read", async () => {
+    await asOwner({ add: "Mina" });
+    const file = path.join(world, ".state/kazusa/access.json");
     const damaged = readFileSync(file, "utf8").replace('"Mina"', '""');
     writeFileSync(file, damaged);
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const response = await post(change, { invite: "Ren" }, { cookie: owner });
+    const response = await post(change, { add: "Ren" }, { cookie: owner });
     expect(response.status).toBe(500);
     expect(readFileSync(file, "utf8")).toBe(damaged);
   });
 
   it("removes a friend even while the Gateway is down", async () => {
-    const { invites } = await asOwner({ invite: "Mina" });
+    const { members } = await asOwner({ add: "Mina" });
     upstream.mockRejectedValue(new Error("down"));
-    expect((await asOwner({ uninvite: invites[0].id })).invites).toEqual([]);
+    expect((await asOwner({ remove: members[0].id })).members).toEqual([]);
   });
 
-  it("ends every watcher's stream when watching goes off", async () => {
-    const { invites } = await asOwner({ invite: "Mina" });
-    await asOwner({ watch: true });
-    const mina = await events(await open(invites[0].token));
+  it("ends every visitor's stream when the world stops being public", async () => {
+    const { members } = await asOwner({ add: "Mina" });
+    await asOwner({ public: true });
+    const mina = await events(await open(members[0].code));
     const watcher = await events("");
-    await asOwner({ watch: false });
+    await asOwner({ public: false });
     expect(await stillOpen(watcher)).toBe(false);
     expect(await stillOpen(mina)).toBe(true);
     expect(() => viewer("")).toThrow(PrivateWorldError);
@@ -270,11 +339,13 @@ describe("a world's sharing", () => {
     for (const body of [
       null,
       {},
-      { watch: "yes" },
-      { invite: "" },
-      { watch: true, invite: "Mina" },
+      { public: "yes" },
+      { add: "" },
+      { public: true, add: "Mina" },
+      { member: "nobody", role: "play" },
+      { member: "00000000-0000-4000-8000-000000000000", role: "owner" },
     ])
       expect((await post(change, body, { cookie: owner })).status).toBe(400);
-    expect(readSharing()).toEqual({ watch: false, invites: [] });
+    expect(readWorldAccess()).toEqual({ public: false, members: [] });
   });
 });

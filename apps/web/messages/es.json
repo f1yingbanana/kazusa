@@ -121,9 +121,9 @@
         "label": "General",
         "description": "Nombre, consola y partidas nuevas"
       },
-      "sharing": {
-        "label": "Compartir",
-        "description": "Quién puede observar y jugar"
+      "access": {
+        "label": "Acceso",
+        "description": "Quién puede abrir este mundo"
       },
       "publishing": {
         "label": "Publicación",
@@ -2335,12 +2335,12 @@
       "owner": {
         "accessTitle": "Acceso de dueño",
         "accessDescription": "Este navegador tiene sesión iniciada como dueño.",
-        "signOut": "Cerrar sesión",
-        "signInTitle": "Acceso de dueño",
-        "signInDescription": "Estás viendo este mundo. Para jugar y cambiar ajustes, inicia sesión con {tokenVar} en {envPath}.",
-        "tokenLabel": "Token del Gateway del dueño",
-        "tokenPlaceholder": "Pega el token del Gateway",
-        "signIn": "Iniciar sesión"
+        "signOut": "Cerrar sesión"
+      },
+      "access": {
+        "title": "Código de acceso",
+        "description": "Pega el enlace que te dieron o, si el mundo es tuyo, el token del Gateway.",
+        "linkOnly": "Pega el enlace que te dieron."
       }
     },
     "general": {
@@ -2958,12 +2958,12 @@
         "reviewedTogether": "{count, plural, =2 {{names} se revisan cada noche respecto a otra persona, así que los mismos sucesos los mueven a la vez. Mantén más de uno solo si puedes indicar qué mueve a uno y no al otro.} other {{names} se revisan cada noche respecto a otra persona, así que los mismos sucesos los mueven a la vez. Mantén más de uno solo si puedes indicar qué mueve a uno y no a los otros.}}"
       }
     },
-    "sharing": {
-      "title": "Compartir",
-      "privateDescription": "Solo tú y los amigos que invites podéis abrir este mundo.",
-      "openDescription": "Cualquiera con la dirección puede observar. Los amigos que invites pueden jugar.",
-      "loadErrorTitle": "No se pudo cargar quién puede entrar",
+    "access": {
+      "title": "Acceso",
+      "description": "Todas las personas que dejes entrar pueden leer todos los chats, incluidos los tuyos.",
+      "loadErrorTitle": "No se pudo cargar quién tiene acceso",
       "tryAgain": "Reintentar",
+      "failedToast": "No se pudo guardar",
       "local": {
         "title": "Este mundo solo se abre en este ordenador",
         "description": "Para que entren tus amigos, ejecuta <code>{command}</code> y sigue lo que indique."
@@ -2972,26 +2972,30 @@
         "title": "Los enlaces copiados aquí solo funcionan en este ordenador",
         "description": "Abre Kazusa en la dirección de tu túnel y cópialos allí."
       },
-      "friends": {
-        "title": "Amigos",
-        "description": "Tus amigos pueden jugar con un personaje, que pagas tú, y ven todos los chats, incluidos los tuyos.",
-        "nameLabel": "Nombre de tu amigo",
-        "createLink": "Crear enlace",
+      "public": {
+        "label": "Público",
+        "off": "Solo tú y las personas de abajo podéis abrirlo.",
+        "on": "Cualquiera con la dirección puede ver este mundo."
+      },
+      "people": {
+        "title": "Personas",
+        "description": "Tú pagas la IA cuando juegan.",
+        "nameLabel": "Nombre",
+        "add": "Añadir",
+        "roles": {
+          "play": "Puede jugar",
+          "view": "Puede ver"
+        },
+        "roleAria": "Rol de {name}",
         "copyLink": "Copiar enlace",
         "copyLinkAria": "Copiar el enlace de {name}",
         "copiedToast": "Enlace de {name} copiado",
         "copyFailedToast": "No se pudo copiar el enlace",
         "removeAria": "Quitar a {name}",
         "removeTitle": "¿Quitar a {name}?",
-        "removeDescription": "Su enlace deja de funcionar al momento y el personaje con el que juega vuelve a la IA.",
-        "removeAgentConfirm": "Quitar a {name} de este mundo",
-        "removeFailedToast": "No se pudo quitar"
-      },
-      "watching": {
-        "title": "Observar",
-        "label": "Cualquiera con la dirección puede observar",
-        "hint": "Ve todos los chats, incluidos los tuyos, pero no puede jugar.",
-        "failedToast": "No se pudo cambiar quién puede observar"
+        "removePlayer": "Su enlace deja de funcionar al momento y el personaje con el que juega vuelve a la IA.",
+        "removeViewer": "Su enlace deja de funcionar al momento.",
+        "removeAgentConfirm": "Quitar a {name} de este mundo"
       }
     },
     "chatApps": {
@@ -3308,24 +3312,20 @@
       "worldDefault": "Predeterminado del mundo",
       "charactersGroup": "Personajes"
     },
-    "ownerGate": {
-      "title": "Inicia sesión para configurar Kazusa",
-      "description": "Este Kazusa aún no tiene mundo. Solo su propietario puede crearlo."
-    },
-    "privateWorld": {
+    "accessGate": {
       "title": "Este mundo es privado",
-      "description": "Para entrar, pide un enlace de invitación a su propietario.",
-      "refusedTitle": "Este enlace de invitación ya no funciona",
-      "refusedDescription": "Pide uno nuevo al propietario del mundo.",
-      "opening": "Abriendo tu invitación",
-      "ownerTitle": "¿Es tu mundo?"
+      "hint": "Pide un enlace a su propietario. Si el mundo es tuyo, usa el token del Gateway.",
+      "askHint": "Pide un enlace a su propietario.",
+      "ownerSignIn": "¿Es tu mundo? <link>Inicia sesión en {host}</link>",
+      "setupTitle": "Inicia sesión para configurar Kazusa",
+      "setupHint": "La terminal donde se ejecuta Kazusa indica dónde está el token del Gateway.",
+      "setupLabel": "Token del Gateway",
+      "setupSignIn": "<link>Inicia sesión en {host}</link>"
     },
-    "ownerSignIn": {
-      "tokenLabel": "Token del Gateway",
-      "tokenPlaceholder": "Pega el token del Gateway",
-      "tokenDescription": "<code>{envVar}</code> en <code>{path}</code>, en el ordenador donde se ejecuta Kazusa.",
-      "signIn": "Iniciar sesión",
-      "signInAt": "Iniciar sesión en {host}",
+    "accessCode": {
+      "label": "Código de acceso",
+      "enter": "Entrar",
+      "refused": "Este código no funciona.",
       "unreachable": "No se pudo conectar con Kazusa. Inténtalo de nuevo."
     },
     "startOver": {

@@ -12,9 +12,9 @@ import {
   vi,
 } from "vitest";
 import { render } from "@/lib/i18n/testing";
-import type { Sharing } from "@/lib/source/sharing/http";
+import type { WorldAccess } from "@/lib/source/access/http";
 import { createAgent } from "@/ui/agent";
-import { SharingSettings } from "./sharing-settings";
+import { AccessSettings } from "./access-settings";
 
 const mocks = vi.hoisted((): { signIn?: boolean } => ({ signIn: true }));
 vi.mock("@/hooks/use-access", () => ({
@@ -26,7 +26,7 @@ vi.mock("@/ui/toast", () => ({
 
 const agent = createAgent({ allow: () => true });
 const copied = vi.fn(async (_text: string) => undefined);
-let sharing: Sharing;
+let world: WorldAccess;
 let sent: unknown[];
 
 beforeAll(() => {
@@ -40,7 +40,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   mocks.signIn = true;
-  sharing = { watch: false, invites: [] };
+  world = { public: false, members: [] };
   sent = [];
   copied.mockClear();
   Object.defineProperty(navigator, "clipboard", {
@@ -53,22 +53,21 @@ beforeEach(() => {
       if (init?.method === "POST") {
         const change = JSON.parse(init.body as string) as Record<string, never>;
         sent.push(change);
-        if ("watch" in change) sharing = { ...sharing, watch: change.watch };
-        if ("invite" in change)
-          sharing = {
-            ...sharing,
-            invites: [
-              ...sharing.invites,
-              { id: change.invite, name: change.invite, token: "t0ken" },
-            ],
-          };
-        if ("uninvite" in change)
-          sharing = {
-            ...sharing,
-            invites: sharing.invites.filter(({ id }) => id !== change.uninvite),
-          };
+        if ("public" in change) world = { ...world, public: change.public };
+        if ("add" in change) {
+          const { add: name } = change;
+          const added = { id: name, name, role: "play", code: "c0de" } as const;
+          world = { ...world, members: [...world.members, added] };
+        }
+        const { member, role, remove } = change;
+        world = {
+          ...world,
+          members: world.members
+            .filter(({ id }) => id !== remove)
+            .map((one) => (one.id === member ? { ...one, role } : one)),
+        };
       }
-      return Response.json(sharing);
+      return Response.json(world);
     }),
   );
 });
@@ -82,22 +81,22 @@ function show() {
     createElement(
       SWRConfig,
       { value: { provider: () => new Map() } },
-      createElement(SharingSettings),
+      createElement(AccessSettings),
     ),
   );
 }
 
-describe("SharingSettings", () => {
-  it("invites a friend, copies their link and removes them", async () => {
+describe("AccessSettings", () => {
+  it("adds someone, copies their link, lets them only view, and removes them", async () => {
     show();
-    await screen.findByText(/Only you and friends you invite/);
-    const invited = await agent.act({
+    await screen.findByText(/Only you and the people below/);
+    const added = await agent.act({
       steps: [
-        { ref: "Friend's name", action: "setValue", args: ["Mina"] },
-        { ref: "Create link", action: "press" },
+        { ref: "Name", action: "setValue", args: ["Mina"] },
+        { ref: "Add", action: "press" },
       ],
     });
-    expect(invited.ok).toBe(true);
+    expect(added.ok).toBe(true);
     const copy = await screen.findByRole("button", {
       name: "Copy Mina's link",
     });
@@ -105,24 +104,36 @@ describe("SharingSettings", () => {
     copy.click();
     await waitFor(() =>
       expect(copied).toHaveBeenCalledWith(
-        `${window.location.origin}/#invite=t0ken`,
+        `${window.location.origin}/#code=c0de`,
       ),
+    );
+
+    const changed = await agent.act({
+      steps: [{ ref: "Mina's role", action: "setValue", args: ["Can view"] }],
+    });
+    expect(changed.error).toBeUndefined();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("combobox", { name: "Mina's role" }).textContent,
+      ).toBe("Can view"),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Mina" }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(screen.queryByText("Mina")).toBeNull());
-    expect(sent).toEqual([{ invite: "Mina" }, { uninvite: "Mina" }]);
+    expect(sent).toEqual([
+      { add: "Mina" },
+      { member: "Mina", role: "view" },
+      { remove: "Mina" },
+    ]);
   });
 
-  it("lets anyone watch, and says so", async () => {
+  it("makes the world public, and says so", async () => {
     show();
-    const toggle = await screen.findByRole("switch", {
-      name: "Anyone with the address can watch",
-    });
+    const toggle = await screen.findByRole("switch", { name: "Public" });
     toggle.click();
-    await screen.findByText(/Friends you invite can play/);
-    expect(sent).toEqual([{ watch: true }]);
+    await screen.findByText("Anyone with the address can view this world.");
+    expect(sent).toEqual([{ public: true }]);
   });
 
   it("says how to let friends in when only this computer can open it", () => {

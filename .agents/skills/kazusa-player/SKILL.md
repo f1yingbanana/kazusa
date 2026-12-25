@@ -163,15 +163,18 @@ Check these in order:
 
 ## Playing with friends
 
-- A world is private: only its owner can open it until they share it in
-  **Settings → Sharing**. Type a friend's name, **Create link**, then **Copy
-  link** and send it. The friend needs no account: the link lets them in to play
-  a character of their own. The owner pays for what the AI writes.
+- A world is private: only its owner can open it until they let others in, under
+  **Settings → Access**. Type a friend's name, **Add**, then **Copy link** and
+  send it. The friend needs no account. **Can play** lets them play a character
+  of their own; **Can view** lets them look around only. The owner pays for what
+  the AI writes.
 - Everyone who joins sees every chat in the world, the owner's included, but not
   the owner's talks with you. The character you wear remembers those talks,
   though: friends can read that character's memory, and hear it from them.
-- Removing a friend there ends their access right away. The switch below lets
-  anyone with the world's address watch, without playing.
+- Removing someone there ends their access right away. **Public** lets anyone
+  with the world's address view it, without playing.
+- "This world is private" asks for an access code: the owner's Gateway token, or
+  the code in a friend's link. Opening the link fills it in.
 - A world on the owner's own computer opens only there until Kazusa runs with
   `npm run public` and a tunnel.
 

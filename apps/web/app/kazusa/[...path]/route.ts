@@ -13,7 +13,7 @@ import {
   isAllowedHost,
   resolveViewer,
 } from "../../../lib/auth/access";
-import { hasOwner } from "../../../lib/auth/owner-session";
+import { hasOwner, ownerSignInUrl } from "../../../lib/auth/owner-session";
 import { holdStream, isStill } from "../../../lib/auth/open-streams";
 import { readGateway } from "../../../lib/proxy/gateway-fetch";
 import { readShared } from "../../../lib/proxy/visitor-read";
@@ -57,7 +57,11 @@ async function forward(request: Request, context: Context): Promise<Response> {
   if (route === "access") {
     if (request.method !== "GET")
       return new Response(null, { status: 405, headers: { Allow: "GET" } });
-    return Response.json(viewer, { headers: { "Cache-Control": "no-store" } });
+    const signInUrl = viewer.signIn ? ownerSignInUrl() : undefined;
+    return Response.json(
+      { ...viewer, signInUrl },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   }
   const policy = KAZUSA_ROUTES.get(route);
   if (!policy?.proxy)
@@ -99,7 +103,7 @@ async function forward(request: Request, context: Context): Promise<Response> {
     return accessError(503, "The Kazusa Gateway credential is missing.");
   headers.set("Authorization", `Bearer ${token}`);
   headers.set(VIEWER_ROLE_HEADER, viewer.role);
-  if (viewer.person)
+  if (viewer.role === "collaborator" && viewer.person)
     headers.set(VIEWER_PERSON_HEADER, writePerson(viewer.person));
   // Every visitor is shown the same: one read, kept in Next's cache, answers
   // all of them (`visitor-read`).
