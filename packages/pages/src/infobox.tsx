@@ -63,31 +63,36 @@ export function Infobox({
         className,
       )}
     >
-      {!visiblePicture && initials ? (
-        <div className="group/tile relative grid aspect-square w-full place-items-center overflow-hidden rounded-[0.875rem] bg-ui-tint text-ui-primary">
-          <span aria-hidden className="text-[4rem] font-extrabold">
-            {initialsOf(initials)}
-          </span>
-          {over}
-        </div>
-      ) : null}
-      {visiblePicture ? (
+      {visiblePicture || initials ? (
         <figure className="flex flex-col gap-2">
-          <div className="group/tile relative grid place-items-center overflow-hidden rounded-[0.875rem] bg-ui-tint">
-            <img
-              ref={(el) => {
-                if (el?.complete && el.naturalWidth > 0) setLoadedOnce(true);
-              }}
-              src={visiblePicture.src}
-              alt={visiblePicture.alt ?? ""}
-              draggable={false}
-              data-loaded={loadedOnce ? "" : undefined}
-              onLoad={() => setLoadedOnce(true)}
-              onError={() => setFailedSrc(visiblePicture.src)}
-              className="max-h-72 w-full @max-[34rem]:max-h-90 object-contain opacity-0 transition-opacity duration-300 select-none data-loaded:opacity-100 motion-reduce:transition-none"
-            />
-            {over}
-          </div>
+          {visiblePicture ? (
+            <div className="group/tile relative grid place-items-center overflow-hidden rounded-[0.875rem] bg-ui-tint">
+              <img
+                ref={(el) => {
+                  if (el?.complete && el.naturalWidth > 0) setLoadedOnce(true);
+                }}
+                src={visiblePicture.src}
+                alt={visiblePicture.alt ?? ""}
+                draggable={false}
+                data-loaded={loadedOnce ? "" : undefined}
+                onLoad={() => setLoadedOnce(true)}
+                onError={() => setFailedSrc(visiblePicture.src)}
+                className="max-h-72 w-full @max-[34rem]:max-h-90 object-contain opacity-0 transition-opacity duration-300 select-none data-loaded:opacity-100 motion-reduce:transition-none"
+              />
+              {over}
+            </div>
+          ) : (
+            <div className="group/tile relative grid aspect-square w-full place-items-center overflow-hidden rounded-[0.875rem] bg-ui-tint text-ui-primary">
+              <span
+                aria-hidden
+                data-slot="infobox-initials"
+                className="text-[4rem] font-extrabold"
+              >
+                {initialsOf(initials ?? "")}
+              </span>
+              {over}
+            </div>
+          )}
           {caption ? (
             <figcaption className="px-1 text-center text-xs font-semibold text-ui-soft capitalize">
               {caption}

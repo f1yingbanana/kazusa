@@ -26,6 +26,8 @@
 
   --animate-ui-pulse: ui-pulse 1.6s ease-in-out infinite;
   --animate-ui-turn: ui-turn 6s linear infinite;
+  --animate-ui-spin: ui-turn 1s linear infinite;
+  --animate-ui-fade-in: ui-fade-in 450ms ease-out both;
   --animate-ui-enter: ui-enter 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
   --animate-ui-step-in: ui-step-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-ui-rise: ui-rise 200ms ease-out both;
@@ -44,6 +46,11 @@
   @keyframes ui-turn {
     to {
       rotate: 360deg;
+    }
+  }
+  @keyframes ui-fade-in {
+    from {
+      opacity: 0;
     }
   }
   @keyframes ui-enter {

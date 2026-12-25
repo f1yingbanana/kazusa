@@ -2088,9 +2088,7 @@
     "facts": {
       "timelineAction": "时间线",
       "theirWikiAction": "TA 的百科",
-      "onTheMapAction": "在地图上查看",
-      "profilePicture": "{name} 的头像",
-      "addPicture": "添加图片"
+      "onTheMapAction": "在地图上查看"
     },
     "header": {
       "problemsLabel": "此页面的问题",
@@ -2109,14 +2107,8 @@
       "deletePage": "删除页面"
     },
     "pictures": {
-      "rejectTitle": "无法添加这张图片",
-      "rejectDescription": "请使用不超过 {maxMb} MB 的 {formats} 图片。",
-      "dropToReplace": "松手以替换",
-      "replaceLabel": "替换{what}",
-      "removeLabel": "移除{what}",
       "removeTitle": "移除{what}？",
       "removeDescription": "图片将被永久删除，此操作无法撤销。",
-      "dropHere": "拖放到此处",
       "addDialog": {
         "outfitDescription": "穿着“{outfit}”服装。",
         "usualDescription": "穿着日常服装。",

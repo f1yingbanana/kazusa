@@ -2088,9 +2088,7 @@
     "facts": {
       "timelineAction": "Timeline",
       "theirWikiAction": "Their wiki",
-      "onTheMapAction": "On the map",
-      "profilePicture": "{name}'s profile picture",
-      "addPicture": "Add a picture"
+      "onTheMapAction": "On the map"
     },
     "header": {
       "problemsLabel": "Problems on this page",
@@ -2109,14 +2107,8 @@
       "deletePage": "Delete page"
     },
     "pictures": {
-      "rejectTitle": "That picture can't go in",
-      "rejectDescription": "Use {formats} of at most {maxMb} MB.",
-      "dropToReplace": "Drop to replace",
-      "replaceLabel": "Replace {what}",
-      "removeLabel": "Remove {what}",
       "removeTitle": "Remove {what}?",
       "removeDescription": "The picture is deleted. This can't be undone.",
-      "dropHere": "Drop it here",
       "addDialog": {
         "outfitDescription": "In the {outfit} outfit.",
         "usualDescription": "In their usual clothes.",

@@ -77,6 +77,16 @@
     "stickers": "スタンプ",
     "wearingNow": "着用中"
   },
+  "pictures": {
+    "profilePicture": "{name}のプロフィール画像",
+    "add": "画像を追加",
+    "rejectTitle": "この画像は追加できません",
+    "rejectDescription": "{maxMb} MB以下の{formats}形式を使用してください。",
+    "dropToReplace": "ドロップして差し替え",
+    "dropHere": "ここにドロップ",
+    "replace": "{what}を差し替え",
+    "remove": "{what}を削除"
+  },
   "whoKnows": "{name}の知り合い",
   "people": {
     "byOnAbout": "{by}から見た{about}",

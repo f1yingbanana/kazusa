@@ -77,6 +77,16 @@
     "stickers": "Stickers",
     "wearingNow": "Wearing now"
   },
+  "pictures": {
+    "profilePicture": "{name}'s profile picture",
+    "add": "Add a picture",
+    "rejectTitle": "That picture can't go in",
+    "rejectDescription": "Use {formats} of at most {maxMb} MB.",
+    "dropToReplace": "Drop to replace",
+    "dropHere": "Drop it here",
+    "replace": "Replace {what}",
+    "remove": "Remove {what}"
+  },
   "whoKnows": "Who {name} knows",
   "people": {
     "byOnAbout": "{by} on {about}",
