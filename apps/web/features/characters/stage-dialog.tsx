@@ -5,7 +5,6 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useClockAnchor } from "@/hooks/use-clock";
 import { useOffstage, useStage } from "@/hooks/use-stage";
-import { useCharacters } from "@/hooks/use-characters";
 import { usePageName } from "@/hooks/use-wiki";
 import { firstName } from "@/lib/format";
 import { useLiveStore } from "@/lib/live/state";
@@ -140,11 +139,11 @@ export function StageDialog({
 /** The whole cast's, which opens from anywhere (`openCastDialog`). */
 export function CastDialog() {
   const { open } = useUiStore((state) => state.castDialog);
-  const { isLoading } = useCharacters();
   const cast = useSimulated();
-  // Kept as it opened: whoever arrives later has no tick to have been removed.
+  // Kept as it opened, once there is anyone: whoever arrives later has no tick
+  // to have been removed.
   const [request, setRequest] = useState<StageRequest | null>(null);
-  if (open && !request && !isLoading)
+  if (open && !request && cast.length > 0)
     setRequest({ label: "", cast, intent: "choose" });
   if (!open && request) setRequest(null);
   return (

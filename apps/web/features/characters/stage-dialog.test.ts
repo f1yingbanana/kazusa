@@ -18,14 +18,10 @@ const CAST = [person("mika", "Mika"), person("ren", "Ren")];
 
 const mocks = vi.hoisted(() => ({
   characters: [] as CharacterSummary[],
-  isLoading: false,
   apply: vi.fn(async (_ids: readonly string[], _on: boolean) => true),
 }));
 vi.mock("@/hooks/use-characters", () => ({
-  useCharacters: () => ({
-    characters: mocks.characters,
-    isLoading: mocks.isLoading,
-  }),
+  useCharacters: () => ({ characters: mocks.characters }),
 }));
 vi.mock("@/hooks/use-stage", () => ({
   useOffstage: () => new Set(),
@@ -67,13 +63,11 @@ const ticked = (name: string) =>
 
 it("waits for the characters, so nobody loses a tick they never had", () => {
   mocks.characters = [];
-  mocks.isLoading = true;
   const view = render(createElement(CastDialog));
   act(openCastDialog);
   expect(screen.queryByRole("dialog")).toBeNull();
 
   mocks.characters = CAST;
-  mocks.isLoading = false;
   view.rerender(createElement(CastDialog));
   expect(ticked("Mika")).toBe("true");
   expect(confirm()).toHaveProperty("disabled", true);
@@ -81,7 +75,6 @@ it("waits for the characters, so nobody loses a tick they never had", () => {
 
 it("leaves alone whoever arrives while it's open", async () => {
   mocks.characters = CAST;
-  mocks.isLoading = false;
   const view = render(createElement(CastDialog));
   act(openCastDialog);
   mocks.characters = [...CAST, person("sora", "Sora")];

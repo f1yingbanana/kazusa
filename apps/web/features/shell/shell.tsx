@@ -10,7 +10,11 @@ import { RealtimeProvider } from "@/lib/live/realtime-provider";
 import { satisfies } from "@/lib/source/capabilities";
 import { SourcesProvider, useSources } from "@/lib/source/provider";
 import { syncPreferences } from "@/lib/state/preferences-store";
-import { requestInspector, setInspectorTab } from "@/lib/state/ui-store";
+import {
+  requestInspector,
+  setInspectorTab,
+  useUiStore,
+} from "@/lib/state/ui-store";
 import { Drawer, DrawerPanel } from "@/ui/drawer";
 import { cx } from "@/ui/cx";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
@@ -132,6 +136,16 @@ function Frame() {
           ? "list"
           : "stage",
     );
+  }
+
+  // Asked for from anywhere, it's in the settings, not in their list.
+  const toThinkingLimit =
+    useUiStore((state) => state.thinkingLimitRequested) &&
+    active.id === "settings";
+  const [wentToLimit, setWentToLimit] = useState(false);
+  if (wentToLimit !== toThinkingLimit) {
+    setWentToLimit(toThinkingLimit);
+    if (toThinkingLimit) setPane("stage");
   }
 
   useEffect(() => {

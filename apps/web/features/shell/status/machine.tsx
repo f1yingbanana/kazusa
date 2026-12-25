@@ -138,15 +138,17 @@ function useShortageToast(shortages: readonly MachineResource[]) {
     ({ resource }) => Date.now() - (at[resource] ?? 0) > REMIND_MS,
   );
   const resource = desktop ? shortage?.resource : undefined;
+  const text =
+    shortage &&
+    (shortage.resource === "storage"
+      ? describe(shortage)
+      : `${describe(shortage)} ${t(`help.${shortage.resource}`)}`);
   const show = useRef(() => {});
   show.current = () => {
     if (!shortage) return;
     toast.warning(t(`title.${shortage.resource}`), {
       id: `shortage:${shortage.resource}`,
-      description:
-        shortage.resource === "storage"
-          ? describe(shortage)
-          : `${describe(shortage)} ${t(`help.${shortage.resource}`)}`,
+      description: text,
       duration: Infinity,
       ...(shortage.resource !== "storage"
         ? { action: { label: tStage("title"), onAction: openCastDialog } }
@@ -160,9 +162,12 @@ function useShortageToast(shortages: readonly MachineResource[]) {
 
   useEffect(() => {
     if (!resource) return;
-    show.current();
     return () => toast.dismiss(`shortage:${resource}`);
   }, [resource]);
+  // Shown again in place when what it says changes.
+  useEffect(() => {
+    if (resource) show.current();
+  }, [resource, text]);
 }
 
 /** What the world's machine runs short of, for its owner, while it does. */

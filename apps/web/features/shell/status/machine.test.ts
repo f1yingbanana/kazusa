@@ -98,6 +98,17 @@ it("stays through a reload, and once closed says nothing for a week", () => {
   expect(notice()).toContain(TITLE);
 });
 
+it("keeps its numbers up to date while it's open", () => {
+  // Long after the test above closed it.
+  vi.setSystemTime(Date.now() + 60 * DAY);
+  const look = open();
+  expect(notice()).toContain("3.8 of 4");
+  mocks.shortages = [{ ...LOW[0], used: 3.9 * GB }];
+  look();
+  expect(notice()).toContain("3.9 of 4");
+  expect(notice()).not.toContain("3.8 of 4");
+});
+
 it("goes once there's enough again, and has no notice on a phone", () => {
   // Long after the test above closed it.
   vi.setSystemTime(Date.now() + 60 * DAY);

@@ -15,7 +15,8 @@ export function useMachine(): readonly MachineResource[] {
   const { data } = useSWR<readonly MachineResource[], Error>(
     canManage ? MACHINE_KEY : null,
     fetchMachine,
-    { refreshInterval: POLL_MS, shouldRetryOnError: false },
+    // Retrying is what gets it going again: SWR stops polling at an error.
+    { refreshInterval: POLL_MS, shouldRetryOnError: true },
   );
   return data ?? NONE;
 }
