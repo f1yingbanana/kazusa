@@ -2966,7 +2966,11 @@
       "tryAgain": "重试",
       "local": {
         "title": "只有这台电脑可以打开这个世界",
-        "description": "要让朋友加入，请用 <code>{command}</code> 启动 Kazusa。"
+        "description": "要让朋友加入，请运行 <code>{command}</code>，并配合 Cloudflare 等隧道使用。"
+      },
+      "loopback": {
+        "title": "在这里复制的链接只有这台电脑可以打开",
+        "description": "请用隧道的地址打开 Kazusa，再复制链接。"
       },
       "friends": {
         "title": "朋友",

@@ -2966,7 +2966,11 @@
       "tryAgain": "Try again",
       "local": {
         "title": "Only this computer can open this world",
-        "description": "To let friends in, start Kazusa with <code>{command}</code>."
+        "description": "To let friends in, run <code>{command}</code> with a tunnel, such as Cloudflare's."
+      },
+      "loopback": {
+        "title": "Links copied here only work on this computer",
+        "description": "Open Kazusa at your tunnel's address, then copy them there."
       },
       "friends": {
         "title": "Friends",

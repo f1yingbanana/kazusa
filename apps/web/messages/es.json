@@ -2966,7 +2966,11 @@
       "tryAgain": "Reintentar",
       "local": {
         "title": "Este mundo solo se abre en este ordenador",
-        "description": "Para que entren tus amigos, inicia Kazusa con <code>{command}</code>."
+        "description": "Para que entren tus amigos, ejecuta <code>{command}</code> con un túnel, como el de Cloudflare."
+      },
+      "loopback": {
+        "title": "Los enlaces copiados aquí solo funcionan en este ordenador",
+        "description": "Abre Kazusa en la dirección de tu túnel y cópialos allí."
       },
       "friends": {
         "title": "Amigos",

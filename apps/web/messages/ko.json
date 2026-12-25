@@ -2966,7 +2966,11 @@
       "tryAgain": "다시 시도",
       "local": {
         "title": "이 월드는 이 컴퓨터에서만 열 수 있습니다",
-        "description": "친구를 초대하려면 <code>{command}</code>로 Kazusa를 시작하세요."
+        "description": "친구를 초대하려면 Cloudflare 같은 터널과 함께 <code>{command}</code>를 실행하세요."
+      },
+      "loopback": {
+        "title": "여기서 복사한 링크는 이 컴퓨터에서만 열 수 있습니다",
+        "description": "터널 주소로 Kazusa를 연 다음 거기서 링크를 복사하세요."
       },
       "friends": {
         "title": "친구",

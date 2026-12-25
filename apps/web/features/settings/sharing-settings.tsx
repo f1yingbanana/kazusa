@@ -28,6 +28,9 @@ import { toast } from "@/ui/toast";
 type Invite = Sharing["invites"][number];
 type Change = (change: Promise<Sharing>) => Promise<Sharing>;
 
+/** An address only the computer running Kazusa can open. */
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
 function failed(what: string, error: unknown) {
   toast.error(what, {
     description: error instanceof Error ? error.message : String(error),
@@ -217,6 +220,11 @@ export function SharingSettings() {
             title={t("friends.title")}
             description={t("friends.description")}
           >
+            {LOOPBACK.has(window.location.hostname) ? (
+              <Callout title={t("loopback.title")}>
+                {t("loopback.description")}
+              </Callout>
+            ) : null}
             <InviteForm onChange={change} />
             {data.invites.length ? (
               <SettingsGroup>

@@ -2966,7 +2966,11 @@
       "tryAgain": "もう一度試す",
       "local": {
         "title": "このワールドを開けるのは、このパソコンだけです",
-        "description": "友だちを招待するには、<code>{command}</code> で Kazusa を起動してください。"
+        "description": "友だちを招待するには、Cloudflare などのトンネルを用意して <code>{command}</code> を実行してください。"
+      },
+      "loopback": {
+        "title": "ここでコピーしたリンクは、このパソコンでしか開けません",
+        "description": "トンネルのアドレスで Kazusa を開いてから、リンクをコピーしてください。"
       },
       "friends": {
         "title": "友だち",
