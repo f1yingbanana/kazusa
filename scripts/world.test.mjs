@@ -1066,7 +1066,9 @@ describe("a registry", () => {
     expect(seen.world).toBeNull();
     await expect(checkLiveWorld(root)).resolves.toMatchObject({ latest: null });
     expect((await checkPublish(root)).problem).toBeNull();
-    expect(git(live, "rev-parse", "refs/kazusa/own/tags/v3.0.0")).toBe(later);
+    expect(git(live, "rev-parse", `refs/kazusa/own/tags/v3.0.0/${later}`)).toBe(
+      later,
+    );
   }, 40_000);
 
   it("takes no answer for another world", async () => {
@@ -1090,6 +1092,28 @@ describe("a registry", () => {
     expect(git(live, "tag")).toBe("v1.0.0");
     const kept = git(live, "for-each-ref", "--format=%(objectname)");
     expect(kept.split("\n").filter((id) => id === own)).toHaveLength(2);
+  }, 40_000);
+
+  it("keeps a tag its creator made when its world starts again as new", async () => {
+    const seen = await registry();
+    const { root, live, name } = await started();
+    name("Harbor");
+    const made = git(live, "commit-tree", `${PLAY}^{tree}`, "-m", "By hand");
+    git(live, "tag", "v1.0.0", made);
+    await publishWorld(root, { codes: codes() }, () => {});
+    const sent = git(live, "rev-parse", "v1.0.0");
+    expect(sent).not.toBe(made);
+    // The world is gone there, and its v1.0.0 is set aside as well.
+    git(live, "config", "kazusa.published.world", "gone");
+    seen.world = null;
+    await publishWorld(root, { codes: codes() }, () => {});
+    const aside = git(
+      live,
+      "for-each-ref",
+      "--format=%(objectname)",
+      "refs/kazusa/own/tags/v1.0.0/",
+    );
+    expect(aside.split("\n").toSorted()).toEqual([made, sent].toSorted());
   }, 40_000);
 
   it("gives a world to start and later versions of it", async () => {

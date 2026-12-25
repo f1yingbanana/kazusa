@@ -106,6 +106,25 @@ const show = () =>
   );
 const button = (name: string) => screen.findByRole("button", { name });
 
+it("checks again each time it's opened", async () => {
+  const cache = new Map();
+  const open = () =>
+    render(
+      createElement(
+        SWRConfig,
+        { value: { provider: () => cache, dedupingInterval: 0 } },
+        createElement(PublishingSettings),
+      ),
+    );
+  check = { ...CHECK, problem: "behind", newest: 2 };
+  open();
+  await screen.findByText("Version 2 is out. Update first, then publish.");
+  cleanup();
+  check = { ...CHECK, version: 2, newest: 2 };
+  open();
+  expect(await button("Publish update")).toBeTruthy();
+});
+
 it("publishes with the code from the page to confirm on", async () => {
   const publishing = {
     stage: "confirming",

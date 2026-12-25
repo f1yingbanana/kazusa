@@ -642,7 +642,9 @@ export function startSending(
 export function setTagsAside(git: Git): void {
   for (const tag of text(git, ["tag", "--list"]).split("\n"))
     if (RELEASE_TAG.test(tag)) {
-      git(["update-ref", `${OWN}tags/${tag}`, `refs/tags/${tag}`]);
+      // By what it names too: one of that name may be aside already.
+      const id = text(git, ["rev-parse", `refs/tags/${tag}`]);
+      git(["update-ref", `${OWN}tags/${tag}/${id}`, id]);
       git(["update-ref", "-d", `refs/tags/${tag}`]);
     }
 }
