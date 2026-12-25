@@ -62,6 +62,7 @@ export function PageFacts({
   className?: string;
 }) {
   const t = useTranslations("wiki");
+  const tPictures = useTranslations("pages.pictures");
   const wayWords = useWayWords();
   const levelWord = useLevelWord();
   const membershipWord = useMembershipWord();
@@ -144,8 +145,7 @@ export function PageFacts({
         changesPicture ? (
           <PictureOverlay
             key={id}
-            what={t("facts.profilePicture", { name })}
-            addLabel={t("facts.addPicture")}
+            what={tPictures("profilePicture", { name })}
             missing={!changesPicture.avatarUrl}
             onReplace={(file) =>
               changeCast(async () => {

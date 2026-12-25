@@ -77,6 +77,16 @@
     "stickers": "Stickers",
     "wearingNow": "Puesto ahora"
   },
+  "pictures": {
+    "profilePicture": "la foto de perfil de {name}",
+    "add": "Añadir imagen",
+    "rejectTitle": "Esa imagen no se puede usar",
+    "rejectDescription": "Usa {formats} de hasta {maxMb} MB.",
+    "dropToReplace": "Suelta para reemplazar",
+    "dropHere": "Suéltala aquí",
+    "replace": "Reemplazar {what}",
+    "remove": "Quitar {what}"
+  },
   "whoKnows": "A quién conoce {name}",
   "people": {
     "byOnAbout": "{by} sobre {about}",

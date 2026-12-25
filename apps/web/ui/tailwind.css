@@ -40,11 +40,9 @@
 @theme inline {
   --animate-ui-drift: ui-drift 1.2s linear infinite;
   --animate-ui-bob: ui-bob 2.8s ease-in-out infinite;
-  --animate-ui-spin: ui-turn 1s linear infinite;
   --animate-ui-blink: ui-blink 1s ease-in-out infinite;
   --animate-ui-indeterminate: ui-indeterminate 1.4s cubic-bezier(0.4, 0, 0.2, 1)
     infinite;
-  --animate-ui-fade-in: ui-fade-in 450ms ease-out both;
   --animate-ui-message-in: ui-message-in 420ms cubic-bezier(0.2, 1.25, 0.35, 1)
     both;
   --animate-ui-settle: ui-settle 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
@@ -84,11 +82,6 @@
   @keyframes ui-drift {
     to {
       background-position: 8px 0;
-    }
-  }
-  @keyframes ui-fade-in {
-    from {
-      opacity: 0;
     }
   }
   @keyframes ui-message-in {

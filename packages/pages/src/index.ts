@@ -15,6 +15,7 @@ export * from "./page-frame";
 export * from "./page-tree";
 export * from "./people";
 export * from "./picture";
+export * from "./picture-editor";
 export * from "./portrait";
 export * from "./prose";
 export * from "./segmented";

@@ -77,6 +77,16 @@
     "stickers": "스티커",
     "wearingNow": "현재 착용 중"
   },
+  "pictures": {
+    "profilePicture": "{name}의 프로필 이미지",
+    "add": "이미지 추가",
+    "rejectTitle": "등록할 수 없는 이미지입니다",
+    "rejectDescription": "{maxMb}MB 이하의 {formats} 파일을 사용하세요.",
+    "dropToReplace": "놓아서 교체",
+    "dropHere": "여기에 놓으세요",
+    "replace": "{what} 교체",
+    "remove": "{what} 삭제"
+  },
   "whoKnows": "{name}의 인간관계",
   "people": {
     "byOnAbout": "{by} → {about}",
