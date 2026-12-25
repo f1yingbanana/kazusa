@@ -1,6 +1,6 @@
 {
   "name": "@kazusa/pages",
-  "version": "0.1.50",
+  "version": "0.1.51",
   "description": "How Kazusa draws a world's pages, for its own app and any site that shows one.",
   "license": "Apache-2.0",
   "private": true,

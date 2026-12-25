@@ -2077,7 +2077,9 @@
     "facts": {
       "timelineAction": "타임라인",
       "theirWikiAction": "개인 위키",
-      "onTheMapAction": "지도에서 보기"
+      "onTheMapAction": "지도에서 보기",
+      "profilePicture": "{name}의 프로필 이미지",
+      "addPicture": "이미지 추가"
     },
     "header": {
       "problemsLabel": "이 문서의 문제",
