@@ -42,30 +42,32 @@ export interface ChatTitleLabels extends TalkTitleLabels {
 /**
  * The server titles an untitled chat by the first other member's id (a direct
  * chat always, a huddle usually), so those are named from their members. A
- * direct chat's title is whoever of the two was deleted.
+ * direct chat's title is whoever of the two was deleted: `nameOf` knows no name
+ * for them.
  */
 export function chatTitle(
   chat: ChatInfo,
   userId: string,
-  nameOf: NameOf,
+  nameOf: (id: string) => string | undefined,
   labels: ChatTitleLabels,
 ): string {
+  const called: NameOf = (id) => nameOf(id) ?? id;
   const others = chat.members.filter((id) => id !== userId);
   if (chat.type === "direct" && others.length > 1) {
-    const names = others.map(nameOf);
-    const gone = names.filter((name, index) => name === others[index]);
-    if (!chat.name || !gone.length) return names.join(" & ");
-    return gone.length === names.length
-      ? chat.name
-      : names.map((n) => (n === gone[0] ? chat.name : n)).join(" & ");
+    const gone = others.filter((id) => nameOf(id) === undefined);
+    const kept = chat.members.includes(chat.name) ? "" : chat.name;
+    if (kept && gone.length === others.length) return kept;
+    return others
+      .map((id) => (kept && gone.includes(id) ? kept : called(id)))
+      .join(" & ");
   }
   if (chat.name && !chat.members.includes(chat.name)) {
     return chat.type === "huddle"
       ? formatTalkTitle(chat.name, labels)
       : chat.name;
   }
-  if (chat.type === "direct") return others[0] ? nameOf(others[0]) : chat.name;
-  return listNames(others.map(nameOf)) || labels.justYou;
+  if (chat.type === "direct") return others[0] ? called(others[0]) : chat.name;
+  return listNames(others.map(called)) || labels.justYou;
 }
 
 /**

@@ -1,4 +1,10 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -83,6 +89,31 @@ beforeEach(() => {
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
+});
+
+describe("deleting a page", () => {
+  it("leaves it there when a page that links to it can't be written", () => {
+    const service = registerMemory(api as never, {
+      clock: { time: () => NOW },
+    });
+    const world = path.join(root, "world");
+    const gone = path.join(world, "concepts/zeppelin.md");
+    const text = "---\nname: Zeppelin\n---\n\n# Zeppelin\n";
+    writeFileSync(gone, text);
+    writeFileSync(
+      path.join(world, "characters/zed.md"),
+      "---\nname: Zed\n---\n\nFlies the [[zeppelin]].\n",
+    );
+    chmodSync(path.join(world, "characters"), 0o555);
+    try {
+      expect(() => service.removePage("zeppelin")).toThrow("EACCES");
+    } finally {
+      chmodSync(path.join(world, "characters"), 0o755);
+    }
+    expect(readFileSync(gone, "utf8")).toBe(text);
+    expect(service.removePage("zeppelin")).toHaveLength(1);
+    expect(existsSync(gone)).toBe(false);
+  });
 });
 
 describe("recall", () => {

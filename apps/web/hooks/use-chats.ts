@@ -62,9 +62,7 @@ export function useChats() {
   const { byId } = useCharacters();
   const chats = useMemo(() => {
     const nameOf = (id: string) =>
-      byId.get(id)?.name ??
-      (id === operator.id ? operator.name : undefined) ??
-      id;
+      byId.get(id)?.name ?? (id === operator.id ? operator.name : undefined);
     const titleLabels = {
       justYou: t("justYou"),
       talkingAt: (place: string) => t("talkingAt", { place }),

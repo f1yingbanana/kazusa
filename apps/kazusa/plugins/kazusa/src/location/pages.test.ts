@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -202,6 +203,25 @@ describe("place page files", () => {
     expect(
       readFileSync(path.join(dir, "entities/places/hall.md"), "utf8"),
     ).toContain("parent: club");
+  });
+
+  it("puts the page back when another can't be mended, to try again", () => {
+    const dir = wiki({
+      "entities/places/club.md": page("club"),
+      "characters/amy.md": "---\nname: Amy\n---\n\nAt the [[club]].\n",
+    });
+    const remove = () =>
+      removePlacePages({ wikiDir: dir, workspaces: [], id: "club", cwd: dir });
+    chmodSync(path.join(dir, "characters"), 0o555);
+    try {
+      expect(remove).toThrow("EACCES");
+    } finally {
+      chmodSync(path.join(dir, "characters"), 0o755);
+    }
+    expect(
+      readFileSync(path.join(dir, "entities/places/club.md"), "utf8"),
+    ).toBe(page("club"));
+    expect(remove().changed).toEqual(["characters/amy.md"]);
   });
 
   it("unlinks a page in every wiki but one that keeps its own on it", () => {

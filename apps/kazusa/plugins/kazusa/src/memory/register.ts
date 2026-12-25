@@ -66,7 +66,12 @@ import { MemoryIndex } from "./index.ts";
 import { ledgerRenderer } from "../context-engine/context-engine.ts";
 import type { Episode, EpisodeQuery } from "../messaging/episodes.ts";
 import { lintMap } from "../location/world.ts";
-import { renameCards, renamedText, unlinkPage } from "../location/pages.ts";
+import {
+  renameCards,
+  renamedText,
+  orRestore,
+  unlinkPage,
+} from "../location/pages.ts";
 import type { PlaceEdits } from "../location/register.ts";
 import { readFrontmatter } from "../markdown/frontmatter.ts";
 import {
@@ -790,26 +795,31 @@ export function registerMemory(
     const personal = input.agent
       ? path.join(workspaceOf(input.agent), "wiki")
       : undefined;
-    const gone = deleteSource(personal ?? worldDir, input);
-    index.invalidateWorld();
+    const root = personal ?? worldDir;
+    const gone = deleteSource(root, input);
     alwaysKnown.clear();
-    // Their links to a page the world has too lead there now.
-    if (personal && index.world().pages.has(input.id)) return [];
-    const changed = unlinkPage({
-      world: worldDir,
-      wikis: personal
-        ? [personal]
-        : [
-            worldDir,
-            ...listAgentIds(currentConfig(api)).map((agent) =>
-              path.join(workspaceOf(agent), "wiki"),
-            ),
-          ],
-      page: parsePage(gone.text, gone.path),
-      cwd: process.cwd(),
-    });
-    if (changed.length) index.invalidateWorld();
-    return changed;
+    try {
+      return orRestore(path.join(root, gone.path), gone.text, () => {
+        index.invalidateWorld();
+        // Their links to a page the world has too lead there now.
+        if (personal && index.world().pages.has(input.id)) return [];
+        return unlinkPage({
+          world: worldDir,
+          wikis: personal
+            ? [personal]
+            : [
+                worldDir,
+                ...listAgentIds(currentConfig(api)).map((agent) =>
+                  path.join(workspaceOf(agent), "wiki"),
+                ),
+              ],
+          page: parsePage(gone.text, gone.path),
+          cwd: process.cwd(),
+        });
+      });
+    } finally {
+      index.invalidateWorld();
+    }
   };
 
   const service: MemoryService = {

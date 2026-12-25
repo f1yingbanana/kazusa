@@ -281,6 +281,19 @@ function writeAtomic(file: string, text: string): void {
   renameSync(temporary, file);
 }
 
+/**
+ * Mends the other pages once `file` is deleted or changed. If that fails, the
+ * page is as it was, so the same change can be tried again.
+ */
+export function orRestore<T>(file: string, text: string, mend: () => T): T {
+  try {
+    return mend();
+  } catch (error) {
+    writeAtomic(file, text);
+    throw error;
+  }
+}
+
 /** Every Markdown file under a wiki, hidden folders (trash, temp) skipped. */
 function markdownUnder(root: string): string[] {
   const found: string[] = [];
@@ -464,27 +477,28 @@ export function removePlacePages(params: {
   if (keepAs === undefined) unlinkSync(source);
   else writeAtomic(source, keepAs);
   if (placeFile(wikiDir, id)) return { changed: [] };
-  const changed = rewriteAll(
-    markdownUnder(wikiDir).filter((file) => file !== source),
-    cwd,
-    (page) =>
-      withoutPlace(page, {
-        id,
-        ...(parent === undefined ? {} : { parent }),
-      }),
-  );
-  if (keepAs === undefined)
-    changed.push(
-      ...unlinkPage({
-        world: wikiDir,
-        wikis: [
-          wikiDir,
-          ...params.workspaces.map((dir) => path.join(dir, "wiki")),
-        ],
-        page: { ...parsePage(text, source), id },
-        cwd,
-      }),
-    );
+  const changed = orRestore(source, text, () => [
+    ...rewriteAll(
+      markdownUnder(wikiDir).filter((file) => file !== source),
+      cwd,
+      (page) =>
+        withoutPlace(page, {
+          id,
+          ...(parent === undefined ? {} : { parent }),
+        }),
+    ),
+    ...(keepAs === undefined
+      ? unlinkPage({
+          world: wikiDir,
+          wikis: [
+            wikiDir,
+            ...params.workspaces.map((dir) => path.join(dir, "wiki")),
+          ],
+          page: { ...parsePage(text, source), id },
+          cwd,
+        })
+      : []),
+  ]);
   return {
     ...(parent === undefined ? {} : { parent }),
     changed: [...new Set(changed)],

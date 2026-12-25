@@ -47,8 +47,7 @@ function useTitled(chats: readonly ObservedChat[]): ObservedChat[] {
     // The operator talks to characters too, and isn't on the roster.
     const nameOf = (id: string) =>
       charactersById.get(id)?.name ??
-      (id === operator.id ? operator.name : undefined) ??
-      id;
+      (id === operator.id ? operator.name : undefined);
     const titleLabels = {
       justYou: t("justYou"),
       talkingAt: (place: string) => t("talkingAt", { place }),
