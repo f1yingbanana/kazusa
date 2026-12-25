@@ -23,6 +23,7 @@ import {
   type GitProgress,
 } from "./git.ts";
 import { checkReleased } from "./release-files.ts";
+import { compareVersions } from "./versions.ts";
 
 /**
  * The live world is a plain git clone of its creator's repository (the kazusa
@@ -34,22 +35,6 @@ import { checkReleased } from "./release-files.ts";
 export const PLAY = "play";
 /** A release is a tag named for its version: `v0.4.0` or `0.4.0`. */
 export const RELEASE_TAG = /^v?\d+(\.\d+)*$/;
-
-/** Dotted numbers, by number; a suffix such as `-beta` is ignored. */
-export function compareVersions(a: string, b: string): number {
-  const parts = (version: string) =>
-    version
-      .replace(/^v/, "")
-      .split(/[-+]/)[0]
-      .split(".")
-      .map((part) => Number.parseInt(part, 10) || 0);
-  const [x, y] = [parts(a), parts(b)];
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const diff = (x[i] ?? 0) - (y[i] ?? 0);
-    if (diff) return Math.sign(diff);
-  }
-  return 0;
-}
 
 // ------------------------------------------------------------- the clone
 
@@ -261,6 +246,35 @@ export function fetchInto(
 const INCOMING = "refs/kazusa/incoming";
 
 /**
+ * What a world leaves behind when it goes on from a published version: its
+ * creator's own commits and version tags, which git would clear away.
+ */
+export const OWN = "refs/kazusa/own/";
+
+/**
+ * The versions a registry gave this world, by tag. For a registry's world these
+ * alone count: its creator may make tags of any name.
+ */
+export const RELEASED = "refs/kazusa/released/";
+
+/** Keeps what a tag names under `OWN`, by its ID too: one may be there. */
+export function keepTag(git: Git, tag: string): void {
+  const id = text(git, ["rev-parse", `refs/tags/${tag}`]);
+  git(["update-ref", `${OWN}tags/${tag}/${id}`, id]);
+}
+
+/** Tags a version, and keeps another tag of its name. */
+export function tagRelease(git: Git, tag: string, commit: string): void {
+  const ref = `refs/tags/${tag}`;
+  const named = text(git, ["for-each-ref", "--format=%(objectname)", ref]);
+  if (named && named !== commit) keepTag(git, tag);
+  // Both or neither, or trying again would take it for tagged.
+  git(["update-ref", "--stdin"], {
+    input: `update ${RELEASED}${tag} ${commit}\nupdate ${ref} ${commit}\n`,
+  });
+}
+
+/**
  * Downloads the exact commit a registry says is version `tag` of its world. The
  * commit's ID is made from its files, so nobody who can write to `url` can put
  * others in their place, and it gets its tag once `checkReleased` takes all of
@@ -288,7 +302,7 @@ export async function fetchReleased(
   );
   try {
     checkReleased(git, release.commit);
-    git(["update-ref", `refs/tags/${release.tag}`, release.commit]);
+    tagRelease(git, release.tag, release.commit);
   } finally {
     git(["update-ref", "-d", INCOMING]);
   }
@@ -428,12 +442,36 @@ export function newestRemoteRelease(
   return release && { ...release, version: release.tag.replace(/^v/, "") };
 }
 
+/** Where the versions here are: a registry's, or a repository's tags. */
+const releaseRefs = (git: Git): string =>
+  registeredAs(git) ? RELEASED : "refs/tags/";
+
+/** The versions here, or those `which` of git's `for-each-ref` leaves. */
+export function releasesHere(git: Git, ...which: string[]): Release[] {
+  const refs = releaseRefs(git);
+  // An annotated tag's commit is `*objectname`; a lightweight one's, its own.
+  const format = "--format=%(refname)%00%(objectname)%00%(*objectname)";
+  return text(git, ["for-each-ref", format, ...which, refs])
+    .split("\n")
+    .map((line) => line.split("\0"))
+    .map(([ref, own, named]) => ({
+      tag: ref.slice(refs.length),
+      version: ref.slice(refs.length).replace(/^v/, ""),
+      commit: named || own,
+    }))
+    .filter(({ tag }) => RELEASE_TAG.test(tag));
+}
+
+/** The newest version the world goes on from, at its registry. */
+export const lastRelease = (git: Git): Release | undefined =>
+  newest(releasesHere(git, `--merged=${PLAY}`));
+
 /**
  * Whether `release` is downloaded: its tag is here and names its commit. The
  * one test of it, for the check and for `world_update`.
  */
 export const isDownloaded = (git: Git, release: Release): boolean =>
-  commitOf(git, `refs/tags/${release.tag}`) === release.commit;
+  commitOf(git, releaseRefs(git) + release.tag) === release.commit;
 
 /** A downloaded release's notes and date, from its tag. */
 function described(git: Git, release: Release): DownloadedRelease {
@@ -471,39 +509,26 @@ export function downloaded(
 
 /**
  * The newest release downloaded (Settings → Updates → World) that the world
- * hasn't taken: the highest local version tag, unless `play` already has it.
+ * hasn't taken: the highest one here, unless `play` already has it.
  */
 export function downloadedRelease(git: Git): DownloadedRelease | undefined {
-  let listed: string;
+  let release: Release | undefined;
   try {
-    // An annotated tag's commit is `*objectname`; a lightweight one's, its own.
-    listed = text(git, [
-      "for-each-ref",
-      "--format=%(refname:short)%00%(objectname)%00%(*objectname)",
-      "refs/tags/",
-    ]);
+    release = newest(releasesHere(git));
   } catch {
     return undefined;
   }
-  const releases = listed
-    .split("\n")
-    .map((line) => line.split("\0"))
-    .filter(([tag]) => tag && RELEASE_TAG.test(tag))
-    .map(([tag, own, named]) => ({
-      tag: tag,
-      version: tag.replace(/^v/, ""),
-      commit: named || own,
-    }));
-  const release = newest(releases);
   const head = commitOf(git, PLAY);
   if (!release || (head && contains(git, head, release.commit)))
     return undefined;
   return described(git, release);
 }
 
-/** The world's version: the release tag `play` is on, if it's on one. */
+/** The world's version: the release `play` is on, if it's on one. */
 export function versionOf(git: Git): string | undefined {
   try {
+    if (registeredAs(git))
+      return newest(releasesHere(git, `--points-at=${PLAY}`))?.version;
     const tag = text(git, ["describe", "--tags", "--exact-match", PLAY]);
     return RELEASE_TAG.test(tag) ? tag.replace(/^v/, "") : undefined;
   } catch {

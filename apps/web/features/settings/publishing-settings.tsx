@@ -5,6 +5,10 @@ import { parseAsString, useQueryState } from "nuqs";
 import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { useFormatter, useTranslations } from "use-intl";
+import {
+  compareVersions,
+  WORLD_VERSION,
+} from "../../../kazusa/plugins/kazusa/src/world/versions.ts";
 import { useGeneral } from "@/hooks/use-general";
 import {
   cancelPublish,
@@ -223,6 +227,11 @@ function PublishWorld({ check }: { check: PublishCheck }) {
   const { mutate: refresh } = useSWRConfig();
   const { problem, behind } = check;
   const [failed, setFailed] = useState<string>();
+  /** The version its creator typed in place of the one worked out. */
+  const [draft, setDraft] = useState<string>();
+  const [wrong, setWrong] = useState<string>();
+  /** The version just published that they went on from, to the next one. */
+  const [after, setAfter] = useState<string>();
   const [isAsking, setIsAsking] = useState(false);
   const { data: state, mutate } = useSWR<PublishState, Error>(
     PUBLISH_KEY,
@@ -232,9 +241,8 @@ function PublishWorld({ check }: { check: PublishCheck }) {
       onSuccess: ({ last }) => {
         if (
           last?.ok
-            ? last.version !== check.version
-            : last?.about &&
-              (!problem || last.about.version !== behind?.version)
+            ? !check.version || compareVersions(last.version, check.version) > 0
+            : last?.about && (!problem || last.about.version !== check.version)
         )
           void refresh(PUBLISH_CHECK_KEY);
       },
@@ -244,15 +252,17 @@ function PublishWorld({ check }: { check: PublishCheck }) {
   const last = state?.last;
   // Out until a newer version is, from here or from elsewhere.
   const done =
-    last?.ok && problem !== "behind" && last.version >= (check.version ?? 0)
+    last?.ok &&
+    problem !== "behind" &&
+    (!check.version || compareVersions(last.version, check.version) >= 0)
       ? last
       : undefined;
-  const version = done?.version ?? check.version;
+  const justOut = done && done.version !== after ? done.version : undefined;
   const why = ({ error, about }: PublishFailure): string =>
     !about
       ? error
-      : about.problem === "behind"
-        ? t("behind", { version: about.version ?? "" })
+      : about.problem === "behind" || about.problem === "too-low"
+        ? t(about.problem, { version: about.version ?? "" })
         : t(`problems.${about.problem}`);
   // What's said under it, with what to do, isn't said over it too.
   const error =
@@ -269,6 +279,27 @@ function PublishWorld({ check }: { check: PublishCheck }) {
     } catch (caught) {
       setFailed(caught instanceof Error ? caught.message : String(caught));
     }
+  }
+
+  async function publish() {
+    const version = draft?.trim() || undefined;
+    const last = check.version;
+    const trouble =
+      version && !WORLD_VERSION.test(version)
+        ? t("versionForm")
+        : version && last && compareVersions(version, last) <= 0
+          ? t("too-low", { version: last })
+          : undefined;
+    setWrong(trouble);
+    if (!trouble) await run(() => startPublish({ version }));
+  }
+
+  async function goOn() {
+    // The number after it isn't known until it's looked up again.
+    if (check.version !== justOut) await refresh(PUBLISH_CHECK_KEY);
+    setDraft(undefined);
+    setWrong(undefined);
+    setAfter(justOut);
   }
 
   return (
@@ -346,7 +377,16 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                 )}
               </div>
             ) : (
-              <div className="flex flex-col gap-3">
+              <form
+                className="flex flex-col gap-4"
+                // Held on the button before the field, it goes on in the field.
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && event.repeat)
+                    event.preventDefault();
+                }}
+                // Enter presses Publish.
+                onSubmit={(event) => event.preventDefault()}
+              >
                 {problem ? (
                   <p
                     role="alert"
@@ -354,10 +394,29 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                   >
                     {why({
                       error: "",
-                      about: { problem, version: behind?.version },
+                      about: { problem, version: check.version ?? undefined },
                     })}
                   </p>
-                ) : null}
+                ) : justOut ? null : (
+                  <TextField
+                    label={t("version")}
+                    className="flex-row flex-wrap items-center gap-x-3 [&_input]:w-24"
+                    autoFocus={Boolean(after)}
+                    autoComplete="off"
+                    placeholder={check.next}
+                    value={draft ?? check.next}
+                    description={
+                      check.version
+                        ? t("latest", { version: check.version })
+                        : undefined
+                    }
+                    error={wrong}
+                    onChange={(event) => {
+                      setDraft(event.target.value);
+                      setWrong(undefined);
+                    }}
+                  />
+                )}
                 <div className="flex flex-wrap items-center gap-3 empty:hidden">
                   {problem === "unnamed" ? (
                     <Button onClick={() => openSettings("general")}>
@@ -382,13 +441,21 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                         {t("anyway")}
                       </Button>
                     </>
-                  ) : problem ? null : (
+                  ) : problem ? null : justOut ? (
+                    <>
+                      <Button onClick={goOn}>{t("update")}</Button>
+                      <span className="text-sm text-ui-soft tabular-nums">
+                        {t("published", { version: justOut })}
+                      </span>
+                    </>
+                  ) : (
                     <Button
-                      tone={done ? "soft" : "primary"}
+                      type="submit"
+                      tone="primary"
                       disabled={!state}
-                      onClick={() => run(() => startPublish())}
+                      onClick={publish}
                     >
-                      {t(version ? "update" : "publish")}
+                      {t(check.version ? "update" : "publish")}
                     </Button>
                   )}
                   {check.page && !done && !behind ? (
@@ -401,13 +468,8 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                       <ArrowUpRightIcon aria-hidden />
                     </Button>
                   ) : null}
-                  {version && !behind ? (
-                    <span className="text-sm text-ui-soft tabular-nums">
-                      {t("version", { version })}
-                    </span>
-                  ) : null}
                 </div>
-              </div>
+              </form>
             )}
           </div>
         </div>
@@ -442,14 +504,16 @@ function PublishWorld({ check }: { check: PublishCheck }) {
       >
         <AlertPanel
           danger
-          title={t("anywayTitle", { version: behind?.version ?? "" })}
+          title={t("anywayTitle", { version: check.version ?? "" })}
           description={
             behind?.changed
               ? t("anywayChanged", { count: behind.changed })
               : t("anywayLost")
           }
-          agentConfirm={t("anywayTitle", { version: behind?.version ?? "" })}
-          onConfirm={() => void run(() => startPublish(behind?.commit))}
+          agentConfirm={t("anywayTitle", { version: check.version ?? "" })}
+          onConfirm={() =>
+            void run(() => startPublish({ over: behind?.commit }))
+          }
         />
       </AlertDialog>
     </>

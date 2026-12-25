@@ -14,16 +14,17 @@ export interface PublishFailure {
 /** What publishing the world would send (`scripts/world.mjs publish-check`). */
 export interface PublishCheck {
   /** Why it can't be published as it is, if it can't. */
-  readonly problem: Exclude<PublishProblem, "changed"> | null;
+  readonly problem: Exclude<PublishProblem, "changed" | "too-low"> | null;
   readonly name: string;
   readonly description: string;
   /** Its page at the registry, once it has been published: this is an update. */
   readonly page: string | null;
-  /** The published version this world is on. */
-  readonly version: number | null;
-  /** The newest version there, while the world is `behind` it. */
+  /** Its newest version there, as far as this copy knows. */
+  readonly version: string | null;
+  /** The version it would go out as, worked out from what changed. */
+  readonly next: string;
+  /** That newest version, while the world is `behind` it. */
   readonly behind: {
-    readonly version: number;
     readonly commit: string;
     /** How many files it changed, once it's downloaded. */
     readonly changed: number | null;
@@ -55,7 +56,7 @@ export interface PublishState {
   readonly last:
     | {
         readonly ok: true;
-        readonly version: number;
+        readonly version: string;
         /** Whether others can start it now, or a person looks at it first. */
         readonly listed: boolean;
         /** Its page there. */
@@ -86,8 +87,12 @@ const send = (method: string, body: object) =>
     body: JSON.stringify(body),
   });
 
-/** `over` is the commit of a newer version, to publish without its changes. */
-export const startPublish = (over?: string) => send("POST", { over });
+/**
+ * As `version`, or one worked out from what changed. `over` is the commit of a
+ * newer version, to publish without its changes.
+ */
+export const startPublish = (how: { version?: string; over?: string }) =>
+  send("POST", how);
 
 export const sendCode = (code: string) => send("PUT", { code });
 

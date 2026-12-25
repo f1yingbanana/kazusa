@@ -10,7 +10,11 @@ import {
 import { createElement } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import type { PublishCheck, PublishState } from "@/lib/publish/publish";
+import {
+  PUBLISH_CHECK_KEY,
+  type PublishCheck,
+  type PublishState,
+} from "@/lib/publish/publish";
 import { render } from "../../lib/i18n/testing";
 import { PublishingSettings } from "./publishing-settings";
 
@@ -34,6 +38,7 @@ const CHECK: PublishCheck = {
   description: "A quiet harbor town.",
   page: null,
   version: null,
+  next: "1.0.0",
   behind: null,
   characters: 1,
   pages: 5,
@@ -43,12 +48,13 @@ const CHECK: PublishCheck = {
 };
 
 /** A version this world is behind, and what the page says of it. */
-const newer = (version: number, changed: number | null = 12) =>
+const newer = (version: string, changed: number | null = 12) =>
   ({
     problem: "behind",
-    behind: { version, commit: String(version).repeat(40), changed },
+    version,
+    behind: { commit: version[0].repeat(40), changed },
   }) as const;
-const isOut = (version: number) =>
+const isOut = (version: string) =>
   `Version ${version} is out, and yours doesn't have its changes.`;
 
 let check: PublishCheck | { error: string } | { problem: "unavailable" };
@@ -122,11 +128,11 @@ it("checks again each time it's opened", async () => {
         createElement(PublishingSettings),
       ),
     );
-  check = { ...CHECK, ...newer(2) };
+  check = { ...CHECK, ...newer("2.0.0") };
   open();
-  await screen.findByText(isOut(2));
+  await screen.findByText(isOut("2.0.0"));
   cleanup();
-  check = { ...CHECK, version: 2 };
+  check = { ...CHECK, version: "2.0.0", next: "2.0.1" };
   open();
   expect(await button("Publish update")).toBeTruthy();
 });
@@ -144,7 +150,7 @@ it("publishes with the code from the page to confirm on", async () => {
       publishing: null,
       last: {
         ok: true,
-        version: 1,
+        version: "1.0.0",
         listed: false,
         page: "https://harbor.example/me/a",
       },
@@ -173,6 +179,7 @@ it("publishes with the code from the page to confirm on", async () => {
   };
   await type("ab21 ");
   expect(await screen.findByText("Wrong code.")).toBeTruthy();
+  check = { ...CHECK, version: "1.0.0", next: "1.0.1" };
   await type("AB12");
   expect(await screen.findByText("Waiting for review")).toBeTruthy();
   expect(
@@ -217,7 +224,7 @@ it("says why a world can't be published, and how one failed", async () => {
   expect(openSettings).toHaveBeenCalledWith("general");
   cleanup();
 
-  check = { ...CHECK, problem: "updating", version: 1 };
+  check = { ...CHECK, problem: "updating", version: "1.0.0" };
   show();
   expect(await screen.findByText("Finish the update first.")).toBeTruthy();
   fireEvent.click(await button("Open Updates"));
@@ -232,12 +239,12 @@ it("says why a world can't be published, and how one failed", async () => {
   cleanup();
 
   // Found out while publishing: said once, with what to do about it.
-  const about = { problem: "behind", version: 2 } as const;
+  const about = { problem: "behind", version: "2.0.0" } as const;
   states = [{ publishing: null, last: { ok: false, error: "Raw", about } }];
-  check = { ...CHECK, ...newer(2) };
+  check = { ...CHECK, ...newer("2.0.0") };
   show();
   expect(await button("Update")).toBeTruthy();
-  expect(screen.getAllByText(isOut(2))).toHaveLength(1);
+  expect(screen.getAllByText(isOut("2.0.0"))).toHaveLength(1);
   expect(screen.queryByText("Couldn't publish")).toBeNull();
   cleanup();
 
@@ -259,13 +266,13 @@ it("says why a world can't be published, and how one failed", async () => {
   cleanup();
 
   const page = "https://harbor.example/me/a";
-  check = { ...CHECK, page, version: 3, skipped: ["shared/theme.flac"] };
+  check = { ...CHECK, page, version: "3.0.0", skipped: ["shared/theme.flac"] };
   states = [
     { publishing: null, last: { ok: false, error: "The line went down." } },
   ];
   show();
   expect(await screen.findByText("The line went down.")).toBeTruthy();
-  expect(screen.getByText("Version 3")).toBeTruthy();
+  expect(screen.getByText("Latest: 3.0.0")).toBeTruthy();
   expect(await screen.findByText("1 file left out")).toBeTruthy();
   expect(screen.getByText(/^Wrong type.*theme\.flac$/)).toBeTruthy();
   expect(
@@ -276,15 +283,17 @@ it("says why a world can't be published, and how one failed", async () => {
 
 it("warns that a newer version is out, and publishes without it if told to", async () => {
   const page = "https://harbor.example/me/a";
-  check = { ...CHECK, ...newer(2), page, version: 1 };
+  check = { ...CHECK, ...newer("2.0.0"), page };
   states = [
-    { publishing: null, last: { ok: true, version: 1, listed: true, page } },
+    {
+      publishing: null,
+      last: { ok: true, version: "1.0.0", listed: true, page },
+    },
   ];
   show();
-  expect(await screen.findByText(isOut(2))).toBeTruthy();
+  expect(await screen.findByText(isOut("2.0.0"))).toBeTruthy();
   expect(screen.queryByText("Published")).toBeNull();
-  // It would read as the one about to go out.
-  expect(screen.queryByText("Version 1")).toBeNull();
+  expect(screen.queryByLabelText("Version")).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
   fireEvent.click(await button("Update"));
   expect(openSettings).toHaveBeenCalledWith("updates");
@@ -301,7 +310,9 @@ it("warns that a newer version is out, and publishes without it if told to", asy
       }),
     );
   await anyway();
-  expect(await screen.findByText("Publish without version 2?")).toBeTruthy();
+  expect(
+    await screen.findByText("Publish without version 2.0.0?"),
+  ).toBeTruthy();
   expect(screen.getByText("This undoes its changes to 12 files.")).toBeTruthy();
   await answer("Cancel");
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -310,29 +321,166 @@ it("warns that a newer version is out, and publishes without it if told to", asy
   // Another one came out meanwhile, and that's another warning.
   states.push({
     publishing: null,
-    last: { ok: false, error: "Raw", about: { problem: "behind", version: 3 } },
+    last: {
+      ok: false,
+      error: "Raw",
+      about: { problem: "behind", version: "3.0.0" },
+    },
   });
   await anyway();
-  check = { ...check, ...newer(3, null) };
+  check = { ...check, ...newer("3.0.0", null) };
   await answer("Confirm");
-  expect(await screen.findByText(isOut(3))).toBeTruthy();
+  expect(await screen.findByText(isOut("3.0.0"))).toBeTruthy();
   expect(sent).toEqual([{ method: "POST", body: { over: "2".repeat(40) } }]);
   await waitFor(() =>
     expect(screen.queryByText("Couldn't publish")).toBeNull(),
   );
   await anyway();
-  expect(await screen.findByText("Publish without version 3?")).toBeTruthy();
+  expect(
+    await screen.findByText("Publish without version 3.0.0?"),
+  ).toBeTruthy();
   expect(screen.getByText("This undoes its changes.")).toBeTruthy();
   cleanup();
 
   // Updated since: the last one published from here is an old one.
   states = [
-    { publishing: null, last: { ok: true, version: 1, listed: true, page } },
+    {
+      publishing: null,
+      last: { ok: true, version: "1.0.0", listed: true, page },
+    },
   ];
-  check = { ...CHECK, page, version: 2 };
+  check = { ...CHECK, page, version: "2.0.0" };
   show();
-  expect(await screen.findByText("Version 2")).toBeTruthy();
+  expect(await screen.findByText("Latest: 2.0.0")).toBeTruthy();
   expect(screen.queryByText("Published")).toBeNull();
+});
+
+it("publishes as the version typed, when that's one and higher", async () => {
+  const page = "https://harbor.example/me/a";
+  check = { ...CHECK, page, version: "1.9.0", next: "1.9.1" };
+  show();
+  const field = await screen.findByLabelText<HTMLInputElement>("Version");
+  expect(field.value).toBe("1.9.1");
+  const publish = await button("Publish update");
+  await waitFor(() => expect(publish).toHaveProperty("disabled", false));
+  const type = (value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.click(publish);
+  };
+  const low = "The version must be higher than 1.9.0.";
+  type("1.8.5");
+  expect(await screen.findByText(low)).toBeTruthy();
+  type("v2");
+  expect(await screen.findByText(/^Use three numbers/)).toBeTruthy();
+  expect(screen.queryByText(low)).toBeNull();
+  expect(sent).toEqual([]);
+
+  const last = { ok: true, version: "1.10.0", listed: true, page } as const;
+  states.push({ publishing: null, last });
+  type(" 1.10.0 ");
+  check = { ...check, version: "1.10.0", next: "1.10.1" };
+  expect(await screen.findByText("Published")).toBeTruthy();
+  expect(sent).toEqual([{ method: "POST", body: { version: "1.10.0" } }]);
+});
+
+it("shows what just went out until its creator goes on to the next", async () => {
+  const page = "https://harbor.example/me/a";
+  check = { ...CHECK, page, version: "1.0.0", next: "1.0.1" };
+  const last = { ok: true, version: "1.0.0", listed: true, page } as const;
+  states = [{ publishing: null, last }];
+  show();
+  expect(await screen.findByText("Version 1.0.0")).toBeTruthy();
+  expect(screen.queryByLabelText("Version")).toBeNull();
+
+  fireEvent.click(await button("Publish update"));
+  const field = await screen.findByLabelText<HTMLInputElement>("Version");
+  expect(document.activeElement).toBe(field);
+  expect(field.value).toBe("1.0.1");
+  expect(screen.queryByText("Version 1.0.0")).toBeNull();
+  // Enter still held from that press would publish.
+  expect(fireEvent.keyDown(field, { key: "Enter", repeat: true })).toBe(false);
+  expect(fireEvent.keyDown(field, { key: "Enter" })).toBe(true);
+  expect(sent).toEqual([]);
+
+  // Emptied, it's worked out as if nothing was typed.
+  fireEvent.change(field, { target: { value: "" } });
+  states.push({
+    publishing: null,
+    last: { ok: true, version: "1.0.1", listed: true, page },
+  });
+  fireEvent.click(await button("Publish update"));
+  expect(await screen.findByText("Version 1.0.1")).toBeTruthy();
+  expect(sent).toEqual([{ method: "POST", body: {} }]);
+
+  // The page still knows the number before, and looks up the next one first.
+  check = { ...check, version: "1.0.1", next: "1.0.2" };
+  fireEvent.click(await button("Publish update"));
+  expect(
+    (await screen.findByLabelText<HTMLInputElement>("Version")).value,
+  ).toBe("1.0.2");
+});
+
+/** Looks the world up again, as SWR does when the connection is back. */
+async function lookUpAgain() {
+  const looked = vi.mocked(fetch).mock.calls.length;
+  window.dispatchEvent(new Event("online"));
+  await waitFor(() =>
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.slice(looked)
+        .some(([url]) => url === PUBLISH_CHECK_KEY),
+    ).toBe(true),
+  );
+}
+
+it("goes on from a typed version with the next, though it was looked up first", async () => {
+  const page = "https://harbor.example/me/a";
+  check = { ...CHECK, page, version: "1.0.0", next: "1.0.1" };
+  states.push({ publishing: { stage: "sending", percent: 9 }, last: null });
+  show();
+  fireEvent.change(await screen.findByLabelText("Version"), {
+    target: { value: "1.5.0" },
+  });
+  const publish = await button("Publish update");
+  await waitFor(() => expect(publish).toHaveProperty("disabled", false));
+  fireEvent.click(publish);
+  await screen.findByRole("progressbar");
+  check = { ...check, version: "1.5.0", next: "1.5.1" };
+  await lookUpAgain();
+  const last = { ok: true, version: "1.5.0", listed: true, page } as const;
+  states = [{ publishing: null, last }];
+  await screen.findByText("Version 1.5.0", undefined, { timeout: 3000 });
+  fireEvent.click(await button("Publish update"));
+  expect(
+    (await screen.findByLabelText<HTMLInputElement>("Version")).value,
+  ).toBe("1.5.1");
+});
+
+it("goes on without what was wrong with the version typed before", async () => {
+  const page = "https://harbor.example/me/a";
+  check = { ...CHECK, page, version: "1.0.0", next: "1.0.1" };
+  show();
+  fireEvent.change(await screen.findByLabelText("Version"), {
+    target: { value: "v2" },
+  });
+  const publish = await button("Publish update");
+  await waitFor(() => expect(publish).toHaveProperty("disabled", false));
+  fireEvent.click(publish);
+  await screen.findByText(/^Use three numbers/);
+  check = { ...check, ...newer("2.0.0") };
+  await lookUpAgain();
+  fireEvent.click(await button("Publish anyway"));
+  const last = { ok: true, version: "2.0.1", listed: true, page } as const;
+  states.push({ publishing: null, last });
+  const asking = await screen.findByRole("alertdialog");
+  check = { ...CHECK, page, version: "2.0.1", next: "2.0.2" };
+  fireEvent.click(within(asking).getByRole("button", { name: "Confirm" }));
+  fireEvent.click(await button("Publish update"));
+  expect(
+    (await screen.findByLabelText<HTMLInputElement>("Version")).value,
+  ).toBe("2.0.2");
+  expect(screen.queryByText(/^Use three numbers/)).toBeNull();
 });
 
 it("says so where no registry takes worlds", async () => {

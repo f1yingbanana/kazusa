@@ -184,8 +184,9 @@ them that way: a plain Node script can't import a package's TypeScript.
 - **Ready** (`availableUpdate` in `src/world/package.ts`, `downloadedRelease` in
   `src/world/repo.ts`, on each request): `GET /kazusa/world` carries
   `world.update` (`{ commit, date, version, notes, url }`) while the highest
-  local version tag isn't in `play`'s history. The client announces it once and
-  Settings offers Ask <system agent>.
+  local version tag (of a registry's world, the highest version it gave) isn't
+  in `play`'s history. The client announces it once and Settings offers Ask
+  <system agent>.
 - **Updating** (`src/world-update/`, the system agent's `world_update`: `check`,
   `apply`, `conflicts`, `show`, `finish`). The release and the base (`play`'s
   commit) are read straight from git (`commitTree`, text in one

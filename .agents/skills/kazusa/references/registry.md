@@ -43,24 +43,37 @@ second time.
 
 A world:
 
-| Field                         | Meaning                                                            |
-| :---------------------------- | :----------------------------------------------------------------- |
-| `id`                          | Lasting, letters, digits, `-` and `_`; its address may change      |
-| `name`, `description`, `page` | What people read, and its page there                               |
-| `cover`                       | A picture's address, or null                                       |
-| `repository`                  | Where git fetches it, without signing in                           |
-| `version`, `commit`           | The newest released version, a whole number, and exactly its files |
+| Field                         | Meaning                                                       |
+| :---------------------------- | :------------------------------------------------------------ |
+| `id`                          | Lasting, letters, digits, `-` and `_`; its address may change |
+| `name`, `description`, `page` | What people read, and its page there                          |
+| `cover`                       | A picture's address, or null                                  |
+| `repository`                  | Where git fetches it, without signing in                      |
+| `version`, `commit`           | The newest released version, and exactly its files            |
+
+A version is three plain numbers, such as `1.2.0`: no `v`, no suffix, no leading
+zeros, nine digits each at most. They compare as numbers, so `1.10.0` is higher
+than `1.9.0`.
 
 Setup shows the four newest worlds of each registry beside the listed ones, and
 takes the address of any world's page: the site at that address is asked whether
 it is a registry, listed here or not. So a world shown there needs a `page` on
 the registry's own origin that doesn't end in `.git`, and isn't shown without.
 
+Of what `?page=` is answered with, Kazusa takes the world whose `page` is the
+address, and one that sends its whole list whatever it's asked has the right
+world found in it. A slash at the end doesn't count, nor what follows a `?` or
+`#` that no `page` has. A registry may also answer an address that stays when
+the page moves (`https://harbor.example/start/<id>`): with that world alone, and
+its `id` as the address's last part, in any case. Anything else is no world.
+
 **Only `commit` is ever used.** Whatever else is in the repository (a branch, a
 tag, a later push) is no version until the registry says so. Kazusa fetches that
 commit, checks every file of it (below) before any is written out, and only then
-tags it `v<version>.0.0`. From there an update is like any other world's
-([worlds §2](worlds.md)): the player is told, and chooses.
+tags it `v<version>`, and names it under `refs/kazusa/released/` too: those
+alone count here, since its creator may make version tags of their own. From
+there an update is like any other world's ([worlds §2](worlds.md)): the player
+is told, and chooses.
 
 `kazusa.installed.registry`, `kazusa.installed.world` and
 `kazusa.installed.page` in the world's git config say whom to ask for newer
@@ -80,15 +93,27 @@ registry goes on here as it is.
    them could publish a stranger's world as theirs.
 3. `POST /<id>/upload` with `{ code }`. A wrong one is the error
    `kazusa_publish_code_wrong`, and may be tried again. The answer is
-   `{ world, repository, key, package, version, parent }`: where to push, a
-   short-lived key for that repository alone, the name and version its
-   `package.json` must have, and the commit it goes on top of (null for the
-   first). Asking again gives a new key and ends the last.
-4. Kazusa pushes one commit on `parent` to `main`, straight to `repository`. The
-   key goes in git's environment, never on a command line or in a file.
-5. `POST /<id>/finish` with `{ commit }`. The registry ends the key, checks the
-   files by the same list, and answers `{ status, page }`: `released`, or
-   `reviewing` when a person looks at it first.
+   `{ world, repository, key, package, last, parent }`: where to push, a
+   short-lived key for that repository alone, the name its `package.json` must
+   have, and the last version and its commit, which this one goes on top of
+   (both null for the first). Asking again gives a new key and ends the last.
+4. Kazusa pushes one commit on `parent` to `main`, straight to `repository`, its
+   version in its `package.json`. The key goes in git's environment, never on a
+   command line or in a file.
+5. `POST /<id>/finish` with `{ commit, version }`. The registry ends the key,
+   checks the files by the same list, and answers `{ status, version, page }`:
+   `released`, or `reviewing` when a person looks at it first. A version that
+   isn't three numbers, isn't higher than the last or isn't the one in
+   `package.json` is refused, and its creator is shown the error's `message`.
+   When the same commit is asked about again, the registry answers before it
+   checks the version, which is the last one by then. That answer may name a
+   later version, so Kazusa keeps to the one it sent.
+
+Kazusa works the version out (`nextVersion` in `src/world/versions.ts`): `1.0.0`
+first, then the next major when a page of the World Wiki is gone or renamed,
+minor when one is new, and patch otherwise. Its creator can type another before
+publishing, and one that isn't higher than the last goes nowhere. One they
+didn't type is worked out again from the last version the registry names.
 
 Once the registry took it, the world stands on that version like any copy of it
 (`standOnPublished`): tagged, `play` on it, and `kazusa.installed` naming it.
@@ -107,10 +132,10 @@ from `parent` (`goesOnFrom`) undoes what was published since. Kazusa asks
 `worlds.v1` before it starts, and holds `parent` against `play` before it sends
 anything, and warns its creator. They update first, or publish anyway: that one
 still goes on top of `parent`, whose changes stay in the history and nowhere
-else. It holds only for the version they were warned of (`publish <commit>`), so
-another that came out meanwhile is another warning. `parent` may be in review,
-and shown to nobody: Kazusa then fetches it with the upload's key, so there's an
-update to take.
+else. It holds only for the version they were warned of (`publish` with its
+commit), so another that came out meanwhile is another warning. `parent` may be
+in review, and shown to nobody: Kazusa then fetches it with the upload's key, so
+there's an update to take.
 
 `refs/kazusa/sent` is a version whose answer never came. The world goes on from
 it too, but only while it has the files that were sent. Those are read long
@@ -132,6 +157,20 @@ version without what they hide. An update reads a file that differs the way
 publishing would (`publishedId` in `world-update/plan.ts`): when that's what the
 world stands on, it wasn't changed here. What was never sent, such as a cloned
 voice, stays when its settings are updated.
+
+## From plain files
+
+`worlds.v1` works from any static host, with no program behind it. Its address
+ends in a slash, such as `https://harbor.example/worlds/`, so that it isn't sent
+on to one that does:
+
+- `.well-known/kazusa-registry.json`, without `publish.v1`; GitHub Pages leaves
+  out folders with a dot unless an empty `.nojekyll` is beside them
+- `worlds/index.html`: the list, as JSON whatever its name
+- `worlds/<id>`: each world, which its copies ask for newer versions
+
+The host ignores `?page=` and sends the list. Its own page for a missing file
+will do as a 404. The worlds' files are in git repositories elsewhere.
 
 ## What a world may have
 

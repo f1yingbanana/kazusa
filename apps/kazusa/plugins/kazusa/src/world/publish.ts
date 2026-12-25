@@ -28,12 +28,16 @@ import {
 import {
   commitOf,
   contains,
+  keepTag,
   OVER,
+  OWN,
   PLAY,
   PUBLISHING,
   RELEASE_TAG,
+  RELEASED,
   SENT,
   setRegistryEntry,
+  tagRelease,
   type RegistryEntry,
 } from "./repo.ts";
 import { isUpdating } from "./saves.ts";
@@ -46,12 +50,6 @@ import { isUpdating } from "./saves.ts";
  * nothing else, so no chat, diary or save can travel with it.
  */
 
-/**
- * What a world leaves behind when it goes on from a published version: its
- * creator's own commits and version tags, which git would clear away.
- */
-const OWN = "refs/kazusa/own/";
-
 /** Why a world can't be published, named for the interface to say. */
 export type PublishProblem =
   | "not-yours"
@@ -59,14 +57,16 @@ export type PublishProblem =
   | "behind"
   | "unnamed"
   | "too-big"
+  /** The version its creator typed isn't higher than the last. */
+  | "too-low"
   /** Other files are in the world's place by now. */
   | "changed";
 
 export class PublishError extends Error {
   readonly about: {
     readonly problem: PublishProblem;
-    /** The version it's `behind`. */
-    readonly version?: number;
+    /** The version it's `behind`, or `too-low` for. */
+    readonly version?: string;
   };
   constructor(message: string, about: PublishError["about"]) {
     super(message);
@@ -621,11 +621,12 @@ export function startSending(
 export function setTagsAside(git: Git): void {
   for (const tag of text(git, ["tag", "--list"]).split("\n"))
     if (RELEASE_TAG.test(tag)) {
-      // By what it names too: one of that name may be aside already.
-      const id = text(git, ["rev-parse", `refs/tags/${tag}`]);
-      git(["update-ref", `${OWN}tags/${tag}/${id}`, id]);
+      keepTag(git, tag);
       git(["update-ref", "-d", `refs/tags/${tag}`]);
     }
+  const released = ["for-each-ref", "--format=%(refname)", RELEASED];
+  for (const ref of text(git, released).split("\n"))
+    if (ref) git(["update-ref", "-d", ref]);
 }
 
 /**
@@ -637,14 +638,14 @@ export function standOnPublished(
   git: Git,
   release: {
     readonly commit: string;
-    readonly version: number;
+    readonly version: string;
     readonly repository: string;
     readonly entry: RegistryEntry;
   },
   from: string,
 ): void {
   const { commit, version, repository, entry } = release;
-  git(["update-ref", `refs/tags/v${version}.0.0`, commit]);
+  tagRelease(git, `v${version}`, commit);
   git(["config", "remote.origin.url", repository]);
   setRegistryEntry(git, "installed", entry);
   setRegistryEntry(git, "published", entry);
