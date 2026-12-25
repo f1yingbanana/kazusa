@@ -97,11 +97,13 @@ import {
   registeredAs,
   registryEntry,
   releasePage,
+  SENT,
   setRegistryEntry,
   versionOf,
 } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   deleteSave,
+  isRunning,
   isUpdating,
   listSaves,
   readRequest,
@@ -734,7 +736,7 @@ export async function downloadLiveWorld(root, report) {
   const release = await newestRelease(bin, git, url);
   if (!release) throw new Error("The creator hasn't released anything yet.");
   if (downloaded(git, release)) return;
-  clearStaleLocks(world);
+  clearLocks(world);
   const tag = `refs/tags/${release.tag}`;
   try {
     if (release.registered) await fetchReleased(bin, world, release, report);
@@ -749,9 +751,19 @@ function liveGit(root) {
   const world = path.join(root, WORLD);
   if (!isClone(world))
     throw new Error("This world isn't set up yet, so it has no saves.");
-  const git = repoGit(gitOrFail(root), world);
-  clearStaleLocks(world);
-  return { world, git };
+  return { world, git: repoGit(gitOrFail(root), world) };
+}
+
+/** Before writing. A save or load under way may hold its own locks for long. */
+function clearLocks(world) {
+  if (!isRunning(readRequest(world))) clearStaleLocks(world);
+}
+
+/** `liveGit` for a command that writes. */
+function writableGit(root) {
+  const live = liveGit(root);
+  clearLocks(live.world);
+  return live;
 }
 
 /**
@@ -846,11 +858,13 @@ async function readPublish(root, signal, over) {
 
 /** How many files `commit` changed since the world left it, if that's known. */
 function countChanged(git, commit) {
+  // One sent from here that's in it was no change of theirs.
+  const left = contains(git, commit, SENT) ? SENT : PLAY;
   try {
     const changed = text(git, [
       "diff",
       "--name-only",
-      `${PLAY}...${commit}`,
+      `${left}...${commit}`,
       "--",
       "shared",
       "workspaces",
@@ -936,7 +950,7 @@ const UPLOADS = 3;
  * changed.
  */
 export async function publishWorld(root, { codes, over }, report, signal) {
-  const stood = startPublishing(liveGit(root).git);
+  const stood = startPublishing(writableGit(root).git);
   const {
     world,
     git,
@@ -1058,7 +1072,7 @@ export async function publishWorld(root, { codes, over }, report, signal) {
   );
   // As the registry will, before anything is sent.
   checkReleased(git, commit);
-  startSending(git, world, commit, stood);
+  startSending(git, world, commit, stood, isBehind ? upload.parent : undefined);
   for (let tries = 1; ; tries++)
     try {
       await pushRelease(
@@ -1120,25 +1134,25 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     download: async () => (await downloadLiveWorld(root, progress), {}),
     saves: () => liveSaves(root),
     save: () => {
-      const { world, git } = liveGit(root);
+      const { world, git } = writableGit(root);
       return {
         request: stageRequest(git, world, { op: "save", name: id }),
       };
     },
     "save-before-update": () => {
-      const { world, git } = liveGit(root);
+      const { world, git } = writableGit(root);
       return {
         request: stageRequest(git, world, { op: "save", beforeUpdate: true }),
       };
     },
     load: () => {
-      const { world, git } = liveGit(root);
+      const { world, git } = writableGit(root);
       return {
         request: stageRequest(git, world, { op: "load", ref: id ?? "" }),
       };
     },
     "delete-save": () => {
-      const { world, git } = liveGit(root);
+      const { world, git } = writableGit(root);
       deleteSave(git, world, id ?? "");
       return {};
     },

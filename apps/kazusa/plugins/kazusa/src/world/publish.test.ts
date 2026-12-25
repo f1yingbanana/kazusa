@@ -133,8 +133,13 @@ describe("readRelease", () => {
     const starters =
       "---\nname: Player\nhome: console_room\n---\n\n# Player\n\nThe person this world is being built for.\n";
     put(page, starters);
-    expect(paths()).not.toContain(page);
-    expect(readRelease(world).skipped).toEqual([]);
+    // Nor does a workspace go out without its page.
+    put("workspaces/player/MEMORY.md", "# Player\n");
+    expect(paths().filter((file) => file.includes("player"))).toEqual([]);
+    expect(readRelease(world)).toMatchObject({
+      characters: ["ana"],
+      skipped: [],
+    });
     put(page, `${starters}\nThey run the harbor.\n`);
     expect(paths()).toContain(page);
   });

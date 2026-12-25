@@ -151,14 +151,12 @@ function withUnsent(theirs: Json, mine: Json, sent: Json): Json | undefined {
   const out: Record<string, unknown> = { ...theirs };
   for (const [key, value] of Object.entries(mine)) {
     const [next, was] = [theirs[key], sent[key]];
-    if (was === undefined) {
-      if (next !== undefined) return undefined;
-      out[key] = value;
-    } else if (isJson(value) && isJson(was) && isJson(next)) {
+    if (isJson(value) && isJson(was) && isJson(next)) {
       const inner = withUnsent(next, value, was);
       if (!inner) return undefined;
       out[key] = inner;
-    }
+    } else if (isDeepStrictEqual(next, was)) out[key] = value;
+    else if (!isDeepStrictEqual(value, was)) return undefined;
   }
   return out;
 }

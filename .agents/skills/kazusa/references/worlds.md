@@ -450,7 +450,8 @@ can't be cleaned.
   Concurrency is git's own locking: a second writer fails with git's error
   rather than corrupting anything. Git holds a lock for moments, so one older
   than ten minutes was left by a power cut and is deleted before we write
-  (`clearStaleLocks`).
+  (`clearStaleLocks`), but never while a save or load is under way: a big one
+  holds its own as long as it takes.
 - **Disk**: a clone holds each picture twice (an object in `.git` and the file),
   about 2 GB for 1 GB of art. Later: sparse checkout with pictures served from
   git, and a shallow history back to the release the world stands on.

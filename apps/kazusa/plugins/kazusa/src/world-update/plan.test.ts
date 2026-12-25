@@ -624,8 +624,10 @@ describe("a creator's own files", () => {
   const VOICE = "workspaces/amy/voice/voice.json";
   const STICKERS = "workspaces/amy/stickers/stickers.json";
   const cloned = { source: "clone", id: "mine" };
-  const voice = (style: string, voices = {}) =>
-    `${JSON.stringify({ style, voices }, null, 2)}\n`;
+  const recording = { source: "recording" };
+  const taped = { ...recording, from: "tape.wav" };
+  const voice = (style: string, voices = {}, said: object | null = recording) =>
+    `${JSON.stringify({ style, ...(said && { recording: said }), voices }, null, 2)}\n`;
 
   /** The version published, what it was made from here, and a newer one. */
   function creator(newer: Record<string, string>) {
@@ -638,7 +640,7 @@ describe("a creator's own files", () => {
       put(dir, VOICE, voice("soft"));
       put(dir, STICKERS, '{\n  "stickers": {}\n}\n');
     }
-    put(live, VOICE, voice("soft", { elevenlabs: cloned }));
+    put(live, VOICE, voice("soft", { elevenlabs: cloned }, taped));
     put(live, STICKERS, '{"stickers": {}}');
     for (const [file, text] of Object.entries(newer))
       if (text) put(v2, file, text);
@@ -662,13 +664,16 @@ describe("a creator's own files", () => {
       [VOICE, "updated"],
     ]);
     apply(live, v2, plan);
-    expect(get(live, VOICE)).toBe(voice("loud", { elevenlabs: cloned }));
+    expect(get(live, VOICE)).toBe(voice("loud", { elevenlabs: cloned }, taped));
   });
 
   it("ask before one of those would be lost", () => {
     const preset = { elevenlabs: { source: "preset", id: "theirs" } };
     expect(
       creator({ [VOICE]: voice("soft", preset) }).plan.changes,
+    ).toMatchObject([{ path: VOICE, outcome: "conflict" }]);
+    expect(
+      creator({ [VOICE]: voice("soft", {}, null) }).plan.changes,
     ).toMatchObject([{ path: VOICE, outcome: "conflict" }]);
     expect(creator({ [VOICE]: "" }).plan.changes).toMatchObject([
       { path: VOICE, outcome: "orphaned" },

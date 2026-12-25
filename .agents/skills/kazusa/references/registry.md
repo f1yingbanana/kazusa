@@ -115,11 +115,13 @@ update to take.
 `refs/kazusa/sent` is a version whose answer never came. The world goes on from
 it too, but only while it has the files that were sent. Those are read long
 before the code is typed in, so `refs/kazusa/publishing` is set before the first
-is read. Loading a save or taking an update drops both (`leaveSent`): nothing is
-sent then, and a version already sent isn't stood on, so it comes back as an
-update. Both are changed together with `play` in one git transaction, and one
-left by a crash stops nothing. Publishing can't be cancelled while the registry
-takes a version, when nobody could say whether it's out.
+is read. One sent on top of a version without its changes doesn't go on from
+that one, which `refs/kazusa/over` names: until it's out, that's still a
+warning. Loading a save or taking an update drops all three (`leaveSent`):
+nothing is sent then, and a version already sent isn't stood on, so it comes
+back as an update. They are changed together with `play` in one git transaction,
+and one left by a crash stops nothing. Publishing can't be cancelled while the
+registry takes a version, when nobody could say whether it's out.
 
 What play wrote in goes as `parent` had it, or as this world's own version did
 when that goes out without `parent`'s changes. So publishing from another

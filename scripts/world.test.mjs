@@ -38,6 +38,7 @@ import {
   downloadSize,
   fetchWorld,
   listWorlds,
+  liveSaves,
   publishWorld,
   SOURCES,
   WORLD,
@@ -950,6 +951,57 @@ describe("a registry", () => {
     expect((await checkLiveWorld(first.root)).newer).toBe(false);
   }, 40_000);
 
+  it("asks again when what went without a newer version never went out", async () => {
+    const { seen, first, second } = await twoMachines();
+    put(path.join(second.live, TIDES), "# Tides\n");
+    put(path.join(second.live, MEMORY), "# Arona\n\nI know the tides.\n");
+    await publishWorld(second.root, { codes: codes() }, () => {});
+    put(path.join(first.live, "workspaces/arona/wiki/days/2027-01-01.md"), "");
+    put(path.join(first.live, "shared/wiki/concepts/fog.md"), "# Fog\n");
+    const theirs = seen.world.commit;
+    const cancelled = async () => {
+      const controller = new AbortController();
+      await expect(
+        publishWorld(
+          first.root,
+          { codes: codes(), over: theirs },
+          ({ stage, percent }) =>
+            stage === "sending" && percent && controller.abort(),
+          controller.signal,
+        ),
+      ).rejects.toThrow();
+      expect(seen.world.version).toBe(2);
+      expect((await checkPublish(first.root)).behind).toMatchObject({
+        version: 2,
+      });
+    };
+    await cancelled();
+    await expect(
+      publishWorld(first.root, { codes: codes() }, () => {}),
+    ).rejects.toMatchObject({ about: { problem: "behind", version: 2 } });
+    await cancelled();
+    // It did go out this time, though nobody heard.
+    seen.mute = true;
+    await expect(
+      publishWorld(first.root, { codes: codes(), over: theirs }, () => {}),
+    ).rejects.toThrow("Down.");
+    seen.mute = false;
+    expect(seen.world.version).toBe(3);
+    expect(git(seen.repository, "show", `main:${MEMORY}`)).toBe(
+      "# Arona\n\nI know the harbor.",
+    );
+    expect((await checkPublish(first.root)).behind).toBeNull();
+    // Somebody else's one page on top of it counts as one.
+    await update(second);
+    put(path.join(second.live, MOON), "# Moon\n");
+    await publishWorld(second.root, { codes: codes() }, () => {});
+    await downloadLiveWorld(first.root, () => {});
+    expect((await checkPublish(first.root)).behind).toMatchObject({
+      version: 4,
+      changed: 1,
+    });
+  }, 60_000);
+
   it("takes a picture changed elsewhere over the original of the one it sent", async () => {
     const seen = await registry();
     const first = await started();
@@ -1126,6 +1178,22 @@ describe("a registry", () => {
     save.load();
     expect(existsSync(held)).toBe(true);
     for (const name of left) lock(name, old);
+    // A long load has its own, and Saves asks how it's going all the while.
+    const index = path.join(first.live, ".git/index.lock");
+    const request = (phase) =>
+      put(
+        path.join(first.live, ".state/kazusa/save-request.json"),
+        JSON.stringify({ op: "load", phase }),
+      );
+    request("loading");
+    liveSaves(first.root);
+    await expect(
+      publishWorld(first.root, { codes: codes() }, () => {}),
+    ).rejects.toThrow();
+    expect(existsSync(index)).toBe(true);
+    request("done");
+    liveSaves(first.root);
+    expect(existsSync(index)).toBe(true);
     first.name("Harbor");
     await publishWorld(first.root, { codes: codes() }, () => {});
     expect((await checkPublish(first.root)).version).toBe(2);

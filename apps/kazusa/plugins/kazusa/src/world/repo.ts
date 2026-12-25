@@ -530,6 +530,8 @@ export const PUBLISHING = "refs/kazusa/publishing";
  * files go on from it, whether or not it was taken.
  */
 export const SENT = "refs/kazusa/sent";
+/** The newest version `SENT` is on top of without what it changed. */
+export const OVER = "refs/kazusa/over";
 
 /**
  * For whatever puts other files in the world's place. They may lack what went
@@ -537,5 +539,5 @@ export const SENT = "refs/kazusa/sent";
  * than `play` does.
  */
 export function leaveSent(git: Git): void {
-  for (const ref of [PUBLISHING, SENT]) git(["update-ref", "-d", ref]);
+  for (const ref of [PUBLISHING, SENT, OVER]) git(["update-ref", "-d", ref]);
 }

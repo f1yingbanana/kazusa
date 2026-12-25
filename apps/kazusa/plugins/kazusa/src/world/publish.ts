@@ -28,6 +28,7 @@ import {
 import {
   commitOf,
   contains,
+  OVER,
   PLAY,
   PUBLISHING,
   RELEASE_TAG,
@@ -270,7 +271,7 @@ export function readRelease(world: string): Release {
     // Without a page in the World Wiki, a workspace is what's left of someone
     // taken out of the cast. One whose page can't go stays here with it.
     const page = `shared/wiki/characters/${id}.md`;
-    if (!existsSync(path.join(world, page)) || skipped.includes(page)) continue;
+    if (!files.some((file) => file.path === page)) continue;
     characters.push(id);
     const own = filesIn(path.join(world, home));
     for (const name of own)
@@ -560,10 +561,11 @@ export function pushRelease(
 /**
  * Whether the world goes on from version `commit`: `play` has it, or it was
  * sent from here and the answer never came. Published without it, what it
- * changed would be undone.
+ * changed would be undone, as what was sent on top of `OVER` does.
  */
 export const goesOnFrom = (git: Git, commit: string): boolean =>
-  contains(git, PLAY, commit) || contains(git, SENT, commit);
+  contains(git, PLAY, commit) ||
+  (contains(git, SENT, commit) && !contains(git, OVER, commit));
 
 /** Changes refs all at once, or none when one isn't as `changes` has it. */
 function changeRefs(git: Git, changes: readonly string[]): boolean {
@@ -589,12 +591,14 @@ export function startPublishing(git: Git): string {
 /**
  * Before `commit` is sent, made of the files that stood on `from`. Refused when
  * they aren't the world's any more: a save was loaded, or an update taken.
+ * `over` is the version it goes on top of without what that changed.
  */
 export function startSending(
   git: Git,
   world: string,
   commit: string,
   from: string,
+  over?: string,
 ): void {
   if (
     isUpdating(world) ||
@@ -602,6 +606,7 @@ export function startSending(
       `verify refs/heads/${PLAY} ${from}`,
       `delete ${PUBLISHING} ${from}`,
       `update ${SENT} ${commit}`,
+      ...(over ? [`update ${OVER} ${over}`] : []),
     ])
   )
     throw new PublishError("The world changed meanwhile.", {
@@ -648,6 +653,7 @@ export function standOnPublished(
     changeRefs(git, [
       `update refs/heads/${PLAY} ${commit} ${from}`,
       `delete ${SENT} ${commit}`,
+      `delete ${OVER}`,
     ])
   )
     git(["read-tree", commit]);
