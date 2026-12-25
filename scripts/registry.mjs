@@ -6,6 +6,7 @@
  */
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
+import { WORLD_VERSION } from "../apps/kazusa/plugins/kazusa/src/world/versions.ts";
 
 /** Whether it leads to this machine. */
 const isLocal = (url) =>
@@ -33,6 +34,9 @@ const Id = z
   .max(100)
   .regex(/^[\w-]+$/);
 
+const Commit = z.string().regex(/^[0-9a-f]{40}$/);
+const Version = z.string().regex(WORLD_VERSION);
+
 /** What a registry answers with, its addresses ones that `allowed` takes. */
 function answers(allowed) {
   const Address = z.string().max(2000).refine(allowed);
@@ -44,19 +48,16 @@ function answers(allowed) {
       cover: Address.nullish(),
       page: Address,
       repository: Address,
-      version: z.number().int().positive(),
-      commit: z.string().regex(/^[0-9a-f]{40}$/),
+      version: Version,
+      commit: Commit,
     }),
     Upload: z.object({
       world: Id,
       repository: Address,
       key: z.string().regex(/^[\x21-\x7e]+$/),
       package: z.string().regex(/^[a-z0-9][a-z0-9._-]*$/),
-      version: z.number().int().positive(),
-      parent: z
-        .string()
-        .regex(/^[0-9a-f]{40}$/)
-        .nullable(),
+      last: Version.nullable(),
+      parent: Commit.nullable(),
     }),
     Start: z.object({
       id: Id,
@@ -97,14 +98,34 @@ async function request(url, { secret, body, signal, timeout }) {
     answer = await response.json();
   } catch (error) {
     if (signal?.aborted) throw new Error("Cancelled.");
-    throw new Error("Couldn't connect. Check your connection.", {
-      cause: error,
-    });
+    // With its status: plain files have a page, not JSON, for one that's gone.
+    throw Object.assign(
+      new Error("Couldn't connect. Check your connection.", { cause: error }),
+      { status: response?.status },
+    );
   }
   if (response.ok) return answer?.data;
   throw Object.assign(
     new Error(answer?.error?.message ?? "The server refused it."),
     { code: answer?.error?.code ?? "unknown", status: response.status },
+  );
+}
+
+/** An address without a slash at its end. */
+const trim = (url) => url.replace(/\/$/, "");
+
+/**
+ * Which of `worlds` is at `address`: the one whose page it is, or else the one
+ * whose ID it ends in. A registry may answer with worlds that aren't there,
+ * such as its whole list when it can't look one up.
+ */
+function worldAt(worlds, address) {
+  const { origin, pathname } = new URL(address);
+  const path = trim(pathname);
+  const asked = [trim(address), origin + path];
+  return (
+    worlds.find(({ page }) => asked.includes(trim(page))) ??
+    worlds.find(({ id }) => path.endsWith(`/${id}`))
   );
 }
 
@@ -178,22 +199,23 @@ export async function findRegistry(origin, signal) {
       worlds
         ? ask(z.array(World), worlds, { timeout: 10_000, once: true })
         : [],
-    /** The one whose page is at `page`. */
+    /** The one at an address (`worldAt`). */
     at: async (page) =>
       worlds
-        ? (
+        ? worldAt(
             await ask(
               z.array(World),
               `${worlds}?${new URLSearchParams({ page })}`,
               { signal },
-            )
-          )[0]
+            ),
+            page,
+          )
         : undefined,
     /** One by its ID; undefined when it's no longer there. */
     world: async (id) => {
       if (!worlds) return undefined;
       try {
-        return await ask(World, `${worlds}/${encodeURIComponent(id)}`, {
+        return await ask(World, `${trim(worlds)}/${encodeURIComponent(id)}`, {
           timeout: 20_000,
           once: true,
         });
@@ -216,10 +238,10 @@ export async function findRegistry(origin, signal) {
             body: { code },
             signal,
           }),
-        finish: (commit) =>
+        finish: (commit, version) =>
           ask(Result, `${publish}/${id}/finish`, {
             secret,
-            body: { commit },
+            body: { commit, version },
             signal,
           }),
       };

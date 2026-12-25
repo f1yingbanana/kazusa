@@ -59,14 +59,16 @@ export type PublishProblem =
   | "behind"
   | "unnamed"
   | "too-big"
+  /** The version its creator typed isn't higher than the last. */
+  | "too-low"
   /** Other files are in the world's place by now. */
   | "changed";
 
 export class PublishError extends Error {
   readonly about: {
     readonly problem: PublishProblem;
-    /** The version it's `behind`. */
-    readonly version?: number;
+    /** The version it's `behind`, or `too-low` for. */
+    readonly version?: string;
   };
   constructor(message: string, about: PublishError["about"]) {
     super(message);
@@ -591,21 +593,23 @@ export function startPublishing(git: Git): string {
 /**
  * Before `commit` is sent, made of the files that stood on `from`. Refused when
  * they aren't the world's any more: a save was loaded, or an update taken.
- * `over` is the version it goes on top of without what that changed.
+ * `over` is the version it goes on top of without what that changed, and
+ * `refused` the commit it's sent in place of.
  */
 export function startSending(
   git: Git,
   world: string,
   commit: string,
   from: string,
-  over?: string,
+  { over, refused }: { readonly over?: string; readonly refused?: string },
 ): void {
   if (
     isUpdating(world) ||
     !changeRefs(git, [
       `verify refs/heads/${PLAY} ${from}`,
-      `delete ${PUBLISHING} ${from}`,
-      `update ${SENT} ${commit}`,
+      ...(refused
+        ? [`update ${SENT} ${commit} ${refused}`]
+        : [`delete ${PUBLISHING} ${from}`, `update ${SENT} ${commit}`]),
       ...(over ? [`update ${OVER} ${over}`] : []),
     ])
   )
@@ -637,14 +641,14 @@ export function standOnPublished(
   git: Git,
   release: {
     readonly commit: string;
-    readonly version: number;
+    readonly version: string;
     readonly repository: string;
     readonly entry: RegistryEntry;
   },
   from: string,
 ): void {
   const { commit, version, repository, entry } = release;
-  git(["update-ref", `refs/tags/v${version}.0.0`, commit]);
+  git(["update-ref", `refs/tags/v${version}`, commit]);
   git(["config", "remote.origin.url", repository]);
   setRegistryEntry(git, "installed", entry);
   setRegistryEntry(git, "published", entry);

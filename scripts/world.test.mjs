@@ -103,6 +103,10 @@ function kazusa(source = published()) {
 /** Where a picked world is cloned before it moves into `world/`. */
 const cloning = (root) => path.join(root, "apps/kazusa/library/.world.cloning");
 
+/** Whether `version` may follow `last`, as a registry counts. */
+const isHigher = (version, last) =>
+  last === null || version.localeCompare(last, "en", { numeric: true }) > 0;
+
 /** A release the creator tags with notes, as Publish will. */
 function release(source, version, file = "shared/wiki/concepts/more.md") {
   put(path.join(source, file), `${version}\n`);
@@ -539,6 +543,8 @@ describe("a registry", () => {
       world: null,
       listed: false,
     };
+    /** The last version, or a higher one that's no longer there. */
+    const last = () => seen.last ?? seen.world?.version ?? null;
     const login = `Basic ${Buffer.from("x-access-token:k").toString("base64")}`;
     server = createServer(async (request, response) => {
       if (request.url.startsWith("/git/")) {
@@ -573,7 +579,9 @@ describe("a registry", () => {
         return answer(
           seen.world &&
             seen.listed &&
-            [null, page].includes(searchParams.get("page"))
+            [null, page, `${seen.origin}/start/1`].includes(
+              searchParams.get("page"),
+            )
             ? [seen.world]
             : [],
         );
@@ -591,6 +599,11 @@ describe("a registry", () => {
       if (pathname.endsWith("/finish")) {
         seen.finished.push(body.commit);
         if (seen.finished.length === 1) return request.socket.destroy();
+        if (
+          seen.world?.commit !== body.commit &&
+          !isHigher(body.version, last())
+        )
+          return refuse(422, "kazusa_version_refused", "Higher, please.");
         const main = git(repository, "rev-parse", "main");
         if (seen.world?.commit !== body.commit)
           seen.world = {
@@ -601,12 +614,16 @@ describe("a registry", () => {
             cover: null,
             page,
             repository: `${seen.origin}/git/harbor`,
-            version: (seen.world?.version ?? 0) + 1,
+            version: body.version,
             commit: main,
           };
         // Took it, and can't say so.
         if (seen.mute) return refuse(500, "down", "Down.");
-        return answer({ status: seen.listed ? "released" : "reviewing", page });
+        return answer({
+          status: seen.listed ? "released" : "reviewing",
+          version: seen.answered ?? seen.world.version,
+          page,
+        });
       }
       if (body.code !== "AB12")
         return refuse(403, "kazusa_publish_code_wrong", "Wrong.");
@@ -616,7 +633,7 @@ describe("a registry", () => {
         repository: `${seen.origin}/git/${seen.keys === 1 || seen.isDown ? "down" : "harbor"}`,
         key: "k",
         package: "harbor",
-        version: (seen.world?.version ?? 0) + 1,
+        last: last(),
         parent: seen.world?.commit ?? null,
       });
     });
@@ -679,12 +696,13 @@ describe("a registry", () => {
       problem: null,
       page: null,
       version: null,
+      next: "1.0.0",
     });
     const progress = [];
     const page = `${seen.origin}/me/harbor`;
     await expect(
       publishWorld(root, { codes: codes() }, (at) => progress.push(at)),
-    ).resolves.toEqual({ version: 1, listed: false, page });
+    ).resolves.toEqual({ version: "1.0.0", listed: false, page });
     const url = `${seen.origin}/confirm`;
     expect(progress.slice(0, 2)).toEqual([
       { stage: "confirming", percent: 0, url },
@@ -707,7 +725,8 @@ describe("a registry", () => {
     await expect(checkPublish(root)).resolves.toMatchObject({
       problem: null,
       page,
-      version: 1,
+      version: "1.0.0",
+      next: "1.1.0",
     });
     // Someone who has since lived in it goes as they were published.
     put(path.join(live, "workspaces/arona/wiki/days/2026-10-24.md"), "A day");
@@ -728,7 +747,7 @@ describe("a registry", () => {
     ).toContain("A secret.");
     for (seen.listed of [false, true])
       await expect(checkLiveWorld(root)).resolves.toMatchObject({
-        current: { version: "2.0.0" },
+        current: { version: "1.1.0" },
         newer: false,
       });
 
@@ -751,13 +770,90 @@ describe("a registry", () => {
     // Out from another machine, while the first upload here fails.
     const other = (at) => {
       if (at.stage !== "sending") return;
-      seen.world = { version: 1, commit: "a".repeat(40) };
+      seen.world = { version: "1.0.0", commit: "a".repeat(40) };
     };
     await expect(publishWorld(root, { codes: codes() }, other)).rejects.toThrow(
       "from elsewhere",
     );
     expect(seen.keys).toBe(2);
     expect(git(seen.repository, "for-each-ref")).toBe("");
+  }, 40_000);
+
+  const versionSent = (seen) =>
+    JSON.parse(git(seen.repository, "show", "main:package.json")).version;
+
+  it("goes out as the version its creator typed, if it's higher", async () => {
+    const { seen, first, second } = await twoMachines();
+    const publish = (world, version, given = codes()) =>
+      publishWorld(world.root, { codes: given, version }, () => {});
+    await expect(publish(first, "1.9.0")).resolves.toMatchObject({
+      version: "1.9.0",
+    });
+    const asked = seen.started.length;
+    await expect(publish(first, "1.9.0")).rejects.toMatchObject({
+      about: { problem: "too-low", version: "1.9.0" },
+    });
+    expect(seen.started).toHaveLength(asked);
+    // Higher as numbers, though not as text. The answer names a later one, as it
+    // may when it's asked twice.
+    seen.answered = "4.0.0";
+    await expect(publish(first, "1.10.0")).resolves.toMatchObject({
+      version: "1.10.0",
+    });
+    expect(versionSent(seen)).toBe("1.10.0");
+    expect(git(first.live, "tag")).toBe("v1.0.0\nv1.10.0\nv1.9.0");
+    await expect(checkPublish(first.root)).resolves.toMatchObject({
+      version: "1.10.0",
+      next: "1.10.1",
+    });
+    // Only told of a higher one once the code is in, it sends nothing either.
+    seen.last = "3.0.0";
+    const sent = git(seen.repository, "rev-parse", "main");
+    await expect(publish(first, "2.0.0")).rejects.toMatchObject({
+      about: { problem: "too-low", version: "3.0.0" },
+    });
+    expect(git(seen.repository, "rev-parse", "main")).toBe(sent);
+    await expect(checkLiveWorld(second.root)).resolves.toMatchObject({
+      current: { version: "1.0.0" },
+      latest: { version: "1.10.0" },
+      newer: true,
+    });
+  }, 40_000);
+
+  it("puts another in place of a version that's refused", async () => {
+    const { seen, first } = await twoMachines();
+    put(path.join(first.live, TIDES), "# Tides\n");
+    const parent = seen.world.commit;
+    // The registry finds out about a higher one while it takes this one.
+    const higher = (last) => (at) => {
+      if (at.stage === "checking") seen.last ??= last;
+    };
+    await expect(
+      publishWorld(first.root, { codes: codes() }, higher("1.5.0")),
+    ).resolves.toMatchObject({ version: "1.6.0" });
+    const [refused, taken] = seen.finished.slice(-2);
+    expect(taken).not.toBe(refused);
+    expect(git(seen.repository, "rev-parse", "main")).toBe(taken);
+    expect(git(seen.repository, "rev-parse", "main^")).toBe(parent);
+    expect(versionSent(seen)).toBe("1.6.0");
+    expect(git(first.live, "rev-parse", PLAY)).toBe(taken);
+
+    // Not in place of the one its creator typed: that's theirs to change.
+    seen.last = undefined;
+    await expect(
+      publishWorld(
+        first.root,
+        { codes: codes(), version: "1.7.0" },
+        higher("1.8.0"),
+      ),
+    ).rejects.toMatchObject({
+      about: { problem: "too-low", version: "1.8.0" },
+    });
+    expect(seen.world.version).toBe("1.6.0");
+    await expect(
+      publishWorld(first.root, { codes: codes(), version: "1.9.0" }, () => {}),
+    ).resolves.toMatchObject({ version: "1.9.0" });
+    expect(git(seen.repository, "rev-parse", "main^")).toBe(taken);
   }, 40_000);
 
   it("won't publish a world somebody else made", async () => {
@@ -791,7 +887,7 @@ describe("a registry", () => {
     await expect(checkPublish(second.root)).resolves.toMatchObject({
       problem: null,
       page: seen.world.page,
-      version: 1,
+      version: "1.0.0",
     });
     put(path.join(second.live, TIDES), "# Tides\n");
     // Played with there, who knows what they were published knowing.
@@ -799,13 +895,13 @@ describe("a registry", () => {
     put(path.join(second.live, MEMORY), "# Arona\n\nA secret.\n");
     await expect(
       publishWorld(second.root, { codes: codes() }, () => {}),
-    ).resolves.toMatchObject({ version: 2 });
+    ).resolves.toMatchObject({ version: "1.1.0" });
     expect(seen.started.at(-1).world).toBe("1");
     expect(git(seen.repository, "show", `main:${TIDES}`)).toBe("# Tides");
     expect(git(seen.repository, "show", `main:${MEMORY}`)).toBe(
       "# Arona\n\nI know the harbor.",
     );
-    expect((await checkPublish(second.root)).version).toBe(2);
+    expect((await checkPublish(second.root)).version).toBe("1.1.0");
     await expect(checkLiveWorld(second.root)).resolves.toMatchObject({
       newer: false,
     });
@@ -814,14 +910,14 @@ describe("a registry", () => {
     put(path.join(first.live, MOON), "# Moon\n");
     await expect(checkPublish(first.root)).resolves.toMatchObject({
       problem: "behind",
-      version: 1,
-      behind: { version: 2, commit: seen.world.commit, changed: null },
+      version: "1.1.0",
+      behind: { commit: seen.world.commit, changed: null },
     });
     await expect(publishWorld(first.root, {}, () => {})).rejects.toThrow(
       "behind",
     );
     await expect(checkLiveWorld(first.root)).resolves.toMatchObject({
-      latest: { version: "2.0.0" },
+      latest: { version: "1.1.0" },
       newer: true,
     });
     await downloadLiveWorld(first.root, () => {});
@@ -846,12 +942,12 @@ describe("a registry", () => {
     await publishWorld(first.root, { codes: codes() }, () => {});
     expect(git(seen.repository, "show", `main:${TIDES}`)).toBe("# Tides");
     expect(git(seen.repository, "show", `main:${MOON}`)).toBe("# Moon");
-    expect(seen.world.version).toBe(3);
+    expect(seen.world.version).toBe("1.2.0");
   }, 40_000);
 
   it("finds out it's behind before anything is sent, if not before", async () => {
     const { seen, second } = await twoMachines();
-    const newest = { ...seen.world, version: 2, commit: "a".repeat(40) };
+    const newest = { ...seen.world, version: "1.1.0", commit: "a".repeat(40) };
     // Out from the other machine while its creator types the code.
     async function* late() {
       seen.world = newest;
@@ -860,7 +956,7 @@ describe("a registry", () => {
     const sent = git(seen.repository, "rev-parse", "main");
     await expect(
       publishWorld(second.root, { codes: late() }, () => {}),
-    ).rejects.toThrow("Version 2 was published from elsewhere");
+    ).rejects.toThrow("Version 1.1.0 was published from elsewhere");
     expect(git(seen.repository, "rev-parse", "main")).toBe(sent);
   }, 40_000);
 
@@ -896,11 +992,11 @@ describe("a registry", () => {
       publishWorld(first.root, { codes: codes() }, () => {}),
     ).rejects.toThrow("Down.");
     seen.mute = false;
-    expect(seen.world.version).toBe(2);
+    expect(seen.world.version).toBe("1.0.1");
     expect((await checkPublish(first.root)).problem).toBeNull();
     await expect(
       publishWorld(first.root, { codes: codes() }, () => {}),
-    ).resolves.toMatchObject({ version: 3 });
+    ).resolves.toMatchObject({ version: "1.0.2" });
   }, 40_000);
 
   it("goes out without a newer version's changes only when told of that one", async () => {
@@ -924,18 +1020,20 @@ describe("a registry", () => {
         { codes: late(), over: behind.commit },
         () => {},
       ),
-    ).rejects.toMatchObject({ about: { problem: "behind", version: 3 } });
+    ).rejects.toMatchObject({ about: { problem: "behind", version: "1.2.0" } });
     const third = seen.world.commit;
     expect(git(seen.repository, "rev-parse", "main")).toBe(third);
     await expect(
       publishWorld(first.root, { over: behind.commit }, () => {}),
-    ).rejects.toMatchObject({ about: { problem: "behind", version: 3 } });
+    ).rejects.toMatchObject({ about: { problem: "behind", version: "1.2.0" } });
 
     const again = await checkPublish(first.root);
-    expect(again.behind).toEqual({ version: 3, commit: third, changed: 3 });
+    expect(again.version).toBe("1.2.0");
+    expect(again.behind).toEqual({ commit: third, changed: 3 });
     await expect(
       publishWorld(first.root, { codes: codes(), over: third }, () => {}),
-    ).resolves.toMatchObject({ version: 4 });
+      // Without two pages that one has.
+    ).resolves.toMatchObject({ version: "2.0.0" });
     expect(git(seen.repository, "rev-parse", "main^")).toBe(third);
     const files = git(seen.repository, "ls-tree", "-r", "--name-only", "main");
     expect(files).toContain(MOON);
@@ -946,7 +1044,7 @@ describe("a registry", () => {
     expect(await checkPublish(first.root)).toMatchObject({
       problem: null,
       behind: null,
-      version: 4,
+      version: "2.0.0",
     });
     expect((await checkLiveWorld(first.root)).newer).toBe(false);
   }, 40_000);
@@ -970,15 +1068,16 @@ describe("a registry", () => {
           controller.signal,
         ),
       ).rejects.toThrow();
-      expect(seen.world.version).toBe(2);
-      expect((await checkPublish(first.root)).behind).toMatchObject({
-        version: 2,
+      expect(seen.world.version).toBe("1.1.0");
+      expect(await checkPublish(first.root)).toMatchObject({
+        problem: "behind",
+        version: "1.1.0",
       });
     };
     await cancelled();
     await expect(
       publishWorld(first.root, { codes: codes() }, () => {}),
-    ).rejects.toMatchObject({ about: { problem: "behind", version: 2 } });
+    ).rejects.toMatchObject({ about: { problem: "behind", version: "1.1.0" } });
     await cancelled();
     // It did go out this time, though nobody heard.
     seen.mute = true;
@@ -986,7 +1085,7 @@ describe("a registry", () => {
       publishWorld(first.root, { codes: codes(), over: theirs }, () => {}),
     ).rejects.toThrow("Down.");
     seen.mute = false;
-    expect(seen.world.version).toBe(3);
+    expect(seen.world.version).toBe("2.0.0");
     expect(git(seen.repository, "show", `main:${MEMORY}`)).toBe(
       "# Arona\n\nI know the harbor.",
     );
@@ -996,9 +1095,9 @@ describe("a registry", () => {
     put(path.join(second.live, MOON), "# Moon\n");
     await publishWorld(second.root, { codes: codes() }, () => {});
     await downloadLiveWorld(first.root, () => {});
-    expect((await checkPublish(first.root)).behind).toMatchObject({
-      version: 4,
-      changed: 1,
+    expect(await checkPublish(first.root)).toMatchObject({
+      version: "2.1.0",
+      behind: { changed: 1 },
     });
   }, 60_000);
 
@@ -1085,7 +1184,7 @@ describe("a registry", () => {
     expect(sent.config.user).toEqual({ id: "user:player", name: "Player" });
   }, 40_000);
 
-  /** Saves `first`'s game, then adds a page and publishes it as version 2. */
+  /** Saves `first`'s game, then adds a page to publish. */
   async function saved({ live }) {
     const repo = worldGit(live);
     const config = { user: { id: "user:me", name: "Me" } };
@@ -1141,7 +1240,7 @@ describe("a registry", () => {
       );
       expect(loaded).toBe(true);
       // Before anything was sent, nothing is; after that, it's out.
-      expect(seen.world.version).toBe(sent ? 2 : 1);
+      expect(seen.world.version).toBe(sent ? "1.1.0" : "1.0.0");
       if (!sent) return;
       // It has none of what went out, so it doesn't stand on it.
       expect(git(first.live, "rev-parse", PLAY)).toBe(stood);
@@ -1165,7 +1264,7 @@ describe("a registry", () => {
     };
     const left = [
       ...["refs/kazusa/sent", "refs/kazusa/publishing", "refs/heads/play"],
-      ...["refs/saves/older", "refs/tags/v2.0.0", "HEAD", "index", "config"],
+      ...["refs/saves/older", "refs/tags/v1.0.1", "HEAD", "index", "config"],
     ];
     for (const name of left) lock(name, old);
     // Somebody may be running git.
@@ -1196,7 +1295,7 @@ describe("a registry", () => {
     expect(existsSync(index)).toBe(true);
     first.name("Harbor");
     await publishWorld(first.root, { codes: codes() }, () => {});
-    expect((await checkPublish(first.root)).version).toBe(2);
+    expect((await checkPublish(first.root)).version).toBe("1.0.1");
   }, 40_000);
 
   it("undoes nothing when one is loaded after an answer that never came", async () => {
@@ -1228,7 +1327,7 @@ describe("a registry", () => {
     await expect(
       publishWorld(first.root, { codes: late() }, () => {}),
     ).rejects.toThrow("changed meanwhile");
-    expect(seen.world.version).toBe(2);
+    expect(seen.world.version).toBe("1.1.0");
     // Nothing is left in the way of the next try.
     await publishWorld(first.root, { codes: codes() }, () => {});
     expect(git(seen.repository, "show", `main:${TIDES}`)).toBe("# Tides");
@@ -1250,10 +1349,10 @@ describe("a registry", () => {
     first.name("Harbor");
     await expect(
       publishWorld(first.root, { codes: codes() }, () => {}),
-    ).rejects.toMatchObject({ about: { problem: "behind", version: 1 } });
+    ).rejects.toMatchObject({ about: { problem: "behind", version: "1.0.0" } });
     await expect(checkPublish(first.root)).resolves.toMatchObject({
       problem: "behind",
-      behind: { version: 1 },
+      version: "1.0.0",
     });
     await expect(checkLiveWorld(first.root)).resolves.toMatchObject({
       latest: { version: "1.0.0" },
@@ -1272,7 +1371,7 @@ describe("a registry", () => {
     seen.listed = false;
     await expect(
       publishWorld(first.root, { codes: codes() }, () => {}),
-    ).rejects.toMatchObject({ about: { problem: "behind", version: 2 } });
+    ).rejects.toMatchObject({ about: { problem: "behind", version: "1.1.0" } });
     await update(first);
     await publishWorld(first.root, { codes: codes() }, () => {});
     expect(git(seen.repository, "show", `main:${TIDES}`)).toBe("# Tides");
@@ -1366,6 +1465,11 @@ describe("a registry", () => {
     ).rejects.not.toThrow("no world at");
     await expect(cloneWorld(root, page)).resolves.toBe(page);
     await expect(cloneWorld(root, page)).resolves.toBe(page);
+    // Its registry has another address for it, that never changes.
+    const hosted = kazusa();
+    await expect(
+      cloneWorld(hosted.root, `${seen.origin}/start/1`),
+    ).resolves.toBe(page);
     // Another world of the same repository isn't this one.
     git(live, "config", "kazusa.installed.world", "2");
     await cloneWorld(root, page);
@@ -1392,7 +1496,7 @@ describe("a registry", () => {
     // Whatever else reaches its repository isn't a version.
     git(seen.repository, "tag", "v9.0.0", "main");
     await expect(checkLiveWorld(root)).resolves.toMatchObject({
-      latest: { version: "2.0.0", commit: seen.world.commit },
+      latest: { version: "1.1.0", commit: seen.world.commit },
       newer: true,
       downloaded: false,
     });
@@ -1401,20 +1505,31 @@ describe("a registry", () => {
       newer: true,
       downloaded: true,
     });
-    expect(git(live, "tag")).toBe("v1.0.0\nv2.0.0");
+    expect(git(live, "tag")).toBe("v1.0.0\nv1.1.0");
 
     // Going by its repository's address, it's still the same world.
     await expect(cloneWorld(root, seen.world.repository)).resolves.toBe(page);
 
-    // A bad later version is refused, and the world stays as it is.
+    // One with a lower number is no update.
     const good = seen.world;
+    seen.world = { ...good, version: "0.9.0", commit: "a".repeat(40) };
+    await expect(checkLiveWorld(root)).resolves.toMatchObject({
+      latest: { version: "0.9.0" },
+      newer: false,
+    });
+
+    // A bad later version is refused, and the world stays as it is.
     const bad = published();
     git(bad, "push", "--quiet", "--force", seen.repository, "HEAD:main");
-    seen.world = { ...good, version: 3, commit: git(bad, "rev-parse", "HEAD") };
+    seen.world = {
+      ...good,
+      version: "1.2.0",
+      commit: git(bad, "rev-parse", "HEAD"),
+    };
     await expect(downloadLiveWorld(root, () => {})).rejects.toThrow(
       "This world can't be used",
     );
-    expect(git(live, "tag")).toBe("v1.0.0\nv2.0.0");
+    expect(git(live, "tag")).toBe("v1.0.0\nv1.1.0");
     expect(git(live, "rev-parse", PLAY)).not.toBe(seen.world.commit);
 
     // Nor does it go by its repository's tags when its registry isn't known.
@@ -1426,11 +1541,11 @@ describe("a registry", () => {
     // Taken down, the copy here goes on with what it has.
     seen.listed = false;
     await expect(checkLiveWorld(root)).resolves.toMatchObject({
-      latest: { version: "2.0.0", url: null },
+      latest: { version: "1.1.0", url: null },
       downloaded: true,
     });
     await downloadLiveWorld(root, () => {});
-    git(live, "tag", "--delete", "v2.0.0");
+    git(live, "tag", "--delete", "v1.1.0");
     await expect(checkLiveWorld(root)).resolves.toMatchObject({
       latest: null,
       newer: false,
@@ -1446,7 +1561,7 @@ describe("a registry", () => {
       name: "Harbor",
       page: `${seen.origin}/me/harbor`,
       repository: `${seen.origin}/git/harbor`,
-      version: 1,
+      version: "1.0.0",
       commit: "a".repeat(40),
     };
     expect((await listWorlds(root)).at(-1)?.id).toBe(seen.world.page);
@@ -1474,7 +1589,7 @@ describe("a registry", () => {
       name: "Harbor",
       page: `${seen.origin}/me/harbor`,
       repository: `${seen.origin}/git/harbor`,
-      version: 1,
+      version: "1.0.0",
       commit: git(bad, "rev-parse", "HEAD"),
     };
     git(bad, "push", "--quiet", seen.repository, "HEAD:main");

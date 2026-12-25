@@ -23,6 +23,7 @@ import {
   type GitProgress,
 } from "./git.ts";
 import { checkReleased } from "./release-files.ts";
+import { compareVersions } from "./versions.ts";
 
 /**
  * The live world is a plain git clone of its creator's repository (the kazusa
@@ -34,22 +35,6 @@ import { checkReleased } from "./release-files.ts";
 export const PLAY = "play";
 /** A release is a tag named for its version: `v0.4.0` or `0.4.0`. */
 export const RELEASE_TAG = /^v?\d+(\.\d+)*$/;
-
-/** Dotted numbers, by number; a suffix such as `-beta` is ignored. */
-export function compareVersions(a: string, b: string): number {
-  const parts = (version: string) =>
-    version
-      .replace(/^v/, "")
-      .split(/[-+]/)[0]
-      .split(".")
-      .map((part) => Number.parseInt(part, 10) || 0);
-  const [x, y] = [parts(a), parts(b)];
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const diff = (x[i] ?? 0) - (y[i] ?? 0);
-    if (diff) return Math.sign(diff);
-  }
-  return 0;
-}
 
 // ------------------------------------------------------------- the clone
 

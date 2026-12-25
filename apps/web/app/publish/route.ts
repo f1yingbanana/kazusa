@@ -1,4 +1,5 @@
 import { PassThrough } from "node:stream";
+import { WORLD_VERSION } from "../../../kazusa/plugins/kazusa/src/world/versions.ts";
 import { requireMaintainer } from "../../lib/auth/access";
 import type { PublishState } from "../../lib/publish/publish";
 import { runScript } from "../../lib/run-script";
@@ -30,18 +31,21 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 /**
- * Starts publishing, on top of `over` if it's a version the world is behind and
- * its creator chose to go without. Answers at once; `GET` says how it's going.
+ * Starts publishing, as `version` if its creator typed one, and on top of
+ * `over` if it's a version the world is behind and they chose to go without.
+ * Answers at once; `GET` says how it's going.
  */
 export async function POST(request: Request): Promise<Response> {
   const denied = requireMaintainer(request);
   if (denied) return denied;
-  const { over } = (await request.json().catch(() => ({}))) as {
-    over?: unknown;
-  };
+  const { over = "", version = "" } = (await request
+    .json()
+    .catch(() => ({}))) as { over?: unknown; version?: unknown };
   if (
-    over !== undefined &&
-    (typeof over !== "string" || !/^[0-9a-f]{40}$/.test(over))
+    typeof over !== "string" ||
+    !/^([0-9a-f]{40})?$/.test(over) ||
+    typeof version !== "string" ||
+    (version && !WORLD_VERSION.test(version))
   )
     return Response.json({ error: "That isn't a version." }, { status: 400 });
   if (controller)
@@ -56,7 +60,7 @@ export async function POST(request: Request): Promise<Response> {
   progress = { stage: "starting", percent: 0 };
   void runScript(
     "world.mjs",
-    over ? ["publish", over] : ["publish"],
+    ["publish", version, over],
     0,
     (value) => {
       progress = value as PublishState["publishing"];
@@ -71,7 +75,7 @@ export async function POST(request: Request): Promise<Response> {
     last = result.ok
       ? {
           ok: true,
-          version: Number(result.value.version),
+          version: String(result.value.version),
           listed: result.value.listed === true,
           page: String(result.value.page),
         }
