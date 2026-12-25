@@ -8,6 +8,7 @@ import { ActivityItem } from "./status/activity";
 import { ConnectionItem } from "./status/connection";
 import { FailuresItem } from "./status/failures";
 import { HoldItem } from "./status/hold";
+import { MachineItem } from "./status/machine";
 import { ProblemsItem } from "./status/problems";
 import { UpdateItem } from "./status/update";
 import { YouAreItem } from "./status/you-are";
@@ -54,6 +55,9 @@ export function StatusBar({ className }: { className?: string }) {
       </div>
       <div className={GROUP}>
         <div>{show.hold ? <HoldItem /> : null}</div>
+        <div>
+          <MachineItem />
+        </div>
         <div>{show.update ? <UpdateItem /> : null}</div>
         <div>{show.problems ? <ProblemsItem /> : null}</div>
         <div>{show.failures ? <FailuresItem /> : null}</div>

@@ -138,6 +138,20 @@ an ordinary call: mock `next/cache`.
   (`perception.*`) and `subagent.complete` (memory sleep) have no transcript of
   their own, so neither surface shows them unless the host records them.
 
+### Built: how much of its machine the world uses
+
+- `GET /kazusa/machine` → `MachineResponse` (owner only): how much of its
+  memory, storage and processor the world uses, and whether each is low.
+  `src/machine/` reads the container's own limits and use from `/sys/fs/cgroup`
+  every 30 seconds, and the disk the world is on.
+- Memory and processor are low at 90% on average over half an hour, never a
+  peak: most worlds use all their memory for a moment as they start. Storage is
+  low at 80%, unless 10 GB is still free.
+- A container without a limit is measured against the whole machine. Outside a
+  container there's only the disk: the rest isn't the world's use alone.
+- `cpu.max` is the most a container may use, not what its host promises it, so a
+  host that promises less can warn of a busy processor before Kazusa does.
+
 ### Built: desires
 
 | Route                 | Response                                                                                                                                                                   | Backed by                                                           |

@@ -15,6 +15,10 @@ interface UiState {
   /** The Play as dialog. */
   /** `pick`: who the dialog starts on, instead of whoever is played now. */
   readonly playDialog: { readonly open: boolean; readonly pick?: string };
+  /** Who of the whole cast is active. */
+  readonly castDialog: { readonly open: boolean };
+  /** Context settings go to how many think at once, once they show. */
+  readonly thinkingLimitRequested: boolean;
   /** What a visitor is told on arriving, and can open again. */
   readonly visitorWelcome: { readonly open: boolean };
   /** Asking whether to save before the system agent updates the world. */
@@ -40,6 +44,8 @@ export const useUiStore = create<UiState>()(() => ({
   inspectorTabs: {},
   inspectorTab: "character",
   playDialog: { open: false },
+  castDialog: { open: false },
+  thinkingLimitRequested: false,
   visitorWelcome: { open: false },
   updateSaveDialog: { open: false },
   savesDialog: { open: false },
@@ -100,6 +106,22 @@ export function openPlayDialog(pick?: string): void {
 
 export function closePlayDialog(): void {
   useUiStore.setState({ playDialog: { open: false } });
+}
+
+export function openCastDialog(): void {
+  useUiStore.setState({ castDialog: { open: true } });
+}
+
+export function closeCastDialog(): void {
+  useUiStore.setState({ castDialog: { open: false } });
+}
+
+export function requestThinkingLimit(): void {
+  useUiStore.setState({ thinkingLimitRequested: true });
+}
+
+export function clearThinkingLimitRequest(): void {
+  useUiStore.setState({ thinkingLimitRequested: false });
 }
 
 export function openVisitorWelcome(): void {

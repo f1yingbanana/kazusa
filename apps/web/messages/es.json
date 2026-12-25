@@ -151,7 +151,7 @@
       },
       "usage": {
         "label": "Uso",
-        "description": "Tokens usados y costo estimado"
+        "description": "Recursos del sistema y costo de LLM"
       },
       "updates": {
         "label": "Actualizaciones",
@@ -598,6 +598,28 @@
         "openModels": "Abrir Modelos",
         "badgeCredit": "Sin saldo",
         "badgeKey": "Clave rechazada"
+      },
+      "machine": {
+        "badge": {
+          "memory": "Queda poca memoria",
+          "storage": "Queda poco almacenamiento",
+          "processor": "Falta capacidad de proceso",
+          "several": "Quedan pocos recursos"
+        },
+        "title": {
+          "memory": "Queda poca memoria",
+          "storage": "Queda poco almacenamiento",
+          "processor": "Queda poca capacidad de proceso"
+        },
+        "description": {
+          "memory": "Tu mundo ha usado unos {used, number, ::.#} de {limit, number, ::.#} GB durante la última media hora. Si se agota la memoria, se reiniciará una parte.",
+          "storage": "{used, number, ::.#} de {limit, number, ::.#} GB en uso. Cuando se llene, tu mundo no podrá guardar nada nuevo.",
+          "processor": "Tu mundo usó casi toda su capacidad de proceso durante la última media hora, así que los personajes pueden tardar más en actuar."
+        },
+        "help": {
+          "memory": "Mantén menos personajes activos para liberar memoria.",
+          "processor": "Mantén menos personajes activos o deja que piensen menos a la vez."
+        }
       },
       "problems": {
         "title": "Problemas en la wiki",
@@ -3096,9 +3118,20 @@
     },
     "usage": {
       "title": "Uso",
-      "description": "Todas las llamadas al modelo por día real. Los costos son estimados.",
       "unavailableTitle": "Uso requiere un Gateway activo",
-      "tokensUsedTitle": "Tokens usados",
+      "resources": {
+        "title": "Recursos del sistema",
+        "description": "La memoria y la capacidad de proceso son promedios de la última media hora.",
+        "memory": "Memoria",
+        "storage": "Almacenamiento",
+        "processor": "Capacidad de proceso",
+        "gigabytes": "{used, number, ::.#} de {limit, number, ::.#} GB",
+        "share": "{share, number, ::percent}"
+      },
+      "cost": {
+        "title": "Costo de LLM",
+        "description": "Todas las llamadas al modelo por día real. Los costos son estimados."
+      },
       "dateRangeAriaLabel": "Rango de fechas",
       "ranges": {
         "today": "Hoy",

@@ -135,6 +135,7 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["clock", policy("POST", "manage")],
   // When the world first did things: its owner's, like its usage.
   ["milestones", policy("GET", "manage")],
+  ["machine", policy("GET", "manage")],
   ["characters", policy("GET", "observe")],
   ["character", policy("GET", "observe")],
   ["agents", policy("GET", "observe")],

@@ -151,7 +151,7 @@
       },
       "usage": {
         "label": "使用量",
-        "description": "使用トークン数と推定費用"
+        "description": "システムリソースと LLM の費用"
       },
       "updates": {
         "label": "アップデート",
@@ -598,6 +598,28 @@
         "openModels": "モデル設定を開く",
         "badgeCredit": "クレジット不足",
         "badgeKey": "キーが無効"
+      },
+      "machine": {
+        "badge": {
+          "memory": "メモリ残りわずか",
+          "storage": "ストレージ残りわずか",
+          "processor": "処理能力が不足",
+          "several": "リソース不足"
+        },
+        "title": {
+          "memory": "メモリの空きが残りわずかです",
+          "storage": "ストレージの空きが残りわずかです",
+          "processor": "処理能力が足りていません"
+        },
+        "description": {
+          "memory": "この30分間、ワールドが {limit, number, ::.#} GB 中およそ {used, number, ::.#} GB を使い続けています。使い切ると一部が再起動します。",
+          "storage": "{used, number, ::.#} / {limit, number, ::.#} GB 使用中です。いっぱいになると、新しいデータを保存できなくなります。",
+          "processor": "この30分間、ワールドが処理能力をほぼ使い切っているため、キャラクターの行動が遅くなることがあります。"
+        },
+        "help": {
+          "memory": "アクティブなキャラクターを減らすと、空きが増えます。",
+          "processor": "アクティブなキャラクターか、同時思考数を減らしてください。"
+        }
       },
       "problems": {
         "title": "Wikiの問題",
@@ -3096,9 +3118,20 @@
     },
     "usage": {
       "title": "使用量",
-      "description": "現実の日付ごとの全モデル呼び出しです。費用は推定値です。",
       "unavailableTitle": "使用量の表示には稼働中のGatewayが必要です",
-      "tokensUsedTitle": "使用トークン数",
+      "resources": {
+        "title": "システムリソース",
+        "description": "メモリと処理能力は直近30分間の平均です。",
+        "memory": "メモリ",
+        "storage": "ストレージ",
+        "processor": "処理能力",
+        "gigabytes": "{used, number, ::.#} / {limit, number, ::.#} GB",
+        "share": "{share, number, ::percent}"
+      },
+      "cost": {
+        "title": "LLM の費用",
+        "description": "現実の日付ごとの全モデル呼び出しです。費用は推定値です。"
+      },
       "dateRangeAriaLabel": "期間",
       "ranges": {
         "today": "今日",

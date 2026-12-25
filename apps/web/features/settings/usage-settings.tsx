@@ -22,6 +22,7 @@ import {
   SettingsSection,
 } from "@/ui/settings";
 import { Tooltip } from "@/ui/tooltip";
+import { SystemResources } from "./system-resources";
 import { Unavailable } from "./unavailable";
 
 const RANGES = [
@@ -195,7 +196,8 @@ export function UsageSettings() {
 
   if (resolved.usage !== "live") {
     return (
-      <SettingsPage title={t("title")} description={t("description")}>
+      <SettingsPage title={t("title")}>
+        <SystemResources />
         <Unavailable requires={["usage"]} title={t("unavailableTitle")} />
       </SettingsPage>
     );
@@ -206,9 +208,11 @@ export function UsageSettings() {
     report?.byModel.filter((entry) => entry.totals.totalTokens > 0) ?? [];
 
   return (
-    <SettingsPage title={t("title")} description={t("description")}>
+    <SettingsPage title={t("title")}>
+      <SystemResources />
       <SettingsSection
-        title={t("tokensUsedTitle")}
+        title={t("cost.title")}
+        description={t("cost.description")}
         action={
           <Segmented
             aria-label={t("dateRangeAriaLabel")}

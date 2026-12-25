@@ -10,13 +10,18 @@ import { RealtimeProvider } from "@/lib/live/realtime-provider";
 import { satisfies } from "@/lib/source/capabilities";
 import { SourcesProvider, useSources } from "@/lib/source/provider";
 import { syncPreferences } from "@/lib/state/preferences-store";
-import { requestInspector, setInspectorTab } from "@/lib/state/ui-store";
+import {
+  requestInspector,
+  setInspectorTab,
+  useUiStore,
+} from "@/lib/state/ui-store";
 import { Drawer, DrawerPanel } from "@/ui/drawer";
 import { cx } from "@/ui/cx";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { PaneNavProvider, type PaneNav } from "@/ui/pane-nav";
 import { Toasts } from "@/ui/toast";
 import { PlayAsDialog } from "../characters/play-as-dialog";
+import { CastDialog } from "../characters/stage-dialog";
 import { chatsParsers } from "../chats/search-params";
 import { UpdateSaveDialog } from "../settings/update-save-dialog";
 import { Unavailable } from "../settings/unavailable";
@@ -131,6 +136,16 @@ function Frame() {
           ? "list"
           : "stage",
     );
+  }
+
+  // Asked for from anywhere, it's in the settings, not in their list.
+  const toThinkingLimit =
+    useUiStore((state) => state.thinkingLimitRequested) &&
+    active.id === "settings";
+  const [wentToLimit, setWentToLimit] = useState(false);
+  if (wentToLimit !== toThinkingLimit) {
+    setWentToLimit(toThinkingLimit);
+    if (toThinkingLimit) setPane("stage");
   }
 
   useEffect(() => {
@@ -322,6 +337,7 @@ function Frame() {
       <WorldUpdateNotice />
       <UpdateSaveDialog />
       <PlayAsDialog />
+      <CastDialog />
       <SavesDialog />
       <VisitorWelcome />
       <Toasts />

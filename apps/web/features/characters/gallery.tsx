@@ -37,7 +37,7 @@ import { useOffstage, useStage } from "@/hooks/use-stage";
 import { usePageLookup, usePageName, useWikiList } from "@/hooks/use-wiki";
 import { NO_GROUP, nearestGroup } from "@/lib/state/grouping";
 import { useWatchlist } from "@/lib/state/preferences-store";
-import { openPlayDialog } from "@/lib/state/ui-store";
+import { openCastDialog, openPlayDialog } from "@/lib/state/ui-store";
 import { IconButton, TextButton } from "@/ui/button";
 import { SearchInput } from "@/ui/input";
 import {
@@ -213,9 +213,7 @@ export function Gallery({
               {canStage ? (
                 <MenuItem
                   icon={<PowerIcon aria-hidden />}
-                  onSelect={() =>
-                    setStageRequest({ label: "", cast, intent: "choose" })
-                  }
+                  onSelect={openCastDialog}
                 >
                   {t("whosActive")}
                 </MenuItem>

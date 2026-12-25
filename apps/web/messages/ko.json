@@ -151,7 +151,7 @@
       },
       "usage": {
         "label": "사용량",
-        "description": "사용한 토큰과 예상 비용"
+        "description": "시스템 리소스와 LLM 비용"
       },
       "updates": {
         "label": "업데이트",
@@ -598,6 +598,28 @@
         "openModels": "모델 설정 열기",
         "badgeCredit": "크레딧 부족",
         "badgeKey": "키 거부됨"
+      },
+      "machine": {
+        "badge": {
+          "memory": "메모리 부족",
+          "storage": "스토리지 부족",
+          "processor": "처리 능력 부족",
+          "several": "리소스 부족"
+        },
+        "title": {
+          "memory": "메모리가 얼마 남지 않음",
+          "storage": "스토리지가 얼마 남지 않음",
+          "processor": "처리 능력이 부족함"
+        },
+        "description": {
+          "memory": "최근 30분 동안 월드가 {limit, number, ::.#} GB 중 약 {used, number, ::.#} GB를 계속 사용했습니다. 모두 사용하면 일부가 다시 시작됩니다.",
+          "storage": "{used, number, ::.#} / {limit, number, ::.#} GB를 사용 중입니다. 가득 차면 새로운 내용을 저장할 수 없습니다.",
+          "processor": "최근 30분 동안 월드가 처리 능력을 거의 다 사용해 캐릭터의 행동이 느려질 수 있습니다."
+        },
+        "help": {
+          "memory": "활성 캐릭터를 줄이면 여유가 생깁니다.",
+          "processor": "활성 캐릭터나 동시 사고 수를 줄이세요."
+        }
       },
       "problems": {
         "title": "위키 문제",
@@ -3096,9 +3118,20 @@
     },
     "usage": {
       "title": "사용량",
-      "description": "실제 날짜 기준의 모든 모델 호출 기록입니다. 비용은 추정치입니다.",
       "unavailableTitle": "사용량을 보려면 실행 중인 Gateway가 필요합니다",
-      "tokensUsedTitle": "사용한 토큰",
+      "resources": {
+        "title": "시스템 리소스",
+        "description": "메모리와 처리 능력은 최근 30분 평균입니다.",
+        "memory": "메모리",
+        "storage": "스토리지",
+        "processor": "처리 능력",
+        "gigabytes": "{used, number, ::.#} / {limit, number, ::.#} GB",
+        "share": "{share, number, ::percent}"
+      },
+      "cost": {
+        "title": "LLM 비용",
+        "description": "실제 날짜 기준의 모든 모델 호출 기록입니다. 비용은 추정치입니다."
+      },
       "dateRangeAriaLabel": "기간",
       "ranges": {
         "today": "오늘",

@@ -29,7 +29,13 @@ describe("viewer access", () => {
 
   it("does not expose operator-only routes or treat all GETs as public", () => {
     expect(KAZUSA_ROUTES.get("memory/consolidate")?.proxy).toBe(false);
-    for (const path of ["providers", "models", "context/settings", "usage"]) {
+    for (const path of [
+      "providers",
+      "models",
+      "context/settings",
+      "usage",
+      "machine",
+    ]) {
       expect(KAZUSA_ROUTES.get(path)?.permission).toBe("manage");
     }
     // Speaking a line makes audio and changes nothing in the world; the

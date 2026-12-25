@@ -18,7 +18,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { hasPermission } from "@kazusa/client";
+import { hasPermission, type MachineResource } from "@kazusa/client";
 import { LOCALE_COOKIE } from "@/lib/i18n/locales";
 import { render } from "@/lib/i18n/testing";
 import {
@@ -44,6 +44,8 @@ import { act } from "react";
 import {
   closeUpdateSaveDialog,
   openUpdateSaveDialog,
+  requestThinkingLimit,
+  useUiStore,
 } from "@/lib/state/ui-store";
 import {
   CharacterContextSection,
@@ -58,6 +60,7 @@ declare global {
 }
 
 const mocks = vi.hoisted(() => ({
+  machine: [] as MachineResource[],
   releaseStatus: "current",
   saveGeneral: vi.fn(),
   setPicture: vi.fn(),
@@ -402,6 +405,10 @@ vi.mock("@/hooks/use-observed-chats", () => ({
 
 vi.mock("@/features/entities/chat-meta", () => ({
   useChatTitle: (id: string) => ({ title: id, icon: null }),
+}));
+
+vi.mock("@/hooks/use-machine", () => ({
+  useMachine: () => mocks.machine,
 }));
 
 vi.mock("@/hooks/use-brain", () => ({
@@ -798,6 +805,19 @@ describe("GeneralSettings and ContextSettings", () => {
     mocks.pictures = {};
   });
 
+  it("goes to how many think at once when asked to, and only then", () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    render(wrapSWR(createElement(ContextSettings)));
+    expect(scrolled).not.toHaveBeenCalled();
+    settle(requestThinkingLimit);
+    expect(scrolled).toHaveBeenCalledOnce();
+    expect((scrolled.mock.contexts[0] as Element).textContent).toContain(
+      "Thinking at once",
+    );
+    expect(useUiStore.getState().thinkingLimitRequested).toBe(false);
+    scrolled.mockRestore();
+  });
+
   it("lets an agent change context settings and save", async () => {
     mocks.saveContext.mockResolvedValue(true);
     render(wrapSWR(createElement(ContextSettings)));
@@ -1013,6 +1033,43 @@ describe("remaining settings sections", () => {
     render(wrapSWR(createElement(UpdateSettings)));
     labels = assertEveryControlNamed();
     expect(labels).toContain("Check again");
+  });
+});
+
+describe("system resources", () => {
+  const GB = 2 ** 30;
+  afterEach(() => {
+    mocks.machine = [];
+  });
+
+  it("shows how much of each the world uses, and which it's low on", () => {
+    mocks.machine = [
+      { resource: "memory", used: 3.8 * GB, limit: 4 * GB, isLow: true },
+      { resource: "storage", used: 2 * GB, limit: 8 * GB, isLow: false },
+      { resource: "processor", used: 0.5, limit: 2, isLow: false },
+    ];
+    render(wrapSWR(createElement(UsageSettings)), {
+      wrapper: withNuqsTestingAdapter(),
+    });
+    const readings = screen
+      .getAllByRole("meter")
+      .map((meter) => meter.getAttribute("aria-valuetext"));
+    expect(readings).toEqual([
+      "3.8 of 4\u00a0GB, Low on memory",
+      "2 of 8\u00a0GB",
+      "25%",
+    ]);
+    expect(screen.getByRole("button", { name: "Who's active" })).toBeTruthy();
+    // Fewer thinking at once hardly frees memory.
+    expect(
+      screen.queryByRole("button", { name: "Thinking at once" }),
+    ).toBeNull();
+  });
+
+  it("isn't there when nothing can be read", () => {
+    render(wrapSWR(createElement(UsageSettings)));
+    expect(screen.queryByText("System resources")).toBeNull();
+    expect(screen.getByText("LLM cost")).toBeTruthy();
   });
 });
 

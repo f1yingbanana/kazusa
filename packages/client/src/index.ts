@@ -778,6 +778,30 @@ export const MilestonesResponseSchema = z.object(
 export type MilestonesResponse = z.infer<typeof MilestonesResponseSchema>;
 
 /* ========================================================================== */
+/* Read model: machine (GET /kazusa/machine)                                  */
+/* ========================================================================== */
+
+/**
+ * How much of one resource the world's machine uses. Memory and storage are in
+ * bytes, the processor in cores; memory and processor are averages over up to
+ * the last half hour.
+ */
+export const MachineResourceSchema = z.object({
+  resource: z.enum(["memory", "storage", "processor"]),
+  used: z.number().nonnegative(),
+  limit: z.number().positive(),
+  /** Whether it's running short, which takes half an hour to tell. */
+  isLow: z.boolean(),
+});
+export type MachineResource = z.infer<typeof MachineResourceSchema>;
+
+/** The worst to run out of first, without what can't be measured. */
+export const MachineResponseSchema = z.object({
+  resources: z.array(MachineResourceSchema),
+});
+export type MachineResponse = z.infer<typeof MachineResponseSchema>;
+
+/* ========================================================================== */
 /* Read model: models (GET /kazusa/models, POST /kazusa/model|thinking)       */
 /* ========================================================================== */
 
