@@ -6,10 +6,11 @@ description:
   states (a mood, health, how one person regards another, a chapter) and set
   their values, write skills every character can use, and give yourself new
   skills or tools. Use when the user asks to add someone to the world, change
-  who a character is or what they remember, label or fix stickers, write lore,
-  add to the map, track a value on characters or change what someone is wearing,
-  give someone a voice, teach characters how to do something, have you learn
-  something or use a tool you lack."
+  who a character is, what they remember or what they start with in the
+  published world, label or fix stickers, write lore, add to the map, track a
+  value on characters or change what someone is wearing, give someone a voice,
+  teach characters how to do something, have you learn something or use a tool
+  you lack."
 ---
 
 # Building the World
@@ -442,10 +443,28 @@ first-person lead and `## Notes`.
 **`MEMORY.md`** has `## Lately` (who they are these days), `## Goals` and
 `## Plans`. Never write where they are, their hunger or their activity there.
 
-A published world has everyone as they were before their first night, kept in
-`workspaces/<id>/.start/` with the same `MEMORY.md` and `wiki/`. Edit those to
-change what someone who has slept starts with there, or write them for someone
-the Publishing page says starts with no memories.
+## Starting memories for the published world
+
+Everyone in a published world is as they were before their first night. For
+someone who has slept, that is kept in `workspaces/<id>/.start/`: a `MEMORY.md`
+and a `wiki/`, laid out like their own. Edit those to change what they start
+with there.
+
+Someone who slept before Kazusa kept that has no `.start/` and would start with
+no memories, so write it when asked. **It goes out to everyone and can't be
+taken back, so nothing from play may be in it.** For each of them:
+
+1. Read `shared/wiki/characters/<id>.md`, and the World Wiki pages of the people
+   it names. Read nothing in `workspaces/<id>/`, not even to see what is there,
+   and use nothing you remember of them: that is what they lived through here.
+2. Write `workspaces/<id>/.start/MEMORY.md`, then
+   `.start/wiki/characters/<other>.md` for each person they are close to and
+   `.start/wiki/concepts/<place>.md` for their home, in the forms above, with
+   `learned: always known` and no `## Notes`: dated notes don't go out.
+3. Write nothing outside `.start/`.
+
+There is nothing to look up in Kazusa's code, and nothing to publish. Ask the
+creator to read every page you wrote before they do.
 
 ## Creating a place
 

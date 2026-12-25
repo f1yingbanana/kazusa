@@ -417,11 +417,11 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                     }}
                   />
                 )}
-                {problem || justOut || !check.blank.length ? null : (
-                  <ClampText lines={2} className="text-sm text-ui-soft">
-                    {t("blank", { names: format.list(check.blank) })}
-                  </ClampText>
-                )}
+                {(!problem || behind) && !justOut && check.blank.length ? (
+                  <Callout title={t("blank", { count: check.blank.length })}>
+                    <ClampText lines={2}>{format.list(check.blank)}</ClampText>
+                  </Callout>
+                ) : null}
                 <div className="flex flex-wrap items-center gap-3 empty:hidden">
                   {problem === "unnamed" ? (
                     <Button onClick={() => openSettings("general")}>

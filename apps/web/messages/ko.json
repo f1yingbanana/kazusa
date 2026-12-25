@@ -3272,7 +3272,7 @@
       "openWiki": "위키 열기",
       "private": "공개되지 않음",
       "privateDetail": "채팅, 일기, 저장 데이터, 키, 플레이하며 생긴 기억.",
-      "blank": "처음에 기억이 없는 캐릭터: {names}",
+      "blank": "캐릭터 {count}명이 아무도 모르는 채로 시작합니다",
       "skipped": "제외된 파일 {count}개",
       "skippedWhy": "지원하지 않는 형식이거나 너무 큽니다: {files}",
       "problems": {
