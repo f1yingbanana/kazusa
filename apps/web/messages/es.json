@@ -3199,7 +3199,7 @@
         "unnamed": "Cambia el nombre de este mundo para publicarlo.",
         "too-big": "Demasiado grande. El límite es 1 GB, 200 MB de voces y 5000 páginas de wiki (25 MB).",
         "no-user": "Kazusa no sabe cuál es tu página, así que no puede mantenerla privada. Indica tu ID de usuario en openclaw.json, por ejemplo {id}, o pídeselo a {admin}. Luego publica.",
-        "changed": "Este mundo cambió mientras se publicaba. Inténtalo de nuevo."
+        "changed": "Este mundo cambió mientras se publicaba."
       },
       "nameIt": "Cambiar nombre",
       "openUpdates": "Abrir actualizaciones"

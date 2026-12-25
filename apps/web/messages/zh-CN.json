@@ -3199,7 +3199,7 @@
         "unnamed": "请先给这个世界改名，再发布。",
         "too-big": "太大了。上限为总计 1 GB、语音 200 MB、Wiki 5,000 页（25 MB）。",
         "no-user": "Kazusa 不知道哪个页面是你的，所以无法让它保持私密。请在 openclaw.json 里填写你的用户 ID（例如 {id}），或让 {admin} 来填，然后再发布。",
-        "changed": "这个世界在发布过程中有变动，请重试。"
+        "changed": "这个世界在发布过程中有变动。"
       },
       "nameIt": "改名",
       "openUpdates": "打开更新"

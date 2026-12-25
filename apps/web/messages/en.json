@@ -3199,7 +3199,7 @@
         "unnamed": "Rename this world to publish it.",
         "too-big": "Too big. The limit is 1 GB, 200 MB of voices and 5,000 wiki pages (25 MB).",
         "no-user": "Kazusa can't tell which page is yours, so it can't keep it private. Set your user ID in openclaw.json, such as {id}, or ask {admin} to. Then publish.",
-        "changed": "This world changed while it was being published. Try again."
+        "changed": "This world changed while it was being published."
       },
       "nameIt": "Rename",
       "openUpdates": "Open Updates"
