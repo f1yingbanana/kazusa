@@ -826,7 +826,7 @@ async function readPublish(root, signal, over) {
   const isListed =
     newest && !(sent && contains(git, sent.commit, newest.commit));
   const own = readRelease(world);
-  const release = withEarlier(git, own, PLAY);
+  const release = withEarlier(git, own, sent?.commit ?? PLAY);
   const contents = contentsOf(release.files);
   const elsewhere = entry
     ? !published && registry && !known

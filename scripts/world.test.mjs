@@ -1474,9 +1474,11 @@ describe("a registry", () => {
 
     put(path.join(live, "workspaces/mika/wiki/days/2027-01-01.md"), "");
     put(path.join(live, memory), "# Mika\n\nA secret.\n");
+    const { bytes } = await checkPublish(root);
     // Nor is what its creator commits on top a version.
     git(live, "add", memory);
     git(live, "commit", "--quiet", "--message", "Mine");
+    expect((await checkPublish(root)).bytes).toBe(bytes);
     put(path.join(live, TIDES), "# Tides\n");
     // As some have git do: this one would go along.
     git(live, "config", "--global", "push.followTags", "true");
