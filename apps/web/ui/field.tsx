@@ -80,6 +80,7 @@ function FieldFooter({
  */
 export function TextField({
   label,
+  labelHidden = false,
   description,
   error,
   action,
@@ -88,6 +89,8 @@ export function TextField({
   ...input
 }: Omit<ComponentProps<typeof Input>, "className"> & {
   label: string;
+  /** Only spoken, for a field whose place says what it is. */
+  labelHidden?: boolean;
   description?: ReactNode;
   error?: string | undefined;
   action?: ReactNode;
@@ -100,8 +103,9 @@ export function TextField({
       invalid={error ? true : undefined}
       className={cx("flex flex-col gap-1.5", className)}
     >
-      <FieldHeader label={label} action={action} />
+      {labelHidden ? null : <FieldHeader label={label} action={action} />}
       <Input
+        aria-label={labelHidden ? label : undefined}
         {...input}
         className={cx("h-10 min-w-0 px-3.5", CONTROL, mono && MONO)}
       />

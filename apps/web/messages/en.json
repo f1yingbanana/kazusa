@@ -2981,7 +2981,10 @@
         "title": "People",
         "description": "You pay for the AI when they play.",
         "nameLabel": "Name",
+        "addNameAria": "New person's name",
+        "addRoleAria": "New person's role",
         "add": "Add",
+        "addAria": "Add a person",
         "roles": {
           "play": "Can play",
           "view": "Can view"

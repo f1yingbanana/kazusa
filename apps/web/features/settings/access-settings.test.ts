@@ -55,8 +55,8 @@ beforeEach(() => {
         sent.push(change);
         if ("public" in change) world = { ...world, public: change.public };
         if ("add" in change) {
-          const { add: name } = change;
-          const added = { id: name, name, role: "play", code: "c0de" } as const;
+          const { add: name, role } = change;
+          const added = { id: name, name, role, code: "c0de" };
           world = { ...world, members: [...world.members, added] };
         }
         const { member, role, remove } = change;
@@ -92,8 +92,8 @@ describe("AccessSettings", () => {
     await screen.findByText(/Only you and the people below/);
     const added = await agent.act({
       steps: [
-        { ref: "Name", action: "setValue", args: ["Mina"] },
-        { ref: "Add", action: "press" },
+        { ref: "New person's name", action: "setValue", args: ["Mina"] },
+        { ref: "Add a person", action: "press" },
       ],
     });
     expect(added.ok).toBe(true);
@@ -122,10 +122,25 @@ describe("AccessSettings", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(screen.queryByText("Mina")).toBeNull());
     expect(sent).toEqual([
-      { add: "Mina" },
+      { add: "Mina", role: "play" },
       { member: "Mina", role: "view" },
       { remove: "Mina" },
     ]);
+  });
+
+  it("adds someone who may only view", async () => {
+    show();
+    await screen.findByText(/Only you and the people below/);
+    const added = await agent.act({
+      steps: [
+        { ref: "New person's name", action: "setValue", args: ["Tomo"] },
+        { ref: "New person's role", action: "setValue", args: ["Can view"] },
+        { ref: "Add a person", action: "press" },
+      ],
+    });
+    expect(added.error).toBeUndefined();
+    await screen.findByRole("combobox", { name: "Tomo's role" });
+    expect(sent).toEqual([{ add: "Tomo", role: "view" }]);
   });
 
   it("makes the world public, and says so", async () => {

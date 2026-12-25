@@ -2981,7 +2981,10 @@
         "title": "メンバー",
         "description": "メンバーが操作するときの AI の費用は、あなたの負担です。",
         "nameLabel": "名前",
+        "addNameAria": "追加する人の名前",
+        "addRoleAria": "追加する人の権限",
         "add": "追加",
+        "addAria": "人を追加",
         "roles": {
           "play": "操作可",
           "view": "閲覧のみ"

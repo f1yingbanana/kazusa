@@ -2981,7 +2981,10 @@
         "title": "Personas",
         "description": "Tú pagas la IA cuando juegan.",
         "nameLabel": "Nombre",
+        "addNameAria": "Nombre de la nueva persona",
+        "addRoleAria": "Rol de la nueva persona",
         "add": "Añadir",
+        "addAria": "Añadir una persona",
         "roles": {
           "play": "Puede jugar",
           "view": "Puede ver"

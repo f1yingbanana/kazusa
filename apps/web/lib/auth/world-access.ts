@@ -38,7 +38,10 @@ export type WorldAccess = z.infer<typeof WorldAccessSchema>;
 /** One change to it, as its owner asks for it. */
 export const AccessChangeSchema = z.union([
   z.strictObject({ public: z.boolean() }),
-  z.strictObject({ add: MemberSchema.shape.name }),
+  z.strictObject({
+    add: MemberSchema.shape.name,
+    role: MemberSchema.shape.role,
+  }),
   z.strictObject({ member: z.uuid(), role: MemberSchema.shape.role }),
   z.strictObject({ remove: z.uuid() }),
 ]);
@@ -105,7 +108,7 @@ export function changeAccess(change: AccessChange): WorldAccess {
     const added: Member = {
       id: randomUUID(),
       name: change.add,
-      role: "play",
+      role: change.role,
       code: randomBytes(24).toString("base64url"),
     };
     return write({ ...access, members: [...access.members, added] });

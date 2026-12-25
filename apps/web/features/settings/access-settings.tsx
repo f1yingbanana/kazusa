@@ -44,6 +44,36 @@ function failed(what: string, error: unknown) {
   });
 }
 
+function RoleSelect({
+  label,
+  value,
+  onValueChange,
+}: {
+  label: string;
+  value: Role;
+  onValueChange: (role: Role) => void;
+}) {
+  const t = useTranslations("settingsPages.access.people.roles");
+  return (
+    <Select<Role>
+      items={ROLES.map((role) => ({ value: role, label: t(role) }))}
+      value={value}
+      onValueChange={(next) => {
+        if (next) onValueChange(next);
+      }}
+    >
+      <SelectTrigger aria-label={label} className="h-8 min-w-33 px-3" />
+      <SelectContent>
+        {ROLES.map((role) => (
+          <SelectItem key={role} value={role}>
+            {t(role)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function MemberRow({
   member,
   fresh,
@@ -84,29 +114,13 @@ function MemberRow({
       title={name}
       action={
         <>
-          <Select<Role>
-            items={ROLES.map((value) => ({
-              value,
-              label: t(`people.roles.${value}`),
-            }))}
+          <RoleSelect
+            label={t("people.roleAria", { name })}
             value={role}
             onValueChange={(next) => {
-              if (next && next !== role)
-                void change({ member: id, role: next });
+              if (next !== role) void change({ member: id, role: next });
             }}
-          >
-            <SelectTrigger
-              aria-label={t("people.roleAria", { name })}
-              className="h-8 min-w-28 px-3"
-            />
-            <SelectContent>
-              {ROLES.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {t(`people.roles.${value}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
           <Button
             tone={copied ? "soft" : "primary"}
             size="sm"
@@ -146,9 +160,11 @@ function MemberRow({
   );
 }
 
-function AddForm({ onChange }: { onChange: Change }) {
+/** The list's first row, laid out like the people under it. */
+function AddRow({ onChange }: { onChange: Change }) {
   const t = useTranslations("settingsPages.access.people");
   const [name, setName] = useState("");
+  const [role, setRole] = useState<Role>("play");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -157,7 +173,7 @@ function AddForm({ onChange }: { onChange: Change }) {
     setBusy(true);
     setError(undefined);
     try {
-      await onChange({ add: name.trim() });
+      await onChange({ add: name.trim(), role });
       setName("");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -167,36 +183,48 @@ function AddForm({ onChange }: { onChange: Change }) {
   }
 
   return (
-    <form
-      className="flex items-end gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
-      <TextField
-        className="min-w-0 flex-1"
-        label={t("nameLabel")}
-        maxLength={100}
-        autoComplete="off"
-        value={name}
-        disabled={busy}
-        error={error}
-        onValueChange={(next) => {
-          setName(next);
-          setError(undefined);
+    <li className="px-4 py-3">
+      <form
+        className="flex items-start gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
         }}
-      />
-      <Button
-        type="submit"
-        tone="primary"
-        size="lg"
-        pending={busy}
-        disabled={!name.trim()}
       >
-        {t("add")}
-      </Button>
-    </form>
+        <TextField
+          className="max-w-56 min-w-0 flex-1"
+          label={t("addNameAria")}
+          labelHidden
+          placeholder={t("nameLabel")}
+          maxLength={100}
+          autoComplete="off"
+          value={name}
+          disabled={busy}
+          error={error}
+          onValueChange={(next) => {
+            setName(next);
+            setError(undefined);
+          }}
+        />
+        <div className="flex h-10 shrink-0 items-center gap-2">
+          <RoleSelect
+            label={t("addRoleAria")}
+            value={role}
+            onValueChange={setRole}
+          />
+          <Button
+            type="submit"
+            tone="primary"
+            size="sm"
+            pending={busy}
+            disabled={!name.trim()}
+            aria-label={t("addAria")}
+          >
+            {t("add")}
+          </Button>
+        </div>
+      </form>
+    </li>
   );
 }
 
@@ -271,19 +299,17 @@ export function AccessSettings() {
                 {t("loopback.description")}
               </Callout>
             ) : null}
-            <AddForm onChange={change} />
-            {data.members.length ? (
-              <SettingsGroup>
-                {data.members.map((member) => (
-                  <MemberRow
-                    key={member.id}
-                    member={member}
-                    fresh={added.has(member.id)}
-                    onChange={change}
-                  />
-                ))}
-              </SettingsGroup>
-            ) : null}
+            <SettingsGroup>
+              <AddRow onChange={change} />
+              {data.members.map((member) => (
+                <MemberRow
+                  key={member.id}
+                  member={member}
+                  fresh={added.has(member.id)}
+                  onChange={change}
+                />
+              ))}
+            </SettingsGroup>
           </SettingsSection>
         </>
       ) : null}
