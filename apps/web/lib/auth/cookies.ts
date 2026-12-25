@@ -18,8 +18,9 @@ function secure(request: Request): boolean {
 
 /**
  * A `Set-Cookie` for this site only, unread by its pages. `Lax`, so whoever
- * arrives by a link from elsewhere is still known; what changes anything is a
- * POST from this very origin (`isSameOrigin`).
+ * arrives by a link from elsewhere is still known, and so that Firefox sends it
+ * when a page reached that way reloads, as it does after signing in. What
+ * changes anything is a POST from this very origin (`isSameOrigin`).
  */
 export function cookieFor(
   request: Request,

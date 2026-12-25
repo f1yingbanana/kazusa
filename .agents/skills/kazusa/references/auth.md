@@ -213,8 +213,9 @@ in on the private page, or under Settings → Connection in a public world, with
 the Gateway token: `POST /sign-in` compares it in constant time and issues
 `kazusa_owner`, an issue timestamp signed with token-keyed HMAC-SHA256,
 HttpOnly, SameSite=Lax (arriving by a link from elsewhere must not show the
-owner a private page), Secure under HTTPS, valid 30 days. The token itself is
-not stored in the cookie. Token rotation signs out every device;
+owner a private page, and Firefox holds a Strict one back when a page reached
+from another site reloads), Secure under HTTPS, valid 30 days. The token itself
+is not stored in the cookie. Token rotation signs out every device;
 `DELETE /sign-in` signs out that browser. A host's server signs in at
 `POST /owner` with `{token}`: Kazusa Cloud calls it on worlds of every version,
 so keep its address and shape. This optional desktop/tunnel flow is separate
