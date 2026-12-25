@@ -123,8 +123,9 @@ function withoutGroups(opening: string, refs: ReadonlySet<string>): string {
   next = next.replace(/\r?\n$/u, "");
   // Whatever it was, a page is never left worse than it was found.
   if (YAML.parseDocument(next).errors.length) return opening;
-  const close = opening.slice(start + yaml.length);
-  return opening.slice(0, start) + next + (next ? close : close.trimStart());
+  // `---` twice with nothing between reads as text.
+  if (!next) return "";
+  return opening.slice(0, start) + next + opening.slice(start + yaml.length);
 }
 
 /**

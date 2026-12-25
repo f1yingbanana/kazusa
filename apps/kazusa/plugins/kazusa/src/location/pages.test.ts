@@ -121,6 +121,7 @@ describe("place pages", () => {
       club,
     );
     expect(last).toBe("---\nname: Amy\n---\n");
+    expect(withoutLinks("---\nin: club\n---\n# Amy\n", club)).toBe("# Amy\n");
     // `everyone` is never a page, and what doesn't name it isn't touched.
     const other = "---\nin:\nknown:\n  everyone: knows\n---\n";
     expect(
