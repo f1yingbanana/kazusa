@@ -12,6 +12,7 @@ import {
   closeShared,
   gameState,
   hasGameRows,
+  settleDatabases,
   SHARED_DB,
 } from "./saves.ts";
 
@@ -283,13 +284,18 @@ export async function clearAway(
   const isLeft = (part: string) =>
     isLive && (part === ".state" || part.startsWith("openclaw.json"));
   const world = parts.filter((part) => !isLeft(part));
-  const game = isLive ? gameState(dir) : [];
-  if (game.length || (isLive && hasGameRows(dir))) {
+  if (isLive && (gameState(dir).length || hasGameRows(dir))) {
     closeShared(dir);
+    try {
+      // So that a kill can't leave a database here and its log there.
+      settleDatabases(dir);
+    } catch {
+      // A damaged one goes as it is.
+    }
     const into = await setAside(
       appDir,
       dir,
-      [...game, ...parts],
+      [...gameState(dir), ...parts],
       existsSync(path.join(dir, SHARED_DB)) ? [SHARED_DB] : [],
     );
     clearGameRows(dir);

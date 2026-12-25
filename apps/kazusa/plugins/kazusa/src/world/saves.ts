@@ -117,7 +117,7 @@ export function sentPictureFiles(world: string): string[] {
  * Folds every leftover write-ahead log into its database, so the file alone is
  * the database. Only with the Gateway stopped: it holds them open otherwise.
  */
-function settleDatabases(world: string): void {
+export function settleDatabases(world: string): void {
   for (const db of stateDatabases(world)) {
     const file = path.join(world, db);
     if (!existsSync(`${file}-wal`)) continue;

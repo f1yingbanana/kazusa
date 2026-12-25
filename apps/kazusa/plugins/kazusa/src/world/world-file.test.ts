@@ -868,6 +868,7 @@ describe("a world's file", () => {
         });
 
       await expect(placing(into, dying("desires"))).rejects.toThrow("killed");
+      put(".state/state/openclaw-quarantine.sqlite", "OpenClaw's", into);
       expect(readFileSync(pkg, "utf8")).not.toBe(asOpened);
       const edited = path.join(root, "edited");
       cpSync(into, edited, { recursive: true });

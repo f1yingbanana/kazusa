@@ -380,7 +380,6 @@ describe("listWorlds and cloneWorld", () => {
     ];
     const theirs = [
       messages,
-      `${messages}-wal`,
       agent,
       ".state/kazusa/sent-pictures/a.webp",
       ".state/kazusa/save-request.json",
@@ -388,6 +387,17 @@ describe("listWorlds and cloneWorld", () => {
       "openclaw.json.bak",
     ];
     for (const file of [...mine, ...theirs]) put(path.join(live, file), file);
+
+    // As a kill leaves one: its last words only in its log.
+    const bo = ".state/agents/bo/agent/openclaw-agent.sqlite";
+    const made = path.join(root, "bo.sqlite");
+    const open = new DatabaseSync(made);
+    open.exec(
+      "PRAGMA journal_mode = WAL; CREATE TABLE said (it TEXT); INSERT INTO said VALUES ('hi')",
+    );
+    for (const suffix of ["", "-wal"])
+      put(path.join(live, `${bo}${suffix}`), readFileSync(`${made}${suffix}`));
+    open.close();
 
     // Still running: nothing goes.
     await expect(cloneWorld(root, "starter")).rejects.toThrow("still running");
@@ -430,6 +440,11 @@ describe("listWorlds and cloneWorld", () => {
       "@retained.models",
       "@retained.clock",
     ]);
+
+    expect(existsSync(path.join(played, `${bo}-wal`))).toBe(false);
+    const moved = new DatabaseSync(path.join(played, bo));
+    expect(moved.prepare("SELECT it FROM said").get().it).toBe("hi");
+    moved.close();
 
     // This one was never played, so what is here is only the machine's.
     await cloneWorld(root, "demo");

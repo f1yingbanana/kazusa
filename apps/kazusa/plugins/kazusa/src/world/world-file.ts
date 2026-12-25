@@ -934,6 +934,8 @@ export function clearPlaced(git: Git, world: string): void {
       files.filter(({ path: file }) => file === PACKAGE),
     );
   for (const { file } of databasesOf(files)) removeDatabase(world, file);
+  // OpenClaw's own list of bad databases, made as those were.
+  removeDatabase(world, ".state/state/openclaw-quarantine.sqlite");
   for (const { path: file } of pictures) removeFile(world, file);
   if (existsSync(path.join(world, SHARED_DB))) {
     const shared = new DatabaseSync(path.join(world, SHARED_DB));
