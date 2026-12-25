@@ -156,3 +156,6 @@ export function andList(names: readonly string[], locale?: string): string {
   }
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
+
+/** A world's version as its page has it: a registry numbers them 1, 2, 3. */
+export const shortVersion = (version: string) => version.replace(/\.0\.0$/, "");

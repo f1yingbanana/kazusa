@@ -619,3 +619,64 @@ describe("renames after the move to two folders", () => {
     );
   });
 });
+
+describe("a creator's own files", () => {
+  const VOICE = "workspaces/amy/voice/voice.json";
+  const STICKERS = "workspaces/amy/stickers/stickers.json";
+  const cloned = { source: "clone", id: "mine" };
+  const recording = { source: "recording" };
+  const taped = { ...recording, from: "tape.wav" };
+  const voice = (style: string, voices = {}, said: object | null = recording) =>
+    `${JSON.stringify({ style, ...(said && { recording: said }), voices }, null, 2)}\n`;
+
+  /** The version published, what it was made from here, and a newer one. */
+  function creator(newer: Record<string, string>) {
+    const [v1, live, v2] = ["cv1", "cworld", "cv2"].map((dir) =>
+      path.join(root, dir),
+    );
+    for (const dir of [v1, live, v2])
+      put(dir, "package.json", pkg({ version: "1.0.0" }));
+    for (const dir of [v1, v2]) {
+      put(dir, VOICE, voice("soft"));
+      put(dir, STICKERS, '{\n  "stickers": {}\n}\n');
+    }
+    put(live, VOICE, voice("soft", { elevenlabs: cloned }, taped));
+    put(live, STICKERS, '{"stickers": {}}');
+    for (const [file, text] of Object.entries(newer))
+      if (text) put(v2, file, text);
+      else rmSync(path.join(v2, file));
+    return { live, v2, plan: planOf(live, v2, v1) };
+  }
+
+  it("aren't changed for having more than was published", () => {
+    expect(creator({}).plan.changes).toEqual([]);
+  });
+
+  it("take a newer version's settings and keep what never went out", () => {
+    const { live, v2, plan } = creator({
+      [VOICE]: voice("loud"),
+      [STICKERS]: "",
+    });
+    expect(
+      plan.changes.map(({ path: file, outcome }) => [file, outcome]),
+    ).toEqual([
+      [STICKERS, "removed"],
+      [VOICE, "updated"],
+    ]);
+    apply(live, v2, plan);
+    expect(get(live, VOICE)).toBe(voice("loud", { elevenlabs: cloned }, taped));
+  });
+
+  it("ask before one of those would be lost", () => {
+    const preset = { elevenlabs: { source: "preset", id: "theirs" } };
+    expect(
+      creator({ [VOICE]: voice("soft", preset) }).plan.changes,
+    ).toMatchObject([{ path: VOICE, outcome: "conflict" }]);
+    expect(
+      creator({ [VOICE]: voice("soft", {}, null) }).plan.changes,
+    ).toMatchObject([{ path: VOICE, outcome: "conflict" }]);
+    expect(creator({ [VOICE]: "" }).plan.changes).toMatchObject([
+      { path: VOICE, outcome: "orphaned" },
+    ]);
+  });
+});

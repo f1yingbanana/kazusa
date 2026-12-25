@@ -15,7 +15,7 @@ import { useAccess } from "@/hooks/use-access";
 import { useCast } from "@/hooks/use-characters";
 import { useGeneral } from "@/hooks/use-general";
 import { usePageName } from "@/hooks/use-wiki";
-import { firstName } from "@/lib/format";
+import { firstName, shortVersion } from "@/lib/format";
 import { worldPictureUrl } from "@/lib/source/general/http";
 import { useSources } from "@/lib/source/provider";
 import { Button } from "@/ui/button";
@@ -545,7 +545,7 @@ function GeneralForm({
         action={
           saved.version ? (
             <span className="text-xs font-bold text-ui-soft">
-              {t("world.version", { version: saved.version })}
+              {t("world.version", { version: shortVersion(saved.version) })}
             </span>
           ) : undefined
         }

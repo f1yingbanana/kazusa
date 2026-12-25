@@ -6,6 +6,7 @@ import useSWR, { useSWRConfig } from "swr";
 import { useTranslations } from "use-intl";
 import type { WorldMeta } from "@kazusa/client";
 import type { WorldDownload } from "@/lib/run-script";
+import { shortVersion } from "@/lib/format";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { chatsKey } from "@/lib/source/chats/cache";
@@ -94,7 +95,9 @@ export function versionLabel(
   },
   unknown: string,
 ): string {
-  return version.version ?? version.commit?.slice(0, 7) ?? unknown;
+  return version.version
+    ? shortVersion(version.version)
+    : (version.commit?.slice(0, 7) ?? unknown);
 }
 
 /** The first line of a release's notes: the reason to take it. */

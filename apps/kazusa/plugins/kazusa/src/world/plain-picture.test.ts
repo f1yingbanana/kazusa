@@ -2,7 +2,10 @@ import { randomBytes } from "node:crypto";
 import { crc32 } from "node:zlib";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { plainPicture, plainRecording } from "./plain-picture.ts";
+import { plainArt } from "./plain-picture.ts";
+
+const plainPicture = (file: Buffer) => plainArt("cover.webp", file);
+const plainRecording = (file: Buffer) => plainArt("reference.wav", file);
 
 const SECRET = Buffer.from("made at 12 Main St");
 
@@ -130,7 +133,7 @@ describe("plainPicture", () => {
         .toBuffer();
       const { orientation } = await sharp(file).metadata();
       expect(orientation).toBe(6);
-      const plain = plainPicture(file, orientation);
+      const plain = plainPicture(file);
       expect(plain.includes(SECRET)).toBe(false);
       expect((await sharp(plain).metadata()).orientation).toBe(6);
       expect(await drawn(plain)).toEqual(await drawn(file));
