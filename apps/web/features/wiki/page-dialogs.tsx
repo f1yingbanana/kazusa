@@ -1,15 +1,22 @@
 "use client";
 
 import type { WikiEditResult, WikiListItem } from "@kazusa/client";
+import { PowerOffIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
+import useSWR from "swr";
 import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { isCast, useCharacters } from "@/hooks/use-characters";
+import { useOffstage, useStage } from "@/hooks/use-stage";
 import {
   useDeleteCharacter,
   useDeleteWikiPage,
   useSaveWikiPage,
 } from "@/hooks/use-wiki";
+import { firstName } from "@/lib/format";
+import { useFormatters } from "@/lib/i18n/format";
+import { fetchCharacterPast } from "@/lib/source/characters/http";
+import { useSources } from "@/lib/source/provider";
 import { fetchWikiSource } from "@/lib/source/wiki/http";
 import { closeInspectorTab, useUiStore } from "@/lib/state/ui-store";
 import { pageId } from "@/lib/wiki/page-id";
@@ -24,7 +31,7 @@ import {
   DialogPanel,
 } from "@/ui/dialog";
 import { TextField } from "@/ui/field";
-import { useRestoreCharacter } from "../characters/deleted";
+import { Callout } from "@/ui/settings";
 import { failureText } from "./failure";
 import { useIdProblem } from "./new-page-dialog";
 import { useRefreshWiki } from "./refresh";
@@ -46,10 +53,43 @@ export function describeResult(
   return parts.length ? parts.join(" · ") : undefined;
 }
 
+/** How many of those who know a character are named. */
+const NAMED = 3;
+
+/**
+ * Who in the world knows a character, less the player: they'll go on
+ * remembering someone they can't reach.
+ */
+function useKnownBy(id: string | undefined) {
+  const t = useTranslations("wiki.dialogs.delete");
+  const format = useFormatters();
+  const { player } = useSources();
+  const { byId } = useCharacters();
+  const { data, isLoading } = useSWR(
+    id ? ["kazusa/character/past", id] : null,
+    ([, who]) => fetchCharacterPast(who),
+    // The question waits for this, and is asked without it if it fails.
+    { shouldRetryOnError: false, revalidateOnFocus: false },
+  );
+  const names = (data?.knownBy ?? [])
+    .filter((one) => one !== player.id)
+    .map((one) => byId.get(one)?.name ?? one);
+  // "2 others" takes the place of one name, never "1 other".
+  const shown = names.length > NAMED + 1 ? names.slice(0, NAMED) : names;
+  const others = names.length - shown.length;
+  return {
+    isLoading,
+    count: names.length,
+    names: format.list(
+      others ? [...shown, t("others", { count: others })] : shown,
+    ),
+  };
+}
+
 /**
  * Asks, then deletes a page for good. A place takes its map links along; a
- * character's page in the world's wiki takes the character, who can be
- * restored.
+ * character's page in the world's wiki takes the character. Once others know
+ * them, it offers to make them inactive instead.
  */
 export function DeletePageDialog({
   page,
@@ -66,9 +106,13 @@ export function DeletePageDialog({
   const t = useTranslations("wiki");
   const removePage = useDeleteWikiPage();
   const removeCharacter = useDeleteCharacter();
-  const restore = useRestoreCharacter();
   const { byId } = useCharacters();
   const character = !agent && page && isCast(byId.get(page.id));
+  const known = useKnownBy(character ? page.id : undefined);
+  const { apply } = useStage();
+  const offstage = useOffstage();
+  const called = firstName(page?.name ?? "");
+  const canRest = page && known.count > 0 && !offstage.has(page.id) && apply;
 
   async function remove({ id, name }: Pick<WikiListItem, "id" | "name">) {
     try {
@@ -80,15 +124,6 @@ export function DeletePageDialog({
           relocated: (id, to) => t("dialogs.delete.relocated", { id, to }),
           updatedPages: (count) => t("dialogs.delete.updatedPages", { count }),
         }),
-        ...(character
-          ? {
-              duration: 10_000,
-              action: {
-                label: t("dialogs.delete.undo"),
-                onAction: () => void restore({ id, name }),
-              },
-            }
-          : {}),
       });
       // The side panel keeps the last character shown, even unselected.
       if (character && useUiStore.getState().inspectorTabs.character === id)
@@ -102,10 +137,14 @@ export function DeletePageDialog({
   }
 
   return (
-    <AlertDialog open={page !== undefined} onOpenChange={onOpenChange}>
+    <AlertDialog
+      open={page !== undefined && !known.isLoading}
+      onOpenChange={onOpenChange}
+    >
       {page ? (
         <AlertPanel
           danger
+          size={known.count ? "md" : "sm"}
           title={t("dialogs.delete.title", { name: page.name })}
           description={
             character
@@ -114,13 +153,41 @@ export function DeletePageDialog({
                 ? t("dialogs.delete.placeDescription")
                 : t("dialogs.delete.description")
           }
-          agentConfirm={
-            character
-              ? t("dialogs.delete.characterAgentConfirm", { name: page.name })
-              : t("dialogs.delete.agentConfirm", { name: page.name })
-          }
+          agentConfirm={t("dialogs.delete.agentConfirm", { name: page.name })}
           onConfirm={() => remove(page)}
-        />
+          aside={
+            canRest ? (
+              <Button
+                tone="ghost"
+                icon={<PowerOffIcon aria-hidden />}
+                onClick={async () => {
+                  if (!(await canRest([page.id], false))) return;
+                  toast.success(
+                    t("dialogs.delete.madeInactive", { name: page.name }),
+                  );
+                  onOpenChange(false);
+                }}
+              >
+                {t("dialogs.delete.makeInactive")}
+              </Button>
+            ) : null
+          }
+        >
+          {known.count ? (
+            <Callout
+              icon={<UsersIcon />}
+              title={t("dialogs.delete.knownBy", {
+                names: known.names,
+                count: known.count,
+              })}
+            >
+              {t("dialogs.delete.stillRemembered", { name: called })}
+              {canRest
+                ? ` ${t("dialogs.delete.orInactive", { name: called })}`
+                : null}
+            </Callout>
+          ) : null}
+        </AlertPanel>
       ) : null}
     </AlertDialog>
   );

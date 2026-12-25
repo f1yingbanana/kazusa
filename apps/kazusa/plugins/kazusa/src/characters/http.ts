@@ -16,8 +16,7 @@ import {
   type CharactersResponse,
   CharacterCreatePayloadSchema,
   CharacterDeletePayloadSchema,
-  CharacterRestorePayloadSchema,
-  type DeletedCharactersResponse,
+  type CharacterPastResponse,
   type CharacterCreateResponse,
   type WikiEditResult,
   PlayPayloadSchema,
@@ -28,7 +27,6 @@ import {
 } from "@kazusa/client";
 import {
   existsSync,
-  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -56,47 +54,27 @@ import {
 } from "../http/helpers.ts";
 import type { Players } from "../player.ts";
 import type { Absence } from "../stage/absence.ts";
-import type { MemoryService, RemovedPage } from "../memory/register.ts";
-import {
-  bringBack,
-  deletedFolder,
-  type DeletedCharacter,
-  dropRecord,
-  isSetAside,
-  listDeleted,
-  readDeleted,
-  readRecord,
-  setAside,
-  withGroups,
-  workspacesDir,
-  writeRecord,
-} from "./deleted.ts";
+import type { MemoryService } from "../memory/register.ts";
 
 /**
  * What the roster shows of a character, from their World Wiki page: its name,
  * aliases and summary, the groups they are in, and its opening paragraph; their
  * face is the avatar picture in their workspace.
  */
-/** The cast in `openclaw.json` as written, and the whole file around it. */
-function readCast() {
-  const file = resolveConfigPath(process.env);
-  const config = JSON.parse(readFileSync(file, "utf8")) as {
-    agents?: { entries?: Record<string, Record<string, unknown>> };
-  };
-  const entries = ((config.agents ??= {}).entries ??= {});
-  return { file, config, entries };
-}
-
 /**
- * Changes the cast the way the system agent does: OpenClaw's own writer refuses
- * `agents` while an entry holds an `$include` (the system agent's does), and
- * the Gateway reloads the file itself.
+ * Changes the cast in `openclaw.json` as written, the way the system agent
+ * does: OpenClaw's own writer refuses `agents` while an entry holds an
+ * `$include` (the system agent's does), and the Gateway reloads the file
+ * itself.
  */
 function editCast(
   change: (entries: Record<string, Record<string, unknown>>) => void,
 ): void {
-  const { file, config, entries } = readCast();
-  change(entries);
+  const file = resolveConfigPath(process.env);
+  const config = JSON.parse(readFileSync(file, "utf8")) as {
+    agents?: { entries?: Record<string, Record<string, unknown>> };
+  };
+  change(((config.agents ??= {}).entries ??= {}));
   const temporary = `${file}.${process.pid}.tmp`;
   writeFileSync(temporary, `${JSON.stringify(config, null, 2)}\n`);
   renameSync(temporary, file);
@@ -119,27 +97,6 @@ async function castReloaded(
 
 /** One queue for the process: the plugin can be registered more than once. */
 const CAST_CHANGES = Symbol.for("kazusa.cast-changes");
-
-/**
- * Runs steps that each say how to take themselves back (`undo`). When one
- * fails, the ones before it are taken back, the last first, as far as they can
- * be: past one that can't, going on would undo what the rest still needs.
- */
-async function allOrNothing(
-  steps: (undo: (step: () => void | Promise<void>) => void) => Promise<void>,
-): Promise<void> {
-  const done: (() => void | Promise<void>)[] = [];
-  try {
-    await steps((step) => void done.push(step));
-  } catch (error) {
-    try {
-      for (const step of done.reverse()) await step();
-    } catch {
-      // The first failure is the one to tell.
-    }
-    throw error;
-  }
-}
 
 /** Every page id in the World Wiki, any folder. */
 function wikiPageIds(wikiDir: string): Set<string> {
@@ -261,7 +218,9 @@ export function registerCharactersHttp(
     /** Stops the turn they are in, if any. */
     readonly stopTurn: (id: string) => void;
     readonly removePage: MemoryService["removePage"];
-    readonly restorePage: MemoryService["restorePage"];
+    readonly hasPageOn: MemoryService["hasPageOn"];
+    /** Deletes all the world kept about them: their state and sessions. */
+    readonly forget: (id: string) => Promise<void>;
     /** Everyone who plays, and the character each does. */
     readonly players: Players;
     /** Plays a character, or nobody (`undefined`), with every effect. */
@@ -425,48 +384,6 @@ export function registerCharactersHttp(
     ((req, res, viewer) =>
       changes.enqueue("cast", () => handle(req, res, viewer))) as typeof handle;
 
-  /**
-   * How `openclaw.json` lists someone: with the rest of the cast's tools, and
-   * for someone deleted, their own model and without what they were denied.
-   */
-  const castEntry = (
-    id: string,
-    config: OpenClawConfig,
-    was?: DeletedCharacter,
-  ) => {
-    const [like] = castOf(config);
-    const tools = like ? config.agents?.entries?.[like]?.tools : undefined;
-    const deny = [...new Set([...(tools?.deny ?? []), ...(was?.deny ?? [])])];
-    return {
-      workspace: `./workspaces/${id}`,
-      ...(was?.model === undefined ? {} : { model: was.model }),
-      ...(tools || deny.length
-        ? { tools: { ...structuredClone(tools), ...(deny.length && { deny }) } }
-        : {}),
-    };
-  };
-
-  const workspaceOf = (id: string) =>
-    api.runtime.agent.resolveAgentWorkspaceDir(getConfig(), id);
-  const wikiOf = (id: string) => path.join(workspaceOf(id), "wiki");
-
-  // A stop between the cast and the groups: whoever is in the cast with a
-  // record is back in it, or never left, and only their groups are missing.
-  api.on("gateway_start", () =>
-    changes
-      .enqueue("cast", async () => {
-        for (const id of castOf(getConfig())) {
-          const record = readRecord(workspaceOf(id), id);
-          if (!record) continue;
-          await deps.messaging.rejoinGroups(id, record.groups);
-          dropRecord(workspaceOf(id));
-        }
-      })
-      .catch((error: unknown) => {
-        api.logger.warn(`Groups after a stopped restore: ${String(error)}`);
-      }),
-  );
-
   route(
     "character/create",
     "POST",
@@ -477,30 +394,17 @@ export function registerCharactersHttp(
       const config = getConfig();
       const cast = listAgentIds(config);
       const wikiDir = worldWikiDir(api);
-      const workspaces = workspacesDir();
-      const workspace = path.join(workspaces, id);
-      // Their chats, and what others remember of them, are kept by id.
-      const deleted = cast.includes(id)
-        ? undefined
-        : readDeleted(workspaces, id);
-      if (deleted) {
-        sendJson(res, 409, {
-          error: `The ID ${id} belongs to ${deleted.name}, who was deleted. Restore them, or choose another ID.`,
-        });
-        return;
-      }
-      if (isSetAside(workspaces, id)) {
-        sendJson(res, 409, {
-          error: `The ID ${id} belongs to someone who was deleted, and the record of them can't be read. Choose another ID.`,
-        });
-        return;
-      }
       // Characters, places and concepts share one namespace of ids.
-      if (
-        cast.includes(id) ||
-        wikiPageIds(wikiDir).has(id) ||
-        existsSync(workspace)
-      ) {
+      const taken = cast.includes(id) || wikiPageIds(wikiDir).has(id);
+      // The console's workspace is apart from everyone's.
+      const anchorAgent = castOf(config)[0];
+      const workspaces = anchorAgent
+        ? path.dirname(
+            api.runtime.agent.resolveAgentWorkspaceDir(config, anchorAgent),
+          )
+        : path.resolve("workspaces");
+      const workspace = path.join(workspaces, id);
+      if (taken || existsSync(workspace)) {
         sendJson(res, 409, {
           error: `There is already a page or character called ${id}.`,
         });
@@ -517,14 +421,23 @@ export function registerCharactersHttp(
       writeFileSync(path.join(workspace, "MEMORY.md"), `# ${name}\n`, {
         flag: "wx",
       });
+      const like = anchorAgent
+        ? config.agents?.entries?.[anchorAgent]
+        : undefined;
       try {
-        // Offstage until someone brings them on: a new character costs nothing
-        // yet.
+        // Offstage until someone brings them on: a new character costs nothing yet.
         await deps.setOnstage(id, false, [id]);
-        // Someone deleted may have had the id, and been erased by hand since.
-        await deps.messaging.rejoinGroups(id, []);
         editCast((entries) => {
-          entries[id] = castEntry(id, config);
+          entries[id] = {
+            // Beside the rest of the cast's, written the way theirs are.
+            workspace: `${
+              typeof like?.workspace === "string"
+                ? path.posix.dirname(like.workspace)
+                : "./workspaces"
+            }/${id}`,
+            // The same tools as the rest of the cast.
+            ...(like?.tools ? { tools: structuredClone(like.tools) } : {}),
+          };
         });
       } catch (error) {
         // Nothing half made: the page and workspace go again.
@@ -536,6 +449,24 @@ export function registerCharactersHttp(
       sendJson(res, 200, { id } satisfies CharacterCreateResponse);
     }),
   );
+
+  // Who would miss them, and whether someone had this id before: chats, and what
+  // others remember, are kept by id.
+  route("character/past", "GET", async (req, res) => {
+    const { id } = CharacterDeletePayloadSchema.parse({
+      id: new URL(req.url ?? "/", "http://localhost").searchParams.get("id"),
+    });
+    const met = new Set(await deps.messaging.everMet(id));
+    const knownBy = castOf(getConfig()).filter(
+      (other) => other !== id && (met.has(other) || deps.hasPageOn(other, id)),
+    );
+    const name = await deps.messaging.lastName(id);
+    sendJson(res, 200, {
+      knownBy,
+      used: met.size > 0 || knownBy.length > 0 || name !== undefined,
+      ...(name === undefined ? {} : { name }),
+    } satisfies CharacterPastResponse);
+  });
 
   route(
     "character/delete",
@@ -562,176 +493,51 @@ export function registerCharactersHttp(
         });
         return;
       }
-      const workspace = workspaceOf(id);
-      if (lstatSync(workspace, { throwIfNoEntry: false })?.isSymbolicLink()) {
-        sendJson(res, 400, {
-          error: `${workspace} is a link, which can't be put away and restored. Put the folder itself there first.`,
-        });
-        return;
-      }
-      // Stopped first: nothing they were doing goes on half done, or writes to
-      // their workspace once it's gone.
+      const workspace = api.runtime.agent.resolveAgentWorkspaceDir(config, id);
+      // Once their page is gone so are they: what can't be cleared is logged.
+      const failed = (error: unknown) =>
+        api.logger.warn(`Could not delete all of ${id}: ${String(error)}`);
+      const erase = () => {
+        try {
+          rmSync(workspace, { recursive: true, force: true, maxRetries: 3 });
+        } catch (error) {
+          failed(error);
+        }
+      };
+      // Stopped first: nothing they were doing goes on half done.
       await deps.setOnstage(id, false, [id]);
       deps.stopTurn(id);
-      const { name } = await loadCharacterData(api, id, config);
-      const entry = readCast().entries[id];
-      if (!entry) throw new Error(`Character not found: ${id}`);
-      const workspaces = workspacesDir();
-      const text = readCharacterCard(worldWikiDir(api), id)?.text;
-      const file = path.relative(
-        process.cwd(),
-        characterFile(worldWikiDir(api), id),
-      );
-      let record: DeletedCharacter = {
-        id,
-        name,
-        at: Date.now(),
-        model: config.agents?.entries?.[id]?.model,
-        deny: config.agents?.entries?.[id]?.tools?.deny ?? [],
-        // Any a delete or a restore cut short left them out of.
-        groups: readRecord(workspace, id)?.groups ?? [],
-        ...(text === undefined
-          ? {}
-          : { page: { path: file, text, edits: [] } }),
-      };
-      let page: RemovedPage | undefined;
-      await allOrNothing(async (undo) => {
-        undo(() => dropRecord(workspace));
-        undo(() => deps.messaging.rejoinGroups(id, record.groups));
-        await deps.messaging.leaveGroups(id, (groups) => {
-          record = withGroups(record, groups);
-          writeRecord(workspace, record);
-        });
-        // All at once from here: nothing else runs in between.
+      const release = await deps.messaging.leaveGroups(id);
+      let changed: readonly string[];
+      try {
+        let entry: Record<string, unknown> = {};
         editCast((entries) => {
+          entry = entries[id];
           delete entries[id];
         });
-        undo(() =>
+        try {
+          changed = deps.removePage(id);
+        } catch (error) {
           editCast((entries) => {
             entries[id] = entry;
-          }),
-        );
-        page = deps.removePage(id, (removed) =>
-          writeRecord(workspace, { ...record, page: removed }),
-        );
-        const removed = page;
-        if (removed) undo(() => void deps.restorePage(removed));
-        setAside(workspaces, id, workspace);
-      });
-      await castReloaded(getConfig, (ids) => !ids.includes(id));
+          });
+          throw error;
+        }
+        erase();
+        await castReloaded(getConfig, (ids) => !ids.includes(id));
+      } finally {
+        release();
+      }
+      // Again, for a last write of theirs from before the cast was read.
+      erase();
+      await deps.forget(id).catch(failed);
       sendJson(res, 200, {
         id,
-        changed: page?.edits.map((edit) => edit.path) ?? [],
+        changed: [...changed],
         relocated: [],
       } satisfies WikiEditResult);
     }),
   );
-
-  route(
-    "character/restore",
-    "POST",
-    changing(async (req, res) => {
-      const { id } = CharacterRestorePayloadSchema.parse(
-        await readJsonBody(req),
-      );
-      const config = getConfig();
-      const workspaces = workspacesDir();
-      const cast = listAgentIds(config);
-      const record = readDeleted(workspaces, id);
-      if (!record) {
-        sendJson(res, 404, { error: `No deleted character: ${id}` });
-        return;
-      }
-      const { page } = record;
-      const wikiDir = worldWikiDir(api);
-      // Back already, when a restore was cut short.
-      const written =
-        page && readCharacterCard(wikiDir, id)?.text === page.text;
-      const ids = [...wikiPageIds(wikiDir)].map((one) => one.toLowerCase());
-      if (cast.includes(id) || (!written && ids.includes(id.toLowerCase()))) {
-        sendJson(res, 409, {
-          error: `There is already a page or character called ${id}.`,
-        });
-        return;
-      }
-      // The record is a file anyone could have written: only a page of the
-      // World Wiki goes back, and links in the wikis they are taken out of.
-      const within = (file: string, dirs: readonly string[]) =>
-        dirs.some((dir) =>
-          path.resolve(file).startsWith(path.resolve(dir) + path.sep),
-        ) && file.endsWith(".md");
-      if (
-        page &&
-        (!within(page.path, [wikiDir]) ||
-          path.basename(page.path) !== `${id}.md`)
-      ) {
-        sendJson(res, 400, {
-          error: `What was kept of ${id} isn't a page of this world's wiki.`,
-        });
-        return;
-      }
-      const wikis = [wikiDir, workspaces, ...cast.map(wikiOf)];
-      const { groups } = record;
-      let kept = record;
-      // Brought on while they were being deleted, they would come back active.
-      await deps.setOnstage(id, false, [id]);
-      await allOrNothing(async (undo) => {
-        const workspace = bringBack(workspaces, id);
-        undo(() => setAside(workspaces, id, workspace));
-        if (page) {
-          const takeOut = deps.restorePage({
-            ...page,
-            edits: page.edits.filter((edit) => within(edit.path, wikis)),
-          });
-          undo(() =>
-            // With whatever was written on it meanwhile.
-            takeOut((text) => {
-              kept = { ...kept, page: { ...page, text } };
-              writeRecord(workspace, kept);
-            }),
-          );
-        }
-        editCast((entries) => {
-          entries[id] = castEntry(id, config, record);
-        });
-        undo(async () => {
-          editCast((entries) => {
-            delete entries[id];
-          });
-          await castReloaded(getConfig, (now) => !now.includes(id));
-        });
-        await castReloaded(getConfig, (now) => now.includes(id));
-        undo(() =>
-          deps.messaging.leaveGroups(id, (joined) => {
-            kept = withGroups(kept, joined);
-            writeRecord(workspace, kept);
-          }),
-        );
-        await deps.messaging.rejoinGroups(id, groups);
-        dropRecord(workspace);
-      });
-      sendJson(res, 200, { id } satisfies CharacterCreateResponse);
-    }),
-  );
-
-  route("characters/deleted", "GET", async (_req, res) => {
-    const config = getConfig();
-    const workspaces = workspacesDir();
-    const characters = await Promise.all(
-      listDeleted(workspaces, listAgentIds(config)).map(
-        async ({ id, name, at }) => {
-          const avatarUrl = await localAvatarUrl(
-            api,
-            id,
-            config,
-            deletedFolder(workspaces, id),
-          );
-          return { id, name, at, ...(avatarUrl ? { avatarUrl } : {}) };
-        },
-      ),
-    );
-    sendJson(res, 200, { characters } satisfies DeletedCharactersResponse);
-  });
 
   route("character", "GET", async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");

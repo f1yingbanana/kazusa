@@ -61,9 +61,10 @@ export function useChats() {
   const { data, error, isLoading, mutate } = useChatsResource();
   const { byId } = useCharacters();
   const chats = useMemo(() => {
-    const nameOf = (id: string) =>
+    const nameIn = (chat: ChatInfo) => (id: string) =>
       byId.get(id)?.name ??
       (id === operator.id ? operator.name : undefined) ??
+      chat.gone?.[id] ??
       id;
     const titleLabels = {
       justYou: t("justYou"),
@@ -77,7 +78,7 @@ export function useChats() {
         name: chatTitle(
           chat,
           selfIn(chat, player.id, operator.id),
-          nameOf,
+          nameIn(chat),
           titleLabels,
         ),
       })),

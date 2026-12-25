@@ -317,8 +317,9 @@ export function createStats(deps: {
       });
     },
     async load() {
-      for (const { key, value } of await store.entries())
-        worn().set(key, value.own[OUTFIT]);
+      const entries = await store.entries();
+      worn().clear();
+      for (const { key, value } of entries) worn().set(key, value.own[OUTFIT]);
     },
     saveCatalog(catalog, base) {
       // A file that doesn't read shows as no states: saving would erase it.

@@ -148,18 +148,6 @@ describe("a world update over git", () => {
     ).toEqual(["?? workspaces/amy/wiki/", "M workspaces/amy/MEMORY.md"]);
   });
 
-  it("leaves out the characters a creator deleted while making it", () => {
-    world();
-    put("workspaces/.deleted/cleo/MEMORY.md", "# Cleo\n");
-    run("add", "-A");
-    run("commit", "--quiet", "-m", "Cleo");
-    const tree = commitTree(worldGit(live)!, run("rev-parse", "HEAD"));
-    expect([...tree.ids.keys()]).not.toContain(
-      "workspaces/.deleted/cleo/MEMORY.md",
-    );
-    expect([...tree.ids.keys()]).toContain("workspaces/amy/MEMORY.md");
-  });
-
   it("works on the world's own repository whatever the environment says", () => {
     world();
     const elsewhere = path.join(root, "elsewhere");

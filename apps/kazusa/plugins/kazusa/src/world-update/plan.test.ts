@@ -3,7 +3,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -333,52 +332,18 @@ describe("pages that follow a rename", () => {
 });
 
 describe("a deleted character", () => {
-  it("gets nothing new, and what is kept of them isn't touched", () => {
+  it("stays deleted, whatever a release changes about them", () => {
     const { live, v2 } = setup();
-    mkdirSync(path.join(live, "workspaces/.deleted"));
-    renameSync(
-      path.join(live, "workspaces/amy"),
-      path.join(live, "workspaces/.deleted/amy"),
-    );
-    put(
-      live,
-      "workspaces/.deleted/amy/deleted.json",
-      JSON.stringify({
-        id: "amy",
-        name: "Amy",
-        at: 1,
-        deny: [],
-        groups: [],
-      }),
-    );
-    put(v2, "workspaces/amy/skills/new/SKILL.md", "# New\n");
     const page = "shared/wiki/characters/amy.md";
-    // The release's first Amy, too.
-    put(v2, page, "---\nname: Amy\n---\n");
-    rmSync(path.join(live, page), { force: true });
+    put(path.join(root, "v1"), page, "---\nname: Amy\n---\n");
+    rmSync(path.join(live, "workspaces/amy"), { recursive: true });
+    put(v2, "workspaces/amy/skills/new/SKILL.md", "# New\n");
+    put(v2, page, "---\nname: Amy\n---\n\nNew.\n");
     const plan = planOf(live, v2);
     apply(live, v2, plan);
     expect(plan.newCharacters).not.toContain("amy");
     expect(existsSync(path.join(live, page))).toBe(false);
     expect(existsSync(path.join(live, "workspaces/amy"))).toBe(false);
-    expect(plan.changes.map(({ path: file }) => file).join()).not.toContain(
-      ".deleted",
-    );
-  });
-});
-
-describe("a character being restored", () => {
-  it("gets what a release adds, though the record is still there", () => {
-    const { live, v2 } = setup();
-    put(
-      live,
-      "workspaces/amy/deleted.json",
-      JSON.stringify({ id: "amy", name: "Amy", at: 1, deny: [], groups: [] }),
-    );
-    const added = "workspaces/amy/skills/new/SKILL.md";
-    put(v2, added, "# New\n");
-    apply(live, v2, planOf(live, v2));
-    expect(existsSync(path.join(live, added))).toBe(true);
   });
 });
 

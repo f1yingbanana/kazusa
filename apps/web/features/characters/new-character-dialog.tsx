@@ -1,6 +1,5 @@
 "use client";
 
-import type { DeletedCharacter } from "@kazusa/client";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
@@ -12,7 +11,7 @@ import { Button } from "@/ui/button";
 import { Dialog, DialogClose, DialogFoot, DialogPanel } from "@/ui/dialog";
 import { TextField } from "@/ui/field";
 import { SwitchRow } from "@/ui/switch";
-import { useRestoreCharacter } from "./deleted";
+import { useIdPast } from "./id-past";
 
 /**
  * Someone new, by name. Simulated, they join the cast at once, offstage, and
@@ -24,7 +23,6 @@ export function NewCharacterDialog({
   open,
   onOpenChange,
   existing,
-  deleted,
   onCharacter,
   onPage,
 }: {
@@ -32,8 +30,6 @@ export function NewCharacterDialog({
   onOpenChange: (open: boolean) => void;
   /** Every id a page or a character already has. */
   existing: ReadonlySet<string>;
-  /** Whose ids are kept for them, to be restored. */
-  deleted: readonly DeletedCharacter[];
   /** A simulated character, made. */
   onCharacter: (id: string) => void;
   /** A person's page, made, not simulated. */
@@ -50,7 +46,6 @@ export function NewCharacterDialog({
       {open ? (
         <NewCharacterForm
           existing={existing}
-          deleted={deleted}
           busy={busy}
           setBusy={setBusy}
           onDone={() => onOpenChange(false)}
@@ -64,7 +59,6 @@ export function NewCharacterDialog({
 
 function NewCharacterForm({
   existing,
-  deleted,
   busy,
   setBusy,
   onDone,
@@ -72,7 +66,6 @@ function NewCharacterForm({
   onPage,
 }: {
   existing: ReadonlySet<string>;
-  deleted: readonly DeletedCharacter[];
   busy: boolean;
   setBusy: (busy: boolean) => void;
   onDone: () => void;
@@ -82,7 +75,6 @@ function NewCharacterForm({
   const t = useTranslations("characters.newDialog");
   const change = useCastChange();
   const savePage = useSaveWikiPage();
-  const restore = useRestoreCharacter();
   const [name, setName] = useState("");
   const [simulated, setSimulated] = useState(true);
   const [typedId, setTypedId] = useState<string | undefined>();
@@ -95,24 +87,23 @@ function NewCharacterForm({
       })
     : "";
   const id = typedId ?? auto;
-  const was = deleted.find((one) => one.id === id);
+  const { warning, mayTake } = useIdPast(id);
   const problemCode =
     (typedId === undefined || (!idEdited && !id)) && !named
       ? undefined
       : idProblemCode(id, existing, { character: simulated });
-  const problem = was
-    ? t("idProblem.deleted", { name: was.name })
-    : !problemCode
-      ? undefined
-      : problemCode.code === "tooLong"
-        ? t("idProblem.tooLong", { max: problemCode.max })
-        : t(`idProblem.${problemCode.code}`);
+  const problem = !problemCode
+    ? undefined
+    : problemCode.code === "tooLong"
+      ? t("idProblem.tooLong", { max: problemCode.max })
+      : t(`idProblem.${problemCode.code}`);
 
   async function submit() {
     if (busy || !named || problem) return;
     setBusy(true);
     try {
       if (simulated) {
+        if (!(await mayTake())) return;
         await change(() => createCharacter({ id, name: named }));
         toast.success(t("createdTitle", { name: named }), {
           description: t("createdDescription"),
@@ -189,24 +180,7 @@ function NewCharacterForm({
             </Button>
           }
         />
-        {was ? (
-          <Button
-            type="button"
-            tone="soft"
-            className="self-start"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              const back = await restore(was);
-              setBusy(false);
-              if (!back) return;
-              onDone();
-              onCharacter(was.id);
-            }}
-          >
-            {t("restore", { name: was.name })}
-          </Button>
-        ) : null}
+        {simulated ? warning : null}
         <SwitchRow
           label={t("simulatedLabel")}
           hint={simulated ? t("simulatedHint") : t("wikiOnlyHint")}
@@ -221,7 +195,7 @@ function NewCharacterForm({
             type="submit"
             tone="primary"
             disabled={!named || Boolean(problem)}
-            pending={busy && !was}
+            pending={busy}
           >
             {t("confirm")}
           </Button>

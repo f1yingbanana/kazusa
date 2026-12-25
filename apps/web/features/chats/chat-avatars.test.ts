@@ -37,6 +37,17 @@ describe("chat avatars", () => {
     ]);
   });
 
+  it("keeps the name of someone deleted", () => {
+    const dm = {
+      type: "direct" as const,
+      members: ["Ada", "x"],
+      gone: { x: "Xia" },
+    };
+    expect(chatFaces(dm, "Ada", profiles).faces).toEqual([
+      { id: "x", name: "Xia", gone: true },
+    ]);
+  });
+
   it.each([
     [2, 2, 0],
     [3, 3, 0],

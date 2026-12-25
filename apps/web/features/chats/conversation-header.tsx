@@ -81,9 +81,7 @@ export function ConversationHeader({
               ? t("aboutCharacter", { name: partner.name })
               : t("peopleIn", { title })
           }
-          onClick={() =>
-            show(partner ? { kind: "character", id: partner.id } : subject)
-          }
+          onClick={() => show(subject)}
           // On a phone the names under the title say who's there.
           className={cx(
             "shrink-0 rounded-full transition-transform duration-150 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary active:scale-95",

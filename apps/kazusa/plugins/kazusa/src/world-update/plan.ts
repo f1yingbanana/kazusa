@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { WorldPackageSchema } from "@kazusa/client";
-import { isSetAside } from "../characters/deleted.ts";
 import { CARD_FILES, convertPage, foldKind } from "../characters/fold.ts";
 import { renamedText } from "../location/pages.ts";
 import { WORLD_PACKAGE } from "../world/package.ts";
@@ -415,13 +414,20 @@ export function planUpdate(
   };
   const templateHash = (file: string) => template.ids.get(file);
 
-  // Nothing new for someone deleted: it would take a restored one's place.
-  const isDeleted = (id: string) =>
-    isSetAside(path.join(live, "workspaces"), id);
+  const characters = (files: Iterable<string>) =>
+    new Set(
+      [...files]
+        .map((file) => CHARACTER.exec(file)?.[1])
+        .filter((x): x is string => !!x),
+    );
+  const before = characters(liveFiles.keys());
+  const after = characters(templateFiles);
+  const inBase = characters(baseFiles);
+  // Nothing comes back of someone this world has deleted.
   const ofDeleted = (file: string) => {
     const id =
       CHARACTER.exec(file)?.[1] ?? /^workspaces\/([^/]+)\//.exec(file)?.[1];
-    return id !== undefined && isDeleted(id);
+    return id !== undefined && inBase.has(id) && !before.has(id);
   };
 
   const changes: Change[] = [];
@@ -625,15 +631,6 @@ export function planUpdate(
     a.path.localeCompare(b.path),
   );
 
-  const characters = (files: Iterable<string>) =>
-    new Set(
-      [...files]
-        .map((file) => CHARACTER.exec(file)?.[1])
-        .filter((x): x is string => !!x),
-    );
-  const before = characters(liveFiles.keys());
-  const after = characters(templateFiles);
-  const inBase = characters(baseFiles);
   return {
     renames,
     pendingRenames,
@@ -642,7 +639,7 @@ export function planUpdate(
     keptTheirs,
     // Not one this world has deleted.
     newCharacters: [...after].filter(
-      (who) => !before.has(who) && !inBase.has(who) && !isDeleted(who),
+      (who) => !before.has(who) && !inBase.has(who),
     ),
     removedCharacters: [...inBase].filter(
       (who) => !after.has(who) && before.has(who),

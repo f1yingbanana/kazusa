@@ -5,7 +5,6 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,7 +17,6 @@ import {
   renameCards,
   renamedText,
   renamePlacePages,
-  undoEdits,
   unlinkPage,
   withoutLinks,
   withoutPlace,
@@ -254,21 +252,6 @@ describe("place page files", () => {
     ).toBe(annex);
   });
 
-  it("tells lines apart that read the same without their links", () => {
-    const before = "Met Rana.\nMet [[rana]].\nMet Rana.\n";
-    const dir = wiki({ "notes.md": before });
-    const file = path.join(dir, "notes.md");
-    const edits = unlinkPage({
-      world: dir,
-      wikis: [dir],
-      page: { id: "rana", name: "Rana", aliases: [] },
-      cwd: dir,
-    });
-    writeFileSync(file, `${readFileSync(file, "utf8")}Later.\n`);
-    undoEdits(edits, dir);
-    expect(readFileSync(file, "utf8")).toBe(`${before}Later.\n`);
-  });
-
   it("goes by names said in an escape, and by a page called Everyone", () => {
     const dir = wiki({
       "set.md": '---\nname: Set\naliases: ["\\u0052adio"]\n---\n',
@@ -284,42 +267,6 @@ describe("place page files", () => {
     expect(readFileSync(path.join(dir, "notes.md"), "utf8")).toBe(
       "---\nknown: everyone\n---\n\nThe [[Radio]], and Everyone.\n",
     );
-  });
-
-  it("puts the links to a page back, but on lines changed since", () => {
-    const hall =
-      "---\nname: Hall\nknown:\n  rana: knows\n  bob: knows\n---\n\nRun by [[rana]].\nAlso [[rana|her]].\n";
-    const dir = wiki({
-      "concepts/hall.md": hall,
-      "concepts/set.md": hall,
-      "concepts/gone.md": hall,
-    });
-    const at = (file: string) => path.join(dir, "concepts", file);
-    const unlink = (id: string, name: string) =>
-      unlinkPage({
-        world: dir,
-        wikis: [dir],
-        page: { id, name, aliases: [] },
-        cwd: dir,
-      });
-    const edits = unlink("rana", "Rana");
-    const text = readFileSync(at("set.md"), "utf8");
-    expect(text).not.toContain("rana");
-    writeFileSync(at("set.md"), text.replace("Also her.", "Not her."));
-    unlinkSync(at("gone.md"));
-    undoEdits(edits, dir);
-    expect(readFileSync(at("hall.md"), "utf8")).toBe(hall);
-    expect(readFileSync(at("set.md"), "utf8")).toBe(
-      hall.replace("Also [[rana|her]].", "Not her."),
-    );
-    expect(existsSync(at("gone.md"))).toBe(false);
-    // Front matter changed since stays as it is.
-    const again = unlink("rana", "Rana");
-    unlink("bob", "Bob");
-    undoEdits(again, dir);
-    const both = readFileSync(at("hall.md"), "utf8");
-    expect(both).toContain("Run by [[rana]].");
-    expect(both).not.toContain("known");
   });
 
   it("changes no page when one of them can't be written", () => {

@@ -7,10 +7,10 @@ import {
   within,
 } from "@testing-library/react";
 import { createElement } from "react";
+import { SWRConfig } from "swr";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "@/lib/i18n/testing";
 import en from "@/messages/en.json";
-import { Toasts } from "@/ui/toast";
 import { DeletePageDialog } from "./page-dialogs";
 
 const text = en.wiki.dialogs.delete;
@@ -19,17 +19,33 @@ const mocks = vi.hoisted(() => {
   return {
     deleteCharacter: vi.fn(async () => unchanged),
     deletePage: vi.fn(async () => unchanged),
-    restore: vi.fn(async () => true),
+    past: vi.fn(async () => ({ knownBy: [] as string[], used: false })),
+    apply: vi.fn(async () => true),
+    offstage: new Set<string>(),
     unchanged,
   };
 });
 
 vi.mock("@/hooks/use-characters", () => ({
   isCast: (one: { kind: string } | undefined) => one?.kind === "agent",
-  useCharacters: () => ({ byId: new Map([["hina", { kind: "agent" }]]) }),
+  useCharacters: () => ({
+    byId: new Map(
+      ["Hina", "Ako", "Iori", "Moe", "Miyako", "Saki"].map((name) => [
+        name.toLowerCase(),
+        { kind: "agent", name },
+      ]),
+    ),
+  }),
 }));
-vi.mock("../characters/deleted", () => ({
-  useRestoreCharacter: () => mocks.restore,
+vi.mock("@/hooks/use-stage", () => ({
+  useStage: () => ({ apply: mocks.apply }),
+  useOffstage: () => mocks.offstage,
+}));
+vi.mock("@/lib/source/characters/http", () => ({
+  fetchCharacterPast: mocks.past,
+}));
+vi.mock("@/lib/source/provider", () => ({
+  useSources: () => ({ player: { id: "sensei" } }),
 }));
 vi.mock("@/hooks/use-wiki", () => ({
   useDeleteCharacter: () => mocks.deleteCharacter,
@@ -56,12 +72,16 @@ const ask = async (id: string, agent?: string) => {
   const onDeleted = vi.fn();
   const onOpenChange = vi.fn();
   render(
-    createElement(DeletePageDialog, {
-      page: { id, name: "Hina" },
-      agent,
-      onOpenChange,
-      onDeleted,
-    }),
+    createElement(
+      SWRConfig,
+      { value: { provider: () => new Map() } },
+      createElement(DeletePageDialog, {
+        page: { id, name: "Hina" },
+        agent,
+        onOpenChange,
+        onDeleted,
+      }),
+    ),
   );
   const dialog = within(await screen.findByRole("alertdialog"));
   return { dialog, onDeleted, onOpenChange };
@@ -75,9 +95,38 @@ it("warns that a character goes with their page, then deletes them", async () =>
   await waitFor(() => expect(onDeleted).toHaveBeenCalledWith("hina"));
   expect(mocks.deleteCharacter).toHaveBeenCalledWith("hina");
   expect(mocks.deletePage).not.toHaveBeenCalled();
-  render(createElement(Toasts));
-  fireEvent.click(await screen.findByRole("button", { name: text.undo }));
-  expect(mocks.restore).toHaveBeenCalledWith({ id: "hina", name: "Hina" });
+});
+
+it("says who knows them, and can make them inactive instead", async () => {
+  mocks.past.mockResolvedValueOnce({
+    knownBy: ["ako", "iori", "sensei", "moe", "miyako", "saki"],
+    used: true,
+  });
+  const { dialog, onDeleted, onOpenChange } = await ask("hina");
+  dialog.getByText("Ako, Iori, Moe, and 2 others know them");
+  fireEvent.click(dialog.getByRole("button", { name: text.makeInactive }));
+  await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  expect(mocks.apply).toHaveBeenCalledWith(["hina"], false);
+  expect(mocks.deleteCharacter).not.toHaveBeenCalled();
+  expect(onDeleted).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["only the player knows them", ["sensei"], false],
+  ["they are inactive already", ["ako"], true],
+])("doesn't offer it when %s", async (_, knownBy, inactive) => {
+  mocks.past.mockResolvedValueOnce({ knownBy, used: true });
+  if (inactive) mocks.offstage.add("hina");
+  const { dialog } = await ask("hina");
+  mocks.offstage.clear();
+  expect(dialog.queryByText("Ako knows them") !== null).toBe(inactive);
+  expect(dialog.queryByRole("button", { name: text.makeInactive })).toBeNull();
+});
+
+it("still asks when who knows them can't be found out", async () => {
+  mocks.past.mockRejectedValueOnce(new Error("offline"));
+  const { dialog } = await ask("hina");
+  expect(dialog.queryByText(text.characterDescription)).not.toBeNull();
 });
 
 it("stays open until the delete is done, and takes one press", async () => {

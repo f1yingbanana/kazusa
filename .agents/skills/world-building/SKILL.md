@@ -115,10 +115,11 @@ First decide with what the user asked for:
 If the user gave only a rough idea, make the creative choices yourself and tell
 the user what you chose. Don't stop to ask.
 
-1. Pick an id in kebab-case, unused in `shared/wiki/characters/`. If
-   `workspaces/.deleted/<id>/` exists, it belongs to someone deleted: before you
-   write anything, ask the user whether to restore them (**Characters → ⋯ →
-   Deleted characters…**) or use another ID. Never move that folder yourself.
+1. Pick an id in kebab-case, unused in `shared/wiki/characters/`. If other
+   characters have a page by that id in `workspaces/*/wiki/`, they already know
+   someone by it, perhaps a character deleted since: before you write anything,
+   ask the user whether the new character should take over what they remember,
+   or use another id.
 2. Pick a `home`: a place in `shared/wiki/concepts/`. Create a place first if
    they need their own room.
 3. Write their page, `shared/wiki/characters/<id>.md`, in layers: each character

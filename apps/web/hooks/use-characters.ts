@@ -1,15 +1,9 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import useSWR, { useSWRConfig } from "swr";
-import type {
-  CharacterStatus,
-  CharacterSummary,
-  DeletedCharacter,
-} from "@kazusa/client";
+import { useSWRConfig } from "swr";
+import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
 import { useLiveStore } from "@/lib/live/state";
-import { useAccess } from "@/hooks/use-access";
-import { fetchDeletedCharacters } from "@/lib/source/characters/http";
 import {
   CHARACTERS_KEY,
   useSources,
@@ -18,8 +12,6 @@ import {
 import { WIKI_KEY } from "@/lib/source/wiki/http";
 
 const EMPTY_CHARACTERS: readonly CharacterSummary[] = [];
-const NOBODY_DELETED: readonly DeletedCharacter[] = [];
-const DELETED_KEY = ["kazusa/characters/deleted"] as const;
 
 /** One of the world's cast: a character, not an NPC. */
 export function isCast(
@@ -69,22 +61,11 @@ export function useCharacterStatus(
   return useLiveStore((state) => (id ? state.statuses.get(id) : undefined));
 }
 
-/** Who can be restored, for whoever may. */
-export function useDeletedCharacters(): readonly DeletedCharacter[] {
-  const { resolved } = useSources();
-  const { canManage } = useAccess();
-  const { data } = useSWR(
-    canManage && resolved.characters === "live" ? DELETED_KEY : null,
-    fetchDeletedCharacters,
-  );
-  return data ?? NOBODY_DELETED;
-}
-
 /**
- * Makes, deletes or restores a character, then has everything they may show in
- * read again, keeping what it shows meanwhile: also when it fails, as it may
- * have stopped them. Done once the cast is there, to go to someone new. Not a
- * page's source: someone may be editing it.
+ * Makes or deletes a character, then has everything they may show in read
+ * again, keeping what it shows meanwhile: also when it fails, as it may have
+ * stopped them. Done once the cast is there, to go to someone new. Not a page's
+ * source: someone may be editing it.
  */
 export function useCastChange() {
   const { mutate } = useSWRConfig();

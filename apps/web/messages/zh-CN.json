@@ -1061,6 +1061,9 @@
       "stop": "停止",
       "showWords": "显示文字",
       "position": "播放进度"
+    },
+    "gone": {
+      "title": "{name} 已被删除"
     }
   },
   "world": {
@@ -1600,7 +1603,6 @@
       "newCharacter": "新建角色",
       "whosActive": "登场管理…",
       "playAs": "扮演角色…",
-      "deleted": "已删除的角色…",
       "empty": {
         "noMatch": "没有与“{query}”匹配的角色。",
         "noFavoritesTitle": "还没有收藏",
@@ -1703,18 +1705,8 @@
         "empty": "请输入 ID。",
         "taken": "已有其他页面使用此 ID。",
         "tooLong": "请控制在 {max} 个字符以内。",
-        "invalid": "仅限小写字母 a–z、数字、- 或 _，且须以字母或数字开头。",
-        "deleted": "此 ID 属于已删除的 {name}。"
-      },
-      "restore": "恢复 {name}"
-    },
-    "deleted": {
-      "title": "已删除的角色",
-      "when": "{ago}删除",
-      "restore": "恢复",
-      "restoreNamed": "恢复 {name}",
-      "restored": "{name} 已恢复，处于退场状态",
-      "error": "无法恢复 {name}"
+        "invalid": "仅限小写字母 a–z、数字、- 或 _，且须以字母或数字开头。"
+      }
     },
     "people": {
       "readingNotes": "正在读取 {name} 写的角色笔记…",
@@ -1906,6 +1898,11 @@
       "deleteRecordingDescription": "所有支持声音克隆的模型都会用到这段录音。",
       "removePickConfirm": "移除 {name} 的 {provider} 音色",
       "deleteRecordingConfirm": "删除 {name} 的录音"
+    },
+    "idPast": {
+      "named": "{name} 曾使用过此 ID",
+      "unnamed": "已有角色认识使用此 ID 的人",
+      "body": "其他角色的记忆和以前的聊天都会算到新角色身上。仍要使用请点“确认”，否则请更换 ID。"
     }
   },
   "wiki": {
@@ -2022,15 +2019,19 @@
       "delete": {
         "title": "删除 {name}？",
         "placeDescription": "内部地点将移至上级区域。此操作无法撤销。",
-        "characterDescription": "该角色将离开这个世界和所有聊天，指向其页面的链接会变成普通文字。之后可在“角色 → 已删除的角色”中恢复。",
+        "characterDescription": "该角色的页面、记忆和图片将被永久删除，聊天会保留。",
         "description": "此操作无法撤销。",
         "agentConfirm": "永久删除 {name}",
-        "characterAgentConfirm": "删除 {name}（可恢复）",
         "success": "已删除 {name}",
-        "undo": "撤销",
         "error": "无法删除 {name}",
         "relocated": "{id} 现已移至 {to}",
-        "updatedPages": "已同步更新 {count, plural, other {# 个关联页面}}"
+        "updatedPages": "已同步更新 {count, plural, other {# 个关联页面}}",
+        "knownBy": "{count, plural, other {{names}认识该角色}}",
+        "others": "{count, plural, other {另外 # 人}}",
+        "stillRemembered": "他们仍会记得 {name}，但再也联系不上。",
+        "orInactive": "改为退场可以让 {name} 暂停活动，并保留一切。",
+        "makeInactive": "让其退场",
+        "madeInactive": "{name} 已退场"
       },
       "duplicate": {
         "title": "复制 {name}",

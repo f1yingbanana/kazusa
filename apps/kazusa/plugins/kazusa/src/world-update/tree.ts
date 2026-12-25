@@ -21,8 +21,7 @@ const PACKAGE = "package.json";
 const TEXT = /\.(md|json|txt)$/;
 
 const WORLD_FILE = /^(shared|workspaces)\/|^package\.json$/;
-/** What no update touches: deleted characters too, kept to be restored. */
-const SKIPPED = /(^|\/)\.DS_Store$|\.tmp$|^workspaces\/\.deleted\//;
+const SKIPPED = /(^|\/)\.DS_Store$|\.tmp$/;
 
 /**
  * A commit's world files (`shared/`, `workspaces/`, `package.json`), each with
@@ -99,7 +98,6 @@ export function filesOf(root: string): string[] {
     for (const entry of readdirSync(full, { withFileTypes: true })) {
       const child = path.join(relative, entry.name);
       if (entry.name === ".DS_Store" || entry.name.endsWith(".tmp")) continue;
-      if (SKIPPED.test(`${child.split(path.sep).join("/")}/`)) continue;
       if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) walk(child);
       else if (entry.isFile()) out.push(child.split(path.sep).join("/"));

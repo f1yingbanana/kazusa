@@ -85,8 +85,7 @@ five slots or one, dialogue box that types each line out, reading mode advancing
 on click or Space) or as its transcript.
 
 **Characters**: the cast as a contact list (`features/characters/*`), New
-character, Who's active, Play as character, Deleted characters
-(`characters/deleted.tsx`, to restore them); a character's page tabs (Page,
+character, Who's active, Play as character; a character's page tabs (Page,
 Memory, Looks, Stickers, their own wiki).
 
 **Inspector**: character header and toolbar (Message, Talk in person or Go

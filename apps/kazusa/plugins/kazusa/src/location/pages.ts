@@ -203,8 +203,6 @@ export function unlinkPage(params: {
     readonly aliases: readonly string[];
   };
   readonly cwd: string;
-  /** Told what it will rewrite, before it does. */
-  readonly planned?: (edits: readonly PageEdit[]) => void;
 }): PageEdit[] {
   const { world, wikis, page, cwd } = params;
   const names = [page.name, ...page.aliases]
@@ -220,16 +218,12 @@ export function unlinkPage(params: {
     const only = names.filter((name) => !inWorld.has(name) && !here.has(name));
     for (const file of files) lost.set(file, only);
   }
-  return rewriteAll(
-    [...lost.keys()],
-    cwd,
-    (text, file) =>
-      withoutLinks(text, {
-        id: page.id,
-        name: page.name,
-        names: lost.get(file) ?? [],
-      }),
-    params.planned,
+  return rewriteAll([...lost.keys()], cwd, (text, file) =>
+    withoutLinks(text, {
+      id: page.id,
+      name: page.name,
+      names: lost.get(file) ?? [],
+    }),
   );
 }
 
@@ -285,7 +279,7 @@ export function withoutPlace(
 }
 
 /** Writes a page whole or not at all. */
-export function writeAtomic(file: string, text: string): void {
+function writeAtomic(file: string, text: string): void {
   mkdirSync(path.dirname(file), { recursive: true });
   const temporary = path.join(
     path.dirname(file),
@@ -330,45 +324,16 @@ function markdownUnder(root: string): string[] {
 }
 
 /** A page rewritten, by its path from the Gateway's working directory. */
-export interface PageEdit {
+interface PageEdit {
   readonly path: string;
   readonly before: string;
   readonly after: string;
 }
 
-/**
- * Undoes `edits`. In a page changed since, only the lines nobody has touched go
- * back, its front matter counting as one.
- */
-export function undoEdits(edits: readonly PageEdit[], base: string): void {
-  for (const { path: page, before, after } of edits) {
-    const file = path.resolve(base, page);
-    if (!existsSync(file)) continue;
-    const now = readFileSync(file, "utf8");
-    if (now === before) continue;
-    const next = now === after ? before : undone(now, before, after);
-    if (next !== now) writeAtomic(file, next);
-  }
-}
-
-function undone(now: string, before: string, after: string): string {
-  const [is, was, became] = [now, before, after].map((text) => {
-    const head = OPENING.exec(text)?.[0] ?? "";
-    return { head, lines: text.slice(head.length).split("\n") };
-  });
-  // What each line was, the first last: two can read the same without their
-  // links.
-  const back = new Map<string, string[]>();
-  if (was.lines.length === became.lines.length)
-    for (let index = became.lines.length - 1; index >= 0; index--) {
-      const same = back.get(became.lines[index]);
-      if (same) same.push(was.lines[index]);
-      else back.set(became.lines[index], [was.lines[index]]);
-    }
-  return (
-    (is.head === became.head ? was.head : is.head) +
-    is.lines.map((line) => back.get(line)?.pop() ?? line).join("\n")
-  );
+/** Puts pages just rewritten back as they were. */
+function undoEdits(edits: readonly PageEdit[], base: string): void {
+  for (const { path: page, before } of edits)
+    writeAtomic(path.resolve(base, page), before);
 }
 
 /** Rewrites each page `change` changes: all of them, or none if one fails. */
@@ -376,7 +341,6 @@ function rewriteAll(
   files: readonly string[],
   base: string,
   change: (text: string, file: string) => string,
-  planned?: (edits: readonly PageEdit[]) => void,
 ): PageEdit[] {
   const edits = files.flatMap((file) => {
     const before = readFileSync(file, "utf8");
@@ -384,7 +348,6 @@ function rewriteAll(
     const page = path.relative(base, file).split(path.sep).join("/");
     return after === before ? [] : [{ path: page, before, after }];
   });
-  planned?.(edits);
   try {
     for (const { path: page, after } of edits)
       writeAtomic(path.resolve(base, page), after);

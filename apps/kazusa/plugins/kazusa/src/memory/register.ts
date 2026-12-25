@@ -1,5 +1,5 @@
 import { castOf, createConsole } from "../console.ts";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -70,10 +70,7 @@ import {
   renameCards,
   renamedText,
   orRestore,
-  writeAtomic,
-  undoEdits,
   unlinkPage,
-  type PageEdit,
 } from "../location/pages.ts";
 import type { PlaceEdits } from "../location/register.ts";
 import { readFrontmatter } from "../markdown/frontmatter.ts";
@@ -297,28 +294,14 @@ export interface EpisodeWithin {
 /** An embedder and the key its vectors are kept under (`vectors`). */
 export type ChunkEmbedder = Embedder & { readonly vectors: string };
 
-/** A deleted page, by its path from the Gateway's working directory. */
-export interface RemovedPage {
-  readonly path: string;
-  readonly text: string;
-  /** The links to it taken out of other pages. */
-  readonly edits: readonly PageEdit[];
-}
-
 export interface MemoryService {
-  /** Deletes a page of the world's wiki, and the links to it in every wiki. */
-  readonly removePage: (
-    id: string,
-    /** Told what goes, before the links do. */
-    planned?: (page: RemovedPage) => void,
-  ) => RemovedPage | undefined;
   /**
-   * Puts a deleted page back, with the links to it. What it returns takes just
-   * those out again, once `planned` has heard the page as it is by then.
+   * Deletes a page of the world's wiki, and the links to it in every wiki.
+   * Returns the other pages that changed.
    */
-  readonly restorePage: (
-    page: RemovedPage,
-  ) => (planned?: (text: string) => void) => void;
+  readonly removePage: (id: string) => readonly string[];
+  /** Whether `agentId`'s own wiki has a page on `other`. */
+  readonly hasPageOn: (agentId: string, other: string) => boolean;
   /** Public display name for a wiki link; never returns page contents. */
   readonly pageName: (reference: string) => string | undefined;
   /**
@@ -810,8 +793,7 @@ export function registerMemory(
     readonly id: string;
     readonly agent?: string;
     readonly base?: string | null;
-    readonly planned?: (page: RemovedPage) => void;
-  }): RemovedPage => {
+  }): string[] => {
     const personal = input.agent
       ? path.join(workspaceOf(input.agent), "wiki")
       : undefined;
@@ -819,13 +801,7 @@ export function registerMemory(
     const gone = deleteSource(root, input);
     alwaysKnown.clear();
     try {
-      const file = path.join(root, gone.path);
-      const removed = (edits: readonly PageEdit[]): RemovedPage => ({
-        path: path.relative(process.cwd(), file),
-        text: gone.text,
-        edits,
-      });
-      const edits = orRestore(file, gone.text, () => {
+      return orRestore(path.join(root, gone.path), gone.text, () => {
         index.invalidateWorld();
         // Their links to a page the world has too lead there now.
         if (personal && index.world().pages.has(input.id)) return [];
@@ -842,52 +818,18 @@ export function registerMemory(
               ],
           page: parsePage(gone.text, gone.path),
           cwd: process.cwd(),
-          planned: (planned) => input.planned?.(removed(planned)),
-        });
+        }).map((edit) => edit.path);
       });
-      return removed(edits);
     } finally {
       index.invalidateWorld();
     }
   };
 
   const service: MemoryService = {
-    removePage: (id, planned) =>
-      readSource(worldDir, id).exists ? removePage({ id, planned }) : undefined,
-    restorePage: ({ path: page, text, edits }) => {
-      const file = path.resolve(page);
-      // Back already, when a restore was cut short.
-      const back = existsSync(file) && readFileSync(file, "utf8") === text;
-      if (!back && existsSync(file))
-        throw new Error(`There is already a page at ${page}.`);
-      if (!back) writeAtomic(file, text);
-      alwaysKnown.clear();
-      try {
-        undoEdits(edits, process.cwd());
-      } catch (error) {
-        if (!back) rmSync(file, { force: true });
-        throw error;
-      } finally {
-        index.invalidateWorld();
-      }
-      return (planned) => {
-        planned?.(existsSync(file) ? readFileSync(file, "utf8") : text);
-        rmSync(file, { force: true });
-        alwaysKnown.clear();
-        try {
-          undoEdits(
-            edits.map(({ path: edited, before, after }) => ({
-              path: edited,
-              before: after,
-              after: before,
-            })),
-            process.cwd(),
-          );
-        } finally {
-          index.invalidateWorld();
-        }
-      };
-    },
+    removePage: (id) =>
+      readSource(worldDir, id).exists ? removePage({ id }) : [],
+    hasPageOn: (agentId, other) =>
+      readSource(path.join(workspaceOf(agentId), "wiki"), other).exists,
     sleep,
     warm: (request) => {
       const planned = {
@@ -1829,7 +1771,7 @@ export function registerMemory(
       }
       sendJson(res, 200, {
         id: payload.id,
-        changed: removePage(payload).edits.map((edit) => edit.path),
+        changed: removePage(payload),
         relocated: [],
       } satisfies WikiEditResult);
     } catch (error) {

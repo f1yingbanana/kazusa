@@ -993,25 +993,28 @@ connect these modules in process.
   its words and `[[id]]` the page's name, in the World Wiki and in each
   character's wiki that has no page of its own by that id; `known` and `in` drop
   it. Exposed as `POST /kazusa/wiki/delete` (any page; a registered character's
-  world card is refused, and the app calls `character/delete` instead, which
-  sets the character aside, below), saving a world place page with a new
-  `place_id` (a rename) or without one (off the map, the page kept), and ARONA's
-  `map_rename_place`/`map_remove_place`. A world without places disables
-  Location. `visibleFrom` = parent, children, siblings, connection ends.
-- **Deleted characters (`characters/deleted.ts`)**: `character/delete` takes
-  someone out of the cast, their groups and the wiki, and moves their workspace
-  to `workspaces/.deleted/<id>/` with a `deleted.json`: their page, groups, own
-  model, the tools they were denied and the lines `unlinkPage` changed. The
-  record is written first: whoever has one and isn't in the cast is deleted, and
-  can be restored, wherever a stop cut it short; whoever has one and is in the
-  cast gets their groups back at the next start. Their sessions, chats and
-  friendships stay where they are; a chat with someone who isn't in the cast
-  isn't listed. `character/restore` undoes all of it, inactive, except a line
-  edited since (`undoEdits`); their tools are the rest of the cast's.
-  `character/create` refuses an ID someone deleted still has. The three run one
-  at a time, and taking a character to play waits for them; until someone is
-  restored nobody can add them to a chat. `GET characters/deleted` lists them.
-  Saves keep the folder; audits, publishing and world updates skip it.
+  world card is refused, and the app calls `character/delete` instead, below),
+  saving a world place page with a new `place_id` (a rename) or without one (off
+  the map, the page kept), and ARONA's `map_rename_place`/`map_remove_place`. A
+  world without places disables Location. `visibleFrom` = parent, children,
+  siblings, connection ends.
+- **Deleting a character (`character/delete` in `characters/http.ts`)**: for
+  good. They leave the stage and their groups, then the cast; their page goes
+  (`unlinkPage`, above), then their workspace, with everything they remembered,
+  what the world kept by their id (`forgetState`: activity, place, states,
+  friends, settings; list a new store there), and their sessions
+  (`forgetSessions`). OpenClaw keeps a packed copy of those in
+  `.state/agents/<id>/`, which nothing reads. What others remember of them
+  stays, and so do their messages: `GET chats` and `observe/chats` name whoever
+  is no longer in the cast in `gone`, and the client shows the chat without a
+  reply box. The app says who knows them first and offers to make them inactive
+  instead; it is refused only while someone plays them. Create, delete and
+  taking a character to play run one at a time.
+- **An id with a past**: `GET character/past?id=` gives who has a page on that
+  id in their own wiki or was in a conversation with them (`knownBy`), whether
+  anyone knows it or it has messages (`used`), and the name it last wrote under.
+  A new character may take such an id, and with it what others remember and the
+  old chats; the app warns first.
 - **Knowledge (`knowledge.ts`)**: known places are exactly the character's
   cards, `workspaces/<id>/wiki/concepts/<place_id>.md`. **Visit loop**: with no
   card, **Where you are** shows the whole description; starting the next

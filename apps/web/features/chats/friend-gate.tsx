@@ -193,6 +193,19 @@ export function FriendGate({
   );
 }
 
+/** Stands where the reply box would, for someone deleted from the world. */
+export function GoneNote({ name }: { name: string }) {
+  const t = useTranslations("chats.gone");
+  return (
+    <aside
+      aria-label={t("title", { name })}
+      className={cx(CARD, "px-4.5 py-3")}
+    >
+      <p className="text-[0.9375rem] font-extrabold">{t("title", { name })}</p>
+    </aside>
+  );
+}
+
 /** Ends a friendship, which the other isn't told. */
 export function DeleteFriend({
   id,

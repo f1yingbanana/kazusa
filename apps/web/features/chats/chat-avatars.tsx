@@ -2,15 +2,17 @@
 
 import type { Actor, CharacterSummary } from "@kazusa/client";
 import type { ChatInfo } from "@/lib/source/chats/types";
-import { AvatarStack, avatarCountClass } from "@/ui/avatar";
+import { Avatar, AvatarStack, avatarCountClass } from "@/ui/avatar";
 import { cx } from "@/ui/cx";
 import { CharacterAvatar } from "../characters/character-avatar";
 
 type Face = Pick<CharacterSummary, "id" | "name" | "avatarUrl"> & {
   kind?: CharacterSummary["kind"];
+  /** Deleted: only their name is left. */
+  gone?: true;
 };
 
-type Conversation = Pick<ChatInfo, "type" | "members">;
+type Conversation = Pick<ChatInfo, "type" | "members" | "gone">;
 
 export interface ChatProfiles {
   byId: ReadonlyMap<string, Face>;
@@ -27,9 +29,16 @@ export function chatRoster(
   const members = chat.members.filter((id) => id !== self);
   const grid = chat.type === "group" && members.length >= 3;
   const limit = grid && members.length === 4 ? 4 : 3;
-  // The operator can be a participant without a character profile.
-  const profile = (id: string) =>
-    byId.get(id) ?? (id === operator.id ? operator : undefined);
+  // The operator can be a participant without a character profile, and someone
+  // deleted has only their name left.
+  const profile = (id: string): Face | undefined => {
+    const name = chat.gone?.[id];
+    return (
+      byId.get(id) ??
+      (id === operator.id ? operator : undefined) ??
+      (name ? { id, name, gone: true } : undefined)
+    );
+  };
   const pending = chat.type === "group" && isLoading;
   return { members, grid, limit, profile, pending };
 }
@@ -62,17 +71,27 @@ export function ChatAvatars({
 }: ReturnType<typeof chatFaces> & { header?: boolean; direct?: boolean }) {
   const size = faces.length > 1 || (header && !direct) ? "sm" : "md";
   const visible = grid ? faces : faces.slice(0, header ? 3 : 2);
-  const portraits = visible.map((face) => (
-    <CharacterAvatar
-      key={face.id}
-      id={face.id}
-      name={face.name}
-      avatarUrl={face.avatarUrl}
-      kind={face.kind}
-      size={size}
-      decorative={header}
-    />
-  ));
+  const portraits = visible.map((face) =>
+    face.gone ? (
+      <Avatar
+        key={face.id}
+        name={face.name}
+        presence="offstage"
+        size={size}
+        decorative={header}
+      />
+    ) : (
+      <CharacterAvatar
+        key={face.id}
+        id={face.id}
+        name={face.name}
+        avatarUrl={face.avatarUrl}
+        kind={face.kind}
+        size={size}
+        decorative={header}
+      />
+    ),
+  );
   if (!grid)
     return <AvatarStack size={header ? "md" : size}>{portraits}</AvatarStack>;
 

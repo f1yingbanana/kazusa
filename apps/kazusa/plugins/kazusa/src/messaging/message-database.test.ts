@@ -398,6 +398,10 @@ describe("message database", () => {
     await store.register(met.id, met);
     expect(store.together(["alice", "bob"], chat, 0)).toBe(true);
     expect(store.together(["alice", "bob"], chat, 4)).toBe(false);
+    expect(store.companyOf("alice").sort()).toEqual(["bob", "carol"]);
+    expect(store.companyOf("nobody")).toEqual([]);
+    expect(store.lastName("alice")).toBe("ALICE");
+    expect(store.lastName("nobody")).toBeUndefined();
   });
 
   it("refuses a write once its owner is no longer current", async () => {

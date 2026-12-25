@@ -1061,6 +1061,9 @@
       "stop": "Stop",
       "showWords": "Show the words",
       "position": "Position"
+    },
+    "gone": {
+      "title": "{name} was deleted"
     }
   },
   "world": {
@@ -1600,7 +1603,6 @@
       "newCharacter": "New character",
       "whosActive": "Who's active…",
       "playAs": "Play as character…",
-      "deleted": "Deleted characters…",
       "empty": {
         "noMatch": "Nobody matches “{query}”.",
         "noFavoritesTitle": "No favorites yet",
@@ -1703,18 +1705,8 @@
         "empty": "Enter an id.",
         "taken": "Another page already uses this id.",
         "tooLong": "Keep it to {max} characters.",
-        "invalid": "Use lowercase a–z, digits, - or _, starting with a letter or digit.",
-        "deleted": "{name} was deleted and keeps this id."
-      },
-      "restore": "Restore {name}"
-    },
-    "deleted": {
-      "title": "Deleted characters",
-      "when": "Deleted {ago}",
-      "restore": "Restore",
-      "restoreNamed": "Restore {name}",
-      "restored": "{name} is back, inactive",
-      "error": "Couldn't restore {name}"
+        "invalid": "Use lowercase a–z, digits, - or _, starting with a letter or digit."
+      }
     },
     "people": {
       "readingNotes": "Reading {name}'s notes on people…",
@@ -1906,6 +1898,11 @@
       "deleteRecordingDescription": "Every model that clones uses it.",
       "removePickConfirm": "Removes {name}'s {provider} voice",
       "deleteRecordingConfirm": "Deletes {name}'s recording"
+    },
+    "idPast": {
+      "named": "{name} had this id before",
+      "unnamed": "Others already know someone by this id",
+      "body": "What others remember, and old chats, will be about the new character. Confirm to use it anyway, or change the id."
     }
   },
   "wiki": {
@@ -2022,15 +2019,19 @@
       "delete": {
         "title": "Delete {name}?",
         "placeDescription": "Places inside move up to its area. This can't be undone.",
-        "characterDescription": "They leave the world and its chats, and links to them become plain text. You can restore them later under Characters → Deleted characters.",
+        "characterDescription": "Their page, memories and pictures are deleted for good. Their chats stay.",
         "description": "This can't be undone.",
         "agentConfirm": "Deletes {name} for good",
-        "characterAgentConfirm": "Deletes {name}, who can be restored",
         "success": "Deleted {name}",
-        "undo": "Undo",
         "error": "Couldn't delete {name}",
         "relocated": "{id} is now at {to}",
-        "updatedPages": "Updated {count, plural, one {# other page} other {# other pages}}"
+        "updatedPages": "Updated {count, plural, one {# other page} other {# other pages}}",
+        "knownBy": "{names} {count, plural, one {knows} other {know}} them",
+        "others": "{count, plural, one {# other} other {# others}}",
+        "stillRemembered": "They'll still remember {name}, but can't reach them.",
+        "orInactive": "Making {name} inactive pauses them and keeps everything.",
+        "makeInactive": "Make inactive",
+        "madeInactive": "{name} is now inactive"
       },
       "duplicate": {
         "title": "Duplicate {name}",

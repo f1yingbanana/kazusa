@@ -4,12 +4,13 @@ import { inBackground, rememberRegistration } from "./background.ts";
 import { currentConfig } from "./current-config.ts";
 import { readdirSync } from "node:fs";
 import path from "node:path";
+import { forgetSessions } from "./ledger.ts";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import { runMigrations, type MigrationRecord } from "./migrations/index.ts";
 import { playAsMigration } from "./migrations/0082-play-as.ts";
 import { aronaInWorldMigration } from "./migrations/0151-arona-in-world.ts";
 import { readCharacterCard, worldWikiDir } from "./characters/card.ts";
-import { cachedStore } from "./state.ts";
+import { cachedStore, forgetState } from "./state.ts";
 import type { StatRecord } from "@kazusa/client";
 import type { LocationRecord } from "./location/location.ts";
 import type { FamiliarityRecord } from "./memory/familiarity.ts";
@@ -716,7 +717,12 @@ export default definePluginEntry({
       setOnstage,
       stopTurn: (id) => stopBrainRuns(id, "they were deleted"),
       removePage: memory.removePage,
-      restorePage: memory.restorePage,
+      hasPageOn: memory.hasPageOn,
+      forget: async (id) => {
+        await forgetState(api, id);
+        await stats.load();
+        await forgetSessions(id);
+      },
       players,
       play,
       absence,

@@ -79,6 +79,7 @@ export function ChatDetail({
     placeId,
     joinable,
     members: everyone,
+    gone,
   } = useChatTitle(id);
   const place = usePlace(placeId);
   const { canPlay, canManage } = useAccess();
@@ -103,7 +104,8 @@ export function ChatDetail({
   const sharing =
     readable && !draft && type !== "huddle" && (canManage || bridges.enabled);
 
-  const names = members.map((m) => byId.get(m)?.name ?? m);
+  const nameOf = (m: string) => byId.get(m)?.name ?? gone?.[m] ?? m;
+  const names = members.map(nameOf);
   const meta = [
     t(`type.${type}`),
     draft
@@ -260,16 +262,14 @@ export function ChatDetail({
                       ) : (
                         <ListRow
                           onClick={() => {}}
-                          title={m.startsWith("guest:") ? t("guest") : m}
+                          title={
+                            m.startsWith("guest:") ? t("guest") : nameOf(m)
+                          }
                         />
                       )}
                     </div>
                     {runsGroup && own ? (
-                      <RemoveMember
-                        chat={own}
-                        id={m}
-                        name={character?.name ?? m}
-                      />
+                      <RemoveMember chat={own} id={m} name={nameOf(m)} />
                     ) : null}
                   </li>
                 );

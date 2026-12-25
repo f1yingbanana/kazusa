@@ -6,9 +6,7 @@ import type {
   OpenClawConfig,
   OpenClawPluginApi,
 } from "openclaw/plugin-sdk/core";
-import { CharacterIdSchema } from "@kazusa/client";
 import { sendFile, sendJson, type RouteRegistrar } from "../http/helpers.ts";
-import { deletedFolder, workspacesDir } from "./deleted.ts";
 
 /** Raster formats only: an SVG opened directly could run script on our origin. */
 export const AVATAR_TYPES: ReadonlyArray<readonly [string, string]> = [
@@ -28,7 +26,12 @@ interface AvatarFile {
 }
 
 /** The first `avatar.<ext>` in an agent's workspace, if any. */
-async function avatarIn(workspace: string): Promise<AvatarFile | undefined> {
+export async function findAvatarFile(
+  api: OpenClawPluginApi,
+  agentId: string,
+  config: OpenClawConfig = api.config,
+): Promise<AvatarFile | undefined> {
+  const workspace = api.runtime.agent.resolveAgentWorkspaceDir(config, agentId);
   for (const [ext, contentType] of AVATAR_TYPES) {
     const file = path.join(workspace, `avatar.${ext}`);
     try {
@@ -42,13 +45,6 @@ async function avatarIn(workspace: string): Promise<AvatarFile | undefined> {
   return undefined;
 }
 
-export const findAvatarFile = (
-  api: OpenClawPluginApi,
-  agentId: string,
-  config: OpenClawConfig = api.config,
-): Promise<AvatarFile | undefined> =>
-  avatarIn(api.runtime.agent.resolveAgentWorkspaceDir(config, agentId));
-
 /**
  * Browser URL for a workspace avatar. The version tracks the file's mtime, so
  * replacing the image yields a new URL and the old one can be cached forever.
@@ -57,9 +53,8 @@ export async function localAvatarUrl(
   api: OpenClawPluginApi,
   agentId: string,
   config: OpenClawConfig = api.config,
-  workspace = api.runtime.agent.resolveAgentWorkspaceDir(config, agentId),
 ): Promise<string | undefined> {
-  const avatar = await avatarIn(workspace);
+  const avatar = await findAvatarFile(api, agentId, config);
   if (!avatar) return undefined;
   const query = new URLSearchParams({
     id: agentId,
@@ -77,19 +72,14 @@ export function registerAvatarHttp(
     const id = new URL(req.url ?? "/", "http://localhost").searchParams.get(
       "id",
     );
-    const config = getConfig();
-    // Only roster ids, or a character id's own letters, reach the filesystem,
-    // so the id cannot escape a workspace.
-    const workspace = !id
-      ? undefined
-      : listAgentIds(config).includes(id)
-        ? api.runtime.agent.resolveAgentWorkspaceDir(config, id)
-        : CharacterIdSchema.safeParse(id).success
-          ? deletedFolder(workspacesDir(), id)
-          : undefined;
-    const avatar = workspace ? await avatarIn(workspace) : undefined;
-    if (!avatar) {
+    // Only roster ids reach the filesystem, so the id cannot escape a workspace.
+    if (!id || !listAgentIds(getConfig()).includes(id)) {
       sendJson(res, 404, { error: `Avatar not found: ${id ?? ""}` });
+      return;
+    }
+    const avatar = await findAvatarFile(api, id, getConfig());
+    if (!avatar) {
+      sendJson(res, 404, { error: `Avatar not found: ${id}` });
       return;
     }
     res.writeHead(200, {

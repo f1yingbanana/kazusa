@@ -105,6 +105,13 @@ describe("chatTitle", () => {
       kind: "character",
       id: "kazusa",
     });
+    // Someone deleted has nothing to show but the chat.
+    const left = chat({
+      id: "d",
+      members: ["user:me", "kazusa"],
+      gone: { kazusa: "Kazusa" },
+    });
+    expect(chatSubject(left, "user:me")).toEqual({ kind: "chat", id: "d" });
   });
 
   it("opens a chat with its subject selected in the same change", () => {

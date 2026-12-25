@@ -121,7 +121,8 @@ const ANSWER =
  * A question that needs an answer before going on, answered Cancel or Confirm:
  * the title and description say what confirming does. `danger` draws Confirm as
  * something that can't be taken back lightly. `children` explains more under
- * the description; `aside` is another way out, before Cancel.
+ * the description; `aside` is another way out, before Cancel, or on a phone
+ * above it, so Cancel stays last.
  */
 export function AlertPanel({
   title,
@@ -157,11 +158,13 @@ export function AlertPanel({
         </div>
         {children}
         <DialogFoot>
-          {aside ? <div className="max-sm:contents">{aside}</div> : null}
+          {aside ? (
+            <div className="flex items-center max-sm:contents">{aside}</div>
+          ) : null}
           <AlertDialogClose
             className={cx(
               ANSWER,
-              "bg-ui-tint text-ui-ink hover:bg-[color-mix(in_oklch,var(--ui-tint),var(--ui-ink)_8%)]",
+              "max-sm:-order-1 bg-ui-tint text-ui-ink hover:bg-[color-mix(in_oklch,var(--ui-tint),var(--ui-ink)_8%)]",
             )}
           >
             {labels.cancel}

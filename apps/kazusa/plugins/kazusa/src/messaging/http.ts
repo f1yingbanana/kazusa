@@ -33,7 +33,7 @@ import {
   watchesOnly,
   type Viewer,
 } from "../http/helpers.ts";
-import { involvesUser, isUser } from "../identity.ts";
+import { involvesUser, isOutsider, isUser } from "../identity.ts";
 import type { KazusaRealtimeBroadcaster } from "../realtime.ts";
 import {
   TYPING,
@@ -337,6 +337,24 @@ export function registerMessagingHttp(
     );
     return typing.filter((_, index) => shown[index]);
   };
+  /** Says who in each chat was deleted, since nobody else can name them. */
+  const withGone = async <T extends Pick<Chat, "members" | "gone">>(
+    chats: readonly T[],
+  ): Promise<T[]> => {
+    const here = new Set(listAgentIds(getConfig()));
+    return await Promise.all(
+      chats.map(async (chat) => {
+        const gone = chat.members.filter(
+          (id) => !isOutsider(id) && !here.has(id),
+        );
+        if (!gone.length) return chat;
+        const names = gone.map(
+          async (id) => [id, (await messaging.lastName(id)) ?? id] as const,
+        );
+        return { ...chat, gone: Object.fromEntries(await Promise.all(names)) };
+      }),
+    );
+  };
   route("chats", "GET", async (req, res, viewer) => {
     if (watchesOnly(viewer)) {
       sendJson(res, 200, {
@@ -397,7 +415,7 @@ export function registerMessagingHttp(
     sendJson(res, 200, {
       operator: player.person,
       player: playing ?? null,
-      chats,
+      chats: await withGone(chats),
     } satisfies ChatsResponse);
   });
   route("messages", "GET", async (req, res, viewer) => {
@@ -447,15 +465,14 @@ export function registerMessagingHttp(
             ? !isConsole(item.chat.members)
             : !item.members.some(isUser)) && matchesObserved(item, query),
       );
-      sendJson(
-        res,
-        200,
+      const page: ObservedChatsResponse =
         query.ids || query.type === "huddle"
-          ? ({
-              chats: listed.map(observedChat),
-            } satisfies ObservedChatsResponse)
-          : observedPage(listed, query.before, query.limit),
-      );
+          ? { chats: listed.map(observedChat) }
+          : observedPage(listed, query.before, query.limit);
+      sendJson(res, 200, {
+        ...page,
+        chats: await withGone(page.chats),
+      } satisfies ObservedChatsResponse);
     });
     route("observe/messages", "GET", async (req, res, viewer) => {
       const params = HISTORY.parse(

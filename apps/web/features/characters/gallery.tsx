@@ -17,7 +17,6 @@ import {
   PowerIcon,
   PowerOffIcon,
   StarIcon,
-  Trash2Icon,
   UserRoundPlusIcon,
 } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
@@ -33,7 +32,7 @@ import {
 import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { useAccess } from "@/hooks/use-access";
-import { useCharacters, useDeletedCharacters } from "@/hooks/use-characters";
+import { useCharacters } from "@/hooks/use-characters";
 import { useOffstage, useStage } from "@/hooks/use-stage";
 import { usePageLookup, usePageName, useWikiList } from "@/hooks/use-wiki";
 import { NO_GROUP, nearestGroup } from "@/lib/state/grouping";
@@ -54,7 +53,6 @@ import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { wikiParsers } from "../wiki/search-params";
 import { wikiPatch } from "../wiki/open";
 import { useNoFavorites } from "./favorites";
-import { DeletedCharactersDialog } from "./deleted";
 import { NewCharacterDialog } from "./new-character-dialog";
 import {
   clearGalleryFocus,
@@ -97,8 +95,6 @@ export function Gallery({
   const { data: pages } = useWikiList();
   const plain = usePlainText();
   const [creating, setCreating] = useState(false);
-  const deleted = useDeletedCharacters();
-  const [showDeleted, setShowDeleted] = useState(false);
   const [castRequest, setStageRequest] = useState<StageRequest | null>(null);
   const [restoreId, setRestoreId] = useState(() => peekGalleryFocus());
   const clearRestore = useCallback(() => setRestoreId(null), []);
@@ -232,17 +228,6 @@ export function Gallery({
                   {t("playAs")}
                 </MenuItem>
               ) : null}
-              {deleted.length ? (
-                <>
-                  <MenuSeparator />
-                  <MenuItem
-                    icon={<Trash2Icon aria-hidden />}
-                    onSelect={() => setShowDeleted(true)}
-                  >
-                    {t("deleted")}
-                  </MenuItem>
-                </>
-              ) : null}
             </MenuContent>
           </Menu>
         ) : null}
@@ -335,7 +320,6 @@ export function Gallery({
         open={creating}
         onOpenChange={setCreating}
         existing={taken}
-        deleted={deleted}
         onCharacter={(id) => void setParams(profilePatch(id))}
         onPage={(page) => {
           void setParams({
@@ -350,11 +334,6 @@ export function Gallery({
             description: t("writingWikiPageDescription"),
           });
         }}
-      />
-      <DeletedCharactersDialog
-        open={showDeleted}
-        onOpenChange={setShowDeleted}
-        deleted={deleted}
       />
       <StageDialog
         request={castRequest}

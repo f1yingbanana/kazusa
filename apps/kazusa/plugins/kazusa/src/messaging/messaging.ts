@@ -433,12 +433,6 @@ export interface MessagingDeps {
    * with anyone.
    */
   readonly consoleMember?: () => string | undefined;
-  /**
-   * Who is in the world now, besides people outside it. A direct chat with
-   * someone deleted is kept, unseen, for when they are restored. Absent:
-   * everyone is.
-   */
-  readonly cast?: () => ReadonlySet<string>;
   /** Who can text whom. Absent: everyone can text everyone. */
   readonly friends?: Friends;
   /** Something changed between these two: a request, an answer, an ending. */
@@ -1138,15 +1132,6 @@ export class Messaging {
     return result;
   }
 
-  /** Every chat but those with someone deleted. */
-  private shownChats(): ChatConversation[] {
-    const cast = this.deps.cast?.();
-    return [...this.chats.values()].filter(
-      (chat) =>
-        !cast || chat.members.every((id) => isOutsider(id) || cast.has(id)),
-    );
-  }
-
   /**
    * Discover only current memberships, returning caller-owned reply addresses.
    * A read: chats enter memory only once saved (`saveChat`), so it needn't wait
@@ -1162,7 +1147,7 @@ export class Messaging {
     const { query } = LIST_CHATS.parse(input);
     await this.ready();
     assertInvocationCurrent?.();
-    return this.shownChats()
+    return [...this.chats.values()]
       .filter((chat) => chat.members.includes(agentId))
       .map((chat) => chatSummary(chat, agentId))
       .filter(
@@ -1330,8 +1315,8 @@ export class Messaging {
     await this.ready();
     const named = "ids" in select ? new Set(select.ids) : undefined;
     const candidates = named
-      ? this.shownChats().filter((chat) => named.has(chat.id))
-      : this.shownChats().filter(
+      ? [...named].flatMap((id) => this.chats.get(id) ?? [])
+      : [...this.chats.values()].filter(
           (chat) =>
             ("kind" in select && select.kind === "huddle") ===
             (chat.kind === "huddle"),
@@ -1528,62 +1513,48 @@ export class Messaging {
 
   /**
    * Takes someone being deleted out of every group, since a group with someone
-   * unknown in it takes no messages. `planned` hears which before they go, and
-   * nobody can add them to another until they rejoin.
+   * unknown in it takes no messages. Nobody can add them to another until what
+   * it returns is called, once they are out of the cast, or weren't deleted.
    */
-  async leaveGroups(
-    who: string,
-    planned: (groups: readonly string[]) => void,
-  ): Promise<void> {
-    await this.changeGroups(who, async () => {
-      const chats = [...this.chats.values()].filter(
-        (chat) => chat.kind === "group" && chat.members.includes(who),
-      );
-      planned(chats.map((chat) => chat.id));
-      this.shared.leaving.add(who);
-      for (const chat of chats) {
-        // Said while they are in it.
-        await this.announce(chat, who, [randomUUID()], "leaves the chat");
-        await this.saveChat({
-          ...chat,
-          members: chat.members.filter((member) => member !== who),
-          needsProjection: true,
-        });
-      }
-    });
-  }
-
-  /** Puts someone back in the groups they left, when they are restored. */
-  async rejoinGroups(who: string, groups: readonly string[]): Promise<void> {
-    await this.changeGroups(who, async () => {
-      this.shared.leaving.delete(who);
-      for (const id of groups) {
-        const chat = this.chats.get(id);
-        if (!chat || chat.members.includes(who)) continue;
-        const updated: ChatConversation = {
-          ...chat,
-          members: [...chat.members, who].sort(),
-          needsProjection: true,
-        };
-        await this.saveChat(updated);
-        await this.announce(updated, who, [randomUUID()], "joins the chat");
-      }
-    });
-  }
-
-  private async changeGroups(
-    who: string,
-    change: () => Promise<void>,
-  ): Promise<void> {
+  async leaveGroups(who: string): Promise<() => void> {
     PARTICIPANT_ID.parse(who);
-    await this.serial.enqueue("messages", async () => {
-      await this.init();
-      await change();
-      await this.projectChats();
-      await this.flushLedgers();
-    });
+    const release = () => void this.shared.leaving.delete(who);
+    try {
+      await this.serial.enqueue("messages", async () => {
+        await this.init();
+        this.shared.leaving.add(who);
+        for (const chat of [...this.chats.values()]) {
+          if (chat.kind !== "group" || !chat.members.includes(who)) continue;
+          // Said while they are in it.
+          await this.announce(chat, who, [randomUUID()], "leaves the chat");
+          await this.saveChat({
+            ...chat,
+            members: chat.members.filter((member) => member !== who),
+            needsProjection: true,
+          });
+        }
+        await this.projectChats();
+        await this.flushLedgers();
+      });
+    } catch (error) {
+      release();
+      throw error;
+    }
     this.notify();
     this.scheduleRetry();
+    return release;
+  }
+
+  /** Everyone who has been in a conversation with them. */
+  async everMet(id: string): Promise<string[]> {
+    await this.ready();
+    return this.deps.store.companyOf(id);
+  }
+
+  /** The name they last spoke under, if they ever did. */
+  async lastName(id: string): Promise<string | undefined> {
+    await this.ready();
+    return this.deps.store.lastName(id);
   }
 
   /**

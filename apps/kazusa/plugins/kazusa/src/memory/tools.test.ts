@@ -111,37 +111,11 @@ describe("deleting a page", () => {
       chmodSync(path.join(world, "characters"), 0o755);
     }
     expect(readFileSync(gone, "utf8")).toBe(text);
-    const removed = service.removePage("zeppelin")!;
-    expect(removed.edits).toHaveLength(1);
+    expect(service.removePage("zeppelin")).toHaveLength(1);
     expect(existsSync(gone)).toBe(false);
-    const takeOut = service.restorePage(removed);
-    expect(readFileSync(gone, "utf8")).toBe(text);
-    // Taken out again, only its own links go, and what was written stays known.
-    const since = path.join(world, "concepts/since.md");
-    writeFileSync(since, "Saw a [[zeppelin|big one]].\n");
-    writeFileSync(gone, `${text}Edited.\n`);
-    // Heard before anything goes, so a link that can't go loses nothing.
-    const heard = vi.fn(() => expect(existsSync(gone)).toBe(true));
-    chmodSync(path.join(world, "characters"), 0o555);
-    try {
-      expect(() => takeOut(heard)).toThrow("EACCES");
-    } finally {
-      chmodSync(path.join(world, "characters"), 0o755);
-    }
-    expect(heard).toHaveBeenCalledWith(`${text}Edited.\n`);
-    takeOut();
-    expect(existsSync(gone)).toBe(false);
-    expect(readFileSync(since, "utf8")).toContain("[[zeppelin|big one]]");
     expect(
       readFileSync(path.join(world, "characters/zed.md"), "utf8"),
     ).not.toContain("[[");
-    service.restorePage(removed);
-    expect(
-      readFileSync(path.join(world, "characters/zed.md"), "utf8"),
-    ).toContain("[[zeppelin]]");
-    // Another page took its place meanwhile.
-    writeFileSync(gone, "# Another\n");
-    expect(() => service.restorePage(removed)).toThrow("already a page");
   });
 });
 

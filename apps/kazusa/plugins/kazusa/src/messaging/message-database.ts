@@ -256,6 +256,10 @@ export interface MessageStore {
    * with their latest message first.
    */
   sharedSince(participant: string, since: number, prefix: string): string[];
+  /** Everyone else who heard any of a chunk `participant` heard some of. */
+  companyOf(participant: string): string[];
+  /** The name `sender` last spoke under. */
+  lastName(sender: string): string | undefined;
   /** Whether both received one same message in the chat from `since` on. */
   together(
     participants: readonly [string, string],
@@ -1044,6 +1048,15 @@ function createStore({
          WHERE v.hash = k.hash AND v.model = :noVector))
      ORDER BY rank LIMIT :limit`,
   );
+  const company = db.prepare(
+    `SELECT DISTINCT o.value AS id FROM chunk_audience a
+       JOIN chunks k ON k.n = a.chunk, json_each(k.audience) o
+     WHERE a.participant = ?1 AND o.value <> ?1`,
+  );
+  const named = db.prepare(
+    `SELECT sender_name AS name FROM messages
+     WHERE sender = ? ORDER BY timestamp DESC LIMIT 1`,
+  );
   const vectorsHeard = db.prepare(
     `SELECT ${CHUNK}, v.vector FROM chunk_audience a
        JOIN chunks k ON k.n = a.chunk JOIN chats c ON c.n = k.chat
@@ -1546,6 +1559,12 @@ function createStore({
           chat_id: string;
         }[]
       ).map((row) => row.chat_id),
+    companyOf: (participant) =>
+      (company.all(participant) as unknown as { id: string }[]).map(
+        (row) => row.id,
+      ),
+    lastName: (sender) =>
+      (named.get(sender) as { name: string } | undefined)?.name,
     together([one, other], chatId, since) {
       const chat = numberOf(chatId);
       return (

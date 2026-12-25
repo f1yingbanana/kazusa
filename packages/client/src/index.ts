@@ -92,6 +92,8 @@ export const ChatSchema = z.object({
   type: ChatTypeSchema,
   name: z.string(),
   members: z.array(z.string()),
+  /** Members who were deleted, by id, with the name they last spoke under. */
+  gone: z.record(z.string(), z.string()).optional(),
   /** Huddles only: the place where the conversation is happening. */
   placeId: z.string().optional(),
   /** Groups only: anyone can join it by its address, as the owner set. */
@@ -1948,43 +1950,26 @@ export type CharacterCreatePayload = z.infer<
 >;
 
 /**
- * POST /kazusa/character/delete. Takes a character out of the cast: offstage,
- * out of their group chats and `openclaw.json`, their page gone and direct
- * chats with them hidden. All of it is kept for `character/restore`, and nobody
- * new gets their id. Answers with a `WikiEditResult`, as deleting any page
- * does.
+ * POST /kazusa/character/delete. Deletes a character for good: out of
+ * `openclaw.json` and their group chats, their page, workspace and sessions
+ * gone. What others heard them say and remember of them stays, as do their
+ * chats. Answers with a `WikiEditResult`, as deleting any page does.
  */
 export const CharacterDeletePayloadSchema = z.object({ id: CharacterIdSchema });
 export type CharacterDeletePayload = z.infer<
   typeof CharacterDeletePayloadSchema
 >;
 
-/**
- * POST /kazusa/character/restore. Brings a deleted character back, offstage:
- * their page and the links to it, their workspace, and their chats. 409 if
- * something else has their id by now. Answers as `character/create` does.
- */
-export const CharacterRestorePayloadSchema = CharacterDeletePayloadSchema;
-export type CharacterRestorePayload = z.infer<
-  typeof CharacterRestorePayloadSchema
->;
-
-/** GET /kazusa/characters/deleted: who can be restored, the latest first. */
-export const DeletedCharactersResponseSchema = z.object({
-  characters: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      /** When, in real time. */
-      at: z.number(),
-      avatarUrl: z.string().optional(),
-    }),
-  ),
+/** GET /kazusa/character/past?id=: what a character, or an id, leaves behind. */
+export const CharacterPastResponseSchema = z.object({
+  /** Characters who have talked with them, or have a page on them. */
+  knownBy: z.array(z.string()),
+  /** Someone has this id, or had it: they are known, or have chats. */
+  used: z.boolean(),
+  /** The name they last spoke under, if they ever did. */
+  name: z.string().optional(),
 });
-export type DeletedCharactersResponse = z.infer<
-  typeof DeletedCharactersResponseSchema
->;
-export type DeletedCharacter = DeletedCharactersResponse["characters"][number];
+export type CharacterPastResponse = z.infer<typeof CharacterPastResponseSchema>;
 
 export const CharacterCreateResponseSchema = z.object({ id: z.string() });
 export type CharacterCreateResponse = z.infer<

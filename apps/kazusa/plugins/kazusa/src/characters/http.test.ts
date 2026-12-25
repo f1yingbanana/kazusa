@@ -1,19 +1,5 @@
-import {
-  existsSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  realpath,
-  writeFile,
-} from "node:fs/promises";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -24,7 +10,6 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { loadCharacterData, registerCharactersHttp } from "./http.ts";
 import { KazusaRealtimeBroadcaster } from "../realtime.ts";
 import { fakePlayer } from "../player-fake.ts";
-import type { MemoryService, RemovedPage } from "../memory/register.ts";
 
 const watching = fakePlayer();
 import {
@@ -82,7 +67,6 @@ describe("registerCharactersHttp", () => {
       registerHttpRoute: vi.fn((opts) => {
         routes[opts.path] = opts.handler;
       }),
-      on: vi.fn(),
     } as unknown as OpenClawPluginApi;
     Object.assign(api, {
       runtime: { ...api.runtime, config: { current: () => api.config } },
@@ -115,8 +99,9 @@ describe("registerCharactersHttp", () => {
       },
       setOnstage: vi.fn(async () => {}),
       stopTurn: vi.fn(),
-      removePage: vi.fn(() => undefined),
-      restorePage: vi.fn(),
+      removePage: vi.fn(() => []),
+      hasPageOn: vi.fn(() => false),
+      forget: vi.fn(async () => {}),
       players: watching,
       absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
@@ -257,7 +242,6 @@ describe("registerCharactersHttp", () => {
       },
       pluginConfig: {},
       registerHttpRoute: vi.fn((opts) => routes.set(opts.path, opts.handler)),
-      on: vi.fn(),
     } as unknown as OpenClawPluginApi;
     Object.assign(api, {
       runtime: { ...api.runtime, config: { current: () => api.config } },
@@ -284,8 +268,9 @@ describe("registerCharactersHttp", () => {
       },
       setOnstage,
       stopTurn: vi.fn(),
-      removePage: vi.fn(() => undefined),
-      restorePage: vi.fn(),
+      removePage: vi.fn(() => []),
+      hasPageOn: vi.fn(() => false),
+      forget: vi.fn(async () => {}),
       players: watching,
       absence: { expect: vi.fn() },
       play,
@@ -348,7 +333,6 @@ describe("registerCharactersHttp", () => {
       },
       pluginConfig: {},
       registerHttpRoute: vi.fn((opts) => routes.set(opts.path, opts.handler)),
-      on: vi.fn(),
     } as unknown as OpenClawPluginApi;
     Object.assign(api, {
       runtime: { ...api.runtime, config: { current: () => api.config } },
@@ -385,8 +369,9 @@ describe("registerCharactersHttp", () => {
       },
       setOnstage,
       stopTurn: vi.fn(),
-      removePage: vi.fn(() => undefined),
-      restorePage: vi.fn(),
+      removePage: vi.fn(() => []),
+      hasPageOn: vi.fn(() => false),
+      forget: vi.fn(async () => {}),
       players: watching,
       absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
@@ -452,10 +437,8 @@ describe("registerCharactersHttp", () => {
 });
 
 describe("making and deleting a character", () => {
-  it("writes their page and workspace offstage, joins the cast, leaves it and comes back", async () => {
-    const root = await realpath(
-      await mkdtemp(path.join(tmpdir(), "kazusa-cast-")),
-    );
+  it("writes their page and workspace offstage, joins the cast, and leaves it for good", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "kazusa-cast-"));
     const wiki = path.join(root, "shared", "wiki");
     await mkdir(path.join(wiki, "characters"), { recursive: true });
     await mkdir(path.join(wiki, "concepts"), { recursive: true });
@@ -480,12 +463,10 @@ describe("making and deleting a character", () => {
       config,
       pluginConfig: { memory: { wikiDir: wiki } },
       registerHttpRoute: vi.fn((opts) => routes.set(opts.path, opts.handler)),
-      on: vi.fn(),
       runtime: {
         agent: {
-          resolveAgentIdentity: () => undefined,
           resolveAgentWorkspaceDir: vi.fn((_: unknown, id: string) =>
-            id === "amy" ? path.join(root, ".state", "amy") : workspaceOf(id),
+            workspaceOf(id),
           ),
         },
         config: {
@@ -513,32 +494,14 @@ describe("making and deleting a character", () => {
     } as unknown as OpenClawPluginApi;
     const setOnstage = vi.fn(async () => {});
     const stopTurn = vi.fn();
-    const setInGroups = vi.fn(
-      async (_who: string, _groups: readonly string[], _present: boolean) => {},
-    );
-    const linked = {
-      path: "shared/wiki/concepts/choir.md",
-      before: "",
-      after: "",
-    };
-    const removePage: MemoryService["removePage"] = (id, planned) => {
-      const file = path.join(wiki, "characters", `${id}.md`);
-      const page = {
-        path: `shared/wiki/characters/${id}.md`,
-        text: readFileSync(file, "utf8"),
-        edits: [linked],
-      };
-      rmSync(file);
-      planned?.(page);
-      return page;
-    };
-    const restorePage = vi.fn(({ path: page, text }: RemovedPage) => {
-      const file = path.join(root, page);
-      writeFileSync(file, text, { flag: "wx" });
-      return (planned?: (now: string) => void) => {
-        planned?.(readFileSync(file, "utf8"));
-        rmSync(file);
-      };
+    const release = vi.fn();
+    const leaveGroups = vi.fn(async () => release);
+    const forget = vi.fn(async () => {});
+    const pageOf = (id: string) => path.join(wiki, "characters", `${id}.md`);
+    const linked = "shared/wiki/concepts/choir.md";
+    const removePage = vi.fn((id: string) => {
+      rmSync(pageOf(id));
+      return [linked];
     });
     let playedBy: string | undefined;
     const play = vi.fn(async () => {});
@@ -547,43 +510,39 @@ describe("making and deleting a character", () => {
         store: { lookup: vi.fn(async () => undefined) },
         onTaskChange: vi.fn(() => () => {}),
       } as never,
-      perception: {
-        onBrainStateChange: vi.fn(() => () => {}),
-      } as never,
+      perception: { onBrainStateChange: vi.fn(() => () => {}) } as never,
       messaging: {
         onEvent: vi.fn(() => () => {}),
-        leaveGroups: async (
-          who: string,
-          planned: (groups: readonly string[]) => void,
-        ) => {
-          planned(["choir-chat"]);
-          await setInGroups(who, ["choir-chat"], false);
-        },
-        rejoinGroups: (who: string, groups: readonly string[]) =>
-          setInGroups(who, groups, true),
+        leaveGroups,
+        // Bea heard them, and so did someone who is gone too.
+        everMet: async (id: string) =>
+          id === "cleo-day" ? ["bea", "dan"] : id === "bea" ? ["cleo-day"] : [],
+        lastName: async (id: string) => (id === "eve" ? "Eve" : undefined),
       } as never,
       broadcaster: new KazusaRealtimeBroadcaster(),
       stage: {
         isOnstage: async () => true,
-        lookup: async () =>
-          playedBy
-            ? { onstage: true, since: 0, playedBy }
-            : { onstage: false, since: 0 },
+        lookup: async () => ({
+          onstage: playedBy !== undefined,
+          since: 0,
+          ...(playedBy ? { playedBy } : {}),
+        }),
       },
       setOnstage,
       stopTurn,
       removePage,
-      restorePage,
+      hasPageOn: (agentId, other) => agentId === "bea" && other === "fay",
+      forget,
       players: watching,
       absence: { expect: vi.fn() },
       play,
     });
-    const call = async (method: string, route: string, body?: unknown) => {
+    const call = async (method: string, url: string, body?: unknown) => {
       const req = Object.assign(
         Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []),
         {
           method,
-          url: route,
+          url,
           headers: { authorization: "Bearer test-service-token" },
           socket: new Socket(),
         },
@@ -599,14 +558,15 @@ describe("making and deleting a character", () => {
           this.body = data;
         },
       };
-      await routes.get(route)!(
+      await routes.get(url.split("?")[0])!(
         req as unknown as IncomingMessage,
         res as unknown as ServerResponse,
       );
       return { status: res.statusCode, json: JSON.parse(res.body) as unknown };
     };
-    const get = (route: string) => call("GET", route);
-    const post = (route: string, body: unknown) => call("POST", route, body);
+    const post = (url: string, body: unknown) => call("POST", url, body);
+    const past = async (id: string) =>
+      (await call("GET", `/kazusa/character/past?id=${id}`)).json;
     const previous = process.env.OPENCLAW_STATE_DIR;
     const previousConfig = process.env.OPENCLAW_CONFIG_PATH;
     process.env.OPENCLAW_STATE_DIR = path.join(root, ".state");
@@ -652,7 +612,6 @@ describe("making and deleting a character", () => {
         await readFile(path.join(workspaceOf("cleo-day"), "MEMORY.md"), "utf8"),
       ).toBe("# Cleo Day\n");
       expect(setOnstage).toHaveBeenCalledWith("cleo-day", false, ["cleo-day"]);
-      expect(setInGroups).toHaveBeenCalledWith("cleo-day", [], true);
       expect((await written())["cleo-day"]).toEqual({
         workspace: "./workspaces/cleo-day",
         tools: { deny: ["exec"] },
@@ -665,267 +624,65 @@ describe("making and deleting a character", () => {
       expect(
         (await post("/kazusa/character/delete", { id: "amy" })).status,
       ).toBe(404);
-      // Nor someone a person plays: nothing of theirs goes.
+      const remove = () => post("/kazusa/character/delete", { id: "cleo-day" });
+      const untouched = async () => {
+        expect((await written())["cleo-day"]).toBeDefined();
+        await access(pageOf("cleo-day"));
+        await access(path.join(workspaceOf("cleo-day"), "MEMORY.md"));
+        expect(forget).not.toHaveBeenCalled();
+      };
+      // Nor is someone a person plays.
       playedBy = "user:sensei";
-      expect(
-        (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
-      ).toBe(400);
-      expect((await written())["cleo-day"]).toBeDefined();
-      await access(path.join(workspaceOf("cleo-day"), "MEMORY.md"));
+      expect((await remove()).status).toBe(400);
       expect(stopTurn).not.toHaveBeenCalled();
+      await untouched();
       playedBy = undefined;
-      // A cast file that can't be edited stops it before anything is lost.
-      const file = process.env.OPENCLAW_CONFIG_PATH;
-      const cast = await readFile(file, "utf8");
-      const inTheWay = `${file}.${process.pid}.tmp`;
-      await mkdir(inTheWay);
-      expect(
-        (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
-      ).toBe(400);
-      rmSync(inTheWay, { recursive: true });
-      setInGroups.mockClear();
-      // Nor does a failure after that strand them out of the cast.
-      const pageFile = path.join(wiki, "characters", "cleo-day.md");
-      const page = await readFile(pageFile, "utf8");
-      const kept = path.join(root, "workspaces", ".deleted");
-      await writeFile(kept, "in the way");
-      expect(
-        (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
-      ).toBe(400);
-      rmSync(kept);
-      expect(setInGroups.mock.calls).toEqual([
-        ["cleo-day", ["choir-chat"], false],
-        ["cleo-day", ["choir-chat"], true],
-      ]);
-      setInGroups.mockClear();
-      setInGroups.mockRejectedValueOnce(new Error("shut down"));
-      expect(
-        (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
-      ).toBe(400);
-      expect(setInGroups.mock.calls).toEqual([
-        ["cleo-day", ["choir-chat"], false],
-        ["cleo-day", ["choir-chat"], true],
-      ]);
-      expect(await readdir(workspaceOf("cleo-day"))).toEqual([
-        "MEMORY.md",
-        "wiki",
-      ]);
-      await access(path.join(workspaceOf("cleo-day"), "MEMORY.md"));
-      expect(await readFile(pageFile, "utf8")).toBe(page);
-      expect(await written()).toEqual(
-        (JSON.parse(cast) as { agents: { entries: object } }).agents.entries,
-      );
-      setInGroups.mockClear();
+      // One that fails deletes nothing, and can be tried again.
+      leaveGroups.mockRejectedValueOnce(new Error("shut down"));
+      expect((await remove()).status).toBe(400);
+      await untouched();
+      removePage.mockImplementationOnce(() => {
+        throw new Error("disk full");
+      });
+      expect((await remove()).status).toBe(400);
+      expect(release).toHaveBeenCalledOnce();
+      await untouched();
 
-      // A workspace that is only a link to one can't be put away.
-      const elsewhere = path.join(root, "elsewhere");
-      renameSync(workspaceOf("cleo-day"), elsewhere);
-      symlinkSync(elsewhere, workspaceOf("cleo-day"));
-      expect(
-        (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
-      ).toBe(400);
-      rmSync(workspaceOf("cleo-day"));
-      renameSync(elsewhere, workspaceOf("cleo-day"));
-
-      // Set for them alone, and theirs again once restored.
-      const own = {
-        workspace: "./workspaces/cleo-day",
-        model: "openrouter/some/model",
-        tools: { deny: ["exec", "web_search"] },
-      };
-      const withOwn = JSON.parse(await readFile(file, "utf8")) as {
-        agents: { entries: Record<string, unknown> };
-      };
-      withOwn.agents.entries["cleo-day"] = own;
-      await writeFile(file, JSON.stringify(withOwn));
-
+      expect(await past("cleo-day")).toEqual({ knownBy: ["bea"], used: true });
       // Asked twice at once, it is done once, and nobody can play them.
       const [first, second, claim] = await Promise.all([
-        post("/kazusa/character/delete", { id: "cleo-day" }),
-        post("/kazusa/character/delete", { id: "cleo-day" }),
+        remove(),
+        remove(),
         post("/kazusa/player", { characterId: "cleo-day" }),
       ]);
+      expect(first).toEqual({
+        status: 200,
+        json: { id: "cleo-day", changed: [linked], relocated: [] },
+      });
       expect(second.status).toBe(404);
       expect(claim.status).toBe(404);
       expect(play).not.toHaveBeenCalled();
-      expect(first).toEqual({
-        status: 200,
-        json: { id: "cleo-day", changed: [linked.path], relocated: [] },
-      });
-      expect((await written())["cleo-day"]).toBeUndefined();
-      await expect(access(pageFile)).rejects.toThrow();
-      await expect(access(workspaceOf("cleo-day"))).rejects.toThrow();
       expect(stopTurn).toHaveBeenCalledWith("cleo-day");
-      expect(setInGroups).toHaveBeenCalledWith(
-        "cleo-day",
-        ["choir-chat"],
-        false,
-      );
-      const listed = async () => (await get("/kazusa/characters/deleted")).json;
-      expect(await listed()).toEqual({
-        characters: [
-          { id: "cleo-day", name: "Cleo Day", at: expect.any(Number) },
-        ],
-      });
-      // Their chats are kept by id: nobody new gets it.
-      const again = await post("/kazusa/character/create", {
-        id: "cleo-day",
-        name: "Someone Else",
-      });
-      expect(again.status).toBe(409);
-      expect(JSON.stringify(again.json)).toContain("Cleo Day, who was deleted");
+      expect(leaveGroups).toHaveBeenCalledWith("cleo-day");
+      expect(forget).toHaveBeenCalledExactlyOnceWith("cleo-day");
+      expect((await written())["cleo-day"]).toBeUndefined();
+      await expect(access(pageOf("cleo-day"))).rejects.toThrow();
       await expect(access(workspaceOf("cleo-day"))).rejects.toThrow();
 
-      // Not even when what says whose it is can't be read.
-      const said = path.join(kept, "cleo-day", "deleted.json");
-      const whose = await readFile(said, "utf8");
-      await writeFile(said, "{");
+      // Their id says so, and can be taken all the same.
+      expect(await past("cleo-day")).toEqual({ knownBy: ["bea"], used: true });
+      expect(await past("eve")).toEqual({
+        knownBy: [],
+        used: true,
+        name: "Eve",
+      });
+      expect(await past("fay")).toEqual({ knownBy: ["bea"], used: true });
+      expect(await past("new")).toEqual({ knownBy: [], used: false });
       expect(
         (await post("/kazusa/character/create", { id: "cleo-day", name: "C" }))
           .status,
-      ).toBe(409);
-      await expect(access(workspaceOf("cleo-day"))).rejects.toThrow();
-      await writeFile(said, whose);
-
-      // Something else took their id: nothing is touched.
-      await writeFile(pageFile, "# Another\n");
-      const restore = () =>
-        post("/kazusa/character/restore", { id: "cleo-day" });
-      expect((await restore()).status).toBe(409);
-      rmSync(pageFile);
-      const cased = path.join(wiki, "characters", "Cleo-Day.md");
-      await writeFile(cased, "# Another\n");
-      expect((await restore()).status).toBe(409);
-      expect(await readFile(cased, "utf8")).toBe("# Another\n");
-      rmSync(cased);
-      // A record that names files elsewhere changes none.
-      const recordFile = path.join(kept, "cleo-day", "deleted.json");
-      const record = await readFile(recordFile, "utf8");
-      const outside = { path: "../outside.md", before: "a", after: "b" };
-      const { page: recorded, ...rest } = JSON.parse(record) as {
-        page: object;
-      };
-      await writeFile(
-        recordFile,
-        JSON.stringify({
-          ...rest,
-          page: { ...recorded, path: "../cleo-day.md" },
-        }),
-      );
-      expect(await restore()).toMatchObject({
-        status: 400,
-        json: { error: expect.stringContaining("isn't a page of this world") },
-      });
-      // Nor do links outside the wikis keep them from coming back; the
-      // console's own wiki is one of those.
-      const console = { ...outside, path: ".state/amy/wiki/notes.md" };
-      await writeFile(
-        recordFile,
-        JSON.stringify({
-          ...rest,
-          page: { ...recorded, edits: [linked, outside, console] },
-        }),
-      );
-      // A cast that can't be read leaves them deleted.
-      const castNow = await readFile(file, "utf8");
-      const readable = vi
-        .spyOn(api.runtime.config, "current")
-        .mockReturnValue({ agents: { entries: { bea: {} } } });
-      await writeFile(file, `// A comment\n${castNow}`);
-      expect(await restore()).toMatchObject({
-        status: 400,
-        json: { error: expect.stringContaining("JSON") },
-      });
-      await writeFile(file, castNow);
-      readable.mockRestore();
-      expect(await listed()).toMatchObject({
-        characters: [{ id: "cleo-day" }],
-      });
-      await expect(access(pageFile)).rejects.toThrow();
-      // Nor is anything half restored when it fails, and what someone wrote on
-      // their page meanwhile is there next time.
-      setInGroups.mockImplementationOnce(async () => {
-        await writeFile(pageFile, `${page}Edited.\n`);
-        throw new Error("shut down");
-      });
-      expect((await restore()).status).toBe(400);
-      expect((await written())["cleo-day"]).toBeUndefined();
-      await expect(access(pageFile)).rejects.toThrow();
-      await expect(access(workspaceOf("cleo-day"))).rejects.toThrow();
-      expect(setInGroups).toHaveBeenLastCalledWith(
-        "cleo-day",
-        ["choir-chat"],
-        false,
-      );
-
-      // Cut short with the workspace and page back, but not the cast.
-      renameSync(path.join(kept, "cleo-day"), workspaceOf("cleo-day"));
-      expect(await listed()).toMatchObject({
-        characters: [{ id: "cleo-day" }],
-      });
-      renameSync(workspaceOf("cleo-day"), path.join(kept, "cleo-day"));
-      // A last write of theirs landed after they were deleted: it is kept.
-      await mkdir(workspaceOf("cleo-day"));
-      await writeFile(path.join(workspaceOf("cleo-day"), "late.md"), "late");
-      setOnstage.mockClear();
-      expect(await restore()).toEqual({
-        status: 200,
-        json: { id: "cleo-day" },
-      });
-      expect(await readFile(pageFile, "utf8")).toBe(`${page}Edited.\n`);
-      expect(restorePage.mock.lastCall![0].edits).toEqual([linked, console]);
-      expect((await written())["cleo-day"]).toEqual(own);
-      expect(setOnstage).toHaveBeenCalledWith("cleo-day", false, ["cleo-day"]);
-      expect(await readdir(workspaceOf("cleo-day"))).toEqual([
-        "MEMORY.md",
-        "wiki",
-      ]);
-      expect(setInGroups).toHaveBeenLastCalledWith(
-        "cleo-day",
-        ["choir-chat"],
-        true,
-      );
-      expect(await listed()).toEqual({ characters: [] });
-      expect((await restore()).status).toBe(404);
-      const [late] = await readdir(kept);
-      expect(await readdir(path.join(kept, late))).toEqual(["late.md"]);
-
-      // A delete that fails, and can't be taken back, leaves them deleted.
-      rmSync(kept, { recursive: true });
-      await writeFile(kept, "in the way");
-      restorePage.mockImplementationOnce(() => {
-        throw new Error("disk full");
-      });
-      expect(
-        (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
-      ).toBe(400);
-      rmSync(kept);
-      expect(await listed()).toMatchObject({
-        characters: [{ id: "cleo-day" }],
-      });
-      // A restore that is, leaves them in the cast with everything but their
-      // groups, which the next start sees to.
-      setInGroups
-        .mockRejectedValueOnce(new Error("shut down"))
-        .mockRejectedValueOnce(new Error("shut down"));
-      // With nobody else there, what they couldn't use stays theirs.
-      const others = await written();
-      const alone = { agents: { entries: { amy: others.amy } } };
-      await writeFile(file, JSON.stringify(alone));
-      expect((await restore()).status).toBe(400);
-      expect(await readFile(pageFile, "utf8")).toBe(`${page}Edited.\n`);
-      expect((await written())["cleo-day"]).toEqual(own);
-      setInGroups.mockClear();
-      for (const [event, handler] of vi.mocked(api.on).mock.calls)
-        if (event === "gateway_start")
-          await (handler as unknown as () => Promise<void>)();
-      expect(setInGroups.mock.calls).toEqual([
-        ["cleo-day", ["choir-chat"], true],
-      ]);
-      expect(await readdir(workspaceOf("cleo-day"))).toEqual([
-        "MEMORY.md",
-        "wiki",
-      ]);
+      ).toBe(200);
+      expect(await readFile(pageOf("cleo-day"), "utf8")).toContain("# C\n");
     } finally {
       process.chdir(cwd);
       if (previous === undefined) delete process.env.OPENCLAW_STATE_DIR;
