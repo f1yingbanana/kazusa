@@ -512,10 +512,11 @@
         "details": "Detalles",
         "clearAll": "Limpiar todo",
         "count": "Fallos: {count}",
-        "title": "El último turno falló",
-        "foldTitle": "Turnos fallidos",
+        "title": "Últimos fallos",
+        "foldTitle": "Fallos",
         "more": "y {count} más",
         "aiService": "El servicio de IA",
+        "decision": "Decisiones: {cause}",
         "reasons": {
           "billingDiamonds": {
             "cause": "{provider} se quedó sin Diamonds."
@@ -573,6 +574,17 @@
           },
           "generic": {
             "cause": "{provider} no pudo completar el turno."
+          },
+          "unreachable": {
+            "cause": "No se pudo conectar con {provider}.",
+            "fix": "Comprueba que esté en marcha."
+          },
+          "badAnswer": {
+            "cause": "{provider} devolvió una respuesta que no se puede usar."
+          },
+          "decisionOverflow": {
+            "cause": "Había más texto del que el modelo puede leer de una vez.",
+            "fix": "Aumenta su contexto donde se ejecuta o elige otro modelo."
           }
         }
       },

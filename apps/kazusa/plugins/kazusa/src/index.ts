@@ -30,6 +30,12 @@ import { registerContextEngine, turnChats } from "./context-engine/register.ts";
 import { brainRequest } from "./memory/retrieve.ts";
 import { registerContextHttp } from "./context-engine/http.ts";
 import { directDecisions } from "./decisions/direct.ts";
+import {
+  configuredRoot,
+  decidesAt,
+  decisionModels,
+  ownRoot,
+} from "./decisions/catalog.ts";
 import { createJevProvider, gatewayJevDeps } from "./decisions/jev.ts";
 import {
   createDecisionUsage,
@@ -122,11 +128,22 @@ export default definePluginEntry({
     });
     // Still OpenClaw's configured decision model, but Kazusa calls it itself.
     api.registerDecisionProvider(jevProvider);
-    const decide = directDecisions(jevProvider);
+    const decide = directDecisions(
+      jevProvider,
+      async () => (await jev.route())?.provider,
+    );
     registerDecisionModelsHttp(api, {
       selection: modelSelection(api),
       keyConfigured: jev.keyConfigured,
       config: modelsConfig(api.pluginConfig),
+      openclaw: () => currentConfig(api),
+      listed: async (provider) =>
+        decisionModels(
+          provider,
+          configuredRoot(currentConfig(api), provider),
+          (await api.runtime.modelAuth.resolveApiKeyForProvider({ provider }))
+            .apiKey,
+        ),
     });
     const getConfig = () => currentConfig(api);
     const systemConsole = createConsole(api);
@@ -250,6 +267,8 @@ export default definePluginEntry({
         entry.id === SPEECH_CPP
           ? speechCppProblem(address, key)
           : Promise.resolve(undefined),
+      decidesOnly: (entry, address, key) =>
+        decidesAt(entry.id, ownRoot(entry.id, address), key),
       // A new key may be the one memory search waits for.
       saved: () => memory.fillIn(),
     });

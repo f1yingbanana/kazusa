@@ -547,7 +547,7 @@ Each item links to the tab that holds the detail:
 | start | Connection | `● Live` / `◌ Reconnecting…` / `✕ Offline` with last-event time                             |
 | end   | Update     | A new Kazusa release, for whoever maintains this machine: Settings → Updates                |
 | end   | Problems   | `⊗ 43 ⚠ 1` for every wiki, the characters' own included (managers; hidden at 0): Problems   |
-| end   | Failures   | `2 failed`: whose latest turn failed, each opening that character                           |
+| end   | Failures   | `2 failed`: whose latest turn or decision failed, each opening that character               |
 | end   | You        | "You are <name> at <place>" or "an observer": Play as, and the place                        |
 | end   | Activities | One total of people thinking, writing or waiting; opens the grouped list, including at zero |
 

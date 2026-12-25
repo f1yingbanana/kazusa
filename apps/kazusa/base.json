@@ -177,7 +177,7 @@
               "coalesceWindowMs": 10000,
               "maxBatchSize": 16,
               "maxBatchChars": 48000,
-              "decisionTimeoutMs": 10000
+              "decisionTimeoutMs": 30000
             }
           }
         },

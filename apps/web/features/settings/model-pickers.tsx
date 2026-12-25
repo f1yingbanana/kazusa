@@ -177,6 +177,7 @@ export function ModelPicker({
         label={t("picker.searchChatModels")}
         placeholder={t("picker.searchPlaceholder")}
         empty={t("picker.empty")}
+        start={own && current?.available ? current.ref : undefined}
         footer={
           <Button
             type="button"
@@ -425,6 +426,7 @@ export function RolePicker({
         label={t("picker.searchRoleModels", { title })}
         placeholder={t("picker.searchPlaceholder")}
         empty={t("picker.empty")}
+        start={selected?.available ? selected.ref : undefined}
       >
         {none ? (
           <CommandGroup label={t("picker.noneGroup")}>

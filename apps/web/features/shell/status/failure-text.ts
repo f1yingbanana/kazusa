@@ -1,4 +1,8 @@
-import type { RunFailure } from "@kazusa/client";
+import {
+  CUSTOM_PROVIDER_IDS,
+  PROVIDERS,
+  type RunFailure,
+} from "@kazusa/client";
 import { useCallback } from "react";
 import { useTranslations } from "use-intl";
 import { useProviderLabel } from "@/hooks/use-providers";
@@ -13,7 +17,15 @@ export interface FailureText {
    * its own and they try again on their next turn.
    */
   readonly fix?: string;
+  /** A decision's: they carried on without it, so nothing is tried again. */
+  readonly decision?: true;
 }
+
+/** Run by the player, so one that's down stays down until they start it. */
+const OWN: ReadonlySet<string> = new Set([
+  ...CUSTOM_PROVIDER_IDS,
+  ...PROVIDERS.flatMap(({ id, local }) => (local ? [id] : [])),
+]);
 
 type FailureTranslator = ReturnType<
   typeof useTranslations<"shell.status.failures">
@@ -85,6 +97,18 @@ export function formatFailureText(
       return { cause: t("reasons.emptyResponse.cause", { provider }) };
     case "tls_certificate":
       return { cause: t("reasons.tlsCertificate.cause", { provider }) };
+    case "unreachable":
+      return {
+        cause: t("reasons.unreachable.cause", { provider }),
+        ...(OWN.has(failure.provider ?? "")
+          ? { fix: t("reasons.unreachable.fix") }
+          : {}),
+      };
+    case "bad_answer":
+      return {
+        cause: t("reasons.badAnswer.cause", { provider }),
+        fix: t("reasons.format.fix"),
+      };
   }
   return {
     cause:
@@ -96,12 +120,62 @@ export function formatFailureText(
   };
 }
 
+/** The same for a decision, which says so: another model makes those. */
+export function formatDecisionFailureText(
+  failure: Failure,
+  label: (provider: string) => string,
+  t: FailureTranslator,
+): FailureText {
+  const text =
+    failure.reason === "context_overflow"
+      ? {
+          cause: t("reasons.decisionOverflow.cause"),
+          fix: t("reasons.decisionOverflow.fix"),
+        }
+      : formatFailureText(failure, label, t);
+  return {
+    ...text,
+    cause: t("decision", { cause: text.cause }),
+    decision: true,
+  };
+}
+
+/**
+ * Each cause once, with who it stopped: what to fix comes first, and a list cut
+ * to `limit` names still has one for every cause.
+ */
+export function groupFailures(
+  failing: readonly { readonly id: string; readonly text: FailureText }[],
+  limit: number,
+) {
+  const groups = Map.groupBy(failing, ({ text }) => text.cause);
+  let room = limit;
+  return [...groups.values()]
+    .map((group) => ({ text: group[0].text, ids: group.map(({ id }) => id) }))
+    .sort((a, b) => Number(Boolean(b.text.fix)) - Number(Boolean(a.text.fix)))
+    .map(({ text, ids }) => {
+      const listed = ids.slice(0, Math.max(1, room));
+      room -= listed.length;
+      return { text, ids: listed };
+    });
+}
+
 /** `formatFailureText` with the provider names this world knows, translated. */
 export function useFailureText(): (failure: Failure) => FailureText {
   const label = useProviderLabel();
   const t = useTranslations("shell.status.failures");
   return useCallback(
     (failure) => formatFailureText(failure, label, t),
+    [label, t],
+  );
+}
+
+/** `formatDecisionFailureText`, likewise. */
+export function useDecisionFailureText(): (failure: Failure) => FailureText {
+  const label = useProviderLabel();
+  const t = useTranslations("shell.status.failures");
+  return useCallback(
+    (failure) => formatDecisionFailureText(failure, label, t),
     [label, t],
   );
 }

@@ -512,10 +512,11 @@
         "details": "詳細",
         "clearAll": "すべて消去",
         "count": "{count}件失敗",
-        "title": "直前のターンに失敗",
-        "foldTitle": "失敗したターン",
+        "title": "直近の失敗",
+        "foldTitle": "失敗",
         "more": "ほか{count}件",
         "aiService": "AIサービス",
+        "decision": "判断：{cause}",
         "reasons": {
           "billingDiamonds": {
             "cause": "{provider}のDiamondsが不足しています。"
@@ -573,6 +574,17 @@
           },
           "generic": {
             "cause": "{provider}がターンを完了できませんでした。"
+          },
+          "unreachable": {
+            "cause": "{provider}に接続できませんでした。",
+            "fix": "起動しているか確認してください。"
+          },
+          "badAnswer": {
+            "cause": "{provider}から使用できない応答が返されました。"
+          },
+          "decisionOverflow": {
+            "cause": "入力がモデルの処理上限を超えました。",
+            "fix": "実行元でコンテキスト長を増やすか、別のモデルを選んでください。"
           }
         }
       },
