@@ -2088,9 +2088,7 @@
     "facts": {
       "timelineAction": "Cronología",
       "theirWikiAction": "Su wiki",
-      "onTheMapAction": "En el mapa",
-      "profilePicture": "la foto de perfil de {name}",
-      "addPicture": "Añadir una imagen"
+      "onTheMapAction": "En el mapa"
     },
     "header": {
       "problemsLabel": "Problemas en esta página",
@@ -2109,14 +2107,8 @@
       "deletePage": "Eliminar página"
     },
     "pictures": {
-      "rejectTitle": "Esa imagen no se puede usar",
-      "rejectDescription": "Usa {formats} de hasta {maxMb} MB.",
-      "dropToReplace": "Suelta para reemplazar",
-      "replaceLabel": "Reemplazar {what}",
-      "removeLabel": "Quitar {what}",
       "removeTitle": "¿Eliminar {what}?",
       "removeDescription": "La imagen se borra y no se puede deshacer.",
-      "dropHere": "Suéltala aquí",
       "addDialog": {
         "outfitDescription": "Con el atuendo {outfit}.",
         "usualDescription": "Con su ropa habitual.",

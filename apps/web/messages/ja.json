@@ -2088,9 +2088,7 @@
     "facts": {
       "timelineAction": "タイムライン",
       "theirWikiAction": "この人のWiki",
-      "onTheMapAction": "マップで表示",
-      "profilePicture": "{name}のプロフィール画像",
-      "addPicture": "画像を追加"
+      "onTheMapAction": "マップで表示"
     },
     "header": {
       "problemsLabel": "このページの問題",
@@ -2109,14 +2107,8 @@
       "deletePage": "ページを削除"
     },
     "pictures": {
-      "rejectTitle": "この画像は追加できません",
-      "rejectDescription": "{maxMb} MB以下の{formats}形式を使用してください。",
-      "dropToReplace": "ドロップして差し替え",
-      "replaceLabel": "{what}を差し替え",
-      "removeLabel": "{what}を削除",
       "removeTitle": "{what}を削除しますか？",
       "removeDescription": "画像ファイルが削除されます。この操作は元に戻せません。",
-      "dropHere": "ここにドロップ",
       "addDialog": {
         "outfitDescription": "衣装「{outfit}」の画像です。",
         "usualDescription": "普段着の画像です。",

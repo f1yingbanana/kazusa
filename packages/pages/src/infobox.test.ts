@@ -27,6 +27,17 @@ describe("Infobox", () => {
     expect(screen.getByText("Also known as").tagName).toBe("DT");
   });
 
+  it("keeps the caption under the initials that stand in for a picture", () => {
+    render(
+      createElement(Infobox, {
+        label: "About Aoba",
+        initials: "Aoba",
+        caption: "On the night shift",
+      }),
+    );
+    expect(screen.getByText("On the night shift").tagName).toBe("FIGCAPTION");
+  });
+
   it("shows facts alone without a picture", () => {
     render(
       createElement(Infobox, {
