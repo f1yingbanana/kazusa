@@ -711,6 +711,18 @@ describe("making and deleting a character", () => {
       rmSync(workspaceOf("cleo-day"));
       renameSync(elsewhere, workspaceOf("cleo-day"));
 
+      // Set for them alone, and theirs again once restored.
+      const own = {
+        workspace: "./workspaces/cleo-day",
+        model: "openrouter/some/model",
+        tools: { deny: ["exec", "web_search"] },
+      };
+      const withOwn = JSON.parse(await readFile(file, "utf8")) as {
+        agents: { entries: Record<string, unknown> };
+      };
+      withOwn.agents.entries["cleo-day"] = own;
+      await writeFile(file, JSON.stringify(withOwn));
+
       // Asked twice at once, it is done once.
       const [first, second] = await Promise.all([
         post("/kazusa/character/delete", { id: "cleo-day" }),
@@ -827,10 +839,7 @@ describe("making and deleting a character", () => {
       });
       expect(await readFile(pageFile, "utf8")).toBe(page);
       expect(restorePage.mock.lastCall![0].edits).toEqual([linked, console]);
-      expect((await written())["cleo-day"]).toEqual({
-        workspace: "./workspaces/cleo-day",
-        tools: { deny: ["exec"] },
-      });
+      expect((await written())["cleo-day"]).toEqual(own);
       expect(await readdir(workspaceOf("cleo-day"))).toEqual([
         "MEMORY.md",
         "wiki",
@@ -869,10 +878,7 @@ describe("making and deleting a character", () => {
       await writeFile(file, JSON.stringify(alone));
       expect((await restore()).status).toBe(400);
       expect(await readFile(pageFile, "utf8")).toBe(page);
-      expect((await written())["cleo-day"]).toEqual({
-        workspace: "./workspaces/cleo-day",
-        tools: { deny: ["exec"] },
-      });
+      expect((await written())["cleo-day"]).toEqual(own);
       setInGroups.mockClear();
       for (const [event, handler] of vi.mocked(api.on).mock.calls)
         if (event === "gateway_start")

@@ -420,21 +420,23 @@ export function registerCharactersHttp(
       changes.enqueue("cast", () => handle(req, res, viewer))) as typeof handle;
 
   /**
-   * How `openclaw.json` lists someone: with the rest of the cast's tools, or
-   * without the ones in `deny` when there is no one else.
+   * How `openclaw.json` lists someone: with the rest of the cast's tools, and
+   * for someone deleted, their own model and without what they were denied.
    */
   const castEntry = (
     id: string,
     config: OpenClawConfig,
-    deny: readonly string[] = [],
+    was?: DeletedCharacter,
   ) => {
     const [like] = castOf(config);
-    const tools =
-      (like ? config.agents?.entries?.[like]?.tools : undefined) ??
-      (deny.length ? { deny: [...deny] } : undefined);
+    const tools = like ? config.agents?.entries?.[like]?.tools : undefined;
+    const deny = [...new Set([...(tools?.deny ?? []), ...(was?.deny ?? [])])];
     return {
       workspace: `./workspaces/${id}`,
-      ...(tools ? { tools: structuredClone(tools) } : {}),
+      ...(was?.model === undefined ? {} : { model: was.model }),
+      ...(tools || deny.length
+        ? { tools: { ...structuredClone(tools), ...(deny.length && { deny }) } }
+        : {}),
     };
   };
 
@@ -577,6 +579,7 @@ export function registerCharactersHttp(
         id,
         name,
         at: Date.now(),
+        model: config.agents?.entries?.[id]?.model,
         deny: config.agents?.entries?.[id]?.tools?.deny ?? [],
         groups,
         ...(text === undefined
@@ -669,7 +672,7 @@ export function registerCharactersHttp(
           undo(() => void deps.removePage(id));
         }
         editCast((entries) => {
-          entries[id] = castEntry(id, config, record.deny);
+          entries[id] = castEntry(id, config, record);
         });
         undo(() =>
           editCast((entries) => {

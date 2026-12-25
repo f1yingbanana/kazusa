@@ -25,7 +25,17 @@ const DELETED = z.object({
   name: z.string(),
   /** Real time, to list the latest first. */
   at: z.number(),
-  /** The tools they couldn't use, for when no one is left to copy it from. */
+  /** Their own model in `openclaw.json`, when they had one. */
+  model: z
+    .union([
+      z.string(),
+      z.object({
+        primary: z.string().optional(),
+        fallbacks: z.array(z.string()).optional(),
+      }),
+    ])
+    .optional(),
+  /** The tools they couldn't use. */
   deny: z.array(z.string()).readonly(),
   /** The group chats they were in. */
   groups: z.array(z.string()),
