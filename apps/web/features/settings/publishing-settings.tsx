@@ -230,6 +230,8 @@ function PublishWorld({ check }: { check: PublishCheck }) {
   /** The version its creator typed in place of the one worked out. */
   const [draft, setDraft] = useState<string>();
   const [wrong, setWrong] = useState<string>();
+  /** The version just published that they went on from, to the next one. */
+  const [after, setAfter] = useState<string>();
   const [isAsking, setIsAsking] = useState(false);
   const { data: state, mutate } = useSWR<PublishState, Error>(
     PUBLISH_KEY,
@@ -260,6 +262,7 @@ function PublishWorld({ check }: { check: PublishCheck }) {
     (!check.version || compareVersions(last.version, check.version) >= 0)
       ? last
       : undefined;
+  const justOut = done && done.version !== after ? done.version : undefined;
   const why = ({ error, about }: PublishFailure): string =>
     !about
       ? error
@@ -294,6 +297,12 @@ function PublishWorld({ check }: { check: PublishCheck }) {
           : undefined;
     setWrong(trouble);
     if (!trouble) await run(() => startPublish({ version }));
+  }
+
+  async function goOn() {
+    // The number after it isn't known until it's looked up again.
+    if (check.version !== justOut) await refresh(PUBLISH_CHECK_KEY);
+    setAfter(justOut);
   }
 
   return (
@@ -386,10 +395,11 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                       about: { problem, version: check.version ?? undefined },
                     })}
                   </p>
-                ) : (
+                ) : justOut ? null : (
                   <TextField
                     label={t("version")}
-                    className="max-w-64"
+                    className="flex-row flex-wrap items-center gap-x-3 [&_input]:w-24"
+                    autoFocus={Boolean(after)}
                     autoComplete="off"
                     placeholder={check.next}
                     value={draft ?? check.next}
@@ -429,14 +439,21 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                         {t("anyway")}
                       </Button>
                     </>
-                  ) : problem ? null : (
+                  ) : problem ? null : justOut ? (
+                    <>
+                      <Button onClick={goOn}>{t("update")}</Button>
+                      <span className="text-sm text-ui-soft tabular-nums">
+                        {t("published", { version: justOut })}
+                      </span>
+                    </>
+                  ) : (
                     <Button
                       type="submit"
-                      tone={done ? "soft" : "primary"}
+                      tone="primary"
                       disabled={!state}
                       onClick={publish}
                     >
-                      {t(done || check.version ? "update" : "publish")}
+                      {t(check.version ? "update" : "publish")}
                     </Button>
                   )}
                   {check.page && !done && !behind ? (

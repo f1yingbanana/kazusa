@@ -377,13 +377,40 @@ it("publishes as the version typed, when that's one and higher", async () => {
   check = { ...check, version: "1.10.0", next: "1.10.1" };
   expect(await screen.findByText("Published")).toBeTruthy();
   expect(sent).toEqual([{ method: "POST", body: { version: "1.10.0" } }]);
-  await waitFor(() => expect(field.value).toBe("1.10.1"));
+});
 
-  // Emptied, it's worked out again.
+it("shows what just went out until its creator goes on to the next", async () => {
+  const page = "https://harbor.example/me/a";
+  check = { ...CHECK, page, version: "1.0.0", next: "1.0.1" };
+  const last = { ok: true, version: "1.0.0", listed: true, page } as const;
+  states = [{ publishing: null, last }];
+  show();
+  expect(await screen.findByText("Version 1.0.0")).toBeTruthy();
+  expect(screen.queryByLabelText("Version")).toBeNull();
+
+  fireEvent.click(await button("Publish update"));
+  const field = await screen.findByLabelText<HTMLInputElement>("Version");
+  expect(document.activeElement).toBe(field);
+  expect(field.value).toBe("1.0.1");
+  expect(screen.queryByText("Version 1.0.0")).toBeNull();
+  expect(sent).toEqual([]);
+
+  // Emptied, it's worked out as if nothing was typed.
   fireEvent.change(field, { target: { value: "" } });
-  fireEvent.click(publish);
-  await waitFor(() => expect(sent).toHaveLength(2));
-  expect(sent[1]).toEqual({ method: "POST", body: {} });
+  states.push({
+    publishing: null,
+    last: { ok: true, version: "1.0.1", listed: true, page },
+  });
+  fireEvent.click(await button("Publish update"));
+  expect(await screen.findByText("Version 1.0.1")).toBeTruthy();
+  expect(sent).toEqual([{ method: "POST", body: {} }]);
+
+  // The page still knows the number before, and looks up the next one first.
+  check = { ...check, version: "1.0.1", next: "1.0.2" };
+  fireEvent.click(await button("Publish update"));
+  expect(
+    (await screen.findByLabelText<HTMLInputElement>("Version")).value,
+  ).toBe("1.0.2");
 });
 
 it("says so where no registry takes worlds", async () => {

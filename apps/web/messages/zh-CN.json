@@ -3216,6 +3216,7 @@
       "update": "发布更新",
       "version": "版本",
       "latest": "最新版本：{version}",
+      "published": "版本 {version}",
       "versionForm": "请输入三个数字，例如 1.2.0。",
       "too-low": "版本必须高于 {version}。",
       "behind": "版本 {version} 已发布，你的世界还没有其中的改动。",

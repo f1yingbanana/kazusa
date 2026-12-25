@@ -3216,6 +3216,7 @@
       "update": "Publish update",
       "version": "Version",
       "latest": "Latest: {version}",
+      "published": "Version {version}",
       "versionForm": "Use three numbers, like 1.2.0.",
       "too-low": "The version must be higher than {version}.",
       "behind": "Version {version} is out, and yours doesn't have its changes.",
