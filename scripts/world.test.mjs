@@ -1427,9 +1427,16 @@ describe("a registry", () => {
     expect(seen.listed).toBe(false);
     put(path.join(live, TIDES), "# Tides\n");
     git(live, "add", TIDES);
-    git(live, "commit", "--quiet", "--message", "Release 7.0.0");
-    git(live, "tag", "v7.0.0");
+    // As git run in the world's folder signs it, without the tests' own name.
+    const commit = (...message) =>
+      execFileSync("git", ["commit", "--quiet", "--allow-empty", ...message], {
+        cwd: live,
+      });
+    commit("--message", "Tides", "--message", "Release 3.1.0");
     const next = { problem: null, version: "1.0.0", next: "1.1.0" };
+    await expect(checkPublish(root)).resolves.toMatchObject(next);
+    commit("--message", "Release 7.0.0");
+    git(live, "tag", "v7.0.0");
     await expect(checkPublish(root)).resolves.toMatchObject(next);
     const later = git(live, "commit-tree", `${PLAY}^{tree}`, "-m", "Later");
     git(live, "tag", "v8.0.0", later);

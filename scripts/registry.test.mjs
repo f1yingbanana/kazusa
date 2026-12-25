@@ -167,6 +167,7 @@ describe("a registry of plain files", () => {
       { id: "moor", page: "/moor" },
       { id: "all", page: "/worlds.html" },
       { id: "fog", page: "/worlds.html?w=fog" },
+      { id: "moss", page: "/worlds.html#moss" },
       { id: "harbor", page: "/bob/harbor/" },
     ]);
     const at = async (address) =>
@@ -175,6 +176,8 @@ describe("a registry of plain files", () => {
     await expect(at("/moor/")).resolves.toBe("moor");
     await expect(at("/moor?from=chat#top")).resolves.toBe("moor");
     await expect(at("/worlds.html?w=fog")).resolves.toBe("fog");
+    await expect(at("/worlds.html?w=fog#top")).resolves.toBe("fog");
+    await expect(at("/worlds.html#moss")).resolves.toBe("moss");
     await expect(at("/bob/harbor")).resolves.toBe("harbor");
     await expect(at("/moors")).resolves.toBeUndefined();
     // Another's page may end in its ID.

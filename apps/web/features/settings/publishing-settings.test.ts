@@ -393,6 +393,9 @@ it("shows what just went out until its creator goes on to the next", async () =>
   expect(document.activeElement).toBe(field);
   expect(field.value).toBe("1.0.1");
   expect(screen.queryByText("Version 1.0.0")).toBeNull();
+  // Enter still held from that press would publish.
+  expect(fireEvent.keyDown(field, { key: "Enter", repeat: true })).toBe(false);
+  expect(fireEvent.keyDown(field, { key: "Enter" })).toBe(true);
   expect(sent).toEqual([]);
 
   // Emptied, it's worked out as if nothing was typed.

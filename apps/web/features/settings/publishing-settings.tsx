@@ -382,6 +382,11 @@ function PublishWorld({ check }: { check: PublishCheck }) {
             ) : (
               <form
                 className="flex flex-col gap-4"
+                // Held on the button before the field, it goes on in the field.
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && event.repeat)
+                    event.preventDefault();
+                }}
                 // Enter presses Publish.
                 onSubmit={(event) => event.preventDefault()}
               >

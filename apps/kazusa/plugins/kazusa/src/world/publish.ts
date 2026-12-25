@@ -41,6 +41,9 @@ import {
 } from "./repo.ts";
 import { isUpdating } from "./saves.ts";
 
+/** Who commits a version: nobody else, a world's own git settings included. */
+const RELEASER = "release@localhost";
+
 /**
  * What of a world its creator publishes (the kazusa skill's
  * `references/worlds.md` §4.3), and the commit that carries it. Files get in by
@@ -478,7 +481,7 @@ export function commitRelease(
           GIT_AUTHOR_NAME: "Kazusa",
           GIT_AUTHOR_EMAIL: "kazusa@localhost",
           GIT_COMMITTER_NAME: "Kazusa",
-          GIT_COMMITTER_EMAIL: "kazusa@localhost",
+          GIT_COMMITTER_EMAIL: RELEASER,
         },
       },
     );
@@ -498,9 +501,7 @@ export function lastRelease(
   const [id, , version] = text(git, [
     "log",
     "-1",
-    "--basic-regexp",
-    "--committer=^Kazusa <kazusa@localhost>",
-    "--grep=^Release [0-9.]*$",
+    `--committer=${RELEASER}`,
     "--format=%H %s",
     commit,
   ]).split(" ");

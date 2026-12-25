@@ -120,11 +120,12 @@ const trim = (url) => url.replace(/\/$/, "");
  * aren't there, such as its whole list when it can't look one up.
  */
 function worldAt(worlds, address) {
-  const { origin, pathname } = new URL(address);
+  const { href, origin, pathname, search } = new URL(address);
   const at = (url) => worlds.find(({ page }) => trim(page) === trim(url));
   const last = trim(pathname).split("/").at(-1).toLowerCase();
   return (
-    at(address) ??
+    at(href) ??
+    at(origin + pathname + search) ??
     at(origin + pathname) ??
     (worlds.length === 1 && worlds[0].id.toLowerCase() === last
       ? worlds[0]
