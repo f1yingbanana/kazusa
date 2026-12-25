@@ -77,6 +77,16 @@
     "stickers": "贴纸",
     "wearingNow": "当前穿着"
   },
+  "pictures": {
+    "profilePicture": "{name} 的头像",
+    "add": "添加图片",
+    "rejectTitle": "无法添加这张图片",
+    "rejectDescription": "请使用不超过 {maxMb} MB 的 {formats} 图片。",
+    "dropToReplace": "松手以替换",
+    "dropHere": "拖放到此处",
+    "replace": "替换{what}",
+    "remove": "移除{what}"
+  },
   "whoKnows": "{name} 认识的人",
   "people": {
     "byOnAbout": "{by} 眼中的 {about}",

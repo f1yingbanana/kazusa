@@ -2102,9 +2102,7 @@
     "facts": {
       "timelineAction": "타임라인",
       "theirWikiAction": "개인 위키",
-      "onTheMapAction": "지도에서 보기",
-      "profilePicture": "{name}의 프로필 이미지",
-      "addPicture": "이미지 추가"
+      "onTheMapAction": "지도에서 보기"
     },
     "header": {
       "problemsLabel": "이 문서의 문제",
@@ -2123,14 +2121,8 @@
       "deletePage": "문서 삭제"
     },
     "pictures": {
-      "rejectTitle": "등록할 수 없는 이미지입니다",
-      "rejectDescription": "{maxMb}MB 이하의 {formats} 파일을 사용하세요.",
-      "dropToReplace": "놓아서 교체",
-      "replaceLabel": "{what} 교체",
-      "removeLabel": "{what} 삭제",
       "removeTitle": "{what} 삭제할까요?",
       "removeDescription": "이미지가 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
-      "dropHere": "여기에 놓으세요",
       "addDialog": {
         "outfitDescription": "{outfit} 복장입니다.",
         "usualDescription": "평상복 차림입니다.",

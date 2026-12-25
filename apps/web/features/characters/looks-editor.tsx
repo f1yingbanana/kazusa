@@ -6,6 +6,7 @@ import {
   type WikiPicture,
   type WikiSticker,
 } from "@kazusa/client";
+import { AddTile } from "@kazusa/pages";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslations } from "use-intl";
@@ -21,7 +22,7 @@ import { cx } from "@/ui/cx";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { TextArea, TextInput } from "@/ui/input";
 import { failureText } from "../wiki/failure";
-import { AddPictureDialog, AddTile, PictureTile } from "../wiki/pictures";
+import { AddPictureDialog, PictureTile } from "../wiki/pictures";
 
 /** Pictures by outfit: those that name none first, then each outfit. */
 export function byOutfit<P extends WikiPicture>(
