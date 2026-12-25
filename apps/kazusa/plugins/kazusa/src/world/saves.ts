@@ -137,22 +137,34 @@ function settleDatabases(world: string): void {
 
 const SHARED_DB = ".state/state/openclaw.sqlite";
 
-function readRow(world: string, sql: string, ...params: string[]) {
+function readRows(world: string, sql: string): Record<string, unknown>[] {
   const file = path.join(world, SHARED_DB);
-  if (!existsSync(file)) return undefined;
-  const handle = new DatabaseSync(file, { readOnly: true });
+  if (!existsSync(file)) return [];
+  const handle = new DatabaseSync(file, { readOnly: true, timeout: 5_000 });
   try {
-    return handle.prepare(sql).get(...params) as
-      Record<string, unknown> | undefined;
+    return handle.prepare(sql).all();
   } finally {
     handle.close();
   }
 }
 
+/**
+ * Everyone with a night in Kazusa's `memory` store (`memory/sleep.ts`), by id:
+ * the one sign every Kazusa has left of who slept. Throws when it can't be
+ * read, for nobody to pass as never having slept.
+ */
+export const everyoneWhoSlept = (world: string): Set<string> =>
+  new Set(
+    readRows(
+      world,
+      "SELECT entry_key FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND namespace = '@retained.memory'",
+    ).map((row) => String(row.entry_key)),
+  );
+
 /** The world's clock as the Gateway last kept it (Kazusa's `clock` store). */
 function storedSimTime(world: string): number | null {
   try {
-    const row = readRow(
+    const [row] = readRows(
       world,
       "SELECT value_json FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND namespace LIKE '%clock' AND entry_key = 'primary'",
     );

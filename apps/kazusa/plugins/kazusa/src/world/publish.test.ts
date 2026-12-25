@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findGit, repoGit, text, type Git, withConfig } from "./git.ts";
 import {
@@ -37,6 +38,19 @@ const put = (file: string, content: string) => {
   const full = path.join(world, file);
   mkdirSync(path.dirname(full), { recursive: true });
   writeFileSync(full, content);
+};
+/** Keeps a night of `id`'s as the Gateway does. */
+const keepNight = (id: string) => {
+  const file = path.join(world, ".state/state/openclaw.sqlite");
+  mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS plugin_state_entries (plugin_id TEXT, namespace TEXT, entry_key TEXT, value_json TEXT)",
+  );
+  db.prepare(
+    "INSERT INTO plugin_state_entries VALUES ('kazusa', '@retained.memory', ?, '{\"runs\":[]}')",
+  ).run(id);
+  db.close();
 };
 const paths = () => readRelease(world).files.map((file) => file.path);
 
@@ -145,7 +159,7 @@ describe("readRelease", () => {
   });
 
   it("takes only a world's own files", () => {
-    put(".state/state/openclaw.sqlite", "chats");
+    put(".state/kazusa/messages.sqlite", "chats");
     put("openclaw.json", "{}");
     put("shared/stats.json", "{}");
     put("shared/cover.webp", "picture");
@@ -252,6 +266,23 @@ describe("readRelease", () => {
     expect(paths().filter((file) => file.startsWith("workspaces/"))).toEqual([
       "workspaces/ana/avatar.webp",
     ]);
+  });
+
+  it("leaves them out by the night kept in the store, whatever is on disk", () => {
+    // Up to 0.11.2 only a day written down made `wiki/days`.
+    put("workspaces/ana/MEMORY.md", "# Ana\n\n## Lately\n\nA secret.\n");
+    put("workspaces/ana/wiki/characters/ben.md", `${VIEW}\nA secret.\n`);
+    keepNight("ana");
+    const { files, lived } = readRelease(world);
+    expect(lived).toEqual(["ana"]);
+    expect(files.map(({ content }) => String(content)).join()).not.toContain(
+      "secret",
+    );
+  });
+
+  it("sends nobody while it can't tell who slept", () => {
+    put(".state/state/openclaw.sqlite", "broken".repeat(1000));
+    expect(() => readRelease(world)).toThrow(/not a database/);
   });
 
   it("refuses a world with a key in it", () => {

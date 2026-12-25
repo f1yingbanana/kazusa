@@ -40,7 +40,7 @@ import {
   tagRelease,
   type RegistryEntry,
 } from "./repo.ts";
-import { isUpdating } from "./saves.ts";
+import { everyoneWhoSlept, isUpdating } from "./saves.ts";
 
 /**
  * What of a world its creator publishes (the kazusa skill's
@@ -266,6 +266,7 @@ export function readRelease(world: string): Release {
         .map(({ name }) => name)
         .sort()
     : [];
+  const nights = everyoneWhoSlept(world);
   for (const id of ids) {
     const home = `workspaces/${id}`;
     // Without a page in the World Wiki, a workspace is what's left of someone
@@ -277,8 +278,10 @@ export function readRelease(world: string): Release {
     for (const name of own)
       if (name.startsWith("avatar.")) add(`${home}/${name}`);
     for (const folder of LOOKS) addAll(`${home}/${folder}`);
-    // Made by their first night, before it writes anything (`createSleep`).
-    const slept = () => existsSync(path.join(world, home, "wiki/days"));
+    // The folder is there from their first night's first change (`createSleep`),
+    // and that night in the store once it's over.
+    const slept = () =>
+      nights.has(id) || existsSync(path.join(world, home, "wiki/days"));
     const before = files.length;
     if (!slept()) {
       const pages: string[] = [];
