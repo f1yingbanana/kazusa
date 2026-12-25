@@ -795,6 +795,7 @@ export function registerMemory(
     // Their links to a page the world has too lead there now.
     if (personal && index.world().pages.has(input.id)) return [];
     const changed = unlinkPage({
+      world: worldDir,
       wikis: personal
         ? [personal]
         : [

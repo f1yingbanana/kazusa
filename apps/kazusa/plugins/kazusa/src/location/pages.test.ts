@@ -72,7 +72,11 @@ describe("place pages", () => {
   });
 
   it("turns links to a page that's gone into the words they showed", () => {
-    const club = { id: "club", name: "Club Room", aliases: ["The Den"] };
+    const club = {
+      id: "club",
+      name: "Club Room",
+      names: ["Club Room", "The Den"],
+    };
     expect(withoutLinks(CORRIDOR, club)).toContain(
       "The club room door is at the end; Club Room smells",
     );
@@ -88,12 +92,43 @@ describe("place pages", () => {
     ).toBe("---\nname: Amy\nknown:\n  hall: knows\n---\n");
     expect(
       withoutLinks("---\nknown: { hall: close, club: knows }\n---\n", club),
-    ).toBe("---\nknown: { hall: close}\n---\n");
+    ).toBe("---\nknown: {hall: close}\n---\n");
+    // However it is written.
+    for (const [before, after] of [
+      ["known: [club, hall]", "known: [hall]"],
+      ["in: Club Room, hall", "in: hall"],
+      ["in: club", undefined],
+      ["known: { club: know well }", undefined],
+      ["known:\n  - club\n  - hall", "known:\n  - hall"],
+      ["known:\n- club", undefined],
+      ["in:\n  'club': close member", undefined],
+      ["in:\n  clubhouse: close", "in:\n  clubhouse: close"],
+      ["known: [clubhouse, hall]", "known: [clubhouse, hall]"],
+    ])
+      expect(withoutLinks(`---\n${before}\nname: Amy\n---\n`, club)).toBe(
+        `---\n${after === undefined ? "" : `${after}\n`}name: Amy\n---\n`,
+      );
+    // The last field emptied goes too: `known:` alone spoils the whole page.
+    const last = withoutLinks(
+      "---\nname: Amy\nknown:\n  club: knows\n---\n",
+      club,
+    );
+    expect(last).toBe("---\nname: Amy\n---\n");
+    // `everyone` is never a page, and what doesn't name it isn't touched.
+    const other = "---\nin:\nknown:\n  everyone: knows\n---\n";
+    expect(
+      withoutLinks(other, {
+        id: "crowd",
+        name: "Everyone",
+        names: ["everyone"],
+      }),
+    ).toBe(other);
     // A name that would break the quotes around a summary is left out of it.
     expect(
       withoutLinks('---\nsummary: "By [[club]]."\n---\n[[club]]', {
         id: "club",
         name: 'The "Club"',
+        names: [],
       }),
     ).toBe('---\nsummary: "By club."\n---\nThe "Club"');
   });
@@ -172,14 +207,46 @@ describe("place page files", () => {
     const read = (file: string) => readFileSync(path.join(dir, file), "utf8");
     expect(
       unlinkPage({
+        world: path.join(dir, "world"),
         wikis: ["world", "amy", "bea"].map((name) => path.join(dir, name)),
-        page: { id: "rana", name: "Rana Furuhata" },
+        page: { id: "rana", name: "Rana Furuhata", aliases: [] },
         cwd: dir,
       }),
     ).toEqual(["world/concepts/hall.md", "bea/concepts/hall.md"]);
     expect(read("world/concepts/hall.md")).toBe("Met Rana here.\n");
     expect(read("bea/concepts/hall.md")).toBe("Met Rana here.\n");
     expect(read("amy/concepts/hall.md")).toBe(link);
+  });
+
+  it("keeps links by a name another page goes by", () => {
+    const links =
+      "---\nname: Hall\nknown:\n  trinity: knows\n---\n[[trinity]] [[Radio]] [[trinity_radio|on air]]\n";
+    const dir = wiki({
+      "world/concepts/trinity.md": "---\nname: Trinity School\n---\n",
+      "world/concepts/hall.md": links,
+      "amy/concepts/hall.md": links,
+      "amy/concepts/set.md": "---\nname: Set\naliases: [Radio]\n---\n",
+    });
+    const read = (file: string) => readFileSync(path.join(dir, file), "utf8");
+    unlinkPage({
+      world: path.join(dir, "world"),
+      wikis: [path.join(dir, "world"), path.join(dir, "amy")],
+      page: {
+        id: "trinity_radio",
+        name: "Trinity Radio",
+        aliases: ["Trinity", "Radio"],
+      },
+      cwd: dir,
+    });
+    expect(read("world/concepts/hall.md")).toBe(
+      links
+        .replace("[[Radio]]", "Trinity Radio")
+        .replace("[[trinity_radio|on air]]", "on air"),
+    );
+    // Amy has her own page on another radio.
+    expect(read("amy/concepts/hall.md")).toBe(
+      links.replace("[[trinity_radio|on air]]", "on air"),
+    );
   });
 
   it("won't rename onto an id another page has", () => {

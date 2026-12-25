@@ -29,6 +29,8 @@ export interface StageRecord {
   readonly playedBy?: string;
   /** Sim time the person took them over. */
   readonly playedSince?: number;
+  /** Deleted for good: nobody new gets the id. */
+  readonly deleted?: true;
 }
 
 export type StageStore = StateStore<StageRecord>;
@@ -76,6 +78,8 @@ export interface Stage {
   /** Nobody has come on, gone off or been played yet: a world's first start. */
   untouched(): Promise<boolean>;
   lookup(id: string): Promise<StageRecord | undefined>;
+  /** Records that they were deleted, whether or not they were ever onstage. */
+  setDeleted(id: string): Promise<void>;
 }
 
 /**
@@ -200,5 +204,9 @@ export function createStage(
     },
     playing: async (person) => (await players()).get(person),
     lookup: (id) => store.lookup(id),
+    async setDeleted(id) {
+      const since = (await store.lookup(id))?.since ?? 0;
+      await store.register(id, { onstage: false, since, deleted: true });
+    },
   };
 }

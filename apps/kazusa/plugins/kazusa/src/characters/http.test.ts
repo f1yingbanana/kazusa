@@ -96,6 +96,7 @@ describe("registerCharactersHttp", () => {
       stage: {
         isOnstage: vi.fn(async () => true),
         lookup: vi.fn(async () => undefined),
+        setDeleted: vi.fn(async () => {}),
       },
       setOnstage: vi.fn(async () => {}),
       stopTurn: vi.fn(),
@@ -252,6 +253,7 @@ describe("registerCharactersHttp", () => {
       stage: {
         isOnstage: async () => true,
         lookup: async () => undefined,
+        setDeleted: vi.fn(async () => {}),
       },
       setOnstage,
       stopTurn: vi.fn(),
@@ -347,6 +349,7 @@ describe("registerCharactersHttp", () => {
             : onstage.has(id)
               ? { onstage: onstage.get(id)!, since: 7 }
               : undefined,
+        setDeleted: vi.fn(async () => {}),
       },
       setOnstage,
       stopTurn: vi.fn(),
@@ -480,6 +483,7 @@ describe("making and deleting a character", () => {
       return ["shared/wiki/concepts/choir.md"];
     });
     let playedBy: string | undefined;
+    let deleted: true | undefined;
     registerCharactersHttp(api, {
       taskman: {
         store: { lookup: vi.fn(async () => undefined) },
@@ -496,9 +500,10 @@ describe("making and deleting a character", () => {
         lookup: async () =>
           playedBy
             ? { onstage: true, since: 0, playedBy }
-            : setOnstage.mock.calls.length
-              ? { onstage: false, since: 0 }
-              : undefined,
+            : { onstage: false, since: 0, ...(deleted ? { deleted } : {}) },
+        setDeleted: async () => {
+          deleted = true;
+        },
       },
       setOnstage,
       stopTurn,
@@ -599,6 +604,19 @@ describe("making and deleting a character", () => {
       await access(path.join(workspaceOf("cleo-day"), "MEMORY.md"));
       expect(stopTurn).not.toHaveBeenCalled();
       playedBy = undefined;
+      // A cast file that can't be edited stops it before anything is lost.
+      const file = process.env.OPENCLAW_CONFIG_PATH!;
+      const cast = await readFile(file, "utf8");
+      const inTheWay = `${file}.${process.pid}.tmp`;
+      await mkdir(inTheWay);
+      expect(
+        (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
+      ).toBe(400);
+      rmSync(inTheWay, { recursive: true });
+      expect(forget).not.toHaveBeenCalled();
+      expect(takeOver).not.toHaveBeenCalled();
+      expect(deleted).toBeUndefined();
+      expect(await readFile(file, "utf8")).toBe(cast);
       expect(
         await post("/kazusa/character/delete", { id: "cleo-day" }),
       ).toEqual({

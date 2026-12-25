@@ -197,7 +197,7 @@ export function registerCharactersHttp(
     readonly perception: Perception;
     readonly messaging: Messaging;
     readonly broadcaster: KazusaRealtimeBroadcaster;
-    readonly stage: Pick<Stage, "isOnstage" | "lookup">;
+    readonly stage: Pick<Stage, "isOnstage" | "lookup" | "setDeleted">;
     /** Sends a character off or brings them back, with every effect. */
     readonly setOnstage: (
       id: string,
@@ -362,7 +362,7 @@ export function registerCharactersHttp(
     }
     // Someone deleted had it: their chats and what they remember of them are
     // kept by id, and would become this one's.
-    if (await deps.stage.lookup(id)) {
+    if ((await deps.stage.lookup(id))?.deleted) {
       sendJson(res, 409, {
         error: `The ID ${id} was used before. Choose another.`,
       });
@@ -433,12 +433,14 @@ export function registerCharactersHttp(
     await deps.setOnstage(id, false, [id]);
     deps.stopTurn(id);
     const { name } = await loadCharacterData(api, id, config);
-    await deps.messaging.forget(id, name);
-    // What still waited for them goes too: nobody is left to read it.
-    await deps.perception.takeOver(id);
+    // Before what can't be taken back: if this fails, they are only inactive.
     editCast((entries) => {
       delete entries[id];
     });
+    await deps.stage.setDeleted(id);
+    await deps.messaging.forget(id, name);
+    // What still waited for them goes too: nobody is left to read it.
+    await deps.perception.takeOver(id);
     await castReloaded(getConfig, (ids) => !ids.includes(id));
     // Gone for good: their page and their workspace.
     const changed = deps.removePage(id);

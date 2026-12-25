@@ -12,6 +12,7 @@ import path from "node:path";
 import { placeDirs } from "../wiki-layout.ts";
 import { z } from "zod";
 import { readFrontmatter } from "../markdown/frontmatter.ts";
+import { parsePage } from "../memory/page.ts";
 
 /**
  * Editing place pages so the map stays whole: a rename follows the place into
@@ -74,20 +75,21 @@ export function renamedText(
   return next;
 }
 
-/** A page as links name it: `[[id]]`, or its name or an alias. */
-export interface LinkedPage {
-  readonly id: string;
-  readonly name: string;
-  readonly aliases?: readonly string[];
-}
-
 /**
- * A page's text once `page` is gone: links to it become the words they showed,
- * or its name, and `known` and `in` no longer name it.
+ * A page's text once `page` is gone: links to it, by its id or one of `names`,
+ * become the words they showed or its name, and `known` and `in` no longer name
+ * it.
  */
-export function withoutLinks(text: string, page: LinkedPage): string {
-  const { id, name, aliases = [] } = page;
-  const refs = new Set([id, name, ...aliases].map((ref) => ref.toLowerCase()));
+export function withoutLinks(
+  text: string,
+  page: {
+    readonly id: string;
+    readonly name: string;
+    readonly names: readonly string[];
+  },
+): string {
+  const { id, name } = page;
+  const refs = new Set([id, ...page.names].map((ref) => ref.toLowerCase()));
   const plain = (part: string, fallback: string) =>
     part.replace(
       /\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/gu,
@@ -95,20 +97,35 @@ export function withoutLinks(text: string, page: LinkedPage): string {
         refs.has(ref.trim().toLowerCase()) ? words?.trim() || fallback : link,
     );
   const opening = OPENING.exec(text)?.[0] ?? "";
-  const named = `"?(?:${[...refs].map(escape).join("|")})"?`;
-  const level = "\\s*:\\s*(?:heard of|knows|close|member)\\s*";
+  // `everyone` there is the whole world, whatever a page is called.
+  const groups = [...refs].filter((ref) => ref !== "everyone").map(escape);
+  const ref = `["']?(?:${groups.join("|")})["']?`;
+  // `ref: level` or, as a plain list has it, `ref`.
+  const line = new RegExp(`^\\s*(?:-\\s+)?${ref}\\s*(?::\\s.*)?$`, "iu");
+  const inline = new RegExp(`^\\s*${ref}\\s*(?::\\s.*)?$`, "iu");
   const head = opening
-    .replace(new RegExp(`^[ \\t]+${named}${level}\\n`, "gimu"), "")
+    // A field and the lines under it.
     .replace(
-      /^((?:known|in):\s*\{)(.*)(\}\s*)$/gmu,
-      (_line, start: string, all: string, end: string) => {
-        const gone = new RegExp(`^\\s*${named}${level}$`, "iu");
-        const kept = all.split(",").filter((entry) => !gone.test(entry));
-        return `${start}${kept.join(",")}${end}`;
+      /^(?:known|in):[ \t]*\r?\n(?:(?:[ \t]+|- ).*\r?\n)+/gmu,
+      (field) => {
+        const lines = field.split(/(?<=\n)/u);
+        const kept = lines.filter((one) => !line.test(one.trimEnd()));
+        // With every entry gone, it would read as null and spoil the page.
+        return kept.slice(1).some((one) => !/^\s*#/u.test(one))
+          ? kept.join("")
+          : "";
       },
     )
-    // One with every entry gone would read as null.
-    .replace(/^(?:known|in):[ \t]*\r?\n(?![ \t-])/gmu, "");
+    // The same on one line: `{ ref: level }`, `[ref]` or `ref, ref`.
+    .replace(
+      /^((?:known|in):[ \t]*[{[]?)([^\r\n{}[\]]+)([}\]]?[ \t]*\r?\n)/gmu,
+      (field, start: string, all: string, end: string) => {
+        const entries = all.split(",");
+        const kept = entries.filter((one) => !inline.test(one));
+        if (kept.length === entries.length) return field;
+        return kept.length ? `${start}${kept.join(",").trim()}${end}` : "";
+      },
+    );
   // A name with YAML's own marks in it could break a summary's quoting.
   return (
     plain(head, /["'\\:#]/u.test(name) ? id : name) +
@@ -116,22 +133,54 @@ export function withoutLinks(text: string, page: LinkedPage): string {
   );
 }
 
+/** Which of `names` (in lower case) a page among `files` goes by too. */
+function takenNames(
+  files: readonly string[],
+  names: readonly string[],
+): Set<string> {
+  const taken = new Set<string>();
+  if (!names.length) return taken;
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    const head = `${path.basename(file)}\n${OPENING.exec(text)?.[0] ?? ""}`;
+    // Only one that says it somewhere is worth parsing.
+    if (!names.some((name) => head.toLowerCase().includes(name))) continue;
+    const page = parsePage(text, file);
+    for (const name of [page.id, page.name, ...page.aliases])
+      taken.add(name.toLowerCase());
+  }
+  return taken;
+}
+
 /**
  * Takes the links to a deleted page out of each of `wikis`: every delete ends
  * here. One that still has a page of that id, as a character's own on someone
- * gone, keeps its links to it. Returns the pages rewritten, relative to `cwd`.
+ * gone, keeps its links to it, and a name another page goes by still leads
+ * there (`world` is the World Wiki). Returns the pages rewritten, relative to
+ * `cwd`.
  */
 export function unlinkPage(params: {
+  readonly world: string;
   readonly wikis: readonly string[];
-  readonly page: LinkedPage;
+  readonly page: {
+    readonly id: string;
+    readonly name: string;
+    readonly aliases: readonly string[];
+  };
   readonly cwd: string;
 }): string[] {
-  const { wikis, page, cwd } = params;
+  const { world, wikis, page, cwd } = params;
+  const names = [page.name, ...page.aliases].map((name) => name.toLowerCase());
+  const inWorld = takenNames(markdownUnder(world), names);
   return wikis.flatMap((wiki) => {
     const files = markdownUnder(wiki);
-    return files.some((file) => path.basename(file) === `${page.id}.md`)
-      ? []
-      : rewriteAll(files, cwd, (text) => withoutLinks(text, page));
+    if (files.some((file) => path.basename(file) === `${page.id}.md`))
+      return [];
+    const here = wiki === world ? inWorld : takenNames(files, names);
+    const only = names.filter((name) => !inWorld.has(name) && !here.has(name));
+    return rewriteAll(files, cwd, (text) =>
+      withoutLinks(text, { id: page.id, name: page.name, names: only }),
+    );
   });
 }
 
@@ -238,7 +287,6 @@ function rewriteAll(
 const PLACE_FIELDS = z.object({
   place_id: z.string().optional(),
   name: z.string().optional(),
-  aliases: z.array(z.string()).optional().catch(undefined),
   parent: z.string().optional(),
 });
 
@@ -393,15 +441,12 @@ export function removePlacePages(params: {
   if (keepAs === undefined)
     changed.push(
       ...unlinkPage({
+        world: wikiDir,
         wikis: [
           wikiDir,
           ...params.workspaces.map((dir) => path.join(dir, "wiki")),
         ],
-        page: {
-          id,
-          name: fields.name ?? id,
-          ...(fields.aliases ? { aliases: fields.aliases } : {}),
-        },
+        page: { ...parsePage(text, source), id },
         cwd,
       }),
     );
