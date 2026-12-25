@@ -347,8 +347,7 @@ describe("a deleted character", () => {
         id: "amy",
         name: "Amy",
         at: 1,
-        workspace: "workspaces/amy",
-        entry: {},
+        deny: [],
         groups: [],
       }),
     );

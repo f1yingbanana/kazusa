@@ -1000,16 +1000,17 @@ connect these modules in process.
   Location. `visibleFrom` = parent, children, siblings, connection ends.
 - **Deleted characters (`characters/deleted.ts`)**: `character/delete` takes
   someone out of the cast, their groups and the wiki, and moves their workspace
-  to `workspaces/.deleted/<id>/` with a `deleted.json`: their config entry,
-  page, groups and the lines `unlinkPage` changed. The record is written first:
-  whoever has one and isn't in the cast is deleted, and can be restored,
-  wherever a stop cut it short. Their sessions, chats and friendships stay where
-  they are; a chat with someone who isn't in the cast isn't listed.
-  `character/restore` undoes all of it, inactive, except a line edited since
-  (`undoEdits`); their tools are the rest of the cast's. `character/create`
-  refuses an ID someone deleted still has. The three run one at a time.
-  `GET characters/deleted` lists them. Saves keep the folder; audits, publishing
-  and world updates skip it.
+  to `workspaces/.deleted/<id>/` with a `deleted.json`: their page, groups, the
+  tools they were denied and the lines `unlinkPage` changed. The record is
+  written first: whoever has one and isn't in the cast is deleted, and can be
+  restored, wherever a stop cut it short; whoever has one and is in the cast
+  gets their groups back at the next start. Their sessions, chats and
+  friendships stay where they are; a chat with someone who isn't in the cast
+  isn't listed. `character/restore` undoes all of it, inactive, except a line
+  edited since (`undoEdits`); their tools are the rest of the cast's.
+  `character/create` refuses an ID someone deleted still has. The three run one
+  at a time. `GET characters/deleted` lists them. Saves keep the folder; audits,
+  publishing and world updates skip it.
 - **Knowledge (`knowledge.ts`)**: known places are exactly the character's
   cards, `workspaces/<id>/wiki/concepts/<place_id>.md`. **Visit loop**: with no
   card, **Where you are** shows the whole description; starting the next

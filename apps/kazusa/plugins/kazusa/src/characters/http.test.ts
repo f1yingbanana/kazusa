@@ -82,6 +82,7 @@ describe("registerCharactersHttp", () => {
       registerHttpRoute: vi.fn((opts) => {
         routes[opts.path] = opts.handler;
       }),
+      on: vi.fn(),
     } as unknown as OpenClawPluginApi;
     Object.assign(api, {
       runtime: { ...api.runtime, config: { current: () => api.config } },
@@ -256,6 +257,7 @@ describe("registerCharactersHttp", () => {
       },
       pluginConfig: {},
       registerHttpRoute: vi.fn((opts) => routes.set(opts.path, opts.handler)),
+      on: vi.fn(),
     } as unknown as OpenClawPluginApi;
     Object.assign(api, {
       runtime: { ...api.runtime, config: { current: () => api.config } },
@@ -346,6 +348,7 @@ describe("registerCharactersHttp", () => {
       },
       pluginConfig: {},
       registerHttpRoute: vi.fn((opts) => routes.set(opts.path, opts.handler)),
+      on: vi.fn(),
     } as unknown as OpenClawPluginApi;
     Object.assign(api, {
       runtime: { ...api.runtime, config: { current: () => api.config } },
@@ -477,11 +480,12 @@ describe("making and deleting a character", () => {
       config,
       pluginConfig: { memory: { wikiDir: wiki } },
       registerHttpRoute: vi.fn((opts) => routes.set(opts.path, opts.handler)),
+      on: vi.fn(),
       runtime: {
         agent: {
           resolveAgentIdentity: () => undefined,
           resolveAgentWorkspaceDir: vi.fn((_: unknown, id: string) =>
-            workspaceOf(id),
+            id === "amy" ? path.join(root, ".state", "amy") : workspaceOf(id),
           ),
         },
         config: {
@@ -759,17 +763,27 @@ describe("making and deleting a character", () => {
       const { page: recorded, ...rest } = JSON.parse(record) as {
         page: object;
       };
-      for (const page of [
-        { ...recorded, path: "../cleo-day.md" },
-        { ...recorded, edits: [outside] },
-      ]) {
-        await writeFile(recordFile, JSON.stringify({ ...rest, page }));
-        expect(await restore()).toMatchObject({
-          status: 400,
-          json: { error: expect.stringContaining("outside this world's wiki") },
-        });
-      }
-      await writeFile(recordFile, record);
+      await writeFile(
+        recordFile,
+        JSON.stringify({
+          ...rest,
+          page: { ...recorded, path: "../cleo-day.md" },
+        }),
+      );
+      expect(await restore()).toMatchObject({
+        status: 400,
+        json: { error: expect.stringContaining("isn't a page of this world") },
+      });
+      // Nor do links outside the wikis keep them from coming back; the
+      // console's own wiki is one of those.
+      const console = { ...outside, path: ".state/amy/wiki/notes.md" };
+      await writeFile(
+        recordFile,
+        JSON.stringify({
+          ...rest,
+          page: { ...recorded, edits: [linked, outside, console] },
+        }),
+      );
       // A cast that can't be read leaves them deleted.
       const castNow = await readFile(file, "utf8");
       const readable = vi
@@ -812,6 +826,7 @@ describe("making and deleting a character", () => {
         json: { id: "cleo-day" },
       });
       expect(await readFile(pageFile, "utf8")).toBe(page);
+      expect(restorePage.mock.lastCall![0].edits).toEqual([linked, console]);
       expect((await written())["cleo-day"]).toEqual({
         workspace: "./workspaces/cleo-day",
         tools: { deny: ["exec"] },
@@ -829,6 +844,46 @@ describe("making and deleting a character", () => {
       expect((await restore()).status).toBe(404);
       const [late] = await readdir(kept);
       expect(await readdir(path.join(kept, late))).toEqual(["late.md"]);
+
+      // A delete that fails, and can't be taken back, leaves them deleted.
+      rmSync(kept, { recursive: true });
+      await writeFile(kept, "in the way");
+      restorePage.mockImplementationOnce(() => {
+        throw new Error("disk full");
+      });
+      expect(
+        (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
+      ).toBe(400);
+      rmSync(kept);
+      expect(await listed()).toMatchObject({
+        characters: [{ id: "cleo-day" }],
+      });
+      // A restore that is, leaves them in the cast with everything but their
+      // groups, which the next start sees to.
+      setInGroups
+        .mockRejectedValueOnce(new Error("shut down"))
+        .mockRejectedValueOnce(new Error("shut down"));
+      // With nobody else there, what they couldn't use stays theirs.
+      const others = await written();
+      const alone = { agents: { entries: { amy: others.amy } } };
+      await writeFile(file, JSON.stringify(alone));
+      expect((await restore()).status).toBe(400);
+      expect(await readFile(pageFile, "utf8")).toBe(page);
+      expect((await written())["cleo-day"]).toEqual({
+        workspace: "./workspaces/cleo-day",
+        tools: { deny: ["exec"] },
+      });
+      setInGroups.mockClear();
+      for (const [event, handler] of vi.mocked(api.on).mock.calls)
+        if (event === "gateway_start")
+          await (handler as unknown as () => Promise<void>)();
+      expect(setInGroups.mock.calls).toEqual([
+        ["cleo-day", ["choir-chat"], true],
+      ]);
+      expect(await readdir(workspaceOf("cleo-day"))).toEqual([
+        "MEMORY.md",
+        "wiki",
+      ]);
     } finally {
       process.chdir(cwd);
       if (previous === undefined) delete process.env.OPENCLAW_STATE_DIR;

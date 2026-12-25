@@ -25,8 +25,8 @@ const DELETED = z.object({
   name: z.string(),
   /** Real time, to list the latest first. */
   at: z.number(),
-  /** Their place in the cast, as `openclaw.json` had it. */
-  entry: z.record(z.string(), z.unknown()),
+  /** The tools they couldn't use, for when no one is left to copy it from. */
+  deny: z.array(z.string()).readonly(),
   /** The group chats they were in. */
   groups: z.array(z.string()),
   /** Their World Wiki page, and what taking the links to it out changed. */
@@ -56,18 +56,25 @@ export const deletedFolder = (workspaces: string, id: string): string =>
     existsSync(path.join(folder, RECORD)),
   ) ?? path.join(workspaces, KEPT, id);
 
-export function readDeleted(
-  workspaces: string,
+/** The record in someone's workspace, wherever that is. */
+export function readRecord(
+  workspace: string,
   id: string,
 ): DeletedCharacter | undefined {
   try {
-    const file = path.join(deletedFolder(workspaces, id), RECORD);
+    const file = path.join(workspace, RECORD);
     const record = DELETED.parse(JSON.parse(readFileSync(file, "utf8")));
     return record.id === id ? record : undefined;
   } catch {
     return undefined;
   }
 }
+
+export const readDeleted = (
+  workspaces: string,
+  id: string,
+): DeletedCharacter | undefined =>
+  readRecord(deletedFolder(workspaces, id), id);
 
 /** Everyone deleted, so none of `cast`, the latest first. */
 export function listDeleted(

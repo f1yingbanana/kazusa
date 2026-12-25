@@ -64,6 +64,7 @@ import {
   dropRecord,
   listDeleted,
   readDeleted,
+  readRecord,
   setAside,
   workspacesDir,
   writeRecord,
@@ -119,8 +120,8 @@ const CAST_CHANGES = Symbol.for("kazusa.cast-changes");
 
 /**
  * Runs steps that each say how to take themselves back (`undo`). When one
- * fails, the ones before it are taken back, the last first; one that can't be
- * doesn't keep the rest from it.
+ * fails, the ones before it are taken back, the last first, as far as they can
+ * be: past one that can't, going on would undo what the rest still needs.
  */
 async function allOrNothing(
   steps: (undo: (step: () => void | Promise<void>) => void) => Promise<void>,
@@ -129,12 +130,11 @@ async function allOrNothing(
   try {
     await steps((step) => void done.push(step));
   } catch (error) {
-    for (const step of done.reverse())
-      try {
-        await step();
-      } catch {
-        // The first failure is the one to tell.
-      }
+    try {
+      for (const step of done.reverse()) await step();
+    } catch {
+      // The first failure is the one to tell.
+    }
     throw error;
   }
 }
@@ -419,15 +419,45 @@ export function registerCharactersHttp(
     ((req, res, viewer) =>
       changes.enqueue("cast", () => handle(req, res, viewer))) as typeof handle;
 
-  /** How `openclaw.json` lists someone: with the rest of the cast's tools. */
-  const castEntry = (id: string, config: OpenClawConfig) => {
+  /**
+   * How `openclaw.json` lists someone: with the rest of the cast's tools, or
+   * without the ones in `deny` when there is no one else.
+   */
+  const castEntry = (
+    id: string,
+    config: OpenClawConfig,
+    deny: readonly string[] = [],
+  ) => {
     const [like] = castOf(config);
-    const tools = like ? config.agents?.entries?.[like]?.tools : undefined;
+    const tools =
+      (like ? config.agents?.entries?.[like]?.tools : undefined) ??
+      (deny.length ? { deny: [...deny] } : undefined);
     return {
       workspace: `./workspaces/${id}`,
       ...(tools ? { tools: structuredClone(tools) } : {}),
     };
   };
+
+  const workspaceOf = (id: string) =>
+    api.runtime.agent.resolveAgentWorkspaceDir(getConfig(), id);
+  const wikiOf = (id: string) => path.join(workspaceOf(id), "wiki");
+
+  // A stop between the cast and the groups: whoever is in the cast with a
+  // record is back in it, or never left, and only their groups are missing.
+  api.on("gateway_start", () =>
+    changes
+      .enqueue("cast", async () => {
+        for (const id of castOf(getConfig())) {
+          const record = readRecord(workspaceOf(id), id);
+          if (!record) continue;
+          await deps.messaging.setInGroups(id, record.groups, true);
+          dropRecord(workspaceOf(id));
+        }
+      })
+      .catch((error: unknown) => {
+        api.logger.warn(`Groups after a stopped restore: ${String(error)}`);
+      }),
+  );
 
   route(
     "character/create",
@@ -516,7 +546,7 @@ export function registerCharactersHttp(
         });
         return;
       }
-      const workspace = api.runtime.agent.resolveAgentWorkspaceDir(config, id);
+      const workspace = workspaceOf(id);
       if (lstatSync(workspace, { throwIfNoEntry: false })?.isSymbolicLink()) {
         sendJson(res, 400, {
           error: `${workspace} is a link, which can't be put away and restored. Put the folder itself there first.`,
@@ -535,7 +565,7 @@ export function registerCharactersHttp(
       const groups = [
         ...new Set([
           ...(await deps.messaging.groupsOf(id)),
-          ...(readDeleted(workspaces, id)?.groups ?? []),
+          ...(readRecord(workspace, id)?.groups ?? []),
         ]),
       ];
       const text = readCharacterCard(worldWikiDir(api), id)?.text;
@@ -547,7 +577,7 @@ export function registerCharactersHttp(
         id,
         name,
         at: Date.now(),
-        entry,
+        deny: config.agents?.entries?.[id]?.tools?.deny ?? [],
         groups,
         ...(text === undefined
           ? {}
@@ -611,8 +641,8 @@ export function registerCharactersHttp(
         });
         return;
       }
-      // The record is a file anyone could have written: only their own page,
-      // and pages of the world's wikis.
+      // The record is a file anyone could have written: only a page of the
+      // World Wiki goes back, and links in the wikis they are taken out of.
       const within = (file: string, dirs: readonly string[]) =>
         dirs.some((dir) =>
           path.resolve(file).startsWith(path.resolve(dir) + path.sep),
@@ -620,23 +650,26 @@ export function registerCharactersHttp(
       if (
         page &&
         (!within(page.path, [wikiDir]) ||
-          path.basename(page.path) !== `${id}.md` ||
-          !page.edits.every((edit) => within(edit.path, [wikiDir, workspaces])))
+          path.basename(page.path) !== `${id}.md`)
       ) {
         sendJson(res, 400, {
-          error: `What was kept of ${id} names files outside this world's wiki.`,
+          error: `What was kept of ${id} isn't a page of this world's wiki.`,
         });
         return;
       }
+      const wikis = [wikiDir, workspaces, ...cast.map(wikiOf)];
       await allOrNothing(async (undo) => {
         const workspace = bringBack(workspaces, id);
         undo(() => setAside(workspaces, id, workspace));
         if (page) {
-          deps.restorePage(page);
+          deps.restorePage({
+            ...page,
+            edits: page.edits.filter((edit) => within(edit.path, wikis)),
+          });
           undo(() => void deps.removePage(id));
         }
         editCast((entries) => {
-          entries[id] = { ...record.entry, ...castEntry(id, config) };
+          entries[id] = castEntry(id, config, record.deny);
         });
         undo(() =>
           editCast((entries) => {
