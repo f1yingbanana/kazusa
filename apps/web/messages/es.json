@@ -576,14 +576,15 @@
             "cause": "{provider} no pudo completar el turno."
           },
           "unreachable": {
-            "cause": "No se pudo conectar con {provider}."
+            "cause": "No se pudo conectar con {provider}.",
+            "fix": "Comprueba que esté en marcha."
           },
           "badAnswer": {
             "cause": "{provider} devolvió una respuesta que no se puede usar."
           },
           "decisionOverflow": {
-            "cause": "El modelo no puede leer una decisión completa de una vez.",
-            "fix": "Aumenta su contexto o elige otro modelo."
+            "cause": "Había más texto del que el modelo puede leer de una vez.",
+            "fix": "Aumenta su contexto donde se ejecuta o elige otro modelo."
           }
         }
       },

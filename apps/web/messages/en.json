@@ -576,14 +576,15 @@
             "cause": "{provider} couldn't finish the turn."
           },
           "unreachable": {
-            "cause": "{provider} couldn't be reached."
+            "cause": "{provider} couldn't be reached.",
+            "fix": "Check that it's running."
           },
           "badAnswer": {
             "cause": "{provider} sent back an answer that couldn't be used."
           },
           "decisionOverflow": {
-            "cause": "The model can't read a whole decision at once.",
-            "fix": "Raise its context length, or pick another model."
+            "cause": "There was more to read than the model can take at once.",
+            "fix": "Raise its context length where it runs, or pick another model."
           }
         }
       },

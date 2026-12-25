@@ -576,14 +576,15 @@
             "cause": "{provider} 未能完成本次回合。"
           },
           "unreachable": {
-            "cause": "无法连接到 {provider}。"
+            "cause": "无法连接到 {provider}。",
+            "fix": "请确认它正在运行。"
           },
           "badAnswer": {
             "cause": "{provider} 返回了无法使用的回答。"
           },
           "decisionOverflow": {
-            "cause": "一次决策的内容超出了该模型的上下文上限。",
-            "fix": "请调大它的上下文长度，或换用其他模型。"
+            "cause": "内容超出了该模型单次能读取的上限。",
+            "fix": "请在运行它的地方调大上下文长度，或换用其他模型。"
           }
         }
       },

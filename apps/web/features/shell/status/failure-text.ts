@@ -1,4 +1,8 @@
-import type { RunFailure } from "@kazusa/client";
+import {
+  CUSTOM_PROVIDER_IDS,
+  PROVIDERS,
+  type RunFailure,
+} from "@kazusa/client";
 import { useCallback } from "react";
 import { useTranslations } from "use-intl";
 import { useProviderLabel } from "@/hooks/use-providers";
@@ -16,6 +20,12 @@ export interface FailureText {
   /** A decision's: they carried on without it, so nothing is tried again. */
   readonly decision?: true;
 }
+
+/** Run by the player, so one that's down stays down until they start it. */
+const OWN: ReadonlySet<string> = new Set([
+  ...CUSTOM_PROVIDER_IDS,
+  ...PROVIDERS.flatMap(({ id, local }) => (local ? [id] : [])),
+]);
 
 type FailureTranslator = ReturnType<
   typeof useTranslations<"shell.status.failures">
@@ -88,7 +98,12 @@ export function formatFailureText(
     case "tls_certificate":
       return { cause: t("reasons.tlsCertificate.cause", { provider }) };
     case "unreachable":
-      return { cause: t("reasons.unreachable.cause", { provider }) };
+      return {
+        cause: t("reasons.unreachable.cause", { provider }),
+        ...(OWN.has(failure.provider ?? "")
+          ? { fix: t("reasons.unreachable.fix") }
+          : {}),
+      };
     case "bad_answer":
       return {
         cause: t("reasons.badAnswer.cause", { provider }),

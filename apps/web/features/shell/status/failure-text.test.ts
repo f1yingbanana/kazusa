@@ -10,7 +10,7 @@ const t = createTranslator({
 });
 
 const label = (id: string) =>
-  ({ openrp: "OpenRP", venice: "Venice" })[id] ?? id;
+  ({ openrp: "OpenRP", venice: "Venice", ollama: "Ollama" })[id] ?? id;
 
 const failureText = (failure: Parameters<typeof formatFailureText>[0]) =>
   formatFailureText(failure, label, t);
@@ -85,8 +85,19 @@ it("says it was a decision, and what to change when it doesn't fit", () => {
     decision: true,
   });
   expect(decision("context_overflow")).toEqual({
-    cause: "Decisions: The model can't read a whole decision at once.",
-    fix: "Raise its context length, or pick another model.",
+    cause: "Decisions: There was more to read than the model can take at once.",
+    fix: "Raise its context length where it runs, or pick another model.",
     decision: true,
   });
+});
+
+it("asks for a player's own server to be started, never a hosted one", () => {
+  const down = (provider: string) =>
+    failureText({ error: "x", reason: "unreachable", provider });
+  expect(down("ollama")).toEqual({
+    cause: "Ollama couldn't be reached.",
+    fix: "Check that it's running.",
+  });
+  expect(down("custom-1").fix).toBeDefined();
+  expect(down("venice").fix).toBeUndefined();
 });
