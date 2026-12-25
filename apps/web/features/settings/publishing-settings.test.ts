@@ -332,6 +332,27 @@ it("sends what characters know now only when told to", async () => {
   await waitFor(() =>
     expect(sent).toEqual([{ method: "POST", body: { current: true } }]),
   );
+  cleanup();
+
+  // Off again for the version after it.
+  check = { ...CHECK, slept: true, version: "1.0.0", next: "1.0.1" };
+  const page = "https://harbor.example/me/a";
+  const out = { ok: true, version: "1.0.1", listed: true, page } as const;
+  states = [
+    { publishing: null, last: null },
+    { publishing: null, last: out },
+  ];
+  show();
+  fireEvent.click(await screen.findByRole("switch", { name: label }));
+  const update = await button("Publish update");
+  await waitFor(() => expect(update).toHaveProperty("disabled", false));
+  check = { ...check, version: "1.0.1", next: "1.0.2" };
+  fireEvent.click(update);
+  expect(await screen.findByText("Published")).toBeTruthy();
+  expect(screen.queryByRole("switch", { name: label })).toBeNull();
+  fireEvent.click(await button("Publish update"));
+  const again = await screen.findByRole("switch", { name: label });
+  expect(again.getAttribute("aria-checked")).toBe("false");
 });
 
 it("warns that a newer version is out, and publishes without it if told to", async () => {
