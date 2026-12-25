@@ -6,6 +6,7 @@ import { useTranslations } from "use-intl";
 import { useMachine } from "@/hooks/use-machine";
 import { Gauge } from "@/ui/meter";
 import { SettingsSection } from "@/ui/settings";
+import { Remedies } from "../shell/status/machine";
 
 const GB = 2 ** 30;
 
@@ -43,6 +44,10 @@ export function SystemResources() {
           );
         })}
       </div>
+      <Remedies
+        shortages={resources.filter(({ isLow }) => isLow)}
+        align="start"
+      />
     </SettingsSection>
   );
 }

@@ -10,6 +10,7 @@ import { useShortages } from "@/hooks/use-machine";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { openCastDialog, requestThinkingLimit } from "@/lib/state/ui-store";
 import { Button } from "@/ui/button";
+import { cx } from "@/ui/cx";
 import {
   Popover,
   PopoverContent,
@@ -36,12 +37,15 @@ function useDescription() {
  * What eases these, once for all: what helps the processor helps memory too.
  * Nothing here empties a disk.
  */
-function Remedies({
+export function Remedies({
   shortages,
   onOpen,
+  align = "end",
 }: {
   shortages: readonly MachineResource[];
-  onOpen: () => void;
+  /** Closes what these are in, before one opens. */
+  onOpen?: () => void;
+  align?: "start" | "end";
 }) {
   const t = useTranslations("shell.status.machine.help");
   const tStage = useTranslations("characters.stageDialog");
@@ -54,12 +58,14 @@ function Remedies({
   return (
     <>
       <PopoverText>{t(isBusy ? "processor" : "memory")}</PopoverText>
-      <div className="flex flex-wrap justify-end gap-2">
+      <div
+        className={cx("flex flex-wrap gap-2", align === "end" && "justify-end")}
+      >
         <Button
           size="sm"
           tone="soft"
           onClick={() => {
-            onOpen();
+            onOpen?.();
             openCastDialog();
           }}
         >
@@ -70,7 +76,7 @@ function Remedies({
             size="sm"
             tone="soft"
             onClick={() => {
-              onOpen();
+              onOpen?.();
               requestThinkingLimit();
               openSettings("context");
             }}
@@ -186,7 +192,12 @@ export function MachineItem() {
         {[...eased, ...storage].map((shortage) => (
           <div
             key={shortage.resource}
-            className="flex flex-col gap-1.5 not-first:border-t not-first:border-ui-line not-first:pt-3"
+            className={cx(
+              "flex flex-col gap-1.5 not-first:pt-3",
+              // What helps the others is one advice, so no line parts them.
+              shortage.resource === "storage" &&
+                "not-first:border-t not-first:border-ui-line",
+            )}
           >
             <PopoverTitle>{t(`title.${shortage.resource}`)}</PopoverTitle>
             <PopoverText>{describe(shortage)}</PopoverText>

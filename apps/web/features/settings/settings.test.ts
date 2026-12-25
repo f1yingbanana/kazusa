@@ -1048,7 +1048,9 @@ describe("system resources", () => {
       { resource: "storage", used: 2 * GB, limit: 8 * GB, isLow: false },
       { resource: "processor", used: 0.5, limit: 2, isLow: false },
     ];
-    render(wrapSWR(createElement(UsageSettings)));
+    render(wrapSWR(createElement(UsageSettings)), {
+      wrapper: withNuqsTestingAdapter(),
+    });
     const readings = screen
       .getAllByRole("meter")
       .map((meter) => meter.getAttribute("aria-valuetext"));
@@ -1057,6 +1059,11 @@ describe("system resources", () => {
       "2 of 8\u00a0GB",
       "25%",
     ]);
+    expect(screen.getByRole("button", { name: "Who's active" })).toBeTruthy();
+    // Fewer thinking at once hardly frees memory.
+    expect(
+      screen.queryByRole("button", { name: "Thinking at once" }),
+    ).toBeNull();
   });
 
   it("isn't there when nothing can be read", () => {
