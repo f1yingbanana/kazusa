@@ -164,8 +164,9 @@ export const everyoneWhoSlept = (world: string): Set<string> =>
 
 /**
  * Whether they ever went over a day, by their own transcript: a night cut short
- * on 0.11.2 or before changed their pages and left no other sign. Yes when it
- * can't be read.
+ * on 0.11.2 or before changed their pages and left no other sign. By day
+ * `reflect` refuses, so only a result that ran counts. Yes when it can't be
+ * read.
  */
 export function wentOverADay(world: string, id: string): boolean {
   const file = path.join(
@@ -173,16 +174,16 @@ export function wentOverADay(world: string, id: string): boolean {
     `.state/agents/${id}/agent/openclaw-agent.sqlite`,
   );
   if (!existsSync(file)) return false;
-  const call = '"name":"reflect"';
+  const ran = ['"toolName":"reflect"', '"isError":false'] as const;
   try {
     const handle = new DatabaseSync(file, { readOnly: true, timeout: 5_000 });
     try {
       if (
         handle
           .prepare(
-            "SELECT 1 FROM transcript_events WHERE instr(event_json, ?) LIMIT 1",
+            "SELECT 1 FROM transcript_events WHERE instr(event_json, ?) AND instr(event_json, ?) LIMIT 1",
           )
-          .get(call)
+          .get(...ran)
       )
         return true;
       const packed = handle
@@ -190,8 +191,10 @@ export function wentOverADay(world: string, id: string): boolean {
           "SELECT event_zstd FROM transcript_events WHERE event_zstd IS NOT NULL",
         )
         .iterate() as Iterable<{ event_zstd: Uint8Array }>;
-      for (const { event_zstd } of packed)
-        if (zstdDecompressSync(event_zstd).includes(call)) return true;
+      for (const { event_zstd } of packed) {
+        const event = zstdDecompressSync(event_zstd);
+        if (ran.every((part) => event.includes(part))) return true;
+      }
       return false;
     } finally {
       handle.close();

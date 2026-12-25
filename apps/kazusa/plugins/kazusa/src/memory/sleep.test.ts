@@ -384,23 +384,39 @@ describe("a night gone over", () => {
     expect(read(`${START}/${TOBIN}`)).toBe(read(TOBIN));
   });
 
-  it("keeps no start from pages a night cut short may have rewritten", async () => {
+  it.each([
+    [
+      "keeps no start from pages a night cut short may have rewritten",
+      '{"role":"toolResult","toolName":"reflect","isError":false}',
+      false,
+    ],
+    [
+      "keeps the start of someone refused by day",
+      '{"role":"toolResult","toolName":"reflect","isError":true}',
+      true,
+    ],
+    [
+      "keeps the start of someone who falls asleep and goes over the day at once",
+      '{"content":[{"type":"toolCall","name":"start_task"},{"type":"toolCall","name":"reflect"}]}',
+      true,
+    ],
+  ])("%s", async (_, event, isKept) => {
     neverSlept();
+    const before = read("MEMORY.md");
     const state = path.join(root, ".state/agents", AGENT, "agent");
     mkdirSync(state, { recursive: true });
     const db = new DatabaseSync(path.join(state, "openclaw-agent.sqlite"));
     db.exec(
       "CREATE TABLE transcript_events (event_json TEXT, event_zstd BLOB)",
     );
-    db.exec(
-      `INSERT INTO transcript_events VALUES ('{"name":"reflect"}', NULL)`,
-    );
+    db.prepare("INSERT INTO transcript_events VALUES (?, NULL)").run(event);
     db.close();
     const cwd = vi.spyOn(process, "cwd").mockReturnValue(root);
     await start();
     await goOver();
     cwd.mockRestore();
-    expect(existsSync(file(START))).toBe(false);
+    expect(existsSync(file(START))).toBe(isKept);
+    if (isKept) expect(read(`${START}/MEMORY.md`)).toBe(before);
   });
 
   it("keeps no start of someone who slept before there was one", async () => {

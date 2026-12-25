@@ -359,9 +359,20 @@ describe("readRelease", () => {
     "leaves out who had a night cut short, by a %s transcript",
     (_, packed) => {
       put("workspaces/ana/MEMORY.md", "# Ana\n\n## Lately\n\nA secret.\n");
-      transcript("ana", '{"type":"toolCall","name":"remember"}', packed);
+      // Called as they fell asleep, refused by day, and another tool's result.
+      for (const event of [
+        '{"content":[{"type":"toolCall","name":"start_task"},{"type":"toolCall","name":"reflect"}]}',
+        '{"role":"toolResult","toolName":"reflect","isError":true}',
+        '{"role":"toolResult","toolName":"start_task","isError":false}',
+      ])
+        transcript("ana", event, packed);
       expect(readRelease(world).lived).toEqual([]);
-      transcript("ana", '{"type":"toolCall","name":"reflect"}', packed);
+      expect(paths()).toContain("workspaces/ana/MEMORY.md");
+      transcript(
+        "ana",
+        '{"role":"toolResult","toolName":"reflect","isError":false}',
+        packed,
+      );
       expect(readRelease(world).lived).toEqual(["ana"]);
       expect(paths()).not.toContain("workspaces/ana/MEMORY.md");
     },
