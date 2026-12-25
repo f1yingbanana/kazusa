@@ -1,17 +1,14 @@
 import { randomUUID } from "node:crypto";
 import {
-  cpSync,
   existsSync,
-  mkdirSync,
   readFileSync,
-  renameSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import type { TaskExtension } from "../taskman/types.ts";
 import { START } from "../wiki-layout.ts";
+import { NIGHTS_KEPT, writeStart } from "../world/starts.ts";
 import type { MemoryIndex } from "./index.ts";
 import type { Page } from "./page.ts";
 import { PAGE_DIRECTORY } from "./source.ts";
@@ -71,7 +68,6 @@ const SHOWN_CHARS = 24_000;
 export const OFFER_CHARS = 32_000;
 /** People whose states a night reviews: those of the day, latest first. */
 const PEOPLE_REVIEWED = 12;
-const RUNS_KEPT = 7;
 
 /** One night's writes, kept so it can be shown and undone. */
 export interface SleepRun {
@@ -289,16 +285,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
       existsSync(path.join(wiki, PAGE_DIRECTORY.day))
     )
       return;
-    const copy = `${start}.tmp`;
-    rmSync(copy, { recursive: true, force: true });
-    mkdirSync(copy, { recursive: true });
-    writeFileSync(
-      path.join(copy, "MEMORY.md"),
-      read(path.join(workspace, "MEMORY.md")) ?? "",
-    );
-    if (existsSync(wiki))
-      cpSync(wiki, path.join(copy, "wiki"), { recursive: true });
-    renameSync(copy, start);
+    writeStart(workspace);
   };
 
   /**
@@ -385,7 +372,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     await deps.store.register(agentId, {
       runs: [...runs, ...(state?.runs ?? []).filter(({ id }) => !ids.has(id))]
         .sort((a, b) => b.at - a.at)
-        .slice(0, RUNS_KEPT),
+        .slice(0, NIGHTS_KEPT),
     });
   };
 

@@ -1,0 +1,188 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readRelease } from "./publish.ts";
+import { NIGHTS_KEPT, recoverStarts } from "./starts.ts";
+
+const BEN = "wiki/characters/ben.md";
+const CY = "wiki/characters/cy.md";
+const page = (view: string) => `---\nname: Ben\n---\n\n# Ben\n\n${view}\n`;
+
+let world: string;
+const at = (file: string) => path.join(world, "workspaces/ana", file);
+const put = (file: string, content: string) => {
+  mkdirSync(path.dirname(at(file)), { recursive: true });
+  writeFileSync(at(file), content);
+};
+const start = (file: string) => readFileSync(at(`.start/${file}`), "utf8");
+const database = (file: string, table: string) => {
+  const full = path.join(world, ".state", file);
+  mkdirSync(path.dirname(full), { recursive: true });
+  const db = new DatabaseSync(full);
+  db.exec(`CREATE TABLE IF NOT EXISTS ${table}`);
+  return db;
+};
+/** Keeps Ana's nights, latest first, by what each page was before it. */
+const keep = (...nights: Record<string, string | null>[]) => {
+  const db = database(
+    "state/openclaw.sqlite",
+    "plugin_state_entries (plugin_id TEXT, namespace TEXT, entry_key TEXT, value_json TEXT)",
+  );
+  db.prepare(
+    "INSERT INTO plugin_state_entries VALUES ('kazusa', '@retained.memory', 'ana', ?)",
+  ).run(JSON.stringify({ runs: nights.map((preimages) => ({ preimages })) }));
+  db.close();
+};
+/** Two `reflect` that ran in each of these turns. */
+const wentOver = (...turns: (string | undefined)[]) => {
+  const db = database(
+    "agents/ana/agent/openclaw-agent.sqlite",
+    "transcript_events (event_json TEXT, event_zstd BLOB)",
+  );
+  for (const runId of [...turns, ...turns])
+    db.prepare("INSERT INTO transcript_events VALUES (?, NULL)").run(
+      JSON.stringify({
+        message: {
+          role: "toolResult",
+          toolName: "reflect",
+          isError: false,
+          ...(runId ? { __openclaw: { runId } } : {}),
+        },
+      }),
+    );
+  db.close();
+};
+
+beforeEach(() => {
+  world = mkdtempSync(path.join(tmpdir(), "kazusa-starts-"));
+  put("MEMORY.md", "# Ana\n\n## Lately\n\nA secret.\n");
+  put(BEN, page("A secret, and another."));
+  put(CY, page("Met by night."));
+  put("wiki/concepts/bakery.md", page("Where she works."));
+  put("wiki/days/2026-10-20.md", "A secret.\n");
+});
+afterEach(() => rmSync(world, { recursive: true, force: true }));
+
+describe("recoverStarts", () => {
+  const FIRST = {
+    "MEMORY.md": "# Ana\n",
+    [BEN]: page("Her brother."),
+    [CY]: null,
+    "wiki/days/2026-10-20.md": null,
+  };
+
+  it("puts back every page as it was before the first night", () => {
+    keep({ [BEN]: page("A secret."), [CY]: page("A secret.") }, FIRST);
+    wentOver("one", "two");
+    expect(recoverStarts(world)).toEqual(["ana"]);
+    expect(start("MEMORY.md")).toBe("# Ana\n");
+    expect(start(BEN)).toBe(page("Her brother."));
+    expect(start("wiki/concepts/bakery.md")).toBe(page("Where she works."));
+    expect(readdirSync(at(".start/wiki")).sort()).toEqual([
+      "characters",
+      "concepts",
+    ]);
+    expect(readdirSync(at(".start/wiki/characters"))).toEqual(["ben.md"]);
+    expect(readFileSync(at(BEN), "utf8")).toContain("A secret");
+  });
+
+  it("is what gets published", () => {
+    const cast = path.join(world, "shared/wiki/characters/ana.md");
+    mkdirSync(path.dirname(cast), { recursive: true });
+    writeFileSync(cast, page("A baker."));
+    keep(FIRST);
+    wentOver("one");
+    recoverStarts(world);
+    const { files, lived } = readRelease(world);
+    expect(lived).toEqual([]);
+    expect(files.map((file) => file.path)).toContain(`workspaces/ana/${BEN}`);
+    expect(files.map(({ content }) => String(content)).join()).not.toContain(
+      "secret",
+    );
+  });
+
+  it("leaves one it has", () => {
+    put(".start/MEMORY.md", "# Kept\n");
+    keep(FIRST);
+    wentOver("one");
+    expect(recoverStarts(world)).toEqual([]);
+    expect(start("MEMORY.md")).toBe("# Kept\n");
+  });
+
+  it.each<[string, () => void]>([
+    ["nobody slept", () => {}],
+    [
+      "older nights may be gone",
+      () => {
+        const nights = Array.from({ length: NIGHTS_KEPT }, () => FIRST);
+        keep(...nights);
+        wentOver(...nights.map((_, at) => `${at}`));
+      },
+    ],
+    [
+      "a night was cut short",
+      () => {
+        keep(FIRST);
+        wentOver("cut short", "one");
+      },
+    ],
+    [
+      "a night has no turn",
+      () => {
+        keep(FIRST, FIRST);
+        wentOver("one");
+      },
+    ],
+    [
+      "a turn isn't named",
+      () => {
+        keep(FIRST);
+        wentOver(undefined);
+      },
+    ],
+    [
+      "the transcript can't be read",
+      () => {
+        keep(FIRST);
+        const file = path.join(
+          world,
+          ".state/agents/ana/agent/openclaw-agent.sqlite",
+        );
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(file, "broken".repeat(1000));
+      },
+    ],
+    [
+      "a page has another name since",
+      () => {
+        keep(FIRST);
+        wentOver("one");
+        renameSync(at(BEN), at("wiki/characters/benjamin.md"));
+      },
+    ],
+    [
+      "a night changed a file it shouldn't know",
+      () => {
+        keep({ ...FIRST, "../ben/MEMORY.md": "" });
+        wentOver("one");
+        mkdirSync(at("../ben"), { recursive: true });
+        writeFileSync(at("../ben/MEMORY.md"), "");
+      },
+    ],
+  ])("keeps none when %s", (_, happen) => {
+    happen();
+    expect(recoverStarts(world)).toEqual([]);
+    expect(existsSync(at(".start"))).toBe(false);
+  });
+});

@@ -33,6 +33,10 @@ import { compareVersions } from "./versions.ts";
  * but the saves an update makes (`refs/saves/*`).
  */
 export const PLAY = "play";
+
+/** Where a world started from scratch comes from. */
+export const STARTER_ORIGIN =
+  "https://github.com/f1yingbanana/kazusa-new-world.git";
 /** A release is a tag named for its version: `v0.4.0` or `0.4.0`. */
 export const RELEASE_TAG = /^v?\d+(\.\d+)*$/;
 

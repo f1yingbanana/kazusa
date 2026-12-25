@@ -168,45 +168,90 @@ export const everyoneWhoSlept = (world: string): Set<string> =>
   );
 
 /**
- * Whether they ever went over a day, by their own transcript: a night cut short
- * on 0.11.2 or before changed their pages and left no other sign. By day
- * `reflect` refuses, so only a result that ran counts. Yes when it can't be
- * read.
+ * What each file a night changed was before it (`SleepRun` in
+ * `memory/sleep.ts`).
  */
-export function wentOverADay(world: string, id: string): boolean {
+export interface KeptNight {
+  readonly preimages: Readonly<Record<string, string | null>>;
+}
+
+/** The nights kept of each character, latest first, by their id. */
+export const keptNights = (world: string): Map<string, readonly KeptNight[]> =>
+  new Map(
+    readRows(
+      world,
+      "SELECT entry_key, value_json FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND namespace = '@retained.memory'",
+    ).map((row) => [
+      String(row.entry_key),
+      (JSON.parse(String(row.value_json)) as { runs: KeptNight[] }).runs,
+    ]),
+  );
+
+/**
+ * Every `reflect` that ran in `id`'s own transcript. By day it refuses, so each
+ * went over a day. Throws when it can't be read.
+ */
+function* reflectsOf(world: string, id: string): Generator<string> {
   const file = path.join(
     world,
     `.state/agents/${id}/agent/openclaw-agent.sqlite`,
   );
+  if (isMissing(file)) return;
   const ran = ['"toolName":"reflect"', '"isError":false'] as const;
+  const handle = new DatabaseSync(file, { readOnly: true, timeout: 5_000 });
   try {
-    if (isMissing(file)) return false;
-    const handle = new DatabaseSync(file, { readOnly: true, timeout: 5_000 });
-    try {
-      if (
-        handle
-          .prepare(
-            "SELECT 1 FROM transcript_events WHERE instr(event_json, ?) AND instr(event_json, ?) LIMIT 1",
-          )
-          .get(...ran)
+    const plain = handle
+      .prepare(
+        "SELECT event_json FROM transcript_events WHERE instr(event_json, ?) AND instr(event_json, ?)",
       )
-        return true;
-      const packed = handle
-        .prepare(
-          "SELECT event_zstd FROM transcript_events WHERE event_zstd IS NOT NULL",
-        )
-        .iterate() as Iterable<{ event_zstd: Uint8Array }>;
-      for (const { event_zstd } of packed) {
-        const event = zstdDecompressSync(event_zstd);
-        if (ran.every((part) => event.includes(part))) return true;
-      }
-      return false;
-    } finally {
-      handle.close();
+      .iterate(...ran) as Iterable<{ event_json: string }>;
+    for (const { event_json } of plain) yield event_json;
+    const packed = handle
+      .prepare(
+        "SELECT event_zstd FROM transcript_events WHERE event_zstd IS NOT NULL",
+      )
+      .iterate() as Iterable<{ event_zstd: Uint8Array }>;
+    for (const { event_zstd } of packed) {
+      const event = zstdDecompressSync(event_zstd);
+      if (ran.every((part) => event.includes(part))) yield event.toString();
     }
+  } finally {
+    handle.close();
+  }
+}
+
+/**
+ * Whether they ever went over a day, by their own transcript: a night cut short
+ * on 0.11.2 or before changed their pages and left no other sign. Yes when it
+ * can't be read.
+ */
+export function wentOverADay(world: string, id: string): boolean {
+  try {
+    return !reflectsOf(world, id).next().done;
   } catch {
     return true;
   }
+}
+
+/**
+ * How many turns of `id`'s went over a day, cut short or not: each night is one
+ * turn. Undefined when their transcript doesn't say.
+ */
+export function turnsOfNights(world: string, id: string): number | undefined {
+  const turns = new Set<string>();
+  try {
+    for (const event of reflectsOf(world, id)) {
+      const { message } = JSON.parse(event) as {
+        message?: { __openclaw?: { runId?: string } };
+      };
+      const turn = message?.__openclaw?.runId;
+      if (!turn) return undefined;
+      turns.add(turn);
+    }
+  } catch {
+    return undefined;
+  }
+  return turns.size;
 }
 
 /** The world's clock as the Gateway last kept it (Kazusa's `clock` store). */

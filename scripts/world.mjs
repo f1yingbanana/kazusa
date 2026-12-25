@@ -101,6 +101,7 @@ import {
   releasePage,
   SENT,
   setRegistryEntry,
+  STARTER_ORIGIN,
   versionOf,
 } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
 import {
@@ -124,7 +125,6 @@ const appDir = (root) =>
 export const SOURCES = "apps/kazusa/world-sources.json";
 export const WORLD = "apps/kazusa/world";
 const STARTER_ID = "starter";
-const STARTER_ORIGIN = "https://github.com/f1yingbanana/kazusa-new-world.git";
 
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
