@@ -1428,7 +1428,7 @@ describe("a registry", () => {
     }
   }, 40_000);
 
-  it.runIf(existsSync(import.meta.filename.toUpperCase()))(
+  it.runIf(existsSync(tmpdir().toUpperCase()))(
     "keeps its creator's own tag in capitals, where that's the same file",
     async () => {
       const { first } = await twoMachines();
