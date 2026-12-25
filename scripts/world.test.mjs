@@ -969,6 +969,7 @@ describe("a registry", () => {
     const seen = await registry();
     const first = await started();
     first.name("Harbor");
+    git(first.live, "tag", "v3.0.0", PLAY);
     const save = await saved(first);
     save.page();
     seen.mute = true;

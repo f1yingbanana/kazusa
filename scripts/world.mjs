@@ -70,6 +70,7 @@ import {
   readRelease,
   releaseManifest,
   releaseTitle,
+  setTagsAside,
   signedIn,
   standOnPublished,
   startPublishing,
@@ -984,18 +985,24 @@ export async function publishWorld(root, { codes }, report, signal) {
     page: upload.world === known ? entry.page : undefined,
   });
   if (upload.parent && !goesOnFrom(git, upload.parent)) {
-    const url = upload.repository;
-    const tag = `v${upload.version - 1}.0.0`;
+    const newer = upload.version - 1;
+    const release = {
+      url: upload.repository,
+      commit: upload.parent,
+      tag: `v${newer}.0.0`,
+    };
     // Nobody is shown a world's first version until it's approved, so that one
     // is fetched now, to update to. If it can't be, Updates may still find it.
-    await fetchReleased(
-      signedIn(bin, upload),
-      world,
-      { url, commit: upload.parent, tag },
-      undefined,
-      signal,
-    ).catch(() => {});
-    const newer = upload.version - 1;
+    if (!downloaded(git, release)) {
+      if (newer === 1) setTagsAside(git);
+      await fetchReleased(
+        signedIn(bin, upload),
+        world,
+        release,
+        undefined,
+        signal,
+      ).catch(() => {});
+    }
     throw new PublishError(`Version ${newer} was published from elsewhere.`, {
       problem: "behind",
       version: newer,

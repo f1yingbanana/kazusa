@@ -636,6 +636,18 @@ export function startSending(
 }
 
 /**
+ * For a world's first version: the version tags here are its creator's own, or
+ * of a world that's gone, and would be taken for later ones.
+ */
+export function setTagsAside(git: Git): void {
+  for (const tag of text(git, ["tag", "--list"]).split("\n"))
+    if (RELEASE_TAG.test(tag)) {
+      git(["update-ref", `${OWN}tags/${tag}`, `refs/tags/${tag}`]);
+      git(["update-ref", "-d", `refs/tags/${tag}`]);
+    }
+}
+
+/**
  * Stands the world on the version just published from it, as its copies do, so
  * what is published elsewhere next reaches it as an update. Unless it has other
  * files by now (`leaveSent`), which may lack what the version has.
@@ -651,13 +663,7 @@ export function standOnPublished(
   from: string,
 ): void {
   const { commit, version, repository, entry } = release;
-  // A world's first version: any here are of one that's gone.
-  if (version === 1)
-    for (const tag of text(git, ["tag", "--list"]).split("\n"))
-      if (RELEASE_TAG.test(tag)) {
-        git(["update-ref", `${OWN}tags/${tag}`, `refs/tags/${tag}`]);
-        git(["update-ref", "-d", `refs/tags/${tag}`]);
-      }
+  if (version === 1) setTagsAside(git);
   git(["update-ref", `refs/tags/v${version}.0.0`, commit]);
   git(["config", "remote.origin.url", repository]);
   setRegistryEntry(git, "installed", entry);
