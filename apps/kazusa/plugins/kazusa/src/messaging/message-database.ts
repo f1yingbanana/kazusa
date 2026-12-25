@@ -310,6 +310,11 @@ export interface MessageStore {
   chunkBefore(
     chunk: Pick<Chunk, "chatId" | "firstSequence">,
   ): Chunk | undefined;
+  /**
+   * Which conversation of its chat a chunk is part of: the same number for
+   * every chunk the size cap cut from one, however long it ran.
+   */
+  conversationOf(chunk: Pick<Chunk, "chatId" | "firstSequence">): number;
   /** The closed chunk of the same chat that began after this one. */
   chunkAfter(chunk: Pick<Chunk, "chatId" | "firstSequence">): Chunk | undefined;
   /**
@@ -635,6 +640,8 @@ CREATE TABLE IF NOT EXISTS chunks (
   words TEXT NOT NULL
 ) STRICT;
 CREATE INDEX IF NOT EXISTS chunks_by_chat ON chunks (chat, last_sequence)
+  WHERE closed IS NOT NULL;
+CREATE INDEX IF NOT EXISTS chunks_by_start ON chunks (chat, first_sequence, closed)
   WHERE closed IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS chunks_open ON chunks (chat)
   WHERE closed IS NULL;
@@ -1000,6 +1007,14 @@ function createStore({
     `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
      WHERE k.chat = ? AND k.closed IS NOT NULL AND k.first_sequence < ?
      ORDER BY k.first_sequence DESC LIMIT 1`,
+  );
+  // Where the conversation before this chunk's ended, read from the index alone:
+  // a chat that never falls quiet is one conversation of thousands of chunks.
+  const endedBefore = db.prepare(
+    `SELECT first_sequence AS sequence FROM chunks
+     WHERE chat = ? AND closed IS NOT NULL AND closed <> 'size'
+       AND first_sequence < ?
+     ORDER BY first_sequence DESC LIMIT 1`,
   );
   const closedNext = db.prepare(
     `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
@@ -1610,6 +1625,15 @@ function createStore({
           ? undefined
           : (closedBefore.get(chat, firstSequence) as ChunkRow | undefined);
       return row ? chunkOf(row) : undefined;
+    },
+    conversationOf: ({ chatId, firstSequence }) => {
+      const chat = numberOf(chatId);
+      const ended =
+        chat === undefined
+          ? undefined
+          : (endedBefore.get(chat, firstSequence) as
+              { sequence: number } | undefined);
+      return ended?.sequence ?? -1;
     },
     chunkAfter: ({ chatId, firstSequence }) => {
       const chat = numberOf(chatId);
