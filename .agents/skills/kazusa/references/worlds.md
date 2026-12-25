@@ -245,8 +245,10 @@ steps, and the list of what a world may have, are in [registry](registry.md).
 
 Kazusa puts the files that go in the world's repository as blobs before it asks
 anyone to confirm, so what play writes from then on isn't in them, and commits
-them on top of the last version published. `play`, `origin`, the game and its
-saves aren't touched.
+them on top of the last version published. The game and its saves aren't
+touched. Once it's out, `play` moves to it and `origin` to its repository, so
+what the creator publishes from another machine arrives as an update. A save
+from before stands on the older version, as after any update.
 
 **What goes** (`readRelease`) is a list of what may, never of what may not: the
 World Wiki, backdrops, cover and display picture; each character's pictures,
@@ -258,15 +260,20 @@ a photo was taken, the words an image model was given).
 
 **What play has written in is withheld** (`withheld`, `withEarlier`): the own
 pages of anyone who has slept here (`wiki/days` exists, made by the first thing
-their first night writes), since a night rewrites them, and the page of the
-person playing. They go out as the last published version had them, or the
-starter. Someone left with nothing goes with a new `MEMORY.md` holding only
-their name, since a folder is what puts them in the cast. The World Wiki goes as
-it is now, with what characters added, so the page asks its creator to look it
-over.
+their first night writes), since a night rewrites them. They go out as the last
+published version had them, or the starter. The character the creator plays is a
+character like any other: their page goes, `defaultUserCharacter` keeps naming
+them, and the next person starts as themselves until they pick them. The page of
+"Player" that the starter once had stays behind until somebody writes on it.
+Someone left with nothing goes with a new `MEMORY.md` holding only their name,
+since a folder is what puts them in the cast. The World Wiki goes as it is now,
+with what characters added, so the page asks its creator to look it over.
 
-Only worlds started from the starter, or published by the same person, can be
-published. Checkpoints and the review of §4.4 aren't part of it.
+Only worlds started from the starter, or from their own page at the registry,
+can be published, and the registry takes the second kind only from their
+creator. One that is behind its newest version is warned, and can be updated
+first or published without that version's changes ([registry](registry.md)).
+Checkpoints and the review of §4.4 aren't part of it.
 
 ## 3. Worlds an older Kazusa made
 
@@ -461,7 +468,10 @@ can't be cleaned.
 - **Progress** (clone, fetch) is git's `--progress`, read by the process that
   runs it (the web server) and served from memory to the page polling it.
   Concurrency is git's own locking: a second writer fails with git's error
-  rather than corrupting anything.
+  rather than corrupting anything. Git holds a lock for moments, so one older
+  than ten minutes was left by a power cut and is deleted before we write
+  (`clearStaleLocks`), but never while a save or load is under way: a big one
+  holds its own as long as it takes.
 - **Disk**: a clone holds each picture twice (an object in `.git` and the file),
   about 2 GB for 1 GB of art. Later: sparse checkout with pictures served from
   git, and a shallow history back to the release the world stands on.
@@ -721,7 +731,7 @@ itself would not do: its databases hold keys, and git keeps every version.
 | Kazusa's stores in `GAME_STORES`: the clock, places, chats, desires, friends, states | `OWN_STORES`: models and the pauses' settings, Discord and QQ, usage          |
 | Every message, in a new database made with today's schema                            | The person's chat with the console, and its brain: a key may be pasted there  |
 | Each character's sessions, copied row by row into a new database of OpenClaw's       | OpenClaw's own tables: auth profiles, devices, cron, logs, caches, embeddings |
-| Pictures sent in chats                                                               | Every other save                                                              |
+| Pictures sent in chats                                                               | Every other save, and who may enter (`access.json`)                           |
 
 A new store goes in one of the two lists; a test fails until it does. The keys
 this machine holds are also looked for in every text of every row that goes and
@@ -736,7 +746,7 @@ pasted into a chat still goes, and file names aren't looked through. The world's
 own folder is written `{kazusa-world}`, and put back as the new one's.
 
 Sent pictures go without what a photo says of where and with what it was taken
-(`plainPicture`, as in publishing); one that can't be read stays behind. A GIF
+(`plainArt`, as in publishing); one that can't be read stays behind. A GIF
 or AVIF, and the pictures among the world's files, go as they are.
 
 **Anybody could have made one**, so opening takes no more than that list either:
@@ -770,7 +780,8 @@ or AVIF, and the pictures among the world's files, go as they are.
   address redirects it, as it does for one typed in setup.
 - Its registry entry comes as `installed`, never `published`: the registry says
   who may publish it.
-- The game starts paused.
+- The game starts paused. Whoever somebody invited was playing goes back to
+  their own model, as when that person leaves (`stage/absence.ts`).
 - A file whose game isn't one (`GAME_FILE`) is refused when it's opened. If
   setup still ends halfway, its game is in `.state/`, which stays for the next
   pick with the keys in it. So `placeGame` marks `.git` before it puts anything

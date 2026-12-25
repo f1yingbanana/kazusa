@@ -27,6 +27,7 @@ export function PageFacts({
   person,
   picture,
   caption,
+  overPicture,
   underPicture,
   actions,
   aliases = [],
@@ -45,6 +46,7 @@ export function PageFacts({
   person: boolean;
   picture?: InfoboxPicture | undefined;
   caption?: ReactNode;
+  overPicture?: ReactNode;
   underPicture?: ReactNode;
   actions?: ReactNode;
   aliases?: readonly string[] | undefined;
@@ -86,6 +88,7 @@ export function PageFacts({
       picture={picture}
       initials={person ? name : undefined}
       caption={caption}
+      overPicture={overPicture}
       underPicture={underPicture}
       actions={actions}
       className={className}

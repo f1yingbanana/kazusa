@@ -216,11 +216,15 @@ workspaces/<id>/stickers/
   shy, flustered, sheepish, surprised, confused, worried, sad, crying, annoyed,
   angry, determined, thinking, sleepy. Another plain word is fine when none
   does. Each name is distinct, so never `happy-2`; give the second one a truer
-  mood instead.
+  mood instead. A general sticker's mood never starts with an outfit's word:
+  with a `band` outfit, `band-practice` is a band sticker.
 - **`outfits`** describes every outfit except their usual clothes, once, as
-  someone would see it. Only words declared here count as outfits in a name.
-  Each one is also something the character can change into, and they can send
-  only the stickers of what they are wearing (see States).
+  someone would see it. Only words declared here count as outfits in a name, and
+  a new one takes every picture whose name already starts with it, so choose a
+  word none does. Each one is also something the character can change into (see
+  States). They are offered the stickers of what they are wearing, or when that
+  outfit has none, the ones that name no outfit. So one set without outfits is
+  enough.
 - **`look`** starts with the mood and says what the face and hands do. It is
   optional, but without it others read only the mood word.
 - **Files** are raster images (`.webp`, `.png`, `.gif`, `.jpg`), square, about

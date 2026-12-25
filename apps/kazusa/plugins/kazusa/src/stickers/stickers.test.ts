@@ -62,7 +62,7 @@ describe("sticker sets", () => {
       look: "shy",
       outfit: "a maid dress",
     });
-    // Only the stickers of what is worn can be sent.
+    // Offered: the stickers of what is worn.
     const set = { stickers, outfits };
     expect(wornStickers(set, undefined).map(({ name }) => name)).toEqual([
       "eyes-closed",
@@ -71,7 +71,11 @@ describe("sticker sets", () => {
     expect(wornStickers(set, "maid").map(({ name }) => name)).toEqual([
       "maid-shy",
     ]);
-    expect(wornStickers(set, "swimsuit")).toEqual([]);
+    // Or where that outfit has none, the ones that name no outfit.
+    expect(wornStickers(set, "swimsuit").map(({ name }) => name)).toEqual([
+      "eyes-closed",
+      "laughing",
+    ]);
     // An outfit no sticker shows isn't offered.
     expect([...outfits]).toEqual([["maid", "a maid dress"]]);
     expect(stickerText("Aris", stickers.get("maid-shy")!)).toBe(

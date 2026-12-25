@@ -22,6 +22,7 @@ import {
   sendJson,
 } from "../http/helpers.ts";
 import { pictureVersion } from "../pictures.ts";
+import type { Players } from "../player.ts";
 import { readWorldPackage, WORLD_PACKAGE } from "./package.ts";
 
 const PICTURE_TYPES: Readonly<Record<string, string>> = {
@@ -101,7 +102,12 @@ export function generalOf(
 export function applyGeneral(
   raw: Record<string, unknown>,
   change: GeneralSettingsSavePayload,
-  context: { readonly cast: readonly string[]; readonly playing?: string },
+  context: {
+    readonly cast: readonly string[];
+    readonly playing?: string;
+    /** Everyone a person plays, the operator's included. */
+    readonly played?: readonly string[];
+  },
 ): Record<string, unknown> {
   const kazusa = { ...(raw.kazusa as Record<string, unknown>) };
   const next: Record<string, unknown> = { ...raw, kazusa };
@@ -146,6 +152,10 @@ export function applyGeneral(
     throw new Error(
       "You're already playing as them. Play someone else, or nobody, to make them the console operator.",
     );
+  if (typeof face === "string" && context.played?.includes(face))
+    throw new Error(
+      "Someone is playing them. End their play first to make them the console operator.",
+    );
   if (face !== undefined && face === kazusa.defaultUserCharacter)
     throw new Error(
       "A new game plays them, so they can't be the console operator too.",
@@ -162,7 +172,7 @@ export function applyGeneral(
 export function registerGeneral(
   api: OpenClawPluginApi,
   deps: {
-    readonly playing: () => Promise<{ readonly id: string } | undefined>;
+    readonly players: Pick<Players, "owner" | "all">;
     /** Stops the console's turn and clears what waits for it. */
     readonly restartConsole: (agentId: string) => Promise<void>;
     readonly worldDir?: string;
@@ -273,7 +283,8 @@ export function registerGeneral(
     );
     // Asked first: from reading the manifest to writing it, nothing waits, so
     // two saves never write over each other with a stale copy.
-    const playing = (await deps.playing())?.id;
+    const playing = (await deps.players.owner.playing())?.id;
+    const played = (await deps.players.all()).map(({ character }) => character);
     const before = systemConsole.member();
     const raw = JSON.parse(readFileSync(file, "utf8")) as Record<
       string,
@@ -282,6 +293,7 @@ export function registerGeneral(
     const next = applyGeneral(raw, change, {
       cast: castOf(currentConfig(api)),
       ...(playing ? { playing } : {}),
+      played,
     });
     writeWhole(file, `${JSON.stringify(next, null, 2)}\n`);
     const agent = systemConsole.agent();

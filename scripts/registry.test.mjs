@@ -91,7 +91,7 @@ describe("findRegistry", () => {
       return findRegistry("https://example.com");
     };
     await expect(moved("https://www.example.com/r")).resolves.toMatchObject({
-      name: "Harbor Registry",
+      origin: "https://example.com",
     });
     await expect(moved("http://127.0.0.1:18789/r")).resolves.toBeUndefined();
     expect(asked).toEqual(["https://example.com"]);

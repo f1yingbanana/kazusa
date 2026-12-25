@@ -3,7 +3,9 @@
 import { useEffect } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { CHARACTERS_KEY, useSources, WORLD_KEY } from "../source/provider";
+import { ACCESS_KEY } from "@/hooks/use-access";
 import { recheckWorld } from "@/hooks/use-world-update";
+import { PUBLISH_CHECK_KEY } from "@/lib/publish/publish";
 import {
   applyTyping,
   clearTyping,
@@ -61,6 +63,7 @@ const OBSERVER_EVENTS = [
   "places",
   "observed",
   "friends",
+  "world",
 ] as const;
 const PLAYER_EVENTS = [
   "message",
@@ -210,6 +213,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           // An update applied or finished: the version and what's
           // offered changed.
           void mutate(WORLD_KEY);
+          void mutate(PUBLISH_CHECK_KEY);
           recheckWorld({ cache, mutate });
           break;
         case "observed":
@@ -309,6 +313,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       next.onerror = () => {
         clearTyping();
         silenceScenes();
+        // The server also ends a stream whose viewer may no longer watch.
+        void mutate(ACCESS_KEY);
         if (next.readyState !== EventSource.CLOSED && navigator.onLine) {
           setStatus("connecting");
           return;

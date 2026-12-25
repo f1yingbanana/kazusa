@@ -5,8 +5,8 @@
 #     -v kazusa-world:/app/apps/kazusa/world kazusa
 #
 # The world lives in the volume, so it outlives the container. The frontend
-# answers on port 3000 in public mode: whoever reaches it watches, and the
-# owner signs in with the Gateway token in the world's `.state/.env`. The first
+# answers on port 3000 in public mode: the world is private, and its owner signs
+# in with the Gateway token in the world's `.state/.env`. The first
 # visit is the setup guide: pick or make a world, its cast and your role.
 #
 # Port 3000 is plain HTTP, which is fine on the machine itself. Reached over a
@@ -26,6 +26,9 @@
 #   before setup (`scripts/provider-key.mjs`); the guide skips its key step.
 # - `KAZUSA_OWNER_TOKEN`: the Gateway token, so the owner can be sent a sign-in
 #   link, `https://<where it answers>/#owner=<token>`, instead of typing it.
+#
+# - `KAZUSA_SIGN_IN_URL`, read all along: where a host signs its owner in. A
+#   private world links there instead of asking for a token.
 #
 # OpenClaw's debug trace of every run (its prompt, answer and tool calls) is
 # off: up to 512 MB a character fills a small disk, and Kazusa never reads it.

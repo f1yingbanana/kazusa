@@ -38,7 +38,7 @@ import {
   registryEntry,
   setRegistryEntry,
 } from "./repo.ts";
-import { plainPicture } from "./plain-picture.ts";
+import { plainArt } from "./plain-picture.ts";
 import { loadGame, newSaveRef, saveGame, SHARED_DB } from "./saves.ts";
 import { clearAway } from "./old-worlds.ts";
 import {
@@ -69,6 +69,7 @@ const KEYS = {
   other: `nvapi-planted${"0".repeat(48)}5`,
   // One JSON writes otherwise than it is.
   quoted: 'planted-"quoted\\key"-0006',
+  member: "planted-access-code-0007",
 };
 
 let root: string;
@@ -260,6 +261,7 @@ async function play(): Promise<void> {
   put("shared/plugins/mine/index.js", "run();\n");
   put(".state/.env", `OPENCLAW_GATEWAY_TOKEN=${KEYS.gateway}\n`);
   put(".state/kazusa/sent-pictures/abc.gif", "a picture");
+  put(".state/kazusa/access.json", KEYS.member);
   put(
     "openclaw.json",
     JSON.stringify({
@@ -310,7 +312,6 @@ async function download(kazusaVersion = "0.11.0"): Promise<string> {
   const { commit } = await packSave(bin, world, ref, {
     kazusaVersion,
     newAgentDatabase,
-    plainPicture: async (raw) => plainPicture(raw),
   });
   return written(readPacked(bin, world, commit));
 }
@@ -576,7 +577,7 @@ describe("a world's file", () => {
     const into = await open(await download());
     await place(into, false);
     expect(readFileSync(path.join(into, sent, "photo.jpg"))).toEqual(
-      plainPicture(photo),
+      plainArt("photo.jpg", photo),
     );
     expect(existsSync(path.join(into, sent, "broken.jpg"))).toBe(false);
     expect(everything(into)).not.toContain("taken at home");

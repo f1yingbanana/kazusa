@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { findGit, repoGit, text, type Git } from "./git.ts";
+import { findGit, repoGit, text, type Git, withConfig } from "./git.ts";
 import {
   authoredPage,
   commitRelease,
@@ -162,9 +162,25 @@ describe("SECRET", () => {
 });
 
 describe("readRelease", () => {
+  it("leaves the starter's page of its player behind until somebody writes on it", () => {
+    const page = "shared/wiki/characters/player.md";
+    const starters =
+      "---\nname: Player\nhome: console_room\n---\n\n# Player\n\nThe person this world is being built for.\n";
+    put(page, starters);
+    // Nor does a workspace go out without its page.
+    put("workspaces/player/MEMORY.md", "# Player\n");
+    expect(paths().filter((file) => file.includes("player"))).toEqual([]);
+    expect(readRelease(world)).toMatchObject({
+      characters: ["ana"],
+      skipped: [],
+    });
+    put(page, `${starters}\nThey run the harbor.\n`);
+    expect(paths()).toContain(page);
+  });
+
   it("takes only a world's own files", () => {
     put(".state/state/openclaw.sqlite", "chats");
-    put("openclaw.json", "config");
+    put("openclaw.json", "{}");
     put("shared/stats.json", "{}");
     put("shared/cover.webp", "picture");
     put("shared/code/index.ts", "code");
@@ -358,6 +374,12 @@ describe("signedIn", () => {
     );
     expect(() => header("https://example.com/me/other.git")).toThrow();
     expect(() => header("https://example.org/me/harbor.git")).toThrow();
+    // Told more, it still has it.
+    const more = withConfig(bin, { "http.lowSpeedTime": "60" });
+    const settings = text(repoGit(more, world), ["config", "--list"]);
+    expect(settings).toContain(`http.${repository}.extraheader=Authorization:`);
+    expect(settings).toContain("credential.helper=\n");
+    expect(settings).toContain("http.lowspeedtime=60");
   });
 });
 
@@ -408,11 +430,9 @@ describe("commitRelease", () => {
 
   it("sends what play wrote in as an earlier version had it", () => {
     const manifest = releaseManifest(world, RELEASE);
-    put("shared/wiki/characters/me.md", "# Me\n");
     git(["add", "--all"]);
     git(["commit", "--quiet", "-m", "The starter"]);
     const starter = text(git, ["rev-parse", "HEAD"]);
-    put("shared/wiki/characters/me.md", "# Me\n\nMy real name.\n");
     put("workspaces/ana/wiki/days/2026-10-24.md", "# A day with the player\n");
     put("workspaces/ana/wiki/characters/ben.md", "# Ben\n\nA secret.\n");
     const release = storeRelease(
@@ -429,17 +449,14 @@ describe("commitRelease", () => {
       undefined,
     );
     const show = (file: string) => text(git, ["show", `${commit}:${file}`]);
-    expect(show("shared/wiki/characters/me.md")).toBe("# Me");
     expect(show("workspaces/ana/wiki/characters/ben.md")).not.toContain(
       "A secret",
     );
     expect(text(git, ["ls-tree", "-r", "--name-only", commit])).not.toContain(
       "days/",
     );
-    // Without an earlier version, neither goes.
-    const alone = readRelease(world).files.map((file) => file.path);
-    expect(alone).not.toContain("shared/wiki/characters/me.md");
-    expect(alone).not.toContain("workspaces/ana/wiki/characters/ben.md");
+    // Without an earlier version, it doesn't go.
+    expect(paths()).not.toContain("workspaces/ana/wiki/characters/ben.md");
   });
 
   it("leaves out a key an earlier version had", () => {

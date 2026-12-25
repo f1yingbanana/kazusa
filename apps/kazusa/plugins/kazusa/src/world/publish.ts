@@ -25,6 +25,18 @@ import {
   releasedSettings,
   releaseRule,
 } from "./release-files.ts";
+import {
+  commitOf,
+  contains,
+  OVER,
+  PLAY,
+  PUBLISHING,
+  RELEASE_TAG,
+  SENT,
+  setRegistryEntry,
+  type RegistryEntry,
+} from "./repo.ts";
+import { isUpdating } from "./saves.ts";
 
 /**
  * What of a world its creator publishes (the kazusa skill's
@@ -34,8 +46,33 @@ import {
  * nothing else, so no chat, diary or save can travel with it.
  */
 
-/** The last version published from here. */
-export const PUBLISHED = "refs/kazusa/published";
+/**
+ * What a world leaves behind when it goes on from a published version: its
+ * creator's own commits and version tags, which git would clear away.
+ */
+const OWN = "refs/kazusa/own/";
+
+/** Why a world can't be published, named for the interface to say. */
+export type PublishProblem =
+  | "not-yours"
+  | "updating"
+  | "behind"
+  | "unnamed"
+  | "too-big"
+  /** Other files are in the world's place by now. */
+  | "changed";
+
+export class PublishError extends Error {
+  readonly about: {
+    readonly problem: PublishProblem;
+    /** The version it's `behind`. */
+    readonly version?: number;
+  };
+  constructor(message: string, about: PublishError["about"]) {
+    super(message);
+    this.about = about;
+  }
+}
 
 /** Folders of a character's workspace that are the creator's work. */
 const LOOKS = ["stickers", "portraits", "voice"] as const;
@@ -106,9 +143,8 @@ export interface Release {
    */
   readonly lived: readonly string[];
   /**
-   * Files and folders play has written in, and the page of the person playing,
-   * which is about somebody real. They go out as an earlier version had them
-   * (`withEarlier`), or not at all.
+   * Files and folders play has written in. They go out as an earlier version
+   * had them (`withEarlier`), or not at all.
    */
   readonly withheld: readonly string[];
   /** Files that would belong to the world but can't be published. */
@@ -188,6 +224,20 @@ function refuseSecrets(file: string, content: string): void {
     );
 }
 
+/**
+ * The page the starter had for whoever is at the keyboard, who has none now. It
+ * stays behind in a world where nobody wrote on it.
+ */
+const STARTERS_PLAYER = `---
+name: Player
+home: console_room
+---
+
+# Player
+
+The person this world is being built for.
+`;
+
 /** The files a release of `world` holds. */
 export function readRelease(world: string): Release {
   const files: ReleaseFile[] = [];
@@ -205,6 +255,7 @@ export function readRelease(world: string): Release {
       return;
     }
     const raw = rule && readFileSync(full, "utf8");
+    if (raw === STARTERS_PLAYER) return;
     const content =
       raw === undefined || hasLongFront(raw)
         ? undefined
@@ -227,21 +278,18 @@ export function readRelease(world: string): Release {
   const addAll = (folder: string) => {
     const found: string[] = [];
     walk(world, folder, found);
-    for (const file of found) if (!withheld.includes(file)) add(file);
+    for (const file of found) add(file);
   };
 
   // The cover and display picture Settings saves sit right under `shared/`.
   for (const name of filesIn(path.join(world, "shared")))
     if (/^(cover|avatar)\./.test(name)) add(`shared/${name}`);
-  const person = readManifest(world).kazusa?.config?.user?.id;
-  const withheld = person
-    ? [`shared/wiki/characters/${person.replace(/^user:/, "")}.md`]
-    : [];
   addAll("shared/wiki");
   addAll("shared/backdrops");
 
   const characters: string[] = [];
   const lived: string[] = [];
+  const withheld: string[] = [];
   const workspaces = path.join(world, "workspaces");
   const ids = existsSync(workspaces)
     ? readdirSync(workspaces, { withFileTypes: true })
@@ -254,7 +302,7 @@ export function readRelease(world: string): Release {
     // Without a page in the World Wiki, a workspace is what's left of someone
     // taken out of the cast. One whose page can't go stays here with it.
     const page = `shared/wiki/characters/${id}.md`;
-    if (!existsSync(path.join(world, page)) || skipped.includes(page)) continue;
+    if (!files.some((file) => file.path === page)) continue;
     characters.push(id);
     const own = filesIn(path.join(world, home));
     for (const name of own)
@@ -308,7 +356,6 @@ interface Manifest {
     readonly avatar?: string;
     readonly config?: {
       readonly welcome?: readonly string[];
-      readonly user?: { readonly id: string };
       readonly world?: object;
     };
   };
@@ -420,9 +467,8 @@ export function storeRelease(
 }
 
 /**
- * Commits a release on top of the last one published from here, or as the first
- * commit of a new history. The live files, the index and `play` aren't
- * touched.
+ * Commits a release on top of the last one published, or as the first commit of
+ * a new history. The live files, the index and `play` aren't touched.
  */
 export function commitRelease(
   git: Git,
@@ -531,6 +577,107 @@ export function pushRelease(
     ],
     { cwd: world, repo: world, onProgress, signal },
   );
+}
+
+/**
+ * Whether the world goes on from version `commit`: `play` has it, or it was
+ * sent from here and the answer never came. Published without it, what it
+ * changed would be undone, as what was sent on top of `OVER` does.
+ */
+export const goesOnFrom = (git: Git, commit: string): boolean =>
+  contains(git, PLAY, commit) ||
+  (contains(git, SENT, commit) && !contains(git, OVER, commit));
+
+/** Changes refs all at once, or none when one isn't as `changes` has it. */
+function changeRefs(git: Git, changes: readonly string[]): boolean {
+  try {
+    git(["update-ref", "--stdin"], { input: `${changes.join("\n")}\n` });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Before a version's files are read: whatever takes their place until it's sent
+ * lets go of `PUBLISHING` (`leaveSent`). Returns the commit they stand on.
+ */
+export function startPublishing(git: Git): string {
+  const from = commitOf(git, PLAY);
+  if (!from) throw new Error("This world isn't standing on a release.");
+  git(["update-ref", PUBLISHING, from]);
+  return from;
+}
+
+/**
+ * Before `commit` is sent, made of the files that stood on `from`. Refused when
+ * they aren't the world's any more: a save was loaded, or an update taken.
+ * `over` is the version it goes on top of without what that changed.
+ */
+export function startSending(
+  git: Git,
+  world: string,
+  commit: string,
+  from: string,
+  over?: string,
+): void {
+  if (
+    isUpdating(world) ||
+    !changeRefs(git, [
+      `verify refs/heads/${PLAY} ${from}`,
+      `delete ${PUBLISHING} ${from}`,
+      `update ${SENT} ${commit}`,
+      ...(over ? [`update ${OVER} ${over}`] : []),
+    ])
+  )
+    throw new PublishError("The world changed meanwhile.", {
+      problem: "changed",
+    });
+}
+
+/**
+ * Before a world's first version is sent: the version tags here are its
+ * creator's own, or of a world that's gone, and would be taken for later ones.
+ */
+export function setTagsAside(git: Git): void {
+  for (const tag of text(git, ["tag", "--list"]).split("\n"))
+    if (RELEASE_TAG.test(tag)) {
+      // By what it names too: one of that name may be aside already.
+      const id = text(git, ["rev-parse", `refs/tags/${tag}`]);
+      git(["update-ref", `${OWN}tags/${tag}/${id}`, id]);
+      git(["update-ref", "-d", `refs/tags/${tag}`]);
+    }
+}
+
+/**
+ * Stands the world on the version just published from it, as its copies do, so
+ * what is published elsewhere next reaches it as an update. Unless it has other
+ * files by now (`leaveSent`), which may lack what the version has.
+ */
+export function standOnPublished(
+  git: Git,
+  release: {
+    readonly commit: string;
+    readonly version: number;
+    readonly repository: string;
+    readonly entry: RegistryEntry;
+  },
+  from: string,
+): void {
+  const { commit, version, repository, entry } = release;
+  git(["update-ref", `refs/tags/v${version}.0.0`, commit]);
+  git(["config", "remote.origin.url", repository]);
+  setRegistryEntry(git, "installed", entry);
+  setRegistryEntry(git, "published", entry);
+  if (!contains(git, commit, from)) git(["update-ref", `${OWN}${from}`, from]);
+  if (
+    changeRefs(git, [
+      `update refs/heads/${PLAY} ${commit} ${from}`,
+      `delete ${SENT} ${commit}`,
+      `delete ${OVER}`,
+    ])
+  )
+    git(["read-tree", commit]);
 }
 
 /** Git with a registry's key for one repository, and no other sign-in. */

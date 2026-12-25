@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { PlacesResponse } from "@kazusa/client";
+import { splitPictureName } from "@kazusa/client";
 import { z } from "zod";
 import {
   fileMtime,
   PICTURE_NAME,
   pictureVersion,
   readPictures,
-  splitPictureName,
 } from "../pictures.ts";
 
 /** `<set>/backdrops.json`: what the file names can't say. */

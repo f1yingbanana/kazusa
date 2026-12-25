@@ -17,14 +17,20 @@ import {
 } from "openclaw/plugin-sdk/session-transcript-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ChatsResponseSchema,
   MessagesResponseSchema,
   ObservedChatsResponseSchema,
+  SendResponseSchema,
+  StreamEventSchema,
+  writePerson,
+  type StreamEvent,
 } from "@kazusa/client";
 import type { Messaging, MessageDelivery } from "./messaging.ts";
 import type { ConversationSource } from "../perception/types.ts";
+import { KazusaRealtimeBroadcaster } from "../realtime.ts";
 import { registerMessaging, speechReply } from "./register.ts";
 import { mirroredStore } from "./message-store.fake.ts";
-import { fakePlayer } from "../player-fake.ts";
+import { fakePlayer, fakePlayers } from "../player-fake.ts";
 
 vi.mock("openclaw/plugin-sdk/session-transcript-runtime", () => ({
   appendSessionTranscriptMessageByIdentityStrict: vi.fn(),
@@ -42,6 +48,8 @@ async function setup(
       Parameters<typeof registerMessaging>[1],
       | "release"
       | "observer"
+      | "absence"
+      | "players"
       | "broadcaster"
       | "perception"
       | "placeOf"
@@ -151,7 +159,7 @@ async function setup(
     },
     perception: { receive },
     messages: mirroredStore(retained),
-    player: fakePlayer("carol"),
+    players: fakePlayer("carol"),
     ...options,
   });
   instances.push(messaging);
@@ -227,6 +235,91 @@ async function wearing(h: Awaited<ReturnType<typeof setup>>, face: string) {
     defaults: { systemAgent: { agentId: "console" } },
     entries: { ...h.api.config.agents?.entries, console: {} },
   });
+}
+
+/** The headers of someone the owner invited, `user:<name>`. */
+function invited(name: string): Record<string, string> {
+  return {
+    "x-kazusa-role": "collaborator",
+    "x-kazusa-person": writePerson({ id: `user:${name}`, name }),
+  };
+}
+
+type Harness = Awaited<ReturnType<typeof setup>>;
+
+/** One request, as the owner unless `headers` say otherwise. */
+async function ask(
+  h: Harness,
+  url: string,
+  headers: Record<string, string> = {},
+  body?: unknown,
+): Promise<{ status: number; body: unknown }> {
+  const route = h.routes.get(`/kazusa/${url.split("?")[0]}`);
+  if (!route) throw new Error(`Missing route: ${url}`);
+  let status = 200;
+  let json = "";
+  await route.handler(
+    Object.assign(
+      Readable.from(
+        body === undefined ? [] : [Buffer.from(JSON.stringify(body))],
+      ),
+      {
+        method: body === undefined ? "GET" : "POST",
+        url: `/kazusa/${url}`,
+        headers: { authorization: "Bearer test-service-token", ...headers },
+        socket: new Socket(),
+      },
+    ) as unknown as IncomingMessage,
+    {
+      writeHead: (code: number) => {
+        status = code;
+      },
+      setHeader: () => {},
+      end: (data: string) => {
+        json = data;
+      },
+    } as unknown as ServerResponse,
+  );
+  return { status, body: JSON.parse(json) as unknown };
+}
+
+/** An open event stream, and what it has said since it connected. */
+async function openStream(h: Harness, headers: Record<string, string> = {}) {
+  const route = h.routes.get("/kazusa/events");
+  if (!route) throw new Error("Missing route: /kazusa/events");
+  let events: StreamEvent[] = [];
+  const res = Object.assign(new EventEmitter(), {
+    destroyed: false,
+    writableEnded: false,
+    writableLength: 0,
+    setHeader: () => {},
+    writeHead: () => {},
+    write: (chunk: string) => {
+      events.push(
+        StreamEventSchema.parse(JSON.parse(chunk.split("data: ")[1])),
+      );
+      return true;
+    },
+    end: () => {},
+    destroy: () => {},
+  });
+  await route.handler(
+    Object.assign(Readable.from([]), {
+      method: "GET",
+      url: "/kazusa/events",
+      headers: { authorization: "Bearer test-service-token", ...headers },
+      socket: new Socket(),
+    }) as unknown as IncomingMessage,
+    res as unknown as ServerResponse,
+  );
+  events = [];
+  return {
+    events: () => events,
+    clear: () => {
+      events = [];
+    },
+    close: () => res.emit("close"),
+  };
 }
 
 beforeEach(() => {
@@ -1018,19 +1111,15 @@ describe("send_message SDK integration", () => {
   });
 
   it("forwards what happens in others' chats to observers, wrapped as observed", async () => {
-    const broadcast = vi.fn();
     const h = await setup(
       { user: { id: "user:sensei", name: "Sensei" } },
-      {
-        observer: true,
-        broadcaster: { broadcast, subscribe: vi.fn(() => () => {}) } as never,
-      },
+      { observer: true },
     );
+    const stream = await openStream(h);
     const observed = () =>
-      broadcast.mock.calls
-        .map(([event]) => event)
-        .filter((event) => event.type === "observed")
-        .map((event) => event.event);
+      stream
+        .events()
+        .flatMap((event) => (event.type === "observed" ? [event.event] : []));
 
     const theirs = await h.messaging.send("alice", "Alice", {
       requestId: "agents-only",
@@ -1054,7 +1143,7 @@ describe("send_message SDK integration", () => {
 
     // The player's own chats reach them by the audience-filtered stream, and
     // a chat a person is in is never named to someone watching.
-    broadcast.mockClear();
+    stream.clear();
     const mine = await h.messaging.send("user:sensei", "Sensei", {
       requestId: "player",
       members: ["alice"],
@@ -1078,20 +1167,188 @@ describe("send_message SDK integration", () => {
       title: "Study",
       text: "hi",
     });
-    broadcast.mockClear();
+    stream.clear();
     await h.messaging.manageChat("alice", {
       action: "add_members",
       sessionKey: group.sessionKey,
       members: ["user:sensei"],
     });
     expect(observed()).toEqual([{ type: "chats", chatId: group.chatId }]);
-    broadcast.mockClear();
+    stream.clear();
     await h.messaging.manageChat("alice", {
       action: "rename",
       sessionKey: group.sessionKey,
       title: "Study hall",
     });
     expect(observed()).toEqual([]);
+    stream.close();
+  });
+
+  it("gives each player their own chats, and nobody the console but its owner", async () => {
+    const absence = { here: vi.fn(() => gone) };
+    const gone = vi.fn();
+    const h = await setup(
+      { user: { id: "user:sensei", name: "Sensei" } },
+      {
+        observer: true,
+        absence,
+        players: fakePlayers({
+          "user:sensei": "carol",
+          "user:ichika": "bob",
+        }),
+      },
+    );
+    await wearing(h, "alice");
+    const ichika = invited("ichika");
+    const yuuka = invited("yuuka");
+    const owner = await openStream(h);
+    const friend = await openStream(h, ichika);
+    expect(absence.here.mock.calls).toEqual([["user:ichika"]]);
+
+    // They write to each other, each as who they play and never as themselves.
+    const sent = await ask(h, "send", ichika, {
+      requestId: "to-owner",
+      members: ["carol"],
+      text: "hi carol",
+    });
+    expect(sent.body).toMatchObject({
+      message: { senderId: "bob", text: "hi carol" },
+    });
+    const back = await ask(h, "send", undefined, {
+      requestId: "to-friend",
+      members: ["bob"],
+      text: "hi bob",
+    });
+    expect(back.body).toMatchObject({ message: { senderId: "carol" } });
+    for (const stream of [owner, friend])
+      expect(
+        stream
+          .events()
+          .flatMap((event) =>
+            event.type === "message" ? [event.message.text] : [],
+          ),
+      ).toEqual(["hi carol", "hi bob"]);
+    const listed = async (headers?: Record<string, string>) =>
+      ChatsResponseSchema.parse((await ask(h, "chats", headers)).body);
+    expect(await listed(ichika)).toMatchObject({
+      operator: { id: "user:ichika" },
+      player: { id: "bob" },
+      chats: [{ type: "direct", members: ["bob", "carol"] }],
+    });
+
+    // What the owner says in the console reaches no one else.
+    friend.clear();
+    owner.clear();
+    const console = await ask(h, "send", undefined, {
+      requestId: "console",
+      members: ["user:sensei", "alice"],
+      text: "a secret",
+    });
+    const { chatId } = SendResponseSchema.parse(console.body);
+    expect(JSON.stringify(owner.events())).toContain("a secret");
+    expect(friend.events()).toEqual([]);
+    expect((await listed(ichika)).chats).toHaveLength(1);
+    expect((await listed()).chats).toHaveLength(2);
+    for (const route of ["messages", "observe/messages"])
+      expect(await ask(h, `${route}?chatId=${chatId}`, ichika)).toMatchObject({
+        status: 400,
+        body: { error: `No chat called ${chatId}.` },
+      });
+    expect(
+      JSON.stringify((await ask(h, "observe/chats", ichika)).body),
+    ).not.toContain(chatId);
+
+    // Naming the owner, their console or its agent gets them nowhere, in a new
+    // chat or in one the owner's character already has with it.
+    await h.messaging.send("bob", "Bob", {
+      requestId: "earlier",
+      members: ["console", "carol"],
+      title: "Old group",
+      text: "from when the owner played Bob",
+    });
+    const group = (await listed(ichika)).chats.find(
+      ({ type }) => type === "group",
+    );
+    const before = h.retained.size;
+    // To Alice herself, who the console only wears, Bob may write as Bob.
+    expect(
+      (
+        await ask(h, "send", ichika, {
+          requestId: "to-alice",
+          sessionKey: "chat:direct:alice",
+          text: "hello",
+        })
+      ).body,
+    ).toMatchObject({ message: { senderId: "bob" } });
+    for (const where of [
+      { members: ["console"] },
+      { members: ["user:sensei"] },
+      { members: ["user:sensei", "alice"] },
+      { members: ["console", "carol"], title: "Us" },
+      { sessionKey: "chat:direct:console" },
+      { sessionKey: "chat:direct:user:sensei" },
+      { sessionKey: "agent:carol:chat:direct:bob" },
+      { sessionKey: group?.sessionKey },
+    ]) {
+      const answer = await ask(h, "send", ichika, {
+        requestId: `try-${JSON.stringify(where)}`.replace(/\W+/g, "-"),
+        ...where,
+        text: "let me in",
+      });
+      expect(answer.status).toBe(400);
+    }
+    expect(h.retained.size).toBe(before + 1);
+    expect(
+      (
+        await ask(h, "chats/manage", ichika, {
+          action: "rename",
+          sessionKey: group?.sessionKey,
+          title: "Mine",
+        })
+      ).status,
+    ).toBe(400);
+
+    // Invited but playing nobody, they read and don't write.
+    expect(await listed(yuuka)).toMatchObject({ player: null, chats: [] });
+    expect(
+      (
+        await ask(h, "send", yuuka, {
+          requestId: "nobody",
+          members: ["alice"],
+          text: "hello?",
+        })
+      ).status,
+    ).toBe(409);
+
+    expect(gone).not.toHaveBeenCalled();
+    friend.close();
+    owner.close();
+    expect(gone).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the owner's console from whoever plays the character it wore", async () => {
+    const h = await setup(
+      { user: { id: "user:sensei", name: "Sensei" } },
+      { players: fakePlayers({ "user:ichika": "alice" }) },
+    );
+    await wearing(h, "alice");
+    await ask(h, "send", undefined, {
+      requestId: "console",
+      members: ["user:sensei", "alice"],
+      text: "a secret",
+    });
+    await wearing(h, "bob");
+    const { body } = await ask(h, "chats", invited("ichika"));
+    expect(ChatsResponseSchema.parse(body)).toMatchObject({
+      player: { id: "alice" },
+      chats: [],
+    });
+    // Nor do they show the owner that they write there.
+    const typing = await ask(h, "typing", invited("ichika"), {
+      sessionKey: "chat:direct:user:sensei",
+      isTyping: true,
+    });
+    expect(typing.status).toBe(400);
   });
 
   it("serves observed chats and any chat's history only when observing is on", async () => {
@@ -1357,6 +1614,33 @@ describe("send_message SDK integration", () => {
     // Unhandled, this event would end the process.
     expect(res.listenerCount("error")).toBeGreaterThan(0);
     res.emit("close");
+  });
+
+  it("shows only the owner what the system agent is up to", async () => {
+    const broadcaster = new KazusaRealtimeBroadcaster();
+    const h = await setup(
+      { user: { id: "user:sensei", name: "Sensei" } },
+      { broadcaster, players: fakePlayers({ "user:ichika": "bob" }) },
+    );
+    await wearing(h, "alice");
+    const owner = await openStream(h);
+    const friend = await openStream(h, invited("ichika"));
+    for (const characterId of ["console", "carol"])
+      broadcaster.broadcast({
+        type: "status",
+        characterId,
+        status: { brain: "idle", composingIn: [], queued: 0, onstage: true },
+      });
+    const seen = (stream: typeof owner) =>
+      stream
+        .events()
+        .flatMap((event) =>
+          event.type === "status" ? [event.characterId] : [],
+        );
+    expect(seen(owner)).toEqual(["console", "carol"]);
+    expect(seen(friend)).toEqual(["carol"]);
+    owner.close();
+    friend.close();
   });
 
   it("ends an event stream when the Gateway starts to stop, so the drain needn't wait for it", async () => {

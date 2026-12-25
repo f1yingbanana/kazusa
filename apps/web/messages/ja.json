@@ -121,9 +121,13 @@
         "label": "一般",
         "description": "名前、コンソール、新しいゲーム"
       },
+      "access": {
+        "label": "アクセス",
+        "description": "このワールドを開ける人"
+      },
       "publishing": {
         "label": "公開",
-        "description": "このワールドをほかの人と共有"
+        "description": "ほかの人が自分用に始められます"
       },
       "models": {
         "label": "モデル",
@@ -295,12 +299,12 @@
     },
     "worldUpdate": {
       "yourWorld": "このワールド",
-      "versionOut": "{name} {version} が公開されました",
+      "versionOut": "{name}のバージョン{version}が出ました",
       "newVersionOut": "{name} の新しいバージョンが公開されました",
       "downloadSize": "ダウンロードサイズ：{size}",
       "canBringInAfterDownload": "ダウンロード後、これまでの出来事をすべて保ったまま{admin}がワールドに取り込めます。",
       "viewUpdate": "詳細を見る",
-      "versionDownloaded": "{name} {version} をダウンロード済み",
+      "versionDownloaded": "{name}のバージョン{version}をダウンロードしました",
       "downloaded": "{name} をダウンロード済み",
       "canBringIn": "これまでの出来事をすべて保ったまま、{admin}がワールドに取り込めます。",
       "askAdmin": "{admin}に頼む",
@@ -377,7 +381,7 @@
       "defaultName": "セーブ",
       "worldTime": "ワールド時刻 {time}",
       "savedAt": "{time}に保存",
-      "factWorld": "ワールド {version}",
+      "factWorld": "ワールドのバージョン{version}",
       "factBranch": "ブランチ {branch}",
       "factKazusa": "Kazusa {version}",
       "cautionKazusa": "Kazusa {version} で作成されたため、正しく読み込めない場合があります。",
@@ -1514,13 +1518,16 @@
       "theirChats": "チャット一覧",
       "timeline": "タイムライン",
       "deleteFriend": "フレンドを削除",
+      "endPlay": "{name}のプレイを終了",
+      "endPlayError": "プレイを終了できませんでした",
       "makeActive": "アクティブにする",
       "makeInactive": "非アクティブにする",
       "latestTurnFailed": "直前のターンに失敗"
     },
     "statusLine": {
       "notSimulated": "シミュレート対象外",
-      "npc": "NPC"
+      "npc": "NPC",
+      "playedBy": "{name}が操作中"
     },
     "chooser": {
       "nobodyKeyword": "なし",
@@ -1630,7 +1637,6 @@
       "removeOutfit": "衣装を削除",
       "removeOutfitTitle": "衣装「{outfit}」を削除しますか？",
       "removeOutfitDescription": "画像は登録されていません。",
-      "portraits": "立ち絵",
       "portraitWhat": "{name}の「{picture}」立ち絵",
       "addLook": "表情を追加",
       "stickers": "スタンプ",
@@ -1642,6 +1648,7 @@
       "newOutfitPlaceholder": "水着",
       "whatIsWornPlaceholder": "紺色のワンピース水着と白い麦わら帽子",
       "addOutfit": "衣装を追加",
+      "outfitTakesPicture": "画像「{picture}」がこの衣装に移ってしまいます。別の名前にしてください。",
       "addStickerTitle": "{name}のスタンプを追加",
       "addLookTitle": "{name}の表情を追加",
       "addedPicture": "{picture}を追加しました",
@@ -1721,19 +1728,23 @@
       "title": "キャラクターとして参加",
       "description": "ワールドの誰かになりきるか、オブザーバーとして見守ります。",
       "cancel": "キャンセル",
+      "justWatch": "観戦だけする",
       "confirm": "確定",
       "chooserLabel": "操作する対象",
       "chooserGroup": "参加",
+      "playedBy": "{name}が操作中",
       "playedBySomeoneElse": "ほかのプレイヤーが操作中",
       "switchError": "切り替えられませんでした",
       "observer": {
         "group": "観戦",
         "label": "オブザーバー",
         "sub": "誰にもなりきらずに見守る",
-        "summary": "あらゆる場所の出来事を見られます。話せる相手はワールドのコンソールだけです。"
+        "summary": "あらゆる場所の出来事を見られます。話せる相手はワールドのコンソールだけです。",
+        "summaryInvited": "あらゆる場所の出来事を見られます。誰とも話せません。"
       },
       "outcome": {
         "systemAgent": "{name}はコンソール担当です。先に「設定」で別の担当を選んでください。",
+        "reserved": "{name}はオーナーのコンソール担当なので、誰も操作できません。",
         "playedElsewhere": "すでに別の人が{name}として参加しています。",
         "alreadyPlaying": "すでに{name}として参加中です。",
         "alreadyWatching": "現在観戦中です。",
@@ -2087,7 +2098,9 @@
     "facts": {
       "timelineAction": "タイムライン",
       "theirWikiAction": "この人のWiki",
-      "onTheMapAction": "マップで表示"
+      "onTheMapAction": "マップで表示",
+      "profilePicture": "{name}のプロフィール画像",
+      "addPicture": "画像を追加"
     },
     "header": {
       "problemsLabel": "このページの問題",
@@ -2117,9 +2130,12 @@
       "addDialog": {
         "outfitDescription": "衣装「{outfit}」の画像です。",
         "usualDescription": "普段着の画像です。",
+        "anyOutfitDescription": "専用のスタンプがない衣装のときに送られます。",
+        "outfitStickerDescription": "衣装「{outfit}」のときは、その衣装のスタンプだけが送られます。",
         "moodLabel": "表情・感情",
         "moodPlaceholder": "うれしい",
         "nameTaken": "「{name}」はすでに登録されています。該当タイルから差し替えてください。",
+        "otherOutfit": "「{outfit}」で始まる名前は、その衣装のものになります。",
         "savedAs": "「{name}」として保存",
         "chooseOrDrop": "画像を選ぶかドロップ"
       }
@@ -2334,12 +2350,12 @@
       "owner": {
         "accessTitle": "オーナー権限",
         "accessDescription": "このブラウザーはオーナーとしてサインイン済みです。",
-        "signOut": "サインアウト",
-        "signInTitle": "オーナーサインイン",
-        "signInDescription": "現在このワールドを閲覧中です。操作や設定変更を行うには、{envPath} にある {tokenVar} でサインインしてください。",
-        "tokenLabel": "オーナーGatewayトークン",
-        "tokenPlaceholder": "Gatewayトークンを貼り付け",
-        "signIn": "サインイン"
+        "signOut": "サインアウト"
+      },
+      "access": {
+        "title": "アクセスコード",
+        "description": "もらったリンクを貼り付けてください。所有者は Gateway トークンを使います。",
+        "linkOnly": "もらったリンクを貼り付けてください。"
       }
     },
     "general": {
@@ -2957,6 +2973,48 @@
         "reviewedTogether": "{count, plural, other {{names}はいずれも相手への振り返りで更新されるため、同じ出来事で連動して変化します。一方だけが動く条件を明確に分けられる場合のみ併用してください。}}"
       }
     },
+    "access": {
+      "title": "アクセス",
+      "description": "参加した人は全員、あなたのチャットを含むすべてのチャットを読めます。",
+      "loadErrorTitle": "アクセスできる人を読み込めませんでした",
+      "tryAgain": "もう一度試す",
+      "failedToast": "保存できませんでした",
+      "local": {
+        "title": "このワールドを開けるのは、このパソコンだけです",
+        "description": "友だちを招待するには、<code>{command}</code> を実行し、表示される手順に従ってください。"
+      },
+      "loopback": {
+        "title": "ここでコピーしたリンクは、このパソコンでしか開けません",
+        "description": "トンネルのアドレスで Kazusa を開いてから、リンクをコピーしてください。"
+      },
+      "public": {
+        "label": "公開",
+        "off": "開けるのは、あなたと下のメンバーだけです。",
+        "on": "アドレスを知っている人は誰でも、このワールドを閲覧できます。"
+      },
+      "people": {
+        "title": "メンバー",
+        "empty": "まだ誰もいません。",
+        "addPerson": "メンバーを追加",
+        "addDescription": "メンバーが操作するときの AI の費用は、あなたの負担です。",
+        "nameLabel": "名前",
+        "roleLabel": "権限",
+        "roles": {
+          "play": "操作可",
+          "view": "閲覧のみ"
+        },
+        "roleAria": "{name} の権限",
+        "copyLink": "リンクをコピー",
+        "copyLinkAria": "{name} のリンクをコピー",
+        "copiedToast": "{name} のリンクをコピーしました",
+        "copyFailedToast": "リンクをコピーできませんでした",
+        "removeAria": "{name} を削除",
+        "removeTitle": "{name} を削除しますか？",
+        "removePlayer": "リンクはすぐに使えなくなり、操作していたキャラクターは AI に戻ります。",
+        "removeViewer": "リンクはすぐに使えなくなります。",
+        "removeAgentConfirm": "このワールドから {name} を削除"
+      }
+    },
     "chatApps": {
       "title": "チャットアプリ",
       "description": "外部のチャットアプリと連携します。",
@@ -3172,37 +3230,46 @@
         "pictures": "{count, plural, other {画像}}",
         "voices": "{count, plural, other {ボイス}}"
       },
-      "publish": "{registry}に公開",
+      "publish": "公開",
       "update": "更新を公開",
-      "size": "アップロード：{size}",
       "version": "バージョン{version}",
-      "confirm": "{registry}で「公開」を押し、表示されたコードを入力してください。",
-      "open": "{registry}を開く",
+      "behind": "バージョン{version}が出ていますが、その変更がこのワールドにはありません。",
+      "getUpdate": "アップデート",
+      "anyway": "このまま公開",
+      "anywayTitle": "バージョン{version}なしで公開しますか？",
+      "anywayChanged": "その変更（ファイル{count}個）が元に戻ります。",
+      "anywayLost": "その変更が元に戻ります。",
+      "confirm": "開いたページで「公開」を押し、コードを入力してください。",
+      "open": "ページを開く",
       "code": "コード",
-      "codeWrong": "コードが違います。{registry}で確認してください。",
+      "codeWrong": "コードが違います。",
       "stages": {
         "starting": "準備中",
         "sending": "アップロード中",
         "checking": "確認中"
       },
+      "checkingNote": "ページを離れても大丈夫です。",
       "done": "公開しました",
       "waiting": "確認待ちです",
-      "reviewing": "{registry}が承認すると、ほかの人にも表示されます。",
+      "reviewing": "承認されると、ほかの人にも表示されます。",
       "seePage": "ページを見る",
       "failed": "公開できませんでした",
       "public": "公開されるもの",
-      "publicDetail": "ワールドWiki（キャラクターが追加したページを含む）、見た目、ボイス、キャラクターが最初から知っていること。",
+      "publicDetail": "今のワールドWiki、見た目、ボイス、キャラクターが最初から知っていること。",
       "openWiki": "Wikiを開く",
       "private": "公開されないもの",
-      "privateDetail": "チャット、日記、セーブデータ、キー、プレイ中のことについてのキャラクターの記憶。",
+      "privateDetail": "チャット、日記、セーブデータ、キー、プレイ中の記憶。",
       "skipped": "含まれないファイル：{count}件",
-      "skippedWhy": "対応していない形式か、大きすぎるファイルです：{files}",
+      "skippedWhy": "対応していない形式か、大きすぎます：{files}",
       "problems": {
         "not-yours": "公開できるのは、自分で始めたワールドだけです。",
+        "updating": "先にアップデートを終えてください。",
         "unnamed": "公開するには、このワールドの名前を変えてください。",
-        "too-big": "大きすぎます。上限は合計1 GB、ボイス200 MB、Wiki 5,000ページ（25 MB）です。"
+        "too-big": "大きすぎます。上限は合計1 GB、ボイス200 MB、Wiki 5,000ページ（25 MB）です。",
+        "changed": "公開中にこのワールドが変わりました。"
       },
-      "nameIt": "名前を変更"
+      "nameIt": "名前を変更",
+      "openUpdates": "アップデートを開く"
     }
   },
   "setup": {
@@ -3277,12 +3344,20 @@
       "worldDefault": "ワールド既定",
       "charactersGroup": "キャラクター"
     },
-    "ownerGate": {
-      "title": "サインインしてKazusaをセットアップ",
-      "description": "このKazusaにはまだワールドがありません。稼働中の端末の <code>{path}</code> にあるGatewayトークン（<code>{envVar}</code>）でオーナーがサインインして作成します。",
-      "tokenLabel": "Gatewayトークン",
-      "tokenPlaceholder": "Gatewayトークンを貼り付け",
-      "signIn": "サインイン",
+    "accessGate": {
+      "title": "このワールドは非公開です",
+      "hint": "所有者にリンクをもらってください。所有者は Gateway トークンを使います。",
+      "askHint": "所有者にリンクをもらってください。",
+      "ownerSignIn": "あなたのワールドですか？<link>{host} でサインイン</link>",
+      "setupTitle": "サインインしてKazusaをセットアップ",
+      "setupHint": "Gateway トークンの場所は、Kazusaを実行しているターミナルに表示されています。",
+      "setupLabel": "Gateway トークン",
+      "setupSignIn": "<link>{host} でサインイン</link>"
+    },
+    "accessCode": {
+      "label": "アクセスコード",
+      "enter": "入る",
+      "refused": "このコードは使えません。",
       "unreachable": "Kazusaに接続できませんでした。もう一度お試しください。"
     },
     "startOver": {

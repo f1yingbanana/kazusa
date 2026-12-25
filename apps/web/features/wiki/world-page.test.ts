@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type {
   CharacterSummary,
   Place,
@@ -39,6 +45,9 @@ declare global {
 }
 
 const mocks = vi.hoisted(() => ({
+  canManage: true,
+  uploadPicture: vi.fn(async () => "avatar.png"),
+  removePicture: vi.fn(async () => {}),
   phone: false,
   select: vi.fn(),
   setParams: vi.fn(),
@@ -79,13 +88,20 @@ vi.mock("nuqs", () => ({
 }));
 
 vi.mock("@/hooks/use-access", () => ({
-  useAccess: () => ({ canManage: true, canPlay: false }),
+  useAccess: () => ({ canManage: mocks.canManage, canPlay: false }),
+}));
+
+vi.mock("@/lib/source/wiki/editor", async (original) => ({
+  ...(await original<typeof import("@/lib/source/wiki/editor")>()),
+  uploadPicture: mocks.uploadPicture,
+  removePicture: mocks.removePicture,
 }));
 
 vi.mock("@/hooks/use-characters", () => ({
   isCast: (c: CharacterSummary | undefined) => c?.kind === "agent",
   useCharacter: (id: string) => mocks.characters.find((c) => c.id === id),
   useCharacterStatus: () => undefined,
+  useCastChange: () => (change: () => Promise<unknown>) => change(),
   useCharacters: () => ({
     characters: mocks.characters,
     byId: new Map(mocks.characters.map((c) => [c.id, c])),
@@ -553,6 +569,112 @@ describe("PageFacts", () => {
     expect(screen.getByRole("button", { name: "Timeline" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Their wiki" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Profile" })).toBeNull();
+  });
+});
+
+describe("the picture in a character's box", () => {
+  const hina = {
+    id: "hina",
+    name: "Hina",
+    kind: "agent",
+    aliases: [],
+    groups: [],
+    avatarUrl: "/kazusa/avatar?id=hina&v=1",
+    portraitUrl: "/kazusa/portrait?id=hina&name=neutral",
+  } as unknown as CharacterSummary;
+  const facts = () =>
+    render(
+      createElement(PageFacts, {
+        fallback: { id: "hina", name: "Hina", kind: "person" },
+      }),
+    );
+  const picture = (container: HTMLElement) =>
+    container.querySelector("aside img")?.getAttribute("src");
+
+  afterEach(() => {
+    mocks.canManage = true;
+    mocks.params["wiki.part"] = null;
+    mocks.uploadPicture.mockClear();
+    mocks.removePicture.mockClear();
+  });
+
+  it("is their profile picture, not their portrait", () => {
+    mocks.characters = [hina];
+    expect(picture(facts().container)).toBe(hina.avatarUrl);
+  });
+
+  it("is replaced by a picture dropped or chosen, and removed once confirmed", async () => {
+    mocks.characters = [hina];
+    const agent = createAgent();
+    const { container } = facts();
+    expect(agent.snapshot().map((entry) => entry.label)).toContain(
+      "Replace Hina's profile picture",
+    );
+
+    const file = new File(["face"], "face.png", { type: "image/png" });
+    fireEvent.change(container.querySelector("input[type=file]")!, {
+      target: { files: [file] },
+    });
+    await waitFor(() =>
+      expect(mocks.uploadPicture).toHaveBeenCalledWith(
+        { kind: "avatar", owner: "hina" },
+        file,
+      ),
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Remove Hina's profile picture",
+      }),
+    );
+    expect(mocks.removePicture).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+    await waitFor(() =>
+      expect(mocks.removePicture).toHaveBeenCalledWith({
+        kind: "avatar",
+        owner: "hina",
+      }),
+    );
+  });
+
+  it("can't be removed while a new one is on its way", async () => {
+    mocks.characters = [hina];
+    let arrive = (_url: string) => {};
+    mocks.uploadPicture.mockImplementationOnce(
+      () => new Promise((resolve) => (arrive = resolve)),
+    );
+    const { container } = facts();
+    const remove = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Remove Hina's profile picture",
+    });
+    fireEvent.change(container.querySelector("input[type=file]")!, {
+      target: { files: [new File(["face"], "f.png", { type: "image/png" })] },
+    });
+    await waitFor(() => expect(remove.disabled).toBe(true));
+    fireEvent.click(remove);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    arrive("");
+    await waitFor(() => expect(remove.disabled).toBe(false));
+  });
+
+  it("offers to add a missing one, and nothing to remove", () => {
+    mocks.characters = [{ ...hina, avatarUrl: undefined }];
+    expect(picture(facts().container)).toBeUndefined();
+    expect(screen.getByRole("button", { name: "Add a picture" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
+  });
+
+  it("changes only on the Page tab, and only for whoever runs the world", () => {
+    mocks.characters = [hina];
+    mocks.params["wiki.part"] = "looks";
+    const looks = facts();
+    expect(screen.queryByRole("button", { name: /Replace/ })).toBeNull();
+    looks.unmount();
+
+    mocks.params["wiki.part"] = null;
+    mocks.canManage = false;
+    facts();
+    expect(screen.queryByRole("button", { name: /Replace/ })).toBeNull();
   });
 });
 

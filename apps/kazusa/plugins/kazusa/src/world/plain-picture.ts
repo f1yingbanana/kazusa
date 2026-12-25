@@ -8,6 +8,7 @@ import { crc32 } from "node:zlib";
  * and never gets bigger or worse. A recording's file goes the same way.
  */
 
+const EXIF = "Exif\0\0";
 const RIFF = Buffer.from("RIFF");
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -22,6 +23,25 @@ function exif(orientation: number): Buffer {
   tiff.writeUInt32LE(1, 14);
   tiff.writeUInt16LE(orientation, 18);
   return tiff;
+}
+
+/** Which way up `data`, an Exif part, says the photo goes; 1 when it doesn't. */
+function orientationIn(data: Buffer): number {
+  const tiff = data.toString("latin1", 0, 6) === EXIF ? data.subarray(6) : data;
+  const isLittle = tiff.toString("latin1", 0, 2) === "II";
+  const short = (at: number) =>
+    isLittle ? tiff.readUInt16LE(at) : tiff.readUInt16BE(at);
+  try {
+    const at = isLittle ? tiff.readUInt32LE(4) : tiff.readUInt32BE(4);
+    for (let entry = 0; entry < short(at); entry++)
+      if (short(at + 2 + entry * 12) === 0x0112) {
+        const orientation = short(at + 10 + entry * 12);
+        return orientation <= 8 ? orientation : 1;
+      }
+  } catch {
+    // Cut short.
+  }
+  return 1;
 }
 
 const broken = () => new Error("This file is broken.");
@@ -43,17 +63,23 @@ function pngPart(name: string, data: Buffer): Buffer {
   return part;
 }
 
-function plainPng(file: Buffer, orientation: number): Buffer {
+function plainPng(file: Buffer): Buffer {
   const parts: Buffer[] = [PNG];
+  let orientation = 1;
   for (let at = PNG.length; ;) {
     if (at + 12 > file.length) throw broken();
     const end = at + 12 + file.readUInt32BE(at);
     if (end > file.length) throw broken();
     const name = file.toString("latin1", at + 4, at + 8);
     if (PNG_PARTS.has(name)) parts.push(file.subarray(at, end));
-    if (name === "IHDR" && orientation > 1)
-      parts.push(pngPart("eXIf", exif(orientation)));
-    if (name === "IEND") return Buffer.concat(parts);
+    if (name === "eXIf")
+      orientation = orientationIn(file.subarray(at + 8, end - 4));
+    if (name === "IEND") {
+      // Right after its head, the first part.
+      if (orientation > 1)
+        parts.splice(2, 0, pngPart("eXIf", exif(orientation)));
+      return Buffer.concat(parts);
+    }
     at = end;
   }
 }
@@ -85,18 +111,18 @@ const WEBP_PARTS = new Set([...WEBP_FRAME, "ANIM", "ICCP"]);
 const HAS_EXIF = 0x08;
 const HAS_XMP = 0x04;
 
-function plainWebp(file: Buffer, orientation: number): Buffer {
+function plainWebp(file: Buffer): Buffer {
   const parts: Buffer[] = [];
   const end = 8 + file.readUInt32LE(4);
   if (end > file.length) throw broken();
-  let extended = false;
+  let head: Buffer | undefined;
+  let orientation = 1;
   for (const { name, data } of webpParts(file, 12, end))
-    if (name === "VP8X") {
-      extended = true;
-      const head = Buffer.from(data);
-      head[0] &= ~(HAS_EXIF | HAS_XMP);
-      if (orientation > 1) head[0] |= HAS_EXIF;
-      parts.push(riffPart(name, head));
+    if (name === "EXIF") orientation = orientationIn(data);
+    else if (name === "VP8X") {
+      head = riffPart(name, data);
+      head[8] &= ~(HAS_EXIF | HAS_XMP);
+      parts.push(head);
     } else if (name === "ANMF") {
       const frame = [...webpParts(data, 16, data.length)]
         .filter((part) => WEBP_FRAME.has(part.name))
@@ -106,8 +132,10 @@ function plainWebp(file: Buffer, orientation: number): Buffer {
       );
     } else if (WEBP_PARTS.has(name)) parts.push(riffPart(name, data));
   // A file without `VP8X` can't have said which way up it goes.
-  if (extended && orientation > 1)
+  if (head && orientation > 1) {
+    head[8] |= HAS_EXIF;
     parts.push(riffPart("EXIF", exif(orientation)));
+  }
   return riffPart("RIFF", Buffer.concat([Buffer.from("WEBP"), ...parts]));
 }
 
@@ -133,23 +161,24 @@ function jpegColours(marker: number, data: Buffer): Buffer | undefined {
 const drawsJpeg = (marker: number) =>
   (marker >= 0xc0 && marker <= 0xcf) || (marker >= 0xda && marker <= 0xdd);
 
-function plainJpeg(file: Buffer, orientation: number): Buffer {
-  const parts: Buffer[] = [file.subarray(0, 2)];
-  if (orientation > 1)
-    parts.push(
-      jpegPart(
-        0xe1,
-        Buffer.concat([Buffer.from("Exif\0\0", "latin1"), exif(orientation)]),
-      ),
-    );
+function plainJpeg(file: Buffer): Buffer {
+  const parts: Buffer[] = [];
+  let orientation = 1;
   for (let at = 2; ;) {
     // Any number of these can come before a part.
     while (file[at] === 0xff && file[at + 1] === 0xff) at++;
     const marker = file[at + 1];
     if (file[at] !== 0xff || marker === undefined) throw broken();
     if (marker === 0xd9) {
-      parts.push(file.subarray(at, at + 2));
-      return Buffer.concat(parts);
+      const start = [file.subarray(0, 2)];
+      if (orientation > 1)
+        start.push(
+          jpegPart(
+            0xe1,
+            Buffer.concat([Buffer.from(EXIF, "latin1"), exif(orientation)]),
+          ),
+        );
+      return Buffer.concat([...start, ...parts, file.subarray(at, at + 2)]);
     }
     if (at + 4 > file.length) throw broken();
     let end = at + 2 + file.readUInt16BE(at + 2);
@@ -165,7 +194,10 @@ function plainJpeg(file: Buffer, orientation: number): Buffer {
         end++;
     if (drawsJpeg(marker)) parts.push(file.subarray(at, end));
     else {
-      const colours = jpegColours(marker, file.subarray(at + 4, end));
+      const data = file.subarray(at + 4, end);
+      if (marker === 0xe1 && data.toString("latin1", 0, 6) === EXIF)
+        orientation = orientationIn(data);
+      const colours = jpegColours(marker, data);
       if (colours) parts.push(jpegPart(marker, colours));
     }
     at = end;
@@ -173,23 +205,22 @@ function plainJpeg(file: Buffer, orientation: number): Buffer {
 }
 
 /**
- * `file`, a PNG, WebP or JPEG, with only what draws it, and `orientation`, the
- * way up its Exif said it goes. Throws for any other kind of file.
+ * `file`, a PNG, WebP or JPEG, with only what draws it, and which way up it
+ * goes. Throws for any other kind of file.
  */
-export function plainPicture(file: Buffer, orientation = 1): Buffer {
-  if (file.subarray(0, PNG.length).equals(PNG))
-    return plainPng(file, orientation);
-  if (file[0] === 0xff && file[1] === 0xd8) return plainJpeg(file, orientation);
+function plainPicture(file: Buffer): Buffer {
+  if (file.subarray(0, PNG.length).equals(PNG)) return plainPng(file);
+  if (file[0] === 0xff && file[1] === 0xd8) return plainJpeg(file);
   if (
     file.subarray(0, 4).equals(RIFF) &&
     file.toString("latin1", 8, 12) === "WEBP"
   )
-    return plainWebp(file, orientation);
+    return plainWebp(file);
   throw new Error("This isn't a PNG, WebP or JPEG picture.");
 }
 
 /** `file`, a WAV, with only its sound: no title, artist or program. */
-export function plainRecording(file: Buffer): Buffer {
+function plainRecording(file: Buffer): Buffer {
   if (
     !file.subarray(0, 4).equals(RIFF) ||
     file.toString("latin1", 8, 12) !== "WAVE"
@@ -208,3 +239,7 @@ export function plainRecording(file: Buffer): Buffer {
   }
   return riffPart("RIFF", Buffer.concat([Buffer.from("WAVE"), ...parts]));
 }
+
+/** `raw`, a picture or recording, as it's published: `name` says which it is. */
+export const plainArt = (name: string, raw: Buffer): Buffer =>
+  name.endsWith(".wav") ? plainRecording(raw) : plainPicture(raw);

@@ -21,7 +21,7 @@ import { render } from "@/lib/i18n/testing";
 import type { SetupStatus, WorldOption } from "@/lib/setup/setup";
 import { resetPreferences } from "@/lib/state/preferences-store";
 import { createAgent } from "@/ui/agent";
-import { OwnerGate } from "./owner-gate";
+import { AccessGate } from "./access-gate";
 import { SetupGuide } from "./setup-guide";
 import { StartOver } from "./start-over";
 
@@ -361,6 +361,43 @@ describe("SetupGuide", () => {
     expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
   });
 
+  it("still offers the other worlds when the one it was given is gone", async () => {
+    const given = "https://openrp.ai/worlds/harbor";
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (urlOf(input) !== "/setup/world" || init?.method !== "POST")
+          return Response.json({ progress: null });
+        const { id } = bodyJson<{ id: string }>(init);
+        asked.push(id);
+        return id === given
+          ? Response.json({ error: "That world is gone." }, { status: 502 })
+          : Response.json(WORLD_WITH_DEFAULT);
+      }),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [{ ...WORLD_WITH_DEFAULT, downloaded: false }],
+          preset: given,
+        }),
+      }),
+    );
+    await screen.findByText("That world is gone.");
+    fireEvent.click(screen.getByRole("radio", { name: "Kivotos" }));
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("button", { name: "Continue" })
+          .hasAttribute("disabled"),
+      ).toBe(false),
+    );
+    expect(asked).toEqual([given, WORLD_WITH_DEFAULT.id]);
+    expect(screen.queryByText("That world is gone.")).toBeNull();
+  });
+
   it("draws a pattern where a cover won't load", () => {
     const cover = "https://harbor.example/cover.webp";
     const { container } = render(
@@ -556,7 +593,7 @@ describe("SetupGuide", () => {
     ).toBe("sk-or-test");
   });
 
-  it("renders StartOver and OwnerGate with accessible controls", async () => {
+  it("renders StartOver and AccessGate with accessible controls", async () => {
     const agent = createAgent();
     render(createElement(StartOver));
     expect(
@@ -564,13 +601,13 @@ describe("SetupGuide", () => {
     ).toBeTruthy();
     cleanup();
 
-    render(createElement(OwnerGate));
+    render(createElement(AccessGate, { setup: true }));
     const labels = agent
       .snapshot()
       .filter((entry) => !entry.offPage && entry.component !== "more")
       .map((entry) => entry.label);
     expect(labels).toContain("Gateway token");
-    expect(labels).toContain("Sign in");
+    expect(labels).toContain("Enter");
 
     await act(async () => {
       const res = await agent.act({

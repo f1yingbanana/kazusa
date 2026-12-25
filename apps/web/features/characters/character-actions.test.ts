@@ -9,6 +9,8 @@ import { CharacterActions } from "./character-actions";
 
 let canManage = true;
 let friendship: string | undefined;
+let playing: string | undefined;
+const release = vi.fn(async (_id: string) => {});
 
 vi.mock("@/hooks/use-access", () => ({
   useAccess: () => ({ canPlay: true, canManage, canObserve: true }),
@@ -28,6 +30,10 @@ vi.mock("@/hooks/use-location", () => ({
 }));
 vi.mock("@/hooks/use-observed-chats", () => ({
   useObservedChat: () => ({ available: false }),
+}));
+vi.mock("@/hooks/use-play", () => ({ usePlayedBy: () => () => playing }));
+vi.mock("@/lib/source/player/http", () => ({
+  releaseCharacter: (id: string) => release(id),
 }));
 vi.mock("@/hooks/use-stage", () => ({
   useStage: () => ({ apply: canManage ? async () => true : undefined }),
@@ -116,5 +122,29 @@ describe("CharacterActions friends", () => {
     cleanup();
     friendship = "friends";
     expect(await more()).toContain("Delete friend");
+  });
+});
+
+describe("CharacterActions while someone else plays them", () => {
+  afterEach(() => {
+    playing = undefined;
+    canManage = true;
+  });
+
+  it("lets the owner end it, and only the owner", async () => {
+    canManage = true;
+    expect((await more()).join()).not.toContain("playing");
+    cleanup();
+    playing = "Ichika";
+    expect(await more()).toContain("Stop Ichika playing");
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("menuitem", { name: "Stop Ichika playing" }),
+      );
+    });
+    expect(release).toHaveBeenCalledWith("arona");
+    cleanup();
+    canManage = false;
+    expect(await more()).not.toContain("Stop Ichika playing");
   });
 });

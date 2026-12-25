@@ -20,6 +20,7 @@ import { useSWRConfig } from "swr";
 import { useTranslations } from "use-intl";
 import { useSaveFile } from "@/hooks/use-save-file";
 import { mismatchOf, releaseOf, useSaves } from "@/hooks/use-saves";
+import { shortVersion } from "@/lib/format";
 import { useFormatters } from "@/lib/i18n/format";
 import {
   closeSavesDialog,
@@ -223,7 +224,9 @@ function SaveRow({
     : (save.name ?? simTime ?? t("defaultName"));
   const mismatch = mismatchOf(save, current);
   const facts = [
-    save.version ? t("factWorld", { version: save.version }) : null,
+    save.version
+      ? t("factWorld", { version: shortVersion(save.version) })
+      : null,
     save.branch ? t("factBranch", { branch: save.branch }) : null,
     save.kazusaVersion
       ? t("factKazusa", { version: releaseOf(save.kazusaVersion) })
@@ -233,7 +236,9 @@ function SaveRow({
     mismatch.kazusa
       ? t("cautionKazusa", { version: releaseOf(save.kazusaVersion ?? "") })
       : null,
-    mismatch.world ? t("cautionWorld", { version: save.version ?? "" }) : null,
+    mismatch.world
+      ? t("cautionWorld", { version: shortVersion(save.version ?? "") })
+      : null,
   ].filter((line): line is string => Boolean(line));
   return (
     <li className="flex flex-col gap-0.5 rounded-2xl bg-ui-ground px-3.5 py-3 inset-ring inset-ring-ui-line">

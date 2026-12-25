@@ -114,15 +114,16 @@ export function CastNav({
   );
 }
 
-/**
- * The picture of them: a look being tried on, else the portrait they rest in,
- * else their display picture.
- */
+/** Their profile picture, or on their Looks the portrait being tried on. */
 export function useProfilePicture(character: CharacterSummary | undefined): {
   picture: InfoboxPicture | undefined;
   look: string | undefined;
 } {
-  const [{ "chars.look": look }] = useQueryStates(charactersParsers);
+  const [{ "chars.look": chosen, "wiki.part": part }] = useQueryStates({
+    ...charactersParsers,
+    "wiki.part": wikiParsers["wiki.part"],
+  });
+  const look = part === "looks" ? chosen : null;
   const { data } = usePortraits(character && look ? character.id : undefined);
   if (!character) return { picture: undefined, look: undefined };
   const tried = look ? data?.portraits.find((p) => p.name === look) : undefined;
@@ -131,6 +132,6 @@ export function useProfilePicture(character: CharacterSummary | undefined): {
       picture: { src: tried.url },
       look: tried.outfit ? `${tried.outfit} · ${tried.mood}` : tried.mood,
     };
-  const src = character.portraitUrl ?? character.avatarUrl;
+  const src = character.avatarUrl;
   return { picture: src ? { src } : undefined, look: undefined };
 }

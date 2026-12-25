@@ -121,9 +121,13 @@
         "label": "General",
         "description": "Nombre, consola y partidas nuevas"
       },
+      "access": {
+        "label": "Acceso",
+        "description": "Quién puede abrir este mundo"
+      },
       "publishing": {
         "label": "Publicación",
-        "description": "Comparte este mundo"
+        "description": "Que otros creen su propia copia"
       },
       "models": {
         "label": "Modelos",
@@ -295,12 +299,12 @@
     },
     "worldUpdate": {
       "yourWorld": "Tu mundo",
-      "versionOut": "Ya salió {name} {version}",
+      "versionOut": "Ya salió la versión {version} de {name}",
       "newVersionOut": "Hay una nueva versión de {name}",
       "downloadSize": "{size} de descarga.",
       "canBringInAfterDownload": "{admin} podrá aplicarla a tu mundo cuando termine la descarga, conservando todo lo ocurrido.",
       "viewUpdate": "Ver actualización",
-      "versionDownloaded": "Descarga lista: {name} {version}",
+      "versionDownloaded": "Descargada la versión {version} de {name}",
       "downloaded": "Descarga lista: {name}",
       "canBringIn": "{admin} puede aplicarla a tu mundo conservando todo lo ocurrido.",
       "askAdmin": "Pedírselo a {admin}",
@@ -377,7 +381,7 @@
       "defaultName": "Guardado",
       "worldTime": "Hora del mundo {time}",
       "savedAt": "Guardado {time}",
-      "factWorld": "Mundo {version}",
+      "factWorld": "Versión {version} del mundo",
       "factBranch": "Rama {branch}",
       "factKazusa": "Kazusa {version}",
       "cautionKazusa": "Creado con Kazusa {version}; puede que no cargue bien.",
@@ -1514,13 +1518,16 @@
       "theirChats": "Sus chats",
       "timeline": "Cronología",
       "deleteFriend": "Eliminar amigo",
+      "endPlay": "Hacer que {name} deje de jugar",
+      "endPlayError": "No se pudo terminar su partida",
       "makeActive": "Activar",
       "makeInactive": "Desactivar",
       "latestTurnFailed": "El último turno falló"
     },
     "statusLine": {
       "notSimulated": "No simulado",
-      "npc": "NPC"
+      "npc": "NPC",
+      "playedBy": "Lo usa {name}"
     },
     "chooser": {
       "nobodyKeyword": "nadie",
@@ -1630,7 +1637,6 @@
       "removeOutfit": "Quitar atuendo",
       "removeOutfitTitle": "¿Quitar el atuendo {outfit}?",
       "removeOutfitDescription": "No tiene imágenes.",
-      "portraits": "Retratos",
       "portraitWhat": "el retrato {picture} de {name}",
       "addLook": "Añadir retrato",
       "stickers": "Stickers",
@@ -1642,6 +1648,7 @@
       "newOutfitPlaceholder": "traje de baño",
       "whatIsWornPlaceholder": "Traje de baño azul marino y sombrero blanco",
       "addOutfit": "Añadir atuendo",
+      "outfitTakesPicture": "La imagen {picture} pasaría a este atuendo. Usa otro nombre.",
       "addStickerTitle": "Un sticker para {name}",
       "addLookTitle": "Un retrato para {name}",
       "addedPicture": "Añadido: {picture}",
@@ -1721,19 +1728,23 @@
       "title": "Jugar como personaje",
       "description": "Encarna a alguien del mundo u obsérvalo.",
       "cancel": "Cancelar",
+      "justWatch": "Solo observar",
       "confirm": "Confirmar",
       "chooserLabel": "Con quién jugar",
       "chooserGroup": "Jugar",
+      "playedBy": "Lo usa {name}",
       "playedBySomeoneElse": "Lo usa otra persona",
       "switchError": "No se pudo cambiar",
       "observer": {
         "group": "Observar",
         "label": "Observador",
         "sub": "Mira sin encarnar a nadie",
-        "summary": "Ve todo en todas partes y habla solo con la consola del mundo."
+        "summary": "Ve todo en todas partes y habla solo con la consola del mundo.",
+        "summaryInvited": "Ve todo en todas partes, pero no habla con nadie."
       },
       "outcome": {
         "systemAgent": "{name} opera la consola. Elige a otra persona en Ajustes primero.",
+        "reserved": "{name} opera la consola del dueño, así que nadie puede encarnar a este personaje.",
         "playedElsewhere": "Otra persona ya está jugando como {name}.",
         "alreadyPlaying": "Ya estás jugando como {name}.",
         "alreadyWatching": "Ya estás observando.",
@@ -2087,7 +2098,9 @@
     "facts": {
       "timelineAction": "Cronología",
       "theirWikiAction": "Su wiki",
-      "onTheMapAction": "En el mapa"
+      "onTheMapAction": "En el mapa",
+      "profilePicture": "la foto de perfil de {name}",
+      "addPicture": "Añadir una imagen"
     },
     "header": {
       "problemsLabel": "Problemas en esta página",
@@ -2117,9 +2130,12 @@
       "addDialog": {
         "outfitDescription": "Con el atuendo {outfit}.",
         "usualDescription": "Con su ropa habitual.",
+        "anyOutfitDescription": "Se envía con cualquier atuendo que no tenga stickers propios.",
+        "outfitStickerDescription": "Con el atuendo {outfit} solo se envían los stickers de ese atuendo.",
         "moodLabel": "Ánimo",
         "moodPlaceholder": "feliz",
         "nameTaken": "{name} ya existe: reemplázalo desde su propia tarjeta.",
+        "otherOutfit": "Los nombres que empiezan por {outfit} son de ese atuendo.",
         "savedAs": "Guardado como {name}",
         "chooseOrDrop": "Elige o suelta una imagen"
       }
@@ -2334,12 +2350,12 @@
       "owner": {
         "accessTitle": "Acceso de dueño",
         "accessDescription": "Este navegador tiene sesión iniciada como dueño.",
-        "signOut": "Cerrar sesión",
-        "signInTitle": "Acceso de dueño",
-        "signInDescription": "Estás viendo este mundo. Para jugar y cambiar ajustes, inicia sesión con {tokenVar} en {envPath}.",
-        "tokenLabel": "Token del Gateway del dueño",
-        "tokenPlaceholder": "Pega el token del Gateway",
-        "signIn": "Iniciar sesión"
+        "signOut": "Cerrar sesión"
+      },
+      "access": {
+        "title": "Código de acceso",
+        "description": "Pega el enlace que te dieron o, si el mundo es tuyo, el token del Gateway.",
+        "linkOnly": "Pega el enlace que te dieron."
       }
     },
     "general": {
@@ -2957,6 +2973,48 @@
         "reviewedTogether": "{count, plural, =2 {{names} se revisan cada noche respecto a otra persona, así que los mismos sucesos los mueven a la vez. Mantén más de uno solo si puedes indicar qué mueve a uno y no al otro.} other {{names} se revisan cada noche respecto a otra persona, así que los mismos sucesos los mueven a la vez. Mantén más de uno solo si puedes indicar qué mueve a uno y no a los otros.}}"
       }
     },
+    "access": {
+      "title": "Acceso",
+      "description": "Todas las personas que dejes entrar pueden leer todos los chats, incluidos los tuyos.",
+      "loadErrorTitle": "No se pudo cargar quién tiene acceso",
+      "tryAgain": "Reintentar",
+      "failedToast": "No se pudo guardar",
+      "local": {
+        "title": "Este mundo solo se abre en este ordenador",
+        "description": "Para que entren tus amigos, ejecuta <code>{command}</code> y sigue lo que indique."
+      },
+      "loopback": {
+        "title": "Los enlaces copiados aquí solo funcionan en este ordenador",
+        "description": "Abre Kazusa en la dirección de tu túnel y cópialos allí."
+      },
+      "public": {
+        "label": "Público",
+        "off": "Solo tú y las personas de abajo podéis abrirlo.",
+        "on": "Cualquiera con la dirección puede ver este mundo."
+      },
+      "people": {
+        "title": "Personas",
+        "empty": "Todavía no hay nadie.",
+        "addPerson": "Añadir persona",
+        "addDescription": "Tú pagas la IA cuando juega.",
+        "nameLabel": "Nombre",
+        "roleLabel": "Rol",
+        "roles": {
+          "play": "Puede jugar",
+          "view": "Puede ver"
+        },
+        "roleAria": "Rol de {name}",
+        "copyLink": "Copiar enlace",
+        "copyLinkAria": "Copiar el enlace de {name}",
+        "copiedToast": "Enlace de {name} copiado",
+        "copyFailedToast": "No se pudo copiar el enlace",
+        "removeAria": "Quitar a {name}",
+        "removeTitle": "¿Quitar a {name}?",
+        "removePlayer": "Su enlace deja de funcionar al momento y el personaje con el que juega vuelve a la IA.",
+        "removeViewer": "Su enlace deja de funcionar al momento.",
+        "removeAgentConfirm": "Quitar a {name} de este mundo"
+      }
+    },
     "chatApps": {
       "title": "Apps de chat",
       "description": "Conecta aplicaciones de chat externas.",
@@ -3172,37 +3230,46 @@
         "pictures": "{count, plural, one {Imagen} other {Imágenes}}",
         "voices": "{count, plural, one {Voz} other {Voces}}"
       },
-      "publish": "Publicar en {registry}",
+      "publish": "Publicar",
       "update": "Publicar actualización",
-      "size": "{size} por subir",
       "version": "Versión {version}",
-      "confirm": "Pulsa Publicar en {registry} y escribe el código que aparece.",
-      "open": "Abrir {registry}",
+      "behind": "Ya salió la versión {version} y la tuya no tiene sus cambios.",
+      "getUpdate": "Actualizar",
+      "anyway": "Publicar de todos modos",
+      "anywayTitle": "¿Publicar sin la versión {version}?",
+      "anywayChanged": "Esto deshace los cambios de esa versión en {count, plural, one {# archivo} other {# archivos}}.",
+      "anywayLost": "Esto deshace los cambios de esa versión.",
+      "confirm": "Pulsa Publicar en la página que se abre y escribe el código.",
+      "open": "Abrir página",
       "code": "Código",
-      "codeWrong": "Código incorrecto. Compruébalo en {registry}.",
+      "codeWrong": "Código incorrecto.",
       "stages": {
         "starting": "Preparando",
         "sending": "Subiendo",
         "checking": "Comprobando"
       },
+      "checkingNote": "Puedes salir de esta página.",
       "done": "Publicado",
       "waiting": "Pendiente de revisión",
-      "reviewing": "Otros podrán verlo cuando {registry} lo apruebe.",
+      "reviewing": "Otros podrán verlo cuando se apruebe.",
       "seePage": "Ver página",
       "failed": "No se pudo publicar",
       "public": "Se publica",
-      "publicDetail": "La wiki del mundo con las páginas que añadieron los personajes, los aspectos, las voces y lo que los personajes saben al empezar.",
+      "publicDetail": "La wiki del mundo tal como está ahora, los aspectos, las voces y lo que los personajes saben al empezar.",
       "openWiki": "Abrir wiki",
       "private": "No se publica",
-      "privateDetail": "Chats, diarios, partidas guardadas, claves y lo que los personajes recuerdan de haber jugado.",
+      "privateDetail": "Chats, diarios, partidas guardadas, claves y recuerdos de haber jugado.",
       "skipped": "{count, plural, one {# archivo excluido} other {# archivos excluidos}}",
-      "skippedWhy": "Tipo de archivo no válido o demasiado grande: {files}",
+      "skippedWhy": "Tipo no válido o demasiado grande: {files}",
       "problems": {
         "not-yours": "Solo puedes publicar mundos que hayas empezado tú.",
+        "updating": "Termina antes la actualización.",
         "unnamed": "Cambia el nombre de este mundo para publicarlo.",
-        "too-big": "Demasiado grande. El límite es 1 GB, 200 MB de voces y 5000 páginas de wiki (25 MB)."
+        "too-big": "Demasiado grande. El límite es 1 GB, 200 MB de voces y 5000 páginas de wiki (25 MB).",
+        "changed": "Este mundo cambió mientras se publicaba."
       },
-      "nameIt": "Cambiar nombre"
+      "nameIt": "Cambiar nombre",
+      "openUpdates": "Abrir actualizaciones"
     }
   },
   "setup": {
@@ -3277,12 +3344,20 @@
       "worldDefault": "Predeterminado del mundo",
       "charactersGroup": "Personajes"
     },
-    "ownerGate": {
-      "title": "Inicia sesión para configurar Kazusa",
-      "description": "Este Kazusa aún no tiene mundo. Su dueño crea uno tras iniciar sesión con su token del Gateway, <code>{envVar}</code> en <code>{path}</code> en el equipo que lo ejecuta.",
-      "tokenLabel": "Token del Gateway",
-      "tokenPlaceholder": "Pega el token del Gateway",
-      "signIn": "Iniciar sesión",
+    "accessGate": {
+      "title": "Este mundo es privado",
+      "hint": "Pide un enlace a su propietario. Si el mundo es tuyo, usa el token del Gateway.",
+      "askHint": "Pide un enlace a su propietario.",
+      "ownerSignIn": "¿Es tu mundo? <link>Inicia sesión en {host}</link>",
+      "setupTitle": "Inicia sesión para configurar Kazusa",
+      "setupHint": "La terminal donde se ejecuta Kazusa indica dónde está el token del Gateway.",
+      "setupLabel": "Token del Gateway",
+      "setupSignIn": "<link>Inicia sesión en {host}</link>"
+    },
+    "accessCode": {
+      "label": "Código de acceso",
+      "enter": "Entrar",
+      "refused": "Este código no funciona.",
       "unreachable": "No se pudo conectar con Kazusa. Inténtalo de nuevo."
     },
     "startOver": {

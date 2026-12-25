@@ -1,3 +1,5 @@
+import { isUser } from "../identity.ts";
+import type { Play } from "../stage/register.ts";
 import { currentConfig } from "../current-config.ts";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import { resolveConfigPath } from "openclaw/plugin-sdk/state-paths";
@@ -15,6 +17,7 @@ import {
   CharacterDeletePayloadSchema,
   type CharacterCreateResponse,
   PlayPayloadSchema,
+  ReleasePayloadSchema,
   type PlayResponse,
   StagePayloadSchema,
   type StageResponse,
@@ -45,7 +48,8 @@ import {
   readJsonBody,
   sendJson,
 } from "../http/helpers.ts";
-import type { Player } from "../player.ts";
+import type { Players } from "../player.ts";
+import type { Absence } from "../stage/absence.ts";
 
 /**
  * What the roster shows of a character, from their World Wiki page: its name,
@@ -203,13 +207,16 @@ export function registerCharactersHttp(
       onstage: boolean,
       together: readonly string[],
     ) => Promise<void>;
-    /** The person at the keyboard and who they play. */
-    readonly player: Player;
+    /** Everyone who plays, and the character each does. */
+    readonly players: Players;
     /** Plays a character, or nobody (`undefined`), with every effect. */
-    readonly play: (person: string, id: string | undefined) => Promise<void>;
+    readonly play: Play;
+    /** Someone invited has no page open yet, or none that was seen. */
+    readonly absence: Pick<Absence, "expect">;
   },
 ): void {
   const getConfig = () => currentConfig(api);
+  const { players } = deps;
   const systemConsole = createConsole(api);
   const route = createRouteRegistrar(api);
   registerAvatarHttp(api, route);
@@ -241,7 +248,8 @@ export function registerCharactersHttp(
     void broadcastStatus(agentId);
   });
   deps.messaging.onEvent((event) => {
-    if (event.type === "typing") {
+    // Whom a person writes to is theirs to know.
+    if (event.type === "typing" && !isUser(event.typing.senderId)) {
       void broadcastStatus(event.typing.senderId);
     }
   });
@@ -307,7 +315,7 @@ export function registerCharactersHttp(
 
   // Who the person plays: a character of the cast, or nobody (watching). The
   // character they leave goes back to their own model first.
-  route("player", "POST", async (req, res) => {
+  route("player", "POST", async (req, res, viewer) => {
     const { characterId } = PlayPayloadSchema.parse(await readJsonBody(req));
     const config = getConfig();
     if (characterId !== null) {
@@ -319,17 +327,36 @@ export function registerCharactersHttp(
       if (characterId === systemConsole.face()) {
         sendJson(res, 400, {
           error:
-            "They're the console operator. Pick someone else for that first.",
+            viewer.role === "owner"
+              ? "They're the console operator. Pick someone else for that first."
+              : "They're the world's console operator, so nobody can play them.",
         });
         return;
       }
     }
-    const before = await deps.player.playing();
-    await deps.play(deps.player.operator.id, characterId ?? undefined);
-    const after = await deps.player.playing();
+    const player = players.of(viewer);
+    const before = await player.playing();
+    await deps.play(player.person, characterId ?? undefined);
+    if (viewer.role === "collaborator" && characterId !== null)
+      deps.absence.expect(player.person.id);
+    const after = await player.playing();
     for (const id of new Set([before?.id, after?.id]))
       if (id) await broadcastStatus(id);
     sendJson(res, 200, { player: after ?? null } satisfies PlayResponse);
+  });
+
+  // The owner ends someone's play: the character goes back to their own model.
+  route("player/release", "POST", async (req, res) => {
+    const { characterId } = ReleasePayloadSchema.parse(await readJsonBody(req));
+    const played = (await players.all()).find(
+      ({ character }) => character === characterId,
+    );
+    if (played) {
+      // They may switch first: whoever they play by then stays theirs.
+      await deps.play(played.person, undefined, (id) => id === characterId);
+      await broadcastStatus(characterId);
+    }
+    sendJson(res, 200, { ok: true });
   });
 
   route("character/create", "POST", async (req, res) => {

@@ -1,11 +1,17 @@
 import { hasPlace } from "../wiki-layout.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { WorldPackageSchema } from "@kazusa/client";
 import { CARD_FILES, convertPage, foldKind } from "../characters/fold.ts";
 import { renamedText } from "../location/pages.ts";
 import { WORLD_PACKAGE } from "../world/package.ts";
-import { isPageId } from "../world/release-files.ts";
+import { plainArt } from "../world/plain-picture.ts";
+import {
+  isPageId,
+  releasedSettings,
+  releaseRule,
+} from "../world/release-files.ts";
 import {
   mergeMarkdown,
   sameMarkdown,
@@ -115,6 +121,79 @@ function mapped(
     out.set(out.has(at) ? file : at, file);
   }
   return out;
+}
+
+// ----------------------------------------------------------------- published
+
+/** The ids pictures and recordings are published under, by their own. */
+const published = new Map<string, string>();
+
+/**
+ * The id `raw`, a picture or recording whose own is `own`, is published under.
+ * Its creator's world keeps the original and stands on the version without what
+ * it hides, so by bytes alone every one of theirs would look changed here.
+ */
+function publishedId(file: string, raw: Buffer, own: string): string {
+  const kind = releaseRule(file, raw.length)?.kind;
+  if (kind !== "picture" && kind !== "voice") return own;
+  let id = published.get(own);
+  if (id === undefined) {
+    try {
+      id = blobId(plainArt(file, raw));
+    } catch {
+      // Broken, so it never went out.
+      id = own;
+    }
+    published.set(own, id);
+  }
+  return id;
+}
+
+type Json = Readonly<Record<string, unknown>>;
+const isJson = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * `theirs` with what `mine` has that publishing it left out (it isn't in
+ * `sent`), such as a cloned voice; undefined where both have something.
+ */
+function withUnsent(theirs: Json, mine: Json, sent: Json): Json | undefined {
+  const out: Record<string, unknown> = { ...theirs };
+  for (const [key, value] of Object.entries(mine)) {
+    const [next, was] = [theirs[key], sent[key]];
+    if (isJson(value) && isJson(was) && isJson(next)) {
+      const inner = withUnsent(next, value, was);
+      if (!inner) return undefined;
+      out[key] = inner;
+    } else if (isDeepStrictEqual(next, was)) out[key] = value;
+    else if (!isDeepStrictEqual(value, was)) return undefined;
+  }
+  return out;
+}
+
+/**
+ * A settings file, `raw`, whose creator's world stands on what publishing it
+ * sent: that, and `raw` with a newer release's settings in their place.
+ */
+function publishedSettings(file: string, raw: Buffer) {
+  const rule = releaseRule(file, raw.length);
+  const text = raw.toString("utf8");
+  const sent = rule && releasedSettings(rule, text);
+  if (sent === undefined) return undefined;
+  const [mine, was] = [JSON.parse(text) as Json, JSON.parse(sent) as Json];
+  return {
+    id: blobId(Buffer.from(sent)),
+    /** Whether publishing sends all it says. */
+    isWhole: isDeepStrictEqual(withUnsent(was, mine, was), was),
+    updatedTo(release: string): string | undefined {
+      try {
+        const next = withUnsent(JSON.parse(release) as Json, mine, was);
+        return next && `${JSON.stringify(next, null, 2)}\n`;
+      } catch {
+        return undefined;
+      }
+    },
+  };
 }
 
 // ---------------------------------------------------------------------- plan
@@ -313,8 +392,18 @@ export function planUpdate(
       renames,
     );
   };
-  const liveHash = (file: string) =>
-    blobId(readFileSync(path.join(live, liveFiles.get(file)!)));
+  /** What a file here is by its bytes, or else as it's published. */
+  const liveSide = (
+    file: string,
+  ): { id: string } & Partial<
+    NonNullable<ReturnType<typeof publishedSettings>>
+  > => {
+    const raw = readFileSync(path.join(live, liveFiles.get(file)!));
+    const own = blobId(raw);
+    return own === templateHash(file) || own === baseHash(file)
+      ? { id: own }
+      : (publishedSettings(file, raw) ?? { id: publishedId(file, raw, own) });
+  };
   const baseText = (file: string) => {
     const original = baseOriginal.get(file)!;
     const text = base.text(original);
@@ -389,10 +478,11 @@ export function planUpdate(
           });
         continue;
       }
-      const unchanged = md
-        ? baseText(file) !== undefined &&
-          sameMarkdown(liveText(file), baseText(file)!, LAYOUT_KEYS)
-        : liveHash(file) === baseHash(file);
+      const here = md ? undefined : liveSide(file);
+      const unchanged = here
+        ? here.id === baseHash(file) && here.isWhole !== false
+        : baseText(file) !== undefined &&
+          sameMarkdown(liveText(file), baseText(file)!, LAYOUT_KEYS);
       changes.push({
         path: file,
         outcome: unchanged ? "removed" : "orphaned",
@@ -442,15 +532,16 @@ export function planUpdate(
       });
       continue;
     }
-    const [l, t] = [liveHash(file), templateHash(file)];
-    if (l === t && !from.from) continue;
+    const [here, t] = [liveSide(file), templateHash(file)];
+    if (here.id === t && !from.from) continue;
     const b = inB ? baseHash(file) : undefined;
-    if (l === b)
+    const text = here.updatedTo?.(templateText(file));
+    if (here.id === b && (!here.updatedTo || text !== undefined))
       changes.push({
         path: file,
         outcome: "updated",
         ...from,
-        copyFromTemplate: true,
+        ...(text === undefined ? { copyFromTemplate: true } : { text }),
       });
     else if (t !== b)
       changes.push({

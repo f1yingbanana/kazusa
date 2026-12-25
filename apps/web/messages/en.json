@@ -121,9 +121,13 @@
         "label": "General",
         "description": "Name, console and new games"
       },
+      "access": {
+        "label": "Access",
+        "description": "Who can open this world"
+      },
       "publishing": {
         "label": "Publishing",
-        "description": "Share this world with others"
+        "description": "Let others start their own copy"
       },
       "models": {
         "label": "Models",
@@ -295,12 +299,12 @@
     },
     "worldUpdate": {
       "yourWorld": "Your world",
-      "versionOut": "{name} {version} is out",
+      "versionOut": "Version {version} of {name} is out",
       "newVersionOut": "A new version of {name} is out",
       "downloadSize": "{size} to download.",
       "canBringInAfterDownload": "{admin} can bring it into your world once it's downloaded, keeping everything that happened in it.",
       "viewUpdate": "View update",
-      "versionDownloaded": "{name} {version} is downloaded",
+      "versionDownloaded": "Version {version} of {name} is downloaded",
       "downloaded": "{name} is downloaded",
       "canBringIn": "{admin} can bring it into your world, keeping everything that happened in it.",
       "askAdmin": "Ask {admin}",
@@ -377,7 +381,7 @@
       "defaultName": "Save",
       "worldTime": "World time {time}",
       "savedAt": "Saved {time}",
-      "factWorld": "World {version}",
+      "factWorld": "World version {version}",
       "factBranch": "Branch {branch}",
       "factKazusa": "Kazusa {version}",
       "cautionKazusa": "Made with Kazusa {version}, so it may not load correctly.",
@@ -1514,13 +1518,16 @@
       "theirChats": "Their chats",
       "timeline": "Timeline",
       "deleteFriend": "Delete friend",
+      "endPlay": "Stop {name} playing",
+      "endPlayError": "Couldn't stop them playing",
       "makeActive": "Make active",
       "makeInactive": "Make inactive",
       "latestTurnFailed": "Latest turn failed"
     },
     "statusLine": {
       "notSimulated": "Not simulated",
-      "npc": "NPC"
+      "npc": "NPC",
+      "playedBy": "Played by {name}"
     },
     "chooser": {
       "nobodyKeyword": "nobody",
@@ -1630,7 +1637,6 @@
       "removeOutfit": "Remove outfit",
       "removeOutfitTitle": "Remove the {outfit} outfit?",
       "removeOutfitDescription": "It has no pictures.",
-      "portraits": "Portraits",
       "portraitWhat": "{name}'s {picture} look",
       "addLook": "Add a look",
       "stickers": "Stickers",
@@ -1642,6 +1648,7 @@
       "newOutfitPlaceholder": "swimsuit",
       "whatIsWornPlaceholder": "A navy one-piece and a white sun hat",
       "addOutfit": "Add outfit",
+      "outfitTakesPicture": "The {picture} picture would move into this outfit. Use another name.",
       "addStickerTitle": "A sticker for {name}",
       "addLookTitle": "A look for {name}",
       "addedPicture": "Added {picture}",
@@ -1721,19 +1728,23 @@
       "title": "Play as character",
       "description": "Be someone in the world, or watch it.",
       "cancel": "Cancel",
+      "justWatch": "Just watch",
       "confirm": "Confirm",
       "chooserLabel": "Who to play",
       "chooserGroup": "Play",
+      "playedBy": "Played by {name}",
       "playedBySomeoneElse": "Played by someone else",
       "switchError": "Couldn't switch",
       "observer": {
         "group": "Watch",
         "label": "Observer",
         "sub": "Watch without playing anyone",
-        "summary": "See everything, everywhere, and talk to nobody but the world's console."
+        "summary": "See everything, everywhere, and talk to nobody but the world's console.",
+        "summaryInvited": "See everything, everywhere, and talk to nobody."
       },
       "outcome": {
         "systemAgent": "{name} is the console operator. Pick someone else for that in Settings first.",
+        "reserved": "{name} runs the owner's console, so nobody can play them.",
         "playedElsewhere": "Someone else is already playing as {name}.",
         "alreadyPlaying": "You're already playing as {name}.",
         "alreadyWatching": "You're watching now.",
@@ -2087,7 +2098,9 @@
     "facts": {
       "timelineAction": "Timeline",
       "theirWikiAction": "Their wiki",
-      "onTheMapAction": "On the map"
+      "onTheMapAction": "On the map",
+      "profilePicture": "{name}'s profile picture",
+      "addPicture": "Add a picture"
     },
     "header": {
       "problemsLabel": "Problems on this page",
@@ -2117,9 +2130,12 @@
       "addDialog": {
         "outfitDescription": "In the {outfit} outfit.",
         "usualDescription": "In their usual clothes.",
+        "anyOutfitDescription": "Sent in any outfit without stickers of its own.",
+        "outfitStickerDescription": "In the {outfit} outfit, only its own stickers are sent.",
         "moodLabel": "Mood",
         "moodPlaceholder": "happy",
         "nameTaken": "{name} is there already: replace it from its own tile.",
+        "otherOutfit": "Names that start with {outfit} belong to that outfit.",
         "savedAs": "Saved as {name}",
         "chooseOrDrop": "Choose or drop a picture"
       }
@@ -2334,12 +2350,12 @@
       "owner": {
         "accessTitle": "Owner access",
         "accessDescription": "This browser is signed in as the owner.",
-        "signOut": "Sign out",
-        "signInTitle": "Owner sign-in",
-        "signInDescription": "You're viewing this world. To play and change settings, sign in with {tokenVar} in {envPath}.",
-        "tokenLabel": "Owner Gateway token",
-        "tokenPlaceholder": "Paste Gateway token",
-        "signIn": "Sign in"
+        "signOut": "Sign out"
+      },
+      "access": {
+        "title": "Access code",
+        "description": "Paste the link you were given, or the Gateway token if you own this world.",
+        "linkOnly": "Paste the link you were given."
       }
     },
     "general": {
@@ -2957,6 +2973,48 @@
         "reviewedTogether": "{count, plural, =2 {{names} are both reviewed toward someone, so the same events move them together. Keep more than one only if you can say what moves one and not the other.} other {{names} are all reviewed toward someone, so the same events move them together. Keep more than one only if you can say what moves one and not the other.}}"
       }
     },
+    "access": {
+      "title": "Access",
+      "description": "Everyone you let in can read every chat, yours included.",
+      "loadErrorTitle": "Couldn't load who has access",
+      "tryAgain": "Try again",
+      "failedToast": "Couldn't save that",
+      "local": {
+        "title": "Only this computer can open this world",
+        "description": "To let friends in, run <code>{command}</code> and follow what it prints."
+      },
+      "loopback": {
+        "title": "Links copied here only work on this computer",
+        "description": "Open Kazusa at your tunnel's address, then copy them there."
+      },
+      "public": {
+        "label": "Public",
+        "off": "Only you and the people below can open it.",
+        "on": "Anyone with the address can view this world."
+      },
+      "people": {
+        "title": "People",
+        "empty": "No one yet.",
+        "addPerson": "Add person",
+        "addDescription": "You pay for the AI when they play.",
+        "nameLabel": "Name",
+        "roleLabel": "Role",
+        "roles": {
+          "play": "Can play",
+          "view": "Can view"
+        },
+        "roleAria": "{name}'s role",
+        "copyLink": "Copy link",
+        "copyLinkAria": "Copy {name}'s link",
+        "copiedToast": "{name}'s link copied",
+        "copyFailedToast": "Couldn't copy the link",
+        "removeAria": "Remove {name}",
+        "removeTitle": "Remove {name}?",
+        "removePlayer": "Their link stops working right away, and the character they play goes back to the AI.",
+        "removeViewer": "Their link stops working right away.",
+        "removeAgentConfirm": "Ends {name}'s access to this world"
+      }
+    },
     "chatApps": {
       "title": "Chat apps",
       "description": "Connect external chat apps.",
@@ -3172,37 +3230,46 @@
         "pictures": "{count, plural, one {Picture} other {Pictures}}",
         "voices": "{count, plural, one {Voice} other {Voices}}"
       },
-      "publish": "Publish to {registry}",
+      "publish": "Publish",
       "update": "Publish update",
-      "size": "{size} to upload",
       "version": "Version {version}",
-      "confirm": "Press Publish on {registry}, then enter the code it shows.",
-      "open": "Open {registry}",
+      "behind": "Version {version} is out, and yours doesn't have its changes.",
+      "getUpdate": "Update",
+      "anyway": "Publish anyway",
+      "anywayTitle": "Publish without version {version}?",
+      "anywayChanged": "This undoes its changes to {count, plural, one {# file} other {# files}}.",
+      "anywayLost": "This undoes its changes.",
+      "confirm": "Press Publish on the page that opens, then enter the code.",
+      "open": "Open page",
       "code": "Code",
-      "codeWrong": "Wrong code. Check it on {registry}.",
+      "codeWrong": "Wrong code.",
       "stages": {
         "starting": "Getting ready",
         "sending": "Uploading",
         "checking": "Checking"
       },
+      "checkingNote": "You can leave this page.",
       "done": "Published",
       "waiting": "Waiting for review",
-      "reviewing": "Others can see it once {registry} approves it.",
+      "reviewing": "Others can see it once it's approved.",
       "seePage": "See page",
       "failed": "Couldn't publish",
       "public": "Goes public",
-      "publicDetail": "The World Wiki with the pages characters added, looks, voices, and what characters know at the start.",
+      "publicDetail": "The World Wiki as it is now, looks, voices, and what characters know at the start.",
       "openWiki": "Open Wiki",
       "private": "Stays private",
-      "privateDetail": "Chats, diaries, saves, keys and what characters remember from playing.",
+      "privateDetail": "Chats, diaries, saves, keys, and memories from playing.",
       "skipped": "{count, plural, one {# file left out} other {# files left out}}",
-      "skippedWhy": "Wrong file type or too big: {files}",
+      "skippedWhy": "Wrong type or too big: {files}",
       "problems": {
         "not-yours": "You can only publish worlds you started.",
+        "updating": "Finish the update first.",
         "unnamed": "Rename this world to publish it.",
-        "too-big": "Too big. The limit is 1 GB, 200 MB of voices and 5,000 wiki pages (25 MB)."
+        "too-big": "Too big. The limit is 1 GB, 200 MB of voices and 5,000 wiki pages (25 MB).",
+        "changed": "This world changed while it was being published."
       },
-      "nameIt": "Rename"
+      "nameIt": "Rename",
+      "openUpdates": "Open Updates"
     }
   },
   "setup": {
@@ -3277,12 +3344,20 @@
       "worldDefault": "World default",
       "charactersGroup": "Characters"
     },
-    "ownerGate": {
-      "title": "Sign in to set up Kazusa",
-      "description": "This Kazusa has no world yet. Its owner sets one up after signing in with its Gateway token, <code>{envVar}</code> in <code>{path}</code> on the computer running it.",
-      "tokenLabel": "Gateway token",
-      "tokenPlaceholder": "Paste Gateway token",
-      "signIn": "Sign in",
+    "accessGate": {
+      "title": "This world is private",
+      "hint": "Ask the owner for a link. If you own this world, use the Gateway token.",
+      "askHint": "Ask the owner for a link.",
+      "ownerSignIn": "Is this your world? <link>Sign in at {host}</link>",
+      "setupTitle": "Sign in to set up Kazusa",
+      "setupHint": "The terminal running Kazusa says where to find the Gateway token.",
+      "setupLabel": "Gateway token",
+      "setupSignIn": "<link>Sign in at {host}</link>"
+    },
+    "accessCode": {
+      "label": "Access code",
+      "enter": "Enter",
+      "refused": "This code doesn't work.",
       "unreachable": "Couldn't reach Kazusa. Try again."
     },
     "startOver": {

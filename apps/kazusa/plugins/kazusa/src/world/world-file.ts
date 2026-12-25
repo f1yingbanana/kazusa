@@ -43,6 +43,7 @@ import {
   type GitBinary,
   type GitProgress,
 } from "./git.ts";
+import { plainArt } from "./plain-picture.ts";
 import { ANONYMOUS, SECRET } from "./publish.ts";
 import { BAD_NAME, filesOf, RELEASE_MANIFEST } from "./release-files.ts";
 import {
@@ -53,7 +54,7 @@ import {
   OPENED_NOTE,
   originOf,
   PLACING,
-  registryEntry,
+  registeredAs,
   RELEASE_TAG,
   setRegistryEntry,
   setUntrusted,
@@ -219,13 +220,10 @@ export async function packSave(
   {
     kazusaVersion,
     newAgentDatabase,
-    plainPicture,
     report = () => {},
   }: {
     readonly kazusaVersion: string | null;
     readonly newAgentDatabase: NewAgentDatabase;
-    /** A PNG, JPEG or WebP without where and with what it was taken. */
-    readonly plainPicture: (raw: Buffer) => Promise<Buffer>;
     readonly report?: (progress: GitProgress) => void;
   },
 ): Promise<{ readonly name: string; readonly commit: string }> {
@@ -349,11 +347,10 @@ export async function packSave(
       db.close();
       rmSync(path.dirname(to), { recursive: true, force: true });
     }
-    entries.push(...(await plainSent(git, scratch, pictures, plainPicture)));
+    entries.push(...plainSent(git, scratch, pictures));
 
     // Where this world is published, its creator goes on with that one.
-    const at =
-      registryEntry(git, "published") ?? registryEntry(git, "installed");
+    const at = registeredAs(git);
     const registry = publicAddress(at?.registry);
     const trailers = Object.entries({
       "Saved-At": save.savedAt,
@@ -408,14 +405,13 @@ interface GameFile {
 /**
  * The pictures people sent, without what a photo says of where and when it was
  * taken. One that can't be read stays here, since nobody could say what is in
- * it. A GIF or AVIF goes as it is: `plainPicture` doesn't know them.
+ * it. A GIF or AVIF goes as it is: `plainArt` doesn't know them.
  */
-async function plainSent(
+function plainSent(
   git: Git,
   scratch: string,
   pictures: readonly GameFile[],
-  plainPicture: (raw: Buffer) => Promise<Buffer>,
-): Promise<GameFile[]> {
+): GameFile[] {
   const kept: GameFile[] = [];
   for (const batch of inBatches(pictures)) {
     const contents = readBlobs(
@@ -429,8 +425,12 @@ async function plainSent(
         kept.push(file);
         continue;
       }
-      const plain = await plainPicture(raw).catch(() => undefined);
-      if (!plain) continue;
+      let plain: Buffer;
+      try {
+        plain = plainArt(file.path, raw);
+      } catch {
+        continue;
+      }
       if (plain.equals(raw)) {
         kept.push(file);
         continue;

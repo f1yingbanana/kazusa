@@ -16,6 +16,7 @@ import { repoGit, streamGit, text, type Git, type GitBinary } from "./git.ts";
 import {
   commitOf,
   downloadedRelease,
+  leaveSent,
   PLAY,
   RELEASE_TAG,
   standOn,
@@ -69,6 +70,8 @@ const CACHES = new Set([".state/kazusa/memory-vectors.sqlite"]);
 const SQLITE_LOGS = ["-wal", "-shm", "-journal"] as const;
 /** The world update being resolved: a game is never saved in the middle of one. */
 const UPDATE_REPORT = ".state/kazusa/world-update/report.json";
+export const isUpdating = (world: string): boolean =>
+  existsSync(path.join(world, UPDATE_REPORT));
 
 /** The world's databases, relative to it with `/`: what a save adds of `.state`. */
 export function stateDatabases(world: string): string[] {
@@ -444,7 +447,7 @@ export function saveGame(
   },
 ): string {
   if (!isSaveRef(ref)) throw new Error(`${ref} isn't a save.`);
-  if (existsSync(path.join(world, UPDATE_REPORT)))
+  if (isUpdating(world))
     throw new Error(
       "A world update is still open. Finish it, or load a save, before saving.",
     );
@@ -623,6 +626,8 @@ export function loadGame(git: Git, world: string, ref: string): string[] {
   if (!save) throw new Error(`There's no save ${ref}.`);
   const head = commitOf(git, PLAY);
   if (!head) throw new Error("This world isn't standing on a release.");
+  // First, for a publish that ends while the files are half in.
+  leaveSent(git);
   const machine = readMachine(world);
   // Every database of the game being left goes, logs first: an old log over
   // another database corrupts it, and one the save lacks isn't the save's.
@@ -708,11 +713,7 @@ export async function freeReplacedSaves(
   } catch {
     // Not set.
   }
-  if (
-    expire === "never" ||
-    existsSync(path.join(world, UPDATE_REPORT)) ||
-    openByHand(world)
-  )
+  if (expire === "never" || isUpdating(world) || openByHand(world))
     return { freed: 0, cutShort: false };
   const before = looseBytes(git);
   const options = { cwd: world, repo: world, signal };
@@ -792,7 +793,7 @@ export function stageRequest(
     name = save.name ?? undefined;
     ref = save.ref;
   } else {
-    if (existsSync(path.join(world, UPDATE_REPORT)))
+    if (isUpdating(world))
       throw new Error(
         "A world update is still open. Finish it, or load a save, first.",
       );

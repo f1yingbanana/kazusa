@@ -21,6 +21,11 @@ interface UiState {
   readonly updateSaveDialog: { readonly open: boolean };
   /** Saving the game and loading a save. */
   readonly savesDialog: { readonly open: boolean };
+  /** The access code last sent, until the page loads again for whoever's it is. */
+  readonly entry: {
+    readonly code: string;
+    readonly state: "entering" | "refused" | "unreachable";
+  } | null;
   readonly quietKey: string | null;
   readonly dismissedFailures: ReadonlySet<string>;
 }
@@ -38,9 +43,14 @@ export const useUiStore = create<UiState>()(() => ({
   visitorWelcome: { open: false },
   updateSaveDialog: { open: false },
   savesDialog: { open: false },
+  entry: null,
   quietKey: null,
   dismissedFailures: new Set(),
 }));
+
+export function setEntry(entry: UiState["entry"]): void {
+  useUiStore.setState({ entry });
+}
 
 export function setSidebarOpen(sidebarOpen: boolean): void {
   useUiStore.setState({ sidebarOpen });

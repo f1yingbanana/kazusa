@@ -1,4 +1,3 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
@@ -9,6 +8,8 @@ import {
   WikiRemovePayloadSchema,
   WikiStickersPayloadSchema,
   WikiUploadQuerySchema,
+  splitPictureName,
+  takenByOutfit,
   type WikiBackdropsResponse,
   type WikiCharacterResponse,
 } from "@kazusa/client";
@@ -19,11 +20,13 @@ import {
   readBytes,
   readJsonBody,
   TEXT_BODY_BYTES,
+  refuseSystemAgent,
   sendJson,
+  type RouteRegistrar,
 } from "../http/helpers.ts";
 import { LOCATION_CONFIG } from "../location/config.ts";
 import type { Place } from "../location/map.ts";
-import { pictureVersion, readPictures, splitPictureName } from "../pictures.ts";
+import { pictureVersion, readPictures } from "../pictures.ts";
 import {
   backdropUrl,
   backdropsBeside,
@@ -147,10 +150,10 @@ export function registerWikiEditor(
 
   /** Runs a route's work; a refusal, conflict or bad payload says why. */
   const handle =
-    (work: (req: IncomingMessage, res: ServerResponse) => Promise<void>) =>
-    async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    (work: Parameters<RouteRegistrar>[2]): Parameters<RouteRegistrar>[2] =>
+    async (req, res, viewer): Promise<void> => {
       try {
-        await work(req, res);
+        await work(req, res, viewer);
       } catch (error) {
         if (error instanceof EditConflict)
           sendJson(res, 409, { error: error.message, current: error.current });
@@ -167,8 +170,9 @@ export function registerWikiEditor(
   route(
     "wiki/character",
     "GET",
-    handle(async (req, res) => {
+    handle(async (req, res, viewer) => {
       const { id } = WikiCharacterQuerySchema.parse(queryOf(req.url));
+      refuseSystemAgent(currentConfig(api), viewer, id);
       sendJson(res, 200, (await character(id)) satisfies WikiCharacterResponse);
     }),
   );
@@ -238,6 +242,18 @@ export function registerWikiEditor(
     handle(async (req, res) => {
       const query = WikiUploadQuerySchema.parse(queryOf(req.url));
       const where = placeOf(query);
+      if (query.mood && query.name) {
+        const { prefix, rest } = splitPictureName(
+          query.name,
+          declaredOutfits(workspaceOf(query.owner)),
+        );
+        if (rest !== query.mood)
+          throw new Refusal(
+            prefix
+              ? `Names that start with ${prefix} belong to that outfit.`
+              : "That outfit isn't there any more.",
+          );
+      }
       let bytes: Buffer;
       try {
         bytes = await readBytes(req, WIKI_MAX_PICTURE_BYTES);
@@ -275,9 +291,21 @@ export function registerWikiEditor(
       const workspace = workspaceOf(payload.id);
       const manifest = readStickersFile(workspace, true);
       const outfits = { ...(manifest.outfits ?? {}) };
+      const pictures = ["portraits", "stickers"].flatMap((dir) =>
+        (readPictures(path.join(workspace, dir)) ?? []).map(({ name }) => name),
+      );
       for (const [word, worn] of Object.entries(payload.outfits ?? {}))
         if (worn === null) delete outfits[word];
-        else outfits[word] = worn;
+        else {
+          const moved = Object.hasOwn(outfits, word)
+            ? undefined
+            : takenByOutfit(word, Object.keys(outfits), pictures);
+          if (moved)
+            throw new Refusal(
+              `The ${moved} picture would move into the ${word} outfit. Use another name.`,
+            );
+          outfits[word] = worn;
+        }
       const stickers = { ...(manifest.stickers ?? {}) };
       for (const [name, look] of Object.entries(payload.looks ?? {})) {
         const { look: _old, ...rest } = stickers[name] ?? {};

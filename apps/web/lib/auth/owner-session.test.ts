@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST as PROXY_POST } from "../../app/kazusa/[...path]/route";
-import { DELETE, POST } from "../../app/owner/route";
-import { requireLocalOwner, requireMaintainer, resolveViewer } from "./access";
+import { POST as HOST_POST } from "../../app/owner/route";
+import { DELETE, POST } from "../../app/sign-in/route";
+import {
+  PrivateWorldError,
+  requireLocalOwner,
+  requireMaintainer,
+  resolveViewer,
+} from "./access";
 import { MAX_AGE_S, ownerCookie } from "./owner-session";
 
 const TOKEN = "a".repeat(64);
@@ -20,12 +26,12 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function signIn(token: unknown, headers?: HeadersInit): Promise<Response> {
+function signIn(code: unknown, headers?: HeadersInit): Promise<Response> {
   return POST(
-    new Request(`${ORIGIN}/owner`, {
+    new Request(`${ORIGIN}/sign-in`, {
       method: "POST",
       headers: { Origin: ORIGIN, Host: "kazusa.example", ...headers },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ code }),
     }),
   );
 }
@@ -40,28 +46,45 @@ function viewerWith(cookie: string) {
 }
 
 describe("owner sign-in on a public frontend", () => {
-  it("keeps every browser a visitor until it signs in", () => {
-    expect(resolveViewer(new Headers())).toEqual({
-      role: "visitor",
-      permissions: ["observe"],
-      local: false,
-      signIn: true,
-    });
+  it("lets nobody in until they sign in", () => {
+    expect(() => resolveViewer(new Headers())).toThrow(PrivateWorldError);
   });
 
-  it("signs in with the Gateway token into an HttpOnly, strict cookie", async () => {
+  it("stays shut when its own token is missing", () => {
+    vi.stubEnv("OPENCLAW_GATEWAY_TOKEN", undefined);
+    expect(() => resolveViewer(new Headers())).toThrow(PrivateWorldError);
+  });
+
+  it("signs in with the Gateway token into an HttpOnly, same-site cookie", async () => {
     const response = await signIn(TOKEN, { "x-forwarded-proto": "https" });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ role: "owner" });
+    expect(response.status).toBe(204);
     const header = response.headers.get("set-cookie") ?? "";
     expect(header).toContain("HttpOnly");
-    expect(header).toContain("SameSite=Strict");
+    expect(header).toContain("SameSite=Lax");
     expect(header).toContain("Secure");
     // The cookie is a signature, never the token.
     expect(header).not.toContain(TOKEN);
     const viewer = viewerWith(sessionOf(response));
     expect(viewer.role).toBe("owner");
     expect(viewer.local).toBe(false);
+  });
+
+  it("signs in the server that hosts it, as Kazusa Cloud asks", async () => {
+    // A server's request has no Origin.
+    const ask = (token: unknown) =>
+      HOST_POST(
+        new Request(`${ORIGIN}/owner`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token }),
+        }),
+      );
+    const response = await ask(TOKEN);
+    expect(response.ok).toBe(true);
+    expect(sessionOf(response)).toMatch(/^kazusa_owner=/);
+    expect(viewerWith(sessionOf(response)).role).toBe("owner");
+    expect((await ask("b".repeat(64))).status).toBe(401);
+    expect((await ask(undefined)).headers.get("set-cookie")).toBeNull();
   });
 
   it("refuses a wrong, missing, oversized or cross-site sign-in", async () => {
@@ -85,7 +108,7 @@ describe("owner sign-in on a public frontend", () => {
       },
     });
     const response = await POST(
-      new Request(`${ORIGIN}/owner`, {
+      new Request(`${ORIGIN}/sign-in`, {
         method: "POST",
         headers: { Origin: ORIGIN },
         body,
@@ -95,7 +118,7 @@ describe("owner sign-in on a public frontend", () => {
     expect(response.status).toBe(413);
     expect(pulls).toBeLessThan(10);
     const declared = await POST(
-      new Request(`${ORIGIN}/owner`, {
+      new Request(`${ORIGIN}/sign-in`, {
         method: "POST",
         headers: { Origin: ORIGIN, "Content-Length": "999999" },
         body: "{}",
@@ -108,18 +131,20 @@ describe("owner sign-in on a public frontend", () => {
     const good = sessionOf(await signIn(TOKEN));
     const [name, value] = good.split("=");
     const [issued] = value.split(".");
-    expect(viewerWith(`${name}=${issued}.forged`).role).toBe("visitor");
-    expect(
-      viewerWith(`${name}=${Number(issued) - 10}.${value.split(".")[1]}`).role,
-    ).toBe("visitor");
-    expect(viewerWith(`${good}; ${good}`).role).toBe("visitor");
+    expect(() => viewerWith(`${name}=${issued}.forged`)).toThrow(
+      PrivateWorldError,
+    );
+    expect(() =>
+      viewerWith(`${name}=${Number(issued) - 10}.${value.split(".")[1]}`),
+    ).toThrow(PrivateWorldError);
+    expect(() => viewerWith(`${good}; ${good}`)).toThrow(PrivateWorldError);
     const old = ownerCookie(
       new Request(ORIGIN),
       Date.now() - (MAX_AGE_S + 60) * 1000,
     ).split(";")[0];
-    expect(viewerWith(old).role).toBe("visitor");
+    expect(() => viewerWith(old)).toThrow(PrivateWorldError);
     vi.stubEnv("OPENCLAW_GATEWAY_TOKEN", "c".repeat(64));
-    expect(viewerWith(good).role).toBe("visitor");
+    expect(() => viewerWith(good)).toThrow(PrivateWorldError);
   });
 
   it("is off unless the launcher turned it on", async () => {
@@ -136,15 +161,14 @@ describe("owner sign-in on a public frontend", () => {
     expect((await signIn(TOKEN)).status).toBe(404);
   });
 
-  it("signs out by clearing the cookie", async () => {
+  it("signs out by clearing the cookie", () => {
     const response = DELETE(
-      new Request(`${ORIGIN}/owner`, {
+      new Request(`${ORIGIN}/sign-in`, {
         method: "DELETE",
         headers: { Origin: ORIGIN, Host: "kazusa.example" },
       }),
     );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ role: "visitor" });
+    expect(response.status).toBe(204);
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
   });
 
@@ -160,7 +184,7 @@ describe("owner sign-in on a public frontend", () => {
         }),
         { params: Promise.resolve({ path: ["wiki", "save"] }) },
       );
-    expect((await call("")).status).toBe(403);
+    expect((await call("")).status).toBe(401);
     expect(upstream).not.toHaveBeenCalled();
     expect((await call(good)).status).toBe(200);
     const headers = new Headers(upstream.mock.calls[0][1]?.headers);
@@ -180,7 +204,7 @@ describe("owner sign-in on a public frontend", () => {
         method: "POST",
         headers: { cookie, Origin: ORIGIN },
       });
-    expect(requireMaintainer(request(""))?.status).toBe(403);
+    expect(requireMaintainer(request(""))?.status).toBe(401);
     expect(requireMaintainer(request(good))).toBeUndefined();
     expect(requireLocalOwner(request(good))?.status).toBe(403);
     // A read-only demo or a cloud wrapper never maintains this machine.

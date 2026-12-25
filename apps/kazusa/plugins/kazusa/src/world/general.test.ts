@@ -6,6 +6,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { fakePlayer } from "../player-fake.ts";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -207,7 +208,7 @@ function pictureRoutes(kazusa: Record<string, unknown> = {}) {
     runtime: { config: { current: () => ({}) } },
   } as unknown as OpenClawPluginApi;
   registerGeneral(api, {
-    playing: async () => undefined,
+    players: fakePlayer(),
     restartConsole: async () => {},
     worldDir: dir,
   });

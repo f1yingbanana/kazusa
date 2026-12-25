@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { VisitorNote } from "@kazusa/client";
+import type { Person, VisitorNote } from "@kazusa/client";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -8,11 +8,16 @@ import { VisitorWelcome } from "./visitor-welcome";
 
 const mocks = vi.hoisted(() => ({
   visitor: true,
+  person: undefined as Person | undefined,
   note: undefined as VisitorNote | undefined,
 }));
 
 vi.mock("@/hooks/use-access", () => ({
-  useAccess: () => ({ isReadOnly: mocks.visitor, isLoading: false }),
+  useAccess: () => ({
+    access: { person: mocks.person },
+    isReadOnly: mocks.visitor,
+    isLoading: false,
+  }),
 }));
 
 vi.mock("@/lib/source/provider", () => ({
@@ -45,10 +50,17 @@ afterEach(() => {
   cleanup();
   window.localStorage.clear();
   mocks.visitor = true;
+  mocks.person = undefined;
   mocks.note = undefined;
 });
 
 describe("the visitor welcome", () => {
+  it("doesn't greet someone the owner let in as a stranger", () => {
+    mocks.person = { id: "user:invited-1", name: "Ren" };
+    render(createElement(VisitorWelcome));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("is this install's own note: its title, text and link", async () => {
     mocks.note = {
       title: "Talk to them on Discord",

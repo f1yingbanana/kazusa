@@ -12,13 +12,13 @@ export const ROOT = path.resolve(
   "../..",
 );
 
-export type ScriptResult =
+export type ScriptResult<About = FileProblem> =
   | { readonly ok: true; readonly value: Record<string, unknown> }
   | {
       readonly ok: false;
       readonly error: string;
-      /** What went wrong with a world's file, for the page to say. */
-      readonly about?: FileProblem;
+      /** What went wrong, for the page to say in the reader's language. */
+      readonly about?: About;
     };
 
 /** How far a long script has got, as it reports it (`{"progress": …}`). */
@@ -33,14 +33,14 @@ export interface ScriptProgress {
  * handed to `onProgress` as they come. `timeout` 0 waits as long as it takes.
  * One that asks for something on its way reads it from `input`.
  */
-export function runScript(
+export function runScript<About = FileProblem>(
   script: string,
   args: readonly string[],
   timeout: number,
   onProgress?: (progress: ScriptProgress) => void,
   signal?: AbortSignal,
   input?: Readable,
-): Promise<ScriptResult> {
+): Promise<ScriptResult<About>> {
   return new Promise((resolve) => {
     if (signal?.aborted) {
       resolve({ ok: false, error: "Cancelled." });
@@ -104,7 +104,7 @@ export function runScript(
             typeof body?.error === "string"
               ? body.error
               : stderr.trim() || `${script} didn't answer.`,
-          about: body?.about as FileProblem | undefined,
+          about: body?.about as About | undefined,
         });
     });
   });

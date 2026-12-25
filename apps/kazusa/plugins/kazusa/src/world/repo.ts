@@ -3,9 +3,12 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
+  type Dirent,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -110,7 +113,41 @@ export function isClone(world: string): boolean {
   }
 }
 
-/** Git pinned to the live world's repository; undefined without git or one. */
+/** Git holds one for moments, so an older one is from a crash or a power cut. */
+const STALE_LOCK_MS = 10 * 60_000;
+
+/**
+ * Deletes the locks a stopped git left in the world's repository, each of which
+ * would refuse whatever it names for good.
+ */
+export function clearStaleLocks(world: string): void {
+  const root = path.join(world, ".git");
+  const walk = (dir: string) => {
+    let entries: Dirent[] = [];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      // A git at work deletes folders it empties.
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (full !== path.join(root, "objects")) walk(full);
+      } else if (entry.name.endsWith(".lock"))
+        try {
+          if (Date.now() - statSync(full).mtimeMs > STALE_LOCK_MS) rmSync(full);
+        } catch {
+          // Gone by now, or in use.
+        }
+    }
+  };
+  walk(root);
+}
+
+/**
+ * Git pinned to the live world's repository, without locks nobody holds;
+ * undefined without git or a repository.
+ */
 export function worldGit(world: string): Git | undefined {
   if (!existsSync(path.join(world, ".git"))) return undefined;
   const bin = findGit(kazusaRoot(world));
@@ -118,6 +155,7 @@ export function worldGit(world: string): Git | undefined {
   const git = repoGit(bin, world);
   try {
     git(["rev-parse", "--git-dir"]);
+    clearStaleLocks(world);
     return git;
   } catch {
     return undefined;
@@ -324,6 +362,10 @@ export function registryEntry(
   return { registry, world, page: read("page") || undefined };
 }
 
+/** Which of a registry's worlds this is: the one it goes to, or came from. */
+export const registeredAs = (git: Git): RegistryEntry | undefined =>
+  registryEntry(git, "published") ?? registryEntry(git, "installed");
+
 export function setRegistryEntry(
   git: Git,
   as: "installed" | "published",
@@ -466,7 +508,7 @@ function described(git: Git, release: Release): DownloadedRelease {
     // A tag without a message: no notes.
   }
   // A registry's world has its versions there, not on GitHub's pages.
-  const origin = registryEntry(git, "installed") ? undefined : originOf(git);
+  const origin = registeredAs(git) ? undefined : originOf(git);
   return {
     ...release,
     notes,
@@ -534,4 +576,24 @@ export function versionOf(git: Git): string | undefined {
 export function standOn(git: Git, commit: string): void {
   git(["update-ref", `refs/heads/${PLAY}`, commit]);
   git(["read-tree", commit]);
+  leaveSent(git);
+}
+
+/** Here while the world's files are still those being published. */
+export const PUBLISHING = "refs/kazusa/publishing";
+/**
+ * The version last sent, until the registry's answer has come: the world's
+ * files go on from it, whether or not it was taken.
+ */
+export const SENT = "refs/kazusa/sent";
+/** The newest version `SENT` is on top of without what it changed. */
+export const OVER = "refs/kazusa/over";
+
+/**
+ * For whatever puts other files in the world's place. They may lack what went
+ * out, so nothing being published goes on, and the world goes on from no more
+ * than `play` does.
+ */
+export function leaveSent(git: Git): void {
+  for (const ref of [PUBLISHING, SENT, OVER]) git(["update-ref", "-d", ref]);
 }

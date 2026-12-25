@@ -11,10 +11,12 @@ import {
   GlobeIcon,
   Share2Icon,
   SlidersHorizontalIcon,
+  UsersIcon,
   type LucideIcon,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import type { Messages } from "@/lib/i18n/messages";
+import { AccessSettings } from "./access-settings";
 import { AppearanceSettings } from "./appearance-settings";
 import { ChatAppsSettings } from "./chat-apps-settings";
 import { ConnectionSettings } from "./connection-settings";
@@ -66,6 +68,14 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     component: GeneralSettings,
   },
   {
+    id: "access",
+    group: "world",
+    icon: UsersIcon,
+    requiresPermission: "manage",
+    requiresMaintain: true,
+    component: AccessSettings,
+  },
+  {
     id: "models",
     group: "world",
     icon: BoxesIcon,
@@ -97,7 +107,7 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     id: "chat-apps",
     group: "world",
     icon: MessagesSquareIcon,
-    requiresPermission: "play",
+    requiresPermission: "manage",
     component: ChatAppsSettings,
   },
   {

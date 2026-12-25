@@ -24,7 +24,7 @@ features/                # the application, built strictly from ui/ + lib/ + hoo
   shell/                 # frame, sections, top bar, clock/, status bar + status/, More sheet,
                          #   saves, visitor welcome, command palette, details panel
   setup/                 # SetupFrame, first-run SetupGuide, CastPicker, PlayAsPicker,
-                         #   OwnerGate, StartOver
+                         #   AccessGate, StartOver
   characters/ places/ chats/ world/ stats/ timeline/ wiki/ settings/
 app/globals.css          # @layer ui-sdk; @import "tailwindcss"; @import "../ui/tailwind.css";
 app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, NuqsAdapter
@@ -106,7 +106,12 @@ and `features/characters` give them this world's live data and its actions.
   (`PackedGrid`: `columnsFor` ResizeObserver subgrids). Thinking rings a tile;
   inactive characters render dimmed/grayscale.
 - Profiles share the wiki layout (`features/wiki/world-page.tsx`, `PageColumns`
-  and `PageFacts`) with tabs: Page, Relationships, Looks, Memory and Voice.
+  and `PageFacts`) with tabs: Page, Relationships, Looks, Memory and Voice. The
+  box beside them shows their profile picture (`avatar.<ext>`), which whoever
+  runs the world changes there on the Page tab, saved at once. On Looks it shows
+  the portrait being tried on. Looks has the portraits by outfit, then one
+  Stickers section: those that name no outfit first, without a heading of their
+  own, since they may be for any clothes.
 - `StageDialog` (`stage-dialog.tsx`) manages active/inactive characters using
   `ui/checkbox.tsx` (`CheckList` / `CheckRow`) and `AlertPanel`; `PlayAsDialog`
   (`play-as-dialog.tsx`) uses `ui/choose-list.tsx` (`Observer` + cast).

@@ -221,9 +221,13 @@ happened in your world. (A world from before worlds were downloaded from their
 creators can't run any more. Kazusa offers to start a new one and keeps the old
 one in `apps/kazusa/old-worlds/`.)
 
-To let other people watch your world, `npm run public` serves it for a tunnel
-such as Cloudflare's. Everyone there can watch, and you sign in with the Gateway
-token to run it from anywhere, your phone included.
+### Play with friends
+
+`npm run public` serves your world for a tunnel such as Cloudflare's. You sign
+in with the Gateway token to run it from anywhere, your phone included. It stays
+private: under Settings > Access you make a link for each friend and choose
+whether they can play a character of their own or only view. Turn on Public to
+let anyone with the address view it.
 
 ### Talk to ARONA
 

@@ -121,9 +121,13 @@
         "label": "通用",
         "description": "名称、控制台和新游戏"
       },
+      "access": {
+        "label": "访问权限",
+        "description": "谁可以打开这个世界"
+      },
       "publishing": {
         "label": "发布",
-        "description": "与他人分享这个世界"
+        "description": "让其他人创建自己的副本"
       },
       "models": {
         "label": "模型",
@@ -295,12 +299,12 @@
     },
     "worldUpdate": {
       "yourWorld": "你的世界",
-      "versionOut": "{name} {version} 已发布",
+      "versionOut": "{name} 版本 {version} 已发布",
       "newVersionOut": "{name} 有新版本可用",
       "downloadSize": "需下载 {size}。",
       "canBringInAfterDownload": "下载完成后，{admin} 可以将其更新到你的世界中，并保留至今发生的一切。",
       "viewUpdate": "查看更新",
-      "versionDownloaded": "{name} {version} 已下载",
+      "versionDownloaded": "{name} 版本 {version} 已下载",
       "downloaded": "{name} 已下载",
       "canBringIn": "{admin} 可以将其更新到你的世界中，并保留至今发生的一切。",
       "askAdmin": "让 {admin} 处理",
@@ -377,7 +381,7 @@
       "defaultName": "存档",
       "worldTime": "世界时间 {time}",
       "savedAt": "保存于 {time}",
-      "factWorld": "世界 {version}",
+      "factWorld": "世界版本 {version}",
       "factBranch": "分支 {branch}",
       "factKazusa": "Kazusa {version}",
       "cautionKazusa": "此存档创建于 Kazusa {version}，可能无法正常加载。",
@@ -1514,13 +1518,16 @@
       "theirChats": "TA 的聊天",
       "timeline": "时间线",
       "deleteFriend": "删除好友",
+      "endPlay": "让 {name} 停止扮演",
+      "endPlayError": "无法结束对方的扮演",
       "makeActive": "让其登场",
       "makeInactive": "让其退场",
       "latestTurnFailed": "最近一回合失败"
     },
     "statusLine": {
       "notSimulated": "未模拟",
-      "npc": "NPC"
+      "npc": "NPC",
+      "playedBy": "由 {name} 扮演"
     },
     "chooser": {
       "nobodyKeyword": "无",
@@ -1630,7 +1637,6 @@
       "removeOutfit": "移除服装",
       "removeOutfitTitle": "移除“{outfit}”服装？",
       "removeOutfitDescription": "这套服装下没有任何图片。",
-      "portraits": "立绘",
       "portraitWhat": "{name} 的“{picture}”造型",
       "addLook": "添加造型",
       "stickers": "贴纸",
@@ -1642,6 +1648,7 @@
       "newOutfitPlaceholder": "泳装",
       "whatIsWornPlaceholder": "深蓝色连体泳衣配白色遮阳帽",
       "addOutfit": "添加服装",
+      "outfitTakesPicture": "图片“{picture}”会被归到这套服装下。请换一个名称。",
       "addStickerTitle": "为 {name} 添加贴纸",
       "addLookTitle": "为 {name} 添加造型",
       "addedPicture": "已添加 {picture}",
@@ -1721,19 +1728,23 @@
       "title": "扮演角色",
       "description": "化身世界中的某个人，或以旁观者身份观看。",
       "cancel": "取消",
+      "justWatch": "只观看",
       "confirm": "确认",
       "chooserLabel": "选择扮演角色",
       "chooserGroup": "扮演",
+      "playedBy": "由 {name} 扮演",
       "playedBySomeoneElse": "正由他人扮演",
       "switchError": "无法切换",
       "observer": {
         "group": "旁观",
         "label": "旁观者",
         "sub": "不扮演任何人，自由观看",
-        "summary": "随时随地查看一切，但只能与世界控制台对话。"
+        "summary": "随时随地查看一切，但只能与世界控制台对话。",
+        "summaryInvited": "随时随地查看一切，但不能与任何人对话。"
       },
       "outcome": {
         "systemAgent": "{name} 当前是控制台操作员。请先在“设置”中更换控制台操作员。",
+        "reserved": "{name} 是所有者的控制台操作员，任何人都无法扮演。",
         "playedElsewhere": "已有其他人正在扮演 {name}。",
         "alreadyPlaying": "你已经在扮演 {name} 了。",
         "alreadyWatching": "你现在已经是旁观者了。",
@@ -2087,7 +2098,9 @@
     "facts": {
       "timelineAction": "时间线",
       "theirWikiAction": "TA 的百科",
-      "onTheMapAction": "在地图上查看"
+      "onTheMapAction": "在地图上查看",
+      "profilePicture": "{name} 的头像",
+      "addPicture": "添加图片"
     },
     "header": {
       "problemsLabel": "此页面的问题",
@@ -2117,9 +2130,12 @@
       "addDialog": {
         "outfitDescription": "穿着“{outfit}”服装。",
         "usualDescription": "穿着日常服装。",
+        "anyOutfitDescription": "穿着没有专属贴纸的服装时会发送。",
+        "outfitStickerDescription": "穿着“{outfit}”服装时，只会发送这套服装的贴纸。",
         "moodLabel": "情绪",
         "moodPlaceholder": "happy",
         "nameTaken": "已存在“{name}”：请在对应的卡片上直接替换。",
+        "otherOutfit": "以“{outfit}”开头的名称属于那套服装。",
         "savedAs": "已保存为 {name}",
         "chooseOrDrop": "选择或拖入图片"
       }
@@ -2334,12 +2350,12 @@
       "owner": {
         "accessTitle": "所有者权限",
         "accessDescription": "此浏览器已作为世界所有者登录。",
-        "signOut": "退出登录",
-        "signInTitle": "所有者登录",
-        "signInDescription": "你当前处于旁观模式。如需扮演角色或修改设置，请使用 {envPath} 中的 {tokenVar} 登录。",
-        "tokenLabel": "所有者 Gateway Token",
-        "tokenPlaceholder": "粘贴 Gateway Token",
-        "signIn": "登录"
+        "signOut": "退出登录"
+      },
+      "access": {
+        "title": "访问码",
+        "description": "粘贴你收到的链接；如果这是你的世界，请使用 Gateway Token。",
+        "linkOnly": "粘贴你收到的链接。"
       }
     },
     "general": {
@@ -2957,6 +2973,48 @@
         "reviewedTogether": "{count, plural, =2 {{names} 这两项都会在夜间针对同一对象做回顾，因此同样的事件会让它们一起变动。只有你能明确区分什么事只影响其中一个时，才建议同时保留。} other {{names} 这些状态都会在夜间针对同一对象做回顾，因此同样的事件会让它们一起变动。只有你能明确区分各自受什么事件影响时，才建议同时保留多个。}}"
       }
     },
+    "access": {
+      "title": "访问权限",
+      "description": "进来的每个人都能看到所有聊天，包括你的。",
+      "loadErrorTitle": "无法加载有访问权限的人",
+      "tryAgain": "重试",
+      "failedToast": "无法保存",
+      "local": {
+        "title": "只有这台电脑可以打开这个世界",
+        "description": "要让朋友加入，请运行 <code>{command}</code>，并按照显示的提示操作。"
+      },
+      "loopback": {
+        "title": "在这里复制的链接只有这台电脑可以打开",
+        "description": "请用隧道的地址打开 Kazusa，再复制链接。"
+      },
+      "public": {
+        "label": "公开",
+        "off": "只有你和下面的人可以打开。",
+        "on": "知道地址的任何人都可以观看这个世界。"
+      },
+      "people": {
+        "title": "成员",
+        "empty": "还没有人。",
+        "addPerson": "添加成员",
+        "addDescription": "对方游玩时的 AI 费用由你承担。",
+        "nameLabel": "名字",
+        "roleLabel": "权限",
+        "roles": {
+          "play": "可以游玩",
+          "view": "仅可观看"
+        },
+        "roleAria": "{name} 的权限",
+        "copyLink": "复制链接",
+        "copyLinkAria": "复制 {name} 的链接",
+        "copiedToast": "已复制 {name} 的链接",
+        "copyFailedToast": "无法复制链接",
+        "removeAria": "移除 {name}",
+        "removeTitle": "要移除 {name} 吗？",
+        "removePlayer": "对方的链接会立即失效，所扮演的角色会交还给 AI。",
+        "removeViewer": "对方的链接会立即失效。",
+        "removeAgentConfirm": "将 {name} 移出这个世界"
+      }
+    },
     "chatApps": {
       "title": "聊天应用",
       "description": "连接外部聊天应用。",
@@ -3172,37 +3230,46 @@
         "pictures": "{count, plural, other {图片}}",
         "voices": "{count, plural, other {语音}}"
       },
-      "publish": "发布到 {registry}",
+      "publish": "发布",
       "update": "发布更新",
-      "size": "需上传 {size}",
       "version": "版本 {version}",
-      "confirm": "在 {registry} 上点击“发布”，然后输入显示的代码。",
-      "open": "打开 {registry}",
+      "behind": "版本 {version} 已发布，你的世界还没有其中的改动。",
+      "getUpdate": "更新",
+      "anyway": "仍然发布",
+      "anywayTitle": "不带版本 {version} 发布？",
+      "anywayChanged": "这会撤销它对 {count} 个文件的改动。",
+      "anywayLost": "这会撤销它的改动。",
+      "confirm": "在打开的页面上点击“发布”，然后输入代码。",
+      "open": "打开页面",
       "code": "代码",
-      "codeWrong": "代码不对。请在 {registry} 上核对。",
+      "codeWrong": "代码不对。",
       "stages": {
         "starting": "正在准备",
         "sending": "正在上传",
         "checking": "正在检查"
       },
+      "checkingNote": "你可以离开这个页面。",
       "done": "已发布",
       "waiting": "等待审核",
-      "reviewing": "{registry} 通过后，其他人就能看到。",
+      "reviewing": "通过后，其他人就能看到。",
       "seePage": "查看页面",
       "failed": "无法发布",
       "public": "会公开",
-      "publicDetail": "世界 Wiki（含角色添加的页面）、外观、语音，以及角色一开始就知道的事。",
+      "publicDetail": "当前的世界 Wiki、外观、语音，以及角色一开始就知道的事。",
       "openWiki": "打开 Wiki",
       "private": "不会公开",
-      "privateDetail": "聊天、日记、存档、密钥，以及角色在游玩中的记忆。",
+      "privateDetail": "聊天、日记、存档、密钥，以及游玩中的记忆。",
       "skipped": "未包含 {count} 个文件",
-      "skippedWhy": "文件类型不支持或太大：{files}",
+      "skippedWhy": "类型不支持或太大：{files}",
       "problems": {
         "not-yours": "只能发布你自己创建的世界。",
+        "updating": "请先完成更新。",
         "unnamed": "请先给这个世界改名，再发布。",
-        "too-big": "太大了。上限为总计 1 GB、语音 200 MB、Wiki 5,000 页（25 MB）。"
+        "too-big": "太大了。上限为总计 1 GB、语音 200 MB、Wiki 5,000 页（25 MB）。",
+        "changed": "这个世界在发布过程中有变动。"
       },
-      "nameIt": "改名"
+      "nameIt": "改名",
+      "openUpdates": "打开更新"
     }
   },
   "setup": {
@@ -3277,12 +3344,20 @@
       "worldDefault": "世界默认",
       "charactersGroup": "角色"
     },
-    "ownerGate": {
-      "title": "登录以配置 Kazusa",
-      "description": "当前 Kazusa 还没有世界。所有者需使用运行主机上 <code>{path}</code> 中的 Gateway Token <code>{envVar}</code> 登录后再进行配置。",
-      "tokenLabel": "Gateway Token",
-      "tokenPlaceholder": "粘贴 Gateway Token",
-      "signIn": "登录",
+    "accessGate": {
+      "title": "这个世界是私密的",
+      "hint": "请向所有者索取链接。如果这是你的世界，请使用 Gateway Token。",
+      "askHint": "请向所有者索取链接。",
+      "ownerSignIn": "这是你的世界吗？<link>在 {host} 登录</link>",
+      "setupTitle": "登录以配置 Kazusa",
+      "setupHint": "运行 Kazusa 的终端里写明了 Gateway Token 的位置。",
+      "setupLabel": "Gateway Token",
+      "setupSignIn": "<link>在 {host} 登录</link>"
+    },
+    "accessCode": {
+      "label": "访问码",
+      "enter": "进入",
+      "refused": "这个访问码无效。",
       "unreachable": "无法连接到 Kazusa，请重试。"
     },
     "startOver": {

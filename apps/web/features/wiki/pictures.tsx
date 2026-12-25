@@ -1,6 +1,10 @@
 "use client";
 
-import { WIKI_MAX_PICTURE_BYTES, WIKI_PICTURE_TYPES } from "@kazusa/client";
+import {
+  splitPictureName,
+  WIKI_MAX_PICTURE_BYTES,
+  WIKI_PICTURE_TYPES,
+} from "@kazusa/client";
 import { CHECKER, PictureFrame } from "@kazusa/pages";
 import {
   ImagePlusIcon,
@@ -97,6 +101,161 @@ function useBusy() {
   return [busy, run] as const;
 }
 
+/** Replace and Remove over a picture, and how replacing it is going. */
+function PictureControls({
+  what,
+  busy,
+  dragging,
+  onRemove,
+}: {
+  what: string;
+  busy: boolean;
+  dragging: boolean;
+  onRemove: () => void;
+}) {
+  const t = useTranslations("wiki");
+  return (
+    <>
+      {busy || dragging ? (
+        <div className="absolute inset-0 grid place-items-center bg-[color-mix(in_oklch,var(--ui-surface)_70%,transparent)] text-sm font-bold motion-safe:animate-ui-fade-in">
+          {busy ? (
+            <LoaderCircleIcon
+              aria-hidden
+              className="size-5 motion-safe:animate-ui-spin"
+            />
+          ) : (
+            t("pictures.dropToReplace")
+          )}
+        </div>
+      ) : null}
+      <div className="absolute inset-e-1.5 top-1.5 flex gap-1 opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 max-md:opacity-100 pointer-coarse:opacity-100">
+        <FileInputTrigger
+          aria-label={t("pictures.replaceLabel", { what })}
+          className={buttonClass({
+            tone: "soft",
+            size: "sm",
+            className: "w-7.5 bg-ui-surface px-0 shadow-ui",
+          })}
+        >
+          <RefreshCwIcon aria-hidden />
+        </FileInputTrigger>
+        <button
+          type="button"
+          disabled={busy}
+          data-disabled={busy ? "" : undefined}
+          aria-label={t("pictures.removeLabel", { what })}
+          onClick={onRemove}
+          className={buttonClass({
+            tone: "soft",
+            size: "sm",
+            className: "w-7.5 bg-ui-surface px-0 text-ui-danger shadow-ui",
+          })}
+        >
+          <Trash2Icon aria-hidden />
+        </button>
+      </div>
+    </>
+  );
+}
+
+function AskToRemove({
+  what,
+  open,
+  onOpenChange,
+  onConfirm,
+}: {
+  what: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+}) {
+  const t = useTranslations("wiki");
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertPanel
+        danger
+        title={t("pictures.removeTitle", { what })}
+        description={t("pictures.removeDescription")}
+        onConfirm={onConfirm}
+      />
+    </AlertDialog>
+  );
+}
+
+/**
+ * Lies over a picture drawn elsewhere, to replace it (a picture dropped on it
+ * does too) or remove it, or to add the one that is missing.
+ */
+export function PictureOverlay({
+  what,
+  addLabel,
+  missing,
+  onReplace,
+  onRemove,
+}: {
+  /** How a question names it: "Hina's profile picture". */
+  what: string;
+  addLabel: string;
+  missing: boolean;
+  onReplace: (file: File) => Promise<void>;
+  onRemove: () => Promise<void>;
+}) {
+  const t = useTranslations("wiki");
+  const [busy, run] = useBusy();
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <PictureDrop
+        disabled={busy}
+        onFile={(file) => run(() => onReplace(file))}
+      >
+        {({ dragging }) => (
+          <div
+            className={cx(
+              "absolute inset-0 rounded-[0.875rem] text-ui-ink",
+              dragging && "inset-ring-2 inset-ring-ui-primary",
+            )}
+          >
+            {missing ? (
+              <FileInputTrigger
+                className={buttonClass({
+                  tone: "soft",
+                  size: "sm",
+                  className:
+                    "absolute inset-x-0 bottom-3 mx-auto w-fit bg-ui-surface shadow-ui",
+                })}
+              >
+                {busy ? (
+                  <LoaderCircleIcon
+                    aria-hidden
+                    className="motion-safe:animate-ui-spin"
+                  />
+                ) : (
+                  <ImagePlusIcon aria-hidden />
+                )}
+                {dragging ? t("pictures.dropHere") : addLabel}
+              </FileInputTrigger>
+            ) : (
+              <PictureControls
+                what={what}
+                busy={busy}
+                dragging={dragging}
+                onRemove={() => setAsking(true)}
+              />
+            )}
+          </div>
+        )}
+      </PictureDrop>
+      <AskToRemove
+        what={what}
+        open={asking}
+        onOpenChange={setAsking}
+        onConfirm={() => run(onRemove)}
+      />
+    </>
+  );
+}
+
 /**
  * One picture in a gallery, whole on a checkerboard. For whoever runs the
  * world, Replace and Remove sit on it and a picture dropped on it replaces it.
@@ -131,7 +290,6 @@ export function PictureTile({
   onRemove: () => Promise<void>;
   children?: ReactNode;
 }) {
-  const t = useTranslations("wiki");
   const [busy, run] = useBusy();
   const [asking, setAsking] = useState(false);
   const picture = (dragging: boolean) => (
@@ -144,43 +302,13 @@ export function PictureTile({
         dragging ? "scale-[1.02] inset-ring-2 inset-ring-ui-primary" : undefined
       }
     >
-      {busy || dragging ? (
-        <div className="absolute inset-0 grid place-items-center bg-[color-mix(in_oklch,var(--ui-surface)_70%,transparent)] text-sm font-bold motion-safe:animate-ui-fade-in">
-          {busy ? (
-            <LoaderCircleIcon
-              aria-hidden
-              className="size-5 motion-safe:animate-ui-spin"
-            />
-          ) : (
-            t("pictures.dropToReplace")
-          )}
-        </div>
-      ) : null}
       {editable ? (
-        <div className="absolute inset-e-1.5 top-1.5 flex gap-1 opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 max-md:opacity-100">
-          <FileInputTrigger
-            aria-label={t("pictures.replaceLabel", { what })}
-            className={buttonClass({
-              tone: "soft",
-              size: "sm",
-              className: "w-7.5 bg-ui-surface px-0 shadow-ui",
-            })}
-          >
-            <RefreshCwIcon aria-hidden />
-          </FileInputTrigger>
-          <button
-            type="button"
-            aria-label={t("pictures.removeLabel", { what })}
-            onClick={() => (confirmRemove ? setAsking(true) : run(onRemove))}
-            className={buttonClass({
-              tone: "soft",
-              size: "sm",
-              className: "w-7.5 bg-ui-surface px-0 text-ui-danger shadow-ui",
-            })}
-          >
-            <Trash2Icon aria-hidden />
-          </button>
-        </div>
+        <PictureControls
+          what={what}
+          busy={busy}
+          dragging={dragging}
+          onRemove={() => (confirmRemove ? setAsking(true) : run(onRemove))}
+        />
       ) : null}
     </PictureFrame>
   );
@@ -201,14 +329,12 @@ export function PictureTile({
         {name}
       </figcaption>
       {children}
-      <AlertDialog open={asking} onOpenChange={setAsking}>
-        <AlertPanel
-          danger
-          title={t("pictures.removeTitle", { what })}
-          description={t("pictures.removeDescription")}
-          onConfirm={() => run(onRemove)}
-        />
-      </AlertDialog>
+      <AskToRemove
+        what={what}
+        open={asking}
+        onOpenChange={setAsking}
+        onConfirm={() => run(onRemove)}
+      />
     </figure>
   );
 }
@@ -281,7 +407,7 @@ export function AddTile({
       type="button"
       onClick={onClick}
       className={cx(
-        "flex flex-col items-center justify-center gap-1.5 rounded-[1rem] border-2 border-dashed border-ui-line text-[0.8125rem] font-bold text-ui-soft transition-[border-color,color] duration-200 hover:border-ui-primary hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary",
+        "flex w-full flex-col items-center justify-center gap-1.5 px-2 rounded-[1rem] border-2 border-dashed border-ui-line text-[0.8125rem] font-bold text-ui-soft transition-[border-color,color] duration-200 hover:border-ui-primary hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary",
         aspect,
       )}
     >
@@ -293,29 +419,37 @@ export function AddTile({
 
 /**
  * Adds a picture under a mood's name, in one outfit: the file is named
- * `<outfit>-<mood>`, as the character's tools know it.
+ * `<outfit>-<mood>`, as the character's tools know it. A name that would read
+ * as another of their `outfits` is refused.
  */
 export function AddPictureDialog({
   open,
   onOpenChange,
   title,
+  kind,
   outfit,
+  outfits,
   taken,
   onAdd,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  kind: "portrait" | "sticker";
   outfit: string | undefined;
+  /** The words of every outfit they have. */
+  outfits: readonly string[];
   taken: ReadonlySet<string>;
-  onAdd: (name: string, file: File) => Promise<void>;
+  onAdd: (name: string, mood: string, file: File) => Promise<void>;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {open ? (
         <AddPictureForm
           title={title}
+          kind={kind}
           outfit={outfit}
+          outfits={outfits}
           taken={taken}
           onAdd={onAdd}
           onDone={() => onOpenChange(false)}
@@ -327,15 +461,20 @@ export function AddPictureDialog({
 
 function AddPictureForm({
   title,
+  kind,
   outfit,
+  outfits,
   taken,
   onAdd,
   onDone,
 }: {
   title: string;
+  kind: "portrait" | "sticker";
   outfit: string | undefined;
+  /** The words of every outfit they have. */
+  outfits: readonly string[];
   taken: ReadonlySet<string>;
-  onAdd: (name: string, file: File) => Promise<void>;
+  onAdd: (name: string, mood: string, file: File) => Promise<void>;
   onDone: () => void;
 }) {
   const t = useTranslations("wiki");
@@ -344,7 +483,12 @@ function AddPictureForm({
   const [busy, setBusy] = useState(false);
   const word = toPictureName(mood);
   const name = word ? (outfit ? `${outfit}-${word}` : word) : "";
-  const clash = taken.has(name);
+  const { prefix, rest } = splitPictureName(name, new Set(outfits));
+  const error = taken.has(name)
+    ? t("pictures.addDialog.nameTaken", { name })
+    : prefix && rest !== word
+      ? t("pictures.addDialog.otherOutfit", { outfit: prefix })
+      : undefined;
   const preview = useMemo(
     () => (file ? URL.createObjectURL(file) : undefined),
     [file],
@@ -357,9 +501,13 @@ function AddPictureForm({
     <DialogPanel
       title={title}
       description={
-        outfit
-          ? t("pictures.addDialog.outfitDescription", { outfit })
-          : t("pictures.addDialog.usualDescription")
+        kind === "sticker"
+          ? outfit
+            ? t("pictures.addDialog.outfitStickerDescription", { outfit })
+            : t("pictures.addDialog.anyOutfitDescription")
+          : outfit
+            ? t("pictures.addDialog.outfitDescription", { outfit })
+            : t("pictures.addDialog.usualDescription")
       }
     >
       <form
@@ -367,9 +515,9 @@ function AddPictureForm({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!file || !name || clash) return;
+          if (!file || !name || error) return;
           setBusy(true);
-          void onAdd(name, file)
+          void onAdd(name, word, file)
             .then(onDone)
             .catch((failure: unknown) => toast.error(failureText(failure)))
             .finally(() => setBusy(false));
@@ -381,9 +529,7 @@ function AddPictureForm({
           autoFocus
           autoComplete="off"
           placeholder={t("pictures.addDialog.moodPlaceholder")}
-          error={
-            clash ? t("pictures.addDialog.nameTaken", { name }) : undefined
-          }
+          error={error}
           description={
             name ? t("pictures.addDialog.savedAs", { name }) : undefined
           }
@@ -421,7 +567,7 @@ function AddPictureForm({
             type="submit"
             tone="primary"
             pending={busy}
-            disabled={!file || !name || clash}
+            disabled={!file || !name || Boolean(error)}
           >
             {t("actions.confirm")}
           </Button>

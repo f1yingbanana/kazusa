@@ -2,14 +2,19 @@
 
 import type { CharacterSummary } from "@kazusa/client";
 import { EyeIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { useCast, useCharacters } from "@/hooks/use-characters";
-import { usePlay } from "@/hooks/use-play";
+import { useAccess } from "@/hooks/use-access";
+import { usePlay, usePlayedBy } from "@/hooks/use-play";
 import { useSources } from "@/lib/source/provider";
 import { firstName } from "@/lib/format";
-import { closePlayDialog, useUiStore } from "@/lib/state/ui-store";
+import {
+  closePlayDialog,
+  openPlayDialog,
+  useUiStore,
+} from "@/lib/state/ui-store";
 import { Button } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
 import { CharacterChooser, NOBODY, type Nobody } from "./character-chooser";
@@ -22,6 +27,16 @@ import { CharacterChooser, NOBODY, type Nobody } from "./character-chooser";
 export function PlayAsDialog() {
   const { open, pick } = useUiStore((state) => state.playDialog);
   const [switching, setSwitching] = useState(false);
+  const { access } = useAccess();
+  const { watching } = useSources();
+  const invited = access.role === "collaborator";
+  const asked = useRef(false);
+  // Someone invited came to play: they are asked who, once each time they come.
+  useEffect(() => {
+    if (!invited || !watching || asked.current) return;
+    asked.current = true;
+    openPlayDialog();
+  }, [invited, watching]);
   return (
     <Dialog
       open={open}
@@ -53,8 +68,10 @@ function PlayAsForm({
   const { byId } = useCharacters();
   const cast = useCast();
   const { player, watching, play } = usePlay();
+  const playedBy = usePlayedBy();
+  const { isOwner } = useAccess();
   const { world } = useSources();
-  const systemAgent = world?.console?.member;
+  const consoleFace = world?.consoleFace;
   const current = watching ? undefined : byId.get(player.id);
   const [chosen, setChosen] = useState(pick ?? current?.id ?? NOBODY);
 
@@ -63,25 +80,29 @@ function PlayAsForm({
       group: t("observer.group"),
       label: t("observer.label"),
       sub: t("observer.sub"),
-      summary: t("observer.summary"),
+      summary: isOwner ? t("observer.summary") : t("observer.summaryInvited"),
       icon: <EyeIcon />,
     }),
-    [t],
+    [t, isOwner],
   );
 
   const next = chosen === NOBODY ? undefined : byId.get(chosen);
   const playedElsewhere = (one: CharacterSummary) =>
     Boolean(one.status?.playedBy) && one.id !== current?.id;
   const elsewhere = Boolean(next && playedElsewhere(next));
-  const isSystemAgent = next !== undefined && next.id === systemAgent;
+  const isConsole = next !== undefined && next.id === consoleFace;
   const unchanged = (next?.id ?? NOBODY) === (current?.id ?? NOBODY);
+  const playedByText = (one: CharacterSummary) => {
+    const name = playedBy(one.id);
+    return name ? t("playedBy", { name }) : t("playedBySomeoneElse");
+  };
   const rowOf = (one: CharacterSummary) =>
-    playedElsewhere(one)
-      ? { sub: t("playedBySomeoneElse"), disabled: true }
-      : {};
+    playedElsewhere(one) ? { sub: playedByText(one), disabled: true } : {};
   const outcome = (target: CharacterSummary | undefined) => {
-    if (target && target.id === systemAgent)
-      return t("outcome.systemAgent", { name: firstName(target.name) });
+    if (target && target.id === consoleFace)
+      return t(isOwner ? "outcome.systemAgent" : "outcome.reserved", {
+        name: firstName(target.name),
+      });
     if (target && playedElsewhere(target))
       return t("outcome.playedElsewhere", { name: firstName(target.name) });
     if ((target?.id ?? NOBODY) === (current?.id ?? NOBODY))
@@ -102,7 +123,7 @@ function PlayAsForm({
   };
 
   async function confirm() {
-    if (!play || unchanged || elsewhere || isSystemAgent) return;
+    if (!play || unchanged || elsewhere || isConsole) return;
     setSwitching(true);
     try {
       await play(next?.id ?? null);
@@ -126,11 +147,11 @@ function PlayAsForm({
       footer={
         <>
           <DialogClose render={<Button tone="ghost" disabled={switching} />}>
-            {t("cancel")}
+            {watching && !isOwner ? t("justWatch") : t("cancel")}
           </DialogClose>
           <Button
             tone="primary"
-            disabled={!play || unchanged || elsewhere || isSystemAgent}
+            disabled={!play || unchanged || elsewhere || isConsole}
             pending={switching}
             onClick={() => void confirm()}
           >

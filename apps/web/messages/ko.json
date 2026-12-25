@@ -121,9 +121,13 @@
         "label": "일반",
         "description": "이름, 콘솔, 새 게임"
       },
+      "access": {
+        "label": "접근 권한",
+        "description": "이 월드를 열 수 있는 사람"
+      },
       "publishing": {
         "label": "게시",
-        "description": "이 월드를 다른 사람과 공유"
+        "description": "다른 사람이 자기 월드로 시작하게 합니다"
       },
       "models": {
         "label": "모델",
@@ -295,12 +299,12 @@
     },
     "worldUpdate": {
       "yourWorld": "내 월드",
-      "versionOut": "{name} {version} 출시",
+      "versionOut": "{name} 버전 {version} 출시",
       "newVersionOut": "{name}의 새 버전 출시",
       "downloadSize": "다운로드 크기: {size}",
       "canBringInAfterDownload": "다운로드가 끝나면 {admin}이(가) 지금까지의 기록을 유지한 채 월드에 반영할 수 있습니다.",
       "viewUpdate": "업데이트 보기",
-      "versionDownloaded": "{name} {version} 다운로드 완료",
+      "versionDownloaded": "{name} 버전 {version} 다운로드 완료",
       "downloaded": "{name} 다운로드 완료",
       "canBringIn": "{admin}이(가) 지금까지의 기록을 유지한 채 월드에 반영할 수 있습니다.",
       "askAdmin": "{admin}에게 요청",
@@ -377,7 +381,7 @@
       "defaultName": "저장 데이터",
       "worldTime": "월드 시각 {time}",
       "savedAt": "저장 시각 {time}",
-      "factWorld": "월드 {version}",
+      "factWorld": "월드 버전 {version}",
       "factBranch": "브랜치 {branch}",
       "factKazusa": "Kazusa {version}",
       "cautionKazusa": "Kazusa {version}에서 만든 데이터이므로 정상적으로 불러오지 못할 수 있습니다.",
@@ -1514,13 +1518,16 @@
       "theirChats": "채팅 보기",
       "timeline": "타임라인",
       "deleteFriend": "친구 삭제",
+      "endPlay": "{name}의 플레이 종료",
+      "endPlayError": "플레이를 종료하지 못했습니다",
       "makeActive": "활성화",
       "makeInactive": "비활성화",
       "latestTurnFailed": "최근 턴 실패"
     },
     "statusLine": {
       "notSimulated": "시뮬레이션 안 함",
-      "npc": "NPC"
+      "npc": "NPC",
+      "playedBy": "{name} 플레이 중"
     },
     "chooser": {
       "nobodyKeyword": "없음",
@@ -1630,7 +1637,6 @@
       "removeOutfit": "복장 삭제",
       "removeOutfitTitle": "{outfit} 복장을 삭제할까요?",
       "removeOutfitDescription": "등록된 이미지가 없습니다.",
-      "portraits": "초상화",
       "portraitWhat": "{name}의 {picture} 표정",
       "addLook": "표정 추가",
       "stickers": "스티커",
@@ -1642,6 +1648,7 @@
       "newOutfitPlaceholder": "수영복",
       "whatIsWornPlaceholder": "네이비 원피스 수영복과 흰색 챙모자",
       "addOutfit": "복장 추가",
+      "outfitTakesPicture": "{picture} 이미지가 이 복장으로 옮겨집니다. 다른 이름을 입력하세요.",
       "addStickerTitle": "{name}의 스티커 추가",
       "addLookTitle": "{name}의 표정 추가",
       "addedPicture": "{picture} 추가됨",
@@ -1721,19 +1728,23 @@
       "title": "캐릭터로 플레이",
       "description": "월드 속 인물이 되어 플레이하거나 관전하세요.",
       "cancel": "취소",
+      "justWatch": "관전만 하기",
       "confirm": "확인",
       "chooserLabel": "플레이할 캐릭터",
       "chooserGroup": "플레이",
+      "playedBy": "{name} 플레이 중",
       "playedBySomeoneElse": "다른 사람이 플레이 중",
       "switchError": "전환할 수 없습니다",
       "observer": {
         "group": "관전",
         "label": "관전자",
         "sub": "아무도 플레이하지 않고 관전",
-        "summary": "월드의 모든 곳을 지켜보며, 월드 콘솔하고만 대화합니다."
+        "summary": "월드의 모든 곳을 지켜보며, 월드 콘솔하고만 대화합니다.",
+        "summaryInvited": "월드의 모든 곳을 지켜보며, 아무와도 대화하지 않습니다."
       },
       "outcome": {
         "systemAgent": "{name} 캐릭터는 콘솔 담당자입니다. 먼저 설정에서 다른 담당자를 선택하세요.",
+        "reserved": "{name} 캐릭터는 소유자의 콘솔 담당자라서 아무도 플레이할 수 없습니다.",
         "playedElsewhere": "다른 사용자가 이미 {name} 캐릭터로 플레이 중입니다.",
         "alreadyPlaying": "이미 {name} 캐릭터로 플레이 중입니다.",
         "alreadyWatching": "현재 관전 중입니다.",
@@ -2087,7 +2098,9 @@
     "facts": {
       "timelineAction": "타임라인",
       "theirWikiAction": "개인 위키",
-      "onTheMapAction": "지도에서 보기"
+      "onTheMapAction": "지도에서 보기",
+      "profilePicture": "{name}의 프로필 이미지",
+      "addPicture": "이미지 추가"
     },
     "header": {
       "problemsLabel": "이 문서의 문제",
@@ -2117,9 +2130,12 @@
       "addDialog": {
         "outfitDescription": "{outfit} 복장입니다.",
         "usualDescription": "평상복 차림입니다.",
+        "anyOutfitDescription": "전용 스티커가 없는 복장일 때 보냅니다.",
+        "outfitStickerDescription": "{outfit} 복장일 때는 이 복장의 스티커만 보냅니다.",
         "moodLabel": "표정",
         "moodPlaceholder": "happy",
         "nameTaken": "{name} 이미지는 이미 등록되어 있습니다. 해당 타일에서 교체하세요.",
+        "otherOutfit": "{outfit}(으)로 시작하는 이름은 그 복장에 속합니다.",
         "savedAs": "{name} 이름으로 저장됨",
         "chooseOrDrop": "이미지를 선택하거나 끌어다 놓으세요"
       }
@@ -2334,12 +2350,12 @@
       "owner": {
         "accessTitle": "소유자 권한",
         "accessDescription": "이 브라우저는 소유자로 로그인되어 있습니다.",
-        "signOut": "로그아웃",
-        "signInTitle": "소유자 로그인",
-        "signInDescription": "현재 관전 모드입니다. 플레이하거나 설정을 바꾸려면 {envPath}의 {tokenVar} 값으로 로그인하세요.",
-        "tokenLabel": "소유자 Gateway 토큰",
-        "tokenPlaceholder": "Gateway 토큰 붙여넣기",
-        "signIn": "로그인"
+        "signOut": "로그아웃"
+      },
+      "access": {
+        "title": "접근 코드",
+        "description": "받은 링크를 붙여넣으세요. 소유자라면 Gateway 토큰을 사용하세요.",
+        "linkOnly": "받은 링크를 붙여넣으세요."
       }
     },
     "general": {
@@ -2957,6 +2973,48 @@
         "reviewedTogether": "{count, plural, =2 {{names} 둘 다 상대에 대한 수면 정리 항목이므로 같은 사건에 함께 변합니다. 한쪽만 변하는 조건을 명확히 구분할 수 있을 때만 함께 두세요.} other {{names} 모두 상대에 대한 수면 정리 항목이므로 같은 사건에 함께 변합니다. 각각 다르게 변하는 조건을 명확히 구분할 수 있을 때만 함께 두세요.}}"
       }
     },
+    "access": {
+      "title": "접근 권한",
+      "description": "들어온 사람은 누구나 내 채팅을 포함한 모든 채팅을 읽을 수 있습니다.",
+      "loadErrorTitle": "접근할 수 있는 사람을 불러오지 못했습니다",
+      "tryAgain": "다시 시도",
+      "failedToast": "저장하지 못했습니다",
+      "local": {
+        "title": "이 월드는 이 컴퓨터에서만 열 수 있습니다",
+        "description": "친구를 초대하려면 <code>{command}</code>를 실행하고 표시되는 안내를 따르세요."
+      },
+      "loopback": {
+        "title": "여기서 복사한 링크는 이 컴퓨터에서만 열 수 있습니다",
+        "description": "터널 주소로 Kazusa를 연 다음 거기서 링크를 복사하세요."
+      },
+      "public": {
+        "label": "공개",
+        "off": "나와 아래 사람들만 열 수 있습니다.",
+        "on": "주소를 아는 사람은 누구나 이 월드를 볼 수 있습니다."
+      },
+      "people": {
+        "title": "사람",
+        "empty": "아직 아무도 없습니다.",
+        "addPerson": "사람 추가",
+        "addDescription": "이 사람이 플레이할 때 드는 AI 비용은 내가 냅니다.",
+        "nameLabel": "이름",
+        "roleLabel": "역할",
+        "roles": {
+          "play": "플레이 가능",
+          "view": "보기만 가능"
+        },
+        "roleAria": "{name} 님의 역할",
+        "copyLink": "링크 복사",
+        "copyLinkAria": "{name} 님의 링크 복사",
+        "copiedToast": "{name} 님의 링크를 복사했습니다",
+        "copyFailedToast": "링크를 복사하지 못했습니다",
+        "removeAria": "{name} 님 내보내기",
+        "removeTitle": "{name} 님을 내보낼까요?",
+        "removePlayer": "링크가 바로 작동을 멈추고, 플레이하던 캐릭터는 AI에게 돌아갑니다.",
+        "removeViewer": "링크가 바로 작동을 멈춥니다.",
+        "removeAgentConfirm": "이 월드에서 {name} 님 내보내기"
+      }
+    },
     "chatApps": {
       "title": "채팅 앱",
       "description": "외부 채팅 앱을 연결합니다.",
@@ -3172,37 +3230,46 @@
         "pictures": "{count, plural, other {그림}}",
         "voices": "{count, plural, other {음성}}"
       },
-      "publish": "{registry}에 게시",
+      "publish": "게시",
       "update": "업데이트 게시",
-      "size": "업로드할 크기 {size}",
       "version": "버전 {version}",
-      "confirm": "{registry}에서 게시를 누르고 표시된 코드를 입력하세요.",
-      "open": "{registry} 열기",
+      "behind": "새 버전({version})이 나왔지만 이 월드에는 그 변경 사항이 없습니다.",
+      "getUpdate": "업데이트",
+      "anyway": "그래도 게시",
+      "anywayTitle": "버전 {version} 없이 게시할까요?",
+      "anywayChanged": "해당 버전에서 변경된 파일 {count}개가 되돌려집니다.",
+      "anywayLost": "해당 버전의 변경 사항이 되돌려집니다.",
+      "confirm": "열리는 페이지에서 게시를 누른 다음 코드를 입력하세요.",
+      "open": "페이지 열기",
       "code": "코드",
-      "codeWrong": "코드가 다릅니다. {registry}에서 확인하세요.",
+      "codeWrong": "코드가 다릅니다.",
       "stages": {
         "starting": "준비 중",
         "sending": "업로드 중",
         "checking": "확인 중"
       },
+      "checkingNote": "이 페이지를 떠나도 됩니다.",
       "done": "게시했습니다",
       "waiting": "확인을 기다리는 중",
-      "reviewing": "{registry}에서 승인하면 다른 사람도 볼 수 있습니다.",
+      "reviewing": "승인되면 다른 사람도 볼 수 있습니다.",
       "seePage": "페이지 보기",
       "failed": "게시하지 못했습니다",
       "public": "공개됨",
-      "publicDetail": "월드 위키(캐릭터가 추가한 페이지 포함), 모습, 음성, 캐릭터가 처음부터 아는 것.",
+      "publicDetail": "지금의 월드 위키, 모습, 음성, 캐릭터가 처음부터 아는 것.",
       "openWiki": "위키 열기",
       "private": "공개되지 않음",
-      "privateDetail": "채팅, 일기, 저장 데이터, 키, 플레이하며 생긴 캐릭터의 기억.",
+      "privateDetail": "채팅, 일기, 저장 데이터, 키, 플레이하며 생긴 기억.",
       "skipped": "제외된 파일 {count}개",
-      "skippedWhy": "지원하지 않는 형식이거나 너무 큰 파일입니다: {files}",
+      "skippedWhy": "지원하지 않는 형식이거나 너무 큽니다: {files}",
       "problems": {
         "not-yours": "직접 시작한 월드만 게시할 수 있습니다.",
+        "updating": "먼저 업데이트를 마치세요.",
         "unnamed": "게시하려면 이 월드의 이름을 바꾸세요.",
-        "too-big": "너무 큽니다. 최대 전체 1GB, 음성 200MB, 위키 5,000쪽(25MB)입니다."
+        "too-big": "너무 큽니다. 최대 전체 1GB, 음성 200MB, 위키 5,000쪽(25MB)입니다.",
+        "changed": "게시하는 동안 이 월드가 바뀌었습니다."
       },
-      "nameIt": "이름 바꾸기"
+      "nameIt": "이름 바꾸기",
+      "openUpdates": "업데이트 열기"
     }
   },
   "setup": {
@@ -3277,12 +3344,20 @@
       "worldDefault": "월드 기본값",
       "charactersGroup": "캐릭터"
     },
-    "ownerGate": {
-      "title": "Kazusa 설정을 위해 로그인하세요",
-      "description": "이 Kazusa에는 아직 월드가 없습니다. 실행 중인 컴퓨터의 <code>{path}</code> 파일에 있는 Gateway 토큰 <code>{envVar}</code> 값으로 소유자가 로그인해 설정할 수 있습니다.",
-      "tokenLabel": "Gateway 토큰",
-      "tokenPlaceholder": "Gateway 토큰 붙여넣기",
-      "signIn": "로그인",
+    "accessGate": {
+      "title": "비공개 월드입니다",
+      "hint": "소유자에게 링크를 요청하세요. 소유자라면 Gateway 토큰을 사용하세요.",
+      "askHint": "소유자에게 링크를 요청하세요.",
+      "ownerSignIn": "내 월드인가요? <link>{host}에서 로그인</link>",
+      "setupTitle": "Kazusa 설정을 위해 로그인하세요",
+      "setupHint": "Gateway 토큰의 위치는 Kazusa를 실행 중인 터미널에 표시됩니다.",
+      "setupLabel": "Gateway 토큰",
+      "setupSignIn": "<link>{host}에서 로그인</link>"
+    },
+    "accessCode": {
+      "label": "접근 코드",
+      "enter": "입장",
+      "refused": "사용할 수 없는 코드입니다.",
       "unreachable": "Kazusa에 연결할 수 없습니다. 다시 시도하세요."
     },
     "startOver": {

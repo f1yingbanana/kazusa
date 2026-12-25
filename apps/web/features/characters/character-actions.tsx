@@ -17,6 +17,7 @@ import {
   SquareIcon,
   StarIcon,
   UserMinusIcon,
+  UserXIcon,
 } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -27,14 +28,17 @@ import { useChats } from "@/hooks/use-chats";
 import { useFriendship } from "@/hooks/use-friends";
 import { usePlace, usePlayer, usePosition } from "@/hooks/use-location";
 import { useObservedChat } from "@/hooks/use-observed-chats";
+import { usePlayedBy } from "@/hooks/use-play";
 import { useStage } from "@/hooks/use-stage";
 import { usePageName } from "@/hooks/use-wiki";
 import { firstName } from "@/lib/format";
+import { releaseCharacter } from "@/lib/source/player/http";
 import { useSources } from "@/lib/source/provider";
 import { useDraftChat } from "@/lib/state/chat-draft";
 import { toggleWatch, useWatchlist } from "@/lib/state/preferences-store";
 import type { Presence } from "@/ui/avatar";
 import { Button, IconButton } from "@/ui/button";
+import { toast } from "@/ui/toast";
 import { DetailActions, DetailActionsEnd } from "@/ui/detail";
 import {
   Menu,
@@ -70,7 +74,8 @@ export function CharacterActions({
   const id = character.id;
   const isAgent = character.kind === "agent";
   const status = useCharacterStatus(isAgent ? id : undefined);
-  const { canPlay } = useAccess();
+  const { canPlay, canManage } = useAccess();
+  const playedBy = usePlayedBy()(id);
   const { resolved, watching, operator, world } = useSources();
   const player = usePlayer();
   const position = usePosition(id);
@@ -149,6 +154,16 @@ export function CharacterActions({
     void setParams({ ...profilePatch(id), "wiki.part": "memory" });
   const showBrain = isAgent && resolved.brain === "live";
   const showChats = canMessage && canObserve;
+  const canEndPlay = canManage && playedBy !== undefined;
+  async function endPlay() {
+    try {
+      await releaseCharacter(id);
+    } catch (error) {
+      toast.error(t("endPlayError"), {
+        description: error instanceof Error ? error.message : undefined,
+      });
+    }
+  }
   const canStage = isAgent && stageLive && !status?.playedBy;
   const onProfile = params.view === "characters" && params.character === id;
 
@@ -354,7 +369,17 @@ export function CharacterActions({
               >
                 {t("timeline")}
               </MenuItem>
-              {(isFriend && canPlay) || canStage ? <MenuSeparator /> : null}
+              {(isFriend && canPlay) || canStage || canEndPlay ? (
+                <MenuSeparator />
+              ) : null}
+              {canEndPlay ? (
+                <MenuItem
+                  icon={<UserXIcon aria-hidden />}
+                  onSelect={() => void endPlay()}
+                >
+                  {t("endPlay", { name: playedBy })}
+                </MenuItem>
+              ) : null}
               {isFriend && canPlay ? (
                 <MenuItem
                   icon={<UserMinusIcon aria-hidden />}
@@ -403,8 +428,8 @@ export function CharacterActions({
 
 /**
  * Thinking, typing or offstage when they are (being awake is the ordinary case,
- * the dot says it), NPC, then their nearest group or, with `doing`, what
- * they're doing now, their group when nothing.
+ * the dot says it), NPC, then who else plays them, else their nearest group or,
+ * with `doing`, what they're doing now, their group when nothing.
  */
 export function StatusLine({
   character,
@@ -418,6 +443,7 @@ export function StatusLine({
   const t = useTranslations("characters.statusLine");
   const presenceText = usePresenceText();
   const pageName = usePageName();
+  const playedBy = usePlayedBy()(character.id);
   const status = useCharacterStatus(
     character.kind === "agent" ? character.id : undefined,
   );
@@ -427,7 +453,7 @@ export function StatusLine({
   const text = [
     presence === "idle" ? null : presenceText(presence) || t("notSimulated"),
     character.kind === "npc" ? t("npc") : null,
-    task ?? group,
+    playedBy ? t("playedBy", { name: playedBy }) : (task ?? group),
   ]
     .filter(Boolean)
     .join(" · ");
