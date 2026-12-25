@@ -130,7 +130,7 @@ const PLAYER = { id: "user:player", name: "Player" };
 describe("readRelease", () => {
   it("takes only a world's own files", () => {
     put(".state/state/openclaw.sqlite", "chats");
-    put("openclaw.json", "config");
+    put("openclaw.json", "{}");
     put("shared/stats.json", "{}");
     put("shared/cover.webp", "picture");
     put("shared/code/index.ts", "code");
@@ -182,6 +182,9 @@ describe("readRelease", () => {
     );
     expect(paths()).not.toContain(page);
     expect(readRelease(world).withheld).toContain(page);
+    // OpenClaw reads one with comments, and who plays is in there.
+    put("openclaw.json", "{ /* mine */ }");
+    expect(() => readRelease(world)).toThrow("openclaw.json");
   });
 
   it("takes only what's known of a settings file", () => {

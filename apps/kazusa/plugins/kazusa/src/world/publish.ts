@@ -301,13 +301,16 @@ const readManifest = (world: string) =>
  * own manifest, which can name somebody else once a version was taken over it.
  */
 function playing(world: string): string[] {
+  const file = path.join(world, "openclaw.json");
   let config: { plugins?: { entries?: { kazusa?: Manifest["kazusa"] } } } = {};
   try {
-    config = JSON.parse(
-      readFileSync(path.join(world, "openclaw.json"), "utf8"),
-    ) as typeof config;
+    if (existsSync(file))
+      config = JSON.parse(readFileSync(file, "utf8")) as typeof config;
   } catch {
-    // Not set up yet.
+    // Their page would go out, and can't be taken back.
+    throw new Error(
+      "openclaw.json isn't plain JSON, so Kazusa can't tell whose page to leave out. Fix it, then publish.",
+    );
   }
   return [readManifest(world).kazusa, config.plugins?.entries?.kazusa].flatMap(
     (kazusa) => kazusa?.config?.user?.id ?? [],
