@@ -1524,6 +1524,7 @@ export class Messaging {
       this.shared.leaving.delete(who);
       if (deleted || !left.length) return;
       await this.serial.enqueue("messages", async () => {
+        const joined: ChatConversation[] = [];
         for (const id of left) {
           const chat = this.chats.get(id);
           if (!chat || chat.members.includes(who)) continue;
@@ -1533,8 +1534,11 @@ export class Messaging {
             needsProjection: true,
           };
           await this.saveChat(back);
-          await this.announce(back, who, [randomUUID()], "joins the chat");
+          joined.push(back);
         }
+        // Told once they are back in all of them, in case telling fails.
+        for (const chat of joined)
+          await this.announce(chat, who, [randomUUID()], "joins the chat");
         await this.projectChats();
         await this.flushLedgers();
       });

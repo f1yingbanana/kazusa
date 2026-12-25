@@ -800,30 +800,27 @@ describe("conversation routing and management", () => {
 
   it("puts someone back in their groups when they aren't deleted after all", async () => {
     const h = setup();
-    for (const title of ["Tea", "Lunch"])
+    for (const title of ["Tea", "Lunch", "Choir"])
       await h.send({ requestId: title, title, members: ["bob", "carol"] });
     const groups = async () =>
       (await h.messaging.listChats("carol")).map(({ members }) => members);
     const everyone = ["alice", "bob", "carol"];
 
     const settle = await h.messaging.leaveGroups("bob");
-    expect(await groups()).toEqual([
-      ["alice", "carol"],
-      ["alice", "carol"],
-    ]);
+    expect(await groups()).toEqual(Array(3).fill(["alice", "carol"]));
     await settle(false);
-    expect(await groups()).toEqual([everyone, everyone]);
+    expect(await groups()).toEqual(Array(3).fill(everyone));
 
-    // Failing at the second group brings back the first.
+    // Failing at the third group brings back the others, told or not.
     const register = h.register.getMockImplementation()!;
     let told = 0;
     h.register.mockImplementation(async (key, value, options) => {
       // Earlier ones are saved again as they reach each ledger.
-      if (!h.retained.has(key) && ++told === 2) throw new Error("disk full");
+      if (!h.retained.has(key) && ++told >= 3) throw new Error("disk full");
       await register(key, value, options);
     });
     await expect(h.messaging.leaveGroups("bob")).rejects.toThrow("disk full");
-    expect(await groups()).toEqual([everyone, everyone]);
+    expect(await groups()).toEqual(Array(3).fill(everyone));
   });
 
   it("rejects foreign keys, outsiders, removed members and edits to direct chats", async () => {
