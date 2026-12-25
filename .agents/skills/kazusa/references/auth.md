@@ -144,6 +144,15 @@ preferences. Extend registries and hooks rather than fork the UI.
   answers with an HttpOnly cookie. A link fills the box in: `/#code=<code>` for
   a member, `/#owner=<token>` for the owner. Whoever holds a code is that
   person.
+- **A code that works once** signs the owner in from a host's link, so the token
+  is never in a browser's address, where it would stay good for whoever saw it.
+  The host's server signs in at `POST /owner`, asks `POST /owner/code` with that
+  cookie for `{code}`, and sends the browser to `/#code=<code>`. It works for a
+  minute (`lib/auth/owner-code.ts`), in memory only; used, expired and unknown
+  codes get the 401 of any wrong code. Only the owner's cookie can ask for one,
+  and no page can (`Origin`), as a script would then hold what an HttpOnly
+  cookie keeps from it. The session it opens is as old as the one that asked, so
+  codes never outlast the 30 days.
 - **Changing or taking access back** (`/access`, owner only) counts from the
   next request and ends open event streams at once (`lib/auth/open-streams.ts`):
   a stream outlives the check on its request, so anything else long-lived must
@@ -218,8 +227,9 @@ from another site reloads), Secure under HTTPS, valid 30 days. The token itself
 is not stored in the cookie. Token rotation signs out every device;
 `DELETE /sign-in` signs out that browser. A host's server signs in at
 `POST /owner` with `{token}`: Kazusa Cloud calls it on worlds of every version,
-so keep its address and shape. This optional desktop/tunnel flow is separate
-from a read-only public demo.
+so keep its address and shape. It then opens the world for its owner with a
+one-time code (above). This optional desktop/tunnel flow is separate from a
+read-only public demo.
 
 The signed-in desktop owner may maintain setup/start-over and app/world updates
 (`requireMaintainer`, `canMaintain`); setup/start-over refuse an existing world.
