@@ -827,6 +827,20 @@ describe("acting a voice message", () => {
     });
   });
 
+  it("says a line in a scene untranslated only until it can be translated", async () => {
+    const complete = vi
+      .fn(async (_: { systemPrompt: string }) => ({ text: "着いた!" }))
+      .mockResolvedValueOnce({ text: "" });
+    const { said } = await spoken(
+      { voiceLanguage: "ja" },
+      { text: "I made it!", mood: "shy" },
+      complete,
+      3,
+    );
+    // The third play is the second's clip.
+    expect(said).toEqual(["[shy] I made it!", "[shy] 着いた!"]);
+  });
+
   it("leaves lines said face to face with their one cue", async () => {
     const { said, asked } = await spoken(
       {},

@@ -843,8 +843,8 @@ export function registerVoices(
           return await synthesize(model, said, call, true);
         },
       );
-      // Heard unacted for once: the next play asks again.
-      if (directions && !reworked) return clip;
+      // Heard unacted or untranslated for once: the next play asks again.
+      if ((directions || name) && !reworked) return clip;
       writeWhole(path.join(clipsDir(), `${key}.${clip.format}`), clip.audio);
       clipFormats?.set(key, clip.format);
       return clip;
