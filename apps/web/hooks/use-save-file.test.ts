@@ -54,8 +54,22 @@ it("waits for the file to be made, then hands it to the browser", async () => {
     await vi.advanceTimersByTimeAsync(1_000);
     await done;
   });
-  expect(clicked).toEqual(["/saves/file/download"]);
+  expect(clicked).toEqual(["/saves/file/download?ref=a"]);
   expect(hook.preparing).toBeNull();
+});
+
+it.each([
+  ["before it was asked", [{ ref: "b", progress: { percent: 40 } }]],
+  ["since", [{ ref: "a" }, { ref: "b", name: "Harbor.kazusa" }]],
+])("downloads no other save, being made %s", async (_, answers) => {
+  const clicked = serving(answers);
+  let failed: unknown;
+  act(() => {
+    hook.download("a").catch((error: unknown) => (failed = error));
+  });
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(String(failed)).toContain("Another save is being prepared");
+  expect(clicked).toEqual([]);
 });
 
 it("says why it couldn't be made", async () => {

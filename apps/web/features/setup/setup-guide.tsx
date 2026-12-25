@@ -349,6 +349,8 @@ export function SetupGuide({
         });
       case "damaged":
         return t("errors.fileDamaged");
+      case "replaced":
+        return t("errors.fileReplaced");
       case "no-room":
         return t("errors.noRoom", {
           needed: formatBytes(about.needed),

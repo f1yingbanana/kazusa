@@ -815,6 +815,8 @@ export function createSetup(
   /** The file being sent, how much of it is here, and what came of it. */
   let sending:
     | {
+        /** Which sending of a file it is, by the page that sends it. */
+        readonly id: string;
         readonly bytes: number;
         readonly input: PassThrough;
         received: number;
@@ -822,6 +824,8 @@ export function createSetup(
         error?: unknown;
       }
     | undefined;
+  /** Setup going on. Whatever would replace the world it's for waits for it. */
+  let applying: Promise<unknown> | undefined;
   /** One part at a time, whoever sends them. */
   let taking: Promise<unknown> = Promise.resolve();
 
@@ -829,24 +833,38 @@ export function createSetup(
    * Takes the part of a world's file that starts at `from`, of `bytes` in all;
    * `from` 0 starts it over. In parts, since what is in front of Kazusa may let
    * no more through at once, and one cut short is sent again from where it
-   * stopped: this answers how much is here. `prepare(FILE_ID)` then waits for
-   * the world in it.
+   * stopped: this answers how much is here. A newer `id` takes the place of the
+   * one being sent, which is told so. `prepare(FILE_ID)` then waits for the
+   * world in it.
    */
   function receive(
+    id: string,
     from: number,
     bytes: number,
     part: AsyncIterable<Uint8Array>,
   ): Promise<{ readonly received: number }> {
     const taken = taking.then(async () => {
       if (from === 0) {
+        await applying;
         await cancelDownload();
-        startOpening(bytes);
+        startOpening(id, bytes);
       }
       const file = sending;
-      if (!file || file.bytes !== bytes) return { received: 0 };
+      if (!file) return { received: 0 };
+      if (file.id !== id)
+        throw new Error("Another file took its place.", {
+          cause: { problem: "replaced" } satisfies FileProblem,
+        });
       if (file.received === from)
         for await (const chunk of part) {
           if (file.input.destroyed) break;
+          if (file.received + chunk.length > file.bytes) {
+            await cancelDownload();
+            sending = undefined;
+            throw new Error("That file is longer than it should be.", {
+              cause: { problem: "damaged" } satisfies FileProblem,
+            });
+          }
           file.received += chunk.length;
           if (file.input.write(chunk)) continue;
           await new Promise<void>((resolve) => {
@@ -857,7 +875,7 @@ export function createSetup(
             file.input.on("drain", go).on("close", go);
           });
         }
-      if (file.received >= bytes) file.input.end();
+      if (file.received === file.bytes) file.input.end();
       if (file.error) throw failedOpening();
       return { received: file.received };
     });
@@ -872,9 +890,10 @@ export function createSetup(
     return error;
   }
 
-  function startOpening(bytes: number): void {
+  function startOpening(id: string, bytes: number): void {
     const controller = new AbortController();
     const file: NonNullable<typeof sending> = {
+      id,
       bytes,
       input: new PassThrough(),
       received: 0,
@@ -1139,8 +1158,27 @@ export function createSetup(
     await rename(temporary, configFile);
   }
 
-  async function apply(request: SetupRequest): Promise<void> {
+  /**
+   * Sets the world up. One at a time: a page whose request was cut off asks
+   * again while the first still goes on, and has only to wait for it.
+   */
+  function apply(request: SetupRequest): Promise<void> {
+    const applied = Promise.resolve(applying).then(() => applyNow(request));
+    const settled = applied
+      .catch(() => {})
+      .then(() => {
+        if (applying === settled) applying = undefined;
+      });
+    applying = settled;
+    return applied;
+  }
+
+  async function applyNow(request: SetupRequest): Promise<void> {
     if (existsSync(configFile)) return;
+    // Another page's, still on its way in: not the one this page showed, and
+    // the rest of it might be waiting for this to end.
+    if (request.world === FILE_ID && active?.id === FILE_ID)
+      throw new Error("Another file is being opened.");
     if (!(await catalog.list()).some(({ id }) => id === request.world))
       throw new Error(`Unknown world: ${request.world}`);
     if (
@@ -1253,7 +1291,13 @@ export function createSetup(
     outdated,
     startOver,
     status,
-    prepare,
+    prepare: async (id: string, signal?: AbortSignal): Promise<WorldOption> => {
+      if (applying) {
+        await applying;
+        signal?.throwIfAborted();
+      }
+      return prepare(id, signal);
+    },
     receive,
     cancelDownload,
     apply,

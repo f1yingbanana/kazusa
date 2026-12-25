@@ -9,16 +9,18 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statfsSync,
   statSync,
   writeFileSync,
 } from "node:fs";
+import type * as Fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { zstdDecompressSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
 import { openOpenClawAgentDatabase } from "openclaw/plugin-sdk/sqlite-runtime";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openMessageDatabase } from "../messaging/message-database.ts";
 import { CHUNKS, MESSAGES } from "../messaging/message-tables.ts";
 import { planUpdate } from "../world-update/plan.ts";
@@ -47,6 +49,11 @@ import {
   placeGame,
   readPacked,
 } from "./world-file.ts";
+
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof Fs>();
+  return { ...fs, statfsSync: vi.fn(fs.statfsSync) };
+});
 
 const bin = findGit(process.cwd())!;
 const ORIGIN = "https://git.example/harbor.git";
@@ -568,6 +575,31 @@ describe("a world's file", () => {
     expect(everything(into)).not.toContain("taken at home");
   });
 
+  it("isn't made when the pictures it stores again would fill the disk", async () => {
+    await play();
+    const MB = 1024 ** 2;
+    for (const name of ["a", "b", "c"])
+      writeFileSync(
+        path.join(world, `.state/kazusa/sent-pictures/${name}.jpg`),
+        Buffer.alloc(9 * MB, name),
+      );
+    // As much as Kazusa leaves free, and room for two of them.
+    const bavail = 220 * MB;
+    vi.mocked(statfsSync).mockReturnValueOnce({
+      ...statfsSync(world),
+      bavail,
+      bsize: 1,
+    });
+    const refused = await download().catch((error: unknown) => error);
+    expect(refused).toMatchObject({
+      about: { problem: "no-room", free: bavail },
+    });
+    // And one more, while it's on its way into git.
+    const { needed } = (refused as { about: { needed: number } }).about;
+    expect(needed).toBeGreaterThan((200 + 4 * 9) * MB);
+    expect(needed).toBeLessThan((200 + 5 * 9) * MB);
+  });
+
   it("isn't made while a page holds a key", async () => {
     await play();
     for (const [file, holds] of [
@@ -704,6 +736,8 @@ describe("a world's file", () => {
       kazusa: { systemAgent: "bo" },
     });
 
+    // Ticked, had it been set up again.
+    rmSync(path.join(into, "openclaw.json"));
     await place(into, true);
     expect(kazusa()).toMatchObject({ systemAgent: "amy" });
     expect(isUntrusted(opened)).toBe(false);
@@ -799,6 +833,26 @@ describe("a world's file", () => {
       },
     );
 
+    it("goes by the file, whatever is left of the world", async () => {
+      await play();
+      const into = await opened();
+      const before = kept(into);
+      await placing(into, () => {});
+      rmSync(path.join(into, "workspaces"), { recursive: true });
+      clearPlaced(repoGit(bin, into), into);
+      expect(kept(into)).toEqual(before);
+    });
+
+    it("never touches a world that is set up, however late it's asked", async () => {
+      await play();
+      const into = await opened();
+      await placing(into, () => {});
+      put("openclaw.json", "{}", into);
+      const played = kept(into);
+      await expect(placing(into, () => {})).rejects.toThrow("set up already");
+      expect(kept(into)).toEqual(played);
+    });
+
     it("goes on when it ended before OpenClaw had made its tables", async () => {
       await play();
       const into = await open(await download());
@@ -863,6 +917,9 @@ describe("a stranger's file", () => {
         ]),
       ) as unknown as string,
     });
+
+  const somebody = () =>
+    tree([["40000", "amy", tree([["100644", "IDENTITY.md", blob("# Amy")]])]]);
 
   /** The file of a world of these entries on a base of those. */
   async function fileOf(
@@ -971,6 +1028,7 @@ describe("a stranger's file", () => {
       return fileOf([
         ["40000", ".state", tree([["40000", "kazusa", kazusa]])],
         ["100644", "package.json", blob(PACKAGE)],
+        ["40000", "workspaces", somebody()],
       ]);
     };
     const user = { id: "user:me", name: "Me" };
@@ -982,6 +1040,19 @@ describe("a stranger's file", () => {
     ])
       await expect(open(await game(bad))).rejects.toThrow(
         "its game can't be read",
+      );
+  });
+
+  it("is refused with nobody in it", async () => {
+    const pkg = ["100644", "package.json", blob(PACKAGE)] as const;
+    const readme = tree([["100644", "README.md", blob("x")]]);
+    for (const entries of [
+      [pkg],
+      [pkg, ["100644", "workspaces", blob("x")] as const],
+      [pkg, ["40000", "workspaces", readme] as const],
+    ])
+      await expect(open(await fileOf(entries))).rejects.toThrow(
+        "there is nobody in it",
       );
   });
 
@@ -1065,9 +1136,9 @@ describe("a stranger's file", () => {
           ]),
         ],
         ["100644", "package.json", blob(PACKAGE)],
+        ["40000", "workspaces", somebody()],
       ]),
     );
-    mkdirSync(path.join(into, "workspaces"));
     await place(into, false);
     const placed = new DatabaseSync(
       path.join(into, ".state/kazusa/messages.sqlite"),

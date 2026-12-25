@@ -3,15 +3,19 @@ import { sendFile } from "./send-file";
 
 const MB = 1024 * 1024;
 let parts: { at: number; size: number }[];
+let ids: Set<string | null>;
 /** Answers each part in turn; what isn't here takes the whole part. */
 let answers: ((at: number, size: number) => unknown)[];
 
 beforeEach(() => {
   parts = [];
+  ids = new Set();
   answers = [];
   vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1_000 });
   vi.stubGlobal("fetch", async (url: string, init: { body: Blob }) => {
-    const at = Number(new URL(url, "http://kazusa").searchParams.get("at"));
+    const { searchParams } = new URL(url, "http://kazusa");
+    ids.add(searchParams.get("id"));
+    const at = Number(searchParams.get("at"));
     const { size } = init.body;
     parts.push({ at, size });
     const answer = answers.shift() ?? (() => ({ received: at + size }));
@@ -37,6 +41,10 @@ it("sends the start alone, then the rest in parts", async () => {
     { at: 1024 + 16 * MB, size: 16 * MB },
     { at: 1024 + 32 * MB, size: 8 * MB - 1024 },
   ]);
+  expect(ids.size).toBe(1);
+  // Chosen again, it is another sending.
+  await send(1);
+  expect(ids.size).toBe(2);
 });
 
 it("stops at the start of a file that can't be opened", async () => {

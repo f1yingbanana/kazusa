@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   cpSync,
   existsSync,
@@ -404,6 +405,16 @@ describe("listWorlds and cloneWorld", () => {
     ]);
     expect(await cloneWorld(root, "file")).toBe("file");
 
+    // A pick that is here already lets go of one that was cut short.
+    put(path.join(live, ".state/opening/.git/objects/pack/tmp_pack"), "big");
+    await cloneWorld(root, "file");
+    expect(existsSync(path.join(live, ".state/opening"))).toBe(true);
+    await cloneWorld(root, "demo");
+    put(path.join(live, ".state/opening/.git/objects/pack/tmp_pack"), "big");
+    await cloneWorld(root, "demo");
+    expect(existsSync(path.join(live, ".state/opening"))).toBe(false);
+    await open(bytes);
+
     // Its game is put in place, and then setup fails.
     const stores = () => {
       const file = path.join(live, ".state/state/openclaw.sqlite");
@@ -438,6 +449,26 @@ describe("listWorlds and cloneWorld", () => {
     put(path.join(live, "openclaw.json"), "{}");
     await expect(open(bytes)).rejects.toThrow("set up already");
   }, 20_000);
+
+  it("ends when it's stopped with more of a file on its way in", async () => {
+    const app = path.join(kazusa().root, "apps/kazusa");
+    const child = spawn(
+      process.execPath,
+      [path.resolve("scripts/world.mjs"), "open", "1000000"],
+      { env: { ...process.env, KAZUSA_APP_DIR: app } },
+    );
+    const id = "a".repeat(40);
+    child.stdin.write(
+      `# v2 git bundle\n${id} refs/kazusa/file/0.0.1\n\nPACK\0\0\0\x02\0\0\0\x05`,
+    );
+    // How far it has got.
+    await once(child.stdout, "data");
+    child.stdin.on("error", () => {});
+    child.stdin.write("\0".repeat(500_000));
+    child.kill("SIGTERM");
+    await once(child, "close");
+    expect(existsSync(path.join(app, "world/.state/opening"))).toBe(false);
+  }, 10_000);
 
   it("knows which addresses in a file are ones it offers itself", () => {
     const { root } = kazusa();

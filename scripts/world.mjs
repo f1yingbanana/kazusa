@@ -554,6 +554,8 @@ export async function cloneWorld(root, picked, report, signal) {
     if (openedWorld(world)) return FILE_ID;
     throw new Error("Choose the file again.");
   }
+  // As big as a file whose opening was cut short, and no use to this one.
+  rmSync(opening(world), { recursive: true, force: true });
   const sources = readSources(root);
   const id =
     sources.find((entry) => entry.id === picked || sameRepo(entry.url, picked))
@@ -586,7 +588,6 @@ export async function cloneWorld(root, picked, report, signal) {
   if (starter && clonedFrom(bin, world) === STARTER_ORIGIN) return id;
   if (existsSync(path.join(world, "openclaw.json")))
     throw new Error("A world is set up already.");
-  rmSync(opening(world), { recursive: true, force: true });
   const partial = path.join(appDir(root), "library", ".world.cloning");
   rmSync(partial, { recursive: true, force: true });
   mkdirSync(path.dirname(partial), { recursive: true });
@@ -706,13 +707,17 @@ const uprightPicture = async (raw) =>
 export async function packFile(root, ref, report) {
   const { world } = liveGit(root);
   const state = mkdtempSync(path.join(tmpdir(), "kazusa-pack-"));
-  process.once("exit", () => rmSync(state, { recursive: true, force: true }));
-  return packSave(gitOrFail(root), world, ref, {
-    kazusaVersion: kazusaVersion(root),
-    newAgentDatabase: await agentDatabases(state),
-    plainPicture: uprightPicture,
-    report,
-  });
+  try {
+    return await packSave(gitOrFail(root), world, ref, {
+      kazusaVersion: kazusaVersion(root),
+      newAgentDatabase: await agentDatabases(state),
+      plainPicture: uprightPicture,
+      report,
+    });
+  } finally {
+    // Only now, to come after OpenClaw's own, which still writes there.
+    process.once("exit", () => rmSync(state, { recursive: true, force: true }));
+  }
 }
 
 /** Whether this Kazusa offers worlds from `address` itself. */
@@ -1190,7 +1195,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     pack: async () => ({ name: await packFile(root, id ?? "", progress) }),
     "forget-file": () => (forgetPacked(liveGit(root).git), {}),
     open: () =>
-      openFile(root, process.stdin, Number(id), progress, controller.signal),
+      openFile(
+        root,
+        process.stdin,
+        Number(id),
+        progress,
+        controller.signal,
+        // Left open, one that was stopped halfway would keep this running.
+      ).finally(() => process.stdin.destroy()),
     "is-newer": () => {
       const here = kazusaVersion(root);
       return { newer: isNewer(id ?? "", here), here };

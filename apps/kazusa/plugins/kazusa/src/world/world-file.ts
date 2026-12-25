@@ -4,7 +4,6 @@ import {
   existsSync,
   mkdirSync,
   openSync,
-  readdirSync,
   readFileSync,
   readSync,
   realpathSync,
@@ -87,6 +86,8 @@ export type FileProblem =
       readonly needed: number;
       readonly free: number;
     }
+  /** Another took its place while it was being sent. */
+  | { readonly problem: "replaced" }
   /** A page of the world's holds a key. */
   | { readonly problem: "key"; readonly file: string };
 
@@ -281,11 +282,19 @@ export async function packSave(
   const files = filesOf(git, save.commit);
   const blobs = new Map(files.map((file) => [file.path, file]));
   const databases = files.filter(({ path: file }) => file.endsWith(".sqlite"));
-  // Each is taken out in turn, copied, and stored again, packed.
+  const pictures = files.filter(
+    (file) => file.path.startsWith(`${SENT_PICTURES}/`) && isState(file),
+  );
+  // Each database is taken out in turn, copied, and stored again, packed. A
+  // picture is too, but no smaller, and a few of them at a time.
+  const sizes = (some: readonly GameFile[]): number =>
+    some.reduce((sum, { bytes }) => sum + bytes, 0);
   needRoom(
     world,
-    databases.reduce((sum, { bytes }) => sum + bytes / 2, 0) +
-      2 * Math.max(0, ...databases.map(({ bytes }) => bytes)),
+    sizes(databases) / 2 +
+      2 * Math.max(0, ...databases.map(({ bytes }) => bytes)) +
+      sizes(pictures) +
+      Math.max(0, ...[...inBatches(pictures)].map(sizes)),
   );
   const scratch = path.join(world, ".git", "kazusa-file");
   rmSync(scratch, { recursive: true, force: true });
@@ -378,16 +387,7 @@ export async function packSave(
       db.close();
       rmSync(path.dirname(to), { recursive: true, force: true });
     }
-    entries.push(
-      ...(await plainSent(
-        git,
-        scratch,
-        files.filter(
-          (file) => file.path.startsWith(`${SENT_PICTURES}/`) && isState(file),
-        ),
-        plainPicture,
-      )),
-    );
+    entries.push(...(await plainSent(git, scratch, pictures, plainPicture)));
 
     // Where this world is published, its creator goes on with that one.
     const at =
@@ -794,6 +794,7 @@ export async function openWorldFile(
   needRoom(into, 2 * files.reduce((sum, file) => sum + file.bytes, 0));
 
   const kept = files.filter((file) => isSafe(file.path) && !isState(file));
+  if (!castOf(files).size) throw refuse("there is nobody in it");
   writeOut(git, into, kept);
   try {
     WorldPackageSchema.parse(
@@ -904,9 +905,21 @@ function gameOf(git: Git, world: string) {
   };
 }
 
-/** The databases among `files` that somebody in the world here has. */
-function databasesOf(files: ReturnType<typeof filesOf>, world: string) {
-  const cast = new Set(readdirSync(path.join(world, "workspaces")));
+/** Who has a folder among `files`, from anybody. */
+const castOf = (files: readonly { readonly path: string }[]) =>
+  new Set(
+    files.flatMap(({ path: file }) => {
+      const [folder, id, inside] = file.split("/");
+      return folder === "workspaces" && inside && isSafe(file) ? [id] : [];
+    }),
+  );
+
+/**
+ * The databases among `files` that somebody in them has. By the file alone,
+ * never by what is in `world/`, so that clearing names what placing did.
+ */
+function databasesOf(files: ReturnType<typeof filesOf>) {
+  const cast = castOf(files);
   return files.flatMap(({ path: file, blob }) => {
     const id = AGENT.exec(file)?.[1];
     return file === MESSAGES || (id && cast.has(id))
@@ -942,7 +955,7 @@ export function clearPlaced(git: Git, world: string): void {
   const placing = path.join(world, ".git", PLACING);
   if (!existsSync(placing)) return;
   const { files, pictures, stores } = gameOf(git, world);
-  for (const { file } of databasesOf(files, world)) removeDatabase(world, file);
+  for (const { file } of databasesOf(files)) removeDatabase(world, file);
   for (const { path: file } of pictures) removeFile(world, file);
   if (existsSync(path.join(world, SHARED_DB))) {
     const shared = new DatabaseSync(path.join(world, SHARED_DB));
@@ -986,6 +999,9 @@ export async function placeGame(
 ): Promise<GameSettings> {
   const git = repoGit(bin, world);
   const { commit, files, settings, stores, pictures } = gameOf(git, world);
+  // Whoever asks late: the game there now is being played.
+  if (existsSync(path.join(world, "openclaw.json")))
+    throw new Error("A world is set up already.");
   // What an earlier try left, which may have been trusted.
   clearPlaced(git, world);
   const placing = path.join(world, ".git", PLACING);
@@ -1026,7 +1042,7 @@ export async function placeGame(
   const here = new Map([[HERE, JSON.stringify(world).slice(1, -1)] as const]);
   try {
     writeOut(git, world, pictures);
-    for (const { file, blob, id } of databasesOf(files, world)) {
+    for (const { file, blob, id } of databasesOf(files)) {
       isMine();
       const from = path.join(scratch, "old.sqlite");
       extract(bin, git, blob, from);

@@ -860,15 +860,23 @@ describe("setup", () => {
 
     it("takes it in parts, goes on where one stopped, and opens it", async () => {
       const setup = opening();
-      expect(await setup.receive(0, 10, part("abc"))).toEqual({ received: 3 });
+      expect(await setup.receive("a", 0, 10, part("abc"))).toEqual({
+        received: 3,
+      });
       // From 0 starts over; a part from anywhere else but the end is dropped.
-      expect(await setup.receive(0, 11, part("abc"))).toEqual({ received: 3 });
-      expect(await setup.receive(1, 11, part("zz"))).toEqual({ received: 3 });
-      expect(await setup.receive(3, 11, part("defgh"))).toEqual({
+      expect(await setup.receive("a", 0, 11, part("abc"))).toEqual({
+        received: 3,
+      });
+      expect(await setup.receive("a", 1, 11, part("zz"))).toEqual({
+        received: 3,
+      });
+      expect(await setup.receive("a", 3, 11, part("defgh"))).toEqual({
         received: 8,
       });
       const picked = setup.prepare("file");
-      expect(await setup.receive(8, 11, part("ijk"))).toEqual({ received: 11 });
+      expect(await setup.receive("a", 8, 11, part("ijk"))).toEqual({
+        received: 11,
+      });
       expect(await picked).toMatchObject({
         id: "file",
         downloaded: true,
@@ -878,12 +886,89 @@ describe("setup", () => {
       expect(sent).toContain("abcdefghijk");
     });
 
+    it("lets a newer one take its place, once", async () => {
+      const setup = opening();
+      await setup.receive("a", 0, 6, part("abc"));
+      await setup.receive("b", 0, 6, part("uvw"));
+      const replaced = { cause: { problem: "replaced" } };
+      await expect(setup.receive("a", 3, 6, part("def"))).rejects.toMatchObject(
+        replaced,
+      );
+      expect(await setup.receive("b", 3, 6, part("xyz"))).toEqual({
+        received: 6,
+      });
+      await setup.prepare("file");
+      expect(sent).toContain("uvwxyz");
+      await expect(setup.receive("a", 3, 6, part("def"))).rejects.toMatchObject(
+        replaced,
+      );
+    });
+
+    it("takes no more of it than was announced", async () => {
+      const setup = opening();
+      await setup.receive("a", 0, 5, part("abc"));
+      await expect(setup.receive("a", 3, 5, part("def"))).rejects.toMatchObject(
+        { cause: { problem: "damaged" } },
+      );
+      // It starts over.
+      expect(await setup.receive("a", 3, 5, part("de"))).toEqual({
+        received: 0,
+      });
+      expect(sent).not.toContain("d");
+    });
+
+    it("sets it up once, however often it's asked", async () => {
+      const setup = opening();
+      await setup.receive("a", 0, 4, part("good"));
+      await setup.prepare("file");
+      const request = { world: "file", cast: [] };
+      const asked = [setup.apply(request), setup.apply(request)];
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await Promise.all([...asked, setup.apply(request)]);
+      expect(placed).toEqual(["game, untrusted", "done"]);
+    });
+
+    it("lets nothing take the world's place while it's being set up", async () => {
+      const setup = opening();
+      await setup.receive("a", 0, 4, part("good"));
+      await setup.prepare("file");
+      const done: string[] = [];
+      const note = (what: string) => () =>
+        done.push(
+          `${what}, ${existsSync(path.join(app, "world/openclaw.json"))}`,
+        );
+      await Promise.all([
+        setup.apply({ world: "file", cast: [] }).then(note("set up")),
+        setup.prepare("cast-world").then(note("pick")),
+        setup.receive("b", 0, 9, part("x")).then(note("file")),
+      ]);
+      expect(done.toSorted()).toEqual([
+        "file, true",
+        "pick, true",
+        "set up, true",
+      ]);
+      await setup.cancelDownload();
+    });
+
+    it("doesn't set up a file that another page is still sending", async () => {
+      const setup = opening();
+      await setup.receive("a", 0, 4, part("good"));
+      await setup.prepare("file");
+      await setup.receive("b", 0, 4, part("go"));
+      const start = setup.apply({ world: "file", cast: [] });
+      const third = setup.receive("c", 0, 4, part("good"));
+      await expect(start).rejects.toThrow("Another file is being opened.");
+      expect(await third).toEqual({ received: 4 });
+      expect(placed).toEqual([]);
+      await setup.prepare("file");
+    });
+
     it("says once why it couldn't be opened", async () => {
       const setup = opening();
-      await setup.receive(0, 3, part("bad")).catch(() => {});
+      await setup.receive("a", 0, 3, part("bad")).catch(() => {});
       await expect(setup.prepare("file")).rejects.toThrow("damaged");
       sent = "";
-      await setup.receive(0, 4, part("good"));
+      await setup.receive("a", 0, 4, part("good"));
       await expect(setup.prepare("file")).resolves.toMatchObject({
         id: "file",
       });
@@ -891,7 +976,7 @@ describe("setup", () => {
 
     it("goes on with its game, paused, and says whether it is trusted", async () => {
       const setup = opening();
-      await setup.receive(0, 4, part("good"));
+      await setup.receive("a", 0, 4, part("good"));
       await setup.prepare("file");
       await setup.apply({ world: "file", cast: [] });
       const kazusa = () => config().plugins.entries.kazusa.config;
@@ -905,7 +990,7 @@ describe("setup", () => {
       rmSync(path.join(app, "world"), { recursive: true });
 
       const again = opening();
-      await again.receive(0, 4, part("good"));
+      await again.receive("a", 0, 4, part("good"));
       await again.prepare("file");
       await again.apply({ world: "file", cast: [], trusted: true });
       expect(placed.at(-2)).toBe("game, trusted");

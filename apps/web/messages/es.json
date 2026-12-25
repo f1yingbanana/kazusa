@@ -236,6 +236,7 @@
       "listError": "No se pudieron cargar las partidas guardadas.",
       "actionError": "No funcionó.",
       "fileHasKey": "{file} contiene lo que parece una clave API. Quítala, guarda la partida y descarga ese guardado.",
+      "fileBusy": "Se está preparando otra partida guardada. Inténtalo de nuevo cuando termine.",
       "noRoom": "No hay suficiente espacio libre. Se necesitan {needed} y quedan {free}.",
       "wikiPage": "La página «{page}» de la wiki de {name}"
     },
@@ -3349,6 +3350,7 @@
         "fileNewer": "Creado con Kazusa {version} y esta es la {here}. Actualiza Kazusa primero.",
         "sendFailed": "El envío se detuvo. Revisa tu conexión e inténtalo de nuevo.",
         "fileDamaged": "Está dañado. Descárgalo de nuevo.",
+        "fileReplaced": "Se eligió otro archivo en otra página.",
         "noRoom": "No hay suficiente espacio libre. Se necesitan {needed} y quedan {free}."
       },
       "actions": {

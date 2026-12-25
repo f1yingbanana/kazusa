@@ -40,7 +40,8 @@ export function useSaveFile() {
   };
 
   /** Why it couldn't be made, in the reader's own words if we have any. */
-  const failure = (file: Packing | null): string => {
+  const failure = (ref: string, file: Packing | null): string => {
+    if (file && file.ref !== ref) return t("fileBusy");
     const about = file?.about;
     if (about?.problem === "key") {
       // Where they'd look for it, when it's a page they can open here.
@@ -67,14 +68,15 @@ export function useSaveFile() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ref }),
       });
-      while (file && !file.name && !file.error) {
-        setPreparing({ ref: file.ref, percent: file.progress?.percent ?? 0 });
+      // Another page may be having one made: it's told of that one instead.
+      while (file?.ref === ref && !file.name && !file.error) {
+        setPreparing({ ref, percent: file.progress?.percent ?? 0 });
         await new Promise((resolve) => setTimeout(resolve, POLL_MS));
         file = await ask();
       }
-      if (!file || file.error) throw new Error(failure(file));
+      if (file?.ref !== ref || file.error) throw new Error(failure(ref, file));
       const link = document.createElement("a");
-      link.href = "/saves/file/download";
+      link.href = `/saves/file/download?ref=${encodeURIComponent(ref)}`;
       link.download = "";
       link.click();
     } finally {

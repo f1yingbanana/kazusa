@@ -8,6 +8,7 @@ import type { FileAnswer } from "../../../lib/setup/send-file";
 import { setup, whyNot } from "../../../lib/setup/setup";
 
 const PartSchema = z.object({
+  id: z.string().min(1).max(100),
   at: z.coerce.number().int().min(0),
   bytes: z.coerce.number().int().min(1),
 });
@@ -17,9 +18,9 @@ const answer = (body: FileAnswer, status = 200) =>
 
 /**
  * Takes a world's file, `bytes` long, a part at a time from the byte `at`, and
- * answers how much of it is here (`setup.receive`). The first part is the start
- * of the file alone, which says whether this Kazusa can open it. The owner
- * only, like `/setup`.
+ * answers how much of it is here (`setup.receive`). `id` says which sending of
+ * a file it is part of. The first part is the start of the file alone, which
+ * says whether this Kazusa can open it. The owner only, like `/setup`.
  */
 export async function POST(request: Request): Promise<Response> {
   const denied = requireMaintainer(request);
@@ -29,7 +30,7 @@ export async function POST(request: Request): Promise<Response> {
   );
   if (!parsed.success || !request.body)
     return answer({ error: "Which part of the file is that?" }, 400);
-  const { at, bytes } = parsed.data;
+  const { id, at, bytes } = parsed.data;
   let part: AsyncIterable<Uint8Array> = Readable.fromWeb(
     request.body as ReadableStream<Uint8Array>,
   );
@@ -54,7 +55,7 @@ export async function POST(request: Request): Promise<Response> {
     part = Readable.from([start]);
   }
   try {
-    return answer(await setup.receive(at, bytes, part));
+    return answer(await setup.receive(id, at, bytes, part));
   } catch (error) {
     return answer(whyNot(error), 400);
   }

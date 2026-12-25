@@ -24,16 +24,21 @@ export async function sendFile(
   file: File,
   signal: AbortSignal,
 ): Promise<FileFailure | null> {
+  // `randomUUID` isn't there on a page opened over plain HTTP.
+  const id = crypto.getRandomValues(new Uint32Array(3)).join("-");
   let at = 0;
   let failed = 0;
   while (at < file.size) {
     signal.throwIfAborted();
     const part = file.slice(at, at === 0 ? START : at + PART);
-    const answer = (await fetch(`/setup/file?at=${at}&bytes=${file.size}`, {
-      method: "POST",
-      body: part,
-      signal,
-    })
+    const answer = (await fetch(
+      `/setup/file?id=${id}&at=${at}&bytes=${file.size}`,
+      {
+        method: "POST",
+        body: part,
+        signal,
+      },
+    )
       .then((response) => response.json())
       .catch(() => null)) as FileAnswer | null;
     if (!answer || typeof answer !== "object") {
