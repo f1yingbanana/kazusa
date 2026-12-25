@@ -137,7 +137,7 @@ export function Looks({
                       alt={sticker.look ?? sticker.mood}
                       loading="lazy"
                       draggable={false}
-                      className="aspect-square w-full rounded-xl bg-ui-tint object-contain"
+                      className="aspect-square w-full rounded-xl bg-ui-tint object-contain outline-1 -outline-offset-1 outline-[color-mix(in_oklch,var(--ui-ink),transparent_92%)]"
                     />
                     <span className="text-xs font-semibold wrap-break-word text-ui-soft capitalize">
                       {sticker.mood}
