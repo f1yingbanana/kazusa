@@ -43,7 +43,9 @@ the command to start it), and the spoken language and translation.
   `apps/kazusa/shared/skills`). Naming the model needs
   `plugins.entries.kazusa.llm.allowModelOverride`, which `base.json` sets and
   `allowKazusaModelCalls` (start-up) adds to older worlds. What is read stays as
-  written. speech.cpp is sent `language` only when its model lists it.
+  written. When the model answers with nothing, the line is said as written for
+  that play only, and the next play asks again. speech.cpp is sent `language`
+  only when its model lists it.
 
 ## Models
 
