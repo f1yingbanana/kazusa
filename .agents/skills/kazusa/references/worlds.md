@@ -311,7 +311,7 @@ Everything in `.state/` goes but what is known to be this machine's (`STAYS` in
 (`MACHINE`, what a load keeps too). To play it again, stop Kazusa and put the
 folder back as `world/`, with its `openclaw.json.last-good` as `openclaw.json`.
 
-Until 0.11.1 setup fetched worlds ahead of the pick into `library/`, and put the
+Until 0.11.2 setup fetched worlds ahead of the pick into `library/`, and put the
 world a pick replaced there too, played or not. `scripts/old-library.mjs`
 empties that folder the same way at every start, until it's gone.
 

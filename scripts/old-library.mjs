@@ -1,5 +1,5 @@
 /**
- * Until 0.11.1 setup fetched worlds ahead of the pick into
+ * Until 0.11.2 setup fetched worlds ahead of the pick into
  * `apps/kazusa/library/`, 2.7 GB each, and put the world it replaced there too.
  * Nothing reads it any more, but one of those may have been played, so each is
  * looked at before it goes (`clearAway`).
