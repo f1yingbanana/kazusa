@@ -1,7 +1,11 @@
 import { createTranslator } from "use-intl";
 import { expect, it } from "vitest";
 import en from "@/messages/en.json";
-import { formatDecisionFailureText, formatFailureText } from "./failure-text";
+import {
+  formatDecisionFailureText,
+  formatFailureText,
+  groupFailures,
+} from "./failure-text";
 
 const t = createTranslator({
   locale: "en",
@@ -100,4 +104,23 @@ it("asks for a player's own server to be started, never a hosted one", () => {
   });
   expect(down("custom-1").fix).toBeDefined();
   expect(down("venice").fix).toBeUndefined();
+});
+
+it("names someone for every cause, however many one of them stopped", () => {
+  const credit = { cause: "No credit.", fix: "Add more." };
+  const down = { cause: "Decisions: down.", fix: "Start it." };
+  const slow = { cause: "Slow." };
+  const groups = groupFailures(
+    [
+      { id: "slow", text: slow },
+      ...Array.from({ length: 25 }, (_, i) => ({ id: `c${i}`, text: credit })),
+      { id: "c0", text: down },
+    ],
+    20,
+  );
+  expect(groups.map(({ text, ids }) => [text.cause, ids.length])).toEqual([
+    ["No credit.", 20],
+    ["Decisions: down.", 1],
+    ["Slow.", 1],
+  ]);
 });

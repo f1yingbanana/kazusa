@@ -140,6 +140,26 @@ export function formatDecisionFailureText(
   };
 }
 
+/**
+ * Each cause once, with who it stopped: what to fix comes first, and a list cut
+ * to `limit` names still has one for every cause.
+ */
+export function groupFailures(
+  failing: readonly { readonly id: string; readonly text: FailureText }[],
+  limit: number,
+) {
+  const groups = Map.groupBy(failing, ({ text }) => text.cause);
+  let room = limit;
+  return [...groups.values()]
+    .map((group) => ({ text: group[0]!.text, ids: group.map(({ id }) => id) }))
+    .sort((a, b) => Number(Boolean(b.text.fix)) - Number(Boolean(a.text.fix)))
+    .map(({ text, ids }) => {
+      const listed = ids.slice(0, Math.max(1, room));
+      room -= listed.length;
+      return { text, ids: listed };
+    });
+}
+
 /** `formatFailureText` with the provider names this world knows, translated. */
 export function useFailureText(): (failure: Failure) => FailureText {
   const label = useProviderLabel();

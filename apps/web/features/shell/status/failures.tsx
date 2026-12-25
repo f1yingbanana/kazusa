@@ -21,9 +21,9 @@ import {
 import { cx } from "@/ui/cx";
 import { FailureReason, failureTone } from "./failure-card";
 import {
+  groupFailures,
   useDecisionFailureText,
   useFailureText,
-  type FailureText,
 } from "./failure-text";
 import { STATUS_DANGER, STATUS_LINK } from "./look";
 
@@ -96,25 +96,14 @@ export function FailureList({ onPicked }: { onPicked?: () => void }) {
   const { failing, clear } = useFailures();
   const { byId } = useCharacters();
   const [, select] = useSelection();
-  // A cause shared by everyone, such as no credit left, is said once, with
-  // who it stopped under it; what to fix comes first, so no cap hides it.
-  const groups = new Map<string, { text: FailureText; ids: string[] }>();
-  for (const { id, text } of failing) {
-    const group = groups.get(text.cause) ?? { text, ids: [] };
-    group.ids.push(id);
-    groups.set(text.cause, group);
-  }
-  let room = LISTED;
-  const ordered = [...groups.values()]
-    .sort((a, b) => Number(Boolean(b.text.fix)) - Number(Boolean(a.text.fix)))
-    .flatMap((group) => {
-      const ids = group.ids.slice(0, room);
-      room -= ids.length;
-      return ids.length ? [{ ...group, ids }] : [];
-    });
+  const groups = groupFailures(failing, LISTED);
+  const more = groups.reduce(
+    (left, { ids }) => left - ids.length,
+    failing.length,
+  );
   return (
     <>
-      {ordered.map(({ text, ids }) => (
+      {groups.map(({ text, ids }) => (
         <section
           key={text.cause}
           className="flex flex-col not-first-of-type:mt-2 not-first-of-type:border-t not-first-of-type:border-ui-line not-first-of-type:pt-3"
@@ -146,10 +135,8 @@ export function FailureList({ onPicked }: { onPicked?: () => void }) {
           </div>
         </section>
       ))}
-      {failing.length > LISTED ? (
-        <PopoverText>
-          {t("more", { count: failing.length - LISTED })}
-        </PopoverText>
+      {more > 0 ? (
+        <PopoverText>{t("more", { count: more })}</PopoverText>
       ) : null}
       <Button tone="soft" size="sm" className="self-end" onClick={clear}>
         {t("clearAll")}
