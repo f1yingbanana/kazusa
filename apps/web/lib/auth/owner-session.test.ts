@@ -49,13 +49,13 @@ describe("owner sign-in on a public frontend", () => {
     });
   });
 
-  it("signs in with the Gateway token into an HttpOnly, strict cookie", async () => {
+  it("signs in with the Gateway token into an HttpOnly, lax cookie", async () => {
     const response = await signIn(TOKEN, { "x-forwarded-proto": "https" });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ role: "owner" });
     const header = response.headers.get("set-cookie") ?? "";
     expect(header).toContain("HttpOnly");
-    expect(header).toContain("SameSite=Strict");
+    expect(header).toContain("SameSite=Lax");
     expect(header).toContain("Secure");
     // The cookie is a signature, never the token.
     expect(header).not.toContain(TOKEN);
