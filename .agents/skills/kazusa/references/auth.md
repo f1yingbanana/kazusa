@@ -228,10 +228,9 @@ so keep its address and shape. It then opens the world for its owner with a
 one-time code (above). This optional desktop/tunnel flow is separate from a
 read-only public demo.
 
-The signed-in desktop owner may maintain setup/start-over and app/world updates
-(`requireMaintainer`, `canMaintain`); setup/start-over refuse an existing world.
-`/reveal` stays loopback-local only. Cloud deployments do not gain desktop
-maintenance from an owner role. Desktop update polling requires local mode.
+The owner, at this machine or signed in, may maintain setup/start-over and
+app/world updates (`requireMaintainer`); setup/start-over refuse an existing
+world. `/reveal` stays loopback-local only.
 
 Unknown modes fail closed with 503. Never trust forwarded host headers as
 identity. Server-only Gateway credentials are required in every mode.

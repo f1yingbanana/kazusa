@@ -78,7 +78,7 @@ const LOOPBACK_HOST =
 /**
  * Local mode answers only to loopback names, so a page whose DNS name was
  * rebound to 127.0.0.1 can't use the owner's proxy. Ownership still comes from
- * the mode, never from the Host; public and proxy frontends serve any domain.
+ * the mode, never from the Host; a public frontend serves any domain.
  */
 export function isAllowedHost(host: string | null): boolean {
   if (parseAuthMode(process.env.KAZUSA_AUTH_MODE) !== "local") return true;
@@ -103,8 +103,7 @@ export function hostError(): Response {
 
 /**
  * Setting up and updating the Kazusa on this machine: its local owner, or the
- * owner signed in to its public frontend (`npm run public`). Never a cloud or
- * read-only demo deployment.
+ * owner signed in to its public frontend (`npm run public`, a hosted world).
  */
 export function requireMaintainer(request: Request): Response | undefined {
   return requireOwner(request, true);
@@ -126,12 +125,8 @@ function requireOwner(
       : "This action is only available to the local owner.",
   );
   try {
-    const mode = parseAuthMode(process.env.KAZUSA_AUTH_MODE);
     const viewer = resolveViewer(request);
-    const allowed =
-      mode === "local" ||
-      (signedIn && mode === "public" && viewer.signIn === true);
-    if (!allowed || viewer.role !== "owner") return denied;
+    if (viewer.role !== "owner" || !(viewer.local || signedIn)) return denied;
     if (!isAllowedHost(hostOf(request))) return hostError();
   } catch (err) {
     if (err instanceof PrivateWorldError) {

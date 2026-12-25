@@ -75,9 +75,9 @@ async function post(action: SaveAction, fallbackError: string) {
  */
 export function useSaves() {
   const t = useTranslations("hooks.saves");
-  const { canMaintain } = useAccess();
+  const { canManage } = useAccess();
   const resource = useSWR<SavesResponse, Error>(
-    canMaintain ? SAVES_KEY : null,
+    canManage ? SAVES_KEY : null,
     () => fetchSaves(t("listError")),
     {
       revalidateOnFocus: false,
@@ -92,7 +92,7 @@ export function useSaves() {
     return result;
   };
   return {
-    enabled: canMaintain,
+    enabled: canManage,
     saves: resource.data?.saves ?? [],
     request: resource.data?.request ?? null,
     current: resource.data?.current ?? null,
