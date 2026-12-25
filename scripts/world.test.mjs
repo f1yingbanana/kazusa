@@ -1010,7 +1010,17 @@ describe("a registry", () => {
       path.join(live, "workspaces/arona/MEMORY.md"),
       "# Arona\n\nA secret.\n",
     );
+    // As it is from a file nobody vouched for: the console wears nobody here.
+    git(live, "config", "kazusa.untrusted", "true");
+    const manifest = path.join(live, "package.json");
+    const { kazusa: own, ...rest } = JSON.parse(readFileSync(manifest, "utf8"));
+    const { systemAgent, ...others } = own;
+    put(manifest, JSON.stringify({ ...rest, kazusa: others }));
     await publishWorld(root, { codes: codes() }, () => {});
+    expect(systemAgent).toBe("arona");
+    expect(git(seen.repository, "show", "main:package.json")).toContain(
+      '"systemAgent": "arona"',
+    );
     expect(
       git(seen.repository, "show", "main:workspaces/arona/MEMORY.md"),
     ).toBe("# Arona\n\nI know the harbor.");
