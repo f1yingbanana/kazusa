@@ -72,7 +72,7 @@ export function Looks({
     <div className="flex flex-col gap-8">
       {byOutfit(looks).map(([outfit, pictures]) => (
         <section
-          key={outfit || "usual"}
+          key={outfit}
           aria-label={outfitName(outfit)}
           className="flex flex-col gap-3"
         >
@@ -127,7 +127,7 @@ export function Looks({
           <Heading title={t("stickers")} />
           {byOutfit(stickers).map(([outfit, sent], index) => (
             <div
-              key={outfit || "any"}
+              key={outfit}
               className={cx("flex flex-col gap-2", index > 0 && "pt-2")}
             >
               {outfit ? (
