@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
-import { parseAuthMode } from "@kazusa/client";
 import { AccessGate } from "@/features/setup/access-gate";
 import { SetupGuide } from "@/features/setup/setup-guide";
 import { StartOver } from "@/features/setup/start-over";
@@ -11,7 +10,6 @@ import { messagesFor } from "@/lib/i18n/messages";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { setup } from "@/lib/setup/setup";
 import {
-  AuthError,
   isAllowedHost,
   PrivateWorldError,
   resolveViewer,
@@ -66,17 +64,12 @@ async function Entry({
           signInUrl={ownerSignInUrl()}
         />
       );
-    if (err instanceof AuthError) {
-      return <p>{err.message}</p>;
-    }
     return <p>{messages.entry.authMisconfigured}</p>;
   }
   // Only this machine's Kazusa has a setup step: the desktop, or its public
   // frontend (`npm run public`). A hosted frontend learns whether its world is
   // up from its Gateway, so it never touches local setup machinery.
-  const mode = parseAuthMode(process.env.KAZUSA_AUTH_MODE);
-  const ownMachine =
-    mode === "local" || (mode === "public" && viewer.signIn === true);
+  const ownMachine = viewer.local === true || viewer.signIn === true;
   // Kazusa was updated past a world an older version made, or there is none.
   if (ownMachine && (setup.outdated() || !setup.configured())) {
     // Setting up writes keys and downloads worlds: the owner signs in first.

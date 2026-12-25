@@ -210,7 +210,7 @@ describe("owner sign-in on a public frontend", () => {
     expect(requireMaintainer(request(""))?.status).toBe(401);
     expect(requireMaintainer(request(good))).toBeUndefined();
     expect(requireLocalOwner(request(good))?.status).toBe(403);
-    // A read-only demo or a cloud wrapper never maintains this machine.
+    // A read-only demo never maintains this machine.
     vi.stubEnv("KAZUSA_OWNER_SIGN_IN", undefined);
     expect(requireMaintainer(request(good))?.status).toBe(403);
   });

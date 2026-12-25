@@ -87,7 +87,6 @@ const mocks = vi.hoisted(() => ({
     isReadOnly: false,
     isOwner: true,
     isLocal: true,
-    canMaintain: true,
     hasPermission: () => true,
     mutate: vi.fn(),
   },
@@ -572,21 +571,18 @@ function wrapSWR(node: React.ReactNode) {
 
 describe("settings categories", () => {
   it("groups and restricts categories by viewer permission", () => {
-    const visitor = filterAllowedCategories(
-      (permission) => hasPermission("visitor", permission),
-      false,
+    const visitor = filterAllowedCategories((permission) =>
+      hasPermission("visitor", permission),
     ).map((item) => item.id);
     expect(visitor).toEqual(["connection", "appearance"]);
 
-    const collaborator = filterAllowedCategories(
-      (permission) => hasPermission("collaborator", permission),
-      false,
+    const collaborator = filterAllowedCategories((permission) =>
+      hasPermission("collaborator", permission),
     ).map((item) => item.id);
     expect(collaborator).toEqual(["connection", "appearance"]);
 
-    const owner = filterAllowedCategories(
-      (permission) => hasPermission("owner", permission),
-      true,
+    const owner = filterAllowedCategories((permission) =>
+      hasPermission("owner", permission),
     ).map((item) => item.id);
     expect(owner).toEqual([
       "connection",
