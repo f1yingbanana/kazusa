@@ -14,7 +14,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@ui-sdk/react/dialog";
-import { XIcon } from "lucide-react";
+import { LoaderCircleIcon, XIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cx } from "./cx";
 import { useUiLabels } from "./labels";
@@ -121,7 +121,8 @@ const ANSWER =
  * A question that needs an answer before going on, answered Cancel or Confirm:
  * the title and description say what confirming does. `danger` draws Confirm as
  * something that can't be taken back lightly. `children` explains more under
- * the description; `aside` is another way out, before Cancel.
+ * the description; `aside` is another way out, before Cancel, or on a phone
+ * above it, so Cancel stays last.
  */
 export function AlertPanel({
   title,
@@ -141,7 +142,8 @@ export function AlertPanel({
   agentConfirm?: string;
   aside?: ReactNode;
   children?: ReactNode;
-  onConfirm: () => void;
+  /** Returning a Promise keeps the question open, waiting, until it settles. */
+  onConfirm: () => void | Promise<void>;
 }) {
   const labels = useUiLabels();
   return (
@@ -156,11 +158,13 @@ export function AlertPanel({
         </div>
         {children}
         <DialogFoot>
-          {aside ? <div className="max-sm:contents">{aside}</div> : null}
+          {aside ? (
+            <div className="flex items-center max-sm:contents">{aside}</div>
+          ) : null}
           <AlertDialogClose
             className={cx(
               ANSWER,
-              "bg-ui-tint text-ui-ink hover:bg-[color-mix(in_oklch,var(--ui-tint),var(--ui-ink)_8%)]",
+              "max-sm:-order-1 bg-ui-tint text-ui-ink hover:bg-[color-mix(in_oklch,var(--ui-tint),var(--ui-ink)_8%)]",
             )}
           >
             {labels.cancel}
@@ -168,14 +172,19 @@ export function AlertPanel({
           <AlertDialogClose
             value="confirm"
             data-agent-confirm={agentConfirm}
-            onClick={onConfirm}
+            action={onConfirm}
             className={cx(
               ANSWER,
+              "data-[pending]:cursor-wait",
               danger
                 ? "bg-ui-danger text-ui-ground hover:bg-[color-mix(in_oklch,var(--ui-danger),black_10%)]"
                 : "bg-ui-primary text-ui-on-primary hover:bg-[color-mix(in_oklch,var(--ui-primary),black_10%)]",
             )}
           >
+            <LoaderCircleIcon
+              aria-hidden
+              className="hidden size-4 in-data-pending:block motion-safe:in-data-pending:animate-ui-spin"
+            />
             {labels.confirm}
           </AlertDialogClose>
         </DialogFoot>

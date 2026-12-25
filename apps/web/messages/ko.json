@@ -1061,6 +1061,9 @@
       "stop": "정지",
       "showWords": "글로 보기",
       "position": "재생 위치"
+    },
+    "gone": {
+      "title": "{name} 삭제됨"
     }
   },
   "world": {
@@ -1525,7 +1528,7 @@
       "searchPlaceholder": "{count, plural, other {캐릭터 #명 검색}}"
     },
     "detail": {
-      "notFound": "이곳에 \"{id}\" 캐릭터가 없습니다.",
+      "notFound": "이 월드에 없습니다.",
       "folds": {
         "states": "상태",
         "friends": "친구",
@@ -1895,6 +1898,11 @@
       "deleteRecordingDescription": "음성 복제를 지원하는 모든 모델이 이 녹음을 사용합니다.",
       "removePickConfirm": "{name}의 {provider} 음성 제거",
       "deleteRecordingConfirm": "{name}의 녹음 삭제"
+    },
+    "idPast": {
+      "named": "이전에 {name}의 ID였습니다",
+      "unnamed": "이 ID의 인물을 이미 아는 캐릭터가 있습니다",
+      "body": "다른 캐릭터의 기억과 이전 채팅이 새 캐릭터의 것이 됩니다. 그대로 쓰려면 확인을 누르고, 아니면 ID를 바꾸세요."
     }
   },
   "wiki": {
@@ -2011,12 +2019,19 @@
       "delete": {
         "title": "{name} 삭제할까요?",
         "placeDescription": "내부 장소는 상위 구역으로 이동합니다. 이 작업은 되돌릴 수 없습니다.",
+        "characterDescription": "문서, 기억, 이미지가 영구 삭제됩니다. 채팅은 남습니다.",
         "description": "이 작업은 되돌릴 수 없습니다.",
         "agentConfirm": "{name} 영구 삭제",
         "success": "{name} 삭제됨",
-        "error": "삭제할 수 없습니다",
+        "error": "{name} 삭제 실패",
         "relocated": "{id}의 새 위치: {to}",
-        "updatedPages": "{count, plural, other {관련 문서 #개 업데이트됨}}"
+        "updatedPages": "{count, plural, other {관련 문서 #개 업데이트됨}}",
+        "knownBy": "{count, plural, other {아는 캐릭터: {names}}}",
+        "others": "{count, plural, other {다른 #명}}",
+        "stillRemembered": "{name}에 대한 기억은 남지만 더는 연락할 수 없습니다.",
+        "orInactive": "{name}에 대한 기억은 남지만 더는 연락할 수 없습니다. 비활성화하면 모든 것을 그대로 두고 {name}의 활동만 멈춥니다.",
+        "makeInactive": "비활성화",
+        "madeInactive": "{name} 비활성화됨"
       },
       "duplicate": {
         "title": "{name} 복제",

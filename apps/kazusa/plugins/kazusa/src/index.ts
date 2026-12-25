@@ -4,12 +4,13 @@ import { inBackground, rememberRegistration } from "./background.ts";
 import { currentConfig } from "./current-config.ts";
 import { readdirSync } from "node:fs";
 import path from "node:path";
+import { forgetSessions } from "./ledger.ts";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import { runMigrations, type MigrationRecord } from "./migrations/index.ts";
 import { playAsMigration } from "./migrations/0082-play-as.ts";
 import { aronaInWorldMigration } from "./migrations/0151-arona-in-world.ts";
 import { readCharacterCard, worldWikiDir } from "./characters/card.ts";
-import { cachedStore } from "./state.ts";
+import { allOf, cachedStore, forgetState } from "./state.ts";
 import type { StatRecord } from "@kazusa/client";
 import type { LocationRecord } from "./location/location.ts";
 import type { FamiliarityRecord } from "./memory/familiarity.ts";
@@ -616,6 +617,8 @@ export default definePluginEntry({
       if (!first) return;
       void (async () => {
         if (!(await stage.untouched())) return;
+        // Deleted since, and their record of being played with them.
+        if (!castOf(getConfig()).includes(first)) return;
         await play(players.owner.person, first);
       })().catch((error: unknown) => {
         api.logger.warn(`Couldn't start as ${first}: ${String(error)}`);
@@ -714,6 +717,15 @@ export default definePluginEntry({
       broadcaster,
       stage,
       setOnstage,
+      stopTurn: (id) => stopBrainRuns(id, "they were deleted"),
+      removePage: memory.removePage,
+      hasPageOn: memory.hasPageOn,
+      forget: async (id) => {
+        await allOf([
+          forgetState(api, id).finally(() => stats.load()),
+          forgetSessions(id),
+        ]);
+      },
       players,
       play,
       absence,

@@ -1061,6 +1061,9 @@
       "stop": "Stop",
       "showWords": "Show the words",
       "position": "Position"
+    },
+    "gone": {
+      "title": "{name} was deleted"
     }
   },
   "world": {
@@ -1525,7 +1528,7 @@
       "searchPlaceholder": "Search {count, plural, one {# character} other {# characters}}"
     },
     "detail": {
-      "notFound": "Nobody called \"{id}\" here.",
+      "notFound": "They aren't in this world.",
       "folds": {
         "states": "States",
         "friends": "Friends",
@@ -1895,6 +1898,11 @@
       "deleteRecordingDescription": "Every model that clones uses it.",
       "removePickConfirm": "Removes {name}'s {provider} voice",
       "deleteRecordingConfirm": "Deletes {name}'s recording"
+    },
+    "idPast": {
+      "named": "{name} had this id before",
+      "unnamed": "Others already know someone by this id",
+      "body": "What others remember, and old chats, will be about the new character. Confirm to use it anyway, or change the id."
     }
   },
   "wiki": {
@@ -2011,12 +2019,19 @@
       "delete": {
         "title": "Delete {name}?",
         "placeDescription": "Places inside move up to its area. This can't be undone.",
+        "characterDescription": "Their page, memories and pictures are deleted for good. Their chats stay.",
         "description": "This can't be undone.",
         "agentConfirm": "Deletes {name} for good",
         "success": "Deleted {name}",
-        "error": "Couldn't delete it",
+        "error": "Couldn't delete {name}",
         "relocated": "{id} is now at {to}",
-        "updatedPages": "updated {count, plural, one {# other page} other {# other pages}}"
+        "updatedPages": "Updated {count, plural, one {# other page} other {# other pages}}",
+        "knownBy": "{names} {count, plural, one {knows} other {know}} them",
+        "others": "{count, plural, one {# other} other {# others}}",
+        "stillRemembered": "They'll still remember {name}, but can't reach them.",
+        "orInactive": "They'll still remember {name}, but can't reach them. Making {name} inactive pauses them and keeps everything.",
+        "makeInactive": "Make inactive",
+        "madeInactive": "{name} is now inactive"
       },
       "duplicate": {
         "title": "Duplicate {name}",

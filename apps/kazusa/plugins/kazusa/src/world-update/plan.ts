@@ -414,6 +414,22 @@ export function planUpdate(
   };
   const templateHash = (file: string) => template.ids.get(file);
 
+  const characters = (files: Iterable<string>) =>
+    new Set(
+      [...files]
+        .map((file) => CHARACTER.exec(file)?.[1])
+        .filter((x): x is string => !!x),
+    );
+  const before = characters(liveFiles.keys());
+  const after = characters(templateFiles);
+  const inBase = characters(baseFiles);
+  // Nothing comes back of someone this world has deleted.
+  const ofDeleted = (file: string) => {
+    const id =
+      CHARACTER.exec(file)?.[1] ?? /^workspaces\/([^/]+)\//.exec(file)?.[1];
+    return id !== undefined && inBase.has(id) && !before.has(id);
+  };
+
   const changes: Change[] = [];
   let keptTheirs = 0;
   let arranged = 0;
@@ -437,7 +453,9 @@ export function planUpdate(
     }
     if (!inT && !inL) continue;
     if (inT && !inL) {
-      if (!inB)
+      if (ofDeleted(file))
+        changes.push({ path: file, outcome: "kept-deleted" });
+      else if (!inB)
         changes.push({ path: file, outcome: "added", copyFromTemplate: true });
       else if (templateHash(file) !== baseHash(file))
         changes.push({ path: file, outcome: "kept-deleted" });
@@ -613,22 +631,16 @@ export function planUpdate(
     a.path.localeCompare(b.path),
   );
 
-  const characters = (files: Iterable<string>) =>
-    new Set(
-      [...files]
-        .map((file) => CHARACTER.exec(file)?.[1])
-        .filter((x): x is string => !!x),
-    );
-  const before = characters(liveFiles.keys());
-  const after = characters(templateFiles);
-  const inBase = characters(baseFiles);
   return {
     renames,
     pendingRenames,
     areas: areasOf(finalChanges),
     changes: finalChanges,
     keptTheirs,
-    newCharacters: [...after].filter((who) => !before.has(who)),
+    // Not one this world has deleted.
+    newCharacters: [...after].filter(
+      (who) => !before.has(who) && !inBase.has(who),
+    ),
     removedCharacters: [...inBase].filter(
       (who) => !after.has(who) && before.has(who),
     ),

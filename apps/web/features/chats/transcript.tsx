@@ -351,7 +351,10 @@ export function Transcript({
                     side={side}
                     face={
                       mine || run.isAction ? undefined : (
-                        <SenderFace sender={sender} />
+                        <SenderFace
+                          sender={sender}
+                          gone={chat.gone?.[sender.id] !== undefined}
+                        />
                       )
                     }
                     name={
@@ -689,15 +692,25 @@ function useScreenshot(
 /** The sender's face beside their run; a character's opens their details. */
 function SenderFace({
   sender,
+  gone = false,
 }: {
   sender: { id: string; name: string; avatarUrl?: string; isSelf: boolean };
+  /** Deleted since: drawn like someone inactive. */
+  gone?: boolean;
 }) {
   const t = useTranslations("chats.transcript");
   const { byId } = useCharacters();
   const [, select] = useSelection();
   const character = sender.isSelf ? undefined : byId.get(sender.id);
   if (!character)
-    return <Avatar name={sender.name} src={sender.avatarUrl} size="sm" />;
+    return (
+      <Avatar
+        name={sender.name}
+        src={sender.avatarUrl}
+        presence={gone ? "offstage" : "unknown"}
+        size="sm"
+      />
+    );
   return (
     <button
       type="button"

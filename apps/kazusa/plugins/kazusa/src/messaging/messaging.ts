@@ -472,6 +472,8 @@ export interface MessagingState {
   readonly deliveries: Map<string, MessageDelivery>;
   readonly chats: Map<string, ChatConversation>;
   readonly notifying: Set<string>;
+  /** Who is being deleted: nobody can bring them into a chat. */
+  readonly leaving: Set<string>;
   readonly flushing: Set<string>;
   /**
    * What each character is saying, in order: the first is being said, and sends
@@ -507,6 +509,7 @@ export function createMessagingState(): MessagingState {
     deliveries: new Map(),
     chats: new Map(),
     notifying: new Set(),
+    leaving: new Set(),
     flushing: new Set(),
     speeches: new Map(),
     typing: new Map(),
@@ -536,6 +539,12 @@ function deliveryParams(
   }
   return params;
 }
+
+/**
+ * Who is in the world, read when it is checked: someone may be deleted while a
+ * message waits its turn.
+ */
+export type Roster = () => ReadonlySet<string>;
 
 /**
  * Owns canonical messages and conversation membership. Native transcripts are
@@ -844,10 +853,10 @@ export class Messaging {
     );
   }
 
-  /** Reject unknown members against the runtime roster captured by the tool. */
+  /** Reject unknown members, against who is in the world right now. */
   private validateMembers(
     members: readonly string[],
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
     /** Who is asking, for a refusal in their words. */
     actor?: string,
   ): void {
@@ -862,9 +871,12 @@ export class Messaging {
           ? this.refusal("guest-unreachable", actor, { who: guest })
           : `${guest} can't be in this chat.`,
       );
-    if (configuredAgents) {
+    const gone = members.find((member) => this.shared.leaving.has(member));
+    if (gone) throw new Error(`Unknown character agent: ${gone}.`);
+    const known = configuredAgents?.();
+    if (known) {
       for (const member of members) {
-        if (!isUser(member) && !configuredAgents.has(member))
+        if (!isUser(member) && !known.has(member))
           throw new Error(`Unknown character agent: ${member}.`);
       }
     }
@@ -893,7 +905,7 @@ export class Messaging {
     sender: string,
     params: SendMessageParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatConversation> {
     if (params.sessionKey) {
       const { kind, peerOrGroupId: peer } = parseChatSession(params.sessionKey);
@@ -973,7 +985,7 @@ export class Messaging {
     agentId: string,
     input: ManageFriendParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<FriendChange> {
     PARTICIPANT_ID.parse(agentId);
     const { action, who, message } = MANAGE_FRIEND.parse(input);
@@ -1054,7 +1066,7 @@ export class Messaging {
     others: readonly string[],
     title: string | null,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatConversation> {
     if (others.includes(sender))
       throw new Error(
@@ -1097,7 +1109,7 @@ export class Messaging {
     others: readonly string[],
     title: string | null,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatSummary> {
     PARTICIPANT_ID.parse(agentId);
     return await this.openChat(agentId, assertInvocationCurrent, () =>
@@ -1399,7 +1411,7 @@ export class Messaging {
     agentId: string,
     input: ManageChatParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatSummary> {
     PARTICIPANT_ID.parse(agentId);
     const params = MANAGE_CHAT.parse(input);
@@ -1504,6 +1516,79 @@ export class Messaging {
     this.notify();
     this.scheduleRetry();
     return result;
+  }
+
+  /**
+   * Takes someone being deleted out of every group, since a group with someone
+   * unknown in it takes no messages. Nobody can add them to another until what
+   * it returns is called: with `true` once they are out of the cast, or `false`
+   * if they weren't deleted, which puts them back.
+   */
+  async leaveGroups(who: string): Promise<(deleted: boolean) => Promise<void>> {
+    PARTICIPANT_ID.parse(who);
+    const left: string[] = [];
+    const settle = async (deleted: boolean) => {
+      this.shared.leaving.delete(who);
+      if (deleted || !left.length) return;
+      await this.serial.enqueue("messages", async () => {
+        const joined: ChatConversation[] = [];
+        for (const id of left) {
+          const chat = this.chats.get(id);
+          if (!chat || chat.members.includes(who)) continue;
+          const back: ChatConversation = {
+            ...chat,
+            members: [...chat.members, who].sort(),
+            needsProjection: true,
+          };
+          await this.saveChat(back);
+          joined.push(back);
+        }
+        // Told once they are back in all of them, in case telling fails.
+        for (const chat of joined)
+          await this.announce(chat, who, [randomUUID()], "joins the chat");
+        await this.projectChats();
+        await this.flushLedgers();
+      });
+      this.notify();
+    };
+    try {
+      await this.serial.enqueue("messages", async () => {
+        await this.init();
+        this.shared.leaving.add(who);
+        for (const chat of [...this.chats.values()]) {
+          if (chat.kind !== "group" || !chat.members.includes(who)) continue;
+          // Said while they are in it.
+          await this.announce(chat, who, [randomUUID()], "leaves the chat");
+          left.push(chat.id);
+          await this.saveChat({
+            ...chat,
+            members: chat.members.filter((member) => member !== who),
+            needsProjection: true,
+          });
+        }
+        await this.projectChats();
+        await this.flushLedgers();
+      });
+    } catch (error) {
+      // What made it fail may stop this too; the first failure is the one told.
+      await settle(false).catch(() => {});
+      throw error;
+    }
+    this.notify();
+    this.scheduleRetry();
+    return settle;
+  }
+
+  /** Everyone who has been in a conversation with them. */
+  async everMet(id: string): Promise<string[]> {
+    await this.ready();
+    return this.deps.store.companyOf(id);
+  }
+
+  /** The name they last spoke under, if they ever did. */
+  async lastName(id: string): Promise<string | undefined> {
+    await this.ready();
+    return this.deps.store.lastName(id);
   }
 
   /**
@@ -1980,7 +2065,7 @@ export class Messaging {
     senderName: string,
     input: SendMessageParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
     /** A person typed it, as the sender they play (`byPlayer`). */
     byPlayer?: boolean,
   ): Promise<SendMessageResult> {
@@ -2102,7 +2187,7 @@ export class Messaging {
     senderName: string,
     input: SpeechParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
     /** The console's: outside the world's time, sent at once. */
     unpaced = false,
     abortSignal?: AbortSignal,
@@ -2133,7 +2218,7 @@ export class Messaging {
     plan: OutboxPlan,
     live: boolean,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
     unpaced = false,
     abortSignal?: AbortSignal,
   ): Promise<SpeechResult> {
@@ -2507,7 +2592,7 @@ export class Messaging {
     bubble: SendMessageParams,
     first: SendMessageResult | undefined,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatConversation | undefined> {
     if (first) {
       const chat = this.liveChat(first.chatId);

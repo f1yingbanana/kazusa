@@ -1061,6 +1061,9 @@
       "stop": "停止",
       "showWords": "显示文字",
       "position": "播放进度"
+    },
+    "gone": {
+      "title": "{name} 已被删除"
     }
   },
   "world": {
@@ -1525,7 +1528,7 @@
       "searchPlaceholder": "搜索 {count, plural, other {# 位角色}}"
     },
     "detail": {
-      "notFound": "这里找不到叫“{id}”的角色。",
+      "notFound": "TA 不在这个世界。",
       "folds": {
         "states": "状态",
         "friends": "好友",
@@ -1895,6 +1898,11 @@
       "deleteRecordingDescription": "所有支持声音克隆的模型都会用到这段录音。",
       "removePickConfirm": "移除 {name} 的 {provider} 音色",
       "deleteRecordingConfirm": "删除 {name} 的录音"
+    },
+    "idPast": {
+      "named": "{name} 曾使用过此 ID",
+      "unnamed": "已有角色认识使用此 ID 的人",
+      "body": "其他角色的记忆和以前的聊天都会算到新角色身上。仍要使用请点“确认”，否则请更换 ID。"
     }
   },
   "wiki": {
@@ -2011,12 +2019,19 @@
       "delete": {
         "title": "删除 {name}？",
         "placeDescription": "内部地点将移至上级区域。此操作无法撤销。",
+        "characterDescription": "该角色的页面、记忆和图片将被永久删除，聊天会保留。",
         "description": "此操作无法撤销。",
         "agentConfirm": "永久删除 {name}",
         "success": "已删除 {name}",
-        "error": "无法删除",
+        "error": "无法删除 {name}",
         "relocated": "{id} 现已移至 {to}",
-        "updatedPages": "已同步更新 {count, plural, other {# 个关联页面}}"
+        "updatedPages": "已同步更新 {count, plural, other {# 个关联页面}}",
+        "knownBy": "{count, plural, other {{names}认识该角色}}",
+        "others": "{count, plural, other {另外 # 人}}",
+        "stillRemembered": "他们仍会记得 {name}，但再也联系不上。",
+        "orInactive": "他们仍会记得 {name}，但再也联系不上。改为退场可以让 {name} 暂停活动，并保留一切。",
+        "makeInactive": "让其退场",
+        "madeInactive": "{name} 已退场"
       },
       "duplicate": {
         "title": "复制 {name}",

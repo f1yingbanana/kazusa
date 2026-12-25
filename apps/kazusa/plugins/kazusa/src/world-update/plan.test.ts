@@ -331,6 +331,22 @@ describe("pages that follow a rename", () => {
   });
 });
 
+describe("a deleted character", () => {
+  it("stays deleted, whatever a release changes about them", () => {
+    const { live, v2 } = setup();
+    const page = "shared/wiki/characters/amy.md";
+    put(path.join(root, "v1"), page, "---\nname: Amy\n---\n");
+    rmSync(path.join(live, "workspaces/amy"), { recursive: true });
+    put(v2, "workspaces/amy/skills/new/SKILL.md", "# New\n");
+    put(v2, page, "---\nname: Amy\n---\n\nNew.\n");
+    const plan = planOf(live, v2);
+    apply(live, v2, plan);
+    expect(plan.newCharacters).not.toContain("amy");
+    expect(existsSync(path.join(live, page))).toBe(false);
+    expect(existsSync(path.join(live, "workspaces/amy"))).toBe(false);
+  });
+});
+
 describe("pending renames", () => {
   it("lists only the renames this world hasn't taken yet", () => {
     const { live, v2 } = setup();

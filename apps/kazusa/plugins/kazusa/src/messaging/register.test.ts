@@ -952,6 +952,35 @@ describe("send_message SDK integration", () => {
     ).toEqual(["bob", "bob", "bob"]);
   });
 
+  it("adds nobody who was deleted while it waited", async () => {
+    const h = await setup();
+    const group = await h.executeTool("create_group", {
+      members: ["bob", "carol"],
+      title: "Tea",
+    });
+    const { sessionKey } = group.details;
+    await h.executeTool("manage_chat", {
+      action: "remove_members",
+      sessionKey,
+      members: ["carol"],
+    });
+    const { carol: _deleted, ...entries } = h.api.config.agents!.entries!;
+    await expect(
+      h.executeTool(
+        "manage_chat",
+        { action: "add_members", sessionKey, members: ["carol"] },
+        {
+          getRuntimeConfig: vi
+            .fn((): typeof h.api.config => ({
+              ...h.api.config,
+              agents: { entries },
+            }))
+            .mockReturnValueOnce(h.api.config),
+        },
+      ),
+    ).rejects.toThrow("Unknown character agent: carol.");
+  });
+
   it("rejects invalid management arguments, unknown additions and expired membership edits", async () => {
     const h = await setup();
     const first = await h.inGroup("Tea", ["Hello"]);

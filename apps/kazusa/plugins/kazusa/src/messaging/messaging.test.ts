@@ -751,6 +751,95 @@ describe("conversation routing and management", () => {
     ]);
   });
 
+  it("takes someone being deleted out of their groups, and keeps every chat", async () => {
+    let cast = new Set(["alice", "bob", "carol"]);
+    const h = setup();
+    const group = await h.send({ members: ["bob", "carol"] });
+    await h.send({ requestId: "direct", members: ["bob"] });
+    const leaving = h.messaging.leaveGroups("bob");
+    // Asked while they go, nobody can bring them back in.
+    const bring = () =>
+      h.messaging.manageChat(
+        "alice",
+        {
+          action: "add_members",
+          sessionKey: group.sessionKey,
+          members: ["bob"],
+        },
+        undefined,
+        () => cast,
+      );
+    await expect(bring()).rejects.toThrow("Unknown character agent: bob.");
+    const settle = await leaving;
+    // Asked before they are out of the cast, and reached only after.
+    const register = h.register.getMockImplementation()!;
+    let free = () => {};
+    const busy = new Promise<void>((resolve) => (free = resolve));
+    h.register.mockImplementationOnce(async (...args) => {
+      await busy;
+      await register(...args);
+    });
+    const said = h.messaging.send("alice", "Alice", {
+      requestId: "busy",
+      text: "Hi",
+      sessionKey: group.sessionKey,
+    });
+    const answer = bring().catch(String);
+    cast = new Set(["alice", "carol"]);
+    await settle(true);
+    free();
+    await said;
+    expect(await answer).toContain("Unknown character agent: bob.");
+    await expect(bring()).rejects.toThrow("Unknown character agent: bob.");
+    expect(
+      (await h.messaging.listChats("alice")).map(({ members }) => members),
+    ).toEqual([
+      ["alice", "carol"],
+      ["alice", "bob"],
+    ]);
+    const later = await h.messaging.send(
+      "alice",
+      "Alice",
+      { requestId: "later", text: "Hi", sessionKey: group.sessionKey },
+      undefined,
+      () => cast,
+    );
+    expect(later.recipients).toEqual(["carol"]);
+    expect(
+      [...h.retained.values()]
+        .filter((message) => message.params.type === "action")
+        .map((message) => message.params.text),
+    ).toEqual(["leaves the chat"]);
+    expect(await h.messaging.everMet("bob")).toEqual(
+      expect.arrayContaining(["alice", "carol"]),
+    );
+  });
+
+  it("puts someone back in their groups when they aren't deleted after all", async () => {
+    const h = setup();
+    for (const title of ["Tea", "Lunch", "Choir"])
+      await h.send({ requestId: title, title, members: ["bob", "carol"] });
+    const groups = async () =>
+      (await h.messaging.listChats("carol")).map(({ members }) => members);
+    const everyone = ["alice", "bob", "carol"];
+
+    const settle = await h.messaging.leaveGroups("bob");
+    expect(await groups()).toEqual(Array(3).fill(["alice", "carol"]));
+    await settle(false);
+    expect(await groups()).toEqual(Array(3).fill(everyone));
+
+    // Failing at the third group brings back the others, told or not.
+    const register = h.register.getMockImplementation()!;
+    let told = 0;
+    h.register.mockImplementation(async (key, value, options) => {
+      // Earlier ones are saved again as they reach each ledger.
+      if (!h.retained.has(key) && ++told >= 3) throw new Error("disk full");
+      await register(key, value, options);
+    });
+    await expect(h.messaging.leaveGroups("bob")).rejects.toThrow("disk full");
+    expect(await groups()).toEqual(Array(3).fill(everyone));
+  });
+
   it("rejects foreign keys, outsiders, removed members and edits to direct chats", async () => {
     const h = setup();
     const group = await h.send({ members: ["bob", "carol"] });

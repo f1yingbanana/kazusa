@@ -218,7 +218,7 @@ export function registerBridges(
                 actor.id,
                 { action: "join", sessionKey },
                 undefined,
-                roster(),
+                roster,
               )
               .catch(() => {
                 throw new NotDelivered(
@@ -237,7 +237,7 @@ export function registerBridges(
               ...(picture ? { type: "picture" as const, picture } : {}),
             },
             undefined,
-            roster(),
+            roster,
             true,
           );
           return messageId;

@@ -113,6 +113,7 @@ vi.mock("@/hooks/use-selection", () => ({
 }));
 
 vi.mock("@/hooks/use-wiki", () => ({
+  useDeleteCharacter: () => vi.fn(),
   useWikiPage: () => ({
     data: mocks.pageData ? { world: mocks.pageData } : undefined,
     isLoading: false,
@@ -345,6 +346,7 @@ vi.mock("@/hooks/use-stats", () => ({
 }));
 
 vi.mock("@/lib/source/provider", () => ({
+  useSources: () => ({ player: { id: "sensei" }, resolved: {} }),
   usePlacesResource: () => ({
     data: {
       places: samplePlaces,
