@@ -442,6 +442,17 @@ first-person lead and `## Notes`.
 **`MEMORY.md`** has `## Lately` (who they are these days), `## Goals` and
 `## Plans`. Never write where they are, their hunger or their activity there.
 
+## Starting memories for the published world
+
+Everyone in a published world is as they were before their first night. For
+someone who has slept, that is kept in `workspaces/<id>/.start/`: a `MEMORY.md`
+and a `wiki/`, laid out like their own. Edit those to change what they start
+with there.
+
+Someone who has slept and has no `.start/` starts as the last published version
+has them, or with no memories if there is none. Say so, and don't write one:
+what you know of them is from play.
+
 ## Creating a place
 
 A place is a page in `shared/wiki/concepts/` with the place component: its

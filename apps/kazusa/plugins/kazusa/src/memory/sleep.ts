@@ -1,14 +1,10 @@
 import { randomUUID } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import type { TaskExtension } from "../taskman/types.ts";
+import { START } from "../wiki-layout.ts";
+import { NIGHTS_KEPT, writeStart } from "../world/starts.ts";
 import type { MemoryIndex } from "./index.ts";
 import type { Page } from "./page.ts";
 import { PAGE_DIRECTORY } from "./source.ts";
@@ -68,7 +64,6 @@ const SHOWN_CHARS = 24_000;
 export const OFFER_CHARS = 32_000;
 /** People whose states a night reviews: those of the day, latest first. */
 const PEOPLE_REVIEWED = 12;
-const RUNS_KEPT = 7;
 
 /** One night's writes, kept so it can be shown and undone. */
 export interface SleepRun {
@@ -111,6 +106,8 @@ export interface Night {
   /** Sim time it began, and the night before it. */
   readonly at: number;
   readonly since: number;
+  /** They never went over a day before. */
+  readonly first: boolean;
   /** The day lived, and the day they wake to. */
   readonly day: string;
   readonly wakeDay: string;
@@ -163,6 +160,8 @@ export interface SleepDeps {
     readonly lookup: (key: string) => Promise<SleepState | undefined>;
     readonly register: (key: string, value: SleepState) => Promise<void>;
   };
+  /** Whether they went over a day before, by their transcript. */
+  readonly wentOver: (agentId: string) => boolean;
   /** What they did something with since `since`, latest first, by page id. */
   readonly touched: (agentId: string, since: number) => Promise<string[]>;
   readonly subject: (agentId: string, about: string) => Subject;
@@ -270,6 +269,21 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
       `${id}.md`,
     );
 
+  /** Copies their memories as they are, before their first night changes any. */
+  const keepStart = (agentId: string, night: Night): void => {
+    const workspace = deps.workspaceOf(agentId);
+    const wiki = path.join(workspace, "wiki");
+    const start = path.join(workspace, START);
+    // A diary with no night in the store: one was undone, or never kept.
+    if (
+      !night.first ||
+      existsSync(start) ||
+      existsSync(path.join(wiki, PAGE_DIRECTORY.day))
+    )
+      return;
+    writeStart(workspace);
+  };
+
   /**
    * Every write to a character's memory: during a night, what the file was
    * before is kept, so the night can be shown and undone.
@@ -287,12 +301,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     if (night) {
       delete night.waiting;
       const before = read(file) ?? null;
-      // Their diary's folder, before its first page: from a first night's first
-      // change on, publishing knows their pages aren't their creator's alone. A
-      // save keeps no empty folder, so there's a file in it.
-      const days = path.dirname(fileOf(agentId, "day", night.day));
-      mkdirSync(days, { recursive: true });
-      writeFileSync(path.join(days, ".gitkeep"), "");
+      keepStart(agentId, night);
       const relative = path.relative(deps.workspaceOf(agentId), file);
       if (!(relative in night.preimages)) night.preimages[relative] = before;
       if (noted) {
@@ -359,7 +368,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     await deps.store.register(agentId, {
       runs: [...runs, ...(state?.runs ?? []).filter(({ id }) => !ids.has(id))]
         .sort((a, b) => b.at - a.at)
-        .slice(0, RUNS_KEPT),
+        .slice(0, NIGHTS_KEPT),
     });
   };
 
@@ -490,16 +499,20 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     ].join("\n\n");
   };
 
-  const begin = (
+  const begin = async (
+    agentId: string,
     at: number,
-    since: number,
     wakeAt: number,
     review = false,
-  ): Night => ({
+  ): Promise<Night> => ({
     id: randomUUID(),
     ...(review ? { review: true as const } : {}),
     at,
-    since,
+    since: await lastNight(agentId),
+    first:
+      !owed.has(agentId) &&
+      !(await deps.store.lookup(agentId)) &&
+      !deps.wentOver(agentId),
     // Awake, the day is today; going to bed after midnight, it is yesterday.
     day: iso(review ? at : at - HALF_DAY_MS),
     wakeDay: iso(wakeAt),
@@ -555,6 +568,8 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
    */
   const close = async (agentId: string, night: Night): Promise<void> => {
     if (!Object.keys(night.preimages).length && !night.moved) return;
+    // One that only moved states wrote nothing, but counts as their first.
+    keepStart(agentId, night);
     const memory = path.join(deps.workspaceOf(agentId), "MEMORY.md");
     const before = read(memory) ?? "";
     if (withoutPlansBefore(before, night.wakeDay) !== before)
@@ -811,7 +826,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
             (!going || going.waiting) &&
             at - (await lastSlept(agentId)) >= deps.everyMinutes * 60_000
           ) {
-            night = begin(at, await lastNight(agentId), Date.parse(task.endAt));
+            night = await begin(agentId, at, Date.parse(task.endAt));
             aside = await offer(agentId, night);
           }
         }
@@ -871,7 +886,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
       if (!deps.deliver) throw new Error("Nothing can hand them a turn yet.");
       await end(agentId);
       const at = deps.now();
-      const night = begin(at, await lastNight(agentId), at);
+      const night = await begin(agentId, at, at);
       night.waiting = true;
       const text = await offer(agentId, night);
       nights.set(agentId, night);
@@ -893,7 +908,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
       if (!deps.deliver) throw new Error("Nothing can hand them a turn yet.");
       await end(agentId);
       const at = deps.now();
-      const night = begin(at, await lastNight(agentId), at, true);
+      const night = await begin(agentId, at, at, true);
       night.waiting = true;
       const text = await offer(agentId, night, played);
       nights.set(agentId, night);

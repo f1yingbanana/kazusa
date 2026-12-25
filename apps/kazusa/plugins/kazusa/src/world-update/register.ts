@@ -381,9 +381,8 @@ export function registerWorldUpdate(
         template: label(git, release.commit, release.version),
         ...(release.notes ? { notes: release.notes } : {}),
       };
-      const plan = planUpdate(world, template, commitTree(git, base), {
-        layout,
-      });
+      const stood = commitTree(git, base);
+      const plan = planUpdate(world, template, stood, { layout });
       // Whether the user can go back if it goes wrong.
       const saved = before
         ? { saved: { name: before.name, at: before.savedAt } }
@@ -404,7 +403,7 @@ export function registerWorldUpdate(
       // whoever is there follows it.
       const cancel = deps.location.expectRenames(plan.pendingRenames);
       try {
-        applyUpdate(world, template, plan);
+        applyUpdate(world, template, plan, stood);
       } catch (error) {
         cancel();
         throw error;

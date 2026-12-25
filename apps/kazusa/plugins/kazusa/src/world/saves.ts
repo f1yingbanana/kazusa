@@ -6,10 +6,12 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { zstdDecompressSync } from "node:zlib";
 import type { GameSave, SaveKind, SaveRequest } from "@kazusa/client";
 import { SENT_PICTURES } from "../sent-pictures/place.ts";
 import { repoGit, streamGit, text, type Git, type GitBinary } from "./git.ts";
@@ -137,22 +139,153 @@ function settleDatabases(world: string): void {
 
 const SHARED_DB = ".state/state/openclaw.sqlite";
 
-function readRow(world: string, sql: string, ...params: string[]) {
+/** Throws when a folder on the way can't be looked in. */
+const isMissing = (file: string): boolean =>
+  statSync(file, { throwIfNoEntry: false }) === undefined;
+
+function readRows(world: string, sql: string): Record<string, unknown>[] {
   const file = path.join(world, SHARED_DB);
-  if (!existsSync(file)) return undefined;
-  const handle = new DatabaseSync(file, { readOnly: true });
+  if (isMissing(file)) return [];
+  const handle = new DatabaseSync(file, { readOnly: true, timeout: 5_000 });
   try {
-    return handle.prepare(sql).get(...params) as
-      Record<string, unknown> | undefined;
+    return handle.prepare(sql).all();
   } finally {
     handle.close();
+  }
+}
+
+/**
+ * Everyone with a night in Kazusa's `memory` store (`memory/sleep.ts`), by id:
+ * the sign every Kazusa leaves of a night it finished. Throws when it can't be
+ * read, for nobody to pass as never having slept.
+ */
+export const everyoneWhoSlept = (world: string): Set<string> =>
+  new Set(
+    readRows(
+      world,
+      "SELECT entry_key FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND namespace = '@retained.memory'",
+    ).map((row) => String(row.entry_key)),
+  );
+
+/** A night's pages before and after it (`SleepRun` in `memory/sleep.ts`). */
+export interface KeptNight {
+  readonly preimages: Readonly<Record<string, string | null>>;
+  readonly postimages: Readonly<Record<string, string>>;
+}
+
+/** The nights kept of each character, latest first, by their id. */
+export const keptNights = (world: string): Map<string, readonly KeptNight[]> =>
+  new Map(
+    readRows(
+      world,
+      "SELECT entry_key, value_json FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND namespace = '@retained.memory'",
+    ).map((row) => [
+      String(row.entry_key),
+      (JSON.parse(String(row.value_json)) as { runs: KeptNight[] }).runs,
+    ]),
+  );
+
+/** Every event of `id`'s own transcript with `word` in it. */
+function* eventsOf(world: string, id: string, word: string): Generator<string> {
+  const file = path.join(
+    world,
+    `.state/agents/${id}/agent/openclaw-agent.sqlite`,
+  );
+  if (isMissing(file)) return;
+  const handle = new DatabaseSync(file, { readOnly: true, timeout: 5_000 });
+  try {
+    const plain = handle
+      .prepare(
+        "SELECT event_json FROM transcript_events WHERE instr(event_json, ?)",
+      )
+      .iterate(word) as Iterable<{ event_json: string }>;
+    for (const { event_json } of plain) yield event_json;
+    const packed = handle
+      .prepare(
+        "SELECT event_zstd FROM transcript_events WHERE event_zstd IS NOT NULL",
+      )
+      .iterate() as Iterable<{ event_zstd: Uint8Array }>;
+    for (const { event_zstd } of packed) {
+      const event = zstdDecompressSync(event_zstd);
+      if (event.includes(word)) yield event.toString();
+    }
+  } finally {
+    handle.close();
+  }
+}
+
+/** What an event says of a call or its result. */
+interface Said {
+  readonly message?: {
+    readonly role?: string;
+    readonly toolCallId?: string;
+    readonly toolName?: string;
+    readonly isError?: boolean;
+    readonly content?: unknown;
+    readonly details?: { readonly openclawSyntheticMissingToolResult?: true };
+    readonly __openclaw?: { readonly runId?: string };
+  };
+}
+
+/**
+ * The turns of `id`'s that went over a day, by their own transcript: those with
+ * a `reflect` that ran, since by day it refuses. Each night is one turn, cut
+ * short or not. `isSure` unless some call has no result, as when Kazusa was
+ * killed in between. Throws when it can't be read.
+ */
+function readNights(world: string, id: string) {
+  const turns = new Set<string | undefined>();
+  const called = new Set<string>();
+  const answered = new Set<string>();
+  for (const event of eventsOf(world, id, '"reflect"')) {
+    const { message } = JSON.parse(event) as Said;
+    const turn = message?.__openclaw?.runId;
+    if (message?.role === "assistant" && Array.isArray(message.content))
+      for (const part of message.content as { name?: string; id?: string }[])
+        if (part.name === "reflect") called.add(`${turn} ${part.id}`);
+    if (message?.role !== "toolResult" || message.toolName !== "reflect")
+      continue;
+    // OpenClaw's own words for a result that never came.
+    if (message.details?.openclawSyntheticMissingToolResult) continue;
+    answered.add(`${turn} ${message.toolCallId}`);
+    if (!message.isError) turns.add(turn);
+  }
+  const isSure =
+    !turns.has(undefined) && [...called].every((call) => answered.has(call));
+  return { turns: turns.size, isSure };
+}
+
+/**
+ * How many turns of theirs went over a day. Undefined when the transcript can't
+ * say. Only with nobody awake: a call under way has no result yet.
+ */
+export function turnsOfNights(world: string, id: string): number | undefined {
+  try {
+    const { turns, isSure } = readNights(world, id);
+    return isSure ? turns : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether they ever went over a day: a night cut short on 0.11.2 or before
+ * changed their pages and left no other sign. Yes when it can't be read. A call
+ * without a result doesn't count: people fall asleep and go over the day in one
+ * message.
+ */
+export function wentOverADay(world: string, id: string): boolean {
+  try {
+    return readNights(world, id).turns > 0;
+  } catch {
+    return true;
   }
 }
 
 /** The world's clock as the Gateway last kept it (Kazusa's `clock` store). */
 function storedSimTime(world: string): number | null {
   try {
-    const row = readRow(
+    const [row] = readRows(
       world,
       "SELECT value_json FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND namespace LIKE '%clock' AND entry_key = 'primary'",
     );

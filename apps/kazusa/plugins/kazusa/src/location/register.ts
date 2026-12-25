@@ -2,7 +2,7 @@ import { castOf } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { characterFile } from "../wiki-layout.ts";
+import { characterFile, withStart } from "../wiki-layout.ts";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { z } from "zod";
 import type { Clock } from "../clock/clock.ts";
@@ -1154,7 +1154,8 @@ export function registerLocation(
   const workspaces = (): string[] =>
     castOf(getConfig())
       .map(workspaceOf)
-      .filter((dir): dir is string => dir !== undefined);
+      .filter((dir): dir is string => dir !== undefined)
+      .flatMap(withStart);
   const pages: PlaceEdits = {
     // A page left off the map (it doesn't parse) can be renamed and removed
     // too: that is often how it gets fixed.

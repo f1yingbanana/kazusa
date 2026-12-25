@@ -99,7 +99,7 @@ function Cover({ name, fixed }: { name: string; fixed: boolean }) {
       {fixed ? null : (
         <Button
           size="sm"
-          className="absolute end-3 top-3"
+          className="absolute inset-e-3 top-3"
           onClick={() => openSettings("general")}
         >
           <ImagePlusIcon aria-hidden />
@@ -417,6 +417,11 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                     }}
                   />
                 )}
+                {(!problem || behind) && !justOut && check.blank.length ? (
+                  <Callout title={t("blank", { count: check.blank.length })}>
+                    <ClampText lines={2}>{format.list(check.blank)}</ClampText>
+                  </Callout>
+                ) : null}
                 <div className="flex flex-wrap items-center gap-3 empty:hidden">
                   {problem === "unnamed" ? (
                     <Button onClick={() => openSettings("general")}>

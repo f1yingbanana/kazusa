@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -8,6 +9,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { zstdCompressSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findGit, repoGit, text, type Git, withConfig } from "./git.ts";
 import {
@@ -19,6 +22,7 @@ import {
   storeRelease,
   withEarlier,
 } from "./publish.ts";
+import { wentOverADay } from "./saves.ts";
 
 /** Called with each file as it's read. */
 let onRead: ((file: unknown) => void) | undefined;
@@ -37,6 +41,36 @@ const put = (file: string, content: string) => {
   const full = path.join(world, file);
   mkdirSync(path.dirname(full), { recursive: true });
   writeFileSync(full, content);
+};
+/** Keeps a night of `id`'s as the Gateway does. */
+const keepNight = (id: string) => {
+  const file = path.join(world, ".state/state/openclaw.sqlite");
+  mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS plugin_state_entries (plugin_id TEXT, namespace TEXT, entry_key TEXT, value_json TEXT)",
+  );
+  db.prepare(
+    "INSERT INTO plugin_state_entries VALUES ('kazusa', '@retained.memory', ?, '{\"runs\":[]}')",
+  ).run(id);
+  db.close();
+};
+/** `id`'s own transcript, as OpenClaw keeps it. */
+const transcript = (id: string, event: string, packed = false) => {
+  const file = path.join(
+    world,
+    `.state/agents/${id}/agent/openclaw-agent.sqlite`,
+  );
+  mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS transcript_events (event_json TEXT, event_zstd BLOB)",
+  );
+  db.prepare("INSERT INTO transcript_events VALUES (?, ?)").run(
+    packed ? null : event,
+    packed ? zstdCompressSync(event) : null,
+  );
+  db.close();
 };
 const paths = () => readRelease(world).files.map((file) => file.path);
 
@@ -145,7 +179,7 @@ describe("readRelease", () => {
   });
 
   it("takes only a world's own files", () => {
-    put(".state/state/openclaw.sqlite", "chats");
+    put(".state/kazusa/messages.sqlite", "chats");
     put("openclaw.json", "{}");
     put("shared/stats.json", "{}");
     put("shared/cover.webp", "picture");
@@ -228,22 +262,76 @@ describe("readRelease", () => {
     expect(paths()).toEqual([]);
   });
 
-  it("holds back the pages of someone in their first night", () => {
-    mkdirSync(path.join(world, "workspaces/ana/wiki/days"));
-    expect(readRelease(world).lived).toEqual(["ana"]);
-  });
-
-  it("holds them back when that night begins while they are read", () => {
-    onRead = (file) => {
-      if (String(file).endsWith("workspaces/ana/MEMORY.md"))
-        mkdirSync(path.join(world, "workspaces/ana/wiki/days"));
+  describe("of someone who has slept", () => {
+    const START = "workspaces/ana/.start";
+    const known = [
+      ["workspaces/ana/MEMORY.md", "# Ana\n\n## Long-Term Goals\n\n- Bake.\n"],
+      ["workspaces/ana/wiki/characters/ben.md", authoredPage(VIEW)],
+    ];
+    const sent = () =>
+      readRelease(world)
+        .files.filter(({ path }) => /^workspaces\/ana\/(?!avatar)/.test(path))
+        .map(({ path, content }) => [path, content]);
+    /** As a first night leaves her folder, a secret in all it can write in. */
+    const night = () => {
+      put(`${START}/MEMORY.md`, "# Ana\n\n## Long-Term Goals\n\n- Bake.\n");
+      put(`${START}/wiki/characters/ben.md`, VIEW);
+      // Met before it, by day.
+      put(
+        `${START}/wiki/characters/cy.md`,
+        "---\nlearned: seen it\n---\n# Cy\n\nA secret.\n",
+      );
+      const secret = "\nA secret.\n";
+      put(
+        "workspaces/ana/MEMORY.md",
+        `# Ana\n\n## Lately\n${secret}\n## Long-Term Goals\n\n- A secret.\n`,
+      );
+      put(
+        "workspaces/ana/wiki/characters/ben.md",
+        `${VIEW}${secret}\n## What they think of me\n${secret}\n## Open threads\n\n- A secret.\n`,
+      );
+      for (const page of [
+        "characters/cy",
+        "concepts/cafe",
+        "entities/places/x",
+      ])
+        put(`workspaces/ana/wiki/${page}.md`, `# X\n${secret}`);
+      put("workspaces/ana/wiki/days/2026-10-24.md", `# A day\n${secret}`);
     };
-    const { files, lived } = readRelease(world);
-    onRead = undefined;
-    expect(lived).toEqual(["ana"]);
-    expect(files.filter(({ path }) => /ana\/(wiki|MEMORY)/.test(path))).toEqual(
-      [],
-    );
+
+    it("sends what they knew before their first night, and no more", () => {
+      const before = sent();
+      expect(before).toEqual(known);
+      night();
+      keepNight("ana");
+      expect(sent()).toEqual(before);
+      expect(readRelease(world)).toMatchObject({ lived: [], withheld: [] });
+    });
+
+    it("sends the same when that night begins while they are read", () => {
+      onRead = (file) => {
+        if (!String(file).endsWith("workspaces/ana/MEMORY.md")) return;
+        onRead = undefined;
+        night();
+      };
+      expect(sent()).toEqual(known);
+      expect(readRelease(world).lived).toEqual([]);
+    });
+
+    it("names what's wrong in it by where it is", () => {
+      put(`${START}/MEMORY.md`, `sk-${"a".repeat(32)}`);
+      expect(() => readRelease(world)).toThrow(`${START}/MEMORY.md holds`);
+    });
+
+    it("won't follow it out of the world", () => {
+      night();
+      rmSync(path.join(world, START), { recursive: true });
+      const outside = mkdtempSync(path.join(tmpdir(), "kazusa-outside-"));
+      writeFileSync(path.join(outside, "MEMORY.md"), "A secret");
+      symlinkSync(outside, path.join(world, START));
+      expect(sent()).toEqual([]);
+      rmSync(outside, { recursive: true });
+    });
   });
 
   it("leaves out the own pages of someone who has slept", () => {
@@ -252,6 +340,69 @@ describe("readRelease", () => {
     expect(paths().filter((file) => file.startsWith("workspaces/"))).toEqual([
       "workspaces/ana/avatar.webp",
     ]);
+  });
+
+  it("leaves them out by the night kept in the store, whatever is on disk", () => {
+    // Up to 0.11.2 only a day written down made `wiki/days`.
+    put("workspaces/ana/MEMORY.md", "# Ana\n\n## Lately\n\nA secret.\n");
+    put("workspaces/ana/wiki/characters/ben.md", `${VIEW}\nA secret.\n`);
+    keepNight("ana");
+    const { files, lived } = readRelease(world);
+    expect(lived).toEqual(["ana"]);
+    expect(files.map(({ content }) => String(content)).join()).not.toContain(
+      "secret",
+    );
+  });
+
+  it.each([
+    ["plain", false],
+    ["packed", true],
+  ])(
+    "leaves out who had a night cut short, by a %s transcript",
+    (_, packed) => {
+      put("workspaces/ana/MEMORY.md", "# Ana\n\n## Lately\n\nA secret.\n");
+      const say = (message: object) =>
+        transcript(
+          "ana",
+          JSON.stringify({
+            message: { ...message, __openclaw: { runId: "1" } },
+          }),
+          packed,
+        );
+      const call = (id: string, name: string) =>
+        say({ role: "assistant", content: [{ type: "toolCall", id, name }] });
+      const answer = (toolCallId: string, toolName: string, isError = false) =>
+        say({ role: "toolResult", toolCallId, toolName, isError });
+      // Refused by day, and another tool's result.
+      call("a", "reflect");
+      answer("a", "reflect", true);
+      call("b", "start_task");
+      answer("b", "start_task");
+      expect(readRelease(world).lived).toEqual([]);
+      expect(paths()).toContain("workspaces/ana/MEMORY.md");
+      call("c", "reflect");
+      answer("c", "reflect");
+      expect(readRelease(world).lived).toEqual(["ana"]);
+      expect(paths()).not.toContain("workspaces/ana/MEMORY.md");
+    },
+  );
+
+  it("leaves out whoever's transcript can't be read", () => {
+    put(".state/agents/ana/agent/openclaw-agent.sqlite", "broken".repeat(1000));
+    expect(readRelease(world).lived).toEqual(["ana"]);
+  });
+
+  it("sends nobody while it can't tell who slept", () => {
+    put(".state/state/openclaw.sqlite", "broken".repeat(1000));
+    expect(() => readRelease(world)).toThrow(/not a database/);
+    const folder = path.join(world, ".state");
+    chmodSync(folder, 0o000);
+    try {
+      expect(() => readRelease(world)).toThrow("EACCES");
+      expect(wentOverADay(world, "ana")).toBe(true);
+    } finally {
+      chmodSync(folder, 0o755);
+    }
   });
 
   it("refuses a world with a key in it", () => {
@@ -459,4 +610,20 @@ describe("commitRelease", () => {
       { path: "workspaces/ben/MEMORY.md", content: "# Ben Ito\n" },
     ]);
   });
+
+  it.each([
+    ["", ["ben"]],
+    ["# Ben\n", ["ben"]],
+    ["# Ben\n\nA sailor.\n", []],
+  ])(
+    "tells from an earlier %j who starts with no memories",
+    (memory, blank) => {
+      put("shared/wiki/characters/ben.md", "# Ben\n");
+      put("workspaces/ben/MEMORY.md", memory);
+      git(["add", "--force", "workspaces/ben"]);
+      git(["commit", "--quiet", "--message", "1.0.0"]);
+      put("workspaces/ben/wiki/days/2026-10-24.md", "A secret");
+      expect(withEarlier(git, readRelease(world), "HEAD").blank).toEqual(blank);
+    },
+  );
 });

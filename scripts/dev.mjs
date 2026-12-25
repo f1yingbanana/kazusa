@@ -53,6 +53,9 @@ import {
 import { findGit } from "../apps/kazusa/plugins/kazusa/src/world/git.ts";
 import {
   isClone,
+  originOf,
+  registeredAs,
+  STARTER_ORIGIN,
   worldGit,
 } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
 import {
@@ -66,6 +69,7 @@ import {
   saveGame,
   writeRequest,
 } from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
+import { recoverStarts } from "../apps/kazusa/plugins/kazusa/src/world/starts.ts";
 import { PLUGIN } from "./build-plugin.mjs";
 import { capitalDrive, relinkWorkspaces } from "./drive-letter.mjs";
 import { clearOldTraces } from "./old-traces.mjs";
@@ -720,6 +724,18 @@ function startGateway({ paused = false } = {}) {
     console.warn(
       `Couldn't let Kazusa pick models for its calls: ${error.message}`,
     );
+  }
+  // Before its nights are too many to tell how a world's characters started.
+  // Only a world its creator can publish for the first time needs it.
+  try {
+    const git = isClone(WORLD) ? worldGit(WORLD) : undefined;
+    if (git && !registeredAs(git) && originOf(git) === STARTER_ORIGIN) {
+      const names = recoverStarts(WORLD);
+      if (names.length)
+        console.log(`Kept how these characters started: ${names.join(", ")}.`);
+    }
+  } catch (error) {
+    console.warn(`Couldn't keep how characters started: ${error.message}`);
   }
   start("gateway", process.execPath, [OPENCLAW, "gateway"], {
     cwd: WORLD,

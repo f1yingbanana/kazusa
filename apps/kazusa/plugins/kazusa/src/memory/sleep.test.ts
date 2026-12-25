@@ -6,10 +6,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActiveTask } from "../taskman/types.ts";
 import { materialize, WORLDS } from "./fixtures/worlds.ts";
+import { START } from "../wiki-layout.ts";
 import { registerMemory, type MemoryService } from "./register.ts";
 
 vi.mock("../ledger.ts", () => ({ appendLedgerEntry: vi.fn(async () => {}) }));
@@ -70,6 +72,11 @@ const start = async (
   });
   await prepared.commit(lease);
   return prepared.aside;
+};
+/** Hers is a life already lived, until a test starts it over. */
+const neverSlept = (): void => {
+  rmSync(file("wiki/days"), { recursive: true });
+  writeFileSync(file("MEMORY.md"), "# Mara\n\n## Lately\n\nRestless.\n");
 };
 const night = (): unknown =>
   vi
@@ -344,8 +351,84 @@ describe("a night gone over", () => {
     expect(await memory.sleep.restore(AGENT, run.id)).toBe(true);
     expect(read(TOBIN)).toBe(before);
     expect(existsSync(file("wiki/days/2026-03-10.md"))).toBe(false);
-    // Still known to have slept, in a save as well: git keeps no empty folder.
-    expect(existsSync(file("wiki/days/.gitkeep"))).toBe(true);
+  });
+
+  it("keeps how they started before their first night changes anything", async () => {
+    neverSlept();
+    const own = [TOBIN, "MEMORY.md"];
+    // Whatever they note by day is in it, for publishing to leave out.
+    await call("remember", { about: "tobin-vell", note: "He owes me tea." });
+    const before = own.map(read);
+    expect(before[0]).toContain("He owes me tea.");
+    await start();
+    expect(existsSync(file(START))).toBe(false);
+    await goOver();
+    const kept = () => own.map((page) => read(`${START}/${page}`));
+    expect(kept()).toEqual(before);
+    expect(own.map(read)).not.toEqual(before);
+    expect(existsSync(file(`${START}/wiki/days`))).toBe(false);
+    // Nor by any night after it.
+    now += 24 * HOUR;
+    await start();
+    await call("reflect", { about: "me", view: "Tired of lamps." });
+    await memory.sleep.runEnded(AGENT);
+    expect(kept()).toEqual(before);
+  });
+
+  it("keeps it when a first night only moves a state", async () => {
+    neverSlept();
+    await memory.use(AGENT, ["tobin-vell"], NOON);
+    await start();
+    await call("reflect", { about: "tobin-vell", states: { trust: "up" } });
+    await memory.sleep.runEnded(AGENT);
+    expect(read(`${START}/${TOBIN}`)).toBe(read(TOBIN));
+  });
+
+  it.each([
+    [
+      "keeps no start from pages a night cut short may have rewritten",
+      '{"message":{"role":"toolResult","toolName":"reflect","isError":false}}',
+      false,
+    ],
+    [
+      "keeps the start of someone refused by day",
+      '{"message":{"role":"toolResult","toolName":"reflect","isError":true}}',
+      true,
+    ],
+    [
+      "keeps the start of someone who falls asleep and goes over the day at once",
+      '{"message":{"role":"assistant","content":[{"type":"toolCall","name":"start_task"},{"type":"toolCall","name":"reflect"}]}}',
+      true,
+    ],
+  ])("%s", async (_, event, isKept) => {
+    neverSlept();
+    const before = read("MEMORY.md");
+    const state = path.join(root, ".state/agents", AGENT, "agent");
+    mkdirSync(state, { recursive: true });
+    const db = new DatabaseSync(path.join(state, "openclaw-agent.sqlite"));
+    db.exec(
+      "CREATE TABLE transcript_events (event_json TEXT, event_zstd BLOB)",
+    );
+    db.prepare("INSERT INTO transcript_events VALUES (?, NULL)").run(event);
+    db.close();
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(root);
+    await start();
+    await goOver();
+    cwd.mockRestore();
+    const kept = existsSync(file(START)) && read(`${START}/MEMORY.md`);
+    expect(kept).toBe(isKept && before);
+  });
+
+  it("keeps no start of someone who slept before there was one", async () => {
+    await goOver();
+    expect(existsSync(file(START))).toBe(false);
+    rmSync(file("wiki/days"), { recursive: true });
+    const [run] = await memory.sleep.runs(AGENT);
+    // An undone night leaves its mark in the store.
+    await memory.sleep.restore(AGENT, run.id);
+    now += 24 * HOUR;
+    await goOver();
+    expect(existsSync(file(START))).toBe(false);
   });
 
   it("keeps a call that arrives after the day's, and none after the run", async () => {

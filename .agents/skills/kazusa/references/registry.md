@@ -96,10 +96,13 @@ registry goes on here as it is.
    `{ world, repository, key, package, last, parent }`: where to push, a
    short-lived key for that repository alone, the name its `package.json` must
    have, and the last version and its commit, which this one goes on top of
-   (both null for the first). Asking again gives a new key and ends the last.
+   (both null for the first). After a version it refused, a registry may give
+   the commit of the one before as `parent`, and the refused one's number as
+   `last`, which leaves it out of the history. Asking again gives a new key and
+   ends the last.
 4. Kazusa pushes one commit on `parent` to `main`, straight to `repository`, its
-   version in its `package.json`. The key goes in git's environment, never on a
-   command line or in a file.
+   version in its `package.json`. It never pushes a tag. The key goes in git's
+   environment, never on a command line or in a file.
 5. `POST /<id>/finish` with `{ commit, version }`. The registry ends the key,
    checks the files by the same list, and answers `{ status, version, page }`:
    `released`, or `reviewing` when a person looks at it first. A version that
@@ -112,8 +115,10 @@ registry goes on here as it is.
 Kazusa works the version out (`nextVersion` in `src/world/versions.ts`): `1.0.0`
 first, then the next major when a page of the World Wiki is gone or renamed,
 minor when one is new, and patch otherwise. Its creator can type another before
-publishing, and one that isn't higher than the last goes nowhere. One they
-didn't type is worked out again from the last version the registry names.
+publishing, and one that isn't higher than the last goes nowhere. The last is
+the last one sent from here, when that goes on from the one the registry lists:
+it's waiting for approval, or was refused. One they didn't type is worked out
+again from the last version the registry names.
 
 Once the registry took it, the world stands on that version like any copy of it
 (`standOnPublished`): tagged, `play` on it, and `kazusa.installed` naming it.
@@ -135,7 +140,8 @@ still goes on top of `parent`, whose changes stay in the history and nowhere
 else. It holds only for the version they were warned of (`publish` with its
 commit), so another that came out meanwhile is another warning. `parent` may be
 in review, and shown to nobody: Kazusa then fetches it with the upload's key, so
-there's an update to take.
+there's an update to take. From then on that machine counts it as the newest,
+though the registry lists the one before (`newestKnown`).
 
 `refs/kazusa/sent` is a version whose answer never came. The world goes on from
 it too, but only while it has the files that were sent. Those are read long
@@ -148,9 +154,14 @@ back as an update. They are changed together with `play` in one git transaction,
 and one left by a crash stops nothing. Publishing can't be cancelled while the
 registry takes a version, when nobody could say whether it's out.
 
-What play wrote in goes as `parent` had it, or as this world's own version did
-when that goes out without `parent`'s changes. So publishing from another
-machine keeps what characters were published knowing.
+How each character started is kept here and goes with every version
+([worlds](worlds.md), `.start/`). For someone who slept before Kazusa kept that,
+their own pages go as `parent` had them, or as the last version sent from here
+did when `parent` is one before it, or as this world's own version did when that
+goes out without `parent`'s changes. Before any version, they go as the starter
+Kazusa comes with has them. So publishing from another machine keeps what
+characters were published knowing. They never go as a commit the creator made
+has them: that may hold what a character lived through, and can't be taken back.
 
 The creator's world keeps its original pictures and settings, and stands on the
 version without what they hide. An update reads a file that differs the way

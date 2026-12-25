@@ -131,7 +131,7 @@ const apply = (
     to: "v2",
     version: "2.0.0",
   });
-  applyUpdate(live, folderTree(v2), planned);
+  applyUpdate(live, folderTree(v2), planned, folderTree(path.join(root, "v1")));
 };
 
 beforeEach(() => {

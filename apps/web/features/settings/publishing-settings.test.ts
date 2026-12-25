@@ -44,6 +44,7 @@ const CHECK: PublishCheck = {
   pages: 5,
   pictures: 1,
   voices: 0,
+  blank: [],
   skipped: [],
 };
 
@@ -279,6 +280,31 @@ it("says why a world can't be published, and how one failed", async () => {
     screen.getByRole("link", { name: "See page" }).getAttribute("href"),
   ).toBe(page);
   expect(await button("Publish update")).toBeTruthy();
+});
+
+it("says who goes out with no memories, before it's published", async () => {
+  const blank = ["Mika", "Ren"];
+  check = { ...CHECK, blank };
+  show();
+  const title = "2 characters will start knowing nobody";
+  expect(await screen.findByText(title)).toBeTruthy();
+  expect(screen.getByText("Mika and Ren")).toBeTruthy();
+  cleanup();
+
+  // They go out as empty without the newer version.
+  check = { ...CHECK, ...newer("2.0.0"), blank: ["Mika"] };
+  show();
+  expect(
+    await screen.findByText("1 character will start knowing nobody"),
+  ).toBeTruthy();
+  expect(await button("Publish anyway")).toBeTruthy();
+  cleanup();
+
+  // Nothing goes out while there's a problem to solve first.
+  check = { ...CHECK, blank, problem: "unnamed" };
+  show();
+  expect(await button("Rename")).toBeTruthy();
+  expect(screen.queryByText(title)).toBeNull();
 });
 
 it("warns that a newer version is out, and publishes without it if told to", async () => {

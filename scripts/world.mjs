@@ -101,6 +101,7 @@ import {
   releasePage,
   SENT,
   setRegistryEntry,
+  STARTER_ORIGIN,
   versionOf,
 } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
 import {
@@ -124,7 +125,6 @@ const appDir = (root) =>
 export const SOURCES = "apps/kazusa/world-sources.json";
 export const WORLD = "apps/kazusa/world";
 const STARTER_ID = "starter";
-const STARTER_ORIGIN = "https://github.com/f1yingbanana/kazusa-new-world.git";
 
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
@@ -655,6 +655,22 @@ export function downloadSize(from, to) {
   return size;
 }
 
+/**
+ * The newest version of a registry's world: the one it lists, if any, or one
+ * here on top of it. That one waits for approval, and its creator's machines
+ * know of it. Elsewhere, one that's no longer listed was taken back.
+ */
+function newestKnown(git, listed) {
+  const here = downloadedRelease(git);
+  if (!listed) return here;
+  const isWaiting =
+    here &&
+    registryEntry(git, "published") &&
+    here.commit !== listed.commit &&
+    contains(git, here.commit, listed.commit);
+  return isWaiting ? here : listed;
+}
+
 /** The newest release of the live world: its registry's word, or its tags. */
 async function newestRelease(bin, git, url) {
   const entry = registeredAs(git);
@@ -662,11 +678,10 @@ async function newestRelease(bin, git, url) {
   const registry = await findRegistry(entry.registry);
   if (!registry) throw new Error(`Couldn't reach ${entry.registry}.`);
   const world = await registry.world(entry.world);
-  if (world)
+  const newest = newestKnown(git, world);
+  if (world && newest === world)
     return { url: world.repository, registered: true, ...releaseOf(world) };
-  // Taken down there, or not shown to anyone yet: what is here already.
-  const here = downloadedRelease(git);
-  return here && { ...here, registered: true };
+  return newest && { ...newest, registered: true };
 }
 
 /**
@@ -817,12 +832,20 @@ async function readPublish(root, signal, over) {
   const known = entry?.registry === registry?.origin ? entry?.world : undefined;
   // Without an answer, `publishWorld` finds out before it sends anything. One
   // nobody is shown yet is known here once it was sent or fetched.
-  const newest =
-    known &&
-    ((await registry.world(known).catch(() => undefined)) ??
-      (published && downloadedRelease(git)));
+  const listed = known && (await registry.world(known).catch(() => undefined));
+  const newest = known && published ? newestKnown(git, listed) : listed;
+  // Until it's in a registry, any version here is a tag its creator made.
+  const last = entry && lastRelease(git);
+  // Else it was sent from here on top of that one, and waits or was refused.
+  const isListed =
+    newest && !(last && contains(git, last.commit, newest.commit));
+  const isBehind = newest && !goesOnFrom(git, newest.commit);
+  // Undefined until it's downloaded.
+  const theirs = newest && commitOf(git, newest.commit);
   const own = readRelease(world);
-  const release = withEarlier(git, own, PLAY);
+  const earlier =
+    isListed && !isBehind ? newest.commit : (last?.commit ?? theirs);
+  const release = withEarlier(git, own, earlier, bundledStarter(root));
   const contents = contentsOf(release.files);
   const elsewhere = entry
     ? !published && registry && !known
@@ -831,7 +854,7 @@ async function readPublish(root, signal, over) {
     ? "not-yours"
     : isUpdating(world)
       ? "updating"
-      : newest && newest.commit !== over && !goesOnFrom(git, newest.commit)
+      : isBehind && newest.commit !== over
         ? "behind"
         : title.name === starterName(root)
           ? "unnamed"
@@ -848,9 +871,12 @@ async function readPublish(root, signal, over) {
     known,
     newest,
     /** Its newest version, as far as is known here. */
-    latest: newest ?? (entry?.page ? lastRelease(git) : undefined),
+    latest: isListed || !entry?.page ? newest : last,
+    last,
     own,
     release,
+    /** Who starts knowing nobody, once what they'd start from is here. */
+    blank: newest && !earlier ? [] : release.blank,
     contents,
     problem,
   };
@@ -891,6 +917,7 @@ export async function checkPublish(root) {
     newest,
     latest,
     release,
+    blank,
     contents,
     problem,
   } = await readPublish(root);
@@ -910,6 +937,7 @@ export async function checkPublish(root) {
         : null,
     characters: release.characters.length,
     ...contents,
+    blank,
     skipped: release.skipped,
   };
 }
@@ -982,6 +1010,7 @@ export async function publishWorld(
     contents,
     problem,
     latest,
+    last,
   } = await readPublish(root, signal, over);
   if (!registry) throw new Error("Couldn't connect. Check your connection.");
   if (problem)
@@ -1072,18 +1101,23 @@ export async function publishWorld(
   }
   checkTyped(upload.last);
   report({ stage: "sending", percent: 0 });
+  // Later than `parent` when the registry goes back past one it refused.
+  const isLater =
+    last && (!upload.parent || contains(git, last.commit, upload.parent));
+  const before = isLater ? last.commit : upload.parent;
   const files = storeRelease(
     git,
     world,
-    withEarlier(git, stored, isBehind ? stood : (upload.parent ?? stood)),
+    withEarlier(
+      git,
+      stored,
+      isBehind ? (last?.commit ?? upload.parent) : before,
+      bundledStarter(root),
+    ),
   );
   const version =
     typed ??
-    nextVersion(
-      upload.last,
-      upload.parent ? pagesOf(git, upload.parent) : [],
-      files,
-    );
+    nextVersion(upload.last, before ? pagesOf(git, before) : [], files);
   const commit = commitRelease(
     git,
     world,

@@ -3305,6 +3305,7 @@
       "openWiki": "Abrir wiki",
       "private": "No se publica",
       "privateDetail": "Chats, diarios, partidas guardadas, claves y recuerdos de haber jugado.",
+      "blank": "{count, plural, one {# personaje empezará} other {# personajes empezarán}} sin conocer a nadie",
       "skipped": "{count, plural, one {# archivo excluido} other {# archivos excluidos}}",
       "skippedWhy": "Tipo no válido o demasiado grande: {files}",
       "problems": {

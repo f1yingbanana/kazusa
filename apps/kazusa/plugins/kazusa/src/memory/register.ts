@@ -126,6 +126,8 @@ import {
   type FamiliarityService,
 } from "./familiarity.ts";
 import { spokenByCharacters } from "../world/language.ts";
+import { START, withStart } from "../wiki-layout.ts";
+import { wentOverADay } from "../world/saves.ts";
 
 export interface MemoryPrefetch {
   /** `On your mind`, empty when nothing came up. */
@@ -695,6 +697,7 @@ export function registerMemory(
         namespace: "memory",
         retention: "retained",
       }),
+      wentOver: (agentId) => wentOverADay(process.cwd(), agentId),
       touched: familiarity.since,
       subject: subjectOf,
       similar: similarTo,
@@ -789,6 +792,8 @@ export function registerMemory(
     };
 
   /** Deletes a page of the world's wiki, or of a character's own. */
+  /** Nobody sees the pages kept as someone started (`START`). */
+  const isShown = (file: string) => !file.includes(`/${START}/`);
   const removePage = (input: {
     readonly id: string;
     readonly agent?: string;
@@ -814,11 +819,14 @@ export function registerMemory(
                 // Not in a deleted character's own, which goes with them.
                 ...listAgentIds(currentConfig(api))
                   .filter((agent) => agent !== input.id)
-                  .map((agent) => path.join(workspaceOf(agent), "wiki")),
+                  .flatMap((agent) => withStart(workspaceOf(agent)))
+                  .map((folder) => path.join(folder, "wiki")),
               ],
           page: parsePage(gone.text, gone.path),
           cwd: process.cwd(),
-        }).map((edit) => edit.path);
+        })
+          .map((edit) => edit.path)
+          .filter(isShown);
       });
     } finally {
       index.invalidateWorld();
@@ -1719,7 +1727,9 @@ export function registerMemory(
         name !== nameIn(source.text)
       ) {
         renameCards({
-          workspaces: listAgentIds(currentConfig(api)).map(workspaceOf),
+          workspaces: listAgentIds(currentConfig(api))
+            .map(workspaceOf)
+            .flatMap(withStart),
           id: placeIdIn(after.text)!,
           name,
           cwd: process.cwd(),
@@ -1764,7 +1774,7 @@ export function registerMemory(
         index.invalidateWorld();
         sendJson(res, 200, {
           id: payload.id,
-          changed: [...changed],
+          changed: changed.filter(isShown),
           relocated: [...relocated],
         } satisfies WikiEditResult);
         return;

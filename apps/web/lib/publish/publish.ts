@@ -33,6 +33,8 @@ export interface PublishCheck {
   readonly pages: number;
   readonly pictures: number;
   readonly voices: number;
+  /** The names of characters who go out with no memories. */
+  readonly blank: readonly string[];
   /** Files of the world that can't be published. */
   readonly skipped: readonly string[];
 }

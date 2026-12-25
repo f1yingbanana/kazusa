@@ -1,6 +1,7 @@
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -92,6 +93,27 @@ afterEach(() => {
 });
 
 describe("deleting a page", () => {
+  it("takes its links out of how characters started too", () => {
+    const service = registerMemory(api as never, {
+      clock: { time: () => NOW },
+    });
+    writeFileSync(
+      path.join(root, "world/concepts/zeppelin.md"),
+      "---\nname: Zeppelin\n---\n\n# Zeppelin\n",
+    );
+    // The one agent of a config with none.
+    const start = path.join(root, "agents/main/.start/wiki/characters");
+    mkdirSync(start, { recursive: true });
+    writeFileSync(
+      path.join(start, "zed.md"),
+      "# Zed\n\nFlies the [[zeppelin]].\n",
+    );
+    expect(service.removePage("zeppelin")).toEqual([]);
+    expect(readFileSync(path.join(start, "zed.md"), "utf8")).not.toContain(
+      "[[",
+    );
+  });
+
   it("leaves it there when a page that links to it can't be written", () => {
     const service = registerMemory(api as never, {
       clock: { time: () => NOW },

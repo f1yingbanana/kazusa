@@ -33,6 +33,10 @@ import { compareVersions } from "./versions.ts";
  * but the saves an update makes (`refs/saves/*`).
  */
 export const PLAY = "play";
+
+/** Where a world started from scratch comes from. */
+export const STARTER_ORIGIN =
+  "https://github.com/f1yingbanana/kazusa-new-world.git";
 /** A release is a tag named for its version: `v0.4.0` or `0.4.0`. */
 export const RELEASE_TAG = /^v?\d+(\.\d+)*$/;
 
@@ -266,7 +270,13 @@ export function keepTag(git: Git, tag: string): void {
 /** Tags a version, and keeps another tag of its name. */
 export function tagRelease(git: Git, tag: string, commit: string): void {
   const ref = `refs/tags/${tag}`;
-  const named = text(git, ["for-each-ref", "--format=%(objectname)", ref]);
+  let named: string | undefined;
+  try {
+    // As git finds it: on a Mac, V1.2.0 and v1.2.0 are one file.
+    named = text(git, ["rev-parse", "--verify", "--quiet", ref]);
+  } catch {
+    // No tag of that name.
+  }
   if (named && named !== commit) keepTag(git, tag);
   // Both or neither, or trying again would take it for tagged.
   git(["update-ref", "--stdin"], {
