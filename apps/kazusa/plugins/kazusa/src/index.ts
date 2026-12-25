@@ -190,7 +190,7 @@ export default definePluginEntry({
             (one) => one.person.id === person,
           );
           if (played)
-            await play(played.person, undefined, () => !absence.isHere(person));
+            await play(played.person, undefined, () => absence.isGone(person));
         },
         (error) =>
           api.logger.warn(`Couldn't end ${person}'s play: ${String(error)}`),

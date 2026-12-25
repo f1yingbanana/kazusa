@@ -16,13 +16,11 @@ it("gives someone up once every page of theirs has been closed a while", () => {
   const laptop = absence.here("user:ichika");
   phone();
   phone();
-  expect(absence.isHere("user:ichika")).toBe(true);
   vi.advanceTimersByTime(2 * AWAY_MS);
   expect(left).not.toHaveBeenCalled();
 
   // Back before it is up: counted from the next time they go.
   laptop();
-  expect(absence.isHere("user:ichika")).toBe(false);
   vi.advanceTimersByTime(AWAY_MS - 1);
   const again = absence.here("user:ichika");
   vi.advanceTimersByTime(AWAY_MS);
@@ -30,6 +28,13 @@ it("gives someone up once every page of theirs has been closed a while", () => {
   again();
   vi.advanceTimersByTime(AWAY_MS);
   expect(left.mock.calls).toEqual([["user:ichika"]]);
+
+  // Ending their play can wait its turn: a visit meanwhile starts over.
+  expect(absence.isGone("user:ichika")).toBe(true);
+  const visit = absence.here("user:ichika");
+  expect(absence.isGone("user:ichika")).toBe(false);
+  visit();
+  expect(absence.isGone("user:ichika")).toBe(false);
 });
 
 it("counts for someone who was playing when the Gateway started", () => {
