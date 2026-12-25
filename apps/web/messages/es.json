@@ -1631,6 +1631,7 @@
       "newOutfitPlaceholder": "traje de baño",
       "whatIsWornPlaceholder": "Traje de baño azul marino y sombrero blanco",
       "addOutfit": "Añadir atuendo",
+      "outfitTakesPicture": "La imagen {picture} pasaría a este atuendo. Usa otro nombre.",
       "addStickerTitle": "Un sticker para {name}",
       "addLookTitle": "Un retrato para {name}",
       "addedPicture": "Añadido: {picture}",
@@ -2113,6 +2114,7 @@
         "moodLabel": "Ánimo",
         "moodPlaceholder": "feliz",
         "nameTaken": "{name} ya existe: reemplázalo desde su propia tarjeta.",
+        "otherOutfit": "Los nombres que empiezan por {outfit} son de ese atuendo.",
         "savedAs": "Guardado como {name}",
         "chooseOrDrop": "Elige o suelta una imagen"
       }

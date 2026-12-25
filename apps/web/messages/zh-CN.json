@@ -1631,6 +1631,7 @@
       "newOutfitPlaceholder": "泳装",
       "whatIsWornPlaceholder": "深蓝色连体泳衣配白色遮阳帽",
       "addOutfit": "添加服装",
+      "outfitTakesPicture": "图片“{picture}”会被归到这套服装下。请换一个名称。",
       "addStickerTitle": "为 {name} 添加贴纸",
       "addLookTitle": "为 {name} 添加造型",
       "addedPicture": "已添加 {picture}",
@@ -2113,6 +2114,7 @@
         "moodLabel": "情绪",
         "moodPlaceholder": "happy",
         "nameTaken": "已存在“{name}”：请在对应的卡片上直接替换。",
+        "otherOutfit": "以“{outfit}”开头的名称属于那套服装。",
         "savedAs": "已保存为 {name}",
         "chooseOrDrop": "选择或拖入图片"
       }

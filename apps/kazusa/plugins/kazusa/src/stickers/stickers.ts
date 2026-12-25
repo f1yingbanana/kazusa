@@ -1,12 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { splitPictureName } from "@kazusa/client";
 import { z } from "zod";
-import {
-  fileMtime,
-  pictureVersion,
-  readPictures,
-  splitPictureName,
-} from "../pictures.ts";
+import { fileMtime, pictureVersion, readPictures } from "../pictures.ts";
 
 /** `stickers/stickers.json`: what the files can't say. */
 const MANIFEST = z.object({

@@ -1167,6 +1167,10 @@ connect these modules in process.
   06:00, dusk 17:00, night 19:00.
 - Names everywhere follow `PICTURE_NAME` (`src/pictures.ts`, shared with
   stickers): lowercase words joined by `-`. Raster only; capability `scene`.
+  `splitPictureName` (`@kazusa/client`) says which outfit a name belongs to. The
+  Wiki refuses a new picture that would land in another outfit than the one
+  chosen, and a new outfit whose word would take pictures already there
+  (`takenByOutfit`); its dialogs and the routes check with the same functions.
 - Design and art layout:
   [visual novel](../../kazusa-client/references/visual-novel.md) §6 and §8. The
   art is imported by each world's own tools ([importing](importing.md)).

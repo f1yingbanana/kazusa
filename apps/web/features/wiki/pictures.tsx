@@ -1,6 +1,10 @@
 "use client";
 
-import { WIKI_MAX_PICTURE_BYTES, WIKI_PICTURE_TYPES } from "@kazusa/client";
+import {
+  splitPictureName,
+  WIKI_MAX_PICTURE_BYTES,
+  WIKI_PICTURE_TYPES,
+} from "@kazusa/client";
 import { CHECKER, PictureFrame } from "@kazusa/pages";
 import {
   ImagePlusIcon,
@@ -415,7 +419,8 @@ export function AddTile({
 
 /**
  * Adds a picture under a mood's name, in one outfit: the file is named
- * `<outfit>-<mood>`, as the character's tools know it.
+ * `<outfit>-<mood>`, as the character's tools know it. A name that would read
+ * as another of their `outfits` is refused.
  */
 export function AddPictureDialog({
   open,
@@ -423,6 +428,7 @@ export function AddPictureDialog({
   title,
   kind,
   outfit,
+  outfits,
   taken,
   onAdd,
 }: {
@@ -431,8 +437,10 @@ export function AddPictureDialog({
   title: string;
   kind: "portrait" | "sticker";
   outfit: string | undefined;
+  /** The words of every outfit they have. */
+  outfits: readonly string[];
   taken: ReadonlySet<string>;
-  onAdd: (name: string, file: File) => Promise<void>;
+  onAdd: (name: string, mood: string, file: File) => Promise<void>;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -441,6 +449,7 @@ export function AddPictureDialog({
           title={title}
           kind={kind}
           outfit={outfit}
+          outfits={outfits}
           taken={taken}
           onAdd={onAdd}
           onDone={() => onOpenChange(false)}
@@ -454,6 +463,7 @@ function AddPictureForm({
   title,
   kind,
   outfit,
+  outfits,
   taken,
   onAdd,
   onDone,
@@ -461,8 +471,10 @@ function AddPictureForm({
   title: string;
   kind: "portrait" | "sticker";
   outfit: string | undefined;
+  /** The words of every outfit they have. */
+  outfits: readonly string[];
   taken: ReadonlySet<string>;
-  onAdd: (name: string, file: File) => Promise<void>;
+  onAdd: (name: string, mood: string, file: File) => Promise<void>;
   onDone: () => void;
 }) {
   const t = useTranslations("wiki");
@@ -471,7 +483,12 @@ function AddPictureForm({
   const [busy, setBusy] = useState(false);
   const word = toPictureName(mood);
   const name = word ? (outfit ? `${outfit}-${word}` : word) : "";
-  const clash = taken.has(name);
+  const { prefix, rest } = splitPictureName(name, new Set(outfits));
+  const error = taken.has(name)
+    ? t("pictures.addDialog.nameTaken", { name })
+    : prefix && rest !== word
+      ? t("pictures.addDialog.otherOutfit", { outfit: prefix })
+      : undefined;
   const preview = useMemo(
     () => (file ? URL.createObjectURL(file) : undefined),
     [file],
@@ -498,9 +515,9 @@ function AddPictureForm({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!file || !name || clash) return;
+          if (!file || !name || error) return;
           setBusy(true);
-          void onAdd(name, file)
+          void onAdd(name, word, file)
             .then(onDone)
             .catch((failure: unknown) => toast.error(failureText(failure)))
             .finally(() => setBusy(false));
@@ -512,9 +529,7 @@ function AddPictureForm({
           autoFocus
           autoComplete="off"
           placeholder={t("pictures.addDialog.moodPlaceholder")}
-          error={
-            clash ? t("pictures.addDialog.nameTaken", { name }) : undefined
-          }
+          error={error}
           description={
             name ? t("pictures.addDialog.savedAs", { name }) : undefined
           }
@@ -552,7 +567,7 @@ function AddPictureForm({
             type="submit"
             tone="primary"
             pending={busy}
-            disabled={!file || !name || clash}
+            disabled={!file || !name || Boolean(error)}
           >
             {t("actions.confirm")}
           </Button>

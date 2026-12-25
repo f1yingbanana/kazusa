@@ -1631,6 +1631,7 @@
       "newOutfitPlaceholder": "swimsuit",
       "whatIsWornPlaceholder": "A navy one-piece and a white sun hat",
       "addOutfit": "Add outfit",
+      "outfitTakesPicture": "The {picture} picture would move into this outfit. Use another name.",
       "addStickerTitle": "A sticker for {name}",
       "addLookTitle": "A look for {name}",
       "addedPicture": "Added {picture}",
@@ -2113,6 +2114,7 @@
         "moodLabel": "Mood",
         "moodPlaceholder": "happy",
         "nameTaken": "{name} is there already: replace it from its own tile.",
+        "otherOutfit": "Names that start with {outfit} belong to that outfit.",
         "savedAs": "Saved as {name}",
         "chooseOrDrop": "Choose or drop a picture"
       }

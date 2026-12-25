@@ -13,11 +13,14 @@ import { render } from "@/lib/i18n/testing";
 import { createAgent } from "@/ui/agent";
 import { LooksEditor } from "./looks-editor";
 
-const mocks = vi.hoisted(() => ({ saveStickers: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  saveStickers: vi.fn(),
+  uploadPicture: vi.fn(),
+}));
 vi.mock("@/lib/source/wiki/editor", () => ({
   removePicture: vi.fn(),
   saveStickers: mocks.saveStickers,
-  uploadPicture: vi.fn(),
+  uploadPicture: mocks.uploadPicture,
 }));
 
 // What a dialog needs that jsdom lacks.
@@ -29,6 +32,7 @@ Element.prototype.checkVisibility = () => true;
 afterEach(() => {
   cleanup();
   mocks.saveStickers.mockReset();
+  mocks.uploadPicture.mockReset();
 });
 
 const hina = {
@@ -39,11 +43,12 @@ const hina = {
   outfits: { dress: "a white  dress" },
 } as unknown as WikiCharacterResponse;
 
-function open() {
+function open(character = hina) {
   mocks.saveStickers.mockResolvedValue(undefined);
+  mocks.uploadPicture.mockResolvedValue(undefined);
   render(
     createElement(LooksEditor, {
-      character: hina,
+      character,
       onChanged: vi.fn().mockResolvedValue(undefined),
       onClose: vi.fn(),
     }),
@@ -114,5 +119,79 @@ it("doesn't call a sticker without an outfit usual clothes", async () => {
   fireEvent.click(dress);
   expect(await says()).toContain(
     "In the dress outfit, only its own stickers are sent.",
+  );
+});
+
+it("refuses a sticker whose name would read as another outfit's", async () => {
+  URL.createObjectURL = () => "blob:picture";
+  URL.revokeObjectURL = () => {};
+  open();
+  const stickers = within(
+    screen.getAllByRole("region", { name: "Stickers" })[0],
+  );
+  fireEvent.click(
+    stickers.getAllByRole("button", { name: "Add a sticker" })[0],
+  );
+  const dialog = await screen.findByRole("dialog", { hidden: true });
+  const mood = within(dialog).getByRole("textbox", {
+    name: "Mood",
+    hidden: true,
+  });
+  const confirm = within(dialog).getByRole<HTMLButtonElement>("button", {
+    name: "Confirm",
+    hidden: true,
+  });
+  const file = new File(["x"], "x.png", { type: "image/png" });
+  fireEvent.change(dialog.querySelector('input[type="file"]')!, {
+    target: { files: [file] },
+  });
+  fireEvent.change(mood, { target: { value: "Dress up" } });
+  expect(dialog.textContent).toContain(
+    "Names that start with dress belong to that outfit.",
+  );
+  fireEvent.submit(dialog.querySelector("form")!);
+  expect(confirm.disabled).toBe(true);
+  expect(mocks.uploadPicture).not.toHaveBeenCalled();
+
+  fireEvent.change(mood, { target: { value: "dressing up" } });
+  await waitFor(() => expect(confirm.disabled).toBe(false));
+  fireEvent.submit(dialog.querySelector("form")!);
+  await waitFor(() =>
+    expect(mocks.uploadPicture).toHaveBeenCalledWith(
+      {
+        kind: "sticker",
+        owner: "hina",
+        name: "dressing-up",
+        mood: "dressing-up",
+      },
+      file,
+    ),
+  );
+});
+
+it("refuses an outfit whose word would take a picture already there", async () => {
+  open({
+    ...hina,
+    stickers: [{ name: "band-practice", mood: "band-practice", url: "/b" }],
+  });
+  const word = screen.getByRole("textbox", { name: "New outfit" });
+  fireEvent.change(screen.getByRole("textbox", { name: "What is worn" }), {
+    target: { value: "A band shirt" },
+  });
+  fireEvent.change(word, { target: { value: "Band" } });
+  expect(screen.getByRole("alert").textContent).toBe(
+    "The band-practice picture would move into this outfit. Use another name.",
+  );
+  fireEvent.submit(word.closest("form")!);
+  expect(mocks.saveStickers).not.toHaveBeenCalled();
+
+  fireEvent.change(word, { target: { value: "Stage" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.submit(word.closest("form")!);
+  await waitFor(() =>
+    expect(mocks.saveStickers).toHaveBeenCalledWith({
+      id: "hina",
+      outfits: { stage: "A band shirt" },
+    }),
   );
 });

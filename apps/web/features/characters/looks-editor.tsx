@@ -1,12 +1,13 @@
 "use client";
 
-import type {
-  WikiCharacterResponse,
-  WikiPicture,
-  WikiSticker,
+import {
+  takenByOutfit,
+  type WikiCharacterResponse,
+  type WikiPicture,
+  type WikiSticker,
 } from "@kazusa/client";
 import { PlusIcon, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import {
@@ -16,6 +17,7 @@ import {
 } from "@/lib/source/wiki/editor";
 import { toPictureName } from "@/lib/wiki/text";
 import { Button } from "@/ui/button";
+import { cx } from "@/ui/cx";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { TextArea, TextInput } from "@/ui/input";
 import { failureText } from "../wiki/failure";
@@ -163,12 +165,22 @@ export function LooksEditor({
   }>();
   const [word, setWord] = useState("");
   const [worn, setWorn] = useState("");
+  const wordError = useId();
   const { id, name } = character;
   const portraits = byOutfit(character.portraits, character.outfits);
   const stickers = byOutfit<WikiSticker>(character.stickers, character.outfits);
   const newWord = toPictureName(word);
-  const canAdd =
-    Boolean(newWord) && Boolean(worn.trim()) && !(newWord in character.outfits);
+  const outfits = Object.keys(character.outfits);
+  const known = outfits.includes(newWord);
+  const moved =
+    newWord && !known
+      ? takenByOutfit(
+          newWord,
+          outfits,
+          [...character.portraits, ...character.stickers].map((p) => p.name),
+        )
+      : undefined;
+  const canAdd = Boolean(newWord) && Boolean(worn.trim()) && !known && !moved;
   const taken = new Set(
     adding?.kind === "sticker"
       ? character.stickers.map((s) => s.name)
@@ -179,8 +191,9 @@ export function LooksEditor({
     kind: "portrait" | "sticker",
     picture: string,
     file: File,
+    mood?: string,
   ) => {
-    await uploadPicture({ kind, owner: id, name: picture }, file);
+    await uploadPicture({ kind, owner: id, name: picture, mood }, file);
     await onChanged();
   };
   const remove = async (kind: "portrait" | "sticker", picture: string) => {
@@ -252,10 +265,21 @@ export function LooksEditor({
           <TextInput
             value={word}
             placeholder={t("newOutfitPlaceholder")}
-            className="h-9"
+            aria-invalid={moved ? true : undefined}
+            aria-describedby={moved ? wordError : undefined}
+            className={cx("h-9", moved && "inset-ring-ui-danger")}
             onChange={(event) => setWord(event.target.value)}
           />
         </label>
+        {moved ? (
+          <p
+            id={wordError}
+            role="alert"
+            className="basis-full text-xs font-semibold text-ui-danger sm:order-last"
+          >
+            {t("outfitTakesPicture", { picture: moved })}
+          </p>
+        ) : null}
         <label className="flex min-w-60 flex-1 flex-col gap-1.5 text-sm font-bold">
           {t("whatIsWorn")}
           <TextInput
@@ -347,10 +371,11 @@ export function LooksEditor({
         }
         kind={adding?.kind ?? "portrait"}
         outfit={adding?.outfit}
+        outfits={outfits}
         taken={taken}
-        onAdd={async (picture, file) => {
+        onAdd={async (picture, mood, file) => {
           if (!adding) return;
-          await upload(adding.kind, picture, file);
+          await upload(adding.kind, picture, file, mood);
           toast.success(t("addedPicture", { picture }));
         }}
       />
