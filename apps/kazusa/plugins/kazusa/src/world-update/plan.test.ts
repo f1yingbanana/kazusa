@@ -354,8 +354,8 @@ describe("a deleted character", () => {
     );
     put(v2, "workspaces/amy/skills/new/SKILL.md", "# New\n");
     const page = "shared/wiki/characters/amy.md";
-    for (const dir of [path.join(root, "v1"), v2])
-      put(dir, page, "---\nname: Amy\n---\n");
+    // The release's first Amy, too.
+    put(v2, page, "---\nname: Amy\n---\n");
     rmSync(path.join(live, page), { force: true });
     const plan = planOf(live, v2);
     apply(live, v2, plan);

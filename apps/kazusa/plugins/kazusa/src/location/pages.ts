@@ -84,9 +84,11 @@ export function renamedText(
 function withoutGroups(opening: string, refs: ReadonlySet<string>): string {
   const start = opening.indexOf("\n") + 1;
   const yaml = OPENING.exec(opening)?.[1] ?? "";
-  // Most pages name none of them, and parsing thousands takes a while.
+  // Most pages name none of them, and parsing thousands takes a while. An
+  // escape (`"\u0063lub"`) can hide one.
   const lower = yaml.toLowerCase();
-  if (![...refs].some((ref) => lower.includes(ref))) return opening;
+  if (!yaml.includes("\\") && ![...refs].some((ref) => lower.includes(ref)))
+    return opening;
   const document = YAML.parseDocument(yaml);
   if (document.errors.length || !YAML.isMap(document.contents)) return opening;
   const gone = (ref: unknown) => refs.has(String(ref).trim().toLowerCase());
@@ -200,6 +202,8 @@ export function unlinkPage(params: {
     readonly aliases: readonly string[];
   };
   readonly cwd: string;
+  /** Told what it will rewrite, before it does. */
+  readonly planned?: (edits: readonly PageEdit[]) => void;
 }): PageEdit[] {
   const { world, wikis, page, cwd } = params;
   const names = [page.name, ...page.aliases]
@@ -215,12 +219,16 @@ export function unlinkPage(params: {
     const only = names.filter((name) => !inWorld.has(name) && !here.has(name));
     for (const file of files) lost.set(file, only);
   }
-  return rewriteAll([...lost.keys()], cwd, (text, file) =>
-    withoutLinks(text, {
-      id: page.id,
-      name: page.name,
-      names: lost.get(file) ?? [],
-    }),
+  return rewriteAll(
+    [...lost.keys()],
+    cwd,
+    (text, file) =>
+      withoutLinks(text, {
+        id: page.id,
+        name: page.name,
+        names: lost.get(file) ?? [],
+      }),
+    params.planned,
   );
 }
 
@@ -336,6 +344,7 @@ export function undoEdits(edits: readonly PageEdit[], base: string): void {
     const file = path.resolve(base, page);
     if (!existsSync(file)) continue;
     const now = readFileSync(file, "utf8");
+    if (now === before) continue;
     const next = now === after ? before : undone(now, before, after);
     if (next !== now) writeAtomic(file, next);
   }
@@ -362,20 +371,18 @@ function rewriteAll(
   files: readonly string[],
   base: string,
   change: (text: string, file: string) => string,
+  planned?: (edits: readonly PageEdit[]) => void,
 ): PageEdit[] {
-  const edits: PageEdit[] = [];
+  const edits = files.flatMap((file) => {
+    const before = readFileSync(file, "utf8");
+    const after = change(before, file);
+    const page = path.relative(base, file).split(path.sep).join("/");
+    return after === before ? [] : [{ path: page, before, after }];
+  });
+  planned?.(edits);
   try {
-    for (const file of files) {
-      const before = readFileSync(file, "utf8");
-      const after = change(before, file);
-      if (after === before) continue;
-      writeAtomic(file, after);
-      edits.push({
-        path: path.relative(base, file).split(path.sep).join("/"),
-        before,
-        after,
-      });
-    }
+    for (const { path: page, after } of edits)
+      writeAtomic(path.resolve(base, page), after);
   } catch (error) {
     undoEdits(edits, base);
     throw error;

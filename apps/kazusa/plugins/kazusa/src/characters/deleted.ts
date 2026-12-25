@@ -8,26 +8,23 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import type {
-  OpenClawConfig,
-  OpenClawPluginApi,
-} from "openclaw/plugin-sdk/core";
 import { z } from "zod";
-import { castOf } from "../console.ts";
 
 /**
  * A deleted character, kept so they can come back: their workspace, moved into
  * the hidden `.deleted/` beside everyone's, with this record in it. Hidden
  * folders are nobody's workspace: not checked, updated or published, but saved
  * with the game. What else is stored about them stays where it is, by id.
+ *
+ * The record is written before anything else changes, so whoever has one and
+ * isn't in the cast is deleted, and can be restored, wherever a delete or a
+ * restore was cut short.
  */
 const DELETED = z.object({
   id: z.string(),
   name: z.string(),
   /** Real time, to list the latest first. */
   at: z.number(),
-  /** Where their workspace was, from the Gateway's working directory. */
-  workspace: z.string(),
   /** Their place in the cast, as `openclaw.json` had it. */
   entry: z.record(z.string(), z.unknown()),
   /** The group chats they were in. */
@@ -37,37 +34,34 @@ const DELETED = z.object({
     .object({
       path: z.string(),
       text: z.string(),
-      edits: z.array(
-        z.object({ path: z.string(), before: z.string(), after: z.string() }),
-      ),
+      edits: z
+        .array(
+          z.object({ path: z.string(), before: z.string(), after: z.string() }),
+        )
+        .readonly(),
     })
     .optional(),
 });
 export type DeletedCharacter = z.infer<typeof DELETED>;
 
 const RECORD = "deleted.json";
+const KEPT = ".deleted";
 
-/** The folder of everyone's workspaces; the console's is apart from them. */
-export function workspacesDir(
-  api: OpenClawPluginApi,
-  config: OpenClawConfig,
-): string {
-  const [anyone] = castOf(config);
-  return anyone
-    ? path.dirname(api.runtime.agent.resolveAgentWorkspaceDir(config, anyone))
-    : path.resolve("workspaces");
-}
+/** Everyone's workspaces, in the Gateway's working directory. */
+export const workspacesDir = (): string => path.resolve("workspaces");
 
-/** Where the workspace of someone deleted is, among `workspaces`. */
-export const deletedWorkspace = (workspaces: string, id: string): string =>
-  path.join(workspaces, ".deleted", id);
+/** The folder of someone deleted: put away, or where a stop left it. */
+export const deletedFolder = (workspaces: string, id: string): string =>
+  [path.join(workspaces, KEPT, id), path.join(workspaces, id)].find((folder) =>
+    existsSync(path.join(folder, RECORD)),
+  ) ?? path.join(workspaces, KEPT, id);
 
 export function readDeleted(
   workspaces: string,
   id: string,
 ): DeletedCharacter | undefined {
   try {
-    const file = path.join(deletedWorkspace(workspaces, id), RECORD);
+    const file = path.join(deletedFolder(workspaces, id), RECORD);
     const record = DELETED.parse(JSON.parse(readFileSync(file, "utf8")));
     return record.id === id ? record : undefined;
   } catch {
@@ -75,38 +69,59 @@ export function readDeleted(
   }
 }
 
-/** Everyone deleted, the latest first. */
-export function listDeleted(workspaces: string): DeletedCharacter[] {
-  const root = path.join(workspaces, ".deleted");
-  return (existsSync(root) ? readdirSync(root) : [])
+/** Everyone deleted, so none of `cast`, the latest first. */
+export function listDeleted(
+  workspaces: string,
+  cast: readonly string[],
+): DeletedCharacter[] {
+  const ids = [workspaces, path.join(workspaces, KEPT)].flatMap((dir) =>
+    existsSync(dir) ? readdirSync(dir) : [],
+  );
+  return [...new Set(ids)]
+    .filter((id) => !cast.includes(id))
     .flatMap((id) => readDeleted(workspaces, id) ?? [])
     .sort((a, b) => b.at - a.at);
 }
 
-/** Moves the workspace of someone just deleted out of the way, to be kept. */
-export function setAside(workspaces: string, record: DeletedCharacter): void {
-  const workspace = path.resolve(record.workspace);
-  const kept = deletedWorkspace(workspaces, record.id);
+/** Says in someone's workspace that they are deleted. */
+export function writeRecord(workspace: string, record: DeletedCharacter): void {
   mkdirSync(workspace, { recursive: true });
-  writeFileSync(
-    path.join(workspace, RECORD),
-    `${JSON.stringify(record, null, 2)}\n`,
-  );
-  mkdirSync(path.dirname(kept), { recursive: true });
-  // Someone added by hand under the id of someone deleted, then deleted too:
-  // the earlier one can't be restored, but nothing of theirs is lost.
-  if (existsSync(kept)) renameSync(kept, `${kept}.${Date.now()}`);
-  renameSync(workspace, kept);
+  const file = path.join(workspace, RECORD);
+  writeFileSync(`${file}.tmp`, `${JSON.stringify(record, null, 2)}\n`);
+  renameSync(`${file}.tmp`, file);
 }
 
-/** Moves the workspace of someone deleted back to where it was. */
-export function bringBack(workspaces: string, record: DeletedCharacter): void {
-  const workspace = path.resolve(record.workspace);
-  mkdirSync(path.dirname(workspace), { recursive: true });
-  renameSync(deletedWorkspace(workspaces, record.id), workspace);
+export const dropRecord = (workspace: string): void =>
+  rmSync(path.join(workspace, RECORD), { force: true });
+
+/** Moves a folder; one already there is kept, under another name. */
+function move(from: string, to: string, spare: string): void {
+  mkdirSync(path.dirname(to), { recursive: true });
+  if (existsSync(to)) {
+    mkdirSync(path.dirname(spare), { recursive: true });
+    renameSync(to, `${spare}.${Date.now()}`);
+  }
+  renameSync(from, to);
 }
 
-/** Once they are back: there is nothing left to restore. */
-export function dropRecord(record: DeletedCharacter): void {
-  rmSync(path.join(path.resolve(record.workspace), RECORD), { force: true });
+/** Puts the workspace of someone deleted away. */
+export function setAside(
+  workspaces: string,
+  id: string,
+  workspace: string,
+): void {
+  const kept = path.join(workspaces, KEPT, id);
+  move(workspace, kept, kept);
+}
+
+/**
+ * Moves the workspace of someone deleted back among everyone's. A folder there
+ * is a last write of theirs from while they were being deleted.
+ */
+export function bringBack(workspaces: string, id: string): string {
+  const kept = deletedFolder(workspaces, id);
+  const workspace = path.join(workspaces, id);
+  if (kept !== workspace)
+    move(kept, workspace, path.join(workspaces, KEPT, id));
+  return workspace;
 }

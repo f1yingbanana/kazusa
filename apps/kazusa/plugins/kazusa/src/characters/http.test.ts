@@ -1,5 +1,19 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import {
+  existsSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  writeFile,
+} from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -10,7 +24,7 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { loadCharacterData, registerCharactersHttp } from "./http.ts";
 import { KazusaRealtimeBroadcaster } from "../realtime.ts";
 import { fakePlayer } from "../player-fake.ts";
-import type { RemovedPage } from "../memory/register.ts";
+import type { MemoryService, RemovedPage } from "../memory/register.ts";
 
 const watching = fakePlayer();
 import {
@@ -436,7 +450,9 @@ describe("registerCharactersHttp", () => {
 
 describe("making and deleting a character", () => {
   it("writes their page and workspace offstage, joins the cast, leaves it and comes back", async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "kazusa-cast-"));
+    const root = await realpath(
+      await mkdtemp(path.join(tmpdir(), "kazusa-cast-")),
+    );
     const wiki = path.join(root, "shared", "wiki");
     await mkdir(path.join(wiki, "characters"), { recursive: true });
     await mkdir(path.join(wiki, "concepts"), { recursive: true });
@@ -499,12 +515,17 @@ describe("making and deleting a character", () => {
       before: "",
       after: "",
     };
-    const removePage = vi.fn((id: string) => {
+    const removePage: MemoryService["removePage"] = (id, planned) => {
       const file = path.join(wiki, "characters", `${id}.md`);
-      const text = readFileSync(file, "utf8");
+      const page = {
+        path: `shared/wiki/characters/${id}.md`,
+        text: readFileSync(file, "utf8"),
+        edits: [linked],
+      };
       rmSync(file);
-      return { path: `shared/wiki/characters/${id}.md`, text, edits: [linked] };
-    });
+      planned?.(page);
+      return page;
+    };
     const restorePage = vi.fn(({ path: file, text }: RemovedPage) =>
       writeFileSync(path.join(root, file), text, { flag: "wx" }),
     );
@@ -642,6 +663,7 @@ describe("making and deleting a character", () => {
         (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
       ).toBe(400);
       rmSync(inTheWay, { recursive: true });
+      setInGroups.mockClear();
       // Nor does a failure after that strand them out of the cast.
       const pageFile = path.join(wiki, "characters", "cleo-day.md");
       const page = await readFile(pageFile, "utf8");
@@ -655,6 +677,19 @@ describe("making and deleting a character", () => {
         ["cleo-day", ["choir-chat"], false],
         ["cleo-day", ["choir-chat"], true],
       ]);
+      setInGroups.mockClear();
+      setInGroups.mockRejectedValueOnce(new Error("shut down"));
+      expect(
+        (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
+      ).toBe(400);
+      expect(setInGroups.mock.calls).toEqual([
+        ["cleo-day", ["choir-chat"], false],
+        ["cleo-day", ["choir-chat"], true],
+      ]);
+      expect(await readdir(workspaceOf("cleo-day"))).toEqual([
+        "MEMORY.md",
+        "wiki",
+      ]);
       await access(path.join(workspaceOf("cleo-day"), "MEMORY.md"));
       expect(await readFile(pageFile, "utf8")).toBe(page);
       expect(await written()).toEqual(
@@ -662,9 +697,23 @@ describe("making and deleting a character", () => {
       );
       setInGroups.mockClear();
 
+      // A workspace that is only a link to one can't be put away.
+      const elsewhere = path.join(root, "elsewhere");
+      renameSync(workspaceOf("cleo-day"), elsewhere);
+      symlinkSync(elsewhere, workspaceOf("cleo-day"));
       expect(
-        await post("/kazusa/character/delete", { id: "cleo-day" }),
-      ).toEqual({
+        (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
+      ).toBe(400);
+      rmSync(workspaceOf("cleo-day"));
+      renameSync(elsewhere, workspaceOf("cleo-day"));
+
+      // Asked twice at once, it is done once.
+      const [first, second] = await Promise.all([
+        post("/kazusa/character/delete", { id: "cleo-day" }),
+        post("/kazusa/character/delete", { id: "cleo-day" }),
+      ]);
+      expect(second.status).toBe(404);
+      expect(first).toEqual({
         status: 200,
         json: { id: "cleo-day", changed: [linked.path], relocated: [] },
       });
@@ -698,13 +747,66 @@ describe("making and deleting a character", () => {
         post("/kazusa/character/restore", { id: "cleo-day" });
       expect((await restore()).status).toBe(409);
       rmSync(pageFile);
+      const cased = path.join(wiki, "characters", "Cleo-Day.md");
+      await writeFile(cased, "# Another\n");
+      expect((await restore()).status).toBe(409);
+      expect(await readFile(cased, "utf8")).toBe("# Another\n");
+      rmSync(cased);
+      // A record that names files elsewhere changes none.
+      const recordFile = path.join(kept, "cleo-day", "deleted.json");
+      const record = await readFile(recordFile, "utf8");
+      const outside = { path: "../outside.md", before: "a", after: "b" };
+      const { page: recorded, ...rest } = JSON.parse(record) as {
+        page: object;
+      };
+      for (const page of [
+        { ...recorded, path: "../cleo-day.md" },
+        { ...recorded, edits: [outside] },
+      ]) {
+        await writeFile(recordFile, JSON.stringify({ ...rest, page }));
+        expect(await restore()).toMatchObject({
+          status: 400,
+          json: { error: expect.stringContaining("outside this world's wiki") },
+        });
+      }
+      await writeFile(recordFile, record);
+      // A cast that can't be read leaves them deleted.
+      const castNow = await readFile(file, "utf8");
+      const readable = vi
+        .spyOn(api.runtime.config, "current")
+        .mockReturnValue({ agents: { entries: { bea: {} } } });
+      await writeFile(file, `// A comment\n${castNow}`);
+      expect(await restore()).toMatchObject({
+        status: 400,
+        json: { error: expect.stringContaining("JSON") },
+      });
+      await writeFile(file, castNow);
+      readable.mockRestore();
+      expect(await listed()).toMatchObject({
+        characters: [{ id: "cleo-day" }],
+      });
+      await expect(access(pageFile)).rejects.toThrow();
       // Nor is anything half restored when it fails.
       setInGroups.mockRejectedValueOnce(new Error("shut down"));
       expect((await restore()).status).toBe(400);
       expect((await written())["cleo-day"]).toBeUndefined();
       await expect(access(pageFile)).rejects.toThrow();
       await expect(access(workspaceOf("cleo-day"))).rejects.toThrow();
+      expect(setInGroups).toHaveBeenLastCalledWith(
+        "cleo-day",
+        ["choir-chat"],
+        false,
+      );
 
+      // Cut short with the workspace and page back, but not the cast.
+      renameSync(path.join(kept, "cleo-day"), workspaceOf("cleo-day"));
+      expect(await listed()).toMatchObject({
+        characters: [{ id: "cleo-day" }],
+      });
+      renameSync(workspaceOf("cleo-day"), path.join(kept, "cleo-day"));
+      // A last write of theirs landed after they were deleted: it is kept.
+      await mkdir(workspaceOf("cleo-day"));
+      await writeFile(path.join(workspaceOf("cleo-day"), "late.md"), "late");
       expect(await restore()).toEqual({
         status: 200,
         json: { id: "cleo-day" },
@@ -725,6 +827,8 @@ describe("making and deleting a character", () => {
       );
       expect(await listed()).toEqual({ characters: [] });
       expect((await restore()).status).toBe(404);
+      const [late] = await readdir(kept);
+      expect(await readdir(path.join(kept, late))).toEqual(["late.md"]);
     } finally {
       process.chdir(cwd);
       if (previous === undefined) delete process.env.OPENCLAW_STATE_DIR;

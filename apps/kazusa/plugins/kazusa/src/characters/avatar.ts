@@ -8,7 +8,7 @@ import type {
 } from "openclaw/plugin-sdk/core";
 import { CharacterIdSchema } from "@kazusa/client";
 import { sendFile, sendJson, type RouteRegistrar } from "../http/helpers.ts";
-import { deletedWorkspace, workspacesDir } from "./deleted.ts";
+import { deletedFolder, workspacesDir } from "./deleted.ts";
 
 /** Raster formats only: an SVG opened directly could run script on our origin. */
 export const AVATAR_TYPES: ReadonlyArray<readonly [string, string]> = [
@@ -85,7 +85,7 @@ export function registerAvatarHttp(
       : listAgentIds(config).includes(id)
         ? api.runtime.agent.resolveAgentWorkspaceDir(config, id)
         : CharacterIdSchema.safeParse(id).success
-          ? deletedWorkspace(workspacesDir(api, config), id)
+          ? deletedFolder(workspacesDir(), id)
           : undefined;
     const avatar = workspace ? await avatarIn(workspace) : undefined;
     if (!avatar) {

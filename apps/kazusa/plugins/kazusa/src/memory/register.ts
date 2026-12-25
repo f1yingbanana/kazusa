@@ -1,5 +1,11 @@
 import { castOf, createConsole } from "../console.ts";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -306,7 +312,11 @@ export interface RemovedPage {
 
 export interface MemoryService {
   /** Deletes a page of the world's wiki, and the links to it in every wiki. */
-  readonly removePage: (id: string) => RemovedPage | undefined;
+  readonly removePage: (
+    id: string,
+    /** Told what goes, before the links do. */
+    planned?: (page: RemovedPage) => void,
+  ) => RemovedPage | undefined;
   /** Puts a deleted page back, with the links to it. */
   readonly restorePage: (page: RemovedPage) => void;
   /** Public display name for a wiki link; never returns page contents. */
@@ -800,6 +810,7 @@ export function registerMemory(
     readonly id: string;
     readonly agent?: string;
     readonly base?: string | null;
+    readonly planned?: (page: RemovedPage) => void;
   }): RemovedPage => {
     const personal = input.agent
       ? path.join(workspaceOf(input.agent), "wiki")
@@ -809,6 +820,11 @@ export function registerMemory(
     alwaysKnown.clear();
     try {
       const file = path.join(root, gone.path);
+      const removed = (edits: readonly PageEdit[]): RemovedPage => ({
+        path: path.relative(process.cwd(), file),
+        text: gone.text,
+        edits,
+      });
       const edits = orRestore(file, gone.text, () => {
         index.invalidateWorld();
         // Their links to a page the world has too lead there now.
@@ -826,28 +842,30 @@ export function registerMemory(
               ],
           page: parsePage(gone.text, gone.path),
           cwd: process.cwd(),
+          planned: (planned) => input.planned?.(removed(planned)),
         });
       });
-      return {
-        path: path.relative(process.cwd(), file),
-        text: gone.text,
-        edits,
-      };
+      return removed(edits);
     } finally {
       index.invalidateWorld();
     }
   };
 
   const service: MemoryService = {
-    removePage: (id) =>
-      readSource(worldDir, id).exists ? removePage({ id }) : undefined,
+    removePage: (id, planned) =>
+      readSource(worldDir, id).exists ? removePage({ id, planned }) : undefined,
     restorePage: ({ path: page, text, edits }) => {
       const file = path.resolve(page);
       mkdirSync(path.dirname(file), { recursive: true });
-      writeFileSync(file, text, { flag: "wx" });
+      // Back already, when a restore was cut short.
+      const back = existsSync(file) && readFileSync(file, "utf8") === text;
+      if (!back) writeFileSync(file, text, { flag: "wx" });
       alwaysKnown.clear();
       try {
         undoEdits(edits, process.cwd());
+      } catch (error) {
+        if (!back) rmSync(file, { force: true });
+        throw error;
       } finally {
         index.invalidateWorld();
       }

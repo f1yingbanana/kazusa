@@ -99,6 +99,8 @@ describe("place pages", () => {
     // However it is written.
     for (const [before, after] of [
       ["known: [club, hall]", "known:\n  - hall"],
+      ['known: ["\\u0063lub", hall]', "known:\n  - hall"],
+      ['in: { "\\u0063lub": member, hall: guest }', "in:\n  hall: guest"],
       ["in: Club Room, hall", "in: hall"],
       ["in: club", undefined],
       ["known: { club: know well }", undefined],

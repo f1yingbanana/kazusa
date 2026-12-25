@@ -117,6 +117,7 @@ describe("deleting a page", () => {
     service.restorePage(removed);
     expect(readFileSync(gone, "utf8")).toBe(text);
     // Another page took its place meanwhile.
+    writeFileSync(gone, "# Another\n");
     expect(() => service.restorePage(removed)).toThrow("EEXIST");
   });
 });

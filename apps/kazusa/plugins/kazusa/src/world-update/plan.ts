@@ -415,10 +415,16 @@ export function planUpdate(
   };
   const templateHash = (file: string) => template.ids.get(file);
 
-  // New files for someone deleted would take the folder a restore needs.
-  const deleted = listDeleted(path.join(live, "workspaces")).map(
-    ({ id }) => `workspaces/${id}/`,
+  // Nothing new for someone deleted: it would take a restored one's place.
+  const deleted = new Set(
+    listDeleted(path.join(live, "workspaces"), []).map(({ id }) => id),
   );
+  const ofDeleted = (file: string) =>
+    deleted.has(
+      CHARACTER.exec(file)?.[1] ??
+        /^workspaces\/([^/]+)\//.exec(file)?.[1] ??
+        "",
+    );
 
   const changes: Change[] = [];
   let keptTheirs = 0;
@@ -443,7 +449,7 @@ export function planUpdate(
     }
     if (!inT && !inL) continue;
     if (inT && !inL) {
-      if (deleted.some((folder) => file.startsWith(folder)))
+      if (ofDeleted(file))
         changes.push({ path: file, outcome: "kept-deleted" });
       else if (!inB)
         changes.push({ path: file, outcome: "added", copyFromTemplate: true });
@@ -638,7 +644,7 @@ export function planUpdate(
     keptTheirs,
     // Not one this world has deleted.
     newCharacters: [...after].filter(
-      (who) => !before.has(who) && !inBase.has(who),
+      (who) => !before.has(who) && !inBase.has(who) && !deleted.has(who),
     ),
     removedCharacters: [...inBase].filter(
       (who) => !after.has(who) && before.has(who),
