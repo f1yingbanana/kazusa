@@ -6,7 +6,7 @@ import { useTranslations } from "use-intl";
 import { useClockAnchor } from "@/hooks/use-clock";
 import { useOffstage, useStage } from "@/hooks/use-stage";
 import { usePageName } from "@/hooks/use-wiki";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { useLiveStore } from "@/lib/live/state";
 import { groupByNearest, matchesQuery } from "@/lib/state/grouping";
 import { closeCastDialog, useUiStore } from "@/lib/state/ui-store";
@@ -168,7 +168,7 @@ function StageOne({
   const { run } = useApply();
   const waiting = useWaiting([character.id]);
   const note = useOnNote(1, waiting);
-  const name = firstName(character.name);
+  const name = shortName(character);
   return on ? (
     <AlertPanel
       title={t("makeActiveTitle", { name })}

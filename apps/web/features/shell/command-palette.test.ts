@@ -49,6 +49,7 @@ const CHARACTERS = [
     groups: ["foreclosure-task-force"],
     summary: "Sleepy upperclassman.",
     aliases: ["Hoshino"],
+    shortName: "Naptime",
   },
   {
     id: "shiroko",
@@ -108,6 +109,14 @@ vi.mock("@/hooks/use-wiki", () => ({
   useWikiList: () => ({
     data: {
       pages: [
+        {
+          id: "robert-smith",
+          kind: "person",
+          name: "Robert Smith",
+          shortName: "Bob",
+          summary: "A visitor.",
+          aliases: [],
+        },
         {
           id: "foreclosure-task-force",
           name: "Foreclosure Task Force",
@@ -250,6 +259,19 @@ describe("CommandPalette", () => {
     expect(screen.getByText("Shiroko Sunaookami")).toBeTruthy();
     expect(screen.getByText("Play as…")).toBeTruthy();
     expect(screen.queryByText("Abydos")).toBeNull();
+  });
+
+  it.each([
+    ["naptime", "Hoshino Takanashi (Naptime)"],
+    ["nap time", "Hoshino Takanashi (Naptime)"],
+    ["hosh ino", "Hoshino Takanashi"],
+    ["bob", "Robert Smith (Bob)"],
+    ["smith", "Robert Smith"],
+  ])("searches for %s and labels the result %s", async (query, name) => {
+    open();
+    type(query);
+    await waitFor(() => expect(headings()[0]).toBe("Characters"));
+    expect(screen.getByText(name)).toBeTruthy();
   });
 
   it("puts the best match first, with what to do next under it", async () => {

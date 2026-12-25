@@ -213,6 +213,23 @@ describe("Bounded decision evidence", () => {
     expect(JSON.stringify(assemble())).not.toContain("addressesYou");
   });
 
+  it("addresses a group member by their short name instead of a shared family name", () => {
+    const group = { kind: "group" as const, memberCount: 4 };
+    const names = namesOf("midori-saiba", {
+      name: "Saiba Midori",
+      shortName: "Midori",
+      aliases: ["Green"],
+    });
+    expect(addressesThem("Hey Midori, are you coming?", group, names)).toBe(
+      true,
+    );
+    expect(addressesThem("Hey Saiba, are you coming?", group, names)).toBe(
+      false,
+    );
+    expect(addressesThem("Saiba Midori, over here!", group, names)).toBe(true);
+    expect(addressesThem("@Green", group, names)).toBe(true);
+  });
+
   it("tells a line meant for someone by name, mention or a chat of two", () => {
     const names = namesOf("anna-niki", {
       name: "Anna Niki",

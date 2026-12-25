@@ -23,6 +23,7 @@ const gate = (friendship: "none" | "incoming" | "outgoing") =>
     createElement(FriendGate, {
       id: "sena",
       name: "Sena Himuro",
+      called: "Doc",
       friendship,
       onAsked,
     }),
@@ -35,6 +36,10 @@ const click = (name: string) =>
 describe("the friend gate", () => {
   it("asks someone new, with a few words", async () => {
     gate("none");
+    expect(screen.getByText("You and Doc aren't friends")).toBeTruthy();
+    expect(
+      screen.getByText("You can text once Doc accepts your request."),
+    ).toBeTruthy();
     fireEvent.change(
       screen.getByRole("textbox", { name: "A message with your request" }),
       { target: { value: " It's Reisa! " } },
@@ -56,6 +61,7 @@ describe("the friend gate", () => {
 
   it("answers theirs", async () => {
     gate("incoming");
+    expect(screen.getByText("Doc wants to be friends")).toBeTruthy();
     await click("Accept Sena Himuro");
     await click("Decline Sena Himuro");
     expect(manage.mock.calls.map(([payload]) => payload)).toEqual([

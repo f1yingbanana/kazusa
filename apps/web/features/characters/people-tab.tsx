@@ -19,9 +19,9 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useCharacters } from "@/hooks/use-characters";
 import { useStats } from "@/hooks/use-stats";
-import { useWikiList, useWikiPage } from "@/hooks/use-wiki";
+import { usePageLookup, useWikiList, useWikiPage } from "@/hooks/use-wiki";
 import { acquaintances, type Acquaintance } from "@/lib/characters/cast-book";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { cx } from "@/ui/cx";
@@ -45,7 +45,7 @@ export function PeopleTab({ character }: { character: CharacterSummary }) {
   const { characters, byId } = useCharacters();
   const { data: stats } = useStats();
   const [open, setOpen] = useState<string | null>(null);
-  const called = firstName(character.name);
+  const called = shortName(character);
 
   const pairStats = useMemo(
     () => (stats?.catalog ?? []).filter((stat) => stat.on === "pair"),
@@ -169,7 +169,7 @@ function Acquaintance({
         ) : null
       }
       take={one.take}
-      empty={t("noTakeYet", { name: firstName(self.name) })}
+      empty={t("noTakeYet", { name: shortName(self) })}
       open={open}
       onToggle={onToggle}
     >
@@ -198,8 +198,10 @@ function Mirror({
   });
   const mine = useWikiPage(one.id, self.id);
   const theirs = useWikiPage(one.simulated ? self.id : undefined, one.id);
-  const selfName = firstName(self.name);
-  const otherName = firstName(one.name);
+  const selfName = shortName(self);
+  const lookup = usePageLookup();
+  const person = other ?? lookup(one.id);
+  const otherName = shortName(person?.name === one.name ? person : one);
   return (
     <Opinions
       end={

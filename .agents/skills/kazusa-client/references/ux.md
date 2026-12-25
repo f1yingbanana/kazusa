@@ -81,11 +81,12 @@ From left to right:
   "Advance" popover (+15m, +1h, +custom). Forward only. Observer lens only. Each
   control is an action on `POST /kazusa/clock`. Show an optimistic value, then
   reconcile.
-- **Search (⌘K):** a command palette over characters (fuzzy match on name,
-  aliases and affiliation), chats, places (later) and sections. Selecting an
-  entity sets the selection without leaving the current section; selecting a
-  section navigates. Triggered from the rail's search icon, the top bar on
-  phones, or ⌘K / Ctrl+K anywhere.
+- **Search (⌘K):** a command palette over characters (fuzzy match on full name,
+  short name, aliases and affiliation), chats, places (later) and sections. When
+  only the short name explains the match, show it in parentheses after the full
+  name. Selecting an entity sets the selection without leaving the current
+  section. Selecting a section navigates. Triggered from the rail's search icon,
+  the top bar on phones, or ⌘K / Ctrl+K anywhere.
 - **Lens indicator:** "Observer" (a disabled select until the Player lens
   exists).
 
@@ -152,6 +153,9 @@ below as a section (needs `observe`).
 
 **Characters sidebar (the cast):** a contact list with sticky headings.
 
+- Show the full name in the order the world gives it. In compact labels use the
+  character's `shortName`, falling back to the first word of the full name.
+  Character search and the person picker in States also match the short name.
 - **Show:** Everyone, Onstage, Offstage.
 - **Group by:** Group (nearest, named from its page; "No group" last), Name
   (`nameInitial`: base letter, Korean consonant, kana row, Chinese reading from

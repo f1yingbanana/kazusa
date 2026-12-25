@@ -37,6 +37,7 @@ import { placeName } from "@kazusa/pages/map";
 import {
   groupRanked,
   KIND_WEIGHT,
+  matchesName,
   normalize,
   rank,
   type SearchEntry,
@@ -44,6 +45,7 @@ import {
 import type { ChatInfo } from "@/lib/source/chats/types";
 import { useSources } from "@/lib/source/provider";
 import { entityRefParser, serializeEntityRef } from "@/lib/state/entity-ref";
+import { searchAliases } from "@/lib/state/grouping";
 import { setPalette, useWatchlist } from "@/lib/state/preferences-store";
 import { markQuietSelection, openPlayDialog } from "@/lib/state/ui-store";
 import { CommandDialog, CommandGroup, CommandItem } from "@/ui/command";
@@ -96,6 +98,7 @@ interface PaletteEntry extends SearchEntry {
   readonly disabled?: boolean;
   readonly select: () => void;
   readonly character?: CharacterSummary;
+  readonly shortName?: string;
   /** An in-person talk going on now: what there is to watch. */
   readonly live?: boolean;
   readonly placeId?: string;
@@ -238,6 +241,7 @@ function PaletteBody({
     ));
   }
 
+  const needle = normalize(deferred);
   return groups.map((group) => (
     <CommandGroup
       key={group.kind}
@@ -248,6 +252,7 @@ function PaletteBody({
         <ResultRows
           key={entry.key}
           entry={entry}
+          needle={needle}
           expanded={entry === top}
           go={go}
           onOpenedChat={onOpenedChat}
@@ -292,11 +297,18 @@ function useSuggestions(
   }, [entries, t, watchlist]);
 }
 
-function Row({ entry }: { entry: PaletteEntry }) {
+function Row({ entry, needle }: { entry: PaletteEntry; needle?: string }) {
+  const label =
+    needle &&
+    entry.shortName &&
+    matchesName(needle, entry.shortName) &&
+    !matchesName(needle, entry.name)
+      ? `${entry.name} (${entry.shortName})`
+      : entry.name;
   return (
     <CommandItem
       value={entry.key}
-      label={entry.name}
+      label={label}
       icon={entry.icon}
       disabled={entry.disabled}
       trailing={
@@ -310,25 +322,27 @@ function Row({ entry }: { entry: PaletteEntry }) {
       }
       onSelect={entry.select}
     >
-      {entry.name}
+      {label}
     </CommandItem>
   );
 }
 
 function ResultRows({
   entry,
+  needle,
   expanded,
   go,
   onOpenedChat,
 }: {
   entry: PaletteEntry;
+  needle: string;
   expanded: boolean;
   go: Go;
   onOpenedChat?: () => void;
 }) {
   return (
     <>
-      <Row entry={entry} />
+      <Row entry={entry} needle={needle} />
       {expanded && entry.character ? (
         <CharacterActions
           character={entry.character}
@@ -532,7 +546,8 @@ function usePaletteEntries({
         key: `character:${character.id}`,
         kind: "character",
         name: character.name,
-        aliases: character.aliases,
+        shortName: character.shortName,
+        aliases: searchAliases(character),
         context: [...groups, character.summary ?? ""],
         boost: (watched.has(character.id) ? 0.6 : 0) - (offstage ? 0.4 : 0),
         detail:
@@ -640,7 +655,8 @@ function usePaletteEntries({
           key: `page:${page.id}`,
           kind: group ? "group" : person ? "character" : "page",
           name: page.name,
-          aliases: page.aliases,
+          shortName: person ? page.shortName : undefined,
+          aliases: person ? searchAliases(page) : page.aliases,
           context: [page.summary],
           boost: person ? -0.3 : 0,
           detail: person

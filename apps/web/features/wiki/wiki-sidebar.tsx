@@ -19,6 +19,7 @@ import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { useSelection } from "@/hooks/use-selection";
 import { usePageName, useWikiList } from "@/hooks/use-wiki";
+import { shortName } from "@/lib/format";
 import type { SectionSidebarProps } from "../shell/sections";
 import { Avatar } from "@/ui/avatar";
 import { IconButton } from "@/ui/button";
@@ -127,7 +128,7 @@ export function WikiSidebar({ onNavigated }: SectionSidebarProps) {
               ? t("sidebar.noMatches", { query: query.trim() })
               : agent
                 ? t("sidebar.ownerEmpty", {
-                    owner: viewer ? viewer.name.split(" ")[0] : pageName(agent),
+                    owner: viewer ? shortName(viewer) : pageName(agent),
                   })
                 : t("sidebar.worldEmpty")}
           </Note>
@@ -225,7 +226,7 @@ function WhoseWiki({
   const viewer = agent ? byId.get(agent) : undefined;
   const label = agent
     ? t("actions.ownerWiki", {
-        owner: (viewer?.name ?? pageName(agent)).split(" ")[0],
+        owner: shortName(viewer ?? pageName(agent)),
       })
     : worldLabel;
   return (

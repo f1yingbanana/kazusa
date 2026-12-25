@@ -57,6 +57,14 @@ describe("roster search and grouping", () => {
     ).toEqual(["a"]);
     expect(people.filter((c) => matchesQuery(c, " ")).length).toBe(3);
   });
+  it("searches a short name alongside the full name, id and aliases", () => {
+    const person = { ...people[0], id: "captain", shortName: "Bob" };
+    for (const query of [" bOB ", "ada", "captain", "adi"]) {
+      expect(matchesQuery(person, query)).toBe(true);
+    }
+    expect(matchesQuery(people[0], "Bob")).toBe(false);
+  });
+
   it("groups by the nearest group, named, with no group last", () => {
     const groups = groupByNearest(
       people,

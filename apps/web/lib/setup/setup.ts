@@ -20,6 +20,7 @@ import {
 } from "@kazusa/client";
 import { z } from "zod";
 import { mergeWorldPlugins } from "./world-plugins.ts";
+import { readFrontmatter } from "../../../kazusa/plugins/kazusa/src/markdown/frontmatter.ts";
 import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   runScript,
@@ -207,6 +208,7 @@ export interface WorldCharacter {
   readonly id: string;
   readonly name: string;
   readonly summary?: string;
+  readonly shortName?: string;
   readonly aliases?: readonly string[];
   readonly avatarUrl?: string;
   readonly groups?: readonly string[];
@@ -381,6 +383,17 @@ async function readCard(wiki: string, id: string): Promise<string | undefined> {
     (await readIfPresent(path.join(wiki, "entities/characters", `${id}.md`)))
   );
 }
+
+const CardNamesSchema = z
+  .object({
+    name: z
+      .union([z.string(), z.number()])
+      .transform(String)
+      .optional()
+      .catch(undefined),
+    short_name: z.string().trim().optional().catch(undefined),
+  })
+  .catch({});
 
 const frontmatterField = (text: string, field: string): string | undefined =>
   new RegExp(`^${field}:\\s*["']?(.+?)["']?\\s*$`, "m").exec(text)?.[1];
@@ -566,10 +579,16 @@ export function createSetup(
         const identity = card
           ? undefined
           : await readIfPresent(path.join(workspaces, agent, "IDENTITY.md"));
+        const names = card
+          ? readFrontmatter(card, CardNamesSchema).data
+          : undefined;
+        // Keep recovering the full name from older cards with missing or broken YAML.
         const name =
+          names?.name ??
           (card && frontmatterField(card, "name")) ??
           (identity && frontmatterField(identity, "name")) ??
           agent;
+        const shortName = names?.short_name;
         const rawSummary = card
           ? (frontmatterField(card, "summary") ?? openingParagraph(card))
           : undefined;
@@ -589,6 +608,7 @@ export function createSetup(
         return {
           id: agent,
           name,
+          ...(shortName ? { shortName } : {}),
           ...(summary ? { summary } : {}),
           ...(aliases.length ? { aliases } : {}),
           ...(avatarUrl ? { avatarUrl } : {}),

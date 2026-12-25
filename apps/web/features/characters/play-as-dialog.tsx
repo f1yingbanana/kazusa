@@ -9,7 +9,7 @@ import { useCast, useCharacters } from "@/hooks/use-characters";
 import { useAccess } from "@/hooks/use-access";
 import { usePlay, usePlayedBy } from "@/hooks/use-play";
 import { useSources } from "@/lib/source/provider";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import {
   closePlayDialog,
   openPlayDialog,
@@ -101,23 +101,23 @@ function PlayAsForm({
   const outcome = (target: CharacterSummary | undefined) => {
     if (target && target.id === consoleFace)
       return t(isOwner ? "outcome.systemAgent" : "outcome.reserved", {
-        name: firstName(target.name),
+        name: shortName(target),
       });
     if (target && playedElsewhere(target))
-      return t("outcome.playedElsewhere", { name: firstName(target.name) });
+      return t("outcome.playedElsewhere", { name: shortName(target) });
     if ((target?.id ?? NOBODY) === (current?.id ?? NOBODY))
       return target
-        ? t("outcome.alreadyPlaying", { name: firstName(target.name) })
+        ? t("outcome.alreadyPlaying", { name: shortName(target) })
         : t("outcome.alreadyWatching");
     if (target && current)
       return t("outcome.takeOverFrom", {
-        next: firstName(target.name),
-        current: firstName(current.name),
+        next: shortName(target),
+        current: shortName(current),
       });
-    if (target) return t("outcome.takeOver", { name: firstName(target.name) });
+    if (target) return t("outcome.takeOver", { name: shortName(target) });
     if (current)
       return t("outcome.stopPlayingFrom", {
-        current: firstName(current.name),
+        current: shortName(current),
       });
     return t("outcome.stopPlaying");
   };

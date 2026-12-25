@@ -5,7 +5,6 @@ import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useManageFriend, type Friendship } from "@/hooks/use-friends";
-import { firstName } from "@/lib/format";
 import { Button } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
@@ -80,8 +79,8 @@ export function useStrangersCopy(): (name: string) => {
 } {
   const t = useTranslations("chats.friends");
   return (name) => ({
-    title: t("noneTitle", { name: firstName(name) }),
-    body: t("noneBody", { name: firstName(name) }),
+    title: t("noneTitle", { name }),
+    body: t("noneBody", { name }),
   });
 }
 
@@ -94,23 +93,24 @@ export function useStrangersCopy(): (name: string) => {
 export function FriendGate({
   id,
   name,
+  called,
   friendship,
   bare = false,
   onAsked,
 }: {
   id: string;
   name: string;
+  called: string;
   friendship: Exclude<Friendship, "friends">;
   bare?: boolean;
   onAsked: () => void;
 }) {
   const t = useTranslations("chats.friends");
-  const called = firstName(name);
   const act = useFriendAction(id, onAsked);
   const { canPlay } = useAccess();
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
-  const strangers = useStrangersCopy()(name);
+  const strangers = useStrangersCopy()(called);
   const { title, body } =
     friendship === "none"
       ? strangers
@@ -210,16 +210,17 @@ export function GoneNote({ name }: { name: string }) {
 export function DeleteFriend({
   id,
   name,
+  called,
   open,
   onOpenChange,
 }: {
   id: string;
   name: string;
+  called: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations("chats.friends");
-  const called = firstName(name);
   const act = useFriendAction(id, () =>
     toast.success(t("deleted", { name: called })),
   );

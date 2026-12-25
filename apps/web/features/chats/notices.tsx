@@ -4,7 +4,7 @@ import type { RunFailure } from "@kazusa/client";
 import { useTranslations } from "use-intl";
 import { useShallow } from "zustand/react/shallow";
 import { useCharacters } from "@/hooks/use-characters";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { useLiveStore } from "@/lib/live/state";
 import type { Chat } from "@/lib/source/chats/types";
 import { dismissFailures, useUiStore } from "@/lib/state/ui-store";
@@ -60,7 +60,7 @@ export function ChatFailure({
   const first =
     failing.find(([, failure]) => describe(failure).fix) ?? failing[0];
   if (!first) return null;
-  const name = firstName(byId.get(first[0])?.name ?? first[0]);
+  const name = shortName(byId.get(first[0]) ?? first[0]);
   return (
     <FailureCard
       // Named, since the reason under it is theirs.

@@ -16,7 +16,7 @@ import {
 import { useFormatters } from "@/lib/i18n/format";
 import { useSources } from "@/lib/source/provider";
 import { changedOnly, diffLines } from "@/lib/wiki/diff";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { cx } from "@/ui/cx";
 import { Fold, Folds } from "@/ui/fold";
 import { Note } from "@/ui/note";
@@ -72,7 +72,7 @@ function FrontPage({ agent }: { agent: string | undefined }) {
         .slice(0, 3),
     [data],
   );
-  const called = viewer ? firstName(viewer.name) : undefined;
+  const called = viewer ? shortName(viewer) : undefined;
   const findings = (lint?.findings ?? []).filter((f) =>
     agent ? f.agent === agent : true,
   );
@@ -337,7 +337,7 @@ function Nights({ agent }: { agent: string }) {
   const format = useFormatters();
   const runs = useMemoryRuns(agent);
   const { byId } = useCharacters();
-  const called = firstName(byId.get(agent)?.name ?? agent);
+  const called = shortName(byId.get(agent) ?? agent);
   return (
     <Sheet label={t("stage.nights.sheetLabel", { name: called })}>
       <PageHead

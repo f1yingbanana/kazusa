@@ -7,7 +7,7 @@ import { parseAsString, useQueryStates } from "nuqs";
 import { useTranslations } from "use-intl";
 import { useWikiCharacter } from "@/hooks/use-wiki-editor";
 import { useWikiList } from "@/hooks/use-wiki";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { useFormatters } from "@/lib/i18n/format";
 import { Button } from "@/ui/button";
 import { Note } from "@/ui/note";
@@ -36,7 +36,7 @@ export function MemoryTab({
     view: parseAsString,
     ...wikiParsers,
   });
-  const called = firstName(character.name);
+  const called = shortName(character);
   const pages = own?.pages ?? [];
   const people = pages.filter((p) => p.kind === "person").length;
   const days = pages.filter((p) => p.kind === "day").length;

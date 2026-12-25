@@ -635,9 +635,9 @@ export function registerMemory(
     const world = index.world();
     const personal = index.personal(agentId);
     const id =
-      mentionsIn(about, personal.values())[0] ??
+      mentionsIn(about, personal.values(), "write")[0] ??
       world.resolve(about) ??
-      mentionsIn(about, world.pages.values())[0] ??
+      mentionsIn(about, world.pages.values(), "write")[0] ??
       SLUG(about);
     if (!id) throw new Error("about needs a name.");
     const page = personal.get(id);
@@ -1357,6 +1357,7 @@ export function registerMemory(
     id: page.id,
     kind: page.kind,
     name: page.name,
+    ...(page.shortName ? { shortName: page.shortName } : {}),
     aliases: [...page.aliases],
     summary: page.summary,
     ...(page.parent ? { parent: page.parent } : {}),

@@ -298,7 +298,7 @@ export function MapCanvas<P extends MapPerson>({
       : count === 0
         ? t("placePeek.nobodyHere")
         : count === 1
-          ? peekPeople[0].name.split(/\s+/)[0]
+          ? (peekPeople[0].shortName ?? peekPeople[0].name.split(/\s+/)[0])
           : t("marker.countHere", { count }),
     inside > 0 ? t("placePeek.placesInside", { count: inside }) : null,
   ].filter((part) => part !== null);

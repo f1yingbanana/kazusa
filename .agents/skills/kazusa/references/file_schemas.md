@@ -18,6 +18,15 @@ the groups they are in (`groups` at `knows` or `close`) from it; the avatar is
 `avatar.{webp,png,jpg,jpeg,gif,avif}` in the workspace, served at
 `/kazusa/avatar?id=<id>&v=<mtime>`.
 
+On a character card, optional `short_name` supplies the name used in passing
+(`shortName` in the client). For example, a card with `name: Tsukiyuki Miyako`
+and `short_name: Miyako` keeps the family name first in the roster. Without this
+field compact labels use the first word of the full name. Characters answer to
+the short name in group chat in place of the first word. Recall treats it like a
+capitalized part of the name. A personal page uses the world card's short name
+for recall unless it supplies its own. Renaming someone in the Wiki form clears
+their old short name.
+
 ## 2. Working Machine State (OpenClaw Plugin State Stores)
 
 - **Mechanism**: `api.runtime.state.openKeyedStore<T>`

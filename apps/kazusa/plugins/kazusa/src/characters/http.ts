@@ -118,6 +118,7 @@ export async function loadCharacterData(
   config: OpenClawConfig = api.config,
 ): Promise<{
   name: string;
+  shortName?: string;
   avatarUrl?: string;
   portraitUrl?: string;
   summary?: string;
@@ -136,6 +137,9 @@ export async function loadCharacterData(
   );
   return {
     name: configured || card?.name || agentId,
+    ...(card?.shortName && (!configured || configured === card.name)
+      ? { shortName: card.shortName }
+      : {}),
     ...(avatarUrl === undefined ? {} : { avatarUrl }),
     ...(portraitUrl === undefined ? {} : { portraitUrl }),
     ...(card?.summary ? { summary: card.summary } : {}),
@@ -286,6 +290,7 @@ export function registerCharactersHttp(
         return {
           id,
           name: data.name,
+          shortName: data.shortName,
           kind: "agent",
           avatarUrl: data.avatarUrl,
           portraitUrl: data.portraitUrl,
@@ -567,6 +572,7 @@ export function registerCharactersHttp(
     const character: CharacterDetail = {
       id,
       name: data.name,
+      shortName: data.shortName,
       kind: "agent",
       avatarUrl: data.avatarUrl,
       portraitUrl: data.portraitUrl,

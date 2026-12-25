@@ -310,15 +310,22 @@ const PAIR = 2;
 
 /**
  * The names someone answers to, from their World Wiki page: the id, the full
- * name, the first word of it and every alias.
+ * name, their short name (or the first word of their name) and every alias.
  */
 export function namesOf(
   id: string,
-  page?: { readonly name: string; readonly aliases: readonly string[] },
+  page?: {
+    readonly name: string;
+    readonly shortName?: string;
+    readonly aliases: readonly string[];
+  },
 ): string[] {
   const names = [id, ...(page ? [page.name, ...page.aliases] : [])];
-  const given = page?.name.trim().split(/\s+/)[0];
-  if (given && given.length >= 3) names.push(given);
+  if (page?.shortName) names.push(page.shortName);
+  else {
+    const first = page?.name.trim().split(/\s+/)[0];
+    if (first && first.length >= 3) names.push(first);
+  }
   return [...new Set(names.map((name) => name.trim()).filter(Boolean))];
 }
 

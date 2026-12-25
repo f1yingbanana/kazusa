@@ -7,7 +7,7 @@ import { useTranslations } from "use-intl";
 import { usePortraits } from "@/hooks/use-scene";
 import { useWornOutfit } from "@/hooks/use-stats";
 import { useWikiCharacter } from "@/hooks/use-wiki-editor";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { Note } from "@/ui/note";
 import { LooksEditor } from "./looks-editor";
 import { charactersParsers } from "./search-params";
@@ -37,7 +37,7 @@ export function LooksTab({
   );
   const [{ "chars.look": look }, setParams] = useQueryStates(charactersParsers);
   const worn = useWornOutfit(character.id);
-  const called = firstName(character.name);
+  const called = shortName(character);
   if (isLoading) return <Note>{t("loading", { name: called })}</Note>;
   if (error || !data) return <Note>{t("readError")}</Note>;
   if (editing)

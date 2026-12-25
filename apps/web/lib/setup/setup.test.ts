@@ -443,7 +443,8 @@ describe("setup", () => {
       ),
       [
         "---",
-        "name: Ann Lee",
+        "name: Ann Lee # full name",
+        'short_name: " Annie " # preferred name',
         "aliases: [Annie, A.L.]",
         "summary: First mate of [[crew]] at [[Port]].",
         "in:",
@@ -467,6 +468,7 @@ describe("setup", () => {
     expect(ann).toMatchObject({
       id: "ann",
       name: "Ann Lee",
+      shortName: "Annie",
       summary: "First mate of The Crew at Port.",
       aliases: ["Annie", "A.L."],
       groups: ["crew", "Port"],
@@ -476,6 +478,21 @@ describe("setup", () => {
     expect(avatar?.contentType).toBe("image/png");
     expect(await setup.avatar("../escape")).toBeUndefined();
   });
+
+  it.each(['""', "", "{ a: knows, b: invalid }", "42", "[broken"])(
+    "preserves the full name and summary when short_name is invalid (%s)",
+    async (value) => {
+      const card = "worlds/cast-world/shared/wiki/entities/characters/ann.md";
+      write(
+        path.join(app, card),
+        `---\nname: Ann Lee\nshort_name: ${value}\nsummary: First mate.\n---\n`,
+      );
+      const world = await createSetupHere(app).prepare("cast-world");
+      const ann = world.characters.find(({ id }) => id === "ann");
+      expect(ann).toMatchObject({ name: "Ann Lee", summary: "First mate." });
+      expect(ann).not.toHaveProperty("shortName");
+    },
+  );
 
   it("makes a world from the choices, keeping the template untouched", async () => {
     const catalog = folderCatalog(app);
