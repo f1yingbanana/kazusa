@@ -234,7 +234,7 @@ describe("place page files", () => {
       page: {
         id: "trinity_radio",
         name: "Trinity Radio",
-        aliases: ["Trinity", "Radio"],
+        aliases: ["Trinity", "Radio", ""],
       },
       cwd: dir,
     });

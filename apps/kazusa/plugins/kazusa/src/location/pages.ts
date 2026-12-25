@@ -170,7 +170,9 @@ export function unlinkPage(params: {
   readonly cwd: string;
 }): string[] {
   const { world, wikis, page, cwd } = params;
-  const names = [page.name, ...page.aliases].map((name) => name.toLowerCase());
+  const names = [page.name, ...page.aliases]
+    .map((name) => name.trim().toLowerCase())
+    .filter(Boolean);
   const inWorld = takenNames(markdownUnder(world), names);
   return wikis.flatMap((wiki) => {
     const files = markdownUnder(wiki);

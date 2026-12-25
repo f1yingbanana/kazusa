@@ -605,7 +605,7 @@ describe("making and deleting a character", () => {
       expect(stopTurn).not.toHaveBeenCalled();
       playedBy = undefined;
       // A cast file that can't be edited stops it before anything is lost.
-      const file = process.env.OPENCLAW_CONFIG_PATH!;
+      const file = process.env.OPENCLAW_CONFIG_PATH;
       const cast = await readFile(file, "utf8");
       const inTheWay = `${file}.${process.pid}.tmp`;
       await mkdir(inTheWay);
