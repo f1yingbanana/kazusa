@@ -61,7 +61,6 @@ import {
   commitRelease,
   contentsOf,
   goesOnFrom,
-  lastRelease,
   PublishError,
   pushRelease,
   readRelease,
@@ -93,6 +92,7 @@ import {
   initBundledClone,
   initWorld,
   isClone,
+  lastRelease,
   newestRemoteRelease,
   originOf,
   PLAY,
@@ -817,13 +817,10 @@ async function readPublish(root, signal, over) {
   const known = entry?.registry === registry?.origin ? entry?.world : undefined;
   // Without an answer, `publishWorld` finds out before it sends anything. One
   // nobody is shown yet is known here once it was sent or fetched.
-  const here = published && downloadedRelease(git);
   const newest =
     known &&
     ((await registry.world(known).catch(() => undefined)) ??
-      (here && lastRelease(git, here.commit)?.commit === here.commit
-        ? here
-        : undefined));
+      (published && downloadedRelease(git)));
   const own = readRelease(world);
   const release = withEarlier(git, own, PLAY);
   const contents = contentsOf(release.files);
@@ -851,7 +848,7 @@ async function readPublish(root, signal, over) {
     known,
     newest,
     /** Its newest version, as far as is known here. */
-    latest: newest ?? (entry?.page ? lastRelease(git, PLAY) : undefined),
+    latest: newest ?? (entry?.page ? lastRelease(git) : undefined),
     own,
     release,
     contents,

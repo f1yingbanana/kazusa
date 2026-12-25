@@ -375,7 +375,7 @@ describe("commitRelease", () => {
     // Nor who its creator is, or where they live.
     expect(
       text(git, ["show", "--no-patch", "--format=%an %ae %cn %ce", first]),
-    ).toBe("Kazusa kazusa@localhost Kazusa release@localhost");
+    ).toBe("Kazusa kazusa@localhost Kazusa kazusa@localhost");
     expect(
       text(git, ["show", "--no-patch", "--format=%ai %ci", first]),
     ).toMatch(/^\S+ \S+ \+0000 \S+ \S+ \+0000$/);

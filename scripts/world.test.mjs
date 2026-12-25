@@ -21,6 +21,7 @@ import { applyUpdate } from "../apps/kazusa/plugins/kazusa/src/world-update/appl
 import { planUpdate } from "../apps/kazusa/plugins/kazusa/src/world-update/plan.ts";
 import { commitTree } from "../apps/kazusa/plugins/kazusa/src/world-update/tree.ts";
 import {
+  downloadedRelease,
   PLAY,
   standOn,
   worldGit,
@@ -1446,6 +1447,50 @@ describe("a registry", () => {
     ).resolves.toMatchObject({ version: "1.1.0" });
   }, 40_000);
 
+  it("is updated to its registry's versions, whatever its creator tagged", async () => {
+    const { seen, first, second } = await twoMachines();
+    const git2 = worldGit(second.live);
+    git(second.live, "commit", "--quiet", "--allow-empty", "--message", "Mine");
+    git(second.live, "tag", "v9.0.0");
+    await saved(second);
+    expect(liveSaves(second.root).saves[0].version).toBeNull();
+    put(path.join(first.live, TIDES), "# Tides\n");
+    await publishWorld(first.root, { codes: codes() }, () => {});
+    await expect(checkLiveWorld(second.root)).resolves.toMatchObject({
+      current: { version: null },
+      latest: { version: "1.1.0" },
+      newer: true,
+    });
+    const later = git(
+      second.live,
+      "commit-tree",
+      "v9.0.0^{tree}",
+      "-m",
+      "Later",
+    );
+    git(second.live, "tag", "v9.0.1", later);
+    expect(downloadedRelease(git2)).toBeUndefined();
+    await downloadLiveWorld(second.root, () => {});
+    expect(downloadedRelease(git2)?.version).toBe("1.1.0");
+
+    // A registry of plain files names commits Kazusa didn't make.
+    const { repository } = seen;
+    const byHand = git(
+      repository,
+      "commit-tree",
+      "main^{tree}",
+      "-m",
+      "By hand",
+    );
+    git(repository, "update-ref", "refs/heads/main", byHand);
+    seen.world = { ...seen.world, version: "1.2.0", commit: byHand };
+    await downloadLiveWorld(second.root, () => {});
+    expect(downloadedRelease(git2)).toMatchObject({
+      version: "1.2.0",
+      commit: byHand,
+    });
+  }, 40_000);
+
   it("keeps a tag its creator made when its world starts again as new", async () => {
     const seen = await registry();
     const { root, live, name } = await started();
@@ -1466,6 +1511,10 @@ describe("a registry", () => {
       "refs/kazusa/own/tags/v1.0.0/",
     );
     expect(aside.split("\n").toSorted()).toEqual([made, sent].toSorted());
+    // Nor is a version of that one an update to this one.
+    expect(git(live, "for-each-ref", "refs/kazusa/released/")).not.toContain(
+      sent,
+    );
   }, 40_000);
 
   it("gives a world to start and later versions of it", async () => {
@@ -1573,7 +1622,7 @@ describe("a registry", () => {
       downloaded: true,
     });
     await downloadLiveWorld(root, () => {});
-    git(live, "tag", "--delete", "v1.1.0");
+    git(live, "update-ref", "-d", "refs/kazusa/released/v1.1.0");
     await expect(checkLiveWorld(root)).resolves.toMatchObject({
       latest: null,
       newer: false,

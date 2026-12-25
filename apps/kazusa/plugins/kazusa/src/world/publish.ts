@@ -34,15 +34,13 @@ import {
   PLAY,
   PUBLISHING,
   RELEASE_TAG,
+  RELEASED,
   SENT,
   setRegistryEntry,
   tagRelease,
   type RegistryEntry,
 } from "./repo.ts";
 import { isUpdating } from "./saves.ts";
-
-/** Who commits a version: nobody else, a world's own git settings included. */
-const RELEASER = "release@localhost";
 
 /**
  * What of a world its creator publishes (the kazusa skill's
@@ -481,31 +479,13 @@ export function commitRelease(
           GIT_AUTHOR_NAME: "Kazusa",
           GIT_AUTHOR_EMAIL: "kazusa@localhost",
           GIT_COMMITTER_NAME: "Kazusa",
-          GIT_COMMITTER_EMAIL: RELEASER,
+          GIT_COMMITTER_EMAIL: "kazusa@localhost",
         },
       },
     );
   } finally {
     rmSync(index, { force: true });
   }
-}
-
-/**
- * The newest version `commit` goes on from, by its commit: `commitRelease` made
- * it, whatever its creator committed or tagged since.
- */
-export function lastRelease(
-  git: Git,
-  commit: string,
-): { readonly version: string; readonly commit: string } | undefined {
-  const [id, , version] = text(git, [
-    "log",
-    "-1",
-    `--committer=${RELEASER}`,
-    "--format=%H %s",
-    commit,
-  ]).split(" ");
-  return version ? { version, commit: id } : undefined;
 }
 
 /**
@@ -644,6 +624,9 @@ export function setTagsAside(git: Git): void {
       keepTag(git, tag);
       git(["update-ref", "-d", `refs/tags/${tag}`]);
     }
+  const released = ["for-each-ref", "--format=%(refname)", RELEASED];
+  for (const ref of text(git, released).split("\n"))
+    if (ref) git(["update-ref", "-d", ref]);
 }
 
 /**

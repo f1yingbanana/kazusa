@@ -239,15 +239,10 @@ function PublishWorld({ check }: { check: PublishCheck }) {
     {
       refreshInterval: (latest) => (latest?.publishing ? POLL_MS : 0),
       onSuccess: ({ last }) => {
-        const isNew =
-          last?.ok &&
-          (!check.version || compareVersions(last.version, check.version) > 0);
-        if (isNew) setDraft(undefined);
         if (
-          isNew ||
-          (!last?.ok &&
-            last?.about &&
-            (!problem || last.about.version !== check.version))
+          last?.ok
+            ? !check.version || compareVersions(last.version, check.version) > 0
+            : last?.about && (!problem || last.about.version !== check.version)
         )
           void refresh(PUBLISH_CHECK_KEY);
       },
@@ -302,6 +297,8 @@ function PublishWorld({ check }: { check: PublishCheck }) {
   async function goOn() {
     // The number after it isn't known until it's looked up again.
     if (check.version !== justOut) await refresh(PUBLISH_CHECK_KEY);
+    setDraft(undefined);
+    setWrong(undefined);
     setAfter(justOut);
   }
 

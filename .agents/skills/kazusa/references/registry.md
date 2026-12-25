@@ -70,8 +70,10 @@ its `id` as the address's last part, in any case. Anything else is no world.
 **Only `commit` is ever used.** Whatever else is in the repository (a branch, a
 tag, a later push) is no version until the registry says so. Kazusa fetches that
 commit, checks every file of it (below) before any is written out, and only then
-tags it `v<version>`. From there an update is like any other world's
-([worlds §2](worlds.md)): the player is told, and chooses.
+tags it `v<version>`, and names it under `refs/kazusa/released/` too: those
+alone count here, since its creator may make version tags of their own. From
+there an update is like any other world's ([worlds §2](worlds.md)): the player
+is told, and chooses.
 
 `kazusa.installed.registry`, `kazusa.installed.world` and
 `kazusa.installed.page` in the world's git config say whom to ask for newer

@@ -18,7 +18,7 @@ import {
   downloadedRelease,
   leaveSent,
   PLAY,
-  RELEASE_TAG,
+  releasesHere,
   standOn,
   versionOf,
   WORLD_FILES,
@@ -470,21 +470,14 @@ export function listSaves(git: Git): GameSave[] {
 
 /** Release versions by the commit each names. */
 function releaseVersions(git: Git): Map<string, string> {
-  const versions = new Map<string, string>();
   try {
-    for (const line of text(git, [
-      "for-each-ref",
-      "--format=%(refname:short)%00%(objectname)%00%(*objectname)",
-      "refs/tags/",
-    ]).split("\n")) {
-      const [tag, own, named] = line.split("\0");
-      if (tag && RELEASE_TAG.test(tag))
-        versions.set(named || own, tag.replace(/^v/, ""));
-    }
+    return new Map(
+      releasesHere(git).map(({ commit, version }) => [commit, version]),
+    );
   } catch {
-    // No tags: no versions shown.
+    // Shown without their versions.
+    return new Map();
   }
-  return versions;
 }
 
 /** The save `ref` names, if it's a game save. */
