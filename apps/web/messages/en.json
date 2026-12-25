@@ -2077,7 +2077,9 @@
     "facts": {
       "timelineAction": "Timeline",
       "theirWikiAction": "Their wiki",
-      "onTheMapAction": "On the map"
+      "onTheMapAction": "On the map",
+      "profilePicture": "{name}'s profile picture",
+      "addPicture": "Add a picture"
     },
     "header": {
       "problemsLabel": "Problems on this page",
