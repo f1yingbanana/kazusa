@@ -30,11 +30,11 @@ import { brainRequest } from "./memory/retrieve.ts";
 import { registerContextHttp } from "./context-engine/http.ts";
 import { directDecisions } from "./decisions/direct.ts";
 import {
-  OLLAMA,
-  ollamaAddress,
-  ollamaDecisionModels,
-  ollamaRoot,
-} from "./decisions/ollama.ts";
+  configuredRoot,
+  decidesAt,
+  decisionModels,
+  ownRoot,
+} from "./decisions/catalog.ts";
 import { createJevProvider, gatewayJevDeps } from "./decisions/jev.ts";
 import {
   createDecisionUsage,
@@ -135,15 +135,13 @@ export default definePluginEntry({
       selection: modelSelection(api),
       keyConfigured: jev.keyConfigured,
       config: modelsConfig(api.pluginConfig),
-      ollamaRoot: () => ollamaAddress(currentConfig(api)),
-      ollamaModels: async (root) =>
-        ollamaDecisionModels(
-          root,
-          (
-            await api.runtime.modelAuth.resolveApiKeyForProvider({
-              provider: OLLAMA,
-            })
-          ).apiKey,
+      openclaw: () => currentConfig(api),
+      listed: async (provider) =>
+        decisionModels(
+          provider,
+          configuredRoot(currentConfig(api), provider),
+          (await api.runtime.modelAuth.resolveApiKeyForProvider({ provider }))
+            .apiKey,
         ),
     });
     const getConfig = () => currentConfig(api);
@@ -268,9 +266,8 @@ export default definePluginEntry({
         entry.id === SPEECH_CPP
           ? speechCppProblem(address, key)
           : Promise.resolve(undefined),
-      decidesOnly: async (entry, address, key) =>
-        entry.id === OLLAMA &&
-        (await ollamaDecisionModels(ollamaRoot(address), key)).length > 0,
+      decidesOnly: (entry, address, key) =>
+        decidesAt(entry.id, ownRoot(entry.id, address), key),
       // A new key may be the one memory search waits for.
       saved: () => memory.fillIn(),
     });

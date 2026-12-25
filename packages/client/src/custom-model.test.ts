@@ -17,6 +17,7 @@ it.each([
   expect(customModel(id)).toEqual({ id, name, use });
 });
 
-it("believes a server that says a model embeds", () => {
+it("believes a server that says what a model does", () => {
   expect(customModel("mystery", "embedding").use).toBe("memory");
+  expect(customModel("mystery", "decision").use).toBe("decision");
 });

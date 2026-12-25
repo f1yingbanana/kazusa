@@ -9,7 +9,7 @@ import {
   type JevDeps,
   type JevRoute,
   jevRoute,
-  ollamaRoute,
+  listedRoute,
   routeRef,
   routesWithPick,
 } from "./jev.ts";
@@ -62,12 +62,20 @@ function keys(
     typesafe: env.TYPESAFE_API_KEY,
     openrp: env.OPENRP_API_KEY,
     ollama: env.OLLAMA_API_KEY,
+    google: env.GEMINI_API_KEY,
+    openai: env.OPENAI_API_KEY,
   };
   return {
     route: async () => picked,
     keyConfigured: (provider) => Boolean(keyOf[provider]?.trim()),
     resolveKey: async ({ provider }) => keyOf[provider],
   };
+}
+
+function listed(provider: string, id: string): JevRoute {
+  const route = listedRoute(provider, { id, name: id }, {});
+  if (!route) throw new Error(`${provider} takes no decisions.`);
+  return route;
 }
 
 function provider(
@@ -162,7 +170,7 @@ describe("decisionRoutes", () => {
   });
 });
 
-describe("Ollama's models", () => {
+describe("models a provider lists", () => {
   const root = "http://127.0.0.1:11434";
   const config = MODELS_CONFIG.parse({});
   const route = (decision: string | undefined, ...keys: string[]) =>
@@ -171,11 +179,11 @@ describe("Ollama's models", () => {
         decision,
         (id) => keys.includes(id),
         config,
-        routesWithPick(decision, root),
+        routesWithPick(decision, {}),
       ),
     );
 
-  it("decide once picked, while Ollama is connected", () => {
+  it("decide once picked, while the provider is connected", () => {
     expect(route("ollama/kev:0.8b-q8_0", "ollama", "openrouter")).toBe(
       "ollama/kev:0.8b-q8_0",
     );
@@ -185,7 +193,7 @@ describe("Ollama's models", () => {
   });
 
   it("are never run unpicked", () => {
-    expect(route(undefined, "ollama")).toBe("openrouter/jev-latest");
+    expect(route(undefined, "ollama", "google")).toBe("openrouter/jev-latest");
   });
 
   it("get a score's levels as plain text, and nothing of ours besides", async () => {
@@ -209,15 +217,84 @@ describe("Ollama's models", () => {
       const request = post.mock.calls[0]?.[0];
       return { ...request, body: JSON.parse(request?.body ?? "") };
     };
-    const local = await asked(ollamaRoute("kev:0.8b-q8_0", root));
+    const local = await asked(listed("ollama", "kev:0.8b-q8_0"));
     expect(local).toMatchObject({ url: `${root}/v1/systemone`, own: true });
     expect(Object.keys(local.body)).toEqual(["model", "state", "questions"]);
     expect(local.body.questions.latency.criteria).toEqual([
       "Immediately",
       "A few minutes",
     ]);
-    const hosted = await asked(JEV_ROUTES[0]);
-    expect(hosted.body.questions.latency.criteria).toEqual(levels);
+    const clef = await asked(listed("openrouter", "cloudflare/clef-2"));
+    expect(clef.body.questions.latency.criteria).toEqual([
+      "Immediately",
+      "A few minutes",
+    ]);
+    for (const jev of [
+      JEV_ROUTES[0],
+      listed("openrouter", "typesafe/jev-1.16"),
+    ])
+      expect((await asked(jev)).body.questions.latency.criteria).toEqual(
+        levels,
+      );
+  });
+
+  it("decide on Google and OpenAI in their own format", async () => {
+    const google = provider(
+      { GEMINI_API_KEY: "g-key" },
+      { body: { answers, usage: { total_input_tokens: 9 } } },
+      listed("google", "gemini-decision-2"),
+    );
+    expect(await google.jev.evaluate(batch, context())).toMatchObject({
+      status: "ok",
+      result: {
+        model: "gemini-decision-2",
+        answers: {
+          wake: { choice: "WAKE" },
+          latency: { probabilities: [0.75, 0.25] },
+          urgent: { type: "boolean", probabilityTrue: 0.2 },
+        },
+        usage: { inputTokens: 9 },
+      },
+    });
+    expect(google.post.mock.calls[0]?.[0]).toMatchObject({
+      url: "https://generativelanguage.googleapis.com/v1beta/decisions",
+      headers: { "x-goog-api-key": "g-key" },
+      own: false,
+    });
+
+    const openai = provider(
+      { OPENAI_API_KEY: "sk" },
+      {
+        body: {
+          model: "gpt-6-luna",
+          answers: [{ type: "predicate", name: "urgent", probability: 0.7 }],
+        },
+      },
+      listed("openai", "gpt-6-luna"),
+    );
+    expect(await openai.jev.evaluate(batch, context())).toMatchObject({
+      result: { answers: { urgent: { probabilityTrue: 0.7 } } },
+    });
+    expect(openai.post.mock.calls[0]?.[0].headers).toEqual({
+      Authorization: "Bearer sk",
+    });
+  });
+
+  it("say when Google rejects the key, which it answers with 400", async () => {
+    const { jev } = provider(
+      { GEMINI_API_KEY: "wrong" },
+      {
+        status: 400,
+        body: {
+          error: { message: "API key not valid. Please pass a valid API key." },
+        },
+      },
+      listed("google", "gemini-decision-2"),
+    );
+    expect(await jev.evaluate(batch, context())).toMatchObject({
+      reason: "authentication",
+      why: "auth",
+    });
   });
 });
 
@@ -228,7 +305,7 @@ describe("Jev decision provider", () => {
     await jev.evaluate(batch, context());
     const request = post.mock.calls[0]?.[0];
     expect(request?.url).toBe("https://openrouter.ai/api/v1/systemone");
-    expect(request?.apiKey).toBe("or-key");
+    expect(request?.headers).toEqual({ Authorization: "Bearer or-key" });
     expect(JSON.parse(request?.body ?? "").model).toBe("jev-latest");
   });
 
@@ -241,7 +318,7 @@ describe("Jev decision provider", () => {
     await jev.evaluate(batch, context());
     const request = post.mock.calls[0]?.[0];
     expect(request?.url).toBe("https://api.typesafe.ai/v1/systemone");
-    expect(request?.apiKey).toBe("ts-key");
+    expect(request?.headers).toEqual({ Authorization: "Bearer ts-key" });
   });
 
   it("reaches Jev through OpenRP, reading its Diamonds reply", async () => {
@@ -263,7 +340,7 @@ describe("Jev decision provider", () => {
     );
     const request = post.mock.calls[0]?.[0];
     expect(request?.url).toBe("https://openrp.ai/api/v1/systemone");
-    expect(request?.apiKey).toBe("rp-key");
+    expect(request?.headers).toEqual({ Authorization: "Bearer rp-key" });
     expect(JSON.parse(request?.body ?? "").model).toBe("typesafe/jev-1.14.0");
     expect(outcome).toEqual({
       status: "ok",

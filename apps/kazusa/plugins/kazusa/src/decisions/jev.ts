@@ -1,4 +1,7 @@
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import type {
+  OpenClawConfig,
+  OpenClawPluginApi,
+} from "openclaw/plugin-sdk/core";
 import type {
   DecisionAnswer,
   DecisionProviderV1,
@@ -6,7 +9,7 @@ import type {
 } from "openclaw/plugin-sdk/decisions";
 import { fetchWithSsrFGuard } from "openclaw/plugin-sdk/ssrf-runtime";
 import { z } from "zod";
-import { MODEL_OFF } from "@kazusa/client";
+import { CUSTOM_PROVIDER_IDS, MODEL_OFF } from "@kazusa/client";
 import { currentConfig } from "../current-config.ts";
 import {
   modelsConfig,
@@ -18,15 +21,21 @@ import { customKey, customModels } from "../providers/custom.ts";
 import { authProfileKeys, providerKeyConfigured } from "../providers/keys.ts";
 import { deadlineSignal } from "../deadline.ts";
 import { noteCall } from "../recorder/calls.ts";
-import { OLLAMA, ollamaAddress } from "./ollama.ts";
+import {
+  configuredRoot,
+  DECISION_SOURCES,
+  endpointOf,
+  type DecisionModel,
+} from "./catalog.ts";
+import { requestBody, toSystemOne, type DecisionFormat } from "./formats.ts";
 
 /**
  * Jev, as the one decision model OpenClaw is configured with: `kazusa/jev`.
  * Which provider runs it is a Kazusa choice (`ModelSelection.decision`), read
  * per call, because changing OpenClaw's `decisionModel` reloads every plugin.
- * All serve TypeSafe's System One API; OpenRouter's also needs non-empty
- * `instructions`, and OpenRouter and OpenRP add fields the check below ignores
- * (OpenRP's `usage.diamonds` replaces a dollar `cost`).
+ * Nearly all serve TypeSafe's System One API, and `formats.ts` turns Google's
+ * and OpenAI's into it; OpenRouter and OpenRP add fields the check below
+ * ignores (OpenRP's `usage.diamonds` replaces a dollar `cost`).
  */
 export const DECISION_PROVIDER_ID = "kazusa";
 
@@ -36,9 +45,11 @@ export interface JevRoute {
   readonly model: string;
   readonly name: string;
   readonly url: string;
+  /** Unless it takes System One. */
+  readonly format?: DecisionFormat;
   /**
-   * Its base URL, on a player's own provider or Ollama, which may be on this
-   * computer or network.
+   * Its base URL, on a server of the player's, which may be on this computer or
+   * network.
    */
   readonly own?: string;
 }
@@ -79,26 +90,33 @@ export const decisionRoutes = (
   })),
 ];
 
-export const ollamaRoute = (model: string, root: string): JevRoute => ({
-  provider: OLLAMA,
-  model,
-  name: model,
-  url: `${root}/v1/systemone`,
-  own: root,
-});
+/** A route to one of the models that `provider` lists. */
+export function listedRoute(
+  provider: string,
+  { id, name }: DecisionModel,
+  config: OpenClawConfig,
+): JevRoute | undefined {
+  const endpoint = endpointOf(provider, configuredRoot(config, provider));
+  return endpoint && { provider, model: id, name, ...endpoint };
+}
 
 /**
- * `decisionRoutes`, and the picked model where that is on Ollama. Its others
+ * `decisionRoutes`, and the picked model where a provider listed it. Its others
  * aren't here, so none is ever run unpicked, and no decision waits for a list.
  */
-export const routesWithPick = (
+export function routesWithPick(
   decision: string | undefined,
-  root: string,
+  config: OpenClawConfig,
   routes: readonly JevRoute[] = decisionRoutes(),
-): readonly JevRoute[] =>
-  decision?.startsWith(`${OLLAMA}/`)
-    ? [...routes, ollamaRoute(decision.slice(OLLAMA.length + 1), root)]
-    : routes;
+): readonly JevRoute[] {
+  if (!decision || routes.some((route) => routeRef(route) === decision))
+    return routes;
+  const slash = decision.indexOf("/");
+  const id = decision.slice(slash + 1);
+  const name = id.slice(id.lastIndexOf("/") + 1);
+  const pick = listedRoute(decision.slice(0, slash), { id, name }, config);
+  return pick ? [...routes, pick] : routes;
+}
 
 export const routeRef = (route: JevRoute): string =>
   `${route.provider}/${route.model}`;
@@ -127,8 +145,6 @@ export function jevRoute(
     JEV_ROUTES[0]
   );
 }
-
-const DEFAULT_INSTRUCTIONS = "Judge this from the state.";
 
 const Probabilities = z.record(z.string(), z.number());
 
@@ -205,7 +221,7 @@ export interface JevDeps {
   readonly resolveKey: (route: JevRoute) => Promise<string | undefined>;
   readonly post: (request: {
     readonly url: string;
-    readonly apiKey: string;
+    readonly headers: Readonly<Record<string, string>>;
     readonly body: string;
     readonly signal: AbortSignal;
     readonly beforeRequest: () => void;
@@ -222,7 +238,7 @@ export interface JevDeps {
 
 const post: JevDeps["post"] = async ({
   url,
-  apiKey,
+  headers,
   body,
   signal,
   beforeRequest,
@@ -238,7 +254,7 @@ const post: JevDeps["post"] = async ({
     init: {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        ...headers,
         Accept: "application/json",
         "Content-Type": "application/json",
       },
@@ -274,15 +290,15 @@ export function gatewayJevDeps(api: OpenClawPluginApi): JevDeps {
             decision,
             keyConfigured,
             config,
-            routesWithPick(decision, ollamaAddress(currentConfig(api))),
+            routesWithPick(decision, currentConfig(api)),
           );
     },
     keyConfigured,
     resolveKey: async ({ provider, own }) =>
-      own === undefined || provider === OLLAMA
-        ? (await api.runtime.modelAuth.resolveApiKeyForProvider({ provider }))
-            .apiKey
-        : customKey(provider, own),
+      own !== undefined && CUSTOM_PROVIDER_IDS.includes(provider)
+        ? customKey(provider, own)
+        : (await api.runtime.modelAuth.resolveApiKeyForProvider({ provider }))
+            .apiKey,
     post,
   };
 }
@@ -306,7 +322,9 @@ const TOO_LONG =
 function failure(response: JevResponse): JevOutcome {
   const { status } = response;
   // 402 is OpenRouter out of credits: the owner has to act, as with a bad key.
-  if ([401, 402, 403].includes(status))
+  // Google answers a wrong key with 400.
+  const badKey = status === 400 && /api key not valid/i.test(response.body);
+  if (badKey || [401, 402, 403].includes(status))
     return {
       status: "unavailable",
       reason: "authentication",
@@ -338,29 +356,31 @@ function failure(response: JevResponse): JevOutcome {
 }
 
 /**
- * A score's levels as plain text. Jev takes ours as they are, objects with the
- * minutes beside the words, but several open models refuse anything but text.
+ * Jev takes a score's levels as they are, objects with the minutes beside the
+ * words, but several open models refuse anything but text.
  */
-const levelText = (level: unknown): string => {
-  if (typeof level === "string") return level;
-  const { description } = (level ?? {}) as { description?: unknown };
-  return typeof description === "string" ? description : JSON.stringify(level);
-};
+const takesObjects = ({ model, own }: JevRoute): boolean =>
+  own === undefined && /(^|\/)jev-[^/]*$/i.test(model);
 
 function parseAnswers(
+  { format, model }: JevRoute,
   body: string,
 ): z.infer<typeof ResponseSchema> | undefined {
   try {
-    return ResponseSchema.parse(JSON.parse(body));
+    return ResponseSchema.parse(toSystemOne(format, model, JSON.parse(body)));
   } catch {
     return undefined;
   }
 }
 
 /** The usage alone, read even when the answers don't parse. */
-function parseUsage(body: string): z.infer<typeof ResponseSchema>["usage"] {
+function parseUsage(
+  { format, model }: JevRoute,
+  body: string,
+): z.infer<typeof ResponseSchema>["usage"] {
   try {
-    const value = (JSON.parse(body) as { usage?: unknown } | null)?.usage;
+    const answer = toSystemOne(format, model, JSON.parse(body));
+    const value = (answer as { usage?: unknown } | null)?.usage;
     const usage = ResponseSchema.shape.usage.safeParse(value);
     return usage.success ? usage.data : undefined;
   } catch {
@@ -380,7 +400,7 @@ export function createJevProvider(deps: JevDeps): JevProvider {
     contractVersion: 1,
     // The pick needs a store read, so ready means any route could run.
     isReady: () =>
-      deps.keyConfigured(OLLAMA) ||
+      DECISION_SOURCES.some(deps.keyConfigured) ||
       decisionRoutes().some((route) => deps.keyConfigured(route.provider)),
     async evaluate(batch, context) {
       const route = await deps.route();
@@ -392,20 +412,6 @@ export function createJevProvider(deps: JevDeps): JevProvider {
         return { status: "unavailable", reason: "credentials-unavailable" };
       const remaining = context.deadlineMonotonicMs - performance.now();
       if (remaining <= 0) return { status: "unavailable", reason: "transport" };
-      const questions = Object.fromEntries(
-        Object.entries(batch.questions).map(([id, question]) => [
-          id,
-          // OpenRouter requires non-empty `instructions`.
-          {
-            ...question,
-            instructions: question.instructions ?? DEFAULT_INSTRUCTIONS,
-            ...(question.type === "boolean" ? { type: "noul" } : {}),
-            ...(question.type === "score" && route.own !== undefined
-              ? { criteria: question.criteria.map(levelText) }
-              : {}),
-          },
-        ]),
-      );
       // Every attempt is reported, failed ones with why.
       const attempted = (
         outcome: string,
@@ -433,12 +439,13 @@ export function createJevProvider(deps: JevDeps): JevProvider {
       try {
         response = await deps.post({
           url: route.url,
-          apiKey,
-          body: JSON.stringify({
-            model: route.model,
-            state: batch.state,
-            questions,
-          }),
+          headers:
+            route.format === "google"
+              ? { "x-goog-api-key": apiKey }
+              : { Authorization: `Bearer ${apiKey}` },
+          body: JSON.stringify(
+            requestBody(route.format, route.model, batch, !takesObjects(route)),
+          ),
           signal: deadline.signal,
           own: route.own !== undefined,
           beforeRequest: () => {
@@ -458,7 +465,7 @@ export function createJevProvider(deps: JevDeps): JevProvider {
         attempted(
           "aborted",
           response.status >= 200 && response.status < 300
-            ? parseUsage(response.body)
+            ? parseUsage(route, response.body)
             : undefined,
         );
       context.signal.throwIfAborted();
@@ -466,9 +473,9 @@ export function createJevProvider(deps: JevDeps): JevProvider {
         attempted(`http-${response.status}`);
         return failure(response);
       }
-      const parsed = parseAnswers(response.body);
+      const parsed = parseAnswers(route, response.body);
       if (!parsed) {
-        attempted("invalid-response", parseUsage(response.body));
+        attempted("invalid-response", parseUsage(route, response.body));
         return { status: "unavailable", reason: "invalid-response" };
       }
       const cost = billed(parsed.usage);

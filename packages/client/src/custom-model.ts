@@ -13,10 +13,11 @@ export function customModel(id: string, type = ""): CustomModel {
   return {
     id,
     name: (id.slice(id.lastIndexOf("/") + 1) || id).slice(0, 100),
-    use: DECISION.test(id)
-      ? "decision"
-      : MEMORY.test(id) || MEMORY.test(type)
-        ? "memory"
-        : "chat",
+    use:
+      type === "decision" || DECISION.test(id)
+        ? "decision"
+        : MEMORY.test(id) || MEMORY.test(type)
+          ? "memory"
+          : "chat",
   };
 }

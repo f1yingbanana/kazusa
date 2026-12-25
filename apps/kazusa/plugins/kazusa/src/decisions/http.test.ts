@@ -13,7 +13,10 @@ import { registerDecisionModelsHttp } from "./http.ts";
 
 type Handler = (req: unknown, res: unknown) => Promise<boolean>;
 
-function setup(keys: readonly string[], onOllama: readonly string[] = []) {
+function setup(
+  keys: readonly string[],
+  lists: Readonly<Record<string, readonly string[]>> = {},
+) {
   const routes: Record<string, Handler> = {};
   const rows = new Map<string, ModelSelection>();
   const api = {
@@ -33,8 +36,11 @@ function setup(keys: readonly string[], onOllama: readonly string[] = []) {
     selection,
     keyConfigured: (provider) => keys.includes(provider),
     config: MODELS_CONFIG.parse({}),
-    ollamaRoot: () => "http://127.0.0.1:11434",
-    ollamaModels: async () => onOllama,
+    openclaw: () => ({}),
+    listed: async (provider) => {
+      if (provider === "venice") throw new Error("No key.");
+      return (lists[provider] ?? []).map((id) => ({ id, name: id }));
+    },
   });
   return { routes, selection };
 }
@@ -123,7 +129,9 @@ describe("decision model routes", () => {
 
   it("offers what Ollama has while it's connected, and keeps the pick", async () => {
     const installed = ["kev:0.8b-q8_0"];
-    const { routes, selection } = setup(["openrouter", "ollama"], installed);
+    const { routes, selection } = setup(["openrouter", "ollama"], {
+      ollama: installed,
+    });
     const get = async () =>
       DecisionModelsResponseSchema.parse(
         (await call(routes["/kazusa/models/decision"], "GET")).body,
@@ -151,8 +159,28 @@ describe("decision model routes", () => {
     expect(await count()).toBe(1);
   });
 
+  it("offers what each connected provider lists, once, whatever another does", async () => {
+    const { routes } = setup(["openrouter", "google", "venice"], {
+      openrouter: ["~typesafe/jev-latest", "cloudflare/clef-2"],
+      google: ["gemini-decision-2"],
+      openai: ["gpt-6-luna"],
+    });
+    const { body } = await call(routes["/kazusa/models/decision"], "GET");
+    const { current, options } = DecisionModelsResponseSchema.parse(body);
+    expect(current).toBe("openrouter/jev-latest");
+    expect(
+      options.filter(({ available }) => available).map(({ ref }) => ref),
+    ).toEqual([
+      "openrouter/jev-latest",
+      "google/gemini-decision-2",
+      "openrouter/cloudflare/clef-2",
+    ]);
+  });
+
   it("asks nothing of Ollama that isn't connected", async () => {
-    const { routes } = setup(["openrouter"], ["kev:0.8b-q8_0"]);
+    const { routes } = setup(["openrouter"], {
+      ollama: ["kev:0.8b-q8_0"],
+    });
     const { body } = await call(routes["/kazusa/models/decision"], "GET");
     expect(
       DecisionModelsResponseSchema.parse(body).options.map(
