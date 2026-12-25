@@ -127,6 +127,22 @@ describe("a world's sharing", () => {
     ).toBe(403);
   });
 
+  it("asks the world for a friend's own chats, never the visitors' copy", async () => {
+    const { invites } = await asOwner({ invite: "Mina" });
+    const cookie = await open(invites[0].token);
+    upstream.mockClear();
+    upstream.mockImplementation(async () => new Response("{}"));
+    for (let i = 0; i < 2; i++)
+      await proxy(
+        new Request(`${ORIGIN}/kazusa/chats`, { headers: { cookie } }),
+        { params: Promise.resolve({ path: ["chats"] }) },
+      );
+    expect(upstream).toHaveBeenCalledTimes(2);
+    expect(
+      new Headers(upstream.mock.calls[1][1]?.headers).get("x-kazusa-role"),
+    ).toBe("collaborator");
+  });
+
   it("keeps the links where nobody else on the machine reads them", async () => {
     await asOwner({ invite: "Mina" });
     const file = path.join(world, ".state/kazusa/sharing.json");
