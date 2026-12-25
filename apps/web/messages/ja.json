@@ -2077,7 +2077,9 @@
     "facts": {
       "timelineAction": "タイムライン",
       "theirWikiAction": "この人のWiki",
-      "onTheMapAction": "マップで表示"
+      "onTheMapAction": "マップで表示",
+      "profilePicture": "{name}のプロフィール画像",
+      "addPicture": "画像を追加"
     },
     "header": {
       "problemsLabel": "このページの問題",

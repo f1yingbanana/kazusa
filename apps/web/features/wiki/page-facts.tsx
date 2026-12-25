@@ -16,10 +16,12 @@ import { useMemo, type MouseEvent } from "react";
 import { BookUserIcon, HistoryIcon, MapIcon } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useTranslations } from "use-intl";
-import { isCast, useCharacters } from "@/hooks/use-characters";
+import { useAccess } from "@/hooks/use-access";
+import { isCast, useCastChange, useCharacters } from "@/hooks/use-characters";
 import { usePlaces } from "@/hooks/use-location";
 import { connectionsOf, placeName, planesOf } from "@kazusa/pages/map";
 import { usePlacesResource } from "@/lib/source/provider";
+import { removePicture, uploadPicture } from "@/lib/source/wiki/editor";
 import { entityRefParser } from "@/lib/state/entity-ref";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
@@ -29,6 +31,7 @@ import { timelineParsers, timelinePatch } from "../timeline/search-params";
 import { PLACE_PREFIX, worldParsers } from "../world/world-state";
 import { askToShowOnMap } from "../world/map/show-on-map";
 import { wikiPatch } from "./open";
+import { PictureOverlay } from "./pictures";
 import { knownThrough, useLevelWord, useMembershipWord } from "./reach";
 import { wikiParsers } from "./search-params";
 
@@ -65,6 +68,8 @@ export function PageFacts({
   const places = usePlaces();
   const { data: placesData } = usePlacesResource();
   const { byId } = useCharacters();
+  const { canManage } = useAccess();
+  const changeCast = useCastChange();
   const [params, setParams] = useQueryStates({
     ...wikiParsers,
     "tl.actors": timelineParsers["tl.actors"],
@@ -108,10 +113,10 @@ export function PageFacts({
     ? tried.picture
     : placePicture
       ? { src: placePicture }
-      : person?.portraitUrl || person?.avatarUrl
-        ? { src: (person.portraitUrl ?? person.avatarUrl)! }
-        : undefined;
+      : undefined;
   const caption = cast ? tried.look : undefined;
+  const changesPicture =
+    canManage && (params["wiki.part"] ?? "page") === "page" ? cast : undefined;
   const inside = place && places ? (places.children.get(id) ?? []) : [];
   const routes = place && places ? connectionsOf(places, id) : [];
   const planes = useMemo(
@@ -135,6 +140,24 @@ export function PageFacts({
       person={kind === "person"}
       picture={picture}
       caption={caption}
+      overPicture={
+        changesPicture ? (
+          <PictureOverlay
+            key={id}
+            what={t("facts.profilePicture", { name })}
+            addLabel={t("facts.addPicture")}
+            missing={!changesPicture.avatarUrl}
+            onReplace={(file) =>
+              changeCast(async () => {
+                await uploadPicture({ kind: "avatar", owner: id }, file);
+              })
+            }
+            onRemove={() =>
+              changeCast(() => removePicture({ kind: "avatar", owner: id }))
+            }
+          />
+        ) : undefined
+      }
       actions={
         cast?.kind === "agent" || place ? (
           <>
