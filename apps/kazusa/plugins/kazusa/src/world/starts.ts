@@ -62,12 +62,19 @@ export function writeStart(
   renameSync(copy, start);
 }
 
-/** The lines of a page that tell it from others: no headings, none short. */
-const linesOf = (content: string): string[] =>
-  content
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length >= 20 && !line.startsWith("#"));
+/**
+ * The lines of a page that tell it from others: no headings, and of its front
+ * matter none short.
+ */
+function linesOf(content: string): string[] {
+  const front = /^---\r?\n[^]*?\r?\n---(?=\r?\n|$)/.exec(content)?.[0] ?? "";
+  const lines = (text: string) =>
+    text.split(/\r?\n/).map((line) => line.trim());
+  return [
+    ...lines(front).filter((line) => line.length >= 20),
+    ...lines(content.slice(front.length)),
+  ].filter((line) => line && !line.startsWith("#"));
+}
 
 /**
  * Every page `id`'s nights changed that is still there, as it was before the

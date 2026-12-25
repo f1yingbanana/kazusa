@@ -1615,6 +1615,32 @@ describe("a registry", () => {
     );
   }, 40_000);
 
+  it("names nobody while the version they'd start from isn't here", async () => {
+    const seen = await registry();
+    const first = await started();
+    first.name("Harbor");
+    put(path.join(first.live, "shared/wiki/characters/mika.md"), "# Mika\n");
+    const save = await saved(first);
+    put(
+      path.join(first.live, "workspaces/mika/MEMORY.md"),
+      "# Mika\n\nI know the harbor.\n",
+    );
+    await publishWorld(first.root, { codes: codes() }, () => {});
+    seen.listed = true;
+    const second = kazusa();
+    await cloneWorld(second.root, seen.world.page);
+    put(path.join(second.live, TIDES), "# Tides\n");
+    await publishWorld(second.root, { codes: codes() }, () => {});
+    save.load();
+    put(path.join(first.live, "workspaces/mika/MEMORY.md"), "# Mika\n");
+    put(path.join(first.live, "workspaces/mika/wiki/days/a.md"), "");
+    await expect(checkPublish(first.root)).resolves.toMatchObject({
+      problem: "behind",
+      behind: { changed: null },
+      blank: [],
+    });
+  }, 40_000);
+
   it("keeps what a refused version gave, and not that version", async () => {
     const { seen, first } = await twoMachines();
     const { root, live } = first;

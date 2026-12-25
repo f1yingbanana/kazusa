@@ -222,6 +222,7 @@ interface Said {
     readonly toolName?: string;
     readonly isError?: boolean;
     readonly content?: unknown;
+    readonly details?: { readonly openclawSyntheticMissingToolResult?: true };
     readonly __openclaw?: { readonly runId?: string };
   };
 }
@@ -245,7 +246,7 @@ function readNights(world: string, id: string) {
     if (message?.role !== "toolResult" || message.toolName !== "reflect")
       continue;
     // OpenClaw's own words for a result that never came.
-    if (event.includes("openclawSyntheticMissingToolResult")) continue;
+    if (message.details?.openclawSyntheticMissingToolResult) continue;
     answered.add(`${turn} ${message.toolCallId}`);
     if (!message.isError) turns.add(turn);
   }

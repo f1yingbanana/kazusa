@@ -843,12 +843,9 @@ async function readPublish(root, signal, over) {
   // Undefined until it's downloaded.
   const theirs = newest && commitOf(git, newest.commit);
   const own = readRelease(world);
-  const release = withEarlier(
-    git,
-    own,
-    isListed && !isBehind ? newest.commit : (last?.commit ?? theirs),
-    bundledStarter(root),
-  );
+  const earlier =
+    isListed && !isBehind ? newest.commit : (last?.commit ?? theirs);
+  const release = withEarlier(git, own, earlier, bundledStarter(root));
   const contents = contentsOf(release.files);
   const elsewhere = entry
     ? !published && registry && !known
@@ -878,6 +875,8 @@ async function readPublish(root, signal, over) {
     last,
     own,
     release,
+    /** Who starts knowing nobody, once what they'd start from is here. */
+    blank: newest && !earlier ? [] : release.blank,
     contents,
     problem,
   };
@@ -918,6 +917,7 @@ export async function checkPublish(root) {
     newest,
     latest,
     release,
+    blank,
     contents,
     problem,
   } = await readPublish(root);
@@ -937,7 +937,7 @@ export async function checkPublish(root) {
         : null,
     characters: release.characters.length,
     ...contents,
-    blank: release.blank,
+    blank,
     skipped: release.skipped,
   };
 }

@@ -135,6 +135,15 @@ describe("recoverStarts", () => {
     expect(readdirSync(at(".start/wiki/characters"))).toEqual(["ben.md"]);
   });
 
+  it("takes a result that quotes OpenClaw's mark for one that came", () => {
+    keep(FIRST);
+    say(call("one", "a"), {
+      ...answer("one", "a"),
+      content: "Kept, about openclawSyntheticMissingToolResult.",
+    });
+    expect(recoverStarts(world)).toEqual(["ana"]);
+  });
+
   it("is what gets published", () => {
     const cast = path.join(world, "shared/wiki/characters/ana.md");
     mkdirSync(path.dirname(cast), { recursive: true });
@@ -243,6 +252,15 @@ describe("recoverStarts", () => {
     [
       "a page has another name since",
       () => {
+        keep(FIRST);
+        wentOver("one");
+        renameSync(at(BEN), at("wiki/characters/benjamin.md"));
+      },
+    ],
+    [
+      "a page with only a few words has another name since",
+      () => {
+        put(BEN, page("He lied to me."));
         keep(FIRST);
         wentOver("one");
         renameSync(at(BEN), at("wiki/characters/benjamin.md"));
