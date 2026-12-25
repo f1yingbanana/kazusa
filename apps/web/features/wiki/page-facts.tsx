@@ -143,6 +143,7 @@ export function PageFacts({
       overPicture={
         changesPicture ? (
           <PictureOverlay
+            key={id}
             what={t("facts.profilePicture", { name })}
             addLabel={t("facts.addPicture")}
             missing={!changesPicture.avatarUrl}
