@@ -40,6 +40,16 @@ describe("isSameOrigin", () => {
     expect(isSameOrigin(request({ host: "127.0.0.1:3000" }))).toBe(true);
   });
 
+  it("refuses a link from another site, which sends no Origin", () => {
+    const from = (site: string) =>
+      isSameOrigin(request({ host: "127.0.0.1:3000", "sec-fetch-site": site }));
+    expect(from("cross-site")).toBe(false);
+    expect(from("same-site")).toBe(false);
+    expect(from("same-origin")).toBe(true);
+    // Typed into the address bar.
+    expect(from("none")).toBe(true);
+  });
+
   it("ignores KAZUSA_PUBLIC_ORIGIN and forwarded host in local and public modes", () => {
     vi.stubEnv("KAZUSA_AUTH_MODE", "local");
     vi.stubEnv("KAZUSA_PUBLIC_ORIGIN", "https://world.openrp.ai");

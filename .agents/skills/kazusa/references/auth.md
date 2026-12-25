@@ -147,7 +147,8 @@ Record local tests separately from native Gateway and browser evidence.
 `KAZUSA_OWNER_SIGN_IN=1`, keeping the Gateway local on loopback. Visitors stay
 read-only. An owner can sign in under Settings → Connection with the Gateway
 token: `POST /owner` compares it in constant time and issues `kazusa_owner`, an
-issue timestamp signed with token-keyed HMAC-SHA256, HttpOnly, SameSite=Strict,
+issue timestamp signed with token-keyed HMAC-SHA256, HttpOnly, SameSite=Lax
+(Firefox holds a Strict one back when a page reached from another site reloads),
 Secure under HTTPS, valid 30 days. The token itself is not stored in the cookie.
 Token rotation signs out every device; `DELETE /owner` signs out that browser.
 This optional desktop/tunnel flow is separate from a read-only public demo.
