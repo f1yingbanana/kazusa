@@ -78,6 +78,7 @@ import {
   speechCppProblem,
 } from "./voices/register.ts";
 import { registerWelcome } from "./messaging/welcome.ts";
+import { registerMachine } from "./machine/register.ts";
 import { registerMilestones } from "./milestones/milestones.ts";
 import { registerBridges } from "./bridges/register.ts";
 import {
@@ -150,6 +151,7 @@ export default definePluginEntry({
     const broadcaster = sharedBroadcaster();
     const clock = registerClock(api);
     const milestones = registerMilestones(api);
+    registerMachine(api);
     // A world played before milestones were kept, or whose clock runs without
     // anyone pressing play, has been played: say so once it's loaded.
     api.registerService({

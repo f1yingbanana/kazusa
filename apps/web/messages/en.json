@@ -151,7 +151,7 @@
       },
       "usage": {
         "label": "Usage",
-        "description": "Tokens used and estimated cost"
+        "description": "System resources and LLM cost"
       },
       "updates": {
         "label": "Updates",
@@ -598,6 +598,28 @@
         "openModels": "Open Models",
         "badgeCredit": "Out of credit",
         "badgeKey": "Key rejected"
+      },
+      "machine": {
+        "badge": {
+          "memory": "Low on memory",
+          "storage": "Low on storage",
+          "processor": "Low on processing power",
+          "several": "Low on resources"
+        },
+        "title": {
+          "memory": "Running low on memory",
+          "storage": "Running low on storage",
+          "processor": "Running low on processing power"
+        },
+        "description": {
+          "memory": "Your world has used about {used, number, ::.#} of {limit, number, ::.#} GB for the last half hour. If it runs out, part of it restarts.",
+          "storage": "{used, number, ::.#} of {limit, number, ::.#} GB used. Once it's full, your world can't save anything new.",
+          "processor": "Your world used nearly all of its processing power over the last half hour, so characters may take longer to act."
+        },
+        "help": {
+          "memory": "Make fewer characters active to free some up.",
+          "processor": "Make fewer characters active, or let fewer think at once."
+        }
       },
       "problems": {
         "title": "Problems in the wiki",
@@ -3096,9 +3118,20 @@
     },
     "usage": {
       "title": "Usage",
-      "description": "All model calls by real day. Costs are estimates.",
       "unavailableTitle": "Usage needs a live Gateway",
-      "tokensUsedTitle": "Tokens used",
+      "resources": {
+        "title": "System resources",
+        "description": "Memory and processor are averages over the last half hour.",
+        "memory": "Memory",
+        "storage": "Storage",
+        "processor": "Processor",
+        "gigabytes": "{used, number, ::.#} of {limit, number, ::.#} GB",
+        "share": "{share, number, ::percent}"
+      },
+      "cost": {
+        "title": "LLM cost",
+        "description": "All model calls by real day. Costs are estimates."
+      },
       "dateRangeAriaLabel": "Date range",
       "ranges": {
         "today": "Today",

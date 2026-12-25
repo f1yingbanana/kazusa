@@ -62,7 +62,13 @@ export function SettingsSection({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div
+          className={cx(
+            "flex min-w-0 flex-1 flex-col gap-1",
+            // Beside a wide action on a phone, it's too narrow to read.
+            description && "basis-40",
+          )}
+        >
           <h2 className="text-[0.9375rem] font-extrabold text-ui-ink">
             {title}
           </h2>

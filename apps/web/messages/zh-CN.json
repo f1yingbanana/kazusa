@@ -151,7 +151,7 @@
       },
       "usage": {
         "label": "用量",
-        "description": "Token 用量和预估费用"
+        "description": "系统资源与 LLM 费用"
       },
       "updates": {
         "label": "更新",
@@ -598,6 +598,28 @@
         "openModels": "打开模型设置",
         "badgeCredit": "余额不足",
         "badgeKey": "密钥无效"
+      },
+      "machine": {
+        "badge": {
+          "memory": "内存不足",
+          "storage": "存储空间不足",
+          "processor": "处理能力不足",
+          "several": "资源不足"
+        },
+        "title": {
+          "memory": "内存即将用完",
+          "storage": "存储空间即将用完",
+          "processor": "处理能力不足"
+        },
+        "description": {
+          "memory": "最近半小时，你的世界一直占用约 {used, number, ::.#} / {limit, number, ::.#} GB 内存。用完后，部分程序会重新启动。",
+          "storage": "已用 {used, number, ::.#} / {limit, number, ::.#} GB。用满后，你的世界将无法保存新内容。",
+          "processor": "最近半小时，你的世界几乎用完了处理能力，角色的行动可能会变慢。"
+        },
+        "help": {
+          "memory": "减少已登场角色可以腾出内存。",
+          "processor": "请减少已登场角色，或降低同时思考上限。"
+        }
       },
       "problems": {
         "title": "百科中的问题",
@@ -3096,9 +3118,20 @@
     },
     "usage": {
       "title": "用量",
-      "description": "按现实日期统计所有模型调用，费用为估算值。",
       "unavailableTitle": "用量统计需要在线的 Gateway",
-      "tokensUsedTitle": "Token 用量",
+      "resources": {
+        "title": "系统资源",
+        "description": "内存和处理器为最近半小时的平均值。",
+        "memory": "内存",
+        "storage": "存储空间",
+        "processor": "处理器",
+        "gigabytes": "{used, number, ::.#} / {limit, number, ::.#} GB",
+        "share": "{share, number, ::percent}"
+      },
+      "cost": {
+        "title": "LLM 费用",
+        "description": "按现实日期统计所有模型调用，费用为估算值。"
+      },
       "dateRangeAriaLabel": "日期范围",
       "ranges": {
         "today": "今天",

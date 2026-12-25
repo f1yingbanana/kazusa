@@ -5,9 +5,10 @@ import type {
   ContextSettings as ContextConfig,
   ContextSettingsResponse,
 } from "@kazusa/client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { z } from "zod";
+import { clearThinkingLimitRequest, useUiStore } from "@/lib/state/ui-store";
 import { Button } from "@/ui/button";
 import { NumberField } from "@/ui/field";
 import { SettingsSection } from "@/ui/settings";
@@ -409,6 +410,13 @@ function UnlimitedSetting({
 
 export function ContextFields({ draft }: { draft: ContextDraft }) {
   const t = useTranslations("settingsPages.context");
+  const requested = useUiStore((state) => state.thinkingLimitRequested);
+  const thinkingLimit = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!requested || !thinkingLimit.current) return;
+    thinkingLimit.current.scrollIntoView({ block: "center" });
+    clearThinkingLimitRequest();
+  }, [requested]);
   return (
     <>
       <SettingsSection
@@ -445,7 +453,9 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
           description={t("sections.modelRequests.description")}
         >
           <div className="flex flex-col gap-4">
-            <NumberSetting draft={draft} name="maxConcurrentBrains" />
+            <div ref={thinkingLimit}>
+              <NumberSetting draft={draft} name="maxConcurrentBrains" />
+            </div>
             <SwitchRow
               label={t("fields.answerPlayersFirst.label")}
               hint={t("fields.answerPlayersFirst.hint")}

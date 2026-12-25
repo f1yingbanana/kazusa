@@ -48,7 +48,7 @@ function useHanInitial(
  * Everyone simulated, the system agent among them, by name: she can be made
  * active or inactive like anyone else, so she's listed with them.
  */
-function useSimulated(): readonly CharacterSummary[] {
+export function useSimulated(): readonly CharacterSummary[] {
   const { characters } = useCharacters();
   return useMemo(
     () =>

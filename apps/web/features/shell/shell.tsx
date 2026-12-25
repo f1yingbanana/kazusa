@@ -17,6 +17,7 @@ import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { PaneNavProvider, type PaneNav } from "@/ui/pane-nav";
 import { Toasts } from "@/ui/toast";
 import { PlayAsDialog } from "../characters/play-as-dialog";
+import { CastDialog } from "../characters/stage-dialog";
 import { chatsParsers } from "../chats/search-params";
 import { UpdateSaveDialog } from "../settings/update-save-dialog";
 import { Unavailable } from "../settings/unavailable";
@@ -322,6 +323,7 @@ function Frame() {
       <WorldUpdateNotice />
       <UpdateSaveDialog />
       <PlayAsDialog />
+      <CastDialog />
       <SavesDialog />
       <VisitorWelcome />
       <Toasts />

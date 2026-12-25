@@ -17,6 +17,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { useCharacter } from "@/hooks/use-characters";
+import { useShortages } from "@/hooks/use-machine";
 import { useSaves } from "@/hooks/use-saves";
 import { useSelection } from "@/hooks/use-selection";
 import { useRealtimeStore } from "@/lib/live/realtime-state";
@@ -37,6 +38,7 @@ import { ActivityList, useActivity } from "./status/activity";
 import { ConnectionDot, useConnectionLabel } from "./status/connection";
 import { FailureList, useFailures } from "./status/failures";
 import { HoldNotice, useHold, useHoldTitle } from "./status/hold";
+import { ShortageNotice } from "./status/machine";
 import { useProblems, useProblemsSummary } from "./status/problems";
 import { STATUS_LINK } from "./status/look";
 import { useYouAre } from "./status/you-are";
@@ -77,6 +79,7 @@ export function MoreMenu({
   const held = useHold();
   const hold = show.hold ? held : undefined;
   const holdTitle = useHoldTitle(hold);
+  const shortages = useShortages();
   const problems = useProblems();
   const problemsSummary = useProblemsSummary(
     problems.errors,
@@ -89,7 +92,10 @@ export function MoreMenu({
   const install = useInstall();
   const [iosSteps, setIosSteps] = useState(false);
   const attention =
-    hold !== undefined || (show.failures && urgent) || status === "error";
+    hold !== undefined ||
+    shortages.length > 0 ||
+    (show.failures && urgent) ||
+    status === "error";
   const then = (act: () => void) => () => {
     setOpen(false);
     act();
@@ -134,6 +140,21 @@ export function MoreMenu({
                     </div>
                   </Fold>
                 ) : null}
+                {shortages.map((shortage) => (
+                  <Fold
+                    key={shortage.resource}
+                    value={`short:${shortage.resource}`}
+                    title={tStatus(`machine.title.${shortage.resource}`)}
+                    icon={<TriangleAlertIcon className="text-ui-accent-ink" />}
+                  >
+                    <div className="flex flex-col gap-2">
+                      <ShortageNotice
+                        shortage={shortage}
+                        onOpen={() => setOpen(false)}
+                      />
+                    </div>
+                  </Fold>
+                ))}
                 {show.activity ? (
                   <Fold
                     value="busy"

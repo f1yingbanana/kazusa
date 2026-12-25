@@ -9,6 +9,7 @@ import { usePageName } from "@/hooks/use-wiki";
 import { firstName } from "@/lib/format";
 import { useLiveStore } from "@/lib/live/state";
 import { groupByNearest, matchesQuery } from "@/lib/state/grouping";
+import { closeCastDialog, useUiStore } from "@/lib/state/ui-store";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { CheckList, CheckRow } from "@/ui/checkbox";
@@ -21,6 +22,7 @@ import {
 } from "@/ui/dialog";
 import { SearchInput } from "@/ui/input";
 import { Note } from "@/ui/note";
+import { useSimulated } from "./cast";
 
 /** What the list starts at: everyone on, everyone off, or as things are. */
 export type StageIntent = "onstage" | "offstage" | "choose";
@@ -131,6 +133,18 @@ export function StageDialog({
         ) : null}
       </Dialog>
     </>
+  );
+}
+
+/** The whole cast's, which opens from anywhere (`openCastDialog`). */
+export function CastDialog() {
+  const { open } = useUiStore((state) => state.castDialog);
+  const cast = useSimulated();
+  return (
+    <StageDialog
+      request={open ? { label: "", cast, intent: "choose" } : null}
+      onOpenChange={(next) => (next ? null : closeCastDialog())}
+    />
   );
 }
 

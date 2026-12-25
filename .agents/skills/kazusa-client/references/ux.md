@@ -545,11 +545,20 @@ Each item links to the tab that holds the detail:
 | Side  | Item       | Content                                                                                     |
 | ----- | ---------- | ------------------------------------------------------------------------------------------- |
 | start | Connection | `● Live` / `◌ Reconnecting…` / `✕ Offline` with last-event time                             |
+| end   | Machine    | `Low on memory`, for the owner while the world's machine is short of something: what to do  |
 | end   | Update     | A new Kazusa release, for whoever maintains this machine: Settings → Updates                |
 | end   | Problems   | `⊗ 43 ⚠ 1` for every wiki, the characters' own included (managers; hidden at 0): Problems   |
 | end   | Failures   | `2 failed`: whose latest turn or decision failed, each opening that character               |
 | end   | You        | "You are <name> at <place>" or "an observer": Play as, and the place                        |
 | end   | Activities | One total of people thinking, writing or waiting; opens the grouped list, including at zero |
+
+What the machine is short of also shows once as a notice that stays until it's
+closed, then not again for a week. A phone has it in More, with the dot. It says
+what's wrong, what that does to the world, and in one line what helps: fewer
+active characters, and for the processor also fewer thinking at once, which
+hardly changes the memory used. A full disk has no such advice, and nothing here
+mentions where the world is hosted or getting more. Settings → Usage always
+shows how much of each is used, above what the LLM calls cost.
 
 Mobile keeps Activities in More and omits app-update alert rows and dots. A
 release can be skipped in Updates; a version-specific cookie hides its alerts
