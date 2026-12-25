@@ -20,11 +20,12 @@
  *   (`src/world/saves.ts`). The save before an update goes in its own slot.
  * - `delete-save <ref>`: deletes a save, freeing what only it held.
  * - `publish-check`: what publishing the world would send, nothing sent.
- * - `publish [version] [commit]`: publishes it, once its creator confirms on the
- *   registry's page that it names in its progress, and the code shown there
- *   comes in, a line on stdin. As `version`, or one worked out from what
- *   changed. Without what `commit` has, a version the world is behind, when
- *   they were warned of that one. Either may be empty.
+ * - `publish [version] [commit] [current]`: publishes it, once its creator
+ *   confirms on the registry's page that it names in its progress, and the code
+ *   shown there comes in, a line on stdin. As `version`, or one worked out from
+ *   what changed. Without what `commit` has, a version the world is behind,
+ *   when they were warned of that one. Either may be empty. With `current`,
+ *   characters go out with what they know now, playing included.
  *
  * `clone`, `prefetch`, `download` and `publish` print git's progress as JSON
  * lines (`{"progress":{stage,percent}}`); every command ends with one JSON
@@ -112,6 +113,7 @@ import {
   readRequest,
   stageRequest,
 } from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
+import { dropStart } from "../apps/kazusa/plugins/kazusa/src/world/starts.ts";
 import {
   compareVersions,
   nextVersion,
@@ -820,9 +822,10 @@ async function publishingRegistry(root, signal) {
  * What publishing the live world would send, and why it can't, if it can't. A
  * world goes where it was last published, or where this copy was started from:
  * the registry only takes it from its creator, so a copy never becomes a new
- * world there. `over` is the version its creator chose to go without.
+ * world there. `over` is the version its creator chose to go without, and
+ * `current` whether they chose to send what characters learned by playing.
  */
-async function readPublish(root, signal, over) {
+async function readPublish(root, signal, over, current) {
   const { world, git } = liveGit(root);
   const registry = await publishingRegistry(root, signal);
   const title = releaseTitle(world);
@@ -842,7 +845,7 @@ async function readPublish(root, signal, over) {
   const isBehind = newest && !goesOnFrom(git, newest.commit);
   // Undefined until it's downloaded.
   const theirs = newest && commitOf(git, newest.commit);
-  const own = readRelease(world);
+  const own = readRelease(world, { current });
   const earlier =
     isListed && !isBehind ? newest.commit : (last?.commit ?? theirs);
   const release = withEarlier(git, own, earlier, bundledStarter(root));
@@ -937,6 +940,7 @@ export async function checkPublish(root) {
         : null,
     characters: release.characters.length,
     ...contents,
+    slept: release.slept.length > 0,
     blank,
     skipped: release.skipped,
   };
@@ -988,11 +992,12 @@ const UPLOADS = 3;
  * are; `play` moves to the version once it's out (`standOnPublished`). It goes
  * out as the version its creator `typed`, or else the one after the last. On
  * top of `over`, a version the world is behind, it goes out without what that
- * one changed.
+ * one changed. With `current`, characters go with what they know now, and the
+ * next version has them as this one does.
  */
 export async function publishWorld(
   root,
-  { codes, over, version: typed },
+  { codes, over, version: typed, current },
   report,
   signal,
 ) {
@@ -1011,7 +1016,7 @@ export async function publishWorld(
     problem,
     latest,
     last,
-  } = await readPublish(root, signal, over);
+  } = await readPublish(root, signal, over, current);
   if (!registry) throw new Error("Couldn't connect. Check your connection.");
   if (problem)
     throw new PublishError(`This world can't be published: ${problem}.`, {
@@ -1177,12 +1182,14 @@ export async function publishWorld(
     },
     stood,
   );
+  if (current)
+    for (const id of own.slept) dropStart(path.join(world, "workspaces", id));
   return { version, listed: status === "released", page };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const [command, id, over] = process.argv.slice(2);
+  const [command, id, over, current] = process.argv.slice(2);
   const controller = new AbortController();
   process.once("SIGTERM", () => controller.abort());
   const progress = (value) =>
@@ -1233,6 +1240,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           }),
           version: id || undefined,
           over,
+          current: current === "current",
         },
         progress,
         controller.signal,

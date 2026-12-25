@@ -387,6 +387,27 @@ describe("readRelease", () => {
     },
   );
 
+  it("takes what they know now when their creator chose that", () => {
+    put("workspaces/ana/wiki/days/2027-01-02.md", "A secret day.\n");
+    put("workspaces/ana/.start/MEMORY.md", "# Ana\n\nBefore.\n");
+    put("workspaces/ana/MEMORY.md", "# Ana\n\nAfter.\n");
+    put(
+      "workspaces/ana/wiki/characters/dee.md",
+      "---\nname: Dee\nlearned: 2027-01-02\n---\n\nMet by playing.\n",
+    );
+    const memory = (release: ReturnType<typeof readRelease>) =>
+      release.files.find(({ path }) => path === "workspaces/ana/MEMORY.md")
+        ?.content;
+    expect(memory(readRelease(world))).toContain("Before.");
+    const release = readRelease(world, { current: true });
+    expect(memory(release)).toContain("After.");
+    expect(release).toMatchObject({ slept: ["ana"], lived: [], withheld: [] });
+    // A diary, and a page playing made, never go.
+    expect(release.files.filter(({ path }) => /days|dee/.test(path))).toEqual(
+      [],
+    );
+  });
+
   it("leaves out whoever's transcript can't be read", () => {
     put(".state/agents/ana/agent/openclaw-agent.sqlite", "broken".repeat(1000));
     expect(readRelease(world).lived).toEqual(["ana"]);

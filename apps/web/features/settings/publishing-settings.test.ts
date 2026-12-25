@@ -44,6 +44,7 @@ const CHECK: PublishCheck = {
   pages: 5,
   pictures: 1,
   voices: 0,
+  slept: false,
   blank: [],
   skipped: [],
 };
@@ -305,6 +306,32 @@ it("says who goes out with no memories, before it's published", async () => {
   show();
   expect(await button("Rename")).toBeTruthy();
   expect(screen.queryByText(title)).toBeNull();
+});
+
+it("sends what characters know now only when told to", async () => {
+  const label = "Use current memories";
+  show();
+  await button("Publish");
+  expect(screen.queryByRole("switch", { name: label })).toBeNull();
+  cleanup();
+
+  const title = "1 character will start knowing nobody";
+  check = { ...CHECK, slept: true, blank: ["Mika"] };
+  show();
+  const choice = await screen.findByRole("switch", { name: label });
+  expect(choice.getAttribute("aria-checked")).toBe("false");
+  expect(screen.getByText(title)).toBeTruthy();
+  expect(screen.getByText(/and memories from playing\.$/)).toBeTruthy();
+  fireEvent.click(choice);
+  expect(screen.getByText(/goes public too\.$/)).toBeTruthy();
+  expect(screen.queryByText(title)).toBeNull();
+  expect(screen.queryByText(/memories from playing/)).toBeNull();
+  const publish = await button("Publish");
+  await waitFor(() => expect(publish).toHaveProperty("disabled", false));
+  fireEvent.click(publish);
+  await waitFor(() =>
+    expect(sent).toEqual([{ method: "POST", body: { current: true } }]),
+  );
 });
 
 it("warns that a newer version is out, and publishes without it if told to", async () => {

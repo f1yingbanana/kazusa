@@ -106,11 +106,12 @@ export type StoredFile = ReleaseFile & { readonly blob: string };
 export interface Release {
   readonly files: readonly ReleaseFile[];
   readonly characters: readonly string[];
+  /** Characters who slept in this world, so play has changed what they know. */
+  readonly slept: readonly string[];
   /**
-   * Characters who slept in this world before Kazusa kept how they started
-   * (`START`). A night rewrites what they think of people and places, so
-   * nothing in their own pages is sure to be the creator's writing: they're
-   * `withheld`.
+   * Those of them who slept before Kazusa kept how they started (`START`). A
+   * night rewrites what they think of people and places, so nothing in their
+   * own pages is sure to be the creator's writing: they're `withheld`.
    */
   readonly lived: readonly string[];
   /**
@@ -209,8 +210,15 @@ home: console_room
 The person this world is being built for.
 `;
 
-/** The files a release of `world` holds. */
-export function readRelease(world: string): Release {
+/**
+ * The files a release of `world` holds. With `current`, everyone knows what
+ * they know now, whatever they learned by playing: only its creator can choose
+ * that.
+ */
+export function readRelease(
+  world: string,
+  { current = false }: { readonly current?: boolean } = {},
+): Release {
   const files: ReleaseFile[] = [];
   const skipped: string[] = [];
   const inside = realpathSync(world);
@@ -263,6 +271,7 @@ export function readRelease(world: string): Release {
   addAll("shared/backdrops");
 
   const characters: string[] = [];
+  const sleepers: string[] = [];
   const lived: string[] = [];
   const withheld: string[] = [];
   const workspaces = path.join(world, "workspaces");
@@ -301,21 +310,23 @@ export function readRelease(world: string): Release {
       existsSync(path.join(world, home, "wiki/days")) ||
       wentOverADay(world, id);
     const before = [files.length, skipped.length] as const;
-    if (!slept()) addKnown(home);
+    if (current || !slept()) addKnown(home);
     // Looked for again, since their first night may begin while they are read.
-    if (slept()) {
-      [files.length, skipped.length] = before;
-      if (hasStart()) addKnown(start);
-      else {
-        lived.push(id);
-        withheld.push(`${home}/wiki`, `${home}/MEMORY.md`);
-      }
+    if (!slept()) continue;
+    sleepers.push(id);
+    if (current) continue;
+    [files.length, skipped.length] = before;
+    if (hasStart()) addKnown(start);
+    else {
+      lived.push(id);
+      withheld.push(`${home}/wiki`, `${home}/MEMORY.md`);
     }
   }
 
   return {
     files: files.sort((a, b) => (a.path < b.path ? -1 : 1)),
     characters,
+    slept: sleepers,
     lived,
     withheld,
     skipped,

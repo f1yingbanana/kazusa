@@ -63,6 +63,20 @@ export function writeStart(
 }
 
 /**
+ * Drops the copy of how the character of `workspace` started: from here on,
+ * they go out as the last version has them. A diary, empty or not, still says
+ * they slept.
+ */
+export function dropStart(workspace: string): void {
+  const start = path.join(workspace, START);
+  if (!existsSync(start)) return;
+  const diary = path.join(workspace, DIARY);
+  mkdirSync(diary, { recursive: true });
+  writeFileSync(path.join(diary, ".gitkeep"), "");
+  rmSync(start, { recursive: true });
+}
+
+/**
  * The lines of a page that tell it from others: no headings, and of its front
  * matter none short.
  */

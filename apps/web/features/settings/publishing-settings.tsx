@@ -37,6 +37,7 @@ import {
   SettingsPage,
   SettingsRow,
 } from "@/ui/settings";
+import { SwitchRow } from "@/ui/switch";
 import { DropTile } from "../wiki/pictures";
 import { WORLD_PICTURES } from "./general-settings";
 import { useOpenSettings } from "./search-params";
@@ -233,6 +234,9 @@ function PublishWorld({ check }: { check: PublishCheck }) {
   /** The version just published that they went on from, to the next one. */
   const [after, setAfter] = useState<string>();
   const [isAsking, setIsAsking] = useState(false);
+  /** Whether characters go with what they learned by playing. */
+  const [isCurrent, setIsCurrent] = useState(false);
+  const current = (check.slept && isCurrent) || undefined;
   const { data: state, mutate } = useSWR<PublishState, Error>(
     PUBLISH_KEY,
     fetchPublish,
@@ -291,7 +295,7 @@ function PublishWorld({ check }: { check: PublishCheck }) {
           ? t("too-low", { version: last })
           : undefined;
     setWrong(trouble);
-    if (!trouble) await run(() => startPublish({ version }));
+    if (!trouble) await run(() => startPublish({ version, current }));
   }
 
   async function goOn() {
@@ -299,6 +303,7 @@ function PublishWorld({ check }: { check: PublishCheck }) {
     if (check.version !== justOut) await refresh(PUBLISH_CHECK_KEY);
     setDraft(undefined);
     setWrong(undefined);
+    setIsCurrent(false);
     setAfter(justOut);
   }
 
@@ -417,7 +422,18 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                     }}
                   />
                 )}
-                {(!problem || behind) && !justOut && check.blank.length ? (
+                {(!problem || behind) && !justOut && check.slept ? (
+                  <SwitchRow
+                    label={t("current")}
+                    hint={t(isCurrent ? "currentOn" : "currentOff")}
+                    checked={isCurrent}
+                    onCheckedChange={setIsCurrent}
+                  />
+                ) : null}
+                {(!problem || behind) &&
+                !justOut &&
+                !current &&
+                check.blank.length ? (
                   <Callout title={t("blank", { count: check.blank.length })}>
                     <ClampText lines={2}>{format.list(check.blank)}</ClampText>
                   </Callout>
@@ -483,14 +499,17 @@ function PublishWorld({ check }: { check: PublishCheck }) {
       <SettingsGroup>
         <SettingsRow
           title={t("public")}
-          detail={t("publicDetail")}
+          detail={t(current ? "publicCurrent" : "publicDetail")}
           action={
             <Button size="sm" onClick={() => void setView("wiki")}>
               {t("openWiki")}
             </Button>
           }
         />
-        <SettingsRow title={t("private")} detail={t("privateDetail")} />
+        <SettingsRow
+          title={t("private")}
+          detail={t(current ? "privateCurrent" : "privateDetail")}
+        />
         {check.skipped.length ? (
           <SettingsRow
             title={t("skipped", { count: check.skipped.length })}
@@ -517,7 +536,7 @@ function PublishWorld({ check }: { check: PublishCheck }) {
           }
           agentConfirm={t("anywayTitle", { version: check.version ?? "" })}
           onConfirm={() =>
-            void run(() => startPublish({ over: behind?.commit }))
+            void run(() => startPublish({ over: behind?.commit, current }))
           }
         />
       </AlertDialog>
