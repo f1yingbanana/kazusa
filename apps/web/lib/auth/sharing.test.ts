@@ -10,7 +10,7 @@ import path from "node:path";
 import { readPerson, VIEWER_PERSON_HEADER } from "@kazusa/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as join } from "../../app/join/route";
-import { GET as proxy } from "../../app/kazusa/[...path]/route";
+import { GET as proxy, POST as play } from "../../app/kazusa/[...path]/route";
 import { GET as read, POST as change } from "../../app/sharing/route";
 import { PrivateWorldError, resolveViewer } from "./access";
 import { ownerCookie } from "./owner-session";
@@ -184,6 +184,46 @@ describe("a world's sharing", () => {
     expect(
       readPerson(new Headers(init?.headers).get(VIEWER_PERSON_HEADER) ?? ""),
     ).toEqual({ id: `user:invited-${invites[0].id}`, name: "Mina" });
+  });
+
+  it("refuses what a removed friend was still sending", async () => {
+    const { invites } = await asOwner({ invite: "Mina" });
+    const cookie = await open(invites[0].token);
+    let finish = () => {};
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"characterId":'));
+        finish = () => {
+          controller.enqueue(new TextEncoder().encode('"hina"}'));
+          controller.close();
+        };
+      },
+    });
+    const sending = play(
+      new Request(`${ORIGIN}/kazusa/player`, {
+        method: "POST",
+        headers: { Origin: ORIGIN, Host: "kazusa.example", cookie },
+        body,
+        duplex: "half",
+      } as RequestInit),
+      { params: Promise.resolve({ path: ["player"] }) },
+    );
+    await asOwner({ uninvite: invites[0].id });
+    upstream.mockClear();
+    finish();
+    expect((await sending).status).toBe(401);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when the invites there can't be read", async () => {
+    await asOwner({ invite: "Mina" });
+    const file = path.join(world, ".state/kazusa/sharing.json");
+    const damaged = readFileSync(file, "utf8").replace('"Mina"', '""');
+    writeFileSync(file, damaged);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await post(change, { invite: "Ren" }, { cookie: owner });
+    expect(response.status).toBe(500);
+    expect(readFileSync(file, "utf8")).toBe(damaged);
   });
 
   it("removes a friend even while the Gateway is down", async () => {

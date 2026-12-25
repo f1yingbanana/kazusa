@@ -508,6 +508,13 @@ export function registerMessagingHttp(
         earlier.picture.ext === ref.ext
           ? earlier.text
           : await pictures.describe(ref, caption);
+      // Describing takes a while: whoever was removed meanwhile, or stopped
+      // playing them, says nothing more as them.
+      if (
+        viewer.role !== "owner" &&
+        (await players.of(viewer).playing())?.id !== actor.id
+      )
+        throw new WatchingError();
       const byPlayer = actor.id !== operator.id;
       const result = await messaging.send(
         actor.id,
@@ -714,6 +721,12 @@ export function registerMessagingHttp(
         write({ ...event, clock });
         return;
       }
+      if (
+        !manages &&
+        event.type === "status" &&
+        event.characterId === systemConsole.agent()
+      )
+        return;
       write(event);
     });
 

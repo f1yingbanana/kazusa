@@ -1,3 +1,4 @@
+import { isUser } from "../identity.ts";
 import { currentConfig } from "../current-config.ts";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import { resolveConfigPath } from "openclaw/plugin-sdk/state-paths";
@@ -247,7 +248,8 @@ export function registerCharactersHttp(
     void broadcastStatus(agentId);
   });
   deps.messaging.onEvent((event) => {
-    if (event.type === "typing") {
+    // Whom a person writes to is theirs to know.
+    if (event.type === "typing" && !isUser(event.typing.senderId)) {
       void broadcastStatus(event.typing.senderId);
     }
   });

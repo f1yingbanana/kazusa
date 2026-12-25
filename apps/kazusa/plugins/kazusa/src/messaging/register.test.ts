@@ -27,6 +27,7 @@ import {
 } from "@kazusa/client";
 import type { Messaging, MessageDelivery } from "./messaging.ts";
 import type { ConversationSource } from "../perception/types.ts";
+import { KazusaRealtimeBroadcaster } from "../realtime.ts";
 import { registerMessaging, speechReply } from "./register.ts";
 import { mirroredStore } from "./message-store.fake.ts";
 import { fakePlayer, fakePlayers } from "../player-fake.ts";
@@ -1607,6 +1608,33 @@ describe("send_message SDK integration", () => {
     // Unhandled, this event would end the process.
     expect(res.listenerCount("error")).toBeGreaterThan(0);
     res.emit("close");
+  });
+
+  it("shows only the owner what the system agent is up to", async () => {
+    const broadcaster = new KazusaRealtimeBroadcaster();
+    const h = await setup(
+      { user: { id: "user:sensei", name: "Sensei" } },
+      { broadcaster, players: fakePlayers({ "user:ichika": "bob" }) },
+    );
+    await wearing(h, "alice");
+    const owner = await openStream(h);
+    const friend = await openStream(h, invited("ichika"));
+    for (const characterId of ["console", "carol"])
+      broadcaster.broadcast({
+        type: "status",
+        characterId,
+        status: { brain: "idle", composingIn: [], queued: 0, onstage: true },
+      });
+    const seen = (stream: typeof owner) =>
+      stream
+        .events()
+        .flatMap((event) =>
+          event.type === "status" ? [event.characterId] : [],
+        );
+    expect(seen(owner)).toEqual(["console", "carol"]);
+    expect(seen(friend)).toEqual(["carol"]);
+    owner.close();
+    friend.close();
   });
 
   it("ends an event stream when the Gateway starts to stop, so the drain needn't wait for it", async () => {

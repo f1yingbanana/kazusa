@@ -14,7 +14,10 @@ import {
   type Person,
   type Role,
 } from "@kazusa/client";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import type {
+  OpenClawConfig,
+  OpenClawPluginApi,
+} from "openclaw/plugin-sdk/core";
 import { prettifyError, ZodError } from "zod";
 import { readJsonBodyWithLimit } from "openclaw/plugin-sdk/webhook-request-guards";
 
@@ -121,6 +124,33 @@ export function watchesOnly(
   return !hasPermission(viewer.role, "play");
 }
 
+/** For the owner alone: answered 403. */
+export class OwnerOnlyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "OwnerOnlyError";
+  }
+}
+
+/**
+ * The system agent talks only with the owner, so what it thinks and remembers
+ * is only theirs to read.
+ */
+export function refuseSystemAgent(
+  config: OpenClawConfig,
+  viewer: Viewer,
+  agentId: string | null | undefined,
+): void {
+  if (
+    agentId &&
+    agentId === config.agents?.defaults?.systemAgent?.agentId &&
+    !hasPermission(viewer.role, "manage")
+  )
+    throw new OwnerOnlyError(
+      "Only the owner can read the system agent's thoughts and memory.",
+    );
+}
+
 export type RouteRegistrar = (
   path: string,
   method: "GET" | "POST",
@@ -137,6 +167,14 @@ function viewerOf(role: Role, header: unknown): Viewer | undefined {
   const person = readPerson(header);
   return person && { role, person };
 }
+
+/** By name: OpenClaw can load the plugin more than once. */
+const ERROR_STATUS: Readonly<Record<string, number>> = {
+  OwnerOnlyError: 403,
+  // Watching, there is nobody of theirs to act as: a conflict with how things
+  // stand, not a bad request.
+  WatchingError: 409,
+};
 
 /**
  * `gateway` routes are authenticated by the Gateway itself, which is what lets
@@ -216,13 +254,9 @@ export function createRouteRegistrar(
         } catch (error) {
           if (res.headersSent) res.end();
           else
-            // Watching, there is nobody of theirs to act as: a conflict with
-            // how things stand, not a bad request.
             sendJson(
               res,
-              error instanceof Error && error.name === "WatchingError"
-                ? 409
-                : 400,
+              ERROR_STATUS[error instanceof Error ? error.name : ""] ?? 400,
               {
                 error:
                   error instanceof ZodError

@@ -49,21 +49,29 @@ function sharingFile(): string | undefined {
 
 let last: { readonly version: string; readonly sharing: Sharing } | undefined;
 
-/** Read on every request, so the file is only opened again once it changed. */
-export function readSharing(): Sharing {
+/**
+ * Read on every request, so the file is only opened again once it changed.
+ * Throws when there is one that can't be read: a change made from nothing would
+ * drop every invite in it.
+ */
+function storedSharing(): Sharing {
   const file = sharingFile();
-  if (!file) return PRIVATE;
+  const stat = file && statSync(file, { throwIfNoEntry: false });
+  if (!stat) return PRIVATE;
+  const version = `${file} ${stat.ino} ${stat.mtimeMs} ${stat.size}`;
+  if (last?.version !== version)
+    last = {
+      version,
+      sharing: SharingSchema.parse(JSON.parse(readFileSync(file, "utf8"))),
+    };
+  return last.sharing;
+}
+
+/** Nobody but the owner when the file can't be read. */
+export function readSharing(): Sharing {
   try {
-    const { ino, mtimeMs, size } = statSync(file);
-    const version = `${file} ${ino} ${mtimeMs} ${size}`;
-    if (last?.version !== version)
-      last = {
-        version,
-        sharing: SharingSchema.parse(JSON.parse(readFileSync(file, "utf8"))),
-      };
-    return last.sharing;
+    return storedSharing();
   } catch {
-    // None yet, or one that can't be read: nobody but the owner.
     return PRIVATE;
   }
 }
@@ -80,11 +88,11 @@ function writeSharing(sharing: Sharing): Sharing {
 }
 
 export function setWatching(watch: boolean): Sharing {
-  return writeSharing({ ...readSharing(), watch });
+  return writeSharing({ ...storedSharing(), watch });
 }
 
 export function invite(name: string): Sharing {
-  const { invites, ...rest } = readSharing();
+  const { invites, ...rest } = storedSharing();
   const added: Invite = {
     id: randomUUID(),
     name,
@@ -94,7 +102,7 @@ export function invite(name: string): Sharing {
 }
 
 export function uninvite(id: string): Sharing {
-  const { invites, ...rest } = readSharing();
+  const { invites, ...rest } = storedSharing();
   return writeSharing({
     ...rest,
     invites: invites.filter((invited) => invited.id !== id),

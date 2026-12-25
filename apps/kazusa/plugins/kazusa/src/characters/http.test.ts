@@ -82,7 +82,7 @@ describe("registerCharactersHttp", () => {
     };
     const messaging = {
       getComposingChats: vi.fn(() => []),
-      onEvent: vi.fn(() => () => {}),
+      onEvent: vi.fn((_heard: (event: unknown) => void) => () => {}),
     };
     const broadcaster = new KazusaRealtimeBroadcaster();
 
@@ -102,6 +102,16 @@ describe("registerCharactersHttp", () => {
       absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
     });
+
+    // A character writing shows in their status; a person writing doesn't.
+    const broadcast = vi.spyOn(broadcaster, "broadcast");
+    const [heard] = messaging.onEvent.mock.calls[0];
+    for (const senderId of ["user:sensei", "kazusa"])
+      heard({ type: "typing", typing: { senderId } });
+    await vi.waitFor(() => expect(broadcast).toHaveBeenCalled());
+    expect(broadcast.mock.calls.map(([event]) => event)).toMatchObject([
+      { type: "status", characterId: "kazusa" },
+    ]);
 
     expect(api.registerHttpRoute).toHaveBeenCalledWith(
       expect.objectContaining({ path: "/kazusa/characters", match: "exact" }),

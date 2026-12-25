@@ -1,7 +1,6 @@
 import { takeContinuation } from "./continue.ts";
 import {
   BrainAbortPayloadSchema,
-  hasPermission,
   type BrainAbortResponse,
   type BrainTraceResponse,
 } from "@kazusa/client";
@@ -15,6 +14,7 @@ import { currentConfig } from "../current-config.ts";
 import {
   createRouteRegistrar,
   readJsonBody,
+  refuseSystemAgent,
   sendJson,
 } from "../http/helpers.ts";
 import { readBrainTurns, withFailure, type RunFailure } from "./brain-trace.ts";
@@ -63,15 +63,7 @@ export function registerBrainTraceHttp(
       sendJson(res, 404, { error: `Unknown character: ${agentId}.` });
       return;
     }
-    if (
-      agentId === config.agents?.defaults?.systemAgent?.agentId &&
-      !hasPermission(viewer.role, "manage")
-    ) {
-      sendJson(res, 403, {
-        error: "Only the owner can read the system agent's brain trace.",
-      });
-      return;
-    }
+    refuseSystemAgent(config, viewer, agentId);
     const limit = Math.min(
       Math.max(Number(params.get("limit")) || DEFAULT_TRACE_TURNS, 1),
       MAX_TRACE_TURNS,

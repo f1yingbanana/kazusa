@@ -4,7 +4,7 @@ import { resolveViewer } from "./access";
 /** One event stream to a browser, and who it was opened for. */
 interface Held {
   readonly headers: Headers;
-  readonly viewer: string;
+  readonly viewer: Access;
   readonly end: AbortController;
 }
 
@@ -19,14 +19,27 @@ function held(): Set<Held> {
 
 const name = ({ role, person }: Access): string => `${role} ${person?.id}`;
 
+/** Whether these headers are still from who they were: an invite can go. */
+export function isStill(headers: Headers, viewer: Access): boolean {
+  try {
+    return name(resolveViewer(headers)) === name(viewer);
+  } catch {
+    return false;
+  }
+}
+
 /**
- * A signal for a stream that outlives the check on its request: aborted when
- * the browser leaves, or once it may no longer watch (`recheckStreams`).
+ * A stream that outlives the check on its request. Its signal aborts when the
+ * browser leaves, or once it may no longer watch (`recheckStreams`); `release`
+ * is for a stream that ended by itself.
  */
-export function holdStream(request: Request, viewer: Access): AbortSignal {
+export function holdStream(
+  request: Request,
+  viewer: Access,
+): { readonly signal: AbortSignal; readonly release: () => void } {
   const stream: Held = {
     headers: request.headers,
-    viewer: name(viewer),
+    viewer,
     end: new AbortController(),
   };
   held().add(stream);
@@ -36,19 +49,16 @@ export function holdStream(request: Request, viewer: Access): AbortSignal {
   };
   if (request.signal.aborted) leave();
   else request.signal.addEventListener("abort", leave, { once: true });
-  return stream.end.signal;
+  return {
+    signal: stream.end.signal,
+    release: () => held().delete(stream),
+  };
 }
 
 /** Ends every open stream whose browser isn't who it was, or may not enter. */
 export function recheckStreams(): void {
   for (const stream of held()) {
-    let now: string | undefined;
-    try {
-      now = name(resolveViewer(stream.headers));
-    } catch {
-      now = undefined;
-    }
-    if (now === stream.viewer) continue;
+    if (isStill(stream.headers, stream.viewer)) continue;
     held().delete(stream);
     stream.end.abort();
   }

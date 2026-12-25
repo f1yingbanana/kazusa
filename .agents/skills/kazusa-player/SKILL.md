@@ -168,7 +168,8 @@ Check these in order:
   link** and send it. The friend needs no account: the link lets them in to play
   a character of their own. The owner pays for what the AI writes.
 - Everyone who joins sees every chat in the world, the owner's included, but not
-  the owner's talks with you.
+  the owner's talks with you. The character you wear remembers those talks,
+  though: friends can read that character's memory, and hear it from them.
 - Removing a friend there ends their access right away. The switch below lets
   anyone with the world's address watch, without playing.
 - A world on the owner's own computer opens only there until Kazusa runs with

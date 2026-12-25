@@ -40,6 +40,15 @@ export async function POST(request: Request): Promise<Response> {
   if (denied) return denied;
   const { data } = ChangeSchema.safeParse(await readSmallJson(request));
   if (!data) return accessError(400, "That change isn't valid.");
+  try {
+    return await apply(data);
+  } catch (error) {
+    console.error("sharing not changed", error);
+    return accessError(500, "The sharing settings couldn't be saved.");
+  }
+}
+
+async function apply(data: z.infer<typeof ChangeSchema>): Promise<Response> {
   if ("invite" in data) return answer(invite(data.invite));
   if ("watch" in data) {
     const sharing = setWatching(data.watch);

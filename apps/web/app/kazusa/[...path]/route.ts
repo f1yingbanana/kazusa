@@ -14,7 +14,7 @@ import {
   resolveViewer,
 } from "../../../lib/auth/access";
 import { hasOwner } from "../../../lib/auth/owner-session";
-import { holdStream } from "../../../lib/auth/open-streams";
+import { holdStream, isStill } from "../../../lib/auth/open-streams";
 import { readGateway } from "../../../lib/proxy/gateway-fetch";
 import { readShared } from "../../../lib/proxy/visitor-read";
 import { readInTurn } from "../../../lib/proxy/visitor-turns";
@@ -133,13 +133,17 @@ async function forward(request: Request, context: Context): Promise<Response> {
       return Response.json({ error: "That file is too big." }, { status: 413 });
     body = bytes;
   } else if (method === "POST") body = await request.text();
+  // A body can take its time, and its sender be removed meanwhile.
+  if (method === "POST" && !isStill(request.headers, viewer))
+    return accessError(401, "You can no longer do this.");
+  const held = route === "events" ? holdStream(request, viewer) : undefined;
   try {
     const ask = method === "GET" ? readGateway : fetch;
     const response = await ask(target, {
       method,
       headers,
       cache: "no-store",
-      signal: route === "events" ? holdStream(request, viewer) : request.signal,
+      signal: held?.signal ?? request.signal,
       body,
     });
     const contentType =
@@ -148,11 +152,13 @@ async function forward(request: Request, context: Context): Promise<Response> {
     // `no-transform` on anything else just stops this server and any CDN in
     // front of it from compressing JSON that runs to hundreds of kilobytes.
     const stream = contentType.startsWith("text/event-stream");
+    const events = stream && response.body;
+    if (!events) held?.release();
     // A write changes the world before any stream says so.
     if (method === "POST" && response.ok) noteEvent("write");
     return new Response(
       // Each event counts as a change to the world (`world-changes`).
-      stream && response.body ? watchEvents(response.body) : response.body,
+      events ? watchEvents(events, () => held?.release()) : response.body,
       {
         status: response.status,
         headers: {
@@ -165,6 +171,7 @@ async function forward(request: Request, context: Context): Promise<Response> {
       },
     );
   } catch {
+    held?.release();
     return Response.json(
       { error: "Could not reach the Kazusa Gateway." },
       { status: 502 },

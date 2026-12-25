@@ -100,10 +100,11 @@ subprocesses, local world config); their readiness comes from the Gateway. The
 local page checks only that `world/openclaw.json` exists and enumerates setup
 choices only when it renders the guide.
 
-Ordinary character brain traces remain observable. The current native system
-agent's trace requires `manage`, because its tool inputs and outputs can contain
-administrative secrets. Check this before reading session, transcript, or
-failure state, using the authenticated role passed by the shared registrar.
+Ordinary character brain traces and memories remain observable. The current
+native system agent's require `manage` (`refuseSystemAgent`): its tool inputs
+and outputs can contain administrative secrets, and it talks only with the
+owner. Check this before reading session, transcript, wiki or failure state,
+using the authenticated role passed by the shared registrar.
 
 Keep same-origin checks for browser mutations. Deny plugin-authenticated
 requests when the service credential is missing. A Gateway-authenticated route
