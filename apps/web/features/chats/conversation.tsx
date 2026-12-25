@@ -11,6 +11,7 @@ import { useChatActions } from "@/hooks/use-chats";
 import { useFriendship } from "@/hooks/use-friends";
 import { useObservedMessages } from "@/hooks/use-observed-chats";
 import { useParticipantResolver } from "@/hooks/use-participants";
+import { shortName } from "@/lib/format";
 import { useTyping } from "@/lib/live/realtime-state";
 import { brainActivity } from "@/lib/source/brain/activity";
 import type { Chat, ChatInfo } from "@/lib/source/chats/types";
@@ -94,10 +95,11 @@ export function Conversation({
       ? friendshipWith(other)
       : undefined;
   const person = byId.get(other ?? "");
+  const called = shortName(person ?? chat.name);
   const strangers =
     friendship === "none" && person
       ? {
-          ...strangersCopy(person.name),
+          ...strangersCopy(called),
           media: (
             <CharacterAvatar
               id={person.id}
@@ -166,6 +168,7 @@ export function Conversation({
             key={friendship}
             id={other}
             name={person?.name ?? chat.name}
+            called={called}
             friendship={friendship}
             bare={Boolean(strangers) && blank}
             onAsked={() => {

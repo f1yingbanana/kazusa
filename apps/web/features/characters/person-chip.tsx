@@ -2,7 +2,7 @@
 
 import type { CharacterSummary } from "@kazusa/client";
 import { useSelection } from "@/hooks/use-selection";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { Tooltip } from "@/ui/tooltip";
 import { CharacterAvatar } from "./character-avatar";
 
@@ -24,7 +24,7 @@ export function PersonChip({ person }: { person: CharacterSummary }) {
           size="sm"
           decorative
         />
-        <span>{firstName(person.name)}</span>
+        <span>{shortName(person)}</span>
       </button>
     </Tooltip>
   );

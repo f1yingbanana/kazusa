@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MemoryIndex } from "./index.ts";
+import { parsePage } from "./page.ts";
 import { recollect, type ChatReader } from "./recollect.ts";
 import {
   entityParts,
@@ -22,6 +23,8 @@ import {
 import {
   brainRequest,
   linkedPages,
+  mentionsIn,
+  pageNames,
   retrieve,
   searchText,
   sendersOf,
@@ -232,6 +235,23 @@ describe("retrieve", () => {
     // Heard of it: its summary's link, not its opening's.
     expect(ids("the Seminar met today")).toContain("kivotos");
     expect(ids("the Seminar met today")).not.toContain("trinity");
+  });
+
+  it("recalls a person by a capitalized short name outside their full name", () => {
+    const bob = parsePage(
+      "---\nname: Robert Smith\nshort_name: Bob\n---\n",
+      "characters/robert-smith.md",
+    );
+    expect(pageNames(bob)).toContain("Bob");
+    expect(mentionsIn("We invited Bob.", [bob])).toEqual([bob.id]);
+    expect(mentionsIn("The boats bob up and down.", [bob])).toEqual([]);
+    const nickname = { ...bob, shortName: "Big Bob" };
+    expect(mentionsIn("We invited Big Bob.", [nickname])).toEqual([bob.id]);
+    expect(mentionsIn("We invited big bob.", [nickname])).toEqual([]);
+    const mine = { ...bob, shortName: "Mine" };
+    expect(mentionsIn("That one is mine.", [mine])).toEqual([]);
+    expect(mentionsIn("Mine is blue.", [mine])).toEqual([]);
+    expect(mentionsIn("We invited Mine.", [mine])).toEqual([mine.id]);
   });
 
   it("does not take a common word for a name", () => {

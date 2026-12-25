@@ -118,7 +118,9 @@ function TalkGroupOf({
   const last = talk.chat.lastMessage;
   const { byId } = useCharacters();
   const who = (id: string | undefined, name: string | undefined) =>
-    id && id === self ? t("you") : shortName((id && byId.get(id)) ?? name ?? "");
+    id && id === self
+      ? t("you")
+      : shortName((id && byId.get(id)) ?? name ?? "");
   // Thinking aloud, the line is plainly theirs: said with no name before it.
   // One left by someone who has since gone keeps its name.
   const theirs =

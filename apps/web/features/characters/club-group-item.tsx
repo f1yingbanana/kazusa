@@ -79,7 +79,7 @@ export function ClubGroupItem({
     overflowRect?: DOMRect;
   } | null>(null);
 
-  const memberPreview = group.members.map((m) => shortName(m)).join(", ");
+  const memberPreview = group.members.map(shortName).join(", ");
   const overflow = group.members.length >= 5 ? group.members.length - 3 : 0;
   const stripMembers = overflow > 0 ? group.members.slice(0, 3) : group.members;
 

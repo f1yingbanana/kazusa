@@ -21,7 +21,10 @@ the groups they are in (`groups` at `knows` or `close`) from it; the avatar is
 On a character card, optional `short_name` supplies the name used in passing
 (`shortName` in the client). For example, a card with `name: Tsukiyuki Miyako`
 and `short_name: Miyako` keeps the family name first in the roster. Without this
-field compact labels use the first word of the full name.
+field compact labels use the first word of the full name. Characters answer to
+the short name in group chat in place of the first word. Recall treats it like a
+capitalized part of the name. Renaming someone in the Wiki form clears their old
+short name.
 
 ## 2. Working Machine State (OpenClaw Plugin State Stores)
 

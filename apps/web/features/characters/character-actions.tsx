@@ -417,6 +417,7 @@ export function CharacterActions({
       ) : null}
       <DeleteFriend
         id={id}
+        called={called}
         name={character.name}
         open={deleting}
         onOpenChange={setDeleting}

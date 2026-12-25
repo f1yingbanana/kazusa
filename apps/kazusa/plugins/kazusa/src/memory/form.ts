@@ -335,7 +335,13 @@ export function composePage(
       if (key === "map") put("map", front.map);
     }
   }
-  for (const key of was.kept) if (key !== "map") out[key] = front[key];
+  for (const key of was.kept) {
+    if (key === "map") continue;
+    // The form cannot update the old short name along with the full name.
+    if (key === "short_name" && fields.name?.trim() !== was.fields.name?.trim())
+      continue;
+    out[key] = front[key];
+  }
   if (!moveOther) for (const { key } of was.other) out[key] = front[key];
 
   const close = topicsFrom(form.close, UNTITLED.close);

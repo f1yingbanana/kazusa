@@ -148,7 +148,10 @@ const normalized = (text: string): string =>
 const isLatin = (text: string): boolean =>
   /^[\p{Script=Latin}\p{N} ]+$/u.test(text);
 
-/** A person's name works by first or family name alone, written capitalized. */
+/**
+ * A person's short name and the parts of their full name count when
+ * capitalized.
+ */
 function namesOf(page: Page): Array<{ name: string; capitalized: boolean }> {
   const names = [page.name, ...page.aliases].map((name) => ({
     name,
@@ -157,6 +160,7 @@ function namesOf(page: Page): Array<{ name: string; capitalized: boolean }> {
   // A one-word id is an ordinary word until someone writes it as a name.
   names.push({ name: page.id, capitalized: !/[-_]/.test(page.id) });
   if (page.kind === "person") {
+    if (page.shortName) names.push({ name: page.shortName, capitalized: true });
     for (const part of page.name.split(/\s+/)) {
       if (part !== page.name) names.push({ name: part, capitalized: true });
     }
@@ -222,15 +226,21 @@ export function mentionsIn(text: string, candidates: Iterable<Page>): string[] {
         start += size - 1;
         break;
       }
-      if (size !== 1) continue;
-      const [only] = span;
-      for (const id of verbatim.get(only.word) ?? []) hit(id);
+      const [first] = span;
+      if (size === 1) {
+        for (const id of verbatim.get(first.word) ?? []) hit(id);
+      }
       if (
-        !/^\p{Lu}/u.test(only.word) ||
-        (only.startsSentence && isOrdinaryWord(only.lower))
+        !/^\p{Lu}/u.test(first.word) ||
+        (first.startsSentence && isOrdinaryWord(first.lower))
       )
         continue;
-      for (const id of capitalized.get(key) ?? []) hit(id);
+      const named = capitalized.get(key);
+      if (named) {
+        for (const id of named) hit(id);
+        start += size - 1;
+        break;
+      }
     }
   }
   const flat = normalized(text);

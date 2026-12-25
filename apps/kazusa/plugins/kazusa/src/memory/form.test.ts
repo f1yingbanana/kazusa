@@ -87,6 +87,21 @@ describe("a page in the Wiki's form", () => {
     });
   });
 
+  it("drops a hidden short name on rename and keeps the old full name as an alias", () => {
+    const source = YUUKA.replace(
+      "name: Yuuka Hayase",
+      "name: Yuuka Hayase\nshort_name: Yuu",
+    );
+    const form = splitPage(source, SPOT);
+    const renamed = { ...form, fields: { ...form.fields, name: "Ada Lee" } };
+    const saved = composePage(source, renamed, false, SPOT);
+    const page = parsePage(saved, "characters/yuuka-hayase.md");
+    expect(page.name).toBe("Ada Lee");
+    expect(page.aliases).toContain("Yuuka Hayase");
+    expect(page.shortName).toBeUndefined();
+    expect(saved).not.toContain("short_name");
+  });
+
   it("moves fields Kazusa doesn't read into the text", () => {
     const form = splitPage(YUUKA, SPOT);
     const text = composePage(YUUKA, form, true, SPOT);

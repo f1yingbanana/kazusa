@@ -359,7 +359,9 @@ before the first `##`), who **knows it well** the sections, when one comes up.
   world page, whose only `Known by:` is a character's inner voice on their own
   page.
 - On character cards, set `short_name` when the familiar name differs from the
-  first word of `name`. Keep the full name in the world's preferred order.
+  first word of `name`. Characters answer to it in group chats. Use aliases for
+  additional names they answer to. Keep the full name in the world's preferred
+  order.
 - Kazusa reads `name`, `aliases`, `summary`, `known`, and on a character `in`
   and `home`, on a group `group: true`, on a place its map fields. Anything else
   is a line in the text, where characters read it.

@@ -17,6 +17,7 @@ import { CanvasItem, CanvasSpot } from "./canvas";
 export interface MapPerson {
   readonly id: string;
   readonly name: string;
+  readonly shortName?: string | undefined;
   readonly avatarUrl?: string | undefined;
 }
 
