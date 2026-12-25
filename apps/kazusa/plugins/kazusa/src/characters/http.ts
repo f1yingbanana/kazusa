@@ -14,6 +14,7 @@ import {
   CharacterCreatePayloadSchema,
   CharacterDeletePayloadSchema,
   type CharacterCreateResponse,
+  type WikiEditResult,
   PlayPayloadSchema,
   type PlayResponse,
   StagePayloadSchema,
@@ -203,6 +204,10 @@ export function registerCharactersHttp(
       onstage: boolean,
       together: readonly string[],
     ) => Promise<void>;
+    /** Stops the turn they are in, if any. */
+    readonly stopTurn: (id: string) => void;
+    /** Deletes a page of the world's wiki and the links to it. */
+    readonly removePage: (id: string) => readonly string[];
     /** The person at the keyboard and who they play. */
     readonly player: Player;
     /** Plays a character, or nobody (`undefined`), with every effect. */
@@ -355,6 +360,14 @@ export function registerCharactersHttp(
       });
       return;
     }
+    // Someone deleted had it: their chats and what they remember of them are
+    // kept by id, and would become this one's.
+    if (await deps.stage.lookup(id)) {
+      sendJson(res, 409, {
+        error: `The ID ${id} was used before. Choose another.`,
+      });
+      return;
+    }
     const page = characterFile(wikiDir, id);
     mkdirSync(path.dirname(page), { recursive: true });
     writeFileSync(
@@ -408,17 +421,33 @@ export function registerCharactersHttp(
       });
       return;
     }
+    if ((await deps.stage.lookup(id))?.playedBy) {
+      sendJson(res, 400, {
+        error: "They're being played. Switch to someone else first.",
+      });
+      return;
+    }
     const workspace = api.runtime.agent.resolveAgentWorkspaceDir(config, id);
-    // Stopped first: nothing they were doing goes on half done.
+    // Stopped first: nothing they were doing goes on half done, or writes to
+    // their workspace once it's gone.
     await deps.setOnstage(id, false, [id]);
+    deps.stopTurn(id);
+    const { name } = await loadCharacterData(api, id, config);
+    await deps.messaging.forget(id, name);
+    // What still waited for them goes too: nobody is left to read it.
+    await deps.perception.takeOver(id);
     editCast((entries) => {
       delete entries[id];
     });
     await castReloaded(getConfig, (ids) => !ids.includes(id));
     // Gone for good: their page and their workspace.
-    rmSync(characterFile(worldWikiDir(api), id), { force: true });
+    const changed = deps.removePage(id);
     rmSync(workspace, { recursive: true, force: true });
-    sendJson(res, 200, { id } satisfies CharacterCreateResponse);
+    sendJson(res, 200, {
+      id,
+      changed: [...changed],
+      relocated: [],
+    } satisfies WikiEditResult);
   });
 
   route("character", "GET", async (req, res) => {

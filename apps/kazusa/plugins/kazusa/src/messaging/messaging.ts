@@ -1507,6 +1507,43 @@ export class Messaging {
   }
 
   /**
+   * Someone is about to be deleted: they leave their groups, as anyone does,
+   * since a group with someone unknown in it takes no messages. A direct chat
+   * can still be read, and keeps their name as its title, or both names once
+   * both are deleted.
+   */
+  async forget(who: string, name: string): Promise<void> {
+    PARTICIPANT_ID.parse(who);
+    await this.serial.enqueue("messages", async () => {
+      await this.init();
+      for (const chat of [...this.chats.values()]) {
+        if (!chat.members.includes(who)) continue;
+        if (chat.kind === "direct")
+          await this.saveChat({
+            ...chat,
+            title: chat.title ? `${chat.title} & ${name}` : name,
+          });
+        if (chat.kind !== "group") continue;
+        await this.announce(
+          chat,
+          who,
+          [chat.id, who, "deleted", String(this.deps.clock.time())],
+          "leaves the chat",
+        );
+        await this.saveChat({
+          ...chat,
+          members: chat.members.filter((member) => member !== who),
+          needsProjection: true,
+        });
+      }
+      await this.projectChats();
+      await this.flushLedgers();
+    });
+    this.notify();
+    this.scheduleRetry();
+  }
+
+  /**
    * Where someone stands, required for anything said aloud. On the way, only to
    * themselves (`alone`): said on the trip, where nobody else is.
    */

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
@@ -98,6 +98,8 @@ describe("registerCharactersHttp", () => {
         lookup: vi.fn(async () => undefined),
       },
       setOnstage: vi.fn(async () => {}),
+      stopTurn: vi.fn(),
+      removePage: vi.fn(() => []),
       player: watching,
       play: vi.fn(async () => {}),
     });
@@ -252,6 +254,8 @@ describe("registerCharactersHttp", () => {
         lookup: async () => undefined,
       },
       setOnstage,
+      stopTurn: vi.fn(),
+      removePage: vi.fn(() => []),
       player: watching,
       play,
     });
@@ -345,6 +349,8 @@ describe("registerCharactersHttp", () => {
               : undefined,
       },
       setOnstage,
+      stopTurn: vi.fn(),
+      removePage: vi.fn(() => []),
       player: watching,
       play: vi.fn(async () => {}),
     });
@@ -437,6 +443,7 @@ describe("making and deleting a character", () => {
       registerHttpRoute: vi.fn((opts) => routes.set(opts.path, opts.handler)),
       runtime: {
         agent: {
+          resolveAgentIdentity: () => undefined,
           resolveAgentWorkspaceDir: vi.fn((_: unknown, id: string) =>
             workspaceOf(id),
           ),
@@ -465,16 +472,37 @@ describe("making and deleting a character", () => {
       },
     } as unknown as OpenClawPluginApi;
     const setOnstage = vi.fn(async () => {});
+    const stopTurn = vi.fn();
+    const forget = vi.fn(async () => {});
+    const takeOver = vi.fn(async () => {});
+    const removePage = vi.fn((id: string) => {
+      rmSync(path.join(wiki, "characters", `${id}.md`));
+      return ["shared/wiki/concepts/choir.md"];
+    });
+    let playedBy: string | undefined;
     registerCharactersHttp(api, {
       taskman: {
         store: { lookup: vi.fn(async () => undefined) },
         onTaskChange: vi.fn(() => () => {}),
       } as never,
-      perception: { onBrainStateChange: vi.fn(() => () => {}) } as never,
-      messaging: { onEvent: vi.fn(() => () => {}) } as never,
+      perception: {
+        onBrainStateChange: vi.fn(() => () => {}),
+        takeOver,
+      } as never,
+      messaging: { onEvent: vi.fn(() => () => {}), forget } as never,
       broadcaster: new KazusaRealtimeBroadcaster(),
-      stage: { isOnstage: async () => true, lookup: async () => undefined },
+      stage: {
+        isOnstage: async () => true,
+        lookup: async () =>
+          playedBy
+            ? { onstage: true, since: 0, playedBy }
+            : setOnstage.mock.calls.length
+              ? { onstage: false, since: 0 }
+              : undefined,
+      },
       setOnstage,
+      stopTurn,
+      removePage,
       player: watching,
       play: vi.fn(async () => {}),
     });
@@ -562,13 +590,42 @@ describe("making and deleting a character", () => {
       expect(
         (await post("/kazusa/character/delete", { id: "amy" })).status,
       ).toBe(404);
+      // Nor someone a person plays: nothing of theirs goes.
+      playedBy = "user:sensei";
+      expect(
+        (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
+      ).toBe(400);
+      expect((await written())["cleo-day"]).toBeDefined();
+      await access(path.join(workspaceOf("cleo-day"), "MEMORY.md"));
+      expect(stopTurn).not.toHaveBeenCalled();
+      playedBy = undefined;
       expect(
         await post("/kazusa/character/delete", { id: "cleo-day" }),
-      ).toEqual({ status: 200, json: { id: "cleo-day" } });
+      ).toEqual({
+        status: 200,
+        json: {
+          id: "cleo-day",
+          changed: ["shared/wiki/concepts/choir.md"],
+          relocated: [],
+        },
+      });
       expect((await written())["cleo-day"]).toBeUndefined();
       await expect(
         access(path.join(wiki, "characters", "cleo-day.md")),
       ).rejects.toThrow();
+      await expect(access(workspaceOf("cleo-day"))).rejects.toThrow();
+      expect(stopTurn).toHaveBeenCalledWith("cleo-day");
+      expect(forget).toHaveBeenCalledWith("cleo-day", "Cleo Day");
+      expect(takeOver).toHaveBeenCalledWith("cleo-day");
+      // Their chats are kept by id: nobody new gets it.
+      expect(
+        (
+          await post("/kazusa/character/create", {
+            id: "cleo-day",
+            name: "Cleo Day",
+          })
+        ).status,
+      ).toBe(409);
       await expect(access(workspaceOf("cleo-day"))).rejects.toThrow();
     } finally {
       process.chdir(cwd);

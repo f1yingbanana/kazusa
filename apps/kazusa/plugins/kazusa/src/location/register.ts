@@ -1180,6 +1180,7 @@ export function registerLocation(
     remove: async (id, file, keepAs) => {
       const { changed } = removePlacePages({
         wikiDir: config.wikiDir,
+        workspaces: workspaces(),
         id,
         ...(file === undefined ? {} : { file }),
         ...(keepAs === undefined ? {} : { keepAs }),

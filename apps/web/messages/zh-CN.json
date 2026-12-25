@@ -770,7 +770,8 @@
       "observingReadOnly": "旁观模式（只读），这里没人能察觉到你。",
       "observingCreateWorld": "在属于你的世界里和他们聊天",
       "pictureNotSent": "图片未能发送",
-      "messageNotDelivered": "消息未能送达"
+      "messageNotDelivered": "消息未能送达",
+      "gone": "{name} 已不在这个世界。"
     },
     "replyBox": {
       "label": "消息",
@@ -1518,7 +1519,7 @@
       "searchPlaceholder": "搜索 {count, plural, other {# 位角色}}"
     },
     "detail": {
-      "notFound": "这里找不到叫“{id}”的角色。",
+      "notFound": "TA 不在这个世界。",
       "folds": {
         "states": "状态",
         "friends": "好友",
@@ -2000,10 +2001,11 @@
       "delete": {
         "title": "删除 {name}？",
         "placeDescription": "内部地点将移至上级区域。此操作无法撤销。",
+        "characterDescription": "该角色将连同记忆、图片和语音一起永久离开这个世界，操作不可撤销。",
         "description": "此操作无法撤销。",
         "agentConfirm": "永久删除 {name}",
         "success": "已删除 {name}",
-        "error": "无法删除",
+        "error": "无法删除 {name}",
         "relocated": "{id} 现已移至 {to}",
         "updatedPages": "已同步更新 {count, plural, other {# 个关联页面}}"
       },

@@ -770,7 +770,8 @@
       "observingReadOnly": "Observando en solo lectura. Nadie aquí lo nota.",
       "observingCreateWorld": "Habla con ellos en un mundo propio",
       "pictureNotSent": "Imagen no enviada",
-      "messageNotDelivered": "Mensaje no entregado"
+      "messageNotDelivered": "Mensaje no entregado",
+      "gone": "{name} ya no está en este mundo."
     },
     "replyBox": {
       "label": "Mensaje",
@@ -1518,7 +1519,7 @@
       "searchPlaceholder": "Buscar {count, plural, one {# personaje} other {# personajes}}"
     },
     "detail": {
-      "notFound": "No hay nadie llamado «{id}» aquí.",
+      "notFound": "No está en este mundo.",
       "folds": {
         "states": "Estados",
         "friends": "Amigos",
@@ -2000,10 +2001,11 @@
       "delete": {
         "title": "¿Eliminar {name}?",
         "placeDescription": "Los lugares dentro suben a su área. No se puede deshacer.",
+        "characterDescription": "Deja el mundo para siempre, junto con sus recuerdos, imágenes y voz. No se puede deshacer.",
         "description": "No se puede deshacer.",
         "agentConfirm": "Elimina {name} para siempre",
         "success": "Eliminado: {name}",
-        "error": "No se pudo eliminar",
+        "error": "No se pudo eliminar {name}",
         "relocated": "{id} ahora está en {to}",
         "updatedPages": "{count, plural, one {# otra página actualizada} other {# otras páginas actualizadas}}"
       },

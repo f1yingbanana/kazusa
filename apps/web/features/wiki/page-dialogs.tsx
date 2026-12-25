@@ -4,8 +4,14 @@ import type { WikiEditResult, WikiListItem } from "@kazusa/client";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
-import { useDeleteWikiPage, useSaveWikiPage } from "@/hooks/use-wiki";
+import { isCast, useCharacters } from "@/hooks/use-characters";
+import {
+  useDeleteCharacter,
+  useDeleteWikiPage,
+  useSaveWikiPage,
+} from "@/hooks/use-wiki";
 import { fetchWikiSource } from "@/lib/source/wiki/http";
+import { closeInspectorTab, useUiStore } from "@/lib/state/ui-store";
 import { pageId } from "@/lib/wiki/page-id";
 import { duplicateSource } from "@/lib/wiki/text";
 import { Button } from "@/ui/button";
@@ -39,7 +45,10 @@ export function describeResult(
   return parts.length ? parts.join(" · ") : undefined;
 }
 
-/** Asks, then deletes a page for good; a place takes its map links along. */
+/**
+ * Asks, then deletes a page for good. A place takes its map links along; a
+ * character's page in the world's wiki takes the character.
+ */
 export function DeletePageDialog({
   page,
   agent,
@@ -53,7 +62,33 @@ export function DeletePageDialog({
   onDeleted: (id: string) => void;
 }) {
   const t = useTranslations("wiki");
-  const remove = useDeleteWikiPage();
+  const removePage = useDeleteWikiPage();
+  const removeCharacter = useDeleteCharacter();
+  const { byId } = useCharacters();
+  const character = !agent && page && isCast(byId.get(page.id));
+
+  async function remove({ id, name }: Pick<WikiListItem, "id" | "name">) {
+    try {
+      const result = character
+        ? await removeCharacter(id)
+        : await removePage({ id, ...(agent ? { agent } : {}) });
+      toast.success(t("dialogs.delete.success", { name }), {
+        description: describeResult(result, {
+          relocated: (id, to) => t("dialogs.delete.relocated", { id, to }),
+          updatedPages: (count) => t("dialogs.delete.updatedPages", { count }),
+        }),
+      });
+      // The side panel keeps the last character shown, even unselected.
+      if (character && useUiStore.getState().inspectorTabs.character === id)
+        closeInspectorTab("character");
+      onDeleted(id);
+    } catch (failure) {
+      toast.error(t("dialogs.delete.error", { name }), {
+        description: failureText(failure),
+      });
+    }
+  }
+
   return (
     <AlertDialog open={page !== undefined} onOpenChange={onOpenChange}>
       {page ? (
@@ -61,33 +96,14 @@ export function DeletePageDialog({
           danger
           title={t("dialogs.delete.title", { name: page.name })}
           description={
-            page.place && !agent
-              ? t("dialogs.delete.placeDescription")
-              : t("dialogs.delete.description")
+            character
+              ? t("dialogs.delete.characterDescription")
+              : page.place && !agent
+                ? t("dialogs.delete.placeDescription")
+                : t("dialogs.delete.description")
           }
           agentConfirm={t("dialogs.delete.agentConfirm", { name: page.name })}
-          onConfirm={() =>
-            void remove({ id: page.id, ...(agent ? { agent } : {}) })
-              .then((result) => {
-                toast.success(
-                  t("dialogs.delete.success", { name: page.name }),
-                  {
-                    description: describeResult(result, {
-                      relocated: (id, to) =>
-                        t("dialogs.delete.relocated", { id, to }),
-                      updatedPages: (count) =>
-                        t("dialogs.delete.updatedPages", { count }),
-                    }),
-                  },
-                );
-                onDeleted(page.id);
-              })
-              .catch((failure: unknown) =>
-                toast.error(t("dialogs.delete.error"), {
-                  description: failureText(failure),
-                }),
-              )
-          }
+          onConfirm={() => remove(page)}
         />
       ) : null}
     </AlertDialog>

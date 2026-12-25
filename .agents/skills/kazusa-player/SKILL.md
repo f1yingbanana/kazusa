@@ -118,6 +118,10 @@ Check these in order:
   own (they start inactive, so make them active when ready). Turn it off for
   someone who's only a wiki page. Or the player can describe someone and you can
   write them.
+- **Delete a character:** their page in the World Wiki, then **⋯ → Delete
+  page**. They're gone for good, with their memories, pictures and voice, so
+  suggest **Make inactive** if they might come back. Nobody can be deleted while
+  someone plays them.
 
 ## Time
 

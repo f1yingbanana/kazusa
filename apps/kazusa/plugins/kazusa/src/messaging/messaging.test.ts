@@ -751,6 +751,27 @@ describe("conversation routing and management", () => {
     ]);
   });
 
+  it("takes someone being deleted out of their groups, which go on", async () => {
+    const h = setup();
+    const group = await h.send({ members: ["bob", "carol"] });
+    await h.send({ requestId: "direct", members: ["bob"] });
+    await h.messaging.forget("bob", "Bob Ross");
+    const cast = new Set(["alice", "carol"]);
+    const chats = await h.messaging.listChats("alice");
+    expect(chats.map(({ title, members }) => [title, members])).toEqual([
+      [null, ["alice", "carol"]],
+      ["Bob Ross", ["alice", "bob"]],
+    ]);
+    const later = await h.messaging.send(
+      "alice",
+      "Alice",
+      { requestId: "later", text: "Hi", sessionKey: group.sessionKey },
+      undefined,
+      cast,
+    );
+    expect(later.recipients).toEqual(["carol"]);
+  });
+
   it("rejects foreign keys, outsiders, removed members and edits to direct chats", async () => {
     const h = setup();
     const group = await h.send({ members: ["bob", "carol"] });

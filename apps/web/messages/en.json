@@ -770,7 +770,8 @@
       "observingReadOnly": "Observing, read-only. Nobody here can tell.",
       "observingCreateWorld": "Talk to them in a world of your own",
       "pictureNotSent": "Picture not sent",
-      "messageNotDelivered": "Message not delivered"
+      "messageNotDelivered": "Message not delivered",
+      "gone": "{name} is no longer in this world."
     },
     "replyBox": {
       "label": "Message",
@@ -1518,7 +1519,7 @@
       "searchPlaceholder": "Search {count, plural, one {# character} other {# characters}}"
     },
     "detail": {
-      "notFound": "Nobody called \"{id}\" here.",
+      "notFound": "They aren't in this world.",
       "folds": {
         "states": "States",
         "friends": "Friends",
@@ -2000,10 +2001,11 @@
       "delete": {
         "title": "Delete {name}?",
         "placeDescription": "Places inside move up to its area. This can't be undone.",
+        "characterDescription": "They leave the world for good, along with their memories, pictures and voice. This can't be undone.",
         "description": "This can't be undone.",
         "agentConfirm": "Deletes {name} for good",
         "success": "Deleted {name}",
-        "error": "Couldn't delete it",
+        "error": "Couldn't delete {name}",
         "relocated": "{id} is now at {to}",
         "updatedPages": "updated {count, plural, one {# other page} other {# other pages}}"
       },

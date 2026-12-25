@@ -142,6 +142,15 @@ describe("chatTitle", () => {
     ).toBe("Kazusa: hi");
   });
 
+  it("keeps the name of someone deleted, beside whoever is left", () => {
+    const members = ["kazusa", "bob-ross"];
+    const known = (id: string) => (id === "kazusa" ? "Kazusa" : id);
+    const title = (name: string, of: (id: string) => string) =>
+      chatTitle(chat({ name, members }), "user:me", of, titleLabels);
+    expect(title("Bob Ross", known)).toBe("Kazusa & Bob Ross");
+    expect(title("Bob Ross & Kazusa", (id) => id)).toBe("Bob Ross & Kazusa");
+  });
+
   it("names an untitled huddle after everyone else in it", () => {
     const huddle = chat({
       type: "huddle",

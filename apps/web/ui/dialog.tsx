@@ -14,7 +14,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@ui-sdk/react/dialog";
-import { XIcon } from "lucide-react";
+import { LoaderCircleIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "./cx";
 import { useUiLabels } from "./labels";
@@ -138,7 +138,8 @@ export function AlertPanel({
   agentConfirm?: string;
   aside?: ReactNode;
   children?: ReactNode;
-  onConfirm: () => void;
+  /** Returning a Promise keeps the question open, waiting, until it settles. */
+  onConfirm: () => void | Promise<void>;
 }) {
   const labels = useUiLabels();
   return (
@@ -165,14 +166,19 @@ export function AlertPanel({
           <AlertDialogClose
             value="confirm"
             data-agent-confirm={agentConfirm}
-            onClick={onConfirm}
+            action={onConfirm}
             className={cx(
               ANSWER,
+              "data-[pending]:cursor-wait",
               danger
                 ? "bg-ui-danger text-ui-ground hover:bg-[color-mix(in_oklch,var(--ui-danger),black_10%)]"
                 : "bg-ui-primary text-ui-on-primary hover:bg-[color-mix(in_oklch,var(--ui-primary),black_10%)]",
             )}
           >
+            <LoaderCircleIcon
+              aria-hidden
+              className="hidden size-4 in-data-pending:block motion-safe:in-data-pending:animate-ui-spin"
+            />
             {labels.confirm}
           </AlertDialogClose>
         </DialogFoot>

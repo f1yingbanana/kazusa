@@ -92,10 +92,10 @@ names each of these.
 **Rename or remove a place with its tools, never by hand.** `map_rename_place`
 moves the page and changes the id everywhere (other pages, characters' cards,
 whoever is there or on the way). `map_remove_place` takes it off the map: places
-inside it move up to its area, connections to it go, homes there and anyone
-there move to its area. Editing `place_id` or deleting the file yourself keeps
-people from being stranded, but leaves every link to the old id for `wiki_lint`
-to report.
+inside it move up to its area, connections to it go, links to it become plain
+text, homes there and anyone there move to its area. Editing `place_id` or
+deleting the file yourself keeps people from being stranded, but leaves every
+link to the old id for `wiki_lint` to report.
 
 **Every id is shared.** Characters, places and concepts share one namespace of
 ids, and of names and aliases too. Two pages with one id hide each other, and a

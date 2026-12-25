@@ -770,7 +770,8 @@
       "observingReadOnly": "閲覧中（読み取り専用）。誰にも気づかれません。",
       "observingCreateWorld": "自分のワールドで話しかける",
       "pictureNotSent": "画像を送信できませんでした",
-      "messageNotDelivered": "メッセージを送信できませんでした"
+      "messageNotDelivered": "メッセージを送信できませんでした",
+      "gone": "{name}はもうこのワールドにいません。"
     },
     "replyBox": {
       "label": "メッセージ",
@@ -1518,7 +1519,7 @@
       "searchPlaceholder": "{count, plural, other {#人のキャラクターを検索}}"
     },
     "detail": {
-      "notFound": "「{id}」というキャラクターはいません。",
+      "notFound": "このワールドにはいません。",
       "folds": {
         "states": "ステート",
         "friends": "フレンド",
@@ -2000,10 +2001,11 @@
       "delete": {
         "title": "{name}を削除しますか？",
         "placeDescription": "中にある場所は上位のエリアへ移動します。この操作は元に戻せません。",
+        "characterDescription": "記憶、画像、声とともに、ワールドから完全にいなくなります。元に戻せません。",
         "description": "この操作は元に戻せません。",
         "agentConfirm": "{name}を完全に削除します",
         "success": "{name}を削除しました",
-        "error": "削除できませんでした",
+        "error": "{name}を削除できませんでした",
         "relocated": "{id}は{to}へ移動しました",
         "updatedPages": "{count, plural, other {ほか#ページを更新}}"
       },

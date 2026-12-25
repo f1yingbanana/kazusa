@@ -1932,7 +1932,9 @@ export type CharacterCreatePayload = z.infer<
 
 /**
  * POST /kazusa/character/delete. Takes a character out of the cast: offstage,
- * out of `openclaw.json`, their page and workspace deleted for good.
+ * out of their group chats and `openclaw.json`, their page and workspace
+ * deleted for good. Direct chats with them stay, and nobody new gets their id.
+ * Answers with a `WikiEditResult`, as deleting any page does.
  */
 export const CharacterDeletePayloadSchema = z.object({ id: CharacterIdSchema });
 export type CharacterDeletePayload = z.infer<
@@ -2854,8 +2856,8 @@ export type WikiSavePayload = z.infer<typeof WikiSavePayloadSchema>;
 /**
  * POST /kazusa/wiki/delete. The page is deleted for good. A World Wiki place
  * takes the map with it: what was in it moves up to its area, connections to it
- * go, homes and people there go to its area. With `base`, only the version that
- * was read; 409 as for a save.
+ * go, homes and people there go to its area. Links to any deleted page become
+ * plain text. With `base`, only the version that was read; 409 as for a save.
  */
 export const WikiDeletePayloadSchema = WikiSavePayloadSchema.pick({
   id: true,

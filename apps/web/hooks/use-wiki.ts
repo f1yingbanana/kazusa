@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import type {
+  CharacterSummary,
   MemoryRunsResponse,
   WikiDeletePayload,
   WikiEditResult,
@@ -25,8 +26,9 @@ import {
   WIKI_KEY,
 } from "@/lib/source/wiki/http";
 import { useAccess } from "@/hooks/use-access";
+import { deleteCharacter } from "@/lib/source/characters/http";
 import { isFriendsKey } from "@/lib/source/friends/http";
-import { useSources } from "@/lib/source/provider";
+import { CHARACTERS_KEY, useSources } from "@/lib/source/provider";
 
 /** Wiki reads. Only live: Markdown on the server is the one truth. */
 function useWikiKey(parts: readonly unknown[], ready = true) {
@@ -147,6 +149,50 @@ export function useSaveWikiPage() {
   return useWikiWrite<WikiSavePayload, WikiSourceResponse>(saveWikiSource);
 }
 
+/** Takes a page off its list at once: reading a long list again takes a while. */
+function useUnlist() {
+  const { mutate } = useSWRConfig();
+  return useCallback(
+    (id: string, agent = "") =>
+      mutate<WikiListResponse>(
+        [WIKI_KEY, "list", agent],
+        (list) =>
+          list && { ...list, pages: list.pages.filter((p) => p.id !== id) },
+        { revalidate: false },
+      ),
+    [mutate],
+  );
+}
+
 export function useDeleteWikiPage() {
-  return useWikiWrite<WikiDeletePayload, WikiEditResult>(deleteWikiPage);
+  const unlist = useUnlist();
+  return useWikiWrite<WikiDeletePayload, WikiEditResult>(
+    useCallback(
+      async (payload) => {
+        const result = await deleteWikiPage(payload);
+        await unlist(payload.id, payload.agent);
+        return result;
+      },
+      [unlist],
+    ),
+  );
+}
+
+/** Deletes a character, their page in the world's wiki included. */
+export function useDeleteCharacter() {
+  const { mutate } = useSWRConfig();
+  const unlist = useUnlist();
+  return useWikiWrite<string, WikiEditResult>(
+    useCallback(
+      async (id) => {
+        const result = await deleteCharacter(id);
+        await unlist(id);
+        void mutate<readonly CharacterSummary[]>(CHARACTERS_KEY, (cast) =>
+          cast?.filter((one) => one.id !== id),
+        );
+        return result;
+      },
+      [mutate, unlist],
+    ),
+  );
 }

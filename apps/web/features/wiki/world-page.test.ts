@@ -113,6 +113,7 @@ vi.mock("@/hooks/use-selection", () => ({
 }));
 
 vi.mock("@/hooks/use-wiki", () => ({
+  useDeleteCharacter: () => vi.fn(),
   useWikiPage: () => ({
     data: mocks.pageData ? { world: mocks.pageData } : undefined,
     isLoading: false,

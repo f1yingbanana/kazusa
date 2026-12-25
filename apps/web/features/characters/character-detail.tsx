@@ -126,14 +126,15 @@ export function CharacterDetail({
   onClose?: () => void;
 }) {
   const t = useTranslations("characters.detail");
-  const { byId } = useCharacters();
+  const { byId, isLoading } = useCharacters();
   const character = byId.get(id);
   const { status, presence } = usePresence({ id, kind: character?.kind });
   const { rooms } = useWorldNow();
   const { player } = useSources();
   const yours = id === player.id;
 
-  if (!character) return <Note inset="panel">{t("notFound", { id })}</Note>;
+  if (!character)
+    return isLoading ? null : <Note inset="panel">{t("notFound")}</Note>;
 
   const room = rooms.find((r) => r.members.some((m) => m.id === id));
   const company = room?.members.filter((m) => m.id !== id) ?? [];

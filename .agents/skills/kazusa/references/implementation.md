@@ -988,10 +988,14 @@ connect these modules in process.
   rewrites `place_id`, `parent`, `home`, `to`, `entity.place.<id>` and `[[id]]`
   links in every world page and each character's wiki, card file included;
   `remove` deletes the page for good, moves what was in it up a level, drops
-  connections to it, moves homes there up, and unlinks links; characters' cards
-  stay. Exposed as `POST /kazusa/wiki/delete` (any page; a registered
-  character's world card is refused), saving a world place page with a new
-  `place_id` (a rename) or without one (off the map, the page kept), and ARONA's
+  connections to it, and moves homes there up; characters' cards stay. Every
+  deleted page, whatever it was, ends in `unlinkPage`: `[[id|words]]` becomes
+  its words and `[[id]]` the page's name, in the World Wiki and in each
+  character's wiki that has no page of its own by that id; `known` and `in` drop
+  it. Exposed as `POST /kazusa/wiki/delete` (any page; a registered character's
+  world card is refused, and the app calls `character/delete` instead, which
+  takes the character with it), saving a world place page with a new `place_id`
+  (a rename) or without one (off the map, the page kept), and ARONA's
   `map_rename_place`/`map_remove_place`. A world without places disables
   Location. `visibleFrom` = parent, children, siblings, connection ends.
 - **Knowledge (`knowledge.ts`)**: known places are exactly the character's

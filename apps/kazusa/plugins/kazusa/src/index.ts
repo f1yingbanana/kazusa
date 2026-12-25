@@ -688,6 +688,8 @@ export default definePluginEntry({
       broadcaster,
       stage,
       setOnstage,
+      stopTurn: (id) => stopBrainRuns(id, "they were deleted"),
+      removePage: memory.removePage,
       player,
       play,
     });

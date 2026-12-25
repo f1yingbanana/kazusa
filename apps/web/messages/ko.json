@@ -770,7 +770,8 @@
       "observingReadOnly": "읽기 전용으로 관전 중입니다. 이곳의 아무도 알 수 없습니다.",
       "observingCreateWorld": "나만의 월드에서 직접 대화해 보기",
       "pictureNotSent": "이미지 전송 실패",
-      "messageNotDelivered": "메시지 전송 실패"
+      "messageNotDelivered": "메시지 전송 실패",
+      "gone": "{name} 님은 더 이상 이 월드에 없습니다."
     },
     "replyBox": {
       "label": "메시지",
@@ -1518,7 +1519,7 @@
       "searchPlaceholder": "{count, plural, other {캐릭터 #명 검색}}"
     },
     "detail": {
-      "notFound": "이곳에 \"{id}\" 캐릭터가 없습니다.",
+      "notFound": "이 월드에 없습니다.",
       "folds": {
         "states": "상태",
         "friends": "친구",
@@ -2000,10 +2001,11 @@
       "delete": {
         "title": "{name} 삭제할까요?",
         "placeDescription": "내부 장소는 상위 구역으로 이동합니다. 이 작업은 되돌릴 수 없습니다.",
+        "characterDescription": "기억, 이미지, 음성과 함께 월드에서 완전히 사라집니다. 되돌릴 수 없습니다.",
         "description": "이 작업은 되돌릴 수 없습니다.",
         "agentConfirm": "{name} 영구 삭제",
         "success": "{name} 삭제됨",
-        "error": "삭제할 수 없습니다",
+        "error": "{name} 삭제 실패",
         "relocated": "{id}의 새 위치: {to}",
         "updatedPages": "{count, plural, other {관련 문서 #개 업데이트됨}}"
       },

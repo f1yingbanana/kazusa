@@ -74,31 +74,82 @@ export function renamedText(
   return next;
 }
 
+/** A page as links name it: `[[id]]`, or its name or an alias. */
+export interface LinkedPage {
+  readonly id: string;
+  readonly name: string;
+  readonly aliases?: readonly string[];
+}
+
+/**
+ * A page's text once `page` is gone: links to it become the words they showed,
+ * or its name, and `known` and `in` no longer name it.
+ */
+export function withoutLinks(text: string, page: LinkedPage): string {
+  const { id, name, aliases = [] } = page;
+  const refs = new Set([id, name, ...aliases].map((ref) => ref.toLowerCase()));
+  const plain = (part: string, fallback: string) =>
+    part.replace(
+      /\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/gu,
+      (link, ref: string, words?: string) =>
+        refs.has(ref.trim().toLowerCase()) ? words?.trim() || fallback : link,
+    );
+  const opening = OPENING.exec(text)?.[0] ?? "";
+  const named = `"?(?:${[...refs].map(escape).join("|")})"?`;
+  const level = "\\s*:\\s*(?:heard of|knows|close|member)\\s*";
+  const head = opening
+    .replace(new RegExp(`^[ \\t]+${named}${level}\\n`, "gimu"), "")
+    .replace(
+      /^((?:known|in):\s*\{)(.*)(\}\s*)$/gmu,
+      (_line, start: string, all: string, end: string) => {
+        const gone = new RegExp(`^\\s*${named}${level}$`, "iu");
+        const kept = all.split(",").filter((entry) => !gone.test(entry));
+        return `${start}${kept.join(",")}${end}`;
+      },
+    )
+    // One with every entry gone would read as null.
+    .replace(/^(?:known|in):[ \t]*\r?\n(?![ \t-])/gmu, "");
+  // A name with YAML's own marks in it could break a summary's quoting.
+  return (
+    plain(head, /["'\\:#]/u.test(name) ? id : name) +
+    plain(text.slice(opening.length), name)
+  );
+}
+
+/**
+ * Takes the links to a deleted page out of each of `wikis`: every delete ends
+ * here. One that still has a page of that id, as a character's own on someone
+ * gone, keeps its links to it. Returns the pages rewritten, relative to `cwd`.
+ */
+export function unlinkPage(params: {
+  readonly wikis: readonly string[];
+  readonly page: LinkedPage;
+  readonly cwd: string;
+}): string[] {
+  const { wikis, page, cwd } = params;
+  return wikis.flatMap((wiki) => {
+    const files = markdownUnder(wiki);
+    return files.some((file) => path.basename(file) === `${page.id}.md`)
+      ? []
+      : rewriteAll(files, cwd, (text) => withoutLinks(text, page));
+  });
+}
+
 /**
  * A page's text once the place `id` is gone: an area it held is in `parent`
- * instead (top level when it had none), a home there moves to `parent`,
- * connections to it go, and links to it become plain text.
+ * instead (top level when it had none), a home there moves to `parent`, and
+ * connections to it go.
  */
 export function withoutPlace(
   text: string,
   removed: {
     readonly id: string;
-    readonly name: string;
     readonly parent?: string;
-    /** The page stays, only not as a place: links to it stay too. */
-    readonly keepLinks?: boolean;
   },
 ): string {
-  const { id, name, parent } = removed;
+  const { id, parent } = removed;
   const opening = OPENING.exec(text);
-  const unlinked = (body: string) =>
-    removed.keepLinks
-      ? body
-      : body.replace(
-          new RegExp(`\\[\\[${escape(id)}\\s*(?:\\|([^\\]]*))?\\]\\]`, "g"),
-          (_match, label: string | undefined) => label?.trim() || name,
-        );
-  if (!opening) return unlinked(text);
+  if (!opening) return text;
   const newline = opening[0].includes("\r\n") ? "\r\n" : "\n";
   const lines = opening[1].split(/\r?\n/u);
   const value = `"?${escape(id)}"?[ \\t]*$`;
@@ -132,7 +183,7 @@ export function withoutPlace(
   const listed = out.findIndex((line) => /^connections:\s*$/u.test(line));
   if (listed !== -1 && !/^\s*-/u.test(out[listed + 1] ?? ""))
     out[listed] = "connections: []";
-  return `---${newline}${out.join(newline)}${newline}---${newline}${unlinked(text.slice(opening[0].length))}`;
+  return `---${newline}${out.join(newline)}${newline}---${newline}${text.slice(opening[0].length)}`;
 }
 
 /** Writes a page whole or not at all. */
@@ -187,6 +238,7 @@ function rewriteAll(
 const PLACE_FIELDS = z.object({
   place_id: z.string().optional(),
   name: z.string().optional(),
+  aliases: z.array(z.string()).optional().catch(undefined),
   parent: z.string().optional(),
 });
 
@@ -296,13 +348,15 @@ export function renameCards(params: {
 
 /**
  * Deletes a place page for good and mends the World Wiki around it. Characters'
- * own cards stay: they remember a place that's gone. `file` picks one page when
- * two say the same `place_id`; while another still does, the place stays and
- * nothing else changes. Returns the pages rewritten, relative to the Gateway's
- * working directory.
+ * own cards stay, since they remember a place that's gone; in a wiki without
+ * one (`workspaces`), links to it go as they do in the world's. `file` picks
+ * one page when two say the same `place_id`; while another still does, the
+ * place stays and nothing else changes. Returns the pages rewritten, relative
+ * to the Gateway's working directory.
  */
 export function removePlacePages(params: {
   readonly wikiDir: string;
+  readonly workspaces: readonly string[];
   readonly id: string;
   readonly file?: string;
   readonly cwd: string;
@@ -333,10 +387,26 @@ export function removePlacePages(params: {
     (page) =>
       withoutPlace(page, {
         id,
-        name: fields.name ?? id,
         ...(parent === undefined ? {} : { parent }),
-        ...(keepAs === undefined ? {} : { keepLinks: true }),
       }),
   );
-  return { ...(parent === undefined ? {} : { parent }), changed };
+  if (keepAs === undefined)
+    changed.push(
+      ...unlinkPage({
+        wikis: [
+          wikiDir,
+          ...params.workspaces.map((dir) => path.join(dir, "wiki")),
+        ],
+        page: {
+          id,
+          name: fields.name ?? id,
+          ...(fields.aliases ? { aliases: fields.aliases } : {}),
+        },
+        cwd,
+      }),
+    );
+  return {
+    ...(parent === undefined ? {} : { parent }),
+    changed: [...new Set(changed)],
+  };
 }

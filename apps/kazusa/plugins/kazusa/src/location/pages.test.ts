@@ -16,6 +16,8 @@ import {
   renameCards,
   renamedText,
   renamePlacePages,
+  unlinkPage,
+  withoutLinks,
   withoutPlace,
 } from "./pages.ts";
 
@@ -61,22 +63,45 @@ describe("place pages", () => {
   });
 
   it("drops a removed place's connection, item and all", () => {
-    const text = withoutPlace(CORRIDOR, { id: "club", name: "Club Room" });
+    const text = withoutPlace(CORRIDOR, { id: "club" });
     const { data } = readFrontmatter(text, PLACE_FRONTMATTER);
     expect(data.connections).toEqual([
       { to: "library", ways: [{ by: "walk", minutes: 3 }] },
     ]);
     expect(text).not.toContain("past the lockers");
-    // Links become plain text.
-    expect(text).toContain(
+  });
+
+  it("turns links to a page that's gone into the words they showed", () => {
+    const club = { id: "club", name: "Club Room", aliases: ["The Den"] };
+    expect(withoutLinks(CORRIDOR, club)).toContain(
       "The club room door is at the end; Club Room smells",
     );
+    expect(
+      withoutLinks("[[the den]], [[Club Room|there]], [[hall]]", club),
+    ).toBe("Club Room, there, [[hall]]");
+    // Who knows a page, or who is in a group, no longer names it.
+    expect(
+      withoutLinks(
+        "---\nname: Amy\nin:\n  club: close\nknown:\n  club: knows\n  hall: knows\n---\n",
+        club,
+      ),
+    ).toBe("---\nname: Amy\nknown:\n  hall: knows\n---\n");
+    expect(
+      withoutLinks("---\nknown: { hall: close, club: knows }\n---\n", club),
+    ).toBe("---\nknown: { hall: close}\n---\n");
+    // A name that would break the quotes around a summary is left out of it.
+    expect(
+      withoutLinks('---\nsummary: "By [[club]]."\n---\n[[club]]', {
+        id: "club",
+        name: 'The "Club"',
+      }),
+    ).toBe('---\nsummary: "By club."\n---\nThe "Club"');
   });
 
   it("leaves an empty list, not null, when the last connection goes", () => {
     const text = withoutPlace(
       `---\nplace_id: a\nname: A\nsummary: "A."\nconnections:\n  - { to: b, ways: [{ by: walk, minutes: 1 }] }\n---\n`,
-      { id: "b", name: "B" },
+      { id: "b" },
     );
     expect(readFrontmatter(text, PLACE_FRONTMATTER).data.connections).toEqual(
       [],
@@ -85,13 +110,13 @@ describe("place pages", () => {
   });
 
   it("moves what was in it, and homes there, up to its area", () => {
-    const removed = { id: "annex", name: "Annex", parent: "school" };
+    const removed = { id: "annex", parent: "school" };
     expect(withoutPlace(CORRIDOR, removed)).toContain("parent: school");
     expect(withoutPlace("---\nhome: annex\n---\n", removed)).toBe(
       "---\nhome: school\n---\n",
     );
     // A top-level place: what was in it is at top level, a home stays named.
-    const top = { id: "annex", name: "Annex" };
+    const top = { id: "annex" };
     expect(withoutPlace(CORRIDOR, top)).not.toContain("parent:");
     expect(withoutPlace("---\nhome: annex\n---\n", top)).toBe(
       "---\nhome: annex\n---\n",
@@ -124,6 +149,7 @@ describe("place page files", () => {
     });
     const removed = removePlacePages({
       wikiDir: dir,
+      workspaces: [],
       id: "club",
       file: path.join(dir, "entities/places/club_copy.md"),
       cwd: dir,
@@ -133,6 +159,27 @@ describe("place page files", () => {
     expect(
       readFileSync(path.join(dir, "entities/places/hall.md"), "utf8"),
     ).toContain("parent: club");
+  });
+
+  it("unlinks a page in every wiki but one that keeps its own on it", () => {
+    const link = "Met [[rana|Rana]] here.\n";
+    const dir = wiki({
+      "world/concepts/hall.md": link,
+      "amy/concepts/hall.md": link,
+      "amy/characters/rana.md": "An old friend.\n",
+      "bea/concepts/hall.md": link,
+    });
+    const read = (file: string) => readFileSync(path.join(dir, file), "utf8");
+    expect(
+      unlinkPage({
+        wikis: ["world", "amy", "bea"].map((name) => path.join(dir, name)),
+        page: { id: "rana", name: "Rana Furuhata" },
+        cwd: dir,
+      }),
+    ).toEqual(["world/concepts/hall.md", "bea/concepts/hall.md"]);
+    expect(read("world/concepts/hall.md")).toBe("Met Rana here.\n");
+    expect(read("bea/concepts/hall.md")).toBe("Met Rana here.\n");
+    expect(read("amy/concepts/hall.md")).toBe(link);
   });
 
   it("won't rename onto an id another page has", () => {
@@ -222,6 +269,7 @@ describe("a place saved as no place any more", () => {
       const keepAs = "---\nname: Club\ngroup: true\n---\n\n# Club\n";
       removePlacePages({
         wikiDir: dir,
+        workspaces: [],
         id: "club",
         file: path.join(dir, "concepts/club.md"),
         keepAs,

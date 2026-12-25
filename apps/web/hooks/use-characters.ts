@@ -62,8 +62,8 @@ export function useCharacterStatus(
 }
 
 /**
- * Makes or deletes a character, then has the roster and the wiki read again,
- * keeping what they show meanwhile.
+ * Makes a character, then has the roster and the wiki read again, keeping what
+ * they show meanwhile.
  */
 export function useCastChange() {
   const { mutate } = useSWRConfig();

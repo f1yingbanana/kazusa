@@ -6,6 +6,8 @@ import {
   type CharacterCreateResponse,
   CharactersResponseSchema,
   type CharacterSummary,
+  type WikiEditResult,
+  WikiEditResultSchema,
 } from "@kazusa/client";
 import { buildUrl, request, postJson } from "../http";
 
@@ -35,6 +37,8 @@ export async function createCharacter(
 }
 
 /** Takes a character out of the cast, deleting their page and workspace. */
-export async function deleteCharacter(id: string): Promise<void> {
-  await postJson<unknown>(buildUrl("/kazusa/character/delete"), { id });
+export async function deleteCharacter(id: string): Promise<WikiEditResult> {
+  return WikiEditResultSchema.parse(
+    await postJson<unknown>(buildUrl("/kazusa/character/delete"), { id }),
+  );
 }
