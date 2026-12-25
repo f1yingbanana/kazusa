@@ -613,6 +613,14 @@ describe("making and deleting a character", () => {
         (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
       ).toBe(400);
       rmSync(inTheWay, { recursive: true });
+      // Nor does a failure after that strand them out of the cast.
+      forget.mockRejectedValueOnce(new Error("shut down"));
+      expect(
+        (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
+      ).toBe(400);
+      expect(forget).toHaveBeenCalledOnce();
+      forget.mockClear();
+      await access(path.join(workspaceOf("cleo-day"), "MEMORY.md"));
       expect(forget).not.toHaveBeenCalled();
       expect(takeOver).not.toHaveBeenCalled();
       expect(deleted).toBeUndefined();

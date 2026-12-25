@@ -1518,7 +1518,9 @@ export class Messaging {
       await this.init();
       for (const chat of [...this.chats.values()]) {
         if (!chat.members.includes(who)) continue;
-        if (chat.kind === "direct")
+        // A delete tried again has named it already.
+        const named = chat.title === name || chat.title?.endsWith(` & ${name}`);
+        if (chat.kind === "direct" && !named)
           await this.saveChat({
             ...chat,
             title: chat.title ? `${chat.title} & ${name}` : name,

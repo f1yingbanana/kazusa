@@ -92,10 +92,10 @@ describe("place pages", () => {
     ).toBe("---\nname: Amy\nknown:\n  hall: knows\n---\n");
     expect(
       withoutLinks("---\nknown: { hall: close, club: knows }\n---\n", club),
-    ).toBe("---\nknown: {hall: close}\n---\n");
+    ).toBe("---\nknown:\n  hall: close\n---\n");
     // However it is written.
     for (const [before, after] of [
-      ["known: [club, hall]", "known: [hall]"],
+      ["known: [club, hall]", "known:\n  - hall"],
       ["in: Club Room, hall", "in: hall"],
       ["in: club", undefined],
       ["known: { club: know well }", undefined],
@@ -104,6 +104,13 @@ describe("place pages", () => {
       ["in:\n  'club': close member", undefined],
       ["in:\n  clubhouse: close", "in:\n  clubhouse: close"],
       ["known: [clubhouse, hall]", "known: [clubhouse, hall]"],
+      ['in: "hall, club"', "in: hall"],
+      ['in: "club, hall"', "in: hall"],
+      ["in: club # theirs", undefined],
+      ["in:\n  club: close\n\n  hall: knows", "in:\n  hall: knows"],
+      ["in:\n  club: close\n# school\n  hall: knows", "in:\n  hall: knows"],
+      ["in: {\n  club: close, hall: knows }", "in:\n  hall: knows"],
+      ["in: [club, hall", "in: [club, hall"],
     ])
       expect(withoutLinks(`---\n${before}\nname: Amy\n---\n`, club)).toBe(
         `---\n${after === undefined ? "" : `${after}\n`}name: Amy\n---\n`,
@@ -220,11 +227,13 @@ describe("place page files", () => {
 
   it("keeps links by a name another page goes by", () => {
     const links =
-      "---\nname: Hall\nknown:\n  trinity: knows\n---\n[[trinity]] [[Radio]] [[trinity_radio|on air]]\n";
+      "---\nname: Hall\nknown:\n  trinity: knows\n---\n[[trinity]] [[Radio]] [[Radio Hill]] [[trinity_radio|on air]]\n";
     const dir = wiki({
       "world/concepts/trinity.md": "---\nname: Trinity School\n---\n",
       "world/concepts/hall.md": links,
       "amy/concepts/hall.md": links,
+      // Its title is its only name.
+      "world/concepts/desert.md": "# Radio Hill\n",
       "amy/concepts/set.md": "---\nname: Set\naliases: [Radio]\n---\n",
     });
     const read = (file: string) => readFileSync(path.join(dir, file), "utf8");
@@ -234,7 +243,7 @@ describe("place page files", () => {
       page: {
         id: "trinity_radio",
         name: "Trinity Radio",
-        aliases: ["Trinity", "Radio", ""],
+        aliases: ["Trinity", "Radio", "Radio Hill", ""],
       },
       cwd: dir,
     });

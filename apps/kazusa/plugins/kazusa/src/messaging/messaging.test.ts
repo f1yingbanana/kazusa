@@ -756,6 +756,7 @@ describe("conversation routing and management", () => {
     const group = await h.send({ members: ["bob", "carol"] });
     await h.send({ requestId: "direct", members: ["bob"] });
     await h.messaging.forget("bob", "Bob Ross");
+    await h.messaging.forget("bob", "Bob Ross"); // a delete tried again
     const cast = new Set(["alice", "carol"]);
     const chats = await h.messaging.listChats("alice");
     expect(chats.map(({ title, members }) => [title, members])).toEqual([

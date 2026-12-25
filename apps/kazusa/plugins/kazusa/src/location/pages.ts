@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { placeDirs } from "../wiki-layout.ts";
+import YAML from "yaml";
 import { z } from "zod";
 import { readFrontmatter } from "../markdown/frontmatter.ts";
 import { parsePage } from "../memory/page.ts";
@@ -76,6 +77,57 @@ export function renamedText(
 }
 
 /**
+ * Front matter whose `known` and `in` no longer name `refs` (in lower case).
+ * Only a field that named one is written again. One left empty goes, as it
+ * would read as null and spoil the page.
+ */
+function withoutGroups(opening: string, refs: ReadonlySet<string>): string {
+  const start = opening.indexOf("\n") + 1;
+  const yaml = OPENING.exec(opening)?.[1] ?? "";
+  // Most pages name none of them, and parsing thousands takes a while.
+  const lower = yaml.toLowerCase();
+  if (![...refs].some((ref) => lower.includes(ref))) return opening;
+  const document = YAML.parseDocument(yaml);
+  if (document.errors.length || !YAML.isMap(document.contents)) return opening;
+  const gone = (ref: unknown) => refs.has(String(ref).trim().toLowerCase());
+  let next = yaml;
+  // From the last field up, so the earlier ones stay where they are.
+  for (const { key, value } of document.contents.items.toReversed()) {
+    if (!YAML.isScalar(key) || (key.value !== "known" && key.value !== "in"))
+      continue;
+    if (!YAML.isNode(value) || !key.range || !value.range) continue;
+    const said: unknown = value.toJS(document);
+    let kept: unknown;
+    let left: number;
+    let all: number;
+    if (typeof said === "string" || Array.isArray(said)) {
+      const list: unknown[] = Array.isArray(said) ? said : said.split(",");
+      const rest = list.filter((ref) => !gone(ref));
+      [all, left] = [list.length, rest.length];
+      kept = Array.isArray(said) ? rest : rest.join(",").trim();
+    } else if (said && typeof said === "object") {
+      const entries = Object.entries(said);
+      const rest = entries.filter(([ref]) => !gone(ref));
+      [all, left] = [entries.length, rest.length];
+      kept = Object.fromEntries(rest);
+    } else continue;
+    if (left === all) continue;
+    const before = next.slice(0, key.range[0]);
+    const after = next.slice(value.range[2]);
+    const field = left
+      ? YAML.stringify({ [key.value]: kept }, { lineWidth: 0 })
+      : "";
+    next = before + field + after.replace(/^[ \t]*\r?\n/u, "");
+  }
+  if (next === yaml) return opening;
+  next = next.replace(/\r?\n$/u, "");
+  // Whatever it was, a page is never left worse than it was found.
+  if (YAML.parseDocument(next).errors.length) return opening;
+  const close = opening.slice(start + yaml.length);
+  return opening.slice(0, start) + next + (next ? close : close.trimStart());
+}
+
+/**
  * A page's text once `page` is gone: links to it, by its id or one of `names`,
  * become the words they showed or its name, and `known` and `in` no longer name
  * it.
@@ -98,34 +150,9 @@ export function withoutLinks(
     );
   const opening = OPENING.exec(text)?.[0] ?? "";
   // `everyone` there is the whole world, whatever a page is called.
-  const groups = [...refs].filter((ref) => ref !== "everyone").map(escape);
-  const ref = `["']?(?:${groups.join("|")})["']?`;
-  // `ref: level` or, as a plain list has it, `ref`.
-  const line = new RegExp(`^\\s*(?:-\\s+)?${ref}\\s*(?::\\s.*)?$`, "iu");
-  const inline = new RegExp(`^\\s*${ref}\\s*(?::\\s.*)?$`, "iu");
-  const head = opening
-    // A field and the lines under it.
-    .replace(
-      /^(?:known|in):[ \t]*\r?\n(?:(?:[ \t]+|- ).*\r?\n)+/gmu,
-      (field) => {
-        const lines = field.split(/(?<=\n)/u);
-        const kept = lines.filter((one) => !line.test(one.trimEnd()));
-        // With every entry gone, it would read as null and spoil the page.
-        return kept.slice(1).some((one) => !/^\s*#/u.test(one))
-          ? kept.join("")
-          : "";
-      },
-    )
-    // The same on one line: `{ ref: level }`, `[ref]` or `ref, ref`.
-    .replace(
-      /^((?:known|in):[ \t]*[{[]?)([^\r\n{}[\]]+)([}\]]?[ \t]*\r?\n)/gmu,
-      (field, start: string, all: string, end: string) => {
-        const entries = all.split(",");
-        const kept = entries.filter((one) => !inline.test(one));
-        if (kept.length === entries.length) return field;
-        return kept.length ? `${start}${kept.join(",").trim()}${end}` : "";
-      },
-    );
+  refs.delete("everyone");
+  const head = withoutGroups(opening, refs);
+  refs.add(id.toLowerCase());
   // A name with YAML's own marks in it could break a summary's quoting.
   return (
     plain(head, /["'\\:#]/u.test(name) ? id : name) +
@@ -142,7 +169,12 @@ function takenNames(
   if (!names.length) return taken;
   for (const file of files) {
     const text = readFileSync(file, "utf8");
-    const head = `${path.basename(file)}\n${OPENING.exec(text)?.[0] ?? ""}`;
+    // Its file, front matter and, without a name there, its title.
+    const head = [
+      path.basename(file),
+      OPENING.exec(text)?.[0],
+      ...(text.match(/^# .+$/gmu) ?? []),
+    ].join("\n");
     // Only one that says it somewhere is worth parsing.
     if (!names.some((name) => head.toLowerCase().includes(name))) continue;
     const page = parsePage(text, file);

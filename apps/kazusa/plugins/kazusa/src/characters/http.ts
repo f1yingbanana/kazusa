@@ -433,18 +433,28 @@ export function registerCharactersHttp(
     await deps.setOnstage(id, false, [id]);
     deps.stopTurn(id);
     const { name } = await loadCharacterData(api, id, config);
-    // Before what can't be taken back: if this fails, they are only inactive.
+    // Out of the cast before what can't be taken back, and in it again if that
+    // fails: they are then only inactive, and can be deleted again.
+    let entry: Record<string, unknown> | undefined;
     editCast((entries) => {
+      entry = entries[id];
       delete entries[id];
     });
-    await deps.stage.setDeleted(id);
-    await deps.messaging.forget(id, name);
-    // What still waited for them goes too: nobody is left to read it.
-    await deps.perception.takeOver(id);
+    try {
+      await deps.messaging.forget(id, name);
+      // What still waited for them goes too: nobody is left to read it.
+      await deps.perception.takeOver(id);
+      await deps.stage.setDeleted(id);
+    } catch (error) {
+      editCast((entries) => {
+        entries[id] = entry ?? {};
+      });
+      throw error;
+    }
     await castReloaded(getConfig, (ids) => !ids.includes(id));
-    // Gone for good: their page and their workspace.
-    const changed = deps.removePage(id);
+    // Gone for good: their workspace and their page.
     rmSync(workspace, { recursive: true, force: true });
+    const changed = deps.removePage(id);
     sendJson(res, 200, {
       id,
       changed: [...changed],
