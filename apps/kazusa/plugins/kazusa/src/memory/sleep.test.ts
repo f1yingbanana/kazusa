@@ -415,8 +415,8 @@ describe("a night gone over", () => {
     await start();
     await goOver();
     cwd.mockRestore();
-    expect(existsSync(file(START))).toBe(isKept);
-    if (isKept) expect(read(`${START}/MEMORY.md`)).toBe(before);
+    const kept = existsSync(file(START)) && read(`${START}/MEMORY.md`);
+    expect(kept).toBe(isKept && before);
   });
 
   it("keeps no start of someone who slept before there was one", async () => {
