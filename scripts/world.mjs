@@ -978,6 +978,7 @@ export async function publishWorld(root, { codes }, report, signal) {
   if (!upload) throw new Error("Cancelled.");
   if (asked && upload.world !== asked)
     throw new Error(`${registry.name} took it for another world.`);
+  if (upload.version === 1) setTagsAside(git);
   // Before anything is sent, so trying again goes to the same place.
   setRegistryEntry(git, "published", {
     registry: registry.origin,
@@ -994,7 +995,6 @@ export async function publishWorld(root, { codes }, report, signal) {
     // Nobody is shown a world's first version until it's approved, so that one
     // is fetched now, to update to. If it can't be, Updates may still find it.
     if (!downloaded(git, release)) {
-      if (newer === 1) setTagsAside(git);
       await fetchReleased(
         signedIn(bin, upload),
         world,

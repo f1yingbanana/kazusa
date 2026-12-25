@@ -3179,11 +3179,13 @@
         "sending": "正在上传",
         "checking": "正在检查"
       },
+      "checkingNote": "可能需要几分钟，你可以离开这个页面。",
       "done": "已发布",
       "waiting": "等待审核",
       "reviewing": "{registry} 通过后，其他人就能看到。",
       "seePage": "查看页面",
       "failed": "无法发布",
+      "notYet": "暂时无法发布",
       "public": "会公开",
       "publicDetail": "世界 Wiki（含角色添加的页面）、外观、语音，以及角色一开始就知道的事。",
       "openWiki": "打开 Wiki",
@@ -3196,8 +3198,8 @@
         "updating": "请先完成这个世界的更新，再发布。",
         "unnamed": "请先给这个世界改名，再发布。",
         "too-big": "太大了。上限为总计 1 GB、语音 200 MB、Wiki 5,000 页（25 MB）。",
-        "no-user": "openclaw.json 里没有写明你是谁，Kazusa 无法把你自己的页面排除在外。请先改好其中的用户 ID，再发布。",
-        "changed": "这个世界在此期间有变动，请重试。"
+        "no-user": "Kazusa 不知道哪个页面是你的，所以无法让它保持私密。请在 openclaw.json 里填写你的用户 ID（例如 {id}），或让 {admin} 来填，然后再发布。",
+        "changed": "这个世界在发布过程中有变动，请重试。"
       },
       "nameIt": "改名",
       "openUpdates": "打开更新"

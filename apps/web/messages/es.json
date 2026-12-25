@@ -3179,11 +3179,13 @@
         "sending": "Subiendo",
         "checking": "Comprobando"
       },
+      "checkingNote": "Puede tardar unos minutos. Puedes salir de esta página.",
       "done": "Publicado",
       "waiting": "Pendiente de revisión",
       "reviewing": "Otros podrán verlo cuando {registry} lo apruebe.",
       "seePage": "Ver página",
       "failed": "No se pudo publicar",
+      "notYet": "Aún no se puede publicar",
       "public": "Se publica",
       "publicDetail": "La wiki del mundo con las páginas que añadieron los personajes, los aspectos, las voces y lo que los personajes saben al empezar.",
       "openWiki": "Abrir wiki",
@@ -3196,8 +3198,8 @@
         "updating": "Termina de actualizar este mundo y luego publica.",
         "unnamed": "Cambia el nombre de este mundo para publicarlo.",
         "too-big": "Demasiado grande. El límite es 1 GB, 200 MB de voces y 5000 páginas de wiki (25 MB).",
-        "no-user": "openclaw.json no dice quién eres, así que Kazusa no puede dejar fuera tu propia página. Corrige ahí el ID de usuario y luego publica.",
-        "changed": "Este mundo cambió mientras tanto. Inténtalo de nuevo."
+        "no-user": "Kazusa no sabe cuál es tu página, así que no puede mantenerla privada. Indica tu ID de usuario en openclaw.json, por ejemplo {id}, o pídeselo a {admin}. Luego publica.",
+        "changed": "Este mundo cambió mientras se publicaba. Inténtalo de nuevo."
       },
       "nameIt": "Cambiar nombre",
       "openUpdates": "Abrir actualizaciones"

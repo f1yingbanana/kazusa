@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -484,10 +484,44 @@ describe("a registry", () => {
     yield "AB12";
   }
 
+  /** Answers for the git repositories in `folder`, as git's own server does. */
+  function serveGit(folder, request, response, pathname, search) {
+    const backend = path.join(git(folder, "--exec-path"), "git-http-backend");
+    const child = spawn(backend, {
+      env: {
+        PATH: process.env.PATH,
+        GIT_PROJECT_ROOT: folder,
+        GIT_HTTP_EXPORT_ALL: "1",
+        PATH_INFO: pathname.slice("/git".length),
+        QUERY_STRING: search.slice(1),
+        REQUEST_METHOD: request.method,
+        REMOTE_USER: "me",
+        CONTENT_TYPE: request.headers["content-type"] ?? "",
+        HTTP_CONTENT_ENCODING: request.headers["content-encoding"] ?? "",
+        GIT_PROTOCOL: request.headers["git-protocol"] ?? "",
+      },
+    });
+    child.stdin.on("error", () => {});
+    request.pipe(child.stdin);
+    const chunks = [];
+    child.stdout.on("data", (chunk) => chunks.push(chunk));
+    child.on("close", () => {
+      const all = Buffer.concat(chunks);
+      const end = all.indexOf("\r\n\r\n");
+      for (const line of all.subarray(0, end).toString().split("\r\n")) {
+        const [name, value] = line.split(": ");
+        if (name === "Status") response.statusCode = Number.parseInt(value);
+        else response.setHeader(name, value);
+      }
+      response.end(all.subarray(end + 4));
+    });
+  }
+
   /**
    * A stand-in registry with one world, which nobody finds there until it's
    * `listed`. It loses its first answer to `finish`, and its git isn't there
-   * for the first upload.
+   * for the first upload. Until then its git wants the upload's key to fetch,
+   * and always to push.
    */
   async function registry() {
     const folder = mkdtempSync(path.join(tmpdir(), "kazusa-registry-"));
@@ -501,7 +535,18 @@ describe("a registry", () => {
       world: null,
       listed: false,
     };
+    const login = `Basic ${Buffer.from("x-access-token:k").toString("base64")}`;
     server = createServer(async (request, response) => {
+      if (request.url.startsWith("/git/")) {
+        const { pathname, search } = new URL(request.url, seen.origin);
+        const isKeyed = request.headers.authorization === login;
+        const isPush = (pathname + search).includes("git-receive-pack");
+        if (!isKeyed && (isPush || !seen.listed)) {
+          response.writeHead(401, { "WWW-Authenticate": "Basic" });
+          return response.end();
+        }
+        return serveGit(folder, request, response, pathname, search);
+      }
       let raw = "";
       for await (const chunk of request) raw += chunk;
       const body = raw ? JSON.parse(raw) : undefined;
@@ -564,7 +609,7 @@ describe("a registry", () => {
       seen.keys++;
       answer({
         world: seen.answersFor ?? "1",
-        repository: `${seen.origin}/git/${seen.keys === 1 ? "down" : "harbor"}`,
+        repository: `${seen.origin}/git/${seen.keys === 1 || seen.isDown ? "down" : "harbor"}`,
         key: "k",
         package: "harbor",
         version: (seen.world?.version ?? 0) + 1,
@@ -574,14 +619,13 @@ describe("a registry", () => {
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     seen.origin = `http://127.0.0.1:${server.address().port}`;
     vi.stubEnv("KAZUSA_REGISTRIES", seen.origin);
-    // Git reads its repositories off the disk.
     put(
       path.join(folder, ".gitconfig"),
       [
-        `[url "${folder}/"]\n\tinsteadOf = ${seen.origin}/git/\n`,
-        // As exact as the rule an upload has, which would win over the one above.
-        `[url "${repository}"]\n\tinsteadOf = ${seen.origin}/git/harbor\n`,
-        `\tpushInsteadOf = ${seen.origin}/git/harbor\n`,
+        // The person's own sign-in, which isn't for here.
+        '[credential]\n\thelper = "!f() { echo username=me; echo password=mine; }; f"\n',
+        // Asked for while nothing here can answer.
+        `[url "${folder}/other.git"]\n\tinsteadOf = ${seen.origin}/git/other.git\n`,
       ].join(""),
     );
     vi.stubEnv("HOME", folder);
@@ -994,6 +1038,35 @@ describe("a registry", () => {
     await update(first);
     await publishWorld(first.root, { codes: codes() }, () => {});
     expect(git(seen.repository, "show", `main:${TIDES}`)).toBe("# Tides");
+  }, 40_000);
+
+  it("can be updated to one from elsewhere that nobody is shown", async () => {
+    const { seen, first, second } = await twoMachines();
+    put(path.join(second.live, TIDES), "# Tides\n");
+    await publishWorld(second.root, { codes: codes() }, () => {});
+    seen.listed = false;
+    await expect(
+      publishWorld(first.root, { codes: codes() }, () => {}),
+    ).rejects.toMatchObject({ about: { problem: "behind", version: 2 } });
+    await update(first);
+    await publishWorld(first.root, { codes: codes() }, () => {});
+    expect(git(seen.repository, "show", `main:${TIDES}`)).toBe("# Tides");
+  }, 40_000);
+
+  it("offers no tag of its creator's as an update after a failed upload", async () => {
+    const seen = await registry();
+    const { root, live, name } = await started();
+    name("Harbor");
+    const later = git(live, "commit-tree", `${PLAY}^{tree}`, "-m", "Later");
+    git(live, "tag", "v3.0.0", later);
+    seen.isDown = true;
+    await expect(
+      publishWorld(root, { codes: codes() }, () => {}),
+    ).rejects.toThrow();
+    expect(seen.world).toBeNull();
+    await expect(checkLiveWorld(root)).resolves.toMatchObject({ latest: null });
+    expect((await checkPublish(root)).problem).toBeNull();
+    expect(git(live, "rev-parse", "refs/kazusa/own/tags/v3.0.0")).toBe(later);
   }, 40_000);
 
   it("takes no answer for another world", async () => {

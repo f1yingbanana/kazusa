@@ -3179,11 +3179,13 @@
         "sending": "Uploading",
         "checking": "Checking"
       },
+      "checkingNote": "This can take a few minutes. You can leave this page.",
       "done": "Published",
       "waiting": "Waiting for review",
       "reviewing": "Others can see it once {registry} approves it.",
       "seePage": "See page",
       "failed": "Couldn't publish",
+      "notYet": "Can't publish yet",
       "public": "Goes public",
       "publicDetail": "The World Wiki with the pages characters added, looks, voices, and what characters know at the start.",
       "openWiki": "Open Wiki",
@@ -3196,8 +3198,8 @@
         "updating": "Finish updating this world, then publish.",
         "unnamed": "Rename this world to publish it.",
         "too-big": "Too big. The limit is 1 GB, 200 MB of voices and 5,000 wiki pages (25 MB).",
-        "no-user": "openclaw.json doesn't say who you are, so Kazusa can't leave your own page out. Fix the user ID there, then publish.",
-        "changed": "This world changed meanwhile. Try again."
+        "no-user": "Kazusa can't tell which page is yours, so it can't keep it private. Set your user ID in openclaw.json, such as {id}, or ask {admin} to. Then publish.",
+        "changed": "This world changed while it was being published. Try again."
       },
       "nameIt": "Rename",
       "openUpdates": "Open Updates"

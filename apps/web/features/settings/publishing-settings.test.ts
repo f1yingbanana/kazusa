@@ -4,7 +4,11 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import type { PublishCheck, PublishState } from "@/lib/publish/publish";
+import type {
+  PublishCheck,
+  PublishState,
+  PublishTrouble,
+} from "@/lib/publish/publish";
 import { render } from "../../lib/i18n/testing";
 import { PublishingSettings } from "./publishing-settings";
 
@@ -14,6 +18,12 @@ vi.mock("./search-params", () => ({ useOpenSettings: () => openSettings }));
 vi.mock("nuqs", async (actual) => ({
   ...(await actual<object>()),
   useQueryState: () => [null, vi.fn()],
+}));
+vi.mock("@/lib/source/provider", () => ({
+  useSources: () => ({ operator: { id: "user:kim" } }),
+}));
+vi.mock("@/hooks/use-world-update", () => ({
+  useWorldUpdate: () => ({ admin: "Arona" }),
 }));
 vi.mock("@/hooks/use-general", () => ({
   useGeneral: () => ({
@@ -40,7 +50,7 @@ const CHECK: PublishCheck = {
 
 const HARBOR = "Harbor Registry";
 
-let check: PublishCheck;
+let check: PublishCheck | { error: string; about: PublishTrouble };
 let registry: string | null;
 /** What `GET /publish` answers next; the last one stays. */
 let states: PublishState[];
@@ -75,7 +85,9 @@ beforeEach(() => {
         return Response.json({});
       }
       if (url.includes("registry")) return Response.json({ name: registry });
-      return Response.json(url.includes("check") ? check : states[0]);
+      return url.includes("check")
+        ? Response.json(check, { status: "error" in check ? 500 : 200 })
+        : Response.json(states[0]);
     }),
   );
 });
@@ -168,6 +180,7 @@ it("shows how far the upload is, and stops it", async () => {
   states = [{ publishing: { stage: "checking", percent: 100 }, last: null }];
   show();
   expect(await screen.findByText("Checking")).toBeTruthy();
+  expect(screen.getByText(/You can leave this page/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 });
 
@@ -204,6 +217,12 @@ it("says why a world can't be published, and how one failed", async () => {
   expect(screen.queryByText("Couldn't publish")).toBeNull();
   cleanup();
 
+  check = { error: "Raw", about: { problem: "no-user" } };
+  show();
+  expect(await screen.findByText("Can't publish yet")).toBeTruthy();
+  expect(screen.getByText(/such as user:kim, or ask Arona to/)).toBeTruthy();
+  cleanup();
+
   check = CHECK;
   states = [
     {
@@ -212,7 +231,7 @@ it("says why a world can't be published, and how one failed", async () => {
     },
   ];
   show();
-  expect(await screen.findByText(/^This world changed meanwhile/)).toBeTruthy();
+  expect(await screen.findByText(/^This world changed while/)).toBeTruthy();
   expect(await button(`Publish to ${HARBOR}`)).toBeTruthy();
   cleanup();
 

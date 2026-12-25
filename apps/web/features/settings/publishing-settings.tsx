@@ -6,6 +6,7 @@ import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { useFormatter, useTranslations } from "use-intl";
 import { useGeneral } from "@/hooks/use-general";
+import { useWorldUpdate } from "@/hooks/use-world-update";
 import {
   cancelPublish,
   fetchPublish,
@@ -22,6 +23,7 @@ import {
   type PublishTrouble,
 } from "@/lib/publish/publish";
 import { worldPictureUrl } from "@/lib/source/general/http";
+import { useSources } from "@/lib/source/provider";
 import { Button } from "@/ui/button";
 import { ClampText } from "@/ui/clamp-text";
 import { cx } from "@/ui/cx";
@@ -225,12 +227,17 @@ function EnterCode({
 /** Why publishing failed, in the reader's own words if we have any. */
 function useWhy() {
   const t = useTranslations("settingsPages.publishing");
+  const { operator } = useSources();
+  const { admin } = useWorldUpdate();
   return ({ error, about }: PublishFailure): string =>
     !about
       ? error
       : about.problem === "behind"
         ? t("behind", { version: about.version ?? "" })
-        : t(`problems.${about.problem}`);
+        : about.problem === "no-user"
+          ? // Theirs, while the world runs: another would make them someone else.
+            t("problems.no-user", { id: operator.id || "user:alex", admin })
+          : t(`problems.${about.problem}`);
 }
 
 /** The world as others will find it, over what to do next about it. */
@@ -348,14 +355,18 @@ function PublishWorld({
               />
             ) : publishing ? (
               <div className="flex items-end gap-4">
-                <ProgressBar
-                  className="flex-1"
-                  label={t(`stages.${publishing.stage}`)}
-                  value={
-                    publishing.stage === "sending" ? publishing.percent : null
-                  }
-                  statusText={publishing.stage === "sending" ? undefined : ""}
-                />
+                <div className="flex flex-1 flex-col gap-2">
+                  <ProgressBar
+                    label={t(`stages.${publishing.stage}`)}
+                    value={
+                      publishing.stage === "sending" ? publishing.percent : null
+                    }
+                    statusText={publishing.stage === "sending" ? undefined : ""}
+                  />
+                  {publishing.stage === "checking" ? (
+                    <p className="text-xs text-ui-soft">{t("checkingNote")}</p>
+                  ) : null}
+                </div>
                 {publishing.stage === "checking" ? null : (
                   <Button
                     tone="ghost"
@@ -469,16 +480,14 @@ export function PublishingSettings() {
   const { enabled, data, error } = useGeneral();
   const isReady = !enabled || data || error;
   const name = registry.data?.name;
+  const trouble = check.error?.cause as PublishTrouble | undefined;
   return (
     <SettingsPage title={t("title")}>
       {registry.error || name === null ? (
         <Callout>{t("unavailable")}</Callout>
       ) : check.error ? (
-        <Callout tone="danger">
-          {why({
-            error: check.error.message,
-            about: check.error.cause as PublishTrouble | undefined,
-          })}
+        <Callout tone="danger" title={trouble && t("notYet")}>
+          {why({ error: check.error.message, about: trouble })}
         </Callout>
       ) : name && check.data && isReady ? (
         <PublishWorld registry={name} check={check.data} />

@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { findGit, repoGit, text, type Git } from "./git.ts";
+import { findGit, repoGit, text, type Git, withConfig } from "./git.ts";
 import {
   authoredPage,
   commitRelease,
@@ -353,6 +353,12 @@ describe("signedIn", () => {
     );
     expect(() => header("https://example.com/me/other.git")).toThrow();
     expect(() => header("https://example.org/me/harbor.git")).toThrow();
+    // Told more, it still has it.
+    const more = withConfig(bin, { "http.lowSpeedTime": "60" });
+    const settings = text(repoGit(more, world), ["config", "--list"]);
+    expect(settings).toContain(`http.${repository}.extraheader=Authorization:`);
+    expect(settings).toContain("credential.helper=\n");
+    expect(settings).toContain("http.lowspeedtime=60");
   });
 });
 

@@ -636,8 +636,8 @@ export function startSending(
 }
 
 /**
- * For a world's first version: the version tags here are its creator's own, or
- * of a world that's gone, and would be taken for later ones.
+ * Before a world's first version is sent: the version tags here are its
+ * creator's own, or of a world that's gone, and would be taken for later ones.
  */
 export function setTagsAside(git: Git): void {
   for (const tag of text(git, ["tag", "--list"]).split("\n"))
@@ -663,7 +663,6 @@ export function standOnPublished(
   from: string,
 ): void {
   const { commit, version, repository, entry } = release;
-  if (version === 1) setTagsAside(git);
   git(["update-ref", `refs/tags/v${version}.0.0`, commit]);
   git(["config", "remote.origin.url", repository]);
   setRegistryEntry(git, "installed", entry);

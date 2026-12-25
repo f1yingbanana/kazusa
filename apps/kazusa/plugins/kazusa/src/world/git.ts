@@ -85,24 +85,25 @@ export function findGit(
 }
 
 /**
- * `bin` with `config` over every file's; not on a command line, others can
- * read.
+ * `bin` with `config` over every file's, and over what it was given already;
+ * not on a command line, others can read.
  */
 export function withConfig(
   bin: GitBinary,
   config: Readonly<Record<string, string>>,
 ): GitBinary {
+  const given = Number(bin.env.GIT_CONFIG_COUNT ?? 0);
   const entries = Object.entries(config).flatMap<[string, string]>(
     ([key, value], at) => [
-      [`GIT_CONFIG_KEY_${at}`, key],
-      [`GIT_CONFIG_VALUE_${at}`, value],
+      [`GIT_CONFIG_KEY_${given + at}`, key],
+      [`GIT_CONFIG_VALUE_${given + at}`, value],
     ],
   );
   return {
     ...bin,
     env: {
       ...bin.env,
-      GIT_CONFIG_COUNT: String(entries.length / 2),
+      GIT_CONFIG_COUNT: String(given + entries.length / 2),
       ...Object.fromEntries(entries),
     },
   };
