@@ -637,6 +637,26 @@ describe("the picture in a character's box", () => {
     );
   });
 
+  it("can't be removed while a new one is on its way", async () => {
+    mocks.characters = [hina];
+    let arrive = (_url: string) => {};
+    mocks.uploadPicture.mockImplementationOnce(
+      () => new Promise((resolve) => (arrive = resolve)),
+    );
+    const { container } = facts();
+    const remove = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Remove Hina's profile picture",
+    });
+    fireEvent.change(container.querySelector("input[type=file]")!, {
+      target: { files: [new File(["face"], "f.png", { type: "image/png" })] },
+    });
+    await waitFor(() => expect(remove.disabled).toBe(true));
+    fireEvent.click(remove);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    arrive("");
+    await waitFor(() => expect(remove.disabled).toBe(false));
+  });
+
   it("offers to add a missing one, and nothing to remove", () => {
     mocks.characters = [{ ...hina, avatarUrl: undefined }];
     expect(picture(facts().container)).toBeUndefined();

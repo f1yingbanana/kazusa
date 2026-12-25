@@ -137,6 +137,8 @@ function PictureControls({
         </FileInputTrigger>
         <button
           type="button"
+          disabled={busy}
+          data-disabled={busy ? "" : undefined}
           aria-label={t("pictures.removeLabel", { what })}
           onClick={onRemove}
           className={buttonClass({
