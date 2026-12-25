@@ -45,9 +45,10 @@ function useTitled(chats: readonly ObservedChat[]): ObservedChat[] {
   const { byId: charactersById } = useCharacters();
   return useMemo(() => {
     // The operator talks to characters too, and isn't on the roster.
-    const nameOf = (id: string) =>
+    const nameIn = (chat: ObservedChat) => (id: string) =>
       charactersById.get(id)?.name ??
       (id === operator.id ? operator.name : undefined) ??
+      chat.gone?.[id] ??
       id;
     const titleLabels = {
       justYou: t("justYou"),
@@ -56,7 +57,7 @@ function useTitled(chats: readonly ObservedChat[]): ObservedChat[] {
     };
     return chats.map((chat) => ({
       ...chat,
-      name: chatTitle(chat, player.id, nameOf, titleLabels),
+      name: chatTitle(chat, player.id, nameIn(chat), titleLabels),
     }));
   }, [chats, charactersById, player.id, operator.id, operator.name, t]);
 }

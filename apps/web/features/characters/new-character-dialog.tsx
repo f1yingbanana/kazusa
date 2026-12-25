@@ -11,6 +11,7 @@ import { Button } from "@/ui/button";
 import { Dialog, DialogClose, DialogFoot, DialogPanel } from "@/ui/dialog";
 import { TextField } from "@/ui/field";
 import { SwitchRow } from "@/ui/switch";
+import { useIdPast } from "./id-past";
 
 /**
  * Someone new, by name. Simulated, they join the cast at once, offstage, and
@@ -86,6 +87,7 @@ function NewCharacterForm({
       })
     : "";
   const id = typedId ?? auto;
+  const { warning, mayTake } = useIdPast(id);
   const problemCode =
     (typedId === undefined || (!idEdited && !id)) && !named
       ? undefined
@@ -101,6 +103,7 @@ function NewCharacterForm({
     setBusy(true);
     try {
       if (simulated) {
+        if (!(await mayTake())) return;
         await change(() => createCharacter({ id, name: named }));
         toast.success(t("createdTitle", { name: named }), {
           description: t("createdDescription"),
@@ -177,6 +180,7 @@ function NewCharacterForm({
             </Button>
           }
         />
+        {simulated ? warning : null}
         <SwitchRow
           label={t("simulatedLabel")}
           hint={simulated ? t("simulatedHint") : t("wikiOnlyHint")}

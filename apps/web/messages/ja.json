@@ -1061,6 +1061,9 @@
       "stop": "停止",
       "showWords": "文字で読む",
       "position": "再生位置"
+    },
+    "gone": {
+      "title": "{name}は削除されました"
     }
   },
   "world": {
@@ -1525,7 +1528,7 @@
       "searchPlaceholder": "{count, plural, other {#人のキャラクターを検索}}"
     },
     "detail": {
-      "notFound": "「{id}」というキャラクターはいません。",
+      "notFound": "このワールドにはいません。",
       "folds": {
         "states": "ステート",
         "friends": "フレンド",
@@ -1895,6 +1898,11 @@
       "deleteRecordingDescription": "音声クローンを行うすべてのモデルで使用されています。",
       "removePickConfirm": "{name}の{provider}音声を削除します",
       "deleteRecordingConfirm": "{name}の録音を削除します"
+    },
+    "idPast": {
+      "named": "このIDは以前{name}のものでした",
+      "unnamed": "このIDの人物を知っているキャラクターがいます",
+      "body": "ほかのキャラクターの記憶や以前のチャットは、新しいキャラクターのものになります。このまま使うなら「確定」を、使わないならIDを変更してください。"
     }
   },
   "wiki": {
@@ -2011,12 +2019,19 @@
       "delete": {
         "title": "{name}を削除しますか？",
         "placeDescription": "中にある場所は上位のエリアへ移動します。この操作は元に戻せません。",
+        "characterDescription": "ページ、記憶、画像は完全に削除されます。チャットは残ります。",
         "description": "この操作は元に戻せません。",
         "agentConfirm": "{name}を完全に削除します",
         "success": "{name}を削除しました",
-        "error": "削除できませんでした",
+        "error": "{name}を削除できませんでした",
         "relocated": "{id}は{to}へ移動しました",
-        "updatedPages": "{count, plural, other {ほか#ページを更新}}"
+        "updatedPages": "{count, plural, other {ほか#ページを更新}}",
+        "knownBy": "{count, plural, other {{names}と知り合いです}}",
+        "others": "{count, plural, other {ほか#人}}",
+        "stillRemembered": "{name}のことは覚えたままですが、連絡は取れなくなります。",
+        "orInactive": "{name}のことは覚えたままですが、連絡は取れなくなります。非アクティブにすれば、すべて残したまま{name}を休ませられます。",
+        "makeInactive": "非アクティブにする",
+        "madeInactive": "{name}を非アクティブにしました"
       },
       "duplicate": {
         "title": "{name}を複製",

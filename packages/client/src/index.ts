@@ -92,6 +92,8 @@ export const ChatSchema = z.object({
   type: ChatTypeSchema,
   name: z.string(),
   members: z.array(z.string()),
+  /** Members who were deleted, by id, with the name they last spoke under. */
+  gone: z.record(z.string(), z.string()).optional(),
   /** Huddles only: the place where the conversation is happening. */
   placeId: z.string().optional(),
   /** Groups only: anyone can join it by its address, as the owner set. */
@@ -1948,13 +1950,26 @@ export type CharacterCreatePayload = z.infer<
 >;
 
 /**
- * POST /kazusa/character/delete. Takes a character out of the cast: offstage,
- * out of `openclaw.json`, their page and workspace deleted for good.
+ * POST /kazusa/character/delete. Deletes a character for good: out of
+ * `openclaw.json` and their group chats, their page, workspace and sessions
+ * gone. What others heard them say and remember of them stays, as do their
+ * chats. Answers with a `WikiEditResult`, as deleting any page does.
  */
 export const CharacterDeletePayloadSchema = z.object({ id: CharacterIdSchema });
 export type CharacterDeletePayload = z.infer<
   typeof CharacterDeletePayloadSchema
 >;
+
+/** GET /kazusa/character/past?id=: what a character, or an id, leaves behind. */
+export const CharacterPastResponseSchema = z.object({
+  /** Characters who have talked with them, or have a page on them. */
+  knownBy: z.array(z.string()),
+  /** Someone has this id, or had it: they are known, or have chats. */
+  used: z.boolean(),
+  /** The name they last spoke under, if they ever did. */
+  name: z.string().optional(),
+});
+export type CharacterPastResponse = z.infer<typeof CharacterPastResponseSchema>;
 
 export const CharacterCreateResponseSchema = z.object({ id: z.string() });
 export type CharacterCreateResponse = z.infer<
@@ -2868,8 +2883,8 @@ export type WikiSavePayload = z.infer<typeof WikiSavePayloadSchema>;
 /**
  * POST /kazusa/wiki/delete. The page is deleted for good. A World Wiki place
  * takes the map with it: what was in it moves up to its area, connections to it
- * go, homes and people there go to its area. With `base`, only the version that
- * was read; 409 as for a save.
+ * go, homes and people there go to its area. Links to any deleted page become
+ * plain text. With `base`, only the version that was read; 409 as for a save.
  */
 export const WikiDeletePayloadSchema = WikiSavePayloadSchema.pick({
   id: true,

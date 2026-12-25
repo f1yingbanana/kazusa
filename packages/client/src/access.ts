@@ -176,6 +176,7 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["character/stage", policy("POST", "manage")],
   ["character/create", policy("POST", "manage")],
   ["character/delete", policy("POST", "manage")],
+  ["character/past", policy("GET", "manage")],
   ["avatar", policy("GET", "observe")],
   ["sticker", policy("GET", "observe")],
   ["portraits", policy("GET", "observe")],

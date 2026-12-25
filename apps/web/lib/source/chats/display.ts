@@ -69,7 +69,9 @@ export function chatTitle(
 export function chatSubject(chat: ChatInfo, userId: string): EntityRef | null {
   const others = chat.members.filter((id) => id !== userId);
   if (isOneOnOne(chat, userId) || (chat.draft && others.length === 1)) {
-    return others[0] ? { kind: "character", id: others[0] } : null;
+    if (!others[0]) return null;
+    // Someone deleted has nothing to show but the chat.
+    if (!chat.gone?.[others[0]]) return { kind: "character", id: others[0] };
   }
   return { kind: "chat", id: chat.id };
 }

@@ -353,7 +353,7 @@ function ChatRow({
         last,
         chat,
         self,
-        (id) => profiles.byId.get(id)?.name ?? "",
+        (id) => profiles.byId.get(id)?.name ?? chat.gone?.[id] ?? "",
         {
           sticker: previewT("sticker"),
           picture: previewT("picture"),

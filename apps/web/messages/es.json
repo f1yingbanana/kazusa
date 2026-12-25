@@ -1061,6 +1061,9 @@
       "stop": "Detener",
       "showWords": "Ver el texto",
       "position": "Posición"
+    },
+    "gone": {
+      "title": "{name} se eliminó"
     }
   },
   "world": {
@@ -1525,7 +1528,7 @@
       "searchPlaceholder": "Buscar {count, plural, one {# personaje} other {# personajes}}"
     },
     "detail": {
-      "notFound": "No hay nadie llamado «{id}» aquí.",
+      "notFound": "No está en este mundo.",
       "folds": {
         "states": "Estados",
         "friends": "Amigos",
@@ -1895,6 +1898,11 @@
       "deleteRecordingDescription": "Todos los modelos que clonan la usan.",
       "removePickConfirm": "Quita la voz de {provider} de {name}",
       "deleteRecordingConfirm": "Elimina la grabación de {name}"
+    },
+    "idPast": {
+      "named": "{name} ya usó este ID",
+      "unnamed": "Otros ya conocen a alguien con este ID",
+      "body": "Lo que otros recuerdan y los chats antiguos pasarán a ser del nuevo personaje. Confirma para usarlo igualmente o cambia el ID."
     }
   },
   "wiki": {
@@ -2011,12 +2019,19 @@
       "delete": {
         "title": "¿Eliminar {name}?",
         "placeDescription": "Los lugares dentro suben a su área. No se puede deshacer.",
+        "characterDescription": "Su página, sus recuerdos y sus imágenes se eliminan para siempre. Sus chats se quedan.",
         "description": "No se puede deshacer.",
         "agentConfirm": "Elimina {name} para siempre",
         "success": "Eliminado: {name}",
-        "error": "No se pudo eliminar",
+        "error": "No se pudo eliminar {name}",
         "relocated": "{id} ahora está en {to}",
-        "updatedPages": "{count, plural, one {# otra página actualizada} other {# otras páginas actualizadas}}"
+        "updatedPages": "{count, plural, one {# otra página actualizada} other {# otras páginas actualizadas}}",
+        "knownBy": "{names} {count, plural, one {conoce} other {conocen}} a este personaje",
+        "others": "{count, plural, one {# más} other {# más}}",
+        "stillRemembered": "Seguirán recordando a {name}, pero no podrán contactar.",
+        "orInactive": "Seguirán recordando a {name}, pero no podrán contactar. Si desactivas a {name}, queda en pausa y se conserva todo.",
+        "makeInactive": "Desactivar",
+        "madeInactive": "{name} ya no está activo"
       },
       "duplicate": {
         "title": "Duplicar {name}",

@@ -66,7 +66,12 @@ import { MemoryIndex } from "./index.ts";
 import { ledgerRenderer } from "../context-engine/context-engine.ts";
 import type { Episode, EpisodeQuery } from "../messaging/episodes.ts";
 import { lintMap } from "../location/world.ts";
-import { renameCards, renamedText } from "../location/pages.ts";
+import {
+  renameCards,
+  renamedText,
+  orRestore,
+  unlinkPage,
+} from "../location/pages.ts";
 import type { PlaceEdits } from "../location/register.ts";
 import { readFrontmatter } from "../markdown/frontmatter.ts";
 import {
@@ -79,6 +84,7 @@ import { lintPersonal, lintWorld, type LintFinding } from "./lint.ts";
 import { composePage, splitPage, withMembership } from "./form.ts";
 import {
   pageKind,
+  parsePage,
   plainLinks,
   type Certainty,
   type HistoryLine,
@@ -289,6 +295,13 @@ export interface EpisodeWithin {
 export type ChunkEmbedder = Embedder & { readonly vectors: string };
 
 export interface MemoryService {
+  /**
+   * Deletes a page of the world's wiki, and the links to it in every wiki.
+   * Returns the other pages that changed.
+   */
+  readonly removePage: (id: string) => readonly string[];
+  /** Whether `agentId`'s own wiki has a page on `other`. */
+  readonly hasPageOn: (agentId: string, other: string) => boolean;
   /** Public display name for a wiki link; never returns page contents. */
   readonly pageName: (reference: string) => string | undefined;
   /**
@@ -775,7 +788,48 @@ export function registerMemory(
       }
     };
 
+  /** Deletes a page of the world's wiki, or of a character's own. */
+  const removePage = (input: {
+    readonly id: string;
+    readonly agent?: string;
+    readonly base?: string | null;
+  }): string[] => {
+    const personal = input.agent
+      ? path.join(workspaceOf(input.agent), "wiki")
+      : undefined;
+    const root = personal ?? worldDir;
+    const gone = deleteSource(root, input);
+    alwaysKnown.clear();
+    try {
+      return orRestore(path.join(root, gone.path), gone.text, () => {
+        index.invalidateWorld();
+        // Their links to a page the world has too lead there now.
+        if (personal && index.world().pages.has(input.id)) return [];
+        return unlinkPage({
+          world: worldDir,
+          wikis: personal
+            ? [personal]
+            : [
+                worldDir,
+                // Not in a deleted character's own, which goes with them.
+                ...listAgentIds(currentConfig(api))
+                  .filter((agent) => agent !== input.id)
+                  .map((agent) => path.join(workspaceOf(agent), "wiki")),
+              ],
+          page: parsePage(gone.text, gone.path),
+          cwd: process.cwd(),
+        }).map((edit) => edit.path);
+      });
+    } finally {
+      index.invalidateWorld();
+    }
+  };
+
   const service: MemoryService = {
+    removePage: (id) =>
+      readSource(worldDir, id).exists ? removePage({ id }) : [],
+    hasPageOn: (agentId, other) =>
+      readSource(path.join(workspaceOf(agentId), "wiki"), other).exists,
     sleep,
     warm: (request) => {
       const planned = {
@@ -1695,7 +1749,7 @@ export function registerMemory(
         listAgentIds(currentConfig(api)).includes(payload.id)
       ) {
         sendJson(res, 400, {
-          error: `${payload.id} is a character in this world; their card can't be deleted while they are.`,
+          error: `${page.name} is a character in this world. Delete the character, not only their page.`,
         });
         return;
       }
@@ -1715,12 +1769,9 @@ export function registerMemory(
         } satisfies WikiEditResult);
         return;
       }
-      deleteSource(root, payload);
-      index.invalidateWorld();
-      alwaysKnown.clear();
       sendJson(res, 200, {
         id: payload.id,
-        changed: [],
+        changed: removePage(payload),
         relocated: [],
       } satisfies WikiEditResult);
     } catch (error) {

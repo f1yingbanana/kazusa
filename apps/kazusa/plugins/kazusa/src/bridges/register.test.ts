@@ -24,6 +24,8 @@ type Handler = (req: unknown, res: unknown) => Promise<boolean>;
 
 afterEach(() => resetSharedBridge());
 
+const roster = () => new Set(["sensei", "hina"]);
+
 function setup() {
   const config = { gateway: { auth: { token: "test-service-token" } } };
   const routes: Record<string, Handler> = {};
@@ -154,7 +156,7 @@ function setup() {
         playing: async () => playing,
       },
       userSettings: createUserSettings(settingsStore),
-      roster: () => new Set(["sensei", "hina"]),
+      roster,
       keys,
       transport,
       store,
@@ -353,7 +355,7 @@ describe("registerBridges", () => {
       "sensei",
       { action: "join", sessionKey: "chat:group:office" },
       undefined,
-      new Set(["sensei", "hina"]),
+      roster,
     );
     expect(h.messaging.send).toHaveBeenCalledWith(
       "sensei",
@@ -364,7 +366,7 @@ describe("registerBridges", () => {
         requestId: "discord:900",
       },
       undefined,
-      new Set(["sensei", "hina"]),
+      roster,
       true,
     );
     expect(h.messaging.postAsGuest).not.toHaveBeenCalled();
@@ -420,7 +422,7 @@ describe("registerBridges", () => {
           requestId: "discord:2",
         },
         undefined,
-        new Set(["sensei", "hina"]),
+        roster,
         true,
       ),
     );

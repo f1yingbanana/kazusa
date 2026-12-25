@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { useCastChange } from "@/hooks/use-characters";
+import { useIdPast } from "../characters/id-past";
 import { useSaveWikiPage } from "@/hooks/use-wiki";
 import { createCharacter } from "@/lib/source/characters/http";
 import { saveWikiForm } from "@/lib/source/wiki/editor";
@@ -160,12 +161,15 @@ function NewPageForm({
       ? undefined
       : checkId(id, existing, { character });
 
+  const { warning, mayTake } = useIdPast(id);
+
   async function submit() {
     if (busy || !named || problem) return;
     setBusy(true);
     const wikiKind: WikiKind = person ? "person" : "concept";
     try {
       if (character) {
+        if (!(await mayTake())) return;
         await change(() => createCharacter({ id, name: named }));
         toast.success(t("newPage.characterCreated", { name: named }));
         onDone();
@@ -288,6 +292,7 @@ function NewPageForm({
             </Button>
           }
         />
+        {character ? warning : null}
         {!agent && person ? (
           <SwitchRow
             label={t("newPage.simulatedLabel")}

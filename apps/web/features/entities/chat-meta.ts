@@ -42,6 +42,7 @@ export function useChatTitle(id: string): {
   mine: boolean;
   readable: boolean;
   members: readonly string[];
+  gone?: Chat["gone"];
   ended?: boolean;
   placeId?: string;
   joinable?: boolean;
@@ -61,6 +62,7 @@ export function useChatTitle(id: string): {
       mine: true,
       readable: true,
       members: mine.members,
+      gone: mine.gone,
       placeId: mine.placeId,
       joinable: mine.joinable,
       draft: mine.draft,
@@ -73,6 +75,7 @@ export function useChatTitle(id: string): {
       mine: false,
       readable: true,
       members: observed.members,
+      gone: observed.gone,
       ended: observed.ended,
       placeId: observed.placeId,
       joinable: observed.joinable,

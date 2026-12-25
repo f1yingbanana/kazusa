@@ -17,7 +17,7 @@ function setup(playing: { id: string; name: string } | undefined) {
     incoming: new Set(["iori"]),
     outgoing: new Set<string>(),
   }));
-  const manageFriend = vi.fn(async () => "asked" as const);
+  const manageFriend = vi.fn<Messaging["manageFriend"]>(async () => "asked");
   registerMessagingHttp(
     {
       config: { gateway: { auth: { token: "token" } } },
@@ -95,6 +95,9 @@ describe("friends routes", () => {
       "hina",
       payload,
       undefined,
+      expect.any(Function),
+    );
+    expect(h.manageFriend.mock.lastCall?.[3]?.()).toEqual(
       new Set(["hina", "ako", "iori"]),
     );
   });

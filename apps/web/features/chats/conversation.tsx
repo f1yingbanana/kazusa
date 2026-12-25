@@ -20,7 +20,7 @@ import { COMPOSER_DOCK } from "@/ui/composer";
 import { cx } from "@/ui/cx";
 import { CharacterAvatar } from "../characters/character-avatar";
 import { ConversationHeader } from "./conversation-header";
-import { FriendGate, useStrangersCopy } from "./friend-gate";
+import { FriendGate, GoneNote, useStrangersCopy } from "./friend-gate";
 import { ChatAlone, ChatFailure, EmptyRoom } from "./notices";
 import { ReplyBox } from "./reply-box";
 import { Transcript } from "./transcript";
@@ -88,6 +88,7 @@ export function Conversation({
   );
   const alone = !chat.draft && chat.type === "group" && others.length === 0;
   const [other] = others;
+  const gone = chat.type === "direct" && other && chat.gone?.[other];
   const friendship =
     chat.type === "direct" && self === player.id && other
       ? friendshipWith(other)
@@ -158,7 +159,9 @@ export function Conversation({
               : undefined
           }
         />
-        {other && friendship && friendship !== "friends" ? (
+        {gone ? (
+          <GoneNote name={gone} />
+        ) : other && friendship && friendship !== "friends" ? (
           <FriendGate
             key={friendship}
             id={other}
