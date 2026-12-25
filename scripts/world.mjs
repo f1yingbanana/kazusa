@@ -695,6 +695,10 @@ async function agentDatabases(stateDir) {
     openOpenClawAgentDatabase({ agentId, path: file, env: process.env }).db;
 }
 
+/** A picture without what it says besides the picture, still the right way up. */
+const uprightPicture = async (raw) =>
+  plainPicture(raw, (await sharp(raw).metadata()).orientation);
+
 /** Makes the save `ref` into a file for `read-file`, and names it. */
 export async function packFile(root, ref, report) {
   const { world } = liveGit(root);
@@ -703,6 +707,7 @@ export async function packFile(root, ref, report) {
   return packSave(gitOrFail(root), world, ref, {
     kazusaVersion: kazusaVersion(root),
     newAgentDatabase: await agentDatabases(state),
+    plainPicture: uprightPicture,
     report,
   });
 }
@@ -978,7 +983,7 @@ async function storeArt(git, world, release) {
       const raw = readFileSync(path.join(world, file.path));
       const content = file.path.endsWith(".wav")
         ? plainRecording(raw)
-        : plainPicture(raw, (await sharp(raw).metadata()).orientation);
+        : await uprightPicture(raw);
       // One with nothing to hide goes from where it is, if it's still that.
       return content.equals(raw)
         ? { ...file, seen: blobId(raw) }

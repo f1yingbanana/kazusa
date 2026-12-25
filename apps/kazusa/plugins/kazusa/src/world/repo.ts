@@ -332,6 +332,22 @@ export function setRegistryEntry(
   git(["config", `kazusa.${as}.registry`, entry.registry]);
 }
 
+/**
+ * Whether the world came in a file its owner didn't vouch for: whom the console
+ * wears is then theirs to say, never an update's. Kept in git's config here,
+ * which no file, save or update brings.
+ */
+export function isUntrusted(git: Git): boolean {
+  try {
+    return text(git, ["config", "kazusa.untrusted"]) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export const setUntrusted = (git: Git, untrusted: boolean): void =>
+  void git(["config", "kazusa.untrusted", String(untrusted)]);
+
 /** `owner/name` of a repository on GitHub. */
 export const githubRepo = (url: string): string | undefined =>
   /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(url)?.[1];

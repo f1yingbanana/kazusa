@@ -364,7 +364,10 @@ export function SavesDialog() {
   const [name, setName] = useState("");
   /** What this page has asked for and awaits: `save`, or a save it deletes. */
   const [posting, setPosting] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{
+    readonly title: string;
+    readonly why: string;
+  } | null>(null);
   /** The request this page saw running, to act once it ends. */
   const watched = useRef<string | null>(null);
   const running = isRunning(request);
@@ -392,7 +395,10 @@ export function SavesDialog() {
     if (watched.current !== request.id) return;
     watched.current = null;
     if (request.phase === "failed") {
-      setFailure(request.error ?? t("somethingWentWrong"));
+      setFailure({
+        title: t("failedTitle"),
+        why: request.error ?? t("somethingWentWrong"),
+      });
     } else if (request.op === "load") {
       window.location.reload();
     } else {
@@ -413,7 +419,10 @@ export function SavesDialog() {
     try {
       await action();
     } catch (caught) {
-      setFailure(caught instanceof Error ? caught.message : String(caught));
+      setFailure({
+        title: t("failedTitle"),
+        why: caught instanceof Error ? caught.message : String(caught),
+      });
     } finally {
       setPosting(null);
     }
@@ -450,8 +459,8 @@ export function SavesDialog() {
         ) : (
           <>
             {failure ? (
-              <Callout tone="danger" title={t("failedTitle")}>
-                {failure}
+              <Callout tone="danger" title={failure.title}>
+                {failure.why}
               </Callout>
             ) : null}
             {!loading && !supervised ? (
@@ -512,7 +521,10 @@ export function SavesDialog() {
                       onDownload={() => {
                         setFailure(null);
                         file.download(entry.ref).catch((caught: Error) => {
-                          setFailure(caught.message);
+                          setFailure({
+                            title: t("fileFailedTitle"),
+                            why: caught.message,
+                          });
                         });
                       }}
                       onLoad={() => void run("load", () => load(entry.ref))}

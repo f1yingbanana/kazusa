@@ -236,7 +236,8 @@
       "listError": "Couldn't list the saves.",
       "actionError": "That didn't work.",
       "fileHasKey": "{file} holds what looks like an API key. Take it out, save, and download that save.",
-      "noRoom": "There isn't enough free space. It needs {needed}, and {free} is free."
+      "noRoom": "There isn't enough free space. It needs {needed}, and {free} is free.",
+      "wikiPage": "“{page}” in {name}'s wiki"
     },
     "worldUpdate": {
       "fallbackAdmin": "your admin",
@@ -397,7 +398,8 @@
       "download": "Download",
       "preparingFile": "Getting the file ready… {percent}%",
       "downloadTitle": "Download this save?",
-      "downloadDescription": "Anyone with the file can read its chats and what characters remember, and see the pictures you sent. The API keys you saved in Kazusa aren't in it."
+      "downloadDescription": "Anyone with the file can read its chats and what characters remember, and see the pictures you sent. The API keys you saved in Kazusa aren't in it.",
+      "fileFailedTitle": "Couldn't make the file"
     },
     "more": {
       "trigger": "Menu",
@@ -3305,12 +3307,11 @@
         "switchFallbackDescription": "Current download will stop.",
         "openFailedTitle": "Couldn't open that file",
         "switchFileDescription": "Opening {current} will stop, and we'll switch to {next}.",
-        "trust": "Use its skills, plugins and updates",
-        "trustHint": "They can run commands and use your API keys. Tick this only if you made the file or trust who did. Without them, some things may not work, and you can't add them later.",
+        "trust": "Use its skills, plugins and update source",
+        "trustHint": "They can run commands and use your API keys. If the file is your own, tick this. If you're unsure, leave it off: some things may not work, and you can't add them later.",
         "fileSavedAt": "A game in progress, saved {time}",
-        "fileWarningTitle": "Only open files from people you trust",
-        "fileWarning": "{name} reads this world and can run commands on the computer running Kazusa.",
-        "fileConsole": "The console"
+        "fileWarningTitle": "Don't continue unless you trust who made this file",
+        "fileWarning": "An AI agent reads this world and can run commands on the computer running Kazusa."
       },
       "cast": {
         "title": "Who starts active?",

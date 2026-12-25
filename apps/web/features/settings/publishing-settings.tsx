@@ -94,7 +94,7 @@ function Cover({ name, fixed }: { name: string; fixed: boolean }) {
       {fixed ? null : (
         <Button
           size="sm"
-          className="absolute inset-e-3 top-3"
+          className="absolute end-3 top-3"
           onClick={() => openSettings("general")}
         >
           <ImagePlusIcon aria-hidden />

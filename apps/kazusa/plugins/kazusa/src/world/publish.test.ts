@@ -143,9 +143,11 @@ describe("SECRET", () => {
     // One cut short.
     `-----BEGIN OPENSSH PRIVATE KEY-----\\n${key(64)}\\n`,
   ])("takes all of %s", (secret) => {
-    expect(`{"a":"it is ${secret}"}`.replace(SECRET, "")).toBe(
-      '{"a":"it is "}',
-    );
+    // After a line break or the like, as JSON has it, and as JSON in JSON does.
+    for (const before of [" ", "\n", "\\n", "\\t", "\\u000b", "\\\\n"])
+      expect(`{"a":"it is${before}${secret}"}`.replace(SECRET, "")).toBe(
+        `{"a":"it is${before}"}`,
+      );
   });
 
   it.each([

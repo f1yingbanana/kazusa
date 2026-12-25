@@ -712,8 +712,12 @@ through, and stored as plain text if something in it was replaced. One that
 can't be unpacked stops the download. A file of the world's with a key in it
 (any but a picture, recording or typeface) stops it too and is named, since only
 its owner can say what it should be. A key of no known shape that somebody
-pasted into a chat still goes. The world's own folder is written
-`{kazusa-world}`, and put back as the new one's.
+pasted into a chat still goes, and file names aren't looked through. The world's
+own folder is written `{kazusa-world}`, and put back as the new one's.
+
+Sent pictures go without what a photo says of where and with what it was taken
+(`plainPicture`, as in publishing); one that can't be read stays behind. A GIF
+or AVIF, and the pictures among the world's files, go as they are.
 
 **Anybody could have made one**, so opening takes no more than that list either:
 
@@ -730,15 +734,20 @@ pasted into a chat still goes. The world's own folder is written
   put in the world, and can't be later: the game goes on without them.
 - Nor is the console anybody of the world's without it (`kazusa.systemAgent`).
   It runs commands without asking, and their page and `MEMORY.md` would be in
-  its system prompt. It can still read the world's pages, so setup warns of any
-  file, ticked or not. A world opened by its git address has no such question.
+  its system prompt. That holds for later updates, whose `package.json` is the
+  creator's: git's config here keeps that the box was off (`isUntrusted`), and
+  while it does an update leaves the console as it is, whoever its owner has
+  picked since. No file, save or update writes that config. The console can
+  still read the world's pages, so setup warns of any file, ticked or not. A
+  world opened by its git address has no such question.
 - Where it updates from is the file's word too (its trailers), called every
   hour, and an update brings skills and plugins. Without the tick, only an
   address Kazusa offers itself is used (`world-sources.json`, the starter's);
   from any other the world gets no updates. With it, any `https` one that isn't
   on this machine or its network (`isPrivate`). That goes by the name alone: a
   public name that leads to a private address is still asked, though it would
-  have to answer with a certificate for that name.
+  have to answer with a certificate for that name, and git follows where an
+  address redirects it, as it does for one typed in setup.
 - Its registry entry comes as `installed`, never `published`: the registry says
   who may publish it.
 - The game starts paused.

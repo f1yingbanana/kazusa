@@ -21,7 +21,6 @@ import {
 } from "@kazusa/client";
 import { z } from "zod";
 import { mergeWorldPlugins } from "./world-plugins.ts";
-import { isPageId } from "../../../kazusa/plugins/kazusa/src/world/release-files.ts";
 import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   openedWorld,
@@ -258,9 +257,9 @@ export interface WorldOption {
   readonly defaultUserCharacter?: string;
   /**
    * From a file: its game goes on, so there is no cast to choose. With when it
-   * was saved, and the name of who its console is if its maker is `trusted`.
+   * was saved.
    */
-  readonly file?: { readonly savedAt?: string; readonly console?: string };
+  readonly file?: { readonly savedAt?: string };
 }
 
 /** A world on offer: `scripts/world.mjs list` gives one per source. */
@@ -598,23 +597,16 @@ export function createSetup(
     const dir = liveDir;
     const world = await readWorld(dir);
     if (id === FILE_ID) {
-      const face = world.kazusa.systemAgent;
-      const card =
-        face && isPageId(face)
-          ? await readCard(path.join(dir, "shared/wiki"), face)
-          : undefined;
-      // A stranger's word, in a sentence of Kazusa's own.
-      const name = card && frontmatterField(card, "name")?.slice(0, 40);
       return {
         id,
         downloaded: true,
         title: world.kazusa.title ?? world.displayName ?? world.name,
         description: world.description ?? "",
-        systemAgent: face ?? CONSOLE_ID,
+        systemAgent: world.kazusa.systemAgent ?? CONSOLE_ID,
         characters: [],
         groups: [],
         defaultCast: [],
-        file: { ...openedWorld(dir), ...(name ? { console: name } : {}) },
+        file: { ...openedWorld(dir) },
       };
     }
     const workspaces = path.join(dir, "workspaces");

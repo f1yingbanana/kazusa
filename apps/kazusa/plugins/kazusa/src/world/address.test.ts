@@ -20,6 +20,9 @@ it.each([
   ["https://router", true],
   ["https://nas.local./x", true],
   ["https://a.localhost", true],
+  ["https://localhost.localdomain", true],
+  // 192.168.0.5, by 6to4.
+  ["https://[2002:c0a8:5::1]", true],
   ["not an address", true],
 ])("%s: %s", (url, own) => {
   expect(isPrivate(url)).toBe(own);

@@ -12,6 +12,7 @@ import { text, type Git } from "../world/git.ts";
 import {
   commitOf,
   downloadedRelease,
+  isUntrusted,
   PLAY,
   standOn,
   versionOf,
@@ -273,6 +274,7 @@ export function registerWorldUpdate(
           const template = commitTree(git, release.commit);
           const plan = planUpdate(world, template, commitTree(git, base), {
             layout,
+            keepConsole: isUntrusted(git),
           });
           const change = plan.changes.find(
             (one) => one.path === file || one.from === file,
@@ -383,6 +385,7 @@ export function registerWorldUpdate(
       };
       const plan = planUpdate(world, template, commitTree(git, base), {
         layout,
+        keepConsole: isUntrusted(git),
       });
       // Whether the user can go back if it goes wrong.
       const saved = before

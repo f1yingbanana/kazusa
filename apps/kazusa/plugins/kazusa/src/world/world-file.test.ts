@@ -21,17 +21,21 @@ import { openOpenClawAgentDatabase } from "openclaw/plugin-sdk/sqlite-runtime";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openMessageDatabase } from "../messaging/message-database.ts";
 import { CHUNKS, MESSAGES } from "../messaging/message-tables.ts";
-import { GAME_STORES, OWN_STORES } from "./game-data.ts";
+import { planUpdate } from "../world-update/plan.ts";
+import { commitTree } from "../world-update/tree.ts";
+import { GAME_STORES, OWN_STORES, writtenAs } from "./game-data.ts";
 import { findGit, repoGit, text, type Git } from "./git.ts";
 import {
   initWorld,
   isClone,
+  isUntrusted,
   originOf,
   PLAY,
   registryEntry,
   setRegistryEntry,
 } from "./repo.ts";
-import { newSaveRef, saveGame } from "./saves.ts";
+import { plainPicture } from "./plain-picture.ts";
+import { loadGame, newSaveRef, saveGame } from "./saves.ts";
 import {
   forgetOpened,
   isNewer,
@@ -52,6 +56,8 @@ const KEYS = {
   pasted: "sk-planted00000000000000004",
   // OpenClaw itself takes the one above out of what it keeps, but not this.
   other: `nvapi-planted${"0".repeat(48)}5`,
+  // One JSON writes otherwise than it is.
+  quoted: 'planted-"quoted\\key"-0006',
 };
 
 let root: string;
@@ -242,7 +248,7 @@ async function play(): Promise<void> {
   put("workspaces/bo/IDENTITY.md", "# Bo\n");
   put("shared/plugins/mine/index.js", "run();\n");
   put(".state/.env", `OPENCLAW_GATEWAY_TOKEN=${KEYS.gateway}\n`);
-  put(".state/kazusa/sent-pictures/abc.webp", "a picture");
+  put(".state/kazusa/sent-pictures/abc.gif", "a picture");
   put(
     "openclaw.json",
     JSON.stringify({
@@ -272,7 +278,7 @@ async function play(): Promise<void> {
     ["chats", "group:g", { kind: "group", members: ["amy", "bo"] }],
     ["desires", "amy", { note: `heard ${KEYS.bridge} at ${world}/x` }],
     ["bridges", "discord", { token: KEYS.bridge }],
-    ["models", "world", { model: "m1" }],
+    ["models", "world", { model: "m1", apiKey: KEYS.quoted }],
   ]);
   await say([
     [direct("amy", "user:player"), "Here is my key, console."],
@@ -290,7 +296,11 @@ async function play(): Promise<void> {
 async function download(kazusaVersion = "0.11.0"): Promise<string> {
   const ref = newSaveRef(git);
   saveGame(git, world, ref, { kind: "save", kazusaVersion });
-  packSave(bin, world, ref, { kazusaVersion, newAgentDatabase });
+  await packSave(bin, world, ref, {
+    kazusaVersion,
+    newAgentDatabase,
+    plainPicture: async (raw) => plainPicture(raw),
+  });
   return written(readPacked(bin, world));
 }
 
@@ -419,9 +429,7 @@ describe("a world's file", () => {
     expect(stores.desires.amy).toEqual({
       note: `heard [key removed] at ${into}/x`,
     });
-    expect(read(into, ".state/kazusa/sent-pictures/abc.webp")).toBe(
-      "a picture",
-    );
+    expect(read(into, ".state/kazusa/sent-pictures/abc.gif")).toBe("a picture");
     // Kazusa opens its messages as its own, and searches them.
     const store = openMessageDatabase({
       path: path.join(into, ".state/kazusa/messages.sqlite"),
@@ -505,10 +513,66 @@ describe("a world's file", () => {
     ]);
   }, 40_000);
 
+  it("finds a key after whatever JSON writes before it", async () => {
+    await play();
+    const lines = ["\n", "\t", "\u000b", "\r\n"].flatMap((before) =>
+      [KEYS.other, KEYS.quoted, KEYS.provider].map(
+        (key) => `Mine:${before}${key}`,
+      ),
+    );
+    const all = [...lines, JSON.stringify({ lines })];
+    // Short ones, and ones OpenClaw keeps compressed.
+    const said = ["", "and so on, ".repeat(120)].flatMap((rest) =>
+      all.map((line) => `${line} ${rest}`),
+    );
+    expect(openclaw(world, said)).toHaveLength(said.length);
+    const db = new DatabaseSync(
+      path.join(world, ".state/state/openclaw.sqlite"),
+    );
+    db.prepare(
+      "INSERT INTO plugin_state_entries VALUES ('kazusa', '@retained.desires', 'bo', ?)",
+    ).run(JSON.stringify({ lines: all }));
+    db.close();
+    const file = await download();
+    const into = await open(file);
+    const { stores } = await place(into, true);
+    const out = everything(into) + JSON.stringify(stores);
+    const forms = Object.values(KEYS).flatMap(writtenAs);
+    expect(forms.filter((one) => out.includes(one))).toEqual([]);
+    expect(out).toContain("Mine:\\n[key removed]");
+  }, 40_000);
+
+  it("takes out what a sent photo says of where it was taken", async () => {
+    await play();
+    const part = (marker: number, data: string) => {
+      const head = Buffer.from([0xff, marker, 0, 0]);
+      head.writeUInt16BE(data.length + 2, 2);
+      return Buffer.concat([head, Buffer.from(data, "latin1")]);
+    };
+    const photo = Buffer.concat([
+      Buffer.from([0xff, 0xd8]),
+      part(0xe1, "Exif\0\0 taken at home"),
+      part(0xdb, "table"),
+      Buffer.from([0xff, 0xd9]),
+    ]);
+    const sent = ".state/kazusa/sent-pictures";
+    writeFileSync(path.join(world, sent, "photo.jpg"), photo);
+    put(`${sent}/broken.jpg`, "no picture, taken at home");
+    const into = await open(await download());
+    await place(into, false);
+    expect(readFileSync(path.join(into, sent, "photo.jpg"))).toEqual(
+      plainPicture(photo),
+    );
+    expect(existsSync(path.join(into, sent, "broken.jpg"))).toBe(false);
+    expect(everything(into)).not.toContain("taken at home");
+  });
+
   it("isn't made while a page holds a key", async () => {
     await play();
     for (const [file, holds] of [
       ["workspaces/bo/notes.md", `Mine: ${KEYS.provider}\n`],
+      ["shared/stats.json", JSON.stringify({ note: `Mine:\n${KEYS.other}` })],
+      ["shared/stats.json", JSON.stringify({ note: `Mine: ${KEYS.quoted}` })],
       ["workspaces/amy/skills/dance/settings.toml", `KEY=${KEYS.pasted}\n`],
       // Across the first part of one too big to read whole.
       [
@@ -537,6 +601,10 @@ describe("a world's file", () => {
       expect(existsSync(path.join(into, one))).toBe(false);
     await place(into, true);
     for (const one of runs) expect(existsSync(path.join(into, one))).toBe(true);
+    // Setup failed there, and they thought better of it.
+    await place(into, false);
+    for (const one of runs)
+      expect(existsSync(path.join(into, one))).toBe(false);
   });
 
   it("updates from its own address only for someone trusted, else from one Kazusa offers", async () => {
@@ -590,8 +658,54 @@ describe("a world's file", () => {
       (JSON.parse(read(into, "package.json")) as { kazusa: unknown }).kazusa;
     await place(into, false);
     expect(kazusa()).toEqual({ config: { world: { title: "Harbor" } } });
+    const opened = repoGit(bin, into);
+    expect(isUntrusted(opened)).toBe(true);
+    // Its own creator's next version says who it is, and isn't listened to.
+    const theirs = {
+      ...(JSON.parse(text(opened, ["show", "v1.0.0:package.json"])) as {
+        kazusa: object;
+      }),
+      description: "Now with a harbor.",
+    };
+    const input = JSON.stringify(theirs);
+    const blob = text(opened, ["hash-object", "-w", "--stdin"], { input });
+    const next = text(opened, ["mktree"], {
+      input: `100644 blob ${blob}\tpackage.json\n`,
+    });
+    const release = text(opened, ["commit-tree", next, "-m", "2.0.0"]);
+    const update = () => {
+      const tree = commitTree(opened, release);
+      return planUpdate(into, tree, tree, {
+        layout: "keep",
+        keepConsole: isUntrusted(opened),
+      }).changes.find(({ path: file }) => file === "package.json");
+    };
+    expect(JSON.parse(update()!.text!)).toEqual({
+      ...theirs,
+      kazusa: { config: { world: { title: "Harbor" } } },
+    });
+    // Nor after a save is loaded, which brings the files of its time.
+    put("openclaw.json", "{}", into);
+    const ref = newSaveRef(opened);
+    saveGame(opened, into, ref, { kind: "save", kazusaVersion: "0.11.0" });
+    put("workspaces/amy/MEMORY.md", "# Later\n", into);
+    loadGame(opened, into, ref);
+    expect(read(into, "workspaces/amy/MEMORY.md")).toContain("went dark");
+    expect(kazusa()).not.toHaveProperty("systemAgent");
+    expect(isUntrusted(opened)).toBe(true);
+    // Whom its owner picks is theirs, and stays.
+    put(
+      "package.json",
+      JSON.stringify({ name: "harbor", kazusa: { systemAgent: "bo" } }),
+      into,
+    );
+    expect(JSON.parse(update()!.text!)).toMatchObject({
+      kazusa: { systemAgent: "bo" },
+    });
+
     await place(into, true);
     expect(kazusa()).toMatchObject({ systemAgent: "amy" });
+    expect(isUntrusted(opened)).toBe(false);
   });
 
   it("lists every store Kazusa keeps as the game's or this machine's", () => {

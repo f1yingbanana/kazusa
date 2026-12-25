@@ -236,7 +236,8 @@
       "listError": "セーブ一覧を取得できませんでした。",
       "actionError": "処理に失敗しました。",
       "fileHasKey": "{file}にAPIキーらしきものが含まれています。取り除いてセーブし直し、そのセーブをダウンロードしてください。",
-      "noRoom": "空き容量が足りません。{needed}必要ですが、空きは{free}です。"
+      "noRoom": "空き容量が足りません。{needed}必要ですが、空きは{free}です。",
+      "wikiPage": "{name}のWikiの「{page}」"
     },
     "worldUpdate": {
       "fallbackAdmin": "管理者",
@@ -397,7 +398,8 @@
       "download": "ダウンロード",
       "preparingFile": "ファイルを準備中… {percent}%",
       "downloadTitle": "このセーブをダウンロードしますか？",
-      "downloadDescription": "ファイルを受け取った人は、チャット、キャラクターの記憶、あなたが送った画像を見られます。Kazusaに保存したAPIキーは含まれません。"
+      "downloadDescription": "ファイルを受け取った人は、チャット、キャラクターの記憶、あなたが送った画像を見られます。Kazusaに保存したAPIキーは含まれません。",
+      "fileFailedTitle": "ファイルを作成できませんでした"
     },
     "more": {
       "trigger": "メニュー",
@@ -3305,12 +3307,11 @@
         "switchFallbackDescription": "現在のダウンロードを中止します。",
         "openFailedTitle": "ファイルを開けませんでした",
         "switchFileDescription": "{current}を開くのを中止し、{next}に切り替えます。",
-        "trust": "スキル、プラグイン、アップデートも使う",
-        "trustHint": "コマンドを実行し、あなたのAPIキーを使えます。自分で作ったファイルか、作成者を信頼できる場合だけチェックしてください。使わない場合は一部が動かないことがあり、後から追加することもできません。",
+        "trust": "スキル、プラグイン、アップデート元も使う",
+        "trustHint": "コマンドを実行し、あなたのAPIキーを使えます。自分のファイルならチェックしてください。わからない場合はチェックしないでください。一部が動かないことがあり、後から追加することもできません。",
         "fileSavedAt": "途中まで進んだゲーム（{time}にセーブ）",
-        "fileWarningTitle": "信頼できる人のファイルだけを開いてください",
-        "fileWarning": "{name}はこのワールドを読み、Kazusaが動いているコンピューターでコマンドを実行できます。",
-        "fileConsole": "コンソール"
+        "fileWarningTitle": "作成者を信頼できない場合は、続けないでください",
+        "fileWarning": "AIエージェントがこのワールドを読み、Kazusaが動いているコンピューターでコマンドを実行できます。"
       },
       "cast": {
         "title": "最初にアクティブにするのは？",

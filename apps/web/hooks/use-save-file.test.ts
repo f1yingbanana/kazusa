@@ -3,7 +3,13 @@ import { act } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "@/lib/i18n/testing";
+import type * as Characters from "./use-characters";
 import { useSaveFile } from "./use-save-file";
+
+vi.mock("./use-characters", async (original) => ({
+  ...(await original<typeof Characters>()),
+  useCharacters: () => ({ byId: new Map() }),
+}));
 
 afterEach(() => {
   vi.useRealTimers();

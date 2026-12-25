@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import type * as Characters from "@/hooks/use-characters";
 import type * as Saves from "@/hooks/use-saves";
 import { render } from "@/lib/i18n/testing";
 import { openSavesDialog } from "@/lib/state/ui-store";
@@ -30,11 +31,19 @@ vi.mock("@/hooks/use-saves", async (original) => ({
   }),
 }));
 
+vi.mock("@/hooks/use-characters", async (original) => ({
+  ...(await original<typeof Characters>()),
+  useCharacters: () => ({ byId: new Map([["bo", { name: "Bo" }]]) }),
+}));
+
 beforeAll(() => {
   Element.prototype.getAnimations = () => [];
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 // jsdom opens no popovers, so it takes a dialog for hidden.
 const button = (name: string) =>
@@ -60,4 +69,22 @@ it("says who can read the file before making one", async () => {
   ]);
   // One thing at a time.
   expect(button("Save now").hasAttribute("disabled")).toBe(true);
+});
+
+it("says where the key is that stops a file from being made", async () => {
+  const file = "workspaces/bo/wiki/notes.md";
+  vi.stubGlobal("fetch", async () =>
+    Response.json({
+      ref: "refs/saves/1",
+      error: "A key.",
+      about: { problem: "key", file },
+    }),
+  );
+  openSavesDialog();
+  render(createElement(SavesDialog));
+  fireEvent.click(button("Download"));
+  await screen.findByText(/^Anyone with the file can read/);
+  fireEvent.click(button("Confirm"));
+  expect(await screen.findByText("Couldn't make the file")).toBeTruthy();
+  expect(screen.getByText(/^“notes” in Bo's wiki holds/)).toBeTruthy();
 });

@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { useTranslations } from "use-intl";
 import type { WorldDownload } from "@/lib/run-script";
 import type { WorldOption } from "@/lib/setup/setup";
@@ -16,6 +22,8 @@ import { DownloadProgress } from "./download-progress";
 /** The picker's own choices: a world nobody listed, by its address or a file. */
 export const REPO = "repo";
 export const FROM_FILE = "from-file";
+/** What the server calls the world in a file (`FILE_ID`). */
+export const FILE_ID = "file";
 /** The intro's last line, which glides into the picker's heading. */
 export const TITLE_TRANSITION = { viewTransitionName: "setup-title" } as const;
 /** The picked world's cover, which flies from its card to fill the screen. */
@@ -43,6 +51,30 @@ function Glyphs({ action, still }: { action?: string; still: boolean }) {
 /** On a phone what a card asks for opens below the fold, under the last one. */
 export const showForm = (form: HTMLElement | null) =>
   form?.scrollIntoView({ block: "center" });
+
+/** Whether what `below` holds has scrolled under `heading`, which stays. */
+function useScrolledUnder() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const below = useRef<HTMLDivElement>(null);
+  const [under, setUnder] = useState(false);
+  useEffect(() => {
+    const look = () => {
+      if (heading.current && below.current)
+        setUnder(
+          below.current.getBoundingClientRect().top <
+            heading.current.getBoundingClientRect().bottom,
+        );
+    };
+    look();
+    window.addEventListener("scroll", look, { passive: true });
+    window.addEventListener("resize", look);
+    return () => {
+      window.removeEventListener("scroll", look);
+      window.removeEventListener("resize", look);
+    };
+  }, []);
+  return { heading, below, under };
+}
 
 /**
  * Worlds as portrait cards in a row (two to a row on a phone). The one hovered
@@ -77,6 +109,7 @@ export function WorldPicker({
   const [url, setUrl] = useState("");
   /** Covers that wouldn't load: a registry's come from wherever it keeps them. */
   const [missing, setMissing] = useState<readonly string[]>([]);
+  const { heading: headingRef, below, under } = useScrolledUnder();
   const inView = hovered ?? value;
   const world = worlds.find(({ id }) => id === inView);
   const defaultHeading = t("headingDefault");
@@ -141,15 +174,43 @@ export function WorldPicker({
     );
   };
 
+  const worldCard = (option: WorldOption) =>
+    card(
+      option.id,
+      option.title,
+      option.cover && !missing.includes(option.cover) ? (
+        <img
+          src={option.cover}
+          alt=""
+          referrerPolicy="no-referrer"
+          onError={() => setMissing([...missing, option.cover!])}
+          style={option.id === value ? COVER_TRANSITION : undefined}
+          className="size-full object-cover"
+        />
+      ) : (
+        <Glyphs
+          action={option.bundled ? t("newGlyph") : undefined}
+          still={inView !== option.id}
+        />
+      ),
+      option.downloaded && !option.bundled ? (
+        <span className="rounded-full bg-ui-accent-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-ui-accent-ink">
+          {t("ready")}
+        </span>
+      ) : undefined,
+    );
+
   return (
     <div className="my-auto flex flex-col items-center gap-6 sm:gap-8">
       <h1
+        ref={headingRef}
+        data-under={under || undefined}
         aria-label={heading}
         style={TITLE_TRANSITION}
         // Under the steps, so it stays while what a card asks for scrolls in.
         className={cx(
           STORY_TITLE,
-          "sticky top-12 z-5 break-keep min-h-[2lh] w-full py-1 before:absolute before:-inset-x-4 before:top-0 before:-bottom-5 before:-z-1 before:bg-linear-to-b before:from-ui-ground before:from-75% before:to-transparent sm:top-14 sm:min-h-0",
+          "sticky top-12 z-5 break-keep min-h-[2lh] w-full py-1 before:absolute before:-inset-x-4 before:top-0 before:-bottom-5 before:-z-1 before:bg-linear-to-b before:from-ui-ground before:from-75% before:to-transparent before:opacity-0 before:transition-opacity data-under:before:opacity-100 sm:top-14 sm:before:-inset-x-12 sm:min-h-0",
         )}
       >
         <span aria-hidden>
@@ -160,6 +221,7 @@ export function WorldPicker({
         </span>
       </h1>
       <div
+        ref={below}
         style={{ "--n": worlds.length + 2 } as CSSProperties}
         className="w-full sm:h-80 sm:w-[min(100%,calc(var(--n)*15rem+(var(--n)-1)*1.5rem))]"
       >
@@ -169,32 +231,7 @@ export function WorldPicker({
           onValueChange={onValueChange}
           className="grid h-full grid-cols-2 gap-4 sm:flex sm:flex-row sm:gap-6"
         >
-          {worlds.map((option) =>
-            card(
-              option.id,
-              option.title,
-              option.cover && !missing.includes(option.cover) ? (
-                <img
-                  src={option.cover}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  onError={() => setMissing([...missing, option.cover!])}
-                  style={option.id === value ? COVER_TRANSITION : undefined}
-                  className="size-full object-cover"
-                />
-              ) : (
-                <Glyphs
-                  action={option.bundled ? t("newGlyph") : undefined}
-                  still={inView !== option.id}
-                />
-              ),
-              option.downloaded && !option.bundled ? (
-                <span className="rounded-full bg-ui-accent-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-ui-accent-ink">
-                  {t("ready")}
-                </span>
-              ) : undefined,
-            ),
-          )}
+          {worlds.filter(({ id }) => id !== FILE_ID).map(worldCard)}
           {card(
             REPO,
             t("repoLabel"),
@@ -205,6 +242,8 @@ export function WorldPicker({
             t("fileLabel"),
             <Glyphs action={t("fileGlyph")} still={inView !== FROM_FILE} />,
           )}
+          {/* Beside where it came from, and over what is said of it. */}
+          {worlds.filter(({ id }) => id === FILE_ID).map(worldCard)}
         </RadioList>
       </div>
       <p

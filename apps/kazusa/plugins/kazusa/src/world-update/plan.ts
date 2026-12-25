@@ -26,6 +26,16 @@ import { blobId, filesOf, type Tree } from "./tree.ts";
 const PACKAGE = WORLD_PACKAGE;
 const LAYOUT_KEYS = ["fm:map"];
 
+/** The manifest `theirs`, with the console wearing whom it does in `ours`. */
+function withConsoleOf(theirs: string, ours: string): string {
+  type Manifest = { kazusa: Record<string, unknown> };
+  const next = JSON.parse(theirs) as Manifest;
+  const { systemAgent } = (JSON.parse(ours) as Manifest).kazusa;
+  if (next.kazusa.systemAgent === systemAgent) return theirs;
+  next.kazusa = { ...next.kazusa, systemAgent };
+  return `${JSON.stringify(next, null, 2)}\n`;
+}
+
 // ------------------------------------------------------------------- renames
 
 function renamesOf(template: Tree): Record<string, string> {
@@ -224,7 +234,11 @@ export function planUpdate(
   live: string,
   template: Tree,
   base: Tree,
-  options: { readonly layout: MergePolicy["layout"] },
+  options: {
+    readonly layout: MergePolicy["layout"];
+    /** The console stays who it is here (`isUntrusted`). */
+    readonly keepConsole?: boolean;
+  },
 ): Plan {
   const renames = renamesOf(template);
   // A release in the two-folder layout brings an older world's pages along.
@@ -341,8 +355,13 @@ export function planUpdate(
     if (file === PACKAGE) {
       if (!inT || !inL) continue;
       // The creator's, byte for byte: nothing of it is play's.
-      const next = templateText(file);
-      if (next !== read(path.join(live, file)))
+      const now = read(path.join(live, file));
+      const theirs = templateText(file);
+      const next =
+        options.keepConsole && theirs && now
+          ? withConsoleOf(theirs, now)
+          : theirs;
+      if (next !== now)
         changes.push({ path: file, outcome: "updated", text: next });
       continue;
     }

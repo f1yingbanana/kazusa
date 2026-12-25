@@ -55,9 +55,12 @@ export const ANONYMOUS = {
   GIT_COMMITTER_EMAIL: "kazusa@localhost",
 };
 
-/** What a provider key or token looks like, wherever it was pasted. */
+/**
+ * What a provider key or token looks like, wherever it was pasted. In JSON a
+ * line break before one is `\n`, whose `n` isn't part of it.
+ */
 export const SECRET = new RegExp(
-  `\\b(?:${[
+  `(?:\\b|(?<=\\\\(?:[bfnrt]|u[0-9a-fA-F]{4})))(?:${[
     // OpenAI, Anthropic, OpenRouter and those after them.
     "sk-[A-Za-z0-9_-]{20,}",
     "gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\\w{30,}|glpat-[\\w-]{20,}",

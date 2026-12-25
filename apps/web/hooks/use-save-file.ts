@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "use-intl";
+import { useCharacters } from "@/hooks/use-characters";
 import { formatBytes } from "@/lib/format";
 import type { FileProblem } from "../../kazusa/plugins/kazusa/src/world/world-file.ts";
 
@@ -22,6 +23,7 @@ interface Packing {
  */
 export function useSaveFile() {
   const t = useTranslations("hooks.saves");
+  const { byId } = useCharacters();
   const [preparing, setPreparing] = useState<{
     readonly ref: string;
     readonly percent: number;
@@ -40,7 +42,15 @@ export function useSaveFile() {
   /** Why it couldn't be made, in the reader's own words if we have any. */
   const failure = (file: Packing | null): string => {
     const about = file?.about;
-    if (about?.problem === "key") return t("fileHasKey", { file: about.file });
+    if (about?.problem === "key") {
+      // Where they'd look for it, when it's a page they can open here.
+      const [, id, page] =
+        /^workspaces\/([^/]+)\/wiki\/(.+)\.md$/.exec(about.file) ?? [];
+      const name = byId.get(id)?.name;
+      return t("fileHasKey", {
+        file: name ? t("wikiPage", { name, page }) : about.file,
+      });
+    }
     if (about?.problem === "no-room")
       return t("noRoom", {
         needed: formatBytes(about.needed),

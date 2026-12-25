@@ -665,7 +665,7 @@ describe("SetupGuide", () => {
       groups: [],
       defaultCast: [],
       systemAgent: "amy",
-      file: { savedAt: "2026-12-24T15:30:00.000Z", console: "Amy" },
+      file: { savedAt: "2026-12-24T15:30:00.000Z" },
     };
     let failure: unknown = {
       error: "",
@@ -706,10 +706,11 @@ describe("SetupGuide", () => {
     // Its game goes on, so nobody is picked and nobody is played.
     expect(screen.queryByRole("button", { name: "Characters" })).toBeNull();
     expect(screen.getByText(/saved Dec 24, 2026/)).toBeTruthy();
-    // It's the console that reads it, and who that is is the file's own word.
-    expect(screen.getByText(/^The console reads this world/)).toBeTruthy();
+    // Last, over what is said of it.
+    expect(screen.getAllByRole("radio").at(-1)).toBe(
+      screen.getByRole("radio", { name: /My harbor/ }),
+    );
     fireEvent.click(trust);
-    expect(screen.getByText(/^Amy reads this world/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() => {
       const start = fetchMock.mock.calls.find(

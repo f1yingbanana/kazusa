@@ -236,7 +236,8 @@
       "listError": "No se pudieron cargar las partidas guardadas.",
       "actionError": "No funcionó.",
       "fileHasKey": "{file} contiene lo que parece una clave API. Quítala, guarda la partida y descarga ese guardado.",
-      "noRoom": "No hay suficiente espacio libre. Se necesitan {needed} y quedan {free}."
+      "noRoom": "No hay suficiente espacio libre. Se necesitan {needed} y quedan {free}.",
+      "wikiPage": "La página «{page}» de la wiki de {name}"
     },
     "worldUpdate": {
       "fallbackAdmin": "tu administrador",
@@ -397,7 +398,8 @@
       "download": "Descargar",
       "preparingFile": "Preparando el archivo… {percent}%",
       "downloadTitle": "¿Descargar esta partida?",
-      "downloadDescription": "Quien tenga el archivo podrá leer sus chats y lo que recuerdan los personajes, y ver las imágenes que enviaste. Las claves API que guardaste en Kazusa no están en él."
+      "downloadDescription": "Quien tenga el archivo podrá leer sus chats y lo que recuerdan los personajes, y ver las imágenes que enviaste. Las claves API que guardaste en Kazusa no están en él.",
+      "fileFailedTitle": "No se pudo crear el archivo"
     },
     "more": {
       "trigger": "Menú",
@@ -3305,12 +3307,11 @@
         "switchFallbackDescription": "Se detendrá la descarga actual.",
         "openFailedTitle": "No se pudo abrir el archivo",
         "switchFileDescription": "Se dejará de abrir {current} y pasaremos a {next}.",
-        "trust": "Usar sus habilidades, plugins y actualizaciones",
-        "trustHint": "Pueden ejecutar comandos y usar tus claves API. Marca esta casilla solo si hiciste el archivo o confías en quien lo hizo. Sin ellos, puede que algo no funcione, y no podrás añadirlos después.",
+        "trust": "Usar sus habilidades, plugins y origen de actualizaciones",
+        "trustHint": "Pueden ejecutar comandos y usar tus claves API. Si el archivo es tuyo, marca esta casilla. Si no lo sabes, déjala sin marcar: puede que algo no funcione, y no podrás añadirlos después.",
         "fileSavedAt": "Una partida en curso, guardada el {time}",
-        "fileWarningTitle": "Abre solo archivos de personas en quienes confíes",
-        "fileWarning": "{name} lee este mundo y puede ejecutar comandos en el ordenador donde funciona Kazusa.",
-        "fileConsole": "La consola"
+        "fileWarningTitle": "No continúes si no confías en quien hizo este archivo",
+        "fileWarning": "Un agente de IA lee este mundo y puede ejecutar comandos en el ordenador donde funciona Kazusa."
       },
       "cast": {
         "title": "¿Quién empieza activo?",

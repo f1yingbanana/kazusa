@@ -29,6 +29,7 @@ import { Intro } from "./intro";
 import { OBSERVER, PlayAsPicker } from "./play-as-picker";
 import {
   COVER_TRANSITION,
+  FILE_ID,
   FROM_FILE,
   REPO,
   showForm,
@@ -46,8 +47,6 @@ const SLOW_START_MS = 300_000;
  */
 const WELCOME_WAIT_MS = 5_000;
 const START_POLL_MS = 1_000;
-/** What the server calls the world in a file (`FILE_ID`). */
-const FILE_ID = "file";
 
 type StepId = "world" | "cast" | "play" | "keys";
 
@@ -165,7 +164,8 @@ function Starting({
 
 /**
  * What there is to know before going on with a world somebody saved to a file.
- * Its text reaches the console, which can run commands, whatever is ticked.
+ * An agent that can run commands reads it, whatever is ticked. It says the same
+ * either way, with nothing in it that the file could have written.
  */
 function OpenedFile({
   file,
@@ -195,9 +195,7 @@ function OpenedFile({
         icon={<TriangleAlertIcon />}
         title={t("fileWarningTitle")}
       >
-        {t("fileWarning", {
-          name: (trusted && file.console) || t("fileConsole"),
-        })}
+        {t("fileWarning")}
       </Callout>
       <label className="flex cursor-pointer items-start gap-3">
         <CheckBox

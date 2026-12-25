@@ -15,8 +15,11 @@ for (const [net, prefix] of [
   ["224.0.0.0", 3],
 ] as const)
   PRIVATE.addSubnet(net, prefix, "ipv4");
+// What carries an IPv4 one inside, by the old ways through (Teredo, 6to4).
+PRIVATE.addSubnet("2001::", 32, "ipv6");
+PRIVATE.addSubnet("2002::", 16, "ipv6");
 
-/** The internet's own part of IPv6; what stands for an IPv4 one is outside. */
+/** The internet's own part of IPv6. */
 const PUBLIC_IPV6 = new BlockList();
 PUBLIC_IPV6.addSubnet("2000::", 3, "ipv6");
 
@@ -32,9 +35,10 @@ export function isPrivate(url: string): boolean {
   if (!host) return true;
   const kind = isIP(host);
   if (kind === 4) return PRIVATE.check(host, "ipv4");
-  if (kind === 6) return !PUBLIC_IPV6.check(host, "ipv6");
+  if (kind === 6)
+    return PRIVATE.check(host, "ipv6") || !PUBLIC_IPV6.check(host, "ipv6");
   return (
     !host.includes(".") ||
-    /\.(?:localhost|local|lan|internal|home\.arpa)$/.test(host)
+    /\.(?:localhost|localdomain|local|lan|internal|home\.arpa)$/.test(host)
   );
 }

@@ -29,6 +29,7 @@ import {
   secretsIn,
   secretsOf,
   withoutConsole,
+  writtenAs,
   type GameStores,
 } from "./game-data.ts";
 import {
@@ -50,6 +51,7 @@ import {
   registryEntry,
   RELEASE_TAG,
   setRegistryEntry,
+  setUntrusted,
   standOn,
 } from "./repo.ts";
 import { findSave, SHARED_DB, trailersOf } from "./saves.ts";
@@ -249,20 +251,23 @@ function publicAddress(address: string | undefined): string | undefined {
  * `readPacked`. The save itself, the world and its Gateway are left alone.
  * Returns what to call it.
  */
-export function packSave(
+export async function packSave(
   bin: GitBinary,
   world: string,
   ref: string,
   {
     kazusaVersion,
     newAgentDatabase,
+    plainPicture,
     report = () => {},
   }: {
     readonly kazusaVersion: string | null;
     readonly newAgentDatabase: NewAgentDatabase;
+    /** A PNG, JPEG or WebP without where and with what it was taken. */
+    readonly plainPicture: (raw: Buffer) => Promise<Buffer>;
     readonly report?: (progress: GitProgress) => void;
   },
-): string {
+): Promise<string> {
   const git = repoGit(bin, world);
   const save = findSave(git, ref);
   if (!save) throw new Error("That save is gone.");
@@ -316,15 +321,13 @@ export function packSave(
         ...secretsIn(shared),
         ...secretsOf(config),
         ...secretsHere(world),
-      ];
+      ].flatMap(writtenAs);
       refuseSecrets(bin, git, scratch, entries, secrets);
       replacements = new Map([
         ...secrets.map((secret) => [secret, REMOVED] as const),
-        // And as it is inside JSON, where Windows' `\` is written twice.
-        ...[world, realpathSync(world)].flatMap((dir) => [
-          [dir, HERE] as const,
-          [JSON.stringify(dir).slice(1, -1), HERE] as const,
-        ]),
+        ...[world, realpathSync(world)]
+          .flatMap(writtenAs)
+          .map((dir) => [dir, HERE] as const),
       ]);
       stores = readStores(shared);
     } finally {
@@ -370,9 +373,14 @@ export function packSave(
       rmSync(path.dirname(to), { recursive: true, force: true });
     }
     entries.push(
-      ...files.filter(
-        (file) => file.path.startsWith(`${SENT_PICTURES}/`) && isState(file),
-      ),
+      ...(await plainSent(
+        git,
+        scratch,
+        files.filter(
+          (file) => file.path.startsWith(`${SENT_PICTURES}/`) && isState(file),
+        ),
+        plainPicture,
+      )),
     );
 
     // Where this world is published, its creator goes on with that one.
@@ -413,10 +421,82 @@ function secretsHere(world: string): string[] {
     return readFileSync(path.join(world, ".state/.env"), "utf8")
       .split("\n")
       .map((line) => line.slice(line.indexOf("=") + 1).trim())
+      .map((value) => value.replace(/^(["'])(.*)\1$/, "$2"))
       .filter((value) => value.length >= 16);
   } catch {
     return [];
   }
+}
+
+interface GameFile {
+  readonly path: string;
+  readonly mode: string;
+  readonly blob: string;
+  readonly bytes: number;
+}
+
+/**
+ * The pictures people sent, without what a photo says of where and when it was
+ * taken. One that can't be read stays here, since nobody could say what is in
+ * it. A GIF or AVIF goes as it is: `plainPicture` doesn't know them.
+ */
+async function plainSent(
+  git: Git,
+  scratch: string,
+  pictures: readonly GameFile[],
+  plainPicture: (raw: Buffer) => Promise<Buffer>,
+): Promise<GameFile[]> {
+  const kept: GameFile[] = [];
+  for (const batch of inBatches(pictures)) {
+    const contents = readBlobs(
+      git,
+      batch.map(({ blob }) => blob),
+    );
+    const changed: { file: GameFile; at: string }[] = [];
+    for (const file of batch) {
+      const raw = contents.get(file.blob)!;
+      if (/\.(?:gif|avif)$/.test(file.path)) {
+        kept.push(file);
+        continue;
+      }
+      const plain = await plainPicture(raw).catch(() => undefined);
+      if (!plain) continue;
+      if (plain.equals(raw)) {
+        kept.push(file);
+        continue;
+      }
+      const at = path.join(scratch, `picture-${changed.length}`);
+      writeFileSync(at, plain);
+      changed.push({ file, at });
+    }
+    if (!changed.length) continue;
+    const blobs = text(
+      git,
+      ["hash-object", "-w", "--no-filters", "--stdin-paths"],
+      { input: `${changed.map(({ at }) => at).join("\n")}\n` },
+    ).split("\n");
+    for (const [n, { file }] of changed.entries())
+      kept.push({ ...file, blob: blobs[n] });
+  }
+  return kept;
+}
+
+/** `files` a few at a time, no more than is read at once but for a big one. */
+function* inBatches<T extends { readonly bytes: number }>(
+  files: readonly T[],
+): Generator<T[]> {
+  let batch: T[] = [];
+  let bytes = 0;
+  for (const file of files) {
+    if (batch.length && bytes + file.bytes > READ_AT_ONCE) {
+      yield batch;
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(file);
+    bytes += file.bytes;
+  }
+  if (batch.length) yield batch;
 }
 
 /** Pictures, recordings, films and typefaces, where nobody writes a key. */
@@ -443,26 +523,18 @@ function refuseSecrets(
         { problem: "key", file },
       );
   };
-  let batch: (typeof files)[number][] = [];
-  let bytes = 0;
-  const flush = () => {
+  const written = files.filter((file) => !MEDIA.test(file.path));
+  const small = written.filter(({ bytes }) => bytes <= READ_AT_ONCE);
+  for (const batch of inBatches(small)) {
     const contents = readBlobs(
       git,
       batch.map(({ blob }) => blob),
     );
     for (const file of batch)
       refuse(file.path, contents.get(file.blob)!.toString("utf8"));
-    batch = [];
-    bytes = 0;
-  };
-  for (const file of files) {
-    if (MEDIA.test(file.path)) continue;
-    if (file.bytes <= READ_AT_ONCE) {
-      if (bytes + file.bytes > READ_AT_ONCE) flush();
-      batch.push(file);
-      bytes += file.bytes;
-      continue;
-    }
+  }
+  for (const file of written) {
+    if (file.bytes <= READ_AT_ONCE) continue;
     const whole = path.join(scratch, "whole");
     extract(bin, git, file.blob, whole);
     const input = openSync(whole, "r");
@@ -478,7 +550,6 @@ function refuseSecrets(
       rmSync(whole);
     }
   }
-  flush();
 }
 
 const packedRef = (git: Git): string | undefined =>
@@ -844,6 +915,7 @@ export async function placeGame(
   if (!commit) throw new Error("Open the file again.");
   const files = filesOf(git, commit);
   placeAddresses(git, commit, trusted ? () => true : isOffered);
+  setUntrusted(git, !trusted);
   if (trusted)
     writeOut(
       git,
@@ -855,6 +927,10 @@ export async function placeGame(
       ),
     );
   else {
+    // An earlier try may have been trusted.
+    for (const file of files)
+      if (!isSafe(file.path) && !isState(file))
+        rmSync(path.join(world, file.path), { force: true });
     const pkg = JSON.parse(
       text(git, ["cat-file", "blob", `${commit}:package.json`]),
     ) as { kazusa: Record<string, unknown> };

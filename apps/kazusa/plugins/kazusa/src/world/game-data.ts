@@ -63,12 +63,19 @@ export type Replacements = ReadonlyMap<string, string>;
 
 const SECRETS = new RegExp(SECRET, "g");
 
+/** `text` as it is, inside JSON, and inside JSON that is a string of JSON's. */
+export function writtenAs(text: string): string[] {
+  const inside = JSON.stringify(text).slice(1, -1);
+  return [text, inside, JSON.stringify(inside).slice(1, -1)];
+}
+
 /** With what looks like a key taken out too, whoever's it is. */
 export function replaceIn(value: string, replacements: Replacements): string {
   let out = value;
   for (const [from, to] of replacements) out = out.replaceAll(from, to);
   return out.replace(SECRETS, REMOVED);
 }
+
 /** What stands where a key was. */
 export const REMOVED = "[key removed]";
 

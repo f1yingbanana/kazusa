@@ -236,7 +236,8 @@
       "listError": "无法加载存档列表。",
       "actionError": "操作失败。",
       "fileHasKey": "{file} 中疑似含有 API 密钥。请将其删除并重新存档，然后下载新的存档。",
-      "noRoom": "可用空间不足：需要 {needed}，仅剩 {free}。"
+      "noRoom": "可用空间不足：需要 {needed}，仅剩 {free}。",
+      "wikiPage": "{name}的百科“{page}”"
     },
     "worldUpdate": {
       "fallbackAdmin": "你的管理员",
@@ -397,7 +398,8 @@
       "download": "下载",
       "preparingFile": "正在准备文件… {percent}%",
       "downloadTitle": "下载此存档？",
-      "downloadDescription": "任何拿到该文件的人都能看到其中的聊天、角色的记忆和你发送的图片。你保存在 Kazusa 中的 API 密钥不在其中。"
+      "downloadDescription": "任何拿到该文件的人都能看到其中的聊天、角色的记忆和你发送的图片。你保存在 Kazusa 中的 API 密钥不在其中。",
+      "fileFailedTitle": "无法制作文件"
     },
     "more": {
       "trigger": "菜单",
@@ -3305,12 +3307,11 @@
         "switchFallbackDescription": "当前下载将会停止。",
         "openFailedTitle": "无法打开该文件",
         "switchFileDescription": "将停止打开 {current}，并切换到 {next}。",
-        "trust": "使用其中的技能、插件和更新",
-        "trustHint": "它们可以执行命令并使用你的 API 密钥。只有文件是你自己制作的，或者你信任制作者时才勾选。不勾选的话，部分功能可能无法使用，之后也无法再添加。",
+        "trust": "使用其中的技能、插件和更新来源",
+        "trustHint": "它们可以执行命令并使用你的 API 密钥。如果文件是你自己的，请勾选。如果不确定，就不要勾选：部分功能可能无法使用，之后也无法再添加。",
         "fileSavedAt": "进行中的游戏，保存于 {time}",
-        "fileWarningTitle": "只打开你信任的人提供的文件",
-        "fileWarning": "{name}会读取这个世界，并能在运行 Kazusa 的电脑上执行命令。",
-        "fileConsole": "控制台"
+        "fileWarningTitle": "如果不信任文件的制作者，请不要继续",
+        "fileWarning": "AI 助手会读取这个世界，并能在运行 Kazusa 的电脑上执行命令。"
       },
       "cast": {
         "title": "哪些角色初始登场？",
