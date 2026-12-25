@@ -274,24 +274,25 @@ start (`recoverStarts` in `world/starts.ts`), in a world from the starter that
 isn't at a registry yet. The `memory` store has each page as it was before a
 night, so the first night's are how they started. Only where that's certain:
 fewer nights than the 7 it keeps, as many as their transcript has turns that
-went over a day (one more is a night cut short, which isn't kept), and no page
-under another name with what a night wrote, as after a rename. A page deleted
-since stays deleted; other edits to a page a night changed don't go. On a copy
-of v8, that was all 18 characters with fewer than 7 nights, and all 846 of their
-pages were as their creator wrote them.
+went over a day (one more is a night cut short, which isn't kept), no such call
+without a result (Kazusa was killed before it came), and no page under another
+name with what a night wrote, as after a rename. A page deleted since stays
+deleted; other edits to a page a night changed don't go. On a copy of v8, that
+was all 18 characters with fewer than 7 nights, and all 846 of their pages were
+as their creator wrote them.
 
 Anyone else who slept without `.start/` has a night in the `memory` store, or
-`wiki/days`, or, if that night was cut short, a `reflect` in their transcript
-that ran or was never answered (`wentOverADay`; by day it refuses). Their pages
-are withheld (`withheld`, `withEarlier`): they go out as the last published
-version had them, or the starter, else with nothing, which the page says before
-it's published (`blank`). The character the creator plays is a character like
-any other: their page goes, `defaultUserCharacter` keeps naming them, and the
-next person starts as themselves until they pick them. The page of "Player" that
-the starter once had stays behind until somebody writes on it. Someone left with
-nothing goes with a new `MEMORY.md` holding only their name, since a folder is
-what puts them in the cast. The World Wiki goes as it is now, with what
-characters added, so the page asks its creator to look it over.
+`wiki/days`, or, if that night was cut short, a `reflect` that ran in their
+transcript (`wentOverADay`; by day it refuses). Their pages are withheld
+(`withheld`, `withEarlier`): they go out as the last published version had them,
+or the starter, else with nothing, which the page says before it's published
+(`blank`). The character the creator plays is a character like any other: their
+page goes, `defaultUserCharacter` keeps naming them, and the next person starts
+as themselves until they pick them. The page of "Player" that the starter once
+had stays behind until somebody writes on it. Someone left with nothing goes
+with a new `MEMORY.md` holding only their name, since a folder is what puts them
+in the cast. The World Wiki goes as it is now, with what characters added, so
+the page asks its creator to look it over.
 
 Only worlds started from the starter, or from their own page at the registry,
 can be published, and the registry takes the second kind only from their

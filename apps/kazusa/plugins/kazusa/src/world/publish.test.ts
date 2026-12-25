@@ -380,9 +380,7 @@ describe("readRelease", () => {
       answer("b", "start_task");
       expect(readRelease(world).lived).toEqual([]);
       expect(paths()).toContain("workspaces/ana/MEMORY.md");
-      // Killed before its result came, then after.
       call("c", "reflect");
-      expect(readRelease(world).lived).toEqual(["ana"]);
       answer("c", "reflect");
       expect(readRelease(world).lived).toEqual(["ana"]);
       expect(paths()).not.toContain("workspaces/ana/MEMORY.md");

@@ -387,17 +387,17 @@ describe("a night gone over", () => {
   it.each([
     [
       "keeps no start from pages a night cut short may have rewritten",
-      '{"role":"toolResult","toolName":"reflect","isError":false}',
+      '{"message":{"role":"toolResult","toolName":"reflect","isError":false}}',
       false,
     ],
     [
       "keeps the start of someone refused by day",
-      '{"role":"toolResult","toolName":"reflect","isError":true}',
+      '{"message":{"role":"toolResult","toolName":"reflect","isError":true}}',
       true,
     ],
     [
       "keeps the start of someone who falls asleep and goes over the day at once",
-      '{"content":[{"type":"toolCall","name":"start_task"},{"type":"toolCall","name":"reflect"}]}',
+      '{"message":{"role":"assistant","content":[{"type":"toolCall","name":"start_task"},{"type":"toolCall","name":"reflect"}]}}',
       true,
     ],
   ])("%s", async (_, event, isKept) => {

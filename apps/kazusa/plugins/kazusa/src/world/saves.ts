@@ -227,44 +227,59 @@ interface Said {
 }
 
 /**
- * How many turns of `id`'s went over a day, by their own transcript: those with
+ * The turns of `id`'s that went over a day, by their own transcript: those with
  * a `reflect` that ran, since by day it refuses. Each night is one turn, cut
- * short or not. Undefined when the transcript can't say, as when Kazusa was
- * killed between a call and its result: that one may have changed their pages.
+ * short or not. `isSure` unless some call has no result, as when Kazusa was
+ * killed in between. Throws when it can't be read.
  */
-export function turnsOfNights(world: string, id: string): number | undefined {
-  const turns = new Set<string>();
+function readNights(world: string, id: string) {
+  const turns = new Set<string | undefined>();
   const called = new Set<string>();
   const answered = new Set<string>();
-  try {
-    for (const event of eventsOf(world, id, '"reflect"')) {
-      const { message } = JSON.parse(event) as Said;
-      const turn = message?.__openclaw?.runId;
-      if (message?.role === "assistant" && Array.isArray(message.content))
-        for (const part of message.content as { name?: string; id?: string }[])
-          if (part.name === "reflect") called.add(`${turn} ${part.id}`);
-      if (message?.role !== "toolResult" || message.toolName !== "reflect")
-        continue;
-      // OpenClaw's own words for a result that never came.
-      if (event.includes("openclawSyntheticMissingToolResult")) continue;
-      if (!turn) return undefined;
-      answered.add(`${turn} ${message.toolCallId}`);
-      if (!message.isError) turns.add(turn);
-    }
-  } catch {
-    return undefined;
+  for (const event of eventsOf(world, id, '"reflect"')) {
+    const { message } = JSON.parse(event) as Said;
+    const turn = message?.__openclaw?.runId;
+    if (message?.role === "assistant" && Array.isArray(message.content))
+      for (const part of message.content as { name?: string; id?: string }[])
+        if (part.name === "reflect") called.add(`${turn} ${part.id}`);
+    if (message?.role !== "toolResult" || message.toolName !== "reflect")
+      continue;
+    // OpenClaw's own words for a result that never came.
+    if (event.includes("openclawSyntheticMissingToolResult")) continue;
+    answered.add(`${turn} ${message.toolCallId}`);
+    if (!message.isError) turns.add(turn);
   }
-  return [...called].every((call) => answered.has(call))
-    ? turns.size
-    : undefined;
+  const isSure =
+    !turns.has(undefined) && [...called].every((call) => answered.has(call));
+  return { turns: turns.size, isSure };
 }
 
 /**
- * Whether they may ever have gone over a day: a night cut short on 0.11.2 or
- * before changed their pages and left no other sign.
+ * How many turns of theirs went over a day. Undefined when the transcript can't
+ * say. Only with nobody awake: a call under way has no result yet.
  */
-export const wentOverADay = (world: string, id: string): boolean =>
-  turnsOfNights(world, id) !== 0;
+export function turnsOfNights(world: string, id: string): number | undefined {
+  try {
+    const { turns, isSure } = readNights(world, id);
+    return isSure ? turns : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether they ever went over a day: a night cut short on 0.11.2 or before
+ * changed their pages and left no other sign. Yes when it can't be read. A call
+ * without a result doesn't count: people fall asleep and go over the day in one
+ * message.
+ */
+export function wentOverADay(world: string, id: string): boolean {
+  try {
+    return readNights(world, id).turns > 0;
+  } catch {
+    return true;
+  }
+}
 
 /** The world's clock as the Gateway last kept it (Kazusa's `clock` store). */
 function storedSimTime(world: string): number | null {
