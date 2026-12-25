@@ -17,4 +17,5 @@ apps/kazusa/world
 apps/kazusa/world-*
 !apps/kazusa/world-sources.json
 apps/kazusa/old-worlds
+apps/kazusa/library
 **/.state

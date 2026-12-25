@@ -68,6 +68,7 @@ import {
 } from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
 import { PLUGIN } from "./build-plugin.mjs";
 import { capitalDrive, relinkWorkspaces } from "./drive-letter.mjs";
+import { clearLibrary } from "./old-library.mjs";
 import { clearOldTraces } from "./old-traces.mjs";
 import { syncSystemAgent, syncSystemAgentSkills } from "./system-agent.mjs";
 import {
@@ -234,12 +235,16 @@ for (const [port, name] of [
 // Staged before the last stop, so nothing has run it yet.
 if (existsSync(UPDATE.pending)) await updateAndRestart();
 clearTrash(ROOT);
-// Where setup kept a world that nobody had picked, 2.7 GB of it, until
-// 2026-12-24, and the installer's choice about that.
-for (const old of ["library", "install.json"])
-  rm(path.join(ROOT, "apps/kazusa", old), { recursive: true, force: true })
-    // The next start tries again.
-    .catch(() => {});
+// A world whose arrival was cut short, before anything can bring another.
+await rm(path.join(WORLD, ".state/arriving"), {
+  recursive: true,
+  force: true,
+}).catch(() => {});
+// Not waited for: it may take a while, and nothing reads the library any more.
+void clearLibrary(ROOT).then((kept) => {
+  for (const dir of kept)
+    console.log(`Kept a world from an older Kazusa in ${dir}.`);
+});
 if (CONTAINER) clearOtherBuildCaches(ROOT);
 // An update whose `npm ci` failed left a half-installed `node_modules`.
 if (

@@ -13,9 +13,10 @@
 # network, put HTTPS in front of it (a tunnel or a reverse proxy): signing in
 # sends the token.
 #
-# A world an older Kazusa made is set aside in `old-worlds/` rather than run.
+# A world an older Kazusa made is set aside in `old-worlds/` rather than run, and
+# so is a played one whose `openclaw.json` was deleted, once setup picks another.
 # Mount that too (`-v kazusa-old-worlds:/app/apps/kazusa/old-worlds`) when the
-# volume holds such a world, or what is set aside goes with the container.
+# volume may hold such a world, or what is set aside goes with the container.
 #
 # Whoever starts a container can make those choices ahead (`-e`, each read
 # only until the world is set up):

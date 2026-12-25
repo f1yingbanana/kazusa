@@ -107,6 +107,7 @@ describe("saves", () => {
     put(".state/agents/amy/agent/openclaw-agent.sqlite", "");
     put(".state/tmp/captures/owner.sqlite", "");
     put(".state/cache/x.sqlite", "");
+    put(".state/arriving/new/shared/x.sqlite", "");
     put(".state/kazusa/memory-vectors.sqlite", "");
     expect(stateDatabases(live)).toEqual([
       ".state/agents/amy/agent/openclaw-agent.sqlite",

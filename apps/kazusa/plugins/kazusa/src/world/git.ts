@@ -1,6 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Readable } from "node:stream";
 
@@ -177,18 +176,6 @@ export function pipeGit(
     input.pipe(stdin);
   }
   return { stdout: stdout!, done };
-}
-
-/** Git outside any repository, for what only names a URL (`ls-remote`). */
-export function plainGit(bin: GitBinary): Git {
-  return (args, options = {}) =>
-    execFileSync(bin.binary, args, {
-      cwd: tmpdir(),
-      env: bin.env,
-      input: options.input,
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
 }
 
 /** `git …` as trimmed text. */

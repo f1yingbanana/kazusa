@@ -3352,13 +3352,14 @@
         "sendFailed": "Sending it stopped. Check your connection and try again.",
         "fileDamaged": "It's damaged. Download it again.",
         "replaced": "Another world was chosen on another page. Choose yours again.",
-        "alreadySetUp": "A world is already set up. Reload this page to open it.",
+        "alreadySetUp": "A world is already set up.",
         "noRoom": "There isn't enough free space. It needs {needed}, and {free} is free."
       },
       "actions": {
         "back": "Back",
         "continue": "Continue",
-        "start": "Start"
+        "start": "Start",
+        "openIt": "Open it"
       }
     }
   },

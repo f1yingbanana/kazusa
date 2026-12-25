@@ -737,6 +737,96 @@ describe("SetupGuide", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
+  it.each([
+    [
+      "another page chose a different one",
+      { error: "Raw", about: { problem: "replaced" } },
+      /^Another world was chosen on another page/,
+    ],
+    ["its download failed", { error: "No answer." }, "No answer."],
+  ])("takes the same world again after %s", async (_, failure, said) => {
+    let answer: unknown = failure;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        urlOf(input) === "/setup/world"
+          ? Response.json(answer, { status: answer === failure ? 500 : 200 })
+          : Response.json({ progress: null }),
+      ),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [{ ...WORLD_WITH_DEFAULT, downloaded: false }],
+        }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
+    await screen.findByText(said);
+    answer = WORLD_WITH_DEFAULT;
+    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Continue" })).toHaveProperty(
+        "disabled",
+        false,
+      ),
+    );
+    expect(screen.queryByText(said)).toBeNull();
+  });
+
+  it.each([
+    ["picking a world", false],
+    ["Start, with a key typed in", true],
+  ])("offers the world another page set up, after %s", async (_, atStart) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = urlOf(input);
+        if (url === "/setup" || url === "/setup/world")
+          return Response.json(
+            { error: "Raw", about: { problem: "set-up" } },
+            { status: 409 },
+          );
+        // It is still starting.
+        if (url.includes("chats")) return new Response(null, { status: 502 });
+        return Response.json({ progress: null });
+      }),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            {
+              ...WORLD_WITH_DEFAULT,
+              downloaded: atStart,
+              characters: [],
+              defaultCast: [],
+            },
+          ],
+        }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
+    if (atStart) {
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      fireEvent.input(await screen.findByLabelText("OpenRP API key"), {
+        target: { value: "key" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    }
+    expect(await screen.findByText("A world is already set up.")).toBeTruthy();
+    expect(screen.queryByText("Raw")).toBeNull();
+    // Nothing to go on with here, and nothing wrong with the key.
+    expect(screen.queryByRole("button", { name: /Start|Continue/ })).toBeNull();
+    expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open it" }));
+    expect(
+      await screen.findByText("This usually takes about 2 minutes."),
+    ).toBeTruthy();
+  });
+
   it("shows a busy status instead of an indeterminate progress bar while starting", async () => {
     vi.stubGlobal(
       "fetch",

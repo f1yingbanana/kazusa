@@ -46,7 +46,6 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
-  renameSync,
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,6 +63,11 @@ import {
   streamGit,
   text,
 } from "../apps/kazusa/plugins/kazusa/src/world/git.ts";
+import {
+  clearAway,
+  gitLast,
+  move,
+} from "../apps/kazusa/plugins/kazusa/src/world/old-worlds.ts";
 import {
   plainPicture,
   plainRecording,
@@ -391,30 +395,6 @@ export async function listWorlds(root) {
   return remote;
 }
 
-/**
- * A world's parts with `.git` last: its origin is what marks a folder as that
- * world (`clonedFrom`), so one moved part by part counts only once whole.
- */
-const gitLast = (parts) =>
-  parts.toSorted((a, b) => Number(a === ".git") - Number(b === ".git"));
-
-/**
- * Renames, waiting out a file another program holds for a moment: on Windows,
- * antivirus and the search indexer open what a clone just wrote.
- */
-function move(from, to) {
-  for (let wait = 100; ; wait *= 2) {
-    try {
-      renameSync(from, to);
-      return;
-    } catch (error) {
-      if (!["EPERM", "EACCES", "EBUSY"].includes(error.code) || wait > 6400)
-        throw error;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait);
-    }
-  }
-}
-
 /** What in `world/` is this machine's own, which no world brings or takes. */
 const machines = (part) =>
   part === ".state" || part.startsWith("openclaw.json");
@@ -498,9 +478,9 @@ async function cloneRegistryWorld(bin, world, into, report, signal) {
 export async function cloneWorld(root, picked, report, signal) {
   const bin = gitOrFail(root);
   const world = path.join(appDir(root), "world");
-  const partial = arriving(world);
+  const partial = path.join(arriving(world), "new");
   // As big as a world whose arrival was cut short, and no use to this one.
-  rmSync(partial, { recursive: true, force: true });
+  rmSync(arriving(world), { recursive: true, force: true });
   const sources = readSources(root);
   const id =
     sources.find((entry) => entry.id === picked || sameRepo(entry.url, picked))
@@ -541,7 +521,7 @@ export async function cloneWorld(root, picked, report, signal) {
       await cloneRegistryWorld(bin, registered, partial, report, signal);
       checkWorld(partial, registered.page);
     } else {
-      const release = newestRemoteRelease(bin, source.url);
+      const release = await newestRemoteRelease(bin, source.url, signal);
       await cloneRelease(
         bin,
         source.url,
@@ -552,38 +532,38 @@ export async function cloneWorld(root, picked, report, signal) {
       );
       checkWorld(partial, source.url);
     }
-  } catch (error) {
-    rmSync(partial, { recursive: true, force: true });
-    throw error;
+    await moveIn(root, bin, partial);
+  } finally {
+    rmSync(arriving(world), { recursive: true, force: true });
   }
-  moveIn(root, bin, partial);
   return source.id;
 }
 
 /**
  * Puts the whole world at `partial` in `world/`, in place of all but what is
- * this machine's.
+ * this machine's. A world there without `openclaw.json` may still have been
+ * played: that is one way back to setup.
  */
-function moveIn(root, bin, partial) {
+async function moveIn(root, bin, partial) {
   const world = path.join(appDir(root), "world");
   // Another page may have set a world up while this one downloaded.
-  if (existsSync(path.join(world, "openclaw.json"))) {
-    rmSync(partial, { recursive: true, force: true });
+  if (existsSync(path.join(world, "openclaw.json")))
     throw new Error("A world is set up already.");
-  }
   // Before anything of it goes: what says which of `.state/` is a file's.
   if (isClone(world)) clearPlaced(repoGit(bin, world), world);
-  for (const part of readdirSync(world))
-    if (!machines(part))
-      rmSync(path.join(world, part), { recursive: true, force: true });
+  await clearAway(bin, world, {
+    appDir: appDir(root),
+    trash: path.join(arriving(world), "old"),
+    isLeft: machines,
+  });
   for (const part of gitLast(readdirSync(partial)))
-    move(path.join(partial, part), path.join(world, part));
-  rmSync(partial, { recursive: true, force: true });
+    await move(path.join(partial, part), path.join(world, part));
 }
 
 /**
- * Where a world arrives before it's moved in: on `world/`'s own disk, which it
- * may nearly fill, and no world's part (`checkWorld`).
+ * Where a world arrives before it's moved in, and the one it replaces goes: on
+ * `world/`'s own disk, which it may nearly fill, and no world's part
+ * (`checkWorld`).
  */
 const arriving = (world) => path.join(world, ".state", "arriving");
 
@@ -596,8 +576,8 @@ export async function openFile(root, input, bytes, report, signal) {
   const world = path.join(appDir(root), "world");
   if (existsSync(path.join(world, "openclaw.json")))
     throw new Error("A world is set up already.");
-  const partial = arriving(world);
-  rmSync(partial, { recursive: true, force: true });
+  const partial = path.join(arriving(world), "new");
+  rmSync(arriving(world), { recursive: true, force: true });
   try {
     await openWorldFile(bin, partial, input, {
       bytes,
@@ -605,9 +585,9 @@ export async function openFile(root, input, bytes, report, signal) {
       report,
       signal,
     });
-    moveIn(root, bin, partial);
+    await moveIn(root, bin, partial);
   } finally {
-    rmSync(partial, { recursive: true, force: true });
+    rmSync(arriving(world), { recursive: true, force: true });
   }
   return { id: FILE_ID, cover: readWorld(world).cover };
 }

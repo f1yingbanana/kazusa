@@ -152,12 +152,13 @@ them that way: a plain Node script can't import a package's TypeScript.
   `package.json` (a shallow clone with no file contents, about a second each),
   with the newest worlds of the registries it names ([registry](registry.md)),
   and on a pick clones that world's newest release into `world/` (`cloneWorld`:
-  cloned beside as `world.cloning`, then its `.git`, `package.json`, `shared/`
-  and `workspaces/` moved in, replacing another pick that wasn't set up and
-  keeping anything else there, such as `.state/`). The cast is read from the
-  clone. `apply` then writes `openclaw.json` (merging `kazusa.config` and the
-  native plugin declarations in `kazusa.plugins`): the world is set up once that
-  exists. Kazusa's guides reach the console as a copy in
+  cloned in `.state/arriving/`, then moved in, in place of all there but
+  `.state/` and `openclaw.json*`). What was there may have been played, since
+  deleting `openclaw.json` is a way back to setup, so it's deleted only when
+  it's untouched (§3, `clearAway`). The cast is read from the clone. `apply`
+  then writes `openclaw.json` (merging `kazusa.config` and the native plugin
+  declarations in `kazusa.plugins`): the world is set up once that exists.
+  Kazusa's guides reach the console as a copy in
   `.state/kazusa/console/.agents`, rewritten before every Gateway start
   (`scripts/system-agent.mjs`), never a link: a link broke when the folder
   moved, and FAT32/exFAT drives can't hold one. Git's progress comes back as
@@ -288,6 +289,17 @@ repository (no `origin` in `.git/config`) is an older Kazusa's:
   and swaps the rest, and the page that asked for it reloads into this screen.
   The macOS app's `rsync` and the Windows uninstaller keep `old-worlds/` with
   the world.
+
+**No world somebody may have worked on is deleted** (`src/world/old-worlds.ts`).
+Whatever takes a world out of the way without being asked to delete it goes
+through `clearAway`. It deletes an untouched download: no save, stash, branch or
+commit ever made in it (every ref and reflog entry names the commit `play` was
+downloaded at), and no file added or changed, ignored ones too. Anything else,
+or one git can't answer for, moves to `old-worlds/`, to a folder of its own.
+
+Until 0.11.1 setup fetched worlds ahead of the pick into `library/`, and put the
+world a pick replaced there too, played or not. `scripts/old-library.mjs`
+empties that folder the same way at every start, until it's gone.
 
 ## 4. Design: canon, play, checkpoints and saves
 

@@ -3352,13 +3352,14 @@
         "sendFailed": "El envío se detuvo. Revisa tu conexión e inténtalo de nuevo.",
         "fileDamaged": "Está dañado. Descárgalo de nuevo.",
         "replaced": "Se eligió otro mundo en otra página. Vuelve a elegir el tuyo.",
-        "alreadySetUp": "Ya hay un mundo configurado. Recarga esta página para abrirlo.",
+        "alreadySetUp": "Ya hay un mundo configurado.",
         "noRoom": "No hay suficiente espacio libre. Se necesitan {needed} y quedan {free}."
       },
       "actions": {
         "back": "Atrás",
         "continue": "Continuar",
-        "start": "Empezar"
+        "start": "Empezar",
+        "openIt": "Abrirlo"
       }
     }
   },

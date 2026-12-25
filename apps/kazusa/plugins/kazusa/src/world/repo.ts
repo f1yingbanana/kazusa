@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -7,10 +7,11 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import {
   findGit,
-  plainGit,
   repoGit,
   streamGit,
   text,
@@ -81,6 +82,13 @@ const EXCLUDE = `# Written when the world was cloned.
 `;
 /** What a world is made of: the creator's files, and the game's on top. */
 export const WORLD_FILES = ["package.json", "shared", "workspaces"] as const;
+/** For whatever git asks another machine: one that stalls ends it. */
+const UNLESS_STALLED = [
+  "-c",
+  "http.lowSpeedLimit=1000",
+  "-c",
+  "http.lowSpeedTime=60",
+] as const;
 // No delta between SQLite versions exists to find (worlds.md §4.6).
 const ATTRIBUTES = "*.sqlite binary -delta\n";
 
@@ -150,10 +158,7 @@ export async function cloneRelease(
   await streamGit(
     bin,
     [
-      "-c",
-      "http.lowSpeedLimit=1000",
-      "-c",
-      "http.lowSpeedTime=60",
+      ...UNLESS_STALLED,
       "clone",
       "--progress",
       // The release and its history only: no branch, no other tag, nothing
@@ -203,10 +208,7 @@ export function fetchInto(
   return streamGit(
     bin,
     [
-      "-c",
-      "http.lowSpeedLimit=1000",
-      "-c",
-      "http.lowSpeedTime=60",
+      ...UNLESS_STALLED,
       "fetch",
       "--progress",
       // For worlds made before `CONFIG` said so.
@@ -415,14 +417,19 @@ const newest = <T extends { readonly tag: string }>(
   [...releases].sort((a, b) => compareVersions(b.tag, a.tag))[0];
 
 /** The newest release on a remote, by `ls-remote`: nothing downloaded. */
-export function newestRemoteRelease(
+export async function newestRemoteRelease(
   bin: GitBinary,
   url: string,
-): Release | undefined {
+  signal?: AbortSignal,
+): Promise<Release | undefined> {
+  const { stdout } = await promisify(execFile)(
+    bin.binary,
+    [...UNLESS_STALLED, "ls-remote", "--tags", url],
+    // In no repository.
+    { cwd: tmpdir(), env: bin.env, maxBuffer: 64 * 1024 * 1024, signal },
+  );
   const tags = new Map<string, { tag: string; commit: string }>();
-  for (const line of text(plainGit(bin), ["ls-remote", "--tags", url]).split(
-    "\n",
-  )) {
+  for (const line of stdout.trim().split("\n")) {
     const [sha, ref] = line.split("\t");
     const match = /^refs\/tags\/(.+?)(\^\{\})?$/.exec(ref ?? "");
     if (!sha || !match || !RELEASE_TAG.test(match[1])) continue;

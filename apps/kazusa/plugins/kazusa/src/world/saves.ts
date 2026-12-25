@@ -54,6 +54,7 @@ const WORLD_VERSION = "World-Version";
 
 /** Runtime folders whose contents are never part of a save (worlds.md §4.6). */
 const UNSAVED = new Set([
+  "arriving",
   "cache",
   "logs",
   "media",

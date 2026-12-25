@@ -18,7 +18,11 @@ import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PLAY } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
+import {
+  PLAY,
+  worldGit,
+} from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
+import { saveGame } from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
 import {
   checkLiveWorld,
   checkPublish,
@@ -92,7 +96,14 @@ function kazusa(source = published()) {
 }
 
 /** Where a picked world is cloned before it moves into `world/`. */
-const cloning = (root) => path.join(root, WORLD, ".state/arriving");
+const cloning = (root) => path.join(root, WORLD, ".state/arriving/new");
+/** The worlds in `old-worlds/`. */
+const setAside = (root) => {
+  const dir = path.join(root, "apps/kazusa/old-worlds");
+  return existsSync(dir)
+    ? readdirSync(dir).map((name) => path.join(dir, name))
+    : [];
+};
 
 /** A release the creator tags with notes, as Publish will. */
 function release(source, version, file = "shared/wiki/concepts/more.md") {
@@ -292,6 +303,65 @@ describe("listWorlds and cloneWorld", () => {
       true,
     );
   });
+
+  it("sets a world somebody played or edited aside instead of deleting it", async () => {
+    const { root, live } = kazusa();
+    put(
+      path.join(root, "apps/kazusa/starter/package.json"),
+      JSON.stringify({ name: "starter", kazusa: {} }),
+    );
+    const soul = "workspaces/ami/SOUL.md";
+    await cloneWorld(root, "demo");
+    await cloneWorld(root, "starter");
+    await cloneWorld(root, "demo");
+    expect(setAside(root)).toEqual([]);
+
+    // Its `openclaw.json` was deleted, to get back to setup.
+    put(path.join(live, "openclaw.json"), "{}");
+    saveGame(worldGit(live), live, "refs/saves/one", { kind: "save" });
+    rmSync(path.join(live, "openclaw.json"));
+    await cloneWorld(root, "starter");
+    const [played, ...others] = setAside(root);
+    expect(others).toEqual([]);
+    expect(
+      git(played, "for-each-ref", "--format=%(refname)", "refs/saves/"),
+    ).toBe("refs/saves/one");
+    expect(existsSync(path.join(live, ".state/arriving"))).toBe(false);
+
+    // Edited before it was ever set up.
+    await cloneWorld(root, "demo");
+    put(path.join(live, soul), "Ami, my way.\n");
+    await cloneWorld(root, "starter");
+    const [edited] = setAside(root).filter((dir) => dir !== played);
+    expect(readFileSync(path.join(edited, soul), "utf8")).toBe(
+      "Ami, my way.\n",
+    );
+    expect(readFileSync(path.join(played, soul), "utf8")).toBe("Ami.\n");
+    expect(git(live, "status", "--porcelain")).toBe("");
+
+    // When it can't be kept, the pick fails and nothing is lost.
+    await cloneWorld(root, "demo");
+    put(path.join(live, soul), "Ami, once more.\n");
+    rmSync(path.join(root, "apps/kazusa/old-worlds"), { recursive: true });
+    put(path.join(root, "apps/kazusa/old-worlds"), "In the way.");
+    await expect(cloneWorld(root, "starter")).rejects.toThrow();
+    expect(readFileSync(path.join(live, soul), "utf8")).toBe(
+      "Ami, once more.\n",
+    );
+  }, 30_000);
+
+  it("stops asking a git server that never answers", async () => {
+    const server = createServer(() => {});
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { root } = kazusa(`http://127.0.0.1:${server.address().port}/w.git`);
+    const stop = new AbortController();
+    server.once("request", () => stop.abort());
+    await expect(
+      cloneWorld(root, "demo", undefined, stop.signal),
+    ).rejects.toThrow(/abort/i);
+    server.closeAllConnections();
+    server.close();
+  }, 10_000);
 
   it("keeps what the machine already has in world/, such as the Gateway's token", async () => {
     const { root, live } = kazusa();

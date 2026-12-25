@@ -5,5 +5,9 @@
 # Playing writes to it.
 /world/
 
-# Worlds an older Kazusa made, set aside when the player started a new one.
+# Worlds set aside when another took their place.
 /old-worlds/
+
+# Worlds an older Kazusa kept, until the next start clears it
+# (scripts/old-library.mjs).
+/library/

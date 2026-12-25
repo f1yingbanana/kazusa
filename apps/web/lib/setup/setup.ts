@@ -1,5 +1,4 @@
 import {
-  cp,
   mkdir,
   readdir,
   readFile,
@@ -21,6 +20,7 @@ import {
 } from "@kazusa/client";
 import { z } from "zod";
 import { mergeWorldPlugins } from "./world-plugins.ts";
+import { setAside } from "../../../kazusa/plugins/kazusa/src/world/old-worlds.ts";
 import {
   isClone,
   openedWorld,
@@ -1202,56 +1202,7 @@ export function createSetup(
    */
   async function startOver(): Promise<void> {
     if (!outdated()) throw new Error("This world doesn't need replacing.");
-    const aside = path.join(appDir, "old-worlds");
-    await mkdir(aside, { recursive: true });
-    // Local time, as the player would name it: `world-2026-11-14-16-18`.
-    const now = new Date();
-    const stamp = [
-      now.getFullYear(),
-      now.getMonth() + 1,
-      now.getDate(),
-      now.getHours(),
-      now.getMinutes(),
-    ]
-      .map((part) => String(part).padStart(2, "0"))
-      .join("-");
-    const kept = path.join(aside, `world-${stamp}`);
-    // A container's `world/` is a disk of its own, which can't be renamed
-    // away: what is in it goes, part by part, and the folder stays. Its config
-    // goes last: until then it is still the world to set aside (`outdated`),
-    // so one that was cut short is finished by asking again. A part is copied
-    // beside the archive and renamed in, so one already there is whole, and
-    // what is left of it here is only what a stop kept from being removed.
-    if ((await stat(liveDir)).dev !== (await stat(appDir)).dev) {
-      await mkdir(kept, { recursive: true });
-      const copying = path.join(aside, ".copying");
-      const parts = await readdir(liveDir);
-      const last = (part: string): number =>
-        Number(part === ".git" || part === "openclaw.json");
-      for (const part of parts.toSorted((a, b) => last(a) - last(b))) {
-        const from = path.join(liveDir, part);
-        const to = path.join(kept, part);
-        if (!existsSync(to)) {
-          await rm(copying, { recursive: true, force: true });
-          await cp(from, copying, { recursive: true, verbatimSymlinks: true });
-          await rename(copying, to);
-        }
-        await rm(from, { recursive: true, force: true });
-      }
-    } else {
-      // On Windows, antivirus and the search indexer hold files for a moment.
-      for (let wait = 100; ; wait *= 2) {
-        try {
-          await rename(liveDir, kept);
-          break;
-        } catch (error) {
-          const code = (error as NodeJS.ErrnoException).code ?? "";
-          if (!["EPERM", "EACCES", "EBUSY"].includes(code) || wait > 6400)
-            throw error;
-          await new Promise((resolve) => setTimeout(resolve, wait));
-        }
-      }
-    }
+    await setAside(appDir, liveDir, await readdir(liveDir));
     for (const cache of ["worlds", ".worlds-before-repositories"])
       await rm(path.join(appDir, cache), { recursive: true, force: true });
   }
@@ -1287,8 +1238,7 @@ export function createSetup(
 // Untraced: Turbopack would otherwise watch everything under the live world,
 // whose state the Gateway writes all the time, and reload every open page.
 // One per process: Next loads this module apart for the page and for each
-// route, and a pick has to see the fetch ahead the page started, or both
-// download the world.
+// route, and they take turns (`take`) only within one.
 const SETUP = Symbol.for("kazusa.setup");
 export const setup: Setup = ((globalThis as { [SETUP]?: Setup })[SETUP] ??=
   createSetup(

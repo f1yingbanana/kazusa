@@ -412,6 +412,9 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
+// Every one runs git, and most the Gateway's databases.
+vi.setConfig({ testTimeout: 40_000 });
+
 describe("a world's file", () => {
   it("carries on with the game elsewhere", async () => {
     await play();
@@ -520,7 +523,7 @@ describe("a world's file", () => {
       long("The key is [key removed], or [key removed]."),
       long(`It is in ${into}/shared.`),
     ]);
-  }, 40_000);
+  });
 
   it("finds a key after whatever JSON writes before it", async () => {
     await play();
@@ -549,7 +552,7 @@ describe("a world's file", () => {
     const forms = Object.values(KEYS).flatMap(writtenAs);
     expect(forms.filter((one) => out.includes(one))).toEqual([]);
     expect(out).toContain("Mine:\\n[key removed]");
-  }, 40_000);
+  });
 
   it("takes out what a sent photo says of where it was taken", async () => {
     await play();

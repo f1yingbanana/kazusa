@@ -3352,13 +3352,14 @@
         "sendFailed": "传输中断。请检查网络后重试。",
         "fileDamaged": "文件已损坏，请重新下载。",
         "replaced": "已在另一个页面选择了其他世界。请重新选择。",
-        "alreadySetUp": "已有世界设置完成。刷新页面即可打开。",
+        "alreadySetUp": "已有世界设置完成。",
         "noRoom": "可用空间不足：需要 {needed}，仅剩 {free}。"
       },
       "actions": {
         "back": "上一步",
         "continue": "继续",
-        "start": "开始"
+        "start": "开始",
+        "openIt": "打开"
       }
     }
   },

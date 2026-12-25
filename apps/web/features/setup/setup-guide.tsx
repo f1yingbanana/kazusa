@@ -70,7 +70,8 @@ function NoKeyWarning() {
 /**
  * Lands in the system agent's chat. The welcome opens that chat as the Gateway
  * starts, so wait for it: a chat opened first would be an empty draft beside
- * it. Without a key nobody could answer there, so it lands where keys go.
+ * it. Without a key nobody could answer there, so it lands where keys go. A
+ * world another page set up just opens.
  */
 function Starting({
   paused,
@@ -78,7 +79,8 @@ function Starting({
   keyless,
 }: {
   paused: boolean;
-  systemAgent: string;
+  /** Null for a world that another page set up. */
+  systemAgent: string | null;
   keyless: boolean;
 }) {
   const t = useTranslations("setup.guide.starting");
@@ -92,7 +94,8 @@ function Starting({
   });
   const answered = Boolean(data);
   const chatId = data?.chats.find(
-    ({ type, members }) => type === "direct" && members.includes(systemAgent),
+    ({ type, members }) =>
+      type === "direct" && systemAgent && members.includes(systemAgent),
   )?.id;
 
   useEffect(() => {
@@ -102,6 +105,10 @@ function Starting({
 
   useEffect(() => {
     if (!answered) return;
+    if (systemAgent === null) {
+      window.location.assign("/");
+      return;
+    }
     if (keyless) {
       window.location.assign("/?view=settings&settings.tab=models");
       return;
@@ -285,6 +292,8 @@ export function SetupGuide({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [starting, setStarting] = useState(false);
+  /** Another page set a world up, and this one may be on its way to it. */
+  const [elsewhere, setElsewhere] = useState<"set-up" | "opening" | null>(null);
 
   // A world is downloaded when picked, which fills in its cast.
   const [worlds, setWorlds] = useState(status.worlds);
@@ -367,8 +376,6 @@ export function SetupGuide({
         return t("errors.fileDamaged");
       case "replaced":
         return t("errors.replaced");
-      case "set-up":
-        return t("errors.alreadySetUp");
       case "no-room":
         return t("errors.noRoom", {
           needed: formatBytes(about.needed),
@@ -427,9 +434,13 @@ export function SetupGuide({
       setCast(new Set(downloaded.defaultCast));
       setPlayAs(downloaded.defaultUserCharacter ?? OBSERVER);
     } else {
-      // Back to choosing one.
-      if (file) setWorldId(FROM_FILE);
+      // Back to choosing one, the same one too.
+      setWorldId(file ? FROM_FILE : null);
       const failure = unsent ?? (body?.error === undefined ? null : body);
+      if (failure?.about?.problem === "set-up") {
+        setElsewhere("set-up");
+        return;
+      }
       setWorldError(
         failure?.about?.problem === "replaced"
           ? { text: fileError(failure) }
@@ -585,7 +596,8 @@ export function SetupGuide({
       setWorldId(world.file ? FROM_FILE : null);
       setWorldError({ text: fileError(failure) });
       goTo("world");
-    } else
+    } else if (failure?.about?.problem === "set-up") setElsewhere("set-up");
+    else
       setError(failure?.error ? fileError(failure) : t("errors.setupFailed"));
   };
 
@@ -598,6 +610,10 @@ export function SetupGuide({
 
   if (!introDone)
     return <Intro onDone={() => withTransition(() => setIntroDone(true))} />;
+
+  // It may still be starting, which a reload would show as a server gone.
+  if (elsewhere === "opening")
+    return <Starting paused={false} systemAgent={null} keyless={false} />;
 
   if (starting && world)
     return (
@@ -863,34 +879,51 @@ export function SetupGuide({
         {isLast && activeStep !== "keys" && error ? (
           <Callout tone="danger">{error}</Callout>
         ) : null}
-        <div className="flex items-center gap-3">
-          {!isFirst ? (
-            <Button tone="ghost" disabled={submitting} onClick={goBack}>
-              <span aria-hidden>←</span> {t("actions.back")}
-            </Button>
-          ) : null}
-          {!isLast ? (
-            <Button
-              tone="primary"
-              disabled={!canAdvance}
-              pending={downloading}
-              onClick={goNext}
-              className="min-w-40"
-            >
-              {t("actions.continue")} <span aria-hidden>→</span>
-            </Button>
-          ) : (
-            <Button
-              tone="primary"
-              disabled={!canAdvance}
-              pending={submitting}
-              onClick={() => void submit()}
-              className="min-w-40"
-            >
-              {t("actions.start")}
-            </Button>
-          )}
-        </div>
+        {elsewhere ? (
+          <div className="w-full max-w-md">
+            <Callout
+              title={t("errors.alreadySetUp")}
+              action={
+                <Button
+                  size="sm"
+                  tone="primary"
+                  onClick={() => setElsewhere("opening")}
+                >
+                  {t("actions.openIt")}
+                </Button>
+              }
+            />
+          </div>
+        ) : (
+          <div className="flex items-center gap-3">
+            {!isFirst ? (
+              <Button tone="ghost" disabled={submitting} onClick={goBack}>
+                <span aria-hidden>←</span> {t("actions.back")}
+              </Button>
+            ) : null}
+            {!isLast ? (
+              <Button
+                tone="primary"
+                disabled={!canAdvance}
+                pending={downloading}
+                onClick={goNext}
+                className="min-w-40"
+              >
+                {t("actions.continue")} <span aria-hidden>→</span>
+              </Button>
+            ) : (
+              <Button
+                tone="primary"
+                disabled={!canAdvance}
+                pending={submitting}
+                onClick={() => void submit()}
+                className="min-w-40"
+              >
+                {t("actions.start")}
+              </Button>
+            )}
+          </div>
+        )}
       </footer>
     </main>
   );

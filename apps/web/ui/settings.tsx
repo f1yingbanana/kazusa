@@ -211,7 +211,8 @@ export function Callout({
     <div
       role={tone === "danger" ? "alert" : "status"}
       className={cx(
-        "flex items-start gap-3 rounded-[1rem] px-4 py-3 text-sm",
+        "flex gap-3 rounded-[1rem] px-4 py-3 text-sm",
+        children ? "items-start" : "items-center",
         tone === "danger"
           ? "bg-[color-mix(in_oklch,var(--ui-danger)_10%,var(--ui-surface))] text-ui-ink inset-ring inset-ring-[color-mix(in_oklch,var(--ui-danger)_35%,transparent)]"
           : "bg-ui-tint text-ui-ink",
