@@ -266,10 +266,12 @@ export function keepTag(git: Git, tag: string): void {
 /** Tags a version, and keeps another tag of its name. */
 export function tagRelease(git: Git, tag: string, commit: string): void {
   const ref = `refs/tags/${tag}`;
-  if (commitOf(git, ref) && text(git, ["rev-parse", ref]) !== commit)
-    keepTag(git, tag);
-  git(["update-ref", RELEASED + tag, commit]);
-  git(["update-ref", ref, commit]);
+  const named = text(git, ["for-each-ref", "--format=%(objectname)", ref]);
+  if (named && named !== commit) keepTag(git, tag);
+  // Both or neither, or trying again would take it for tagged.
+  git(["update-ref", "--stdin"], {
+    input: `update ${RELEASED}${tag} ${commit}\nupdate ${ref} ${commit}\n`,
+  });
 }
 
 /**

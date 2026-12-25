@@ -1406,8 +1406,17 @@ describe("a registry", () => {
       ...world,
       own: tagged(world),
     }));
+    // A tag may name a file as well.
+    const file = git(first.live, "rev-parse", `${PLAY}:package.json`);
+    git(first.live, "tag", "--force", "v1.1.0", file);
+    tags[0].own = file;
     put(path.join(first.live, TIDES), "# Tides\n");
     await publishWorld(first.root, { codes: codes() }, () => {});
+    // Git is at work on that tag there, and then it isn't.
+    const lock = path.join(second.live, ".git/refs/tags/v1.1.0.lock");
+    put(lock, "");
+    await expect(downloadLiveWorld(second.root, () => {})).rejects.toThrow();
+    rmSync(lock);
     await downloadLiveWorld(second.root, () => {});
     for (const { live, own } of tags) {
       expect(git(live, "log", "-1", "--format=%s", "v1.1.0")).toBe(
