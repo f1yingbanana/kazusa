@@ -38,9 +38,6 @@ const put = (file: string, content: string) => {
   mkdirSync(path.dirname(full), { recursive: true });
   writeFileSync(full, content);
 };
-/** A world's `openclaw.json` with Kazusa's own part `config`. */
-const by = (config: unknown) =>
-  JSON.stringify({ plugins: { entries: { kazusa: { config } } } });
 const paths = () => readRelease(world).files.map((file) => file.path);
 
 const VIEW = `---
@@ -133,7 +130,7 @@ const PLAYER = { id: "user:player", name: "Player" };
 describe("readRelease", () => {
   it("takes only a world's own files", () => {
     put(".state/state/openclaw.sqlite", "chats");
-    put("openclaw.json", by({ user: { id: "user:me" } }));
+    put("openclaw.json", "{}");
     put("shared/stats.json", "{}");
     put("shared/cover.webp", "picture");
     put("shared/code/index.ts", "code");
@@ -168,32 +165,6 @@ describe("readRelease", () => {
       "shared/wiki/notes.txt",
       "workspaces/ana/stickers/wave.gif",
     ]);
-  });
-
-  it("holds back the page of whoever plays here", () => {
-    const page = "shared/wiki/characters/kim.md";
-    put(page, "# Kim\n");
-    expect(paths()).toContain(page);
-    // By their config: a later version puts its own player in the manifest.
-    put("openclaw.json", by({ user: { id: "user:kim" } }));
-    expect(paths()).not.toContain(page);
-    expect(readRelease(world).withheld).toContain(page);
-    // OpenClaw reads one with comments, and who plays is in there.
-    for (const config of [
-      "{ /* mine */ }",
-      "{}",
-      "[]",
-      "null",
-      '{ "$include": "./mine.json" }',
-      by({ $include: "./mine.json" }),
-      by({ user: { name: "Kim" } }),
-      by({ user: { id: "${ME}" } }),
-      by({ user: { id: "kim" } }),
-      by({ user: { id: ["user:kim"] } }),
-    ]) {
-      put("openclaw.json", config);
-      expect(() => readRelease(world)).toThrow("who the player is");
-    }
   });
 
   it("takes only what's known of a settings file", () => {
@@ -409,11 +380,9 @@ describe("commitRelease", () => {
 
   it("sends what play wrote in as an earlier version had it", () => {
     const manifest = releaseManifest(world, RELEASE);
-    put("shared/wiki/characters/me.md", "# Me\n");
     git(["add", "--all"]);
     git(["commit", "--quiet", "-m", "The starter"]);
     const starter = text(git, ["rev-parse", "HEAD"]);
-    put("shared/wiki/characters/me.md", "# Me\n\nMy real name.\n");
     put("workspaces/ana/wiki/days/2026-10-24.md", "# A day with the player\n");
     put("workspaces/ana/wiki/characters/ben.md", "# Ben\n\nA secret.\n");
     const release = storeRelease(
@@ -430,17 +399,14 @@ describe("commitRelease", () => {
       undefined,
     );
     const show = (file: string) => text(git, ["show", `${commit}:${file}`]);
-    expect(show("shared/wiki/characters/me.md")).toBe("# Me");
     expect(show("workspaces/ana/wiki/characters/ben.md")).not.toContain(
       "A secret",
     );
     expect(text(git, ["ls-tree", "-r", "--name-only", commit])).not.toContain(
       "days/",
     );
-    // Without an earlier version, neither goes.
-    const alone = readRelease(world).files.map((file) => file.path);
-    expect(alone).not.toContain("shared/wiki/characters/me.md");
-    expect(alone).not.toContain("workspaces/ana/wiki/characters/ben.md");
+    // Without an earlier version, it doesn't go.
+    expect(paths()).not.toContain("workspaces/ana/wiki/characters/ben.md");
   });
 
   it("leaves out a key an earlier version had", () => {

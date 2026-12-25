@@ -10,7 +10,6 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { USER_ID } from "../user-id.ts";
 import {
   streamGit,
   text,
@@ -59,8 +58,6 @@ export type PublishProblem =
   | "behind"
   | "unnamed"
   | "too-big"
-  /** Nobody can say whose page is the player's. */
-  | "no-user"
   /** Other files are in the world's place by now. */
   | "changed";
 
@@ -114,9 +111,8 @@ export interface Release {
    */
   readonly lived: readonly string[];
   /**
-   * Files and folders play has written in, and the page of the person playing,
-   * which is about somebody real. They go out as an earlier version had them
-   * (`withEarlier`), or not at all.
+   * Files and folders play has written in. They go out as an earlier version
+   * had them (`withEarlier`), or not at all.
    */
   readonly withheld: readonly string[];
   /** Files that would belong to the world but can't be published. */
@@ -235,20 +231,18 @@ export function readRelease(world: string): Release {
   const addAll = (folder: string) => {
     const found: string[] = [];
     walk(world, folder, found);
-    for (const file of found) if (!withheld.includes(file)) add(file);
+    for (const file of found) add(file);
   };
 
   // The cover and display picture Settings saves sit right under `shared/`.
   for (const name of filesIn(path.join(world, "shared")))
     if (/^(cover|avatar)\./.test(name)) add(`shared/${name}`);
-  const withheld = playing(world).map(
-    (id) => `shared/wiki/characters/${id.replace(/^user:/, "")}.md`,
-  );
   addAll("shared/wiki");
   addAll("shared/backdrops");
 
   const characters: string[] = [];
   const lived: string[] = [];
+  const withheld: string[] = [];
   const workspaces = path.join(world, "workspaces");
   const ids = existsSync(workspaces)
     ? readdirSync(workspaces, { withFileTypes: true })
@@ -315,7 +309,6 @@ interface Manifest {
     readonly avatar?: string;
     readonly config?: {
       readonly welcome?: readonly string[];
-      readonly user?: { readonly id: string };
       readonly world?: object;
     };
   };
@@ -325,40 +318,6 @@ const readManifest = (world: string) =>
   JSON.parse(
     readFileSync(path.join(world, "package.json"), "utf8"),
   ) as Manifest;
-
-/**
- * Who the person playing is: here, by this machine's config, and in the world's
- * own manifest, which can name somebody else once a version was taken over it.
- */
-function playing(world: string): string[] {
-  const theirs = readManifest(world).kazusa?.config?.user?.id;
-  const ids = theirs === undefined ? [] : [theirs];
-  const file = path.join(world, "openclaw.json");
-  if (existsSync(file)) {
-    const here = operatorIn(readFileSync(file, "utf8"));
-    // Their page would go out, and can't be taken back.
-    if (here === undefined)
-      throw new PublishError("openclaw.json doesn't say who the player is.", {
-        problem: "no-user",
-      });
-    ids.push(here);
-  }
-  return ids;
-}
-
-/** The id of the person playing in a config; undefined unless it's plain. */
-function operatorIn(raw: string): string | undefined {
-  try {
-    const { id } = (
-      JSON.parse(raw) as {
-        plugins: { entries: { kazusa: { config: { user: { id: unknown } } } } };
-      }
-    ).plugins.entries.kazusa.config.user;
-    return typeof id === "string" && USER_ID.test(id) ? id : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 /** What people know a world by, as it's published. */
 export function releaseTitle(world: string) {

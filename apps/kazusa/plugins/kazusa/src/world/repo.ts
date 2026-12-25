@@ -3,7 +3,10 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -101,7 +104,35 @@ export function isClone(world: string): boolean {
   }
 }
 
-/** Git pinned to the live world's repository; undefined without git or one. */
+/** Git holds one for moments, so an older one is from a crash or a power cut. */
+const STALE_LOCK_MS = 10 * 60_000;
+
+/**
+ * Deletes the locks a stopped git left in the world's repository, each of which
+ * would refuse whatever it names for good.
+ */
+export function clearStaleLocks(world: string): void {
+  const root = path.join(world, ".git");
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (full !== path.join(root, "objects")) walk(full);
+      } else if (entry.name.endsWith(".lock"))
+        try {
+          if (Date.now() - statSync(full).mtimeMs > STALE_LOCK_MS) rmSync(full);
+        } catch {
+          // Gone by now, or in use.
+        }
+    }
+  };
+  walk(root);
+}
+
+/**
+ * Git pinned to the live world's repository, without locks nobody holds;
+ * undefined without git or a repository.
+ */
 export function worldGit(world: string): Git | undefined {
   if (!existsSync(path.join(world, ".git"))) return undefined;
   const bin = findGit(kazusaRoot(world));
@@ -109,6 +140,7 @@ export function worldGit(world: string): Git | undefined {
   const git = repoGit(bin, world);
   try {
     git(["rev-parse", "--git-dir"]);
+    clearStaleLocks(world);
     return git;
   } catch {
     return undefined;

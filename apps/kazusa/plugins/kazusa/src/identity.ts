@@ -4,7 +4,6 @@ import type {
 } from "openclaw/plugin-sdk/core";
 import { z } from "zod";
 import { readCharacterCard, worldWikiDir } from "./characters/card.ts";
-import { USER_ID } from "./user-id.ts";
 
 /**
  * The person at the keyboard, outside the world (`plugins.entries.kazusa.config
@@ -14,7 +13,7 @@ import { USER_ID } from "./user-id.ts";
  * another.
  */
 const OPERATOR = z.object({
-  id: z.string().regex(USER_ID),
+  id: z.string().regex(/^user:[a-z0-9][a-z0-9_-]*$/),
   name: z.string().trim().min(1),
   /**
    * Who they play when the world first starts (the setup guide's pick, from the

@@ -6,27 +6,24 @@ import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { useFormatter, useTranslations } from "use-intl";
 import { useGeneral } from "@/hooks/use-general";
-import { useWorldUpdate } from "@/hooks/use-world-update";
 import {
   cancelPublish,
   fetchPublish,
   fetchPublishCheck,
-  fetchPublishRegistry,
   PUBLISH_CHECK_KEY,
   PUBLISH_KEY,
-  PUBLISH_REGISTRY_KEY,
   sendCode,
   startPublish,
+  type PublishAnswer,
   type PublishCheck,
   type PublishFailure,
   type PublishState,
-  type PublishTrouble,
 } from "@/lib/publish/publish";
 import { worldPictureUrl } from "@/lib/source/general/http";
-import { useSources } from "@/lib/source/provider";
 import { Button } from "@/ui/button";
 import { ClampText } from "@/ui/clamp-text";
 import { cx } from "@/ui/cx";
+import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { TextField } from "@/ui/field";
 import { Note } from "@/ui/note";
 import { ProgressBar } from "@/ui/progress";
@@ -140,15 +137,11 @@ function Counts({ check }: { check: PublishCheck }) {
 
 /** Where its creator confirms it, and the code they bring back. */
 function EnterCode({
-  registry,
-  copy,
   url,
   wrong,
   onSent,
   onCancel,
 }: {
-  registry: string;
-  copy: boolean;
   url: string | undefined;
   wrong: boolean;
   onSent: () => Promise<unknown>;
@@ -183,14 +176,12 @@ function EnterCode({
       }}
     >
       <div className="flex flex-col items-start gap-3">
-        <p className="text-sm text-pretty text-ui-ink">
-          {t(copy ? "confirmCopy" : "confirm", { registry })}
-        </p>
+        <p className="text-sm text-pretty text-ui-ink">{t("confirm")}</p>
         <Button
           tone={code ? "soft" : "primary"}
           render={<a href={url} target="_blank" rel="noreferrer" />}
         >
-          {t("open", { registry })}
+          {t("open")}
           <ArrowUpRightIcon aria-hidden />
         </Button>
       </div>
@@ -202,9 +193,7 @@ function EnterCode({
         autoCapitalize="characters"
         maxLength={8}
         value={code}
-        error={
-          failed ?? (wrong && !code ? t("codeWrong", { registry }) : undefined)
-        }
+        error={failed ?? (wrong && !code ? t("codeWrong") : undefined)}
         onChange={(event) => setCode(event.target.value)}
       />
       <div className="flex gap-2">
@@ -224,46 +213,29 @@ function EnterCode({
   );
 }
 
-/** Why publishing failed, in the reader's own words if we have any. */
-function useWhy() {
-  const t = useTranslations("settingsPages.publishing");
-  const { operator } = useSources();
-  const { admin } = useWorldUpdate();
-  return ({ error, about }: PublishFailure): string =>
-    !about
-      ? error
-      : about.problem === "behind"
-        ? t("behind", { version: about.version ?? "" })
-        : about.problem === "no-user"
-          ? // Theirs, while the world runs: another would make them someone else.
-            t("problems.no-user", { id: operator.id || "user:alex", admin })
-          : t(`problems.${about.problem}`);
-}
-
 /** The world as others will find it, over what to do next about it. */
-function PublishWorld({
-  registry,
-  check,
-}: {
-  registry: string;
-  check: PublishCheck;
-}) {
+function PublishWorld({ check }: { check: PublishCheck }) {
   const t = useTranslations("settingsPages.publishing");
   const ui = useTranslations("ui");
   const format = useFormatter();
   const openSettings = useOpenSettings();
   const [, setView] = useQueryState("view", parseAsString);
   const { mutate: refresh } = useSWRConfig();
-  const why = useWhy();
-  const { problem } = check;
+  const { problem, behind } = check;
   const [failed, setFailed] = useState<string>();
+  const [isAsking, setIsAsking] = useState(false);
   const { data: state, mutate } = useSWR<PublishState, Error>(
     PUBLISH_KEY,
     fetchPublish,
     {
       refreshInterval: (latest) => (latest?.publishing ? POLL_MS : 0),
       onSuccess: ({ last }) => {
-        if (last?.ok ? last.version !== check.version : last?.about && !problem)
+        if (
+          last?.ok
+            ? last.version !== check.version
+            : last?.about &&
+              (!problem || last.about.version !== behind?.version)
+        )
           void refresh(PUBLISH_CHECK_KEY);
       },
     },
@@ -276,15 +248,12 @@ function PublishWorld({
       ? last
       : undefined;
   const version = done?.version ?? check.version;
-  const newest = check.newest ?? "";
-  const step =
-    problem === "behind"
-      ? t(check.copy ? "behindCopy" : "behind", { version: newest })
-      : problem
-        ? t(`problems.${problem}`)
-        : check.copy
-          ? t("copy")
-          : null;
+  const why = ({ error, about }: PublishFailure): string =>
+    !about
+      ? error
+      : about.problem === "behind"
+        ? t("behind", { version: about.version ?? "" })
+        : t(`problems.${about.problem}`);
   // What's said under it, with what to do, isn't said over it too.
   const error =
     failed ??
@@ -318,7 +287,7 @@ function PublishWorld({
             </Button>
           }
         >
-          {done.listed ? null : t("reviewing", { registry })}
+          {done.listed ? null : t("reviewing")}
         </Callout>
       ) : null}
       <section
@@ -346,8 +315,6 @@ function PublishWorld({
             ) : null}
             {publishing?.stage === "confirming" ? (
               <EnterCode
-                registry={registry}
-                copy={check.copy}
                 url={publishing.url}
                 wrong={publishing.wrong ?? false}
                 onSent={() => mutate()}
@@ -380,12 +347,15 @@ function PublishWorld({
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                {step ? (
+                {problem ? (
                   <p
-                    role={problem ? "alert" : undefined}
+                    role="alert"
                     className="text-sm font-bold text-pretty text-ui-ink"
                   >
-                    {step}
+                    {why({
+                      error: "",
+                      about: { problem, version: behind?.version },
+                    })}
                   </p>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-3 empty:hidden">
@@ -393,17 +363,32 @@ function PublishWorld({
                     <Button onClick={() => openSettings("general")}>
                       {t("nameIt")}
                     </Button>
-                  ) : problem === "behind" || problem === "updating" ? (
+                  ) : problem === "updating" ? (
                     <Button onClick={() => openSettings("updates")}>
                       {t("openUpdates")}
                     </Button>
+                  ) : behind ? (
+                    <>
+                      <Button
+                        tone="primary"
+                        onClick={() => openSettings("updates")}
+                      >
+                        {t("getUpdate")}
+                      </Button>
+                      <Button
+                        disabled={!state}
+                        onClick={() => setIsAsking(true)}
+                      >
+                        {t("anyway")}
+                      </Button>
+                    </>
                   ) : problem ? null : (
                     <Button
-                      tone={done || check.copy ? "soft" : "primary"}
+                      tone={done ? "soft" : "primary"}
                       disabled={!state}
-                      onClick={() => run(startPublish)}
+                      onClick={() => run(() => startPublish())}
                     >
-                      {version ? t("update") : t("publish", { registry })}
+                      {t(version ? "update" : "publish")}
                     </Button>
                   )}
                   {check.page && !done ? (
@@ -416,21 +401,9 @@ function PublishWorld({
                       <ArrowUpRightIcon aria-hidden />
                     </Button>
                   ) : null}
-                  {version || !problem ? (
+                  {version ? (
                     <span className="text-sm text-ui-soft tabular-nums">
-                      {version
-                        ? t("version", { version })
-                        : t("size", {
-                            size: format.number(
-                              Math.max(check.bytes / 1e6, 0.1),
-                              {
-                                style: "unit",
-                                unit: "megabyte",
-                                maximumFractionDigits:
-                                  check.bytes < 1e7 ? 1 : 0,
-                              },
-                            ),
-                          })}
+                      {t("version", { version })}
                     </span>
                   ) : null}
                 </div>
@@ -462,6 +435,22 @@ function PublishWorld({
           />
         ) : null}
       </SettingsGroup>
+
+      <AlertDialog
+        open={isAsking && behind !== null}
+        onOpenChange={setIsAsking}
+      >
+        <AlertPanel
+          title={t("anywayTitle", { version: behind?.version ?? "" })}
+          description={
+            behind?.changed
+              ? t("anywayChanged", { count: behind.changed })
+              : t("anywayLost")
+          }
+          agentConfirm={t("anywayTitle", { version: behind?.version ?? "" })}
+          onConfirm={() => void run(() => startPublish(behind?.commit))}
+        />
+      </AlertDialog>
     </>
   );
 }
@@ -469,28 +458,22 @@ function PublishWorld({
 /** Puts the world on a registry, for others to start their own copy of. */
 export function PublishingSettings() {
   const t = useTranslations("settingsPages.publishing");
-  const registry = useSWR(PUBLISH_REGISTRY_KEY, fetchPublishRegistry, ONCE);
-  const check = useSWR<PublishCheck, Error>(
+  const { data: check, error: failed } = useSWR<PublishAnswer, Error>(
     PUBLISH_CHECK_KEY,
     fetchPublishCheck,
     ONCE,
   );
-  const why = useWhy();
   // The card is another height with a cover, so it waits to know of one.
   const { enabled, data, error } = useGeneral();
   const isReady = !enabled || data || error;
-  const name = registry.data?.name;
-  const trouble = check.error?.cause as PublishTrouble | undefined;
   return (
     <SettingsPage title={t("title")}>
-      {registry.error || name === null ? (
+      {check?.problem === "unavailable" ? (
         <Callout>{t("unavailable")}</Callout>
-      ) : check.error ? (
-        <Callout tone="danger" title={trouble && t("notYet")}>
-          {why({ error: check.error.message, about: trouble })}
-        </Callout>
-      ) : name && check.data && isReady ? (
-        <PublishWorld registry={name} check={check.data} />
+      ) : check && isReady ? (
+        <PublishWorld check={check} />
+      ) : failed ? (
+        <Callout tone="danger">{failed.message}</Callout>
       ) : (
         <Note>{t("loading")}</Note>
       )}
