@@ -1,6 +1,14 @@
 import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
 import { nameInitial, type HanInitial } from "./name-index";
 
+export function searchAliases(
+  person: Pick<CharacterSummary, "shortName" | "aliases">,
+) {
+  return person.shortName
+    ? [person.shortName, ...person.aliases]
+    : person.aliases;
+}
+
 /** Full name, short name, id or alias contains the words typed. */
 export function matchesQuery(character: CharacterSummary, query: string) {
   const needle = query.trim().toLowerCase();

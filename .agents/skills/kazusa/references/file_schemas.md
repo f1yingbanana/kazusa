@@ -23,8 +23,9 @@ On a character card, optional `short_name` supplies the name used in passing
 and `short_name: Miyako` keeps the family name first in the roster. Without this
 field compact labels use the first word of the full name. Characters answer to
 the short name in group chat in place of the first word. Recall treats it like a
-capitalized part of the name. Renaming someone in the Wiki form clears their old
-short name.
+capitalized part of the name. A personal page uses the world card's short name
+for recall unless it supplies its own. Renaming someone in the Wiki form clears
+their old short name.
 
 ## 2. Working Machine State (OpenClaw Plugin State Stores)
 

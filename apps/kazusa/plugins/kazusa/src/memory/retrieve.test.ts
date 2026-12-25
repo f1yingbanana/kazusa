@@ -237,6 +237,29 @@ describe("retrieve", () => {
     expect(ids("the Seminar met today")).not.toContain("trinity");
   });
 
+  it("recalls a world short name through a personal page unless that page has its own", () => {
+    write(
+      "world/characters/robert-smith.md",
+      "---\nname: Robert Smith\nshort_name: Bob\n---\n",
+    );
+    write(
+      "agents/ann/wiki/characters/robert-smith.md",
+      "---\nname: Robert Smith\n---\nMy neighbour.\n",
+    );
+    write(
+      "agents/joe/wiki/characters/robert-smith.md",
+      "---\nname: Robert Smith\nshort_name: Bobby\n---\nMy friend.\n",
+    );
+    const mentioned = (agentId: string, stimulus: string) =>
+      retrieve(index, { agentId, stimulus, now: NOW })
+        .find(({ id }) => id === "robert-smith")
+        ?.signals.includes("mention") ?? false;
+    expect(mentioned("ann", "We invited Bob.")).toBe(true);
+    expect(mentioned("ann", "The boats bob up and down.")).toBe(false);
+    expect(mentioned("joe", "We invited Bobby.")).toBe(true);
+    expect(mentioned("joe", "We invited Bob.")).toBe(false);
+  });
+
   it("recalls a person by a capitalized short name outside their full name", () => {
     const bob = parsePage(
       "---\nname: Robert Smith\nshort_name: Bob\n---\n",
@@ -248,6 +271,9 @@ describe("retrieve", () => {
     const nickname = { ...bob, shortName: "Big Bob" };
     expect(mentionsIn("We invited Big Bob.", [nickname])).toEqual([bob.id]);
     expect(mentionsIn("We invited big bob.", [nickname])).toEqual([]);
+    const captain = { ...bob, shortName: "The Captain" };
+    expect(mentionsIn("The Captain arrived.", [captain])).toEqual([bob.id]);
+    expect(mentionsIn("We met the captain.", [captain])).toEqual([]);
     const mine = { ...bob, shortName: "Mine" };
     expect(mentionsIn("That one is mine.", [mine])).toEqual([]);
     expect(mentionsIn("Mine is blue.", [mine])).toEqual([]);

@@ -232,7 +232,7 @@ export function mentionsIn(text: string, candidates: Iterable<Page>): string[] {
       }
       if (
         !/^\p{Lu}/u.test(first.word) ||
-        (first.startsSentence && isOrdinaryWord(first.lower))
+        (size === 1 && first.startsSentence && isOrdinaryWord(first.lower))
       )
         continue;
       const named = capitalized.get(key);
@@ -427,6 +427,7 @@ export function sightOf(
       worldPage
         ? {
             ...page,
+            shortName: page.shortName ?? worldPage.shortName,
             aliases: [
               ...new Set([
                 ...page.aliases,
