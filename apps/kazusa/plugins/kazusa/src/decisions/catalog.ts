@@ -183,12 +183,13 @@ export function saysItDecides(listed: unknown): boolean {
 }
 
 /**
- * Those that can't read our questions: OpenRouter's that take a `state` in a
- * shape of their own (https://openrouter.ai/docs/guides/community/jev), and one
- * on Hugging Face that shortens anything over 8K tokens without a word.
+ * Those that can't answer our questions: OpenRouter's that take a `state` in a
+ * shape of their own (https://openrouter.ai/docs/guides/community/jev), Morph's
+ * that only tells who wrote a text, and two with room for 8K tokens, where a
+ * decision is about 9K.
  */
 const UNFIT =
-  /^(scaledown\/classify-1|respan\/span-01(-lite)?|fastino\/GLiDE-0\.4B)(:|$)/;
+  /^(scaledown\/classify-1|respan\/span-01(-lite)?|langchain\/raven-1|morph\/prism|jaredpalmer\/kev-4b|fastino\/GLiDE-0\.4B)(:|$)/;
 
 const lastPart = (id: string): string => id.slice(id.lastIndexOf("/") + 1);
 

@@ -30,6 +30,11 @@ describe("each provider's list", () => {
             architecture: { output_modalities: ["decisions"] },
           },
           {
+            id: "langchain/raven-1:free",
+            name: "LangChain: raven-1 (free)",
+            architecture: { output_modalities: ["decisions"] },
+          },
+          {
             id: "cloudflare/clairic",
             architecture: { output_modalities: ["decisions"] },
             endpoints: ["/api/alpha/extractions"],
