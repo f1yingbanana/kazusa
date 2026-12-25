@@ -3121,10 +3121,10 @@
       "unavailableTitle": "用量统计需要在线的 Gateway",
       "resources": {
         "title": "系统资源",
-        "description": "内存和处理器为最近半小时的平均值。",
+        "description": "内存和处理能力为最近半小时的平均值。",
         "memory": "内存",
         "storage": "存储空间",
-        "processor": "处理器",
+        "processor": "处理能力",
         "gigabytes": "{used, number, ::.#} / {limit, number, ::.#} GB",
         "share": "{share, number, ::percent}"
       },

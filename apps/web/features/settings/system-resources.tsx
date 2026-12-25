@@ -32,7 +32,7 @@ export function SystemResources() {
               reading={
                 <>
                   <span className="normal-case tabular-nums">{reading}</span>
-                  {one.isLow ? <TriangleAlertIcon /> : null}
+                  {one.isLow ? <TriangleAlertIcon className="ms-0.5" /> : null}
                 </>
               }
               readingText={

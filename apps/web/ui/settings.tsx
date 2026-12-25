@@ -66,7 +66,7 @@ export function SettingsSection({
           className={cx(
             "flex min-w-0 flex-1 flex-col gap-1",
             // Beside a wide action on a phone, it's too narrow to read.
-            description && "basis-40",
+            description ? "basis-40" : undefined,
           )}
         >
           <h2 className="text-[0.9375rem] font-extrabold text-ui-ink">

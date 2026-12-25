@@ -3121,10 +3121,10 @@
       "unavailableTitle": "Usage needs a live Gateway",
       "resources": {
         "title": "System resources",
-        "description": "Memory and processor are averages over the last half hour.",
+        "description": "Memory and processing power are averages over the last half hour.",
         "memory": "Memory",
         "storage": "Storage",
-        "processor": "Processor",
+        "processor": "Processing power",
         "gigabytes": "{used, number, ::.#} of {limit, number, ::.#} GB",
         "share": "{share, number, ::percent}"
       },

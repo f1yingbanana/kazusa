@@ -3121,10 +3121,10 @@
       "unavailableTitle": "Uso requiere un Gateway activo",
       "resources": {
         "title": "Recursos del sistema",
-        "description": "La memoria y el procesador son promedios de la última media hora.",
+        "description": "La memoria y la capacidad de proceso son promedios de la última media hora.",
         "memory": "Memoria",
         "storage": "Almacenamiento",
-        "processor": "Procesador",
+        "processor": "Capacidad de proceso",
         "gigabytes": "{used, number, ::.#} de {limit, number, ::.#} GB",
         "share": "{share, number, ::percent}"
       },

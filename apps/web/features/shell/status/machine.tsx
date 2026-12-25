@@ -2,7 +2,7 @@
 
 import type { MachineResource } from "@kazusa/client";
 import { ChevronUpIcon, TriangleAlertIcon } from "lucide-react";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -167,12 +167,8 @@ export function MachineItem() {
   const [open, setOpen] = useState(false);
   useShortageToast(shortages);
   if (shortages.length === 0) return null;
-  const line = (shortage: MachineResource) => (
-    <Fragment key={shortage.resource}>
-      <PopoverTitle>{t(`title.${shortage.resource}`)}</PopoverTitle>
-      <PopoverText>{describe(shortage)}</PopoverText>
-    </Fragment>
-  );
+  const eased = shortages.filter(({ resource }) => resource !== "storage");
+  const storage = shortages.filter(({ resource }) => resource === "storage");
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger className={STATUS_WARNING}>
@@ -187,9 +183,18 @@ export function MachineItem() {
         align="end"
         className="w-[min(22rem,calc(100vw-2rem))]"
       >
-        {shortages.filter(({ resource }) => resource !== "storage").map(line)}
-        <Remedies shortages={shortages} onOpen={() => setOpen(false)} />
-        {shortages.filter(({ resource }) => resource === "storage").map(line)}
+        {[...eased, ...storage].map((shortage) => (
+          <div
+            key={shortage.resource}
+            className="flex flex-col gap-1.5 not-first:border-t not-first:border-ui-line not-first:pt-3"
+          >
+            <PopoverTitle>{t(`title.${shortage.resource}`)}</PopoverTitle>
+            <PopoverText>{describe(shortage)}</PopoverText>
+            {shortage === eased.at(-1) ? (
+              <Remedies shortages={eased} onOpen={() => setOpen(false)} />
+            ) : null}
+          </div>
+        ))}
       </PopoverContent>
     </Popover>
   );

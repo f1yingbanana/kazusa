@@ -3121,10 +3121,10 @@
       "unavailableTitle": "사용량을 보려면 실행 중인 Gateway가 필요합니다",
       "resources": {
         "title": "시스템 리소스",
-        "description": "메모리와 프로세서는 최근 30분 평균입니다.",
+        "description": "메모리와 처리 능력은 최근 30분 평균입니다.",
         "memory": "메모리",
         "storage": "스토리지",
-        "processor": "프로세서",
+        "processor": "처리 능력",
         "gigabytes": "{used, number, ::.#} / {limit, number, ::.#} GB",
         "share": "{share, number, ::percent}"
       },

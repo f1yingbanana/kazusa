@@ -3121,10 +3121,10 @@
       "unavailableTitle": "使用量の表示には稼働中のGatewayが必要です",
       "resources": {
         "title": "システムリソース",
-        "description": "メモリとプロセッサは直近30分間の平均です。",
+        "description": "メモリと処理能力は直近30分間の平均です。",
         "memory": "メモリ",
         "storage": "ストレージ",
-        "processor": "プロセッサ",
+        "processor": "処理能力",
         "gigabytes": "{used, number, ::.#} / {limit, number, ::.#} GB",
         "share": "{share, number, ::percent}"
       },
