@@ -61,7 +61,9 @@ function cookie(request: Request, value: string, maxAge: number): string {
     `${OWNER_COOKIE}=${value}`,
     "Path=/",
     "HttpOnly",
-    "SameSite=Strict",
+    // `Lax`: Firefox holds a `Strict` one back when a page reached from another
+    // site reloads, and so asks an owner who just signed in to do it again.
+    "SameSite=Lax",
     `Max-Age=${maxAge}`,
     ...(secure(request) ? ["Secure"] : []),
   ].join("; ");
