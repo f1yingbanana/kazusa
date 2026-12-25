@@ -267,18 +267,21 @@ describe("retrieve", () => {
       "characters/robert-smith.md",
     );
     expect(pageNames(bob)).toContain("Bob");
-    expect(mentionsIn("We invited Bob.", [bob])).toEqual([bob.id]);
-    expect(mentionsIn("The boats bob up and down.", [bob])).toEqual([]);
-    const nickname = { ...bob, shortName: "Big Bob" };
-    expect(mentionsIn("We invited Big Bob.", [nickname])).toEqual([bob.id]);
-    expect(mentionsIn("We invited big bob.", [nickname])).toEqual([]);
-    const captain = { ...bob, shortName: "The Captain" };
-    expect(mentionsIn("The Captain arrived.", [captain])).toEqual([bob.id]);
-    expect(mentionsIn("We met the captain.", [captain])).toEqual([]);
-    const mine = { ...bob, shortName: "Mine" };
-    expect(mentionsIn("That one is mine.", [mine])).toEqual([]);
-    expect(mentionsIn("Mine is blue.", [mine])).toEqual([]);
-    expect(mentionsIn("We invited Mine.", [mine])).toEqual([mine.id]);
+    for (const [shortName, hit, miss] of [
+      ["Bob", "We invited Bob.", "The boats bob up and down."],
+      ["Big Bob", "We invited Big Bob.", "We invited big bob."],
+      ["The Captain", "The Captain arrived.", "We met the captain."],
+      ["Mine", "We invited Mine.", "That one is mine. Mine is blue."],
+      ["Ai", "Hey Ai, are you coming?", "Hey ai"],
+      ["HQ", "At HQ", "At Hq"],
+      ["Друг", "Привет, Друг!", "друг подруга Подруга"],
+      ["小明", "我看見小明了", "小華"],
+    ] as const) {
+      const page = { ...bob, shortName };
+      expect(mentionsIn(hit, [page])).toEqual([bob.id]);
+      expect(mentionsIn(miss, [page])).toEqual([]);
+    }
+    expect(mentionsIn("Say Hi", [{ ...bob, shortName: "Hi" }])).toEqual([]);
   });
 
   it("does not take a common word for a name", () => {

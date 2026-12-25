@@ -182,7 +182,7 @@ export function mentionsIn(
 ): string[] {
   const exact = new Map<string, Set<string>>();
   const capitalized = new Map<string, Set<string>>();
-  /** Too short to trust unless written exactly so, like `HQ`. */
+  /** Acronyms like `HQ` must be written exactly so. */
   const verbatim = new Map<string, Set<string>>();
   const nonLatin: Array<[string, string]> = [];
   for (const page of candidates) {
@@ -190,8 +190,13 @@ export function mentionsIn(
     for (const { name, capitalized: needsCapital } of names) {
       const key = normalized(name);
       if (key.length < 2) continue;
-      if (!isLatin(key)) {
-        if (key.length >= 2) nonLatin.push([key, page.id]);
+      const casedShortName =
+        mode === "recall" &&
+        needsCapital &&
+        name === page.shortName &&
+        /^\p{Cased}/u.test(key);
+      if (!isLatin(key) && !casedShortName) {
+        nonLatin.push([key, page.id]);
         continue;
       }
       if (key.length < 3) {
@@ -199,8 +204,9 @@ export function mentionsIn(
           const owners = verbatim.get(name) ?? new Set<string>();
           owners.add(page.id);
           verbatim.set(name, owners);
+          continue;
         }
-        continue;
+        if (!casedShortName || isOrdinaryWord(key)) continue;
       }
       const map = needsCapital ? capitalized : exact;
       const owners = map.get(key) ?? new Set<string>();

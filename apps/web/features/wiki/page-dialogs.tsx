@@ -269,7 +269,7 @@ function DuplicateForm({
         id,
         kind: page.kind,
         base: null,
-        text: duplicateSource(source.text, { name: named, id }),
+        text: duplicateSource(source.text, { ...page, name: named, id }),
         ...(agent ? { agent } : {}),
       });
       await refresh();
