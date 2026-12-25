@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST as PROXY_POST } from "../../app/kazusa/[...path]/route";
+import { POST as CODE_POST } from "../../app/owner/code/route";
 import { POST as HOST_POST } from "../../app/owner/route";
 import { DELETE, POST } from "../../app/sign-in/route";
 import {
@@ -8,6 +9,7 @@ import {
   requireMaintainer,
   resolveViewer,
 } from "./access";
+import { OWNER_CODE_MS } from "./owner-code";
 import { MAX_AGE_S, ownerCookie } from "./owner-session";
 
 const TOKEN = "a".repeat(64);
@@ -22,6 +24,7 @@ beforeEach(() => {
   upstream.mockReset();
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -210,5 +213,74 @@ describe("owner sign-in on a public frontend", () => {
     // A read-only demo or a cloud wrapper never maintains this machine.
     vi.stubEnv("KAZUSA_OWNER_SIGN_IN", undefined);
     expect(requireMaintainer(request(good))?.status).toBe(403);
+  });
+});
+
+describe("a code that signs the owner in once", () => {
+  /** As a host's server asks: with a cookie, and no Origin. */
+  const ask = (headers?: HeadersInit) =>
+    CODE_POST(new Request(`${ORIGIN}/owner/code`, { method: "POST", headers }));
+
+  async function createCode(): Promise<string> {
+    const cookie = sessionOf(await signIn(TOKEN));
+    const response = ask({ cookie });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const { code } = (await response.json()) as { code: string };
+    expect(code).toMatch(/^[\w-]{32}$/);
+    return code;
+  }
+
+  it("works once, then is refused like any wrong code", async () => {
+    const code = await createCode();
+    const first = await signIn(code);
+    expect(first.status).toBe(204);
+    expect(viewerWith(sessionOf(first)).role).toBe("owner");
+    const second = await signIn(code);
+    const wrong = await signIn("b".repeat(32));
+    expect(second.status).toBe(401);
+    expect(second.headers.get("set-cookie")).toBeNull();
+    expect(await second.json()).toEqual(await wrong.json());
+  });
+
+  it("lets in only one of two browsers that use it together", async () => {
+    const code = await createCode();
+    const answers = await Promise.all([signIn(code), signIn(code)]);
+    expect(answers.map(({ status }) => status).sort()).toEqual([204, 401]);
+  });
+
+  it("works until its minute is up, and not after", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const [early, late] = [await createCode(), await createCode()];
+    vi.advanceTimersByTime(OWNER_CODE_MS - 1);
+    expect((await signIn(early)).status).toBe(204);
+    vi.advanceTimersByTime(1);
+    expect((await signIn(late)).status).toBe(401);
+  });
+
+  it("isn't used up by another site's page", async () => {
+    const code = await createCode();
+    const elsewhere = await signIn(code, { Origin: "https://evil.example" });
+    expect(elsewhere.status).toBe(403);
+    expect((await signIn(code)).status).toBe(204);
+  });
+
+  it("is made only for the owner, asked from no other site", async () => {
+    expect(ask().status).toBe(401);
+    expect(ask({ cookie: "kazusa_owner=1.forged" }).status).toBe(401);
+    // The token alone reads a world as its host does; it doesn't sign in.
+    expect(ask({ Authorization: `Bearer ${TOKEN}` }).status).toBe(403);
+    const cookie = sessionOf(await signIn(TOKEN));
+    expect(ask({ cookie, Origin: "https://evil.example" }).status).toBe(403);
+    vi.stubEnv("KAZUSA_AUTH_MODE", "local");
+    expect(ask().status).toBe(404);
+  });
+
+  it("works for the route that takes it, loaded apart from this one", async () => {
+    const code = await createCode();
+    vi.resetModules();
+    const { spendOwnerCode } = await import("./owner-code");
+    expect(spendOwnerCode(code)).toBe(true);
+    expect((await signIn(code)).status).toBe(401);
   });
 });

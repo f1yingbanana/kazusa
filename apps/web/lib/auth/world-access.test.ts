@@ -11,6 +11,7 @@ import { readPerson, VIEWER_PERSON_HEADER } from "@kazusa/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as read, POST as change } from "../../app/access/route";
 import { GET as proxy, POST as play } from "../../app/kazusa/[...path]/route";
+import { POST as createCode } from "../../app/owner/code/route";
 import { POST as signIn } from "../../app/sign-in/route";
 import { PrivateWorldError, resolveViewer } from "./access";
 import { ownerCookie } from "./owner-session";
@@ -130,6 +131,23 @@ describe("who may enter a world", () => {
     expect(
       read(new Request(`${ORIGIN}/access`, { headers: { cookie } })).status,
     ).toBe(403);
+  });
+
+  it("makes a one-time owner code for no friend, and leaves theirs working", async () => {
+    const { members } = await asOwner({ add: "Mina", role: "play" });
+    const cookie = await open(members[0].code);
+    const ask = (from: string) =>
+      createCode(
+        new Request(`${ORIGIN}/owner/code`, {
+          method: "POST",
+          headers: { cookie: from },
+        }),
+      );
+    expect(ask(cookie).status).toBe(403);
+    const { code } = (await ask(owner).json()) as { code: string };
+    expect(viewer(await open(code)).role).toBe("owner");
+    // A friend's code isn't used up.
+    expect(viewer(await open(members[0].code)).role).toBe("collaborator");
   });
 
   it("asks the world for a friend's own chats, never the visitors' copy", async () => {
