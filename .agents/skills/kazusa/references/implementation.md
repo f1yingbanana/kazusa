@@ -278,7 +278,7 @@ apps/kazusa/
     from its name alone, never run unpicked, and each decision sends only the
     decision: no options, no lookups. Everyone takes TypeSafe's System One but
     Google and OpenAI, whose formats `src/decisions/formats.ts` turns to and
-    from it. Score levels go out as plain text to anything but a hosted Jev,
+    from it. Score levels go out as plain text to anything but `JEV_ROUTES`,
     since several open models refuse our objects. The official `typesafe` plugin
     isn't used: it can't reach OpenRouter, and switching to it would mean a
     config change.

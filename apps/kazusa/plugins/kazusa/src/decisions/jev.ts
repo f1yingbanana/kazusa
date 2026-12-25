@@ -363,11 +363,12 @@ function failure(response: JevResponse): JevOutcome {
 }
 
 /**
- * Jev takes a score's levels as they are, objects with the minutes beside the
- * words, but several open models refuse anything but text.
+ * Jev's own routes take a score's levels as they are, objects with the minutes
+ * beside the words. Others may refuse anything but text, Venice's Jev
+ * included.
  */
-const takesObjects = ({ model, own }: JevRoute): boolean =>
-  own === undefined && /(^|\/)jev-[^/]*$/i.test(model);
+const takesObjects = (route: JevRoute): boolean =>
+  JEV_ROUTES.some((jev) => routeRef(jev) === routeRef(route));
 
 function parseAnswers(
   { format, model }: JevRoute,

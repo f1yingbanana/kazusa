@@ -64,6 +64,7 @@ function keys(
     ollama: env.OLLAMA_API_KEY,
     google: env.GEMINI_API_KEY,
     openai: env.OPENAI_API_KEY,
+    venice: env.VENICE_API_KEY,
   };
   return {
     route: async () => picked,
@@ -203,7 +204,13 @@ describe("models a provider lists", () => {
     ];
     const asked = async (picked: JevRoute) => {
       const { jev, post } = provider(
-        { OPENROUTER_API_KEY: "or-key", OLLAMA_API_KEY: "local" },
+        {
+          OPENROUTER_API_KEY: "or-key",
+          TYPESAFE_API_KEY: "ts-key",
+          OPENRP_API_KEY: "rp-key",
+          OLLAMA_API_KEY: "local",
+          VENICE_API_KEY: "v-key",
+        },
         {},
         picked,
       );
@@ -224,15 +231,15 @@ describe("models a provider lists", () => {
       "Immediately",
       "A few minutes",
     ]);
-    const clef = await asked(listed("openrouter", "cloudflare/clef-2"));
-    expect(clef.body.questions.latency.criteria).toEqual([
-      "Immediately",
-      "A few minutes",
-    ]);
-    for (const jev of [
-      JEV_ROUTES[0],
-      listed("openrouter", "typesafe/jev-1.16"),
+    for (const other of [
+      listed("openrouter", "cloudflare/clef-2"),
+      listed("venice", "jev-latest"),
     ])
+      expect((await asked(other)).body.questions.latency.criteria).toEqual([
+        "Immediately",
+        "A few minutes",
+      ]);
+    for (const jev of JEV_ROUTES)
       expect((await asked(jev)).body.questions.latency.criteria).toEqual(
         levels,
       );
