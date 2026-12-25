@@ -1,4 +1,4 @@
-import type { FileProblem } from "../../kazusa/plugins/kazusa/src/world/world-file.ts";
+import type { FileProblem } from "../../kazusa/plugins/kazusa/src/world/file-problem.ts";
 import { runScript, tracking, type WorldDownload } from "./run-script";
 
 /** The save being made into a file to download, or the last one that was. */

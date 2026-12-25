@@ -9,7 +9,6 @@ import {
   realpathSync,
   rmdirSync,
   rmSync,
-  statfsSync,
   writeFileSync,
 } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -21,6 +20,7 @@ import { WorldPackageSchema } from "@kazusa/client";
 import { readBlobs } from "../world-update/tree.ts";
 import { isPrivate } from "./address.ts";
 import { SENT_PICTURES } from "../sent-pictures/place.ts";
+import { needRoom, WorldFileError } from "./file-problem.ts";
 import {
   copyAgent,
   copyMessages,
@@ -73,35 +73,6 @@ import { findSave, SHARED_DB, trailersOf } from "./saves.ts";
  * Node's own modules only at run time, and the wire contract's schemas.
  */
 
-/** What can be wrong with one that people can do something about. */
-export type FileProblem =
-  | { readonly problem: "other" | "damaged" }
-  | {
-      readonly problem: "newer";
-      readonly version: string;
-      readonly here: string;
-    }
-  | {
-      readonly problem: "no-room";
-      readonly needed: number;
-      readonly free: number;
-    }
-  /** Another world took its place, or was set up already. */
-  | { readonly problem: "replaced" | "set-up" }
-  /** Nobody is in the world, so its file couldn't be opened. */
-  | { readonly problem: "empty" }
-  /** A page of the world's holds a key. */
-  | { readonly problem: "key"; readonly file: string };
-
-/** One that says which, so the interface can say it in the reader's language. */
-export class WorldFileError extends Error {
-  readonly about: FileProblem;
-  constructor(message: string, about: FileProblem, cause?: unknown) {
-    super(message, { cause });
-    this.about = about;
-  }
-}
-
 /** The one ref a file has; its last part is the Kazusa that made it. */
 const PACKED = "refs/kazusa/file/";
 const GAME = ".state/kazusa/game.json";
@@ -115,8 +86,6 @@ const agentDb = (id: string) =>
 const HERE = "{kazusa-world}";
 
 const MAX_FILES = 200_000;
-/** Room to leave on the disk, so what else runs there goes on. */
-const SPARE = 200 * 1024 ** 2;
 
 /**
  * The game's part of `openclaw.json`: who is there, who is played and what the
@@ -161,23 +130,6 @@ interface Game {
 
 /** A database's opener, from OpenClaw's SDK: a new one, with its schema. */
 export type NewAgentDatabase = (agentId: string, file: string) => DatabaseSync;
-
-const freeBytes = (dir: string): number => {
-  const { bavail, bsize } = statfsSync(dir);
-  return bavail * bsize;
-};
-
-const gigabytes = (bytes: number): string =>
-  `${Math.max(0.1, bytes / 1024 ** 3).toFixed(1)} GB`;
-
-function needRoom(dir: string, bytes: number): void {
-  const free = freeBytes(dir);
-  if (free < bytes + SPARE)
-    throw new WorldFileError(
-      `There isn't enough free space: it needs ${gigabytes(bytes + SPARE)}, and ${gigabytes(free)} is free.`,
-      { problem: "no-room", needed: bytes + SPARE, free },
-    );
-}
 
 /** This machine's own, in whatever case: some disks read them all alike. */
 const MACHINES = /^(?:\.state(?:\/|$)|openclaw\.json)/iu;
@@ -575,7 +527,7 @@ export function readPacked(
   bin: GitBinary,
   world: string,
   signal?: AbortSignal,
-): { readonly stdout: Readable; readonly done: Promise<void> } {
+): { readonly stdout: Readable; readonly done: Promise<unknown> } {
   const ref = packedRef(repoGit(bin, world));
   if (!ref) throw new Error("There's no file to download.");
   return pipeGit(
@@ -708,6 +660,16 @@ function safePackage({
   ...rest
 }: Readonly<Record<string, unknown>>): Record<string, unknown> {
   return { ...rest, config: SAFE_SETTINGS.safeParse(config).data ?? {} };
+}
+
+const PACKAGE = "package.json";
+
+/** The package of the file `commit`, as it is used without that trust. */
+function safePackageOf(git: Git, commit: string): string {
+  const pkg = JSON.parse(
+    text(git, ["cat-file", "blob", `${commit}:${PACKAGE}`]),
+  ) as { kazusa: Record<string, unknown> };
+  return `${JSON.stringify({ ...pkg, kazusa: safePackage(pkg.kazusa) }, null, 2)}\n`;
 }
 
 /**
@@ -952,14 +914,25 @@ const removeDatabase = (world: string, file: string): void => {
 /**
  * Takes out of `.state/` what `placeGame` put there of a file's game whose
  * world was never set up, before another takes its place: `.state/` stays for
- * that one, with the keys in it, and would bring this game along. Only what the
+ * that one, with the keys in it, and nobody has played this game. Only what the
  * file holds goes, by name, and nothing if none of it was put there. Can run
  * again.
  */
 export function clearPlaced(git: Git, world: string): void {
   const placing = path.join(world, ".git", PLACING);
   if (!existsSync(placing)) return;
-  const { files, pictures, stores } = gameOf(git, world);
+  const { commit, files, pictures, stores } = gameOf(git, world);
+  // As the file has it again, unless somebody changed it since.
+  const pkg = path.join(world, PACKAGE);
+  if (
+    existsSync(pkg) &&
+    readFileSync(pkg, "utf8") === safePackageOf(git, commit)
+  )
+    writeOut(
+      git,
+      world,
+      files.filter(({ path: file }) => file === PACKAGE),
+    );
   for (const { file } of databasesOf(files)) removeDatabase(world, file);
   for (const { path: file } of pictures) removeFile(world, file);
   if (existsSync(path.join(world, SHARED_DB))) {
@@ -1040,13 +1013,7 @@ export async function placeGame(
     // An earlier try may have been trusted.
     for (const file of files)
       if (!isSafe(file.path) && !isState(file)) removeFile(world, file.path);
-    const pkg = JSON.parse(
-      text(git, ["cat-file", "blob", `${commit}:package.json`]),
-    ) as { kazusa: Record<string, unknown> };
-    writeFileSync(
-      path.join(world, "package.json"),
-      `${JSON.stringify({ ...pkg, kazusa: safePackage(pkg.kazusa) }, null, 2)}\n`,
-    );
+    writeFileSync(path.join(world, PACKAGE), safePackageOf(git, commit));
   }
   const scratch = path.join(world, ".git", "kazusa-file");
   rmSync(scratch, { recursive: true, force: true });

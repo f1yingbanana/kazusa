@@ -280,7 +280,7 @@ describe("listWorlds and cloneWorld", () => {
     const { root, live } = kazusa();
     await cloneWorld(root, "demo");
     put(path.join(live, "assets/cover.webp"), "cover");
-    put(path.join(live, ".state/kept.txt"), "mine");
+    put(path.join(live, ".state/.env"), "mine");
     put(
       path.join(root, "apps/kazusa/starter/package.json"),
       JSON.stringify({ name: "starter", kazusa: {} }),
@@ -291,12 +291,12 @@ describe("listWorlds and cloneWorld", () => {
       ".state",
       "package.json",
     ]);
-    expect(readdirSync(path.join(live, ".state"))).toEqual(["kept.txt"]);
+    expect(readdirSync(path.join(live, ".state"))).toEqual([".env"]);
     // One that can't be downloaded leaves it as it was.
     await expect(
       cloneWorld(root, "https://127.0.0.1:1/none.git"),
     ).rejects.toThrow();
-    expect(readdirSync(path.join(live, ".state"))).toEqual(["kept.txt"]);
+    expect(readdirSync(path.join(live, ".state"))).toEqual([".env"]);
     expect((await listWorlds(root)).at(-1)).toMatchObject({ id: "starter" });
     expect(await cloneWorld(root, "demo")).toBe("demo");
     expect(existsSync(path.join(live, "shared/wiki/concepts/lore.md"))).toBe(
@@ -350,6 +350,93 @@ describe("listWorlds and cloneWorld", () => {
     );
   }, 30_000);
 
+  it("sets a played world's game aside with it, and leaves the next one none", async () => {
+    const { root, live } = kazusa();
+    put(
+      path.join(root, "apps/kazusa/starter/package.json"),
+      JSON.stringify({ name: "starter", kazusa: {} }),
+    );
+    await cloneWorld(root, "demo");
+    const shared = path.join(live, ".state/state/openclaw.sqlite");
+    mkdirSync(path.dirname(shared), { recursive: true });
+    const db = new DatabaseSync(shared);
+    db.exec(`PRAGMA journal_mode = WAL;
+      CREATE TABLE schema_meta (version INTEGER);
+      INSERT INTO schema_meta VALUES (20);
+      CREATE TABLE config_machine_state (state_key TEXT, value_json TEXT);
+      INSERT INTO config_machine_state VALUES ('authProfiles.main', '{"key":"mine"}');
+      CREATE TABLE cron_jobs (id TEXT);
+      INSERT INTO cron_jobs VALUES ('bedtime');
+      CREATE TABLE plugin_state_entries (plugin_id TEXT, namespace TEXT, entry_key TEXT, value_json TEXT);
+      INSERT INTO plugin_state_entries VALUES
+        ('kazusa', '@retained.models', 'primary', '{}'),
+        ('kazusa', '@retained.clock', 'primary', '{"simTime":7}');`);
+    const messages = ".state/kazusa/messages.sqlite";
+    const agent = ".state/agents/ami/agent/openclaw-agent.sqlite";
+    const mine = [
+      ".state/.env",
+      ".state/cache/x",
+      ".state/kazusa/setup-progress.json",
+    ];
+    const theirs = [
+      messages,
+      `${messages}-wal`,
+      agent,
+      ".state/kazusa/sent-pictures/a.webp",
+      ".state/kazusa/save-request.json",
+      ".state/kazusa/something-new.json",
+      "openclaw.json.bak",
+    ];
+    for (const file of [...mine, ...theirs]) put(path.join(live, file), file);
+
+    // Still running: nothing goes.
+    await expect(cloneWorld(root, "starter")).rejects.toThrow("still running");
+    expect(setAside(root)).toEqual([]);
+    db.close();
+    for (const file of theirs)
+      expect(existsSync(path.join(live, file))).toBe(true);
+
+    await cloneWorld(root, "starter");
+    const [played] = setAside(root);
+    for (const file of theirs) {
+      expect(readFileSync(path.join(played, file), "utf8")).toBe(file);
+      expect(existsSync(path.join(live, file))).toBe(false);
+    }
+    for (const file of mine)
+      expect(readFileSync(path.join(live, file), "utf8")).toBe(file);
+    const rows = (dir) => {
+      const read = new DatabaseSync(
+        path.join(dir, ".state/state/openclaw.sqlite"),
+      );
+      const all = [
+        "SELECT version AS it FROM schema_meta",
+        "SELECT state_key AS it FROM config_machine_state",
+        "SELECT id AS it FROM cron_jobs",
+        "SELECT namespace AS it FROM plugin_state_entries",
+      ].flatMap((sql) =>
+        read
+          .prepare(sql)
+          .all()
+          .map(({ it: one }) => one),
+      );
+      read.close();
+      return all;
+    };
+    expect(rows(live)).toEqual([20, "authProfiles.main", "@retained.models"]);
+    expect(rows(played)).toEqual([
+      20,
+      "authProfiles.main",
+      "bedtime",
+      "@retained.models",
+      "@retained.clock",
+    ]);
+
+    // This one was never played, so what is here is only the machine's.
+    await cloneWorld(root, "demo");
+    expect(setAside(root)).toEqual([played]);
+    expect(rows(live)).toEqual([20, "authProfiles.main", "@retained.models"]);
+  });
+
   it("stops asking a git server that never answers", async () => {
     const server = createServer(() => {});
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -383,14 +470,15 @@ describe("listWorlds and cloneWorld", () => {
     // have come last.
     put(path.join(live, "assets/half.webp"), "half");
     put(path.join(live, "tools/other-world.mjs"), "stray");
-    put(path.join(live, ".state/kept.txt"), "mine");
-    put(path.join(live, "openclaw.json.bak"), "{}");
+    put(path.join(live, ".state/.env"), "mine");
     await cloneWorld(root, "demo");
     expect(git(live, "status", "--porcelain")).toBe("");
     expect(existsSync(path.join(live, "assets/cover.webp"))).toBe(true);
     expect(existsSync(path.join(live, "tools"))).toBe(false);
-    expect(existsSync(path.join(live, ".state/kept.txt"))).toBe(true);
-    expect(existsSync(path.join(live, "openclaw.json.bak"))).toBe(true);
+    expect(existsSync(path.join(live, ".state/.env"))).toBe(true);
+    // Nobody can say whose they were, so they aren't deleted.
+    const [stray] = setAside(root);
+    expect(existsSync(path.join(stray, "tools/other-world.mjs"))).toBe(true);
   });
 
   it("opens a whole world's file in place of a pick, and lists it as its own", async () => {

@@ -213,6 +213,128 @@ const MACHINE: readonly {
   },
 ];
 
+/** The tables a start needs to know the database by, and more of the machine's. */
+const KEPT_TABLES = new Set([
+  "device_identities",
+  "migration_runs",
+  "migration_sources",
+  "schema_meta",
+  "secret_store_entries",
+]);
+
+/** What of `.state/` stays when a world goes, for the next one. */
+const STAYS = new Set([
+  ...["arriving", "cache", "logs", "tmp", "worktree-projections"],
+  ...[".env", "config-journal-fingerprint.key"],
+  ...["kazusa/setup-progress.json", "kazusa/speech-prefs.json"],
+  "state/openclaw.sqlite",
+]);
+/** The folders of `.state/` that hold some of each. */
+const SHARED_FOLDERS = new Set(["kazusa", "state"]);
+
+/**
+ * What of `.state/` is the game's, relative to the world with `/`: whatever
+ * isn't known to be this machine's, so that nothing is left for another world
+ * to find. Its rows in the shared database are `hasGameRows`.
+ */
+export function gameState(world: string): string[] {
+  const state = path.join(world, ".state");
+  const list = (rel: string) => {
+    const dir = path.join(state, rel);
+    return existsSync(dir)
+      ? readdirSync(dir, { withFileTypes: true }).map((entry) => ({
+          entry,
+          file: rel ? `${rel}/${entry.name}` : entry.name,
+        }))
+      : [];
+  };
+  const isEmpty = (file: string): boolean =>
+    list(file).every(({ entry, file: inner }) =>
+      entry.isDirectory() ? isEmpty(inner) : entry.name === ".DS_Store",
+    );
+  return ["", ...SHARED_FOLDERS]
+    .flatMap(list)
+    .filter(
+      ({ entry, file }) =>
+        !STAYS.has(file) &&
+        !SHARED_FOLDERS.has(file) &&
+        !file.startsWith("state/openclaw.sqlite-") &&
+        entry.name !== ".DS_Store" &&
+        !(entry.isDirectory() && isEmpty(file)),
+    )
+    .map(({ file }) => `.state/${file}`);
+}
+
+/** `run` on the shared database, if there is one. */
+function withShared<T>(
+  world: string,
+  run: (db: DatabaseSync) => T,
+): T | undefined {
+  const file = path.join(world, SHARED_DB);
+  if (!existsSync(file)) return undefined;
+  const db = new DatabaseSync(file, { timeout: 2000 });
+  try {
+    return run(db);
+  } finally {
+    db.close();
+  }
+}
+
+const tablesOf = (db: DatabaseSync): string[] =>
+  db
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+    )
+    .all()
+    .map(({ name }) => String(name));
+
+/** Which rows of `table` are this machine's, for a `WHERE`. */
+const machinesOf = (table: string): string =>
+  MACHINE.filter((one) => one.table === table)
+    .map(({ where }) => `(${where})`)
+    .join(" OR ") || "0";
+
+/** Whether the shared database holds any of a game's rows. */
+export const hasGameRows = (world: string): boolean =>
+  withShared(
+    world,
+    (db) =>
+      tablesOf(db).includes("plugin_state_entries") &&
+      db
+        .prepare(
+          `SELECT 1 FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND NOT (${machinesOf("plugin_state_entries")}) LIMIT 1`,
+        )
+        .get() !== undefined,
+  ) ?? false;
+
+/**
+ * Makes the shared database one whole file, to copy. Throws while anything else
+ * has it open, such as a Gateway still running the world.
+ */
+export function closeShared(world: string): void {
+  withShared(world, (db) => {
+    try {
+      db.exec("PRAGMA journal_mode = DELETE");
+    } catch (error) {
+      throw new Error(
+        "The world that was here is still running. Restart Kazusa, then pick again.",
+        { cause: error },
+      );
+    }
+  });
+}
+
+/** Takes the game's rows out of the shared database, all but the machine's. */
+export function clearGameRows(world: string): void {
+  withShared(world, (db) => {
+    db.exec("PRAGMA foreign_keys = OFF; PRAGMA secure_delete = ON; BEGIN");
+    for (const table of tablesOf(db))
+      if (!KEPT_TABLES.has(table))
+        db.exec(`DELETE FROM "${table}" WHERE NOT (${machinesOf(table)})`);
+    db.exec("COMMIT");
+  });
+}
+
 type Rows = readonly Record<string, unknown>[];
 
 /**

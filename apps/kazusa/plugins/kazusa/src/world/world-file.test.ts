@@ -40,6 +40,7 @@ import {
 } from "./repo.ts";
 import { plainPicture } from "./plain-picture.ts";
 import { loadGame, newSaveRef, saveGame, SHARED_DB } from "./saves.ts";
+import { clearAway } from "./old-worlds.ts";
 import {
   clearPlaced,
   isNewer,
@@ -848,6 +849,35 @@ describe("a world's file", () => {
         expect(kept(into)).toEqual(placed);
       },
     );
+
+    it("can go without a copy after a Start that didn't finish, unless edited", async () => {
+      await play();
+      const into = await opened();
+      for (const file of ["agents/zed", "kazusa/sent-pictures"])
+        rmSync(path.join(into, ".state", file), { recursive: true });
+      const shared = new DatabaseSync(path.join(into, SHARED_DB));
+      shared.exec("DELETE FROM plugin_state_entries WHERE entry_key = 'zed'");
+      shared.close();
+      const pkg = path.join(into, "package.json");
+      const asOpened = readFileSync(pkg, "utf8");
+      const away = (dir: string) =>
+        clearAway(bin, dir, {
+          appDir: root,
+          trash: path.join(dir, ".state/arriving/old"),
+          isLive: true,
+        });
+
+      await expect(placing(into, dying("desires"))).rejects.toThrow("killed");
+      expect(readFileSync(pkg, "utf8")).not.toBe(asOpened);
+      const edited = path.join(root, "edited");
+      cpSync(into, edited, { recursive: true });
+      put("package.json", `${readFileSync(pkg, "utf8")}\n`, edited);
+      for (const dir of [into, edited]) clearPlaced(repoGit(bin, dir), dir);
+      expect(readFileSync(pkg, "utf8")).toBe(asOpened);
+      expect(await away(into)).toBeUndefined();
+      expect(readdirSync(into)).toEqual([".state"]);
+      expect(await away(edited)).toContain("old-worlds");
+    });
 
     it("goes by the file, whatever is left of the world", async () => {
       await play();

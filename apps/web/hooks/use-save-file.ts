@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { useCharacters } from "@/hooks/use-characters";
 import { formatBytes } from "@/lib/format";
-import type { FileProblem } from "../../kazusa/plugins/kazusa/src/world/world-file.ts";
+import type { FileProblem } from "../../kazusa/plugins/kazusa/src/world/file-problem.ts";
 
 const POLL_MS = 1_000;
 

@@ -152,13 +152,12 @@ them that way: a plain Node script can't import a package's TypeScript.
   `package.json` (a shallow clone with no file contents, about a second each),
   with the newest worlds of the registries it names ([registry](registry.md)),
   and on a pick clones that world's newest release into `world/` (`cloneWorld`:
-  cloned in `.state/arriving/`, then moved in, in place of all there but
-  `.state/` and `openclaw.json*`). What was there may have been played, since
-  deleting `openclaw.json` is a way back to setup, so it's deleted only when
-  it's untouched (§3, `clearAway`). The cast is read from the clone. `apply`
-  then writes `openclaw.json` (merging `kazusa.config` and the native plugin
-  declarations in `kazusa.plugins`): the world is set up once that exists.
-  Kazusa's guides reach the console as a copy in
+  cloned in `.state/arriving/`, then moved in). What was there may have been
+  played, since deleting `openclaw.json` is a way back to setup, so it's deleted
+  only when it's untouched (§3, `clearAway`). The cast is read from the clone.
+  `apply` then writes `openclaw.json` (merging `kazusa.config` and the native
+  plugin declarations in `kazusa.plugins`): the world is set up once that
+  exists. Kazusa's guides reach the console as a copy in
   `.state/kazusa/console/.agents`, rewritten before every Gateway start
   (`scripts/system-agent.mjs`), never a link: a link broke when the folder
   moved, and FAT32/exFAT drives can't hold one. Git's progress comes back as
@@ -294,8 +293,16 @@ repository (no `origin` in `.git/config`) is an older Kazusa's:
 Whatever takes a world out of the way without being asked to delete it goes
 through `clearAway`. It deletes an untouched download: no save, stash, branch or
 commit ever made in it (every ref and reflog entry names the commit `play` was
-downloaded at), and no file added or changed, ignored ones too. Anything else,
-or one git can't answer for, moves to `old-worlds/`, to a folder of its own.
+downloaded at), and no file added or changed, ignored ones too, asked through an
+index of its own. Anything else, or one git warns about or can't answer for,
+moves to `old-worlds/`, to a folder of its own. When that fails, for want of
+room too, nothing has gone and the pick is refused.
+
+**A played world takes its game along**, so the next one in `world/` finds none.
+Everything in `.state/` goes but what is known to be this machine's (`STAYS` in
+`saves.ts`). The shared database is copied, then keeps only this machine's rows
+(`MACHINE`, what a load keeps too). To play it again, stop Kazusa and put the
+folder back as `world/`, with its `openclaw.json.last-good` as `openclaw.json`.
 
 Until 0.11.1 setup fetched worlds ahead of the pick into `library/`, and put the
 world a pick replaced there too, played or not. `scripts/old-library.mjs`

@@ -1,4 +1,4 @@
-import type { FileProblem } from "../../../kazusa/plugins/kazusa/src/world/world-file.ts";
+import type { FileProblem } from "../../../kazusa/plugins/kazusa/src/world/file-problem.ts";
 
 /** Why a file can't be opened: `about`, where the page has words for it. */
 export interface FileFailure {

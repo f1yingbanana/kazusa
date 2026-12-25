@@ -7,7 +7,10 @@
 import { readdir, rm, rmdir } from "node:fs/promises";
 import path from "node:path";
 import { findGit } from "../apps/kazusa/plugins/kazusa/src/world/git.ts";
-import { clearAway } from "../apps/kazusa/plugins/kazusa/src/world/old-worlds.ts";
+import {
+  clearAway,
+  dropCopies,
+} from "../apps/kazusa/plugins/kazusa/src/world/old-worlds.ts";
 
 /** Only worlds found untouched get in, so what is left of one can go. */
 const TRASH = ".deleting";
@@ -28,6 +31,7 @@ export async function clearLibrary(root) {
       // The next start tries again.
     }
   };
+  await attempt(() => dropCopies(appDir));
   // The installer's choice about fetching ahead.
   await attempt(() => rm(path.join(appDir, "install.json"), { force: true }));
   await attempt(async () => {

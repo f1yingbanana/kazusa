@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { Readable } from "node:stream";
-import type { FileProblem } from "../../kazusa/plugins/kazusa/src/world/world-file.ts";
+import type { FileProblem } from "../../kazusa/plugins/kazusa/src/world/file-problem.ts";
 
 /**
  * The repository's root: the frontend runs from `apps/web`. Untraced, or

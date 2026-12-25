@@ -26,10 +26,8 @@ import {
   openedWorld,
   type OpenedWorld,
 } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
-import type {
-  FileProblem,
-  GameSettings,
-} from "../../../kazusa/plugins/kazusa/src/world/world-file.ts";
+import type { FileProblem } from "../../../kazusa/plugins/kazusa/src/world/file-problem.ts";
+import type { GameSettings } from "../../../kazusa/plugins/kazusa/src/world/world-file.ts";
 import {
   runScript,
   tracking,

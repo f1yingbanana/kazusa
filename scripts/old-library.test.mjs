@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -11,14 +12,37 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   findGit,
   repoGit,
 } from "../apps/kazusa/plugins/kazusa/src/world/git.ts";
 import { cloneRelease } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
 import { saveGame } from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
+import { setAside } from "../apps/kazusa/plugins/kazusa/src/world/old-worlds.ts";
 import { clearLibrary } from "./old-library.mjs";
+
+/** Makes `old-worlds/` a disk of its own, with so much free. */
+const disk = vi.hoisted(() => ({ isAnother: false, isFull: false }));
+vi.mock("node:fs/promises", async (original) => {
+  const fs = await original();
+  const isIn = (file) => String(file).includes("old-worlds");
+  return {
+    ...fs,
+    rename: (from, to) =>
+      disk.isAnother && isIn(from) !== isIn(to)
+        ? Promise.reject(Object.assign(new Error("EXDEV"), { code: "EXDEV" }))
+        : fs.rename(from, to),
+  };
+});
+vi.mock("node:fs", async (original) => {
+  const fs = await original();
+  return {
+    ...fs,
+    statfsSync: (dir) =>
+      disk.isFull ? { bavail: 1, bsize: 1 } : fs.statfsSync(dir),
+  };
+});
 
 const git = (dir, ...args) =>
   execFileSync(
@@ -38,6 +62,8 @@ let library;
 let demo;
 
 beforeEach(async () => {
+  disk.isAnother = false;
+  disk.isFull = false;
   root = mkdtempSync(path.join(tmpdir(), "kazusa-library-"));
   app = path.join(root, "apps/kazusa");
   library = path.join(app, "library");
@@ -54,7 +80,7 @@ beforeEach(async () => {
   await cloneRelease(findGit(root), source, "v1.0.0", demo);
 });
 
-const setAside = () => {
+const kept = () => {
   const dir = path.join(app, "old-worlds");
   return existsSync(dir) ? readdirSync(dir) : [];
 };
@@ -93,6 +119,28 @@ describe("clearLibrary", () => {
       () => {
         put(path.join(demo, SOUL), "Ami, my way.\n");
         git(demo, "add", "-A");
+      },
+    ],
+    [
+      "staged, then changed back",
+      () => {
+        put(path.join(demo, SOUL), "Ami, my way.\n");
+        git(demo, "add", "-A");
+        put(path.join(demo, SOUL), "Ami.\n");
+      },
+    ],
+    ...["--assume-unchanged", "--skip-worktree"].map((hidden) => [
+      `edited, but ${hidden}`,
+      () => {
+        git(demo, "update-index", hidden, SOUL);
+        put(path.join(demo, SOUL), "Ami, my way.\n");
+      },
+    ]),
+    [
+      "edited outside a sparse checkout",
+      () => {
+        git(demo, "sparse-checkout", "set", "shared");
+        put(path.join(demo, SOUL), "Ami, my way.\n");
       },
     ],
     [
@@ -137,15 +185,76 @@ describe("clearLibrary", () => {
     const had = readdirSync(demo, { recursive: true }).length;
     // One set aside the same minute stays as it is.
     put(path.join(library, "other/notes.md"), "Theirs.");
-    const kept = await clearLibrary(root);
-    expect(kept).toHaveLength(2);
-    expect(kept.map((dir) => path.basename(dir)).toSorted()).toEqual(
-      setAside().toSorted(),
+    const now = await clearLibrary(root);
+    expect(now).toHaveLength(2);
+    expect(now.map((dir) => path.basename(dir)).toSorted()).toEqual(
+      kept().toSorted(),
     );
-    const [here] = kept.filter((dir) => existsSync(path.join(dir, SOUL)));
+    const [here] = now.filter((dir) => existsSync(path.join(dir, SOUL)));
     expect(readFileSync(path.join(here, SOUL), "utf8")).toBe(soul);
     expect(readdirSync(here, { recursive: true })).toHaveLength(had);
     expect(existsSync(library)).toBe(false);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "keeps a world with a folder it can't read",
+    async () => {
+      put(path.join(demo, "shared/mine/notes.md"), "Mine.");
+      chmodSync(path.join(demo, "shared/mine"), 0);
+      const [into] = await clearLibrary(root);
+      chmodSync(path.join(into, "shared/mine"), 0o700);
+      expect(
+        readFileSync(path.join(into, "shared/mine/notes.md"), "utf8"),
+      ).toBe("Mine.");
+    },
+  );
+
+  it("runs nothing that a world's own git asks for", async () => {
+    const ran = path.join(root, "ran");
+    const hook = path.join(demo, ".git/hooks/post-index-change");
+    put(hook, `#!/bin/sh\ntouch "${ran}"\n`);
+    chmodSync(hook, 0o755);
+    git(demo, "config", "core.fsmonitor", hook);
+    expect(await clearLibrary(root)).toEqual([]);
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it("copies worlds to another disk whole, two at a time too", async () => {
+    disk.isAnother = true;
+    const other = path.join(library, "other");
+    for (const dir of [demo, other])
+      for (let n = 0; n < 40; n++) put(path.join(dir, `shared/${n}`), dir);
+    const made = await Promise.all(
+      [demo, other].map((dir) => setAside(app, dir, readdirSync(dir))),
+    );
+    expect([demo, other].map((dir) => existsSync(dir))).toEqual([false, false]);
+    for (const [at, dir] of [demo, other].entries())
+      for (let n = 0; n < 40; n++)
+        expect(readFileSync(path.join(made[at], `shared/${n}`), "utf8")).toBe(
+          dir,
+        );
+    expect(made.flatMap((dir) => readdirSync(dir))).not.toContain(".copying");
+  });
+
+  it("fills no disk with a world that has no room there", async () => {
+    disk.isAnother = true;
+    disk.isFull = true;
+    put(path.join(demo, SOUL), "Ami, my way.\n");
+    expect(await clearLibrary(root)).toEqual([]);
+    expect(kept()).toEqual([]);
+    expect(git(demo, "status", "--porcelain")).toBe(`M ${SOUL}`);
+  });
+
+  it("clears what a copy cut short left", async () => {
+    put(path.join(app, "old-worlds/.DS_Store"), "");
+    put(path.join(app, "old-worlds/world-1/.copying/a"), "a");
+    put(path.join(app, "old-worlds/world-2/.copying/a"), "a");
+    put(path.join(app, "old-worlds/world-2/package.json"), "{}");
+    await clearLibrary(root);
+    expect(kept()).toEqual([".DS_Store", "world-2"]);
+    expect(readdirSync(path.join(app, "old-worlds/world-2"))).toEqual([
+      "package.json",
+    ]);
   });
 
   it("keeps every world when there is no git to ask", async () => {
@@ -153,9 +262,9 @@ describe("clearLibrary", () => {
     const elsewhere = `${root}-without-git`;
     renameSync(root, elsewhere);
     mkdirSync(path.join(elsewhere, "git"));
-    const kept = await clearLibrary(elsewhere);
-    expect(kept).toHaveLength(1);
-    expect(readFileSync(path.join(kept[0], SOUL), "utf8")).toBe("Ami.\n");
+    const now = await clearLibrary(elsewhere);
+    expect(now).toHaveLength(1);
+    expect(readFileSync(path.join(now[0], SOUL), "utf8")).toBe("Ami.\n");
     expect(existsSync(path.join(elsewhere, "apps/kazusa/library"))).toBe(false);
   });
 

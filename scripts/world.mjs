@@ -554,7 +554,7 @@ async function moveIn(root, bin, partial) {
   await clearAway(bin, world, {
     appDir: appDir(root),
     trash: path.join(arriving(world), "old"),
-    isLeft: machines,
+    isLive: true,
   });
   for (const part of gitLast(readdirSync(partial)))
     await move(path.join(partial, part), path.join(world, part));

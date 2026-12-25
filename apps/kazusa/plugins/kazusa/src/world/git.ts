@@ -143,14 +143,14 @@ export function repoGit(bin: GitBinary, dir: string): Git {
 /**
  * Starts git pinned to the repository in `dir`, for what is too big to hold: it
  * reads `input` and its output is the child's `stdout`. Resolves once git ends
- * well, and rejects with its own words when it doesn't.
+ * well, to what it warned of, and rejects with its own words when it doesn't.
  */
 export function pipeGit(
   bin: GitBinary,
   dir: string,
   args: readonly string[],
   { input, signal }: { input?: Readable; signal?: AbortSignal } = {},
-): { readonly stdout: Readable; readonly done: Promise<void> } {
+): { readonly stdout: Readable; readonly done: Promise<string> } {
   const child = spawn(bin.binary, args, {
     cwd: dir,
     env: pinnedTo(bin, dir),
@@ -162,11 +162,11 @@ export function pipeGit(
   stderr!.setEncoding("utf8").on("data", (chunk: string) => {
     said = (said + chunk).slice(-4000);
   });
-  const done = new Promise<void>((resolve, reject) => {
+  const done = new Promise<string>((resolve, reject) => {
     child.once("error", reject);
     child.once("close", (code) =>
       code === 0
-        ? resolve()
+        ? resolve(said.trim())
         : reject(new Error(said.trim() || `git ${args[0]} failed (${code}).`)),
     );
   });
