@@ -26,25 +26,27 @@ export interface Sticker {
 }
 
 /** Pictures by outfit, the usual clothes first. */
-function byOutfit(looks: readonly Look[]) {
-  const outfits = new Map<string, Look[]>();
-  for (const look of looks) {
-    const key = look.outfit ?? USUAL;
-    outfits.set(key, [...(outfits.get(key) ?? []), look]);
-  }
+function byOutfit(looks: readonly Look[], stickers: readonly Sticker[]) {
+  const outfits = new Map<string, { looks: Look[]; stickers: Sticker[] }>();
+  const wornIn = (outfit = USUAL) => {
+    const known = outfits.get(outfit) ?? { looks: [], stickers: [] };
+    outfits.set(outfit, known);
+    return known;
+  };
+  for (const look of looks) wornIn(look.outfit).looks.push(look);
+  for (const sticker of stickers) wornIn(sticker.outfit).stickers.push(sticker);
   return [...outfits.entries()].sort(([a], [b]) =>
     a === USUAL ? -1 : b === USUAL ? 1 : a.localeCompare(b),
   );
 }
 
 /**
- * Every way someone can be drawn and the stickers they send. Pressing a
- * portrait tries it on: the figure beside the page changes until you leave, or
- * in one column the portrait itself grows.
+ * Every way someone can be drawn, by outfit, each with the stickers they send
+ * while they wear it. Pressing a portrait tries it on: the figure beside the
+ * page changes until you leave, or in one column the portrait itself grows.
  */
 export function Looks({
   name,
-  shortName = name,
   looks,
   stickers,
   outfits = {},
@@ -53,8 +55,6 @@ export function Looks({
   onTry,
 }: {
   name: string;
-  /** What they are called for short. */
-  shortName?: string;
   looks: readonly Look[];
   stickers: readonly Sticker[];
   /** What each outfit is, by its name. */
@@ -70,7 +70,7 @@ export function Looks({
     key === USUAL ? t("usualClothes") : key[0].toUpperCase() + key.slice(1);
   return (
     <div className="flex flex-col gap-8">
-      {byOutfit(looks).map(([outfit, pictures]) => (
+      {byOutfit(looks, stickers).map(([outfit, set]) => (
         <section
           key={outfit || "usual"}
           aria-label={outfitName(outfit)}
@@ -85,73 +85,70 @@ export function Looks({
                 : undefined
             }
           />
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
-            {pictures.map((picture) => {
-              const on = tried === picture.name;
-              return (
-                <li
-                  key={picture.name}
-                  // One column has no figure beside the page: it grows here.
-                  className={on ? "@max-[34rem]:col-span-full" : undefined}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={on}
-                    title={on ? t("resetLook") : t("tryItOn")}
-                    onClick={() => onTry(on ? null : picture.name)}
-                    className="group/look flex w-full flex-col gap-1.5 rounded-2xl text-start outline-none"
+          {set.looks.length ? (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
+              {set.looks.map((picture) => {
+                const on = tried === picture.name;
+                return (
+                  <li
+                    key={picture.name}
+                    // One column has no figure beside the page: it grows here.
+                    className={on ? "@max-[34rem]:col-span-full" : undefined}
                   >
-                    <Portrait
-                      name={name}
-                      src={picture.url}
-                      frame={picture.frame}
-                      className={cx(
-                        "aspect-[4/5] w-full rounded-[1rem] transition-[translate] duration-200 group-hover/look:-translate-y-0.5 group-focus-visible/look:outline-2 group-focus-visible/look:outline-offset-2 group-focus-visible/look:outline-ui-primary motion-reduce:transition-none",
-                        on &&
-                          "ring-2 ring-ui-primary ring-offset-2 ring-offset-ui-surface",
-                      )}
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      title={on ? t("resetLook") : t("tryItOn")}
+                      onClick={() => onTry(on ? null : picture.name)}
+                      className="group/look flex w-full flex-col gap-1.5 rounded-2xl text-start outline-none"
+                    >
+                      <Portrait
+                        name={name}
+                        src={picture.url}
+                        frame={picture.frame}
+                        className={cx(
+                          "aspect-[4/5] w-full rounded-[1rem] transition-[translate] duration-200 group-hover/look:-translate-y-0.5 group-focus-visible/look:outline-2 group-focus-visible/look:outline-offset-2 group-focus-visible/look:outline-ui-primary motion-reduce:transition-none",
+                          on &&
+                            "ring-2 ring-ui-primary ring-offset-2 ring-offset-ui-surface",
+                        )}
+                      />
+                      <span className="text-[0.8125rem] font-bold capitalize group-aria-pressed/look:text-ui-primary">
+                        {picture.mood}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          {set.stickers.length ? (
+            <div className="flex flex-col gap-2 pt-1">
+              <h4 className="text-xs font-bold text-ui-soft">
+                {t("stickers")}
+              </h4>
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-2 gap-y-3 @max-[34rem]:grid-cols-4">
+                {set.stickers.map((sticker) => (
+                  <li
+                    key={sticker.name}
+                    className="flex min-w-0 flex-col gap-1 text-center"
+                  >
+                    <img
+                      src={sticker.url}
+                      alt={sticker.look ?? sticker.mood}
+                      loading="lazy"
+                      draggable={false}
+                      className="aspect-square w-full rounded-xl object-contain"
                     />
-                    <span className="text-[0.8125rem] font-bold capitalize group-aria-pressed/look:text-ui-primary">
-                      {picture.mood}
+                    <span className="text-xs font-semibold wrap-break-word text-ui-soft capitalize">
+                      {sticker.mood}
                     </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </section>
       ))}
-
-      {stickers.length ? (
-        <section aria-label={t("stickers")} className="flex flex-col gap-3">
-          <Heading
-            title={t("stickers")}
-            note={t("stickersNote", { name: shortName })}
-          />
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-3">
-            {stickers.map((sticker) => (
-              <li
-                key={sticker.name}
-                className="flex flex-col items-center gap-1 rounded-2xl bg-ui-ground p-2 text-center"
-                title={sticker.look ?? sticker.mood}
-              >
-                <img
-                  src={sticker.url}
-                  alt={sticker.look ?? sticker.mood}
-                  loading="lazy"
-                  draggable={false}
-                  className="aspect-square w-full object-contain"
-                />
-                <span className="line-clamp-2 text-xs font-semibold text-ui-soft">
-                  {sticker.outfit
-                    ? `${sticker.mood} · ${sticker.outfit}`
-                    : sticker.mood}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
     </div>
   );
 }

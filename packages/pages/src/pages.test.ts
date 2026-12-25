@@ -301,6 +301,29 @@ describe("Looks", () => {
     fireEvent.click(dress);
     expect(onTry.mock.calls).toEqual([[null], ["dress-calm"]]);
   });
+
+  it("keeps each outfit's stickers with it, even one with no portraits", () => {
+    render(
+      createElement(Looks, {
+        name: "Hina Sorasaki",
+        looks: [{ name: "calm", mood: "calm", url: "/c.webp" }],
+        stickers: [
+          { name: "dress-shy", mood: "shy", outfit: "dress", url: "/ds.webp" },
+          { name: "shy", mood: "shy", look: "shy, blushing", url: "/s.webp" },
+        ],
+        tried: null,
+        onTry: vi.fn(),
+      }),
+    );
+    const inOutfit = (name: string) =>
+      within(screen.getByRole("region", { name }));
+    expect(
+      inOutfit("Usual clothes").getByRole("img", { name: "shy, blushing" }),
+    ).toBeTruthy();
+    expect(inOutfit("Dress").getAllByRole("img")).toHaveLength(1);
+    expect(inOutfit("Dress").getByText("shy")).toBeTruthy();
+    expect(inOutfit("Dress").queryByRole("button")).toBeNull();
+  });
 });
 
 describe("PageTree", () => {

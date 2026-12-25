@@ -107,6 +107,8 @@ and `features/characters` give them this world's live data and its actions.
   inactive characters render dimmed/grayscale.
 - Profiles share the wiki layout (`features/wiki/world-page.tsx`, `PageColumns`
   and `PageFacts`) with tabs: Page, Relationships, Looks, Memory and Voice.
+  Looks goes outfit by outfit: its portraits, then the stickers sent while
+  wearing it, bare as a chat shows them.
 - `StageDialog` (`stage-dialog.tsx`) manages active/inactive characters using
   `ui/checkbox.tsx` (`CheckList` / `CheckRow`) and `AlertPanel`; `PlayAsDialog`
   (`play-as-dialog.tsx`) uses `ui/choose-list.tsx` (`Observer` + cast).

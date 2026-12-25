@@ -281,7 +281,7 @@ export function AddTile({
       type="button"
       onClick={onClick}
       className={cx(
-        "flex flex-col items-center justify-center gap-1.5 rounded-[1rem] border-2 border-dashed border-ui-line text-[0.8125rem] font-bold text-ui-soft transition-[border-color,color] duration-200 hover:border-ui-primary hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary",
+        "flex w-full flex-col items-center justify-center gap-1.5 px-2 rounded-[1rem] border-2 border-dashed border-ui-line text-[0.8125rem] font-bold text-ui-soft transition-[border-color,color] duration-200 hover:border-ui-primary hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary",
         aspect,
       )}
     >

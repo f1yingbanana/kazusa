@@ -13,8 +13,8 @@ import { LooksEditor } from "./looks-editor";
 import { charactersParsers } from "./search-params";
 
 /**
- * Every way they can be drawn and the stickers they send. Pressing a portrait
- * tries it on: the figure beside the book changes until you leave.
+ * Every way they can be drawn and the stickers they send, by outfit. Pressing a
+ * portrait tries it on: the figure beside the book changes until you leave.
  */
 export function LooksTab({
   character,
@@ -54,7 +54,6 @@ export function LooksTab({
   return (
     <Looks
       name={character.name}
-      shortName={called}
       looks={data.portraits.map((picture) => ({
         ...picture,
         frame: frames.get(picture.name),

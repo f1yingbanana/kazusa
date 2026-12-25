@@ -17,7 +17,7 @@ import {
 import { toPictureName } from "@/lib/wiki/text";
 import { Button } from "@/ui/button";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
-import { TextInput } from "@/ui/input";
+import { TextArea, TextInput } from "@/ui/input";
 import { failureText } from "../wiki/failure";
 import { AddPictureDialog, AddTile, PictureTile } from "../wiki/pictures";
 
@@ -32,7 +32,7 @@ export function byOutfit<P extends WikiPicture>(
   }));
 }
 
-/** A text saved when the field is left, put back if the save fails. */
+/** One line of words, shown whole. Saved on leaving, put back if that fails. */
 function SavedOnLeave({
   value,
   label,
@@ -49,7 +49,8 @@ function SavedOnLeave({
   const [text, setText] = useState(value);
   const [saving, setSaving] = useState(false);
   return (
-    <TextInput
+    <TextArea
+      rows={1}
       value={text}
       aria-label={label}
       placeholder={placeholder}
@@ -58,7 +59,7 @@ function SavedOnLeave({
       onChange={(event) => setText(event.target.value)}
       onBlur={() => {
         if (saving) return;
-        const next = text.trim();
+        const next = text.trim().replace(/\s+/g, " ");
         if (next === value) return;
         setSaving(true);
         void onSave(next)
@@ -69,7 +70,9 @@ function SavedOnLeave({
           .finally(() => setSaving(false));
       }}
       onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.currentTarget.blur();
       }}
     />
   );
@@ -97,13 +100,13 @@ function OutfitHead({
   return (
     <div className="flex flex-col gap-1.5">
       <h3 className="text-[0.9375rem] font-extrabold capitalize">{outfit}</h3>
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         <SavedOnLeave
           key={worn}
           value={worn}
           label={t("outfitDescriptionLabel", { outfit })}
           placeholder={t("whatIsWorn")}
-          className="h-9 max-w-xl flex-1"
+          className="max-w-xl flex-1 resize-none py-2 text-sm leading-normal"
           onSave={async (text) => {
             if (!text) throw new Error(t("outfitDescriptionRequired"));
             await saveStickers({ id, outfits: { [outfit]: text } });
@@ -239,7 +242,7 @@ export function LooksEditor({
               <span className="text-xs font-bold text-ui-soft">
                 {t("stickers")}
               </span>
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
                 {sent.map((sticker) => (
                   <li key={sticker.name}>
                     <PictureTile
@@ -264,7 +267,7 @@ export function LooksEditor({
                         placeholder={t("stickerShowsPlaceholder", {
                           mood: sticker.mood,
                         })}
-                        className="h-8 px-2.5 text-xs"
+                        className="resize-none px-2.5 py-1.5 text-xs leading-normal"
                         onSave={async (text) => {
                           await saveStickers({
                             id,
