@@ -102,6 +102,20 @@ describe("a page in the Wiki's form", () => {
     expect(saved).not.toContain("short_name");
   });
 
+  it("keeps an author's short_name as ordinary metadata when renaming a concept", () => {
+    const source =
+      "---\nname: Sunset Resort\nshort_name: SR\n---\n# Sunset Resort\n";
+    const form = splitPage(source, PLACE);
+    const renamed = {
+      ...form,
+      fields: { ...form.fields, name: "Sunset Hotel" },
+    };
+    const saved = composePage(source, renamed, false, PLACE);
+    expect(saved).toContain("short_name: SR");
+    expect(form.other).toContainEqual({ key: "short_name", value: "SR" });
+    expect(parsePage(saved, "concepts/rooftop.md").shortName).toBeUndefined();
+  });
+
   it("moves fields Kazusa doesn't read into the text", () => {
     const form = splitPage(YUUKA, SPOT);
     const text = composePage(YUUKA, form, true, SPOT);

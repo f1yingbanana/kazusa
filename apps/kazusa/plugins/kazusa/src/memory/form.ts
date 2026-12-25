@@ -55,7 +55,6 @@ const hasOwnVoice = ({ kind, personal }: PageSpot): boolean =>
 
 /** Read by Kazusa, set elsewhere (the map, a night's sleep): kept as written. */
 const KEPT = new Set([
-  "short_name",
   "seen",
   "touched",
   "peer_id",
@@ -245,10 +244,13 @@ export function splitPage(
     if (key === "connections") fields.connections = routesOf(front.connections);
   }
   const kept = Object.keys(front).filter(
-    (key) => KEPT.has(key) || (key === "map" && keys.includes(key)),
+    (key) =>
+      KEPT.has(key) ||
+      (key === "short_name" && spot.kind === "person") ||
+      (key === "map" && keys.includes(key)),
   );
   const other = Object.entries(front)
-    .filter(([key]) => !KEPT.has(key) && !keys.includes(key))
+    .filter(([key]) => !kept.includes(key) && !keys.includes(key))
     .map(([key, value]) => ({ key, value: display(value) }));
 
   // The body: an H1, the opening, then `##` topics.

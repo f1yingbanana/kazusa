@@ -180,7 +180,6 @@ const groups = z
  */
 const FRONTMATTER = z.looseObject({
   name: text,
-  short_name: z.string().trim().optional(),
   aliases: texts,
   summary: text,
   known: groups,
@@ -201,6 +200,9 @@ const FRONTMATTER = z.looseObject({
   seen: text,
   touched: texts,
   connections: z.array(z.looseObject({ to: z.string() })).optional(),
+});
+const PERSON_FRONTMATTER = FRONTMATTER.extend({
+  short_name: z.string().trim().optional(),
 });
 
 /** `- 2026-10-24 (seen it, sure): text`: a dated line in a journal. */
@@ -327,11 +329,17 @@ export function parsePage(raw: string, relative: string): Page {
   const problems: string[] = [];
   const id = path.basename(relative, ".md");
   const opening = raw.match(OPENING);
-  let data: z.infer<typeof FRONTMATTER> = { groups: [], known: [], in: [] };
+  const kind = pageKind(relative);
+  const schema = kind === "person" ? PERSON_FRONTMATTER : FRONTMATTER;
+  let data: z.infer<typeof PERSON_FRONTMATTER> = {
+    groups: [],
+    known: [],
+    in: [],
+  };
   if (opening) {
     try {
       const raw: unknown = YAML.parse(opening[1]) ?? {};
-      const parsed = FRONTMATTER.safeParse(raw);
+      const parsed = schema.safeParse(raw);
       if (parsed.success) data = parsed.data;
       else {
         problems.push(
@@ -341,7 +349,7 @@ export function parsePage(raw: string, relative: string): Page {
         );
         // One bad entry goes alone: the rest of the front matter still holds.
         const kept = withoutIssues(raw, parsed.error.issues);
-        const again = kept && FRONTMATTER.safeParse(kept);
+        const again = kept && schema.safeParse(kept);
         if (again?.success) data = again.data;
       }
     } catch (error: unknown) {
@@ -458,13 +466,15 @@ export function parsePage(raw: string, relative: string): Page {
   const name = data.name ?? title ?? id;
   return {
     id,
-    kind: pageKind(relative),
+    kind,
     path: relative.split(/[\\/]/).join("/"),
     place: data.place_id !== undefined || olderPlace(relative),
     group: data.group === true,
     length: raw.length,
     name,
-    ...(data.short_name ? { shortName: data.short_name } : {}),
+    ...(kind === "person" && data.short_name
+      ? { shortName: data.short_name }
+      : {}),
     aliases: [
       ...new Set(
         (data.aliases ?? []).filter(
