@@ -730,8 +730,9 @@ function startGateway({ paused = false } = {}) {
   try {
     const git = isClone(WORLD) ? worldGit(WORLD) : undefined;
     if (git && !registeredAs(git) && originOf(git) === STARTER_ORIGIN) {
-      const { length } = recoverStarts(WORLD);
-      if (length) console.log(`Kept how ${length} characters started.`);
+      const names = recoverStarts(WORLD);
+      if (names.length)
+        console.log(`Kept how these characters started: ${names.join(", ")}.`);
     }
   } catch (error) {
     console.warn(`Couldn't keep how characters started: ${error.message}`);

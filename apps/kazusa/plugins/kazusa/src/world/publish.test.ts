@@ -361,20 +361,29 @@ describe("readRelease", () => {
     "leaves out who had a night cut short, by a %s transcript",
     (_, packed) => {
       put("workspaces/ana/MEMORY.md", "# Ana\n\n## Lately\n\nA secret.\n");
-      // Called as they fell asleep, refused by day, and another tool's result.
-      for (const event of [
-        '{"content":[{"type":"toolCall","name":"start_task"},{"type":"toolCall","name":"reflect"}]}',
-        '{"role":"toolResult","toolName":"reflect","isError":true}',
-        '{"role":"toolResult","toolName":"start_task","isError":false}',
-      ])
-        transcript("ana", event, packed);
+      const say = (message: object) =>
+        transcript(
+          "ana",
+          JSON.stringify({
+            message: { ...message, __openclaw: { runId: "1" } },
+          }),
+          packed,
+        );
+      const call = (id: string, name: string) =>
+        say({ role: "assistant", content: [{ type: "toolCall", id, name }] });
+      const answer = (toolCallId: string, toolName: string, isError = false) =>
+        say({ role: "toolResult", toolCallId, toolName, isError });
+      // Refused by day, and another tool's result.
+      call("a", "reflect");
+      answer("a", "reflect", true);
+      call("b", "start_task");
+      answer("b", "start_task");
       expect(readRelease(world).lived).toEqual([]);
       expect(paths()).toContain("workspaces/ana/MEMORY.md");
-      transcript(
-        "ana",
-        '{"role":"toolResult","toolName":"reflect","isError":false}',
-        packed,
-      );
+      // Killed before its result came, then after.
+      call("c", "reflect");
+      expect(readRelease(world).lived).toEqual(["ana"]);
+      answer("c", "reflect");
       expect(readRelease(world).lived).toEqual(["ana"]);
       expect(paths()).not.toContain("workspaces/ana/MEMORY.md");
     },

@@ -167,12 +167,10 @@ export const everyoneWhoSlept = (world: string): Set<string> =>
     ).map((row) => String(row.entry_key)),
   );
 
-/**
- * What each file a night changed was before it (`SleepRun` in
- * `memory/sleep.ts`).
- */
+/** A night's pages before and after it (`SleepRun` in `memory/sleep.ts`). */
 export interface KeptNight {
   readonly preimages: Readonly<Record<string, string | null>>;
+  readonly postimages: Readonly<Record<string, string>>;
 }
 
 /** The nights kept of each character, latest first, by their id. */
@@ -187,24 +185,20 @@ export const keptNights = (world: string): Map<string, readonly KeptNight[]> =>
     ]),
   );
 
-/**
- * Every `reflect` that ran in `id`'s own transcript. By day it refuses, so each
- * went over a day. Throws when it can't be read.
- */
-function* reflectsOf(world: string, id: string): Generator<string> {
+/** Every event of `id`'s own transcript with `word` in it. */
+function* eventsOf(world: string, id: string, word: string): Generator<string> {
   const file = path.join(
     world,
     `.state/agents/${id}/agent/openclaw-agent.sqlite`,
   );
   if (isMissing(file)) return;
-  const ran = ['"toolName":"reflect"', '"isError":false'] as const;
   const handle = new DatabaseSync(file, { readOnly: true, timeout: 5_000 });
   try {
     const plain = handle
       .prepare(
-        "SELECT event_json FROM transcript_events WHERE instr(event_json, ?) AND instr(event_json, ?)",
+        "SELECT event_json FROM transcript_events WHERE instr(event_json, ?)",
       )
-      .iterate(...ran) as Iterable<{ event_json: string }>;
+      .iterate(word) as Iterable<{ event_json: string }>;
     for (const { event_json } of plain) yield event_json;
     const packed = handle
       .prepare(
@@ -213,46 +207,64 @@ function* reflectsOf(world: string, id: string): Generator<string> {
       .iterate() as Iterable<{ event_zstd: Uint8Array }>;
     for (const { event_zstd } of packed) {
       const event = zstdDecompressSync(event_zstd);
-      if (ran.every((part) => event.includes(part))) yield event.toString();
+      if (event.includes(word)) yield event.toString();
     }
   } finally {
     handle.close();
   }
 }
 
-/**
- * Whether they ever went over a day, by their own transcript: a night cut short
- * on 0.11.2 or before changed their pages and left no other sign. Yes when it
- * can't be read.
- */
-export function wentOverADay(world: string, id: string): boolean {
-  try {
-    return !reflectsOf(world, id).next().done;
-  } catch {
-    return true;
-  }
+/** What an event says of a call or its result. */
+interface Said {
+  readonly message?: {
+    readonly role?: string;
+    readonly toolCallId?: string;
+    readonly toolName?: string;
+    readonly isError?: boolean;
+    readonly content?: unknown;
+    readonly __openclaw?: { readonly runId?: string };
+  };
 }
 
 /**
- * How many turns of `id`'s went over a day, cut short or not: each night is one
- * turn. Undefined when their transcript doesn't say.
+ * How many turns of `id`'s went over a day, by their own transcript: those with
+ * a `reflect` that ran, since by day it refuses. Each night is one turn, cut
+ * short or not. Undefined when the transcript can't say, as when Kazusa was
+ * killed between a call and its result: that one may have changed their pages.
  */
 export function turnsOfNights(world: string, id: string): number | undefined {
   const turns = new Set<string>();
+  const called = new Set<string>();
+  const answered = new Set<string>();
   try {
-    for (const event of reflectsOf(world, id)) {
-      const { message } = JSON.parse(event) as {
-        message?: { __openclaw?: { runId?: string } };
-      };
+    for (const event of eventsOf(world, id, '"reflect"')) {
+      const { message } = JSON.parse(event) as Said;
       const turn = message?.__openclaw?.runId;
+      if (message?.role === "assistant" && Array.isArray(message.content))
+        for (const part of message.content as { name?: string; id?: string }[])
+          if (part.name === "reflect") called.add(`${turn} ${part.id}`);
+      if (message?.role !== "toolResult" || message.toolName !== "reflect")
+        continue;
+      // OpenClaw's own words for a result that never came.
+      if (event.includes("openclawSyntheticMissingToolResult")) continue;
       if (!turn) return undefined;
-      turns.add(turn);
+      answered.add(`${turn} ${message.toolCallId}`);
+      if (!message.isError) turns.add(turn);
     }
   } catch {
     return undefined;
   }
-  return turns.size;
+  return [...called].every((call) => answered.has(call))
+    ? turns.size
+    : undefined;
 }
+
+/**
+ * Whether they may ever have gone over a day: a night cut short on 0.11.2 or
+ * before changed their pages and left no other sign.
+ */
+export const wentOverADay = (world: string, id: string): boolean =>
+  turnsOfNights(world, id) !== 0;
 
 /** The world's clock as the Gateway last kept it (Kazusa's `clock` store). */
 function storedSimTime(world: string): number | null {

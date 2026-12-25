@@ -62,15 +62,23 @@ export function writeStart(
   renameSync(copy, start);
 }
 
+/** The lines of a page that tell it from others: no headings, none short. */
+const linesOf = (content: string): string[] =>
+  content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length >= 20 && !line.startsWith("#"));
+
 /**
- * Every page `id`'s nights changed, as it was before the first of them.
- * Undefined unless that's certain, since a page mistaken for its creator's
- * would be published with what `id` lived through:
+ * Every page `id`'s nights changed that is still there, as it was before the
+ * first of them. Undefined unless that's certain, since a page mistaken for its
+ * creator's would be published with what `id` lived through:
  *
  * - An older night may be gone once `NIGHTS_KEPT` are there.
  * - A night cut short changed pages and wasn't kept, nor was one undone: then
  *   their transcript has more turns that went over a day than nights.
- * - A page renamed since holds what a night wrote under a name no night knows.
+ * - A page renamed or merged since holds what a night wrote, under a name no
+ *   night knows.
  */
 function beforeNights(
   world: string,
@@ -78,18 +86,30 @@ function beforeNights(
   nights: readonly KeptNight[],
 ): Map<string, string | null> | undefined {
   if (!nights.length || nights.length >= NIGHTS_KEPT) return undefined;
+  const home = path.join(world, "workspaces", id);
+  const pages = readdirSync(home, { recursive: true, encoding: "utf8" })
+    .map((file) => file.split(path.sep).join("/"))
+    .filter((file) => OWN_PAGE.test(file));
   const before = new Map<string, string | null>();
+  const written = new Set<string>();
   // Latest first, so the first night's is what stays.
-  for (const { preimages } of nights)
+  for (const { preimages, postimages } of nights)
     for (const [file, content] of Object.entries(preimages)) {
       if (file.startsWith(`${DIARY}/`)) continue;
-      if (
-        !OWN_PAGE.test(file) ||
-        !existsSync(path.join(world, "workspaces", id, file))
-      )
-        return undefined;
-      before.set(file, content);
+      if (!OWN_PAGE.test(file)) return undefined;
+      if (pages.includes(file)) before.set(file, content);
+      const had = new Set(linesOf(content ?? ""));
+      for (const line of linesOf(postimages[file] ?? ""))
+        if (!had.has(line)) written.add(line);
     }
+  for (const file of pages)
+    if (
+      !before.has(file) &&
+      linesOf(readFileSync(path.join(home, file), "utf8")).some((line) =>
+        written.has(line),
+      )
+    )
+      return undefined;
   return turnsOfNights(world, id) === nights.length ? before : undefined;
 }
 

@@ -33,7 +33,10 @@ const database = (file: string, table: string) => {
   db.exec(`CREATE TABLE IF NOT EXISTS ${table}`);
   return db;
 };
-/** Keeps Ana's nights, latest first, by what each page was before it. */
+/**
+ * Keeps Ana's nights, latest first, by what each page was before it. After, it
+ * was as it is now.
+ */
 const keep = (...nights: Record<string, string | null>[]) => {
   const db = database(
     "state/openclaw.sqlite",
@@ -41,33 +44,55 @@ const keep = (...nights: Record<string, string | null>[]) => {
   );
   db.prepare(
     "INSERT INTO plugin_state_entries VALUES ('kazusa', '@retained.memory', 'ana', ?)",
-  ).run(JSON.stringify({ runs: nights.map((preimages) => ({ preimages })) }));
+  ).run(
+    JSON.stringify({
+      runs: nights.map((preimages) => ({
+        preimages,
+        postimages: Object.fromEntries(
+          Object.keys(preimages)
+            .filter((file) => existsSync(at(file)))
+            .map((file) => [file, readFileSync(at(file), "utf8")]),
+        ),
+      })),
+    }),
+  );
   db.close();
 };
-/** Two `reflect` that ran in each of these turns. */
-const wentOver = (...turns: (string | undefined)[]) => {
+const say = (...messages: object[]) => {
   const db = database(
     "agents/ana/agent/openclaw-agent.sqlite",
     "transcript_events (event_json TEXT, event_zstd BLOB)",
   );
-  for (const runId of [...turns, ...turns])
+  for (const message of messages)
     db.prepare("INSERT INTO transcript_events VALUES (?, NULL)").run(
-      JSON.stringify({
-        message: {
-          role: "toolResult",
-          toolName: "reflect",
-          isError: false,
-          ...(runId ? { __openclaw: { runId } } : {}),
-        },
-      }),
+      JSON.stringify({ message }),
     );
   db.close();
 };
+const call = (runId: string | undefined, id: string) => ({
+  role: "assistant",
+  content: [{ type: "toolCall", id, name: "reflect" }],
+  __openclaw: { runId },
+});
+const answer = (runId: string | undefined, toolCallId: string) => ({
+  role: "toolResult",
+  toolCallId,
+  toolName: "reflect",
+  isError: false,
+  __openclaw: { runId },
+});
+/** Two `reflect` that ran in each of these turns. */
+const wentOver = (...turns: (string | undefined)[]) =>
+  say(
+    ...turns.flatMap((turn) =>
+      ["a", "b"].flatMap((id) => [call(turn, id), answer(turn, id)]),
+    ),
+  );
 
 beforeEach(() => {
   world = mkdtempSync(path.join(tmpdir(), "kazusa-starts-"));
   put("MEMORY.md", "# Ana\n\n## Lately\n\nA secret.\n");
-  put(BEN, page("A secret, and another."));
+  put(BEN, page("A secret she keeps, and another."));
   put(CY, page("Met by night."));
   put("wiki/concepts/bakery.md", page("Where she works."));
   put("wiki/days/2026-10-20.md", "A secret.\n");
@@ -112,6 +137,16 @@ describe("recoverStarts", () => {
     );
   });
 
+  it("leaves a page deleted since deleted", () => {
+    keep(FIRST);
+    wentOver("one");
+    rmSync(at(BEN));
+    rmSync(at(CY));
+    expect(recoverStarts(world)).toEqual(["ana"]);
+    expect(readdirSync(at(".start/wiki/characters"))).toEqual([]);
+    expect(start("MEMORY.md")).toBe("# Ana\n");
+  });
+
   it("leaves one it has", () => {
     put(".start/MEMORY.md", "# Kept\n");
     keep(FIRST);
@@ -142,6 +177,35 @@ describe("recoverStarts", () => {
       () => {
         keep(FIRST, FIRST);
         wentOver("one");
+      },
+    ],
+    [
+      "Kazusa was killed before a call's result",
+      () => {
+        keep(FIRST);
+        wentOver("one");
+        say(call("two", "a"));
+      },
+    ],
+    [
+      "OpenClaw made up the result",
+      () => {
+        keep(FIRST);
+        wentOver("one");
+        say(call("two", "a"), {
+          ...answer("two", "a"),
+          isError: true,
+          details: { openclawSyntheticMissingToolResult: true },
+        });
+      },
+    ],
+    [
+      "a renamed page's old name is taken again",
+      () => {
+        keep(FIRST);
+        wentOver("one");
+        renameSync(at(BEN), at("wiki/characters/benjamin.md"));
+        put(BEN, page("Somebody else."));
       },
     ],
     [
