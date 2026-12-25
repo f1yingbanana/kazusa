@@ -16,7 +16,7 @@ import type { Sharing } from "@/lib/source/sharing/http";
 import { createAgent } from "@/ui/agent";
 import { SharingSettings } from "./sharing-settings";
 
-const mocks = vi.hoisted(() => ({ signIn: true as boolean | undefined }));
+const mocks = vi.hoisted((): { signIn?: boolean } => ({ signIn: true }));
 vi.mock("@/hooks/use-access", () => ({
   useAccess: () => ({ access: { role: "owner", signIn: mocks.signIn } }),
 }));
@@ -118,7 +118,7 @@ describe("SharingSettings", () => {
   it("lets anyone watch, and says so", async () => {
     show();
     const toggle = await screen.findByRole("switch", {
-      name: "Anyone with this world's address can watch",
+      name: "Anyone with the address can watch",
     });
     toggle.click();
     await screen.findByText(/Friends you invite can play/);

@@ -1,7 +1,7 @@
 "use client";
 
 import { CopyIcon, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
@@ -28,6 +28,9 @@ import { toast } from "@/ui/toast";
 type Invite = Sharing["invites"][number];
 type Change = (change: Promise<Sharing>) => Promise<Sharing>;
 
+/** How long a friend just added stays marked. */
+const FRESH_MS = 1600;
+
 /** An address only the computer running Kazusa can open. */
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -47,12 +50,20 @@ function FriendRow({
   onChange: Change;
 }) {
   const t = useTranslations("settingsPages.sharing.friends");
+  const [marked, setMarked] = useState(fresh);
+  const [copied, setCopied] = useState(!fresh);
+  useEffect(() => {
+    if (!marked) return;
+    const timer = setTimeout(() => setMarked(false), FRESH_MS);
+    return () => clearTimeout(timer);
+  }, [marked]);
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(
         `${window.location.origin}/#invite=${friend.token}`,
       );
+      setCopied(true);
       toast.success(t("copiedToast", { name: friend.name }));
     } catch (error) {
       failed(t("copyFailedToast"), error);
@@ -61,12 +72,12 @@ function FriendRow({
 
   return (
     <SettingsRow
-      fresh={fresh}
+      fresh={marked}
       title={friend.name}
       action={
         <>
           <Button
-            tone={fresh ? "primary" : "soft"}
+            tone={copied ? "soft" : "primary"}
             size="sm"
             autoFocus={fresh}
             icon={<CopyIcon aria-hidden />}

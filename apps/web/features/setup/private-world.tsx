@@ -3,6 +3,7 @@
 import { LoaderCircleIcon } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { useUiStore } from "@/lib/state/ui-store";
+import { Fold, Folds } from "@/ui/fold";
 import { OwnerSignIn } from "./owner-sign-in";
 import { SetupFrame, SetupIntro } from "./setup-frame";
 
@@ -32,15 +33,23 @@ export function PrivateWorld({ signInUrl }: { signInUrl?: string }) {
       <SetupIntro title={invite === "refused" ? t("refusedTitle") : t("title")}>
         {invite === "refused" ? t("refusedDescription") : t("description")}
       </SetupIntro>
-      <section
-        aria-label={t("ownerTitle")}
-        className="flex flex-col gap-3 border-t border-ui-line pt-4"
-      >
-        <h2 className="text-sm font-extrabold text-ui-ink">
-          {t("ownerTitle")}
-        </h2>
-        <OwnerSignIn signInUrl={signInUrl} tone="soft" />
-      </section>
+      {signInUrl ? (
+        <section
+          aria-label={t("ownerTitle")}
+          className="flex flex-col gap-3 border-t border-ui-line pt-4"
+        >
+          <h2 className="text-sm font-extrabold text-ui-ink">
+            {t("ownerTitle")}
+          </h2>
+          <OwnerSignIn signInUrl={signInUrl} tone="soft" />
+        </section>
+      ) : (
+        <Folds>
+          <Fold value="owner" title={t("ownerTitle")}>
+            <OwnerSignIn />
+          </Fold>
+        </Folds>
+      )}
     </SetupFrame>
   );
 }

@@ -2961,12 +2961,12 @@
     "sharing": {
       "title": "공유",
       "privateDescription": "나와 내가 초대한 친구만 이 월드를 열 수 있습니다.",
-      "openDescription": "이 월드의 주소를 아는 사람은 누구나 관전할 수 있습니다. 초대한 친구는 플레이할 수 있습니다.",
+      "openDescription": "주소를 아는 사람은 누구나 관전할 수 있습니다. 초대한 친구는 플레이할 수 있습니다.",
       "loadErrorTitle": "참여할 수 있는 사람을 불러오지 못했습니다",
       "tryAgain": "다시 시도",
       "local": {
         "title": "이 월드는 이 컴퓨터에서만 열 수 있습니다",
-        "description": "친구를 초대하려면 Cloudflare 같은 터널과 함께 <code>{command}</code>를 실행하세요."
+        "description": "친구를 초대하려면 <code>{command}</code>를 실행하고 표시되는 안내를 따르세요."
       },
       "loopback": {
         "title": "여기서 복사한 링크는 이 컴퓨터에서만 열 수 있습니다",
@@ -2974,7 +2974,7 @@
       },
       "friends": {
         "title": "친구",
-        "description": "친구는 각자 캐릭터를 플레이하고, AI 사용료는 내가 냅니다. 참여한 사람은 내 채팅을 포함한 모든 채팅을 볼 수 있습니다.",
+        "description": "친구는 캐릭터를 플레이할 수 있고(비용은 내가 냅니다) 내 채팅을 포함한 모든 채팅을 볼 수 있습니다.",
         "nameLabel": "친구 이름",
         "createLink": "링크 만들기",
         "copyLink": "링크 복사",
@@ -2989,8 +2989,8 @@
       },
       "watching": {
         "title": "관전",
-        "label": "이 월드의 주소를 아는 누구나 관전 가능",
-        "hint": "플레이는 할 수 없습니다.",
+        "label": "주소를 아는 누구나 관전 가능",
+        "hint": "내 채팅을 포함한 모든 채팅을 볼 수 있지만 플레이는 할 수 없습니다.",
         "failedToast": "관전할 수 있는 사람을 바꾸지 못했습니다"
       }
     },
@@ -3310,7 +3310,7 @@
     },
     "ownerGate": {
       "title": "Kazusa 설정을 위해 로그인하세요",
-      "description": "이 Kazusa에는 아직 월드가 없습니다. 소유자가 로그인해서 만듭니다."
+      "description": "이 Kazusa에는 아직 월드가 없습니다. 소유자만 만들 수 있습니다."
     },
     "privateWorld": {
       "title": "비공개 월드입니다",

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "@/lib/i18n/testing";
@@ -17,6 +17,10 @@ describe("PrivateWorld", () => {
     expect(
       screen.getByRole("heading", { name: "This world is private" }),
     ).toBeTruthy();
+    expect(screen.queryByLabelText("Gateway token")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Is this your world?" }),
+    );
     expect(screen.getByLabelText("Gateway token")).toBeTruthy();
   });
 

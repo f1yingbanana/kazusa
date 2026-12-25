@@ -2961,12 +2961,12 @@
     "sharing": {
       "title": "Compartir",
       "privateDescription": "Solo tú y los amigos que invites podéis abrir este mundo.",
-      "openDescription": "Cualquiera con la dirección de este mundo puede observar. Los amigos que invites pueden jugar.",
+      "openDescription": "Cualquiera con la dirección puede observar. Los amigos que invites pueden jugar.",
       "loadErrorTitle": "No se pudo cargar quién puede entrar",
       "tryAgain": "Reintentar",
       "local": {
         "title": "Este mundo solo se abre en este ordenador",
-        "description": "Para que entren tus amigos, ejecuta <code>{command}</code> con un túnel, como el de Cloudflare."
+        "description": "Para que entren tus amigos, ejecuta <code>{command}</code> y sigue lo que indique."
       },
       "loopback": {
         "title": "Los enlaces copiados aquí solo funcionan en este ordenador",
@@ -2974,7 +2974,7 @@
       },
       "friends": {
         "title": "Amigos",
-        "description": "Cada amigo juega con un personaje, y tú pagas lo que escriba la IA. Quien entra ve todos los chats, incluidos los tuyos.",
+        "description": "Tus amigos pueden jugar con un personaje, que pagas tú, y ven todos los chats, incluidos los tuyos.",
         "nameLabel": "Nombre de tu amigo",
         "createLink": "Crear enlace",
         "copyLink": "Copiar enlace",
@@ -2989,8 +2989,8 @@
       },
       "watching": {
         "title": "Observar",
-        "label": "Cualquiera con la dirección de este mundo puede observar",
-        "hint": "No puede jugar.",
+        "label": "Cualquiera con la dirección puede observar",
+        "hint": "Ve todos los chats, incluidos los tuyos, pero no puede jugar.",
         "failedToast": "No se pudo cambiar quién puede observar"
       }
     },
@@ -3310,7 +3310,7 @@
     },
     "ownerGate": {
       "title": "Inicia sesión para configurar Kazusa",
-      "description": "Este Kazusa aún no tiene mundo. Su propietario inicia sesión para crearlo."
+      "description": "Este Kazusa aún no tiene mundo. Solo su propietario puede crearlo."
     },
     "privateWorld": {
       "title": "Este mundo es privado",

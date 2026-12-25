@@ -2961,12 +2961,12 @@
     "sharing": {
       "title": "Sharing",
       "privateDescription": "Only you and friends you invite can open this world.",
-      "openDescription": "Anyone with this world's address can watch. Friends you invite can play.",
+      "openDescription": "Anyone with the address can watch. Friends you invite can play.",
       "loadErrorTitle": "Couldn't load who can join",
       "tryAgain": "Try again",
       "local": {
         "title": "Only this computer can open this world",
-        "description": "To let friends in, run <code>{command}</code> with a tunnel, such as Cloudflare's."
+        "description": "To let friends in, run <code>{command}</code> and follow what it prints."
       },
       "loopback": {
         "title": "Links copied here only work on this computer",
@@ -2974,7 +2974,7 @@
       },
       "friends": {
         "title": "Friends",
-        "description": "Each friend plays a character, and you pay for what the AI writes. Everyone who joins sees every chat, yours included.",
+        "description": "Friends can play a character, which you pay for, and see every chat, yours included.",
         "nameLabel": "Friend's name",
         "createLink": "Create link",
         "copyLink": "Copy link",
@@ -2989,8 +2989,8 @@
       },
       "watching": {
         "title": "Watching",
-        "label": "Anyone with this world's address can watch",
-        "hint": "They can't play.",
+        "label": "Anyone with the address can watch",
+        "hint": "They see every chat, yours included, but can't play.",
         "failedToast": "Couldn't change who can watch"
       }
     },
@@ -3310,7 +3310,7 @@
     },
     "ownerGate": {
       "title": "Sign in to set up Kazusa",
-      "description": "This Kazusa has no world yet. Its owner signs in to set one up."
+      "description": "This Kazusa has no world yet. Only its owner can set one up."
     },
     "privateWorld": {
       "title": "This world is private",

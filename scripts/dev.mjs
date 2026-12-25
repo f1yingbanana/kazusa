@@ -644,7 +644,7 @@ if (!stopping) {
     );
   else if (PUBLIC)
     console.log(
-      `For your phone, tunnel it: cloudflared tunnel --url ${url}\nSign in there with OPENCLAW_GATEWAY_TOKEN from ${path.relative(ROOT, ENV_FILE)}. Only you can open the world until you invite friends in Settings > Sharing.\n`,
+      `For your phone and your friends, tunnel it: cloudflared tunnel --url ${url}\nSign in there with OPENCLAW_GATEWAY_TOKEN from ${path.relative(ROOT, ENV_FILE)}. Only you can open the world until you invite friends in Settings > Sharing.\n`,
     );
   // Someone who double-clicked an icon has no terminal habit to fall back on.
   // After an update, the page that asked for it reloads itself.
