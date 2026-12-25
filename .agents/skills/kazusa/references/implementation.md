@@ -1167,6 +1167,10 @@ connect these modules in process.
   06:00, dusk 17:00, night 19:00.
 - Names everywhere follow `PICTURE_NAME` (`src/pictures.ts`, shared with
   stickers): lowercase words joined by `-`. Raster only; capability `scene`.
+  `splitPictureName` (`@kazusa/client`) says which outfit a name belongs to. The
+  Wiki refuses a new picture that would land in another outfit than the one
+  chosen, and a new outfit whose word would take pictures already there
+  (`takenByOutfit`); its dialogs and the routes check with the same functions.
 - Design and art layout:
   [visual novel](../../kazusa-client/references/visual-novel.md) §6 and §8. The
   art is imported by each world's own tools ([importing](importing.md)).
@@ -1189,8 +1193,8 @@ connect these modules in process.
   on `reflect` (`reviewed`, for values with a rubric); or by hand
   (`POST /kazusa/stats/set`, the system agent's `set_state`).
 - `outfit` is built in: its values are each character's own outfits, and
-  `send_message` offers only the stickers and faces of what they wear
-  (`stats.wearing`).
+  `send_message` offers the stickers and faces of what they wear
+  (`stats.wearing`), or where that outfit has none, those that name no outfit.
 - Characters read `### Your state` in the situation message; the client reads
   `GET /kazusa/stats` and SSE `stats`.
 - There is no `on: "player"` any more: the person is nobody in the world, and

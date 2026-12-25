@@ -1627,7 +1627,6 @@
       "removeOutfit": "Remove outfit",
       "removeOutfitTitle": "Remove the {outfit} outfit?",
       "removeOutfitDescription": "It has no pictures.",
-      "portraits": "Portraits",
       "portraitWhat": "{name}'s {picture} look",
       "addLook": "Add a look",
       "stickers": "Stickers",
@@ -1639,6 +1638,7 @@
       "newOutfitPlaceholder": "swimsuit",
       "whatIsWornPlaceholder": "A navy one-piece and a white sun hat",
       "addOutfit": "Add outfit",
+      "outfitTakesPicture": "The {picture} picture would move into this outfit. Use another name.",
       "addStickerTitle": "A sticker for {name}",
       "addLookTitle": "A look for {name}",
       "addedPicture": "Added {picture}",
@@ -2120,9 +2120,12 @@
       "addDialog": {
         "outfitDescription": "In the {outfit} outfit.",
         "usualDescription": "In their usual clothes.",
+        "anyOutfitDescription": "Sent in any outfit without stickers of its own.",
+        "outfitStickerDescription": "In the {outfit} outfit, only its own stickers are sent.",
         "moodLabel": "Mood",
         "moodPlaceholder": "happy",
         "nameTaken": "{name} is there already: replace it from its own tile.",
+        "otherOutfit": "Names that start with {outfit} belong to that outfit.",
         "savedAs": "Saved as {name}",
         "chooseOrDrop": "Choose or drop a picture"
       }

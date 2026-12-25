@@ -8,6 +8,7 @@ import {
   WikiKindSchema,
 } from "./wiki-editor.ts";
 export * from "./custom-model.ts";
+export * from "./picture-names.ts";
 export * from "./saves.ts";
 export * from "./speech.ts";
 export * from "./stats.ts";

@@ -88,13 +88,15 @@ export type WikiPictureKind = z.infer<typeof WikiPictureKindSchema>;
  * `POST /kazusa/wiki/picture?…` with the picture's bytes as the body and its
  * type as `Content-Type`. `owner` is the character (not for a backdrop), `set`
  * the backdrop set, `name` the picture's name without its extension (not for an
- * avatar).
+ * avatar). `mood` is what a new look or sticker is called in its outfit:
+ * refused when the name would read as another outfit's.
  */
 export const WikiUploadQuerySchema = z.object({
   kind: WikiPictureKindSchema,
   owner: z.string().min(1).optional(),
   set: WikiNameSchema.optional(),
   name: WikiNameSchema.optional(),
+  mood: WikiNameSchema.optional(),
 });
 export type WikiUploadQuery = z.infer<typeof WikiUploadQuerySchema>;
 

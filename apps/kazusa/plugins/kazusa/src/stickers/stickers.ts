@@ -1,12 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { splitPictureName } from "@kazusa/client";
 import { z } from "zod";
-import {
-  fileMtime,
-  pictureVersion,
-  readPictures,
-  splitPictureName,
-} from "../pictures.ts";
+import { fileMtime, pictureVersion, readPictures } from "../pictures.ts";
 
 /** `stickers/stickers.json`: what the files can't say. */
 const MANIFEST = z.object({
@@ -116,16 +112,20 @@ export function readStickers(workspace: string): StickerSet {
 }
 
 /**
- * The stickers of what a character is wearing (`worn`, an outfit's word, or
- * nothing in the usual clothes): the only ones they can send of themselves.
+ * The stickers a character is offered: those of what they are wearing (`worn`,
+ * an outfit's word, or nothing in the usual clothes), or where that outfit has
+ * none, those that name no outfit. Not every world draws stickers per outfit.
  */
 export function wornStickers(
   set: StickerSet,
   worn: string | undefined,
 ): Sticker[] {
-  return [...set.stickers.values()].filter(
-    ({ outfitWord }) => outfitWord === worn,
-  );
+  const of = (outfit: string | undefined) =>
+    [...set.stickers.values()].filter(
+      ({ outfitWord }) => outfitWord === outfit,
+    );
+  const theirs = of(worn);
+  return theirs.length ? theirs : of(undefined);
 }
 
 /**

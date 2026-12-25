@@ -1627,7 +1627,6 @@
       "removeOutfit": "衣装を削除",
       "removeOutfitTitle": "衣装「{outfit}」を削除しますか？",
       "removeOutfitDescription": "画像は登録されていません。",
-      "portraits": "立ち絵",
       "portraitWhat": "{name}の「{picture}」立ち絵",
       "addLook": "表情を追加",
       "stickers": "スタンプ",
@@ -1639,6 +1638,7 @@
       "newOutfitPlaceholder": "水着",
       "whatIsWornPlaceholder": "紺色のワンピース水着と白い麦わら帽子",
       "addOutfit": "衣装を追加",
+      "outfitTakesPicture": "画像「{picture}」がこの衣装に移ってしまいます。別の名前にしてください。",
       "addStickerTitle": "{name}のスタンプを追加",
       "addLookTitle": "{name}の表情を追加",
       "addedPicture": "{picture}を追加しました",
@@ -2120,9 +2120,12 @@
       "addDialog": {
         "outfitDescription": "衣装「{outfit}」の画像です。",
         "usualDescription": "普段着の画像です。",
+        "anyOutfitDescription": "専用のスタンプがない衣装のときに送られます。",
+        "outfitStickerDescription": "衣装「{outfit}」のときは、その衣装のスタンプだけが送られます。",
         "moodLabel": "表情・感情",
         "moodPlaceholder": "うれしい",
         "nameTaken": "「{name}」はすでに登録されています。該当タイルから差し替えてください。",
+        "otherOutfit": "「{outfit}」で始まる名前は、その衣装のものになります。",
         "savedAs": "「{name}」として保存",
         "chooseOrDrop": "画像を選ぶかドロップ"
       }

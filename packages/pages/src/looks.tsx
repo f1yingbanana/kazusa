@@ -25,12 +25,14 @@ export interface Sticker {
   readonly url: string;
 }
 
-/** Pictures by outfit, the usual clothes first. */
-function byOutfit(looks: readonly Look[]) {
-  const outfits = new Map<string, Look[]>();
-  for (const look of looks) {
-    const key = look.outfit ?? USUAL;
-    outfits.set(key, [...(outfits.get(key) ?? []), look]);
+/** Pictures by outfit, those that name none first. */
+function byOutfit<P extends { readonly outfit?: string | undefined }>(
+  pictures: readonly P[],
+): [string, P[]][] {
+  const outfits = new Map<string, P[]>();
+  for (const picture of pictures) {
+    const worn = picture.outfit ?? USUAL;
+    outfits.set(worn, [...(outfits.get(worn) ?? []), picture]);
   }
   return [...outfits.entries()].sort(([a], [b]) =>
     a === USUAL ? -1 : b === USUAL ? 1 : a.localeCompare(b),
@@ -38,13 +40,13 @@ function byOutfit(looks: readonly Look[]) {
 }
 
 /**
- * Every way someone can be drawn and the stickers they send. Pressing a
- * portrait tries it on: the figure beside the page changes until you leave, or
- * in one column the portrait itself grows.
+ * Every way someone can be drawn, by outfit, then the stickers they send.
+ * Pressing a portrait tries it on: the figure beside the page changes until you
+ * leave, or in one column the portrait itself grows. A sticker that names no
+ * outfit may be for any clothes, so it is never called usual clothes.
  */
 export function Looks({
   name,
-  shortName = name,
   looks,
   stickers,
   outfits = {},
@@ -53,8 +55,6 @@ export function Looks({
   onTry,
 }: {
   name: string;
-  /** What they are called for short. */
-  shortName?: string;
   looks: readonly Look[];
   stickers: readonly Sticker[];
   /** What each outfit is, by its name. */
@@ -72,7 +72,7 @@ export function Looks({
     <div className="flex flex-col gap-8">
       {byOutfit(looks).map(([outfit, pictures]) => (
         <section
-          key={outfit || "usual"}
+          key={outfit}
           aria-label={outfitName(outfit)}
           className="flex flex-col gap-3"
         >
@@ -124,32 +124,41 @@ export function Looks({
 
       {stickers.length ? (
         <section aria-label={t("stickers")} className="flex flex-col gap-3">
-          <Heading
-            title={t("stickers")}
-            note={t("stickersNote", { name: shortName })}
-          />
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-3">
-            {stickers.map((sticker) => (
-              <li
-                key={sticker.name}
-                className="flex flex-col items-center gap-1 rounded-2xl bg-ui-ground p-2 text-center"
-                title={sticker.look ?? sticker.mood}
+          <Heading title={t("stickers")} />
+          {byOutfit(stickers).map(([outfit, sent], index) => (
+            <div
+              key={outfit}
+              className={cx("flex flex-col gap-2", index > 0 && "pt-2")}
+            >
+              {outfit ? (
+                <h4 className="text-[0.8125rem] font-bold text-ui-soft">
+                  {outfitName(outfit)}
+                </h4>
+              ) : null}
+              <ul
+                aria-label={outfit ? outfitName(outfit) : t("stickers")}
+                className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-2 gap-y-3 @max-[34rem]:grid-cols-4"
               >
-                <img
-                  src={sticker.url}
-                  alt={sticker.look ?? sticker.mood}
-                  loading="lazy"
-                  draggable={false}
-                  className="aspect-square w-full object-contain"
-                />
-                <span className="line-clamp-2 text-xs font-semibold text-ui-soft">
-                  {sticker.outfit
-                    ? `${sticker.mood} · ${sticker.outfit}`
-                    : sticker.mood}
-                </span>
-              </li>
-            ))}
-          </ul>
+                {sent.map((sticker) => (
+                  <li
+                    key={sticker.name}
+                    className="flex min-w-0 flex-col gap-1 text-center"
+                  >
+                    <img
+                      src={sticker.url}
+                      alt={sticker.look ?? sticker.mood}
+                      loading="lazy"
+                      draggable={false}
+                      className="aspect-square w-full rounded-xl bg-ui-tint object-contain outline-1 -outline-offset-1 outline-[color-mix(in_oklch,var(--ui-ink),transparent_92%)]"
+                    />
+                    <span className="text-xs font-semibold wrap-break-word text-ui-soft capitalize">
+                      {sticker.mood}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
       ) : null}
     </div>
