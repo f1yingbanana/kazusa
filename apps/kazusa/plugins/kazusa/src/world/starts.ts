@@ -94,12 +94,14 @@ function beforeNights(
   const written = new Set<string>();
   // Latest first, so the first night's is what stays.
   for (const { preimages, postimages } of nights)
-    for (const [file, content] of Object.entries(preimages)) {
+    for (const [kept, content] of Object.entries(preimages)) {
+      // As the machine they slept on writes it.
+      const file = kept.replaceAll("\\", "/");
       if (file.startsWith(`${DIARY}/`)) continue;
       if (!OWN_PAGE.test(file)) return undefined;
       if (pages.includes(file)) before.set(file, content);
       const had = new Set(linesOf(content ?? ""));
-      for (const line of linesOf(postimages[file] ?? ""))
+      for (const line of linesOf(postimages[kept] ?? ""))
         if (!had.has(line)) written.add(line);
     }
   for (const file of pages)

@@ -122,6 +122,19 @@ describe("recoverStarts", () => {
     expect(readFileSync(at(BEN), "utf8")).toContain("A secret");
   });
 
+  it("knows the pages of a night on Windows", () => {
+    keep(FIRST);
+    wentOver("one");
+    const db = database("state/openclaw.sqlite", "unused (id)");
+    db.prepare(
+      "UPDATE plugin_state_entries SET value_json = replace(value_json, 'wiki/characters/', ?)",
+    ).run("wiki\\\\characters\\\\");
+    db.close();
+    expect(recoverStarts(world)).toEqual(["ana"]);
+    expect(start(BEN)).toBe(page("Her brother."));
+    expect(readdirSync(at(".start/wiki/characters"))).toEqual(["ben.md"]);
+  });
+
   it("is what gets published", () => {
     const cast = path.join(world, "shared/wiki/characters/ana.md");
     mkdirSync(path.dirname(cast), { recursive: true });
