@@ -24,7 +24,7 @@ const hina = {
   name: "Hina Sorasaki",
   portraits: [],
   stickers: [{ name: "shy", mood: "shy", look: "shy", url: "/s.webp" }],
-  outfits: { dress: "a white dress" },
+  outfits: { dress: "a white  dress" },
 } as unknown as WikiCharacterResponse;
 
 function open() {
@@ -63,6 +63,14 @@ it("leaves the field alone while Enter picks a word in an input method", () => {
   fireEvent.change(field, { target: { value: "はずかしい" } });
   fireEvent.keyDown(field, { key: "Enter", isComposing: true });
   expect(document.activeElement).toBe(field);
+  expect(mocks.saveStickers).not.toHaveBeenCalled();
+});
+
+it("saves nothing when a field is left as it was", () => {
+  open();
+  const field = screen.getByRole("textbox", { name: /dress/ });
+  field.focus();
+  field.blur();
   expect(mocks.saveStickers).not.toHaveBeenCalled();
 });
 

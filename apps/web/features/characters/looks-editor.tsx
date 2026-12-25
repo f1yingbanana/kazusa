@@ -58,7 +58,7 @@ function SavedOnLeave({
       className={className}
       onChange={(event) => setText(event.target.value)}
       onBlur={() => {
-        if (saving) return;
+        if (saving || text === value) return;
         const next = text.trim().replace(/\s+/g, " ");
         if (next === value) return;
         setSaving(true);
