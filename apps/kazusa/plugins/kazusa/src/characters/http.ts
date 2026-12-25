@@ -673,6 +673,8 @@ export function registerCharactersHttp(
       const wikis = [wikiDir, workspaces, ...cast.map(wikiOf)];
       const { groups } = record;
       let kept = record;
+      // Brought on while they were being deleted, they would come back active.
+      await deps.setOnstage(id, false, [id]);
       await allOrNothing(async (undo) => {
         const workspace = bringBack(workspaces, id);
         undo(() => setAside(workspaces, id, workspace));
@@ -681,11 +683,13 @@ export function registerCharactersHttp(
             ...page,
             edits: page.edits.filter((edit) => within(edit.path, wikis)),
           });
-          undo(() => {
+          undo(() =>
             // With whatever was written on it meanwhile.
-            kept = { ...kept, page: { ...page, text: takeOut() } };
-            writeRecord(workspace, kept);
-          });
+            takeOut((text) => {
+              kept = { ...kept, page: { ...page, text } };
+              writeRecord(workspace, kept);
+            }),
+          );
         }
         editCast((entries) => {
           entries[id] = castEntry(id, config, record);

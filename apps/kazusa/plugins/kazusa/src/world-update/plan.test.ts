@@ -370,7 +370,11 @@ describe("a deleted character", () => {
 describe("a character being restored", () => {
   it("gets what a release adds, though the record is still there", () => {
     const { live, v2 } = setup();
-    put(live, "workspaces/amy/deleted.json", "{}");
+    put(
+      live,
+      "workspaces/amy/deleted.json",
+      JSON.stringify({ id: "amy", name: "Amy", at: 1, deny: [], groups: [] }),
+    );
     const added = "workspaces/amy/skills/new/SKILL.md";
     put(v2, added, "# New\n");
     apply(live, v2, planOf(live, v2));

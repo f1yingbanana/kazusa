@@ -535,10 +535,9 @@ describe("making and deleting a character", () => {
     const restorePage = vi.fn(({ path: page, text }: RemovedPage) => {
       const file = path.join(root, page);
       writeFileSync(file, text, { flag: "wx" });
-      return () => {
-        const now = readFileSync(file, "utf8");
+      return (planned?: (now: string) => void) => {
+        planned?.(readFileSync(file, "utf8"));
         rmSync(file);
-        return now;
       };
     });
     let playedBy: string | undefined;
@@ -868,6 +867,7 @@ describe("making and deleting a character", () => {
       // A last write of theirs landed after they were deleted: it is kept.
       await mkdir(workspaceOf("cleo-day"));
       await writeFile(path.join(workspaceOf("cleo-day"), "late.md"), "late");
+      setOnstage.mockClear();
       expect(await restore()).toEqual({
         status: 200,
         json: { id: "cleo-day" },
@@ -875,6 +875,7 @@ describe("making and deleting a character", () => {
       expect(await readFile(pageFile, "utf8")).toBe(`${page}Edited.\n`);
       expect(restorePage.mock.lastCall![0].edits).toEqual([linked, console]);
       expect((await written())["cleo-day"]).toEqual(own);
+      expect(setOnstage).toHaveBeenCalledWith("cleo-day", false, ["cleo-day"]);
       expect(await readdir(workspaceOf("cleo-day"))).toEqual([
         "MEMORY.md",
         "wiki",

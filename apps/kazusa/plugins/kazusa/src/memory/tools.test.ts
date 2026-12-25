@@ -120,7 +120,16 @@ describe("deleting a page", () => {
     const since = path.join(world, "concepts/since.md");
     writeFileSync(since, "Saw a [[zeppelin|big one]].\n");
     writeFileSync(gone, `${text}Edited.\n`);
-    expect(takeOut()).toBe(`${text}Edited.\n`);
+    // Heard before anything goes, so a link that can't go loses nothing.
+    const heard = vi.fn(() => expect(existsSync(gone)).toBe(true));
+    chmodSync(path.join(world, "characters"), 0o555);
+    try {
+      expect(() => takeOut(heard)).toThrow("EACCES");
+    } finally {
+      chmodSync(path.join(world, "characters"), 0o755);
+    }
+    expect(heard).toHaveBeenCalledWith(`${text}Edited.\n`);
+    takeOut();
     expect(existsSync(gone)).toBe(false);
     expect(readFileSync(since, "utf8")).toContain("[[zeppelin|big one]]");
     expect(

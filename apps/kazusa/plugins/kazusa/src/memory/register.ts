@@ -314,9 +314,11 @@ export interface MemoryService {
   ) => RemovedPage | undefined;
   /**
    * Puts a deleted page back, with the links to it. What it returns takes just
-   * those out again, and gives the page as it was by then.
+   * those out again, once `planned` has heard the page as it is by then.
    */
-  readonly restorePage: (page: RemovedPage) => () => string;
+  readonly restorePage: (
+    page: RemovedPage,
+  ) => (planned?: (text: string) => void) => void;
   /** Public display name for a wiki link; never returns page contents. */
   readonly pageName: (reference: string) => string | undefined;
   /**
@@ -868,8 +870,8 @@ export function registerMemory(
       } finally {
         index.invalidateWorld();
       }
-      return () => {
-        const now = existsSync(file) ? readFileSync(file, "utf8") : text;
+      return (planned) => {
+        planned?.(existsSync(file) ? readFileSync(file, "utf8") : text);
         rmSync(file, { force: true });
         alwaysKnown.clear();
         try {
@@ -884,7 +886,6 @@ export function registerMemory(
         } finally {
           index.invalidateWorld();
         }
-        return now;
       };
     },
     sleep,

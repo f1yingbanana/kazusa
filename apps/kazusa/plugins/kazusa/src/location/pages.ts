@@ -356,14 +356,18 @@ function undone(now: string, before: string, after: string): string {
     const head = OPENING.exec(text)?.[0] ?? "";
     return { head, lines: text.slice(head.length).split("\n") };
   });
-  // What each line was, in order: two can read the same without their links.
+  // What each line was, the first last: two can read the same without their
+  // links.
   const back = new Map<string, string[]>();
   if (was.lines.length === became.lines.length)
-    for (const [index, line] of became.lines.entries())
-      back.set(line, [...(back.get(line) ?? []), was.lines[index]]);
+    for (let index = became.lines.length - 1; index >= 0; index--) {
+      const same = back.get(became.lines[index]);
+      if (same) same.push(was.lines[index]);
+      else back.set(became.lines[index], [was.lines[index]]);
+    }
   return (
     (is.head === became.head ? was.head : is.head) +
-    is.lines.map((line) => back.get(line)?.shift() ?? line).join("\n")
+    is.lines.map((line) => back.get(line)?.pop() ?? line).join("\n")
   );
 }
 
