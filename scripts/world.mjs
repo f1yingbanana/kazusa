@@ -71,6 +71,7 @@ import {
   commitRelease,
   contentsOf,
   goesOnFrom,
+  publishedConsole,
   PublishError,
   pushRelease,
   readRelease,
@@ -108,11 +109,13 @@ import {
   openedWorld,
   originOf,
   PLAY,
+  PUBLISHING,
   registeredAs,
   registryEntry,
   releasePage,
   SENT,
   setRegistryEntry,
+  STARTER_ORIGIN,
   versionOf,
 } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
 import {
@@ -143,7 +146,6 @@ export const WORLD = "apps/kazusa/world";
 const STARTER_ID = "starter";
 /** What setup calls the world somebody opened from a file. */
 const FILE_ID = "file";
-const STARTER_ORIGIN = "https://github.com/f1yingbanana/kazusa-new-world.git";
 
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
@@ -1064,6 +1066,11 @@ export async function publishWorld(root, { codes, over }, report, signal) {
   if (!upload) throw new Error("Cancelled.");
   if (asked && upload.world !== asked)
     throw new Error("This was taken for another world. Try again later.");
+  // Before anything is written: `world/` may be another world by now.
+  if (commitOf(git, PUBLISHING) !== stood)
+    throw new PublishError("The world changed meanwhile.", {
+      problem: "changed",
+    });
   if (upload.version === 1) setTagsAside(git);
   // Before anything is sent, so trying again goes to the same place.
   setRegistryEntry(git, "published", {
@@ -1116,6 +1123,7 @@ export async function publishWorld(root, { codes, over }, report, signal) {
         version,
         repository: upload.repository,
         files,
+        systemAgent: publishedConsole(git, stood),
       },
       bundledStarter(root),
     ),

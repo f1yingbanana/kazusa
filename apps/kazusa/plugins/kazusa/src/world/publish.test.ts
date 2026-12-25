@@ -13,6 +13,7 @@ import { findGit, repoGit, text, type Git, withConfig } from "./git.ts";
 import {
   authoredPage,
   commitRelease,
+  publishedConsole,
   readRelease,
   releaseManifest,
   SECRET,
@@ -20,6 +21,7 @@ import {
   storeRelease,
   withEarlier,
 } from "./publish.ts";
+import { setUntrusted } from "./repo.ts";
 
 /** Called with each file as it's read. */
 let onRead: ((file: unknown) => void) | undefined;
@@ -317,6 +319,29 @@ describe("releaseManifest", () => {
   it("leaves the starter's words for an empty world behind", () => {
     const { kazusa } = JSON.parse(releaseManifest(world, RELEASE, world));
     expect(kazusa.config).toEqual({ user: PLAYER });
+  });
+
+  it("says whom the console wears in a world from a file nobody vouched for", () => {
+    git(["add", "--all"]);
+    git(["commit", "--quiet", "-m", "A version"]);
+    const own = (kazusa: object) =>
+      put("package.json", JSON.stringify({ name: "harbor", kazusa }));
+    const systemAgent = () =>
+      (
+        JSON.parse(
+          releaseManifest(world, {
+            ...RELEASE,
+            systemAgent: publishedConsole(git, "HEAD"),
+          }),
+        ) as { kazusa: { systemAgent?: string } }
+      ).kazusa.systemAgent;
+    own({});
+    expect(systemAgent()).toBeUndefined();
+    setUntrusted(git, true);
+    expect(systemAgent()).toBe("arona");
+    // Whom its owner has picked since is who goes out.
+    own({ systemAgent: "ana" });
+    expect(systemAgent()).toBe("ana");
   });
 
   it("refuses one with a key in it", () => {

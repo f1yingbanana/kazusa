@@ -28,6 +28,7 @@ import {
 import {
   commitOf,
   contains,
+  isUntrusted,
   OVER,
   PLAY,
   PUBLISHING,
@@ -354,6 +355,7 @@ interface Manifest {
   readonly kazusa?: {
     readonly cover?: string;
     readonly avatar?: string;
+    readonly systemAgent?: string;
     readonly config?: {
       readonly welcome?: readonly string[];
       readonly world?: object;
@@ -376,6 +378,19 @@ export function releaseTitle(world: string) {
 }
 
 /**
+ * Whom the console wears in the version `commit`, for a world that came in a
+ * file nobody vouched for: it isn't told here, and its players still are.
+ */
+export const publishedConsole = (
+  git: Git,
+  commit: string,
+): string | undefined =>
+  isUntrusted(git)
+    ? (JSON.parse(text(git, ["show", `${commit}:package.json`])) as Manifest)
+        .kazusa?.systemAgent
+    : undefined;
+
+/**
  * The manifest a release carries. Only what's listed goes, as with files: the
  * rest could be code, a setting of this install, or its creator's address. What
  * `starter` says of an empty world, its greeting for one, stays behind too, and
@@ -388,6 +403,8 @@ export function releaseManifest(
     readonly version: string;
     readonly repository: string;
     readonly files: readonly Pick<ReleaseFile, "path">[];
+    /** Whom the console wears when the world doesn't say (`publishedConsole`). */
+    readonly systemAgent?: string;
   },
   starter?: string,
 ): string {
@@ -411,6 +428,7 @@ export function releaseManifest(
       private: true,
       kazusa: {
         ...kazusa,
+        systemAgent: kazusa.systemAgent ?? release.systemAgent,
         cover: picture(kazusa.cover),
         avatar: picture(kazusa.avatar),
         config: {

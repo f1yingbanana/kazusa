@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmdirSync,
   symlinkSync,
   rmSync,
@@ -25,6 +26,7 @@ import { planUpdate } from "../apps/kazusa/plugins/kazusa/src/world-update/plan.
 import { commitTree } from "../apps/kazusa/plugins/kazusa/src/world-update/tree.ts";
 import {
   PLAY,
+  registryEntry,
   standOn,
   worldGit,
 } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
@@ -1051,6 +1053,23 @@ describe("a registry", () => {
     );
     expect(seen.keys).toBe(2);
     expect(git(seen.repository, "for-each-ref")).toBe("");
+  }, 40_000);
+
+  it("marks nothing in a world that took its place while the code is awaited", async () => {
+    await registry();
+    const { root, live, name } = await started();
+    name("Harbor");
+    async function* late() {
+      renameSync(live, `${live}-before`);
+      await cloneWorld(root, "starter");
+      git(live, "tag", "v0.5.0");
+      yield "AB12";
+    }
+    await expect(
+      publishWorld(root, { codes: late() }, () => {}),
+    ).rejects.toThrow("changed meanwhile");
+    expect(git(live, "tag")).toBe("v0.5.0");
+    expect(registryEntry(worldGit(live), "published")).toBeUndefined();
   }, 40_000);
 
   it("won't publish a world somebody else made", async () => {

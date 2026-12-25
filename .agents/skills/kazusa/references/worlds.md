@@ -740,10 +740,12 @@ keeps a transcript entry over 1 KB compressed: each is unpacked and looked
 through, and stored as plain text if something in it was replaced. One that
 can't be unpacked stops the download. A file of the world's with a key in it
 (any but a picture, recording or typeface) stops it too and is named, since only
-its owner can say what it should be. So does one in the history since the last
-release, which goes along (`pastFiles`). A key of no known shape that somebody
-pasted into a chat still goes, and file names aren't looked through. The world's
-own folder is written `{kazusa-world}`, and put back as the new one's.
+its owner can say what it should be. So does one in the history, which goes
+along (`pastFiles`), but for what a git world's version tags name: that is out
+already. Elsewhere a tag made by hand says nothing of the kind. A key of no
+known shape that somebody pasted into a chat still goes, and file names aren't
+looked through. The world's own folder is written `{kazusa-world}`, and put back
+as the new one's.
 
 Sent pictures go without what a photo says of where and with what it was taken
 (`plainArt`, as in publishing); one that can't be read stays behind. A GIF or
@@ -767,9 +769,11 @@ AVIF, and the pictures among the world's files, go as they are.
   its system prompt. That holds for later updates, whose `package.json` is the
   creator's: git's config here keeps that the box was off (`isUntrusted`), and
   while it does an update leaves the console as it is, whoever its owner has
-  picked since. No file, save or update writes that config. The console can
-  still read the world's pages, so setup warns of any file, ticked or not. A
-  world opened by its git address has no such question.
+  picked since. Published from there, a version names whom the last one did
+  unless its owner picked someone (`publishedConsole`). No file, save or update
+  writes that config. The console can still read the world's pages, so setup
+  warns of any file, ticked or not. A world opened by its git address has no
+  such question.
 - Where it updates from is the file's word too (its trailers), called every
   hour, and an update brings skills and plugins. Without the tick, only an
   address Kazusa offers itself is used (`world-sources.json`, the starter's);

@@ -33,6 +33,9 @@ import { checkReleased } from "./release-files.ts";
  * but the saves an update makes (`refs/saves/*`).
  */
 export const PLAY = "play";
+/** Where the starter says it's from: nobody releases a world of theirs there. */
+export const STARTER_ORIGIN =
+  "https://github.com/f1yingbanana/kazusa-new-world.git";
 /** A release is a tag named for its version: `v0.4.0` or `0.4.0`. */
 export const RELEASE_TAG = /^v?\d+(\.\d+)*$/;
 

@@ -37,6 +37,7 @@ import {
   PLAY,
   registryEntry,
   setRegistryEntry,
+  STARTER_ORIGIN,
 } from "./repo.ts";
 import { plainArt } from "./plain-picture.ts";
 import { loadGame, newSaveRef, saveGame, SHARED_DB } from "./saves.ts";
@@ -261,7 +262,10 @@ async function play(): Promise<void> {
   put("shared/plugins/mine/index.js", "run();\n");
   put(".state/.env", `OPENCLAW_GATEWAY_TOKEN=${KEYS.gateway}\n`);
   put(".state/kazusa/sent-pictures/abc.gif", "a picture");
-  put(".state/kazusa/access.json", KEYS.member);
+  put(
+    ".state/kazusa/access.json",
+    JSON.stringify({ public: false, members: [{ code: KEYS.member }] }),
+  );
   put(
     "openclaw.json",
     JSON.stringify({
@@ -297,6 +301,7 @@ async function play(): Promise<void> {
     [direct("amy", "user:player"), "Here is my key, console."],
     [direct("amy", "bo"), "Only you."],
     ["group:g", `The lighthouse! ${KEYS.pasted}`],
+    ["group:g", `Come in with ${KEYS.member}`],
   ]);
   agent("amy", {
     "agent:amy:brain": `I saw ${KEYS.gateway} in ${world}/workspaces`,
@@ -490,6 +495,7 @@ describe("a world's file", () => {
     expect(all).not.toContain("the console thought");
     expect(all).not.toContain("Here is my key");
     expect(all).toContain("The lighthouse! [key removed]");
+    expect(all).toContain("Come in with [key removed]");
   });
 
   it("cleans what OpenClaw keeps compressed", async () => {
@@ -652,12 +658,25 @@ describe("a world's file", () => {
     };
     const held = commit(`Mine: ${KEYS.provider}\n`);
     commit("Mine.\n");
-    await expect(download()).rejects.toMatchObject({
-      about: { problem: "key", file: `${notes} (commit ${held})` },
-    });
-    // What was released is no secret any more.
+    const refused = () =>
+      expect(download()).rejects.toMatchObject({
+        about: { problem: "key", file: `${notes} (commit ${held})` },
+      });
+    await refused();
+    // A tag made by hand releases nothing at a registry, nor from the starter.
     git(["tag", "v1.1.0"]);
+    git(["update-ref", "refs/remotes/usb/main", "HEAD"]);
+    await refused();
+    for (const as of ["published", "installed"] as const)
+      setRegistryEntry(git, as, { registry: "", world: "" });
+    git(["config", "remote.origin.url", STARTER_ORIGIN]);
+    await refused();
+    // At a git address it does, so that is no secret any more.
+    git(["config", "remote.origin.url", ORIGIN]);
     await expect(download()).resolves.toBeTruthy();
+    git(["tag", "vacation", "v1.1.0"]);
+    git(["tag", "-d", "v1.1.0"]);
+    await refused();
   });
 
   it("isn't read out once another was made", async () => {
@@ -682,6 +701,8 @@ describe("a world's file", () => {
     await place(into, false);
     for (const one of runs)
       expect(existsSync(path.join(into, one))).toBe(false);
+    // As a kill leaves it.
+    put(".git/kazusa-file-index.lock", "", into);
     await place(into, true);
     for (const one of runs) expect(existsSync(path.join(into, one))).toBe(true);
     // Setup failed there, and they thought better of it.

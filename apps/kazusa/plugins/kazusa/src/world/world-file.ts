@@ -59,6 +59,7 @@ import {
   setRegistryEntry,
   setUntrusted,
   standOn,
+  STARTER_ORIGIN,
   type OpenedWorld,
 } from "./repo.ts";
 import { findSave, SHARED_DB, trailersOf } from "./saves.ts";
@@ -382,17 +383,32 @@ export async function packSave(
   }
 }
 
-/** What this machine keeps beside the world: the Gateway's own token. */
+/**
+ * What this machine keeps beside the world: the Gateway's own token, and the
+ * codes that let people in (`apps/web/lib/auth/world-access.ts`).
+ */
 function secretsHere(world: string): string[] {
-  try {
-    return readFileSync(path.join(world, ".state/.env"), "utf8")
-      .split("\n")
-      .map((line) => line.slice(line.indexOf("=") + 1).trim())
-      .map((value) => value.replace(/^(["'])(.*)\1$/, "$2"))
-      .filter((value) => value.length >= 16);
-  } catch {
-    return [];
-  }
+  const read = (file: string, secrets: (content: string) => string[]) => {
+    try {
+      return secrets(readFileSync(path.join(world, ".state", file), "utf8"));
+    } catch {
+      return [];
+    }
+  };
+  return [
+    ...read(".env", (content) =>
+      content
+        .split("\n")
+        .map((line) => line.slice(line.indexOf("=") + 1).trim())
+        .map((value) => value.replace(/^(["'])(.*)\1$/, "$2"))
+        .filter((value) => value.length >= 16),
+    ),
+    ...read("kazusa/access.json", (content) =>
+      (JSON.parse(content) as { members: { code: string }[] }).members.map(
+        ({ code }) => code,
+      ),
+    ),
+  ];
 }
 
 interface GameFile {
@@ -476,8 +492,21 @@ const MEDIA =
 const READ_AT_ONCE = 8 * 1024 ** 2;
 
 /**
+ * The tags of releases, which others have already. Only a world with a git
+ * address of its own has any: a registry's versions were refused with a key in
+ * them, and a tag beside those, or in a world made here, is no release.
+ */
+const releaseTags = (git: Git): string[] =>
+  registeredAs(git) || originOf(git) === STARTER_ORIGIN
+    ? []
+    : text(git, ["tag", "--list"])
+        .split("\n")
+        .filter((tag) => RELEASE_TAG.test(tag))
+        .map((tag) => `refs/tags/${tag}`);
+
+/**
  * What the world's files once were, since the history of `base` goes along. Not
- * what is in a release: others have that already.
+ * what is in a release.
  */
 function pastFiles(git: Git, base: string): GameFile[] {
   const listed = text(git, [
@@ -485,8 +514,7 @@ function pastFiles(git: Git, base: string): GameFile[] {
     "--objects",
     base,
     "--not",
-    "--tags",
-    "--remotes",
+    ...releaseTags(git),
   ])
     .split("\n")
     // A commit has no name after it.
@@ -893,7 +921,8 @@ function writeOut(
 ): void {
   if (!files.length) return;
   const index = path.join(world, ".git", "kazusa-file-index");
-  rmSync(index, { force: true });
+  for (const leftover of [index, `${index}.lock`])
+    rmSync(leftover, { force: true });
   try {
     git(["update-index", "-z", "--index-info"], {
       index,
