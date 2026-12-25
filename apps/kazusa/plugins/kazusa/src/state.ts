@@ -147,6 +147,12 @@ export function cachedStore<T>(
   };
 }
 
+/** Waits for all of `work`, then throws the first failure, if any. */
+export async function allOf(work: readonly Promise<unknown>[]): Promise<void> {
+  for (const result of await Promise.allSettled(work))
+    if (result.status === "rejected") throw result.reason;
+}
+
 /** Stores that keep one record for each character, by their id. */
 const BY_CHARACTER = [
   "desires",
@@ -185,14 +191,15 @@ export async function forgetState(
       sharedCaches().get(namespace)?.values.delete(key);
     }
   };
-  for (const namespace of BY_CHARACTER) await forget(namespace, () => [id]);
-  for (const namespace of BY_SCOPE)
-    await forget(namespace, () => [`agent:${id}`]);
-  await forget("friends", async (store) =>
-    (await store.entries())
-      .map(({ key }) => key)
-      .filter((pair) => pair.split(":").includes(id)),
-  );
+  await allOf([
+    ...BY_CHARACTER.map((namespace) => forget(namespace, () => [id])),
+    ...BY_SCOPE.map((namespace) => forget(namespace, () => [`agent:${id}`])),
+    forget("friends", async (store) =>
+      (await store.entries())
+        .map(({ key }) => key)
+        .filter((pair) => pair.split(":").includes(id)),
+    ),
+  ]);
 }
 
 export function resetStateCaches(): void {

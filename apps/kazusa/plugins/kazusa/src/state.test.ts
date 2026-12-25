@@ -161,4 +161,30 @@ describe("forgetState", () => {
       expect([...namespaces.get(namespace)!.keys()]).toEqual(keys);
     expect(await tasks.lookup("amy")).toBeUndefined();
   });
+
+  it("goes on past a store that fails, then says so", async () => {
+    const deleted: string[] = [];
+    const openKeyedStore = ({ namespace }: { namespace: string }) => ({
+      entries: async () => [{ key: "amy:bea", value: {}, createdAt: 0 }],
+      delete: async (key: string) => {
+        if (namespace === "desires") throw new Error("disk full");
+        deleted.push(`${namespace} ${key}`);
+      },
+    });
+    await expect(
+      forgetState(
+        {
+          runtime: { state: { openKeyedStore } },
+        } as unknown as OpenClawPluginApi,
+        "amy",
+      ),
+    ).rejects.toThrow("disk full");
+    expect(deleted).toEqual(
+      expect.arrayContaining([
+        "tasks amy",
+        "models agent:amy",
+        "friends amy:bea",
+      ]),
+    );
+  });
 });
