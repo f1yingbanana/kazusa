@@ -653,6 +653,7 @@ describe("making and deleting a character", () => {
         await readFile(path.join(workspaceOf("cleo-day"), "MEMORY.md"), "utf8"),
       ).toBe("# Cleo Day\n");
       expect(setOnstage).toHaveBeenCalledWith("cleo-day", false, ["cleo-day"]);
+      expect(setInGroups).toHaveBeenCalledWith("cleo-day", [], true);
       expect((await written())["cleo-day"]).toEqual({
         workspace: "./workspaces/cleo-day",
         tools: { deny: ["exec"] },

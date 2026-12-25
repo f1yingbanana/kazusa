@@ -521,6 +521,8 @@ export function registerCharactersHttp(
         // Offstage until someone brings them on: a new character costs nothing
         // yet.
         await deps.setOnstage(id, false, [id]);
+        // Someone deleted may have had the id, and been erased by hand since.
+        await deps.messaging.rejoinGroups(id, []);
         editCast((entries) => {
           entries[id] = castEntry(id, config);
         });
@@ -688,11 +690,12 @@ export function registerCharactersHttp(
         editCast((entries) => {
           entries[id] = castEntry(id, config, record);
         });
-        undo(() =>
+        undo(async () => {
           editCast((entries) => {
             delete entries[id];
-          }),
-        );
+          });
+          await castReloaded(getConfig, (now) => !now.includes(id));
+        });
         await castReloaded(getConfig, (now) => now.includes(id));
         undo(() =>
           deps.messaging.leaveGroups(id, (joined) => {
