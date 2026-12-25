@@ -3272,6 +3272,7 @@
       "openWiki": "打开 Wiki",
       "private": "不会公开",
       "privateDetail": "聊天、日记、存档、密钥，以及游玩中的记忆。",
+      "blank": "开局没有记忆：{names}",
       "skipped": "未包含 {count} 个文件",
       "skippedWhy": "类型不支持或太大：{files}",
       "problems": {

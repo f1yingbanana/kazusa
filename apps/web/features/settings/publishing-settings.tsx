@@ -417,6 +417,11 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                     }}
                   />
                 )}
+                {problem || justOut || !check.blank.length ? null : (
+                  <ClampText lines={2} className="text-sm text-ui-soft">
+                    {t("blank", { names: format.list(check.blank) })}
+                  </ClampText>
+                )}
                 <div className="flex flex-wrap items-center gap-3 empty:hidden">
                   {problem === "unnamed" ? (
                     <Button onClick={() => openSettings("general")}>

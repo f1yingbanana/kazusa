@@ -1525,6 +1525,7 @@ describe("a registry", () => {
       const page = "shared/wiki/characters/arona.md";
       put(path.join(first.live, page), "# Arona\n");
       night(first, "# Arona\n\nI know the harbor.\n");
+      expect((await checkPublish(first.root)).blank).toEqual([]);
       await publish(first);
       expect(sent(seen)).toBe("# Arona\n\nI know the harbor.");
       expect(git(seen.repository, "ls-tree", "-r", "main")).not.toMatch(
@@ -1561,6 +1562,32 @@ describe("a registry", () => {
     }, 40_000);
   });
 
+  it("names who would start with no memories", async () => {
+    const seen = await registry();
+    const { root, live, name } = await started();
+    name("Harbor");
+    put(path.join(live, "shared/wiki/characters/ren.md"), "# Ren\n");
+    put(path.join(live, "workspaces/ren/MEMORY.md"), "# Ren\n");
+    put(
+      path.join(live, "shared/wiki/characters/mika.md"),
+      "---\nname: Mika\n---\n\n# Mika\n",
+    );
+    const memory = path.join(live, "workspaces/mika/MEMORY.md");
+    put(memory, "# Mika\n\nA secret.\n");
+    // Ren never had any to lose.
+    expect((await checkPublish(root)).blank).toEqual([]);
+    put(path.join(live, "workspaces/mika/wiki/days/a.md"), "");
+    expect((await checkPublish(root)).blank).toEqual(["Mika"]);
+    await publishWorld(root, { codes: codes() }, () => {});
+    expect(git(seen.repository, "show", "main:workspaces/mika/MEMORY.md")).toBe(
+      "# Mika",
+    );
+    // Nor has the version just published any.
+    expect((await checkPublish(root)).blank).toEqual(["Mika"]);
+    put(path.join(live, "workspaces/mika/.start/MEMORY.md"), "# Mika\n");
+    expect((await checkPublish(root)).blank).toEqual([]);
+  }, 40_000);
+
   it("keeps what characters were published knowing, from a save older than any version", async () => {
     const seen = await registry();
     const first = await started();
@@ -1578,6 +1605,7 @@ describe("a registry", () => {
     put(path.join(first.live, "workspaces/mika/wiki/days/a.md"), "");
     await expect(checkPublish(first.root)).resolves.toMatchObject({
       problem: "behind",
+      blank: [],
     });
     await publishWorld(
       first.root,

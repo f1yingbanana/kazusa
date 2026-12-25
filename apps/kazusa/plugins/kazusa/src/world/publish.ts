@@ -519,9 +519,14 @@ export function withEarlier(
   release: Release,
   earlier: string | undefined,
   starter?: string,
-): Release {
+): Release & {
+  /** The names of those who slept and go out remembering nothing. */
+  readonly blank: readonly string[];
+} {
   const files = [...release.files];
   const skipped = [...release.skipped];
+  /** Each `MEMORY.md` of an earlier version that holds only a name. */
+  const bare = new Set<string>();
   if (!earlier && starter)
     files.push(
       ...readRelease(starter).files.filter((file) =>
@@ -531,33 +536,36 @@ export function withEarlier(
   if (earlier && release.withheld.length)
     for (const file of filesOf(git, earlier, release.withheld)) {
       // It may hold more than can be published by now.
-      const kind = releaseRule(file.path, file.bytes)?.kind;
-      if (!kind) continue;
+      if (!releaseRule(file.path, file.bytes)) continue;
+      const raw = text(git, ["cat-file", "blob", file.blob]);
+      if (/^#.*$/.test(raw)) bare.add(file.path);
       // Nobody can take a key out of an earlier version, so the file stays.
-      if (
-        (kind === "page" || kind === "memory") &&
-        SECRET.test(text(git, ["cat-file", "blob", file.blob]))
-      )
-        skipped.push(file.path);
+      if (SECRET.test(raw)) skipped.push(file.path);
       else files.push(file);
     }
+  const blank: string[] = [];
   for (const id of release.characters) {
-    if (files.some((file) => file.path.startsWith(`workspaces/${id}/`)))
-      continue;
+    const own = files.filter(
+      (file) =>
+        file.path.startsWith(`workspaces/${id}/`) &&
+        releaseRule(file.path, file.bytes)?.kind === "memory",
+    );
+    if (own.some((file) => !bare.has(file.path))) continue;
     const page = files.find(
       (file) => file.path === `shared/wiki/characters/${id}.md`,
     );
-    const name = /^name:\s*["']?(.+?)["']?\s*$/m.exec(
-      String(page?.content),
-    )?.[1];
-    const content = `# ${name ?? id}\n`;
+    const name =
+      /^name:\s*["']?(.+?)["']?\s*$/m.exec(String(page?.content))?.[1] ?? id;
+    if (release.lived.includes(id)) blank.push(name);
+    if (own.length) continue;
+    const content = `# ${name}\n`;
     files.push({
       path: `workspaces/${id}/MEMORY.md`,
       content,
       bytes: Buffer.byteLength(content),
     });
   }
-  return { ...release, files, skipped };
+  return { ...release, files, skipped, blank };
 }
 
 /**

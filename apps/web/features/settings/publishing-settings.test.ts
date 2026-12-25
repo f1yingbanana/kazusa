@@ -44,6 +44,7 @@ const CHECK: PublishCheck = {
   pages: 5,
   pictures: 1,
   voices: 0,
+  blank: [],
   skipped: [],
 };
 
@@ -279,6 +280,22 @@ it("says why a world can't be published, and how one failed", async () => {
     screen.getByRole("link", { name: "See page" }).getAttribute("href"),
   ).toBe(page);
   expect(await button("Publish update")).toBeTruthy();
+});
+
+it("names who goes out with no memories, before it's published", async () => {
+  const blank = ["Mika", "Ren"];
+  check = { ...CHECK, blank };
+  states = [{ publishing: null, last: null }];
+  show();
+  expect(
+    await screen.findByText("No memories at the start: Mika and Ren"),
+  ).toBeTruthy();
+  cleanup();
+  // Nothing goes out while there's a problem to solve first.
+  check = { ...CHECK, blank, problem: "unnamed" };
+  show();
+  expect(await button("Rename")).toBeTruthy();
+  expect(screen.queryByText(/^No memories/)).toBeNull();
 });
 
 it("warns that a newer version is out, and publishes without it if told to", async () => {

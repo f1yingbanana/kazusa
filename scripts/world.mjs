@@ -937,6 +937,7 @@ export async function checkPublish(root) {
         : null,
     characters: release.characters.length,
     ...contents,
+    blank: release.blank,
     skipped: release.skipped,
   };
 }

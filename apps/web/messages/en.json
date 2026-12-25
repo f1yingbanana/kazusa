@@ -3272,6 +3272,7 @@
       "openWiki": "Open Wiki",
       "private": "Stays private",
       "privateDetail": "Chats, diaries, saves, keys, and memories from playing.",
+      "blank": "No memories at the start: {names}",
       "skipped": "{count, plural, one {# file left out} other {# files left out}}",
       "skippedWhy": "Wrong type or too big: {files}",
       "problems": {
