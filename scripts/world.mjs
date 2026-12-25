@@ -8,8 +8,6 @@
  * - `clone <id>`: setup's download of the picked world, its newest release cloned
  *   into `apps/kazusa/world/`. In place of an id, the address of a world's page
  *   at any registry, or an `https://` git URL, for a world nobody listed.
- * - `prefetch <id>`: the same into `apps/kazusa/library/<id>/` ahead of the pick,
- *   while setup's intro plays. `clone` moves it in from there.
  * - `check`: whether the creator released something newer than the world stands
  *   on, nothing fetched.
  * - `download`: that release's tag fetched, once the player says so. The system
@@ -33,16 +31,15 @@
  *   that it names in its progress, and the code shown there comes in, a line on
  *   stdin.
  *
- * `clone`, `prefetch`, `download`, `pack`, `open` and `publish` print git's
- * progress as JSON lines (`{"progress":{stage,percent}}`); every command but
- * `read-file` ends with one JSON object, `{ error }` when it fails, with what a
- * file's trouble is `about` (`FileProblem`) where there's something to do. The
- * git work itself is the plugin's (`src/world/repo.ts`), which this imports as
- * it is: Node runs TypeScript.
+ * `clone`, `download`, `pack`, `open` and `publish` print git's progress as
+ * JSON lines (`{"progress":{stage,percent}}`); every command but `read-file`
+ * ends with one JSON object, `{ error }` when it fails, with what a file's
+ * trouble is `about` (`FileProblem`) where there's something to do. The git
+ * work itself is the plugin's (`src/world/repo.ts`), which this imports as it
+ * is: Node runs TypeScript.
  */
 import { createHash } from "node:crypto";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -101,6 +98,7 @@ import {
   initWorld,
   isClone,
   newestRemoteRelease,
+  OPENED,
   openedWorld,
   originOf,
   PLAY,
@@ -402,27 +400,14 @@ const gitLast = (parts) =>
 
 /**
  * Renames, waiting out a file another program holds for a moment: on Windows,
- * antivirus and the search indexer open what a clone just wrote. Across disks
- * (in a container, `world/` is a volume of its own) it copies into `staging`, a
- * folder on the target's disk that is no world's part, then renames, so what is
- * at the target is always whole, and only then removes the source.
+ * antivirus and the search indexer open what a clone just wrote.
  */
-function move(from, to, staging) {
+function move(from, to) {
   for (let wait = 100; ; wait *= 2) {
     try {
       renameSync(from, to);
       return;
     } catch (error) {
-      if (error.code === "EXDEV") {
-        rmSync(staging, { recursive: true, force: true });
-        mkdirSync(staging, { recursive: true });
-        const copying = path.join(staging, path.basename(to));
-        cpSync(from, copying, { recursive: true, verbatimSymlinks: true });
-        renameSync(copying, to);
-        rmSync(staging, { recursive: true, force: true });
-        rmSync(from, { recursive: true, force: true });
-        return;
-      }
       if (!["EPERM", "EACCES", "EBUSY"].includes(error.code) || wait > 6400)
         throw error;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait);
@@ -433,13 +418,6 @@ function move(from, to, staging) {
 /** What in `world/` is this machine's own, which no world brings or takes. */
 const machines = (part) =>
   part === ".state" || part.startsWith("openclaw.json");
-
-/** Where setup keeps a whole listed world it fetched ahead or set back. */
-const libraryOf = (root, id) => path.join(appDir(root), "library", id);
-
-/** Where a copy across disks into `library/` is staged (`move`). */
-const libraryStaging = (root) =>
-  path.join(appDir(root), "library", ".world.copying");
 
 /**
  * Refuses a clone at `dir` that isn't a Kazusa world, or that would bring this
@@ -461,33 +439,6 @@ function checkWorld(dir, url) {
     throw new Error(
       `${url} can't be installed: it carries ${local}, which is this machine's own.`,
     );
-}
-
-/**
- * Setup's head start: listed world `id` cloned at its newest release into
- * `library/<id>` while the player is still reading, so picking it is a move.
- * One already there stays. Picked or not, it is a finished world the system
- * agent can read while building another.
- */
-export async function fetchWorld(root, id, report, signal) {
-  const bin = gitOrFail(root);
-  const source = readSources(root).find((entry) => entry.id === id);
-  if (!source) throw new Error(`No world ${id} is listed.`);
-  const into = libraryOf(root, id);
-  if (clonedFrom(bin, into) === source.url) return;
-  const partial = `${into}.cloning`;
-  rmSync(partial, { recursive: true, force: true });
-  mkdirSync(path.dirname(into), { recursive: true });
-  try {
-    const release = newestRemoteRelease(bin, source.url);
-    await cloneRelease(bin, source.url, release?.tag, partial, report, signal);
-    checkWorld(partial, source.url);
-  } catch (error) {
-    rmSync(partial, { recursive: true, force: true });
-    throw error;
-  }
-  rmSync(into, { recursive: true, force: true });
-  move(partial, into, libraryStaging(root));
 }
 
 /**
@@ -536,26 +487,20 @@ async function cloneRegistryWorld(bin, world, into, report, signal) {
 
 /**
  * Setup's download: the picked world cloned at its newest release into
- * `world/`, branch `play` at that commit. Cloned in `library/` and moved in
- * whole, so a failed clone leaves nothing (`library/` and `world/` are all a
- * container on a read-only image can write to; see `Dockerfile`). It replaces
- * all that is in `world/` but what this machine keeps there (`.state/`, the
+ * `world/`, branch `play` at that commit. Cloned in its `.state/` and moved in
+ * whole, so a failed clone leaves the pick before it as it was. It replaces all
+ * that is in `world/` but what this machine keeps there (`.state/`, the
  * Gateway's token), so an install cut short is finished by the next. A world
  * already set up is never replaced; another pick that wasn't is. An address
  * clones a world nobody listed, by its page at a registry or its git URL, or
- * the listed one it names. One fetched ahead (`fetchWorld`) moves in from
- * `library/`, and a listed one it replaces goes back there. Returns the id the
- * world is listed by.
+ * the listed one it names. Returns the id the world is listed by.
  */
 export async function cloneWorld(root, picked, report, signal) {
   const bin = gitOrFail(root);
   const world = path.join(appDir(root), "world");
-  if (picked === FILE_ID) {
-    if (openedWorld(world)) return FILE_ID;
-    throw new Error("Choose the file again.");
-  }
-  // As big as a file whose opening was cut short, and no use to this one.
-  rmSync(opening(world), { recursive: true, force: true });
+  const partial = arriving(world);
+  // As big as a world whose arrival was cut short, and no use to this one.
+  rmSync(partial, { recursive: true, force: true });
   const sources = readSources(root);
   const id =
     sources.find((entry) => entry.id === picked || sameRepo(entry.url, picked))
@@ -588,8 +533,6 @@ export async function cloneWorld(root, picked, report, signal) {
   if (starter && clonedFrom(bin, world) === STARTER_ORIGIN) return id;
   if (existsSync(path.join(world, "openclaw.json")))
     throw new Error("A world is set up already.");
-  const partial = path.join(appDir(root), "library", ".world.cloning");
-  rmSync(partial, { recursive: true, force: true });
   mkdirSync(path.dirname(partial), { recursive: true });
   try {
     if (starter) {
@@ -597,8 +540,6 @@ export async function cloneWorld(root, picked, report, signal) {
     } else if (registered) {
       await cloneRegistryWorld(bin, registered, partial, report, signal);
       checkWorld(partial, registered.page);
-    } else if (listing && clonedFrom(bin, libraryOf(root, id)) === source.url) {
-      move(libraryOf(root, id), partial, libraryStaging(root));
     } else {
       const release = newestRemoteRelease(bin, source.url);
       await cloneRelease(
@@ -630,39 +571,21 @@ function moveIn(root, bin, partial) {
     rmSync(partial, { recursive: true, force: true });
     throw new Error("A world is set up already.");
   }
-  mkdirSync(world, { recursive: true });
   // Before anything of it goes: what says which of `.state/` is a file's.
   if (isClone(world)) clearPlaced(repoGit(bin, world), world);
-  const parts = readdirSync(world).filter((part) => !machines(part));
-  // A listed world picked before, never set up, goes back to the library
-  // whole; only this machine's config and state stay. A shelf without its
-  // `.git` is one a stop cut short: the rest joins it. A part already there
-  // is whole (`move`), so what is left of it here is only what a stop kept
-  // from being removed, and never replaces it.
-  const before = clonedFrom(bin, world);
-  const shelf = readSources(root).find((entry) => entry.url === before);
-  if (shelf && clonedFrom(bin, libraryOf(root, shelf.id)) !== shelf.url) {
-    const into = libraryOf(root, shelf.id);
-    mkdirSync(into, { recursive: true });
-    for (const part of gitLast(parts))
-      if (!existsSync(path.join(into, part)))
-        move(
-          path.join(world, part),
-          path.join(into, part),
-          libraryStaging(root),
-        );
-  }
-  for (const part of parts)
-    rmSync(path.join(world, part), { recursive: true, force: true });
-  // `.state/` is no world's part (`checkWorld`), and on `world/`'s disk.
-  const staging = path.join(world, ".state", "copying");
+  for (const part of readdirSync(world))
+    if (!machines(part))
+      rmSync(path.join(world, part), { recursive: true, force: true });
   for (const part of gitLast(readdirSync(partial)))
-    move(path.join(partial, part), path.join(world, part), staging);
+    move(path.join(partial, part), path.join(world, part));
   rmSync(partial, { recursive: true, force: true });
 }
 
-/** Where a file is opened: on `world/`'s own disk, which it may nearly fill. */
-const opening = (world) => path.join(world, ".state", "opening");
+/**
+ * Where a world arrives before it's moved in: on `world/`'s own disk, which it
+ * may nearly fill, and no world's part (`checkWorld`).
+ */
+const arriving = (world) => path.join(world, ".state", "arriving");
 
 /**
  * Setup's way in for a file of a whole world, `bytes` long, moved in whole as a
@@ -673,7 +596,7 @@ export async function openFile(root, input, bytes, report, signal) {
   const world = path.join(appDir(root), "world");
   if (existsSync(path.join(world, "openclaw.json")))
     throw new Error("A world is set up already.");
-  const partial = opening(world);
+  const partial = arriving(world);
   rmSync(partial, { recursive: true, force: true });
   try {
     await openWorldFile(bin, partial, input, {
@@ -732,13 +655,25 @@ export function isOffered(root, address) {
   );
 }
 
-/** Puts an opened file's game in place; its settings for `openclaw.json`. */
-export async function placeOpened(root, trusted) {
+/** The commit of the file opened in `world/`, or of the world there. */
+export function whichWorld(root) {
+  const world = path.join(appDir(root), "world");
+  if (!isClone(world)) return null;
+  const git = repoGit(gitOrFail(root), world);
+  return commitOf(git, OPENED) ?? commitOf(git, PLAY) ?? null;
+}
+
+/**
+ * Puts the game of the opened file `expected` in place; its settings for
+ * `openclaw.json`.
+ */
+export async function placeOpened(root, expected, trusted) {
   const world = path.join(appDir(root), "world");
   const newAgentDatabase = await agentDatabases(path.join(world, ".state"));
   const { createPluginStateKeyedStore } =
     await import("openclaw/plugin-sdk/plugin-state-store-runtime");
   return placeGame(gitOrFail(root), world, {
+    expected,
     trusted,
     isOffered: (address) => isOffered(root, address),
     newAgentDatabase,
@@ -1152,7 +1087,7 @@ export async function publishWorld(root, { codes }, report, signal) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const [command, id] = process.argv.slice(2);
+  const [command, id, option] = process.argv.slice(2);
   const controller = new AbortController();
   process.once("SIGTERM", () => controller.abort());
   const progress = (value) =>
@@ -1162,10 +1097,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     clone: async () => ({
       id: await cloneWorld(root, id, progress, controller.signal),
     }),
-    prefetch: async () => (
-      await fetchWorld(root, id, progress, controller.signal),
-      {}
-    ),
     check: () => checkLiveWorld(root),
     download: async () => (await downloadLiveWorld(root, progress), {}),
     saves: () => liveSaves(root),
@@ -1207,8 +1138,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const here = kazusaVersion(root);
       return { newer: isNewer(id ?? "", here), here };
     },
+    here: () => ({ commit: whichWorld(root) }),
     "place-game": async () => ({
-      settings: await placeOpened(root, id === "trusted"),
+      settings: await placeOpened(root, id, option === "trusted"),
     }),
     opened: () => {
       const { world, git } = liveGit(root);

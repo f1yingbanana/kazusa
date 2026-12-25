@@ -16,16 +16,15 @@ const PART = 16 * 1024 * 1024;
 const TRIES = 30;
 
 /**
- * Sends a world's file to this Kazusa, a part at a time, and resolves once all
- * of it is there, with what is wrong with it if anything is. A part that is cut
- * off is asked for again: the answer says where to go on from.
+ * Sends a world's file to this Kazusa as `id`, a part at a time, and resolves
+ * once all of it is there, with what is wrong with it if anything is. A part
+ * that is cut off is asked for again: the answer says where to go on from.
  */
 export async function sendFile(
+  id: string,
   file: File,
   signal: AbortSignal,
 ): Promise<FileFailure | null> {
-  // `randomUUID` isn't there on a page opened over plain HTTP.
-  const id = crypto.getRandomValues(new Uint32Array(3)).join("-");
   let at = 0;
   let failed = 0;
   while (at < file.size) {

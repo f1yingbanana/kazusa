@@ -237,6 +237,7 @@
       "actionError": "That didn't work.",
       "fileHasKey": "{file} holds what looks like an API key. Take it out, save, and download that save.",
       "fileBusy": "Another save is being prepared. Try again once it's done.",
+      "fileEmpty": "There are no characters in this save.",
       "noRoom": "There isn't enough free space. It needs {needed}, and {free} is free.",
       "wikiPage": "“{page}” in {name}'s wiki"
     },
@@ -3350,7 +3351,8 @@
         "fileNewer": "Made with Kazusa {version}, and this is {here}. Update Kazusa first.",
         "sendFailed": "Sending it stopped. Check your connection and try again.",
         "fileDamaged": "It's damaged. Download it again.",
-        "fileReplaced": "Another file was chosen on another page.",
+        "replaced": "Another world was chosen on another page. Choose yours again.",
+        "alreadySetUp": "A world is already set up. Reload this page to open it.",
         "noRoom": "There isn't enough free space. It needs {needed}, and {free} is free."
       },
       "actions": {

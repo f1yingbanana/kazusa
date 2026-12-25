@@ -86,8 +86,10 @@ export type FileProblem =
       readonly needed: number;
       readonly free: number;
     }
-  /** Another took its place while it was being sent. */
-  | { readonly problem: "replaced" }
+  /** Another world took its place, or was set up already. */
+  | { readonly problem: "replaced" | "set-up" }
+  /** Nobody is in the world, so its file couldn't be opened. */
+  | { readonly problem: "empty" }
   /** A page of the world's holds a key. */
   | { readonly problem: "key"; readonly file: string };
 
@@ -316,12 +318,12 @@ export async function packSave(
 
     const entries = files.filter(isOrdinary);
     const pkg = WorldPackageSchema.parse(JSON.parse(readBlob("package.json")));
-    const cast = new Set(
-      entries.flatMap(({ path: file }) => {
-        const [folder, id, inside] = file.split("/");
-        return folder === "workspaces" && inside ? [id] : [];
-      }),
-    );
+    // As opening one asks it: a file nobody can open is no backup.
+    const cast = castOf(entries);
+    if (!cast.size)
+      throw new WorldFileError("There is nobody in that save.", {
+        problem: "empty",
+      });
 
     const sharedFile = take(SHARED_DB);
     if (!sharedFile) throw new Error("That save has no game in it yet.");
@@ -815,9 +817,12 @@ export async function openWorldFile(
   }
   standOn(git, base);
   const savedAt = Date.parse(about.get("Saved-At") ?? "");
-  const note: OpenedWorld = Number.isNaN(savedAt)
-    ? {}
-    : { savedAt: new Date(savedAt).toISOString() };
+  const note: OpenedWorld = {
+    commit,
+    ...(Number.isNaN(savedAt)
+      ? {}
+      : { savedAt: new Date(savedAt).toISOString() }),
+  };
   writeFileSync(path.join(into, ".git", OPENED_NOTE), JSON.stringify(note));
 }
 
@@ -970,21 +975,23 @@ export function clearPlaced(git: Git, world: string): void {
 }
 
 /**
- * Puts an opened file's game in place, once its world is the one picked and
- * before its first start: chats, what everyone thought and did, and where the
- * clock stood, paused. `trusted` brings what it would run too, who the console
- * is, and where it updates from. Returns the game's own settings, for
- * `openclaw.json`. Can run again.
+ * Puts the game of the opened file `expected` in place, once its world is the
+ * one picked and before its first start: chats, what everyone thought and did,
+ * and where the clock stood, paused. `trusted` brings what it would run too,
+ * who the console is, and where it updates from. Returns the game's own
+ * settings, for `openclaw.json`. Can run again.
  */
 export async function placeGame(
   bin: GitBinary,
   world: string,
   {
+    expected,
     trusted,
     isOffered,
     newAgentDatabase,
     putStore,
   }: {
+    readonly expected: string;
     readonly trusted: boolean;
     /** Whether Kazusa itself offers worlds from that address. */
     readonly isOffered: (address: string) => boolean;
@@ -1002,6 +1009,11 @@ export async function placeGame(
   // Whoever asks late: the game there now is being played.
   if (existsSync(path.join(world, "openclaw.json")))
     throw new Error("A world is set up already.");
+  const replaced = () =>
+    new WorldFileError("Setup went on with another world.", {
+      problem: "replaced",
+    });
+  if (commit !== expected) throw replaced();
   // What an earlier try left, which may have been trusted.
   clearPlaced(git, world);
   const placing = path.join(world, ".git", PLACING);
@@ -1010,7 +1022,7 @@ export async function placeGame(
   /** Asked before each part: this may take minutes, and another be picked. */
   const isMine = () => {
     if (!existsSync(placing) || readFileSync(placing, "utf8") !== mine)
-      throw new Error("Setup went on with another world.");
+      throw replaced();
   };
   placeAddresses(git, commit, trusted ? () => true : isOffered);
   setUntrusted(git, !trusted);

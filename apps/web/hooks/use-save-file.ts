@@ -52,6 +52,7 @@ export function useSaveFile() {
         file: name ? t("wikiPage", { name, page }) : about.file,
       });
     }
+    if (about?.problem === "empty") return t("fileEmpty");
     if (about?.problem === "no-room")
       return t("noRoom", {
         needed: formatBytes(about.needed),

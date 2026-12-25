@@ -25,13 +25,13 @@ import {
   cloneWorld,
   downloadLiveWorld,
   downloadSize,
-  fetchWorld,
   isOffered,
   listWorlds,
   openFile,
   placeOpened,
   publishWorld,
   SOURCES,
+  whichWorld,
   WORLD,
 } from "./world.mjs";
 
@@ -92,7 +92,7 @@ function kazusa(source = published()) {
 }
 
 /** Where a picked world is cloned before it moves into `world/`. */
-const cloning = (root) => path.join(root, "apps/kazusa/library/.world.cloning");
+const cloning = (root) => path.join(root, WORLD, ".state/arriving");
 
 /** A release the creator tags with notes, as Publish will. */
 function release(source, version, file = "shared/wiki/concepts/more.md") {
@@ -265,22 +265,9 @@ describe("listWorlds and cloneWorld", () => {
     expect(entry).toHaveProperty("error");
   });
 
-  it("fetches a listed world ahead into library/, moves it in when picked, and shelves it when another is", async () => {
-    const { root, source, live } = kazusa();
-    await fetchWorld(root, "demo");
-    const shelf = path.join(root, "apps/kazusa/library/demo");
-    expect(git(shelf, "rev-parse", PLAY)).toBe(
-      git(source, "rev-parse", "v0.2.0^{commit}"),
-    );
-    // Picking it is a move: nothing is fetched.
-    rmSync(source, { recursive: true, force: true });
-    expect(await cloneWorld(root, "demo")).toBe("demo");
-    expect(existsSync(shelf)).toBe(false);
-    expect(
-      readFileSync(path.join(live, "shared/wiki/concepts/lore.md"), "utf8"),
-    ).toBe("New lore.\n");
-    // Picking the starter instead puts it back, whole, leaving this
-    // machine's state behind.
+  it("puts another pick in place of one that was never set up", async () => {
+    const { root, live } = kazusa();
+    await cloneWorld(root, "demo");
     put(path.join(live, "assets/cover.webp"), "cover");
     put(path.join(live, ".state/kept.txt"), "mine");
     put(
@@ -288,11 +275,22 @@ describe("listWorlds and cloneWorld", () => {
       JSON.stringify({ name: "starter", kazusa: {} }),
     );
     await cloneWorld(root, "starter");
-    expect(existsSync(path.join(shelf, "package.json"))).toBe(true);
-    expect(existsSync(path.join(shelf, ".git"))).toBe(true);
-    expect(existsSync(path.join(shelf, "assets/cover.webp"))).toBe(true);
-    expect(existsSync(path.join(live, "assets"))).toBe(false);
-    expect(existsSync(path.join(live, ".state/kept.txt"))).toBe(true);
+    expect(readdirSync(live).toSorted()).toEqual([
+      ".git",
+      ".state",
+      "package.json",
+    ]);
+    expect(readdirSync(path.join(live, ".state"))).toEqual(["kept.txt"]);
+    // One that can't be downloaded leaves it as it was.
+    await expect(
+      cloneWorld(root, "https://127.0.0.1:1/none.git"),
+    ).rejects.toThrow();
+    expect(readdirSync(path.join(live, ".state"))).toEqual(["kept.txt"]);
+    expect((await listWorlds(root)).at(-1)).toMatchObject({ id: "starter" });
+    expect(await cloneWorld(root, "demo")).toBe("demo");
+    expect(existsSync(path.join(live, "shared/wiki/concepts/lore.md"))).toBe(
+      true,
+    );
   });
 
   it("keeps what the machine already has in world/, such as the Gateway's token", async () => {
@@ -323,35 +321,6 @@ describe("listWorlds and cloneWorld", () => {
     expect(existsSync(path.join(live, "tools"))).toBe(false);
     expect(existsSync(path.join(live, ".state/kept.txt"))).toBe(true);
     expect(existsSync(path.join(live, "openclaw.json.bak"))).toBe(true);
-  });
-
-  it("finishes shelving a world that a stop cut short", async () => {
-    const { root, live } = kazusa();
-    await cloneWorld(root, "demo");
-    put(path.join(live, "notes.copying"), "The player's own.\n");
-    put(path.join(live, "shared/note.md"), "The player's own.\n");
-    // The shelf got `shared/` whole, and not the `.git` that marks the shelf
-    // whole. The stop came while `shared/` was being removed here: the note
-    // is gone, the lore not yet.
-    const shelf = path.join(root, "apps/kazusa/library/demo");
-    cpSync(path.join(live, "shared"), path.join(shelf, "shared"), {
-      recursive: true,
-    });
-    rmSync(path.join(live, "shared/note.md"));
-    put(
-      path.join(root, "apps/kazusa/starter/package.json"),
-      JSON.stringify({ name: "starter", kazusa: {} }),
-    );
-    await cloneWorld(root, "starter");
-    expect(git(shelf, "status", "--porcelain")).toBe("?? shared/note.md");
-    expect(readFileSync(path.join(shelf, "shared/note.md"), "utf8")).toBe(
-      "The player's own.\n",
-    );
-    expect(existsSync(path.join(shelf, "notes.copying"))).toBe(true);
-    expect(existsSync(path.join(live, "notes.copying"))).toBe(false);
-    // It is whole again, so picking it back is a move.
-    expect(await cloneWorld(root, "demo")).toBe("demo");
-    expect(existsSync(path.join(live, "shared/note.md"))).toBe(true);
   });
 
   it("opens a whole world's file in place of a pick, and lists it as its own", async () => {
@@ -398,21 +367,20 @@ describe("listWorlds and cloneWorld", () => {
     expect(readFileSync(path.join(live, ".state/.env"), "utf8")).toContain(
       "OPENCLAW_GATEWAY_TOKEN",
     );
-    expect(existsSync(path.join(live, ".state/opening"))).toBe(false);
+    expect(existsSync(path.join(live, ".state/arriving"))).toBe(false);
     expect(await listWorlds(root)).toMatchObject([
       { id: "demo" },
       { id: "file", downloaded: true },
     ]);
-    expect(await cloneWorld(root, "file")).toBe("file");
+    const commit = git(source, "rev-parse", "HEAD");
+    expect(whichWorld(root)).toBe(commit);
 
     // A pick that is here already lets go of one that was cut short.
-    put(path.join(live, ".state/opening/.git/objects/pack/tmp_pack"), "big");
-    await cloneWorld(root, "file");
-    expect(existsSync(path.join(live, ".state/opening"))).toBe(true);
     await cloneWorld(root, "demo");
-    put(path.join(live, ".state/opening/.git/objects/pack/tmp_pack"), "big");
+    expect(whichWorld(root)).toBe(git(live, "rev-parse", PLAY));
+    put(path.join(live, ".state/arriving/.git/objects/pack/tmp_pack"), "big");
     await cloneWorld(root, "demo");
-    expect(existsSync(path.join(live, ".state/opening"))).toBe(false);
+    expect(existsSync(path.join(live, ".state/arriving"))).toBe(false);
     await open(bytes);
 
     // Its game is put in place, and then setup fails.
@@ -426,7 +394,11 @@ describe("listWorlds and cloneWorld", () => {
       return rows.map(({ namespace }) => namespace);
     };
     const picture = path.join(live, ".state/kazusa/sent-pictures/a.gif");
-    await placeOpened(root, false);
+    await expect(placeOpened(root, "b".repeat(40), true)).rejects.toMatchObject(
+      { about: { problem: "replaced" } },
+    );
+    expect(existsSync(picture)).toBe(false);
+    await placeOpened(root, commit, false);
     expect(stores()).toEqual(["@retained.clock", "@retained.desires"]);
     expect(existsSync(picture)).toBe(true);
     // Another is still a pick away, without anything of it.
@@ -435,10 +407,10 @@ describe("listWorlds and cloneWorld", () => {
     expect(existsSync(picture)).toBe(false);
     // And so is another file, or this one again.
     await open(bytes);
-    await placeOpened(root, false);
+    await placeOpened(root, commit, false);
     await open(bytes);
     expect(stores()).toEqual([]);
-    await placeOpened(root, false);
+    await placeOpened(root, commit, false);
     expect(stores()).toHaveLength(2);
     expect(await cloneWorld(root, "demo")).toBe("demo");
     expect(readFileSync(path.join(live, ".state/.env"), "utf8")).toContain(
@@ -467,7 +439,7 @@ describe("listWorlds and cloneWorld", () => {
     child.stdin.write("\0".repeat(500_000));
     child.kill("SIGTERM");
     await once(child, "close");
-    expect(existsSync(path.join(app, "world/.state/opening"))).toBe(false);
+    expect(existsSync(path.join(app, "world/.state/arriving"))).toBe(false);
   }, 10_000);
 
   it("knows which addresses in a file are ones it offers itself", () => {
@@ -499,8 +471,7 @@ describe("listWorlds and cloneWorld", () => {
   it("leaves nothing when a clone fails", async () => {
     const { root, live } = kazusa(path.join(tmpdir(), "kazusa-nowhere-world"));
     await expect(cloneWorld(root, "demo")).rejects.toThrow();
-    expect(existsSync(live)).toBe(false);
-    expect(existsSync(cloning(root))).toBe(false);
+    expect(readdirSync(live, { recursive: true })).toEqual([".state"]);
   });
 
   it("says why a world can't be listed", async () => {

@@ -75,6 +75,7 @@ function folderCatalog(
         downloaded: here === id,
         package: readPackage(here === id ? live : source),
       })),
+    here: async () => here ?? null,
     // As `world.mjs clone` does, without git: the picked world copied
     // into `world/`, replacing another pick that wasn't set up.
     download: async (id, onProgress) => {
@@ -201,8 +202,10 @@ describe("sdkScript", () => {
 describe("setup", () => {
   let app: string;
   let store: ReturnType<typeof memoryStore>;
-  const createSetupHere = (dir: string, catalog = folderCatalog(dir)) =>
-    createSetup(dir, store, catalog);
+  const createSetupHere = (
+    dir: string,
+    catalog: Catalog = folderCatalog(dir),
+  ) => createSetup(dir, store, catalog);
   beforeEach(() => {
     app = fixture();
     store = memoryStore();
@@ -274,55 +277,7 @@ describe("setup", () => {
     expect(catalog.cloned).toEqual(["cast-world"]);
   });
 
-  it("fetches the first listed world ahead, once, and picking it waits on that fetch", async () => {
-    const catalog = folderCatalog(app);
-    const fetched: string[] = [];
-    let finish = () => {};
-    const setup = createSetupHere(app, {
-      ...catalog,
-      prefetch: async (id, onProgress) => {
-        fetched.push(id);
-        onProgress?.({ stage: "receiving", percent: 30 });
-        await new Promise<void>((resolve) => {
-          finish = resolve;
-        });
-      },
-    });
-    await setup.status();
-    await setup.status();
-    const [first] = (await catalog.list()).filter(
-      (world) => !("error" in world) && !world.downloaded,
-    );
-    expect(fetched).toEqual([first.id]);
-
-    const picking = setup.prepare(first.id);
-    await vi.waitFor(() =>
-      expect(setup.downloads().progress).toMatchObject({ percent: 30 }),
-    );
-    expect(catalog.cloned).toEqual([]);
-    finish();
-    await picking;
-    expect(catalog.cloned).toEqual([first.id]);
-    expect(setup.downloads().progress).toBe(null);
-  });
-
-  it("stops a pick that waits on the fetch ahead when the download is cancelled", async () => {
-    const catalog = folderCatalog(app);
-    const setup = createSetupHere(app, {
-      ...catalog,
-      prefetch: () => new Promise<void>(() => {}),
-    });
-    await setup.status();
-    const [first] = (await catalog.list()).filter(
-      (world) => !("error" in world) && !world.downloaded,
-    );
-    const picking = setup.prepare(first.id);
-    await setup.cancelDownload();
-    await expect(picking).rejects.toThrow();
-    expect(catalog.cloned).toEqual([]);
-  });
-
-  it("goes on downloading when the request that asked is cut off, and a new one waits on it", async () => {
+  it("downloads a world once for a page that asks again", async () => {
     let finish = () => {};
     let downloads = 0;
     const catalog = folderCatalog(app);
@@ -334,30 +289,13 @@ describe("setup", () => {
         return catalog.download(id, onProgress, signal);
       },
     });
-    const cut = new AbortController();
-    const first = setup.prepare("cast-world", cut.signal);
-    cut.abort();
+    const first = setup.prepare("cast-world");
     const again = setup.prepare("cast-world");
+    await vi.waitFor(() => expect(downloads).toBe(1));
     finish();
     await expect(again).resolves.toMatchObject({ downloaded: true });
     await first;
     expect(downloads).toBe(1);
-  });
-
-  it("fetches nothing ahead when the installer was told not to", async () => {
-    writeFileSync(
-      path.join(app, "install.json"),
-      JSON.stringify({ fetchAhead: false }),
-    );
-    const fetched: string[] = [];
-    const setup = createSetupHere(app, {
-      ...folderCatalog(app),
-      prefetch: async (id) => {
-        fetched.push(id);
-      },
-    });
-    await setup.status();
-    expect(fetched).toEqual([]);
   });
 
   it("downloads a world chosen without picking it first", async () => {
@@ -644,9 +582,13 @@ describe("setup", () => {
       readFileSync(path.join(app, "world/workspaces/ann/IDENTITY.md"), "utf8"),
     ).toContain("EDITED");
 
-    // Once done, another request changes nothing.
+    // Once done, another request changes nothing, and is told so if it was
+    // for another world.
     const before = readFileSync(path.join(app, "world/openclaw.json"), "utf8");
-    await setup.apply({ world: "starter", cast: ["bo"] });
+    await setup.apply({ world: "cast-world", cast: ["bo"] });
+    await expect(
+      setup.apply({ world: "starter", cast: ["bo"] }),
+    ).rejects.toMatchObject({ cause: { problem: "set-up" } });
     expect(readFileSync(path.join(app, "world/openclaw.json"), "utf8")).toBe(
       before,
     );
@@ -769,6 +711,7 @@ describe("setup", () => {
     let release = () => {};
     const hold = new Promise<void>((resolve) => (release = resolve));
     const catalog: Catalog = {
+      here: async () => null,
       list: async () => [
         {
           id: "starter",
@@ -810,52 +753,124 @@ describe("setup", () => {
   });
 
   describe("with a world's file", () => {
-    let sent: string;
+    const live = () => path.join(app, "world");
+    const isSetUp = () => existsSync(path.join(live(), "openclaw.json"));
+    const at = () => {
+      const file = path.join(live(), ".git/at");
+      return existsSync(file) ? readFileSync(file, "utf8") : null;
+    };
+    /** Which worlds' games were put in place, and how. */
     let placed: string[];
+    /** Who is changing `world/` now, and what is held up until it's let go. */
+    let busy: string[];
+    let held: Map<string, () => void>;
+    let holding: Set<string>;
+    const letGo = (what: string) => {
+      holding.delete(what);
+      held.get(what)?.();
+      held.delete(what);
+    };
 
-    /** Opens `cast-world` once the whole file is here; "bad" isn't one. */
-    const opening = () =>
+    /** Changes `world/`, alone, once nothing holds `what` up. */
+    async function change<T>(
+      what: string,
+      signal: AbortSignal | undefined,
+      write: () => T,
+    ): Promise<T> {
+      busy.push(what);
+      expect(busy).toEqual([what]);
+      try {
+        if (holding.has(what))
+          await new Promise<void>((resolve) => {
+            held.set(what, resolve);
+            signal?.addEventListener("abort", () => resolve());
+          });
+        signal?.throwIfAborted();
+        return write();
+      } finally {
+        busy.pop();
+      }
+    }
+    /** Puts a world in `world/`; a `commit` is a file's. */
+    const put = (id: string, commit?: string) => {
+      expect(isSetUp()).toBe(false);
+      rmSync(live(), { recursive: true, force: true });
+      cpSync(path.join(app, "worlds/cast-world"), live(), { recursive: true });
+      write(path.join(live(), ".git/at"), commit ?? id);
+      if (commit)
+        write(
+          path.join(live(), ".git/kazusa-opened.json"),
+          JSON.stringify({ commit }),
+        );
+    };
+
+    /** Two listed worlds, and files by what is in them. */
+    const opening = (more: Partial<Catalog> = {}) =>
       createSetupHere(app, {
-        ...folderCatalog(app),
-        // What `world.mjs` lists and downloads of a file: it's in `world/`.
         list: async () =>
-          existsSync(path.join(app, "world/package.json"))
-            ? [
-                {
-                  id: "file",
-                  downloaded: true,
-                  package: readPackage(path.join(app, "world")),
-                },
-              ]
-            : [],
-        download: async () => {},
+          ["harbor", "kivotos"].map((id) => ({
+            id,
+            downloaded: at() === id,
+            package: readPackage(path.join(app, "worlds/cast-world")),
+          })),
+        here: async () => at(),
+        download: (id, _progress, signal) =>
+          change(`pick ${id}`, signal, () => {
+            if (at() !== id) put(id);
+          }),
         open: async (input, _bytes, _progress, signal) => {
+          let sent = "";
           signal.addEventListener("abort", () => input.destroy());
           for await (const chunk of input) sent += String(chunk);
           if (sent === "bad") throw new Error("That file is damaged.");
-          cpSync(path.join(app, "worlds/cast-world"), path.join(app, "world"), {
-            recursive: true,
+          return change(`open ${sent}`, signal, () => {
+            put("file", sent);
+            return { cover: "data:cover" };
           });
-          return { cover: "data:cover" };
         },
-        place: async (trusted) => {
-          placed.push(`game, ${trusted ? "" : "un"}trusted`);
-          return {
-            user: { id: "user:me", name: "Me", defaultCharacter: "bo" },
-            stage: { cast: ["ann", "bo"] },
-            world: { title: "My harbor" },
-          };
-        },
-        placed: async () => {
-          placed.push("done");
-        },
+        place: (commit, trusted) =>
+          change(`place ${commit}`, undefined, () => {
+            expect(at()).toBe(commit);
+            placed.push(`${commit}, ${trusted ? "" : "un"}trusted`);
+            return {
+              user: { id: "user:me", name: "Me", defaultCharacter: "bo" },
+              stage: { cast: ["ann", "bo"] },
+              world: { title: commit },
+            };
+          }),
+        placed: async () => {},
+        ...more,
       });
+    type Opening = ReturnType<typeof opening>;
     async function* part(text: string) {
       yield Buffer.from(text);
     }
+    /** What a page does with a file, all of it at once. */
+    async function open(setup: Opening, text: string, id = text) {
+      await setup.receive(id, 0, text.length, part(text));
+      return setup.prepare("file", id);
+    }
+    const start = (setup: Opening, world: string, trusted?: boolean) =>
+      setup.apply(
+        ["harbor", "kivotos"].includes(world)
+          ? { world, cast: [] }
+          : { world: "file", file: world, trusted, cast: [] },
+      );
+    const replaced = { cause: { problem: "replaced" } };
+    /** How something ends: what its page is told, if it fails. */
+    const ending = (doing: Promise<unknown>) =>
+      doing.then(
+        () => "done",
+        (error: Error) =>
+          (error.cause as { problem: string } | undefined)?.problem ??
+          error.message,
+      );
+
     beforeEach(() => {
-      sent = "";
       placed = [];
+      busy = [];
+      held = new Map();
+      holding = new Set();
     });
 
     it("takes it in parts, goes on where one stopped, and opens it", async () => {
@@ -873,7 +888,7 @@ describe("setup", () => {
       expect(await setup.receive("a", 3, 11, part("defgh"))).toEqual({
         received: 8,
       });
-      const picked = setup.prepare("file");
+      const picked = setup.prepare("file", "a");
       expect(await setup.receive("a", 8, 11, part("ijk"))).toEqual({
         received: 11,
       });
@@ -881,119 +896,240 @@ describe("setup", () => {
         id: "file",
         downloaded: true,
         cover: "data:cover",
-        file: {},
+        file: { commit: "abcdefghijk" },
       });
-      expect(sent).toContain("abcdefghijk");
+      // Asked again, since the answer was cut off.
+      expect(await setup.prepare("file", "a")).toEqual(await picked);
+    });
+
+    it("goes on with a part sent again while the first one hangs", async () => {
+      const setup = opening();
+      await setup.receive("a", 0, 6, part("abc"));
+      let late: (() => void) | undefined;
+      async function* hangs() {
+        yield Buffer.from("d");
+        await new Promise<void>((resolve) => (late = resolve));
+        yield Buffer.from("e");
+      }
+      const first = setup.receive("a", 3, 6, hangs());
+      await vi.waitFor(() => expect(late).toBeTruthy());
+      // From where the page last knew of: it's told how much is here.
+      expect(await setup.receive("a", 3, 6, part("zz"))).toEqual({
+        received: 4,
+      });
+      expect(await setup.receive("a", 4, 6, part("ef"))).toEqual({
+        received: 6,
+      });
+      late!();
+      expect(await first).toEqual({ received: 6 });
+      expect((await setup.prepare("file", "a")).file?.commit).toBe("abcdef");
     });
 
     it("lets a newer one take its place, once", async () => {
       const setup = opening();
       await setup.receive("a", 0, 6, part("abc"));
+      const waiting = ending(setup.prepare("file", "a"));
       await setup.receive("b", 0, 6, part("uvw"));
-      const replaced = { cause: { problem: "replaced" } };
+      expect(await waiting).toBe("replaced");
       await expect(setup.receive("a", 3, 6, part("def"))).rejects.toMatchObject(
         replaced,
       );
+      // Nor is its page given the other one.
+      await expect(setup.prepare("file", "a")).rejects.toMatchObject(replaced);
       expect(await setup.receive("b", 3, 6, part("xyz"))).toEqual({
         received: 6,
       });
-      await setup.prepare("file");
-      expect(sent).toContain("uvwxyz");
+      expect((await setup.prepare("file", "b")).file?.commit).toBe("uvwxyz");
+    });
+
+    it("tells its page when a pick took its place, and lets the pick be", async () => {
+      const setup = opening();
+      await setup.receive("a", 0, 6, part("abc"));
+      await setup.prepare("harbor");
       await expect(setup.receive("a", 3, 6, part("def"))).rejects.toMatchObject(
         replaced,
       );
+      expect(at()).toBe("harbor");
     });
 
     it("takes no more of it than was announced", async () => {
       const setup = opening();
       await setup.receive("a", 0, 5, part("abc"));
+      const damaged = { cause: { problem: "damaged" } };
       await expect(setup.receive("a", 3, 5, part("def"))).rejects.toMatchObject(
-        { cause: { problem: "damaged" } },
+        damaged,
       );
-      // It starts over.
-      expect(await setup.receive("a", 3, 5, part("de"))).toEqual({
-        received: 0,
-      });
-      expect(sent).not.toContain("d");
+      await expect(setup.prepare("file", "a")).rejects.toMatchObject(damaged);
+      expect((await open(setup, "abcde", "b")).file?.commit).toBe("abcde");
     });
 
-    it("sets it up once, however often it's asked", async () => {
+    it("says why it couldn't be opened, to its page alone", async () => {
       const setup = opening();
-      await setup.receive("a", 0, 4, part("good"));
-      await setup.prepare("file");
-      const request = { world: "file", cast: [] };
-      const asked = [setup.apply(request), setup.apply(request)];
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      await Promise.all([...asked, setup.apply(request)]);
-      expect(placed).toEqual(["game, untrusted", "done"]);
+      await setup.receive("a", 0, 3, part("bad"));
+      await expect(setup.prepare("file", "a")).rejects.toThrow("damaged");
+      await expect(open(setup, "good")).resolves.toMatchObject({ id: "file" });
     });
 
-    it("lets nothing take the world's place while it's being set up", async () => {
-      const setup = opening();
-      await setup.receive("a", 0, 4, part("good"));
-      await setup.prepare("file");
-      const done: string[] = [];
-      const note = (what: string) => () =>
-        done.push(
-          `${what}, ${existsSync(path.join(app, "world/openclaw.json"))}`,
-        );
-      await Promise.all([
-        setup.apply({ world: "file", cast: [] }).then(note("set up")),
-        setup.prepare("cast-world").then(note("pick")),
-        setup.receive("b", 0, 9, part("x")).then(note("file")),
-      ]);
-      expect(done.toSorted()).toEqual([
-        "file, true",
-        "pick, true",
-        "set up, true",
-      ]);
-      await setup.cancelDownload();
-    });
-
-    it("doesn't set up a file that another page is still sending", async () => {
-      const setup = opening();
-      await setup.receive("a", 0, 4, part("good"));
-      await setup.prepare("file");
-      await setup.receive("b", 0, 4, part("go"));
-      const start = setup.apply({ world: "file", cast: [] });
-      const third = setup.receive("c", 0, 4, part("good"));
-      await expect(start).rejects.toThrow("Another file is being opened.");
-      expect(await third).toEqual({ received: 4 });
-      expect(placed).toEqual([]);
-      await setup.prepare("file");
-    });
-
-    it("says once why it couldn't be opened", async () => {
-      const setup = opening();
-      await setup.receive("a", 0, 3, part("bad")).catch(() => {});
-      await expect(setup.prepare("file")).rejects.toThrow("damaged");
-      sent = "";
-      await setup.receive("a", 0, 4, part("good"));
-      await expect(setup.prepare("file")).resolves.toMatchObject({
-        id: "file",
-      });
+    it("gives up on one that nothing more comes of", async () => {
+      vi.useFakeTimers();
+      try {
+        const setup = opening();
+        await setup.receive("a", 0, 9, part("abc"));
+        const waiting = ending(setup.prepare("file", "a"));
+        await vi.advanceTimersByTimeAsync(14 * 60_000);
+        await setup.receive("a", 3, 9, part("def"));
+        await vi.advanceTimersByTimeAsync(14 * 60_000);
+        expect(await setup.receive("a", 6, 9, part("g"))).toEqual({
+          received: 7,
+        });
+        await vi.advanceTimersByTimeAsync(15 * 60_000);
+        expect(await waiting).toBe("");
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("goes on with its game, paused, and says whether it is trusted", async () => {
       const setup = opening();
-      await setup.receive("a", 0, 4, part("good"));
-      await setup.prepare("file");
-      await setup.apply({ world: "file", cast: [] });
-      const kazusa = () => config().plugins.entries.kazusa.config;
-      expect(placed).toEqual(["game, untrusted", "done"]);
-      expect(kazusa()).toMatchObject({
+      await open(setup, "good");
+      await start(setup, "good");
+      expect(placed).toEqual(["good, untrusted"]);
+      expect(config().plugins.entries.kazusa.config).toMatchObject({
         user: { id: "user:me", name: "Me", defaultCharacter: "bo" },
         stage: { cast: ["ann", "bo"] },
-        world: { title: "My harbor" },
+        world: { title: "good" },
         clock: { speed: 0 },
       });
-      rmSync(path.join(app, "world"), { recursive: true });
+      rmSync(live(), { recursive: true });
 
       const again = opening();
-      await again.receive("a", 0, 4, part("good"));
-      await again.prepare("file");
-      await again.apply({ world: "file", cast: [], trusted: true });
-      expect(placed.at(-2)).toBe("game, trusted");
+      await open(again, "good");
+      await start(again, "good", true);
+      expect(placed.at(-1)).toBe("good, trusted");
+    });
+
+    it("sets it up once, however often it's asked", async () => {
+      const setup = opening();
+      await open(setup, "good");
+      holding.add("place good");
+      const asked = [start(setup, "good"), start(setup, "good")];
+      await vi.waitFor(() => expect(held.size).toBe(1));
+      asked.push(start(setup, "good"));
+      letGo("place good");
+      await Promise.all(asked);
+      await start(setup, "good");
+      expect(placed).toEqual(["good, untrusted"]);
+    });
+
+    it("counts a tick for the file it was given to alone", async () => {
+      const setup = opening();
+      await open(setup, "mine");
+      await open(setup, "theirs");
+      await expect(start(setup, "mine", true)).rejects.toMatchObject(replaced);
+      expect(placed).toEqual([]);
+      expect(isSetUp()).toBe(false);
+      // The page that opened it goes on.
+      await start(setup, "theirs");
+      expect(placed).toEqual(["theirs, untrusted"]);
+    });
+
+    it("starts without waiting for a file that another page is sending", async () => {
+      const setup = opening();
+      await open(setup, "mine");
+      await setup.receive("b", 0, 9, part("x"));
+      await start(setup, "mine");
+      expect(placed).toEqual(["mine, untrusted"]);
+      await expect(setup.receive("b", 1, 9, part("y"))).rejects.toMatchObject(
+        replaced,
+      );
+    });
+
+    it("writes no config over a world that came from somewhere else", async () => {
+      const setup = opening({
+        place: async () => {
+          write(path.join(live(), ".git/at"), "another");
+          return {};
+        },
+      });
+      await open(setup, "mine");
+      await expect(start(setup, "mine")).rejects.toMatchObject(replaced);
+      expect(isSetUp()).toBe(false);
+    });
+
+    /**
+     * Everything that can meet: what it holds `world/` for, and how it's asked
+     * for on a page of its own. "mine" was opened before.
+     */
+    const MEET = {
+      "a pick": ["pick harbor", (setup: Opening) => setup.prepare("harbor")],
+      "a file": ["open theirs", (setup: Opening) => open(setup, "theirs")],
+      "Start on the file": [
+        "place mine",
+        (setup: Opening) => start(setup, "mine", true),
+      ],
+      "Start on a listed world": [
+        "pick harbor",
+        (setup: Opening) => start(setup, "harbor"),
+      ],
+    } as const;
+    type Kind = keyof typeof MEET;
+    const kinds = Object.keys(MEET) as Kind[];
+    const ENDS_AT = {
+      "a pick": "harbor",
+      "a file": "theirs",
+      "Start on the file": "mine",
+      "Start on a listed world": "harbor",
+    } as const;
+
+    it.each(kinds.flatMap((a) => kinds.map((b) => [a, b] as const)))(
+      "keeps to one world when %s is met by %s",
+      async (a, b) => {
+        const setup = opening();
+        await open(setup, "mine");
+        const [holds, first] = MEET[a];
+        const [, second] = MEET[b];
+        holding.add(holds);
+        const one = ending(first(setup));
+        await vi.waitFor(() => expect(held.size).toBe(1));
+        const other = ending(second(setup));
+        letGo(holds);
+
+        const firstStarts = a.startsWith("Start");
+        const secondStarts = b.startsWith("Start");
+        // Both pages wait for the same, but a file is sent anew.
+        const same = a === "a file" ? ["replaced", "done"] : ["done", "done"];
+        const differ = firstStarts ? ["done", "set-up"] : ["replaced", "done"];
+        expect([await one, await other]).toEqual(a === b ? same : differ);
+        expect(at()).toBe(ENDS_AT[firstStarts ? a : b]);
+        expect(isSetUp()).toBe(firstStarts || secondStarts);
+        expect(placed).toEqual(
+          [a, b].includes("Start on the file") && at() === "mine"
+            ? ["mine, trusted"]
+            : [],
+        );
+        expect(busy).toEqual([]);
+        expect(setup.downloads()).toEqual({ progress: null });
+      },
+    );
+
+    it("lets a pick go on when the Start before it failed", async () => {
+      const setup = opening({
+        place: () =>
+          change("place mine", undefined, () => {
+            throw new Error("no");
+          }),
+      });
+      await open(setup, "mine");
+      holding.add("place mine");
+      const started = ending(start(setup, "mine"));
+      await vi.waitFor(() => expect(held.size).toBe(1));
+      const first = ending(setup.prepare("kivotos"));
+      const last = setup.prepare("harbor");
+      letGo("place mine");
+      expect(await started).toBe("no");
+      expect(await first).toBe("replaced");
+      await last;
+      expect(at()).toBe("harbor");
     });
   });
 });

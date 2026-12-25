@@ -17,7 +17,7 @@ export type ScriptResult =
   | {
       readonly ok: false;
       readonly error: string;
-      /** What a world's file has wrong with it, for the page to say. */
+      /** What went wrong with a world's file, for the page to say. */
       readonly about?: FileProblem;
     };
 

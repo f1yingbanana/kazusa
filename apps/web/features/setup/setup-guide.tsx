@@ -218,6 +218,18 @@ function OpenedFile({
 /** What a proxy in front answers when it gives up on a request itself. */
 const CUT_OFF = new Set([502, 503, 504, 520, 522, 524]);
 
+/** `option` as it is once another world is in `world/`. */
+const notHere = (option: WorldOption): WorldOption =>
+  option.bundled || option.id === "starter"
+    ? option
+    : {
+        ...option,
+        downloaded: false,
+        characters: [],
+        groups: [],
+        defaultCast: [],
+      };
+
 /**
  * Asks for a world's download and waits for it. A tunnel or router in front
  * cuts a request off after a minute or two while the download goes on, so a
@@ -225,13 +237,14 @@ const CUT_OFF = new Set([502, 503, 504, 520, 522, 524]);
  */
 async function downloadWorld(
   id: string,
+  sent: string | undefined,
   signal: AbortSignal,
 ): Promise<Response | null> {
   for (let tries = 0; ; tries++) {
     const response = await fetch("/setup/world", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
+      body: JSON.stringify({ id, sent }),
       signal,
     }).catch(() => null);
     const cut =
@@ -277,7 +290,10 @@ export function SetupGuide({
   const [worlds, setWorlds] = useState(status.worlds);
   const [downloading, setDownloading] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<string | null>(null);
-  const [worldError, setWorldError] = useState<string | null>(null);
+  const [worldError, setWorldError] = useState<{
+    title?: string;
+    text: string;
+  } | null>(null);
   const [trusted, setTrusted] = useState(false);
   const downloadAbort = useRef<AbortController | null>(null);
   const downloadProgress = useSetupDownload(downloading);
@@ -350,7 +366,9 @@ export function SetupGuide({
       case "damaged":
         return t("errors.fileDamaged");
       case "replaced":
-        return t("errors.fileReplaced");
+        return t("errors.replaced");
+      case "set-up":
+        return t("errors.alreadySetUp");
       case "no-room":
         return t("errors.noRoom", {
           needed: formatBytes(about.needed),
@@ -372,12 +390,17 @@ export function SetupGuide({
     const controller = new AbortController();
     downloadAbort.current = controller;
     setDownloading(true);
-    const unsent = file
-      ? await sendFile(file, controller.signal).catch(() => ({ error: "" }))
-      : null;
+    // `randomUUID` isn't there on a page opened over plain HTTP.
+    const sent = file && crypto.getRandomValues(new Uint32Array(3)).join("-");
+    const unsent: FileFailure | null =
+      file && sent
+        ? await sendFile(sent, file, controller.signal).catch(() => ({
+            error: "",
+          }))
+        : null;
     const response =
       unsent === null
-        ? await downloadWorld(option.id, controller.signal)
+        ? await downloadWorld(option.id, sent, controller.signal)
         : null;
     if (downloadAbort.current === controller) {
       downloadAbort.current = null;
@@ -392,15 +415,7 @@ export function SetupGuide({
         const next = current.map((entry) =>
           entry.id === downloaded.id
             ? { ...entry, ...downloaded }
-            : entry.bundled || entry.id === "starter"
-              ? entry
-              : {
-                  ...entry,
-                  downloaded: false,
-                  characters: [],
-                  groups: [],
-                  defaultCast: [],
-                },
+            : notHere(entry),
         );
         // One the list left out (it couldn't be reached then) joins it now.
         return current.some(({ id }) => id === downloaded.id)
@@ -416,9 +431,16 @@ export function SetupGuide({
       if (file) setWorldId(FROM_FILE);
       const failure = unsent ?? (body?.error === undefined ? null : body);
       setWorldError(
-        failure
-          ? fileError(failure)
-          : t("errors.downloadFailed", { title: option.title }),
+        failure?.about?.problem === "replaced"
+          ? { text: fileError(failure) }
+          : {
+              title: t(
+                file ? "world.openFailedTitle" : "world.downloadFailedTitle",
+              ),
+              text: failure
+                ? fileError(failure)
+                : t("errors.downloadFailed", { title: option.title }),
+            },
       );
     }
   };
@@ -540,7 +562,7 @@ export function SetupGuide({
       body: JSON.stringify({
         world: world.id,
         cast: [...cast],
-        ...(world.file ? { trusted } : {}),
+        ...(world.file ? { file: world.file.commit, trusted } : {}),
         ...(pickingCast && playAs !== OBSERVER ? { play: playAs } : {}),
         ...(provider && typed
           ? { key: { provider: provider.id, value: typed } }
@@ -548,15 +570,23 @@ export function SetupGuide({
       }),
     }).catch(() => null);
     setSubmitting(false);
-    if (response?.ok) setStarting(true);
-    else
-      setError(
-        (
-          (await response?.json().catch(() => null)) as {
-            error?: string;
-          } | null
-        )?.error ?? t("errors.setupFailed"),
+    if (response?.ok) {
+      setStarting(true);
+      return;
+    }
+    const failure = (await response
+      ?.json()
+      .catch(() => null)) as FileFailure | null;
+    if (failure?.about?.problem === "replaced") {
+      // What this page showed is gone, so back to choosing one.
+      setWorlds((current) =>
+        current.filter(({ id }) => id !== FILE_ID).map(notHere),
       );
+      setWorldId(world.file ? FROM_FILE : null);
+      setWorldError({ text: fileError(failure) });
+      goTo("world");
+    } else
+      setError(failure?.error ? fileError(failure) : t("errors.setupFailed"));
   };
 
   const stepMotion =
@@ -665,15 +695,8 @@ export function SetupGuide({
             ) : null}
             {worldError ? (
               <div className="mx-auto w-full max-w-md">
-                <Callout
-                  tone="danger"
-                  title={t(
-                    worldId === FROM_FILE
-                      ? "world.openFailedTitle"
-                      : "world.downloadFailedTitle",
-                  )}
-                >
-                  {worldError}
+                <Callout tone="danger" title={worldError.title}>
+                  {worldError.text}
                 </Callout>
               </div>
             ) : null}

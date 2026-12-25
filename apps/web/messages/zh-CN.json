@@ -237,6 +237,7 @@
       "actionError": "操作失败。",
       "fileHasKey": "{file} 中疑似含有 API 密钥。请将其删除并重新存档，然后下载新的存档。",
       "fileBusy": "正在准备另一个存档，请等它完成后再试。",
+      "fileEmpty": "这个存档里没有角色。",
       "noRoom": "可用空间不足：需要 {needed}，仅剩 {free}。",
       "wikiPage": "{name}的百科“{page}”"
     },
@@ -3350,7 +3351,8 @@
         "fileNewer": "此文件创建于 Kazusa {version}，而当前版本是 {here}。请先更新 Kazusa。",
         "sendFailed": "传输中断。请检查网络后重试。",
         "fileDamaged": "文件已损坏，请重新下载。",
-        "fileReplaced": "已在另一个页面选择了其他文件。",
+        "replaced": "已在另一个页面选择了其他世界。请重新选择。",
+        "alreadySetUp": "已有世界设置完成。刷新页面即可打开。",
         "noRoom": "可用空间不足：需要 {needed}，仅剩 {free}。"
       },
       "actions": {

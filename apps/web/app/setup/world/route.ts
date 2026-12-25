@@ -2,7 +2,11 @@ import { z } from "zod";
 import { requireMaintainer } from "../../../lib/auth/access";
 import { FILE_ID, setup, whyNot } from "../../../lib/setup/setup";
 
-const PrepareSchema = z.object({ id: z.string().trim().min(1) });
+const PrepareSchema = z.object({
+  id: z.string().trim().min(1),
+  /** For a file: which sending of one (`/setup/file`). */
+  sent: z.string().optional(),
+});
 
 /** How far the picked world's download has got, for the setup guide's bar. */
 export function GET(request: Request): Response {
@@ -24,13 +28,14 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success)
     return Response.json({ error: "Which world?" }, { status: 400 });
   try {
-    return Response.json(await setup.prepare(parsed.data.id, request.signal));
+    const { id, sent } = parsed.data;
+    return Response.json(await setup.prepare(id, sent));
   } catch (error) {
     if (request.signal.aborted)
       return Response.json({ cancelled: true }, { status: 409 });
     const why = whyNot(error);
     return Response.json(
-      parsed.data.id === FILE_ID
+      why.about || parsed.data.id === FILE_ID
         ? why
         : { error: `Couldn't download that world: ${why.error}` },
       { status: 502 },

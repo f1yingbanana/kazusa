@@ -9,7 +9,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { PassThrough, type Readable } from "node:stream";
 import { pathToFileURL } from "node:url";
@@ -24,6 +24,7 @@ import { mergeWorldPlugins } from "./world-plugins.ts";
 import {
   isClone,
   openedWorld,
+  type OpenedWorld,
 } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import type {
   FileProblem,
@@ -188,6 +189,19 @@ const BaseSchema = z.object({
 /** The world opened from a file, which setup goes on with as it is. */
 export const FILE_ID = "file";
 
+/** Told to a page whose world another page chose over. */
+const replaced = (): Error =>
+  new Error("Another world was chosen on another page.", {
+    cause: { problem: "replaced" } satisfies FileProblem,
+  });
+const alreadySetUp = (): Error =>
+  new Error("A world is set up already.", {
+    cause: { problem: "set-up" } satisfies FileProblem,
+  });
+
+/** How long a file being sent may say nothing before it's given up. */
+const SILENCE_MS = 15 * 60_000;
+
 /** Why something went wrong, as the routes tell it. */
 export function whyNot(error: unknown): FileFailure {
   if (!(error instanceof Error)) return { error: String(error) };
@@ -197,6 +211,8 @@ export function whyNot(error: unknown): FileFailure {
 
 export const SetupRequestSchema = z.object({
   world: z.string(),
+  /** Which file (`WorldOption.file`): the one that `trusted` is about. */
+  file: z.string().optional(),
   /** An opened file's skills, plugins, settings and address are used too. */
   trusted: z.boolean().optional(),
   cast: z.array(z.string()).default([]),
@@ -257,11 +273,8 @@ export interface WorldOption {
   readonly defaultCast: readonly string[];
   /** The template's `defaultUserCharacter`, when it is one of `characters`. */
   readonly defaultUserCharacter?: string;
-  /**
-   * From a file: its game goes on, so there is no cast to choose. With when it
-   * was saved.
-   */
-  readonly file?: { readonly savedAt?: string };
+  /** From a file: its game goes on, so there is no cast to choose. */
+  readonly file?: OpenedWorld;
 }
 
 /** A world on offer: `scripts/world.mjs list` gives one per source. */
@@ -289,11 +302,6 @@ export interface Catalog {
     onProgress?: (progress: ScriptProgress) => void,
     signal?: AbortSignal,
   ) => Promise<string | void>;
-  /** Fetches a listed world into `library/` ahead of the pick. */
-  readonly prefetch?: (
-    id: string,
-    onProgress?: (progress: ScriptProgress) => void,
-  ) => Promise<void>;
   /** Opens a world's file, `bytes` long, into `world/`: its cover. */
   readonly open?: (
     input: Readable,
@@ -301,8 +309,10 @@ export interface Catalog {
     onProgress: (progress: ScriptProgress) => void,
     signal: AbortSignal,
   ) => Promise<{ readonly cover?: string }>;
-  /** Puts an opened file's game in place: its settings. */
-  readonly place?: (trusted: boolean) => Promise<GameSettings>;
+  /** The commit of the world in `world/`, or of the file opened there. */
+  readonly here: () => Promise<string | null>;
+  /** Puts the game of the opened file `commit` in place: its settings. */
+  readonly place?: (commit: string, trusted: boolean) => Promise<GameSettings>;
   /** Lets go of the opened file, once its world is set up. */
   readonly placed?: () => Promise<void>;
 }
@@ -340,15 +350,6 @@ export const scriptCatalog: Catalog = {
     if (!result.ok) throw new Error(result.error);
     return z.object({ id: z.string() }).parse(result.value).id;
   },
-  prefetch: async (id, onProgress) => {
-    const result = await runScript(
-      "world.mjs",
-      ["prefetch", id],
-      0,
-      onProgress,
-    );
-    if (!result.ok) throw new Error(result.error);
-  },
   open: async (input, bytes, onProgress, signal) => {
     const result = await runScript(
       "world.mjs",
@@ -361,13 +362,19 @@ export const scriptCatalog: Catalog = {
     if (!result.ok) throw new Error(result.error, { cause: result.about });
     return z.object({ cover: z.string().optional() }).parse(result.value);
   },
-  place: async (trusted) => {
+  here: async () => {
+    const result = await runScript("world.mjs", ["here"], 60_000);
+    if (!result.ok) throw new Error(result.error);
+    return z.object({ commit: z.string().nullable() }).parse(result.value)
+      .commit;
+  },
+  place: async (commit, trusted) => {
     const result = await runScript(
       "world.mjs",
-      ["place-game", ...(trusted ? ["trusted"] : [])],
+      ["place-game", commit, ...(trusted ? ["trusted"] : [])],
       0,
     );
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) throw new Error(result.error, { cause: result.about });
     return result.value.settings as GameSettings;
   },
   placed: async () => {
@@ -608,7 +615,7 @@ export function createSetup(
         characters: [],
         groups: [],
         defaultCast: [],
-        file: { ...openedWorld(dir) },
+        file: openedWorld(dir),
       };
     }
     const workspaces = path.join(dir, "workspaces");
@@ -749,250 +756,216 @@ export function createSetup(
     };
   }
 
-  let active:
-    | {
-        readonly id: string;
-        readonly controller: AbortController;
-        readonly done: Promise<string | void>;
-      }
-    | undefined;
-  let progress: WorldDownload | undefined;
+  /**
+   * Something done to `world/`: a pick, a file being opened, or Start. They
+   * take turns, so nothing else changes that folder until one has ended.
+   */
+  interface Turn {
+    readonly kind: "pick" | "file" | "start";
+    /** Whose it is: asked for again, it's waited on and not done twice. */
+    readonly key: string;
+    readonly controller: AbortController;
+    readonly result: Promise<unknown>;
+    /** Resolves however it ended. */
+    readonly ended: Promise<void>;
+    progress?: WorldDownload;
+  }
+  /** The newest turn: having it, or waiting for the ones before. */
+  let turn: Turn | undefined;
 
   /**
-   * The first listed world, fetched into `library/` from the moment setup is
-   * first shown: most players pick it, and the rest leave it for the system
-   * agent to learn from. Picking it waits on this instead of starting again.
+   * Takes the next turn. The newest pick wins: one before it is stopped, and
+   * refused with why, also when it was only waiting. Start isn't stopped.
    */
-  type Ahead = {
-    readonly id: string;
-    done: Promise<void>;
-    progress?: WorldDownload;
-  };
-  let ahead: Ahead | undefined;
-  /** Picks waiting on `ahead`, each stoppable without stopping the fetch. */
-  const waitingOnAhead = new Set<AbortController>();
-
-  /** Off when the installer was told not to (`install.json`), else on. */
-  function fetchingAhead(): boolean {
-    try {
-      const choices = JSON.parse(
-        readFileSync(path.join(appDir, "install.json"), "utf8"),
-      ) as { fetchAhead?: unknown };
-      return choices.fetchAhead !== false;
-    } catch {
-      return true;
+  function take<T>(
+    kind: Turn["kind"],
+    key: string,
+    run: (mine: Turn) => Promise<T>,
+  ): Promise<T> {
+    const before = turn;
+    if (before?.kind !== "start") before?.controller.abort(replaced());
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function go(): Promise<T> {
+      await before?.ended;
+      signal.throwIfAborted();
+      if (kind !== "start" && existsSync(configFile)) throw alreadySetUp();
+      try {
+        return await run(mine);
+      } catch (error) {
+        signal.throwIfAborted();
+        throw error;
+      }
     }
-  }
-
-  function fetchAhead(listed: readonly ListedWorld[]): void {
-    if (ahead || !catalog.prefetch || existsSync(configFile)) return;
-    if (!fetchingAhead()) return;
-    const first = listed.find(
-      (world) => !("error" in world) && !world.downloaded && !world.bundled,
-    );
-    if (!first) return;
-    const running: Ahead = {
-      id: first.id,
-      done: Promise.resolve(),
+    const result = go();
+    const end = () => {
+      if (turn === mine) turn = undefined;
     };
-    running.done = catalog
-      .prefetch(
-        first.id,
-        tracking((download) => {
-          running.progress = download;
-        }),
-      )
-      .catch((error: unknown) => {
-        console.warn(
-          `Couldn't fetch ${first.id} ahead: ${error instanceof Error ? error.message : String(error)}`,
-        );
-        // A later visit tries again.
-        if (ahead === running) ahead = undefined;
-      });
-    ahead = running;
+    const mine: Turn = {
+      kind,
+      key,
+      controller,
+      result,
+      ended: result.then(end, end),
+    };
+    turn = mine;
+    return result;
   }
 
-  /** The file being sent, how much of it is here, and what came of it. */
+  /** The file being sent, or the last one that was. */
   let sending:
     | {
         /** Which sending of a file it is, by the page that sends it. */
         readonly id: string;
         readonly bytes: number;
         readonly input: PassThrough;
+        /** The world in it, once it's open. */
+        readonly opened: Promise<WorldOption>;
+        /** Stops it, and tells its page why. */
+        readonly stop: (why: Error) => void;
+        /** Gives it up, unless more of it comes. */
+        readonly silence: NodeJS.Timeout;
         received: number;
-        cover?: string;
-        error?: unknown;
+        /** How often a part of it was sent: only the newest is taken. */
+        parts: number;
+        error?: Error;
       }
     | undefined;
-  /** Setup going on. Whatever would replace the world it's for waits for it. */
-  let applying: Promise<unknown> | undefined;
-  /** One part at a time, whoever sends them. */
-  let taking: Promise<unknown> = Promise.resolve();
 
   /**
    * Takes the part of a world's file that starts at `from`, of `bytes` in all;
    * `from` 0 starts it over. In parts, since what is in front of Kazusa may let
    * no more through at once, and one cut short is sent again from where it
    * stopped: this answers how much is here. A newer `id` takes the place of the
-   * one being sent, which is told so. `prepare(FILE_ID)` then waits for the
+   * one being sent, which is told so. `prepare(FILE_ID, id)` then waits for the
    * world in it.
    */
-  function receive(
+  async function receive(
     id: string,
     from: number,
     bytes: number,
     part: AsyncIterable<Uint8Array>,
   ): Promise<{ readonly received: number }> {
-    const taken = taking.then(async () => {
-      if (from === 0) {
-        await applying;
-        await cancelDownload();
-        startOpening(id, bytes);
-      }
-      const file = sending;
-      if (!file) return { received: 0 };
-      if (file.id !== id)
-        throw new Error("Another file took its place.", {
-          cause: { problem: "replaced" } satisfies FileProblem,
-        });
-      if (file.received === from)
-        for await (const chunk of part) {
-          if (file.input.destroyed) break;
-          if (file.received + chunk.length > file.bytes) {
-            await cancelDownload();
-            sending = undefined;
-            throw new Error("That file is longer than it should be.", {
+    if (from === 0) startOpening(id, bytes);
+    const file = sending;
+    if (!file) return { received: 0 };
+    if (file.id !== id) throw replaced();
+    const mine = ++file.parts;
+    if (file.received === from)
+      for await (const chunk of part) {
+        // Cut off, a part may still trickle in after it was sent again.
+        if (file.parts !== mine || file.input.destroyed) break;
+        if (file.received + chunk.length > file.bytes) {
+          file.stop(
+            new Error("That file is longer than it should be.", {
               cause: { problem: "damaged" } satisfies FileProblem,
-            });
-          }
-          file.received += chunk.length;
-          if (file.input.write(chunk)) continue;
-          await new Promise<void>((resolve) => {
-            const go = () => {
-              file.input.off("drain", go).off("close", go);
-              resolve();
-            };
-            file.input.on("drain", go).on("close", go);
-          });
+            }),
+          );
+          break;
         }
-      if (file.received === file.bytes) file.input.end();
-      if (file.error) throw failedOpening();
-      return { received: file.received };
-    });
-    taking = taken.catch(() => {});
-    return taken;
-  }
-
-  /** Why the file couldn't be opened, told once. */
-  function failedOpening(): unknown {
-    const error = sending?.error;
-    sending = undefined;
-    return error;
+        file.received += chunk.length;
+        file.silence.refresh();
+        if (file.input.write(chunk)) continue;
+        await new Promise<void>((resolve) => {
+          const go = () => {
+            file.input.off("drain", go).off("close", go);
+            resolve();
+          };
+          file.input.on("drain", go).on("close", go);
+        });
+      }
+    if (file.received === file.bytes) {
+      clearTimeout(file.silence);
+      file.input.end();
+    }
+    if (file.error) throw file.error;
+    return { received: file.received };
   }
 
   function startOpening(id: string, bytes: number): void {
-    const controller = new AbortController();
+    const input = new PassThrough();
+    const opened = take("file", id, async (mine) => {
+      const { cover } = await catalog.open!(
+        input,
+        bytes,
+        tracking((download) => {
+          mine.progress = download;
+        }),
+        mine.controller.signal,
+      );
+      const option = await worldOption(FILE_ID);
+      return cover ? { ...option, cover } : option;
+    });
+    const { controller } = turn!;
     const file: NonNullable<typeof sending> = {
       id,
       bytes,
-      input: new PassThrough(),
+      input,
+      opened,
+      stop: (why) => controller.abort(why),
+      silence: setTimeout(
+        () => controller.abort(new Error("")),
+        SILENCE_MS,
+      ).unref(),
       received: 0,
+      parts: 0,
     };
-    const done = catalog.open!(
-      file.input,
-      bytes,
-      tracking((download) => {
-        if (sending === file) progress = download;
-      }),
-      controller.signal,
-    )
-      .then(({ cover }) => {
-        file.cover = cover;
-      })
-      .finally(() => {
-        if (sending === file) progress = undefined;
-        if (active === opening) active = undefined;
-      });
-    const opening = { id: FILE_ID, controller, done };
-    done.catch((error: unknown) => {
-      file.error = error;
-      file.input.destroy();
-    });
+    const end = (error?: Error) => {
+      file.error ??= error;
+      clearTimeout(file.silence);
+      input.destroy();
+    };
+    controller.signal.addEventListener("abort", () =>
+      end(controller.signal.reason as Error),
+    );
+    opened.then(() => end(), end);
     sending = file;
-    active = opening;
   }
 
+  /** Stops the pick or the file on its way in, for another. */
   async function cancelDownload(): Promise<void> {
-    for (const wait of waitingOnAhead) wait.abort();
-    const running = active;
-    if (!running) return;
-    running.controller.abort();
-    await running.done.catch(() => {});
+    if (!turn || turn.kind === "start") return;
+    turn.controller.abort(replaced());
+    await turn.ended;
   }
 
   /**
-   * Downloads the world the player picked straight into `world/`, for its cast:
-   * a clone of its newest release, git's progress kept for the guide.
+   * Downloads a world straight into `world/`: a clone of its newest release,
+   * git's progress kept for the guide. Resolves to what it's listed by.
    */
-  async function prepare(
-    id: string,
-    signal?: AbortSignal,
-  ): Promise<WorldOption> {
-    if (active && active.id !== id) await cancelDownload();
-    // It failed before this asked: opening it says so once more.
-    if (id === FILE_ID && sending?.error) throw failedOpening();
-    if (ahead?.id === id) {
-      // Already on its way: its progress is this download's. Stopping the wait
-      // leaves the fetch running.
-      const wait = new AbortController();
-      const stop = () => wait.abort();
-      signal?.addEventListener("abort", stop, { once: true });
-      waitingOnAhead.add(wait);
-      try {
-        await Promise.race([
-          ahead.done,
-          new Promise((resolve) =>
-            wait.signal.addEventListener("abort", resolve, { once: true }),
-          ),
-        ]);
-      } finally {
-        waitingOnAhead.delete(wait);
-        signal?.removeEventListener("abort", stop);
-      }
-      wait.signal.throwIfAborted();
+  async function bring(id: string, mine: Turn): Promise<string> {
+    const listedAs = await catalog.download(
+      id,
+      tracking((download) => {
+        mine.progress = download;
+      }),
+      mine.controller.signal,
+    );
+    return listedAs || id;
+  }
+
+  /**
+   * Brings in the world the player picked, for its cast, or waits for the file
+   * that this page `sent`. A request cut off goes on: a proxy in front (a
+   * tunnel, a router) drops one after a minute or two, and the guide asks
+   * again, which waits on the same download.
+   */
+  async function prepare(id: string, sent?: string): Promise<WorldOption> {
+    if (id === FILE_ID) {
+      if (!sent || sending?.id !== sent) throw replaced();
+      return sending.opened;
     }
-    let current = active;
-    if (!current || current.id !== id || current.controller.signal.aborted) {
-      const controller = new AbortController();
-      const done = catalog
-        .download(
-          id,
-          tracking((download) => {
-            if (!controller.signal.aborted) progress = download;
-          }),
-          controller.signal,
-        )
-        .finally(() => {
-          if (active === current) {
-            active = undefined;
-            progress = undefined;
-          }
-        });
-      current = { id, controller, done };
-      active = current;
-    }
-    // A request cut off goes on downloading: a proxy in front (a tunnel, a
-    // router) drops one after a minute or two, and the guide asks again, which
-    // waits on this same download. Switching worlds cancels it.
-    const listedAs = await current.done;
-    const option = await worldOption(listedAs || id);
-    const cover = id === FILE_ID && sending?.cover;
-    return cover ? { ...option, cover } : option;
+    if (
+      turn?.kind === "pick" &&
+      turn.key === id &&
+      !turn.controller.signal.aborted
+    )
+      return turn.result as Promise<WorldOption>;
+    return take("pick", id, async (mine) => worldOption(await bring(id, mine)));
   }
 
   async function status(): Promise<SetupStatus> {
     const listed = await catalog.list();
-    fetchAhead(listed);
     const worlds = (await Promise.all(listed.map(listedOption))).filter(
       (option) => option !== undefined,
     );
@@ -1158,42 +1131,55 @@ export function createSetup(
     await rename(temporary, configFile);
   }
 
+  /** What Start last set up. */
+  let setUp: string | undefined;
+
   /**
-   * Sets the world up. One at a time: a page whose request was cut off asks
-   * again while the first still goes on, and has only to wait for it.
+   * Sets the world up. A page whose request was cut off asks again while the
+   * first still goes on, and has only to wait for it.
    */
   function apply(request: SetupRequest): Promise<void> {
-    const applied = Promise.resolve(applying).then(() => applyNow(request));
-    const settled = applied
-      .catch(() => {})
-      .then(() => {
-        if (applying === settled) applying = undefined;
-      });
-    applying = settled;
-    return applied;
+    const key = `${request.world} ${request.file ?? ""}`;
+    if (turn?.kind === "start" && turn.key === key)
+      return turn.result as Promise<void>;
+    return take("start", key, async (mine) => {
+      if (existsSync(configFile)) {
+        if (setUp && setUp !== key) throw alreadySetUp();
+        return;
+      }
+      await setUpWorld(request, mine);
+      setUp = key;
+    });
   }
 
-  async function applyNow(request: SetupRequest): Promise<void> {
-    if (existsSync(configFile)) return;
-    // Another page's, still on its way in: not the one this page showed, and
-    // the rest of it might be waiting for this to end.
-    if (request.world === FILE_ID && active?.id === FILE_ID)
-      throw new Error("Another file is being opened.");
-    if (!(await catalog.list()).some(({ id }) => id === request.world))
-      throw new Error(`Unknown world: ${request.world}`);
+  async function setUpWorld(request: SetupRequest, mine: Turn): Promise<void> {
+    const fromFile = request.world === FILE_ID;
+    if (
+      !fromFile &&
+      !(await catalog.list()).some(({ id }) => id === request.world)
+    )
+      // One at an address is listed for as long as it's in `world/`.
+      throw URL.canParse(request.world)
+        ? replaced()
+        : new Error(`Unknown world: ${request.world}`);
     if (
       request.key &&
       !(await offered()).some(({ id }) => id === request.key?.provider)
     )
       throw new Error(`Unknown provider: ${request.key.provider}`);
-    await prepare(request.world);
+    // A listed world is brought back if another took its place. A file can't
+    // be: it's the one its page showed, or none.
+    if (!fromFile) await bring(request.world, mine);
+    const here = await catalog.here();
+    if (fromFile && (!here || here !== request.file)) throw replaced();
     await saveKey(request.key);
-    const fromFile = request.world === FILE_ID;
     const game = fromFile
-      ? await catalog.place!(request.trusted ?? false)
+      ? await catalog.place!(request.file!, request.trusted ?? false)
       : undefined;
-    // The world is set up once this exists. The system agent's skills come
-    // with every start that follows (`scripts/system-agent.mjs`).
+    // This file says the world is set up, so it goes over no other.
+    if ((await catalog.here()) !== here) throw replaced();
+    // The system agent's skills come with every start that follows
+    // (`scripts/system-agent.mjs`).
     await writeConfig(request, game);
     // Only its room on the disk is at stake.
     if (fromFile) await catalog.placed!().catch(() => {});
@@ -1201,10 +1187,7 @@ export function createSetup(
 
   /** How far the picked world's download has got, while one runs. */
   function downloads(): { readonly progress: WorldDownload | null } {
-    return {
-      progress:
-        progress ?? (waitingOnAhead.size ? ahead?.progress : undefined) ?? null,
-    };
+    return { progress: turn?.progress ?? null };
   }
 
   /**
@@ -1291,13 +1274,7 @@ export function createSetup(
     outdated,
     startOver,
     status,
-    prepare: async (id: string, signal?: AbortSignal): Promise<WorldOption> => {
-      if (applying) {
-        await applying;
-        signal?.throwIfAborted();
-      }
-      return prepare(id, signal);
-    },
+    prepare,
     receive,
     cancelDownload,
     apply,

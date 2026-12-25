@@ -29,6 +29,7 @@ afterEach(() => {
 
 const send = (bytes: number) =>
   sendFile(
+    "mine",
     new File([new Uint8Array(bytes)], "world.kazusa"),
     new AbortController().signal,
   );
@@ -41,10 +42,7 @@ it("sends the start alone, then the rest in parts", async () => {
     { at: 1024 + 16 * MB, size: 16 * MB },
     { at: 1024 + 32 * MB, size: 8 * MB - 1024 },
   ]);
-  expect(ids.size).toBe(1);
-  // Chosen again, it is another sending.
-  await send(1);
-  expect(ids.size).toBe(2);
+  expect([...ids]).toEqual(["mine"]);
 });
 
 it("stops at the start of a file that can't be opened", async () => {

@@ -665,7 +665,7 @@ describe("SetupGuide", () => {
       groups: [],
       defaultCast: [],
       systemAgent: "amy",
-      file: { savedAt: "2026-12-24T15:30:00.000Z" },
+      file: { commit: "a1b2", savedAt: "2026-12-24T15:30:00.000Z" },
     };
     let failure: unknown = {
       error: "",
@@ -677,6 +677,11 @@ describe("SetupGuide", () => {
         if (url.startsWith("/setup/file"))
           return Response.json(failure ?? { received: 4 });
         if (url === "/setup/world") return Response.json(opened);
+        if (url === "/setup")
+          return Response.json(
+            { error: "Raw", about: { problem: "replaced" } },
+            { status: 409 },
+          );
         return Response.json({ progress: null });
       },
     );
@@ -719,9 +724,17 @@ describe("SetupGuide", () => {
       expect(bodyJson(start?.[1])).toEqual({
         world: "file",
         cast: [],
+        file: "a1b2",
         trusted: true,
       });
     });
+    // Another page opened one meanwhile, so this one chooses again.
+    expect(
+      await screen.findByText(/^Another world was chosen on another page/),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Choose file" })).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "My harbor" })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("shows a busy status instead of an indeterminate progress bar while starting", async () => {

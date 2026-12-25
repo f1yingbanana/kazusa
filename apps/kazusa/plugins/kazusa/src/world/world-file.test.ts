@@ -339,6 +339,7 @@ const place = async (
 ) => {
   const stores: Record<string, Record<string, unknown>> = {};
   const settings = await placeGame(bin, into, {
+    expected: openedWorld(into)!.commit,
     trusted,
     isOffered: (address) => offered.some((one) => address.startsWith(one)),
     newAgentDatabase,
@@ -600,6 +601,17 @@ describe("a world's file", () => {
     expect(needed).toBeLessThan((200 + 5 * 9) * MB);
   });
 
+  it("isn't made with nobody in it, since nobody could open that", async () => {
+    await play();
+    for (const id of readdirSync(path.join(world, "workspaces")))
+      rmSync(path.join(world, "workspaces", id), { recursive: true });
+    // What Kazusa would run is no character.
+    put("workspaces/amy/skills/greet/SKILL.md", "x");
+    await expect(download()).rejects.toMatchObject({
+      about: { problem: "empty" },
+    });
+  });
+
   it("isn't made while a page holds a key", async () => {
     await play();
     for (const [file, holds] of [
@@ -751,6 +763,7 @@ describe("a world's file", () => {
         "INSERT OR REPLACE INTO plugin_state_entries VALUES ('kazusa', ?, ?, ?)",
       );
       return placeGame(bin, into, {
+        expected: openedWorld(into)!.commit,
         trusted: false,
         isOffered: () => false,
         newAgentDatabase: (id, file) => {

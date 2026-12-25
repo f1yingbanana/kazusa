@@ -1,6 +1,6 @@
 import { requireMaintainer } from "../../lib/auth/access";
 import { setupProgress } from "../../lib/setup/progress";
-import { setup, SetupRequestSchema } from "../../lib/setup/setup";
+import { setup, SetupRequestSchema, whyNot } from "../../lib/setup/setup";
 
 /** Costs nothing. Undefined means OpenRouter couldn't be reached to say. */
 async function keyWorks(key: string): Promise<boolean | undefined> {
@@ -35,7 +35,14 @@ export async function POST(request: Request): Promise<Response> {
       },
       { status: 400 },
     );
-  await setup.apply(parsed.data);
+  try {
+    await setup.apply(parsed.data);
+  } catch (error) {
+    const why = whyNot(error);
+    // Anything else is for the terminal.
+    if (!why.about) throw error;
+    return Response.json(why, { status: 409 });
+  }
   try {
     await setupProgress().reach("starting");
   } catch {

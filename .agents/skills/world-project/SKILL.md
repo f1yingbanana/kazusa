@@ -112,10 +112,6 @@ how you can test them. A new setting should start from the `starter` world,
 which has only you. If this world already has a cast, ask whether to add to it
 or have the user restart from `starter`.
 
-A finished world may sit beside this one in `../library/<id>/` (setup fetches
-Kivotos there while the user picks). Read it to see how a whole world lays out
-its pages, places, characters and stickers; never write to it.
-
 ## 3. Research
 
 **Pick one main source fast.** Use `web_search` to find wikis and sources, which

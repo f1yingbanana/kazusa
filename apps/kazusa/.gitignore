@@ -7,6 +7,3 @@
 
 # Worlds an older Kazusa made, set aside when the player started a new one.
 /old-worlds/
-
-# Whole worlds setup fetched ahead of the pick (scripts/world.mjs prefetch).
-/library/

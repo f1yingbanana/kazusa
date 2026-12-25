@@ -286,8 +286,8 @@ repository (no `origin` in `.git/config`) is an older Kazusa's:
   starting it.
 - An in-app update from an older Kazusa lands here: its updater keeps `world/`
   and swaps the rest, and the page that asked for it reloads into this screen.
-  The macOS app's `rsync` and the Windows uninstaller keep `old-worlds/` and
-  `library/` with the world.
+  The macOS app's `rsync` and the Windows uninstaller keep `old-worlds/` with
+  the world.
 
 ## 4. Design: canon, play, checkpoints and saves
 
@@ -757,18 +757,25 @@ or AVIF, and the pictures among the world's files, go as they are.
   there (`PLACING`), and whatever replaces that world first takes out the file's
   own databases, pictures and entries, by name (`clearPlaced`). The mark goes
   when the world is set up, or at its first start.
-- Setup is done one request at a time (`setup.apply`), and another pick waits
-  for it, since a page whose request was cut off asks again. `placeGame` refuses
-  once there is an `openclaw.json`: that game is being played.
+- The tick is about one file. A page sends that file's commit with Start, and
+  `placeGame` refuses to place another. `placeGame` also refuses once there is
+  an `openclaw.json`: that game is being played.
+
+**One thing at a time changes `world/`** (`take` in `setup.ts`): a pick, a file
+being opened, or Start. The newest pick stops the one before it, which is
+refused and never resumed, and its page says why. Start is never stopped: what
+comes after waits for it, and is refused if it set a world up. What is in
+`world/` is compared once more right before `openclaw.json` is written. A page
+whose request was cut off asks again and waits on the same turn. A file that
+nothing more comes of for 15 minutes gives its turn up.
 
 **In a container** the browser sends the file in parts of 16 MB, the first one
-alone being its first lines, and goes on after one that was cut off. A file
-chosen on another page meanwhile takes its place, and the first page is told. It
-is streamed into git and unpacked on the world's own disk, with room for it
-checked first. The file to download is streamed out of git too, and forgotten
-once it was read to its end; its space comes back when old saves are cleared.
-Making it also asks for room first, with a running world on that disk: for the
-databases and the sent pictures, which are stored again.
+alone being its first lines, and goes on after one that was cut off. It is
+streamed into git and unpacked on the world's own disk, with room for it checked
+first. The file to download is streamed out of git too, and forgotten once it
+was read to its end; its space comes back when old saves are cleared. Making it
+also asks for room first, with a running world on that disk: for the databases
+and the sent pictures, which are stored again.
 
 A file from an older Kazusa opens as long as its tables' names do: nothing is
 migrated.

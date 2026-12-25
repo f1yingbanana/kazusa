@@ -237,6 +237,7 @@
       "actionError": "No funcionó.",
       "fileHasKey": "{file} contiene lo que parece una clave API. Quítala, guarda la partida y descarga ese guardado.",
       "fileBusy": "Se está preparando otra partida guardada. Inténtalo de nuevo cuando termine.",
+      "fileEmpty": "No hay personajes en esta partida.",
       "noRoom": "No hay suficiente espacio libre. Se necesitan {needed} y quedan {free}.",
       "wikiPage": "La página «{page}» de la wiki de {name}"
     },
@@ -3350,7 +3351,8 @@
         "fileNewer": "Creado con Kazusa {version} y esta es la {here}. Actualiza Kazusa primero.",
         "sendFailed": "El envío se detuvo. Revisa tu conexión e inténtalo de nuevo.",
         "fileDamaged": "Está dañado. Descárgalo de nuevo.",
-        "fileReplaced": "Se eligió otro archivo en otra página.",
+        "replaced": "Se eligió otro mundo en otra página. Vuelve a elegir el tuyo.",
+        "alreadySetUp": "Ya hay un mundo configurado. Recarga esta página para abrirlo.",
         "noRoom": "No hay suficiente espacio libre. Se necesitan {needed} y quedan {free}."
       },
       "actions": {

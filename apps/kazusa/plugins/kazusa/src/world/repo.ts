@@ -341,6 +341,8 @@ export const OPENED_NOTE = "kazusa-opened.json";
 export const PLACING = "kazusa-placing";
 
 export interface OpenedWorld {
+  /** The file's own commit, so no other is taken for it. */
+  readonly commit: string;
   /** When its game was saved. */
   readonly savedAt?: string;
 }

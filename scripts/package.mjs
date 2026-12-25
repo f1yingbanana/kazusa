@@ -462,7 +462,6 @@ SetCompressor /SOLID lzma
 ShowInstDetails nevershow
 
 !include "MUI2.nsh"
-!include "Sections.nsh"
 
 !define MUI_ICON "${path.join(stage, "Kazusa.ico")}"
 !define MUI_UNICON "${path.join(stage, "Kazusa.ico")}"
@@ -470,9 +469,6 @@ ShowInstDetails nevershow
 !define MUI_DIRECTORYPAGE_TEXT_TOP "Kazusa and your world will be kept in this folder. To update, keep the folder you installed to: your world stays as it is."
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckFolder
 !insertmacro MUI_PAGE_DIRECTORY
-
-!define MUI_COMPONENTSPAGE_NODESC
-!insertmacro MUI_PAGE_COMPONENTS
 
 !insertmacro MUI_PAGE_INSTFILES
 
@@ -549,8 +545,7 @@ Function LaunchKazusa
   Exec '"$SYSDIR\\cmd.exe" ${launch}'
 FunctionEnd
 
-Section "Kazusa" SecKazusa
-  SectionIn RO
+Section "Kazusa"
   !insertmacro WaitUntilStopped
   !insertmacro RemoveAppFiles
   SetOutPath "$INSTDIR"
@@ -579,32 +574,12 @@ Section "Kazusa" SecKazusa
   WriteRegStr HKCU "${uninstallKey}" "UninstallString" '"$INSTDIR\\Uninstall.exe"'
 SectionEnd
 
-; Every install writes the choice afresh; off leaves the world for the pick.
-Section "Download Kivotos, the example world, while you set up (over 1 GB)" SecFetch
-SectionEnd
-
-Section "-Remember the download choice"
-  SectionGetFlags \${SecFetch} $0
-  IntOp $0 $0 & \${SF_SELECTED}
-  CreateDirectory "$INSTDIR\\apps\\kazusa"
-  FileOpen $1 "$INSTDIR\\apps\\kazusa\\install.json" w
-  IntCmp $0 \${SF_SELECTED} fetchOn
-  FileWrite $1 '{"fetchAhead":false}'
-  Goto fetchWritten
-  fetchOn:
-  FileWrite $1 '{"fetchAhead":true}'
-  fetchWritten:
-  FileClose $1
-SectionEnd
-
 Section Uninstall
   !insertmacro WaitUntilStopped
   !insertmacro RemoveAppFiles
   MessageBox MB_YESNO|MB_ICONQUESTION "Also delete your world, any worlds set aside, and its API keys? This can't be undone." /SD IDNO IDNO keepWorld
   RMDir /r "$INSTDIR\\apps\\kazusa\\world"
   RMDir /r "$INSTDIR\\apps\\kazusa\\old-worlds"
-  RMDir /r "$INSTDIR\\apps\\kazusa\\library"
-  Delete "$INSTDIR\\apps\\kazusa\\install.json"
   keepWorld:
   Delete "$SMPROGRAMS\\Kazusa.lnk"
   Delete "$DESKTOP\\Kazusa.lnk"
@@ -647,7 +622,7 @@ set -e
 cd "$home"
 if [ -f "$bundle/VERSION" ] && ! cmp -s "$bundle/VERSION" .bundle-version; then
   echo "Setting up Kazusa. This takes a minute, once per version."
-  rsync -a --delete --exclude /apps/kazusa/world/ --exclude /apps/kazusa/old-worlds/ --exclude /apps/kazusa/library/ --exclude /apps/kazusa/install.json --exclude /.update/ --exclude /.bundle-version --exclude /Kazusa.command "$bundle/" ./
+  rsync -a --delete --exclude /apps/kazusa/world/ --exclude /apps/kazusa/old-worlds/ --exclude /.update/ --exclude /.bundle-version --exclude /Kazusa.command "$bundle/" ./
   xattr -dr com.apple.quarantine . 2>/dev/null || true
   cp "$bundle/VERSION" .bundle-version
 fi
