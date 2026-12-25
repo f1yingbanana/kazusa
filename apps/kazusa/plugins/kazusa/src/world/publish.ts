@@ -40,7 +40,7 @@ import {
   tagRelease,
   type RegistryEntry,
 } from "./repo.ts";
-import { everyoneWhoSlept, isUpdating } from "./saves.ts";
+import { everyoneWhoSlept, isUpdating, wentOverADay } from "./saves.ts";
 import { START } from "../wiki-layout.ts";
 
 /**
@@ -298,7 +298,8 @@ export function readRelease(world: string): Release {
     const slept = () =>
       hasStart() ||
       nights.has(id) ||
-      existsSync(path.join(world, home, "wiki/days"));
+      existsSync(path.join(world, home, "wiki/days")) ||
+      wentOverADay(world, id);
     const before = [files.length, skipped.length] as const;
     if (!slept()) addKnown(home);
     // Looked for again, since their first night may begin while they are read.

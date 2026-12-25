@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { zstdDecompressSync } from "node:zlib";
 import type { GameSave, SaveKind, SaveRequest } from "@kazusa/client";
 import { SENT_PICTURES } from "../sent-pictures/place.ts";
 import { repoGit, streamGit, text, type Git, type GitBinary } from "./git.ts";
@@ -150,7 +151,7 @@ function readRows(world: string, sql: string): Record<string, unknown>[] {
 
 /**
  * Everyone with a night in Kazusa's `memory` store (`memory/sleep.ts`), by id:
- * the one sign every Kazusa has left of who slept. Throws when it can't be
+ * the sign every Kazusa leaves of a night it finished. Throws when it can't be
  * read, for nobody to pass as never having slept.
  */
 export const everyoneWhoSlept = (world: string): Set<string> =>
@@ -160,6 +161,45 @@ export const everyoneWhoSlept = (world: string): Set<string> =>
       "SELECT entry_key FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND namespace = '@retained.memory'",
     ).map((row) => String(row.entry_key)),
   );
+
+/**
+ * Whether they ever went over a day, by their own transcript: a night cut short
+ * on 0.11.2 or before changed their pages and left no other sign. Yes when it
+ * can't be read.
+ */
+export function wentOverADay(world: string, id: string): boolean {
+  const file = path.join(
+    world,
+    `.state/agents/${id}/agent/openclaw-agent.sqlite`,
+  );
+  if (!existsSync(file)) return false;
+  const call = '"name":"reflect"';
+  try {
+    const handle = new DatabaseSync(file, { readOnly: true, timeout: 5_000 });
+    try {
+      if (
+        handle
+          .prepare(
+            "SELECT 1 FROM transcript_events WHERE instr(event_json, ?) LIMIT 1",
+          )
+          .get(call)
+      )
+        return true;
+      const packed = handle
+        .prepare(
+          "SELECT event_zstd FROM transcript_events WHERE event_zstd IS NOT NULL",
+        )
+        .iterate() as Iterable<{ event_zstd: Uint8Array }>;
+      for (const { event_zstd } of packed)
+        if (zstdDecompressSync(event_zstd).includes(call)) return true;
+      return false;
+    } finally {
+      handle.close();
+    }
+  } catch {
+    return true;
+  }
+}
 
 /** The world's clock as the Gateway last kept it (Kazusa's `clock` store). */
 function storedSimTime(world: string): number | null {

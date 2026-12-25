@@ -99,8 +99,14 @@ export function openReport(
 /**
  * Writes the plan into the world's files: every new file first, then what goes,
  * so a run cut short has lost nothing, and running the plan again finishes it.
+ * `base` is the version the world stood on.
  */
-export function applyUpdate(live: string, template: Tree, plan: Plan): void {
+export function applyUpdate(
+  live: string,
+  template: Tree,
+  plan: Plan,
+  base: Tree,
+): void {
   const kept = new Set(
     plan.changes
       .filter(({ outcome }) => outcome !== "removed" && outcome !== "forgotten")
@@ -147,6 +153,7 @@ export function applyUpdate(live: string, template: Tree, plan: Plan): void {
       if (!existsSync(full) || readdirSync(full).length) break;
       rmdirSync(full);
     }
+  dropOldStarts(live, base, template);
 }
 
 /** The update being resolved, if one is. */
@@ -167,9 +174,10 @@ export function finishUpdate(live: string): Report {
 /**
  * Drops the copy of how someone started (`START`) where the new version gives
  * them other memories, for a world its creator publishes from more than one
- * machine: they go out as that version has them from then on.
+ * machine: they go out as that version has them from then on. A diary, empty or
+ * not, still says they slept.
  */
-export function dropOldStarts(live: string, base: Tree, template: Tree): void {
+function dropOldStarts(live: string, base: Tree, template: Tree): void {
   const memoriesIn = ({ ids }: Tree) => {
     const memories = new Map<string, string>();
     for (const [file, blob] of ids) {
@@ -179,10 +187,12 @@ export function dropOldStarts(live: string, base: Tree, template: Tree): void {
     return memories;
   };
   const before = memoriesIn(base);
-  for (const [id, memories] of memoriesIn(template))
-    if (memories !== before.get(id))
-      rmSync(path.join(live, "workspaces", id, START), {
-        recursive: true,
-        force: true,
-      });
+  for (const [id, memories] of memoriesIn(template)) {
+    const home = path.join(live, "workspaces", id);
+    const start = path.join(home, START);
+    if (memories === before.get(id) || !existsSync(start)) continue;
+    mkdirSync(path.join(home, "wiki/days"), { recursive: true });
+    writeFileSync(path.join(home, "wiki/days/.gitkeep"), "");
+    rmSync(start, { recursive: true });
+  }
 }

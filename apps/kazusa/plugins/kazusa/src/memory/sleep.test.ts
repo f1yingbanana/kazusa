@@ -6,6 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActiveTask } from "../taskman/types.ts";
@@ -381,6 +382,25 @@ describe("a night gone over", () => {
     await call("reflect", { about: "tobin-vell", states: { trust: "up" } });
     await memory.sleep.runEnded(AGENT);
     expect(read(`${START}/${TOBIN}`)).toBe(read(TOBIN));
+  });
+
+  it("keeps no start from pages a night cut short may have rewritten", async () => {
+    neverSlept();
+    const state = path.join(root, ".state/agents", AGENT, "agent");
+    mkdirSync(state, { recursive: true });
+    const db = new DatabaseSync(path.join(state, "openclaw-agent.sqlite"));
+    db.exec(
+      "CREATE TABLE transcript_events (event_json TEXT, event_zstd BLOB)",
+    );
+    db.exec(
+      `INSERT INTO transcript_events VALUES ('{"name":"reflect"}', NULL)`,
+    );
+    db.close();
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(root);
+    await start();
+    await goOver();
+    cwd.mockRestore();
+    expect(existsSync(file(START))).toBe(false);
   });
 
   it("keeps no start of someone who slept before there was one", async () => {

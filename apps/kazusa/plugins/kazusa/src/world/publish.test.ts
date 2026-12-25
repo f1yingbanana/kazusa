@@ -9,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { zstdCompressSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findGit, repoGit, text, type Git, withConfig } from "./git.ts";
 import {
@@ -50,6 +51,23 @@ const keepNight = (id: string) => {
   db.prepare(
     "INSERT INTO plugin_state_entries VALUES ('kazusa', '@retained.memory', ?, '{\"runs\":[]}')",
   ).run(id);
+  db.close();
+};
+/** `id`'s own transcript, as OpenClaw keeps it. */
+const transcript = (id: string, event: string, packed = false) => {
+  const file = path.join(
+    world,
+    `.state/agents/${id}/agent/openclaw-agent.sqlite`,
+  );
+  mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS transcript_events (event_json TEXT, event_zstd BLOB)",
+  );
+  db.prepare("INSERT INTO transcript_events VALUES (?, ?)").run(
+    packed ? null : event,
+    packed ? zstdCompressSync(event) : null,
+  );
   db.close();
 };
 const paths = () => readRelease(world).files.map((file) => file.path);
@@ -332,6 +350,26 @@ describe("readRelease", () => {
     expect(files.map(({ content }) => String(content)).join()).not.toContain(
       "secret",
     );
+  });
+
+  it.each([
+    ["plain", false],
+    ["packed", true],
+  ])(
+    "leaves out who had a night cut short, by a %s transcript",
+    (_, packed) => {
+      put("workspaces/ana/MEMORY.md", "# Ana\n\n## Lately\n\nA secret.\n");
+      transcript("ana", '{"type":"toolCall","name":"remember"}', packed);
+      expect(readRelease(world).lived).toEqual([]);
+      transcript("ana", '{"type":"toolCall","name":"reflect"}', packed);
+      expect(readRelease(world).lived).toEqual(["ana"]);
+      expect(paths()).not.toContain("workspaces/ana/MEMORY.md");
+    },
+  );
+
+  it("leaves out whoever's transcript can't be read", () => {
+    put(".state/agents/ana/agent/openclaw-agent.sqlite", "broken".repeat(1000));
+    expect(readRelease(world).lived).toEqual(["ana"]);
   });
 
   it("sends nobody while it can't tell who slept", () => {

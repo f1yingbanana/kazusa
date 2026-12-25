@@ -17,10 +17,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  applyUpdate,
-  dropOldStarts,
-} from "../apps/kazusa/plugins/kazusa/src/world-update/apply.ts";
+import { applyUpdate } from "../apps/kazusa/plugins/kazusa/src/world-update/apply.ts";
 import { planUpdate } from "../apps/kazusa/plugins/kazusa/src/world-update/plan.ts";
 import { commitTree } from "../apps/kazusa/plugins/kazusa/src/world-update/tree.ts";
 import {
@@ -910,7 +907,7 @@ describe("a registry", () => {
     expect(plan.changes.filter(({ conflicts }) => conflicts?.length)).toEqual(
       [],
     );
-    applyUpdate(first.live, theirs, plan);
+    applyUpdate(first.live, theirs, plan, commitTree(repo, PLAY));
     standOn(repo, seen.world.commit);
     const report = path.join(
       first.live,
@@ -1167,7 +1164,7 @@ describe("a registry", () => {
         .filter(({ path: file }) => file.startsWith("shared/"))
         .map(({ path: file, outcome }) => [file, outcome]),
     ).toEqual([[cover, "updated"]]);
-    applyUpdate(first.live, theirs, plan);
+    applyUpdate(first.live, theirs, plan, commitTree(repo, PLAY));
     const taken = readFileSync(path.join(first.live, cover));
     expect((await sharp(taken).stats()).dominant.b).toBeGreaterThan(200);
     // What nobody changed stays as it was, location and all.
@@ -1245,8 +1242,8 @@ describe("a registry", () => {
       live,
       theirs,
       planUpdate(live, theirs, ours, { layout: "keep" }),
+      ours,
     );
-    dropOldStarts(live, ours, theirs);
     standOn(repo, latest.commit);
   }
 
@@ -1538,6 +1535,7 @@ describe("a registry", () => {
 
     it("as a newer version from another machine has it", async () => {
       const { seen, first, second } = await twoMachines();
+      // It was set up from the world's page, and has published nothing.
       night(second, "# Arona\n\nI know the harbor.\n");
       night(first, "# Arona\n\nI know the tides.\n");
       await publish(first);

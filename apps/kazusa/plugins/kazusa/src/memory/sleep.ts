@@ -114,7 +114,7 @@ export interface Night {
   /** Sim time it began, and the night before it. */
   readonly at: number;
   readonly since: number;
-  /** Nothing of theirs has been kept in the store before. */
+  /** They never went over a day before. */
   readonly first: boolean;
   /** The day lived, and the day they wake to. */
   readonly day: string;
@@ -168,6 +168,8 @@ export interface SleepDeps {
     readonly lookup: (key: string) => Promise<SleepState | undefined>;
     readonly register: (key: string, value: SleepState) => Promise<void>;
   };
+  /** Whether they went over a day before, by their transcript. */
+  readonly wentOver: (agentId: string) => boolean;
   /** What they did something with since `since`, latest first, by page id. */
   readonly touched: (agentId: string, since: number) => Promise<string[]>;
   readonly subject: (agentId: string, about: string) => Subject;
@@ -524,7 +526,10 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     ...(review ? { review: true as const } : {}),
     at,
     since: await lastNight(agentId),
-    first: !owed.has(agentId) && !(await deps.store.lookup(agentId)),
+    first:
+      !owed.has(agentId) &&
+      !(await deps.store.lookup(agentId)) &&
+      !deps.wentOver(agentId),
     // Awake, the day is today; going to bed after midnight, it is yesterday.
     day: iso(review ? at : at - HALF_DAY_MS),
     wakeDay: iso(wakeAt),

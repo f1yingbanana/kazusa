@@ -13,7 +13,6 @@ import {
   commitOf,
   downloadedRelease,
   PLAY,
-  registryEntry,
   standOn,
   versionOf,
   worldGit,
@@ -21,7 +20,6 @@ import {
 import { saveBeforeUpdate } from "../world/saves.ts";
 import {
   applyUpdate,
-  dropOldStarts,
   finishUpdate,
   openReport,
   readReport,
@@ -405,13 +403,11 @@ export function registerWorldUpdate(
       // whoever is there follows it.
       const cancel = deps.location.expectRenames(plan.pendingRenames);
       try {
-        applyUpdate(world, template, plan);
+        applyUpdate(world, template, plan, stood);
       } catch (error) {
         cancel();
         throw error;
       }
-      if (registryEntry(git, "published"))
-        dropOldStarts(world, stood, template);
       standOn(git, release.commit);
       deps.broadcaster?.broadcast({ type: "world" });
       return textResult({

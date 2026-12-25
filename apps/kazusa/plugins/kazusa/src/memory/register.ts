@@ -126,7 +126,8 @@ import {
   type FamiliarityService,
 } from "./familiarity.ts";
 import { spokenByCharacters } from "../world/language.ts";
-import { withStart } from "../wiki-layout.ts";
+import { START, withStart } from "../wiki-layout.ts";
+import { wentOverADay } from "../world/saves.ts";
 
 export interface MemoryPrefetch {
   /** `On your mind`, empty when nothing came up. */
@@ -696,6 +697,7 @@ export function registerMemory(
         namespace: "memory",
         retention: "retained",
       }),
+      wentOver: (agentId) => wentOverADay(process.cwd(), agentId),
       touched: familiarity.since,
       subject: subjectOf,
       similar: similarTo,
@@ -815,7 +817,8 @@ export function registerMemory(
                 // Not in a deleted character's own, which goes with them.
                 ...listAgentIds(currentConfig(api))
                   .filter((agent) => agent !== input.id)
-                  .map((agent) => path.join(workspaceOf(agent), "wiki")),
+                  .flatMap((agent) => withStart(workspaceOf(agent)))
+                  .map((folder) => path.join(folder, "wiki")),
               ],
           page: parsePage(gone.text, gone.path),
           cwd: process.cwd(),
@@ -1734,6 +1737,8 @@ export function registerMemory(
       conflict(res, error);
     }
   });
+  /** Nobody sees the pages kept as someone started (`START`). */
+  const isShown = (file: string) => !file.includes(`/${START}/`);
   route("wiki/delete", "POST", async (req, res) => {
     const payload = WikiDeletePayloadSchema.parse(await readJsonBody(req));
     const root = wikiRoot(payload.agent);
@@ -1767,14 +1772,14 @@ export function registerMemory(
         index.invalidateWorld();
         sendJson(res, 200, {
           id: payload.id,
-          changed: [...changed],
+          changed: changed.filter(isShown),
           relocated: [...relocated],
         } satisfies WikiEditResult);
         return;
       }
       sendJson(res, 200, {
         id: payload.id,
-        changed: removePage(payload),
+        changed: removePage(payload).filter(isShown),
         relocated: [],
       } satisfies WikiEditResult);
     } catch (error) {
