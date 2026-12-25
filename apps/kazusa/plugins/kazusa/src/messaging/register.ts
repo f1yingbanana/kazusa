@@ -542,6 +542,7 @@ export function registerMessaging(
     /** The console's turn: in its chat only, outside the world's time. */
     console: boolean;
     config: OpenClawConfig;
+    /** Read after any wait: someone may be deleted during it. */
     agents: ReadonlySet<string>;
   } => {
     context.assertInvocationCurrent();
@@ -679,7 +680,7 @@ export function registerMessaging(
             // visible instead of behind Tool Search.
             catalogMode: "direct-only",
             async execute(_toolCallId, input: unknown, signal?: AbortSignal) {
-              const { agentId, config, agents, console } = caller(context);
+              const { agentId, config, console } = caller(context);
               const params = parseArguments(sendMessageSchema, input);
               // A chat with a person is the console's alone: who it wears
               // remembers it, but never writes there from the world.
@@ -743,7 +744,7 @@ export function registerMessaging(
                   senderName,
                   { sessionKey: params.sessionKey, messages, requestId },
                   context.assertInvocationCurrent,
-                  agents,
+                  caller(context).agents,
                   console,
                   signal,
                 ),
@@ -759,7 +760,7 @@ export function registerMessaging(
             // Talking where they are is most turns' action, as texting is.
             catalogMode: "direct-only",
             async execute(_toolCallId, input: unknown, signal?: AbortSignal) {
-              const { agentId, config, agents, console } = caller(context);
+              const { agentId, config, console } = caller(context);
               if (console)
                 throw new Error(
                   text("kazusa-results#console-elsewhere", {}, { agentId }),
@@ -812,7 +813,7 @@ export function registerMessaging(
                     requestId: generateSecureUuid(),
                   },
                   context.assertInvocationCurrent,
-                  agents,
+                  caller(context).agents,
                   console,
                   signal,
                 ),
@@ -823,7 +824,7 @@ export function registerMessaging(
             ...worded("create_group", z.toJSONSchema(CREATE_GROUP)),
             label: "Create Group Chat",
             async execute(_id, input: unknown) {
-              const { agentId, agents, console } = caller(context);
+              const { agentId, console } = caller(context);
               if (console)
                 throw new Error(
                   text("kazusa-results#console-elsewhere", {}, { agentId }),
@@ -836,7 +837,7 @@ export function registerMessaging(
                   members,
                   title ?? null,
                   context.assertInvocationCurrent,
-                  agents,
+                  caller(context).agents,
                 ),
               );
             },
@@ -952,7 +953,7 @@ export function registerMessaging(
             // parallel the leave could win and the goodbye was refused.
             executionMode: "sequential",
             async execute(_id, input: unknown) {
-              const { agentId, agents, console } = caller(context);
+              const { agentId, console } = caller(context);
               if (console)
                 throw new Error(
                   text("kazusa-results#console-elsewhere", {}, { agentId }),
@@ -962,7 +963,7 @@ export function registerMessaging(
                 agentId,
                 MANAGE_CHAT.parse(input),
                 context.assertInvocationCurrent,
-                agents,
+                caller(context).agents,
               );
               const chat = {
                 ...result,

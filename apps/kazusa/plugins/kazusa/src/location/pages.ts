@@ -147,7 +147,7 @@ export function withoutLinks(
   const refs = new Set([id, ...page.names].map((ref) => ref.toLowerCase()));
   const plain = (part: string, fallback: string) =>
     part.replace(
-      /\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/gu,
+      /\[\[([^[\]|]+)(?:\|([^[\]]*))?\]\]/gu,
       (link, ref: string, words?: string) =>
         refs.has(ref.trim().toLowerCase()) ? words?.trim() || fallback : link,
     );
@@ -155,9 +155,9 @@ export function withoutLinks(
   // `everyone` there is the whole world, whatever a page is called.
   const groups = new Set([...refs].filter((ref) => ref !== "everyone"));
   const head = withoutGroups(opening, groups);
-  // A name with YAML's own marks in it could break a summary's quoting.
+  // A name with YAML's own marks or a line break could break a summary.
   return (
-    plain(head, /["'\\:#]/u.test(name) ? id : name) +
+    plain(head, /["'\\:#\r\n]/u.test(name) ? id : name) +
     plain(text.slice(opening.length), name)
   );
 }

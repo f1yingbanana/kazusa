@@ -349,7 +349,7 @@ export function registerMessagingHttp(
         );
         if (!gone.length) return chat;
         const names = gone.map(
-          async (id) => [id, (await messaging.lastName(id)) ?? id] as const,
+          async (id) => [id, (await messaging.lastName(id)) || id] as const,
         );
         return { ...chat, gone: Object.fromEntries(await Promise.all(names)) };
       }),

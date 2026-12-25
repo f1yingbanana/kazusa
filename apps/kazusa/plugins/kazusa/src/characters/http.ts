@@ -507,8 +507,8 @@ export function registerCharactersHttp(
       // Stopped first: nothing they were doing goes on half done.
       await deps.setOnstage(id, false, [id]);
       deps.stopTurn(id);
-      const release = await deps.messaging.leaveGroups(id);
-      let changed: readonly string[];
+      const settle = await deps.messaging.leaveGroups(id);
+      let changed: readonly string[] | undefined;
       try {
         let entry: Record<string, unknown> = {};
         editCast((entries) => {
@@ -526,7 +526,7 @@ export function registerCharactersHttp(
         erase();
         await castReloaded(getConfig, (ids) => !ids.includes(id));
       } finally {
-        release();
+        await settle(changed !== undefined);
       }
       // Again, for a last write of theirs from before the cast was read.
       erase();

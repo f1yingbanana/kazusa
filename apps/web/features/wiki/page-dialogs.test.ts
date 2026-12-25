@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => {
     past: vi.fn(async () => ({ knownBy: [] as string[], used: false })),
     apply: vi.fn(async () => true),
     offstage: new Set<string>(),
+    castLoading: false,
     unchanged,
   };
 });
@@ -35,6 +36,7 @@ vi.mock("@/hooks/use-characters", () => ({
         { kind: "agent", name },
       ]),
     ),
+    isLoading: mocks.castLoading,
   }),
 }));
 vi.mock("@/hooks/use-stage", () => ({
@@ -65,7 +67,10 @@ beforeAll(() => {
     }),
   );
 });
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.castLoading = false;
+});
 afterEach(cleanup);
 
 const ask = async (id: string, agent?: string) => {
@@ -121,6 +126,11 @@ it.each([
   mocks.offstage.clear();
   expect(dialog.queryByText("Ako knows them") !== null).toBe(inactive);
   expect(dialog.queryByRole("button", { name: text.makeInactive })).toBeNull();
+});
+
+it("waits for the cast, to know whose page it is", async () => {
+  mocks.castLoading = true;
+  await expect(ask("hina")).rejects.toThrow("alertdialog");
 });
 
 it("still asks when who knows them can't be found out", async () => {

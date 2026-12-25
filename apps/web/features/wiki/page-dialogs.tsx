@@ -106,7 +106,7 @@ export function DeletePageDialog({
   const t = useTranslations("wiki");
   const removePage = useDeleteWikiPage();
   const removeCharacter = useDeleteCharacter();
-  const { byId } = useCharacters();
+  const { byId, isLoading } = useCharacters();
   const character = !agent && page && isCast(byId.get(page.id));
   const known = useKnownBy(character ? page.id : undefined);
   const { apply } = useStage();
@@ -138,7 +138,7 @@ export function DeletePageDialog({
 
   return (
     <AlertDialog
-      open={page !== undefined && !known.isLoading}
+      open={page !== undefined && !isLoading && !known.isLoading}
       onOpenChange={onOpenChange}
     >
       {page ? (

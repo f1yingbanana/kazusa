@@ -494,8 +494,8 @@ describe("making and deleting a character", () => {
     } as unknown as OpenClawPluginApi;
     const setOnstage = vi.fn(async () => {});
     const stopTurn = vi.fn();
-    const release = vi.fn();
-    const leaveGroups = vi.fn(async () => release);
+    const settle = vi.fn(async () => {});
+    const leaveGroups = vi.fn(async () => settle);
     const forget = vi.fn(async () => {});
     const pageOf = (id: string) => path.join(wiki, "characters", `${id}.md`);
     const linked = "shared/wiki/concepts/choir.md";
@@ -645,7 +645,7 @@ describe("making and deleting a character", () => {
         throw new Error("disk full");
       });
       expect((await remove()).status).toBe(400);
-      expect(release).toHaveBeenCalledOnce();
+      expect(settle).toHaveBeenCalledExactlyOnceWith(false);
       await untouched();
 
       expect(await past("cleo-day")).toEqual({ knownBy: ["bea"], used: true });
@@ -664,6 +664,7 @@ describe("making and deleting a character", () => {
       expect(play).not.toHaveBeenCalled();
       expect(stopTurn).toHaveBeenCalledWith("cleo-day");
       expect(leaveGroups).toHaveBeenCalledWith("cleo-day");
+      expect(settle).toHaveBeenLastCalledWith(true);
       expect(forget).toHaveBeenCalledExactlyOnceWith("cleo-day");
       expect((await written())["cleo-day"]).toBeUndefined();
       await expect(access(pageOf("cleo-day"))).rejects.toThrow();

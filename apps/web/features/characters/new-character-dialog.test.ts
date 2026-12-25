@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "@/lib/i18n/testing";
@@ -33,9 +39,12 @@ beforeAll(() => {
     }),
   );
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
-it("warns once that an id was someone's, then lets it be used", async () => {
+const ask = () => {
   const onCharacter = vi.fn();
   render(
     createElement(NewCharacterDialog, {
@@ -47,13 +56,22 @@ it("warns once that an id was someone's, then lets it be used", async () => {
     }),
   );
   const name = screen.getByLabelText(en.characters.newDialog.nameLabel);
+  /** Presses Confirm, and lets what it starts finish. */
   const confirm = () =>
-    fireEvent.click(
-      screen.getByRole("button", { name: en.characters.newDialog.confirm }),
-    );
+    act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: en.characters.newDialog.confirm }),
+      );
+    });
+  return { name, confirm, onCharacter };
+};
+const reading = () => new Promise((resolve) => setTimeout(resolve, 550));
+
+it("warns once that an id was someone's, then lets it be used", async () => {
+  const { name, confirm, onCharacter } = ask();
   fireEvent.change(name, { target: { value: "Hina" } });
-  confirm();
-  await screen.findByText("Hina had this id before");
+  await confirm();
+  screen.getByText("Hina had this id before");
   expect(mocks.create).not.toHaveBeenCalled();
   // Another id has its own answer.
   fireEvent.change(name, { target: { value: "Hina Two" } });
@@ -61,10 +79,34 @@ it("warns once that an id was someone's, then lets it be used", async () => {
   fireEvent.change(name, { target: { value: "Hina" } });
   screen.getByText("Hina had this id before");
   // A double tap isn't an answer.
-  confirm();
+  await confirm();
   expect(mocks.create).not.toHaveBeenCalled();
-  await new Promise((resolve) => setTimeout(resolve, 550));
-  confirm();
+  await reading();
+  await confirm();
   await waitFor(() => expect(onCharacter).toHaveBeenCalledWith("hina"));
-  expect(mocks.create).toHaveBeenCalledWith({ id: "hina", name: "Hina" });
+  expect(mocks.create).toHaveBeenCalledExactlyOnceWith({
+    id: "hina",
+    name: "Hina",
+  });
+});
+
+it("counts a warning as seen only once it shows", async () => {
+  let answer = () => {};
+  mocks.past.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answer = () => resolve({ knownBy: ["ako"], used: true, name: "Hina" });
+      }),
+  );
+  const { name, confirm } = ask();
+  fireEvent.change(name, { target: { value: "Hina" } });
+  await confirm();
+  // The id is changed before the answer comes, and changed back much later.
+  fireEvent.change(name, { target: { value: "Hina Two" } });
+  await act(async () => answer());
+  await reading();
+  fireEvent.change(name, { target: { value: "Hina" } });
+  screen.getByText("Hina had this id before");
+  await confirm();
+  expect(mocks.create).not.toHaveBeenCalled();
 });

@@ -100,6 +100,7 @@ const FORGET_TRIES = 5;
  * What they said is kept with everyone's messages.
  */
 export async function forgetSessions(agentId: string): Promise<void> {
+  const failures: unknown[] = [];
   for (const { sessionKey } of listSessionEntries({ agentId })) {
     for (let tries = 1; ; tries++)
       try {
@@ -112,7 +113,10 @@ export async function forgetSessions(agentId: string): Promise<void> {
         });
         break;
       } catch (error) {
-        if (tries === FORGET_TRIES) throw error;
+        if (tries === FORGET_TRIES) {
+          failures.push(error);
+          break;
+        }
         await new Promise((resolve) => setTimeout(resolve, 1_000));
       }
     ledgerChanged(agentId, sessionKey);
@@ -122,4 +126,5 @@ export async function forgetSessions(agentId: string): Promise<void> {
     recursive: true,
     force: true,
   });
+  if (failures.length) throw failures[0];
 }

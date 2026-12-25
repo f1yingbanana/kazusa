@@ -142,6 +142,13 @@ describe("place pages", () => {
         names: [],
       }),
     ).toBe('---\nsummary: "By club."\n---\nThe "Club"');
+    expect(
+      withoutLinks("---\nsummary: By [[club]].\n---\n[[club]]", {
+        id: "club",
+        name: "Club\nRoom",
+        names: [],
+      }),
+    ).toBe("---\nsummary: By club.\n---\nClub\nRoom");
   });
 
   it("leaves an empty list, not null, when the last connection goes", () => {

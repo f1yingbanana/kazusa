@@ -1514,11 +1514,32 @@ export class Messaging {
   /**
    * Takes someone being deleted out of every group, since a group with someone
    * unknown in it takes no messages. Nobody can add them to another until what
-   * it returns is called, once they are out of the cast, or weren't deleted.
+   * it returns is called: with `true` once they are out of the cast, or `false`
+   * if they weren't deleted, which puts them back.
    */
-  async leaveGroups(who: string): Promise<() => void> {
+  async leaveGroups(who: string): Promise<(deleted: boolean) => Promise<void>> {
     PARTICIPANT_ID.parse(who);
-    const release = () => void this.shared.leaving.delete(who);
+    const left: string[] = [];
+    const settle = async (deleted: boolean) => {
+      this.shared.leaving.delete(who);
+      if (deleted || !left.length) return;
+      await this.serial.enqueue("messages", async () => {
+        for (const id of left) {
+          const chat = this.chats.get(id);
+          if (!chat || chat.members.includes(who)) continue;
+          const back: ChatConversation = {
+            ...chat,
+            members: [...chat.members, who].sort(),
+            needsProjection: true,
+          };
+          await this.saveChat(back);
+          await this.announce(back, who, [randomUUID()], "joins the chat");
+        }
+        await this.projectChats();
+        await this.flushLedgers();
+      });
+      this.notify();
+    };
     try {
       await this.serial.enqueue("messages", async () => {
         await this.init();
@@ -1527,6 +1548,7 @@ export class Messaging {
           if (chat.kind !== "group" || !chat.members.includes(who)) continue;
           // Said while they are in it.
           await this.announce(chat, who, [randomUUID()], "leaves the chat");
+          left.push(chat.id);
           await this.saveChat({
             ...chat,
             members: chat.members.filter((member) => member !== who),
@@ -1537,12 +1559,13 @@ export class Messaging {
         await this.flushLedgers();
       });
     } catch (error) {
-      release();
+      // What made it fail may stop this too; the first failure is the one told.
+      await settle(false).catch(() => {});
       throw error;
     }
     this.notify();
     this.scheduleRetry();
-    return release;
+    return settle;
   }
 
   /** Everyone who has been in a conversation with them. */
