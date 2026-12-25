@@ -61,6 +61,7 @@ import {
   commitRelease,
   contentsOf,
   goesOnFrom,
+  lastRelease,
   PublishError,
   pushRelease,
   readRelease,
@@ -816,10 +817,13 @@ async function readPublish(root, signal, over) {
   const known = entry?.registry === registry?.origin ? entry?.world : undefined;
   // Without an answer, `publishWorld` finds out before it sends anything. One
   // nobody is shown yet is known here once it was sent or fetched.
+  const here = published && downloadedRelease(git);
   const newest =
     known &&
     ((await registry.world(known).catch(() => undefined)) ??
-      (published && downloadedRelease(git)));
+      (here && lastRelease(git, here.commit)?.commit === here.commit
+        ? here
+        : undefined));
   const own = readRelease(world);
   const release = withEarlier(git, own, PLAY);
   const contents = contentsOf(release.files);
@@ -847,7 +851,7 @@ async function readPublish(root, signal, over) {
     known,
     newest,
     /** Its newest version, as far as is known here. */
-    last: newest?.version ?? (entry?.page && versionOf(git)) ?? null,
+    latest: newest ?? (entry?.page ? lastRelease(git, PLAY) : undefined),
     own,
     release,
     contents,
@@ -888,14 +892,15 @@ export async function checkPublish(root) {
     title,
     entry,
     newest,
-    last,
+    latest,
     release,
     contents,
     problem,
   } = await readPublish(root);
   if (!registry) return { problem: "unavailable" };
+  const last = latest?.version ?? null;
   // One published elsewhere may not be here yet.
-  const before = pagesOf(git, commitOf(git, newest?.commit ?? PLAY) ?? PLAY);
+  const before = pagesOf(git, commitOf(git, latest?.commit ?? PLAY) ?? PLAY);
   return {
     problem,
     ...title,
@@ -979,13 +984,13 @@ export async function publishWorld(
     release,
     contents,
     problem,
-    last,
+    latest,
   } = await readPublish(root, signal, over);
   if (!registry) throw new Error("Couldn't connect. Check your connection.");
   if (problem)
     throw new PublishError(`This world can't be published: ${problem}.`, {
       problem,
-      version: last,
+      version: latest?.version,
     });
   const checkTyped = (after) => {
     if (typed && after && compareVersions(typed, after) <= 0)
@@ -994,7 +999,7 @@ export async function publishWorld(
         version: after,
       });
   };
-  checkTyped(last);
+  checkTyped(latest?.version);
   const bin = gitOrFail(root);
   const stored = {
     ...own,
@@ -1075,73 +1080,62 @@ export async function publishWorld(
     world,
     withEarlier(git, stored, isBehind ? stood : (upload.parent ?? stood)),
   );
-  const before = upload.parent ? pagesOf(git, upload.parent) : [];
-  const askAgain = async () => {
-    const next = await publish.upload(right);
-    // The commit is made for these, and would replace someone else's.
-    if (["world", "package", "parent"].some((key) => next[key] !== upload[key]))
-      throw new Error("It was published from elsewhere meanwhile. Try again.");
-    upload = next;
-  };
-  let commit;
-  let version;
-  let result;
-  while (!result) {
-    version = typed ?? nextVersion(upload.last, before, files);
-    const refused = commit;
-    commit = commitRelease(
-      git,
-      world,
+  const version =
+    typed ??
+    nextVersion(
+      upload.last,
+      upload.parent ? pagesOf(git, upload.parent) : [],
       files,
-      releaseManifest(
-        world,
-        {
-          package: upload.package,
-          version,
-          repository: upload.repository,
-          files,
-        },
-        bundledStarter(root),
-      ),
-      version,
-      upload.parent ?? undefined,
     );
-    // As the registry will, before anything is sent.
-    checkReleased(git, commit);
-    startSending(git, world, commit, stood, {
-      over: isBehind ? upload.parent : undefined,
-      refused,
-    });
-    for (let tries = 1; ; tries++)
-      try {
-        await pushRelease(
-          bin,
-          world,
-          upload,
-          commit,
-          // Git first counts and packs what it sends, in no time to speak of.
-          (sent) => sent.stage === "sending" && report(sent),
-          signal,
-        );
-        break;
-      } catch (error) {
-        if (signal?.aborted || tries === UPLOADS) throw error;
-        await askAgain();
-      }
-    report({ stage: "checking", percent: 100 });
+  const commit = commitRelease(
+    git,
+    world,
+    files,
+    releaseManifest(
+      world,
+      {
+        package: upload.package,
+        version,
+        repository: upload.repository,
+        files,
+      },
+      bundledStarter(root),
+    ),
+    version,
+    upload.parent ?? undefined,
+  );
+  // As the registry will, before anything is sent.
+  checkReleased(git, commit);
+  startSending(git, world, commit, stood, isBehind ? upload.parent : undefined);
+  for (let tries = 1; ; tries++)
     try {
-      result = await publish.finish(commit, version);
+      await pushRelease(
+        bin,
+        world,
+        upload,
+        commit,
+        // Git first counts and packs what it sends, in no time to speak of.
+        (sent) => sent.stage === "sending" && report(sent),
+        signal,
+      );
+      break;
     } catch (error) {
-      if (error.code !== "kazusa_version_refused") throw error;
-      const named = upload.last;
-      await askAgain();
-      checkTyped(upload.last);
-      // The same number would be worked out again.
-      if (upload.last === named) throw error;
+      if (signal?.aborted || tries === UPLOADS) throw error;
+      const next = await publish.upload(right);
+      // The commit is made for these, and would replace someone else's.
+      if (
+        ["world", "package", "last", "parent"].some(
+          (key) => next[key] !== upload[key],
+        )
+      )
+        throw new Error(
+          "It was published from elsewhere meanwhile. Try again.",
+        );
+      upload = next;
     }
-  }
+  report({ stage: "checking", percent: 100 });
   // The version it answers with may be a later one, when it's asked twice.
-  const { status, page } = result;
+  const { status, page } = await publish.finish(commit, version);
   standOnPublished(
     git,
     {

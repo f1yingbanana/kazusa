@@ -165,25 +165,26 @@ describe("a registry of plain files", () => {
   it("has the world at an address found in its list, and no other", async () => {
     const { origin, registry } = await filesOf([
       { id: "moor", page: "/moor" },
-      { id: "harbor", page: "/worlds.html?w=harbor" },
-      { id: "fog", page: "/me/harbor/" },
+      { id: "all", page: "/worlds.html" },
+      { id: "fog", page: "/worlds.html?w=fog" },
+      { id: "harbor", page: "/bob/harbor/" },
     ]);
     const at = async (address) =>
       (await registry.at(`${origin}${address}`))?.id;
     await expect(at("/moor")).resolves.toBe("moor");
     await expect(at("/moor/")).resolves.toBe("moor");
     await expect(at("/moor?from=chat#top")).resolves.toBe("moor");
-    await expect(at("/worlds.html?w=harbor")).resolves.toBe("harbor");
-    await expect(at("/worlds.html?w=fog")).resolves.toBeUndefined();
-    // Its page comes before a world whose ID that is.
-    await expect(at("/me/harbor")).resolves.toBe("fog");
-    await expect(at("/start/harbor")).resolves.toBe("harbor");
+    await expect(at("/worlds.html?w=fog")).resolves.toBe("fog");
+    await expect(at("/bob/harbor")).resolves.toBe("harbor");
     await expect(at("/moors")).resolves.toBeUndefined();
+    // Another's page may end in its ID.
+    await expect(at("/alice/harbor")).resolves.toBeUndefined();
   });
 
   it("doesn't give its only world for an address of none", async () => {
-    const { origin, registry } = await filesOf([{ id: "1", page: "/moor" }]);
-    await expect(registry.at(`${origin}/start/1`)).resolves.toBeDefined();
+    const { origin, registry } = await filesOf([{ id: "a1", page: "/moor" }]);
+    // Some registries have another address for a world, which ends in its ID.
+    await expect(registry.at(`${origin}/start/A1`)).resolves.toBeDefined();
     await expect(registry.at(`${origin}/harbor`)).resolves.toBeUndefined();
   });
 });

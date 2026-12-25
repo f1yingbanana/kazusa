@@ -763,21 +763,27 @@ describe("a registry", () => {
     expect(git(live, "tag")).toBe("v1.0.0");
   }, 40_000);
 
-  it("sends nothing made for a version that has since gone out", async () => {
-    const seen = await registry();
-    const { root, name } = await started();
-    name("Harbor");
-    // Out from another machine, while the first upload here fails.
-    const other = (at) => {
-      if (at.stage !== "sending") return;
-      seen.world = { version: "1.0.0", commit: "a".repeat(40) };
-    };
-    await expect(publishWorld(root, { codes: codes() }, other)).rejects.toThrow(
-      "from elsewhere",
-    );
-    expect(seen.keys).toBe(2);
-    expect(git(seen.repository, "for-each-ref")).toBe("");
-  }, 40_000);
+  it.each([
+    { world: { version: "1.0.0", commit: "a".repeat(40) } },
+    { last: "1.0.0" },
+  ])(
+    "sends nothing made for what has since changed: %o",
+    async (change) => {
+      const seen = await registry();
+      const { root, name } = await started();
+      name("Harbor");
+      // Out from another machine, while the first upload here fails.
+      const other = (at) => {
+        if (at.stage === "sending") Object.assign(seen, change);
+      };
+      await expect(
+        publishWorld(root, { codes: codes() }, other),
+      ).rejects.toThrow("from elsewhere");
+      expect(seen.keys).toBe(2);
+      expect(git(seen.repository, "for-each-ref")).toBe("");
+    },
+    40_000,
+  );
 
   const versionSent = (seen) =>
     JSON.parse(git(seen.repository, "show", "main:package.json")).version;
@@ -813,47 +819,17 @@ describe("a registry", () => {
       about: { problem: "too-low", version: "3.0.0" },
     });
     expect(git(seen.repository, "rev-parse", "main")).toBe(sent);
+    // What the registry says of one it refuses is what they're told.
+    await expect(
+      publishWorld(first.root, { codes: codes(), version: "4.0.0" }, (at) => {
+        if (at.stage === "checking") seen.last = "5.0.0";
+      }),
+    ).rejects.toThrow("Higher, please.");
     await expect(checkLiveWorld(second.root)).resolves.toMatchObject({
       current: { version: "1.0.0" },
       latest: { version: "1.10.0" },
       newer: true,
     });
-  }, 40_000);
-
-  it("puts another in place of a version that's refused", async () => {
-    const { seen, first } = await twoMachines();
-    put(path.join(first.live, TIDES), "# Tides\n");
-    const parent = seen.world.commit;
-    // The registry finds out about a higher one while it takes this one.
-    const higher = (last) => (at) => {
-      if (at.stage === "checking") seen.last ??= last;
-    };
-    await expect(
-      publishWorld(first.root, { codes: codes() }, higher("1.5.0")),
-    ).resolves.toMatchObject({ version: "1.6.0" });
-    const [refused, taken] = seen.finished.slice(-2);
-    expect(taken).not.toBe(refused);
-    expect(git(seen.repository, "rev-parse", "main")).toBe(taken);
-    expect(git(seen.repository, "rev-parse", "main^")).toBe(parent);
-    expect(versionSent(seen)).toBe("1.6.0");
-    expect(git(first.live, "rev-parse", PLAY)).toBe(taken);
-
-    // Not in place of the one its creator typed: that's theirs to change.
-    seen.last = undefined;
-    await expect(
-      publishWorld(
-        first.root,
-        { codes: codes(), version: "1.7.0" },
-        higher("1.8.0"),
-      ),
-    ).rejects.toMatchObject({
-      about: { problem: "too-low", version: "1.8.0" },
-    });
-    expect(seen.world.version).toBe("1.6.0");
-    await expect(
-      publishWorld(first.root, { codes: codes(), version: "1.9.0" }, () => {}),
-    ).resolves.toMatchObject({ version: "1.9.0" });
-    expect(git(seen.repository, "rev-parse", "main^")).toBe(taken);
   }, 40_000);
 
   it("won't publish a world somebody else made", async () => {
@@ -1416,6 +1392,51 @@ describe("a registry", () => {
     expect(git(live, "tag")).toBe("v1.0.0");
     const kept = git(live, "for-each-ref", "--format=%(objectname)");
     expect(kept.split("\n").filter((id) => id === own)).toHaveLength(2);
+  }, 40_000);
+
+  it("keeps its creator's own tag of a version that comes out", async () => {
+    const { first, second } = await twoMachines();
+    const tagged = ({ live }) => {
+      const made = git(live, "commit-tree", `${PLAY}^{tree}`, "-m", "Mine");
+      git(live, "tag", "--annotate", "--message", "Mine", "v1.1.0", made);
+      return git(live, "rev-parse", "v1.1.0");
+    };
+    const tags = [first, second].map((world) => ({
+      ...world,
+      own: tagged(world),
+    }));
+    put(path.join(first.live, TIDES), "# Tides\n");
+    await publishWorld(first.root, { codes: codes() }, () => {});
+    await downloadLiveWorld(second.root, () => {});
+    for (const { live, own } of tags) {
+      expect(git(live, "log", "-1", "--format=%s", "v1.1.0")).toBe(
+        "Release 1.1.0",
+      );
+      expect(git(live, "rev-parse", `refs/kazusa/own/tags/v1.1.0/${own}`)).toBe(
+        own,
+      );
+    }
+  }, 40_000);
+
+  it("knows its last version under what its creator commits and tags", async () => {
+    const seen = await registry();
+    const { root, live, name } = await started();
+    name("Harbor");
+    await publishWorld(root, { codes: codes() }, () => {});
+    // Nobody is shown it until it's approved.
+    expect(seen.listed).toBe(false);
+    put(path.join(live, TIDES), "# Tides\n");
+    git(live, "add", TIDES);
+    git(live, "commit", "--quiet", "--message", "Release 7.0.0");
+    git(live, "tag", "v7.0.0");
+    const next = { problem: null, version: "1.0.0", next: "1.1.0" };
+    await expect(checkPublish(root)).resolves.toMatchObject(next);
+    const later = git(live, "commit-tree", `${PLAY}^{tree}`, "-m", "Later");
+    git(live, "tag", "v8.0.0", later);
+    await expect(checkPublish(root)).resolves.toMatchObject(next);
+    await expect(
+      publishWorld(root, { codes: codes() }, () => {}),
+    ).resolves.toMatchObject({ version: "1.1.0" });
   }, 40_000);
 
   it("keeps a tag its creator made when its world starts again as new", async () => {

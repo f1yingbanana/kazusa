@@ -115,17 +115,20 @@ async function request(url, { secret, body, signal, timeout }) {
 const trim = (url) => url.replace(/\/$/, "");
 
 /**
- * Which of `worlds` is at `address`: the one whose page it is, or else the one
- * whose ID it ends in. A registry may answer with worlds that aren't there,
- * such as its whole list when it can't look one up.
+ * Which of `worlds` is at `address`: the one whose page it is, or else the only
+ * one, when the address ends in its ID. A registry may answer with worlds that
+ * aren't there, such as its whole list when it can't look one up.
  */
 function worldAt(worlds, address) {
   const { origin, pathname } = new URL(address);
-  const path = trim(pathname);
-  const asked = [trim(address), origin + path];
+  const at = (url) => worlds.find(({ page }) => trim(page) === trim(url));
+  const last = trim(pathname).split("/").at(-1).toLowerCase();
   return (
-    worlds.find(({ page }) => asked.includes(trim(page))) ??
-    worlds.find(({ id }) => path.endsWith(`/${id}`))
+    at(address) ??
+    at(origin + pathname) ??
+    (worlds.length === 1 && worlds[0].id.toLowerCase() === last
+      ? worlds[0]
+      : undefined)
   );
 }
 

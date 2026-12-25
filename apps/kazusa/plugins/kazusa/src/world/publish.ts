@@ -28,12 +28,15 @@ import {
 import {
   commitOf,
   contains,
+  keepTag,
   OVER,
+  OWN,
   PLAY,
   PUBLISHING,
   RELEASE_TAG,
   SENT,
   setRegistryEntry,
+  tagRelease,
   type RegistryEntry,
 } from "./repo.ts";
 import { isUpdating } from "./saves.ts";
@@ -45,12 +48,6 @@ import { isUpdating } from "./saves.ts";
  * commit is built from them alone: its history holds earlier releases and
  * nothing else, so no chat, diary or save can travel with it.
  */
-
-/**
- * What a world leaves behind when it goes on from a published version: its
- * creator's own commits and version tags, which git would clear away.
- */
-const OWN = "refs/kazusa/own/";
 
 /** Why a world can't be published, named for the interface to say. */
 export type PublishProblem =
@@ -491,6 +488,26 @@ export function commitRelease(
 }
 
 /**
+ * The newest version `commit` goes on from, by its commit: `commitRelease` made
+ * it, whatever its creator committed or tagged since.
+ */
+export function lastRelease(
+  git: Git,
+  commit: string,
+): { readonly version: string; readonly commit: string } | undefined {
+  const [id, , version] = text(git, [
+    "log",
+    "-1",
+    "--basic-regexp",
+    "--committer=^Kazusa <kazusa@localhost>",
+    "--grep=^Release [0-9.]*$",
+    "--format=%H %s",
+    commit,
+  ]).split(" ");
+  return version ? { version, commit: id } : undefined;
+}
+
+/**
  * `release` with what it withholds as `earlier` had it, the release before it
  * or the starter it was made from: living in a world doesn't take away what a
  * character was published knowing. One left with nothing starts over as
@@ -593,23 +610,21 @@ export function startPublishing(git: Git): string {
 /**
  * Before `commit` is sent, made of the files that stood on `from`. Refused when
  * they aren't the world's any more: a save was loaded, or an update taken.
- * `over` is the version it goes on top of without what that changed, and
- * `refused` the commit it's sent in place of.
+ * `over` is the version it goes on top of without what that changed.
  */
 export function startSending(
   git: Git,
   world: string,
   commit: string,
   from: string,
-  { over, refused }: { readonly over?: string; readonly refused?: string },
+  over?: string,
 ): void {
   if (
     isUpdating(world) ||
     !changeRefs(git, [
       `verify refs/heads/${PLAY} ${from}`,
-      ...(refused
-        ? [`update ${SENT} ${commit} ${refused}`]
-        : [`delete ${PUBLISHING} ${from}`, `update ${SENT} ${commit}`]),
+      `delete ${PUBLISHING} ${from}`,
+      `update ${SENT} ${commit}`,
       ...(over ? [`update ${OVER} ${over}`] : []),
     ])
   )
@@ -625,9 +640,7 @@ export function startSending(
 export function setTagsAside(git: Git): void {
   for (const tag of text(git, ["tag", "--list"]).split("\n"))
     if (RELEASE_TAG.test(tag)) {
-      // By what it names too: one of that name may be aside already.
-      const id = text(git, ["rev-parse", `refs/tags/${tag}`]);
-      git(["update-ref", `${OWN}tags/${tag}/${id}`, id]);
+      keepTag(git, tag);
       git(["update-ref", "-d", `refs/tags/${tag}`]);
     }
 }
@@ -648,7 +661,7 @@ export function standOnPublished(
   from: string,
 ): void {
   const { commit, version, repository, entry } = release;
-  git(["update-ref", `refs/tags/v${version}`, commit]);
+  tagRelease(git, `v${version}`, commit);
   git(["config", "remote.origin.url", repository]);
   setRegistryEntry(git, "installed", entry);
   setRegistryEntry(git, "published", entry);

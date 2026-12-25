@@ -246,6 +246,26 @@ export function fetchInto(
 const INCOMING = "refs/kazusa/incoming";
 
 /**
+ * What a world leaves behind when it goes on from a published version: its
+ * creator's own commits and version tags, which git would clear away.
+ */
+export const OWN = "refs/kazusa/own/";
+
+/** Keeps what a tag names under `OWN`, by its ID too: one may be there. */
+export function keepTag(git: Git, tag: string): void {
+  const id = text(git, ["rev-parse", `refs/tags/${tag}`]);
+  git(["update-ref", `${OWN}tags/${tag}/${id}`, id]);
+}
+
+/** Tags a version, and keeps another tag of its name. */
+export function tagRelease(git: Git, tag: string, commit: string): void {
+  const ref = `refs/tags/${tag}`;
+  if (commitOf(git, ref) && text(git, ["rev-parse", ref]) !== commit)
+    keepTag(git, tag);
+  git(["update-ref", ref, commit]);
+}
+
+/**
  * Downloads the exact commit a registry says is version `tag` of its world. The
  * commit's ID is made from its files, so nobody who can write to `url` can put
  * others in their place, and it gets its tag once `checkReleased` takes all of
@@ -273,7 +293,7 @@ export async function fetchReleased(
   );
   try {
     checkReleased(git, release.commit);
-    git(["update-ref", `refs/tags/${release.tag}`, release.commit]);
+    tagRelease(git, release.tag, release.commit);
   } finally {
     git(["update-ref", "-d", INCOMING]);
   }

@@ -61,11 +61,11 @@ it is a registry, listed here or not. So a world shown there needs a `page` on
 the registry's own origin that doesn't end in `.git`, and isn't shown without.
 
 Of what `?page=` is answered with, Kazusa takes the world whose `page` is the
-address, or else the one whose `id` is the last part of it, and never another. A
-slash at the end doesn't count, nor what follows a `?` or `#` that `page` hasn't
-got. So a registry may answer more addresses than a world's page, such as one
-that stays when the page moves (`https://harbor.example/start/<id>`), and one
-that sends its whole list whatever it's asked has the right world found in it.
+address, and one that sends its whole list whatever it's asked has the right
+world found in it. A slash at the end doesn't count, nor what follows a `?` or
+`#` that no `page` has. A registry may also answer an address that stays when
+the page moves (`https://harbor.example/start/<id>`): with that world alone, and
+its `id` as the address's last part, in any case. Anything else is no world.
 
 **Only `commit` is ever used.** Whatever else is in the repository (a branch, a
 tag, a later push) is no version until the registry says so. Kazusa fetches that
@@ -101,13 +101,11 @@ registry goes on here as it is.
 5. `POST /<id>/finish` with `{ commit, version }`. The registry ends the key,
    checks the files by the same list, and answers `{ status, version, page }`:
    `released`, or `reviewing` when a person looks at it first. A version that
-   isn't three numbers or isn't higher than the last is the error
-   `kazusa_version_refused`, status 422, and ends nothing: Kazusa asks for the
-   last version again, puts another commit on `parent` in the refused one's
-   place (a force push), and finishes with that. A commit on top of the refused
-   one, or a `package.json` with another version than `finish` got, is refused
-   for good. Asked again about an older publish, the answer may name a later
-   version, so Kazusa keeps to the one it sent.
+   isn't three numbers, isn't higher than the last or isn't the one in
+   `package.json` is refused, and its creator is shown the error's `message`.
+   When the same commit is asked about again, the registry answers before it
+   checks the version, which is the last one by then. That answer may name a
+   later version, so Kazusa keeps to the one it sent.
 
 Kazusa works the version out (`nextVersion` in `src/world/versions.ts`): `1.0.0`
 first, then the next major when a page of the World Wiki is gone or renamed,
@@ -164,7 +162,8 @@ voice, stays when its settings are updated.
 ends in a slash, such as `https://harbor.example/worlds/`, so that it isn't sent
 on to one that does:
 
-- `.well-known/kazusa-registry.json`, without `publish.v1`
+- `.well-known/kazusa-registry.json`, without `publish.v1`; GitHub Pages leaves
+  out folders with a dot unless an empty `.nojekyll` is beside them
 - `worlds/index.html`: the list, as JSON whatever its name
 - `worlds/<id>`: each world, which its copies ask for newer versions
 
