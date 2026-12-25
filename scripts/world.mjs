@@ -1072,10 +1072,15 @@ export async function publishWorld(
   }
   checkTyped(upload.last);
   report({ stage: "sending", percent: 0 });
+  // Later than `parent` when the registry goes back past one it refused.
+  const last = lastRelease(git)?.commit;
+  const isLater =
+    last && (!upload.parent || contains(git, last, upload.parent));
+  const earlier = isLater ? last : (upload.parent ?? stood);
   const files = storeRelease(
     git,
     world,
-    withEarlier(git, stored, isBehind ? stood : (upload.parent ?? stood)),
+    withEarlier(git, stored, isBehind ? stood : earlier),
   );
   const version =
     typed ??

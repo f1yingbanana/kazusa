@@ -1428,6 +1428,78 @@ describe("a registry", () => {
     }
   }, 40_000);
 
+  it.runIf(existsSync(import.meta.filename.toUpperCase()))(
+    "keeps its creator's own tag in capitals, where that's the same file",
+    async () => {
+      const { first } = await twoMachines();
+      const own = git(
+        first.live,
+        "commit-tree",
+        `${PLAY}^{tree}`,
+        "-m",
+        "Mine",
+      );
+      git(first.live, "tag", "V1.0.1", own);
+      await publishWorld(first.root, { codes: codes() }, () => {});
+      expect(git(first.live, "for-each-ref", "refs/kazusa/own/tags")).toContain(
+        own,
+      );
+    },
+    40_000,
+  );
+
+  it("keeps what a refused version gave, and not that version", async () => {
+    const { seen, first } = await twoMachines();
+    const { root, live } = first;
+    const approved = seen.world;
+    const memory = "workspaces/mika/MEMORY.md";
+    put(path.join(live, "shared/wiki/characters/mika.md"), "# Mika\n");
+    put(path.join(live, memory), "# Mika\n\nI know the stars.\n");
+    await publishWorld(root, { codes: codes() }, () => {});
+    const refused = seen.world.commit;
+    Object.assign(seen, { world: approved, last: "1.1.0" });
+
+    put(path.join(live, "workspaces/mika/wiki/days/2027-01-01.md"), "");
+    put(path.join(live, memory), "# Mika\n\nA secret.\n");
+    // Nor is what its creator commits on top a version.
+    git(live, "add", memory);
+    git(live, "commit", "--quiet", "--message", "Mine");
+    expect((await checkPublish(root)).problem).toBeNull();
+    await expect(
+      publishWorld(root, { codes: codes() }, () => {}),
+    ).resolves.toMatchObject({ version: "1.2.0" });
+    expect(git(seen.repository, "show", `main:${memory}`)).toBe(
+      "# Mika\n\nI know the stars.",
+    );
+    expect(git(seen.repository, "rev-list", "main").split("\n")).toEqual([
+      seen.world.commit,
+      approved.commit,
+    ]);
+    expect(git(live, "for-each-ref", "refs/kazusa/released")).toContain(
+      refused,
+    );
+    await expect(checkPublish(root)).resolves.toMatchObject({
+      problem: null,
+      version: "1.2.0",
+      next: "1.2.1",
+    });
+    await expect(checkLiveWorld(root)).resolves.toMatchObject({
+      current: { version: "1.2.0" },
+      newer: false,
+    });
+
+    // None of them was ever approved.
+    Object.assign(seen, { world: null, last: "1.2.0" });
+    git(live, "add", memory);
+    git(live, "commit", "--quiet", "--message", "Mine");
+    await publishWorld(root, { codes: codes() }, () => {});
+    expect(git(seen.repository, "show", `main:${memory}`)).toBe(
+      "# Mika\n\nI know the stars.",
+    );
+    expect(git(seen.repository, "rev-list", "main")).toBe(seen.world.commit);
+    expect(isHigher(seen.world.version, "1.2.0")).toBe(true);
+  }, 40_000);
+
   it("knows its last version under what its creator commits and tags", async () => {
     const seen = await registry();
     const { root, live, name } = await started();

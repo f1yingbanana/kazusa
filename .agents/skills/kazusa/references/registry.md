@@ -96,7 +96,10 @@ registry goes on here as it is.
    `{ world, repository, key, package, last, parent }`: where to push, a
    short-lived key for that repository alone, the name its `package.json` must
    have, and the last version and its commit, which this one goes on top of
-   (both null for the first). Asking again gives a new key and ends the last.
+   (both null for the first). After a version it refused, a registry may give
+   the commit of the one before as `parent`, and the refused one's number as
+   `last`, which leaves it out of the history. Asking again gives a new key and
+   ends the last.
 4. Kazusa pushes one commit on `parent` to `main`, straight to `repository`, its
    version in its `package.json`. The key goes in git's environment, never on a
    command line or in a file.
@@ -148,9 +151,10 @@ back as an update. They are changed together with `play` in one git transaction,
 and one left by a crash stops nothing. Publishing can't be cancelled while the
 registry takes a version, when nobody could say whether it's out.
 
-What play wrote in goes as `parent` had it, or as this world's own version did
-when that goes out without `parent`'s changes. So publishing from another
-machine keeps what characters were published knowing.
+What play wrote in goes as `parent` had it, or as the last version sent from
+here did when `parent` is one before it, or as this world's own version did when
+that goes out without `parent`'s changes. So publishing from another machine
+keeps what characters were published knowing.
 
 The creator's world keeps its original pictures and settings, and stands on the
 version without what they hide. An update reads a file that differs the way
