@@ -1349,6 +1349,28 @@ describe("a registry", () => {
     );
   }, 40_000);
 
+  it("counts on from a first version whose answer never came", async () => {
+    const seen = await registry();
+    const first = await started();
+    first.name("Harbor");
+    const save = await saved(first);
+    seen.mute = true;
+    await expect(
+      publishWorld(first.root, { codes: codes() }, () => {}),
+    ).rejects.toThrow("Down.");
+    Object.assign(seen, { mute: false, listed: true });
+    save.load();
+    await update(first);
+    await expect(checkPublish(first.root)).resolves.toMatchObject({
+      problem: null,
+      version: "1.0.0",
+      next: "1.0.1",
+    });
+    await expect(
+      publishWorld(first.root, { codes: codes() }, () => {}),
+    ).resolves.toMatchObject({ version: "1.0.1" });
+  }, 40_000);
+
   it("undoes nothing when an update is taken while the code is awaited", async () => {
     const { seen, first, second } = await twoMachines();
     async function* late() {

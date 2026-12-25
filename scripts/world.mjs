@@ -871,7 +871,7 @@ async function readPublish(root, signal, over) {
     known,
     newest,
     /** Its newest version, as far as is known here. */
-    latest: isListed ? newest : entry?.page ? last : undefined,
+    latest: isListed || !entry?.page ? newest : last,
     last,
     own,
     release,
