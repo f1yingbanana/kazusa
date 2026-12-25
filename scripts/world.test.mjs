@@ -965,8 +965,8 @@ describe("a registry", () => {
         publishWorld(
           first.root,
           { codes: codes(), over: theirs },
-          ({ stage, percent }) =>
-            stage === "sending" && percent && controller.abort(),
+          // Before git runs, so it never gets there first.
+          ({ stage }) => stage === "sending" && controller.abort(),
           controller.signal,
         ),
       ).rejects.toThrow();
