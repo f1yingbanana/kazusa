@@ -67,6 +67,10 @@ tags it `v<version>.0.0`. From there an update is like any other world's
 versions, and which world setup shows as this one. A world that's gone from its
 registry goes on here as it is.
 
+`GET /status` says the first two to whoever hosts the world and holds its
+owner's token (`installed`, null for any other world). It's the world's own
+word: its owner can change them.
+
 ## `publish.v1`
 
 1. `POST` with

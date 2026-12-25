@@ -1,11 +1,12 @@
-import { mkdtempSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "../../app/status/route";
 import { setupProgress } from "./progress";
 
-const world = vi.hoisted(() => ({ configured: false, env: "" }));
+const world = vi.hoisted(() => ({ configured: false, env: "", config: "" }));
 
 vi.mock("./setup", () => ({
   setup: {
@@ -13,6 +14,9 @@ vi.mock("./setup", () => ({
     files: {
       get env() {
         return world.env;
+      },
+      get config() {
+        return world.config;
       },
     },
   },
@@ -24,6 +28,21 @@ world.env = path.join(
   mkdtempSync(path.join(tmpdir(), "kazusa-status-")),
   ".state/.env",
 );
+
+/** A world's folder; with `config`, a repository that has those settings. */
+function worldAt(config?: Record<string, string>): string {
+  const dir = path.join(
+    mkdtempSync(path.join(tmpdir(), "kazusa-status-")),
+    "apps/kazusa/world",
+  );
+  mkdirSync(dir, { recursive: true });
+  if (config) {
+    execFileSync("git", ["init", "--quiet"], { cwd: dir });
+    for (const [key, value] of Object.entries(config))
+      execFileSync("git", ["config", key, value], { cwd: dir });
+  }
+  return path.join(dir, "openclaw.json");
+}
 
 const ask = (authorization?: string) =>
   GET(
@@ -47,6 +66,7 @@ function gateway(answers: Record<string, unknown>) {
 beforeEach(() => {
   vi.stubEnv("OPENCLAW_GATEWAY_TOKEN", TOKEN);
   world.configured = false;
+  world.config = worldAt();
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -89,6 +109,7 @@ describe("GET /status", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
       version: null,
+      installed: null,
       setup: {
         configured: false,
         step: "cast",
@@ -101,6 +122,31 @@ describe("GET /status", () => {
       clock: null,
       milestones: null,
     });
+  });
+
+  it("says which registry's world it was installed from, if any", async () => {
+    vi.stubGlobal("fetch", gateway({}));
+    const said = async (config: Record<string, string>) => {
+      world.config = worldAt(config);
+      const response = await ask(`Bearer ${TOKEN}`);
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { installed: unknown }).installed;
+    };
+    const entry = (as: string) => ({
+      [`kazusa.${as}.registry`]: "https://harbor.example",
+      [`kazusa.${as}.world`]: "harbor-town",
+      [`kazusa.${as}.page`]: "https://harbor.example/mia/town",
+    });
+    expect(await said(entry("installed"))).toEqual({
+      registry: "https://harbor.example",
+      world: "harbor-town",
+    });
+    // Its creator's own, a listed one, and a record that is broken.
+    expect(await said(entry("published"))).toBeNull();
+    expect(await said({})).toBeNull();
+    expect(
+      await said({ "kazusa.installed.registry": "https://harbor.example" }),
+    ).toBeNull();
   });
 
   it("reads the clock and milestones from a running world", async () => {

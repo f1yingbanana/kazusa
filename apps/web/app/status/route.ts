@@ -7,6 +7,10 @@ import {
   type MilestonesResponse,
 } from "@kazusa/client";
 import { z } from "zod";
+import {
+  registryEntry,
+  worldGit,
+} from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import { checkGatewayToken } from "../../lib/auth/owner-session";
 import { setupProgress } from "../../lib/setup/progress";
 import { setup } from "../../lib/setup/setup";
@@ -46,12 +50,24 @@ async function fromGateway<T>(route: string, schema: z.ZodType<T>) {
   return schema.parse(await response.json());
 }
 
+/** Which world of which registry this is a copy of; null for any other. */
+function installed(): { registry: string; world: string } | null {
+  try {
+    const git = worldGit(path.dirname(setup.files.config));
+    const entry = git && registryEntry(git, "installed");
+    return entry ? { registry: entry.registry, world: entry.world } : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Where this world is, for whoever hosts it: how far setup got, whether the
- * Gateway answers, the clock, and when the world first did things. Times, steps
- * and states only: nothing said in the world, and no names. For a server
- * outside the world holding its owner's token, so in every auth mode it asks
- * for that token, and anything else learns nothing.
+ * Gateway answers, the clock, when the world first did things, and which
+ * registry's world it was installed from. Times, steps, states and that world's
+ * ID only: nothing said in the world, and no names. For a server outside the
+ * world holding its owner's token, so in every auth mode it asks for that
+ * token, and anything else learns nothing.
  */
 export async function GET(request: Request): Promise<Response> {
   const bearer = /^Bearer\s+(.+)$/i.exec(
@@ -76,6 +92,7 @@ export async function GET(request: Request): Promise<Response> {
   return Response.json(
     {
       version: kazusa,
+      installed: installed(),
       setup: {
         configured,
         step: configured ? null : progress.step,
