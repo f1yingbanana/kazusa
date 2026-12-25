@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +18,7 @@ import {
   renameCards,
   renamedText,
   renamePlacePages,
+  undoEdits,
   unlinkPage,
   withoutLinks,
   withoutPlace,
@@ -224,6 +226,61 @@ describe("place page files", () => {
     expect(remove().changed).toEqual(["characters/amy.md"]);
   });
 
+  it("puts the links to a page back, but on lines changed since", () => {
+    const hall =
+      "---\nname: Hall\nknown:\n  rana: knows\n  bob: knows\n---\n\nRun by [[rana]].\nAlso [[rana|her]].\n";
+    const dir = wiki({
+      "concepts/hall.md": hall,
+      "concepts/set.md": hall,
+      "concepts/gone.md": hall,
+    });
+    const at = (file: string) => path.join(dir, "concepts", file);
+    const unlink = (id: string, name: string) =>
+      unlinkPage({
+        world: dir,
+        wikis: [dir],
+        page: { id, name, aliases: [] },
+        cwd: dir,
+      });
+    const edits = unlink("rana", "Rana");
+    const text = readFileSync(at("set.md"), "utf8");
+    expect(text).not.toContain("rana");
+    writeFileSync(at("set.md"), text.replace("Also her.", "Not her."));
+    unlinkSync(at("gone.md"));
+    undoEdits(edits, dir);
+    expect(readFileSync(at("hall.md"), "utf8")).toBe(hall);
+    expect(readFileSync(at("set.md"), "utf8")).toBe(
+      hall.replace("Also [[rana|her]].", "Not her."),
+    );
+    expect(existsSync(at("gone.md"))).toBe(false);
+    // Front matter changed since stays as it is.
+    const again = unlink("rana", "Rana");
+    unlink("bob", "Bob");
+    undoEdits(again, dir);
+    const both = readFileSync(at("hall.md"), "utf8");
+    expect(both).toContain("Run by [[rana]].");
+    expect(both).not.toContain("known");
+  });
+
+  it("changes no page when one of them can't be written", () => {
+    const link = "Met [[rana]].\n";
+    const dir = wiki({ "a/hall.md": link, "b/hall.md": link });
+    chmodSync(path.join(dir, "b"), 0o555);
+    try {
+      expect(() =>
+        unlinkPage({
+          world: path.join(dir, "a"),
+          wikis: [path.join(dir, "a"), path.join(dir, "b")],
+          page: { id: "rana", name: "Rana", aliases: [] },
+          cwd: dir,
+        }),
+      ).toThrow("EACCES");
+    } finally {
+      chmodSync(path.join(dir, "b"), 0o755);
+    }
+    expect(readFileSync(path.join(dir, "a/hall.md"), "utf8")).toBe(link);
+  });
+
   it("unlinks a page in every wiki but one that keeps its own on it", () => {
     const link = "Met [[rana|Rana]] here.\n";
     const dir = wiki({
@@ -239,7 +296,7 @@ describe("place page files", () => {
         wikis: ["world", "amy", "bea"].map((name) => path.join(dir, name)),
         page: { id: "rana", name: "Rana Furuhata", aliases: [] },
         cwd: dir,
-      }),
+      }).map((edit) => edit.path),
     ).toEqual(["world/concepts/hall.md", "bea/concepts/hall.md"]);
     expect(read("world/concepts/hall.md")).toBe("Met Rana here.\n");
     expect(read("bea/concepts/hall.md")).toBe("Met Rana here.\n");

@@ -1,17 +1,21 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { useSWRConfig } from "swr";
-import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
+import useSWR, { useSWRConfig } from "swr";
+import type {
+  CharacterStatus,
+  CharacterSummary,
+  DeletedCharacter,
+} from "@kazusa/client";
 import { useLiveStore } from "@/lib/live/state";
-import {
-  CHARACTERS_KEY,
-  useSources,
-  useCharactersResource,
-} from "@/lib/source/provider";
+import { useAccess } from "@/hooks/use-access";
+import { fetchDeletedCharacters } from "@/lib/source/characters/http";
+import { useSources, useCharactersResource } from "@/lib/source/provider";
 import { WIKI_KEY } from "@/lib/source/wiki/http";
 
 const EMPTY_CHARACTERS: readonly CharacterSummary[] = [];
+const NOBODY_DELETED: readonly DeletedCharacter[] = [];
+const DELETED_KEY = ["kazusa/characters/deleted"] as const;
 
 /** One of the world's cast: a character, not an NPC. */
 export function isCast(
@@ -61,17 +65,31 @@ export function useCharacterStatus(
   return useLiveStore((state) => (id ? state.statuses.get(id) : undefined));
 }
 
+/** Who can be restored, for whoever may. */
+export function useDeletedCharacters(): readonly DeletedCharacter[] {
+  const { resolved } = useSources();
+  const { canManage } = useAccess();
+  const { data } = useSWR(
+    canManage && resolved.characters === "live" ? DELETED_KEY : null,
+    fetchDeletedCharacters,
+  );
+  return data ?? NOBODY_DELETED;
+}
+
 /**
- * Makes a character, then has the roster and the wiki read again, keeping what
- * they show meanwhile.
+ * Makes, deletes or restores a character, then has everything they may show in
+ * read again, keeping what it shows meanwhile. Not a page's source: someone may
+ * be editing it.
  */
 export function useCastChange() {
   const { mutate } = useSWRConfig();
   return useCallback(
     async <T>(change: () => Promise<T>): Promise<T> => {
       const result = await change();
-      void mutate(CHARACTERS_KEY);
-      void mutate((key) => Array.isArray(key) && key[0] === WIKI_KEY);
+      void mutate(
+        (key) =>
+          !(Array.isArray(key) && key[0] === WIKI_KEY && key[1] === "source"),
+      );
       return result;
     },
     [mutate],

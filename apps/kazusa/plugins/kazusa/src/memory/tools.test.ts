@@ -111,8 +111,13 @@ describe("deleting a page", () => {
       chmodSync(path.join(world, "characters"), 0o755);
     }
     expect(readFileSync(gone, "utf8")).toBe(text);
-    expect(service.removePage("zeppelin")).toHaveLength(1);
+    const removed = service.removePage("zeppelin")!;
+    expect(removed.edits).toHaveLength(1);
     expect(existsSync(gone)).toBe(false);
+    service.restorePage(removed);
+    expect(readFileSync(gone, "utf8")).toBe(text);
+    // Another page took its place meanwhile.
+    expect(() => service.restorePage(removed)).toThrow("EEXIST");
   });
 });
 

@@ -332,6 +332,7 @@ export function registerMessaging(
   const systemConsole = createConsole(api);
   const messaging = new Messaging({
     consoleMember: () => systemConsole.member(),
+    cast: () => new Set(listAgentIds(getConfig())),
     api,
     text,
     state: sharedMessagingState(),

@@ -15,6 +15,8 @@ import {
   type CharactersResponse,
   CharacterCreatePayloadSchema,
   CharacterDeletePayloadSchema,
+  CharacterRestorePayloadSchema,
+  type DeletedCharactersResponse,
   type CharacterCreateResponse,
   type WikiEditResult,
   PlayPayloadSchema,
@@ -51,6 +53,16 @@ import {
 } from "../http/helpers.ts";
 import type { Players } from "../player.ts";
 import type { Absence } from "../stage/absence.ts";
+import type { MemoryService, RemovedPage } from "../memory/register.ts";
+import {
+  bringBack,
+  deletedWorkspace,
+  dropRecord,
+  listDeleted,
+  readDeleted,
+  setAside,
+  workspacesDir,
+} from "./deleted.ts";
 
 /**
  * What the roster shows of a character, from their World Wiki page: its name,
@@ -201,7 +213,7 @@ export function registerCharactersHttp(
     readonly perception: Perception;
     readonly messaging: Messaging;
     readonly broadcaster: KazusaRealtimeBroadcaster;
-    readonly stage: Pick<Stage, "isOnstage" | "lookup" | "setDeleted">;
+    readonly stage: Pick<Stage, "isOnstage" | "lookup">;
     /** Sends a character off or brings them back, with every effect. */
     readonly setOnstage: (
       id: string,
@@ -210,8 +222,8 @@ export function registerCharactersHttp(
     ) => Promise<void>;
     /** Stops the turn they are in, if any. */
     readonly stopTurn: (id: string) => void;
-    /** Deletes a page of the world's wiki and the links to it. */
-    readonly removePage: (id: string) => readonly string[];
+    readonly removePage: MemoryService["removePage"];
+    readonly restorePage: MemoryService["restorePage"];
     /** Everyone who plays, and the character each does. */
     readonly players: Players;
     /** Plays a character, or nobody (`undefined`), with every effect. */
@@ -373,13 +385,8 @@ export function registerCharactersHttp(
     const wikiDir = worldWikiDir(api);
     // Characters, places and concepts share one namespace of ids.
     const taken = cast.includes(id) || wikiPageIds(wikiDir).has(id);
-    // The console's workspace is apart from everyone's.
-    const anchorAgent = castOf(config)[0];
-    const workspaces = anchorAgent
-      ? path.dirname(
-          api.runtime.agent.resolveAgentWorkspaceDir(config, anchorAgent),
-        )
-      : path.resolve("workspaces");
+    const [anchorAgent] = castOf(config);
+    const workspaces = workspacesDir(api, config);
     const workspace = path.join(workspaces, id);
     if (taken || existsSync(workspace)) {
       sendJson(res, 409, {
@@ -387,11 +394,11 @@ export function registerCharactersHttp(
       });
       return;
     }
-    // Someone deleted had it: their chats and what they remember of them are
-    // kept by id, and would become this one's.
-    if ((await deps.stage.lookup(id))?.deleted) {
+    // Their chats, and what others remember of them, are kept by id.
+    const deleted = readDeleted(workspaces, id);
+    if (deleted) {
       sendJson(res, 409, {
-        error: `The ID ${id} was used before. Choose another.`,
+        error: `The ID ${id} belongs to ${deleted.name}, who was deleted. Restore them, or choose another ID.`,
       });
       return;
     }
@@ -460,33 +467,97 @@ export function registerCharactersHttp(
     await deps.setOnstage(id, false, [id]);
     deps.stopTurn(id);
     const { name } = await loadCharacterData(api, id, config);
-    // Out of the cast before what can't be taken back, and in it again if that
-    // fails: they are then only inactive, and can be deleted again.
-    let entry: Record<string, unknown> | undefined;
+    const groups = await deps.messaging.groupsOf(id);
+    let entry: Record<string, unknown> = {};
     editCast((entries) => {
-      entry = entries[id];
+      entry = entries[id] ?? {};
       delete entries[id];
     });
+    let page: RemovedPage | undefined;
     try {
-      await deps.messaging.forget(id, name);
-      // What still waited for them goes too: nobody is left to read it.
-      await deps.perception.takeOver(id);
-      await deps.stage.setDeleted(id);
-    } catch (error) {
-      editCast((entries) => {
-        entries[id] = entry ?? {};
+      await deps.messaging.setInGroups(id, groups, false);
+      page = deps.removePage(id);
+      setAside(workspacesDir(api, config), {
+        id,
+        name,
+        at: Date.now(),
+        workspace: path.relative(process.cwd(), workspace),
+        entry,
+        groups,
+        ...(page ? { page: { ...page, edits: [...page.edits] } } : {}),
       });
+    } catch (error) {
+      // As they were, only inactive: they can be deleted again.
+      editCast((entries) => {
+        entries[id] = entry;
+      });
+      if (page) deps.restorePage(page);
+      await deps.messaging.setInGroups(id, groups, true);
       throw error;
     }
     await castReloaded(getConfig, (ids) => !ids.includes(id));
-    // Gone for good: their workspace and their page.
-    rmSync(workspace, { recursive: true, force: true });
-    const changed = deps.removePage(id);
     sendJson(res, 200, {
       id,
-      changed: [...changed],
+      changed: page?.edits.map((edit) => edit.path) ?? [],
       relocated: [],
     } satisfies WikiEditResult);
+  });
+
+  route("character/restore", "POST", async (req, res) => {
+    const { id } = CharacterRestorePayloadSchema.parse(await readJsonBody(req));
+    const config = getConfig();
+    const workspaces = workspacesDir(api, config);
+    const record = readDeleted(workspaces, id);
+    if (!record) {
+      sendJson(res, 404, { error: `No deleted character: ${id}` });
+      return;
+    }
+    if (
+      listAgentIds(config).includes(id) ||
+      wikiPageIds(worldWikiDir(api)).has(id) ||
+      existsSync(path.resolve(record.workspace))
+    ) {
+      sendJson(res, 409, {
+        error: `There is already a page or character called ${id}.`,
+      });
+      return;
+    }
+    bringBack(workspaces, record);
+    try {
+      if (record.page) deps.restorePage(record.page);
+      editCast((entries) => {
+        entries[id] = record.entry;
+      });
+      await castReloaded(getConfig, (ids) => ids.includes(id));
+      await deps.messaging.setInGroups(id, record.groups, true);
+    } catch (error) {
+      // Still deleted, to be tried again; links already back do no harm.
+      editCast((entries) => {
+        delete entries[id];
+      });
+      if (record.page) rmSync(path.resolve(record.page.path), { force: true });
+      setAside(workspaces, record);
+      throw error;
+    }
+    dropRecord(record);
+    sendJson(res, 200, { id } satisfies CharacterCreateResponse);
+  });
+
+  route("characters/deleted", "GET", async (_req, res) => {
+    const config = getConfig();
+    const workspaces = workspacesDir(api, config);
+    const characters = await Promise.all(
+      listDeleted(workspaces).map(async ({ id, name, at }) => {
+        const avatarUrl = await localAvatarUrl(
+          api,
+          id,
+          config,
+          deletedWorkspace(workspaces, id),
+        );
+        return { id, name, at, ...(avatarUrl ? { avatarUrl } : {}) };
+      }),
+    );
+    sendJson(res, 200, { characters } satisfies DeletedCharactersResponse);
   });
 
   route("character", "GET", async (req, res) => {

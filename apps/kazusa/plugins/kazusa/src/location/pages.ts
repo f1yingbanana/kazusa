@@ -189,8 +189,7 @@ function takenNames(
  * Takes the links to a deleted page out of each of `wikis`: every delete ends
  * here. One that still has a page of that id, as a character's own on someone
  * gone, keeps its links to it, and a name another page goes by still leads
- * there (`world` is the World Wiki). Returns the pages rewritten, relative to
- * `cwd`.
+ * there (`world` is the World Wiki). Returns what it rewrote.
  */
 export function unlinkPage(params: {
   readonly world: string;
@@ -201,22 +200,28 @@ export function unlinkPage(params: {
     readonly aliases: readonly string[];
   };
   readonly cwd: string;
-}): string[] {
+}): PageEdit[] {
   const { world, wikis, page, cwd } = params;
   const names = [page.name, ...page.aliases]
     .map((name) => name.trim().toLowerCase())
     .filter(Boolean);
   const inWorld = takenNames(markdownUnder(world), names);
-  return wikis.flatMap((wiki) => {
+  /** The names that lead nowhere now, for each page. */
+  const lost = new Map<string, readonly string[]>();
+  for (const wiki of wikis) {
     const files = markdownUnder(wiki);
-    if (files.some((file) => path.basename(file) === `${page.id}.md`))
-      return [];
+    if (files.some((file) => path.basename(file) === `${page.id}.md`)) continue;
     const here = wiki === world ? inWorld : takenNames(files, names);
     const only = names.filter((name) => !inWorld.has(name) && !here.has(name));
-    return rewriteAll(files, cwd, (text) =>
-      withoutLinks(text, { id: page.id, name: page.name, names: only }),
-    );
-  });
+    for (const file of files) lost.set(file, only);
+  }
+  return rewriteAll([...lost.keys()], cwd, (text, file) =>
+    withoutLinks(text, {
+      id: page.id,
+      name: page.name,
+      names: lost.get(file) ?? [],
+    }),
+  );
 }
 
 /**
@@ -315,22 +320,71 @@ function markdownUnder(root: string): string[] {
   return found.sort();
 }
 
-/** Rewrites each page `change` changes; returns those, relative to `base`. */
+/** A page rewritten, by its path from the Gateway's working directory. */
+export interface PageEdit {
+  readonly path: string;
+  readonly before: string;
+  readonly after: string;
+}
+
+/**
+ * Undoes `edits`. In a page changed since, only the lines nobody has touched go
+ * back, its front matter counting as one.
+ */
+export function undoEdits(edits: readonly PageEdit[], base: string): void {
+  for (const { path: page, before, after } of edits) {
+    const file = path.resolve(base, page);
+    if (!existsSync(file)) continue;
+    const now = readFileSync(file, "utf8");
+    const next = now === after ? before : undone(now, before, after);
+    if (next !== now) writeAtomic(file, next);
+  }
+}
+
+function undone(now: string, before: string, after: string): string {
+  const [is, was, became] = [now, before, after].map((text) => {
+    const head = OPENING.exec(text)?.[0] ?? "";
+    return { head, lines: text.slice(head.length).split("\n") };
+  });
+  const back = new Map(
+    was.lines.length === became.lines.length
+      ? became.lines.map((line, index) => [line, was.lines[index]])
+      : [],
+  );
+  return (
+    (is.head === became.head ? was.head : is.head) +
+    is.lines.map((line) => back.get(line) ?? line).join("\n")
+  );
+}
+
+/** Rewrites each page `change` changes: all of them, or none if one fails. */
 function rewriteAll(
   files: readonly string[],
   base: string,
-  change: (text: string) => string,
-): string[] {
-  const changed: string[] = [];
-  for (const file of files) {
-    const text = readFileSync(file, "utf8");
-    const next = change(text);
-    if (next === text) continue;
-    writeAtomic(file, next);
-    changed.push(path.relative(base, file).split(path.sep).join("/"));
+  change: (text: string, file: string) => string,
+): PageEdit[] {
+  const edits: PageEdit[] = [];
+  try {
+    for (const file of files) {
+      const before = readFileSync(file, "utf8");
+      const after = change(before, file);
+      if (after === before) continue;
+      writeAtomic(file, after);
+      edits.push({
+        path: path.relative(base, file).split(path.sep).join("/"),
+        before,
+        after,
+      });
+    }
+  } catch (error) {
+    undoEdits(edits, base);
+    throw error;
   }
-  return changed;
+  return edits;
 }
+
+const pathsOf = (edits: readonly PageEdit[]): string[] =>
+  edits.map((edit) => edit.path);
 
 const PLACE_FIELDS = z.object({
   place_id: z.string().optional(),
@@ -392,10 +446,12 @@ export function renamePlacePages(params: {
   writeAtomic(target, renamedText(readFileSync(source, "utf8"), renames));
   unlinkSync(source);
   const change = (text: string) => renamedText(text, renames);
-  const changed = rewriteAll(
-    markdownUnder(wikiDir).filter((file) => file !== target),
-    cwd,
-    change,
+  const changed = pathsOf(
+    rewriteAll(
+      markdownUnder(wikiDir).filter((file) => file !== target),
+      cwd,
+      change,
+    ),
   );
   for (const workspace of params.workspaces) {
     const root = path.join(workspace, "wiki");
@@ -409,7 +465,7 @@ export function renamePlacePages(params: {
       unlinkSync(card);
       changed.push(path.relative(cwd, moved).split(path.sep).join("/"));
     }
-    changed.push(...rewriteAll(markdownUnder(root), cwd, change));
+    changed.push(...pathsOf(rewriteAll(markdownUnder(root), cwd, change)));
   }
   return changed;
 }
@@ -501,6 +557,6 @@ export function removePlacePages(params: {
   ]);
   return {
     ...(parent === undefined ? {} : { parent }),
-    changed: [...new Set(changed)],
+    changed: [...new Set(pathsOf(changed))],
   };
 }

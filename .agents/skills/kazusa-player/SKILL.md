@@ -119,9 +119,11 @@ Check these in order:
   someone who's only a wiki page. Or the player can describe someone and you can
   write them.
 - **Delete a character:** their page in the World Wiki, then **⋯ → Delete
-  page**. They're gone for good, with their memories, pictures and voice, so
-  suggest **Make inactive** if they might come back. Nobody can be deleted while
-  someone plays them.
+  page**. They leave the world and its chats, and links to them become plain
+  text. Nobody can be deleted while someone plays them.
+- **Restore a deleted character:** **Undo** right after deleting, or
+  **Characters → ⋯ → Deleted characters…** later. They come back inactive, with
+  their page, memories and chats.
 
 ## Time
 

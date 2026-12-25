@@ -2,6 +2,7 @@ import { hasPlace } from "../wiki-layout.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { WorldPackageSchema } from "@kazusa/client";
+import { listDeleted } from "../characters/deleted.ts";
 import { CARD_FILES, convertPage, foldKind } from "../characters/fold.ts";
 import { renamedText } from "../location/pages.ts";
 import { WORLD_PACKAGE } from "../world/package.ts";
@@ -325,6 +326,11 @@ export function planUpdate(
   };
   const templateHash = (file: string) => template.ids.get(file);
 
+  // New files for someone deleted would take the folder a restore needs.
+  const deleted = listDeleted(path.join(live, "workspaces")).map(
+    ({ id }) => `workspaces/${id}/`,
+  );
+
   const changes: Change[] = [];
   let keptTheirs = 0;
   let arranged = 0;
@@ -348,7 +354,9 @@ export function planUpdate(
     }
     if (!inT && !inL) continue;
     if (inT && !inL) {
-      if (!inB)
+      if (deleted.some((folder) => file.startsWith(folder)))
+        changes.push({ path: file, outcome: "kept-deleted" });
+      else if (!inB)
         changes.push({ path: file, outcome: "added", copyFromTemplate: true });
       else if (templateHash(file) !== baseHash(file))
         changes.push({ path: file, outcome: "kept-deleted" });
@@ -537,7 +545,10 @@ export function planUpdate(
     areas: areasOf(finalChanges),
     changes: finalChanges,
     keptTheirs,
-    newCharacters: [...after].filter((who) => !before.has(who)),
+    // Not one this world has deleted.
+    newCharacters: [...after].filter(
+      (who) => !before.has(who) && !inBase.has(who),
+    ),
     removedCharacters: [...inBase].filter(
       (who) => !after.has(who) && before.has(who),
     ),

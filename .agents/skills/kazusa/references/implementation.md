@@ -994,10 +994,19 @@ connect these modules in process.
   character's wiki that has no page of its own by that id; `known` and `in` drop
   it. Exposed as `POST /kazusa/wiki/delete` (any page; a registered character's
   world card is refused, and the app calls `character/delete` instead, which
-  takes the character with it), saving a world place page with a new `place_id`
-  (a rename) or without one (off the map, the page kept), and ARONA's
+  sets the character aside, below), saving a world place page with a new
+  `place_id` (a rename) or without one (off the map, the page kept), and ARONA's
   `map_rename_place`/`map_remove_place`. A world without places disables
   Location. `visibleFrom` = parent, children, siblings, connection ends.
+- **Deleted characters (`characters/deleted.ts`)**: `character/delete` takes
+  someone out of the cast, their groups and the wiki, and moves their workspace
+  to `workspaces/.deleted/<id>/` with a `deleted.json`: their config entry,
+  page, groups and the lines `unlinkPage` changed. Their sessions, chats and
+  friendships stay where they are; a chat with someone who isn't in the cast
+  isn't listed. `character/restore` undoes all of it, inactive, except a line
+  edited since (`undoEdits`). `character/create` refuses an ID someone deleted
+  still has. `GET characters/deleted` lists them. Saves keep the folder; audits,
+  publishing and world updates skip it.
 - **Knowledge (`knowledge.ts`)**: known places are exactly the character's
   cards, `workspaces/<id>/wiki/concepts/<place_id>.md`. **Visit loop**: with no
   card, **Where you are** shows the whole description; starting the next

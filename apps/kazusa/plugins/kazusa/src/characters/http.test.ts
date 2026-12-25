@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -10,6 +10,7 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { loadCharacterData, registerCharactersHttp } from "./http.ts";
 import { KazusaRealtimeBroadcaster } from "../realtime.ts";
 import { fakePlayer } from "../player-fake.ts";
+import type { RemovedPage } from "../memory/register.ts";
 
 const watching = fakePlayer();
 import {
@@ -96,11 +97,11 @@ describe("registerCharactersHttp", () => {
       stage: {
         isOnstage: vi.fn(async () => true),
         lookup: vi.fn(async () => undefined),
-        setDeleted: vi.fn(async () => {}),
       },
       setOnstage: vi.fn(async () => {}),
       stopTurn: vi.fn(),
-      removePage: vi.fn(() => []),
+      removePage: vi.fn(() => undefined),
+      restorePage: vi.fn(),
       players: watching,
       absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
@@ -264,11 +265,11 @@ describe("registerCharactersHttp", () => {
       stage: {
         isOnstage: async () => true,
         lookup: async () => undefined,
-        setDeleted: vi.fn(async () => {}),
       },
       setOnstage,
       stopTurn: vi.fn(),
-      removePage: vi.fn(() => []),
+      removePage: vi.fn(() => undefined),
+      restorePage: vi.fn(),
       players: watching,
       absence: { expect: vi.fn() },
       play,
@@ -364,11 +365,11 @@ describe("registerCharactersHttp", () => {
             : onstage.has(id)
               ? { onstage: onstage.get(id)!, since: 7 }
               : undefined,
-        setDeleted: vi.fn(async () => {}),
       },
       setOnstage,
       stopTurn: vi.fn(),
-      removePage: vi.fn(() => []),
+      removePage: vi.fn(() => undefined),
+      restorePage: vi.fn(),
       players: watching,
       absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
@@ -434,7 +435,7 @@ describe("registerCharactersHttp", () => {
 });
 
 describe("making and deleting a character", () => {
-  it("writes their page and workspace offstage, joins the cast, and leaves it for good", async () => {
+  it("writes their page and workspace offstage, joins the cast, leaves it and comes back", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "kazusa-cast-"));
     const wiki = path.join(root, "shared", "wiki");
     await mkdir(path.join(wiki, "characters"), { recursive: true });
@@ -492,14 +493,22 @@ describe("making and deleting a character", () => {
     } as unknown as OpenClawPluginApi;
     const setOnstage = vi.fn(async () => {});
     const stopTurn = vi.fn();
-    const forget = vi.fn(async () => {});
-    const takeOver = vi.fn(async () => {});
+    const setInGroups = vi.fn(async () => {});
+    const linked = {
+      path: "shared/wiki/concepts/choir.md",
+      before: "",
+      after: "",
+    };
     const removePage = vi.fn((id: string) => {
-      rmSync(path.join(wiki, "characters", `${id}.md`));
-      return ["shared/wiki/concepts/choir.md"];
+      const file = path.join(wiki, "characters", `${id}.md`);
+      const text = readFileSync(file, "utf8");
+      rmSync(file);
+      return { path: `shared/wiki/characters/${id}.md`, text, edits: [linked] };
     });
+    const restorePage = vi.fn(({ path: file, text }: RemovedPage) =>
+      writeFileSync(path.join(root, file), text, { flag: "wx" }),
+    );
     let playedBy: string | undefined;
-    let deleted: true | undefined;
     registerCharactersHttp(api, {
       taskman: {
         store: { lookup: vi.fn(async () => undefined) },
@@ -507,32 +516,33 @@ describe("making and deleting a character", () => {
       } as never,
       perception: {
         onBrainStateChange: vi.fn(() => () => {}),
-        takeOver,
       } as never,
-      messaging: { onEvent: vi.fn(() => () => {}), forget } as never,
+      messaging: {
+        onEvent: vi.fn(() => () => {}),
+        groupsOf: async () => ["choir-chat"],
+        setInGroups,
+      } as never,
       broadcaster: new KazusaRealtimeBroadcaster(),
       stage: {
         isOnstage: async () => true,
         lookup: async () =>
           playedBy
             ? { onstage: true, since: 0, playedBy }
-            : { onstage: false, since: 0, ...(deleted ? { deleted } : {}) },
-        setDeleted: async () => {
-          deleted = true;
-        },
+            : { onstage: false, since: 0 },
       },
       setOnstage,
       stopTurn,
       removePage,
+      restorePage,
       players: watching,
       absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
     });
-    const post = async (route: string, body: unknown) => {
+    const call = async (method: string, route: string, body?: unknown) => {
       const req = Object.assign(
-        Readable.from([Buffer.from(JSON.stringify(body))]),
+        Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []),
         {
-          method: "POST",
+          method,
           url: route,
           headers: { authorization: "Bearer test-service-token" },
           socket: new Socket(),
@@ -555,6 +565,8 @@ describe("making and deleting a character", () => {
       );
       return { status: res.statusCode, json: JSON.parse(res.body) as unknown };
     };
+    const get = (route: string) => call("GET", route);
+    const post = (route: string, body: unknown) => call("POST", route, body);
     const previous = process.env.OPENCLAW_STATE_DIR;
     const previousConfig = process.env.OPENCLAW_CONFIG_PATH;
     process.env.OPENCLAW_STATE_DIR = path.join(root, ".state");
@@ -631,45 +643,88 @@ describe("making and deleting a character", () => {
       ).toBe(400);
       rmSync(inTheWay, { recursive: true });
       // Nor does a failure after that strand them out of the cast.
-      forget.mockRejectedValueOnce(new Error("shut down"));
+      const pageFile = path.join(wiki, "characters", "cleo-day.md");
+      const page = await readFile(pageFile, "utf8");
+      const kept = path.join(root, "workspaces", ".deleted");
+      await writeFile(kept, "in the way");
       expect(
         (await post("/kazusa/character/delete", { id: "cleo-day" })).status,
       ).toBe(400);
-      expect(forget).toHaveBeenCalledOnce();
-      forget.mockClear();
+      rmSync(kept);
+      expect(setInGroups.mock.calls).toEqual([
+        ["cleo-day", ["choir-chat"], false],
+        ["cleo-day", ["choir-chat"], true],
+      ]);
       await access(path.join(workspaceOf("cleo-day"), "MEMORY.md"));
-      expect(forget).not.toHaveBeenCalled();
-      expect(takeOver).not.toHaveBeenCalled();
-      expect(deleted).toBeUndefined();
-      expect(await readFile(file, "utf8")).toBe(cast);
+      expect(await readFile(pageFile, "utf8")).toBe(page);
+      expect(await written()).toEqual(
+        (JSON.parse(cast) as { agents: { entries: object } }).agents.entries,
+      );
+      setInGroups.mockClear();
+
       expect(
         await post("/kazusa/character/delete", { id: "cleo-day" }),
       ).toEqual({
         status: 200,
-        json: {
-          id: "cleo-day",
-          changed: ["shared/wiki/concepts/choir.md"],
-          relocated: [],
-        },
+        json: { id: "cleo-day", changed: [linked.path], relocated: [] },
       });
       expect((await written())["cleo-day"]).toBeUndefined();
-      await expect(
-        access(path.join(wiki, "characters", "cleo-day.md")),
-      ).rejects.toThrow();
+      await expect(access(pageFile)).rejects.toThrow();
       await expect(access(workspaceOf("cleo-day"))).rejects.toThrow();
       expect(stopTurn).toHaveBeenCalledWith("cleo-day");
-      expect(forget).toHaveBeenCalledWith("cleo-day", "Cleo Day");
-      expect(takeOver).toHaveBeenCalledWith("cleo-day");
+      expect(setInGroups).toHaveBeenCalledWith(
+        "cleo-day",
+        ["choir-chat"],
+        false,
+      );
+      const listed = async () => (await get("/kazusa/characters/deleted")).json;
+      expect(await listed()).toEqual({
+        characters: [
+          { id: "cleo-day", name: "Cleo Day", at: expect.any(Number) },
+        ],
+      });
       // Their chats are kept by id: nobody new gets it.
-      expect(
-        (
-          await post("/kazusa/character/create", {
-            id: "cleo-day",
-            name: "Cleo Day",
-          })
-        ).status,
-      ).toBe(409);
+      const again = await post("/kazusa/character/create", {
+        id: "cleo-day",
+        name: "Someone Else",
+      });
+      expect(again.status).toBe(409);
+      expect(JSON.stringify(again.json)).toContain("Cleo Day, who was deleted");
       await expect(access(workspaceOf("cleo-day"))).rejects.toThrow();
+
+      // Something else took their id: nothing is touched.
+      await writeFile(pageFile, "# Another\n");
+      const restore = () =>
+        post("/kazusa/character/restore", { id: "cleo-day" });
+      expect((await restore()).status).toBe(409);
+      rmSync(pageFile);
+      // Nor is anything half restored when it fails.
+      setInGroups.mockRejectedValueOnce(new Error("shut down"));
+      expect((await restore()).status).toBe(400);
+      expect((await written())["cleo-day"]).toBeUndefined();
+      await expect(access(pageFile)).rejects.toThrow();
+      await expect(access(workspaceOf("cleo-day"))).rejects.toThrow();
+
+      expect(await restore()).toEqual({
+        status: 200,
+        json: { id: "cleo-day" },
+      });
+      expect(await readFile(pageFile, "utf8")).toBe(page);
+      expect((await written())["cleo-day"]).toEqual({
+        workspace: "./workspaces/cleo-day",
+        tools: { deny: ["exec"] },
+      });
+      expect(await readdir(workspaceOf("cleo-day"))).toEqual([
+        "MEMORY.md",
+        "wiki",
+      ]);
+      expect(setInGroups).toHaveBeenLastCalledWith(
+        "cleo-day",
+        ["choir-chat"],
+        true,
+      );
+      expect(await listed()).toEqual({ characters: [] });
+      expect((await restore()).status).toBe(404);
     } finally {
       process.chdir(cwd);
       if (previous === undefined) delete process.env.OPENCLAW_STATE_DIR;

@@ -774,8 +774,7 @@
       "observingReadOnly": "Observing, read-only. Nobody here can tell.",
       "observingCreateWorld": "Talk to them in a world of your own",
       "pictureNotSent": "Picture not sent",
-      "messageNotDelivered": "Message not delivered",
-      "gone": "{name} is no longer in this world."
+      "messageNotDelivered": "Message not delivered"
     },
     "replyBox": {
       "label": "Message",
@@ -1601,6 +1600,7 @@
       "newCharacter": "New character",
       "whosActive": "Who's active…",
       "playAs": "Play as character…",
+      "deleted": "Deleted characters…",
       "empty": {
         "noMatch": "Nobody matches “{query}”.",
         "noFavoritesTitle": "No favorites yet",
@@ -1703,8 +1703,18 @@
         "empty": "Enter an id.",
         "taken": "Another page already uses this id.",
         "tooLong": "Keep it to {max} characters.",
-        "invalid": "Use lowercase a–z, digits, - or _, starting with a letter or digit."
-      }
+        "invalid": "Use lowercase a–z, digits, - or _, starting with a letter or digit.",
+        "deleted": "{name} was deleted and keeps this id."
+      },
+      "restore": "Restore {name}"
+    },
+    "deleted": {
+      "title": "Deleted characters",
+      "when": "Deleted {ago}",
+      "restore": "Restore",
+      "restoreNamed": "Restore {name}",
+      "restored": "{name} is back, inactive",
+      "error": "Couldn't restore {name}"
     },
     "people": {
       "readingNotes": "Reading {name}'s notes on people…",
@@ -2012,13 +2022,15 @@
       "delete": {
         "title": "Delete {name}?",
         "placeDescription": "Places inside move up to its area. This can't be undone.",
-        "characterDescription": "They leave the world for good, along with their memories, pictures and voice. This can't be undone.",
+        "characterDescription": "They leave the world and its chats, and links to them become plain text. You can restore them later under Characters → Deleted characters.",
         "description": "This can't be undone.",
         "agentConfirm": "Deletes {name} for good",
+        "characterAgentConfirm": "Deletes {name}, who can be restored",
         "success": "Deleted {name}",
+        "undo": "Undo",
         "error": "Couldn't delete {name}",
         "relocated": "{id} is now at {to}",
-        "updatedPages": "updated {count, plural, one {# other page} other {# other pages}}"
+        "updatedPages": "Updated {count, plural, one {# other page} other {# other pages}}"
       },
       "duplicate": {
         "title": "Duplicate {name}",

@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -328,6 +329,42 @@ describe("pages that follow a rename", () => {
       "parent: market",
     );
     expect(get(live, "workspaces/amy/memory/notes.md")).toContain("[[market]]");
+  });
+});
+
+describe("a deleted character", () => {
+  it("gets nothing new, and what is kept of them isn't touched", () => {
+    const { live, v2 } = setup();
+    mkdirSync(path.join(live, "workspaces/.deleted"));
+    renameSync(
+      path.join(live, "workspaces/amy"),
+      path.join(live, "workspaces/.deleted/amy"),
+    );
+    put(
+      live,
+      "workspaces/.deleted/amy/deleted.json",
+      JSON.stringify({
+        id: "amy",
+        name: "Amy",
+        at: 1,
+        workspace: "workspaces/amy",
+        entry: {},
+        groups: [],
+      }),
+    );
+    put(v2, "workspaces/amy/skills/new/SKILL.md", "# New\n");
+    const page = "shared/wiki/characters/amy.md";
+    for (const dir of [path.join(root, "v1"), v2])
+      put(dir, page, "---\nname: Amy\n---\n");
+    rmSync(path.join(live, page), { force: true });
+    const plan = planOf(live, v2);
+    apply(live, v2, plan);
+    expect(plan.newCharacters).not.toContain("amy");
+    expect(existsSync(path.join(live, page))).toBe(false);
+    expect(existsSync(path.join(live, "workspaces/amy"))).toBe(false);
+    expect(plan.changes.map(({ path: file }) => file).join()).not.toContain(
+      ".deleted",
+    );
   });
 });
 

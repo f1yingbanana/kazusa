@@ -716,6 +716,7 @@ export default definePluginEntry({
       setOnstage,
       stopTurn: (id) => stopBrainRuns(id, "they were deleted"),
       removePage: memory.removePage,
+      restorePage: memory.restorePage,
       players,
       play,
       absence,

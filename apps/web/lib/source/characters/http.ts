@@ -5,6 +5,8 @@ import {
   type CharacterCreatePayload,
   type CharacterCreateResponse,
   CharactersResponseSchema,
+  type DeletedCharacter,
+  DeletedCharactersResponseSchema,
   type CharacterSummary,
   type WikiEditResult,
   WikiEditResultSchema,
@@ -36,9 +38,19 @@ export async function createCharacter(
   return CharacterCreateResponseSchema.parse(data);
 }
 
-/** Takes a character out of the cast, deleting their page and workspace. */
+/** Takes a character out of the world, kept to be restored. */
 export async function deleteCharacter(id: string): Promise<WikiEditResult> {
   return WikiEditResultSchema.parse(
     await postJson<unknown>(buildUrl("/kazusa/character/delete"), { id }),
   );
+}
+
+export async function restoreCharacter(id: string): Promise<void> {
+  await postJson<unknown>(buildUrl("/kazusa/character/restore"), { id });
+}
+
+/** Who can be restored, the latest deleted first. */
+export async function fetchDeletedCharacters(): Promise<DeletedCharacter[]> {
+  const data = await request<unknown>(buildUrl("/kazusa/characters/deleted"));
+  return DeletedCharactersResponseSchema.parse(data).characters;
 }

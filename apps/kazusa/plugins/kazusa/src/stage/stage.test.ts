@@ -37,17 +37,6 @@ describe("stage", () => {
     expect(await stage.isOnstage("airi")).toBe(false);
   });
 
-  it("remembers who was deleted, even someone never onstage", async () => {
-    const stage = createStage(memoryStore(), {
-      defaultOnstage: false,
-      cast: [],
-    });
-    expect((await stage.lookup("natsu"))?.deleted).toBeUndefined();
-    await stage.setDeleted("natsu");
-    expect((await stage.lookup("natsu"))?.deleted).toBe(true);
-    expect(await stage.isOnstage("natsu")).toBe(false);
-  });
-
   it("uses the configured default until a character is switched", async () => {
     const stage = createStage(memoryStore(), {
       defaultOnstage: false,

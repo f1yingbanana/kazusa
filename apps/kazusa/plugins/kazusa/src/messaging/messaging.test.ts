@@ -751,18 +751,43 @@ describe("conversation routing and management", () => {
     ]);
   });
 
-  it("takes someone being deleted out of their groups, which go on", async () => {
-    const h = setup();
+  it("hides chats with someone deleted, whose groups go on until they're back", async () => {
+    let cast = new Set(["alice", "bob", "carol"]);
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { cast: () => cast },
+    );
     const group = await h.send({ members: ["bob", "carol"] });
-    await h.send({ requestId: "direct", members: ["bob"] });
-    await h.messaging.forget("bob", "Bob Ross");
-    await h.messaging.forget("bob", "Bob Ross"); // a delete tried again
-    const cast = new Set(["alice", "carol"]);
-    const chats = await h.messaging.listChats("alice");
-    expect(chats.map(({ title, members }) => [title, members])).toEqual([
-      [null, ["alice", "carol"]],
-      ["Bob Ross", ["alice", "bob"]],
-    ]);
+    const direct = await h.send({ requestId: "direct", members: ["bob"] });
+    const seen = async () => [
+      (await h.messaging.listChats("alice")).map(({ members }) => members),
+      (await h.messaging.observeChats(["carol"], { kind: "text" })).map(
+        ({ members }) => members,
+      ),
+    ];
+    const whole = [
+      [
+        ["alice", "bob", "carol"],
+        ["alice", "bob"],
+      ],
+      [["alice", "bob"]],
+    ];
+    expect(await seen()).toEqual(whole);
+
+    const groups = await h.messaging.groupsOf("bob");
+    expect(groups).toHaveLength(1);
+    await h.messaging.setInGroups("bob", groups, false);
+    cast = new Set(["alice", "carol"]);
+    expect(await seen()).toEqual([[["alice", "carol"]], []]);
+    expect(
+      await h.messaging.observeChats(["carol"], { ids: [direct.chatId] }),
+    ).toEqual([]);
     const later = await h.messaging.send(
       "alice",
       "Alice",
@@ -771,6 +796,11 @@ describe("conversation routing and management", () => {
       cast,
     );
     expect(later.recipients).toEqual(["carol"]);
+
+    cast = new Set(["alice", "bob", "carol"]);
+    await h.messaging.setInGroups("bob", groups, true);
+    await h.messaging.setInGroups("bob", groups, true); // a restore tried again
+    expect(await seen()).toEqual(whole);
   });
 
   it("rejects foreign keys, outsiders, removed members and edits to direct chats", async () => {

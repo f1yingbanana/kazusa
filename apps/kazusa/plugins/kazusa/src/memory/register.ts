@@ -1,5 +1,5 @@
 import { castOf, createConsole } from "../console.ts";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -70,7 +70,9 @@ import {
   renameCards,
   renamedText,
   orRestore,
+  undoEdits,
   unlinkPage,
+  type PageEdit,
 } from "../location/pages.ts";
 import type { PlaceEdits } from "../location/register.ts";
 import { readFrontmatter } from "../markdown/frontmatter.ts";
@@ -294,12 +296,19 @@ export interface EpisodeWithin {
 /** An embedder and the key its vectors are kept under (`vectors`). */
 export type ChunkEmbedder = Embedder & { readonly vectors: string };
 
+/** A deleted page, by its path from the Gateway's working directory. */
+export interface RemovedPage {
+  readonly path: string;
+  readonly text: string;
+  /** The links to it taken out of other pages. */
+  readonly edits: readonly PageEdit[];
+}
+
 export interface MemoryService {
-  /**
-   * Deletes a page of the world's wiki, and the links to it in every wiki.
-   * Returns the pages rewritten, relative to the Gateway's working directory.
-   */
-  readonly removePage: (id: string) => readonly string[];
+  /** Deletes a page of the world's wiki, and the links to it in every wiki. */
+  readonly removePage: (id: string) => RemovedPage | undefined;
+  /** Puts a deleted page back, with the links to it. */
+  readonly restorePage: (page: RemovedPage) => void;
   /** Public display name for a wiki link; never returns page contents. */
   readonly pageName: (reference: string) => string | undefined;
   /**
@@ -791,7 +800,7 @@ export function registerMemory(
     readonly id: string;
     readonly agent?: string;
     readonly base?: string | null;
-  }): string[] => {
+  }): RemovedPage => {
     const personal = input.agent
       ? path.join(workspaceOf(input.agent), "wiki")
       : undefined;
@@ -799,7 +808,8 @@ export function registerMemory(
     const gone = deleteSource(root, input);
     alwaysKnown.clear();
     try {
-      return orRestore(path.join(root, gone.path), gone.text, () => {
+      const file = path.join(root, gone.path);
+      const edits = orRestore(file, gone.text, () => {
         index.invalidateWorld();
         // Their links to a page the world has too lead there now.
         if (personal && index.world().pages.has(input.id)) return [];
@@ -809,14 +819,20 @@ export function registerMemory(
             ? [personal]
             : [
                 worldDir,
-                ...listAgentIds(currentConfig(api)).map((agent) =>
-                  path.join(workspaceOf(agent), "wiki"),
-                ),
+                // Not in a deleted character's own, which goes with them.
+                ...listAgentIds(currentConfig(api))
+                  .filter((agent) => agent !== input.id)
+                  .map((agent) => path.join(workspaceOf(agent), "wiki")),
               ],
           page: parsePage(gone.text, gone.path),
           cwd: process.cwd(),
         });
       });
+      return {
+        path: path.relative(process.cwd(), file),
+        text: gone.text,
+        edits,
+      };
     } finally {
       index.invalidateWorld();
     }
@@ -824,7 +840,18 @@ export function registerMemory(
 
   const service: MemoryService = {
     removePage: (id) =>
-      readSource(worldDir, id).exists ? removePage({ id }) : [],
+      readSource(worldDir, id).exists ? removePage({ id }) : undefined,
+    restorePage: ({ path: page, text, edits }) => {
+      const file = path.resolve(page);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, text, { flag: "wx" });
+      alwaysKnown.clear();
+      try {
+        undoEdits(edits, process.cwd());
+      } finally {
+        index.invalidateWorld();
+      }
+    },
     sleep,
     warm: (request) => {
       const planned = {
@@ -1766,7 +1793,7 @@ export function registerMemory(
       }
       sendJson(res, 200, {
         id: payload.id,
-        changed: removePage(payload),
+        changed: removePage(payload).edits.map((edit) => edit.path),
         relocated: [],
       } satisfies WikiEditResult);
     } catch (error) {

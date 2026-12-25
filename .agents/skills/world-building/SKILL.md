@@ -152,7 +152,10 @@ the user what you chose. Don't stop to ask.
    `remember` keep current. Facts with no field of their own (a birthday, a
    weapon) are lines in the text: Kazusa reads only the fields above.
 
-4. Make their workspace folder, `workspaces/<id>/`.
+4. Make their workspace folder, `workspaces/<id>/`. If
+   `workspaces/.deleted/<id>/` exists, the ID belongs to someone deleted: ask
+   the user whether to restore them (**Characters → ⋯ → Deleted characters…**)
+   or use another ID. Never move that folder yourself.
 5. Write `workspaces/<id>/MEMORY.md` and seed their wiki (below).
 6. Never create an `AGENTS.md` in a character's workspace. An avatar is
    `avatar.webp`, `.png` or `.jpg` in the workspace root: the user's picture if

@@ -10,6 +10,7 @@ import { createElement } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "@/lib/i18n/testing";
 import en from "@/messages/en.json";
+import { Toasts } from "@/ui/toast";
 import { DeletePageDialog } from "./page-dialogs";
 
 const text = en.wiki.dialogs.delete;
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => {
   return {
     deleteCharacter: vi.fn(async () => unchanged),
     deletePage: vi.fn(async () => unchanged),
+    restore: vi.fn(async () => true),
     unchanged,
   };
 });
@@ -25,6 +27,9 @@ const mocks = vi.hoisted(() => {
 vi.mock("@/hooks/use-characters", () => ({
   isCast: (one: { kind: string } | undefined) => one?.kind === "agent",
   useCharacters: () => ({ byId: new Map([["hina", { kind: "agent" }]]) }),
+}));
+vi.mock("../characters/deleted", () => ({
+  useRestoreCharacter: () => mocks.restore,
 }));
 vi.mock("@/hooks/use-wiki", () => ({
   useDeleteCharacter: () => mocks.deleteCharacter,
@@ -36,6 +41,8 @@ beforeAll(() => {
   // jsdom has no popovers, which the dialog opens in.
   HTMLElement.prototype.showPopover = function () {};
   HTMLElement.prototype.hidePopover = function () {};
+  // Nor animations, which a toast measures itself without.
+  HTMLElement.prototype.getAnimations = () => [];
   document.head.append(
     Object.assign(document.createElement("style"), {
       textContent: "[popover] { display: block !important }",
@@ -68,6 +75,9 @@ it("warns that a character goes with their page, then deletes them", async () =>
   await waitFor(() => expect(onDeleted).toHaveBeenCalledWith("hina"));
   expect(mocks.deleteCharacter).toHaveBeenCalledWith("hina");
   expect(mocks.deletePage).not.toHaveBeenCalled();
+  render(createElement(Toasts));
+  fireEvent.click(await screen.findByRole("button", { name: text.undo }));
+  expect(mocks.restore).toHaveBeenCalledWith({ id: "hina", name: "Hina" });
 });
 
 it("stays open until the delete is done, and takes one press", async () => {

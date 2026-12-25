@@ -774,8 +774,7 @@
       "observingReadOnly": "閲覧中（読み取り専用）。誰にも気づかれません。",
       "observingCreateWorld": "自分のワールドで話しかける",
       "pictureNotSent": "画像を送信できませんでした",
-      "messageNotDelivered": "メッセージを送信できませんでした",
-      "gone": "{name}はもうこのワールドにいません。"
+      "messageNotDelivered": "メッセージを送信できませんでした"
     },
     "replyBox": {
       "label": "メッセージ",
@@ -1601,6 +1600,7 @@
       "newCharacter": "新規キャラクター",
       "whosActive": "アクティブ管理…",
       "playAs": "キャラクターとして参加…",
+      "deleted": "削除したキャラクター…",
       "empty": {
         "noMatch": "「{query}」に一致するキャラクターはいません。",
         "noFavoritesTitle": "お気に入りはまだありません",
@@ -1703,8 +1703,18 @@
         "empty": "IDを入力してください。",
         "taken": "このIDはすでに別のページで使われています。",
         "tooLong": "{max}文字以内にしてください。",
-        "invalid": "英数字（小文字a–z、数字）で始め、小文字a–z・数字・-・_のみを使用してください。"
-      }
+        "invalid": "英数字（小文字a–z、数字）で始め、小文字a–z・数字・-・_のみを使用してください。",
+        "deleted": "このIDは、削除した{name}のものです。"
+      },
+      "restore": "{name}を復元"
+    },
+    "deleted": {
+      "title": "削除したキャラクター",
+      "when": "{ago}に削除",
+      "restore": "復元",
+      "restoreNamed": "{name}を復元",
+      "restored": "{name}が戻りました（非アクティブ）",
+      "error": "{name}を復元できませんでした"
     },
     "people": {
       "readingNotes": "{name}の人物メモを読み込み中…",
@@ -2012,10 +2022,12 @@
       "delete": {
         "title": "{name}を削除しますか？",
         "placeDescription": "中にある場所は上位のエリアへ移動します。この操作は元に戻せません。",
-        "characterDescription": "記憶、画像、声とともに、ワールドから完全にいなくなります。元に戻せません。",
+        "characterDescription": "ワールドとチャットからいなくなり、リンクは普通の文字になります。あとで「キャラクター → 削除したキャラクター」から復元できます。",
         "description": "この操作は元に戻せません。",
         "agentConfirm": "{name}を完全に削除します",
+        "characterAgentConfirm": "{name}を削除します（復元できます）",
         "success": "{name}を削除しました",
+        "undo": "元に戻す",
         "error": "{name}を削除できませんでした",
         "relocated": "{id}は{to}へ移動しました",
         "updatedPages": "{count, plural, other {ほか#ページを更新}}"

@@ -61,7 +61,7 @@ export function Conversation({
 }) {
   const t = useTranslations("chats.conversation");
   const { player, world } = useSources();
-  const { characters, byId } = useCharacters();
+  const { byId } = useCharacters();
   const { refreshChats } = useChatActions();
   const friendshipWith = useFriendship();
   const strangersCopy = useStrangersCopy();
@@ -93,14 +93,6 @@ export function Conversation({
       ? friendshipWith(other)
       : undefined;
   const person = byId.get(other ?? "");
-  // Deleted since: the chat can be read, but nobody is there to write to.
-  const gone =
-    chat.type === "direct" &&
-    other !== undefined &&
-    other !== console?.member &&
-    !other.includes(":") && // a person, not one of the cast
-    characters.length > 0 &&
-    !person;
   const strangers =
     friendship === "none" && person
       ? {
@@ -166,11 +158,7 @@ export function Conversation({
               : undefined
           }
         />
-        {gone ? (
-          <p className="p-3 text-center text-xs font-semibold text-ui-soft">
-            {t("gone", { name: chat.name })}
-          </p>
-        ) : other && friendship && friendship !== "friends" ? (
+        {other && friendship && friendship !== "friends" ? (
           <FriendGate
             key={friendship}
             id={other}

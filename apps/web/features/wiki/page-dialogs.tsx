@@ -24,6 +24,7 @@ import {
   DialogPanel,
 } from "@/ui/dialog";
 import { TextField } from "@/ui/field";
+import { useRestoreCharacter } from "../characters/deleted";
 import { failureText } from "./failure";
 import { useIdProblem } from "./new-page-dialog";
 import { useRefreshWiki } from "./refresh";
@@ -47,7 +48,8 @@ export function describeResult(
 
 /**
  * Asks, then deletes a page for good. A place takes its map links along; a
- * character's page in the world's wiki takes the character.
+ * character's page in the world's wiki takes the character, who can be
+ * restored.
  */
 export function DeletePageDialog({
   page,
@@ -64,6 +66,7 @@ export function DeletePageDialog({
   const t = useTranslations("wiki");
   const removePage = useDeleteWikiPage();
   const removeCharacter = useDeleteCharacter();
+  const restore = useRestoreCharacter();
   const { byId } = useCharacters();
   const character = !agent && page && isCast(byId.get(page.id));
 
@@ -77,6 +80,15 @@ export function DeletePageDialog({
           relocated: (id, to) => t("dialogs.delete.relocated", { id, to }),
           updatedPages: (count) => t("dialogs.delete.updatedPages", { count }),
         }),
+        ...(character
+          ? {
+              duration: 10_000,
+              action: {
+                label: t("dialogs.delete.undo"),
+                onAction: () => void restore({ id, name }),
+              },
+            }
+          : {}),
       });
       // The side panel keeps the last character shown, even unselected.
       if (character && useUiStore.getState().inspectorTabs.character === id)
@@ -102,7 +114,11 @@ export function DeletePageDialog({
                 ? t("dialogs.delete.placeDescription")
                 : t("dialogs.delete.description")
           }
-          agentConfirm={t("dialogs.delete.agentConfirm", { name: page.name })}
+          agentConfirm={
+            character
+              ? t("dialogs.delete.characterAgentConfirm", { name: page.name })
+              : t("dialogs.delete.agentConfirm", { name: page.name })
+          }
           onConfirm={() => remove(page)}
         />
       ) : null}

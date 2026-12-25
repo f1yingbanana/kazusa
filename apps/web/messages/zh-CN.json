@@ -774,8 +774,7 @@
       "observingReadOnly": "旁观模式（只读），这里没人能察觉到你。",
       "observingCreateWorld": "在属于你的世界里和他们聊天",
       "pictureNotSent": "图片未能发送",
-      "messageNotDelivered": "消息未能送达",
-      "gone": "{name} 已不在这个世界。"
+      "messageNotDelivered": "消息未能送达"
     },
     "replyBox": {
       "label": "消息",
@@ -1601,6 +1600,7 @@
       "newCharacter": "新建角色",
       "whosActive": "登场管理…",
       "playAs": "扮演角色…",
+      "deleted": "已删除的角色…",
       "empty": {
         "noMatch": "没有与“{query}”匹配的角色。",
         "noFavoritesTitle": "还没有收藏",
@@ -1703,8 +1703,18 @@
         "empty": "请输入 ID。",
         "taken": "已有其他页面使用此 ID。",
         "tooLong": "请控制在 {max} 个字符以内。",
-        "invalid": "仅限小写字母 a–z、数字、- 或 _，且须以字母或数字开头。"
-      }
+        "invalid": "仅限小写字母 a–z、数字、- 或 _，且须以字母或数字开头。",
+        "deleted": "此 ID 属于已删除的 {name}。"
+      },
+      "restore": "恢复 {name}"
+    },
+    "deleted": {
+      "title": "已删除的角色",
+      "when": "{ago}删除",
+      "restore": "恢复",
+      "restoreNamed": "恢复 {name}",
+      "restored": "{name} 已恢复，处于退场状态",
+      "error": "无法恢复 {name}"
     },
     "people": {
       "readingNotes": "正在读取 {name} 写的角色笔记…",
@@ -2012,10 +2022,12 @@
       "delete": {
         "title": "删除 {name}？",
         "placeDescription": "内部地点将移至上级区域。此操作无法撤销。",
-        "characterDescription": "该角色将连同记忆、图片和语音一起永久离开这个世界，操作不可撤销。",
+        "characterDescription": "该角色将离开这个世界和所有聊天，指向其页面的链接会变成普通文字。之后可在“角色 → 已删除的角色”中恢复。",
         "description": "此操作无法撤销。",
         "agentConfirm": "永久删除 {name}",
+        "characterAgentConfirm": "删除 {name}（可恢复）",
         "success": "已删除 {name}",
+        "undo": "撤销",
         "error": "无法删除 {name}",
         "relocated": "{id} 现已移至 {to}",
         "updatedPages": "已同步更新 {count, plural, other {# 个关联页面}}"

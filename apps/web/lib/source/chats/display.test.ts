@@ -142,23 +142,6 @@ describe("chatTitle", () => {
     ).toBe("Kazusa: hi");
   });
 
-  it("keeps the name of someone deleted, beside whoever is left", () => {
-    const members = ["kazusa", "bob-ross"];
-    const known = (id: string) => (id === "kazusa" ? "Kazusa" : undefined);
-    const title = (name: string, of: (id: string) => string | undefined) =>
-      chatTitle(chat({ name, members }), "user:me", of, titleLabels);
-    expect(title("Bob Ross", known)).toBe("Kazusa & Bob Ross");
-    // No name was kept: the title is only the first one's ID.
-    expect(title("kazusa", known)).toBe("Kazusa & bob-ross");
-    // Someone left can be named as their ID is.
-    expect(
-      title("Bob Ross", (id) => (id === "kazusa" ? "kazusa" : undefined)),
-    ).toBe("kazusa & Bob Ross");
-    expect(title("Bob Ross & Kazusa", () => undefined)).toBe(
-      "Bob Ross & Kazusa",
-    );
-  });
-
   it("names an untitled huddle after everyone else in it", () => {
     const huddle = chat({
       type: "huddle",

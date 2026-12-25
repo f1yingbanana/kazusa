@@ -26,6 +26,7 @@ import {
   WIKI_KEY,
 } from "@/lib/source/wiki/http";
 import { useAccess } from "@/hooks/use-access";
+import { useCastChange } from "@/hooks/use-characters";
 import { deleteCharacter } from "@/lib/source/characters/http";
 import { isFriendsKey } from "@/lib/source/friends/http";
 import { CHARACTERS_KEY, useSources } from "@/lib/source/provider";
@@ -181,18 +182,20 @@ export function useDeleteWikiPage() {
 /** Deletes a character, their page in the world's wiki included. */
 export function useDeleteCharacter() {
   const { mutate } = useSWRConfig();
+  const change = useCastChange();
   const unlist = useUnlist();
-  return useWikiWrite<string, WikiEditResult>(
-    useCallback(
-      async (id) => {
+  return useCallback(
+    (id: string): Promise<WikiEditResult> =>
+      change(async () => {
         const result = await deleteCharacter(id);
         await unlist(id);
-        void mutate<readonly CharacterSummary[]>(CHARACTERS_KEY, (cast) =>
-          cast?.filter((one) => one.id !== id),
+        await mutate<readonly CharacterSummary[]>(
+          CHARACTERS_KEY,
+          (cast) => cast?.filter((one) => one.id !== id),
+          { revalidate: false },
         );
         return result;
-      },
-      [mutate, unlist],
-    ),
+      }),
+    [change, mutate, unlist],
   );
 }

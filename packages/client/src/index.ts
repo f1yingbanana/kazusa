@@ -1948,14 +1948,42 @@ export type CharacterCreatePayload = z.infer<
 
 /**
  * POST /kazusa/character/delete. Takes a character out of the cast: offstage,
- * out of their group chats and `openclaw.json`, their page and workspace
- * deleted for good. Direct chats with them stay, and nobody new gets their id.
- * Answers with a `WikiEditResult`, as deleting any page does.
+ * out of their group chats and `openclaw.json`, their page gone and direct
+ * chats with them hidden. All of it is kept for `character/restore`, and nobody
+ * new gets their id. Answers with a `WikiEditResult`, as deleting any page
+ * does.
  */
 export const CharacterDeletePayloadSchema = z.object({ id: CharacterIdSchema });
 export type CharacterDeletePayload = z.infer<
   typeof CharacterDeletePayloadSchema
 >;
+
+/**
+ * POST /kazusa/character/restore. Brings a deleted character back, offstage:
+ * their page and the links to it, their workspace, and their chats. 409 if
+ * something else has their id by now. Answers as `character/create` does.
+ */
+export const CharacterRestorePayloadSchema = CharacterDeletePayloadSchema;
+export type CharacterRestorePayload = z.infer<
+  typeof CharacterRestorePayloadSchema
+>;
+
+/** GET /kazusa/characters/deleted: who can be restored, the latest first. */
+export const DeletedCharactersResponseSchema = z.object({
+  characters: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      /** When, in real time. */
+      at: z.number(),
+      avatarUrl: z.string().optional(),
+    }),
+  ),
+});
+export type DeletedCharactersResponse = z.infer<
+  typeof DeletedCharactersResponseSchema
+>;
+export type DeletedCharacter = DeletedCharactersResponse["characters"][number];
 
 export const CharacterCreateResponseSchema = z.object({ id: z.string() });
 export type CharacterCreateResponse = z.infer<
