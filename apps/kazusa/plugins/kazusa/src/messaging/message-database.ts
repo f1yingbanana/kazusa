@@ -641,8 +641,8 @@ CREATE TABLE IF NOT EXISTS chunks (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS chunks_by_chat ON chunks (chat, last_sequence)
   WHERE closed IS NOT NULL;
-CREATE INDEX IF NOT EXISTS chunks_by_start ON chunks (chat, first_sequence, closed)
-  WHERE closed IS NOT NULL;
+CREATE INDEX IF NOT EXISTS chunks_ended ON chunks (chat, first_sequence)
+  WHERE closed IS NOT NULL AND closed <> 'size';
 CREATE UNIQUE INDEX IF NOT EXISTS chunks_open ON chunks (chat)
   WHERE closed IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS chunks_by_close ON chunks (closed_seq)
@@ -1008,8 +1008,9 @@ function createStore({
      WHERE k.chat = ? AND k.closed IS NOT NULL AND k.first_sequence < ?
      ORDER BY k.first_sequence DESC LIMIT 1`,
   );
-  // Where the conversation before this chunk's ended, read from the index alone:
-  // a chat that never falls quiet is one conversation of thousands of chunks.
+  // Where the conversation before this chunk's ended. `chunks_ended` holds only
+  // such ends: a chat that never falls quiet is one conversation of thousands
+  // of chunks, and none of them is stepped over.
   const endedBefore = db.prepare(
     `SELECT first_sequence AS sequence FROM chunks
      WHERE chat = ? AND closed IS NOT NULL AND closed <> 'size'
