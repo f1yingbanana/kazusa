@@ -82,7 +82,7 @@ describe("registerCharactersHttp", () => {
     };
     const messaging = {
       getComposingChats: vi.fn(() => []),
-      onEvent: vi.fn(() => () => {}),
+      onEvent: vi.fn((_heard: (event: unknown) => void) => () => {}),
     };
     const broadcaster = new KazusaRealtimeBroadcaster();
 
@@ -98,9 +98,20 @@ describe("registerCharactersHttp", () => {
         lookup: vi.fn(async () => undefined),
       },
       setOnstage: vi.fn(async () => {}),
-      player: watching,
+      players: watching,
+      absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
     });
+
+    // A character writing shows in their status; a person writing doesn't.
+    const broadcast = vi.spyOn(broadcaster, "broadcast");
+    const [heard] = messaging.onEvent.mock.calls[0];
+    for (const senderId of ["user:sensei", "kazusa"])
+      heard({ type: "typing", typing: { senderId } });
+    await vi.waitFor(() => expect(broadcast).toHaveBeenCalled());
+    expect(broadcast.mock.calls.map(([event]) => event)).toMatchObject([
+      { type: "status", characterId: "kazusa" },
+    ]);
 
     expect(api.registerHttpRoute).toHaveBeenCalledWith(
       expect.objectContaining({ path: "/kazusa/characters", match: "exact" }),
@@ -252,7 +263,8 @@ describe("registerCharactersHttp", () => {
         lookup: async () => undefined,
       },
       setOnstage,
-      player: watching,
+      players: watching,
+      absence: { expect: vi.fn() },
       play,
     });
     const post = async (
@@ -292,7 +304,10 @@ describe("registerCharactersHttp", () => {
       expect(await post("console")).toBe(404);
       expect(play).not.toHaveBeenCalled();
       expect(await post("airi")).toBe(200);
-      expect(play).toHaveBeenCalledWith("user:sensei", "airi");
+      expect(play).toHaveBeenCalledWith(
+        { id: "user:sensei", name: "Sensei" },
+        "airi",
+      );
     } finally {
       cwd.mockRestore();
     }
@@ -345,7 +360,8 @@ describe("registerCharactersHttp", () => {
               : undefined,
       },
       setOnstage,
-      player: watching,
+      players: watching,
+      absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
     });
 
@@ -475,7 +491,8 @@ describe("making and deleting a character", () => {
       broadcaster: new KazusaRealtimeBroadcaster(),
       stage: { isOnstage: async () => true, lookup: async () => undefined },
       setOnstage,
-      player: watching,
+      players: watching,
+      absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
     });
     const post = async (route: string, body: unknown) => {

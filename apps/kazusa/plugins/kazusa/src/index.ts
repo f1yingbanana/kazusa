@@ -85,7 +85,8 @@ import {
 import { registerTimelineHttp } from "./timeline/http.ts";
 import { registerUsageHttp } from "./usage/http.ts";
 import { playControl, registerStage, stageControl } from "./stage/register.ts";
-import { createPlayer } from "./player.ts";
+import { createPlayers } from "./player.ts";
+import { createAbsence } from "./stage/absence.ts";
 import { stopBrainRuns } from "./perception/run-limits.ts";
 import { characterName } from "./identity.ts";
 import { registerStickerHttp } from "./stickers/http.ts";
@@ -174,11 +175,33 @@ export default definePluginEntry({
     );
 
     const stage = registerStage(api);
-    // The person at the keyboard and who they play; read once at start-up so
-    // a stream's events can be filtered synchronously from then on.
-    const player = createPlayer(api, stage);
+    // Everyone who plays and whom; read once at start-up so a stream's events
+    // can be filtered synchronously from then on.
+    const players = createPlayers(api, stage);
+    const { operator } = players;
+    // Someone invited who has gone leaves nobody standing still in the world:
+    // their character goes back to their own model. The operator's stays theirs.
+    const absence = createAbsence((person) => {
+      // From a timer that a request, long over, set.
+      inBackground(
+        api,
+        async () => {
+          const played = (await players.all()).find(
+            (one) => one.person.id === person,
+          );
+          if (played)
+            await play(played.person, undefined, () => absence.isGone(person));
+        },
+        (error) =>
+          api.logger.warn(`Couldn't end ${person}'s play: ${String(error)}`),
+      );
+    });
     api.on("gateway_start", () => {
-      void player.playing().catch((error: unknown) => {
+      void (async () => {
+        await players.owner.playing();
+        for (const { person } of await players.all())
+          if (person.id !== operator.id) absence.expect(person.id);
+      })().catch((error: unknown) => {
         api.logger.warn(`Who is played couldn't be read: ${String(error)}`);
       });
     });
@@ -242,7 +265,7 @@ export default definePluginEntry({
     });
     placesRef.current = location.pages;
     const scene = registerScene(api, createRouteRegistrar(api));
-    registerLocationHttp(api, { location, times: scene.times, player });
+    registerLocationHttp(api, { location, times: scene.times, players });
     registerWorldUpdate(api, { clock, location, broadcaster });
     registerRepoSearch(api);
     // On unless a world turns it off: observing is what the client is for.
@@ -251,7 +274,7 @@ export default definePluginEntry({
         ?.enabled !== false;
     // A world without places has no positions to serve.
     registerClockHttp(api, clock, {
-      player,
+      players,
       onPlay: () => milestones.reach("firstPlay"),
       console: () => {
         const agent = systemConsole.agent();
@@ -321,7 +344,7 @@ export default definePluginEntry({
           keys: [],
           sessionKeys: [],
         },
-      player,
+      player: players.owner,
     });
     registerContextHttp(api);
     registerSkills(api);
@@ -479,7 +502,8 @@ export default definePluginEntry({
       observer,
       wearing: stats.wearing,
       voiced: voices.wasVoiced,
-      player,
+      players,
+      absence,
       embedder: memory.embedder,
       pictures: sentPictures,
       onSent: () => milestones.reach("firstOwnerMessage"),
@@ -511,7 +535,11 @@ export default definePluginEntry({
     );
     registerWelcome(api, messaging, milestones);
     // Groups linked to Discord channels: guests in, the group's lines out.
-    registerBridges(api, { messaging, player, pictures: sentPictures });
+    registerBridges(api, {
+      messaging,
+      player: players.owner,
+      pictures: sentPictures,
+    });
 
     // A world character lives by their World Wiki page, which the Wiki edits
     // with their memory, looks, stickers and the world's backdrops.
@@ -523,7 +551,7 @@ export default definePluginEntry({
     location.attachConversations(messaging);
 
     registerGeneral(api, {
-      playing: () => player.playing(),
+      players,
       restartConsole: async (agentId) => {
         stopBrainRuns(agentId, "the system agent wears someone else now");
         await perception.takeOver(agentId);
@@ -546,6 +574,8 @@ export default definePluginEntry({
       stage,
       clock,
       bringOn: (id, person) => setOnstage(id, true, [], person),
+      sendOff: (id) => setOnstage(id, false),
+      operator: operator.id,
       stop: (id) => {
         stopBrainRuns(id, "a person took them over");
         messaging.interrupt(id);
@@ -575,22 +605,18 @@ export default definePluginEntry({
         lookBack: (id, lines) => memory.sleep.lookBack(id, lines),
       }),
       changed: () => {
-        void player
-          .playing()
-          .then((actor) =>
-            broadcaster.broadcast({ type: "player", player: actor ?? null }),
-          );
+        broadcaster.broadcast({ type: "player" });
       },
       warn: (message) => api.logger.warn(message),
     });
     // The world's first start: who the setup guide picked to play, once. Any
     // later start leaves who is played (nobody included) as it was.
     api.on("gateway_start", () => {
-      const first = player.operator.defaultCharacter;
+      const first = operator.defaultCharacter;
       if (!first) return;
       void (async () => {
         if (!(await stage.untouched())) return;
-        await play(player.operator.id, first);
+        await play(players.owner.person, first);
       })().catch((error: unknown) => {
         api.logger.warn(`Couldn't start as ${first}: ${String(error)}`);
       });
@@ -602,7 +628,7 @@ export default definePluginEntry({
       void runMigrations(
         [
           playAsMigration({
-            operator: player.operator,
+            operator,
             worldWiki: worldWikiDir(api),
             // Every workspace on disk, in the cast or not yet.
             ownWikis: () => {
@@ -639,7 +665,7 @@ export default definePluginEntry({
               }),
             ),
             oldChats: async () =>
-              (await messaging.listChats(player.operator.id)).filter(
+              (await messaging.listChats(operator.id)).filter(
                 (chat) =>
                   !(
                     chat.members.length === 2 &&
@@ -647,8 +673,8 @@ export default definePluginEntry({
                     chat.members.includes(console)
                   ),
               ).length,
-            playing: () => stage.playing(player.operator.id),
-            play: (id) => play(player.operator.id, id),
+            playing: () => stage.playing(operator.id),
+            play: (id) => play(players.owner.person, id),
           }),
           aronaInWorldMigration({
             face: () => systemConsole.face(),
@@ -688,8 +714,9 @@ export default definePluginEntry({
       broadcaster,
       stage,
       setOnstage,
-      player,
+      players,
       play,
+      absence,
     });
     registerStickerHttp(api, createRouteRegistrar(api));
   },

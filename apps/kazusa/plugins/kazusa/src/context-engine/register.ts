@@ -130,7 +130,7 @@ interface ContextEngineDeps {
   /** Whether they can be heard now, so voice messages are theirs to send. */
   readonly voiced?: (agentId: string) => Promise<boolean>;
   /** The person at the keyboard and who they play, for the system agent. */
-  readonly player?: Pick<Player, "operator" | "playing">;
+  readonly player?: Pick<Player, "person" | "playing">;
 }
 
 interface TurnSnapshot {
@@ -470,7 +470,7 @@ function createContextEngine(
                   ? "kazusa-deliveries#operator-playing"
                   : "kazusa-deliveries#operator-watching",
                 {
-                  operator: player.operator.name,
+                  operator: player.person.name,
                   ...(playing
                     ? { character: personLabel(playing.name, playing.id) }
                     : {}),
@@ -496,7 +496,7 @@ function createContextEngine(
     const voiced = voice ? ((await isVoiced?.(self)) ?? false) : false;
     const language = card ? spokenByCharacters() : undefined;
     // The console's standing rules, as who it wears or as itself.
-    const operatorName = player?.operator.name ?? "the operator";
+    const operatorName = player?.person.name ?? "the operator";
     const consoleRules = consoleTurn
       ? [
           ...(card

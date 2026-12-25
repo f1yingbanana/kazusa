@@ -38,8 +38,7 @@ function setup(playing: { id: string; name: string } | undefined) {
     vi.fn(),
     {
       operator: { id: "operator", name: "Sensei" },
-      playing: async () => playing,
-      actorIn: vi.fn(),
+      of: () => ({ playing: async () => playing }),
     } as never,
     {},
   );

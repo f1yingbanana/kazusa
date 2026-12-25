@@ -3,6 +3,8 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { useTranslations } from "use-intl";
+import { AccessCodeForm } from "@/features/setup/access-code-form";
+import { OwnerSignIn } from "@/features/setup/owner-sign-in";
 import { useAccess } from "@/hooks/use-access";
 import { useRealtimeStore } from "@/lib/live/realtime-state";
 import { useSources } from "@/lib/source/provider";
@@ -21,8 +23,6 @@ import {
 import { toast } from "@/ui/toast";
 
 const LOCAL_GATEWAY_URL = "http://127.0.0.1:18789";
-const TOKEN_VAR = "OPENCLAW_GATEWAY_TOKEN";
-const ENV_PATH = "apps/kazusa/world/.state/.env";
 const CODE_CLASS = "font-[ui-monospace,monospace] text-xs text-ui-ink";
 
 interface ConnectionInfo {
@@ -61,23 +61,6 @@ async function sendConnection(
     throw new Error(body?.error ?? fallbackError);
   }
   return body;
-}
-
-async function sendOwner(
-  method: "POST" | "DELETE",
-  fallbackError: string,
-  token?: string,
-) {
-  const response = await fetch("/owner", {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: token === undefined ? undefined : JSON.stringify({ token }),
-  }).catch(() => null);
-  if (response?.ok) return;
-  const body = (await response?.json().catch(() => null)) as {
-    error?: string;
-  } | null;
-  throw new Error(body?.error ?? fallbackError);
 }
 
 function RemoteGatewaySection() {
@@ -248,98 +231,60 @@ function RemoteGatewaySection() {
   );
 }
 
-function OwnerSignInSection() {
+function AccessSection() {
   const t = useTranslations("settingsPages.connection");
   const { access, isOwner } = useAccess();
-  const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [failed, setFailed] = useState(false);
 
   if (!access.signIn) return null;
 
-  if (isOwner) {
+  if (!isOwner)
     return (
       <SettingsSection
-        title={t("owner.accessTitle")}
-        description={t("owner.accessDescription")}
+        title={t("access.title")}
+        description={
+          access.signInUrl ? t("access.linkOnly") : t("access.description")
+        }
       >
-        <div className="flex flex-col items-start gap-2">
-          <Button
-            size="sm"
-            tone="soft"
-            pending={busy}
-            onClick={() => {
-              setBusy(true);
-              setError(undefined);
-              void sendOwner("DELETE", t("errors.ownerReachFailed")).then(
-                () => window.location.reload(),
-                (err: unknown) => {
-                  setError(err instanceof Error ? err.message : String(err));
-                  setBusy(false);
-                },
-              );
-            }}
-          >
-            {t("owner.signOut")}
-          </Button>
-          {error ? (
-            <p role="alert" className="text-xs font-semibold text-ui-danger">
-              {error}
-            </p>
-          ) : null}
-        </div>
+        <AccessCodeForm labelHidden />
+        {access.signInUrl ? <OwnerSignIn url={access.signInUrl} /> : null}
       </SettingsSection>
     );
+
+  async function signOut() {
+    setBusy(true);
+    setFailed(false);
+    const response = await fetch("/sign-in", { method: "DELETE" }).catch(
+      () => null,
+    );
+    if (response?.ok) window.location.reload();
+    else {
+      setFailed(true);
+      setBusy(false);
+    }
   }
 
   return (
     <SettingsSection
-      title={t("owner.signInTitle")}
-      description={t("owner.signInDescription", {
-        tokenVar: TOKEN_VAR,
-        envPath: ENV_PATH,
-      })}
+      title={t("owner.accessTitle")}
+      description={t("owner.accessDescription")}
     >
-      <form
-        className="flex flex-col gap-3 rounded-2xl bg-ui-ground p-4 inset-ring inset-ring-ui-line"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!token.trim() || busy) return;
-          setBusy(true);
-          setError(undefined);
-          void sendOwner("POST", t("errors.ownerReachFailed"), token).then(
-            () => window.location.reload(),
-            (err: unknown) => {
-              setError(err instanceof Error ? err.message : String(err));
-              setBusy(false);
-            },
-          );
-        }}
-      >
-        <PasswordField
-          label={t("owner.tokenLabel")}
-          autoComplete="current-password"
-          placeholder={t("owner.tokenPlaceholder")}
-          value={token}
-          disabled={busy}
-          error={error}
-          onValueChange={(next) => {
-            setToken(next);
-            setError(undefined);
-          }}
-        />
-        <div>
-          <Button
-            type="submit"
-            tone="primary"
-            size="sm"
-            pending={busy}
-            disabled={!token.trim()}
-          >
-            {t("owner.signIn")}
-          </Button>
-        </div>
-      </form>
+      <div className="flex flex-col items-start gap-2">
+        <Button
+          size="sm"
+          tone="soft"
+          pending={busy}
+          onClick={() => void signOut()}
+        >
+          {t("owner.signOut")}
+        </Button>
+        {failed ? (
+          <p role="alert" className="text-xs font-semibold text-ui-danger">
+            {t("errors.ownerReachFailed")}
+          </p>
+        ) : null}
+      </div>
     </SettingsSection>
   );
 }
@@ -394,7 +339,7 @@ export function ConnectionSettings() {
 
       <RemoteGatewaySection />
 
-      <OwnerSignInSection />
+      <AccessSection />
     </SettingsPage>
   );
 }

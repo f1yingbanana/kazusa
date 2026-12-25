@@ -7,13 +7,27 @@ export type Role = z.infer<typeof RoleSchema>;
 export const PermissionSchema = z.enum(["observe", "play", "manage"]);
 export type Permission = z.infer<typeof PermissionSchema>;
 
+/** Someone at a keyboard, outside the world, by their id and their name. */
+export const PersonSchema = z.object({
+  id: z
+    .string()
+    .max(100)
+    .regex(/^user:[a-z0-9][a-z0-9_-]*$/),
+  name: z.string().trim().min(1).max(100),
+});
+export type Person = z.infer<typeof PersonSchema>;
+
 /** Viewer access is deliberately separate from world snapshots and player IDs. */
 export const AccessSchema = z.object({
   role: RoleSchema,
   permissions: z.array(PermissionSchema),
+  /** Whom the owner let in, by the name they gave them, to play or to view. */
+  person: PersonSchema.optional(),
   local: z.boolean().optional(),
   /** This server lets its owner sign in from elsewhere (`--public`). */
   signIn: z.boolean().optional(),
+  /** Where whoever hosts this world signs its owner in instead. */
+  signInUrl: z.string().optional(),
 });
 export type Access = z.infer<typeof AccessSchema>;
 
@@ -55,8 +69,25 @@ export function deploymentRole(mode: AuthMode): "owner" | "visitor" {
  * these headers.
  */
 export const VIEWER_ROLE_HEADER = "x-kazusa-role";
+/** A collaborator's person, beside their role (`writePerson`). */
+export const VIEWER_PERSON_HEADER = "x-kazusa-person";
 export const PROXY_SECRET_HEADER = "x-kazusa-proxy-secret";
 export const WORLD_ID_HEADER = "x-kazusa-world-id";
+
+/** A person as a header's value: any name survives a header's narrow letters. */
+export function writePerson(person: Person): string {
+  return encodeURIComponent(JSON.stringify(person));
+}
+
+/** The person a header names, or nothing when it isn't exactly one. */
+export function readPerson(value: unknown): Person | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    return PersonSchema.parse(JSON.parse(decodeURIComponent(value)));
+  } catch {
+    return undefined;
+  }
+}
 
 export interface RoutePolicy {
   readonly method: "GET" | "POST";
@@ -129,9 +160,11 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["bridges", policy("GET", "manage")],
   ["bridges/token", policy("POST", "manage")],
   ["bridges/link", policy("POST", "manage")],
-  ["bridges/account", policy("GET", "play")],
-  ["bridges/account/code", policy("POST", "play")],
-  ["bridges/account/unlink", policy("POST", "play")],
+  // A Discord account writes in for good, so it is the owner's: someone whose
+  // access is taken back must not go on speaking from there.
+  ["bridges/account", policy("GET", "manage")],
+  ["bridges/account/code", policy("POST", "manage")],
+  ["bridges/account/unlink", policy("POST", "manage")],
   ["typing", policy("POST", "play")],
   ["timeline", policy("GET", "observe")],
   ["desires", policy("GET", "observe")],
@@ -143,6 +176,8 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["locations", policy("GET", "observe")],
   ["move", policy("POST", "play")],
   ["player", policy("POST", "play")],
+  // Ends someone else's play: their character goes back to their own model.
+  ["player/release", policy("POST", "manage")],
   ["character/stage", policy("POST", "manage")],
   ["character/create", policy("POST", "manage")],
   ["character/delete", policy("POST", "manage")],

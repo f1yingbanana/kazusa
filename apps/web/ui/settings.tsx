@@ -89,7 +89,8 @@ export function SettingsGroup({
   return (
     <ul
       className={cx(
-        "flex flex-col divide-y divide-ui-line overflow-hidden rounded-[1rem] bg-ui-ground inset-ring inset-ring-ui-line",
+        // The line is drawn over the rows, so one with its own background keeps it.
+        "relative flex flex-col divide-y divide-ui-line overflow-hidden rounded-[1rem] bg-ui-ground after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-ui-line",
         className,
       )}
     >
@@ -116,7 +117,7 @@ export function SettingsRow({
   return (
     <li
       className={cx(
-        "flex flex-col gap-3 px-4 py-3 transition-colors duration-1000 motion-reduce:transition-none",
+        "flex flex-col gap-3 px-4 py-3 transition-[background-color] duration-1000 motion-reduce:transition-none",
         fresh && "bg-ui-accent-tint duration-0",
       )}
     >

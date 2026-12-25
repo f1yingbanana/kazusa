@@ -1,4 +1,3 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
@@ -19,7 +18,9 @@ import {
   readBytes,
   readJsonBody,
   TEXT_BODY_BYTES,
+  refuseSystemAgent,
   sendJson,
+  type RouteRegistrar,
 } from "../http/helpers.ts";
 import { LOCATION_CONFIG } from "../location/config.ts";
 import type { Place } from "../location/map.ts";
@@ -147,10 +148,10 @@ export function registerWikiEditor(
 
   /** Runs a route's work; a refusal, conflict or bad payload says why. */
   const handle =
-    (work: (req: IncomingMessage, res: ServerResponse) => Promise<void>) =>
-    async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    (work: Parameters<RouteRegistrar>[2]): Parameters<RouteRegistrar>[2] =>
+    async (req, res, viewer): Promise<void> => {
       try {
-        await work(req, res);
+        await work(req, res, viewer);
       } catch (error) {
         if (error instanceof EditConflict)
           sendJson(res, 409, { error: error.message, current: error.current });
@@ -167,8 +168,9 @@ export function registerWikiEditor(
   route(
     "wiki/character",
     "GET",
-    handle(async (req, res) => {
+    handle(async (req, res, viewer) => {
       const { id } = WikiCharacterQuerySchema.parse(queryOf(req.url));
+      refuseSystemAgent(currentConfig(api), viewer, id);
       sendJson(res, 200, (await character(id)) satisfies WikiCharacterResponse);
     }),
   );

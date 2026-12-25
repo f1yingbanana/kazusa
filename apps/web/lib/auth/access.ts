@@ -9,7 +9,8 @@ import {
   type Access,
 } from "@kazusa/client";
 import { isSameOrigin } from "../same-origin";
-import { hasOwnerSession, ownerSignInEnabled } from "./owner-session";
+import { checkGatewayToken, hasOwner, hasOwnerSession } from "./owner-session";
+import { memberOf, personOf, readWorldAccess } from "./world-access";
 
 export class AuthError extends Error {
   constructor(
@@ -18,6 +19,18 @@ export class AuthError extends Error {
   ) {
     super(message);
     this.name = "AuthError";
+  }
+}
+
+/**
+ * The world is its owner's and whoever they let in (`world-access`).
+ * `resolveViewer` throws it, so whatever asks who is there refuses them without
+ * a check of its own.
+ */
+export class PrivateWorldError extends AuthError {
+  constructor() {
+    super(401, "This world is private.");
+    this.name = "PrivateWorldError";
   }
 }
 
@@ -39,8 +52,10 @@ function getHeader(
  * Server-only deployment choice.
  *
  * - In local mode, zero-login owner with local: true.
- * - In public mode, every browser is a visitor with local: false, except one
- *   holding a signed owner cookie when owner sign-in is on (`owner-session`).
+ * - In public mode, a browser with a signed owner cookie is the owner
+ *   (`owner-session`), one that entered someone's access code plays or views as
+ *   they may (`world-access`), and any other is a visitor to a public world, or
+ *   refused. A server with no owner sign-in is a read-only demo: all visitors.
  * - In trusted-proxy mode, requires private wrapper authentication with
  *   timing-safe secret check, rejecting forged or duplicate identity headers.
  */
@@ -50,13 +65,21 @@ export function resolveViewer(request?: Request | Headers): Access {
     return accessForRole("owner", { local: true });
   }
   if (mode === "public") {
-    if (!ownerSignInEnabled())
-      return accessForRole("visitor", { local: false });
-    const owner = hasOwnerSession(getHeader(request, "cookie"));
-    return {
-      ...accessForRole(owner ? "owner" : "visitor", { local: false }),
-      signIn: true,
-    };
+    if (!hasOwner()) return accessForRole("visitor", { local: false });
+    if (hasOwnerSession(getHeader(request, "cookie")))
+      return { ...accessForRole("owner", { local: false }), signIn: true };
+    const member = memberOf(getHeader(request, "cookie"));
+    if (member)
+      return {
+        ...accessForRole(member.role === "play" ? "collaborator" : "visitor", {
+          local: false,
+        }),
+        signIn: true,
+        person: personOf(member),
+      };
+    if (!readWorldAccess().public && !vouched(request))
+      throw new PrivateWorldError();
+    return { ...accessForRole("visitor", { local: false }), signIn: true };
   }
   if (mode === "trusted-proxy") {
     const expectedSecret = process.env.KAZUSA_TRUSTED_PROXY_SECRET?.trim();
@@ -114,6 +137,14 @@ export function resolveViewer(request?: Request | Headers): Access {
     503,
     "Kazusa authentication is not configured correctly.",
   );
+}
+
+/** Whoever hosts the world may look in with its token, as `/status` does. */
+function vouched(request: Request | Headers | undefined): boolean {
+  const bearer = /^Bearer\s+(.+)$/i.exec(
+    getHeader(request, "authorization")?.trim() ?? "",
+  )?.[1];
+  return bearer !== undefined && checkGatewayToken(bearer);
 }
 
 /** Loopback names, as `scripts/dev.mjs` binds the desktop frontend. */

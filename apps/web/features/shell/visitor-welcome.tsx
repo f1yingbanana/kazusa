@@ -62,16 +62,18 @@ export function VisitorWelcome() {
   const t = useTranslations("shell.visitorWelcome");
   const tSocial = useTranslations("shell.social");
   const { open } = useUiStore((state) => state.visitorWelcome);
-  const { isReadOnly, isLoading } = useAccess();
+  const { access, isReadOnly, isLoading } = useAccess();
   const { world } = useSources();
   const visitor = isReadOnly && !isLoading;
+  // Someone the owner let in by name knows whose world it is.
+  const stranger = visitor && !access.person;
   const known = world !== undefined;
   const note = world?.visitorNote;
   const said = note && JSON.stringify([note.title, note.text]);
 
   useEffect(() => {
-    if (visitor && known && !seen(said)) openVisitorWelcome();
-  }, [visitor, known, said]);
+    if (stranger && known && !seen(said)) openVisitorWelcome();
+  }, [stranger, known, said]);
 
   const close = () => {
     markSeen(said);
