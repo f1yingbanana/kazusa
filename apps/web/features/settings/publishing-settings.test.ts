@@ -284,6 +284,7 @@ it("warns that a newer version is out, and publishes without it if told to", asy
   expect(await screen.findByText(isOut(2))).toBeTruthy();
   expect(screen.queryByText("Published")).toBeNull();
   expect(screen.getByText("Version 1")).toBeTruthy();
+  expect(screen.queryByRole("link")).toBeNull();
   fireEvent.click(await button("Update"));
   expect(openSettings).toHaveBeenCalledWith("updates");
 

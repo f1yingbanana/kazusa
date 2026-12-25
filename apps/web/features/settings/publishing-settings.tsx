@@ -391,7 +391,7 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                       {t(version ? "update" : "publish")}
                     </Button>
                   )}
-                  {check.page && !done ? (
+                  {check.page && !done && !behind ? (
                     <Button
                       render={
                         <a href={check.page} target="_blank" rel="noreferrer" />
