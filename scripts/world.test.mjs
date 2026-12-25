@@ -1500,6 +1500,8 @@ describe("a registry", () => {
     await publishWorld(root, { codes: codes() }, () => {});
     const sent = git(live, "rev-parse", "v1.0.0");
     expect(sent).not.toBe(made);
+    await publishWorld(root, { codes: codes() }, () => {});
+    git(live, "tag", "--delete", "v1.0.1");
     // The world is gone there, and its v1.0.0 is set aside as well.
     git(live, "config", "kazusa.published.world", "gone");
     seen.world = null;
@@ -1511,10 +1513,11 @@ describe("a registry", () => {
       "refs/kazusa/own/tags/v1.0.0/",
     );
     expect(aside.split("\n").toSorted()).toEqual([made, sent].toSorted());
-    // Nor is a version of that one an update to this one.
-    expect(git(live, "for-each-ref", "refs/kazusa/released/")).not.toContain(
-      sent,
-    );
+    // Nor is a later version of that one taken for one of this.
+    await expect(checkPublish(root)).resolves.toMatchObject({
+      problem: null,
+      version: "1.0.0",
+    });
   }, 40_000);
 
   it("gives a world to start and later versions of it", async () => {
