@@ -86,6 +86,22 @@ export const readDeleted = (
 ): DeletedCharacter | undefined =>
   readRecord(deletedFolder(workspaces, id), id);
 
+/**
+ * Whether someone's workspace is put away, even with a record nobody can read.
+ * It is until a restore begins, and from the end of a delete.
+ */
+export const isSetAside = (workspaces: string, id: string): boolean =>
+  existsSync(path.join(workspaces, KEPT, id));
+
+/** A record that also has `groups`. */
+export const withGroups = (
+  record: DeletedCharacter,
+  groups: readonly string[],
+): DeletedCharacter => ({
+  ...record,
+  groups: [...new Set([...record.groups, ...groups])],
+});
+
 /** Everyone deleted, so none of `cast`, the latest first. */
 export function listDeleted(
   workspaces: string,

@@ -513,7 +513,9 @@ describe("making and deleting a character", () => {
     } as unknown as OpenClawPluginApi;
     const setOnstage = vi.fn(async () => {});
     const stopTurn = vi.fn();
-    const setInGroups = vi.fn(async () => {});
+    const setInGroups = vi.fn(
+      async (_who: string, _groups: readonly string[], _present: boolean) => {},
+    );
     const linked = {
       path: "shared/wiki/concepts/choir.md",
       before: "",
@@ -530,10 +532,17 @@ describe("making and deleting a character", () => {
       planned?.(page);
       return page;
     };
-    const restorePage = vi.fn(({ path: file, text }: RemovedPage) =>
-      writeFileSync(path.join(root, file), text, { flag: "wx" }),
-    );
+    const restorePage = vi.fn(({ path: page, text }: RemovedPage) => {
+      const file = path.join(root, page);
+      writeFileSync(file, text, { flag: "wx" });
+      return () => {
+        const now = readFileSync(file, "utf8");
+        rmSync(file);
+        return now;
+      };
+    });
     let playedBy: string | undefined;
+    const play = vi.fn(async () => {});
     registerCharactersHttp(api, {
       taskman: {
         store: { lookup: vi.fn(async () => undefined) },
@@ -544,8 +553,15 @@ describe("making and deleting a character", () => {
       } as never,
       messaging: {
         onEvent: vi.fn(() => () => {}),
-        groupsOf: async () => ["choir-chat"],
-        setInGroups,
+        leaveGroups: async (
+          who: string,
+          planned: (groups: readonly string[]) => void,
+        ) => {
+          planned(["choir-chat"]);
+          await setInGroups(who, ["choir-chat"], false);
+        },
+        rejoinGroups: (who: string, groups: readonly string[]) =>
+          setInGroups(who, groups, true),
       } as never,
       broadcaster: new KazusaRealtimeBroadcaster(),
       stage: {
@@ -561,7 +577,7 @@ describe("making and deleting a character", () => {
       restorePage,
       players: watching,
       absence: { expect: vi.fn() },
-      play: vi.fn(async () => {}),
+      play,
     });
     const call = async (method: string, route: string, body?: unknown) => {
       const req = Object.assign(
@@ -723,12 +739,15 @@ describe("making and deleting a character", () => {
       withOwn.agents.entries["cleo-day"] = own;
       await writeFile(file, JSON.stringify(withOwn));
 
-      // Asked twice at once, it is done once.
-      const [first, second] = await Promise.all([
+      // Asked twice at once, it is done once, and nobody can play them.
+      const [first, second, claim] = await Promise.all([
         post("/kazusa/character/delete", { id: "cleo-day" }),
         post("/kazusa/character/delete", { id: "cleo-day" }),
+        post("/kazusa/player", { characterId: "cleo-day" }),
       ]);
       expect(second.status).toBe(404);
+      expect(claim.status).toBe(404);
+      expect(play).not.toHaveBeenCalled();
       expect(first).toEqual({
         status: 200,
         json: { id: "cleo-day", changed: [linked.path], relocated: [] },
@@ -756,6 +775,17 @@ describe("making and deleting a character", () => {
       expect(again.status).toBe(409);
       expect(JSON.stringify(again.json)).toContain("Cleo Day, who was deleted");
       await expect(access(workspaceOf("cleo-day"))).rejects.toThrow();
+
+      // Not even when what says whose it is can't be read.
+      const said = path.join(kept, "cleo-day", "deleted.json");
+      const whose = await readFile(said, "utf8");
+      await writeFile(said, "{");
+      expect(
+        (await post("/kazusa/character/create", { id: "cleo-day", name: "C" }))
+          .status,
+      ).toBe(409);
+      await expect(access(workspaceOf("cleo-day"))).rejects.toThrow();
+      await writeFile(said, whose);
 
       // Something else took their id: nothing is touched.
       await writeFile(pageFile, "# Another\n");
@@ -812,8 +842,12 @@ describe("making and deleting a character", () => {
         characters: [{ id: "cleo-day" }],
       });
       await expect(access(pageFile)).rejects.toThrow();
-      // Nor is anything half restored when it fails.
-      setInGroups.mockRejectedValueOnce(new Error("shut down"));
+      // Nor is anything half restored when it fails, and what someone wrote on
+      // their page meanwhile is there next time.
+      setInGroups.mockImplementationOnce(async () => {
+        await writeFile(pageFile, `${page}Edited.\n`);
+        throw new Error("shut down");
+      });
       expect((await restore()).status).toBe(400);
       expect((await written())["cleo-day"]).toBeUndefined();
       await expect(access(pageFile)).rejects.toThrow();
@@ -837,7 +871,7 @@ describe("making and deleting a character", () => {
         status: 200,
         json: { id: "cleo-day" },
       });
-      expect(await readFile(pageFile, "utf8")).toBe(page);
+      expect(await readFile(pageFile, "utf8")).toBe(`${page}Edited.\n`);
       expect(restorePage.mock.lastCall![0].edits).toEqual([linked, console]);
       expect((await written())["cleo-day"]).toEqual(own);
       expect(await readdir(workspaceOf("cleo-day"))).toEqual([
@@ -877,7 +911,7 @@ describe("making and deleting a character", () => {
       const alone = { agents: { entries: { amy: others.amy } } };
       await writeFile(file, JSON.stringify(alone));
       expect((await restore()).status).toBe(400);
-      expect(await readFile(pageFile, "utf8")).toBe(page);
+      expect(await readFile(pageFile, "utf8")).toBe(`${page}Edited.\n`);
       expect((await written())["cleo-day"]).toEqual(own);
       setInGroups.mockClear();
       for (const [event, handler] of vi.mocked(api.on).mock.calls)

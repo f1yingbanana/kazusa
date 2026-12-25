@@ -1009,8 +1009,9 @@ connect these modules in process.
   isn't listed. `character/restore` undoes all of it, inactive, except a line
   edited since (`undoEdits`); their tools are the rest of the cast's.
   `character/create` refuses an ID someone deleted still has. The three run one
-  at a time. `GET characters/deleted` lists them. Saves keep the folder; audits,
-  publishing and world updates skip it.
+  at a time, and taking a character to play waits for them; until someone is
+  restored nobody can add them to a chat. `GET characters/deleted` lists them.
+  Saves keep the folder; audits, publishing and world updates skip it.
 - **Knowledge (`knowledge.ts`)**: known places are exactly the character's
   cards, `workspaces/<id>/wiki/concepts/<place_id>.md`. **Visit loop**: with no
   card, **Where you are** shows the whole description; starting the next

@@ -478,6 +478,8 @@ export interface MessagingState {
   readonly deliveries: Map<string, MessageDelivery>;
   readonly chats: Map<string, ChatConversation>;
   readonly notifying: Set<string>;
+  /** Who is being deleted: nobody can bring them into a chat. */
+  readonly leaving: Set<string>;
   readonly flushing: Set<string>;
   /**
    * What each character is saying, in order: the first is being said, and sends
@@ -513,6 +515,7 @@ export function createMessagingState(): MessagingState {
     deliveries: new Map(),
     chats: new Map(),
     notifying: new Set(),
+    leaving: new Set(),
     flushing: new Set(),
     speeches: new Map(),
     typing: new Map(),
@@ -868,6 +871,8 @@ export class Messaging {
           ? this.refusal("guest-unreachable", actor, { who: guest })
           : `${guest} can't be in this chat.`,
       );
+    const gone = members.find((member) => this.shared.leaving.has(member));
+    if (gone) throw new Error(`Unknown character agent: ${gone}.`);
     if (configuredAgents) {
       for (const member of members) {
         if (!isUser(member) && !configuredAgents.has(member))
@@ -1521,43 +1526,59 @@ export class Messaging {
     return result;
   }
 
-  /** The groups someone is in. */
-  async groupsOf(who: string): Promise<string[]> {
-    await this.ready();
-    return [...this.chats.values()]
-      .filter((chat) => chat.kind === "group" && chat.members.includes(who))
-      .map((chat) => chat.id);
+  /**
+   * Takes someone being deleted out of every group, since a group with someone
+   * unknown in it takes no messages. `planned` hears which before they go, and
+   * nobody can add them to another until they rejoin.
+   */
+  async leaveGroups(
+    who: string,
+    planned: (groups: readonly string[]) => void,
+  ): Promise<void> {
+    await this.changeGroups(who, async () => {
+      const chats = [...this.chats.values()].filter(
+        (chat) => chat.kind === "group" && chat.members.includes(who),
+      );
+      planned(chats.map((chat) => chat.id));
+      this.shared.leaving.add(who);
+      for (const chat of chats) {
+        // Said while they are in it.
+        await this.announce(chat, who, [randomUUID()], "leaves the chat");
+        await this.saveChat({
+          ...chat,
+          members: chat.members.filter((member) => member !== who),
+          needsProjection: true,
+        });
+      }
+    });
   }
 
-  /**
-   * Takes someone being deleted out of these groups, since a group with someone
-   * unknown in it takes no messages, or puts them back when they are restored.
-   */
-  async setInGroups(
+  /** Puts someone back in the groups they left, when they are restored. */
+  async rejoinGroups(who: string, groups: readonly string[]): Promise<void> {
+    await this.changeGroups(who, async () => {
+      this.shared.leaving.delete(who);
+      for (const id of groups) {
+        const chat = this.chats.get(id);
+        if (!chat || chat.members.includes(who)) continue;
+        const updated: ChatConversation = {
+          ...chat,
+          members: [...chat.members, who].sort(),
+          needsProjection: true,
+        };
+        await this.saveChat(updated);
+        await this.announce(updated, who, [randomUUID()], "joins the chat");
+      }
+    });
+  }
+
+  private async changeGroups(
     who: string,
-    groups: readonly string[],
-    present: boolean,
+    change: () => Promise<void>,
   ): Promise<void> {
     PARTICIPANT_ID.parse(who);
     await this.serial.enqueue("messages", async () => {
       await this.init();
-      for (const id of groups) {
-        const chat = this.chats.get(id);
-        if (!chat || chat.members.includes(who) === present) continue;
-        const updated: ChatConversation = {
-          ...chat,
-          members: present
-            ? [...chat.members, who].sort()
-            : chat.members.filter((member) => member !== who),
-          needsProjection: true,
-        };
-        const text = present ? "joins the chat" : "leaves the chat";
-        const key = [id, who, text, String(this.deps.clock.time())];
-        // Said while they are in it.
-        if (!present) await this.announce(chat, who, key, text);
-        await this.saveChat(updated);
-        if (present) await this.announce(updated, who, key, text);
-      }
+      await change();
       await this.projectChats();
       await this.flushLedgers();
     });

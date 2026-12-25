@@ -1,11 +1,5 @@
 import { castOf, createConsole } from "../console.ts";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -76,6 +70,7 @@ import {
   renameCards,
   renamedText,
   orRestore,
+  writeAtomic,
   undoEdits,
   unlinkPage,
   type PageEdit,
@@ -317,8 +312,11 @@ export interface MemoryService {
     /** Told what goes, before the links do. */
     planned?: (page: RemovedPage) => void,
   ) => RemovedPage | undefined;
-  /** Puts a deleted page back, with the links to it. */
-  readonly restorePage: (page: RemovedPage) => void;
+  /**
+   * Puts a deleted page back, with the links to it. What it returns takes just
+   * those out again, and gives the page as it was by then.
+   */
+  readonly restorePage: (page: RemovedPage) => () => string;
   /** Public display name for a wiki link; never returns page contents. */
   readonly pageName: (reference: string) => string | undefined;
   /**
@@ -856,10 +854,11 @@ export function registerMemory(
       readSource(worldDir, id).exists ? removePage({ id, planned }) : undefined,
     restorePage: ({ path: page, text, edits }) => {
       const file = path.resolve(page);
-      mkdirSync(path.dirname(file), { recursive: true });
       // Back already, when a restore was cut short.
       const back = existsSync(file) && readFileSync(file, "utf8") === text;
-      if (!back) writeFileSync(file, text, { flag: "wx" });
+      if (!back && existsSync(file))
+        throw new Error(`There is already a page at ${page}.`);
+      if (!back) writeAtomic(file, text);
       alwaysKnown.clear();
       try {
         undoEdits(edits, process.cwd());
@@ -869,6 +868,24 @@ export function registerMemory(
       } finally {
         index.invalidateWorld();
       }
+      return () => {
+        const now = existsSync(file) ? readFileSync(file, "utf8") : text;
+        rmSync(file, { force: true });
+        alwaysKnown.clear();
+        try {
+          undoEdits(
+            edits.map(({ path: edited, before, after }) => ({
+              path: edited,
+              before: after,
+              after: before,
+            })),
+            process.cwd(),
+          );
+        } finally {
+          index.invalidateWorld();
+        }
+        return now;
+      };
     },
     sleep,
     warm: (request) => {

@@ -10,7 +10,11 @@ import type {
 import { useLiveStore } from "@/lib/live/state";
 import { useAccess } from "@/hooks/use-access";
 import { fetchDeletedCharacters } from "@/lib/source/characters/http";
-import { useSources, useCharactersResource } from "@/lib/source/provider";
+import {
+  CHARACTERS_KEY,
+  useSources,
+  useCharactersResource,
+} from "@/lib/source/provider";
 import { WIKI_KEY } from "@/lib/source/wiki/http";
 
 const EMPTY_CHARACTERS: readonly CharacterSummary[] = [];
@@ -78,19 +82,24 @@ export function useDeletedCharacters(): readonly DeletedCharacter[] {
 
 /**
  * Makes, deletes or restores a character, then has everything they may show in
- * read again, keeping what it shows meanwhile. Not a page's source: someone may
- * be editing it.
+ * read again, keeping what it shows meanwhile: also when it fails, as it may
+ * have stopped them. Done once the cast is there, to go to someone new. Not a
+ * page's source: someone may be editing it.
  */
 export function useCastChange() {
   const { mutate } = useSWRConfig();
   return useCallback(
     async <T>(change: () => Promise<T>): Promise<T> => {
-      const result = await change();
-      void mutate(
-        (key) =>
-          !(Array.isArray(key) && key[0] === WIKI_KEY && key[1] === "source"),
-      );
-      return result;
+      try {
+        return await change();
+      } finally {
+        void mutate(
+          (key) =>
+            key !== CHARACTERS_KEY &&
+            !(Array.isArray(key) && key[0] === WIKI_KEY && key[1] === "source"),
+        );
+        await mutate(CHARACTERS_KEY);
+      }
     },
     [mutate],
   );

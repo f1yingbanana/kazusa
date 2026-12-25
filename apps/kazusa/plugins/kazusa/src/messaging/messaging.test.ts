@@ -780,9 +780,27 @@ describe("conversation routing and management", () => {
     ];
     expect(await seen()).toEqual(whole);
 
-    const groups = await h.messaging.groupsOf("bob");
+    let groups: readonly string[] = [];
+    const leave = () =>
+      h.messaging.leaveGroups("bob", (planned) => {
+        groups = planned;
+      });
+    // Asked while they go, nobody can bring them back in.
+    const [, added] = await Promise.allSettled([
+      leave(),
+      h.messaging.manageChat(
+        "alice",
+        {
+          action: "add_members",
+          sessionKey: group.sessionKey,
+          members: ["bob"],
+        },
+        undefined,
+        cast,
+      ),
+    ]);
+    expect(added.status).toBe("rejected");
     expect(groups).toHaveLength(1);
-    await h.messaging.setInGroups("bob", groups, false);
     cast = new Set(["alice", "carol"]);
     expect(await seen()).toEqual([[["alice", "carol"]], []]);
     expect(
@@ -798,9 +816,19 @@ describe("conversation routing and management", () => {
     expect(later.recipients).toEqual(["carol"]);
 
     cast = new Set(["alice", "bob", "carol"]);
-    await h.messaging.setInGroups("bob", groups, true);
-    await h.messaging.setInGroups("bob", groups, true); // a restore tried again
+    await h.messaging.rejoinGroups("bob", groups);
+    await h.messaging.rejoinGroups("bob", groups); // a restore tried again
     expect(await seen()).toEqual(whole);
+    // Each time is told, with the clock paused too.
+    await leave();
+    const told = [...h.retained.values()].filter(
+      (message) => message.params.type === "action",
+    );
+    expect(told.map((message) => message.params.text)).toEqual([
+      "leaves the chat",
+      "joins the chat",
+      "leaves the chat",
+    ]);
   });
 
   it("rejects foreign keys, outsiders, removed members and edits to direct chats", async () => {

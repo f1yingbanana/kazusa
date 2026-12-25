@@ -153,9 +153,8 @@ export function withoutLinks(
     );
   const opening = OPENING.exec(text)?.[0] ?? "";
   // `everyone` there is the whole world, whatever a page is called.
-  refs.delete("everyone");
-  const head = withoutGroups(opening, refs);
-  refs.add(id.toLowerCase());
+  const groups = new Set([...refs].filter((ref) => ref !== "everyone"));
+  const head = withoutGroups(opening, groups);
   // A name with YAML's own marks in it could break a summary's quoting.
   return (
     plain(head, /["'\\:#]/u.test(name) ? id : name) +
@@ -178,8 +177,10 @@ function takenNames(
       OPENING.exec(text)?.[0],
       ...(text.match(/^# .+$/gmu) ?? []),
     ].join("\n");
-    // Only one that says it somewhere is worth parsing.
-    if (!names.some((name) => head.toLowerCase().includes(name))) continue;
+    // Only one that says it somewhere, or may in an escape, is worth parsing.
+    const lower = head.toLowerCase();
+    if (!head.includes("\\") && !names.some((name) => lower.includes(name)))
+      continue;
     const page = parsePage(text, file);
     for (const name of [page.id, page.name, ...page.aliases])
       taken.add(name.toLowerCase());
@@ -284,7 +285,7 @@ export function withoutPlace(
 }
 
 /** Writes a page whole or not at all. */
-function writeAtomic(file: string, text: string): void {
+export function writeAtomic(file: string, text: string): void {
   mkdirSync(path.dirname(file), { recursive: true });
   const temporary = path.join(
     path.dirname(file),
@@ -355,14 +356,14 @@ function undone(now: string, before: string, after: string): string {
     const head = OPENING.exec(text)?.[0] ?? "";
     return { head, lines: text.slice(head.length).split("\n") };
   });
-  const back = new Map(
-    was.lines.length === became.lines.length
-      ? became.lines.map((line, index) => [line, was.lines[index]])
-      : [],
-  );
+  // What each line was, in order: two can read the same without their links.
+  const back = new Map<string, string[]>();
+  if (was.lines.length === became.lines.length)
+    for (const [index, line] of became.lines.entries())
+      back.set(line, [...(back.get(line) ?? []), was.lines[index]]);
   return (
     (is.head === became.head ? was.head : is.head) +
-    is.lines.map((line) => back.get(line) ?? line).join("\n")
+    is.lines.map((line) => back.get(line)?.shift() ?? line).join("\n")
   );
 }
 
@@ -540,8 +541,8 @@ export function removePlacePages(params: {
   if (keepAs === undefined) unlinkSync(source);
   else writeAtomic(source, keepAs);
   if (placeFile(wikiDir, id)) return { changed: [] };
-  const changed = orRestore(source, text, () => [
-    ...rewriteAll(
+  const changed = orRestore(source, text, () => {
+    const mended = rewriteAll(
       markdownUnder(wikiDir).filter((file) => file !== source),
       cwd,
       (page) =>
@@ -549,19 +550,24 @@ export function removePlacePages(params: {
           id,
           ...(parent === undefined ? {} : { parent }),
         }),
-    ),
-    ...(keepAs === undefined
-      ? unlinkPage({
-          world: wikiDir,
-          wikis: [
-            wikiDir,
-            ...params.workspaces.map((dir) => path.join(dir, "wiki")),
-          ],
-          page: { ...parsePage(text, source), id },
-          cwd,
-        })
-      : []),
-  ]);
+    );
+    if (keepAs !== undefined) return mended;
+    try {
+      const unlinked = unlinkPage({
+        world: wikiDir,
+        wikis: [
+          wikiDir,
+          ...params.workspaces.map((dir) => path.join(dir, "wiki")),
+        ],
+        page: { ...parsePage(text, source), id },
+        cwd,
+      });
+      return [...mended, ...unlinked];
+    } catch (error) {
+      undoEdits(mended, cwd);
+      throw error;
+    }
+  });
   return {
     ...(parent === undefined ? {} : { parent }),
     changed: [...new Set(pathsOf(changed))],

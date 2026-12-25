@@ -367,6 +367,17 @@ describe("a deleted character", () => {
   });
 });
 
+describe("a character being restored", () => {
+  it("gets what a release adds, though the record is still there", () => {
+    const { live, v2 } = setup();
+    put(live, "workspaces/amy/deleted.json", "{}");
+    const added = "workspaces/amy/skills/new/SKILL.md";
+    put(v2, added, "# New\n");
+    apply(live, v2, planOf(live, v2));
+    expect(existsSync(path.join(live, added))).toBe(true);
+  });
+});
+
 describe("pending renames", () => {
   it("lists only the renames this world hasn't taken yet", () => {
     const { live, v2 } = setup();

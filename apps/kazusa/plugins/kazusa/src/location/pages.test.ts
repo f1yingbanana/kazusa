@@ -228,6 +228,64 @@ describe("place page files", () => {
     expect(remove().changed).toEqual(["characters/amy.md"]);
   });
 
+  it("leaves the map as it was when a link can't be taken out", () => {
+    const annex = page("annex", "parent: club\n");
+    const dir = wiki({
+      "world/concepts/school.md": page("school"),
+      "world/concepts/club.md": page("club", "parent: school\n"),
+      "world/concepts/annex.md": annex,
+      "amy/wiki/notes.md": "At the [[club]].\n",
+    });
+    chmodSync(path.join(dir, "amy/wiki"), 0o555);
+    try {
+      expect(() =>
+        removePlacePages({
+          wikiDir: path.join(dir, "world"),
+          workspaces: [path.join(dir, "amy")],
+          id: "club",
+          cwd: dir,
+        }),
+      ).toThrow("EACCES");
+    } finally {
+      chmodSync(path.join(dir, "amy/wiki"), 0o755);
+    }
+    expect(
+      readFileSync(path.join(dir, "world/concepts/annex.md"), "utf8"),
+    ).toBe(annex);
+  });
+
+  it("tells lines apart that read the same without their links", () => {
+    const before = "Met Rana.\nMet [[rana]].\nMet Rana.\n";
+    const dir = wiki({ "notes.md": before });
+    const file = path.join(dir, "notes.md");
+    const edits = unlinkPage({
+      world: dir,
+      wikis: [dir],
+      page: { id: "rana", name: "Rana", aliases: [] },
+      cwd: dir,
+    });
+    writeFileSync(file, `${readFileSync(file, "utf8")}Later.\n`);
+    undoEdits(edits, dir);
+    expect(readFileSync(file, "utf8")).toBe(`${before}Later.\n`);
+  });
+
+  it("goes by names said in an escape, and by a page called Everyone", () => {
+    const dir = wiki({
+      "set.md": '---\nname: Set\naliases: ["\\u0052adio"]\n---\n',
+      "notes.md":
+        "---\nknown: everyone\n---\n\nThe [[Radio]], and [[Everyone]].\n",
+    });
+    unlinkPage({
+      world: dir,
+      wikis: [dir],
+      page: { id: "crowd", name: "Everyone", aliases: ["Radio"] },
+      cwd: dir,
+    });
+    expect(readFileSync(path.join(dir, "notes.md"), "utf8")).toBe(
+      "---\nknown: everyone\n---\n\nThe [[Radio]], and Everyone.\n",
+    );
+  });
+
   it("puts the links to a page back, but on lines changed since", () => {
     const hall =
       "---\nname: Hall\nknown:\n  rana: knows\n  bob: knows\n---\n\nRun by [[rana]].\nAlso [[rana|her]].\n";

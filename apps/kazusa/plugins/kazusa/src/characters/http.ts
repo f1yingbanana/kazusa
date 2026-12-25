@@ -62,10 +62,12 @@ import {
   deletedFolder,
   type DeletedCharacter,
   dropRecord,
+  isSetAside,
   listDeleted,
   readDeleted,
   readRecord,
   setAside,
+  withGroups,
   workspacesDir,
   writeRecord,
 } from "./deleted.ts";
@@ -366,36 +368,43 @@ export function registerCharactersHttp(
     sendJson(res, 200, { statuses } satisfies StageResponse);
   });
 
+  // One at a time: each reads the cast and the wiki, then changes both.
+  // Who is played too: nobody can start playing someone being deleted.
+  const scope = globalThis as { [CAST_CHANGES]?: KeyedAsyncQueue };
+  const changes = (scope[CAST_CHANGES] ??= new KeyedAsyncQueue());
+
   // Who the person plays: a character of the cast, or nobody (watching). The
   // character they leave goes back to their own model first.
   route("player", "POST", async (req, res, viewer) => {
     const { characterId } = PlayPayloadSchema.parse(await readJsonBody(req));
-    const config = getConfig();
-    if (characterId !== null) {
-      if (!castOf(config).includes(characterId)) {
-        sendJson(res, 404, { error: `Character not found: ${characterId}` });
-        return;
+    await changes.enqueue("cast", async () => {
+      const config = getConfig();
+      if (characterId !== null) {
+        if (!castOf(config).includes(characterId)) {
+          sendJson(res, 404, { error: `Character not found: ${characterId}` });
+          return;
+        }
+        // The console wears them: one person can't be both.
+        if (characterId === systemConsole.face()) {
+          sendJson(res, 400, {
+            error:
+              viewer.role === "owner"
+                ? "They're the console operator. Pick someone else for that first."
+                : "They're the world's console operator, so nobody can play them.",
+          });
+          return;
+        }
       }
-      // The console wears them: one person can't be both.
-      if (characterId === systemConsole.face()) {
-        sendJson(res, 400, {
-          error:
-            viewer.role === "owner"
-              ? "They're the console operator. Pick someone else for that first."
-              : "They're the world's console operator, so nobody can play them.",
-        });
-        return;
-      }
-    }
-    const player = players.of(viewer);
-    const before = await player.playing();
-    await deps.play(player.person, characterId ?? undefined);
-    if (viewer.role === "collaborator" && characterId !== null)
-      deps.absence.expect(player.person.id);
-    const after = await player.playing();
-    for (const id of new Set([before?.id, after?.id]))
-      if (id) await broadcastStatus(id);
-    sendJson(res, 200, { player: after ?? null } satisfies PlayResponse);
+      const player = players.of(viewer);
+      const before = await player.playing();
+      await deps.play(player.person, characterId ?? undefined);
+      if (viewer.role === "collaborator" && characterId !== null)
+        deps.absence.expect(player.person.id);
+      const after = await player.playing();
+      for (const id of new Set([before?.id, after?.id]))
+        if (id) await broadcastStatus(id);
+      sendJson(res, 200, { player: after ?? null } satisfies PlayResponse);
+    });
   });
 
   // The owner ends someone's play: the character goes back to their own model.
@@ -412,9 +421,6 @@ export function registerCharactersHttp(
     sendJson(res, 200, { ok: true });
   });
 
-  // One at a time: each reads the cast and the wiki, then changes both.
-  const scope = globalThis as { [CAST_CHANGES]?: KeyedAsyncQueue };
-  const changes = (scope[CAST_CHANGES] ??= new KeyedAsyncQueue());
   const changing = (handle: Parameters<RouteRegistrar>[2]) =>
     ((req, res, viewer) =>
       changes.enqueue("cast", () => handle(req, res, viewer))) as typeof handle;
@@ -452,7 +458,7 @@ export function registerCharactersHttp(
         for (const id of castOf(getConfig())) {
           const record = readRecord(workspaceOf(id), id);
           if (!record) continue;
-          await deps.messaging.setInGroups(id, record.groups, true);
+          await deps.messaging.rejoinGroups(id, record.groups);
           dropRecord(workspaceOf(id));
         }
       })
@@ -480,6 +486,12 @@ export function registerCharactersHttp(
       if (deleted) {
         sendJson(res, 409, {
           error: `The ID ${id} belongs to ${deleted.name}, who was deleted. Restore them, or choose another ID.`,
+        });
+        return;
+      }
+      if (isSetAside(workspaces, id)) {
+        sendJson(res, 409, {
+          error: `The ID ${id} belongs to someone who was deleted, and the record of them can't be read. Choose another ID.`,
         });
         return;
       }
@@ -563,25 +575,19 @@ export function registerCharactersHttp(
       const entry = readCast().entries[id];
       if (!entry) throw new Error(`Character not found: ${id}`);
       const workspaces = workspacesDir();
-      // And any a delete or a restore cut short left them out of.
-      const groups = [
-        ...new Set([
-          ...(await deps.messaging.groupsOf(id)),
-          ...(readRecord(workspace, id)?.groups ?? []),
-        ]),
-      ];
       const text = readCharacterCard(worldWikiDir(api), id)?.text;
       const file = path.relative(
         process.cwd(),
         characterFile(worldWikiDir(api), id),
       );
-      const record: DeletedCharacter = {
+      let record: DeletedCharacter = {
         id,
         name,
         at: Date.now(),
         model: config.agents?.entries?.[id]?.model,
         deny: config.agents?.entries?.[id]?.tools?.deny ?? [],
-        groups,
+        // Any a delete or a restore cut short left them out of.
+        groups: readRecord(workspace, id)?.groups ?? [],
         ...(text === undefined
           ? {}
           : { page: { path: file, text, edits: [] } }),
@@ -589,9 +595,11 @@ export function registerCharactersHttp(
       let page: RemovedPage | undefined;
       await allOrNothing(async (undo) => {
         undo(() => dropRecord(workspace));
-        writeRecord(workspace, record);
-        undo(() => deps.messaging.setInGroups(id, groups, true));
-        await deps.messaging.setInGroups(id, groups, false);
+        undo(() => deps.messaging.rejoinGroups(id, record.groups));
+        await deps.messaging.leaveGroups(id, (groups) => {
+          record = withGroups(record, groups);
+          writeRecord(workspace, record);
+        });
         // All at once from here: nothing else runs in between.
         editCast((entries) => {
           delete entries[id];
@@ -605,7 +613,7 @@ export function registerCharactersHttp(
           writeRecord(workspace, { ...record, page: removed }),
         );
         const removed = page;
-        if (removed) undo(() => deps.restorePage(removed));
+        if (removed) undo(() => void deps.restorePage(removed));
         setAside(workspaces, id, workspace);
       });
       await castReloaded(getConfig, (ids) => !ids.includes(id));
@@ -661,15 +669,21 @@ export function registerCharactersHttp(
         return;
       }
       const wikis = [wikiDir, workspaces, ...cast.map(wikiOf)];
+      const { groups } = record;
+      let kept = record;
       await allOrNothing(async (undo) => {
         const workspace = bringBack(workspaces, id);
         undo(() => setAside(workspaces, id, workspace));
         if (page) {
-          deps.restorePage({
+          const takeOut = deps.restorePage({
             ...page,
             edits: page.edits.filter((edit) => within(edit.path, wikis)),
           });
-          undo(() => void deps.removePage(id));
+          undo(() => {
+            // With whatever was written on it meanwhile.
+            kept = { ...kept, page: { ...page, text: takeOut() } };
+            writeRecord(workspace, kept);
+          });
         }
         editCast((entries) => {
           entries[id] = castEntry(id, config, record);
@@ -680,8 +694,13 @@ export function registerCharactersHttp(
           }),
         );
         await castReloaded(getConfig, (now) => now.includes(id));
-        undo(() => deps.messaging.setInGroups(id, record.groups, false));
-        await deps.messaging.setInGroups(id, record.groups, true);
+        undo(() =>
+          deps.messaging.leaveGroups(id, (joined) => {
+            kept = withGroups(kept, joined);
+            writeRecord(workspace, kept);
+          }),
+        );
+        await deps.messaging.rejoinGroups(id, groups);
         dropRecord(workspace);
       });
       sendJson(res, 200, { id } satisfies CharacterCreateResponse);

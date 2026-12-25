@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { WorldPackageSchema } from "@kazusa/client";
-import { listDeleted } from "../characters/deleted.ts";
+import { isSetAside } from "../characters/deleted.ts";
 import { CARD_FILES, convertPage, foldKind } from "../characters/fold.ts";
 import { renamedText } from "../location/pages.ts";
 import { WORLD_PACKAGE } from "../world/package.ts";
@@ -416,15 +416,13 @@ export function planUpdate(
   const templateHash = (file: string) => template.ids.get(file);
 
   // Nothing new for someone deleted: it would take a restored one's place.
-  const deleted = new Set(
-    listDeleted(path.join(live, "workspaces"), []).map(({ id }) => id),
-  );
-  const ofDeleted = (file: string) =>
-    deleted.has(
-      CHARACTER.exec(file)?.[1] ??
-        /^workspaces\/([^/]+)\//.exec(file)?.[1] ??
-        "",
-    );
+  const isDeleted = (id: string) =>
+    isSetAside(path.join(live, "workspaces"), id);
+  const ofDeleted = (file: string) => {
+    const id =
+      CHARACTER.exec(file)?.[1] ?? /^workspaces\/([^/]+)\//.exec(file)?.[1];
+    return id !== undefined && isDeleted(id);
+  };
 
   const changes: Change[] = [];
   let keptTheirs = 0;
@@ -644,7 +642,7 @@ export function planUpdate(
     keptTheirs,
     // Not one this world has deleted.
     newCharacters: [...after].filter(
-      (who) => !before.has(who) && !inBase.has(who) && !deleted.has(who),
+      (who) => !before.has(who) && !inBase.has(who) && !isDeleted(who),
     ),
     removedCharacters: [...inBase].filter(
       (who) => !after.has(who) && before.has(who),
