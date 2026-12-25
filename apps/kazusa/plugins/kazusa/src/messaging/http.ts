@@ -278,7 +278,10 @@ export function registerMessagingHttp(
     if (!playing) throw new WatchingError();
     return { actor: playing, target };
   };
-  /** Refuses what someone invited does in a chat the console's agent is in. */
+  /**
+   * Refuses what someone invited does in a chat with the console's agent or a
+   * person outside the world: the owner's alone, old ones too.
+   */
   const refuseConsole = async (
     actor: Actor,
     target: {
@@ -287,7 +290,6 @@ export function registerMessagingHttp(
     },
   ): Promise<void> => {
     const console = systemConsole.agent();
-    if (!console) return;
     const present = [
       ...(target.members ?? []),
       ...(target.sessionKey
@@ -299,7 +301,7 @@ export function registerMessagingHttp(
           ]
         : []),
     ];
-    if (present.includes(console))
+    if (present.some((id) => id === console || isUser(id)))
       throw new Error("Only the world's owner talks with the system agent.");
   };
   /** Whoever of the person and their character is in this chat. */

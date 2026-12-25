@@ -1343,6 +1343,12 @@ describe("send_message SDK integration", () => {
       player: { id: "alice" },
       chats: [],
     });
+    // Nor do they show the owner that they write there.
+    const typing = await ask(h, "typing", invited("ichika"), {
+      sessionKey: "chat:direct:user:sensei",
+      isTyping: true,
+    });
+    expect(typing.status).toBe(400);
   });
 
   it("serves observed chats and any chat's history only when observing is on", async () => {

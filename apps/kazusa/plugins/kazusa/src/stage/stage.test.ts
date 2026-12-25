@@ -314,6 +314,18 @@ describe("playControl", () => {
     ]);
   });
 
+  it("ends only the play it was asked to, once its turn comes", async () => {
+    const h = setup();
+    await h.play(OTHER, "airi");
+    // They switch while ending their play of Airi waits its turn.
+    const switched = h.play(OTHER, "natsu");
+    const ended = h.play(OTHER, undefined, (id) => id === "airi");
+    await Promise.all([switched, ended]);
+    expect(await h.stage.playing(OTHER.id)).toBe("natsu");
+    await h.play(OTHER, undefined, (id) => id === "natsu");
+    expect(await h.stage.playing(OTHER.id)).toBeUndefined();
+  });
+
   it("never puts two people in one character", async () => {
     const h = setup();
     await h.play(SENSEI, "airi");

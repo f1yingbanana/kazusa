@@ -26,6 +26,7 @@ export interface Absence {
   here(person: string): () => void;
   /** Starts counting for someone with no page open. */
   expect(person: string): void;
+  isHere(person: string): boolean;
 }
 
 /** Calls `left` once someone has had no page open for `AWAY_MS`. */
@@ -43,6 +44,7 @@ export function createAbsence(left: (person: string) => void): Absence {
   };
   return {
     expect,
+    isHere: (person) => open.has(person),
     here(person) {
       shared().left = left;
       clearTimeout(timers.get(person));

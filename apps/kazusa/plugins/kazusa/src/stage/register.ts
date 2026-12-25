@@ -123,15 +123,23 @@ export interface PlayEffects {
   readonly warn?: (message: string) => void;
 }
 
+export type Play = (
+  person: Person,
+  id: string | undefined,
+  /**
+   * Asked with who they play once this switch's turn comes: `false` leaves
+   * everything as it is, for a decision that what came first made stale.
+   */
+  still?: (current: string | undefined) => boolean,
+) => Promise<void>;
+
 /**
  * Who a person plays: a character, or nobody (watching). One character per
  * person, never two people in one character. Switching hands the character they
  * leave back to their model before taking the next one over. Calls are taken
  * one at a time, so two switches never interleave.
  */
-export function playControl(
-  effects: PlayEffects,
-): (person: Person, id: string | undefined) => Promise<void> {
+export function playControl(effects: PlayEffects): Play {
   const { stage, clock } = effects;
   let queue: Promise<unknown> = Promise.resolve();
   /**
@@ -178,10 +186,10 @@ export function playControl(
     await step("their inbox", id, () => effects.drain(id));
   };
 
-  const play = async (person: Person, id: string | undefined) => {
+  const play: Play = async (person, id, still) => {
     await clock.init();
     const current = await stage.playing(person.id);
-    if (current === id) return;
+    if (current === id || still?.(current) === false) return;
     if (id !== undefined) {
       const record = await stage.lookup(id);
       if (record?.playedBy && record.playedBy !== person.id)
@@ -192,8 +200,8 @@ export function playControl(
     effects.changed?.();
   };
 
-  return (person, id) => {
-    const next = queue.then(() => play(person, id));
+  return (person, id, still) => {
+    const next = queue.then(() => play(person, id, still));
     queue = next.catch(() => undefined);
     return next;
   };

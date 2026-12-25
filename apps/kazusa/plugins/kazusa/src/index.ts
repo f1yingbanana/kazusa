@@ -182,14 +182,19 @@ export default definePluginEntry({
     // Someone invited who has gone leaves nobody standing still in the world:
     // their character goes back to their own model. The operator's stays theirs.
     const absence = createAbsence((person) => {
-      void (async () => {
-        const played = (await players.all()).find(
-          (one) => one.person.id === person,
-        );
-        if (played) await play(played.person, undefined);
-      })().catch((error: unknown) => {
-        api.logger.warn(`Couldn't end ${person}'s play: ${String(error)}`);
-      });
+      // From a timer that a request, long over, set.
+      inBackground(
+        api,
+        async () => {
+          const played = (await players.all()).find(
+            (one) => one.person.id === person,
+          );
+          if (played)
+            await play(played.person, undefined, () => !absence.isHere(person));
+        },
+        (error) =>
+          api.logger.warn(`Couldn't end ${person}'s play: ${String(error)}`),
+      );
     });
     api.on("gateway_start", () => {
       void (async () => {

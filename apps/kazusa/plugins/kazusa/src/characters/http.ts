@@ -1,4 +1,5 @@
 import { isUser } from "../identity.ts";
+import type { Play } from "../stage/register.ts";
 import { currentConfig } from "../current-config.ts";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import { resolveConfigPath } from "openclaw/plugin-sdk/state-paths";
@@ -17,7 +18,6 @@ import {
   type CharacterCreateResponse,
   PlayPayloadSchema,
   ReleasePayloadSchema,
-  type Person,
   type PlayResponse,
   StagePayloadSchema,
   type StageResponse,
@@ -210,7 +210,7 @@ export function registerCharactersHttp(
     /** Everyone who plays, and the character each does. */
     readonly players: Players;
     /** Plays a character, or nobody (`undefined`), with every effect. */
-    readonly play: (person: Person, id: string | undefined) => Promise<void>;
+    readonly play: Play;
     /** Someone invited has no page open yet, or none that was seen. */
     readonly absence: Pick<Absence, "expect">;
   },
@@ -352,7 +352,8 @@ export function registerCharactersHttp(
       ({ character }) => character === characterId,
     );
     if (played) {
-      await deps.play(played.person, undefined);
+      // They may switch first: whoever they play by then stays theirs.
+      await deps.play(played.person, undefined, (id) => id === characterId);
       await broadcastStatus(characterId);
     }
     sendJson(res, 200, { ok: true });
