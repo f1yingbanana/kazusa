@@ -672,11 +672,16 @@ describe("SetupGuide", () => {
       about: { problem: "newer", version: "0.12.0", here: "0.11.0" },
     };
     const fetchMock = vi.fn(
-      async (input: RequestInfo | URL, _init?: RequestInit) => {
+      async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = urlOf(input);
         if (url.startsWith("/setup/file"))
           return Response.json(failure ?? { received: 4 });
-        if (url === "/setup/world") return Response.json(opened);
+        if (url === "/setup/world")
+          return Response.json(
+            JSON.stringify(bodyJson(init)).includes('"file"')
+              ? opened
+              : WORLD_WITH_DEFAULT,
+          );
         if (url === "/setup")
           return Response.json(
             { error: "Raw", about: { problem: "replaced" } },
@@ -708,6 +713,13 @@ describe("SetupGuide", () => {
     await choose();
     const trust = await screen.findByRole("checkbox");
     expect(trust.getAttribute("aria-checked")).toBe("false");
+    // Another world takes its place, so it has to be chosen again.
+    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
+    await waitFor(() =>
+      expect(screen.queryByRole("radio", { name: /My harbor/ })).toBeNull(),
+    );
+    await choose();
+    await screen.findByRole("checkbox");
     // Its game goes on, so nobody is picked and nobody is played.
     expect(screen.queryByRole("button", { name: "Characters" })).toBeNull();
     expect(screen.getByText(/saved Dec 24, 2026/)).toBeTruthy();
@@ -715,7 +727,7 @@ describe("SetupGuide", () => {
     expect(screen.getAllByRole("radio").at(-1)).toBe(
       screen.getByRole("radio", { name: /My harbor/ }),
     );
-    fireEvent.click(trust);
+    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() => {
       const start = fetchMock.mock.calls.find(

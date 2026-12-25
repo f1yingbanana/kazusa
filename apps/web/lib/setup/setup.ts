@@ -813,8 +813,11 @@ export function createSetup(
   /** The file being sent, or the last one that was. */
   let sending:
     | {
-        /** Which sending of a file it is, by the page that sends it. */
-        readonly id: string;
+        /**
+         * Which sending of a file it is, by the page that sends it. None's once
+         * another world was picked.
+         */
+        id: string;
         readonly bytes: number;
         readonly input: PassThrough;
         /** The world in it, once it's open. */
@@ -959,6 +962,7 @@ export function createSetup(
       !turn.controller.signal.aborted
     )
       return turn.result as Promise<WorldOption>;
+    if (sending) sending.id = "";
     return take("pick", id, async (mine) => worldOption(await bring(id, mine)));
   }
 
@@ -1137,7 +1141,7 @@ export function createSetup(
    * first still goes on, and has only to wait for it.
    */
   function apply(request: SetupRequest): Promise<void> {
-    const key = `${request.world} ${request.file ?? ""}`;
+    const key = `${request.world} ${request.file ?? ""} ${Boolean(request.trusted)}`;
     if (turn?.kind === "start" && turn.key === key)
       return turn.result as Promise<void>;
     return take("start", key, async (mine) => {

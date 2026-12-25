@@ -43,8 +43,10 @@ import { loadGame, newSaveRef, saveGame, SHARED_DB } from "./saves.ts";
 import { clearAway } from "./old-worlds.ts";
 import {
   clearPlaced,
+  forgetPacked,
   isNewer,
   openWorldFile,
+  PACKED,
   packedWith,
   packSave,
   placeGame,
@@ -305,12 +307,12 @@ async function play(): Promise<void> {
 async function download(kazusaVersion = "0.11.0"): Promise<string> {
   const ref = newSaveRef(git);
   saveGame(git, world, ref, { kind: "save", kazusaVersion });
-  await packSave(bin, world, ref, {
+  const { commit } = await packSave(bin, world, ref, {
     kazusaVersion,
     newAgentDatabase,
     plainPicture: async (raw) => plainPicture(raw),
   });
-  return written(readPacked(bin, world));
+  return written(readPacked(bin, world, commit));
 }
 
 async function written({
@@ -635,6 +637,37 @@ describe("a world's file", () => {
       });
       rmSync(path.join(world, file));
     }
+  });
+
+  it("isn't made while a version since its release holds a key", async () => {
+    await play();
+    const notes = "workspaces/amy/notes.md";
+    const commit = (holds: string) => {
+      put(notes, holds);
+      git(["add", notes]);
+      git(["commit", "--quiet", "-m", "Notes"]);
+      git(["update-ref", `refs/heads/${PLAY}`, "HEAD"]);
+      return text(git, ["rev-parse", "--short", "HEAD"]);
+    };
+    const held = commit(`Mine: ${KEYS.provider}\n`);
+    commit("Mine.\n");
+    await expect(download()).rejects.toMatchObject({
+      about: { problem: "key", file: `${notes} (commit ${held})` },
+    });
+    // What was released is no secret any more.
+    git(["tag", "v1.1.0"]);
+    await expect(download()).resolves.toBeTruthy();
+  });
+
+  it("isn't read out once another was made", async () => {
+    await play();
+    await download();
+    expect(() => readPacked(bin, world, "a".repeat(40))).toThrow("no file");
+    const made = text(git, ["for-each-ref", "--format=%(objectname)", PACKED]);
+    forgetPacked(git, "a".repeat(40));
+    expect(text(git, ["for-each-ref", PACKED])).toContain(made);
+    forgetPacked(git, made);
+    expect(text(git, ["for-each-ref", PACKED])).toBe("");
   });
 
   it("brings what it would run only from someone trusted", async () => {

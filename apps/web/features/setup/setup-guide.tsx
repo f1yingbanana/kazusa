@@ -419,11 +419,14 @@ export function SetupGuide({
     if (response?.ok && body && !body.error) {
       const downloaded = body as WorldOption;
       setWorlds((current) => {
-        const next = current.map((entry) =>
-          entry.id === downloaded.id
-            ? { ...entry, ...downloaded }
-            : notHere(entry),
-        );
+        const next = current
+          // A file is sent again to be opened again.
+          .filter(({ id }) => id !== FILE_ID || id === downloaded.id)
+          .map((entry) =>
+            entry.id === downloaded.id
+              ? { ...entry, ...downloaded }
+              : notHere(entry),
+          );
         // One the list left out (it couldn't be reached then) joins it now.
         return current.some(({ id }) => id === downloaded.id)
           ? next

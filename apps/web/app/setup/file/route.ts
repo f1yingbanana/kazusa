@@ -1,7 +1,10 @@
 import { Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
 import { z } from "zod";
-import { packedWith } from "../../../../kazusa/plugins/kazusa/src/world/world-file.ts";
+import {
+  MAX_HEADER,
+  packedWith,
+} from "../../../../kazusa/plugins/kazusa/src/world/world-file.ts";
 import { requireMaintainer } from "../../../lib/auth/access";
 import { runScript } from "../../../lib/run-script";
 import type { FileAnswer } from "../../../lib/setup/send-file";
@@ -35,7 +38,15 @@ export async function POST(request: Request): Promise<Response> {
     request.body as ReadableStream<Uint8Array>,
   );
   if (at === 0) {
-    const start = Buffer.concat(await Array.fromAsync(part));
+    // More than that is left out, and the answer says to go on from there.
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of part) {
+      chunks.push(chunk);
+      size += chunk.length;
+      if (size >= MAX_HEADER) break;
+    }
+    const start = Buffer.concat(chunks);
     const version = packedWith(start.toString("latin1"));
     if (!version)
       return answer({ error: "", about: { problem: "other" } }, 400);

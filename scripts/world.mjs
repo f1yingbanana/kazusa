@@ -1103,8 +1103,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       deleteSave(git, world, id ?? "");
       return {};
     },
-    pack: async () => ({ name: await packFile(root, id ?? "", progress) }),
-    "forget-file": () => (forgetPacked(liveGit(root).git), {}),
+    pack: () => packFile(root, id ?? "", progress),
+    "forget-file": () => (forgetPacked(liveGit(root).git, id), {}),
     open: () =>
       openFile(
         root,
@@ -1150,6 +1150,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const { stdout, done } = readPacked(
       gitOrFail(root),
       world,
+      id ?? "",
       controller.signal,
     );
     await Promise.all([pipeline(stdout, process.stdout), done]);

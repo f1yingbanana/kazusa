@@ -7,10 +7,14 @@ export function GET(request: Request): Response {
   const denied = requireMaintainer(request);
   if (denied) return denied;
   const file = packing();
-  if (!file?.name || file.ref !== new URL(request.url).searchParams.get("ref"))
+  if (
+    !file?.name ||
+    !file.commit ||
+    file.ref !== new URL(request.url).searchParams.get("ref")
+  )
     return Response.json({ error: "There's no file of it." }, { status: 404 });
   return new Response(
-    streamScript("world.mjs", ["read-file"], request.signal, () =>
+    streamScript("world.mjs", ["read-file", file.commit], request.signal, () =>
       handedOver(file),
     ),
     {

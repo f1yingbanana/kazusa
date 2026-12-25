@@ -297,6 +297,34 @@ describe("episode chunks", () => {
     expect(reopened.chunkIndexState("test/one").embeddedThrough).toBe(2);
   });
 
+  it("indexes what was said again when its index didn't come along", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "kazusa-chunks-"));
+    const file = path.join(dir, "messages.sqlite");
+    try {
+      const open = () => {
+        delete (globalThis as Record<symbol, unknown>)[
+          Symbol.for("kazusa.messageDatabases")
+        ];
+        return openMessageDatabase({ path: file });
+      };
+      const store = open();
+      await save(store, [said("alice", "huddle:i", pair, 0, "a lighthouse")]);
+      store.closeQuiet(T0 + HOUR);
+      const found = (from: MessageStore) =>
+        ["lighthouse", "ALICE"].map(
+          (word) => from.findChunks("bob", word, { limit: 5 }).length,
+        );
+      // By what was said, not by who said it.
+      expect(found(store)).toEqual([1, 0]);
+      const raw = new DatabaseSync(file);
+      raw.exec("DROP TABLE chunk_text");
+      raw.close();
+      expect(found(open())).toEqual([1, 0]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("starts the tail after the last closed chunk, or up to `keep` before it in one conversation", async () => {
     const store = openMessageDatabase({ path: ":memory:" });
     // An earlier conversation, then a long one the cap cuts several times.

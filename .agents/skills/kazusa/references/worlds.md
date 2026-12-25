@@ -730,7 +730,8 @@ keeps a transcript entry over 1 KB compressed: each is unpacked and looked
 through, and stored as plain text if something in it was replaced. One that
 can't be unpacked stops the download. A file of the world's with a key in it
 (any but a picture, recording or typeface) stops it too and is named, since only
-its owner can say what it should be. A key of no known shape that somebody
+its owner can say what it should be. So does one in the history since the last
+release, which goes along (`pastFiles`). A key of no known shape that somebody
 pasted into a chat still goes, and file names aren't looked through. The world's
 own folder is written `{kazusa-world}`, and put back as the new one's.
 

@@ -675,16 +675,7 @@ function createStore({
 
   // The chunk schema; its rows are cut (or cut again) below, with a marker.
   db.exec(CHUNKS);
-  transaction(() => {
-    const unindexed = !db
-      .prepare("SELECT 1 FROM sqlite_master WHERE name = 'chunk_text'")
-      .get();
-    db.exec(CHUNK_SEARCH);
-    if (unindexed)
-      db.exec(
-        "INSERT INTO chunk_text (rowid, words) SELECT n, words FROM chunks WHERE closed IS NOT NULL",
-      );
-  });
+  db.exec(CHUNK_SEARCH);
 
   // Typo tolerance (`spelling.ts`) over every word said, as spelled. New
   // lines come all the time: a minute's staleness only misses a new word.
@@ -1047,6 +1038,10 @@ function createStore({
       createHash("sha256").update(chunk.words).digest("hex"),
       chunk.n,
     );
+    index(chunk);
+  }
+
+  function index(chunk: { readonly n: number; readonly ids: string }): void {
     indexChunk.run(
       chunk.n,
       (JSON.parse(chunk.ids) as string[])
@@ -1232,6 +1227,14 @@ function createStore({
       db.exec(
         "INSERT INTO chunk_progress (model, through) VALUES ('@built', 1)",
       );
+    });
+  // Chunks came without their index, in a world's file.
+  else if (!db.prepare("SELECT 1 FROM chunk_text LIMIT 1").get())
+    transaction(() => {
+      for (const chunk of db
+        .prepare("SELECT n, ids FROM chunks WHERE closed IS NOT NULL")
+        .all() as { n: number; ids: string }[])
+        index(chunk);
     });
 
   db.exec(`PRAGMA user_version = ${MESSAGES_VERSION}`);

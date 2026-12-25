@@ -950,6 +950,10 @@ describe("setup", () => {
         replaced,
       );
       expect(at()).toBe("harbor");
+      // Nor does one that was all here answer for a world that is gone.
+      await open(setup, "abc");
+      await setup.prepare("harbor");
+      await expect(setup.prepare("file", "a")).rejects.toMatchObject(replaced);
     });
 
     it("takes no more of it than was announced", async () => {

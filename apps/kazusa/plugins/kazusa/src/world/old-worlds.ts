@@ -133,7 +133,7 @@ async function isUntouched(
   }
 }
 
-/** Where copies wait in a world's new folder until all of them are there. */
+/** What ends the folder beside a world's where copies wait to be complete. */
 const COPYING = ".copying";
 
 /** Removes copies cut short: what they were made of is still in its place. */
@@ -142,8 +142,9 @@ export async function dropCopies(appDir: string): Promise<void> {
   for (const entry of await readdir(all, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const dir = path.join(all, entry.name);
-    await rm(path.join(dir, COPYING), { recursive: true, force: true });
-    await rmdir(dir).catch(() => {});
+    if (entry.name.endsWith(COPYING))
+      await rm(dir, { recursive: true, force: true });
+    else await rmdir(dir).catch(() => {});
   }
 }
 
@@ -218,7 +219,7 @@ export async function setAside(
       into = path.join(all, `${name}-${nth}`);
     }
   const ordered = gitLast(parts);
-  const copying = path.join(into, COPYING);
+  const copying = `${into}${COPYING}`;
   try {
     // A container's `world/` is a disk of its own, which nothing is renamed
     // from.
@@ -239,19 +240,19 @@ export async function setAside(
           recursive: true,
           verbatimSymlinks: true,
         });
+      await moveAll(copying, into, copied);
     } catch (error) {
       if (!isElsewhere) await moveAll(into, dir, ordered);
       throw error;
     }
-    await moveAll(copying, into, copied);
-    await rm(copying, { recursive: true, force: true });
     if (isElsewhere)
       for (const part of ordered)
         await rm(path.join(dir, part), { recursive: true, force: true });
   } catch (error) {
-    await rm(copying, { recursive: true, force: true }).catch(() => {});
     await removeEmpty(into);
     throw error;
+  } finally {
+    await rm(copying, { recursive: true, force: true }).catch(() => {});
   }
   await rmdir(dir).catch(() => {});
   return into;

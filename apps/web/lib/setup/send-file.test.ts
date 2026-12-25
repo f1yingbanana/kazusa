@@ -53,6 +53,11 @@ it("stops at the start of a file that can't be opened", async () => {
   expect(parts).toHaveLength(1);
 });
 
+it("says at once that an empty file is none", async () => {
+  expect(await send(0)).toMatchObject({ about: { problem: "other" } });
+  expect(parts).toEqual([]);
+});
+
 it("goes on from where a part was cut off", async () => {
   answers = [
     (at, size) => ({ received: at + size }),

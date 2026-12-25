@@ -595,25 +595,30 @@ describe("listWorlds and cloneWorld", () => {
     await expect(open(bytes)).rejects.toThrow("set up already");
   }, 20_000);
 
-  it("ends when it's stopped with more of a file on its way in", async () => {
-    const app = path.join(kazusa().root, "apps/kazusa");
-    const child = spawn(
-      process.execPath,
-      [path.resolve("scripts/world.mjs"), "open", "1000000"],
-      { env: { ...process.env, KAZUSA_APP_DIR: app } },
-    );
-    const id = "a".repeat(40);
-    child.stdin.write(
-      `# v2 git bundle\n${id} refs/kazusa/file/0.0.1\n\nPACK\0\0\0\x02\0\0\0\x05`,
-    );
-    // How far it has got.
-    await once(child.stdout, "data");
-    child.stdin.on("error", () => {});
-    child.stdin.write("\0".repeat(500_000));
-    child.kill("SIGTERM");
-    await once(child, "close");
-    expect(existsSync(path.join(app, "world/.state/arriving"))).toBe(false);
-  }, 10_000);
+  // Windows ends a program without telling it.
+  it.skipIf(process.platform === "win32")(
+    "ends when it's stopped with more of a file on its way in",
+    async () => {
+      const app = path.join(kazusa().root, "apps/kazusa");
+      const child = spawn(
+        process.execPath,
+        [path.resolve("scripts/world.mjs"), "open", "1000000"],
+        { env: { ...process.env, KAZUSA_APP_DIR: app } },
+      );
+      const id = "a".repeat(40);
+      child.stdin.write(
+        `# v2 git bundle\n${id} refs/kazusa/file/0.0.1\n\nPACK\0\0\0\x02\0\0\0\x05`,
+      );
+      // How far it has got.
+      await once(child.stdout, "data");
+      child.stdin.on("error", () => {});
+      child.stdin.write("\0".repeat(500_000));
+      child.kill("SIGTERM");
+      await once(child, "close");
+      expect(existsSync(path.join(app, "world/.state/arriving"))).toBe(false);
+    },
+    10_000,
+  );
 
   it("knows which addresses in a file are ones it offers itself", () => {
     const { root } = kazusa();

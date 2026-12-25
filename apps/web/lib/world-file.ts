@@ -7,6 +7,7 @@ interface Packing {
   progress?: WorldDownload;
   /** What the browser calls it, once it's ready. */
   name?: string;
+  commit?: string;
   error?: string;
   about?: FileProblem;
 }
@@ -31,8 +32,10 @@ export function pack(ref: string): Packing {
       mine.progress = progress;
     }),
   ).then((result) => {
-    if (result.ok) mine.name = String(result.value.name);
-    else {
+    if (result.ok) {
+      mine.commit = String(result.value.commit);
+      mine.name = String(result.value.name);
+    } else {
       mine.about = result.about;
       mine.error = result.error;
     }
@@ -42,7 +45,6 @@ export function pack(ref: string): Packing {
 
 /** It was read to its end, so its copy in the world's repository can go. */
 export async function handedOver(file: Packing): Promise<void> {
-  if (shared[PACKING] !== file) return;
-  shared[PACKING] = undefined;
-  await runScript("world.mjs", ["forget-file"], 30_000);
+  if (shared[PACKING] === file) shared[PACKING] = undefined;
+  await runScript("world.mjs", ["forget-file", file.commit!], 30_000);
 }

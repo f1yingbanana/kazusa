@@ -63,8 +63,19 @@ describe("findRegistry", () => {
       const secure = await registryAt(elsewhere, `https://${host}/harbor.git`);
       await expect(secure.list()).rejects.toThrow("doesn't know");
     }
-    const building = await registryAt(local, `${local}/harbor.git`);
-    await expect(building.list()).resolves.toHaveLength(1);
+    for (const [from, to] of [
+      [local, local],
+      ["https://192.168.0.5", "https://192.168.0.5"],
+    ]) {
+      const building = await registryAt(from, `${to}/harbor.git`);
+      await expect(building.list()).resolves.toHaveLength(1);
+    }
+    // One whose own address is only taken for private, too.
+    const mapped = await registryAt(
+      "https://[::ffff:203.0.113.7]",
+      "https://192.168.0.5/harbor.git",
+    );
+    await expect(mapped.list()).rejects.toThrow("doesn't know");
   });
 
   it("follows a site that moved, but not to this machine", async () => {

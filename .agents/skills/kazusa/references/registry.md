@@ -8,8 +8,8 @@ protocol) and `scripts/world.mjs` (what's done with it).
 `registries` in `apps/kazusa/world-sources.json` names the ones a copy asks,
 each an origin; `KAZUSA_REGISTRIES` (separated by commas) takes its place, for a
 registry being built. Addresses are https. One on this machine may be http. Only
-a registry on this machine or its network may name an address there
-(`src/world/address.ts`).
+a registry on this machine may name another address there or on its network
+(`src/world/address.ts`); one on that network may name its own.
 
 ## Finding one
 

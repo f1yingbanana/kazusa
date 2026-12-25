@@ -74,7 +74,7 @@ import { findSave, SHARED_DB, trailersOf } from "./saves.ts";
  */
 
 /** The one ref a file has; its last part is the Kazusa that made it. */
-const PACKED = "refs/kazusa/file/";
+export const PACKED = "refs/kazusa/file/";
 const GAME = ".state/kazusa/game.json";
 const MESSAGES = ".state/kazusa/messages.sqlite";
 const AGENT =
@@ -210,7 +210,7 @@ function publicAddress(address: string | undefined): string | undefined {
 /**
  * Makes the save `ref` into what its file holds, ready to be read out with
  * `readPacked`. The save itself, the world and its Gateway are left alone.
- * Returns what to call it.
+ * Returns it, and what to call it.
  */
 export async function packSave(
   bin: GitBinary,
@@ -228,7 +228,7 @@ export async function packSave(
     readonly plainPicture: (raw: Buffer) => Promise<Buffer>;
     readonly report?: (progress: GitProgress) => void;
   },
-): Promise<string> {
+): Promise<{ readonly name: string; readonly commit: string }> {
   const git = repoGit(bin, world);
   const save = findSave(git, ref);
   if (!save) throw new Error("That save is gone.");
@@ -292,6 +292,14 @@ export async function packSave(
         ...secretsHere(world),
       ].flatMap(writtenAs);
       refuseSecrets(bin, git, scratch, entries, secrets);
+      refuseSecrets(
+        bin,
+        git,
+        scratch,
+        pastFiles(git, save.base),
+        secrets,
+        save.base,
+      );
       replacements = new Map([
         ...secrets.map((secret) => [secret, REMOVED] as const),
         ...[world, realpathSync(world)]
@@ -346,15 +354,16 @@ export async function packSave(
     // Where this world is published, its creator goes on with that one.
     const at =
       registryEntry(git, "published") ?? registryEntry(git, "installed");
+    const registry = publicAddress(at?.registry);
     const trailers = Object.entries({
       "Saved-At": save.savedAt,
       "Sim-Time": save.simTime,
       "World-Version": save.version,
       "Kazusa-Version": kazusaVersion,
       Origin: publicAddress(originOf(git)),
-      Registry: at?.registry,
-      "Registry-World": at?.world,
-      "Registry-Page": at?.page,
+      Registry: registry,
+      "Registry-World": registry && at?.world,
+      "Registry-Page": registry && publicAddress(at?.page),
     }).flatMap(([key, value]) =>
       value === null || value === undefined ? [] : [`${key}: ${value}`],
     );
@@ -369,7 +378,8 @@ export async function packSave(
     const title = pkg.kazusa.title ?? pkg.displayName ?? pkg.name;
     const [date, time] = save.savedAt.split("T");
     // As every system and browser takes it.
-    return `${title.replace(/[\p{Cc}<>:"/\\|?*]+/gu, " ").trim()} ${date} ${time.slice(0, 5).replace(":", ".")}.kazusa`;
+    const name = `${title.replace(/[\p{Cc}<>:"/\\|?*]+/gu, " ").trim()} ${date} ${time.slice(0, 5).replace(":", ".")}.kazusa`;
+    return { name, commit };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -465,6 +475,39 @@ const MEDIA =
 /** How much of the world's own files is read at once. */
 const READ_AT_ONCE = 8 * 1024 ** 2;
 
+/**
+ * What the world's files once were, since the history of `base` goes along. Not
+ * what is in a release: others have that already.
+ */
+function pastFiles(git: Git, base: string): GameFile[] {
+  const listed = text(git, [
+    "rev-list",
+    "--objects",
+    base,
+    "--not",
+    "--tags",
+    "--remotes",
+  ])
+    .split("\n")
+    // A commit has no name after it.
+    .flatMap((line) => {
+      const [, blob, file] = /^(\w+) (.+)$/.exec(line) ?? [];
+      return blob ? [{ blob, path: file, mode: "" }] : [];
+    });
+  if (!listed.length) return [];
+  const kinds = text(
+    git,
+    ["cat-file", "--batch-check=%(objecttype) %(objectsize)"],
+    {
+      input: `${listed.map(({ blob }) => blob).join("\n")}\n`,
+    },
+  ).split("\n");
+  return listed.flatMap((file, n) => {
+    const [kind, bytes] = kinds[n].split(" ");
+    return kind === "blob" ? [{ ...file, bytes: Number(bytes) }] : [];
+  });
+}
+
 /** Refuses a world whose own files hold a key: only its owner can say which. */
 function refuseSecrets(
   bin: GitBinary,
@@ -472,16 +515,28 @@ function refuseSecrets(
   scratch: string,
   files: readonly { path: string; blob: string; bytes: number }[],
   secrets: readonly string[],
+  /** Where to look for the commit of each, for files of the past. */
+  past?: string,
 ): void {
-  const refuse = (file: string, content: string) => {
+  const refuse = (
+    { path: name, blob }: (typeof files)[number],
+    content: string,
+  ) => {
     if (
-      SECRET.test(content) ||
-      secrets.some((secret) => content.includes(secret))
+      !SECRET.test(content) &&
+      !secrets.some((secret) => content.includes(secret))
     )
-      throw new WorldFileError(
-        `${file} holds what looks like a key. Take it out, save, and download that.`,
-        { problem: "key", file },
-      );
+      return;
+    const commit =
+      past &&
+      text(git, ["log", "--format=%h", `--find-object=${blob}`, past])
+        .split("\n")
+        .at(-1);
+    const file = commit ? `${name} (commit ${commit})` : name;
+    throw new WorldFileError(
+      `${file} holds what looks like a key. Take it out, save, and download that.`,
+      { problem: "key", file },
+    );
   };
   const written = files.filter((file) => !MEDIA.test(file.path));
   const small = written.filter(({ bytes }) => bytes <= READ_AT_ONCE);
@@ -491,7 +546,7 @@ function refuseSecrets(
       batch.map(({ blob }) => blob),
     );
     for (const file of batch)
-      refuse(file.path, contents.get(file.blob)!.toString("utf8"));
+      refuse(file, contents.get(file.blob)!.toString("utf8"));
   }
   for (const file of written) {
     if (file.bytes <= READ_AT_ONCE) continue;
@@ -503,7 +558,7 @@ function refuseSecrets(
       // Each starts a little before the last one's end, for a key across it.
       for (let at = 0; at < file.bytes; at += READ_AT_ONCE - 4096) {
         const read = readSync(input, part, 0, READ_AT_ONCE, at);
-        refuse(file.path, part.toString("latin1", 0, read));
+        refuse(file, part.toString("latin1", 0, read));
       }
     } finally {
       closeSync(input);
@@ -512,23 +567,30 @@ function refuseSecrets(
   }
 }
 
-const packedRef = (git: Git): string | undefined =>
-  text(git, ["for-each-ref", "--format=%(refname)", PACKED]).split("\n")[0] ||
-  undefined;
+/** The ref of the one made, unless it isn't `commit` any more. */
+function packedRef(git: Git, commit?: string): string | undefined {
+  const [ref, at] = text(git, [
+    "for-each-ref",
+    "--format=%(refname) %(objectname)",
+    PACKED,
+  ]).split(/\s/);
+  return commit === undefined || at === commit ? ref || undefined : undefined;
+}
 
-/** Forgets the last one made; its space comes back with the old saves'. */
-export function forgetPacked(git: Git): void {
-  const ref = packedRef(git);
+/** Forgets the one made; its space comes back with the old saves'. */
+export function forgetPacked(git: Git, commit?: string): void {
+  const ref = packedRef(git, commit);
   if (ref) git(["update-ref", "-d", ref]);
 }
 
-/** The file itself, as it is made. */
+/** The file of `commit` itself, as it is made. */
 export function readPacked(
   bin: GitBinary,
   world: string,
+  commit: string,
   signal?: AbortSignal,
 ): { readonly stdout: Readable; readonly done: Promise<unknown> } {
-  const ref = packedRef(repoGit(bin, world));
+  const ref = packedRef(repoGit(bin, world), commit);
   if (!ref) throw new Error("There's no file to download.");
   return pipeGit(
     // Looking for likenesses between files takes far longer than it saves.
@@ -545,7 +607,7 @@ export function readPacked(
 const HEADER = new RegExp(
   `^# v2 git bundle\\n([0-9a-f]{40}) ${PACKED}([\\w.+-]+)\\n\\n`,
 );
-const MAX_HEADER = 1024;
+export const MAX_HEADER = 1024;
 
 /** The Kazusa a file is from, by its first bytes; undefined for no such file. */
 export const packedWith = (start: string): string | undefined =>

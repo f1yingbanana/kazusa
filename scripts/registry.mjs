@@ -18,9 +18,11 @@ export const isAddress = (url) =>
   URL.canParse(url) &&
   (/^https:\/\/\S+$/.test(url) || (/^http:\/\/\S+$/.test(url) && isLocal(url)));
 
-/** Where one at `origin` may lead: never to this machine or its network. */
+const hostOf = (url) => URL.parse(url)?.hostname;
+/** Where one at `origin` may lead: to this network only from this machine. */
 const leadsFrom = (origin) => (url) =>
-  isAddress(url) && (isPrivate(origin) || !isPrivate(url));
+  isAddress(url) &&
+  (!isPrivate(url) || isLocal(origin) || hostOf(url) === hostOf(origin));
 
 const RegistrySchema = z.object({
   name: z.string().trim().min(1).max(60),

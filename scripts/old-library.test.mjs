@@ -23,16 +23,23 @@ import { setAside } from "../apps/kazusa/plugins/kazusa/src/world/old-worlds.ts"
 import { clearLibrary } from "./old-library.mjs";
 
 /** Makes `old-worlds/` a disk of its own, with so much free. */
-const disk = vi.hoisted(() => ({ isAnother: false, isFull: false }));
+const disk = vi.hoisted(() => ({
+  isAnother: false,
+  isFull: false,
+  /** A name nothing is renamed to. */
+  refuses: undefined,
+}));
 vi.mock("node:fs/promises", async (original) => {
   const fs = await original();
   const isIn = (file) => String(file).includes("old-worlds");
   return {
     ...fs,
     rename: (from, to) =>
-      disk.isAnother && isIn(from) !== isIn(to)
-        ? Promise.reject(Object.assign(new Error("EXDEV"), { code: "EXDEV" }))
-        : fs.rename(from, to),
+      disk.refuses && String(to).endsWith(disk.refuses)
+        ? Promise.reject(Object.assign(new Error("EIO"), { code: "EIO" }))
+        : disk.isAnother && isIn(from) !== isIn(to)
+          ? Promise.reject(Object.assign(new Error("EXDEV"), { code: "EXDEV" }))
+          : fs.rename(from, to),
   };
 });
 vi.mock("node:fs", async (original) => {
@@ -64,6 +71,7 @@ let demo;
 beforeEach(async () => {
   disk.isAnother = false;
   disk.isFull = false;
+  disk.refuses = undefined;
   root = mkdtempSync(path.join(tmpdir(), "kazusa-library-"));
   app = path.join(root, "apps/kazusa");
   library = path.join(app, "library");
@@ -233,7 +241,19 @@ describe("clearLibrary", () => {
         expect(readFileSync(path.join(made[at], `shared/${n}`), "utf8")).toBe(
           dir,
         );
-    expect(made.flatMap((dir) => readdirSync(dir))).not.toContain(".copying");
+    expect(kept().toSorted()).toEqual(
+      made.map((dir) => path.basename(dir)).toSorted(),
+    );
+  });
+
+  it("leaves a world whole when a copy can't be put in its place", async () => {
+    disk.refuses = "package.json";
+    const names = readdirSync(demo).toSorted();
+    await expect(
+      setAside(app, demo, [".git"], ["package.json"]),
+    ).rejects.toThrow("EIO");
+    expect(readdirSync(demo).toSorted()).toEqual(names);
+    expect(kept()).toEqual([]);
   });
 
   it("fills no disk with a world that has no room there", async () => {
@@ -247,13 +267,14 @@ describe("clearLibrary", () => {
 
   it("clears what a copy cut short left", async () => {
     put(path.join(app, "old-worlds/.DS_Store"), "");
-    put(path.join(app, "old-worlds/world-1/.copying/a"), "a");
+    mkdirSync(path.join(app, "old-worlds/world-1"));
+    put(path.join(app, "old-worlds/world-1.copying/a"), "a");
+    // Somebody's own folder of that name stays.
     put(path.join(app, "old-worlds/world-2/.copying/a"), "a");
-    put(path.join(app, "old-worlds/world-2/package.json"), "{}");
     await clearLibrary(root);
     expect(kept()).toEqual([".DS_Store", "world-2"]);
     expect(readdirSync(path.join(app, "old-worlds/world-2"))).toEqual([
-      "package.json",
+      ".copying",
     ]);
   });
 

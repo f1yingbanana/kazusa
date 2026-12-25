@@ -63,10 +63,13 @@ export type Replacements = ReadonlyMap<string, string>;
 
 const SECRETS = new RegExp(SECRET, "g");
 
-/** `text` as it is, inside JSON, and inside JSON that is a string of JSON's. */
+/**
+ * `text` inside JSON that is a string of JSON's, inside JSON, and as it is: the
+ * longest first, or taking out a shorter one would leave half an escape.
+ */
 export function writtenAs(text: string): string[] {
   const inside = JSON.stringify(text).slice(1, -1);
-  return [text, inside, JSON.stringify(inside).slice(1, -1)];
+  return [JSON.stringify(inside).slice(1, -1), inside, text];
 }
 
 /** With what looks like a key taken out too, whoever's it is. */

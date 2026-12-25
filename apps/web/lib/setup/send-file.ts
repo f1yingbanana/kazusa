@@ -25,6 +25,7 @@ export async function sendFile(
   file: File,
   signal: AbortSignal,
 ): Promise<FileFailure | null> {
+  if (!file.size) return { error: "", about: { problem: "other" } };
   let at = 0;
   let failed = 0;
   while (at < file.size) {
