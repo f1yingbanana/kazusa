@@ -121,9 +121,13 @@
         "label": "일반",
         "description": "이름, 콘솔, 새 게임"
       },
+      "access": {
+        "label": "접근 권한",
+        "description": "이 월드를 열 수 있는 사람"
+      },
       "publishing": {
         "label": "게시",
-        "description": "이 월드를 다른 사람과 공유"
+        "description": "다른 사람이 자기 월드로 시작하게 합니다"
       },
       "models": {
         "label": "모델",
@@ -1505,13 +1509,16 @@
       "theirChats": "채팅 보기",
       "timeline": "타임라인",
       "deleteFriend": "친구 삭제",
+      "endPlay": "{name}의 플레이 종료",
+      "endPlayError": "플레이를 종료하지 못했습니다",
       "makeActive": "활성화",
       "makeInactive": "비활성화",
       "latestTurnFailed": "최근 턴 실패"
     },
     "statusLine": {
       "notSimulated": "시뮬레이션 안 함",
-      "npc": "NPC"
+      "npc": "NPC",
+      "playedBy": "{name} 플레이 중"
     },
     "chooser": {
       "nobodyKeyword": "없음",
@@ -1712,19 +1719,23 @@
       "title": "캐릭터로 플레이",
       "description": "월드 속 인물이 되어 플레이하거나 관전하세요.",
       "cancel": "취소",
+      "justWatch": "관전만 하기",
       "confirm": "확인",
       "chooserLabel": "플레이할 캐릭터",
       "chooserGroup": "플레이",
+      "playedBy": "{name} 플레이 중",
       "playedBySomeoneElse": "다른 사람이 플레이 중",
       "switchError": "전환할 수 없습니다",
       "observer": {
         "group": "관전",
         "label": "관전자",
         "sub": "아무도 플레이하지 않고 관전",
-        "summary": "월드의 모든 곳을 지켜보며, 월드 콘솔하고만 대화합니다."
+        "summary": "월드의 모든 곳을 지켜보며, 월드 콘솔하고만 대화합니다.",
+        "summaryInvited": "월드의 모든 곳을 지켜보며, 아무와도 대화하지 않습니다."
       },
       "outcome": {
         "systemAgent": "{name} 캐릭터는 콘솔 담당자입니다. 먼저 설정에서 다른 담당자를 선택하세요.",
+        "reserved": "{name} 캐릭터는 소유자의 콘솔 담당자라서 아무도 플레이할 수 없습니다.",
         "playedElsewhere": "다른 사용자가 이미 {name} 캐릭터로 플레이 중입니다.",
         "alreadyPlaying": "이미 {name} 캐릭터로 플레이 중입니다.",
         "alreadyWatching": "현재 관전 중입니다.",
@@ -2328,12 +2339,12 @@
       "owner": {
         "accessTitle": "소유자 권한",
         "accessDescription": "이 브라우저는 소유자로 로그인되어 있습니다.",
-        "signOut": "로그아웃",
-        "signInTitle": "소유자 로그인",
-        "signInDescription": "현재 관전 모드입니다. 플레이하거나 설정을 바꾸려면 {envPath}의 {tokenVar} 값으로 로그인하세요.",
-        "tokenLabel": "소유자 Gateway 토큰",
-        "tokenPlaceholder": "Gateway 토큰 붙여넣기",
-        "signIn": "로그인"
+        "signOut": "로그아웃"
+      },
+      "access": {
+        "title": "접근 코드",
+        "description": "받은 링크를 붙여넣으세요. 소유자라면 Gateway 토큰을 사용하세요.",
+        "linkOnly": "받은 링크를 붙여넣으세요."
       }
     },
     "general": {
@@ -2951,6 +2962,48 @@
         "reviewedTogether": "{count, plural, =2 {{names} 둘 다 상대에 대한 수면 정리 항목이므로 같은 사건에 함께 변합니다. 한쪽만 변하는 조건을 명확히 구분할 수 있을 때만 함께 두세요.} other {{names} 모두 상대에 대한 수면 정리 항목이므로 같은 사건에 함께 변합니다. 각각 다르게 변하는 조건을 명확히 구분할 수 있을 때만 함께 두세요.}}"
       }
     },
+    "access": {
+      "title": "접근 권한",
+      "description": "들어온 사람은 누구나 내 채팅을 포함한 모든 채팅을 읽을 수 있습니다.",
+      "loadErrorTitle": "접근할 수 있는 사람을 불러오지 못했습니다",
+      "tryAgain": "다시 시도",
+      "failedToast": "저장하지 못했습니다",
+      "local": {
+        "title": "이 월드는 이 컴퓨터에서만 열 수 있습니다",
+        "description": "친구를 초대하려면 <code>{command}</code>를 실행하고 표시되는 안내를 따르세요."
+      },
+      "loopback": {
+        "title": "여기서 복사한 링크는 이 컴퓨터에서만 열 수 있습니다",
+        "description": "터널 주소로 Kazusa를 연 다음 거기서 링크를 복사하세요."
+      },
+      "public": {
+        "label": "공개",
+        "off": "나와 아래 사람들만 열 수 있습니다.",
+        "on": "주소를 아는 사람은 누구나 이 월드를 볼 수 있습니다."
+      },
+      "people": {
+        "title": "사람",
+        "empty": "아직 아무도 없습니다.",
+        "addPerson": "사람 추가",
+        "addDescription": "이 사람이 플레이할 때 드는 AI 비용은 내가 냅니다.",
+        "nameLabel": "이름",
+        "roleLabel": "역할",
+        "roles": {
+          "play": "플레이 가능",
+          "view": "보기만 가능"
+        },
+        "roleAria": "{name} 님의 역할",
+        "copyLink": "링크 복사",
+        "copyLinkAria": "{name} 님의 링크 복사",
+        "copiedToast": "{name} 님의 링크를 복사했습니다",
+        "copyFailedToast": "링크를 복사하지 못했습니다",
+        "removeAria": "{name} 님 내보내기",
+        "removeTitle": "{name} 님을 내보낼까요?",
+        "removePlayer": "링크가 바로 작동을 멈추고, 플레이하던 캐릭터는 AI에게 돌아갑니다.",
+        "removeViewer": "링크가 바로 작동을 멈춥니다.",
+        "removeAgentConfirm": "이 월드에서 {name} 님 내보내기"
+      }
+    },
     "chatApps": {
       "title": "채팅 앱",
       "description": "외부 채팅 앱을 연결합니다.",
@@ -3265,12 +3318,20 @@
       "worldDefault": "월드 기본값",
       "charactersGroup": "캐릭터"
     },
-    "ownerGate": {
-      "title": "Kazusa 설정을 위해 로그인하세요",
-      "description": "이 Kazusa에는 아직 월드가 없습니다. 실행 중인 컴퓨터의 <code>{path}</code> 파일에 있는 Gateway 토큰 <code>{envVar}</code> 값으로 소유자가 로그인해 설정할 수 있습니다.",
-      "tokenLabel": "Gateway 토큰",
-      "tokenPlaceholder": "Gateway 토큰 붙여넣기",
-      "signIn": "로그인",
+    "accessGate": {
+      "title": "비공개 월드입니다",
+      "hint": "소유자에게 링크를 요청하세요. 소유자라면 Gateway 토큰을 사용하세요.",
+      "askHint": "소유자에게 링크를 요청하세요.",
+      "ownerSignIn": "내 월드인가요? <link>{host}에서 로그인</link>",
+      "setupTitle": "Kazusa 설정을 위해 로그인하세요",
+      "setupHint": "Gateway 토큰의 위치는 Kazusa를 실행 중인 터미널에 표시됩니다.",
+      "setupLabel": "Gateway 토큰",
+      "setupSignIn": "<link>{host}에서 로그인</link>"
+    },
+    "accessCode": {
+      "label": "접근 코드",
+      "enter": "입장",
+      "refused": "사용할 수 없는 코드입니다.",
       "unreachable": "Kazusa에 연결할 수 없습니다. 다시 시도하세요."
     },
     "startOver": {

@@ -1159,8 +1159,8 @@ export function registerVoices(
     return { may, auto: may && when !== "asked" };
   };
 
-  route("voice/cast", "GET", async (_req, res, role) => {
-    const { may, auto } = await hearing(role);
+  route("voice/cast", "GET", async (_req, res, viewer) => {
+    const { may, auto } = await hearing(viewer.role);
     if (!may) {
       sendJson(res, 200, { ids: [], auto: false } satisfies VoiceCastResponse);
       return;
@@ -1174,8 +1174,8 @@ export function registerVoices(
     sendJson(res, 200, { ids, auto } satisfies VoiceCastResponse);
   });
 
-  route("voice/speak", "POST", async (req, res, role) => {
-    if (!(await hearing(role)).may) {
+  route("voice/speak", "POST", async (req, res, viewer) => {
+    if (!(await hearing(viewer.role)).may) {
       sendJson(res, 403, { error: "Only players hear voices here." });
       return;
     }

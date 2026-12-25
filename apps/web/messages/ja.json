@@ -121,9 +121,13 @@
         "label": "一般",
         "description": "名前、コンソール、新しいゲーム"
       },
+      "access": {
+        "label": "アクセス",
+        "description": "このワールドを開ける人"
+      },
       "publishing": {
         "label": "公開",
-        "description": "このワールドをほかの人と共有"
+        "description": "ほかの人が自分用に始められます"
       },
       "models": {
         "label": "モデル",
@@ -1505,13 +1509,16 @@
       "theirChats": "チャット一覧",
       "timeline": "タイムライン",
       "deleteFriend": "フレンドを削除",
+      "endPlay": "{name}のプレイを終了",
+      "endPlayError": "プレイを終了できませんでした",
       "makeActive": "アクティブにする",
       "makeInactive": "非アクティブにする",
       "latestTurnFailed": "直前のターンに失敗"
     },
     "statusLine": {
       "notSimulated": "シミュレート対象外",
-      "npc": "NPC"
+      "npc": "NPC",
+      "playedBy": "{name}が操作中"
     },
     "chooser": {
       "nobodyKeyword": "なし",
@@ -1712,19 +1719,23 @@
       "title": "キャラクターとして参加",
       "description": "ワールドの誰かになりきるか、オブザーバーとして見守ります。",
       "cancel": "キャンセル",
+      "justWatch": "観戦だけする",
       "confirm": "確定",
       "chooserLabel": "操作する対象",
       "chooserGroup": "参加",
+      "playedBy": "{name}が操作中",
       "playedBySomeoneElse": "ほかのプレイヤーが操作中",
       "switchError": "切り替えられませんでした",
       "observer": {
         "group": "観戦",
         "label": "オブザーバー",
         "sub": "誰にもなりきらずに見守る",
-        "summary": "あらゆる場所の出来事を見られます。話せる相手はワールドのコンソールだけです。"
+        "summary": "あらゆる場所の出来事を見られます。話せる相手はワールドのコンソールだけです。",
+        "summaryInvited": "あらゆる場所の出来事を見られます。誰とも話せません。"
       },
       "outcome": {
         "systemAgent": "{name}はコンソール担当です。先に「設定」で別の担当を選んでください。",
+        "reserved": "{name}はオーナーのコンソール担当なので、誰も操作できません。",
         "playedElsewhere": "すでに別の人が{name}として参加しています。",
         "alreadyPlaying": "すでに{name}として参加中です。",
         "alreadyWatching": "現在観戦中です。",
@@ -2328,12 +2339,12 @@
       "owner": {
         "accessTitle": "オーナー権限",
         "accessDescription": "このブラウザーはオーナーとしてサインイン済みです。",
-        "signOut": "サインアウト",
-        "signInTitle": "オーナーサインイン",
-        "signInDescription": "現在このワールドを閲覧中です。操作や設定変更を行うには、{envPath} にある {tokenVar} でサインインしてください。",
-        "tokenLabel": "オーナーGatewayトークン",
-        "tokenPlaceholder": "Gatewayトークンを貼り付け",
-        "signIn": "サインイン"
+        "signOut": "サインアウト"
+      },
+      "access": {
+        "title": "アクセスコード",
+        "description": "もらったリンクを貼り付けてください。所有者は Gateway トークンを使います。",
+        "linkOnly": "もらったリンクを貼り付けてください。"
       }
     },
     "general": {
@@ -2951,6 +2962,48 @@
         "reviewedTogether": "{count, plural, other {{names}はいずれも相手への振り返りで更新されるため、同じ出来事で連動して変化します。一方だけが動く条件を明確に分けられる場合のみ併用してください。}}"
       }
     },
+    "access": {
+      "title": "アクセス",
+      "description": "参加した人は全員、あなたのチャットを含むすべてのチャットを読めます。",
+      "loadErrorTitle": "アクセスできる人を読み込めませんでした",
+      "tryAgain": "もう一度試す",
+      "failedToast": "保存できませんでした",
+      "local": {
+        "title": "このワールドを開けるのは、このパソコンだけです",
+        "description": "友だちを招待するには、<code>{command}</code> を実行し、表示される手順に従ってください。"
+      },
+      "loopback": {
+        "title": "ここでコピーしたリンクは、このパソコンでしか開けません",
+        "description": "トンネルのアドレスで Kazusa を開いてから、リンクをコピーしてください。"
+      },
+      "public": {
+        "label": "公開",
+        "off": "開けるのは、あなたと下のメンバーだけです。",
+        "on": "アドレスを知っている人は誰でも、このワールドを閲覧できます。"
+      },
+      "people": {
+        "title": "メンバー",
+        "empty": "まだ誰もいません。",
+        "addPerson": "メンバーを追加",
+        "addDescription": "メンバーが操作するときの AI の費用は、あなたの負担です。",
+        "nameLabel": "名前",
+        "roleLabel": "権限",
+        "roles": {
+          "play": "操作可",
+          "view": "閲覧のみ"
+        },
+        "roleAria": "{name} の権限",
+        "copyLink": "リンクをコピー",
+        "copyLinkAria": "{name} のリンクをコピー",
+        "copiedToast": "{name} のリンクをコピーしました",
+        "copyFailedToast": "リンクをコピーできませんでした",
+        "removeAria": "{name} を削除",
+        "removeTitle": "{name} を削除しますか？",
+        "removePlayer": "リンクはすぐに使えなくなり、操作していたキャラクターは AI に戻ります。",
+        "removeViewer": "リンクはすぐに使えなくなります。",
+        "removeAgentConfirm": "このワールドから {name} を削除"
+      }
+    },
     "chatApps": {
       "title": "チャットアプリ",
       "description": "外部のチャットアプリと連携します。",
@@ -3265,12 +3318,20 @@
       "worldDefault": "ワールド既定",
       "charactersGroup": "キャラクター"
     },
-    "ownerGate": {
-      "title": "サインインしてKazusaをセットアップ",
-      "description": "このKazusaにはまだワールドがありません。稼働中の端末の <code>{path}</code> にあるGatewayトークン（<code>{envVar}</code>）でオーナーがサインインして作成します。",
-      "tokenLabel": "Gatewayトークン",
-      "tokenPlaceholder": "Gatewayトークンを貼り付け",
-      "signIn": "サインイン",
+    "accessGate": {
+      "title": "このワールドは非公開です",
+      "hint": "所有者にリンクをもらってください。所有者は Gateway トークンを使います。",
+      "askHint": "所有者にリンクをもらってください。",
+      "ownerSignIn": "あなたのワールドですか？<link>{host} でサインイン</link>",
+      "setupTitle": "サインインしてKazusaをセットアップ",
+      "setupHint": "Gateway トークンの場所は、Kazusaを実行しているターミナルに表示されています。",
+      "setupLabel": "Gateway トークン",
+      "setupSignIn": "<link>{host} でサインイン</link>"
+    },
+    "accessCode": {
+      "label": "アクセスコード",
+      "enter": "入る",
+      "refused": "このコードは使えません。",
       "unreachable": "Kazusaに接続できませんでした。もう一度お試しください。"
     },
     "startOver": {

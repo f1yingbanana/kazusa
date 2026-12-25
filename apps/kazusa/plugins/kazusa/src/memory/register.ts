@@ -32,6 +32,7 @@ import {
   createRouteRegistrar,
   readJsonBody,
   TEXT_BODY_BYTES,
+  refuseSystemAgent,
   sendJson,
 } from "../http/helpers.ts";
 import type { Clock } from "../clock/clock.ts";
@@ -1391,8 +1392,9 @@ export function registerMemory(
     group: page.group,
     ...(page.seen ? { seen: page.seen } : {}),
   });
-  route("wiki", "GET", async (req, res) => {
+  route("wiki", "GET", async (req, res, viewer) => {
     const agent = params(req).get("agent");
+    refuseSystemAgent(currentConfig(api), viewer, agent);
     const pages = agent
       ? index.personal(agent).values()
       : index.world().pages.values();
@@ -1401,7 +1403,7 @@ export function registerMemory(
       upgraded: index.world().upgraded,
     } satisfies WikiListResponse);
   });
-  route("wiki/page", "GET", async (req, res) => {
+  route("wiki/page", "GET", async (req, res, viewer) => {
     const query = params(req);
     const id = query.get("id");
     if (!id) {
@@ -1409,6 +1411,7 @@ export function registerMemory(
       return;
     }
     const agent = query.get("agent");
+    refuseSystemAgent(currentConfig(api), viewer, agent);
     const world = index.world().pages.get(id);
     const personal = agent ? index.personal(agent).get(id) : undefined;
     sendJson(res, 200, {
@@ -1514,13 +1517,14 @@ export function registerMemory(
     return path.join(workspaceOf(agent), "wiki");
   };
   // Editing by hand: the Markdown is the page, so the next turn reads it.
-  route("wiki/source", "GET", async (req, res) => {
+  route("wiki/source", "GET", async (req, res, viewer) => {
     const query = params(req);
     const id = WikiSavePayloadSchema.shape.id.parse(query.get("id"));
     const kind = WikiKindSchema.optional().parse(
       query.get("kind") ?? undefined,
     );
     const agent = query.get("agent");
+    refuseSystemAgent(currentConfig(api), viewer, agent);
     // A new page of theirs goes where the world keeps the same thing.
     const fallback = kind ?? index.world().pages.get(id)?.kind;
     sendJson(res, 200, readSource(wikiRoot(agent), id, fallback));
@@ -1767,8 +1771,9 @@ export function registerMemory(
     await sleep.consolidate(agent);
     sendJson(res, 200, { asked: agent });
   });
-  route("memory/runs", "GET", async (req, res) => {
+  route("memory/runs", "GET", async (req, res, viewer) => {
     const agent = params(req).get("agent");
+    refuseSystemAgent(currentConfig(api), viewer, agent);
     if (!agent) {
       sendJson(res, 400, { error: "Missing required agent query parameter." });
       return;

@@ -20,7 +20,7 @@ import { render } from "@/lib/i18n/testing";
 import type { SetupStatus, WorldOption } from "@/lib/setup/setup";
 import { resetPreferences } from "@/lib/state/preferences-store";
 import { createAgent } from "@/ui/agent";
-import { OwnerGate } from "./owner-gate";
+import { AccessGate } from "./access-gate";
 import { SetupGuide } from "./setup-guide";
 import { StartOver } from "./start-over";
 
@@ -555,7 +555,7 @@ describe("SetupGuide", () => {
     ).toBe("sk-or-test");
   });
 
-  it("renders StartOver and OwnerGate with accessible controls", async () => {
+  it("renders StartOver and AccessGate with accessible controls", async () => {
     const agent = createAgent();
     render(createElement(StartOver));
     expect(
@@ -563,13 +563,13 @@ describe("SetupGuide", () => {
     ).toBeTruthy();
     cleanup();
 
-    render(createElement(OwnerGate));
+    render(createElement(AccessGate, { setup: true }));
     const labels = agent
       .snapshot()
       .filter((entry) => !entry.offPage && entry.component !== "more")
       .map((entry) => entry.label);
     expect(labels).toContain("Gateway token");
-    expect(labels).toContain("Sign in");
+    expect(labels).toContain("Enter");
 
     await act(async () => {
       const res = await agent.act({

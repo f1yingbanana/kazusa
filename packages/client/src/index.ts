@@ -124,8 +124,9 @@ export const ActorSchema = z.object({ id: z.string(), name: z.string() });
 export type Actor = z.infer<typeof ActorSchema>;
 
 /**
- * GET /kazusa/chats: the operator's own (their console with the system agent)
- * and those of the character they play, each from its owner's side.
+ * GET /kazusa/chats: those of the character the person plays, and for the
+ * world's owner their console with the system agent, each from its owner's
+ * side.
  */
 export const ChatsResponseSchema = z.object({
   /** The person at the keyboard, outside the world. */
@@ -610,6 +611,8 @@ export const WorldMetaSchema = z.object({
       agent: z.string(),
     })
     .optional(),
+  /** The character the console wears, whom nobody can play. */
+  consoleFace: z.string().optional(),
 });
 export type WorldMeta = z.infer<typeof WorldMetaSchema>;
 
@@ -710,10 +713,17 @@ export function authorName(author: WorldPackage["author"]): string | undefined {
 
 /** GET /kazusa/world. Missing capability keys mean "unavailable". */
 export const WorldResponseSchema = z.object({
-  /** The person at the keyboard, outside the world. */
+  /**
+   * The person at the keyboard, outside the world: whoever is asking, or its
+   * owner for a visitor.
+   */
   operator: ActorSchema,
   /** The character they play, or `null` while watching. */
   player: ActorSchema.nullable(),
+  /** Everyone playing now, and whom. Absent for a visitor. */
+  players: z
+    .array(z.object({ person: ActorSchema, character: z.string() }))
+    .optional(),
   serverNow: z.number(),
   clock: ClockStateSchema,
   capabilities: z.partialRecord(DomainSchema, CapabilitySchema),
@@ -1915,6 +1925,12 @@ export const PlayResponseSchema = z.object({
 });
 export type PlayResponse = z.infer<typeof PlayResponseSchema>;
 
+/** POST /kazusa/player/release. Ends whoever's play of this character. */
+export const ReleasePayloadSchema = z.object({
+  characterId: z.string().min(1),
+});
+export type ReleasePayload = z.infer<typeof ReleasePayloadSchema>;
+
 /** A character's id: a page id, like `airi-kurimura`. */
 export const CharacterIdSchema = WikiIdSchema;
 
@@ -2650,11 +2666,8 @@ export type PlacesStreamEvent = z.infer<typeof PlacesStreamEventSchema>;
 export const WorldStreamEventSchema = z.object({ type: z.literal("world") });
 export type WorldStreamEvent = z.infer<typeof WorldStreamEventSchema>;
 
-/** The person switched who they play: refetch the world and the chats. */
-export const PlayerStreamEventSchema = z.object({
-  type: z.literal("player"),
-  player: ActorSchema.nullable(),
-});
+/** Someone switched who they play: refetch the world and the cast. */
+export const PlayerStreamEventSchema = z.object({ type: z.literal("player") });
 export type PlayerStreamEvent = z.infer<typeof PlayerStreamEventSchema>;
 
 /** Something changed between two characters' friends lists. */

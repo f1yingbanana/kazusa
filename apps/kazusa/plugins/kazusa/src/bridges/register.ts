@@ -121,8 +121,8 @@ export function registerBridges(
   api: OpenClawPluginApi,
   deps: {
     readonly messaging: Messaging;
-    /** Who the person at the keyboard is, and whom they play. */
-    readonly player: Pick<Player, "operator" | "playing">;
+    /** The operator, and whom they play: the only one with an account here. */
+    readonly player: Pick<Player, "person" | "playing">;
     /** Each person's own settings, where a linked account is kept. */
     readonly userSettings?: UserSettingsStore;
     /** The characters there are, for checking members. */
@@ -180,9 +180,8 @@ export function registerBridges(
       personOf: async (accountId) => {
         const person = await settings.byDiscord(accountId);
         if (!person) return undefined;
-        // Only the operator plays anyone until collaborators come.
         const actor =
-          person === player.operator.id ? await player.playing() : undefined;
+          person === player.person.id ? await player.playing() : undefined;
         return { person, ...(actor ? { actor } : {}) };
       },
       ...(deps.pictures
@@ -375,9 +374,9 @@ export function registerBridges(
     sendJson(res, 200, respond());
   });
 
-  // Each person's own Discord account, for anyone who plays.
+  // The operator's own Discord account.
   const account = async (): Promise<BridgeAccountResponse> => {
-    const { discord } = await settings.get(player.operator.id);
+    const { discord } = await settings.get(player.person.id);
     const status = bridge.status;
     return {
       account: discord
@@ -392,12 +391,12 @@ export function registerBridges(
   route("bridges/account/code", "POST", async (_req, res) => {
     if (bridge.status.state !== "connected")
       throw new Error("There's no Discord bot connected to link with yet.");
-    const { code, until } = bridge.makeCode(player.operator.id);
+    const { code, until } = bridge.makeCode(player.person.id);
     sendJson(res, 200, { code, until } satisfies BridgeLinkCodeResponse);
   });
   route("bridges/account/unlink", "POST", async (_req, res) => {
-    const { discord: _gone, ...rest } = await settings.get(player.operator.id);
-    await settings.set(player.operator.id, rest);
+    const { discord: _gone, ...rest } = await settings.get(player.person.id);
+    await settings.set(player.person.id, rest);
     sendJson(res, 200, await account());
   });
 

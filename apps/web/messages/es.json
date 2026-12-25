@@ -121,9 +121,13 @@
         "label": "General",
         "description": "Nombre, consola y partidas nuevas"
       },
+      "access": {
+        "label": "Acceso",
+        "description": "Quién puede abrir este mundo"
+      },
       "publishing": {
         "label": "Publicación",
-        "description": "Comparte este mundo"
+        "description": "Que otros creen su propia copia"
       },
       "models": {
         "label": "Modelos",
@@ -1505,13 +1509,16 @@
       "theirChats": "Sus chats",
       "timeline": "Cronología",
       "deleteFriend": "Eliminar amigo",
+      "endPlay": "Hacer que {name} deje de jugar",
+      "endPlayError": "No se pudo terminar su partida",
       "makeActive": "Activar",
       "makeInactive": "Desactivar",
       "latestTurnFailed": "El último turno falló"
     },
     "statusLine": {
       "notSimulated": "No simulado",
-      "npc": "NPC"
+      "npc": "NPC",
+      "playedBy": "Lo usa {name}"
     },
     "chooser": {
       "nobodyKeyword": "nadie",
@@ -1712,19 +1719,23 @@
       "title": "Jugar como personaje",
       "description": "Encarna a alguien del mundo u obsérvalo.",
       "cancel": "Cancelar",
+      "justWatch": "Solo observar",
       "confirm": "Confirmar",
       "chooserLabel": "Con quién jugar",
       "chooserGroup": "Jugar",
+      "playedBy": "Lo usa {name}",
       "playedBySomeoneElse": "Lo usa otra persona",
       "switchError": "No se pudo cambiar",
       "observer": {
         "group": "Observar",
         "label": "Observador",
         "sub": "Mira sin encarnar a nadie",
-        "summary": "Ve todo en todas partes y habla solo con la consola del mundo."
+        "summary": "Ve todo en todas partes y habla solo con la consola del mundo.",
+        "summaryInvited": "Ve todo en todas partes, pero no habla con nadie."
       },
       "outcome": {
         "systemAgent": "{name} opera la consola. Elige a otra persona en Ajustes primero.",
+        "reserved": "{name} opera la consola del dueño, así que nadie puede encarnar a este personaje.",
         "playedElsewhere": "Otra persona ya está jugando como {name}.",
         "alreadyPlaying": "Ya estás jugando como {name}.",
         "alreadyWatching": "Ya estás observando.",
@@ -2328,12 +2339,12 @@
       "owner": {
         "accessTitle": "Acceso de dueño",
         "accessDescription": "Este navegador tiene sesión iniciada como dueño.",
-        "signOut": "Cerrar sesión",
-        "signInTitle": "Acceso de dueño",
-        "signInDescription": "Estás viendo este mundo. Para jugar y cambiar ajustes, inicia sesión con {tokenVar} en {envPath}.",
-        "tokenLabel": "Token del Gateway del dueño",
-        "tokenPlaceholder": "Pega el token del Gateway",
-        "signIn": "Iniciar sesión"
+        "signOut": "Cerrar sesión"
+      },
+      "access": {
+        "title": "Código de acceso",
+        "description": "Pega el enlace que te dieron o, si el mundo es tuyo, el token del Gateway.",
+        "linkOnly": "Pega el enlace que te dieron."
       }
     },
     "general": {
@@ -2951,6 +2962,48 @@
         "reviewedTogether": "{count, plural, =2 {{names} se revisan cada noche respecto a otra persona, así que los mismos sucesos los mueven a la vez. Mantén más de uno solo si puedes indicar qué mueve a uno y no al otro.} other {{names} se revisan cada noche respecto a otra persona, así que los mismos sucesos los mueven a la vez. Mantén más de uno solo si puedes indicar qué mueve a uno y no a los otros.}}"
       }
     },
+    "access": {
+      "title": "Acceso",
+      "description": "Todas las personas que dejes entrar pueden leer todos los chats, incluidos los tuyos.",
+      "loadErrorTitle": "No se pudo cargar quién tiene acceso",
+      "tryAgain": "Reintentar",
+      "failedToast": "No se pudo guardar",
+      "local": {
+        "title": "Este mundo solo se abre en este ordenador",
+        "description": "Para que entren tus amigos, ejecuta <code>{command}</code> y sigue lo que indique."
+      },
+      "loopback": {
+        "title": "Los enlaces copiados aquí solo funcionan en este ordenador",
+        "description": "Abre Kazusa en la dirección de tu túnel y cópialos allí."
+      },
+      "public": {
+        "label": "Público",
+        "off": "Solo tú y las personas de abajo podéis abrirlo.",
+        "on": "Cualquiera con la dirección puede ver este mundo."
+      },
+      "people": {
+        "title": "Personas",
+        "empty": "Todavía no hay nadie.",
+        "addPerson": "Añadir persona",
+        "addDescription": "Tú pagas la IA cuando juega.",
+        "nameLabel": "Nombre",
+        "roleLabel": "Rol",
+        "roles": {
+          "play": "Puede jugar",
+          "view": "Puede ver"
+        },
+        "roleAria": "Rol de {name}",
+        "copyLink": "Copiar enlace",
+        "copyLinkAria": "Copiar el enlace de {name}",
+        "copiedToast": "Enlace de {name} copiado",
+        "copyFailedToast": "No se pudo copiar el enlace",
+        "removeAria": "Quitar a {name}",
+        "removeTitle": "¿Quitar a {name}?",
+        "removePlayer": "Su enlace deja de funcionar al momento y el personaje con el que juega vuelve a la IA.",
+        "removeViewer": "Su enlace deja de funcionar al momento.",
+        "removeAgentConfirm": "Quitar a {name} de este mundo"
+      }
+    },
     "chatApps": {
       "title": "Apps de chat",
       "description": "Conecta aplicaciones de chat externas.",
@@ -3265,12 +3318,20 @@
       "worldDefault": "Predeterminado del mundo",
       "charactersGroup": "Personajes"
     },
-    "ownerGate": {
-      "title": "Inicia sesión para configurar Kazusa",
-      "description": "Este Kazusa aún no tiene mundo. Su dueño crea uno tras iniciar sesión con su token del Gateway, <code>{envVar}</code> en <code>{path}</code> en el equipo que lo ejecuta.",
-      "tokenLabel": "Token del Gateway",
-      "tokenPlaceholder": "Pega el token del Gateway",
-      "signIn": "Iniciar sesión",
+    "accessGate": {
+      "title": "Este mundo es privado",
+      "hint": "Pide un enlace a su propietario. Si el mundo es tuyo, usa el token del Gateway.",
+      "askHint": "Pide un enlace a su propietario.",
+      "ownerSignIn": "¿Es tu mundo? <link>Inicia sesión en {host}</link>",
+      "setupTitle": "Inicia sesión para configurar Kazusa",
+      "setupHint": "La terminal donde se ejecuta Kazusa indica dónde está el token del Gateway.",
+      "setupLabel": "Token del Gateway",
+      "setupSignIn": "<link>Inicia sesión en {host}</link>"
+    },
+    "accessCode": {
+      "label": "Código de acceso",
+      "enter": "Entrar",
+      "refused": "Este código no funciona.",
       "unreachable": "No se pudo conectar con Kazusa. Inténtalo de nuevo."
     },
     "startOver": {

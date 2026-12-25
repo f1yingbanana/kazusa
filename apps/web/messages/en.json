@@ -121,9 +121,13 @@
         "label": "General",
         "description": "Name, console and new games"
       },
+      "access": {
+        "label": "Access",
+        "description": "Who can open this world"
+      },
       "publishing": {
         "label": "Publishing",
-        "description": "Share this world with others"
+        "description": "Let others start their own copy"
       },
       "models": {
         "label": "Models",
@@ -1505,13 +1509,16 @@
       "theirChats": "Their chats",
       "timeline": "Timeline",
       "deleteFriend": "Delete friend",
+      "endPlay": "Stop {name} playing",
+      "endPlayError": "Couldn't stop them playing",
       "makeActive": "Make active",
       "makeInactive": "Make inactive",
       "latestTurnFailed": "Latest turn failed"
     },
     "statusLine": {
       "notSimulated": "Not simulated",
-      "npc": "NPC"
+      "npc": "NPC",
+      "playedBy": "Played by {name}"
     },
     "chooser": {
       "nobodyKeyword": "nobody",
@@ -1712,19 +1719,23 @@
       "title": "Play as character",
       "description": "Be someone in the world, or watch it.",
       "cancel": "Cancel",
+      "justWatch": "Just watch",
       "confirm": "Confirm",
       "chooserLabel": "Who to play",
       "chooserGroup": "Play",
+      "playedBy": "Played by {name}",
       "playedBySomeoneElse": "Played by someone else",
       "switchError": "Couldn't switch",
       "observer": {
         "group": "Watch",
         "label": "Observer",
         "sub": "Watch without playing anyone",
-        "summary": "See everything, everywhere, and talk to nobody but the world's console."
+        "summary": "See everything, everywhere, and talk to nobody but the world's console.",
+        "summaryInvited": "See everything, everywhere, and talk to nobody."
       },
       "outcome": {
         "systemAgent": "{name} is the console operator. Pick someone else for that in Settings first.",
+        "reserved": "{name} runs the owner's console, so nobody can play them.",
         "playedElsewhere": "Someone else is already playing as {name}.",
         "alreadyPlaying": "You're already playing as {name}.",
         "alreadyWatching": "You're watching now.",
@@ -2328,12 +2339,12 @@
       "owner": {
         "accessTitle": "Owner access",
         "accessDescription": "This browser is signed in as the owner.",
-        "signOut": "Sign out",
-        "signInTitle": "Owner sign-in",
-        "signInDescription": "You're viewing this world. To play and change settings, sign in with {tokenVar} in {envPath}.",
-        "tokenLabel": "Owner Gateway token",
-        "tokenPlaceholder": "Paste Gateway token",
-        "signIn": "Sign in"
+        "signOut": "Sign out"
+      },
+      "access": {
+        "title": "Access code",
+        "description": "Paste the link you were given, or the Gateway token if you own this world.",
+        "linkOnly": "Paste the link you were given."
       }
     },
     "general": {
@@ -2951,6 +2962,48 @@
         "reviewedTogether": "{count, plural, =2 {{names} are both reviewed toward someone, so the same events move them together. Keep more than one only if you can say what moves one and not the other.} other {{names} are all reviewed toward someone, so the same events move them together. Keep more than one only if you can say what moves one and not the other.}}"
       }
     },
+    "access": {
+      "title": "Access",
+      "description": "Everyone you let in can read every chat, yours included.",
+      "loadErrorTitle": "Couldn't load who has access",
+      "tryAgain": "Try again",
+      "failedToast": "Couldn't save that",
+      "local": {
+        "title": "Only this computer can open this world",
+        "description": "To let friends in, run <code>{command}</code> and follow what it prints."
+      },
+      "loopback": {
+        "title": "Links copied here only work on this computer",
+        "description": "Open Kazusa at your tunnel's address, then copy them there."
+      },
+      "public": {
+        "label": "Public",
+        "off": "Only you and the people below can open it.",
+        "on": "Anyone with the address can view this world."
+      },
+      "people": {
+        "title": "People",
+        "empty": "No one yet.",
+        "addPerson": "Add person",
+        "addDescription": "You pay for the AI when they play.",
+        "nameLabel": "Name",
+        "roleLabel": "Role",
+        "roles": {
+          "play": "Can play",
+          "view": "Can view"
+        },
+        "roleAria": "{name}'s role",
+        "copyLink": "Copy link",
+        "copyLinkAria": "Copy {name}'s link",
+        "copiedToast": "{name}'s link copied",
+        "copyFailedToast": "Couldn't copy the link",
+        "removeAria": "Remove {name}",
+        "removeTitle": "Remove {name}?",
+        "removePlayer": "Their link stops working right away, and the character they play goes back to the AI.",
+        "removeViewer": "Their link stops working right away.",
+        "removeAgentConfirm": "Ends {name}'s access to this world"
+      }
+    },
     "chatApps": {
       "title": "Chat apps",
       "description": "Connect external chat apps.",
@@ -3265,12 +3318,20 @@
       "worldDefault": "World default",
       "charactersGroup": "Characters"
     },
-    "ownerGate": {
-      "title": "Sign in to set up Kazusa",
-      "description": "This Kazusa has no world yet. Its owner sets one up after signing in with its Gateway token, <code>{envVar}</code> in <code>{path}</code> on the computer running it.",
-      "tokenLabel": "Gateway token",
-      "tokenPlaceholder": "Paste Gateway token",
-      "signIn": "Sign in",
+    "accessGate": {
+      "title": "This world is private",
+      "hint": "Ask the owner for a link. If you own this world, use the Gateway token.",
+      "askHint": "Ask the owner for a link.",
+      "ownerSignIn": "Is this your world? <link>Sign in at {host}</link>",
+      "setupTitle": "Sign in to set up Kazusa",
+      "setupHint": "The terminal running Kazusa says where to find the Gateway token.",
+      "setupLabel": "Gateway token",
+      "setupSignIn": "<link>Sign in at {host}</link>"
+    },
+    "accessCode": {
+      "label": "Access code",
+      "enter": "Enter",
+      "refused": "This code doesn't work.",
       "unreachable": "Couldn't reach Kazusa. Try again."
     },
     "startOver": {

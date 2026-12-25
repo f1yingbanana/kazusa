@@ -31,6 +31,7 @@ import {
   readJsonBody,
   sendJson,
   watchesOnly,
+  type Viewer,
 } from "../http/helpers.ts";
 import { involvesUser, isUser } from "../identity.ts";
 import type { KazusaRealtimeBroadcaster } from "../realtime.ts";
@@ -48,7 +49,13 @@ import {
   type Messaging,
   type ObservedConversation,
 } from "./messaging.ts";
-import { WatchingError, type Actor, type Player } from "../player.ts";
+import {
+  WatchingError,
+  type Actor,
+  type Player,
+  type Players,
+} from "../player.ts";
+import type { Absence } from "../stage/absence.ts";
 import { shutdownSignal } from "../shutdown.ts";
 import type { SentPictures } from "../sent-pictures/register.ts";
 import { parseSentPictureName } from "../sent-pictures/store.ts";
@@ -188,20 +195,21 @@ function observedChat({
 const MAX_STREAM_BACKLOG_BYTES = 8 * 1024 * 1024;
 
 /**
- * The person's HTTP adapter. Who acts comes from the server, never JSON: the
+ * The HTTP adapter for people. Who acts comes from the server, never JSON: the
  * operator in their console with the system agent, and everywhere else the
- * character they play. Watching, they read and send nothing of their own.
+ * character each person plays. Watching, they send nothing of their own.
  *
- * A viewer without `play` (a visitor) is never the operator: they watch,
- * whoever the operator plays. No chat is theirs, the played character's chats
- * are everyone else's to them, and a chat a person outside the world is in is
- * never shown to them, by any route or event.
+ * Only the operator reaches the console. Someone they invited plays the same
+ * way, but a chat a person outside the world is in is never shown to them, by
+ * any route or event, and no chat with the system agent's own agent takes what
+ * they do: it has the admin tools. A visitor plays nobody, so every chat they
+ * may read is someone else's.
  */
 export function registerMessagingHttp(
   api: OpenClawPluginApi,
   messaging: Messaging,
   agent: (id: string) => Promise<Agent>,
-  player: Player,
+  players: Players,
   options?: {
     readonly broadcaster?: KazusaRealtimeBroadcaster;
     readonly getStatuses?: () => Promise<Record<string, CharacterStatus>>;
@@ -209,20 +217,27 @@ export function registerMessagingHttp(
     readonly observer?: boolean;
     /** Serve `/kazusa/sent-picture/send`, describing each picture first. */
     readonly pictures?: SentPictures;
-    /** The person at the keyboard sent something. */
+    /** The operator sent something. */
     readonly onSent?: () => Promise<void>;
+    /** Told when someone invited opens a page, and when it closes. */
+    readonly absence?: Pick<Absence, "here">;
   },
 ): void {
   const getConfig = () => currentConfig(api);
-  const { operator } = player;
-  const roster = (): ReadonlySet<string> => new Set(listAgentIds(getConfig()));
+  const { operator } = players;
+  /** Whom a person may bring into a chat: the console is the operator's. */
+  const roster = (viewer: Viewer): ReadonlySet<string> =>
+    new Set(
+      viewer.role === "owner" ? listAgentIds(getConfig()) : castOf(getConfig()),
+    );
   const route = createRouteRegistrar(api);
   const systemConsole = createConsole(api);
   /**
    * Who a request acts as, and the members it names besides them. The operator
    * in their console with the system agent: its session, a new one naming them
    * among its members, or one to her alone while they play nobody. Everywhere
-   * else the character they play, who may have a chat with her of their own.
+   * else the character the person plays, who may have a chat with her of their
+   * own when that person is the operator.
    */
   const actorFor = async <
     T extends {
@@ -230,8 +245,16 @@ export function registerMessagingHttp(
       readonly members?: readonly string[];
     },
   >(
+    viewer: Viewer,
     target: T,
   ): Promise<{ readonly actor: Actor; readonly target: T }> => {
+    const player = players.of(viewer);
+    if (viewer.role !== "owner") {
+      const actor = await player.playing();
+      if (!actor) throw new WatchingError();
+      await refuseConsole(actor, target);
+      return { actor, target };
+    }
     if (target.sessionKey) {
       // The operator's keys carry no owner: theirs is only ever the console.
       if (parseChatSession(target.sessionKey).owner === undefined)
@@ -255,10 +278,36 @@ export function registerMessagingHttp(
     if (!playing) throw new WatchingError();
     return { actor: playing, target };
   };
-  /** Whoever of the operator and their character is in this chat. */
-  const viewerOf = async (chatId: string): Promise<string> => {
+  /**
+   * Refuses what someone invited does in a chat with the console's agent or a
+   * person outside the world: the owner's alone, old ones too.
+   */
+  const refuseConsole = async (
+    actor: Actor,
+    target: {
+      readonly sessionKey?: string;
+      readonly members?: readonly string[];
+    },
+  ): Promise<void> => {
+    const console = systemConsole.agent();
+    const present = [
+      ...(target.members ?? []),
+      ...(target.sessionKey
+        ? [
+            parseChatSession(target.sessionKey).peerOrGroupId,
+            ...(await messaging.membersOf(
+              conversationId(actor.id, target.sessionKey),
+            )),
+          ]
+        : []),
+    ];
+    if (present.some((id) => id === console || isUser(id)))
+      throw new Error("Only the world's owner talks with the system agent.");
+  };
+  /** Whoever of the person and their character is in this chat. */
+  const readerOf = async (player: Player, chatId: string): Promise<string> => {
     const members = await messaging.membersOf(chatId);
-    return (await player.actorIn(members))?.id ?? operator.id;
+    return (await player.actorIn(members))?.id ?? player.person.id;
   };
   /**
    * The operator's console: them and who the console is now, alone. One with
@@ -267,12 +316,12 @@ export function registerMessagingHttp(
   const isConsole = (members: readonly string[]): boolean =>
     members.includes(operator.id) && systemConsole.isChat(members);
   /** The people whose chats the person sees as their own, given who they play. */
-  const viewersOf = (playing: Actor | undefined): string[] =>
-    playing ? [operator.id, playing.id] : [operator.id];
+  const viewersOf = (player: Player, playing: Actor | undefined): string[] =>
+    playing ? [player.person.id, playing.id] : [player.person.id];
   /** A chat a person outside the world is in: theirs alone to read. */
   const isPersons = async (chatId: string): Promise<boolean> =>
     (await messaging.membersOf(chatId)).some(isUser);
-  /** A page of any chat for someone watching; a person's chat isn't there. */
+  /** A page of any chat for anyone but the operator; no person's is there. */
   const watchHistory = async (
     params: z.infer<typeof HISTORY>,
   ): Promise<Awaited<ReturnType<Messaging["observeChatHistory"]>>> => {
@@ -288,8 +337,8 @@ export function registerMessagingHttp(
     );
     return typing.filter((_, index) => shown[index]);
   };
-  route("chats", "GET", async (req, res, role) => {
-    if (watchesOnly(role)) {
+  route("chats", "GET", async (req, res, viewer) => {
+    if (watchesOnly(viewer)) {
       sendJson(res, 200, {
         operator,
         player: null,
@@ -300,9 +349,10 @@ export function registerMessagingHttp(
     const query =
       new URL(req.url ?? "/", "http://localhost").searchParams.get("query") ??
       undefined;
+    const player = players.of(viewer);
     const playing = await player.playing();
     const listed = await Promise.all(
-      viewersOf(playing).map(async (viewer) =>
+      viewersOf(player, playing).map(async (viewer) =>
         (await messaging.listChats(viewer, LIST_CHATS.parse({ query }))).map(
           (summary) => ({ summary, viewer }),
         ),
@@ -313,9 +363,12 @@ export function registerMessagingHttp(
     // with characters from before they played characters is read-only history,
     // with everyone else's.
     const seen = new Set<string>();
-    const once = listed.flat().filter(({ summary, viewer }) => {
-      if (viewer === operator.id && !isConsole(summary.members)) return false;
-      const id = conversationId(viewer, summary.sessionKey);
+    // Nobody else sees one a person is in, not even as the character who is in
+    // it: the console may have worn them.
+    const once = listed.flat().filter(({ summary, viewer: side }) => {
+      if (side === operator.id && !isConsole(summary.members)) return false;
+      if (viewer.role !== "owner" && summary.members.some(isUser)) return false;
+      const id = conversationId(side, summary.sessionKey);
       if (seen.has(id)) return false;
       seen.add(id);
       return true;
@@ -342,18 +395,21 @@ export function registerMessagingHttp(
       }),
     );
     sendJson(res, 200, {
-      operator,
+      operator: player.person,
       player: playing ?? null,
       chats,
     } satisfies ChatsResponse);
   });
-  route("messages", "GET", async (req, res, role) => {
+  route("messages", "GET", async (req, res, viewer) => {
     const params = HISTORY.parse(
       Object.fromEntries(
         new URL(req.url ?? "/", "http://localhost").searchParams,
       ),
     );
-    if (watchesOnly(role)) {
+    if (
+      watchesOnly(viewer) ||
+      (viewer.role !== "owner" && (await isPersons(params.chatId)))
+    ) {
       sendJson(res, 200, await watchHistory(params));
       return;
     }
@@ -362,21 +418,23 @@ export function registerMessagingHttp(
       200,
       await messaging.getChatHistory({
         ...params,
-        userId: await viewerOf(params.chatId),
+        userId: await readerOf(players.of(viewer), params.chatId),
       }),
     );
   });
   if (options?.observer) {
-    route("observe/chats", "GET", async (req, res, role) => {
+    route("observe/chats", "GET", async (req, res, viewer) => {
       const query = OBSERVED_CHATS.parse(
         Object.fromEntries(
           new URL(req.url ?? "/", "http://localhost").searchParams,
         ),
       );
-      // Not the played character's, and not the console; the operator's older
-      // chats with characters are read here. Someone watching reads the played
-      // character's with everyone's, and none a person is in.
-      const playing = watchesOnly(role) ? undefined : await player.playing();
+      // Not the character they play's, and not the console; the operator's older
+      // chats with characters are read here, by the operator alone: nobody else
+      // reads one a person is in.
+      const playing = watchesOnly(viewer)
+        ? undefined
+        : await players.of(viewer).playing();
       const listed = (
         await messaging.observeChats(
           playing ? [playing.id] : [],
@@ -385,9 +443,9 @@ export function registerMessagingHttp(
       ).filter(
         (item) =>
           // Who took part, for a talk that ended: it has nobody in it now.
-          (watchesOnly(role)
-            ? !item.members.some(isUser)
-            : !isConsole(item.chat.members)) && matchesObserved(item, query),
+          (viewer.role === "owner"
+            ? !isConsole(item.chat.members)
+            : !item.members.some(isUser)) && matchesObserved(item, query),
       );
       sendJson(
         res,
@@ -399,7 +457,7 @@ export function registerMessagingHttp(
           : observedPage(listed, query.before, query.limit),
       );
     });
-    route("observe/messages", "GET", async (req, res, role) => {
+    route("observe/messages", "GET", async (req, res, viewer) => {
       const params = HISTORY.parse(
         Object.fromEntries(
           new URL(req.url ?? "/", "http://localhost").searchParams,
@@ -408,14 +466,15 @@ export function registerMessagingHttp(
       sendJson(
         res,
         200,
-        watchesOnly(role)
-          ? await watchHistory(params)
-          : await messaging.observeChatHistory(params),
+        viewer.role === "owner"
+          ? await messaging.observeChatHistory(params)
+          : await watchHistory(params),
       );
     });
   }
-  route("send", "POST", async (req, res) => {
+  route("send", "POST", async (req, res, viewer) => {
     const { actor, target: params } = await actorFor(
+      viewer,
       DELIVERY_REQUEST.parse(await readJsonBody(req)),
     );
     const result = await messaging.send(
@@ -423,10 +482,10 @@ export function registerMessagingHttp(
       actor.name,
       params,
       undefined,
-      roster(),
+      roster(viewer),
       actor.id !== operator.id,
     );
-    await options?.onSent?.();
+    if (viewer.role === "owner") await options?.onSent?.();
     sendJson(res, 200, {
       chatId: result.chatId,
       sessionKey: result.sessionKey,
@@ -436,12 +495,12 @@ export function registerMessagingHttp(
   });
   const pictures = options?.pictures;
   if (pictures)
-    route("sent-picture/send", "POST", async (req, res) => {
+    route("sent-picture/send", "POST", async (req, res, viewer) => {
       const { picture, caption, requestId, ...where } =
         SentPictureSendPayloadSchema.parse(await readJsonBody(req));
       const ref = parseSentPictureName(picture);
       if (!ref) throw new Error("No such picture.");
-      const { actor, target } = await actorFor(where);
+      const { actor, target } = await actorFor(viewer, where);
       // A retry keeps the words it was sent with: described again, they could
       // differ, and the retry would no longer match what was sent.
       const earlier = await messaging.acceptedSend(actor.id, requestId);
@@ -451,17 +510,24 @@ export function registerMessagingHttp(
         earlier.picture.ext === ref.ext
           ? earlier.text
           : await pictures.describe(ref, caption);
+      // Describing takes a while: whoever was removed meanwhile, or stopped
+      // playing them, says nothing more as them.
+      if (
+        viewer.role !== "owner" &&
+        (await players.of(viewer).playing())?.id !== actor.id
+      )
+        throw new WatchingError();
       const byPlayer = actor.id !== operator.id;
       const result = await messaging.send(
         actor.id,
         actor.name,
         { ...target, requestId, type: "picture", picture: ref, text },
         undefined,
-        roster(),
+        roster(viewer),
         byPlayer,
       );
       // The picture was sent, whatever happens to its words.
-      await options?.onSent?.();
+      if (viewer.role === "owner") await options?.onSent?.();
       // Its words go in the same request, so they follow it into the chat it
       // went to, said by whoever sent it, even if the player switches meanwhile.
       const words = caption?.trim();
@@ -475,7 +541,7 @@ export function registerMessagingHttp(
               text: words,
             },
             undefined,
-            roster(),
+            roster(viewer),
             byPlayer,
           )
         : undefined;
@@ -487,15 +553,17 @@ export function registerMessagingHttp(
         ...(said ? { caption: said.message } : {}),
       } satisfies SentPictureSendResponse);
     });
-  route("chats/manage", "POST", async (req, res) => {
+  route("chats/manage", "POST", async (req, res, viewer) => {
     const params = MANAGE_CHAT.parse(await readJsonBody(req));
-    const actor = await player.playing();
+    const actor = await players.of(viewer).playing();
     if (!actor) throw new WatchingError();
+    if (viewer.role !== "owner")
+      await refuseConsole(actor, { sessionKey: params.sessionKey });
     const summary = await messaging.manageChat(
       actor.id,
       params,
       undefined,
-      roster(),
+      roster(viewer),
     );
     sendJson(res, 200, {
       chat: clientChat(summary, actor.id),
@@ -519,9 +587,9 @@ export function registerMessagingHttp(
       outgoing: [...outgoing],
     } satisfies FriendsResponse);
   });
-  route("friends/manage", "POST", async (req, res) => {
+  route("friends/manage", "POST", async (req, res, viewer) => {
     const params = ManageFriendPayloadSchema.parse(await readJsonBody(req));
-    const actor = await player.playing();
+    const actor = await players.of(viewer).playing();
     if (!actor) throw new WatchingError();
     sendJson(res, 200, {
       change: await messaging.manageFriend(
@@ -550,12 +618,12 @@ export function registerMessagingHttp(
   });
   // Everyone a chat can show: the cast, and the console when it wears nobody,
   // for the operator alone.
-  route("agents", "GET", async (_req, res, role) => {
+  route("agents", "GET", async (_req, res, viewer) => {
     const config = getConfig();
     const console = systemConsole.agent();
     const ids = [
       ...castOf(config),
-      ...(console && !systemConsole.face() && !watchesOnly(role)
+      ...(console && !systemConsole.face() && viewer.role === "owner"
         ? [console]
         : []),
     ];
@@ -570,9 +638,9 @@ export function registerMessagingHttp(
     );
     sendJson(res, 200, { agents } satisfies AgentsResponse);
   });
-  route("typing", "POST", async (req, res) => {
+  route("typing", "POST", async (req, res, viewer) => {
     const params = TYPING.parse(await readJsonBody(req));
-    const { actor } = await actorFor(params);
+    const { actor } = await actorFor(viewer, params);
     await messaging.setTyping(
       actor.id,
       actor.name,
@@ -584,8 +652,8 @@ export function registerMessagingHttp(
     );
     sendJson(res, 200, { success: true });
   });
-  route("events", "GET", async (_req, res, role) => {
-    const watching = watchesOnly(role);
+  route("events", "GET", async (_req, res, viewer) => {
+    const player = watchesOnly(viewer) ? undefined : players.of(viewer);
     // Subscribe before awaiting the snapshot, then replay changes after it.
     // This closes the connect/read race without a retained event log.
     const buffered: StreamEvent[] = [];
@@ -604,58 +672,63 @@ export function registerMessagingHttp(
       }
       send(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
     };
-    // Who they see as themselves, read per event: they may switch mid-stream.
-    const own = (audience: readonly string[]) => player.owns(audience);
     const unsubscribeMessaging = messaging.onAnyEvent((event) => {
       const audience =
         event.type === "message" ? event.delivery.audience : event.audience;
-      if (!own(audience)) return;
-      if (watching) {
-        // The played character's chats are someone else's to a watcher: they
-        // arrive as everyone else's do. The broadcaster skips them as the
-        // operator's own, and already says when the chat list changed.
-        if (audience.some(isUser)) return;
-        if (event.type === "message")
+      // Who they see as themselves, read per event: they may switch mid-stream.
+      const own =
+        (player?.owns(audience) ?? false) &&
+        (viewer.role === "owner" || !audience.some(isUser));
+      if (event.type === "chats") {
+        // Both ways: joining one takes it off the list of everyone else's. One
+        // a person is in is never named there, unless it could be seen until
+        // now: it leaves.
+        if (own) write({ type: "chats", chatId: event.chatId });
+        const seen =
+          !event.members.some(isUser) ||
+          (event.previous !== undefined && !event.previous.some(isUser));
+        if (options?.observer && seen)
           write({
             type: "observed",
-            event: {
+            event: { type: "chats", chatId: event.chatId },
+          });
+        return;
+      }
+      if (event.type === "read") {
+        if (own) write(event.read);
+        return;
+      }
+      const shown =
+        event.type === "message"
+          ? ({
               type: "message",
               chatId: event.delivery.chatId,
               message: clientMessage(event.delivery),
-            },
-          });
-        else if (event.type === "typing")
-          write({ type: "observed", event: event.typing });
-        return;
-      }
-      if (event.type === "message") {
-        write({
-          type: "message",
-          chatId: event.delivery.chatId,
-          message: clientMessage(event.delivery),
-        });
-      } else {
-        write(
-          event.type === "typing"
-            ? event.typing
-            : event.type === "read"
-              ? event.read
-              : { type: "chats", chatId: event.chatId },
-        );
-      }
+            } as const)
+          : event.typing;
+      if (own) write(shown);
+      // Everyone else's, less what a person outside the world says or is told.
+      else if (options?.observer && !audience.some(isUser))
+        write({ type: "observed", event: shown });
     });
-    // Who the operator plays, and what they say or are told, stays theirs.
-    // Why the world paused itself is for whoever manages its providers.
-    const manages = hasPermission(role, "manage");
+    // What the operator says or is told stays theirs, and so does why the world
+    // paused itself. Who plays whom is for those who play.
+    const manages = hasPermission(viewer.role, "manage");
     const unsubscribeBroadcaster = options?.broadcaster?.subscribe((event) => {
-      if (watching && event.type === "player") return;
-      if (watching && event.type === "journal" && involvesUser(event.event))
+      if (!player && event.type === "player") return;
+      if (!manages && event.type === "journal" && involvesUser(event.event))
         return;
       if (!manages && event.type === "clock" && event.clock.hold) {
         const { hold: _hold, ...clock } = event.clock;
         write({ ...event, clock });
         return;
       }
+      if (
+        !manages &&
+        event.type === "status" &&
+        event.characterId === systemConsole.agent()
+      )
+        return;
       write(event);
     });
 
@@ -675,7 +748,12 @@ export function registerMessagingHttp(
       if (!res.writableEnded) res.end();
     };
     stopping.addEventListener("abort", endOnStop, { once: true });
+    const left =
+      viewer.role === "collaborator"
+        ? options?.absence?.here(viewer.person.id)
+        : undefined;
     res.on("close", () => {
+      left?.();
       unsubscribeMessaging();
       unsubscribeBroadcaster?.();
       clearInterval(heartbeat);
@@ -683,14 +761,14 @@ export function registerMessagingHttp(
     });
     if (stopping.aborted) endOnStop();
     try {
-      const typing = watching
+      const typing = !manages
         ? await watchedTyping()
         : options?.observer
           ? await messaging.getTyping()
           : (
               await Promise.all(
-                viewersOf(await player.playing()).map((viewer) =>
-                  messaging.getTyping(viewer),
+                viewersOf(players.owner, await players.owner.playing()).map(
+                  (viewer) => messaging.getTyping(viewer),
                 ),
               )
             ).flat();

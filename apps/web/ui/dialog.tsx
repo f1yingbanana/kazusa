@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "@ui-sdk/react/dialog";
 import { LoaderCircleIcon, XIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cx } from "./cx";
 import { useUiLabels } from "./labels";
 import { BACKDROP } from "./overlay";
@@ -50,6 +50,7 @@ export function DialogPanel({
   size = "md",
   full = false,
   closable = false,
+  finalFocus,
   className,
   children,
 }: {
@@ -60,6 +61,7 @@ export function DialogPanel({
   full?: boolean;
   /** A close button at the top right, for a dialog with no Cancel. */
   closable?: boolean;
+  finalFocus?: ComponentProps<typeof DialogContent>["finalFocus"];
   className?: string;
   children?: ReactNode;
 }) {
@@ -68,6 +70,7 @@ export function DialogPanel({
     <>
       <DialogBackdrop className={cx(BACKDROP, FADE)} />
       <DialogContent
+        finalFocus={finalFocus}
         className={cx(
           SURFACE,
           WIDTH[size],

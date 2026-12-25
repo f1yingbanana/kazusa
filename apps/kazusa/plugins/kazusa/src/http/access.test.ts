@@ -1,9 +1,9 @@
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
-import { KAZUSA_ROUTES } from "@kazusa/client";
+import { KAZUSA_ROUTES, writePerson } from "@kazusa/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRouteRegistrar } from "./helpers.ts";
+import { createRouteRegistrar, type Viewer } from "./helpers.ts";
 
 type Route = Parameters<OpenClawPluginApi["registerHttpRoute"]>[0];
 
@@ -15,9 +15,11 @@ function setup(
   token: string | undefined = "test-service-token",
 ) {
   const routes = new Map<string, Route>();
-  const handler = vi.fn(async (_req: IncomingMessage, res: ServerResponse) => {
-    res.end("ok");
-  });
+  const handler = vi.fn(
+    async (_req: IncomingMessage, res: ServerResponse, _viewer: Viewer) => {
+      res.end("ok");
+    },
+  );
   const api = {
     config: { gateway: { auth: { token } } },
     registerHttpRoute: (route: Route) => {
@@ -35,6 +37,7 @@ async function call(
   role?: string | string[],
   token: string | null = "test-service-token",
   method?: string,
+  person?: string,
 ): Promise<number> {
   if (!route) throw new Error("Missing test route");
   const req = new IncomingMessage(new Socket());
@@ -44,6 +47,7 @@ async function call(
   req.headers = {
     ...(token ? { authorization: `Bearer ${token}` } : {}),
     ...(role === undefined ? {} : { "x-kazusa-role": role }),
+    ...(person === undefined ? {} : { "x-kazusa-person": person }),
   };
   const res = new ServerResponse(req);
   await route.handler(req, res);
@@ -79,6 +83,37 @@ describe.each(["plugin", "gateway"] as const)(
       ]) {
         expect(await call(h.routes.get("/kazusa/clock"), role)).toBe(401);
       }
+      expect(h.handler).not.toHaveBeenCalled();
+    });
+
+    it("lets someone invited play and nothing more, as the person named", async () => {
+      const h = setup(auth);
+      const ichika = { id: "user:friend-1", name: "イチカ" };
+      const as = (path: string, person?: string) =>
+        call(
+          h.routes.get(`/kazusa/${path}`),
+          "collaborator",
+          undefined,
+          undefined,
+          person,
+        );
+      for (const [path, policy] of KAZUSA_ROUTES)
+        expect(await as(path, writePerson(ichika))).toBe(
+          policy.permission === "manage" ? 403 : 200,
+        );
+      expect(h.handler).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        { role: "collaborator", person: ichika },
+      );
+      h.handler.mockClear();
+      for (const nobody of [
+        undefined,
+        "",
+        "Ichika",
+        encodeURIComponent('{"id":"alice","name":"Alice"}'),
+      ])
+        expect(await as("send", nobody)).toBe(401);
       expect(h.handler).not.toHaveBeenCalled();
     });
 

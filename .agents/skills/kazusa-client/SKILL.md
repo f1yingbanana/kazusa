@@ -102,14 +102,25 @@ on top.
 diary, night diffs, lint, Markdown editing (`features/wiki/*`).
 
 **Settings**: Connection, Models (providers, including a player's own
-OpenAI-compatible servers, and a model for each job), Context, States, General
-(the world's `package.json`: name, what characters speak, who the system agent
-appears as, new games), Publishing (the world as others will find it on a
-registry, and putting it there; the owner only), Usage, Updates (Kazusa and the
-world).
+OpenAI-compatible servers, and a model for each job), Access (whether the world
+is public, and people by name, each with a link and a role: play or view; the
+owner only), Context, States, General (the world's `package.json`: name, what
+characters speak, who the system agent appears as, new games), Publishing (the
+world as others will find it on a registry, and putting it there; the owner
+only), Usage, Updates (Kazusa and the world).
 
-**Visitors** (no `play`): always observers, told once what this is
-(`shell/visitor-welcome.tsx`).
+**Private world** (`setup/access-gate.tsx`): what anyone the owner hasn't let in
+sees instead of the app: one box for an access code, which takes the owner's
+Gateway token too and is filled in from a link (`setup/entry-link.tsx`). A page
+that loses its access asks `/kazusa/access`, gets 401 and reloads into it.
+
+**Visitors** (no `play`: anyone in a public world, or someone who may only
+view): always observers. Those the owner didn't let in by name are told once
+what this is (`shell/visitor-welcome.tsx`).
+
+**Several players**: someone the owner lets play is asked who to play when they
+arrive (`characters/play-as-dialog.tsx`). A character someone else plays says so
+under their name, and the owner can end that play from their More menu.
 
 **Not built**: the Social view, Attention and Relationships in the inspector,
 entity hover cards, the Player lens, timeline histogram and replay, a status

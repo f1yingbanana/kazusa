@@ -82,7 +82,7 @@ describe("registerCharactersHttp", () => {
     };
     const messaging = {
       getComposingChats: vi.fn(() => []),
-      onEvent: vi.fn(() => () => {}),
+      onEvent: vi.fn((_heard: (event: unknown) => void) => () => {}),
     };
     const broadcaster = new KazusaRealtimeBroadcaster();
 
@@ -101,9 +101,20 @@ describe("registerCharactersHttp", () => {
       setOnstage: vi.fn(async () => {}),
       stopTurn: vi.fn(),
       removePage: vi.fn(() => []),
-      player: watching,
+      players: watching,
+      absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
     });
+
+    // A character writing shows in their status; a person writing doesn't.
+    const broadcast = vi.spyOn(broadcaster, "broadcast");
+    const [heard] = messaging.onEvent.mock.calls[0];
+    for (const senderId of ["user:sensei", "kazusa"])
+      heard({ type: "typing", typing: { senderId } });
+    await vi.waitFor(() => expect(broadcast).toHaveBeenCalled());
+    expect(broadcast.mock.calls.map(([event]) => event)).toMatchObject([
+      { type: "status", characterId: "kazusa" },
+    ]);
 
     expect(api.registerHttpRoute).toHaveBeenCalledWith(
       expect.objectContaining({ path: "/kazusa/characters", match: "exact" }),
@@ -258,7 +269,8 @@ describe("registerCharactersHttp", () => {
       setOnstage,
       stopTurn: vi.fn(),
       removePage: vi.fn(() => []),
-      player: watching,
+      players: watching,
+      absence: { expect: vi.fn() },
       play,
     });
     const post = async (
@@ -298,7 +310,10 @@ describe("registerCharactersHttp", () => {
       expect(await post("console")).toBe(404);
       expect(play).not.toHaveBeenCalled();
       expect(await post("airi")).toBe(200);
-      expect(play).toHaveBeenCalledWith("user:sensei", "airi");
+      expect(play).toHaveBeenCalledWith(
+        { id: "user:sensei", name: "Sensei" },
+        "airi",
+      );
     } finally {
       cwd.mockRestore();
     }
@@ -354,7 +369,8 @@ describe("registerCharactersHttp", () => {
       setOnstage,
       stopTurn: vi.fn(),
       removePage: vi.fn(() => []),
-      player: watching,
+      players: watching,
+      absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
     });
 
@@ -508,7 +524,8 @@ describe("making and deleting a character", () => {
       setOnstage,
       stopTurn,
       removePage,
-      player: watching,
+      players: watching,
+      absence: { expect: vi.fn() },
       play: vi.fn(async () => {}),
     });
     const post = async (route: string, body: unknown) => {
