@@ -1,6 +1,6 @@
 import type { DecisionBatch } from "openclaw/plugin-sdk/decisions";
 import { describe, expect, it } from "vitest";
-import { requestBody, toSystemOne } from "./formats.ts";
+import { requestBody, systemOneUsage, toSystemOne } from "./formats.ts";
 
 const batch: DecisionBatch = {
   state: { message: "Airi waves." },
@@ -65,6 +65,26 @@ describe("Google's decisions", () => {
       usage: { input_tokens: 100, output_tokens: 0 },
     });
   });
+});
+
+it("leaves out what a provider declined to answer", () => {
+  const wake = { type: "noul", noul: 0.4 };
+  expect(
+    toSystemOne(undefined, "clef-2", {
+      model: "cloudflare/clef-2",
+      answers: { wake, urgent: { type: "refusal" } },
+    }),
+  ).toMatchObject({ model: "cloudflare/clef-2", answers: { wake } });
+  expect(() => toSystemOne(undefined, "clef-2", { error: "no" })).toThrow();
+});
+
+it("counts what was used even without answers", () => {
+  const usage = { input_tokens: 9, output_tokens: 0 };
+  expect(systemOneUsage("openai", { usage })).toEqual(usage);
+  expect(
+    systemOneUsage("google", { usage: { total_input_tokens: 9 } }),
+  ).toEqual({ input_tokens: 9 });
+  expect(systemOneUsage(undefined, null)).toBeUndefined();
 });
 
 describe("OpenAI's decisions", () => {

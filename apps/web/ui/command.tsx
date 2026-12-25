@@ -71,15 +71,27 @@ export function CommandTrigger({
       ) : icon ? (
         <span className="flex shrink-0 text-ui-soft">{icon}</span>
       ) : null}
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-      {hint ? (
-        <span className="shrink-0 truncate text-xs font-medium text-ui-soft">
-          {hint}
-        </span>
-      ) : null}
+      {/* A hint that doesn't fit wraps out of sight, before the name is cut. */}
+      <span className="flex h-5 min-w-0 flex-1 flex-wrap justify-between gap-x-2.5 overflow-hidden leading-5">
+        <span className="max-w-full truncate">{children}</span>
+        {hint ? (
+          <span className="max-w-full truncate text-xs/5 font-medium text-ui-soft">
+            {hint}
+          </span>
+        ) : null}
+      </span>
       <ChevronsUpDownIcon aria-hidden className="text-ui-soft" />
     </Button>
   );
+}
+
+/** Scrolls a list to its picked item, once, as it appears. */
+function showPicked(list: HTMLElement | null) {
+  const picked = list?.querySelector<HTMLElement>("[data-checked]");
+  if (!list || !picked) return;
+  const { top, height } = picked.getBoundingClientRect();
+  list.scrollTop +=
+    top - list.getBoundingClientRect().top - (list.clientHeight - height) / 2;
 }
 
 /**
@@ -94,6 +106,7 @@ export function CommandDialog({
   placeholder,
   empty,
   footer,
+  start,
   query,
   onQueryChange,
   highlighted,
@@ -107,6 +120,8 @@ export function CommandDialog({
   placeholder: string;
   empty: ReactNode;
   footer?: ReactNode;
+  /** The picked item, to open at; else it opens at the first. */
+  start?: string;
   /** With a query, the caller ranks and renders the matches itself. */
   query?: string;
   onQueryChange?: (query: string) => void;
@@ -138,7 +153,7 @@ export function CommandDialog({
                   details: CommandValueChangeDetails,
                 ) => onHighlightedChange?.(next, details),
               }
-            : {})}
+            : { defaultValue: start })}
         >
           <div className="flex items-center gap-3 border-b border-ui-line px-5 py-4 text-ui-soft">
             <SearchIcon aria-hidden className="size-5 shrink-0" />
@@ -151,7 +166,10 @@ export function CommandDialog({
           <CommandEmpty className="text-center text-sm text-ui-soft data-empty:p-6">
             {empty}
           </CommandEmpty>
-          <CommandList className="max-h-[min(60vh,28rem)] scroll-py-2 overflow-y-auto p-2 pb-3 empty:hidden">
+          <CommandList
+            ref={start ? showPicked : undefined}
+            className="max-h-[min(60vh,28rem)] scroll-py-2 overflow-y-auto p-2 pb-3 empty:hidden"
+          >
             {children}
           </CommandList>
           {footer ? (

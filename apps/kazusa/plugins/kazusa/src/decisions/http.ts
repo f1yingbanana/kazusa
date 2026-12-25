@@ -24,7 +24,11 @@ import {
   routesWithPick,
   type JevRoute,
 } from "./jev.ts";
-import { DECISION_SOURCES, type DecisionModel } from "./catalog.ts";
+import {
+  DECISION_SOURCES,
+  isElsewhere,
+  type DecisionModel,
+} from "./catalog.ts";
 
 /**
  * The decision model, picked like the chat model: Jev under each provider that
@@ -55,7 +59,10 @@ export function registerDecisionModelsHttp(
   const listedRoutes = async (): Promise<JevRoute[]> => {
     const config = deps.openclaw();
     const lists = await Promise.all(
-      DECISION_SOURCES.filter(deps.keyConfigured).map(async (provider) =>
+      DECISION_SOURCES.filter(
+        (provider) =>
+          deps.keyConfigured(provider) && !isElsewhere(config, provider),
+      ).map(async (provider) =>
         // One whose key can't be read leaves the others to pick from.
         (await deps.listed(provider).catch(() => []))
           .filter(({ id }) => id !== "~typesafe/jev-latest")

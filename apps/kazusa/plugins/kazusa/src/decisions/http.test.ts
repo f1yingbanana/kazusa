@@ -2,7 +2,10 @@ import { Socket } from "node:net";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { MODELS_CONFIG } from "../models/config.ts";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import type {
+  OpenClawConfig,
+  OpenClawPluginApi,
+} from "openclaw/plugin-sdk/core";
 import { DecisionModelsResponseSchema } from "@kazusa/client";
 import {
   createModelSelection,
@@ -16,7 +19,9 @@ type Handler = (req: unknown, res: unknown) => Promise<boolean>;
 function setup(
   keys: readonly string[],
   lists: Readonly<Record<string, readonly string[]>> = {},
+  openclaw: OpenClawConfig = {},
 ) {
+  const asked: string[] = [];
   const routes: Record<string, Handler> = {};
   const rows = new Map<string, ModelSelection>();
   const api = {
@@ -36,13 +41,14 @@ function setup(
     selection,
     keyConfigured: (provider) => keys.includes(provider),
     config: MODELS_CONFIG.parse({}),
-    openclaw: () => ({}),
+    openclaw: () => openclaw,
     listed: async (provider) => {
+      asked.push(provider);
       if (provider === "venice") throw new Error("No key.");
       return (lists[provider] ?? []).map((id) => ({ id, name: id }));
     },
   });
-  return { routes, selection };
+  return { routes, selection, asked };
 }
 
 async function call(
@@ -175,6 +181,28 @@ describe("decision model routes", () => {
       "google/gemini-decision-2",
       "openrouter/cloudflare/clef-2",
     ]);
+  });
+
+  it("never asks a provider whose key is for a proxy", async () => {
+    const { routes, asked } = setup(
+      ["openrouter", "google"],
+      { google: ["gemini-decision-2"] },
+      {
+        models: {
+          providers: {
+            google: { baseUrl: "https://proxy.corp/v1beta", models: [] },
+          },
+        },
+      },
+    );
+    await call(routes["/kazusa/models/decision"], "GET");
+    expect(asked).toEqual(["openrouter"]);
+    const { status } = await call(
+      routes["/kazusa/models/decision/select"],
+      "POST",
+      { ref: "google/gemini-decision-2" },
+    );
+    expect(status).toBe(404);
   });
 
   it("asks nothing of Ollama that isn't connected", async () => {

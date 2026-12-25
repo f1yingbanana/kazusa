@@ -5,6 +5,7 @@ import {
   decidesAt,
   decisionModels,
   endpointOf,
+  isElsewhere,
 } from "./catalog.ts";
 
 const answering = (body: unknown) =>
@@ -21,11 +22,17 @@ describe("each provider's list", () => {
             id: "google/gemini-decision-2",
             name: "Google: Gemini Decision 2",
             architecture: { output_modalities: ["decisions"] },
+            endpoints: ["/api/v1/decisions"],
           },
           {
             id: "respan/span-01-lite:free",
             name: "Respan: Span-01 Lite (free)",
             architecture: { output_modalities: ["decisions"] },
+          },
+          {
+            id: "cloudflare/clairic",
+            architecture: { output_modalities: ["decisions"] },
+            endpoints: ["/api/alpha/extractions"],
           },
           { id: "z-ai/glm-5.4", architecture: { output_modalities: ["text"] } },
         ],
@@ -80,13 +87,21 @@ describe("each provider's list", () => {
       [
         { model_name: "Cloudflare/clef", type: "decision", deprecated: null },
         {
+          model_name: "nace-ai/drex-max-v2",
+          type: "decision",
+          deprecated: 4_102_444_800,
+        },
+        {
           model_name: "nace-ai/drex-max",
           type: "decision",
           deprecated: 1797661934,
         },
         { model_name: "zai-org/GLM-5.4", type: "text-generation" },
       ],
-      [["Cloudflare/clef", "clef"]],
+      [
+        ["Cloudflare/clef", "clef"],
+        ["nace-ai/drex-max-v2", "drex-max-v2"],
+      ],
     ],
     [
       "ollama-cloud",
@@ -218,13 +233,27 @@ describe("where a provider decides", () => {
     });
   });
 
-  it("is System One, but Google's and OpenAI's own", () => {
+  it("is nowhere when the config sends its key to a proxy", () => {
+    const at = (baseUrl: string) =>
+      isElsewhere(
+        { models: { providers: { google: { baseUrl, models: [] } } } },
+        "google",
+      );
+    expect(at("https://proxy.corp/v1beta")).toBe(true);
+    expect(at("https://generativelanguage.googleapis.com/v1beta")).toBe(false);
+    expect(isElsewhere({}, "google")).toBe(false);
+  });
+
+  it("is System One, but Google's, OpenAI's and OpenRouter's own", () => {
     expect(endpointOf("nvidia", undefined)).toEqual({
       url: "https://integrate.api.nvidia.com/v1/systemone",
     });
     expect(endpointOf("openai", undefined)).toEqual({
       url: "https://api.openai.com/v1/decisions",
       format: "openai",
+    });
+    expect(endpointOf("openrouter", undefined)).toEqual({
+      url: "https://openrouter.ai/api/v1/decisions",
     });
     expect(endpointOf("anthropic", undefined)).toBeUndefined();
   });

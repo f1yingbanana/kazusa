@@ -25,9 +25,15 @@ import {
   configuredRoot,
   DECISION_SOURCES,
   endpointOf,
+  isElsewhere,
   type DecisionModel,
 } from "./catalog.ts";
-import { requestBody, toSystemOne, type DecisionFormat } from "./formats.ts";
+import {
+  requestBody,
+  systemOneUsage,
+  toSystemOne,
+  type DecisionFormat,
+} from "./formats.ts";
 
 /**
  * Jev, as the one decision model OpenClaw is configured with: `kazusa/jev`.
@@ -96,6 +102,7 @@ export function listedRoute(
   { id, name }: DecisionModel,
   config: OpenClawConfig,
 ): JevRoute | undefined {
+  if (isElsewhere(config, provider)) return undefined;
   const endpoint = endpointOf(provider, configuredRoot(config, provider));
   return endpoint && { provider, model: id, name, ...endpoint };
 }
@@ -375,13 +382,13 @@ function parseAnswers(
 
 /** The usage alone, read even when the answers don't parse. */
 function parseUsage(
-  { format, model }: JevRoute,
+  { format }: JevRoute,
   body: string,
 ): z.infer<typeof ResponseSchema>["usage"] {
   try {
-    const answer = toSystemOne(format, model, JSON.parse(body));
-    const value = (answer as { usage?: unknown } | null)?.usage;
-    const usage = ResponseSchema.shape.usage.safeParse(value);
+    const usage = ResponseSchema.shape.usage.safeParse(
+      systemOneUsage(format, JSON.parse(body)),
+    );
     return usage.success ? usage.data : undefined;
   } catch {
     return undefined;

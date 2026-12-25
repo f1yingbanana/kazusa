@@ -272,14 +272,16 @@ apps/kazusa/
     by what its own model list says of each (OpenRouter's `output_modalities`,
     Google's `createDecision`, Ollama's `capabilities`, and so on), so new
     models need no change; only OpenAI and Fireworks, whose lists don't tell,
-    have theirs named. The lists are read for the choices alone, and those of
-    providers online are kept five minutes. A pick becomes a route from its name
-    alone, never run unpicked, and each decision sends only the decision: no
-    options, no lookups. Everyone takes TypeSafe's System One but Google and
-    OpenAI, whose formats `src/decisions/formats.ts` turns to and from it. Score
-    levels go out as plain text to anything but a hosted Jev, since several open
-    models refuse our objects. The official `typesafe` plugin isn't used: it
-    can't reach OpenRouter, and switching to it would mean a config change.
+    have theirs named. One whose `baseUrl` the owner points elsewhere is left
+    out, since its key is for there. The lists are read for the choices alone,
+    and those of providers online are kept five minutes. A pick becomes a route
+    from its name alone, never run unpicked, and each decision sends only the
+    decision: no options, no lookups. Everyone takes TypeSafe's System One but
+    Google and OpenAI, whose formats `src/decisions/formats.ts` turns to and
+    from it. Score levels go out as plain text to anything but a hosted Jev,
+    since several open models refuse our objects. The official `typesafe` plugin
+    isn't used: it can't reach OpenRouter, and switching to it would mean a
+    config change.
   - **Memory search**: choices in `src/memory/embedding-models.ts`, each naming
     the `vectors` it makes. The index's `useVectors` switches sets (all kept),
     so the same model through another provider costs nothing and a new model

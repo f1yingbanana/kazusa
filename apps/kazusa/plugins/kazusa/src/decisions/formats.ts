@@ -136,13 +136,37 @@ export function requestBody(
   };
 }
 
-const GoogleResponse = z.looseObject({
-  usage: z
-    .object({
-      total_input_tokens: z.number().optional(),
-      total_output_tokens: z.number().optional(),
-    })
-    .optional(),
+const GoogleUsage = z.object({
+  total_input_tokens: z.number().optional(),
+  total_output_tokens: z.number().optional(),
+});
+
+/** A response's `usage` as System One would give it, whatever its answers. */
+export function systemOneUsage(
+  format: DecisionFormat | undefined,
+  body: unknown,
+): unknown {
+  const { usage } = (body ?? {}) as { usage?: unknown };
+  if (format !== "google") return usage;
+  const google = GoogleUsage.safeParse(usage).data;
+  return (
+    google && {
+      input_tokens: google.total_input_tokens,
+      output_tokens: google.total_output_tokens,
+    }
+  );
+}
+
+/** Answers without those a provider declined, which are missed like any other. */
+const given = (answers: Readonly<Record<string, unknown>>) =>
+  Object.fromEntries(
+    Object.entries(answers).filter(
+      ([, answer]) => (answer as { type?: unknown } | null)?.type !== "refusal",
+    ),
+  );
+
+const RecordResponse = z.looseObject({
+  answers: z.record(z.string(), z.unknown()),
 });
 
 const OpenAiResponse = z.looseObject({
@@ -163,35 +187,29 @@ const OpenAiResponse = z.looseObject({
   ),
 });
 
-/** An answer as System One would give it. Throws on one that isn't an answer. */
+/** A response as System One would give it. Throws on one that isn't. */
 export function toSystemOne(
   format: DecisionFormat | undefined,
   model: string,
   body: unknown,
 ): unknown {
-  if (format === "google") {
-    const { usage, ...rest } = GoogleResponse.parse(body);
+  if (format !== "openai") {
+    const { answers, ...rest } = RecordResponse.parse(body);
     return {
+      // Google doesn't say which model answered.
       model,
       ...rest,
-      ...(usage
-        ? {
-            usage: {
-              input_tokens: usage.total_input_tokens,
-              output_tokens: usage.total_output_tokens,
-            },
-          }
-        : {}),
+      answers: given(answers),
+      usage: systemOneUsage(format, body),
     };
   }
-  if (format === "openai") {
-    const { answers, ...rest } = OpenAiResponse.parse(body);
-    return {
-      ...rest,
-      answers: Object.fromEntries(
+  const { answers, ...rest } = OpenAiResponse.parse(body);
+  return {
+    ...rest,
+    answers: given(
+      Object.fromEntries(
         answers
-          // One it declined has no answer, and is missed like any other.
-          .filter(({ type, name }) => type !== "refusal" && name)
+          .filter(({ name }) => name)
           .map(({ name, probability, probabilities, ...answer }) => [
             String(name),
             answer.type === "predicate"
@@ -207,7 +225,6 @@ export function toSystemOne(
                 },
           ]),
       ),
-    };
-  }
-  return body;
+    ),
+  };
 }

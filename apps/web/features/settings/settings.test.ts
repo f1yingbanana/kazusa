@@ -909,6 +909,13 @@ describe("remaining settings sections", () => {
     expect(screen.getAllByText("Claude Sonnet 4").length).toBeGreaterThan(0);
   });
 
+  it("opens the decision models at the one picked, not at None", async () => {
+    render(wrapSWR(createElement(ModelSettings)));
+    await agent.act({ steps: [{ ref: "Decision model", action: "press" }] });
+    const highlighted = document.querySelector("[data-highlighted]");
+    expect(highlighted?.textContent).toBe("Claude Sonnet 4");
+  });
+
   it("shows the voice and translation models and picks a language to translate into", async () => {
     // Pending, as the mocked hook's data never changes after a save.
     mocks.saveVoiceSettings.mockReturnValue(new Promise(() => {}));

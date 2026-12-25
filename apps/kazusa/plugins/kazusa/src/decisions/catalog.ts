@@ -23,6 +23,8 @@ interface Source {
   readonly all?: true;
   /** For a provider whose list doesn't tell them apart: those in its docs. */
   readonly known?: readonly DecisionModel[];
+  /** Where after `api` it takes decisions; `/systemone` unless said. */
+  readonly path?: string;
   /** TypeSafe's System One unless said otherwise. */
   readonly format?: DecisionFormat;
 }
@@ -40,6 +42,7 @@ const SOURCES: Readonly<Record<string, Source>> = {
   google: {
     api: "https://generativelanguage.googleapis.com/v1beta",
     list: "/models?pageSize=1000",
+    path: "/decisions",
     format: "google",
   },
   huggingface: {
@@ -59,11 +62,14 @@ const SOURCES: Readonly<Record<string, Source>> = {
   openai: {
     api: "https://api.openai.com/v1",
     known: [{ id: "gpt-6-luna", name: "GPT-6 Luna" }],
+    path: "/decisions",
     format: "openai",
   },
   openrouter: {
     api: "https://openrouter.ai/api/v1",
     list: "/models?output_modalities=decisions",
+    // System One's own shape; its `/systemone` is documented for Jev alone.
+    path: "/decisions",
   },
   typesafe: { api: "https://api.typesafe.ai/v1", list: "/models", all: true },
   venice: {
@@ -94,6 +100,17 @@ export const configuredRoot = (
 ): string | undefined =>
   ownRoot(provider, config.models?.providers?.[provider]?.baseUrl);
 
+/**
+ * Whether the owner's config sends a provider online somewhere else, such as a
+ * company's proxy. Its key is for there, so its usual address never gets it.
+ */
+export function isElsewhere(config: OpenClawConfig, provider: string): boolean {
+  const address = config.models?.providers?.[provider]?.baseUrl?.trim();
+  const api = provider in SOURCES ? SOURCES[provider].api : undefined;
+  if (!address || !api) return false;
+  return !URL.canParse(address) || new URL(address).host !== new URL(api).host;
+}
+
 export interface DecisionEndpoint {
   readonly url: string;
   readonly format?: DecisionFormat;
@@ -107,12 +124,10 @@ export function endpointOf(
   root: string | undefined,
 ): DecisionEndpoint | undefined {
   if (!(provider in SOURCES)) return undefined;
-  const { api, format } = SOURCES[provider];
+  const { api, path = "/systemone", format } = SOURCES[provider];
   if (api === undefined)
     return root ? { url: `${root}/v1/systemone`, own: root } : undefined;
-  return format
-    ? { url: `${api}/decisions`, format }
-    : { url: `${api}/systemone` };
+  return { url: `${api}${path}`, ...(format ? { format } : {}) };
 }
 
 const text = z.string().nullish().catch(undefined);
@@ -130,7 +145,7 @@ const RowSchema = z.object({
   supportedGenerationMethods: texts,
   /** LiteLLM and DeepInfra. */
   model_name: text,
-  /** DeepInfra: when it was retired, in seconds; still listed after. */
+  /** DeepInfra: when it retires, in seconds; still listed after. */
   deprecated: z.number().nullish().catch(undefined),
   model_info: z.object({ mode: text }).nullish().catch(undefined),
   /** Venice; its `type`, like LM Studio's and DeepInfra's, is `decision`. */
@@ -141,6 +156,8 @@ const RowSchema = z.object({
     .object({ output_modalities: texts })
     .nullish()
     .catch(undefined),
+  /** OpenRouter's, some of which only extract text. */
+  endpoints: texts,
   /** Ollama. LM Studio has an object here, of what chat models can do. */
   capabilities: texts,
   /** NVIDIA. */
@@ -151,7 +168,8 @@ type Row = z.infer<typeof RowSchema>;
 const marked = (row: Row): boolean =>
   row.type === "decision" ||
   row.capabilities?.includes("decision") === true ||
-  row.architecture?.output_modalities?.includes("decisions") === true ||
+  (row.architecture?.output_modalities?.includes("decisions") === true &&
+    row.endpoints?.some((path) => path.endsWith("/decisions")) !== false) ||
   row.supported_endpoints?.some((path) => path.endsWith("/systemone")) ===
     true ||
   row.supportedGenerationMethods?.includes("createDecision") === true ||
@@ -185,7 +203,8 @@ export function decisionModelsIn(
   const found = new Map<string, DecisionModel>();
   for (const listed of list as unknown[]) {
     const row = RowSchema.safeParse(listed).data;
-    if (!row || row.deprecated || !(all || marked(row))) continue;
+    if (!row || !(all || marked(row))) continue;
+    if (row.deprecated && row.deprecated * 1000 <= Date.now()) continue;
     const given = row.id ?? row.key ?? row.model_name;
     const id = given ?? row.name?.replace(/^models\//, "");
     if (!id || UNFIT.test(id)) continue;
