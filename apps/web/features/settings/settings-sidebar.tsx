@@ -20,8 +20,8 @@ import {
 import { settingsParsers, useOpenSettings } from "./search-params";
 
 export function useAllowedSettingsCategories(): SettingsCategoryItem[] {
-  const { hasPermission, canMaintain } = useAccess();
-  return filterAllowedCategories(hasPermission, canMaintain);
+  const { hasPermission } = useAccess();
+  return filterAllowedCategories(hasPermission);
 }
 
 export function useActiveSettingsCategory(): SettingsCategoryItem {

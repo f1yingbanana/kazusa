@@ -74,20 +74,23 @@ export function clearedOwnerCookie(request: Request): string {
   return cookieFor(request, OWNER_COOKIE, "", 0);
 }
 
-/** Whether this `Cookie` header carries one live, correctly signed session. */
-export function hasOwnerSession(
+/**
+ * When the owner's session in this `Cookie` header was issued, in milliseconds;
+ * nothing unless it carries one live, correctly signed session.
+ */
+export function ownerSessionIssued(
   cookieHeader: string | null,
   now = Date.now(),
-): boolean {
+): number | undefined {
   const secret = key();
   const session = cookieOf(cookieHeader, OWNER_COOKIE);
-  if (!secret || !session) return false;
+  if (!secret || !session) return undefined;
   const match = /^(\d{1,12})\.([\w-]+)$/.exec(session);
-  if (!match) return false;
+  if (!match) return undefined;
   const [, issued, mac] = match;
   const age = now / 1000 - Number(issued);
-  if (age < -60 || age > MAX_AGE_S) return false;
-  return same(mac, sign(secret, issued));
+  if (age < -60 || age > MAX_AGE_S) return undefined;
+  return same(mac, sign(secret, issued)) ? Number(issued) * 1000 : undefined;
 }
 
 /** Why this server lets nobody sign in or join with this request, if so. */

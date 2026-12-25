@@ -53,7 +53,7 @@ export function hasPermission(role: Role, permission: Permission): boolean {
 }
 
 /** Deployment authentication modes. Unknown modes must fail closed. */
-export const AuthModeSchema = z.enum(["local", "public", "trusted-proxy"]);
+export const AuthModeSchema = z.enum(["local", "public"]);
 export type AuthMode = z.infer<typeof AuthModeSchema>;
 
 export function parseAuthMode(value: string | undefined): AuthMode {
@@ -64,15 +64,10 @@ export function deploymentRole(mode: AuthMode): "owner" | "visitor" {
   return mode === "local" ? "owner" : "visitor";
 }
 
-/**
- * Only the authenticated Next-to-Gateway hop or trusted wrapper may supply
- * these headers.
- */
+/** Only the authenticated Next-to-Gateway hop may supply these headers. */
 export const VIEWER_ROLE_HEADER = "x-kazusa-role";
 /** A collaborator's person, beside their role (`writePerson`). */
 export const VIEWER_PERSON_HEADER = "x-kazusa-person";
-export const PROXY_SECRET_HEADER = "x-kazusa-proxy-secret";
-export const WORLD_ID_HEADER = "x-kazusa-world-id";
 
 /** A person as a header's value: any name survives a header's narrow letters. */
 export function writePerson(person: Person): string {

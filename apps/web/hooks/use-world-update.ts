@@ -37,7 +37,7 @@ export function useWorldUpdate(): {
   const { byId } = useCharacters();
   const character = systemAgent ? byId.get(systemAgent) : undefined;
   const admin = character?.name ?? t("fallbackAdmin");
-  const { canMaintain } = useAccess();
+  const { canManage } = useAccess();
   const { mutate } = useSWRConfig();
   const [, setParams] = useQueryStates({
     view: parseAsString,
@@ -68,7 +68,7 @@ export function useWorldUpdate(): {
     // Wearing nobody, the console has no name to wait for.
     known: Boolean(character) || systemAgent === world?.console?.agent,
     // Whoever may change this machine, as for Kazusa's own updates.
-    canAsk: canMaintain,
+    canAsk: canManage,
     asking,
     ask,
   };
@@ -182,9 +182,9 @@ export function recheckWorld({
  */
 export function useWorldCheck() {
   const t = useTranslations("hooks.worldUpdate");
-  const { canMaintain } = useAccess();
+  const { canManage } = useAccess();
   const { world, worldResource } = useSources();
-  const enabled = canMaintain && Boolean(world?.package);
+  const enabled = canManage && Boolean(world?.package);
   const resource = useSWR<WorldCheck, Error>(
     enabled ? WORLD_CHECK_KEY : null,
     () => fetchWorldCheck(false, t("checkError")),

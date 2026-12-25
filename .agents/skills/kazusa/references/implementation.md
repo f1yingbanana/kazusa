@@ -1346,8 +1346,7 @@ method/path/permission policy, an uncached `/kazusa/access`, and guards in both
 the Next proxy and plugin registrar. Local defaults to owner; public forces
 visitor. Keep the Gateway credential server-side and fail closed if missing.
 Messaging uses the same registrar as the other routes. Native Gateway-auth
-handlers retain their caller authority. Multi-user identity and trusted-proxy
-integration are later PRs, as is the UI's read-only treatment; see the separate
+handlers retain their caller authority. See the separate
 [implementation tracker](auth.md). Visitor caching and SSE fan-out belong to a
 deferred OpenRP PR.
 
