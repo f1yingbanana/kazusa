@@ -302,7 +302,7 @@ describe("Looks", () => {
     expect(onTry.mock.calls).toEqual([[null], ["dress-calm"]]);
   });
 
-  it("keeps each outfit's stickers with it, even one with no portraits", () => {
+  it("puts stickers after the looks, by outfit only when they name one", () => {
     render(
       createElement(Looks, {
         name: "Hina Sorasaki",
@@ -315,14 +315,36 @@ describe("Looks", () => {
         onTry: vi.fn(),
       }),
     );
-    const inOutfit = (name: string) =>
-      within(screen.getByRole("region", { name }));
     expect(
-      inOutfit("Usual clothes").getByRole("img", { name: "shy, blushing" }),
+      screen
+        .getAllByRole("heading")
+        .map((heading) => [heading.tagName, heading.textContent]),
+    ).toEqual([
+      ["H3", "Usual clothes"],
+      ["H3", "Stickers"],
+      ["H4", "Dress"],
+    ]);
+    const list = (name: string) => within(screen.getByRole("list", { name }));
+    expect(
+      list("Stickers").getByRole("img", { name: "shy, blushing" }),
     ).toBeTruthy();
-    expect(inOutfit("Dress").getAllByRole("img")).toHaveLength(1);
-    expect(inOutfit("Dress").getByText("shy")).toBeTruthy();
-    expect(inOutfit("Dress").queryByRole("button")).toBeNull();
+    expect(list("Dress").getAllByRole("img")).toHaveLength(1);
+  });
+
+  it("says nothing of clothes for someone with only stickers", () => {
+    render(
+      createElement(Looks, {
+        name: "Hina Sorasaki",
+        looks: [],
+        stickers: [{ name: "shy", mood: "shy", url: "/s.webp" }],
+        worn: null,
+        tried: null,
+        onTry: vi.fn(),
+      }),
+    );
+    expect(
+      screen.getAllByRole("heading").map((heading) => heading.textContent),
+    ).toEqual(["Stickers"]);
   });
 });
 

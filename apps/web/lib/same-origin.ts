@@ -3,12 +3,16 @@ import { parseAuthMode } from "@kazusa/client";
 /**
  * Whether a browser sent this from our own pages. In local/public mode,
  * compares strictly against `Host`. In trusted-proxy mode, also accepts a
- * matching configured `KAZUSA_PUBLIC_ORIGIN`. Only browsers send `Origin`;
- * anything else has no cross-site page behind it.
+ * matching configured `KAZUSA_PUBLIC_ORIGIN`. A link from another site carries
+ * no `Origin`, but the browser says so in `Sec-Fetch-Site`. Anything with
+ * neither has no page behind it.
  */
 export function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
-  if (!origin) return true;
+  if (!origin)
+    return !/^(cross|same)-site$/.test(
+      request.headers.get("sec-fetch-site") ?? "",
+    );
   try {
     const originUrl = new URL(origin);
     let mode;

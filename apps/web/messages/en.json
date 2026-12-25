@@ -1620,7 +1620,6 @@
       "removeOutfit": "Remove outfit",
       "removeOutfitTitle": "Remove the {outfit} outfit?",
       "removeOutfitDescription": "It has no pictures.",
-      "portraits": "Portraits",
       "portraitWhat": "{name}'s {picture} look",
       "addLook": "Add a look",
       "stickers": "Stickers",
@@ -2077,7 +2076,9 @@
     "facts": {
       "timelineAction": "Timeline",
       "theirWikiAction": "Their wiki",
-      "onTheMapAction": "On the map"
+      "onTheMapAction": "On the map",
+      "profilePicture": "{name}'s profile picture",
+      "addPicture": "Add a picture"
     },
     "header": {
       "problemsLabel": "Problems on this page",
@@ -2107,6 +2108,8 @@
       "addDialog": {
         "outfitDescription": "In the {outfit} outfit.",
         "usualDescription": "In their usual clothes.",
+        "anyOutfitDescription": "Sent in any outfit without stickers of its own.",
+        "outfitStickerDescription": "In the {outfit} outfit, only its own stickers are sent.",
         "moodLabel": "Mood",
         "moodPlaceholder": "happy",
         "nameTaken": "{name} is there already: replace it from its own tile.",

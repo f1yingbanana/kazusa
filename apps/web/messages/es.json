@@ -1620,7 +1620,6 @@
       "removeOutfit": "Quitar atuendo",
       "removeOutfitTitle": "¿Quitar el atuendo {outfit}?",
       "removeOutfitDescription": "No tiene imágenes.",
-      "portraits": "Retratos",
       "portraitWhat": "el retrato {picture} de {name}",
       "addLook": "Añadir retrato",
       "stickers": "Stickers",
@@ -2077,7 +2076,9 @@
     "facts": {
       "timelineAction": "Cronología",
       "theirWikiAction": "Su wiki",
-      "onTheMapAction": "En el mapa"
+      "onTheMapAction": "En el mapa",
+      "profilePicture": "la foto de perfil de {name}",
+      "addPicture": "Añadir una imagen"
     },
     "header": {
       "problemsLabel": "Problemas en esta página",
@@ -2107,6 +2108,8 @@
       "addDialog": {
         "outfitDescription": "Con el atuendo {outfit}.",
         "usualDescription": "Con su ropa habitual.",
+        "anyOutfitDescription": "Se envía con cualquier atuendo que no tenga stickers propios.",
+        "outfitStickerDescription": "Con el atuendo {outfit} solo se envían los stickers de ese atuendo.",
         "moodLabel": "Ánimo",
         "moodPlaceholder": "feliz",
         "nameTaken": "{name} ya existe: reemplázalo desde su propia tarjeta.",

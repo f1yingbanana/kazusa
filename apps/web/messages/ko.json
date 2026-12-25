@@ -1620,7 +1620,6 @@
       "removeOutfit": "복장 삭제",
       "removeOutfitTitle": "{outfit} 복장을 삭제할까요?",
       "removeOutfitDescription": "등록된 이미지가 없습니다.",
-      "portraits": "초상화",
       "portraitWhat": "{name}의 {picture} 표정",
       "addLook": "표정 추가",
       "stickers": "스티커",
@@ -2077,7 +2076,9 @@
     "facts": {
       "timelineAction": "타임라인",
       "theirWikiAction": "개인 위키",
-      "onTheMapAction": "지도에서 보기"
+      "onTheMapAction": "지도에서 보기",
+      "profilePicture": "{name}의 프로필 이미지",
+      "addPicture": "이미지 추가"
     },
     "header": {
       "problemsLabel": "이 문서의 문제",
@@ -2107,6 +2108,8 @@
       "addDialog": {
         "outfitDescription": "{outfit} 복장입니다.",
         "usualDescription": "평상복 차림입니다.",
+        "anyOutfitDescription": "전용 스티커가 없는 복장일 때 보냅니다.",
+        "outfitStickerDescription": "{outfit} 복장일 때는 이 복장의 스티커만 보냅니다.",
         "moodLabel": "표정",
         "moodPlaceholder": "happy",
         "nameTaken": "{name} 이미지는 이미 등록되어 있습니다. 해당 타일에서 교체하세요.",

@@ -1620,7 +1620,6 @@
       "removeOutfit": "衣装を削除",
       "removeOutfitTitle": "衣装「{outfit}」を削除しますか？",
       "removeOutfitDescription": "画像は登録されていません。",
-      "portraits": "立ち絵",
       "portraitWhat": "{name}の「{picture}」立ち絵",
       "addLook": "表情を追加",
       "stickers": "スタンプ",
@@ -2077,7 +2076,9 @@
     "facts": {
       "timelineAction": "タイムライン",
       "theirWikiAction": "この人のWiki",
-      "onTheMapAction": "マップで表示"
+      "onTheMapAction": "マップで表示",
+      "profilePicture": "{name}のプロフィール画像",
+      "addPicture": "画像を追加"
     },
     "header": {
       "problemsLabel": "このページの問題",
@@ -2107,6 +2108,8 @@
       "addDialog": {
         "outfitDescription": "衣装「{outfit}」の画像です。",
         "usualDescription": "普段着の画像です。",
+        "anyOutfitDescription": "専用のスタンプがない衣装のときに送られます。",
+        "outfitStickerDescription": "衣装「{outfit}」のときは、その衣装のスタンプだけが送られます。",
         "moodLabel": "表情・感情",
         "moodPlaceholder": "うれしい",
         "nameTaken": "「{name}」はすでに登録されています。該当タイルから差し替えてください。",

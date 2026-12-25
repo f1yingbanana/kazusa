@@ -116,16 +116,20 @@ export function readStickers(workspace: string): StickerSet {
 }
 
 /**
- * The stickers of what a character is wearing (`worn`, an outfit's word, or
- * nothing in the usual clothes): the only ones they can send of themselves.
+ * The stickers a character is offered: those of what they are wearing (`worn`,
+ * an outfit's word, or nothing in the usual clothes), or where that outfit has
+ * none, those that name no outfit. Not every world draws stickers per outfit.
  */
 export function wornStickers(
   set: StickerSet,
   worn: string | undefined,
 ): Sticker[] {
-  return [...set.stickers.values()].filter(
-    ({ outfitWord }) => outfitWord === worn,
-  );
+  const of = (outfit: string | undefined) =>
+    [...set.stickers.values()].filter(
+      ({ outfitWord }) => outfitWord === outfit,
+    );
+  const theirs = of(worn);
+  return theirs.length ? theirs : of(undefined);
 }
 
 /**

@@ -828,11 +828,13 @@ where none fits. Each name is distinct, so there is no `-2`. The optional
   word stands alone. A sticker missing from `stickers` still works.
 
 **Sending.** `src/stickers/` reads a character's set from disk each time its
-tools are built, so an edit applies from the next turn. The names are listed in
-the `text` description (`kazusa-tools#send_message.text`, its `{stickers}`;
-`none` for a character without any). The face moods are listed the same way in
-`speak.text` (`{faces}`): neither has a section of its own that reads like a
-field (2026-12-02). `send_message` resolves the name before pacing: the retained
+tools are built, so an edit applies from the next turn. Offered are those of the
+outfit they wear, or where it has none, those that name no outfit; any other of
+theirs is still sent when used. The names are listed in the `text` description
+(`kazusa-tools#send_message.text`, its `{stickers}`; `none` for a character
+without any). The face moods are listed the same way in `speak.text`
+(`{faces}`): neither has a section of its own that reads like a field
+(2026-12-02). `send_message` resolves the name before pacing: the retained
 bubble is `{ type: "sticker", text, sticker: { name, v } }`, where `text`
 describes the picture, frozen at send, and `v` is the file's mtime in base 36. A
 name they don't have fails the call.

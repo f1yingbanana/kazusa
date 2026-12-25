@@ -1189,8 +1189,8 @@ connect these modules in process.
   on `reflect` (`reviewed`, for values with a rubric); or by hand
   (`POST /kazusa/stats/set`, the system agent's `set_state`).
 - `outfit` is built in: its values are each character's own outfits, and
-  `send_message` offers only the stickers and faces of what they wear
-  (`stats.wearing`).
+  `send_message` offers the stickers and faces of what they wear
+  (`stats.wearing`), or where that outfit has none, those that name no outfit.
 - Characters read `### Your state` in the situation message; the client reads
   `GET /kazusa/stats` and SSE `stats`.
 - There is no `on: "player"` any more: the person is nobody in the world, and

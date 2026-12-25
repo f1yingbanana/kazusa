@@ -1620,7 +1620,6 @@
       "removeOutfit": "移除服装",
       "removeOutfitTitle": "移除“{outfit}”服装？",
       "removeOutfitDescription": "这套服装下没有任何图片。",
-      "portraits": "立绘",
       "portraitWhat": "{name} 的“{picture}”造型",
       "addLook": "添加造型",
       "stickers": "贴纸",
@@ -2077,7 +2076,9 @@
     "facts": {
       "timelineAction": "时间线",
       "theirWikiAction": "TA 的百科",
-      "onTheMapAction": "在地图上查看"
+      "onTheMapAction": "在地图上查看",
+      "profilePicture": "{name} 的头像",
+      "addPicture": "添加图片"
     },
     "header": {
       "problemsLabel": "此页面的问题",
@@ -2107,6 +2108,8 @@
       "addDialog": {
         "outfitDescription": "穿着“{outfit}”服装。",
         "usualDescription": "穿着日常服装。",
+        "anyOutfitDescription": "穿着没有专属贴纸的服装时会发送。",
+        "outfitStickerDescription": "穿着“{outfit}”服装时，只会发送这套服装的贴纸。",
         "moodLabel": "情绪",
         "moodPlaceholder": "happy",
         "nameTaken": "已存在“{name}”：请在对应的卡片上直接替换。",

@@ -21,6 +21,7 @@ export function Infobox({
   picture,
   caption,
   initials,
+  overPicture,
   underPicture,
   actions,
   className,
@@ -31,6 +32,8 @@ export function Infobox({
   caption?: ReactNode;
   /** A name whose initials stand in for a missing picture, as an avatar's do. */
   initials?: string | undefined;
+  /** Drawn over the picture or the initials, like buttons that change it. */
+  overPicture?: ReactNode;
   /** What goes with the picture, like someone's voice. */
   underPicture?: ReactNode;
   /** Buttons under the facts, like where else to see what the page is about. */
@@ -46,6 +49,10 @@ export function Infobox({
   const rows = Array.isArray(children)
     ? children.some(Boolean)
     : Boolean(children);
+  // Out of the grid's flow, or it would push the initials off centre.
+  const over = overPicture ? (
+    <div className="absolute inset-0">{overPicture}</div>
+  ) : null;
   if (!visiblePicture && !rows && !underPicture && !actions && !initials)
     return null;
   return (
@@ -57,16 +64,16 @@ export function Infobox({
       )}
     >
       {!visiblePicture && initials ? (
-        <div
-          aria-hidden
-          className="grid aspect-square w-full place-items-center rounded-[0.875rem] bg-ui-tint text-[4rem] font-extrabold text-ui-primary"
-        >
-          {initialsOf(initials)}
+        <div className="group/tile relative grid aspect-square w-full place-items-center overflow-hidden rounded-[0.875rem] bg-ui-tint text-ui-primary">
+          <span aria-hidden className="text-[4rem] font-extrabold">
+            {initialsOf(initials)}
+          </span>
+          {over}
         </div>
       ) : null}
       {visiblePicture ? (
         <figure className="flex flex-col gap-2">
-          <div className="grid place-items-center overflow-hidden rounded-[0.875rem] bg-ui-tint">
+          <div className="group/tile relative grid place-items-center overflow-hidden rounded-[0.875rem] bg-ui-tint">
             <img
               ref={(el) => {
                 if (el?.complete && el.naturalWidth > 0) setLoadedOnce(true);
@@ -77,8 +84,9 @@ export function Infobox({
               data-loaded={loadedOnce ? "" : undefined}
               onLoad={() => setLoadedOnce(true)}
               onError={() => setFailedSrc(visiblePicture.src)}
-              className="max-h-72 w-full object-contain opacity-0 transition-opacity duration-300 select-none data-loaded:opacity-100 motion-reduce:transition-none"
+              className="max-h-72 w-full @max-[34rem]:max-h-90 object-contain opacity-0 transition-opacity duration-300 select-none data-loaded:opacity-100 motion-reduce:transition-none"
             />
+            {over}
           </div>
           {caption ? (
             <figcaption className="px-1 text-center text-xs font-semibold text-ui-soft capitalize">
