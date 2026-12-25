@@ -29,6 +29,12 @@ import { registerContextEngine, turnChats } from "./context-engine/register.ts";
 import { brainRequest } from "./memory/retrieve.ts";
 import { registerContextHttp } from "./context-engine/http.ts";
 import { directDecisions } from "./decisions/direct.ts";
+import {
+  OLLAMA,
+  ollamaAddress,
+  ollamaDecisionModels,
+  ollamaRoot,
+} from "./decisions/ollama.ts";
 import { createJevProvider, gatewayJevDeps } from "./decisions/jev.ts";
 import {
   createDecisionUsage,
@@ -121,11 +127,24 @@ export default definePluginEntry({
     });
     // Still OpenClaw's configured decision model, but Kazusa calls it itself.
     api.registerDecisionProvider(jevProvider);
-    const decide = directDecisions(jevProvider);
+    const decide = directDecisions(
+      jevProvider,
+      async () => (await jev.route())?.provider,
+    );
     registerDecisionModelsHttp(api, {
       selection: modelSelection(api),
       keyConfigured: jev.keyConfigured,
       config: modelsConfig(api.pluginConfig),
+      ollamaRoot: () => ollamaAddress(currentConfig(api)),
+      ollamaModels: async (root) =>
+        ollamaDecisionModels(
+          root,
+          (
+            await api.runtime.modelAuth.resolveApiKeyForProvider({
+              provider: OLLAMA,
+            })
+          ).apiKey,
+        ),
     });
     const getConfig = () => currentConfig(api);
     const systemConsole = createConsole(api);
@@ -249,6 +268,9 @@ export default definePluginEntry({
         entry.id === SPEECH_CPP
           ? speechCppProblem(address, key)
           : Promise.resolve(undefined),
+      decidesOnly: async (entry, address, key) =>
+        entry.id === OLLAMA &&
+        (await ollamaDecisionModels(ollamaRoot(address), key)).length > 0,
       // A new key may be the one memory search waits for.
       saved: () => memory.fillIn(),
     });

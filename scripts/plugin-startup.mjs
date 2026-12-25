@@ -258,13 +258,17 @@ export function skipUnusedStartupWork(root) {
 /**
  * Attention decisions once took 8,000 tokens and cut a character's page to
  * 1,600, losing the personality and inner voice at its end now that a character
- * is one page. A world still on exactly those old `base.json` numbers gets the
- * new ones; a number its owner changed stays.
+ * is one page. They also gave up after 10 seconds, less than a decision model
+ * on the player's own computer can need. A world still on exactly those old
+ * `base.json` numbers gets the new ones; a number its owner changed stays.
  */
 export const OLD_DECISION_LIMITS = {
-  decisionMaxTokens: 8000,
-  decisionIdentityMaxTokens: 600,
-  decisionSoulMaxTokens: 1000,
+  contextEngine: {
+    decisionMaxTokens: 8000,
+    decisionIdentityMaxTokens: 600,
+    decisionSoulMaxTokens: 1000,
+  },
+  perception: { decisionTimeoutMs: 10_000 },
 };
 
 export function raiseDecisionLimits(root) {
@@ -273,24 +277,28 @@ export function raiseDecisionLimits(root) {
   const base = JSON.parse(
     readFileSync(path.join(root, "apps/kazusa/base.json"), "utf8"),
   );
-  const wanted = base.config?.plugins?.entries?.kazusa?.config?.contextEngine;
+  const wanted = base.config?.plugins?.entries?.kazusa?.config;
   const config = JSON.parse(readFileSync(configFile, "utf8"));
-  const engine = config.plugins?.entries?.kazusa?.config?.contextEngine;
-  if (!wanted || !engine) return [];
-  let raised = false;
-  for (const [key, old] of Object.entries(OLD_DECISION_LIMITS))
-    if (
-      engine[key] === old &&
-      typeof wanted[key] === "number" &&
-      wanted[key] > old
-    ) {
-      engine[key] = wanted[key];
-      raised = true;
-    }
-  if (!raised) return [];
+  const own = config.plugins?.entries?.kazusa?.config;
+  if (!wanted || !own) return [];
+  const raised = new Set();
+  for (const [section, limits] of Object.entries(OLD_DECISION_LIMITS))
+    for (const [key, old] of Object.entries(limits))
+      if (own[section]?.[key] === old && wanted[section]?.[key] > old) {
+        own[section][key] = wanted[section][key];
+        raised.add(section);
+      }
+  if (!raised.size) return [];
   writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
   return [
-    "Attention decisions now read a character's whole page, inner voice included.",
+    ...(raised.has("contextEngine")
+      ? [
+          "Attention decisions now read a character's whole page, inner voice included.",
+        ]
+      : []),
+    ...(raised.has("perception")
+      ? ["Attention decisions now have 30 seconds instead of 10."]
+      : []),
   ];
 }
 

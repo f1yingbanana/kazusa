@@ -1,7 +1,7 @@
 import { createTranslator } from "use-intl";
 import { expect, it } from "vitest";
 import en from "@/messages/en.json";
-import { formatFailureText } from "./failure-text";
+import { formatDecisionFailureText, formatFailureText } from "./failure-text";
 
 const t = createTranslator({
   locale: "en",
@@ -70,5 +70,23 @@ it("says the AI service while a provider's name isn't known", () => {
 it("keeps a text it has no reason for", () => {
   expect(failureText({ error: "Brain stuck." })).toEqual({
     cause: "Brain stuck.",
+  });
+});
+
+it("says it was a decision, and what to change when it doesn't fit", () => {
+  const decision = (reason: string) =>
+    formatDecisionFailureText(
+      { error: "x", reason, provider: "venice" },
+      label,
+      t,
+    );
+  expect(decision("timeout")).toEqual({
+    cause: "Decisions: Venice took too long or dropped the connection.",
+    decision: true,
+  });
+  expect(decision("context_overflow")).toEqual({
+    cause: "Decisions: The model can't read a whole decision at once.",
+    fix: "Raise its context length, or pick another model.",
+    decision: true,
   });
 });

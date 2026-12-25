@@ -37,6 +37,7 @@ function repo(world) {
                   decisionIdentityMaxTokens: 1000,
                   decisionSoulMaxTokens: 4000,
                 },
+                perception: { decisionTimeoutMs: 30000 },
               },
             },
             zai: { enabled: true, hooks: policy },
@@ -405,6 +406,25 @@ describe("raiseDecisionLimits", () => {
       decisionMaxTokens: 12000,
       decisionSoulMaxTokens: 4000,
     });
+  });
+
+  it("gives decisions the new wait, unless the owner chose one", () => {
+    const waiting = (decisionTimeoutMs) =>
+      repo({
+        plugins: {
+          entries: {
+            kazusa: { config: { perception: { decisionTimeoutMs } } },
+          },
+        },
+      });
+    const wait = (read) =>
+      read().plugins.entries.kazusa.config.perception.decisionTimeoutMs;
+    const old = waiting(10_000);
+    expect(raiseDecisionLimits(old.root)).toHaveLength(1);
+    expect(wait(old.read)).toBe(30_000);
+    const chosen = waiting(5_000);
+    expect(raiseDecisionLimits(chosen.root)).toEqual([]);
+    expect(wait(chosen.read)).toBe(5_000);
   });
 
   it("does nothing before a world exists", () => {

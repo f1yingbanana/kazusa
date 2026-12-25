@@ -1,11 +1,12 @@
 import type {
   DecisionBatch,
   DecisionBatchResult,
-  DecisionProviderV1,
   DecisionRuntimeV1,
   ProviderFailureReason,
 } from "openclaw/plugin-sdk/decisions";
 import { deadlineSignal } from "../deadline.ts";
+import { decisionFailures } from "./failures.ts";
+import type { JevProvider } from "./jev.ts";
 
 /**
  * Jev, called directly rather than through `api.runtime.decisions`. OpenClaw's
@@ -57,6 +58,9 @@ function trip(health: Health, retryAfterMs?: number): void {
     Math.min(Math.max(COOLDOWN_MS, retryAfterMs ?? 0), MAX_COOLDOWN_MS);
 }
 
+const timedOut = (signal: AbortSignal): boolean =>
+  signal.reason instanceof Error && signal.reason.name === "TimeoutError";
+
 /** Every question answered, in its own type and terms. */
 function answersAll(
   batch: DecisionBatch,
@@ -78,20 +82,38 @@ function answersAll(
 }
 
 export function directDecisions(
-  provider: DecisionProviderV1,
+  provider: JevProvider,
+  /** Whose model decides now, to name in a failure. */
+  decider: () => Promise<string | undefined> = async () => undefined,
 ): DecisionRuntimeV1["evaluate"] {
   return async (batch, options) => {
+    const failed = async (reason: string): Promise<void> => {
+      if (!options.agentId) return;
+      const by = await decider().catch(() => undefined);
+      decisionFailures().note(options.agentId, {
+        error: `Decision failed: ${reason}`,
+        at: Date.now(),
+        reason,
+        ...(by ? { provider: by } : {}),
+      });
+    };
+    /** A decision got through, or there's no model to ask. */
+    const settled = (): void => {
+      if (options.agentId) decisionFailures().note(options.agentId, undefined);
+    };
     options.signal.throwIfAborted();
     const health = sharedHealth();
     if (health.openUntil > performance.now())
       return { status: "unavailable", reason: "circuit-open" };
-    if (provider.isReady && !provider.isReady())
+    if (provider.isReady && !provider.isReady()) {
+      settled();
       return { status: "unavailable", reason: "credentials-unavailable" };
+    }
     const budget = Math.min(options.timeoutMs, MAX_BUDGET_MS);
     const deadlineAt = performance.now() + budget;
     const deadline = deadlineSignal(budget, [options.signal]);
     const late = () => deadline.timedOut() || performance.now() >= deadlineAt;
-    let outcome: Awaited<ReturnType<DecisionProviderV1["evaluate"]>>;
+    let outcome: Awaited<ReturnType<JevProvider["evaluate"]>>;
     try {
       outcome = await provider.evaluate(batch, {
         // Jev reads its route per call; the host's model ref is not used.
@@ -101,6 +123,8 @@ export function directDecisions(
         deadlineMonotonicMs: deadlineAt,
       });
     } catch (error) {
+      // A caller's own deadline is as long, and began a little earlier.
+      if (late() || timedOut(options.signal)) await failed("timeout");
       options.signal.throwIfAborted();
       if (late()) return { status: "unavailable", reason: "deadline" };
       throw error;
@@ -108,18 +132,28 @@ export function directDecisions(
       deadline.dispose();
     }
     // A slow answer is not a sick provider: the host does not count it either.
-    if (outcome.status === "unavailable" && late())
+    if (outcome.status === "unavailable" && late()) {
+      await failed("timeout");
       return { status: "unavailable", reason: "deadline" };
+    }
     if (outcome.status === "unavailable") {
+      if (outcome.reason === "credentials-unavailable") settled();
+      else
+        await failed(
+          outcome.why ??
+            (outcome.reason === "transport" ? "unreachable" : "bad_answer"),
+        );
       if (!NOT_THE_PROVIDER.includes(outcome.reason))
         trip(health, outcome.retryAfterMs);
       return { status: "unavailable", reason: outcome.reason };
     }
     if (!answersAll(batch, outcome.result)) {
       trip(health);
+      await failed("bad_answer");
       return { status: "unavailable", reason: "invalid-response" };
     }
     health.failures = 0;
+    settled();
     return {
       status: "ok",
       result: outcome.result,

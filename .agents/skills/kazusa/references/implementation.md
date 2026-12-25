@@ -212,9 +212,10 @@ apps/kazusa/
   `dev.mjs`) allows a bundled plugin `base.json` allows that the world's
   `openclaw.json` doesn't list yet. A save is kept only if a fresh catalog then
   shows the provider serving models (`keyProblem`): otherwise the old key goes
-  back, or none, and the route answers 422 with why. It uses Gateway auth, since
-  `models.list` runs as the caller. TypeSafe (Jev only, in no catalog) isn't
-  checked.
+  back, or none, and the route answers 422 with why. Decision models are in no
+  catalog, so one of those on Ollama is enough too (`decidesOnly`). It uses
+  Gateway auth, since `models.list` runs as the caller. TypeSafe (Jev only, in
+  no catalog) isn't checked.
 - **Players' own providers** are OpenAI-compatible servers added in Settings →
   Models (`src/providers/custom.ts`): up to eight, `custom-1` to `custom-8`
   (`CUSTOM_PROVIDER_IDS` in `@kazusa/client`). Each is one auth profile like any
@@ -265,9 +266,14 @@ apps/kazusa/
     call and posts to OpenRouter's, TypeSafe's or OpenRP's System One endpoint
     (OpenRP serves only the pinned `typesafe/jev-1.14.0`) (`JEV_ROUTES`),
     unpicked by `models.decision` (`jevRoute`), else the first route. OpenRouter
-    requires non-empty `instructions`. The official `typesafe` plugin isn't
-    used: it can't reach OpenRouter, and switching to it would mean a config
-    change.
+    requires non-empty `instructions`. The choices also list what the player's
+    Ollama says decides (`capabilities` in its `/api/tags`,
+    `src/decisions/ollama.ts`), whatever the model. A pick there becomes a route
+    from its name alone, never run unpicked, and each decision sends Ollama only
+    the decision: no options, no lookups. Score levels go out as plain text on a
+    player's own servers, since several open models refuse our objects. The
+    official `typesafe` plugin isn't used: it can't reach OpenRouter, and
+    switching to it would mean a config change.
   - **Memory search**: choices in `src/memory/embedding-models.ts`, each naming
     the `vectors` it makes. The index's `useVectors` switches sets (all kept),
     so the same model through another provider costs nothing and a new model
@@ -710,11 +716,17 @@ connect these modules in process.
     (hardcoded). Live, that sent 38% of decisions to the fallback. Perception's
     lock already holds one call per character, and Location's `notice` judges
     under it, so the onstage cast bounds concurrency. The direct call keeps the
-    host's deadline (≤30 s), checks every answer against its question, and has a
+    host's deadline (30 s for everyone, so a model on the player's computer has
+    time to load), checks every answer against its question, and has a
     process-wide breaker (3 failures, or a `Retry-After`, stop calls for 10–60
     s; a missed deadline doesn't count). It gives up OpenClaw's decision
     counters. `kazusa/jev` is still registered as OpenClaw's configured decision
     model.
+  - **Failures** are kept per character in memory (`src/decisions/failures.ts`)
+    until one of their decisions gets through or another model is picked, and
+    shown as `decisionFailure` in their status: they carry on without the
+    decision, so nothing else would tell the owner. Only the kind of failure is
+    kept, never the response, which can echo the request.
   - **Cost**: OpenClaw keeps decision tokens only in memory, and its usage
     report reads session transcripts, where decisions never appear. Jev reports
     every answered call (`onUsage`); the `"decisions"` store sums them per UTC

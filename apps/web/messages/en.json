@@ -512,10 +512,11 @@
         "details": "Details",
         "clearAll": "Clear all",
         "count": "{count} failed",
-        "title": "Latest turn failed",
-        "foldTitle": "Failed turns",
+        "title": "Latest failures",
+        "foldTitle": "Failures",
         "more": "and {count} more",
         "aiService": "The AI service",
+        "decision": "Decisions: {cause}",
         "reasons": {
           "billingDiamonds": {
             "cause": "{provider} is out of Diamonds."
@@ -573,6 +574,16 @@
           },
           "generic": {
             "cause": "{provider} couldn't finish the turn."
+          },
+          "unreachable": {
+            "cause": "{provider} couldn't be reached."
+          },
+          "badAnswer": {
+            "cause": "{provider} sent back an answer that couldn't be used."
+          },
+          "decisionOverflow": {
+            "cause": "The model can't read a whole decision at once.",
+            "fix": "Raise its context length, or pick another model."
           }
         }
       },

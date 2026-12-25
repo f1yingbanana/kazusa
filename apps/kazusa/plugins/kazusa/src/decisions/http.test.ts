@@ -8,11 +8,12 @@ import {
   createModelSelection,
   type ModelSelection,
 } from "../models/selection.ts";
+import { decisionFailures } from "./failures.ts";
 import { registerDecisionModelsHttp } from "./http.ts";
 
 type Handler = (req: unknown, res: unknown) => Promise<boolean>;
 
-function setup(keys: readonly string[]) {
+function setup(keys: readonly string[], onOllama: readonly string[] = []) {
   const routes: Record<string, Handler> = {};
   const rows = new Map<string, ModelSelection>();
   const api = {
@@ -32,6 +33,8 @@ function setup(keys: readonly string[]) {
     selection,
     keyConfigured: (provider) => keys.includes(provider),
     config: MODELS_CONFIG.parse({}),
+    ollamaRoot: () => "http://127.0.0.1:11434",
+    ollamaModels: async () => onOllama,
   });
   return { routes, selection };
 }
@@ -116,5 +119,45 @@ describe("decision model routes", () => {
     );
     expect(none.current).toBeUndefined();
     expect((await both.selection.read()).decision).toBe("off");
+  });
+
+  it("offers what Ollama has while it's connected, and keeps the pick", async () => {
+    const installed = ["kev:0.8b-q8_0"];
+    const { routes, selection } = setup(["openrouter", "ollama"], installed);
+    const get = async () =>
+      DecisionModelsResponseSchema.parse(
+        (await call(routes["/kazusa/models/decision"], "GET")).body,
+      );
+    const refs = async () => (await get()).options.map(({ ref }) => ref);
+    expect((await get()).current).toBe("openrouter/jev-latest");
+    expect((await refs()).at(-1)).toBe("ollama/kev:0.8b-q8_0");
+
+    decisionFailures().note("airi", { error: "x", at: 1 });
+    const pick = (ref: string) =>
+      call(routes["/kazusa/models/decision/select"], "POST", { ref });
+    expect((await pick("ollama/kev:9b")).status).toBe(404);
+    const { body } = await pick("ollama/kev:0.8b-q8_0");
+    expect(DecisionModelsResponseSchema.parse(body).current).toBe(
+      "ollama/kev:0.8b-q8_0",
+    );
+    expect((await selection.read()).decision).toBe("ollama/kev:0.8b-q8_0");
+    expect(decisionFailures().of("airi")).toBeUndefined();
+
+    // Listed once, and still there while Ollama doesn't answer.
+    const count = async () =>
+      (await refs()).filter((ref) => ref.startsWith("ollama/")).length;
+    expect(await count()).toBe(1);
+    installed.pop();
+    expect(await count()).toBe(1);
+  });
+
+  it("asks nothing of Ollama that isn't connected", async () => {
+    const { routes } = setup(["openrouter"], ["kev:0.8b-q8_0"]);
+    const { body } = await call(routes["/kazusa/models/decision"], "GET");
+    expect(
+      DecisionModelsResponseSchema.parse(body).options.map(
+        ({ provider }) => provider,
+      ),
+    ).not.toContain("ollama");
   });
 });

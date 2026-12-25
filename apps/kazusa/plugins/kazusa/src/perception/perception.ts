@@ -1967,7 +1967,13 @@ export class Perception {
     const timeout = new AbortController();
     const signal = AbortSignal.any([this.lifetime.signal, timeout.signal]);
     const timer = setTimeout(
-      () => timeout.abort(new Error("Perception decision deadline exceeded")),
+      () =>
+        timeout.abort(
+          new DOMException(
+            "Perception decision deadline exceeded",
+            "TimeoutError",
+          ),
+        ),
       this.config.decisionTimeoutMs,
     );
     const question = busy ? "attention_allocation" : "wake_decision";

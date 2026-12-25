@@ -512,10 +512,11 @@
         "details": "详情",
         "clearAll": "全部清除",
         "count": "{count} 次失败",
-        "title": "最近一回合失败",
-        "foldTitle": "失败的回合",
+        "title": "最近的失败",
+        "foldTitle": "失败",
         "more": "等另外 {count} 项",
         "aiService": "AI 服务",
+        "decision": "决策：{cause}",
         "reasons": {
           "billingDiamonds": {
             "cause": "{provider} 的钻石余额不足。"
@@ -573,6 +574,16 @@
           },
           "generic": {
             "cause": "{provider} 未能完成本次回合。"
+          },
+          "unreachable": {
+            "cause": "无法连接到 {provider}。"
+          },
+          "badAnswer": {
+            "cause": "{provider} 返回了无法使用的回答。"
+          },
+          "decisionOverflow": {
+            "cause": "一次决策的内容超出了该模型的上下文上限。",
+            "fix": "请调大它的上下文长度，或换用其他模型。"
           }
         }
       },

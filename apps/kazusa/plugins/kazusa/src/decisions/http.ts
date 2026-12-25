@@ -11,12 +11,22 @@ import {
 } from "../http/helpers.ts";
 import type { ModelsConfig } from "../models/config.ts";
 import type { ModelSelectionStore } from "../models/selection.ts";
-import { decisionRoutes, jevRoute, routeRef } from "./jev.ts";
+import { resetDecisionHealth } from "./direct.ts";
+import { decisionFailures } from "./failures.ts";
+import {
+  decisionRoutes,
+  jevRoute,
+  ollamaRoute,
+  routeRef,
+  routesWithPick,
+  type JevRoute,
+} from "./jev.ts";
+import { OLLAMA } from "./ollama.ts";
 
 /**
  * The decision model, picked like the chat model: the same Jev under each
- * provider whose key can run it, or one on a player's own provider, kept in
- * Kazusa's selection; unpicked, or once its key is gone, the first of
+ * provider whose key can run it, or one on a player's own provider or Ollama,
+ * in Kazusa's selection; unpicked, or once its key is gone, the first of
  * `models.decision` with a key (`jevRoute`). `MODEL_OFF` picks none: nobody is
  * asked, and characters react to all. A pick takes effect on the next decision,
  * with nothing written to `openclaw.json`.
@@ -27,19 +37,47 @@ export function registerDecisionModelsHttp(
     readonly selection: ModelSelectionStore;
     readonly keyConfigured: (provider: string) => boolean;
     readonly config: ModelsConfig;
+    /** Where Ollama runs. */
+    readonly ollamaRoot: () => string;
+    /** The decision models it has there. */
+    readonly ollamaModels: (root: string) => Promise<readonly string[]>;
   },
 ): void {
   const route = createRouteRegistrar(api);
 
+  const ollamaRoutes = async (): Promise<JevRoute[]> => {
+    if (!deps.keyConfigured(OLLAMA)) return [];
+    const root = deps.ollamaRoot();
+    return (await deps.ollamaModels(root)).map((model) =>
+      ollamaRoute(model, root),
+    );
+  };
+
+  /** Picks a model or none; what the last one did doesn't count against it. */
+  const pick = async (decision: string): Promise<DecisionModelsResponse> => {
+    await deps.selection.update({ decision });
+    resetDecisionHealth();
+    decisionFailures().clear();
+    return state();
+  };
+
   const state = async (): Promise<DecisionModelsResponse> => {
-    const { decision } = await deps.selection.read();
+    const [{ decision }, onOllama] = await Promise.all([
+      deps.selection.read(),
+      ollamaRoutes(),
+    ]);
+    const routes = routesWithPick(decision, deps.ollamaRoot());
     const current =
       decision === MODEL_OFF
         ? undefined
-        : jevRoute(decision, deps.keyConfigured, deps.config);
+        : jevRoute(decision, deps.keyConfigured, deps.config, routes);
+    const known = new Set(routes.map(routeRef));
     return {
       ...(current ? { current: routeRef(current) } : {}),
-      options: decisionRoutes().map((option) => {
+      options: [
+        ...routes,
+        ...onOllama.filter((option) => !known.has(routeRef(option))),
+      ].map((option) => {
         const available = deps.keyConfigured(option.provider);
         return {
           ref: routeRef(option),
@@ -61,11 +99,14 @@ export function registerDecisionModelsHttp(
       await readJsonBody(req),
     );
     if (ref === MODEL_OFF) {
-      await deps.selection.update({ decision: MODEL_OFF });
-      sendJson(res, 200, (await state()) satisfies DecisionModelsResponse);
+      sendJson(
+        res,
+        200,
+        (await pick(MODEL_OFF)) satisfies DecisionModelsResponse,
+      );
       return;
     }
-    const option = decisionRoutes().find(
+    const option = [...decisionRoutes(), ...(await ollamaRoutes())].find(
       (candidate) => routeRef(candidate) === ref,
     );
     if (!option) {
@@ -78,7 +119,6 @@ export function registerDecisionModelsHttp(
       });
       return;
     }
-    await deps.selection.update({ decision: ref });
-    sendJson(res, 200, (await state()) satisfies DecisionModelsResponse);
+    sendJson(res, 200, (await pick(ref)) satisfies DecisionModelsResponse);
   });
 }

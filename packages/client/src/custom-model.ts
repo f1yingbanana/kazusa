@@ -1,6 +1,7 @@
 import type { CustomModel } from "./index.ts";
 
-const DECISION = /(^|[/_-])(jev|kev)([-_.:]|$)/i;
+const DECISION =
+  /(^|[/_-])(jev|kev|nimble|tev\d|clef|laya|d[13]|decider|decision)([-_.:]|$)/i;
 const MEMORY = /embed|(^|[/_-])(bge|e5|gte)[-_]/i;
 
 /**

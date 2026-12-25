@@ -70,6 +70,15 @@ export interface ProvidersDeps {
     address: string,
     key: string,
   ) => Promise<string | undefined>;
+  /**
+   * Whether what a provider serves at `address` is decision models, which
+   * OpenClaw's catalog leaves out: enough to connect it for.
+   */
+  readonly decidesOnly: (
+    entry: ProviderEntry,
+    address: string | undefined,
+    key: string,
+  ) => Promise<boolean>;
   /** The providers the player added. */
   readonly custom: CustomProviders;
   /** Providers that the world or a character is set to a model of. */
@@ -342,6 +351,7 @@ export function registerProvidersHttp(
     addresses:
       overrides.addresses ?? gatewayAddresses(api, () => deps.readConfig()),
     checkOwn: async () => undefined,
+    decidesOnly: async () => false,
     custom: customProviders,
     picked: () => pickedProviders(openModelStore(api)),
     lookUp,
@@ -439,7 +449,8 @@ export function registerProvidersHttp(
         problem = `Couldn't check ${entry.label}'s models: ${reason(error)}`;
       }
     }
-    if (!problem) return undefined;
+    if (!problem || (await deps.decidesOnly(entry, address, key)))
+      return undefined;
     // Reading the old key (or none) again makes the Gateway ask for its models.
     await putBack();
     return problem;

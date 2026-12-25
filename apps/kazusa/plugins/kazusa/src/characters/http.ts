@@ -42,6 +42,7 @@ import { castOf, createConsole } from "../console.ts";
 import { characterFile } from "../wiki-layout.ts";
 import { localAvatarUrl, registerAvatarHttp } from "./avatar.ts";
 import { defaultPortraitUrl } from "../scene/portraits.ts";
+import { decisionFailures } from "../decisions/failures.ts";
 import type { Stage } from "../stage/stage.ts";
 import {
   createRouteRegistrar,
@@ -157,6 +158,7 @@ export async function resolveCharacterStatus(
   ]);
   const composingIn = deps.messaging.getComposingChats(agentId);
   const playedBy = stageRecord?.playedBy;
+  const decisionFailure = decisionFailures().of(agentId);
 
   return {
     // A person playing them does what they do, with no activity of record.
@@ -190,6 +192,7 @@ export async function resolveCharacterStatus(
           },
         }
       : {}),
+    ...(decisionFailure ? { decisionFailure } : {}),
   };
 }
 
@@ -244,6 +247,11 @@ export function registerCharactersHttp(
   deps.perception.onBrainStateChange((agentId) => {
     void broadcastStatus(agentId);
   });
+  api.lifecycle?.onDispose?.(
+    decisionFailures().onChange((agentId) => {
+      void broadcastStatus(agentId);
+    }),
+  );
   deps.taskman.onTaskChange((agentId) => {
     void broadcastStatus(agentId);
   });

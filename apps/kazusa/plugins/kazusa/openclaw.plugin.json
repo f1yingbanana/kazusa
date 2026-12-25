@@ -98,7 +98,7 @@
             "maximum": 256000
           },
           "decisionTimeoutMs": {
-            "default": 10000,
+            "default": 30000,
             "type": "integer",
             "minimum": 1,
             "maximum": 30000

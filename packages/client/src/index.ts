@@ -1853,6 +1853,11 @@ export const CharacterStatusSchema = z.object({
   playedBy: z.string().optional(),
   /** Why the latest run failed, until one gets through. */
   failure: RunFailureSchema.optional(),
+  /**
+   * Why their latest decision failed, until one gets through: they carry on
+   * without it. Its own reasons beside a run's: `unreachable`, `bad_answer`.
+   */
+  decisionFailure: RunFailureSchema.optional(),
 });
 export type CharacterStatus = z.infer<typeof CharacterStatusSchema>;
 

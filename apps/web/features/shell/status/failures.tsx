@@ -20,14 +20,20 @@ import {
 } from "@/ui/popover";
 import { cx } from "@/ui/cx";
 import { FailureReason, failureTone } from "./failure-card";
-import { useFailureText, type FailureText } from "./failure-text";
+import {
+  useDecisionFailureText,
+  useFailureText,
+  type FailureText,
+} from "./failure-text";
 import { STATUS_DANGER, STATUS_LINK } from "./look";
 
 const LISTED = 20;
+const DECISION = "decision:";
 
 /**
- * Failures the viewer cleared, as the failure timestamp per character. Only
- * that exact failure stays hidden; a later one for the same character shows.
+ * Failures the viewer cleared, as the failure timestamp per character, their
+ * turns' and decisions' apart (`decision:<id>`). Only that exact failure stays
+ * hidden; a later one for the same character shows.
  */
 const useDismissed = create<{
   readonly at: Readonly<Record<string, number>>;
@@ -43,7 +49,7 @@ const useDismissed = create<{
   ),
 );
 
-/** Whose latest turn failed and wasn't cleared, with why. */
+/** Whose latest turn or decision failed and wasn't cleared, with why. */
 export function useFailures() {
   const dismissed = useDismissed((state) => state.at);
   const dismiss = useDismissed((state) => state.dismiss);
@@ -51,26 +57,37 @@ export function useFailures() {
     useShallow(
       (state) =>
         new Map(
-          [...state.statuses].flatMap(([id, status]) =>
-            status.failure && status.brain !== "thinking"
+          [...state.statuses].flatMap(([id, status]) => [
+            ...(status.failure && status.brain !== "thinking"
               ? [[id, status.failure] as const]
-              : [],
-          ),
+              : []),
+            ...(status.decisionFailure
+              ? [[`${DECISION}${id}`, status.decisionFailure] as const]
+              : []),
+          ]),
         ),
     ),
   );
-  const describe = useFailureText();
-  const failing = [...failures].filter(
-    ([id, failure]) => (dismissed[id] ?? -Infinity) < failure.at,
-  );
+  const describeTurn = useFailureText();
+  const describeDecision = useDecisionFailureText();
+  const failing = [...failures]
+    .filter(([key, failure]) => (dismissed[key] ?? -Infinity) < failure.at)
+    .map(([key, failure]) =>
+      key.startsWith(DECISION)
+        ? {
+            key,
+            id: key.slice(DECISION.length),
+            at: failure.at,
+            text: describeDecision(failure),
+          }
+        : { key, id: key, at: failure.at, text: describeTurn(failure) },
+    );
   return {
     failing,
     // Red only when someone has to act; a passing outage stays quiet.
-    urgent: failing.some(([, failure]) => describe(failure).fix !== undefined),
+    urgent: failing.some(({ text }) => text.fix !== undefined),
     clear: () =>
-      dismiss(
-        Object.fromEntries(failing.map(([id, failure]) => [id, failure.at])),
-      ),
+      dismiss(Object.fromEntries(failing.map(({ key, at }) => [key, at]))),
   };
 }
 
@@ -79,12 +96,10 @@ export function FailureList({ onPicked }: { onPicked?: () => void }) {
   const { failing, clear } = useFailures();
   const { byId } = useCharacters();
   const [, select] = useSelection();
-  const describe = useFailureText();
   // A cause shared by everyone, such as no credit left, is said once, with
   // who it stopped under it; what to fix comes first, so no cap hides it.
   const groups = new Map<string, { text: FailureText; ids: string[] }>();
-  for (const [id, failure] of failing) {
-    const text = describe(failure);
+  for (const { id, text } of failing) {
     const group = groups.get(text.cause) ?? { text, ids: [] };
     group.ids.push(id);
     groups.set(text.cause, group);

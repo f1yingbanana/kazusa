@@ -13,6 +13,8 @@ export interface FailureText {
    * its own and they try again on their next turn.
    */
   readonly fix?: string;
+  /** A decision's: they carried on without it, so nothing is tried again. */
+  readonly decision?: true;
 }
 
 type FailureTranslator = ReturnType<
@@ -85,6 +87,13 @@ export function formatFailureText(
       return { cause: t("reasons.emptyResponse.cause", { provider }) };
     case "tls_certificate":
       return { cause: t("reasons.tlsCertificate.cause", { provider }) };
+    case "unreachable":
+      return { cause: t("reasons.unreachable.cause", { provider }) };
+    case "bad_answer":
+      return {
+        cause: t("reasons.badAnswer.cause", { provider }),
+        fix: t("reasons.format.fix"),
+      };
   }
   return {
     cause:
@@ -96,12 +105,42 @@ export function formatFailureText(
   };
 }
 
+/** The same for a decision, which says so: another model makes those. */
+export function formatDecisionFailureText(
+  failure: Failure,
+  label: (provider: string) => string,
+  t: FailureTranslator,
+): FailureText {
+  const text =
+    failure.reason === "context_overflow"
+      ? {
+          cause: t("reasons.decisionOverflow.cause"),
+          fix: t("reasons.decisionOverflow.fix"),
+        }
+      : formatFailureText(failure, label, t);
+  return {
+    ...text,
+    cause: t("decision", { cause: text.cause }),
+    decision: true,
+  };
+}
+
 /** `formatFailureText` with the provider names this world knows, translated. */
 export function useFailureText(): (failure: Failure) => FailureText {
   const label = useProviderLabel();
   const t = useTranslations("shell.status.failures");
   return useCallback(
     (failure) => formatFailureText(failure, label, t),
+    [label, t],
+  );
+}
+
+/** `formatDecisionFailureText`, likewise. */
+export function useDecisionFailureText(): (failure: Failure) => FailureText {
+  const label = useProviderLabel();
+  const t = useTranslations("shell.status.failures");
+  return useCallback(
+    (failure) => formatDecisionFailureText(failure, label, t),
     [label, t],
   );
 }

@@ -38,7 +38,8 @@ export function FailureReason({
   const { hasPermission } = useAccess();
   const openSettings = useOpenSettings();
   const nextStep = again ?? t("tryAgain");
-  if (!text.fix) return <>{`${text.cause} ${nextStep}`}</>;
+  if (!text.fix)
+    return <>{text.decision ? text.cause : `${text.cause} ${nextStep}`}</>;
   if (!hasPermission("manage")) return <>{text.cause}</>;
   return (
     <>

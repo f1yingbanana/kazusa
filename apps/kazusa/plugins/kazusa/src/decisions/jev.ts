@@ -7,6 +7,7 @@ import type {
 import { fetchWithSsrFGuard } from "openclaw/plugin-sdk/ssrf-runtime";
 import { z } from "zod";
 import { MODEL_OFF } from "@kazusa/client";
+import { currentConfig } from "../current-config.ts";
 import {
   modelsConfig,
   preferred,
@@ -17,6 +18,7 @@ import { customKey, customModels } from "../providers/custom.ts";
 import { authProfileKeys, providerKeyConfigured } from "../providers/keys.ts";
 import { deadlineSignal } from "../deadline.ts";
 import { noteCall } from "../recorder/calls.ts";
+import { OLLAMA, ollamaAddress } from "./ollama.ts";
 
 /**
  * Jev, as the one decision model OpenClaw is configured with: `kazusa/jev`.
@@ -35,8 +37,8 @@ export interface JevRoute {
   readonly name: string;
   readonly url: string;
   /**
-   * Its base URL, on a player's own provider, which may be on this computer or
-   * network.
+   * Its base URL, on a player's own provider or Ollama, which may be on this
+   * computer or network.
    */
   readonly own?: string;
 }
@@ -76,6 +78,27 @@ export const decisionRoutes = (
     own: address,
   })),
 ];
+
+export const ollamaRoute = (model: string, root: string): JevRoute => ({
+  provider: OLLAMA,
+  model,
+  name: model,
+  url: `${root}/v1/systemone`,
+  own: root,
+});
+
+/**
+ * `decisionRoutes`, and the picked model where that is on Ollama. Its others
+ * aren't here, so none is ever run unpicked, and no decision waits for a list.
+ */
+export const routesWithPick = (
+  decision: string | undefined,
+  root: string,
+  routes: readonly JevRoute[] = decisionRoutes(),
+): readonly JevRoute[] =>
+  decision?.startsWith(`${OLLAMA}/`)
+    ? [...routes, ollamaRoute(decision.slice(OLLAMA.length + 1), root)]
+    : routes;
 
 export const routeRef = (route: JevRoute): string =>
   `${route.provider}/${route.model}`;
@@ -247,11 +270,16 @@ export function gatewayJevDeps(api: OpenClawPluginApi): JevDeps {
       const { decision } = await selection.read();
       return decision === MODEL_OFF
         ? undefined
-        : jevRoute(decision, keyConfigured, config);
+        : jevRoute(
+            decision,
+            keyConfigured,
+            config,
+            routesWithPick(decision, ollamaAddress(currentConfig(api))),
+          );
     },
     keyConfigured,
     resolveKey: async ({ provider, own }) =>
-      own === undefined
+      own === undefined || provider === OLLAMA
         ? (await api.runtime.modelAuth.resolveApiKeyForProvider({ provider }))
             .apiKey
         : customKey(provider, own),
@@ -267,23 +295,57 @@ async function apiKeyFor(
   return (await deps.resolveKey(route))?.trim() || undefined;
 }
 
-/** Bodies can echo the request, so a failure carries only its status. */
-function failure(response: JevResponse): ProviderDecisionOutcome {
+/** An outcome with why it failed in `RunFailure`'s words, for the owner. */
+export type JevOutcome = ProviderDecisionOutcome & { readonly why?: string };
+
+/** How servers say a request is longer than the model's context. */
+const TOO_LONG =
+  /context (size|length|window)|too (long|large)|max.{0,20}token/i;
+
+/** Bodies can echo the request, so a failure carries only what kind it is. */
+function failure(response: JevResponse): JevOutcome {
+  const { status } = response;
   // 402 is OpenRouter out of credits: the owner has to act, as with a bad key.
-  if ([401, 402, 403].includes(response.status))
-    return { status: "unavailable", reason: "authentication" };
-  if ([400, 413, 422].includes(response.status))
-    return { status: "unavailable", reason: "unsupported-input" };
-  if (response.status === 429) {
+  if ([401, 402, 403].includes(status))
+    return {
+      status: "unavailable",
+      reason: "authentication",
+      why: status === 402 ? "billing" : "auth",
+    };
+  if ([400, 413, 422].includes(status))
+    return {
+      status: "unavailable",
+      reason: "unsupported-input",
+      why:
+        status === 413 || TOO_LONG.test(response.body)
+          ? "context_overflow"
+          : "format",
+    };
+  if (status === 429) {
     const seconds = Number(response.retryAfter ?? NaN);
     return {
       status: "unavailable",
       reason: "rate-limited",
+      why: "rate_limit",
       ...(seconds >= 0 ? { retryAfterMs: seconds * 1000 } : {}),
     };
   }
-  return { status: "unavailable", reason: "transport" };
+  return {
+    status: "unavailable",
+    reason: "transport",
+    why: status === 404 ? "model_not_found" : "server_error",
+  };
 }
+
+/**
+ * A score's levels as plain text. Jev takes ours as they are, objects with the
+ * minutes beside the words, but several open models refuse anything but text.
+ */
+const levelText = (level: unknown): string => {
+  if (typeof level === "string") return level;
+  const { description } = (level ?? {}) as { description?: unknown };
+  return typeof description === "string" ? description : JSON.stringify(level);
+};
 
 function parseAnswers(
   body: string,
@@ -306,12 +368,19 @@ function parseUsage(body: string): z.infer<typeof ResponseSchema>["usage"] {
   }
 }
 
-export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
+export type JevProvider = Omit<DecisionProviderV1, "evaluate"> & {
+  readonly evaluate: (
+    ...args: Parameters<DecisionProviderV1["evaluate"]>
+  ) => Promise<JevOutcome>;
+};
+
+export function createJevProvider(deps: JevDeps): JevProvider {
   return {
     id: DECISION_PROVIDER_ID,
     contractVersion: 1,
     // The pick needs a store read, so ready means any route could run.
     isReady: () =>
+      deps.keyConfigured(OLLAMA) ||
       decisionRoutes().some((route) => deps.keyConfigured(route.provider)),
     async evaluate(batch, context) {
       const route = await deps.route();
@@ -331,6 +400,9 @@ export function createJevProvider(deps: JevDeps): DecisionProviderV1 {
             ...question,
             instructions: question.instructions ?? DEFAULT_INSTRUCTIONS,
             ...(question.type === "boolean" ? { type: "noul" } : {}),
+            ...(question.type === "score" && route.own !== undefined
+              ? { criteria: question.criteria.map(levelText) }
+              : {}),
           },
         ]),
       );
