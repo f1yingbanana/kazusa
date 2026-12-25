@@ -724,10 +724,10 @@ connect these modules in process.
     (hardcoded). Live, that sent 38% of decisions to the fallback. Perception's
     lock already holds one call per character, and Location's `notice` judges
     under it, so the onstage cast bounds concurrency. The direct call keeps the
-    host's deadline (30 s for everyone, so a model on the player's computer has
-    time to load), checks every answer against its question, and has a
-    process-wide breaker (3 failures, or a `Retry-After`, stop calls for 10–60
-    s; a missed deadline doesn't count). It gives up OpenClaw's decision
+    host's deadline (30 s unless the world sets less, so a model on the player's
+    computer has time to load), checks every answer against its question, and
+    has a process-wide breaker (3 failures, or a `Retry-After`, stop calls for
+    10–60 s; a missed deadline doesn't count). It gives up OpenClaw's decision
     counters. `kazusa/jev` is still registered as OpenClaw's configured decision
     model.
   - **Failures** are kept per character in memory (`src/decisions/failures.ts`)

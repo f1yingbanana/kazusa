@@ -14,7 +14,7 @@ export function customModel(id: string, type = ""): CustomModel {
     id,
     name: (id.slice(id.lastIndexOf("/") + 1) || id).slice(0, 100),
     use:
-      type === "decision" || DECISION.test(id)
+      type === "decision" || (DECISION.test(id) && !MEMORY.test(type))
         ? "decision"
         : MEMORY.test(id) || MEMORY.test(type)
           ? "memory"

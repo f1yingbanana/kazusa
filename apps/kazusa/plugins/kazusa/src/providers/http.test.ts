@@ -525,6 +525,12 @@ describe("registerProvidersHttp", () => {
     deps.decidesOnly.mockResolvedValueOnce(true);
     expect((await connect()).status).toBe(200);
     expect(profiles.has("ollama")).toBe(true);
+    // Not while the Gateway still works with the old key.
+    profiles.delete("ollama");
+    deps.decidesOnly.mockResolvedValue(true);
+    deps.call.mockRejectedValue(new Error("busy"));
+    expect((await connect()).status).toBe(422);
+    expect(profiles.has("ollama")).toBe(false);
   });
 
   it("leaves a key set by hand in openclaw.json alone", async () => {

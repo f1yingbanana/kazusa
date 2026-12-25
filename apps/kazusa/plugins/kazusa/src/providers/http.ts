@@ -448,9 +448,10 @@ export function registerProvidersHttp(
       } catch (error) {
         problem = `Couldn't check ${entry.label}'s models: ${reason(error)}`;
       }
+      if (problem && (await deps.decidesOnly(entry, address, key)))
+        problem = undefined;
     }
-    if (!problem || (await deps.decidesOnly(entry, address, key)))
-      return undefined;
+    if (!problem) return undefined;
     // Reading the old key (or none) again makes the Gateway ask for its models.
     await putBack();
     return problem;

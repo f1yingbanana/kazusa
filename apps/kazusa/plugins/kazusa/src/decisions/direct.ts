@@ -45,8 +45,12 @@ function sharedHealth(): Health {
   return (scope[HEALTH] ??= { failures: 0, openUntil: 0 });
 }
 
+/** Starts afresh: a decision still under way counts against the old one. */
 export function resetDecisionHealth(): void {
-  Object.assign(sharedHealth(), { failures: 0, openUntil: 0 });
+  (globalThis as { [HEALTH]?: Health })[HEALTH] = {
+    failures: 0,
+    openUntil: 0,
+  };
 }
 
 function trip(health: Health, retryAfterMs?: number): void {
@@ -87,9 +91,13 @@ export function directDecisions(
   decider: () => Promise<string | undefined> = async () => undefined,
 ): DecisionRuntimeV1["evaluate"] {
   return async (batch, options) => {
+    const health = sharedHealth();
+    /** Another model was picked since: this one's result is past. */
+    const past = (): boolean => sharedHealth() !== health;
     const failed = async (reason: string): Promise<void> => {
       if (!options.agentId) return;
       const by = await decider().catch(() => undefined);
+      if (past()) return;
       decisionFailures().note(options.agentId, {
         error: `Decision failed: ${reason}`,
         at: Date.now(),
@@ -99,10 +107,10 @@ export function directDecisions(
     };
     /** A decision got through, or there's no model to ask. */
     const settled = (): void => {
-      if (options.agentId) decisionFailures().note(options.agentId, undefined);
+      if (options.agentId && !past())
+        decisionFailures().note(options.agentId, undefined);
     };
     options.signal.throwIfAborted();
-    const health = sharedHealth();
     if (health.openUntil > performance.now())
       return { status: "unavailable", reason: "circuit-open" };
     if (provider.isReady && !provider.isReady()) {

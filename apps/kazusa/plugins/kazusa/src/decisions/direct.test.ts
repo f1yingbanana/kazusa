@@ -207,6 +207,26 @@ describe("direct decisions", () => {
       expect(of()?.reason).toBe("timeout");
     });
 
+    it("but not once another model is picked, whose breaker it leaves alone", async () => {
+      const release = Promise.withResolvers<void>();
+      const old = provider(async () => {
+        await release.promise;
+        return {
+          status: "unavailable",
+          reason: "rate-limited",
+          retryAfterMs: 20_000,
+        };
+      });
+      const late = directDecisions(old)(batch, options());
+      resetDecisionHealth();
+      decisionFailures().clear();
+      release.resolve();
+      await late;
+      expect(of()).toBeUndefined();
+      const picked = directDecisions(provider(async () => answered));
+      expect((await picked(batch, options())).status).toBe("ok");
+    });
+
     it("but not when it's cancelled, or there's no model to ask", async () => {
       const controller = new AbortController();
       const jev = provider(async () => {

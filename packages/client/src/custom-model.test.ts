@@ -20,4 +20,6 @@ it.each([
 it("believes a server that says what a model does", () => {
   expect(customModel("mystery", "embedding").use).toBe("memory");
   expect(customModel("mystery", "decision").use).toBe("decision");
+  expect(customModel("decision-embed", "embedding").use).toBe("memory");
+  expect(customModel("jev-1.14.0", "text").use).toBe("decision");
 });
