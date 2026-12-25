@@ -9,7 +9,11 @@ import {
   type Access,
 } from "@kazusa/client";
 import { isSameOrigin } from "../same-origin";
-import { checkGatewayToken, hasOwner, hasOwnerSession } from "./owner-session";
+import {
+  checkGatewayToken,
+  hasOwner,
+  ownerSessionIssued,
+} from "./owner-session";
 import { memberOf, personOf, readWorldAccess } from "./world-access";
 
 export class AuthError extends Error {
@@ -66,7 +70,7 @@ export function resolveViewer(request?: Request | Headers): Access {
   }
   if (mode === "public") {
     if (!hasOwner()) return accessForRole("visitor", { local: false });
-    if (hasOwnerSession(getHeader(request, "cookie")))
+    if (ownerSessionIssued(getHeader(request, "cookie")) !== undefined)
       return { ...accessForRole("owner", { local: false }), signIn: true };
     const member = memberOf(getHeader(request, "cookie"));
     if (member)

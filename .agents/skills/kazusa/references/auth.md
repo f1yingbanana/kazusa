@@ -149,7 +149,10 @@ preferences. Extend registries and hooks rather than fork the UI.
   The host's server signs in at `POST /owner`, asks `POST /owner/code` with that
   cookie for `{code}`, and sends the browser to `/#code=<code>`. It works for a
   minute (`lib/auth/owner-code.ts`), in memory only; used, expired and unknown
-  codes get the 401 of any wrong code. Only the owner's cookie can ask for one.
+  codes get the 401 of any wrong code. Only the owner's cookie can ask for one,
+  and no page can (`Origin`), as a script would then hold what an HttpOnly
+  cookie keeps from it. The session it opens is as old as the one that asked, so
+  codes never outlast the 30 days.
 - **Changing or taking access back** (`/access`, owner only) counts from the
   next request and ends open event streams at once (`lib/auth/open-streams.ts`):
   a stream outlives the check on its request, so anything else long-lived must

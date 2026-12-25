@@ -23,14 +23,19 @@ export async function POST(request: Request): Promise<Response> {
   const body = await readSmallJson(request);
   if (body === null) return accessError(413, "That's too long.");
   const { data } = SignInSchema.safeParse(body);
-  const owner =
-    data && (checkOwnerToken(data.code) || spendOwnerCode(data.code));
+  const issued =
+    data &&
+    (checkOwnerToken(data.code) ? Date.now() : spendOwnerCode(data.code));
   const cookie =
-    data && (owner ? ownerCookie(request) : guestCookie(request, data.code));
+    data &&
+    (issued !== undefined
+      ? ownerCookie(request, issued)
+      : guestCookie(request, data.code));
   if (!cookie) return accessError(401, "That access code doesn't work.");
   const headers = new Headers({ "Cache-Control": "no-store" });
   // The owner trying out someone's link stays the owner.
-  if (owner || !isOwner(request)) headers.set("Set-Cookie", cookie);
+  if (issued !== undefined || !isOwner(request))
+    headers.set("Set-Cookie", cookie);
   return new Response(null, { status: 204, headers });
 }
 

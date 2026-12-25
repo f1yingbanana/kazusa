@@ -265,13 +265,27 @@ describe("a code that signs the owner in once", () => {
     expect((await signIn(code)).status).toBe(204);
   });
 
-  it("is made only for the owner, asked from no other site", async () => {
+  it("opens a session as old as the one that asked for it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const day = 24 * 60 * 60 * 1000;
+    const cookie = sessionOf(await signIn(TOKEN));
+    vi.advanceTimersByTime(29 * day);
+    const { code } = (await ask({ cookie }).json()) as { code: string };
+    const next = sessionOf(await signIn(code));
+    expect(viewerWith(next).role).toBe("owner");
+    vi.advanceTimersByTime(2 * day);
+    expect(() => viewerWith(next)).toThrow(PrivateWorldError);
+    expect(ask({ cookie: next }).status).toBe(401);
+  });
+
+  it("is made only for the owner's server, never for a page", async () => {
     expect(ask().status).toBe(401);
     expect(ask({ cookie: "kazusa_owner=1.forged" }).status).toBe(401);
     // The token alone reads a world as its host does; it doesn't sign in.
-    expect(ask({ Authorization: `Bearer ${TOKEN}` }).status).toBe(403);
+    expect(ask({ Authorization: `Bearer ${TOKEN}` }).status).toBe(401);
     const cookie = sessionOf(await signIn(TOKEN));
-    expect(ask({ cookie, Origin: "https://evil.example" }).status).toBe(403);
+    for (const Origin of [ORIGIN, "https://evil.example"])
+      expect(ask({ cookie, Origin }).status).toBe(403);
     vi.stubEnv("KAZUSA_AUTH_MODE", "local");
     expect(ask().status).toBe(404);
   });
@@ -280,7 +294,7 @@ describe("a code that signs the owner in once", () => {
     const code = await createCode();
     vi.resetModules();
     const { spendOwnerCode } = await import("./owner-code");
-    expect(spendOwnerCode(code)).toBe(true);
+    expect(spendOwnerCode(code)).toBeDefined();
     expect((await signIn(code)).status).toBe(401);
   });
 });

@@ -143,7 +143,7 @@ describe("who may enter a world", () => {
           headers: { cookie: from },
         }),
       );
-    expect(ask(cookie).status).toBe(403);
+    expect(ask(cookie).status).toBe(401);
     const { code } = (await ask(owner).json()) as { code: string };
     expect(viewer(await open(code)).role).toBe("owner");
     // A friend's code isn't used up.
