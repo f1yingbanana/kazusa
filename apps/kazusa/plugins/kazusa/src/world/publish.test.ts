@@ -128,6 +128,17 @@ const RELEASE = {
 const PLAYER = { id: "user:player", name: "Player" };
 
 describe("readRelease", () => {
+  it("leaves the starter's page of its player behind until somebody writes on it", () => {
+    const page = "shared/wiki/characters/player.md";
+    const starters =
+      "---\nname: Player\nhome: console_room\n---\n\n# Player\n\nThe person this world is being built for.\n";
+    put(page, starters);
+    expect(paths()).not.toContain(page);
+    expect(readRelease(world).skipped).toEqual([]);
+    put(page, `${starters}\nThey run the harbor.\n`);
+    expect(paths()).toContain(page);
+  });
+
   it("takes only a world's own files", () => {
     put(".state/state/openclaw.sqlite", "chats");
     put("openclaw.json", "{}");

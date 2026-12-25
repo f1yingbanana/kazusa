@@ -192,6 +192,20 @@ function refuseSecrets(file: string, content: string): void {
     );
 }
 
+/**
+ * The page the starter had for whoever is at the keyboard, who has none now. It
+ * stays behind in a world where nobody wrote on it.
+ */
+const STARTERS_PLAYER = `---
+name: Player
+home: console_room
+---
+
+# Player
+
+The person this world is being built for.
+`;
+
 /** The files a release of `world` holds. */
 export function readRelease(world: string): Release {
   const files: ReleaseFile[] = [];
@@ -209,6 +223,7 @@ export function readRelease(world: string): Release {
       return;
     }
     const raw = rule && readFileSync(full, "utf8");
+    if (raw === STARTERS_PLAYER) return;
     const content =
       raw === undefined || hasLongFront(raw)
         ? undefined

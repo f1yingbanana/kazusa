@@ -263,10 +263,11 @@ pages of anyone who has slept here (`wiki/days` exists, made by the first thing
 their first night writes), since a night rewrites them. They go out as the last
 published version had them, or the starter. The character the creator plays is a
 character like any other: their page goes, `defaultUserCharacter` keeps naming
-them, and the next person starts as themselves until they pick them. Someone
-left with nothing goes with a new `MEMORY.md` holding only their name, since a
-folder is what puts them in the cast. The World Wiki goes as it is now, with
-what characters added, so the page asks its creator to look it over.
+them, and the next person starts as themselves until they pick them. The page of
+"Player" that the starter once had stays behind until somebody writes on it.
+Someone left with nothing goes with a new `MEMORY.md` holding only their name,
+since a folder is what puts them in the cast. The World Wiki goes as it is now,
+with what characters added, so the page asks its creator to look it over.
 
 Only worlds started from the starter, or from their own page at the registry,
 can be published, and the registry takes the second kind only from their
