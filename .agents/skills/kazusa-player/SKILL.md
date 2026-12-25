@@ -161,6 +161,19 @@ Check these in order:
   runs on the owner's compute credits. Both are on openrp.ai, not in this app.
 - Settings beyond Appearance and Chat apps are for the world's owner.
 
+## Playing with friends
+
+- A world is private: only its owner can open it until they share it in
+  **Settings → Sharing**. Type a friend's name, **Create link**, then **Copy
+  link** and send it. The friend needs no account: the link lets them in to play
+  a character of their own. The owner pays for what the AI writes.
+- Everyone who joins sees every chat in the world, the owner's included, but not
+  the owner's talks with you.
+- Removing a friend there ends their access right away. The switch below lets
+  anyone with the world's address watch, without playing.
+- A world on the owner's own computer opens only there until Kazusa runs with
+  `npm run public` and a tunnel.
+
 ## Updates
 
 - A note saying a new version of the world is out → **View update**, or

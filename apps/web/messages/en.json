@@ -121,9 +121,13 @@
         "label": "General",
         "description": "Name, console and new games"
       },
+      "sharing": {
+        "label": "Sharing",
+        "description": "Who can watch and play"
+      },
       "publishing": {
         "label": "Publishing",
-        "description": "Share this world with others"
+        "description": "Let others start their own copy"
       },
       "models": {
         "label": "Models",
@@ -2954,6 +2958,38 @@
         "reviewedTogether": "{count, plural, =2 {{names} are both reviewed toward someone, so the same events move them together. Keep more than one only if you can say what moves one and not the other.} other {{names} are all reviewed toward someone, so the same events move them together. Keep more than one only if you can say what moves one and not the other.}}"
       }
     },
+    "sharing": {
+      "title": "Sharing",
+      "privateDescription": "Only you and friends you invite can open this world.",
+      "openDescription": "Anyone with this world's address can watch. Friends you invite can play.",
+      "loadErrorTitle": "Couldn't load who can join",
+      "tryAgain": "Try again",
+      "local": {
+        "title": "Only this computer can open this world",
+        "description": "To let friends in, start Kazusa with <code>{command}</code>."
+      },
+      "friends": {
+        "title": "Friends",
+        "description": "Each friend plays a character, and you pay for what the AI writes. Everyone who joins sees every chat, yours included.",
+        "nameLabel": "Friend's name",
+        "createLink": "Create link",
+        "copyLink": "Copy link",
+        "copyLinkAria": "Copy {name}'s link",
+        "copiedToast": "{name}'s link copied",
+        "copyFailedToast": "Couldn't copy the link",
+        "removeAria": "Remove {name}",
+        "removeTitle": "Remove {name}?",
+        "removeDescription": "Their link stops working right away, and the character they play goes back to the AI.",
+        "removeAgentConfirm": "Ends {name}'s access to this world",
+        "removeFailedToast": "Couldn't remove them"
+      },
+      "watching": {
+        "title": "Watching",
+        "label": "Anyone with this world's address can watch",
+        "hint": "They can't play.",
+        "failedToast": "Couldn't change who can watch"
+      }
+    },
     "chatApps": {
       "title": "Chat apps",
       "description": "Connect external chat apps.",
@@ -3270,10 +3306,22 @@
     },
     "ownerGate": {
       "title": "Sign in to set up Kazusa",
-      "description": "This Kazusa has no world yet. Its owner sets one up after signing in with its Gateway token, <code>{envVar}</code> in <code>{path}</code> on the computer running it.",
+      "description": "This Kazusa has no world yet. Its owner signs in to set one up."
+    },
+    "privateWorld": {
+      "title": "This world is private",
+      "description": "To join, ask its owner for an invite link.",
+      "refusedTitle": "This invite link no longer works",
+      "refusedDescription": "Ask the world's owner for a new one.",
+      "opening": "Opening your invite",
+      "ownerTitle": "Is this your world?"
+    },
+    "ownerSignIn": {
       "tokenLabel": "Gateway token",
       "tokenPlaceholder": "Paste Gateway token",
+      "tokenDescription": "<code>{envVar}</code> in <code>{path}</code> on the computer running Kazusa.",
       "signIn": "Sign in",
+      "signInAt": "Sign in at {host}",
       "unreachable": "Couldn't reach Kazusa. Try again."
     },
     "startOver": {

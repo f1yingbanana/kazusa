@@ -121,9 +121,13 @@
         "label": "일반",
         "description": "이름, 콘솔, 새 게임"
       },
+      "sharing": {
+        "label": "공유",
+        "description": "관전하고 플레이할 수 있는 사람"
+      },
       "publishing": {
         "label": "게시",
-        "description": "이 월드를 다른 사람과 공유"
+        "description": "다른 사람이 자기 월드로 시작하게 합니다"
       },
       "models": {
         "label": "모델",
@@ -2954,6 +2958,38 @@
         "reviewedTogether": "{count, plural, =2 {{names} 둘 다 상대에 대한 수면 정리 항목이므로 같은 사건에 함께 변합니다. 한쪽만 변하는 조건을 명확히 구분할 수 있을 때만 함께 두세요.} other {{names} 모두 상대에 대한 수면 정리 항목이므로 같은 사건에 함께 변합니다. 각각 다르게 변하는 조건을 명확히 구분할 수 있을 때만 함께 두세요.}}"
       }
     },
+    "sharing": {
+      "title": "공유",
+      "privateDescription": "나와 내가 초대한 친구만 이 월드를 열 수 있습니다.",
+      "openDescription": "이 월드의 주소를 아는 사람은 누구나 관전할 수 있습니다. 초대한 친구는 플레이할 수 있습니다.",
+      "loadErrorTitle": "참여할 수 있는 사람을 불러오지 못했습니다",
+      "tryAgain": "다시 시도",
+      "local": {
+        "title": "이 월드는 이 컴퓨터에서만 열 수 있습니다",
+        "description": "친구를 초대하려면 <code>{command}</code>로 Kazusa를 시작하세요."
+      },
+      "friends": {
+        "title": "친구",
+        "description": "친구는 각자 캐릭터를 플레이하고, AI 사용료는 내가 냅니다. 참여한 사람은 내 채팅을 포함한 모든 채팅을 볼 수 있습니다.",
+        "nameLabel": "친구 이름",
+        "createLink": "링크 만들기",
+        "copyLink": "링크 복사",
+        "copyLinkAria": "{name} 님의 링크 복사",
+        "copiedToast": "{name} 님의 링크를 복사했습니다",
+        "copyFailedToast": "링크를 복사하지 못했습니다",
+        "removeAria": "{name} 님 내보내기",
+        "removeTitle": "{name} 님을 내보낼까요?",
+        "removeDescription": "링크가 바로 작동을 멈추고, 플레이하던 캐릭터는 AI에게 돌아갑니다.",
+        "removeAgentConfirm": "이 월드에서 {name} 님 내보내기",
+        "removeFailedToast": "내보내지 못했습니다"
+      },
+      "watching": {
+        "title": "관전",
+        "label": "이 월드의 주소를 아는 누구나 관전 가능",
+        "hint": "플레이는 할 수 없습니다.",
+        "failedToast": "관전할 수 있는 사람을 바꾸지 못했습니다"
+      }
+    },
     "chatApps": {
       "title": "채팅 앱",
       "description": "외부 채팅 앱을 연결합니다.",
@@ -3270,10 +3306,22 @@
     },
     "ownerGate": {
       "title": "Kazusa 설정을 위해 로그인하세요",
-      "description": "이 Kazusa에는 아직 월드가 없습니다. 실행 중인 컴퓨터의 <code>{path}</code> 파일에 있는 Gateway 토큰 <code>{envVar}</code> 값으로 소유자가 로그인해 설정할 수 있습니다.",
+      "description": "이 Kazusa에는 아직 월드가 없습니다. 소유자가 로그인해서 만듭니다."
+    },
+    "privateWorld": {
+      "title": "비공개 월드입니다",
+      "description": "참여하려면 소유자에게 초대 링크를 요청하세요.",
+      "refusedTitle": "더 이상 사용할 수 없는 초대 링크입니다",
+      "refusedDescription": "월드 소유자에게 새 링크를 요청하세요.",
+      "opening": "초대를 여는 중",
+      "ownerTitle": "내 월드인가요?"
+    },
+    "ownerSignIn": {
       "tokenLabel": "Gateway 토큰",
       "tokenPlaceholder": "Gateway 토큰 붙여넣기",
+      "tokenDescription": "Kazusa를 실행하는 컴퓨터의 <code>{path}</code>에 있는 <code>{envVar}</code>입니다.",
       "signIn": "로그인",
+      "signInAt": "{host}에서 로그인",
       "unreachable": "Kazusa에 연결할 수 없습니다. 다시 시도하세요."
     },
     "startOver": {

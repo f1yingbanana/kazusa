@@ -1,14 +1,20 @@
 # Authentication and permissions
 
-Agreed 2026-11-06. The recorded implementation status and acceptance evidence
-are below; design decisions do not establish current deployment or validation.
+Agreed 2026-11-06; privacy and invitations moved here on 2026-12-24. The
+recorded implementation status and acceptance evidence are below; design
+decisions do not establish current deployment or validation.
 
 ## Ownership boundary
 
-Keep roles, permission enforcement, the viewer contract, and permission-aware
-controls in open-source Kazusa. Keep Supabase authentication, account and world
-membership storage, collaborator invitations, billing, and visitor caching/SSE
-fan-out in the private OpenRP / Kazusa Cloud wrapper. One UI serves every mode.
+Keep roles, permission enforcement, the viewer contract, permission-aware
+controls, who may enter a world and its invitations in open-source Kazusa. Keep
+Supabase authentication, accounts, billing, and visitor caching/SSE fan-out in
+the private OpenRP / Kazusa Cloud wrapper. One UI serves every mode.
+
+A private world and friends to play with are for everyone who runs Kazusa, never
+something a host adds and charges for (decided 2026-12-24; until then
+invitations were the wrapper's). A host only hosts: it signs its owner in, and
+nobody needs an account with it to join a world.
 
 The browser uses the Next `/kazusa/*` proxy and the plugin HTTP/SSE read model,
 always same-origin. There is no direct browser-to-Gateway transport: no browser
@@ -30,8 +36,8 @@ authority. Preserve that distinction when consolidating route guards.
 
 Use a small fixed permission map, separate from feature availability
 (`capabilities`). Do not add a configurable ACL engine. A collaborator is
-someone the owner invited to play; they need no account here, only the server in
-front to vouch for them (below).
+someone the owner invited to play; they need no account, only their link
+(below).
 
 - `local`: zero-login owner, with the desktop frontend bound to loopback. Keep
   Gateway token authentication even here. Never infer ownership from a request's
@@ -39,10 +45,13 @@ front to vouch for them (below).
   still refuses non-loopback `Host` names (`localhost`, `*.localhost`,
   `127.0.0.1`, `[::1]`) on the page, proxy and host routes, so a DNS-rebound
   name cannot borrow the owner's proxy; that check only rejects, never grants.
-- `public`: browsers default to visitor, with no sends, typing, movement or
-  mutations. A read-only demo uses a private operator path. The optional
-  desktop/tunnel owner-sign-in flow below grants owner through a signed cookie;
-  it is not enabled by public mode alone.
+- `public` with owner sign-in (`KAZUSA_OWNER_SIGN_IN=1`: `npm run public`, a
+  container): **private until its owner shares it** (below). The owner's signed
+  cookie makes a browser the owner, a friend's makes it a collaborator, and
+  anyone else is refused, or a visitor once the owner lets anyone watch.
+- `public` without it: a read-only demo with no owner to ask, so every browser
+  is a visitor, with no sends, typing, movement or mutations. It uses a private
+  operator path.
 
 A viewer without `play` only watches (`watchesOnly(viewer)` in
 `http/helpers.ts`): they are an observer, whoever anyone plays. Who "you" are
@@ -114,6 +123,34 @@ mutations, including shortcuts and deep links. Gate action hooks as well as
 controls. Preserve browsing, search, screenshots, watchlists, and browser-local
 preferences. Extend registries and hooks rather than fork the UI.
 
+## Who may enter
+
+- **One check.** `resolveViewer` (`lib/auth/access.ts`) throws
+  `PrivateWorldError` (401) for anyone who may not enter, so whatever asks who
+  is there refuses them without a check of its own. Every page and route must
+  ask it, or ask for the Gateway token. `lib/auth/private-world.test.ts` walks
+  every `app/**/route.ts` as a stranger and fails on a route that forgot; only
+  signing in or out and opening an invite are open.
+- **Where it is kept.** `sharing.json` beside the world's state
+  (`.state/kazusa/`), written only by Next (`lib/auth/sharing.ts`): whether
+  anyone may watch, and each friend's name and link token. So a world stays
+  private while its Gateway starts or is down, loading a save changes nobody's
+  access, and a new world starts private. A file that can't be read lets in only
+  the owner. Kazusa never puts a link in the world, its saves or a log.
+- **A friend's link** is `/#invite=<token>`: the page posts the token to `/join`
+  and gets an HttpOnly cookie. Whoever holds the link is that friend.
+- **Taking access back** (`/sharing`, owner only) counts from the next request
+  and ends open event streams at once (`lib/auth/open-streams.ts`): a stream
+  outlives the check on its request, so anything else long-lived must be held
+  there too. The friend's character is handed back in the same step.
+- **Caches in front.** The proxy marks everything `private` where a world has an
+  owner, pictures included, so no CDN keeps what it later may not show.
+- **Whoever hosts the world** may read it as a visitor with
+  `Authorization: Bearer <Gateway token>`, as `/status` asks.
+  `KAZUSA_SIGN_IN_URL` is where such a host signs its owner in: the private page
+  and the setup guide's gate link there instead of asking for a token its owner
+  was never shown.
+
 ## Several players
 
 Each person who plays has their own character; two never share one.
@@ -122,13 +159,10 @@ Each person who plays has their own character; two never share one.
   a collaborator with their `person` (id and name). `players.of(viewer)` is that
   person's player; `players.all()` is everyone who plays. Never read who acts
   from a request body.
-- **How Next knows.** In public mode with owner sign-in on, the server in front
-  adds `x-kazusa-player` for someone whose invitation stands: their id and name,
-  signed with the Gateway token (`lib/auth/player-pass.ts`). Next checks it and
+- **How the plugin knows.** Next finds the friend their cookie belongs to and
   passes `x-kazusa-role: collaborator` and `x-kazusa-person` to the plugin,
-  which refuses that role without a person. The browser never sees the signed
-  value, so an invitation taken back stops working on the next request. The
-  owner's cookie wins over it. Trusted-proxy mode still refuses collaborators.
+  which refuses that role without a person. The owner's cookie wins over a
+  friend's. Trusted-proxy mode still refuses collaborators.
 - **The console is the owner's.** A collaborator can't play the character it
   wears, or write in, manage or type in any chat its agent is in, whoever they
   play: that agent has the admin tools.
@@ -136,10 +170,10 @@ Each person who plays has their own character; two never share one.
   none a person outside it is in.
 - **When play ends.** The owner ends anyone's with `player/release`. Someone
   invited with no page open for `AWAY_MS` (`stage/absence.ts`) gives their
-  character back too, which also covers an invitation taken back. The owner's
-  own character stays theirs. Who is active is the owner's to decide, so a
-  character someone invited brought on goes off again when their play ends
-  (`broughtOn`).
+  character back too, which also covers one removed while the Gateway was down.
+  The owner's own character stays theirs. Who is active is the owner's to
+  decide, so a character someone invited brought on goes off again when their
+  play ends (`broughtOn`).
 - **Discord** links one account, the owner's: a link would outlive an
   invitation.
 
@@ -169,13 +203,15 @@ Record local tests separately from native Gateway and browser evidence.
 ## Deployment details
 
 `npm run public` builds and serves Next with `KAZUSA_AUTH_MODE=public` and
-`KAZUSA_OWNER_SIGN_IN=1`, keeping the Gateway local on loopback. Visitors stay
-read-only. An owner can sign in under Settings → Connection with the Gateway
-token: `POST /owner` compares it in constant time and issues `kazusa_owner`, an
-issue timestamp signed with token-keyed HMAC-SHA256, HttpOnly, SameSite=Strict,
-Secure under HTTPS, valid 30 days. The token itself is not stored in the cookie.
-Token rotation signs out every device; `DELETE /owner` signs out that browser.
-This optional desktop/tunnel flow is separate from a read-only public demo.
+`KAZUSA_OWNER_SIGN_IN=1`, keeping the Gateway local on loopback. An owner signs
+in on the private page, or under Settings → Connection in a world anyone may
+watch, with the Gateway token: `POST /owner` compares it in constant time and
+issues `kazusa_owner`, an issue timestamp signed with token-keyed HMAC-SHA256,
+HttpOnly, SameSite=Lax (arriving by a link from elsewhere must not show the
+owner a private page), Secure under HTTPS, valid 30 days. The token itself is
+not stored in the cookie. Token rotation signs out every device; `DELETE /owner`
+signs out that browser. This optional desktop/tunnel flow is separate from a
+read-only public demo.
 
 The signed-in desktop owner may maintain setup/start-over and app/world updates
 (`requireMaintainer`, `canMaintain`); setup/start-over refuse an existing world.
@@ -198,13 +234,13 @@ historical checks, not a fresh assertion that a deployment is ready. Each PR
 must work with its predecessors; demo publication depends on the server and UI
 acceptance milestones.
 
-| Work                             | Recorded status               | Required behavior                                                                                                                                          |
-| -------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PR 1, `codex/auth-server-access` | Implemented; ready for review | Shared role/route policy; guards before side effects; local/public resolution; protected setup, diagnostics and SSE.                                       |
-| PR 2, `codex/auth-readonly-ui`   | Implemented; ready for review | Permission-based registries and disabled mutation controls; observer features remain available; real Gateway/browser acceptance.                           |
-| PR 3, trusted-proxy adapter      | Implemented; ready for review | Authenticated wrapper identity, per-world boundary, HTTP/SSE, CSRF and local-host isolation; no OSS Supabase implementation.                               |
-| PR 4, collaborator identities    | Implemented                   | A person per request for messaging, movement, reads and SSE; signed identity from the server in front; no admin-agent access; play that ends when they go. |
-| PR 5, visitor scaling            | Deferred                      | Measure reads/connections first; cloud caching, upstream SSE fan-out, recovery and load limits remain separate work.                                       |
+| Work                             | Recorded status               | Required behavior                                                                                                                 |
+| -------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| PR 1, `codex/auth-server-access` | Implemented; ready for review | Shared role/route policy; guards before side effects; local/public resolution; protected setup, diagnostics and SSE.              |
+| PR 2, `codex/auth-readonly-ui`   | Implemented; ready for review | Permission-based registries and disabled mutation controls; observer features remain available; real Gateway/browser acceptance.  |
+| PR 3, trusted-proxy adapter      | Implemented; ready for review | Authenticated wrapper identity, per-world boundary, HTTP/SSE, CSRF and local-host isolation; no OSS Supabase implementation.      |
+| PR 4, collaborator identities    | Implemented                   | A person per request for messaging, movement, reads and SSE; signed identity; no admin-agent access; play that ends when they go. |
+| PR 5, visitor scaling            | Deferred                      | Measure reads/connections first; cloud caching, upstream SSE fan-out, recovery and load limits remain separate work.              |
 
 ### Recorded evidence and review fixes
 
@@ -232,5 +268,5 @@ acceptance milestones.
 
 Before declaring acceptance current, rerun the affected checks and actual
 Gateway/Next/browser paths. Unit tests, source inspection and historical test
-counts are distinct evidence. Keep cloud account/membership, invitations,
-billing and scaling in the wrapper.
+counts are distinct evidence. Keep cloud accounts, billing and scaling in the
+wrapper.

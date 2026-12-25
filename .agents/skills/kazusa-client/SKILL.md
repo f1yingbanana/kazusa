@@ -102,14 +102,19 @@ on top.
 diary, night diffs, lint, Markdown editing (`features/wiki/*`).
 
 **Settings**: Connection, Models (providers, including a player's own
-OpenAI-compatible servers, and a model for each job), Context, States, General
-(the world's `package.json`: name, what characters speak, who the system agent
-appears as, new games), Publishing (the world as others will find it on a
-registry, and putting it there; the owner only), Usage, Updates (Kazusa and the
-world).
+OpenAI-compatible servers, and a model for each job), Sharing (friends, each
+with a link that lets them play, and whether anyone may watch; the owner only),
+Context, States, General (the world's `package.json`: name, what characters
+speak, who the system agent appears as, new games), Publishing (the world as
+others will find it on a registry, and putting it there; the owner only), Usage,
+Updates (Kazusa and the world).
 
-**Visitors** (no `play`): always observers, told once what this is
-(`shell/visitor-welcome.tsx`).
+**Private world** (`setup/private-world.tsx`): what anyone the owner hasn't let
+in sees instead of the app. A page that loses its access asks `/kazusa/access`,
+gets 401 and reloads into it.
+
+**Visitors** (no `play`, where the owner lets anyone watch): always observers,
+told once what this is (`shell/visitor-welcome.tsx`).
 
 **Several players**: someone the owner invited is asked who to play when they
 arrive (`characters/play-as-dialog.tsx`). A character someone else plays says so

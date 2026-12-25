@@ -10,15 +10,22 @@ import {
   type Permission,
   type Role,
 } from "@kazusa/client";
-import { buildUrl, request } from "@/lib/source/http";
+import { buildUrl, KazusaApiError, request } from "@/lib/source/http";
 
 export const ACCESS_KEY = "kazusa/access";
 
 export const FALLBACK_ACCESS: Access = accessForRole("visitor");
 
 export async function fetchAccess(): Promise<Access> {
-  const raw = await request<unknown>(buildUrl("/kazusa/access"));
-  return AccessSchema.parse(raw);
+  try {
+    return AccessSchema.parse(await request(buildUrl("/kazusa/access")));
+  } catch (error) {
+    // The world is private and this page may no longer see it: the server says
+    // what to show instead.
+    if (error instanceof KazusaApiError && error.status === 401)
+      window.location.reload();
+    throw error;
+  }
 }
 
 export type AccessState = Omit<UseAccessResult, "mutate">;

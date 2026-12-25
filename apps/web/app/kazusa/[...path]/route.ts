@@ -13,11 +13,14 @@ import {
   isAllowedHost,
   resolveViewer,
 } from "../../../lib/auth/access";
+import { hasOwner } from "../../../lib/auth/owner-session";
+import { holdStream } from "../../../lib/auth/open-streams";
 import { readGateway } from "../../../lib/proxy/gateway-fetch";
 import { readShared } from "../../../lib/proxy/visitor-read";
 import { readInTurn } from "../../../lib/proxy/visitor-turns";
 import { noteEvent, watchEvents } from "../../../lib/proxy/world-changes";
 import { isSameOrigin } from "../../../lib/same-origin";
+import { readCapped } from "../../../lib/read-capped";
 import { readWorldPicture } from "../../../lib/world-pictures";
 
 /**
@@ -136,7 +139,7 @@ async function forward(request: Request, context: Context): Promise<Response> {
       method,
       headers,
       cache: "no-store",
-      signal: request.signal,
+      signal: route === "events" ? holdStream(request, viewer) : request.signal,
       body,
     });
     const contentType =
@@ -169,36 +172,17 @@ async function forward(request: Request, context: Context): Promise<Response> {
   }
 }
 
-export const GET = forward;
-export const POST = forward;
-
 /**
- * A body's bytes, or nothing once it runs past `limit`: the rest is never read,
- * so a body too big, with or without a length, never fills this server.
+ * A CDN in front keeps what is marked public and hands it to anyone, whoever
+ * may enter the world by then. The viewer's own browser still keeps it.
  */
-async function readCapped(
-  request: Request,
-  limit: number,
-): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  if (Number(request.headers.get("content-length")) > limit) return undefined;
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = request.body?.getReader();
-  for (;;) {
-    const read = await reader?.read();
-    if (!read || read.done) break;
-    size += read.value.byteLength;
-    if (size > limit) {
-      await reader?.cancel();
-      return undefined;
-    }
-    chunks.push(read.value);
-  }
-  const bytes = new Uint8Array(size);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.byteLength;
-  }
-  return bytes;
+async function answer(request: Request, context: Context): Promise<Response> {
+  const response = await forward(request, context);
+  const kept = response.headers.get("cache-control");
+  if (kept?.startsWith("public") && hasOwner())
+    response.headers.set("Cache-Control", kept.replace("public", "private"));
+  return response;
 }
+
+export const GET = answer;
+export const POST = answer;

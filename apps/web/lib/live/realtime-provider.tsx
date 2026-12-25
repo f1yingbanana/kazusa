@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { CHARACTERS_KEY, useSources, WORLD_KEY } from "../source/provider";
+import { ACCESS_KEY } from "@/hooks/use-access";
 import { recheckWorld } from "@/hooks/use-world-update";
 import {
   applyTyping,
@@ -309,6 +310,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       next.onerror = () => {
         clearTyping();
         silenceScenes();
+        // The server also ends a stream whose viewer may no longer watch.
+        void mutate(ACCESS_KEY);
         if (next.readyState !== EventSource.CLOSED && navigator.onLine) {
           setStatus("connecting");
           return;

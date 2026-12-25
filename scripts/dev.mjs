@@ -9,11 +9,12 @@
  * The frontend binds to loopback because that proxy adds the token.
  *
  * `--public` (`npm run public`) serves a built frontend for a tunnel, such as
- * Cloudflare's, to put on the internet. Everyone there can watch; whoever signs
- * in with the Gateway token is the owner, who can also set up and update this
- * Kazusa from there. The Gateway itself stays on loopback and only ever hears
- * from the frontend. `--public --hot` keeps that sign-in but runs the dev
- * server, for frontend work: it serves source, so no tunnel then.
+ * Cloudflare's, to put on the internet. The world is private there: whoever
+ * signs in with the Gateway token is the owner, who invites friends to play and
+ * can also set up and update this Kazusa from there. The Gateway itself stays
+ * on loopback and only ever hears from the frontend. `--public --hot` keeps
+ * that sign-in but runs the dev server, for frontend work: it serves source, so
+ * no tunnel then.
  *
  * `--container` is `--public` in a container (`Dockerfile`): the frontend was
  * built into the image, so it isn't built again, and it listens on every
@@ -643,7 +644,7 @@ if (!stopping) {
     );
   else if (PUBLIC)
     console.log(
-      `For your phone, tunnel it: cloudflared tunnel --url ${url}\nSign in there with OPENCLAW_GATEWAY_TOKEN from ${path.relative(ROOT, ENV_FILE)}: setup asks for it first, then Settings > Connection.\n`,
+      `For your phone, tunnel it: cloudflared tunnel --url ${url}\nSign in there with OPENCLAW_GATEWAY_TOKEN from ${path.relative(ROOT, ENV_FILE)}. Only you can open the world until you invite friends in Settings > Sharing.\n`,
     );
   // Someone who double-clicked an icon has no terminal habit to fall back on.
   // After an update, the page that asked for it reloads itself.

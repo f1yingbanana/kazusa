@@ -121,9 +121,13 @@
         "label": "一般",
         "description": "名前、コンソール、新しいゲーム"
       },
+      "sharing": {
+        "label": "共有",
+        "description": "観戦と操作ができる人"
+      },
       "publishing": {
         "label": "公開",
-        "description": "このワールドをほかの人と共有"
+        "description": "ほかの人が自分用に始められます"
       },
       "models": {
         "label": "モデル",
@@ -2954,6 +2958,38 @@
         "reviewedTogether": "{count, plural, other {{names}はいずれも相手への振り返りで更新されるため、同じ出来事で連動して変化します。一方だけが動く条件を明確に分けられる場合のみ併用してください。}}"
       }
     },
+    "sharing": {
+      "title": "共有",
+      "privateDescription": "このワールドを開けるのは、あなたと招待した友だちだけです。",
+      "openDescription": "このワールドのアドレスを知っている人は誰でも観戦できます。招待した友だちは操作もできます。",
+      "loadErrorTitle": "参加できる人を読み込めませんでした",
+      "tryAgain": "もう一度試す",
+      "local": {
+        "title": "このワールドを開けるのは、このパソコンだけです",
+        "description": "友だちを招待するには、<code>{command}</code> で Kazusa を起動してください。"
+      },
+      "friends": {
+        "title": "友だち",
+        "description": "友だちはそれぞれキャラクターを操作できます。AI の利用料はあなたが負担します。参加した人には、あなたのチャットを含むすべてのチャットが見えます。",
+        "nameLabel": "友だちの名前",
+        "createLink": "リンクを作成",
+        "copyLink": "リンクをコピー",
+        "copyLinkAria": "{name} のリンクをコピー",
+        "copiedToast": "{name} のリンクをコピーしました",
+        "copyFailedToast": "リンクをコピーできませんでした",
+        "removeAria": "{name} を削除",
+        "removeTitle": "{name} を削除しますか？",
+        "removeDescription": "リンクはすぐに使えなくなり、操作していたキャラクターは AI に戻ります。",
+        "removeAgentConfirm": "このワールドから {name} を削除",
+        "removeFailedToast": "削除できませんでした"
+      },
+      "watching": {
+        "title": "観戦",
+        "label": "このワールドのアドレスを知っていれば誰でも観戦可能",
+        "hint": "操作はできません。",
+        "failedToast": "観戦できる人を変更できませんでした"
+      }
+    },
     "chatApps": {
       "title": "チャットアプリ",
       "description": "外部のチャットアプリと連携します。",
@@ -3270,10 +3306,22 @@
     },
     "ownerGate": {
       "title": "サインインしてKazusaをセットアップ",
-      "description": "このKazusaにはまだワールドがありません。稼働中の端末の <code>{path}</code> にあるGatewayトークン（<code>{envVar}</code>）でオーナーがサインインして作成します。",
+      "description": "この Kazusa にはまだワールドがありません。所有者がサインインして作成します。"
+    },
+    "privateWorld": {
+      "title": "このワールドは非公開です",
+      "description": "参加するには、所有者に招待リンクをもらってください。",
+      "refusedTitle": "この招待リンクは使えなくなりました",
+      "refusedDescription": "ワールドの所有者に新しいリンクをもらってください。",
+      "opening": "招待を開いています",
+      "ownerTitle": "あなたのワールドですか？"
+    },
+    "ownerSignIn": {
       "tokenLabel": "Gatewayトークン",
       "tokenPlaceholder": "Gatewayトークンを貼り付け",
+      "tokenDescription": "Kazusa を動かしているパソコンの <code>{path}</code> にある <code>{envVar}</code> です。",
       "signIn": "サインイン",
+      "signInAt": "{host} でサインイン",
       "unreachable": "Kazusaに接続できませんでした。もう一度お試しください。"
     },
     "startOver": {

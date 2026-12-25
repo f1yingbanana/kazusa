@@ -11,6 +11,7 @@ import {
   GlobeIcon,
   Share2Icon,
   SlidersHorizontalIcon,
+  UsersIcon,
   type LucideIcon,
 } from "lucide-react";
 import type { ComponentType } from "react";
@@ -22,6 +23,7 @@ import { ContextSettings } from "./context-settings";
 import { GeneralSettings } from "./general-settings";
 import { ModelSettings } from "./model-settings";
 import { PublishingSettings } from "./publishing-settings";
+import { SharingSettings } from "./sharing-settings";
 import { StateSettings } from "./state-settings";
 import { UpdateSettings } from "./update-settings";
 import { UsageSettings } from "./usage-settings";
@@ -64,6 +66,14 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     icon: GlobeIcon,
     requiresPermission: "manage",
     component: GeneralSettings,
+  },
+  {
+    id: "sharing",
+    group: "world",
+    icon: UsersIcon,
+    requiresPermission: "manage",
+    requiresMaintain: true,
+    component: SharingSettings,
   },
   {
     id: "models",

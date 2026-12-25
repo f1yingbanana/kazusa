@@ -592,6 +592,7 @@ describe("settings categories", () => {
       "connection",
       "appearance",
       "general",
+      "sharing",
       "models",
       "voice",
       "context",
