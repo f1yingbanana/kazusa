@@ -746,8 +746,8 @@ pasted into a chat still goes, and file names aren't looked through. The world's
 own folder is written `{kazusa-world}`, and put back as the new one's.
 
 Sent pictures go without what a photo says of where and with what it was taken
-(`plainArt`, as in publishing); one that can't be read stays behind. A GIF
-or AVIF, and the pictures among the world's files, go as they are.
+(`plainArt`, as in publishing); one that can't be read stays behind. A GIF or
+AVIF, and the pictures among the world's files, go as they are.
 
 **Anybody could have made one**, so opening takes no more than that list either:
 
