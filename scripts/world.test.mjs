@@ -583,12 +583,12 @@ describe("a registry", () => {
             [null, page, `${seen.origin}/start/1`].includes(
               searchParams.get("page"),
             )
-            ? [seen.world]
+            ? [seen.shown ?? seen.world]
             : [],
         );
       if (pathname === "/worlds/1")
         return seen.world && seen.listed
-          ? answer(seen.world)
+          ? answer(seen.shown ?? seen.world)
           : refuse(404, "gone", "Gone.");
       if (pathname === "/publishes") {
         seen.started.push(body);
@@ -935,6 +935,60 @@ describe("a registry", () => {
       publishWorld(second.root, { codes: late() }, () => {}),
     ).rejects.toThrow("Version 1.1.0 was published from elsewhere");
     expect(git(seen.repository, "rev-parse", "main")).toBe(sent);
+  }, 40_000);
+
+  it.each(["updates to", "goes out without"])(
+    "%s a version from elsewhere that waits, once it's told of it",
+    async (way) => {
+      const { seen, first, second } = await twoMachines();
+      // What everyone is shown until the next is approved.
+      seen.shown = seen.world;
+      put(path.join(second.live, TIDES), "# Tides\n");
+      await publishWorld(second.root, { codes: codes() }, () => {});
+      const waiting = seen.world.commit;
+      put(path.join(first.live, MOON), "# Moon\n");
+      const about = { problem: "behind", version: "1.1.0" };
+      const publish = (over) =>
+        publishWorld(first.root, { codes: codes(), over }, () => {});
+      await expect(publish()).rejects.toMatchObject({ about });
+      await expect(checkPublish(first.root)).resolves.toMatchObject({
+        ...about,
+        behind: { commit: waiting, changed: 1 },
+      });
+      await expect(checkLiveWorld(first.root)).resolves.toMatchObject({
+        latest: { commit: waiting, version: "1.1.0" },
+        newer: true,
+        downloaded: true,
+      });
+      const isUpdate = way === "updates to";
+      if (isUpdate) await update(first);
+      await expect(publish(isUpdate ? undefined : waiting)).resolves.toEqual(
+        expect.objectContaining({ version: isUpdate ? "1.2.0" : "2.0.0" }),
+      );
+      expect(git(seen.repository, "rev-parse", "main^")).toBe(waiting);
+      const files = git(
+        seen.repository,
+        "ls-tree",
+        "-r",
+        "--name-only",
+        "main",
+      );
+      expect(files).toContain(MOON);
+      expect(files.includes(TIDES)).toBe(isUpdate);
+      expect((await checkPublish(first.root)).problem).toBeNull();
+    },
+    40_000,
+  );
+
+  it("doesn't offer a player a version its registry took back", async () => {
+    const { seen, first, second } = await twoMachines();
+    const old = seen.world;
+    put(path.join(first.live, TIDES), "# Tides\n");
+    await publishWorld(first.root, { codes: codes() }, () => {});
+    await downloadLiveWorld(second.root, () => {});
+    expect((await checkLiveWorld(second.root)).newer).toBe(true);
+    seen.shown = old;
+    expect((await checkLiveWorld(second.root)).newer).toBe(false);
   }, 40_000);
 
   it("never makes a new world of somebody else's copy", async () => {

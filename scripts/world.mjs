@@ -655,6 +655,22 @@ export function downloadSize(from, to) {
   return size;
 }
 
+/**
+ * The newest version of a registry's world: the one it lists, if any, or one
+ * here on top of it. That one waits for approval, and its creator's machines
+ * know of it. Elsewhere, one that's no longer listed was taken back.
+ */
+function newestKnown(git, listed) {
+  const here = downloadedRelease(git);
+  if (!listed) return here;
+  const isWaiting =
+    here &&
+    registryEntry(git, "published") &&
+    here.commit !== listed.commit &&
+    contains(git, here.commit, listed.commit);
+  return isWaiting ? here : listed;
+}
+
 /** The newest release of the live world: its registry's word, or its tags. */
 async function newestRelease(bin, git, url) {
   const entry = registeredAs(git);
@@ -662,11 +678,10 @@ async function newestRelease(bin, git, url) {
   const registry = await findRegistry(entry.registry);
   if (!registry) throw new Error(`Couldn't reach ${entry.registry}.`);
   const world = await registry.world(entry.world);
-  if (world)
+  const newest = newestKnown(git, world);
+  if (world && newest === world)
     return { url: world.repository, registered: true, ...releaseOf(world) };
-  // Taken down there, or not shown to anyone yet: what is here already.
-  const here = downloadedRelease(git);
-  return here && { ...here, registered: true };
+  return newest && { ...newest, registered: true };
 }
 
 /**
@@ -817,10 +832,8 @@ async function readPublish(root, signal, over) {
   const known = entry?.registry === registry?.origin ? entry?.world : undefined;
   // Without an answer, `publishWorld` finds out before it sends anything. One
   // nobody is shown yet is known here once it was sent or fetched.
-  const newest =
-    known &&
-    ((await registry.world(known).catch(() => undefined)) ??
-      (published && downloadedRelease(git)));
+  const listed = known && (await registry.world(known).catch(() => undefined));
+  const newest = known && published ? newestKnown(git, listed) : listed;
   // Until it's in a registry, any version here is a tag its creator made.
   const last = entry && lastRelease(git);
   // Else it was sent from here on top of that one, and waits or was refused.

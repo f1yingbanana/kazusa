@@ -140,7 +140,8 @@ still goes on top of `parent`, whose changes stay in the history and nowhere
 else. It holds only for the version they were warned of (`publish` with its
 commit), so another that came out meanwhile is another warning. `parent` may be
 in review, and shown to nobody: Kazusa then fetches it with the upload's key, so
-there's an update to take.
+there's an update to take. From then on that machine counts it as the newest,
+though the registry lists the one before (`newestKnown`).
 
 `refs/kazusa/sent` is a version whose answer never came. The world goes on from
 it too, but only while it has the files that were sent. Those are read long
