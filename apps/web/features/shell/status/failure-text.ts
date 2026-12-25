@@ -151,7 +151,7 @@ export function groupFailures(
   const groups = Map.groupBy(failing, ({ text }) => text.cause);
   let room = limit;
   return [...groups.values()]
-    .map((group) => ({ text: group[0]!.text, ids: group.map(({ id }) => id) }))
+    .map((group) => ({ text: group[0].text, ids: group.map(({ id }) => id) }))
     .sort((a, b) => Number(Boolean(b.text.fix)) - Number(Boolean(a.text.fix)))
     .map(({ text, ids }) => {
       const listed = ids.slice(0, Math.max(1, room));
