@@ -309,7 +309,7 @@ it("says who goes out with no memories, before it's published", async () => {
 });
 
 it("sends what characters know now only when told to", async () => {
-  const label = "Use current memories";
+  const label = "Publish current memories";
   show();
   await button("Publish");
   expect(screen.queryByRole("switch", { name: label })).toBeNull();
@@ -323,7 +323,7 @@ it("sends what characters know now only when told to", async () => {
   expect(screen.getByText(title)).toBeTruthy();
   expect(screen.getByText(/and memories from playing\.$/)).toBeTruthy();
   fireEvent.click(choice);
-  expect(screen.getByText(/goes public too\.$/)).toBeTruthy();
+  expect(screen.getByText(/goes public for good\.$/)).toBeTruthy();
   expect(screen.queryByText(title)).toBeNull();
   expect(screen.queryByText(/memories from playing/)).toBeNull();
   const publish = await button("Publish");
