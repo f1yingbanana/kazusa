@@ -365,7 +365,7 @@ vi.mock("@/hooks/use-stats", () => ({
 
 vi.mock("@/hooks/use-bridges", () => ({
   useBridges: () => ({
-    enabled: true,
+    enabled: mocks.access.canManage,
     bridges: [
       {
         id: "discord",
@@ -586,7 +586,7 @@ describe("settings categories", () => {
     const collaborator = filterAllowedCategories((permission) =>
       hasPermission("collaborator", permission),
     ).map((item) => item.id);
-    expect(collaborator).toEqual(["connection", "appearance"]);
+    expect(collaborator).toEqual(["connection", "appearance", "chat-apps"]);
 
     const owner = filterAllowedCategories((permission) =>
       hasPermission("owner", permission),
@@ -1021,6 +1021,17 @@ describe("remaining settings sections", () => {
     expect(screen.getByText("Discord")).toBeTruthy();
     expect(labels).toContain("Group name");
     expect(labels).toContain("Channel ID");
+  });
+
+  it("shows someone invited their own Discord account and nothing else", () => {
+    mocks.access = { ...mocks.access, role: "collaborator", canManage: false };
+    render(wrapSWR(createElement(ChatAppsSettings)));
+    expect(assertEveryControlNamed()).toEqual(["Link"]);
+    expect(
+      screen.getByText("The world's owner hasn't connected a Discord bot."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Linked channels")).toBeNull();
+    expect(screen.queryByText("Setting up a Discord bot")).toBeNull();
   });
 
   it("renders UsageSettings and UpdateSettings cleanly", () => {

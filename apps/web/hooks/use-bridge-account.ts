@@ -9,13 +9,13 @@ import {
 } from "@/lib/source/bridges/http";
 
 /**
- * The owner's own Discord account. `waiting` looks again every few seconds,
- * while a code is out to be sent from Discord.
+ * The Discord account of whoever plays. `waiting` looks again every few
+ * seconds, while a code is out to be sent from Discord.
  */
 export function useBridgeAccount(waiting = false) {
-  const { canManage } = useAccess();
+  const { canPlay } = useAccess();
   return useSWR<BridgeAccountResponse, Error>(
-    canManage ? ([BRIDGE_ACCOUNT_KEY] as const) : null,
+    canPlay ? ([BRIDGE_ACCOUNT_KEY] as const) : null,
     () => fetchBridgeAccount(),
     { revalidateOnFocus: true, refreshInterval: waiting ? 3_000 : 0 },
   );

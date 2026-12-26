@@ -559,7 +559,8 @@ export default definePluginEntry({
     // Groups linked to Discord channels: guests in, the group's lines out.
     registerBridges(api, {
       messaging,
-      player: players.owner,
+      players,
+      absence,
       pictures: sentPictures,
     });
 

@@ -147,7 +147,7 @@
       },
       "chat-apps": {
         "label": "Chat apps",
-        "description": "Discord bot and linked channels"
+        "description": "Chat from Discord"
       },
       "usage": {
         "label": "Usage",
@@ -3062,9 +3062,10 @@
       },
       "account": {
         "titleFallback": "Your account",
-        "detailLinked": "Your account, so the bot knows which Discord user is you.",
-        "detailReady": "Link your account so the bot knows which Discord user is you.",
+        "detailLinked": "In linked channels, you speak as whoever you play.",
+        "detailReady": "Link it to speak on Discord as whoever you play.",
         "detailNeedsBot": "Linking needs a connected bot.",
+        "detailOwnerNeedsBot": "The world's owner hasn't connected a Discord bot.",
         "loading": "Loading…",
         "unlink": "Unlink",
         "link": "Link",

@@ -37,6 +37,8 @@ export interface Players {
   readonly owner: Player;
   /** Whoever a request is from. A visitor is nobody, so asking is an error. */
   of(viewer: Viewer): Player;
+  /** The character someone plays now, by their `user:` id. */
+  playing(person: string): Promise<Actor | undefined>;
   /** Everyone playing now. */
   all(): Promise<Played[]>;
 }
@@ -55,35 +57,34 @@ export function createPlayers(
   config: () => OpenClawConfig = () => currentConfig(api),
 ): Players {
   const operator = operatorOf(api);
-  const playerOf = (person: Person): Player => {
-    const playing = async (): Promise<Actor | undefined> => {
-      const id = await stage.playing(person.id);
-      if (id === undefined) return undefined;
-      return {
-        id,
-        name: await characterName(api, config(), id).catch(() => id),
-      };
-    };
+  const playing = async (person: string): Promise<Actor | undefined> => {
+    const id = await stage.playing(person);
+    if (id === undefined) return undefined;
     return {
-      person,
-      playing,
-      async actorIn(members) {
-        if (members.includes(person.id)) return person;
-        return await playing();
-      },
-      owns(audience) {
-        const played = stage.playingNow(person.id);
-        return (
-          audience.includes(person.id) ||
-          (played !== undefined && audience.includes(played))
-        );
-      },
+      id,
+      name: await characterName(api, config(), id).catch(() => id),
     };
   };
+  const playerOf = (person: Person): Player => ({
+    person,
+    playing: () => playing(person.id),
+    async actorIn(members) {
+      if (members.includes(person.id)) return person;
+      return await playing(person.id);
+    },
+    owns(audience) {
+      const played = stage.playingNow(person.id);
+      return (
+        audience.includes(person.id) ||
+        (played !== undefined && audience.includes(played))
+      );
+    },
+  });
   const owner = playerOf({ id: operator.id, name: operator.name });
   return {
     operator,
     owner,
+    playing,
     of(viewer) {
       if (viewer.role === "owner") return owner;
       // The operator's id opens the console, whoever claims it.

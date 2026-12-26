@@ -105,7 +105,7 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     id: "chat-apps",
     group: "world",
     icon: MessagesSquareIcon,
-    requiresPermission: "manage",
+    requiresPermission: "play",
     component: ChatAppsSettings,
   },
   {

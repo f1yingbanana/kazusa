@@ -166,10 +166,11 @@ export interface BridgeDeps {
   /**
    * Says a linked person's line in the chat as the character they play, joining
    * a group first when it is open and they aren't in it. Throws `NotDelivered`
-   * with why when it can't be said.
+   * with why when it can't be said, as when they stopped playing `actor`.
    */
   readonly postAsCharacter: (input: {
     readonly chatId: string;
+    readonly person: string;
     readonly actor: { readonly id: string; readonly name: string };
     readonly text: string;
     readonly requestId: string;
@@ -642,6 +643,7 @@ export class Bridge {
         if (!routed()) return;
         const messageId = await this.deps.postAsCharacter({
           chatId,
+          person: linked.person,
           actor,
           ...part,
         });

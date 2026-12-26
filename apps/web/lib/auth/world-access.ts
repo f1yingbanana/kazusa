@@ -7,33 +7,27 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { PersonSchema, type Person } from "@kazusa/client";
+import {
+  invitedId,
+  MemberSchema,
+  PersonSchema,
+  WORLD_ACCESS_FILE,
+  WorldAccessSchema,
+  type Member,
+  type Person,
+  type WorldAccess,
+} from "@kazusa/client";
 import { z } from "zod";
 import { cookieOf, cookieFor, same } from "./cookies";
 
-/**
+/*
  * Who may enter this world besides its owner. A world is private until its
  * owner adds someone or makes it public.
  *
- * It is this server's own file, beside the world's state
- * (`.state/kazusa/access.json`): it holds while the Gateway starts or is down,
- * a save's load leaves it, and a new world begins without it.
+ * Only this server writes the file, beside the world's state
+ * (`WORLD_ACCESS_FILE`): it holds while the Gateway starts or is down, a save's
+ * load leaves it, and a new world begins without it.
  */
-const MemberSchema = z.object({
-  id: z.uuid(),
-  name: PersonSchema.shape.name,
-  role: z.enum(["play", "view"]),
-  /** What their link carries: whoever has it is them. */
-  code: z.string().min(22),
-});
-export type Member = z.infer<typeof MemberSchema>;
-
-const WorldAccessSchema = z.object({
-  /** Anyone with the world's address may view it. */
-  public: z.boolean(),
-  members: z.array(MemberSchema),
-});
-export type WorldAccess = z.infer<typeof WorldAccessSchema>;
 
 /** One change to it, as its owner asks for it. */
 export const AccessChangeSchema = z.union([
@@ -56,7 +50,7 @@ const GUEST_MAX_AGE_S = 400 * 24 * 60 * 60;
 function accessFile(): string | undefined {
   const world = process.env.KAZUSA_WORLD_DIR?.trim();
   return world
-    ? path.join(/* turbopackIgnore: true */ world, ".state/kazusa/access.json")
+    ? path.join(/* turbopackIgnore: true */ world, WORLD_ACCESS_FILE)
     : undefined;
 }
 
@@ -128,7 +122,7 @@ export function changeAccess(change: AccessChange): WorldAccess {
 
 /** Someone who plays, as the world knows them: never the owner's own id. */
 export function personOf({ id, name }: Member): Person {
-  return PersonSchema.parse({ id: `user:invited-${id}`, name });
+  return PersonSchema.parse({ id: invitedId(id), name });
 }
 
 function memberWith(code: string): Member | undefined {

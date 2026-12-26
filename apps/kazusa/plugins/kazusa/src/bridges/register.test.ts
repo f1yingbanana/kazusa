@@ -1,16 +1,27 @@
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { Readable } from "node:stream";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import {
   BridgeLinkCodeResponseSchema,
   BridgesResponseSchema,
+  invitedId,
+  VIEWER_PERSON_HEADER,
+  VIEWER_ROLE_HEADER,
+  WORLD_ACCESS_FILE,
+  writePerson,
+  type Person,
 } from "@kazusa/client";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NotFriends } from "../messaging/friends.ts";
 import type { Messaging, MessagingEvent } from "../messaging/messaging.ts";
 import type { ProviderKeys } from "../providers/keys.ts";
+import { fakePlayers } from "../player-fake.ts";
 import { createUserSettings, type UserSettings } from "../user-settings.ts";
+import { WATCHING } from "./bridge.ts";
 import type {
   BridgeLink,
   BridgeTransport,
@@ -23,6 +34,11 @@ import { registerBridges, resetSharedBridge } from "./register.ts";
 type Handler = (req: unknown, res: unknown) => Promise<boolean>;
 
 afterEach(() => resetSharedBridge());
+
+const worlds: string[] = [];
+afterEach(() => {
+  for (const world of worlds.splice(0)) rmSync(world, { recursive: true });
+});
 
 const roster = () => new Set(["sensei", "hina"]);
 
@@ -41,10 +57,27 @@ function setup() {
     remove: async (id) => void tokens.delete(id),
   };
   const links = new Map<string, BridgeLink>();
-  let playing: { id: string; name: string } | undefined = {
-    id: "sensei",
-    name: "Sensei",
+  const playing: Record<string, string> = { "user:sensei": "sensei" };
+  const world = mkdtempSync(path.join(tmpdir(), "kazusa-bridges-"));
+  worlds.push(world);
+  /** Who the owner lets in, as the app keeps it. */
+  const letIn = (members: { id: string; role: "play" | "view" }[]) => {
+    const file = path.join(world, WORLD_ACCESS_FILE);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      JSON.stringify({
+        public: false,
+        members: members.map((member) => ({
+          ...member,
+          name: "Mina",
+          code: "c".repeat(32),
+        })),
+      }),
+    );
   };
+  const left = vi.fn();
+  const here = vi.fn((_person: string) => left);
   const settingsRows = new Map<string, UserSettings>();
   const settingsStore = {
     lookup: async (key: string) => settingsRows.get(key),
@@ -151,26 +184,37 @@ function setup() {
     } as unknown as OpenClawPluginApi,
     {
       messaging: messaging as unknown as Messaging,
-      player: {
-        person: { id: "user:sensei", name: "Sensei" },
-        playing: async () => playing,
+      // Asked each time, as the stage is: who is played changes.
+      players: {
+        operator: { id: "user:sensei", name: "Sensei" },
+        of: (viewer) => fakePlayers(playing).of(viewer),
+        playing: (person) => fakePlayers(playing).playing(person),
       },
+      absence: { here },
       userSettings: createUserSettings(settingsStore),
       roster,
       keys,
       transport,
       store,
-      world: "/nowhere",
+      world,
     },
   );
 
-  const call = async (route: string, body?: unknown) => {
+  const call = async (route: string, body?: unknown, person?: Person) => {
     const req = Readable.from(
       body === undefined ? [] : [Buffer.from(JSON.stringify(body))],
     ) as unknown as IncomingMessage;
     Object.assign(req, {
       method: body === undefined ? "GET" : "POST",
-      headers: { authorization: "Bearer test-service-token" },
+      headers: {
+        authorization: "Bearer test-service-token",
+        ...(person
+          ? {
+              [VIEWER_ROLE_HEADER]: "collaborator",
+              [VIEWER_PERSON_HEADER]: writePerson(person),
+            }
+          : {}),
+      },
       url: route,
       socket: new Socket(),
     });
@@ -193,7 +237,10 @@ function setup() {
     write: (line: IncomingLine) => handlers?.line(line),
     link: (code: string, account: PlatformAccount) =>
       handlers?.link(code, account) ?? Promise.resolve(""),
-    watch: () => (playing = undefined),
+    playing,
+    letIn,
+    here,
+    left,
     removed,
     undelivered,
     members,
@@ -381,6 +428,108 @@ describe("registerBridges", () => {
         expect.objectContaining({ requestId: "discord:901" }),
       ),
     );
+  });
+
+  describe("someone invited", () => {
+    const MINA = "0b7f3f0e-3d0c-4c55-9a53-6d1f7a5b1c11";
+    const mina: Person = { id: invitedId(MINA), name: "Mina" };
+    const account = { id: "77", name: "mina.plays" };
+
+    /** Mina, let in to play as Hina, with her account linked. */
+    async function linked() {
+      const h = setup();
+      h.playing[mina.id] = "hina";
+      h.letIn([{ id: MINA, role: "play" }]);
+      h.tokens.set("discord", "good");
+      h.links.set("group:office", { platform: "discord", channelId: "111" });
+      h.members.set("group:office", ["sensei", "hina"]);
+      for (const start of h.starts) start({}, {});
+      await vi.waitFor(async () =>
+        expect(
+          (await h.call("/kazusa/bridges/account", undefined, mina)).body,
+        ).toEqual({ account: null, bot: "Office Bot" }),
+      );
+      const { code } = BridgeLinkCodeResponseSchema.parse(
+        (await h.call("/kazusa/bridges/account/code", {}, mina)).body,
+      );
+      expect(await h.link(code, account)).toContain("Linked");
+      let id = 0;
+      return {
+        ...h,
+        say: (text: string, channelId = "111") =>
+          h.write({ channelId, messageId: `${++id}`, author: account, text }),
+      };
+    }
+
+    it("links their own account, and speaks as whoever they play", async () => {
+      const h = await linked();
+      expect(
+        (await h.call("/kazusa/bridges/account", undefined, mina)).body,
+      ).toMatchObject({ account: { name: "mina.plays" } });
+      // The owner's is another: neither sees or unlinks the other's.
+      expect((await h.call("/kazusa/bridges/account")).body).toMatchObject({
+        account: null,
+      });
+      await h.call("/kazusa/bridges/account/unlink", {});
+      expect([...h.settingsRows.keys()]).toEqual([mina.id]);
+
+      h.say("On my way.");
+      await vi.waitFor(() => expect(h.removed).toEqual(["1"]));
+      expect(h.messaging.send).toHaveBeenCalledWith(
+        "hina",
+        "Hina",
+        expect.objectContaining({ text: "On my way." }),
+        undefined,
+        roster,
+        true,
+      );
+      // Writing there counts as being here.
+      expect(h.here).toHaveBeenCalledWith(mina.id);
+      expect(h.left).toHaveBeenCalledTimes(1);
+
+      await h.call("/kazusa/bridges/account/unlink", {}, mina);
+      expect(h.settingsRows.size).toBe(0);
+    });
+
+    it.each([
+      ["removed", []],
+      ["only let to view", [{ id: MINA, role: "view" as const }]],
+    ])(
+      "is a guest once %s, even while the Gateway has them playing",
+      async (_, members) => {
+        const h = await linked();
+        h.letIn(members);
+        h.say("Still me.");
+        await vi.waitFor(() =>
+          expect(h.messaging.postAsGuest).toHaveBeenCalledWith(
+            expect.objectContaining({ name: "mina.plays", text: "Still me." }),
+          ),
+        );
+        expect(h.messaging.send).not.toHaveBeenCalled();
+        expect(h.here).not.toHaveBeenCalled();
+      },
+    );
+
+    it("is told so when they play nobody", async () => {
+      const h = await linked();
+      delete h.playing[mina.id];
+      h.say("Hello?");
+      await vi.waitFor(() => expect(h.undelivered).toEqual([["1", WATCHING]]));
+      expect(h.messaging.send).not.toHaveBeenCalled();
+      expect(h.here).not.toHaveBeenCalled();
+    });
+
+    it("says nothing in a chat that is the owner's alone", async () => {
+      const h = await linked();
+      h.members.set("group:office", ["hina", "user:sensei"]);
+      h.say("Hello?");
+      await vi.waitFor(() =>
+        expect(h.undelivered).toEqual([
+          ["1", expect.stringContaining("Only the world's owner")],
+        ]),
+      );
+      expect(h.messaging.send).not.toHaveBeenCalled();
+    });
   });
 
   it("links a direct chat: only a linked account speaks into it", async () => {

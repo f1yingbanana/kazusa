@@ -306,6 +306,7 @@ describe("Bridge", () => {
     );
     expect(h.postAsCharacter).toHaveBeenCalledWith({
       chatId: "group:office",
+      person: "user:sensei",
       actor: { id: "sensei", name: "Sensei" },
       text: "I'm here.",
       requestId: "discord:900",

@@ -130,9 +130,10 @@ preferences. Extend registries and hooks rather than fork the UI.
   every `app/**/route.ts` as a stranger and fails on a route that forgot; only
   signing in and out is open.
 - **Where it is kept.** `access.json` beside the world's state
-  (`.state/kazusa/`), written only by Next (`lib/auth/world-access.ts`): whether
-  the world is public, and each member's name, role (`play` or `view`) and code.
-  So a world stays private while its Gateway starts or is down, loading a save
+  (`.state/kazusa/`), written only by Next (`lib/auth/world-access.ts`; its
+  shape is in `@kazusa/client`, as the plugin reads it too): whether the world
+  is public, and each member's name, role (`play` or `view`) and code. So a
+  world stays private while its Gateway starts or is down, loading a save
   changes nobody's access, and a new world starts private. A file that can't be
   read lets in only the owner. Kazusa never puts a code in the world, its saves
   or a log.
@@ -185,8 +186,11 @@ Each person who plays has their own character; two never share one.
   The owner's own character stays theirs. Who is active is the owner's to
   decide, so a character someone else brought on goes off again when their play
   ends (`broughtOn`).
-- **Discord** links one account, the owner's: a link would outlive someone's
-  access.
+- **Discord.** Each person links their own account and speaks there as whoever
+  they play. For someone invited, the bridge reads `access.json`
+  (`src/world-access.ts`) on every line: removed, or only let to view, they are
+  a guest from the next one, even if the Gateway was down when it happened.
+  Writing there counts as having a page open, so they aren't taken for away.
 
 Keep canonical conversation IDs and frozen audiences; do not migrate to invented
 `dm:*` or `group:*` session namespaces. Future DM privacy must cover history,

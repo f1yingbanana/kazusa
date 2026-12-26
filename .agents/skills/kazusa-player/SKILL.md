@@ -177,6 +177,9 @@ Check these in order:
 - Everyone who joins sees every chat in the world, the owner's included, but not
   the owner's talks with you. The character you wear remembers those talks,
   though: friends can read that character's memory, and hear it from them.
+- Friends who play can talk from Discord too, once the owner has connected a
+  bot: **Settings → Chat apps → Link**, then send the bot the code. In linked
+  channels they speak as whoever they play.
 - Removing someone there ends their access right away. **Public** lets anyone
   with the world's address view it, without playing.
 - "This world is private" asks for an access code: the owner's Gateway token, or
