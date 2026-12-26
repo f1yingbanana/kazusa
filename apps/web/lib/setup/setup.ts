@@ -785,7 +785,7 @@ export function createSetup(
     const preset = listed.find(
       (one): one is Extract<ListedWorld, { downloaded: boolean }> =>
         !("error" in one) &&
-        one.given &&
+        one.given === true &&
         (!isPicked || (one.downloaded && !one.bundled)),
     );
     const worlds = (
