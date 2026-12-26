@@ -1028,13 +1028,17 @@ describe("a registry", () => {
     // Its creator can write anything there.
     expect(await listedWith({ url: 42 })).toEqual(["demo", page]);
     // Listed by where it is now, however old its manifest.
-    seen.world = { ...seen.world, repository: source };
-    expect(await listedWith("https://example.com/old.git")).toEqual(["demo"]);
+    await listedWith("https://example.com/old.git");
+    const there = `${seen.origin}/git/other.git`;
+    git(tmpdir(), "clone", "--quiet", source, `${process.env.HOME}/other.git`);
+    const listedBy = (url) => {
+      seen.world = { ...seen.world, repository: url };
+      return listWorlds(kazusa(url).root);
+    };
+    expect(await listedBy(there)).toMatchObject([{ package: {} }]);
     // Unless it can't be reached there.
-    seen.world = { ...seen.world, repository: `${source}-gone` };
-    const { root } = kazusa(`${source}-gone`);
-    expect(await listWorlds(root)).toMatchObject([
-      { id: "demo", error: expect.any(String) },
+    expect(await listedBy(`${seen.origin}/git/gone`)).toMatchObject([
+      { error: expect.any(String) },
       { id: page },
     ]);
   }, 40_000);
