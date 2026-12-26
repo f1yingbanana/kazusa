@@ -294,6 +294,25 @@ describe("setup", () => {
     expect(catalog.cloned).toEqual(["cast-world"]);
   });
 
+  it("says when the world it downloaded was made with a newer Kazusa", async () => {
+    const catalog = folderCatalog(app);
+    let newerKazusa: string | null = "0.13.0";
+    const setup = createSetupHere(app, {
+      ...catalog,
+      download: async (...picked) => {
+        await catalog.download(...picked);
+        return { id: "cast-world", newerKazusa };
+      },
+    });
+    await expect(setup.prepare("cast-world")).resolves.toMatchObject({
+      newerKazusa: "0.13.0",
+    });
+    newerKazusa = null;
+    await expect(setup.prepare("cast-world")).resolves.toMatchObject({
+      newerKazusa: null,
+    });
+  });
+
   it("shares one download between requests for the same world", async () => {
     let finish = () => {};
     let downloads = 0;

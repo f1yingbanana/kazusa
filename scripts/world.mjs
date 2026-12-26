@@ -398,6 +398,12 @@ export async function listWorlds(root) {
   }));
 }
 
+/** The Kazusa the world here was made with, when it's newer than this one. */
+export function newerKazusaOf(root) {
+  const { kazusa } = readJson(path.join(appDir(root), "world/package.json"));
+  return newerKazusa(kazusa?.madeWith, kazusaVersion(root));
+}
+
 /**
  * A world's parts with `.git` last: its origin is what marks a folder as that
  * world (`clonedFrom`), so one moved part by part counts only once whole.
@@ -1287,6 +1293,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     list: async () => ({ worlds: await listWorlds(root) }),
     clone: async () => ({
       id: await cloneWorld(root, id, progress, controller.signal),
+      newerKazusa: newerKazusaOf(root),
     }),
     check: () => checkLiveWorld(root),
     download: async () => (await downloadLiveWorld(root, progress), {}),

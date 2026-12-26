@@ -231,7 +231,7 @@ export interface WorldOption {
   /** What it brings that acts on its own, as far as is known by now. */
   readonly includes: readonly Included[];
   /** The Kazusa it was made with, when it's newer than this one. */
-  readonly newerKazusa?: string;
+  readonly newerKazusa?: string | null;
   /** Who the console is in its chat: who it wears, or itself. */
   readonly systemAgent: string;
   /** The cast; none means there's no cast to choose. */
@@ -276,13 +276,22 @@ export type ListedWorld = z.infer<typeof ListedSchema>["worlds"][number];
  */
 export interface Catalog {
   readonly list: () => Promise<readonly ListedWorld[]>;
-  /** Resolves to the id the world is listed by (a pasted URL may be one). */
+  /**
+   * Resolves to the id the world is listed by (a pasted URL may be one), and
+   * the Kazusa it was made with when that's newer than this one.
+   */
   readonly download: (
     id: string,
     onProgress?: (progress: ScriptProgress) => void,
     signal?: AbortSignal,
-  ) => Promise<string | void>;
+  ) => Promise<DownloadedWorld | void>;
 }
+
+const DownloadedSchema = z.object({
+  id: z.string(),
+  newerKazusa: z.string().nullable(),
+});
+type DownloadedWorld = z.infer<typeof DownloadedSchema>;
 
 /** Peeks take about a second each, all at once; a clone, as long as it takes. */
 export const scriptCatalog: Catalog = {
@@ -300,7 +309,7 @@ export const scriptCatalog: Catalog = {
       signal,
     );
     if (!result.ok) throw new Error(result.error);
-    return z.object({ id: z.string() }).parse(result.value).id;
+    return DownloadedSchema.parse(result.value);
   },
 };
 
@@ -707,7 +716,7 @@ export function createSetup(
     | {
         readonly id: string;
         readonly controller: AbortController;
-        readonly done: Promise<string | void>;
+        readonly done: Promise<DownloadedWorld | void>;
       }
     | undefined;
   let progress: WorldDownload | undefined;
@@ -751,8 +760,12 @@ export function createSetup(
     // A request cut off goes on downloading: a proxy in front (a tunnel, a
     // router) drops one after a minute or two, and the guide asks again, which
     // waits on this same download. Switching worlds cancels it.
-    const listedAs = await current.done;
-    return worldOption(listedAs || id);
+    const downloaded = await current.done;
+    return {
+      ...(await worldOption(downloaded?.id ?? id)),
+      // Null too: what the list said may have been of another version.
+      newerKazusa: downloaded?.newerKazusa ?? null,
+    };
   }
 
   async function status(): Promise<SetupStatus> {

@@ -38,6 +38,7 @@ import {
   downloadLiveWorld,
   downloadSize,
   listWorlds,
+  newerKazusaOf,
   liveSaves,
   publishWorld,
   SOURCES,
@@ -2343,8 +2344,10 @@ describe("a registry", () => {
     // Downloaded, its own files say so.
     await cloneWorld(root, seen.world.page);
     await expect(shown()).resolves.toBeUndefined();
+    expect(newerKazusaOf(root)).toBeNull();
     runs(root, "0.11.2");
     await expect(shown()).resolves.toBe("0.12.0");
+    expect(newerKazusaOf(root)).toBe("0.12.0");
 
     runs(creator.root, "0.13.0");
     await send();
