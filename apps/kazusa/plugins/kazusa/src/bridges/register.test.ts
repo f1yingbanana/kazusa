@@ -510,6 +510,20 @@ describe("registerBridges", () => {
       },
     );
 
+    it("says nothing when removed between writing and being heard", async () => {
+      const h = await linked();
+      // The Gateway still has her as Hina, all through.
+      Object.defineProperty(h.playing, mina.id, {
+        get: () => {
+          h.letIn([]);
+          return "hina";
+        },
+      });
+      h.say("Look at this.");
+      await vi.waitFor(() => expect(h.undelivered).toEqual([["1", WATCHING]]));
+      expect(h.messaging.send).not.toHaveBeenCalled();
+    });
+
     it("is told so when they play nobody", async () => {
       const h = await linked();
       delete h.playing[mina.id];
