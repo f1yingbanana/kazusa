@@ -3,13 +3,18 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
+import sharp from "sharp";
 import { expect, it, vi } from "vitest";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import { packPortraits } from "../scene/pack-portraits.ts";
+import { readPortraits } from "../scene/portraits.ts";
+import { readStickers } from "../stickers/stickers.ts";
 import { registerWikiEditor } from "./register.ts";
 
 type Handler = (req: unknown, res: unknown) => Promise<void>;
@@ -78,6 +83,13 @@ function setup() {
     };
   };
   return {
+    workspace,
+    remove: (kind: string, name: string) =>
+      post(
+        "/kazusa/wiki/picture/remove",
+        Buffer.from(JSON.stringify({ kind, owner: "aris", name })),
+        "application/json",
+      ),
     has: (file: string) => existsSync(path.join(workspace, file)),
     outfits: () =>
       Object.keys(JSON.parse(readFileSync(manifest, "utf8")).outfits),
@@ -117,4 +129,56 @@ it("refuses a new outfit that would take a picture already there", async () => {
   // Describing one that is there again is no new outfit.
   expect((await world.declare("band")).status).toBe(200);
   expect(world.outfits()).toEqual(["band", "maid"]);
+});
+
+it("replaces and removes looks kept as patches, and stickers cut from them", async () => {
+  const world = setup();
+  const face = (color: string) =>
+    sharp({
+      create: { width: 200, height: 400, channels: 3, background: "#d02020" },
+    })
+      .composite([
+        {
+          input: {
+            create: { width: 40, height: 40, channels: 3, background: color },
+          },
+          left: 80,
+          top: 80,
+        },
+      ])
+      .png()
+      .toBuffer();
+  for (const [name, color] of [
+    ["neutral", "#ffffff"],
+    ["happy", "#20a020"],
+    ["shy", "#2020d0"],
+  ] as const)
+    writeFileSync(
+      path.join(world.workspace, "portraits", `${name}.png`),
+      await face(color),
+    );
+  // The setup's own sticker would keep the outfit's square from being set.
+  rmSync(path.join(world.workspace, "stickers/rain-dance.png"));
+  await packPortraits(world.workspace);
+  const stickers = () => readStickers(world.workspace).stickers;
+  const portraits = () => readPortraits(world.workspace).portraits;
+  expect([...stickers().keys()]).toEqual(["happy", "neutral", "shy"]);
+
+  // A new portrait takes over, and the sticker stays as it was.
+  expect((await world.upload("kind=portrait&name=happy")).status).toBe(200);
+  expect(portraits().get("happy")?.file).toMatch(/portraits\/happy\.png$/);
+  expect(world.has("portraits/patches/happy.webp")).toBe(false);
+  expect(world.has("stickers/happy.webp")).toBe(true);
+
+  // A look without a file of its own is removed all the same.
+  expect((await world.remove("portrait", "neutral")).status).toBe(200);
+  expect(portraits().has("neutral")).toBe(false);
+  expect(portraits().has("shy")).toBe(true);
+
+  // As is a sticker; one put there later shows again.
+  expect((await world.remove("sticker", "shy")).status).toBe(200);
+  expect(stickers().has("shy")).toBe(false);
+  expect((await world.remove("sticker", "shy")).status).toBe(400);
+  expect((await world.upload("kind=sticker&name=shy")).status).toBe(200);
+  expect(stickers().has("shy")).toBe(true);
 });

@@ -2,7 +2,19 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { splitPictureName } from "@kazusa/client";
 import { z } from "zod";
-import { fileMtime, pictureVersion, readPictures } from "../pictures.ts";
+import {
+  fileMtime,
+  pictureVersion,
+  readPictures,
+  type Picture,
+  type PictureSource,
+} from "../pictures.ts";
+import {
+  byFileName,
+  portraitsDir,
+  readPortraitFiles,
+  readPortraitsManifest,
+} from "../scene/portrait-files.ts";
 
 /** `stickers/stickers.json`: what the files can't say. */
 const MANIFEST = z.object({
@@ -11,15 +23,19 @@ const MANIFEST = z.object({
   stickers: z
     .record(
       z.string(),
-      z.object({ look: z.string().trim().min(1).optional() }).loose(),
+      z
+        .object({
+          look: z.string().trim().min(1).optional(),
+          /** Not one of theirs, though their portrait could give it. */
+          hidden: z.boolean().optional().catch(undefined),
+        })
+        .loose(),
     )
     .optional(),
 });
 
-export interface Sticker {
+export interface Sticker extends PictureSource {
   readonly name: string;
-  readonly file: string;
-  readonly contentType: string;
   /** The file's mtime in base 36: a new file is a new URL. */
   readonly version: string;
   /** What it shows, mood first. */
@@ -65,6 +81,47 @@ export function declaredOutfits(
   );
 }
 
+/**
+ * The stickers a workspace's packed portraits give, each the square its
+ * outfit's `placement.sticker` in `portraits.json` names. A whole portrait
+ * gives none, since one put there by hand may be framed any way.
+ */
+export function cutStickers(workspace: string): Picture[] {
+  const portraits = readPortraitsManifest(workspace);
+  const { placement = {} } = portraits;
+  if (!Object.values(placement).some(({ sticker }) => sticker)) return [];
+  const manifest = readManifest(
+    path.join(workspace, "stickers", "stickers.json"),
+  );
+  const outfits = new Map(Object.entries(manifest.outfits ?? {}));
+  const dir = portraitsDir(workspace);
+  const written = fileMtime(path.join(dir, "portraits.json")) ?? 0;
+  return readPortraitFiles(workspace, portraits).flatMap(
+    (portrait): Picture[] => {
+      const { name, file } = portrait;
+      if (path.dirname(file) === dir || manifest.stickers?.[name]?.hidden)
+        return [];
+      const { prefix = "" } = splitPictureName(name, outfits);
+      const cut = placement[name]?.sticker ?? placement[prefix]?.sticker;
+      const modified = Math.max(portrait.modified, written);
+      return cut
+        ? [{ ...portrait, contentType: "image/webp", modified, cut }]
+        : [];
+    },
+  );
+}
+
+/**
+ * A workspace's stickers: the files in `stickers/`, and those its portraits
+ * give, where a file of the same name wins.
+ */
+export function readStickerFiles(workspace: string): Picture[] {
+  const files = readPictures(path.join(workspace, "stickers")) ?? [];
+  const names = new Set(files.map(({ name }) => name));
+  const cuts = cutStickers(workspace).filter(({ name }) => !names.has(name));
+  return cuts.length ? [...files, ...cuts].sort(byFileName) : files;
+}
+
 const sets = new Map<
   string,
   { readonly key: string; readonly set: StickerSet }
@@ -79,11 +136,11 @@ const sets = new Map<
 export function readStickers(workspace: string): StickerSet {
   const dir = path.join(workspace, "stickers");
   const manifestFile = path.join(dir, "stickers.json");
-  const pictures = readPictures(dir);
-  if (!pictures) return EMPTY;
+  const pictures = readStickerFiles(workspace);
+  if (pictures.length === 0) return EMPTY;
   const key = JSON.stringify([
     fileMtime(manifestFile) ?? null,
-    pictures.map(({ file, modified }) => [file, modified]),
+    pictures.map(({ name, file, modified }) => [name, file, modified]),
   ]);
   const cached = sets.get(dir);
   if (cached?.key === key) return cached.set;
@@ -92,15 +149,14 @@ export function readStickers(workspace: string): StickerSet {
   const declared = new Map(Object.entries(manifest.outfits ?? {}));
   const stickers = new Map<string, Sticker>();
   const outfits = new Map<string, string>();
-  for (const { name, file, contentType, modified } of pictures) {
+  for (const picture of pictures) {
+    const { name, modified } = picture;
     const { prefix: outfitWord, rest } = splitPictureName(name, declared);
     const mood = rest.replaceAll("-", " ");
     const outfit = outfitWord ? declared.get(outfitWord) : undefined;
     if (outfitWord && outfit) outfits.set(outfitWord, outfit);
     stickers.set(name, {
-      name,
-      file,
-      contentType,
+      ...picture,
       version: pictureVersion(modified),
       look: manifest.stickers?.[name]?.look ?? mood,
       ...(outfitWord && outfit ? { outfit, outfitWord } : {}),

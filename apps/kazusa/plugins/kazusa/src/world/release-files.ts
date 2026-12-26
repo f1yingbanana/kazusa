@@ -78,7 +78,13 @@ export const RELEASE_MANIFEST = z.object({
 const STICKERS = z.object({
   outfits: z.record(z.string(), z.string()).optional(),
   stickers: z
-    .record(z.string(), z.object({ look: z.string().optional() }))
+    .record(
+      z.string(),
+      z.object({
+        look: z.string().optional(),
+        hidden: z.boolean().optional(),
+      }),
+    )
     .optional(),
 });
 
@@ -94,6 +100,16 @@ const PORTRAITS = z.object({
         eyes: z.number().optional(),
         scale: z.number().optional(),
         offset: z.tuple([z.number(), z.number()]).optional(),
+        sticker: z.tuple([z.number(), z.number(), z.number()]).optional(),
+      }),
+    )
+    .optional(),
+  patches: z
+    .record(
+      z.string(),
+      z.object({
+        on: z.string(),
+        at: z.tuple([z.number(), z.number()]).optional(),
       }),
     )
     .optional(),
@@ -160,7 +176,7 @@ const RULES: readonly Rule[] = [
     maxBytes: MAX_PAGE_BYTES,
   },
   {
-    path: /^(?:shared\/(?:cover|avatar)|shared\/backdrops\/[^/]+\/[^/]+|workspaces\/[^/]+\/(?:avatar|(?:stickers|portraits)\/[^/]+))\.(?:webp|png|jpe?g)$/,
+    path: /^(?:shared\/(?:cover|avatar)|shared\/backdrops\/[^/]+\/[^/]+|workspaces\/[^/]+\/(?:avatar|(?:stickers|portraits(?:\/(?:bodies|patches))?)\/[^/]+))\.(?:webp|png|jpe?g)$/,
     kind: "picture",
     maxBytes: MAX_PICTURE_BYTES,
   },

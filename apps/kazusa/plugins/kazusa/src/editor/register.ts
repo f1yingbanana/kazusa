@@ -26,15 +26,25 @@ import {
 } from "../http/helpers.ts";
 import { LOCATION_CONFIG } from "../location/config.ts";
 import type { Place } from "../location/map.ts";
-import { pictureVersion, readPictures } from "../pictures.ts";
+import { pictureBytes } from "../draw.ts";
+import { pictureVersion } from "../pictures.ts";
 import {
   backdropUrl,
   backdropsBeside,
   readBackdrops,
 } from "../scene/backdrops.ts";
 import { SCENE_CONFIG } from "../scene/config.ts";
+import {
+  readPortraitFiles,
+  readPortraitsManifest,
+  removePatch,
+} from "../scene/portrait-files.ts";
 import { portraitUrl, readPortraits } from "../scene/portraits.ts";
-import { declaredOutfits, stickerUrl } from "../stickers/stickers.ts";
+import {
+  declaredOutfits,
+  readStickerFiles,
+  stickerUrl,
+} from "../stickers/stickers.ts";
 import { readCharacterCard, worldWikiDir } from "../characters/card.ts";
 import {
   EditConflict,
@@ -106,6 +116,30 @@ export function registerWikiEditor(
     );
   };
 
+  /**
+   * Keeps a sticker cut from a portrait out of a character's set, once it has
+   * no file of its own to delete; how many it hid.
+   */
+  const hideSticker = (workspace: string, name: string): number => {
+    if (!readStickerFiles(workspace).some((one) => one.name === name)) return 0;
+    const manifest = readStickersFile(workspace, true);
+    writeWhole(
+      stickersFile(workspace),
+      `${JSON.stringify(
+        {
+          ...manifest,
+          stickers: {
+            ...manifest.stickers,
+            [name]: { ...manifest.stickers?.[name], hidden: true },
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    return 1;
+  };
+
   const character = async (id: string): Promise<WikiCharacterResponse> => {
     const workspace = workspaceOf(id);
     const card = readCharacterCard(wikiDir, id)?.page;
@@ -128,22 +162,20 @@ export function registerWikiEditor(
           mood: portrait.mood,
         }),
       ),
-      stickers: (readPictures(path.join(workspace, "stickers")) ?? []).map(
-        (picture) => {
-          const { prefix, rest } = splitPictureName(picture.name, outfits);
-          const look = looks[picture.name]?.look;
-          return {
+      stickers: readStickerFiles(workspace).map((picture) => {
+        const { prefix, rest } = splitPictureName(picture.name, outfits);
+        const look = looks[picture.name]?.look;
+        return {
+          name: picture.name,
+          url: stickerUrl(id, {
             name: picture.name,
-            url: stickerUrl(id, {
-              name: picture.name,
-              v: pictureVersion(picture.modified),
-            }),
-            ...(prefix ? { outfit: prefix } : {}),
-            mood: rest,
-            ...(typeof look === "string" ? { look } : {}),
-          };
-        },
-      ),
+            v: pictureVersion(picture.modified),
+          }),
+          ...(prefix ? { outfit: prefix } : {}),
+          mood: rest,
+          ...(typeof look === "string" ? { look } : {}),
+        };
+      }),
       times: times.map((time) => time.name),
     };
   };
@@ -188,6 +220,19 @@ export function registerWikiEditor(
       sendJson(res, 200, writeTextOver(file, payload.text, payload.base));
     }),
   );
+
+  /**
+   * Before a look's portrait is replaced or removed: a sticker cut from it
+   * stays as it was, in a file of its own.
+   */
+  const keepSticker = async (workspace: string, name: string) => {
+    const sticker = readStickerFiles(workspace).find(
+      (candidate) => candidate.name === name,
+    );
+    const bytes = sticker?.cut && (await pictureBytes(sticker));
+    if (bytes)
+      putPicture(path.join(workspace, "stickers"), name, bytes, "webp");
+  };
 
   /** Where a picture of this kind goes, and the name it is filed under. */
   const placeOf = (query: {
@@ -265,7 +310,11 @@ export function registerWikiEditor(
         throw new Refusal(
           "That isn't a picture the Wiki takes: use WebP, PNG, JPEG, GIF or AVIF.",
         );
+      const portraitOf =
+        query.kind === "portrait" ? workspaceOf(query.owner) : undefined;
+      if (portraitOf) await keepSticker(portraitOf, where.stem);
       const file = putPicture(where.dir, where.stem, bytes, type.ext);
+      if (portraitOf) removePatch(portraitOf, where.stem);
       sendJson(res, 200, { file });
     }),
   );
@@ -277,7 +326,15 @@ export function registerWikiEditor(
       const payload = WikiRemovePayloadSchema.parse(await readJsonBody(req));
       const name = payload.kind === "avatar" ? undefined : payload.name;
       const where = placeOf({ ...payload, name });
-      const removed = removePicture(where.dir, where.stem);
+      let removed = 0;
+      if (payload.kind === "portrait") {
+        const workspace = workspaceOf(payload.owner);
+        await keepSticker(workspace, where.stem);
+        if (removePatch(workspace, where.stem)) removed++;
+      }
+      removed += removePicture(where.dir, where.stem);
+      if (payload.kind === "sticker")
+        removed += hideSticker(workspaceOf(payload.owner), where.stem);
       if (removed === 0) throw new Refusal("There is no such picture.");
       sendJson(res, 200, { removed });
     }),
@@ -291,9 +348,10 @@ export function registerWikiEditor(
       const workspace = workspaceOf(payload.id);
       const manifest = readStickersFile(workspace, true);
       const outfits = { ...(manifest.outfits ?? {}) };
-      const pictures = ["portraits", "stickers"].flatMap((dir) =>
-        (readPictures(path.join(workspace, dir)) ?? []).map(({ name }) => name),
-      );
+      const pictures = [
+        ...readPortraitFiles(workspace, readPortraitsManifest(workspace)),
+        ...readStickerFiles(workspace),
+      ].map(({ name }) => name);
       for (const [word, worn] of Object.entries(payload.outfits ?? {}))
         if (worn === null) delete outfits[word];
         else {

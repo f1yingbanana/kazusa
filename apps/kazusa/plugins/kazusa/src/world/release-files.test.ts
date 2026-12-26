@@ -74,6 +74,11 @@ describe("checkReleased", () => {
     ["workspaces/ana/.agents/skills/a/SKILL.md", "# A"],
     ["workspaces/ana/wiki/days/2026-10-24.md", "# A day"],
     ["workspaces/ana/stickers/stickers.json", '{"path":"/etc"}'],
+    ["workspaces/ana/portraits/other/happy.webp", "picture"],
+    [
+      "workspaces/ana/portraits/portraits.json",
+      '{"patches":{"happy":{"on":"calm","file":"/etc/hosts"}}}',
+    ],
     [
       "workspaces/ana/voice/voice.json",
       '{"recording":{"source":"recording","file":"me at home.wav"},"voices":{}}',
@@ -182,6 +187,11 @@ describe("checkReleased", () => {
 });
 
 describe("releaseRule", () => {
+  it.each(["bodies", "patches"])("takes a portrait's %s", (folder) => {
+    const file = `workspaces/ana/portraits/${folder}/happy.webp`;
+    expect(releaseRule(file, 1)).toBeDefined();
+  });
+
   it.each([
     "shared/wiki/../../x.md",
     "shared/wiki/.hidden.md",

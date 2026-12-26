@@ -43,11 +43,28 @@ export async function pictureBehind(
   }
 }
 
-export interface Picture {
-  readonly name: string;
+/** `[left, top, side]`, in a picture's own pixels. */
+export type Square = readonly [number, number, number];
+
+/** What a picture is made of: `file` alone, or drawn from it (`draw.ts`). */
+export interface PictureSource {
   readonly file: string;
+  /** What it is sent as. */
   readonly contentType: string;
+  /** When any of it last changed. */
   readonly modified: number;
+  /** A smaller picture that replaces what `file` has there. */
+  readonly patch?: {
+    readonly file: string;
+    /** Its top left corner, `[right, down]` in `file`'s pixels. */
+    readonly at: readonly [number, number];
+  };
+  /** Only this square of it, as a sticker. */
+  readonly cut?: Square;
+}
+
+export interface Picture extends PictureSource {
+  readonly name: string;
 }
 
 export const fileMtime = (file: string): number | undefined => {
@@ -63,7 +80,7 @@ export const pictureVersion = (modified: number): string =>
   Math.trunc(modified).toString(36);
 
 /** The picture name an entry would serve under, if it is a raster picture. */
-export function pictureEntry(
+function pictureEntry(
   entry: string,
 ): { readonly name: string; readonly contentType: string } | undefined {
   const ext = path.extname(entry).slice(1).toLowerCase();

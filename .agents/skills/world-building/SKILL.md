@@ -232,8 +232,17 @@ workspaces/<id>/stickers/
 - **`look`** starts with the mood and says what the face and hands do. It is
   optional, but without it others read only the mood word.
 - **Files** are raster images (`.webp`, `.png`, `.gif`, `.jpg`), square, about
-  256 px, ideally with a transparent background. The filename without its
+  192 px, ideally with a transparent background. The filename without its
   extension is the name.
+- **From portraits.** Whole figures in `portraits/`, named the same way, are how
+  they are drawn in scenes. When an outfit's portraits differ only in the face,
+  they give its stickers too, with no files in `stickers/`. After portraits are
+  added, run `node ../../../scripts/picture.mjs pack workspaces/<id>` with
+  `exec` from the world's folder: it keeps what they share once, a tenth of the
+  size, and finds the square around the face. To move that square, edit
+  `placement.<outfit>.sticker` in `portraits/portraits.json`
+  (`[left, top, side]` in the portrait's pixels, `""` for the usual clothes). To
+  drop one of these stickers, give it `"hidden": true` in `stickers.json`.
 - Others read "<Name>, <look>, in <outfit>". Describe only what is visible: no
   franchise names, and nothing the picture doesn't show.
 
