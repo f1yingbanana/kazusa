@@ -9,7 +9,10 @@ import {
 } from "@kazusa/client";
 import { createPluginCommandRuntime } from "openclaw/plugin-sdk/plugin-command-runtime";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import {
+  KeyedAsyncQueue,
+  type OpenClawPluginApi,
+} from "openclaw/plugin-sdk/core";
 import { currentConfig } from "../current-config.ts";
 import {
   createRouteRegistrar,
@@ -74,6 +77,14 @@ function sharedBridge(
   return bridge;
 }
 
+// Plugin registrations share the retained store, so links change one at a time
+// across them: two codes sent from one account leave it one person's.
+const ACCOUNTS = Symbol.for("kazusa.bridges.accounts");
+function accountChanges(): KeyedAsyncQueue {
+  const scope = globalThis as { [ACCOUNTS]?: KeyedAsyncQueue };
+  return (scope[ACCOUNTS] ??= new KeyedAsyncQueue());
+}
+
 /** Lets a test start from no bridge. */
 export function resetSharedBridge(): void {
   const scope = globalThis as { [CELL]?: BridgeCell };
@@ -126,7 +137,10 @@ export function registerBridges(
   deps: {
     readonly messaging: Messaging;
     /** Everyone who plays: each may link an account, and speaks as theirs. */
-    readonly players: Pick<Players, "operator" | "of" | "playing">;
+    readonly players: Pick<
+      Players,
+      "operator" | "of" | "playing" | "playingNow"
+    >;
     /** Told when someone invited writes from the platform: they aren't away. */
     readonly absence?: Pick<Absence, "here">;
     /** Each person's own settings, where a linked account is kept. */
@@ -179,7 +193,7 @@ export function registerBridges(
   const roster =
     deps.roster ?? (() => new Set(listAgentIds(currentConfig(api))));
   const { messaging, players } = deps;
-  const unlinkAccount = async (person: string): Promise<void> => {
+  const forgetAccount = async (person: string): Promise<void> => {
     const { discord: _gone, ...rest } = await settings.get(person);
     await settings.set(person, rest);
   };
@@ -224,13 +238,14 @@ export function registerBridges(
         requestId,
         picture,
       }) => {
-        // Describing a picture takes a while: whoever stopped playing them
-        // meanwhile, or was removed, says nothing more as them.
-        if (
-          !mayStillPlay(person) ||
-          (await players.playing(person))?.id !== actor.id
-        )
-          throw new NotDelivered(WATCHING);
+        // Describing a picture takes a while, as can Messaging's queue: whoever
+        // stopped playing them meanwhile, or was removed, says nothing more as
+        // them. Messaging asks again as it accepts the line.
+        const assertPlaying = () => {
+          if (!mayStillPlay(person) || players.playingNow(person) !== actor.id)
+            throw new NotDelivered(WATCHING);
+        };
+        assertPlaying();
         const members = await messaging.membersOf(chatId);
         if (person !== players.operator.id) {
           deps.absence?.here(person)();
@@ -256,10 +271,11 @@ export function registerBridges(
               .manageChat(
                 actor.id,
                 { action: "join", sessionKey },
-                undefined,
+                assertPlaying,
                 roster,
               )
-              .catch(() => {
+              .catch((error: unknown) => {
+                if (error instanceof NotDelivered) throw error;
                 throw new NotDelivered(
                   `${actor.name}, whom you play in Kazusa, isn't in the chat this channel is linked to, and it isn't open to join, so nobody heard that.`,
                 );
@@ -275,7 +291,7 @@ export function registerBridges(
               requestId,
               ...(picture ? { type: "picture" as const, picture } : {}),
             },
-            undefined,
+            assertPlaying,
             roster,
             true,
           );
@@ -288,15 +304,18 @@ export function registerBridges(
           );
         }
       },
-      linkAccount: async (person, account) => {
-        // One account is one person's: whoever had it before loses it.
-        const before = await settings.byDiscord(account.id);
-        if (before && before !== person) await unlinkAccount(before);
-        await settings.set(person, {
-          ...(await settings.get(person)),
-          discord: { ...account, linkedAt: Date.now() },
-        });
-      },
+      linkAccount: (person, account) =>
+        accountChanges().enqueue("accounts", async () => {
+          if (!mayStillPlay(person)) return false;
+          // One account is one person's: whoever had it before loses it.
+          const before = await settings.byDiscord(account.id);
+          if (before && before !== person) await forgetAccount(before);
+          await settings.set(person, {
+            ...(await settings.get(person)),
+            discord: { ...account, linkedAt: Date.now() },
+          });
+          return true;
+        }),
       avatarOf: pictures.avatarOf,
       stickerOf: pictures.stickerOf,
       warn,
@@ -432,7 +451,7 @@ export function registerBridges(
   });
   route("bridges/account/unlink", "POST", async (_req, res, viewer) => {
     const person = players.of(viewer).person.id;
-    await unlinkAccount(person);
+    await accountChanges().enqueue("accounts", () => forgetAccount(person));
     sendJson(res, 200, await account(person));
   });
 

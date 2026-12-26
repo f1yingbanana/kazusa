@@ -39,6 +39,8 @@ export interface Players {
   of(viewer: Viewer): Player;
   /** The character someone plays now, by their `user:` id. */
   playing(person: string): Promise<Actor | undefined>;
+  /** Their character's id, from memory, for a check that can't wait. */
+  playingNow(person: string): string | undefined;
   /** Everyone playing now. */
   all(): Promise<Played[]>;
 }
@@ -85,6 +87,7 @@ export function createPlayers(
     operator,
     owner,
     playing,
+    playingNow: stage.playingNow,
     of(viewer) {
       if (viewer.role === "owner") return owner;
       // The operator's id opens the console, whoever claims it.

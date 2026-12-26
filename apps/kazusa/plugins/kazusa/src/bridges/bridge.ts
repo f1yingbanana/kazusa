@@ -176,11 +176,14 @@ export interface BridgeDeps {
     readonly requestId: string;
     readonly picture?: PictureRef;
   }) => Promise<string>;
-  /** Keeps an account as this person's: no one else's any more. */
+  /**
+   * Keeps an account as this person's: no one else's any more. False when they
+   * may no longer play, which changes nothing.
+   */
   readonly linkAccount: (
     person: string,
     account: PlatformAccount,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /** Takes in a guest's line, into a group they aren't in. */
   readonly postAsGuest: (input: {
     readonly chatId: string;
@@ -701,7 +704,8 @@ export class Bridge {
       return "That code isn't one Kazusa made, or it's over ten minutes old. Make a new one under Settings, Chat apps.";
     }
     this.codes.delete(key);
-    await this.deps.linkAccount(entry.person, account);
+    if (!(await this.deps.linkAccount(entry.person, account)))
+      return "You can't play in this world any more, so your account wasn't linked.";
     return "Linked. What you write in a linked channel is now said by whoever you play in Kazusa.";
   }
 

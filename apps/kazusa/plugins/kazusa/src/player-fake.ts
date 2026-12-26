@@ -31,6 +31,7 @@ export function fakePlayers(
     operator,
     owner,
     playing: async (person) => actorOf(person),
+    playingNow: (person) => playing[person],
     of: (viewer) => {
       if (viewer.role === "visitor") throw new Error("A visitor is nobody.");
       return viewer.role === "owner" ? owner : playerOf(viewer.person);

@@ -80,7 +80,7 @@ function setup() {
       return id;
     },
   );
-  const linkAccount = vi.fn<BridgeDeps["linkAccount"]>(async () => {});
+  const linkAccount = vi.fn<BridgeDeps["linkAccount"]>(async () => true);
   const people = new Map<string, LinkedPerson>();
   const chats = new Set(["group:office"]);
   const warn = vi.fn();

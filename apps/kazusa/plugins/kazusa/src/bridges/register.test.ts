@@ -97,12 +97,20 @@ function setup() {
   };
   let listener: ((event: MessagingEvent) => void) | undefined;
   const members = new Map<string, string[]>();
+  /** What happens while a change waits in Messaging's queue. */
+  const queued = vi.fn(async () => {});
   const messaging = {
     postAsGuest: vi.fn(async () => "id"),
     membersOf: vi.fn(async (chatId: string) => members.get(chatId) ?? []),
     hasChat: vi.fn(async (chatId: string) => chatId !== "group:gone"),
     manageChat: vi.fn(
-      async (agentId: string, input: { sessionKey: string }) => {
+      async (
+        agentId: string,
+        input: { sessionKey: string },
+        assertCurrent?: () => void,
+      ) => {
+        await queued();
+        assertCurrent?.();
         const chatId = `group:${input.sessionKey.split(":").at(-1)}`;
         if (chatId === "group:closed")
           throw new Error("That chat isn't open to join, so this did not run.");
@@ -116,7 +124,10 @@ function setup() {
         sender: string,
         senderName: string,
         input: { sessionKey: string; text: string; requestId: string },
+        assertCurrent?: () => void,
       ) => {
+        await queued();
+        assertCurrent?.();
         const kind = input.sessionKey.startsWith("chat:direct:")
           ? "direct"
           : "group";
@@ -189,6 +200,7 @@ function setup() {
         operator: { id: "user:sensei", name: "Sensei" },
         of: (viewer) => fakePlayers(playing).of(viewer),
         playing: (person) => fakePlayers(playing).playing(person),
+        playingNow: (person) => fakePlayers(playing).playingNow(person),
       },
       absence: { here },
       userSettings: createUserSettings(settingsStore),
@@ -239,6 +251,7 @@ function setup() {
       handlers?.link(code, account) ?? Promise.resolve(""),
     playing,
     letIn,
+    queued,
     here,
     left,
     removed,
@@ -401,7 +414,7 @@ describe("registerBridges", () => {
     expect(h.messaging.manageChat).toHaveBeenCalledWith(
       "sensei",
       { action: "join", sessionKey: "chat:group:office" },
-      undefined,
+      expect.any(Function),
       roster,
     );
     expect(h.messaging.send).toHaveBeenCalledWith(
@@ -412,7 +425,7 @@ describe("registerBridges", () => {
         text: "On my way.",
         requestId: "discord:900",
       },
-      undefined,
+      expect.any(Function),
       roster,
       true,
     );
@@ -479,7 +492,7 @@ describe("registerBridges", () => {
         "hina",
         "Hina",
         expect.objectContaining({ text: "On my way." }),
-        undefined,
+        expect.any(Function),
         roster,
         true,
       );
@@ -522,6 +535,49 @@ describe("registerBridges", () => {
       h.say("Look at this.");
       await vi.waitFor(() => expect(h.undelivered).toEqual([["1", WATCHING]]));
       expect(h.messaging.send).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["joining the group", ["sensei"]],
+      ["saying the line", ["sensei", "hina"]],
+    ])(
+      "says nothing when removed while %s waits its turn",
+      async (_, members) => {
+        const h = await linked();
+        h.members.set("group:office", members);
+        h.queued.mockImplementationOnce(async () => h.letIn([]));
+        h.say("Look at this.");
+        await vi.waitFor(() =>
+          expect(h.undelivered).toEqual([["1", WATCHING]]),
+        );
+        expect(h.members.get("group:office")).toEqual(members);
+        expect(h.removed).toEqual([]);
+      },
+    );
+
+    it("links nothing with a code made before they were removed", async () => {
+      const h = await linked();
+      await h.call("/kazusa/bridges/account/unlink", {}, mina);
+      const { code } = BridgeLinkCodeResponseSchema.parse(
+        (await h.call("/kazusa/bridges/account/code", {}, mina)).body,
+      );
+      h.letIn([]);
+      expect(await h.link(code, account)).toContain("can't play");
+      expect(h.settingsRows.size).toBe(0);
+    });
+
+    it("leaves an account one person's when two link it at once", async () => {
+      const h = await linked();
+      await h.call("/kazusa/bridges/account/unlink", {}, mina);
+      const codes = await Promise.all(
+        [mina, undefined].map(async (person) =>
+          BridgeLinkCodeResponseSchema.parse(
+            (await h.call("/kazusa/bridges/account/code", {}, person)).body,
+          ),
+        ),
+      );
+      await Promise.all(codes.map(({ code }) => h.link(code, account)));
+      expect([...h.settingsRows.keys()]).toEqual(["user:sensei"]);
     });
 
     it("is told so when they play nobody", async () => {
@@ -584,7 +640,7 @@ describe("registerBridges", () => {
           text: "Hina, are you free?",
           requestId: "discord:2",
         },
-        undefined,
+        expect.any(Function),
         roster,
         true,
       ),
