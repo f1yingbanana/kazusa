@@ -702,7 +702,16 @@ export function SetupGuide({
         ) ? (
           // Beside Continue, which stays on screen on a phone. Wider screens
           // keep its room, so the cards don't move when one is picked.
-          <div className="mb-1 w-full max-w-md sm:min-h-18">
+          <div
+            className={cx(
+              "mb-1 w-full max-w-md",
+              worlds.some(
+                ({ includes, newerKazusa }) => includes.length && newerKazusa,
+              )
+                ? "sm:min-h-31"
+                : "sm:min-h-18",
+            )}
+          >
             <WorldWarning
               linked
               newerKazusa={world?.newerKazusa}
