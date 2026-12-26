@@ -525,9 +525,10 @@ a player's world:     play = B1 + uncommitted changes
 (`apps/kazusa/world-sources.json`): `git` repositories, and the registries to
 ask ([registry](registry.md)). The setup guide lists them by peeking at each
 one's `package.json` (`list`, a shallow clone with no file contents) and clones
-only the one picked. Kivotos was given to openrp.ai's registry, so it lives in
-`openrp-worlds` on GitHub; copies from before 0.12 follow GitHub's redirect from
-`f1yingbanana`, where nobody may make a repository of that name again.
+only the one picked. No repository is listed now, so setup offers `starter` and
+what the registries have. Kivotos was given to openrp.ai's registry, so it lives
+in `openrp-worlds` on GitHub; copies from before 0.12 follow GitHub's redirect
+from `f1yingbanana`, where nobody may make a repository of that name again.
 
 **Git itself**: the real `git` binary (shipped in the installers; macOS needs
 the developer tools). Without git, a world can't be set up or updated.

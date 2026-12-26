@@ -294,55 +294,7 @@ describe("setup", () => {
     expect(catalog.cloned).toEqual(["cast-world"]);
   });
 
-  it("fetches the first listed world ahead, once, and picking it waits on that fetch", async () => {
-    const catalog = folderCatalog(app);
-    const fetched: string[] = [];
-    let finish = () => {};
-    const setup = createSetupHere(app, {
-      ...catalog,
-      prefetch: async (id, onProgress) => {
-        fetched.push(id);
-        onProgress?.({ stage: "receiving", percent: 30 });
-        await new Promise<void>((resolve) => {
-          finish = resolve;
-        });
-      },
-    });
-    await setup.status();
-    await setup.status();
-    const [first] = (await catalog.list()).filter(
-      (world) => !("error" in world) && !world.downloaded,
-    );
-    expect(fetched).toEqual([first.id]);
-
-    const picking = setup.prepare(first.id);
-    await vi.waitFor(() =>
-      expect(setup.downloads().progress).toMatchObject({ percent: 30 }),
-    );
-    expect(catalog.cloned).toEqual([]);
-    finish();
-    await picking;
-    expect(catalog.cloned).toEqual([first.id]);
-    expect(setup.downloads().progress).toBe(null);
-  });
-
-  it("stops a pick that waits on the fetch ahead when the download is cancelled", async () => {
-    const catalog = folderCatalog(app);
-    const setup = createSetupHere(app, {
-      ...catalog,
-      prefetch: () => new Promise<void>(() => {}),
-    });
-    await setup.status();
-    const [first] = (await catalog.list()).filter(
-      (world) => !("error" in world) && !world.downloaded,
-    );
-    const picking = setup.prepare(first.id);
-    await setup.cancelDownload();
-    await expect(picking).rejects.toThrow();
-    expect(catalog.cloned).toEqual([]);
-  });
-
-  it("goes on downloading when the request that asked is cut off, and a new one waits on it", async () => {
+  it("shares one download between requests for the same world", async () => {
     let finish = () => {};
     let downloads = 0;
     const catalog = folderCatalog(app);
@@ -354,62 +306,12 @@ describe("setup", () => {
         return catalog.download(id, onProgress, signal);
       },
     });
-    const cut = new AbortController();
-    const first = setup.prepare("cast-world", cut.signal);
-    cut.abort();
+    const first = setup.prepare("cast-world");
     const again = setup.prepare("cast-world");
     finish();
     await expect(again).resolves.toMatchObject({ downloaded: true });
     await first;
     expect(downloads).toBe(1);
-  });
-
-  it("fetches nothing ahead when the installer was told not to", async () => {
-    writeFileSync(
-      path.join(app, "install.json"),
-      JSON.stringify({ fetchAhead: false }),
-    );
-    const fetched: string[] = [];
-    const setup = createSetupHere(app, {
-      ...folderCatalog(app),
-      prefetch: async (id) => {
-        fetched.push(id);
-      },
-    });
-    await setup.status();
-    expect(fetched).toEqual([]);
-  });
-
-  it("fetches ahead only the world a container was given", async () => {
-    const page = "https://openrp.ai/worlds/harbor";
-    const fetchedWith = async (given: string) => {
-      vi.stubEnv("KAZUSA_WORLD", given);
-      const app = fixture();
-      const fetched: string[] = [];
-      const setup = createSetupHere(app, {
-        ...folderCatalog(
-          app,
-          new Map([[page, path.join(app, "worlds/starter")]]),
-        ),
-        prefetch: async (id) => {
-          fetched.push(id);
-        },
-      });
-      await setup.status();
-      if (given) await setup.prepare(given);
-      // Its world is here now, and a reload still fetches no other.
-      await setup.status();
-      return fetched;
-    };
-    const [first, second] = readdirSync(path.join(app, "worlds"));
-    try {
-      expect(await fetchedWith(page)).toEqual([]);
-      expect(await fetchedWith(second)).toEqual([]);
-      expect(await fetchedWith(first)).toEqual([first]);
-      expect(await fetchedWith("")).toEqual([first]);
-    } finally {
-      vi.unstubAllEnvs();
-    }
   });
 
   it("downloads a world chosen without picking it first", async () => {

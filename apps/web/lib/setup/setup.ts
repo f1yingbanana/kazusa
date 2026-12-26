@@ -9,7 +9,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -279,11 +279,6 @@ export interface Catalog {
     onProgress?: (progress: ScriptProgress) => void,
     signal?: AbortSignal,
   ) => Promise<string | void>;
-  /** Fetches a listed world into `library/` ahead of the pick. */
-  readonly prefetch?: (
-    id: string,
-    onProgress?: (progress: ScriptProgress) => void,
-  ) => Promise<void>;
 }
 
 /** Peeks take about a second each, all at once; a clone, as long as it takes. */
@@ -303,15 +298,6 @@ export const scriptCatalog: Catalog = {
     );
     if (!result.ok) throw new Error(result.error);
     return z.object({ id: z.string() }).parse(result.value).id;
-  },
-  prefetch: async (id, onProgress) => {
-    const result = await runScript(
-      "world.mjs",
-      ["prefetch", id],
-      0,
-      onProgress,
-    );
-    if (!result.ok) throw new Error(result.error);
   },
 };
 
@@ -720,68 +706,10 @@ export function createSetup(
     | undefined;
   let progress: WorldDownload | undefined;
 
-  /**
-   * The first listed world, fetched into `library/` from the moment setup is
-   * first shown: most players pick it, and the rest leave it for the system
-   * agent to learn from. Picking it waits on this instead of starting again.
-   * Where a world was picked already, only that one: a hosted world's disk may
-   * not hold both.
-   */
-  type Ahead = {
-    readonly id: string;
-    done: Promise<void>;
-    progress?: WorldDownload;
-  };
-  let ahead: Ahead | undefined;
-  /** Picks waiting on `ahead`, each stoppable without stopping the fetch. */
-  const waitingOnAhead = new Set<AbortController>();
-
   /** The world picked before the guide, as a container is given one. */
   const givenWorld = () => process.env.KAZUSA_WORLD?.trim() || null;
 
-  /** Off when the installer was told not to (`install.json`), else on. */
-  function fetchingAhead(): boolean {
-    try {
-      const choices = JSON.parse(
-        readFileSync(path.join(appDir, "install.json"), "utf8"),
-      ) as { fetchAhead?: unknown };
-      return choices.fetchAhead !== false;
-    } catch {
-      return true;
-    }
-  }
-
-  function fetchAhead(listed: readonly ListedWorld[]): void {
-    if (ahead || !catalog.prefetch || existsSync(configFile)) return;
-    if (!fetchingAhead()) return;
-    const first = listed.find(
-      (world) => !("error" in world) && !world.downloaded && !world.bundled,
-    );
-    const given = givenWorld();
-    if (!first || (given && given !== first.id)) return;
-    const running: Ahead = {
-      id: first.id,
-      done: Promise.resolve(),
-    };
-    running.done = catalog
-      .prefetch(
-        first.id,
-        tracking((download) => {
-          running.progress = download;
-        }),
-      )
-      .catch((error: unknown) => {
-        console.warn(
-          `Couldn't fetch ${first.id} ahead: ${error instanceof Error ? error.message : String(error)}`,
-        );
-        // A later visit tries again.
-        if (ahead === running) ahead = undefined;
-      });
-    ahead = running;
-  }
-
   async function cancelDownload(): Promise<void> {
-    for (const wait of waitingOnAhead) wait.abort();
     const running = active;
     if (!running) return;
     running.controller.abort();
@@ -792,31 +720,8 @@ export function createSetup(
    * Downloads the world the player picked straight into `world/`, for its cast:
    * a clone of its newest release, git's progress kept for the guide.
    */
-  async function prepare(
-    id: string,
-    signal?: AbortSignal,
-  ): Promise<WorldOption> {
+  async function prepare(id: string): Promise<WorldOption> {
     if (active && active.id !== id) await cancelDownload();
-    if (ahead?.id === id) {
-      // Already on its way: its progress is this download's. Stopping the wait
-      // leaves the fetch running.
-      const wait = new AbortController();
-      const stop = () => wait.abort();
-      signal?.addEventListener("abort", stop, { once: true });
-      waitingOnAhead.add(wait);
-      try {
-        await Promise.race([
-          ahead.done,
-          new Promise((resolve) =>
-            wait.signal.addEventListener("abort", resolve, { once: true }),
-          ),
-        ]);
-      } finally {
-        waitingOnAhead.delete(wait);
-        signal?.removeEventListener("abort", stop);
-      }
-      wait.signal.throwIfAborted();
-    }
     let current = active;
     if (!current || current.id !== id || current.controller.signal.aborted) {
       const controller = new AbortController();
@@ -846,7 +751,6 @@ export function createSetup(
 
   async function status(): Promise<SetupStatus> {
     const listed = await catalog.list();
-    fetchAhead(listed);
     const worlds = (await Promise.all(listed.map(listedOption))).filter(
       (option) => option !== undefined,
     );
@@ -1023,10 +927,7 @@ export function createSetup(
 
   /** How far the picked world's download has got, while one runs. */
   function downloads(): { readonly progress: WorldDownload | null } {
-    return {
-      progress:
-        progress ?? (waitingOnAhead.size ? ahead?.progress : undefined) ?? null,
-    };
+    return { progress: progress ?? null };
   }
 
   /**
@@ -1125,7 +1026,7 @@ export function createSetup(
 // Untraced: Turbopack would otherwise watch everything under the live world,
 // whose state the Gateway writes all the time, and reload every open page.
 // One per process: Next loads this module apart for the page and for each
-// route, and a pick has to see the fetch ahead the page started, or both
+// route, and a pick has to see a download another request started, or both
 // download the world.
 const SETUP = Symbol.for("kazusa.setup");
 export const setup: Setup = ((globalThis as { [SETUP]?: Setup })[SETUP] ??=

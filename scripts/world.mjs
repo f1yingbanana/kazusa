@@ -8,8 +8,6 @@
  * - `clone <id>`: setup's download of the picked world, its newest release cloned
  *   into `apps/kazusa/world/`. In place of an id, the address of a world's page
  *   at any registry, or an `https://` git URL, for a world nobody listed.
- * - `prefetch <id>`: the same into `apps/kazusa/library/<id>/` ahead of the pick,
- *   while setup's intro plays. `clone` moves it in from there.
  * - `check`: whether the creator released something newer than the world stands
  *   on, nothing fetched.
  * - `download`: that release's tag fetched, once the player says so. The system
@@ -27,9 +25,9 @@
  *   when they were warned of that one. Either may be empty. With `current`,
  *   characters go out with what they know now, playing included.
  *
- * `clone`, `prefetch`, `download` and `publish` print git's progress as JSON
- * lines (`{"progress":{stage,percent}}`); every command ends with one JSON
- * object, `{ error }` when it fails. The git work itself is the plugin's
+ * `clone`, `download` and `publish` print git's progress as JSON lines
+ * (`{"progress":{stage,percent}}`); every command ends with one JSON object, `{
+ * error }` when it fails. The git work itself is the plugin's
  * (`src/world/repo.ts`), which this imports as it is: Node runs TypeScript.
  */
 import {
@@ -432,7 +430,7 @@ function move(from, to, staging) {
 const machines = (part) =>
   part === ".state" || part.startsWith("openclaw.json");
 
-/** Where setup keeps a whole listed world it fetched ahead or set back. */
+/** Where setup keeps a whole listed world it set back. */
 const libraryOf = (root, id) => path.join(appDir(root), "library", id);
 
 /** Where a copy across disks into `library/` is staged (`move`). */
@@ -459,33 +457,6 @@ function checkWorld(dir, url) {
     throw new Error(
       `${url} can't be installed: it carries ${local}, which is this machine's own.`,
     );
-}
-
-/**
- * Setup's head start: listed world `id` cloned at its newest release into
- * `library/<id>` while the player is still reading, so picking it is a move.
- * One already there stays. Picked or not, it is a finished world the system
- * agent can read while building another.
- */
-export async function fetchWorld(root, id, report, signal) {
-  const bin = gitOrFail(root);
-  const source = readSources(root).find((entry) => entry.id === id);
-  if (!source) throw new Error(`No world ${id} is listed.`);
-  const into = libraryOf(root, id);
-  if (clonedFrom(bin, into) === source.url) return;
-  const partial = `${into}.cloning`;
-  rmSync(partial, { recursive: true, force: true });
-  mkdirSync(path.dirname(into), { recursive: true });
-  try {
-    const release = newestRemoteRelease(bin, source.url);
-    await cloneRelease(bin, source.url, release?.tag, partial, report, signal);
-    checkWorld(partial, source.url);
-  } catch (error) {
-    rmSync(partial, { recursive: true, force: true });
-    throw error;
-  }
-  rmSync(into, { recursive: true, force: true });
-  move(partial, into, libraryStaging(root));
 }
 
 /**
@@ -540,9 +511,9 @@ async function cloneRegistryWorld(bin, world, into, report, signal) {
  * Gateway's token), so an install cut short is finished by the next. A world
  * already set up is never replaced; another pick that wasn't is. An address
  * clones a world nobody listed, by its page at a registry or its git URL, or
- * the listed one it names. One fetched ahead (`fetchWorld`) moves in from
- * `library/`, and a listed one it replaces goes back there. Returns the id the
- * world is listed by.
+ * the listed one it names. A listed one it replaces goes to `library/`, and
+ * moves in from there when it's picked again. Returns the id the world is
+ * listed by.
  */
 export async function cloneWorld(root, picked, report, signal) {
   const bin = gitOrFail(root);
@@ -1301,10 +1272,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     clone: async () => ({
       id: await cloneWorld(root, id, progress, controller.signal),
     }),
-    prefetch: async () => (
-      await fetchWorld(root, id, progress, controller.signal),
-      {}
-    ),
     check: () => checkLiveWorld(root),
     download: async () => (await downloadLiveWorld(root, progress), {}),
     saves: () => liveSaves(root),
