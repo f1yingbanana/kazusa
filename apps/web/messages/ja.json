@@ -3330,12 +3330,12 @@
       "skipped": "含まれないファイル：{count}件",
       "skippedWhy": "対応していない形式か、大きすぎるか、プレイ中に作られたものです：{files}",
       "tooBig": {
-        "all": "このワールドは上限の{limit}を超えています。",
-        "page": "Wikiが上限の{limit}を超えています。",
-        "memory": "キャラクターの記憶が合計の上限（{limit}）を超えています。",
-        "settings": "設定ファイルが合計の上限（{limit}）を超えています。",
-        "picture": "画像が合計の上限（{limit}）を超えています。",
-        "voice": "ボイスが合計の上限（{limit}）を超えています。"
+        "all": "このワールドは上限（{limit}）を超えています。",
+        "page": "Wikiが上限（{limit}）を超えています。",
+        "memory": "キャラクターの記憶が上限（{limit}）を超えています。",
+        "settings": "設定ファイルが上限（{limit}）を超えています。",
+        "picture": "画像が上限（{limit}）を超えています。",
+        "voice": "ボイスが上限（{limit}）を超えています。"
       },
       "fileCount": "{count, number}ファイル",
       "pageCount": "{count, number}ページ",

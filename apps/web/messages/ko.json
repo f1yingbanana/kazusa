@@ -3332,10 +3332,10 @@
       "tooBig": {
         "all": "이 월드가 한도({limit})를 넘었습니다.",
         "page": "위키가 한도({limit})를 넘었습니다.",
-        "memory": "캐릭터의 기억이 전체 한도({limit})를 넘었습니다.",
-        "settings": "설정 파일이 전체 한도({limit})를 넘었습니다.",
-        "picture": "이미지가 전체 한도({limit})를 넘었습니다.",
-        "voice": "음성이 전체 한도({limit})를 넘었습니다."
+        "memory": "캐릭터의 기억이 한도({limit})를 넘었습니다.",
+        "settings": "설정 파일이 한도({limit})를 넘었습니다.",
+        "picture": "이미지가 한도({limit})를 넘었습니다.",
+        "voice": "음성이 한도({limit})를 넘었습니다."
       },
       "fileCount": "파일 {count, number}개",
       "pageCount": "{count, number}쪽",

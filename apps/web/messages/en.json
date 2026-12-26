@@ -3332,10 +3332,10 @@
       "tooBig": {
         "all": "This world is over the limit of {limit}.",
         "page": "The wiki is over the limit of {limit}.",
-        "memory": "Characters' memories are over the total limit of {limit}.",
-        "settings": "The settings files are over the total limit of {limit}.",
-        "picture": "The pictures are over the total limit of {limit}.",
-        "voice": "The voices are over the total limit of {limit}."
+        "memory": "Characters' memories are over their limit of {limit}.",
+        "settings": "The settings files are over their limit of {limit}.",
+        "picture": "The pictures are over their limit of {limit}.",
+        "voice": "The voices are over their limit of {limit}."
       },
       "fileCount": "{count, plural, one {# file} other {# files}}",
       "pageCount": "{count, plural, one {# page} other {# pages}}",

@@ -3332,10 +3332,10 @@
       "tooBig": {
         "all": "Este mundo supera el límite de {limit}.",
         "page": "La wiki supera el límite de {limit}.",
-        "memory": "Los recuerdos de los personajes superan el límite total de {limit}.",
-        "settings": "Los archivos de ajustes superan el límite total de {limit}.",
-        "picture": "Las imágenes superan el límite total de {limit}.",
-        "voice": "Las voces superan el límite total de {limit}."
+        "memory": "Los recuerdos de los personajes superan su límite de {limit}.",
+        "settings": "Los archivos de ajustes superan su límite de {limit}.",
+        "picture": "Las imágenes superan su límite de {limit}.",
+        "voice": "Las voces superan su límite de {limit}."
       },
       "fileCount": "{count, plural, one {# archivo} other {# archivos}}",
       "pageCount": "{count, plural, one {# página} other {# páginas}}",

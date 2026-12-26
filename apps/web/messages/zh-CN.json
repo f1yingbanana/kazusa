@@ -3330,12 +3330,12 @@
       "skipped": "未包含 {count} 个文件",
       "skippedWhy": "类型不支持、太大，或是游玩中产生的：{files}",
       "tooBig": {
-        "all": "这个世界超过了 {limit} 的上限。",
-        "page": "Wiki 超过了 {limit} 的上限。",
-        "memory": "角色的记忆超过了总共 {limit} 的上限。",
-        "settings": "设置文件超过了总共 {limit} 的上限。",
-        "picture": "图片超过了总共 {limit} 的上限。",
-        "voice": "语音超过了总共 {limit} 的上限。"
+        "all": "这个世界超过了上限（{limit}）。",
+        "page": "Wiki 超过了上限（{limit}）。",
+        "memory": "角色的记忆超过了上限（{limit}）。",
+        "settings": "设置文件超过了上限（{limit}）。",
+        "picture": "图片超过了上限（{limit}）。",
+        "voice": "语音超过了上限（{limit}）。"
       },
       "fileCount": "{count, number} 个文件",
       "pageCount": "{count, number} 页",

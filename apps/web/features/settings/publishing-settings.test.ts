@@ -126,7 +126,7 @@ const button = (name: string) => screen.findByRole("button", { name });
 it.each([
   ["all", "bytes", 1024 ** 3, "This world is over the limit of 1 GB."],
   ["page", "files", 5000, "The wiki is over the limit of 5,000 pages."],
-  ["voice", "bytes", 2e8, "The voices are over the total limit of 190.7 MB."],
+  ["voice", "bytes", 2e8, "The voices are over their limit of 190.7 MB."],
 ] as const)(
   "says what's too big for the registry: %s",
   async (of, unit, most, text) => {
