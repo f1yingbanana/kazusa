@@ -25,6 +25,7 @@ import {
   hasLongFront,
   includesOf,
   isCode,
+  isKazusa,
   isPluginFolder,
   PLAYER_ID,
   releasedSettings,
@@ -250,30 +251,41 @@ const PLUGIN_MANIFEST = /\/(?:package|openclaw\.plugin)\.json$/;
  * The files a release of `world` holds. With `released`, a version that was
  * given out, also what else that one has in its folders, as those files are
  * now: no other commit will do, since one its creator made by hand may have
- * what play wrote. With `current`, everyone knows what they know now, whatever
- * they learned by playing: only its creator can choose that.
+ * what play wrote. The rest they name in `files`, as npm's packages do. With
+ * `current`, everyone knows what they know now, whatever they learned by
+ * playing: only its creator can choose that.
  */
 export function readRelease(
   world: string,
   {
+    git,
     released,
     current = false,
   }: {
-    readonly released?: { readonly git: Git; readonly commit: string };
+    readonly git?: Git;
+    readonly released?: string;
     readonly current?: boolean;
   } = {},
 ): Release {
   const files: ReleaseFile[] = [];
   const skipped: string[] = [];
   const inside = realpathSync(world);
-  const others = new Set(
-    (released
-      ? filesOf(released.git, released.commit, ["shared", "workspaces"])
-      : []
-    )
+  const othersOf = (commit: string | undefined, ...folders: string[]) =>
+    (git && commit ? filesOf(git, commit, folders) : [])
       .filter((file) => releaseRule(file.path, file.bytes)?.kind === "other")
-      .map((file) => file.path),
-  );
+      .map((file) => file.path);
+  const others = new Set(othersOf(released, "shared", "workspaces"));
+  for (const named of readManifest(world).files ?? []) {
+    const one = path.posix.normalize(named).replace(/\/$/, "");
+    if (!/^(shared|workspaces)\//.test(one)) continue;
+    const full = path.join(world, one);
+    if (!existsSync(full)) continue;
+    const inIt: string[] = [];
+    if (statSync(full).isDirectory()) walk(world, one, inIt);
+    else inIt.push(one);
+    for (const file of inIt)
+      if (releaseRule(file, 0)?.kind === "other") others.add(file);
+  }
   const plugins = pluginPaths(world);
   const isPlugins = (file: string) =>
     plugins.some((one) => file === one || file.startsWith(`${one}/`));
@@ -397,7 +409,8 @@ export function readRelease(
     }
   }
 
-  const found = [...others].filter((file) => {
+  // What stays behind is named: here, what its creator committed.
+  const found = [...others, ...othersOf(PLAY, "workspaces")].filter((file) => {
     const [, who, own] = /^workspaces\/([^/]+)\/(.*)$/.exec(file) ?? [];
     // Not a list of what somebody knows by now, nor of who left the cast.
     return (
@@ -405,7 +418,7 @@ export function readRelease(
       (!who || (characters.includes(who) && !own.startsWith("wiki/")))
     );
   });
-  // Named when it stays behind. A character's folder has too much of play's.
+  // And all there is in `shared/`. A character's folder has too much of play's.
   const shared: string[] = [];
   walk(world, "shared", shared);
   for (const file of shared)
@@ -461,6 +474,7 @@ interface Manifest {
   readonly name?: string;
   readonly displayName?: string;
   readonly description?: string;
+  readonly files?: readonly string[];
   readonly kazusa?: {
     readonly cover?: string;
     readonly avatar?: string;
@@ -534,9 +548,7 @@ export function releaseManifest(
         entries:
           plugins.entries &&
           Object.fromEntries(
-            Object.entries(plugins.entries).filter(
-              ([id]) => id.trim() !== "kazusa",
-            ),
+            Object.entries(plugins.entries).filter(([id]) => !isKazusa(id)),
           ),
       },
       config: {
@@ -559,7 +571,8 @@ export function releaseManifest(
     );
   const manifest = `${JSON.stringify(data, null, 2)}\n`;
   refuseSecrets("package.json", manifest);
-  if (NAMED_SECRET.test(manifest)) throw new Error(keyIn("package.json"));
+  if (NAMED_SECRET.test(JSON.stringify(data.kazusa.plugins ?? {})))
+    throw new Error(keyIn("package.json"));
   return manifest;
 }
 

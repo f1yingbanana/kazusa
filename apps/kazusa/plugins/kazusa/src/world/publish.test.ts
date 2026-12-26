@@ -159,7 +159,6 @@ const RELEASE = {
   repository: "https://example.com/harbor.git",
   files: [{ path: "shared/cover.webp" }],
 };
-const PLAYER = { id: "user:player", name: "Player" };
 
 describe("readRelease", () => {
   it("leaves the starter's page of its player behind until somebody writes on it", () => {
@@ -243,7 +242,7 @@ describe("readRelease", () => {
       put(file, "1");
     git(["add", "--all"]);
     git(["commit", "--quiet", "-m", "1"]);
-    const released = { git, commit: text(git, ["rev-parse", "HEAD"]) };
+    const released = text(git, ["rev-parse", "HEAD"]);
     rmSync(path.join(world, "shared/gone.txt"));
     put("shared/code/ovens.json", "2");
     put("shared/code/oven.ts", "2");
@@ -253,7 +252,8 @@ describe("readRelease", () => {
     // Even once its creator has made a commit of the game by hand.
     git(["add", "--all"]);
     git(["commit", "--quiet", "-m", "By hand"]);
-    const { files, skipped } = readRelease(world, { released });
+    git(["branch", "--force", "play"]);
+    const { files, skipped } = readRelease(world, { git, released });
     expect(
       storeRelease(git, world, { files })
         .filter((file) => !/\/wiki\/|MEMORY|avatar/.test(file.path))
@@ -269,7 +269,45 @@ describe("readRelease", () => {
     expect(files.map((file) => file.path)).not.toContain(
       "workspaces/ana/wiki/INDEX.md",
     );
-    expect(skipped).toEqual(["shared/code/plan.json", "shared/music/loud.mp3"]);
+    expect(skipped.toSorted()).toEqual([
+      "shared/code/plan.json",
+      "shared/music/loud.mp3",
+      "workspaces/ana/memory/2026-12-01.md",
+    ]);
+  });
+
+  it("takes what its creator names in files, but for what never goes", () => {
+    put("shared/code/rules.json", "1");
+    put("shared/music/calm.mp3", "1");
+    put("shared/plan.json", "1");
+    put("shared/stats.json", "1");
+    put("workspaces/ana/wiki/days/2026-12-01.md", "# Today");
+    put(
+      "package.json",
+      JSON.stringify({
+        files: [
+          "./shared/code/rules.json",
+          "shared/music/",
+          "shared/stats.json",
+          "shared/gone.json",
+          "workspaces/ana/wiki",
+          "../elsewhere",
+          "openclaw.json",
+        ],
+      }),
+    );
+    const { files, skipped } = readRelease(world);
+    const paths = files.map((file) => file.path);
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        "shared/code/rules.json",
+        "shared/music/calm.mp3",
+      ]),
+    );
+    expect(paths.filter((file) => /stats|days|openclaw/.test(file))).toEqual(
+      [],
+    );
+    expect(skipped).toEqual(["shared/plan.json"]);
   });
 
   it.each([
@@ -562,6 +600,7 @@ describe("releaseManifest", () => {
             entries: {
               kazusa: { config: {} },
               " kazusa": { config: {} },
+              Kazusa: { config: {} },
               bake: {},
             },
           },

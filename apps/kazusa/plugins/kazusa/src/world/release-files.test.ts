@@ -138,7 +138,7 @@ describe("checkReleased", () => {
     ],
     ["shared/wiki/huge.md", "a".repeat(201 * 1024)],
     ["shared/wiki/a\tb.md", "# A"],
-    ...["kazusa", " kazusa"].map((id) => [
+    ...["kazusa", " kazusa", "Kazusa", "\u212Aazusa"].map((id) => [
       "package.json",
       JSON.stringify({
         ...MANIFEST,

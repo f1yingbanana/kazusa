@@ -41,6 +41,10 @@ export const isPluginFolder = (folder: string): boolean =>
   /^\.\/shared\/[^/]/.test(folder) &&
   !BAD_NAME.test(folder.replace(/^\.\/|\/$/g, ""));
 
+/** Whether OpenClaw takes a plugin's ID for Kazusa's, however it's spelled. */
+export const isKazusa = (id: string): boolean =>
+  id.trim().toLowerCase() === "kazusa";
+
 export const PLAYER_ID = /^user:[\w-]+$/;
 
 /**
@@ -77,9 +81,8 @@ export const RELEASE_MANIFEST = z.object({
           .optional(),
         entries: z
           .record(
-            // Kazusa's own settings are `config`, which is held to a list. Setup
-            // trims an ID, so one with spaces would become it.
-            z.string().refine((id) => id !== "kazusa" && id === id.trim()),
+            // Kazusa's own settings are `config`, which is held to a list.
+            z.string().refine((id) => !isKazusa(id)),
             z.looseObject({}),
           )
           .optional(),

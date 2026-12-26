@@ -905,9 +905,15 @@ describe("a registry", () => {
     await expect(downloadLiveWorld(player.root, () => {})).rejects.toThrow();
     expect(git(player.live, "remote", "get-url", "origin")).toBe(source);
     delete seen.shown;
+    // Nor does an upload of theirs that failed make it another world's.
+    git(player.live, "config", "kazusa.sending.registry", "http://127.0.0.1:1");
+    git(player.live, "config", "kazusa.sending.world", "9");
     await downloadLiveWorld(player.root, () => {});
     expect(git(player.live, "remote", "get-url", "origin")).toBe(
       seen.world.repository,
+    );
+    expect(git(player.live, "config", "--list", "--local")).not.toMatch(
+      /kazusa\.(sending|published)/,
     );
     expect(downloadedRelease(worldGit(player.live))).toMatchObject({
       commit: seen.world.commit,
@@ -955,6 +961,32 @@ describe("a registry", () => {
     await expect(checkPublish(root)).resolves.toMatchObject({
       next: "0.12.1",
     });
+  }, 40_000);
+
+  it("follows its page once it's out, even if the answer never came", async () => {
+    const seen = await registry();
+    const { root, live } = kazusa();
+    await cloneWorld(root, "demo");
+    seen.mute = true;
+    await expect(
+      publishWorld(root, { codes: codes() }, () => {}),
+    ).rejects.toThrow();
+    seen.mute = false;
+    seen.listed = true;
+    const second = kazusa();
+    await cloneWorld(second.root, seen.world.page);
+    await publishWorld(second.root, { codes: codes() }, () => {});
+    await expect(checkPublish(root)).resolves.toMatchObject({
+      problem: "behind",
+    });
+    await downloadLiveWorld(root, () => {});
+    await update({ root, live });
+    await expect(checkPublish(root)).resolves.toMatchObject({
+      problem: null,
+      version: seen.world.version,
+    });
+    await publishWorld(root, { codes: codes() }, () => {});
+    expect(seen.started.at(-1).world).toBe("1");
   }, 40_000);
 
   it("offers a world once when a source here lists it too", async () => {

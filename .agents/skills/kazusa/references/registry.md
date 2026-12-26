@@ -181,7 +181,7 @@ there (`releasedAt`), since copies from there take only a higher one, and
 `kazusa.published.from` keeps the old address, so a later version is higher than
 the last one released there too. Until the first is out, the world goes on
 getting updates from its repository (`kazusa.sending`), so an upload that fails
-costs nothing.
+costs nothing, and once it is, from there, even if the answer never came.
 
 **Bringing the players over.** Copies of the old repository keep asking it for
 updates. Its creator releases there once more with

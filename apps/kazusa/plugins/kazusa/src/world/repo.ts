@@ -512,7 +512,8 @@ export function movedTo(git: Git): string | undefined {
 
 /**
  * Has a world from a repository go on from its page at a registry. It stays on
- * the version it's on, which counts as one of that registry's from now on.
+ * the version it's on, which counts as one of that registry's from now on. Its
+ * creator's is published there, when that's where they were sending it.
  */
 export function moveTo(
   git: Git,
@@ -522,6 +523,15 @@ export function moveTo(
   const version = versionOf(git);
   if (version)
     git(["update-ref", `${RELEASED}v${version}`, `refs/heads/${PLAY}`]);
+  const sending = registryEntry(git, "sending");
+  if (sending) {
+    git(["config", "--remove-section", "kazusa.sending"]);
+    if (sending.registry === entry.registry && sending.world === entry.world) {
+      const from = publicAddress(originOf(git) ?? "");
+      if (from) setMovedFrom(git, from);
+      setRegistryEntry(git, "published", entry);
+    }
+  }
   git(["config", "remote.origin.url", repository]);
   setRegistryEntry(git, "installed", entry);
 }

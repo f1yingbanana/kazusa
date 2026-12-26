@@ -693,10 +693,17 @@ function newestKnown(git, listed) {
 
 /**
  * The page a world from a repository moved to, once its creator said so in a
- * release this one took. Until it can be started there, updates go on as
+ * release this one took, or is the creator's own and out: the answer to its
+ * upload may never have come. Until it can be started there, updates go on as
  * before.
  */
 async function findMoved(root, git) {
+  const sending = registryEntry(git, "sending");
+  if (sending) {
+    const registry = await findRegistry(sending.registry);
+    const world = await registry?.world(sending.world).catch(() => undefined);
+    if (world) return { ...world, registry: sending.registry };
+  }
   const address = movedTo(git);
   if (!address || !isAddress(address)) return undefined;
   return findRegistryWorld(root, address).catch(() => undefined);
@@ -901,7 +908,8 @@ async function readPublish(root, signal, over, current) {
   const earlier =
     isListed && !isBehind ? newest.commit : (last?.commit ?? theirs);
   const own = readRelease(world, {
-    released: earlier && commitOf(git, earlier) && { git, commit: earlier },
+    git,
+    released: earlier && commitOf(git, earlier),
     current,
   });
   const release = withEarlier(git, own, earlier, bundledStarter(root));
