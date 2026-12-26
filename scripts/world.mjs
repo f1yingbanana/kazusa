@@ -26,8 +26,8 @@
  *   characters go out with what they know now, playing included.
  *
  * `clone`, `download` and `publish` print git's progress as JSON lines
- * (`{"progress":{stage,percent}}`); every command ends with one JSON object, `{
- * error }` when it fails. The git work itself is the plugin's
+ * (`{"progress":{stage,percent}}`); every command ends with one JSON object,
+ * whose `error` says why it failed. The git work itself is the plugin's
  * (`src/world/repo.ts`), which this imports as it is: Node runs TypeScript.
  */
 import {
