@@ -249,6 +249,8 @@ export function registerWikiEditor(
    * they were, in files of their own.
    */
   const keepStickers = async (workspace: string, portrait: string) => {
+    // One it can't read would hide the stickers cut from this portrait.
+    readStickersFile(workspace, true);
     const drawn = new Map<string, Buffer | undefined>();
     const keyOf = ({ name, modified, cut }: StickerPicture) =>
       JSON.stringify([name, modified, cut]);
@@ -398,6 +400,9 @@ export function registerWikiEditor(
         await keepStickers(workspace, where.stem);
         if (removePatch(workspace, where.stem)) removed++;
       }
+      // Refuses one it can't change before anything is.
+      if (payload.kind === "sticker")
+        readStickersFile(workspaceOf(payload.owner), true);
       removed += removePicture(where.dir, where.stem);
       if (payload.kind === "sticker")
         removed += hideSticker(workspaceOf(payload.owner), where.stem);

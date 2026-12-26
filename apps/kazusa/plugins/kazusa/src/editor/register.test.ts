@@ -256,6 +256,15 @@ it("keeps a sticker's file unless its new crop is there to replace it", async ()
     cuts: { happy: { portrait: "happy", square } },
   });
   expect(refused.text).toContain("stickers.shy.look");
+  // Nor may the portrait go that its unread crops are cut from.
+  for (const { status } of [
+    await world.upload("kind=portrait&name=shy"),
+    await world.remove("portrait", "shy"),
+    await world.remove("sticker", "happy"),
+  ])
+    expect(status).toBe(400);
+  expect(readPortraits(world.workspace).portraits.has("shy")).toBe(true);
+  expect(world.has("portraits/shy.png")).toBe(false);
   writeFileSync(manifest, "{");
   expect((await world.upload("kind=sticker&name=happy")).status).toBe(400);
   expect(world.has("stickers/happy.png")).toBe(true);
