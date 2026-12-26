@@ -251,7 +251,7 @@ function MovePlayers({ from, page }: { from: string; page: string }) {
         detail={t.rich("moveDetail", {
           repository: () => (
             <a
-              className="font-semibold whitespace-nowrap text-ui-primary underline underline-offset-2"
+              className="inline-block max-w-full font-semibold wrap-anywhere text-ui-primary underline underline-offset-2"
               href={from}
               target="_blank"
               rel="noreferrer"

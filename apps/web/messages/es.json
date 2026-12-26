@@ -3251,6 +3251,9 @@
       "saveDialog": {
         "title": "¿Guardar antes de actualizar?",
         "description": "Si la actualización falla, carga este guardado para volver atrás. Reemplaza tu último guardado previo a una actualización.",
+        "code": "Ejecuta código nuevo en tu equipo",
+        "skills": "Tiene nuevas habilidades de IA",
+        "trust": "Actualiza solo si confías en su creador.",
         "updateWithoutSaving": "Actualizar sin guardar",
         "saveThenUpdate": "Guardar y actualizar",
         "supervisedNote": "Guardar requiere la app de Kazusa o <code>npm run dev</code>.",
@@ -3305,9 +3308,22 @@
       "openWiki": "Abrir wiki",
       "private": "No se publica",
       "privateDetail": "Chats, diarios, partidas guardadas, claves y recuerdos de haber jugado.",
+      "codeAndSkills": "Incluye código y habilidades de IA",
+      "includesCode": "Incluye código",
+      "includesSkills": "Incluye habilidades de IA",
+      "warned": "Se avisa a los jugadores antes de que empiecen tu mundo.",
+      "yoursFrom": "Este mundo viene de {repository}",
+      "yoursElsewhere": "Este mundo no se empezó aquí",
+      "yours": "Publícalo solo si es tuyo.",
+      "move": "Trae a tus jugadores de {place}",
+      "moveDetail": "En <repository></repository>, añade esta línea dentro de <code>kazusa</code> en <code>package.json</code>. Después, publica allí una última versión.",
+      "moved": "Hecho",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyFailed": "No se pudo copiar",
       "blank": "{count, plural, one {# personaje empezará} other {# personajes empezarán}} sin conocer a nadie",
       "skipped": "{count, plural, one {# archivo excluido} other {# archivos excluidos}}",
-      "skippedWhy": "Tipo no válido o demasiado grande: {files}",
+      "skippedWhy": "Tipo no válido, demasiado grande o creado al jugar: {files}",
       "problems": {
         "not-yours": "Solo puedes publicar mundos que hayas empezado tú.",
         "updating": "Termina antes la actualización.",
@@ -3411,6 +3427,11 @@
       "action": "Empezar mundo nuevo"
     },
     "guide": {
+      "worldWarning": {
+        "code": "Ejecuta código en tu equipo",
+        "skills": "Usa habilidades de IA de su creador",
+        "trust": "Empiézalo solo si confías en su creador."
+      },
       "stepsNavLabel": "Pasos de configuración",
       "steps": {
         "world": "Mundo",

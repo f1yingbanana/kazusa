@@ -3251,6 +3251,9 @@
       "saveDialog": {
         "title": "업데이트 전에 저장할까요?",
         "description": "업데이트에 문제가 생기면 이 저장 데이터를 불러와 되돌릴 수 있습니다. 이전 업데이트 전 저장본은 덮어씌워집니다.",
+        "code": "내 컴퓨터에서 새 코드를 실행합니다",
+        "skills": "새 AI 스킬이 있습니다",
+        "trust": "제작자를 신뢰할 때만 업데이트하세요.",
         "updateWithoutSaving": "저장 없이 업데이트",
         "saveThenUpdate": "저장 후 업데이트",
         "supervisedNote": "저장하려면 Kazusa 앱 또는 <code>npm run dev</code>가 필요합니다.",
@@ -3305,9 +3308,22 @@
       "openWiki": "위키 열기",
       "private": "공개되지 않음",
       "privateDetail": "채팅, 일기, 저장 데이터, 키, 플레이하며 생긴 기억.",
+      "codeAndSkills": "코드와 AI 스킬 포함",
+      "includesCode": "코드 포함",
+      "includesSkills": "AI 스킬 포함",
+      "warned": "플레이어에게 시작하기 전에 경고가 표시됩니다.",
+      "yoursFrom": "이 월드는 {repository}에서 왔습니다",
+      "yoursElsewhere": "이 월드는 여기서 시작한 것이 아닙니다",
+      "yours": "내 월드일 때만 게시하세요.",
+      "move": "{place}의 플레이어 옮기기",
+      "moveDetail": "<repository></repository>에 있는 <code>package.json</code>의 <code>kazusa</code> 안에 이 줄을 추가한 뒤, 그곳에서 한 번 더 릴리스하세요.",
+      "moved": "완료",
+      "copy": "복사",
+      "copied": "복사됨",
+      "copyFailed": "복사하지 못했습니다",
       "blank": "캐릭터 {count}명이 아무도 모르는 채로 시작합니다",
       "skipped": "제외된 파일 {count}개",
-      "skippedWhy": "지원하지 않는 형식이거나 너무 큽니다: {files}",
+      "skippedWhy": "지원하지 않는 형식이거나, 너무 크거나, 플레이 중에 생긴 파일입니다: {files}",
       "problems": {
         "not-yours": "직접 시작한 월드만 게시할 수 있습니다.",
         "updating": "먼저 업데이트를 마치세요.",
@@ -3411,6 +3427,11 @@
       "action": "새 월드 시작"
     },
     "guide": {
+      "worldWarning": {
+        "code": "내 컴퓨터에서 코드를 실행합니다",
+        "skills": "제작자의 AI 스킬을 사용합니다",
+        "trust": "제작자를 신뢰할 때만 시작하세요."
+      },
       "stepsNavLabel": "설정 단계",
       "steps": {
         "world": "월드",

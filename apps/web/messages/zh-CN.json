@@ -3251,6 +3251,9 @@
       "saveDialog": {
         "title": "更新前先存档？",
         "description": "如果更新出错，可以读取此存档恢复。它会覆盖你上次更新前创建的存档。",
+        "code": "会在你的电脑上运行新代码",
+        "skills": "有新的 AI 技能",
+        "trust": "只在信任作者时更新。",
         "updateWithoutSaving": "直接更新",
         "saveThenUpdate": "先存档再更新",
         "supervisedNote": "存档需要 Kazusa 桌面应用或 <code>npm run dev</code>。",
@@ -3305,9 +3308,22 @@
       "openWiki": "打开 Wiki",
       "private": "不会公开",
       "privateDetail": "聊天、日记、存档、密钥，以及游玩中的记忆。",
+      "codeAndSkills": "包含代码和 AI 技能",
+      "includesCode": "包含代码",
+      "includesSkills": "包含 AI 技能",
+      "warned": "玩家开始你的世界前会看到提醒。",
+      "yoursFrom": "这个世界来自 {repository}",
+      "yoursElsewhere": "这个世界不是在这里创建的",
+      "yours": "只有它是你的作品时才能发布。",
+      "move": "把 {place} 上的玩家迁移过来",
+      "moveDetail": "在 <repository></repository> 中，把这一行加到 <code>package.json</code> 的 <code>kazusa</code> 里，然后在那里再发布一个版本。",
+      "moved": "完成",
+      "copy": "复制",
+      "copied": "已复制",
+      "copyFailed": "无法复制",
       "blank": "{count} 个角色开局时谁都不认识",
       "skipped": "未包含 {count} 个文件",
-      "skippedWhy": "类型不支持或太大：{files}",
+      "skippedWhy": "类型不支持、太大，或是游玩中产生的：{files}",
       "problems": {
         "not-yours": "只能发布你自己创建的世界。",
         "updating": "请先完成更新。",
@@ -3411,6 +3427,11 @@
       "action": "开启新世界"
     },
     "guide": {
+      "worldWarning": {
+        "code": "会在你的电脑上运行代码",
+        "skills": "会使用作者的 AI 技能",
+        "trust": "只在信任作者时开始。"
+      },
       "stepsNavLabel": "配置步骤",
       "steps": {
         "world": "世界",
