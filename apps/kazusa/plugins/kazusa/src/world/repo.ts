@@ -489,13 +489,13 @@ export function releasedAt(
 
 /** A repository's address for people, without anyone's sign-in in it. */
 export function publicAddress(url: string): string | undefined {
-  const repo = githubRepo(url);
-  if (repo) return `https://github.com/${repo}`;
   const address = URL.parse(url);
-  if (address?.protocol !== "https:") return undefined;
   // Some are signed in to by what comes after the address, too.
-  address.username = address.password = address.search = address.hash = "";
-  return address.href;
+  if (address)
+    address.username = address.password = address.search = address.hash = "";
+  const repo = githubRepo(address?.href ?? url);
+  if (repo) return `https://github.com/${repo}`;
+  return address?.protocol === "https:" ? address.href : undefined;
 }
 
 /** Where a world from a repository went, as its creator's `package.json` says. */
@@ -524,16 +524,15 @@ export function moveTo(
   if (version)
     git(["update-ref", `${RELEASED}v${version}`, `refs/heads/${PLAY}`]);
   const sending = registryEntry(git, "sending");
-  if (sending) {
-    git(["config", "--remove-section", "kazusa.sending"]);
-    if (sending.registry === entry.registry && sending.world === entry.world) {
-      const from = publicAddress(originOf(git) ?? "");
-      if (from) setMovedFrom(git, from);
-      setRegistryEntry(git, "published", entry);
-    }
+  if (sending?.registry === entry.registry && sending.world === entry.world) {
+    const from = publicAddress(originOf(git) ?? "");
+    if (from) setMovedFrom(git, from);
+    setRegistryEntry(git, "published", entry);
   }
   git(["config", "remote.origin.url", repository]);
   setRegistryEntry(git, "installed", entry);
+  // Last, since trying again after a failure goes by it.
+  if (sending) git(["config", "--remove-section", "kazusa.sending"]);
 }
 
 /** Where the versions here are: a registry's, or a repository's tags. */

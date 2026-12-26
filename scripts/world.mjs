@@ -358,14 +358,15 @@ export async function listWorlds(root) {
       ? (registryEntry(repoGit(bin, world), "installed")?.page ?? here)
       : undefined;
   // One listed here that moved to a registry is there once.
-  const moved = remote.map((world) => {
-    const { repository } = world.package ?? {};
-    return typeof repository === "string" ? repository : repository?.url;
+  const moved = remote.flatMap(({ url, package: manifest }) => {
+    const { repository } = manifest ?? {};
+    return [url, repository?.url ?? repository];
   });
   remote.push(
     ...registered.filter(
       ({ id, url }) =>
-        id !== own && !moved.some((one) => one && sameRepo(one, url)),
+        id !== own &&
+        !moved.some((one) => typeof one === "string" && sameRepo(one, url)),
     ),
   );
   if (own)
@@ -759,7 +760,8 @@ export async function checkLiveWorld(root) {
     url: release.registered ? null : releasePage(url, release.tag),
   };
   if (!newer) return { checked: true, current, latest, newer: false };
-  const here = downloaded(git, release);
+  // Of one that moved, downloading again is what finishes the move.
+  const here = !release.moved && downloaded(git, release);
   if (here)
     return {
       checked: true,

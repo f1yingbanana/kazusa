@@ -233,11 +233,11 @@ const ANY_CASE = RULES.map(({ path }) => new RegExp(path.source, "iu"));
 /** The rule `file` may be in a release by; undefined when it may not. */
 export function releaseRule(file: string): Rule | undefined {
   if (BAD_NAME.test(file)) return undefined;
+  if (file !== VECTORS && PRIVATE.test(file)) return undefined;
   const rule = RULES.find((candidate) => candidate.path.test(file));
   if (rule) return rule;
   // Under another spelling, it would pass for a file nothing is held to.
   if (ANY_CASE.some((path) => path.test(file))) return undefined;
-  if (file !== VECTORS && PRIVATE.test(file)) return undefined;
   return OTHER.path.test(file) ? OTHER : undefined;
 }
 
@@ -404,7 +404,7 @@ export function includesChanged(
   const files = changed.split("\0").filter(Boolean);
   const folders = plugins
     .flatMap((one) => one?.load?.paths ?? [])
-    .map((folder) => path.posix.normalize(`${folder}/`));
+    .map((folder) => path.posix.normalize(`${`${folder}`.trim()}/`));
   return includesOf(files, {
     kazusa: {
       plugins:

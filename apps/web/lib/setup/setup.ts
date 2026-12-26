@@ -247,16 +247,23 @@ export interface WorldOption {
 }
 
 /** A world on offer: `scripts/world.mjs list` gives one per source. */
-export type ListedWorld =
-  | {
-      readonly id: string;
-      readonly downloaded: boolean;
-      readonly bundled?: boolean;
-      readonly cover?: string;
-      readonly includes?: readonly Included[];
-      readonly package: unknown;
-    }
-  | { readonly id: string; readonly error: string };
+const ListedSchema = z.object({
+  worlds: z.array(
+    z.union([
+      z.object({
+        id: z.string(),
+        downloaded: z.boolean(),
+        bundled: z.boolean().optional(),
+        cover: z.string().optional(),
+        includes: z.array(z.enum(["code", "skills"])).optional(),
+        package: z.unknown(),
+      }),
+      z.object({ id: z.string(), error: z.string() }),
+    ]),
+  ),
+});
+
+export type ListedWorld = z.infer<typeof ListedSchema>["worlds"][number];
 
 /**
  * Which worlds there are and how to get one. `scripts/world.mjs` peeks at each
@@ -278,21 +285,6 @@ export interface Catalog {
     onProgress?: (progress: ScriptProgress) => void,
   ) => Promise<void>;
 }
-
-const ListedSchema = z.object({
-  worlds: z.array(
-    z.union([
-      z.object({
-        id: z.string(),
-        downloaded: z.boolean(),
-        bundled: z.boolean().optional(),
-        cover: z.string().optional(),
-        package: z.unknown(),
-      }),
-      z.object({ id: z.string(), error: z.string() }),
-    ]),
-  ),
-});
 
 /** Peeks take about a second each, all at once; a clone, as long as it takes. */
 export const scriptCatalog: Catalog = {

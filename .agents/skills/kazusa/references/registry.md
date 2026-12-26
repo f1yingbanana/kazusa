@@ -192,9 +192,10 @@ published like any other. Publishing says where it came from and to go on only
 if it's theirs. Its first version here goes on from the highest number released
 there (`releasedAt`), since copies from there take only a higher one, and
 `kazusa.published.from` keeps the old address, so a later version is higher than
-the last one released there too. Until the first is out, the world goes on
-getting updates from its repository (`kazusa.sending`), so an upload that fails
-costs nothing, and once it is, from there, even if the answer never came.
+the last one released there too. Until the first is there, in review or out, the
+world goes on getting updates from its repository (`kazusa.sending`), so an
+upload that fails costs nothing. If the answer never came, it finds that version
+once it's out.
 
 **Bringing the players over.** Copies of the old repository keep asking it for
 updates. Its creator releases there once more with
@@ -205,9 +206,11 @@ updates. Its creator releases there once more with
 
 in `package.json`. A copy that takes that version asks the page's registry from
 then on (`findMoved`, `moveTo`), and only once a version from there is here and
-checked. It keeps its game: nothing but where updates come from changes. A
-Kazusa before 0.12 ignores `movedTo` and stays where it is until it's updated
-itself.
+checked. So it moves with the first version there that's higher than its own:
+right away, or, when that last release took as high a number, with the next one
+there, which is always higher. Until then it has all there is. It keeps its
+game: nothing but where updates come from changes. A Kazusa before 0.12 ignores
+`movedTo` and stays where it is until it's updated itself.
 
 **Giving the repository itself to the registry** suits a world too large for one
 upload, or with many copies in versions that don't know `movedTo`. GitHub sends

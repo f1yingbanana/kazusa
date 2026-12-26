@@ -611,7 +611,7 @@ describe("releaseManifest", () => {
         kazusa: {
           movedTo: "https://example.com/a",
           plugins: {
-            load: { paths: ["shared/bake/"] },
+            load: { paths: [" shared/bake/ "] },
             entries: {
               kazusa: { config: {} },
               " kazusa": { config: {} },
@@ -804,6 +804,23 @@ describe("commitRelease", () => {
     const key = "workspaces/ana/wiki/characters/ben.md";
     expect(files.map((file) => file.path)).not.toContain(key);
     expect(skipped).toContain(key);
+  });
+
+  it("names what an earlier version had that's too big by now", () => {
+    const page = "workspaces/ana/wiki/characters/ben.md";
+    put(page, `# Ben\n\n${"a".repeat(200)}`);
+    git(["add", "--all"]);
+    git(["commit", "--quiet", "-m", "The starter"]);
+    put("workspaces/ana/wiki/days/2026-10-24.md", "# A day with the player\n");
+    const { files, skipped } = withEarlier(
+      git,
+      readRelease(world),
+      "HEAD",
+      undefined,
+      { memory: { each: 100 } },
+    );
+    expect(files.map((file) => file.path)).not.toContain(page);
+    expect(skipped).toContain(page);
   });
 
   it("won't send a picture other than the one looked at", () => {

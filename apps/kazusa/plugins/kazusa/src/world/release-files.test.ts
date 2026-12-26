@@ -124,6 +124,8 @@ describe("checkReleased", () => {
     ["shared/openclaw.json.bak", "{}"],
     ["shared/stats.json", "{}"],
     ["shared/chats.sqlite", "chats"],
+    ["shared/skills/bake/chats.sqlite", "chats"],
+    ["workspaces/ana/skills/bake/openclaw.json", "{}"],
     ["workspaces/ana/chats.db-wal", "chats"],
     ["workspaces/ana/Voice/voice.json", '{"path":"/etc"}'],
     ["openclaw.json", "{}"],
@@ -267,7 +269,7 @@ describe("includesOf", () => {
     const third = commit();
     expect(includesChanged(git, second, third)).toEqual(["skills"]);
     rmSync(path.join(world, "shared/code/index.ts"));
-    say({ plugins: { load: { paths: ["./shared/code"] } } });
+    say({ plugins: { load: { paths: [" ./shared/code "] } } });
     const fourth = commit();
     expect(includesChanged(git, third, fourth)).toEqual(["code"]);
     // Its code may go by it.

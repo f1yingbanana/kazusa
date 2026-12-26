@@ -451,9 +451,13 @@ const pluginPaths = (world: string): string[] =>
     .filter(isPluginFolder)
     .map((folder) => folder.replace(/^\.\/|\/$/g, ""));
 
-/** One as a release has it: OpenClaw takes it without the `./` too. */
-const pluginPath = (folder: string): string =>
-  path.isAbsolute(folder) ? folder : `./${path.posix.normalize(folder)}`;
+/** One as a release has it: Kazusa takes it with spaces or no `./` too. */
+function pluginPath(folder: string): string {
+  const trimmed = folder.trim();
+  return path.isAbsolute(trimmed)
+    ? trimmed
+    : `./${path.posix.normalize(trimmed)}`;
+}
 
 /** What of a world with these files people are warned of. */
 export const includedIn = (
@@ -708,7 +712,11 @@ export function withEarlier(
     for (const file of filesOf(git, earlier, release.withheld)) {
       // It may hold more than can be published by now.
       const rule = releaseRule(file.path);
-      if (!rule || isTooBig(rule, file.bytes, limits)) continue;
+      if (!rule) continue;
+      if (isTooBig(rule, file.bytes, limits)) {
+        skipped.push(file.path);
+        continue;
+      }
       const raw = text(git, ["cat-file", "blob", file.blob]);
       if (/^(#.*)?$/.test(raw)) bare.add(file.path);
       // Nobody can take a key out of an earlier version, so the file stays.

@@ -995,19 +995,71 @@ describe("a registry", () => {
     await twoMachines(seen);
     const source = published();
     const manifest = path.join(source, "package.json");
+    const listedWith = async (repository) => {
+      const pkg = JSON.parse(readFileSync(manifest));
+      put(manifest, JSON.stringify({ ...pkg, repository }));
+      git(source, "commit", "--quiet", "-am", "Its address");
+      git(source, "tag", "--force", "v0.3.0");
+      return (await listWorlds(kazusa(source).root)).map(({ id }) => id);
+    };
+    const { page, repository } = seen.world;
+    expect(
+      await listedWith({ type: "git", url: `${repository}.git` }),
+    ).not.toContain(page);
+    // Its creator can write anything there.
+    expect(await listedWith({ url: 42 })).toEqual(["demo", page]);
+    // Listed by where it is now, however old its manifest.
+    seen.world = { ...seen.world, repository: source };
+    expect(await listedWith("https://example.com/old.git")).toEqual(["demo"]);
+  }, 40_000);
+
+  it("moves a copy whose last release there took the same number", async () => {
+    const seen = await registry();
+    const { root, source } = kazusa();
+    await cloneWorld(root, "demo");
+    const player = kazusa(source);
+    await cloneWorld(player.root, "demo");
+    await publishWorld(root, { codes: codes() }, () => {});
+    seen.listed = true;
+    const { version } = seen.world;
+    const manifest = path.join(source, "package.json");
     put(
       manifest,
       JSON.stringify({
         ...JSON.parse(readFileSync(manifest)),
-        repository: { type: "git", url: `${seen.world.repository}.git` },
+        kazusa: { movedTo: seen.world.page },
       }),
     );
-    const { root } = kazusa(source);
-    release(source, "0.3.0");
-    expect((await listWorlds(root)).map(({ id }) => id)).not.toContain(
-      seen.world.page,
+    release(source, version);
+    await downloadLiveWorld(player.root, () => {});
+    await update(player);
+    await expect(checkLiveWorld(player.root)).resolves.toMatchObject({
+      current: { version },
+      newer: false,
+    });
+    git(path.join(root, WORLD), "config", "kazusa.published.from", source);
+    await publishWorld(root, { codes: codes() }, () => {});
+    const next = { latest: { commit: seen.world.commit }, newer: true };
+    await expect(checkLiveWorld(player.root)).resolves.toMatchObject(next);
+    // One that fails halfway is finished by downloading again.
+    const lock = path.join(player.live, ".git/config.lock");
+    writeFileSync(lock, "");
+    await expect(downloadLiveWorld(player.root, () => {})).rejects.toThrow();
+    rmSync(lock, { force: true });
+    await expect(checkLiveWorld(player.root)).resolves.toMatchObject({
+      ...next,
+      downloaded: false,
+    });
+    await downloadLiveWorld(player.root, () => {});
+    expect(git(player.live, "remote", "get-url", "origin")).toBe(
+      seen.world.repository,
     );
-  }, 40_000);
+    await update(player);
+    await expect(checkLiveWorld(player.root)).resolves.toMatchObject({
+      current: { version: seen.world.version },
+      newer: false,
+    });
+  }, 60_000);
 
   const TIDES = "shared/wiki/concepts/tides.md";
   const MOON = "shared/wiki/concepts/moon.md";
