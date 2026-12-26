@@ -335,12 +335,25 @@ function PublishWorld({ check }: { check: PublishCheck }) {
   const justOut = done && done.version !== after ? done.version : undefined;
   // Chosen for that version alone.
   if (justOut && isCurrent) setIsCurrent(false);
-  const why = ({ error, about }: PublishFailure): string =>
-    !about
-      ? error
-      : about.problem === "behind" || about.problem === "too-low"
-        ? t(about.problem, { version: about.version ?? "" })
-        : t(`problems.${about.problem}`);
+  function why({ error, about }: PublishFailure): string {
+    if (!about) return error;
+    const { problem, version = "", limit } = about;
+    if (problem === "behind" || problem === "too-low")
+      return t(problem, { version });
+    if (problem !== "too-big") return t(`problems.${problem}`);
+    if (!limit) return error;
+    const { of, unit, most } = limit;
+    return t(`tooBig.${of}`, {
+      limit:
+        unit === "files"
+          ? t(of === "page" ? "pageCount" : "fileCount", { count: most })
+          : format.number(most / 1024 ** (most < 1024 ** 3 ? 2 : 3), {
+              style: "unit",
+              unit: most < 1024 ** 3 ? "megabyte" : "gigabyte",
+              maximumFractionDigits: 1,
+            }),
+    });
+  }
   // What's said under it, with what to do, isn't said over it too.
   const error =
     failed ??
@@ -471,7 +484,11 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                   >
                     {why({
                       error: "",
-                      about: { problem, version: check.version ?? undefined },
+                      about: {
+                        problem,
+                        version: check.version ?? undefined,
+                        limit: check.limit ?? undefined,
+                      },
                     })}
                   </p>
                 ) : justOut ? null : (

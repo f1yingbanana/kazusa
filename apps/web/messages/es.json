@@ -3329,11 +3329,20 @@
       "blank": "{count, plural, one {# personaje empezará} other {# personajes empezarán}} sin conocer a nadie",
       "skipped": "{count, plural, one {# archivo excluido} other {# archivos excluidos}}",
       "skippedWhy": "Tipo no válido, demasiado grande o creado al jugar: {files}",
+      "tooBig": {
+        "all": "Este mundo supera el límite de {limit}.",
+        "page": "La wiki supera el límite de {limit}.",
+        "memory": "Los recuerdos de los personajes superan el límite total de {limit}.",
+        "settings": "Los archivos de ajustes superan el límite total de {limit}.",
+        "picture": "Las imágenes superan el límite total de {limit}.",
+        "voice": "Las voces superan el límite total de {limit}."
+      },
+      "fileCount": "{count, plural, one {# archivo} other {# archivos}}",
+      "pageCount": "{count, plural, one {# página} other {# páginas}}",
       "problems": {
         "not-yours": "Solo puedes publicar mundos que hayas empezado tú.",
         "updating": "Termina antes la actualización.",
         "unnamed": "Cambia el nombre de este mundo para publicarlo.",
-        "too-big": "Demasiado grande. El límite es 1 GB, 200 MB de voces y 5000 páginas de wiki (25 MB).",
         "changed": "Este mundo cambió mientras se publicaba."
       },
       "nameIt": "Cambiar nombre",

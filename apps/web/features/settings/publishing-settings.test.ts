@@ -34,6 +34,7 @@ vi.mock("@/hooks/use-general", () => ({
 
 const CHECK: PublishCheck = {
   problem: null,
+  limit: null,
   name: "Harbor Light",
   description: "A quiet harbor town.",
   page: null,
@@ -121,6 +122,20 @@ const show = () =>
     ),
   );
 const button = (name: string) => screen.findByRole("button", { name });
+
+it.each([
+  ["all", "bytes", 1024 ** 3, "This world is over the limit of 1 GB."],
+  ["page", "files", 5000, "The wiki is over the limit of 5,000 pages."],
+  ["voice", "bytes", 2e8, "The voices are over the total limit of 190.7 MB."],
+] as const)(
+  "says what's too big for the registry: %s",
+  async (of, unit, most, text) => {
+    check = { ...CHECK, problem: "too-big", limit: { of, unit, most } };
+    show();
+    await screen.findByText(text);
+    expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
+  },
+);
 
 it("checks again each time it's opened", async () => {
   const cache = new Map();

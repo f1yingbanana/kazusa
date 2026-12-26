@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
-  linkSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -136,7 +135,6 @@ describe("checkReleased", () => {
       "workspaces/ana/voice/voice.json",
       '{"recording":{"source":"recording","file":"me at home.wav"},"voices":{}}',
     ],
-    ["shared/wiki/huge.md", "a".repeat(201 * 1024)],
     ["shared/wiki/a\tb.md", "# A"],
     ...["kazusa", " kazusa", "Kazusa", "\u212Aazusa"].map((id) => [
       "package.json",
@@ -182,47 +180,8 @@ describe("checkReleased", () => {
     expect(check).not.toThrow();
   });
 
-  it("refuses more than 200 MB of voices", () => {
-    put("workspaces/ana/voice/reference.wav", "a".repeat(3 * 1024 ** 2));
-    for (let at = 0; at < 66; at++) {
-      const folder = path.join(world, `workspaces/ana${at}/voice`);
-      mkdirSync(folder, { recursive: true });
-      linkSync(
-        path.join(world, "workspaces/ana/voice/reference.wav"),
-        path.join(folder, "reference.wav"),
-      );
-    }
-    expect(check).toThrow("its voices are over 200 MB");
-  });
-
-  it("limits the World Wiki as a whole", () => {
-    const wiki = (pages: number, bytes: number) =>
-      overLimit(
-        Array.from({ length: pages }, (_, at) => ({
-          path: `shared/wiki/${at}.md`,
-          bytes,
-        })),
-      );
-    expect(wiki(5_000, 5_000)).toBeUndefined();
-    expect(wiki(5_001, 1)).toBe("its wiki has over 5,000 pages");
-    expect(wiki(1_000, 50 * 1024)).toBe("its wiki is over 25 MB");
-    const each = (file: string, bytes: number) =>
-      overLimit(
-        Array.from({ length: 1_000 }, (_, at) => ({
-          path: `workspaces/${at}/${file}`,
-          bytes,
-        })),
-      );
-    expect(each("MEMORY.md", 50 * 1024)).toBe(
-      "what its characters know is over 25 MB",
-    );
-    expect(each("stickers/stickers.json", 6_000)).toBe(
-      "its settings are over 5 MB",
-    );
-  });
-
   it("refuses names Windows keeps for itself", () => {
-    const taken = (file: string) => releaseRule(file, 1) === undefined;
+    const taken = (file: string) => releaseRule(file) === undefined;
     expect(taken("shared/wiki/characters/aux.md")).toBe(true);
     expect(taken("shared/wiki/Con/ana.md")).toBe(true);
     expect(taken("shared/wiki/lpt1.old.md")).toBe(true);
@@ -242,6 +201,41 @@ describe("checkReleased", () => {
   it("refuses one that doesn't say what it is", () => {
     rmSync(path.join(world, "package.json"));
     expect(check).toThrow("no package.json");
+  });
+});
+
+describe("overLimit", () => {
+  const files = (count: number, bytes: number, name: (at: number) => string) =>
+    Array.from({ length: count }, (_, at) => ({ path: name(at), bytes }));
+  const page = (at: number) => `shared/wiki/${at}.md`;
+
+  it("goes by what the registry takes, and by nothing without that", () => {
+    expect(overLimit(files(100_000, 1e6, page), {})).toBeUndefined();
+    expect(overLimit(files(3, 1, page), { all: { files: 3 } })).toBeUndefined();
+    expect(overLimit(files(4, 1, page), { all: { files: 3 } })).toEqual({
+      of: "all",
+      unit: "files",
+      most: 3,
+    });
+  });
+
+  it.each([
+    ["page", page],
+    ["memory", (at: number) => `workspaces/${at}/MEMORY.md`],
+    ["settings", (at: number) => `workspaces/${at}/stickers/stickers.json`],
+    ["picture", (at: number) => `workspaces/${at}/avatar.webp`],
+    ["voice", (at: number) => `workspaces/${at}/voice/reference.wav`],
+  ] as const)("holds all of a kind to its own limit: %s", (of, name) => {
+    const limits = { all: { bytes: 1000 }, [of]: { bytes: 10 } };
+    const others = files(5, 10, (at) => `shared/data/${at}.csv`);
+    expect(overLimit([...others, ...files(2, 5, name)], limits)).toBe(
+      undefined,
+    );
+    expect(overLimit([...others, ...files(3, 5, name)], limits)).toEqual({
+      of,
+      unit: "bytes",
+      most: 10,
+    });
   });
 });
 
@@ -295,6 +289,6 @@ describe("releaseRule", () => {
     "shared/wiki/a\nb.md",
     "SHARED/wiki/a.md",
   ])("refuses the name %j", (file) => {
-    expect(releaseRule(file, 1)).toBeUndefined();
+    expect(releaseRule(file)).toBeUndefined();
   });
 });

@@ -24,6 +24,7 @@ import {
   RELEASE_MANIFEST,
   hasLongFront,
   includesOf,
+  isTooBig,
   isCode,
   isKazusa,
   isPluginFolder,
@@ -31,6 +32,8 @@ import {
   releasedSettings,
   releaseRule,
   type Included,
+  type OverLimit,
+  type ReleaseLimits,
 } from "./release-files.ts";
 import {
   commitOf,
@@ -78,6 +81,8 @@ export class PublishError extends Error {
     readonly problem: PublishProblem;
     /** The version it's `behind`, or `too-low` for. */
     readonly version?: string;
+    /** What it's `too-big` for. */
+    readonly limit?: OverLimit;
   };
   constructor(message: string, about: PublishError["about"]) {
     super(message);
@@ -260,10 +265,12 @@ export function readRelease(
   {
     git,
     released,
+    limits = {},
     current = false,
   }: {
     readonly git?: Git;
     readonly released?: string;
+    readonly limits?: ReleaseLimits;
     readonly current?: boolean;
   } = {},
 ): Release {
@@ -272,7 +279,7 @@ export function readRelease(
   const inside = realpathSync(world);
   const othersOf = (commit: string | undefined, ...folders: string[]) =>
     (git && commit ? filesOf(git, commit, folders) : [])
-      .filter((file) => releaseRule(file.path, file.bytes)?.kind === "other")
+      .filter((file) => releaseRule(file.path)?.kind === "other")
       .map((file) => file.path);
   const others = new Set(othersOf(released, "shared", "workspaces"));
   for (const named of readManifest(world).files ?? []) {
@@ -284,7 +291,7 @@ export function readRelease(
     if (statSync(full).isDirectory()) walk(world, one, inIt);
     else inIt.push(one);
     for (const file of inIt)
-      if (releaseRule(file, 0)?.kind === "other") others.add(file);
+      if (releaseRule(file)?.kind === "other") others.add(file);
   }
   const plugins = pluginPaths(world);
   const isPlugins = (file: string) =>
@@ -304,7 +311,8 @@ export function readRelease(
     // Some folder on the way is a link, and could lead anywhere.
     if (realpathSync(full) !== path.join(inside, from)) return;
     const { size } = statSync(full);
-    const rule = releaseRule(file, size);
+    const known = releaseRule(file);
+    const rule = known && isTooBig(known, size, limits) ? undefined : known;
     if (rule?.kind === "picture" || rule?.kind === "voice") {
       files.push({ path: file, bytes: size });
       return;
@@ -422,7 +430,7 @@ export function readRelease(
   const shared: string[] = [];
   walk(world, "shared", shared);
   for (const file of shared)
-    if (releaseRule(file, 0)?.kind === "other") found.push(file);
+    if (releaseRule(file)?.kind === "other") found.push(file);
   const done = new Set([...files.map((file) => file.path), ...skipped]);
   for (const file of new Set(found)) if (!done.has(file)) add(file);
 
@@ -462,7 +470,7 @@ export function contentsOf(files: Release["files"]) {
   const contents = { pages: 0, pictures: 0, voices: 0, bytes: 0 };
   for (const file of files) {
     contents.bytes += file.bytes;
-    const kind = releaseRule(file.path, file.bytes)?.kind;
+    const kind = releaseRule(file.path)?.kind;
     if (kind === "page") contents.pages++;
     if (kind === "picture") contents.pictures++;
     if (kind === "voice") contents.voices++;
@@ -681,6 +689,7 @@ export function withEarlier(
   release: Release,
   earlier: string | undefined,
   starter?: string,
+  limits: ReleaseLimits = {},
 ): Release & {
   /** The names of those who slept and go out remembering nothing. */
   readonly blank: readonly string[];
@@ -698,7 +707,8 @@ export function withEarlier(
   if (earlier && release.withheld.length)
     for (const file of filesOf(git, earlier, release.withheld)) {
       // It may hold more than can be published by now.
-      if (!releaseRule(file.path, file.bytes)) continue;
+      const rule = releaseRule(file.path);
+      if (!rule || isTooBig(rule, file.bytes, limits)) continue;
       const raw = text(git, ["cat-file", "blob", file.blob]);
       if (/^(#.*)?$/.test(raw)) bare.add(file.path);
       // Nobody can take a key out of an earlier version, so the file stays.
@@ -710,7 +720,7 @@ export function withEarlier(
     const own = files.filter(
       (file) =>
         file.path.startsWith(`workspaces/${id}/`) &&
-        releaseRule(file.path, file.bytes)?.kind === "memory",
+        releaseRule(file.path)?.kind === "memory",
     );
     if (own.some((file) => !bare.has(file.path))) continue;
     const page = files.find(

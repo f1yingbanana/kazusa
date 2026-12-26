@@ -22,6 +22,7 @@ import {
   storeRelease,
   withEarlier,
 } from "./publish.ts";
+import type { ReleaseLimits } from "./release-files.ts";
 import { wentOverADay } from "./saves.ts";
 
 /** Called with each file as it's read. */
@@ -368,6 +369,20 @@ describe("readRelease", () => {
       voices: { openai: { id: "alloy", source: "preset" } },
     });
     expect(skipped).toEqual(["workspaces/ana/stickers/stickers.json"]);
+  });
+
+  it("leaves out and names a file bigger than the registry takes", () => {
+    put("shared/wiki/characters/ben.md", `# Ben\n${"a".repeat(100)}\n`);
+    put("shared/skills/bake/SKILL.md", "a".repeat(3000));
+    const skipped = (limits: ReleaseLimits) =>
+      readRelease(world, { limits }).skipped;
+    expect(skipped({})).toEqual([]);
+    expect(skipped({ page: { each: 100 } })).toEqual([
+      "shared/wiki/characters/ben.md",
+    ]);
+    expect(skipped({ all: { each: 2000 } })).toEqual([
+      "shared/skills/bake/SKILL.md",
+    ]);
   });
 
   it("leaves out a page with more front matter than a registry reads", () => {

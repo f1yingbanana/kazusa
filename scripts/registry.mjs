@@ -6,6 +6,7 @@
  */
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
+import { RELEASE_LIMITS } from "../apps/kazusa/plugins/kazusa/src/world/release-files.ts";
 import { WORLD_VERSION } from "../apps/kazusa/plugins/kazusa/src/world/versions.ts";
 
 /** Whether it leads to this machine. */
@@ -26,6 +27,8 @@ const RegistrySchema = z.object({
   name: z.string().trim().min(1).max(60),
   "worlds.v1": z.string().optional(),
   "publish.v1": z.string().optional(),
+  // Without them, or in a way this Kazusa doesn't know, it refuses by itself.
+  limits: RELEASE_LIMITS.catch({}),
 });
 
 /** A world's or a publish's ID: it goes in addresses and in git's config. */
@@ -205,6 +208,8 @@ export async function findRegistry(origin, signal) {
     // As a page there has it, however it was written.
     origin: new URL(origin).origin,
     publishes: publish !== undefined,
+    /** How much a world may have for it to be taken. */
+    limits: found.limits,
     /** The worlds it offers, newest first. */
     list: async () =>
       worlds

@@ -1,4 +1,7 @@
-import type { Included } from "../../../kazusa/plugins/kazusa/src/world/release-files.ts";
+import type {
+  Included,
+  OverLimit,
+} from "../../../kazusa/plugins/kazusa/src/world/release-files.ts";
 import type {
   PublishError,
   PublishProblem,
@@ -16,6 +19,8 @@ export interface PublishFailure {
 export interface PublishCheck {
   /** Why it can't be published as it is, if it can't. */
   readonly problem: Exclude<PublishProblem, "changed" | "too-low"> | null;
+  /** What it's `too-big` for. */
+  readonly limit: OverLimit | null;
   readonly name: string;
   readonly description: string;
   /** Its page at the registry, once it has been published: this is an update. */

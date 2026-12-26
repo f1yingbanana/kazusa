@@ -3329,11 +3329,20 @@
       "blank": "캐릭터 {count}명이 아무도 모르는 채로 시작합니다",
       "skipped": "제외된 파일 {count}개",
       "skippedWhy": "지원하지 않는 형식이거나, 너무 크거나, 플레이 중에 생긴 파일입니다: {files}",
+      "tooBig": {
+        "all": "이 월드가 한도({limit})를 넘었습니다.",
+        "page": "위키가 한도({limit})를 넘었습니다.",
+        "memory": "캐릭터의 기억이 전체 한도({limit})를 넘었습니다.",
+        "settings": "설정 파일이 전체 한도({limit})를 넘었습니다.",
+        "picture": "이미지가 전체 한도({limit})를 넘었습니다.",
+        "voice": "음성이 전체 한도({limit})를 넘었습니다."
+      },
+      "fileCount": "파일 {count, number}개",
+      "pageCount": "{count, number}쪽",
       "problems": {
         "not-yours": "직접 시작한 월드만 게시할 수 있습니다.",
         "updating": "먼저 업데이트를 마치세요.",
         "unnamed": "게시하려면 이 월드의 이름을 바꾸세요.",
-        "too-big": "너무 큽니다. 최대 전체 1GB, 음성 200MB, 위키 5,000쪽(25MB)입니다.",
         "changed": "게시하는 동안 이 월드가 바뀌었습니다."
       },
       "nameIt": "이름 바꾸기",

@@ -18,7 +18,11 @@ only a registry on this machine may name such an address.
 {
   "name": "Harbor",
   "worlds.v1": "https://harbor.example/api/worlds",
-  "publish.v1": "https://harbor.example/api/publishes"
+  "publish.v1": "https://harbor.example/api/publishes",
+  "limits": {
+    "all": { "files": 50000, "bytes": 1073741824, "each": 104857600 },
+    "page": { "files": 5000, "bytes": 26214400, "each": 51200 }
+  }
 }
 ```
 
@@ -26,6 +30,15 @@ An address may be relative to the origin. This file may redirect, three times at
 most and never to this machine; the addresses in it may not. A registry that
 takes no worlds leaves `publish.v1` out. A change that an older Kazusa couldn't
 read gets a new key (`worlds.v2`) beside the old one.
+
+`limits` is how much a world may have for the registry to take it. How much to
+host is its own choice, so Kazusa has no numbers of its own. `all` is every
+file, `page` the World Wiki, `memory` what characters know, and `settings`,
+`picture` and `voice` as in the table below. Each may say how many `files`, how
+many `bytes` together, and how big `each` is. Kazusa leaves out a file that's
+bigger and names it, and says so before it uploads anything when the whole is
+over. With no `limits`, or in a way Kazusa doesn't know, the registry refuses by
+itself. It has to check them again either way: an upload can hold anything.
 
 Everything else answers `{ "data": … }`, or an error status with
 `{ "error": { "code", "message" } }`. `message` is shown to the player as it is.
@@ -240,17 +253,20 @@ what comes in from a registry. A registry holds its own copy and should refuse
 the rest too. Anything in the world's own folders may go. What Kazusa reads
 settings from has to be what it knows.
 
-| Files                                                                         | Limits                                                                               |
-| :---------------------------------------------------------------------------- | :----------------------------------------------------------------------------------- |
-| `package.json`                                                                | Listed fields only; `renames` only from page ID to page ID; plugins only in `shared` |
-| `shared/wiki/**.md`                                                           | 50 KB each, 4 KB of it front matter; 5,000 pages, 25 MB                              |
-| `MEMORY.md` and `wiki/{characters,concepts,entities}/**.md` of each character | 50 KB each, 4 KB of it front matter; 25 MB together                                  |
-| `stickers.json`, `portraits.json`, `backdrops.json`, `voice.json`             | Known fields only, 5 MB together; voices only a provider's                           |
-| Cover, display pictures, stickers, portraits and backdrops: WebP, PNG, JPEG   | 5 MB each                                                                            |
-| `voice/reference.wav`                                                         | 3 MB each, 200 MB together                                                           |
-| `skills/` of the world and of each character                                  | 100 MB each, GitHub's limit                                                          |
-| Anything else in `shared/` and `workspaces/<id>/`                             | 100 MB each                                                                          |
-| All of it                                                                     | 1 GB and 50,000 files; plain files, no links or programs                             |
+| Files                                                                         | Kind       | What's in them                                                                       |
+| :---------------------------------------------------------------------------- | :--------- | :----------------------------------------------------------------------------------- |
+| `package.json`                                                                | `settings` | Listed fields only; `renames` only from page ID to page ID; plugins only in `shared` |
+| `shared/wiki/**.md`                                                           | `page`     | Up to 4 KB of front matter                                                           |
+| `MEMORY.md` and `wiki/{characters,concepts,entities}/**.md` of each character | `memory`   | Up to 4 KB of front matter                                                           |
+| `stickers.json`, `portraits.json`, `backdrops.json`, `voice.json`             | `settings` | Known fields only; voices only a provider's                                          |
+| Cover, display pictures, stickers, portraits and backdrops                    | `picture`  | WebP, PNG or JPEG                                                                    |
+| `voice/reference.wav`                                                         | `voice`    |                                                                                      |
+| `skills/` of the world and of each character                                  |            | Anything                                                                             |
+| Anything else in `shared/` and `workspaces/<id>/`                             |            | Anything                                                                             |
+
+All are plain files, no links or programs. What comes in from a registry is held
+to these rules, but to none of its `limits`: once it lowered one, worlds it had
+taken before would stop working.
 
 **Never**, whatever the table says: diaries (`wiki/days/`), `shared/stats.json`,
 databases and `openclaw.json`. `shared/memory-vectors.sqlite` is the one

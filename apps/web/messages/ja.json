@@ -3329,11 +3329,20 @@
       "blank": "{count}人のキャラクターが、誰のことも知らない状態で始まります",
       "skipped": "含まれないファイル：{count}件",
       "skippedWhy": "対応していない形式か、大きすぎるか、プレイ中に作られたものです：{files}",
+      "tooBig": {
+        "all": "このワールドは上限の{limit}を超えています。",
+        "page": "Wikiが上限の{limit}を超えています。",
+        "memory": "キャラクターの記憶が合計の上限（{limit}）を超えています。",
+        "settings": "設定ファイルが合計の上限（{limit}）を超えています。",
+        "picture": "画像が合計の上限（{limit}）を超えています。",
+        "voice": "ボイスが合計の上限（{limit}）を超えています。"
+      },
+      "fileCount": "{count, number}ファイル",
+      "pageCount": "{count, number}ページ",
       "problems": {
         "not-yours": "公開できるのは、自分で始めたワールドだけです。",
         "updating": "先にアップデートを終えてください。",
         "unnamed": "公開するには、このワールドの名前を変えてください。",
-        "too-big": "大きすぎます。上限は合計1 GB、ボイス200 MB、Wiki 5,000ページ（25 MB）です。",
         "changed": "公開中にこのワールドが変わりました。"
       },
       "nameIt": "名前を変更",

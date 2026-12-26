@@ -910,10 +910,21 @@ async function readPublish(root, signal, over, current) {
   const own = readRelease(world, {
     git,
     released: earlier && commitOf(git, earlier),
+    limits: registry?.limits,
     current,
   });
-  const release = withEarlier(git, own, earlier, bundledStarter(root));
+  const release = withEarlier(
+    git,
+    own,
+    earlier,
+    bundledStarter(root),
+    registry?.limits,
+  );
   const contents = contentsOf(release.files);
+  const limit = overLimit(
+    [...release.files, { path: "package.json", bytes: 0 }],
+    registry?.limits ?? {},
+  );
   const problem =
     entry && !published && registry && !known
       ? "not-yours"
@@ -923,7 +934,7 @@ async function readPublish(root, signal, over, current) {
           ? "behind"
           : title.name === starterName(root)
             ? "unnamed"
-            : overLimit([...release.files, { path: "package.json", bytes: 0 }])
+            : limit
               ? "too-big"
               : null;
   return {
@@ -948,6 +959,7 @@ async function readPublish(root, signal, over, current) {
     blank: newest && !earlier ? [] : release.blank,
     contents,
     problem,
+    limit,
   };
 }
 
@@ -996,6 +1008,7 @@ export async function checkPublish(root) {
     blank,
     contents,
     problem,
+    limit,
   } = await readPublish(root);
   if (!registry) return { problem: "unavailable" };
   const last = latest?.version ?? null;
@@ -1004,6 +1017,7 @@ export async function checkPublish(root) {
   const before = pagesOf(git, commitOf(git, since?.commit ?? PLAY) ?? PLAY);
   return {
     problem,
+    limit: problem === "too-big" ? limit : null,
     ...title,
     page: entry?.page ?? null,
     version: last,
@@ -1083,6 +1097,7 @@ export async function publishWorld(
     release,
     contents,
     problem,
+    limit,
     latest,
     before: elsewhere,
     last,
@@ -1093,6 +1108,7 @@ export async function publishWorld(
     throw new PublishError(`This world can't be published: ${problem}.`, {
       problem,
       version: latest?.version,
+      limit,
     });
   const checkTyped = (after) => {
     if (typed && after && compareVersions(typed, after) <= 0)
@@ -1195,6 +1211,7 @@ export async function publishWorld(
       stored,
       isBehind ? (last?.commit ?? upload.parent) : before,
       bundledStarter(root),
+      registry.limits,
     ),
   );
   const version =

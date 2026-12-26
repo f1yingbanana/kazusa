@@ -574,6 +574,7 @@ describe("a registry", () => {
             name: "Harbor Registry",
             "worlds.v1": "/worlds",
             "publish.v1": `${seen.origin}/publishes`,
+            limits: seen.limits,
           }),
         );
       if (pathname === "/worlds")
@@ -1748,6 +1749,31 @@ describe("a registry", () => {
       expect(readFileSync(start, "utf8")).toContain("harbor");
     }, 40_000);
   });
+
+  it("goes by the registry's limits, and keeps what it took before they fell", async () => {
+    const seen = await registry();
+    const { root, live, name } = await started();
+    name("Harbor");
+    put(path.join(live, "shared/wiki/characters/mika.md"), "# Mika\n");
+    await publishWorld(root, { codes: codes() }, () => {});
+    seen.limits = { page: { files: 1 } };
+    put(path.join(live, "shared/wiki/characters/ren.md"), "# Ren\n");
+    const limit = { of: "page", unit: "files", most: 1 };
+    await expect(checkPublish(root)).resolves.toMatchObject({
+      problem: "too-big",
+      limit,
+    });
+    await expect(
+      publishWorld(root, { codes: codes() }, () => {}),
+    ).rejects.toMatchObject({ about: { problem: "too-big", limit } });
+    expect(seen.started).toHaveLength(1);
+    seen.listed = true;
+    const player = kazusa();
+    await cloneWorld(player.root, seen.world.page);
+    expect(
+      existsSync(path.join(player.live, "shared/wiki/characters/mika.md")),
+    ).toBe(true);
+  }, 40_000);
 
   it("names who would start with no memories", async () => {
     const seen = await registry();
