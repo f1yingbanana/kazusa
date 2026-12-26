@@ -1633,6 +1633,21 @@ describe("a registry", () => {
     expect(published()).toContain("the tides");
   }, 40_000);
 
+  it("leaves a save alone that's loaded while the registry takes one", async () => {
+    await registry();
+    const first = await started();
+    first.name("Harbor");
+    put(path.join(first.live, "shared/wiki/characters/mika.md"), "# Mika\n");
+    put(path.join(first.live, "workspaces/mika/MEMORY.md"), "# Mika\n");
+    const start = path.join(first.live, "workspaces/mika/.start/MEMORY.md");
+    put(start, "# Mika\n\nI know the harbor.\n");
+    const save = await saved(first);
+    await publishWorld(first.root, { codes: codes(), current: true }, (at) => {
+      if (at.stage === "checking") save.load();
+    });
+    expect(readFileSync(start, "utf8")).toContain("the harbor");
+  }, 40_000);
+
   it("keeps what characters were published knowing, from a save older than any version", async () => {
     const seen = await registry();
     const first = await started();

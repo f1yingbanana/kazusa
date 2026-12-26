@@ -353,6 +353,28 @@ it("sends what characters know now only when told to", async () => {
   fireEvent.click(await button("Publish update"));
   const again = await screen.findByRole("switch", { name: label });
   expect(again.getAttribute("aria-checked")).toBe("false");
+  cleanup();
+
+  // So too once a later one is out from elsewhere.
+  check = { ...CHECK, slept: true, version: "1.0.0", next: "1.0.1" };
+  states = [
+    { publishing: null, last: null },
+    { publishing: null, last: out },
+  ];
+  show();
+  fireEvent.click(await screen.findByRole("switch", { name: label }));
+  const next = await button("Publish update");
+  await waitFor(() => expect(next).toHaveProperty("disabled", false));
+  fireEvent.click(next);
+  expect(await screen.findByText("Published")).toBeTruthy();
+  check = { ...check, version: "1.1.0", next: "1.1.1" };
+  await lookUpAgain();
+  const later = await screen.findByRole("switch", { name: label });
+  expect(later.getAttribute("aria-checked")).toBe("false");
+  // One chosen since stays, whatever is looked up again.
+  fireEvent.click(later);
+  await lookUpAgain();
+  expect(later.getAttribute("aria-checked")).toBe("true");
 });
 
 it("warns that a newer version is out, and publishes without it if told to", async () => {

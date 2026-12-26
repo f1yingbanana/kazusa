@@ -1172,7 +1172,7 @@ export async function publishWorld(
   report({ stage: "checking", percent: 100 });
   // The version it answers with may be a later one, when it's asked twice.
   const { status, page } = await publish.finish(commit, version);
-  standOnPublished(
+  const stands = standOnPublished(
     git,
     {
       commit,
@@ -1182,7 +1182,7 @@ export async function publishWorld(
     },
     stood,
   );
-  if (current)
+  if (current && stands)
     for (const id of own.slept) dropStart(path.join(world, "workspaces", id));
   return { version, listed: status === "released", page };
 }

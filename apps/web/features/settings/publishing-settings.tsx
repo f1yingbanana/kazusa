@@ -262,6 +262,8 @@ function PublishWorld({ check }: { check: PublishCheck }) {
       ? last
       : undefined;
   const justOut = done && done.version !== after ? done.version : undefined;
+  // Chosen for that version alone.
+  if (justOut && isCurrent) setIsCurrent(false);
   const why = ({ error, about }: PublishFailure): string =>
     !about
       ? error
@@ -303,7 +305,6 @@ function PublishWorld({ check }: { check: PublishCheck }) {
     if (check.version !== justOut) await refresh(PUBLISH_CHECK_KEY);
     setDraft(undefined);
     setWrong(undefined);
-    setIsCurrent(false);
     setAfter(justOut);
   }
 

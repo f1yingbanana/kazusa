@@ -681,7 +681,7 @@ export function setTagsAside(git: Git): void {
 /**
  * Stands the world on the version just published from it, as its copies do, so
  * what is published elsewhere next reaches it as an update. Unless it has other
- * files by now (`leaveSent`), which may lack what the version has.
+ * files by now (`leaveSent`), which may lack what the version has: then false.
  */
 export function standOnPublished(
   git: Git,
@@ -692,21 +692,20 @@ export function standOnPublished(
     readonly entry: RegistryEntry;
   },
   from: string,
-): void {
+): boolean {
   const { commit, version, repository, entry } = release;
   tagRelease(git, `v${version}`, commit);
   git(["config", "remote.origin.url", repository]);
   setRegistryEntry(git, "installed", entry);
   setRegistryEntry(git, "published", entry);
   if (!contains(git, commit, from)) git(["update-ref", `${OWN}${from}`, from]);
-  if (
-    changeRefs(git, [
-      `update refs/heads/${PLAY} ${commit} ${from}`,
-      `delete ${SENT} ${commit}`,
-      `delete ${OVER}`,
-    ])
-  )
-    git(["read-tree", commit]);
+  const stands = changeRefs(git, [
+    `update refs/heads/${PLAY} ${commit} ${from}`,
+    `delete ${SENT} ${commit}`,
+    `delete ${OVER}`,
+  ]);
+  if (stands) git(["read-tree", commit]);
+  return stands;
 }
 
 /** Git with a registry's key for one repository, and no other sign-in. */
