@@ -37,6 +37,7 @@ import { openTaskStore } from "../taskman/store.ts";
 import { notesOf, openNotesStore } from "../taskman/notes.ts";
 import { personLabel } from "../person-label.ts";
 import type { Player } from "../player.ts";
+import type { VoiceMoments } from "../voices/moment.ts";
 import { pluginSkillText } from "../skill-text.ts";
 import { formatCompany, type Company } from "../messaging/company.ts";
 import { spokenByCharacters } from "../world/language.ts";
@@ -127,8 +128,8 @@ interface ContextEngineDeps {
   >;
   /** The character's brain run under way, if any (`currentBrainRun`). */
   readonly runOf?: (agentId: string) => string | undefined;
-  /** Whether they can be heard now, so voice messages are theirs to send. */
-  readonly voiced?: (agentId: string) => Promise<boolean>;
+  /** The voice message this turn was offered, if it was (`voices/moment.ts`). */
+  readonly voiceOffer?: VoiceMoments["offered"];
   /** The person at the keyboard and who they play, for the system agent. */
   readonly player?: Pick<Player, "person" | "playing">;
 }
@@ -264,7 +265,7 @@ function createContextEngine(
     feelings,
     states,
     whereabouts,
-    voiced: isVoiced,
+    voiceOffer,
     presence,
     memory,
     runOf = currentBrainRun,
@@ -493,7 +494,7 @@ function createContextEngine(
       ? await readOptionalWorkspaceFile(workspaceDir, "MEMORY.md")
       : undefined;
     const voice = card ? characterVoice(card.page) : undefined;
-    const voiced = voice ? ((await isVoiced?.(self)) ?? false) : false;
+    const voiceFor = voice ? voiceOffer?.(self)?.to : undefined;
     const language = card ? spokenByCharacters() : undefined;
     // The console's standing rules, as who it wears or as itself.
     const operatorName = player?.person.name ?? "the operator";
@@ -535,7 +536,8 @@ function createContextEngine(
       ...(page !== undefined
         ? {
             characterPage: page,
-            ...(voice ? { voice, voiced } : {}),
+            ...(voice ? { voice } : {}),
+            ...(voiceFor ? { voiceFor } : {}),
             ...(language ? { language } : {}),
             authoredMemory: authoredMemory ?? "",
             ...(consoleRules ? { authoredGuidance: consoleRules } : {}),

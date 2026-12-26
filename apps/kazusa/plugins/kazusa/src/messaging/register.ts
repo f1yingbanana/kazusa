@@ -13,6 +13,7 @@ import {
   type OpenClawPluginToolContext,
 } from "openclaw/plugin-sdk/core";
 import { publishSessionTranscriptUpdateByIdentity } from "openclaw/plugin-sdk/session-transcript-runtime";
+import type { VoiceMoments } from "../voices/moment.ts";
 import type { Agent } from "@kazusa/client";
 import { registerMessagingHttp } from "./http.ts";
 import type { SentPictures } from "../sent-pictures/register.ts";
@@ -58,6 +59,7 @@ import {
   sendMessageSchema,
   speakSchema,
   written,
+  spokenWords,
   tidyBubbles,
   type ChatConversation,
   type ChatSummary,
@@ -209,6 +211,7 @@ export function registerMessaging(
   deps: {
     readonly clock: Pick<Clock, "init" | "time" | "now">;
     readonly perception: Pick<Perception, "receive"> &
+      Partial<Pick<Perception, "holdBack">> &
       Partial<
         Pick<
           Perception,
@@ -234,8 +237,8 @@ export function registerMessaging(
     readonly onSent?: () => Promise<void>;
     /** The outfit word a character wears, or nothing in the usual clothes. */
     readonly wearing?: (agentId: string) => string | undefined;
-    /** Whether a character can be heard, so voice messages are theirs to send. */
-    readonly voiced?: (agentId: string) => boolean;
+    /** The voice messages turns are offered (`voices/moment.ts`). */
+    readonly voice?: Pick<VoiceMoments, "offered" | "use">;
     /** Where a participant stands, for speaking aloud. */
     readonly placeOf?: MessagingDeps["placeOf"];
     /** The trip someone is on, for what they say to themselves on the way. */
@@ -633,6 +636,7 @@ export function registerMessaging(
             )
           : [];
         const offered = moodsOf(self);
+        const offer = self ? deps.voice?.offered(self) : undefined;
         /**
          * The lines of what was said or texted, at most `maxBubbles`: more is a
          * speech, refused so it is said in parts (with one string, 3% of calls
@@ -673,8 +677,7 @@ export function registerMessaging(
             ...worded("send_message", z.toJSONSchema(sendMessageSchema), {
               maxBubbles: messagingConfig.maxBubbles,
               stickers: names.join(", ") || "none",
-              voice:
-                self && deps.voiced?.(self) ? text("kazusa-tools#voice") : "",
+              voice: offer ? text("kazusa-tools#voice", { who: offer.to }) : "",
             }),
             label: "Send Message",
             // Speech is how characters act on most turns; keep its schema
@@ -711,6 +714,20 @@ export function registerMessaging(
                 throw new Error(
                   text("kazusa-results#text-only", {}, { agentId }),
                 );
+              const [there] = console
+                ? []
+                : await messaging.chatFacts(agentId, [params.sessionKey]);
+              if (
+                there &&
+                (await deps.perception.holdBack?.(
+                  agentId,
+                  params.sessionKey,
+                  there.lastSpokeAt,
+                ))
+              )
+                throw new Error(
+                  text("kazusa-results#left-chat", {}, { agentId }),
+                );
               const senderName = await characterName(api, config, agentId);
               // A sticker is sent as its description, frozen now. Any of theirs
               // is taken: the tool lists those of what they are wearing, and
@@ -722,9 +739,14 @@ export function registerMessaging(
                 false,
               ).map((line) => {
                 const bubble = written(line, [], false);
-                // Copied from a chat by someone who can't be heard: a text.
-                if ("voice" in bubble)
-                  return deps.voiced?.(agentId) ? bubble : bubble.text;
+                // Nothing said, not offered this turn, or to someone else:
+                // a text.
+                if ("voice" in bubble) {
+                  const said = spokenWords(bubble.text);
+                  return said && deps.voice?.use(agentId, params.sessionKey)
+                    ? { ...bubble, text: said }
+                    : bubble.text;
+                }
                 if (!("sticker" in bubble)) return bubble.text;
                 const sticker = own?.stickers.get(bubble.sticker);
                 if (!sticker)

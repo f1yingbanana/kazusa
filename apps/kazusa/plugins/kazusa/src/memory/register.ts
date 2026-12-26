@@ -1,5 +1,6 @@
 import { castOf, createConsole } from "../console.ts";
 import { existsSync, readFileSync } from "node:fs";
+import type { Acquaintance } from "../voices/moment.ts";
 import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -306,6 +307,11 @@ export interface MemoryService {
   readonly hasPageOn: (agentId: string, other: string) => boolean;
   /** Public display name for a wiki link; never returns page contents. */
   readonly pageName: (reference: string) => string | undefined;
+  /**
+   * Two people as one of them knows the other: both world pages in brief, and
+   * their own page about them. For judging how close they are.
+   */
+  readonly acquaintance: (agentId: string, otherId: string) => Acquaintance;
   /**
    * Starts the embedding `prefetch` will want for this request, without
    * waiting: Perception calls it as it hands a brain its messages, so the
@@ -926,6 +932,22 @@ export function registerMemory(
       const world = index.world();
       const id = world.resolve(reference);
       return id ? world.pages.get(id)?.name : undefined;
+    },
+    acquaintance: (agentId, otherId) => {
+      const brief = (id: string, page: Page | undefined) => ({
+        name: page?.name ?? id,
+        ...(page?.summary ? { summary: page.summary } : {}),
+        ...(page?.relation ? { relation: page.relation } : {}),
+        ...(page?.in.length ? { groups: page.in.map(({ ref }) => ref) } : {}),
+        ...(page?.lead ? { about: page.lead.slice(0, 500) } : {}),
+      });
+      const world = index.world();
+      const yours = index.personal(agentId).get(otherId);
+      return {
+        you: brief(agentId, world.pages.get(agentId)),
+        them: brief(otherId, world.pages.get(otherId)),
+        ...(yours ? { yours: brief(otherId, yours) } : {}),
+      };
     },
     embedder: currentEmbedder,
     fillIn: () => embedInBackground(),

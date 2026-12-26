@@ -6,8 +6,13 @@ import type {
 } from "openclaw/plugin-sdk/decisions";
 import type { SessionCatalogTranscriptItem } from "openclaw/plugin-sdk/session-catalog";
 import { z } from "zod";
+import { isOutsider } from "../identity.ts";
 import type { SpeechFacts } from "../messaging/floor.ts";
-import type { ChatFacts, OpenChat } from "../messaging/messaging.ts";
+import type {
+  ChatFacts,
+  GroupTraffic,
+  OpenChat,
+} from "../messaging/messaging.ts";
 import {
   REPLY_RUBRIC,
   type ReplyFacts,
@@ -89,6 +94,8 @@ export function assembleDecisionContext(
     readonly chats?: readonly ChatFacts[];
     /** Shown only when their private texts are scored. */
     readonly phone?: readonly OpenChat[];
+    /** Of the group whose lines are scored (`reply-score.ts`). */
+    readonly traffic?: GroupTraffic;
     /** The conversation asked about by `still_following`, if any. */
     readonly quietIn?: QuietConversation;
     /** Every name they answer to (`namesOf`), to tell a line meant for them. */
@@ -363,11 +370,8 @@ export function addressesThem(
 
 export const PerceptionRubricSchema = z.object({
   instructions: z.string().min(1),
-  /**
-   * Optional: without it, or with one that can't be read, private texts are
-   * judged like anything else (`createReplyRubricCheck` warns).
-   */
-  reply: REPLY_RUBRIC.optional().catch(undefined),
+  /** A `REPLY_RUBRIC`, or the parts of one an override changes. */
+  reply: z.unknown().optional(),
   questions: z.object({
     wake_decision: z.object({
       description: z.string().optional(),
@@ -430,21 +434,37 @@ export const PerceptionRubricSchema = z.object({
   }),
 });
 
-export type PerceptionSkillRubric = z.infer<typeof PerceptionRubricSchema>;
+export type PerceptionSkillRubric = z.infer<typeof PerceptionRubricSchema> & {
+  readonly reply: ReplyRubric;
+};
 
 /**
  * Validates and extracts the Perception rubric schema directly from SKILL.md
  * YAML frontmatter (shared/skills/perception/SKILL.md or workspace override).
+ * What an override's `reply` leaves out is that of `shipped`, Kazusa's own, and
+ * so is all of it when it can't be read (`unreadable`).
  */
 export function parsePerceptionSkill(
   input: string | ParsedSkillDocument,
+  shipped?: ParsedSkillDocument,
+  unreadable?: () => void,
 ): PerceptionSkillRubric {
   const frontmatter =
     typeof input === "string"
       ? parseSkillMarkdown(input).frontmatter
       : input.frontmatter;
   const rawRubric = frontmatter?.rubric;
-  return PerceptionRubricSchema.parse(rawRubric);
+  const rubric = PerceptionRubricSchema.parse(rawRubric);
+  const ours = shipped && parsePerceptionSkill(shipped).reply;
+  const written = rubric.reply ?? {};
+  const { data } =
+    typeof written === "object"
+      ? REPLY_RUBRIC.safeParse({ ...ours, ...written })
+      : {};
+  if (!data) unreadable?.();
+  const reply = data ?? ours;
+  if (!reply) throw new Error("The perception rubric has no usable reply part");
+  return { ...rubric, reply };
 }
 
 export function buildDecisionQuestions(
@@ -556,20 +576,16 @@ export function quietConversationOf(batch: DecisionBatch): string | undefined {
 
 /**
  * Whether these lines are scored (`reply-score.ts`): all from one private chat,
- * for someone not thinking, under a rubric that scores them.
+ * or one group, for someone not thinking.
  */
-export function scoresReply(
-  rubric: PerceptionSkillRubric,
-  request: DecisionContextRequest,
-): boolean {
+export function scoresReply(request: DecisionContextRequest): boolean {
   const { incomingBundle: incoming, brainStatus, speech } = request;
   const sessionKey = incoming[0]?.sessionKey;
   return (
-    rubric.reply !== undefined &&
     brainStatus === "idle" &&
     !speech &&
     sessionKey !== undefined &&
-    sessionKey.includes(":chat:direct:") &&
+    (sessionKey.includes(":chat:direct:") || isGroupChat(sessionKey)) &&
     incoming.every(
       (item) => item.sessionKey === sessionKey && !item.deadline && !item.idle,
     )
@@ -583,7 +599,7 @@ interface ScoredQuestion {
 
 /** Each scored thing is its own question, seeing none of the others. */
 function replyQuestions(
-  { questions }: ReplyRubric,
+  { questions, group }: ReplyRubric,
   incoming: readonly Stimulus[],
 ): Record<string, DecisionQuestion> {
   const { need, pull, free, spark, left } = questions;
@@ -591,12 +607,17 @@ function replyQuestions(
     (item) => item.silence,
   )
     ? { left, pull, free }
-    : { need, pull, free, spark };
+    : isGroupChat(incoming[0]?.sessionKey)
+      ? { need: group.need, pull, free, spark, duty: group.duty }
+      : { need, pull, free, spark };
   const batch: Record<string, DecisionQuestion> = {};
   for (const [name, { description, criteria }] of Object.entries(asked))
     batch[name] = { type: "choice", instructions: description, criteria };
   return batch;
 }
+
+const isGroupChat = (sessionKey: string | undefined): boolean =>
+  Boolean(sessionKey?.includes(":chat:group:"));
 
 /** Another private chat is going on when it had a message this lately. */
 const LIVE_MS = 10 * 60_000;
@@ -604,22 +625,43 @@ const LIVE_MS = 10 * 60_000;
 function replyFacts(
   params: Pick<
     Parameters<typeof assembleDecisionContext>[0],
-    "agentId" | "simTime" | "activeTask" | "incomingBundle" | "chats" | "phone"
+    | "agentId"
+    | "simTime"
+    | "activeTask"
+    | "incomingBundle"
+    | "chats"
+    | "phone"
+    | "traffic"
+    | "names"
   >,
   { habits, weights, again }: ReplyRubric,
 ): ReplyFacts {
   const { simTime, activeTask: task, incomingBundle, phone = [] } = params;
   const sessionKey = incomingBundle[0]?.sessionKey;
   const here = phone.find((chat) => chat.sessionKey === sessionKey);
-  const spokeAt = params.chats?.find(
-    (chat) => chat.sessionKey === sessionKey,
-  )?.lastSpokeAt;
+  const facts = params.chats?.find((chat) => chat.sessionKey === sessionKey);
+  const spokeAt = facts?.lastSpokeAt;
+  const inGroup = isGroupChat(sessionKey);
+  const naming = inGroup
+    ? incomingBundle.filter((item) =>
+        addressesThem(
+          item.text,
+          facts ?? { kind: "group", memberCount: PAIR + 1 },
+          params.names ?? [],
+        ),
+      )
+    : [];
+  const group = inGroup
+    ? { named: naming.length > 0, mine: params.traffic?.mine ?? 0 }
+    : undefined;
   const left = task ? Date.parse(task.endAt) - simTime : 0;
   return {
     about: incomingBundle.some((item) => item.silence) ? "silence" : "text",
     habit: habits[params.agentId] ?? "ORDINARY",
     counts: {
-      texts: here?.messages ?? incomingBundle.length,
+      texts:
+        (group ? params.traffic?.lines : here?.messages) ??
+        incomingBundle.length,
       live: phone.filter(
         (chat) =>
           chat.sessionKey !== sessionKey && simTime - chat.lastAt < LIVE_MS,
@@ -628,6 +670,10 @@ function replyFacts(
       minutesLeft: left > 0 ? left / 60_000 : null,
       asleep: task?.type === "sleeping" && left > 0,
       player: incomingBundle.some((item) => item.byPlayer),
+      outsider: (naming.length > 0 ? naming : incomingBundle).some((item) =>
+        isOutsider(item.sender),
+      ),
+      ...(group ? { group } : {}),
     },
     weights,
     again,
@@ -659,12 +705,11 @@ export function assembleDecisionBatch(
     ...params,
     ...(quietIn ? { quietIn } : {}),
   });
-  const scored = params.phone && rubric.reply;
-  if (scored)
+  if (params.phone)
     return {
       state,
-      questions: replyQuestions(scored, params.incomingBundle),
-      reply: replyFacts(params, scored),
+      questions: replyQuestions(rubric.reply, params.incomingBundle),
+      reply: replyFacts(params, rubric.reply),
     };
   const questions = buildDecisionQuestions(
     params.brainStatus,

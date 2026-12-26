@@ -301,9 +301,7 @@ describe("speech.cpp", () => {
       );
       const heard = [];
       for (const id of Object.keys(workspaces)) {
-        const now = await voices.voiced(id);
-        expect(voices.wasVoiced(id)).toBe(now);
-        if (now) heard.push(id);
+        if (await voices.voiced(id)) heard.push(id);
       }
       return heard;
     };

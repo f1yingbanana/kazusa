@@ -250,6 +250,8 @@ export interface MessageStore {
   audienceOf(chatId: string): string[];
   /** Messages for the timeline, newest first. */
   log(window: LogWindow): MessageDelivery[];
+  /** When `sender` sent voice messages, from sim time `since` on. */
+  voicedAt(sender: string, since: number): number[];
   /**
    * The chats whose id starts with `prefix` in which both `participant` and
    * someone else sent or received a message from sim time `since` on, the one
@@ -901,6 +903,9 @@ function createStore({
   );
   const audience = db.prepare(
     "SELECT DISTINCT participant FROM received WHERE chat = ? ORDER BY participant",
+  );
+  const voiced = db.prepare(
+    "SELECT timestamp FROM messages WHERE sender = ? AND timestamp >= ? AND json_extract(body, '$.params.type') = 'voice'",
   );
   // Someone else is looked for once a chat, not once a message.
   const shared = db.prepare(
@@ -1569,6 +1574,10 @@ function createStore({
           );
     },
     log,
+    voicedAt: (sender, since) =>
+      (voiced.all(sender, since) as unknown as { timestamp: number }[]).map(
+        (row) => row.timestamp,
+      ),
     sharedSince: (participant, since, prefix) =>
       (
         shared.all({ who: participant, since, prefix }) as unknown as {

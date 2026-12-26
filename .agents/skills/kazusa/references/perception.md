@@ -832,6 +832,35 @@ they see everything waiting. Section 3's WAKE/IGNORE gate had two gaps: an
 `IGNORE` during a task was never brought back, and two characters woken by the
 same group message replied at the same instant.
 
+### 12.0 Scored texts (`reply-score.ts`)
+
+Texts, private and in groups, are scored by the perception rubric's `reply` part
+instead of asking `wake_decision`. What a world's own rubric leaves out of it,
+or all of it when it can't be read, is Kazusa's. The numbers are defaults in the
+code; `reply.weights` and `reply.again` change them without a restart, and
+`reply.habits` names who floods or is slow with their phone. A busy group, or
+their own recent lines there, tire them.
+
+Private banter (`need` TALK) that isn't answered at once rests, instead of
+waiting for a break, when they are busy, in a chat they wrote in during the last
+30 minutes. The first line after a quiet spell, a real need, a player and
+whoever `COMPELS` them still wait for the break.
+
+A text let go is marked read, so they keep what it said. For `weights.closed`
+sim minutes, or until something new arrives there, `send_message` from another
+of their turns into that chat is held back `weights.holds` times with a
+reminder, and logged; sent again, it goes. Never while a person, or a real
+question, is newer than their own last line there, and never for the desk they
+hold.
+
+Someone outside the world (`isOutsider`) is no `player`: a visitor chat has
+hundreds of their lines an hour. A group line of theirs that names a character
+counts `pull` as at least `FRIEND`; the room's noise and their other chats don't
+tire them, only their own lines there past `weights.outsiderOwn`. Unnamed, it is
+weighed like any other. No visitor's line closes a chat, and what a character
+was let through to answer there is not held back. A crude line is the rubric's
+to rate `NOTHING`.
+
 ### 12.1 Decision questions
 
 One `DecisionBatch` carries every question; this adds no Jev latency.

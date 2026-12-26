@@ -112,8 +112,6 @@ export function registerPerception(
     readonly broadcaster?: KazusaRealtimeBroadcaster;
     /** Confirms a foreseen stimulus when its moment comes. */
     readonly confirm?: PerceptionDeps["confirm"];
-    /** Whether someone's rubric scores private texts. */
-    readonly scoresTexts?: PerceptionDeps["scoresTexts"];
     /** Whether a character is simulated; offstage, input waits. */
     readonly onstage?: PerceptionDeps["onstage"];
     /** Whether a person plays them; their input goes to that person. */
@@ -121,6 +119,7 @@ export function registerPerception(
     readonly realtime?: PerceptionDeps["realtime"];
     /** Starts a turn's memory embedding at handoff (Memory). */
     readonly warm?: PerceptionDeps["warm"];
+    readonly prepare?: PerceptionDeps["prepare"];
     /** The reasoning level each brain turn runs at (Models). */
     readonly thinking?: (agentId: string) => Promise<ThinkingLevel | undefined>;
     /** The chat model each brain turn runs on, `provider/model` (Models). */
@@ -167,12 +166,12 @@ export function registerPerception(
     slots: sharedBrainSlots(),
     outage: sharedBrainOutage(),
     ...(deps.confirm ? { confirm: deps.confirm } : {}),
-    ...(deps.scoresTexts ? { scoresTexts: deps.scoresTexts } : {}),
     ...(deps.onstage ? { onstage: deps.onstage } : {}),
     ...(deps.played ? { played: deps.played } : {}),
     speaksAs: (agentId) => systemConsole.speaksAs(agentId),
     ...(deps.realtime ? { realtime: deps.realtime } : {}),
     ...(deps.warm ? { warm: deps.warm } : {}),
+    ...(deps.prepare ? { prepare: deps.prepare } : {}),
     host: () => HOSTS.current(),
     forgetHost: () => {
       forgetRegistration(api);

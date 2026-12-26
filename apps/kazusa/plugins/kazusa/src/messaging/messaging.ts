@@ -249,6 +249,16 @@ const EXCHANGE_GAP_MS = 20 * 60_000;
 /** A private chat older than this isn't one they have open. */
 const OPEN_CHAT_MS = 60 * 60_000;
 
+/** How busy a group chat has been, for one of its members. */
+export interface GroupTraffic {
+  /** Lines they received there in the last hour, their own included. */
+  readonly lines: number;
+  /** Their own lines there in the last ten minutes. */
+  readonly mine: number;
+}
+
+const OWN_LINES_MS = 10 * 60_000;
+
 /** One of their private chats, as their phone shows it. */
 export interface OpenChat {
   readonly sessionKey: string;
@@ -1838,11 +1848,17 @@ export class Messaging {
     });
   }
 
-  /** The huddles going on at a place, for sightings and `With you`. */
-  async huddlesAt(placeId: string): Promise<Huddle[]> {
-    return await this.serial.enqueue("messages", async () => {
-      await this.init();
-      return [...this.chats.values()]
+  /**
+   * The huddles going on at a place, for sightings and `With you`: as they are
+   * once the writes queued ahead are done, or `asTheyStand`, as other reads
+   * are, for one that can't wait that long.
+   */
+  async huddlesAt(
+    placeId: string,
+    { asTheyStand = false } = {},
+  ): Promise<Huddle[]> {
+    const read = (): Huddle[] =>
+      [...this.chats.values()]
         .filter(
           (chat) =>
             chat.kind === "huddle" &&
@@ -1853,6 +1869,13 @@ export class Messaging {
           address: huddleAddress(chat.id),
           members: [...chat.members],
         }));
+    if (asTheyStand) {
+      await this.ready();
+      return read();
+    }
+    return await this.serial.enqueue("messages", async () => {
+      await this.init();
+      return read();
     });
   }
 
@@ -2975,6 +2998,25 @@ export class Messaging {
       .map((chat) => chatSummary(chat, agentId).sessionKey);
   }
 
+  /** When they sent voice messages, from a sim time on. */
+  async voicedAt(agentId: string, since: number): Promise<number[]> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    return this.deps.store.voicedAt(agentId, since);
+  }
+
+  /** Their text chats with one person since `since` (sim time), latest first. */
+  async textedWith(agentId: string, since: number): Promise<string[]> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    return this.deps.store
+      .sharedSince(agentId, since, "direct:")
+      .flatMap((chatId) => {
+        const chat = this.chats.get(chatId);
+        return chat ? [chatSummary(chat, agentId).sessionKey] : [];
+      });
+  }
+
   /**
    * The conversations in person, over or not, in which they and someone else
    * said or were sent a line since `since` (sim time), by their address, the
@@ -3112,6 +3154,31 @@ export class Messaging {
         },
       ];
     });
+  }
+
+  /** How busy the group at `sessionKey` has been (`reply-score.ts`). */
+  async traffic(
+    agentId: string,
+    sessionKey: string,
+    simTime: number,
+  ): Promise<GroupTraffic | undefined> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    const chat = this.chats.get(conversationId(agentId, sessionKey));
+    if (chat?.kind !== "group" || !chat.members.includes(agentId))
+      return undefined;
+    const lines = this.deps.store
+      .page(chat.id, { participant: agentId, limit: 100 })
+      .messages.filter(
+        ({ value }) => simTime - value.timestamp <= OPEN_CHAT_MS,
+      );
+    return {
+      lines: lines.length,
+      mine: lines.filter(
+        ({ value }) =>
+          value.sender === agentId && simTime - value.timestamp <= OWN_LINES_MS,
+      ).length,
+    };
   }
 
   /** Their private chats of the last hour, the latest first. */

@@ -102,8 +102,8 @@ export async function prepareContext(params: {
   readonly pageName?: (id: string) => string | undefined;
   /** Who they are and how they sound, said again just before the turn. */
   readonly voice?: CharacterVoice;
-  /** They can be heard on the voice model in force, so may send their voice. */
-  readonly voiced?: boolean;
+  /** Whom this turn may send a voice message, when it was offered one. */
+  readonly voiceFor?: string;
   /** What characters speak, by name, if the world picks a language. */
   readonly language?: string;
   readonly agentId: string;
@@ -442,8 +442,8 @@ export async function prepareContext(params: {
             name: params.voice.name,
             who: renderAuthoredPage(params.voice.who, nameOf),
             voiceMessage:
-              params.voiced && templates.get("voice-message")
-                ? deliveries("voice-message")
+              params.voiceFor && templates.get("voice-message")
+                ? deliveries("voice-message", { who: params.voiceFor })
                 : "",
           }).replace(/\n{3,}/g, "\n\n"),
           inLanguage("language-footer"),

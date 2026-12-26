@@ -9,6 +9,7 @@ import {
   speakSchema,
   stickerBubbles,
   tidyBubbles,
+  spokenWords,
   written,
 } from "./conversations.ts";
 
@@ -147,6 +148,35 @@ describe("sendMessageSchema", () => {
     expect(schema.properties.text?.type).toBe("string");
     expect(schema.properties.sessionKey?.type).toBe("string");
     expect(schema.required).toEqual(["sessionKey", "text"]);
+  });
+});
+
+describe("spokenWords", () => {
+  it("leaves stage directions out of what a voice message says", () => {
+    expect(spokenWords("*fast footsteps on the floor* I'm at the door!!")).toBe(
+      "I'm at the door!!",
+    );
+    expect(spokenWords("I'm literally... *gasp*... sprinting")).toBe(
+      "I'm literally... sprinting",
+    );
+    expect(spokenWords("wait *pants* i'm here")).toBe("wait i'm here");
+    expect(spokenWords("Okay. *Waves* See you")).toBe("Okay. See you");
+    expect(spokenWords("*sighs*")).toBe("");
+  });
+
+  it("leaves emoji out, and nothing else", () => {
+    expect(spokenWords("Go go Hanae-chan!! 🌸🚀")).toBe("Go go Hanae-chan!!");
+    expect(spokenWords("💖 so 👩🏽‍💻 busy ❤️, bye 🇯🇵 👍🏿!")).toBe("so busy, bye!");
+    expect(spokenWords("room 1️⃣ 🕵️‍♀️")).toBe("room 1");
+    const kept = "がんばって、先輩♪ 漢字も☆ カ\u3099 ♡ ★";
+    expect(spokenWords(kept)).toBe(kept);
+    expect(spokenWords("🌸🚀 ✨")).toBe("");
+    expect(spokenWords("*waves* 👋")).toBe("");
+  });
+
+  it("keeps a stressed word without its asterisks", () => {
+    expect(spokenWords("I *really* mean it")).toBe("I really mean it");
+    expect(spokenWords("**so** tired")).toBe("so tired");
   });
 });
 

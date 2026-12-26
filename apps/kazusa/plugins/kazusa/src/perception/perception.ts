@@ -118,6 +118,11 @@ const isChatLine = (item: Stimulus): boolean =>
 const isPrivate = (item: Stimulus): boolean =>
   !item.deadline && !item.idle && item.sessionKey.includes(":chat:direct:");
 
+/** A text, private or in a group, is scored (`reply-score.ts`). */
+const isScored = (item: Stimulus): boolean =>
+  isPrivate(item) ||
+  (isChatLine(item) && item.sessionKey.includes(":chat:group:"));
+
 /** Sim time after their own text before anything is asked about its silence. */
 const FIRST_SILENCE_MS = 3 * 60_000;
 
@@ -283,6 +288,10 @@ export interface PerceptionState {
    * whatever was said there until then goes unheard, even arriving later.
    */
   tunedOut?: { conversation: string; at: number }[];
+  /** Chats they let go, by address. */
+  letGo?: Record<string, LetGo>;
+  /** When a person, or anyone with a real need, last wrote in a chat. */
+  owed?: Record<string, number>;
 }
 
 /** Said where they had already stopped listening. */
@@ -319,6 +328,16 @@ export interface PerceptionDelivery {
   /** The guidance skills its message carries. */
   guidance?: string[];
 }
+
+/** A chat they let go: when, until when it counts, and the sends still held. */
+interface LetGo {
+  readonly at: number;
+  readonly until: number;
+  holds: number;
+}
+
+/** Whose lines were read, and which. */
+type ReadLines = Pick<PerceptionDelivery, "agentId" | "keys" | "sessionKeys">;
 
 /** The guidance skills, by what they are for. */
 const GUIDANCE = {
@@ -416,15 +435,19 @@ export interface PerceptionDeps {
    * its first build will wait for (the memory embedding). Must not block.
    */
   readonly warm?: (agentId: string, message: string) => void;
+  /**
+   * What a new turn needs settled before it starts, such as the voice message
+   * it is offered: started at its reservation, awaited before its dispatch.
+   * Never rejects.
+   */
+  readonly prepare?: (
+    delivery: PerceptionDelivery,
+    stop: AbortSignal,
+  ) => Promise<void>;
   readonly confirm?: (
     agentId: string,
     item: Stimulus,
   ) => Promise<Stimulus | undefined>;
-  /**
-   * Whether their rubric scores private texts (`reply-score.ts`). Absent, or
-   * false: they are judged like anything else, and silence goes unnoticed.
-   */
-  readonly scoresTexts?: (agentId: string) => Promise<boolean>;
   /** Where its wording comes from. Absent: the Gateway's skills, else Kazusa's. */
   readonly text?: SkillText;
 }
@@ -512,7 +535,7 @@ export class Perception {
   private speech?: SpeechSource;
   private conversations?: ConversationSource;
   private readonly readListeners = new Set<
-    (delivery: PerceptionDelivery) => void | Promise<void>
+    (delivery: ReadLines) => void | Promise<void>
   >();
   private readonly brainStateListeners = new Set<
     (agentId: string, brain: "idle" | "thinking", queued: number) => void
@@ -598,7 +621,6 @@ export class Perception {
       !(await this.deps.onstage(agentId))
     )
       return;
-    if (stimulus.silence && !(await this.scoresTexts(agentId))) return;
     let pendingCount = 0;
     let shouldDrain = false;
     await this.change(
@@ -649,6 +671,9 @@ export class Perception {
           );
         }
         if (!state.deliveries?.length) state.stopped = false;
+        // Something new there opens a chat they had let go.
+        if (!stimulus.silence)
+          delete state.letGo?.[formatSessionHeader(stimulus.sessionKey)];
         const burst = this.burstFor(state, stimulus);
         if (burst) {
           burst.text = `${burst.text}\n${stimulus.text}`;
@@ -1080,19 +1105,18 @@ export class Perception {
   }
 
   /**
-   * The brain was shown this delivery: adopted into a turn, or found adopted
-   * when an interrupted handoff is reconciled at startup.
+   * These lines were read: shown to the brain (adopted into a turn, or found
+   * adopted when an interrupted handoff is reconciled at startup), or seen and
+   * let go.
    */
-  onRead(
-    listener: (delivery: PerceptionDelivery) => void | Promise<void>,
-  ): () => void {
+  onRead(listener: (delivery: ReadLines) => void | Promise<void>): () => void {
     this.readListeners.add(listener);
     return () => {
       this.readListeners.delete(listener);
     };
   }
 
-  private async notifyRead(delivery: PerceptionDelivery): Promise<void> {
+  private async notifyRead(delivery: ReadLines): Promise<void> {
     for (const listener of this.readListeners) {
       try {
         await listener(delivery);
@@ -1513,19 +1537,17 @@ export class Perception {
         await this.save(agentId, state);
         continue;
       }
-      const scored =
-        !systemAgent &&
-        unjudged
-          .concat(available.filter((item) => item.reviewAfterRun))
-          .some(isPrivate) &&
-        (await this.scoresTexts(agentId));
+      const asked = systemAgent
+        ? []
+        : unjudged.concat(available.filter((item) => item.reviewAfterRun));
+      const scored = asked.some(isScored);
       // Texts that come while they think wait for the turn to end, and are
       // then scored like any other. Only one in the chat they are typing into
       // can stop them.
       if (scored && busy) {
         const typing = this.onScreen(agentId, unjudged);
         const parked = unjudged.filter(
-          (item) => isPrivate(item) && !typing.includes(item),
+          (item) => isScored(item) && !typing.includes(item),
         );
         if (parked.length) {
           for (const item of parked) {
@@ -1574,7 +1596,7 @@ export class Perception {
         ? first.timestamp + this.config.midTurnGatherMs
         : undefined;
       const gathering = gatherUntil !== undefined && gatherUntil > now;
-      // Each private chat is scored by itself: who writes, and what they need,
+      // Each scored chat is scored by itself: who writes, and what they need,
       // differ. Whatever is answered, that one look shows them all of it.
       // An unanswered text of their own comes last: judged with a text that
       // waits in that chat, it took the text down with it.
@@ -1582,9 +1604,9 @@ export class Perception {
       const others = due.filter((item) => !item.silence);
       const next = others.length ? others : due;
       const chatNow =
-        scored && !busy ? next.find(isPrivate)?.sessionKey : undefined;
+        scored && !busy ? next.find(isScored)?.sessionKey : undefined;
       const fresh = chatNow
-        ? next.filter((item) => isPrivate(item) && item.sessionKey === chatNow)
+        ? next.filter((item) => isScored(item) && item.sessionKey === chatNow)
         : queuedReview
           ? next
           : typedInto.length
@@ -1718,6 +1740,25 @@ export class Perception {
         await this.save(agentId, state);
         continue;
       }
+      if (decision.owed)
+        for (const item of fresh)
+          (state.owed ??= {})[formatSessionHeader(item.sessionKey)] =
+            item.timestamp;
+      if (decision.closes) {
+        const { ms, holds } = decision.closes;
+        const at = this.deps.clock.time();
+        state.letGo = Object.fromEntries(
+          Object.entries(state.letGo ?? {}).filter(
+            ([, chat]) => chat.until > at,
+          ),
+        );
+        for (const item of fresh)
+          state.letGo[formatSessionHeader(item.sessionKey)] = {
+            at,
+            until: at + ms,
+            holds,
+          };
+      }
       // Out of a conversation they stopped following before anything else, so
       // what is left is judged on its own. Only a leave that happened counts.
       const { tunedOut, ...judged } = decision;
@@ -1839,18 +1880,48 @@ export class Perception {
         (item) => !ignored.has(stimulusKey(item)),
       );
       await this.save(agentId, state);
+      // Let go by its scores, a text is seen and left: they keep what it said.
+      if (decision.rests && ignored.size)
+        await this.notifyRead({
+          agentId,
+          keys: [...ignored],
+          sessionKeys: [...new Set(current.map((item) => item.sessionKey))],
+        });
       // Continue through all unevaluated batches, including after IGNORE.
     }
   }
 
-  /** A rubric that can't be read leaves private texts to the main question. */
-  private async scoresTexts(agentId: string): Promise<boolean> {
-    try {
-      return (await this.deps.scoresTexts?.(agentId)) ?? false;
-    } catch (error) {
-      this.warn(error);
-      return false;
-    }
+  /**
+   * Whether to hold back a send of theirs into a chat they let go lately, so
+   * they decide again. Never while a person or a real need there is newer than
+   * their own last line (`spokeAt`). Each one held is logged.
+   */
+  async holdBack(
+    agentId: string,
+    sessionKey: string,
+    spokeAt: number | null,
+  ): Promise<boolean> {
+    const chat = formatSessionHeader(sessionKey);
+    let held: LetGo | undefined;
+    await this.change(
+      agentId,
+      (state) => {
+        const left = state.letGo?.[chat];
+        const owed = state.owed?.[chat];
+        if (!left || left.until <= this.deps.clock.time() || left.holds <= 0)
+          return;
+        if (owed !== undefined && (spokeAt === null || spokeAt < owed)) return;
+        left.holds -= 1;
+        held = left;
+      },
+      false,
+    );
+    if (!held) return false;
+    const minutes = Math.round((this.deps.clock.time() - held.at) / 60_000);
+    this.api?.logger.info(
+      `Perception ${agentId}: held back a send ${JSON.stringify({ chat, minutes })}`,
+    );
+    return true;
   }
 
   /** What a foreseen stimulus comes to now; undefined when it doesn't happen. */
@@ -1858,8 +1929,6 @@ export class Perception {
     agentId: string,
     item: PendingItem,
   ): Promise<Stimulus | undefined> {
-    // The rubric was taken out while they waited: no more looks.
-    if (item.silence && !(await this.scoresTexts(agentId))) return undefined;
     try {
       return await this.deps.confirm?.(agentId, item);
     } catch (error) {
@@ -2040,6 +2109,7 @@ export class Perception {
         outcome.status === "ok"
           ? outcome.result.answers.still_following
           : undefined;
+      const about = bundle.find((item) => item.silence) ?? bundle[0];
       const verdict = (): AttentionDecision & DecisionTrace => {
         if (reply) {
           if (outcome.status !== "ok") {
@@ -2049,7 +2119,7 @@ export class Perception {
             return admit(`decision unavailable: ${outcome.reason}`);
           }
           return (
-            this.weigh(reply, outcome.result.answers, task, silence) ??
+            this.weigh(reply, outcome.result.answers, task, about) ??
             admit("unusable scores")
           );
         }
@@ -2121,7 +2191,7 @@ export class Perception {
     facts: ReplyFacts,
     answers: Readonly<Record<string, DecisionAnswer>>,
     task: ActiveTask | undefined,
-    silence: Stimulus["silence"],
+    { sessionKey, silence }: Stimulus,
   ): (AttentionDecision & DecisionTrace) | undefined {
     const scores = Object.fromEntries(
       Object.entries(answers).flatMap(([name, answer]) =>
@@ -2131,7 +2201,12 @@ export class Perception {
     const now = this.deps.clock.time();
     const trace = {
       source: "model",
-      note: JSON.stringify({ ...scores, habit: facts.habit, ...facts.counts }),
+      note: JSON.stringify({
+        chat: formatSessionHeader(sessionKey),
+        ...scores,
+        habit: facts.habit,
+        ...facts.counts,
+      }),
     } as const;
     if (facts.about === "silence") {
       if (!silence) return undefined;
@@ -2151,24 +2226,44 @@ export class Perception {
     }
     const verdict = weighReply(scores, facts);
     if (!verdict) return undefined;
+    const real = scores.need === "ASK" || scores.need === "STUCK";
+    const { player, outsider, group } = facts.counts;
+    // What a visitor said to them by name is theirs to answer, once admitted.
+    const owed =
+      real ||
+      (player && scores.need !== "NOTHING") ||
+      (outsider && group?.named && verdict.when !== "rest")
+        ? { owed: true }
+        : {};
     if (verdict.when === "rest")
       return {
         action: "IGNORE",
         delayMs: 0,
         choice: "REST",
         rests: true,
+        // Nothing from a person, nothing real and no desk they hold is shut.
+        ...(real || player || outsider || scores.duty === "YES"
+          ? {}
+          : {
+              closes: {
+                ms: facts.weights.closed * 60_000,
+                holds: facts.weights.holds,
+              },
+            }),
+        ...owed,
         ...trace,
       };
     // With nothing to wait for the end of, a break is now.
     if (verdict.when === "break")
       return task && Date.parse(task.endAt) > now
-        ? { action: "DEFER", delayMs: 0, choice: "BREAK", ...trace }
-        : { action: "STEER", delayMs: 0, choice: "BREAK", ...trace };
+        ? { action: "DEFER", delayMs: 0, choice: "BREAK", ...owed, ...trace }
+        : { action: "STEER", delayMs: 0, choice: "BREAK", ...owed, ...trace };
     if (verdict.when !== "now" && verdict.when !== "later") return undefined;
     return {
       action: "STEER",
       delayMs: Math.round(verdict.minutes * 60_000),
       choice: verdict.when.toUpperCase(),
+      ...owed,
       ...trace,
     };
   }
@@ -2525,9 +2620,13 @@ export class Perception {
         } catch (error: unknown) {
           this.warn(error);
         }
+        void this.deps.prepare?.(delivery, this.lifetime.signal);
         this.slots.dispatch(agentId);
       } else steerCustody().set(delivery.id, new AbortController());
       state.deliveries = [...(state.deliveries ?? []), delivery];
+      // What is handed over is theirs to answer after all.
+      for (const item of bundle)
+        delete state.letGo?.[formatSessionHeader(item.sessionKey)];
       // One look, and if still nothing comes, a later one: planned as this one
       // is handed over, so it never comes due while this one waits for a slot.
       for (const item of bundle) {
@@ -2665,6 +2764,8 @@ export class Perception {
               resolve();
               return;
             }
+            if (delivery.mode === "followup" && this.deps.prepare)
+              await this.deps.prepare(delivery, this.lifetime.signal);
             await this.deps.deliver(delivery, lifecycle);
           } finally {
             if (delivery.mode === "followup")

@@ -55,7 +55,7 @@ async function setup(
       | "placeOf"
       | "appendLedger"
       | "wearing"
-      | "voiced"
+      | "voice"
     >
   > = {},
 ) {
@@ -345,6 +345,22 @@ afterEach(async () => {
 });
 
 describe("send_message SDK integration", () => {
+  it("holds back a send into a chat they let go", async () => {
+    const holdBack = vi.fn(async () => false);
+    const h = await setup(
+      {},
+      { perception: { receive: vi.fn(async () => {}), holdBack } },
+    );
+    await h.execute();
+    holdBack.mockResolvedValue(true);
+    await expect(h.execute()).rejects.toThrow("nothing was sent");
+    expect(holdBack).toHaveBeenLastCalledWith(
+      "alice",
+      "chat:direct:bob",
+      expect.any(Number),
+    );
+  });
+
   it("routes the console's chat to its brain, where it speaks as who it wears, paused or not", async () => {
     const release = new AbortController();
     const h = await setup({}, { release: release.signal });
@@ -638,12 +654,26 @@ describe("send_message SDK integration", () => {
     expect(cried.details.said).toEqual(["[sticker=crying]"]);
   });
 
-  it("offers voice messages only to a character who can be heard, and sends one as it was written", async () => {
-    let heard = false;
-    const h = await setup({}, { voiced: () => heard });
+  it("offers voice messages only on a turn offered one, to the chat it was for, once", async () => {
+    const turn: { offer?: { to: string } } = {};
+    let used = false;
+    const h = await setup(
+      {},
+      {
+        voice: {
+          offered: () => turn.offer,
+          use: (_agentId, sessionKey) => {
+            if (!turn.offer || used || sessionKey !== "chat:direct:bob")
+              return false;
+            return (used = true);
+          },
+        },
+      },
+    );
     const field = () =>
       h.registerTool.mock.calls[0][0].create({ agentId: "alice" })[0].parameters
         .properties.text.description;
+    const sentLast = () => [...h.retained.values()].at(-1)?.params;
     expect(field()).not.toContain("[voice=");
     expect(field()).not.toContain("{voice}");
     // Copied from a chat all the same, it goes as a text.
@@ -651,23 +681,32 @@ describe("send_message SDK integration", () => {
       sessionKey: "chat:direct:bob",
       text: "[voice=whispering] They're asleep.",
     });
-    const copied = [...h.retained.values()].at(-1)?.params;
-    expect(copied).toMatchObject({ text: "They're asleep." });
-    expect(copied).not.toHaveProperty("voice");
-    heard = true;
+    expect(sentLast()).toMatchObject({ text: "They're asleep." });
+    expect(sentLast()).not.toHaveProperty("voice");
+
+    turn.offer = { to: "Bob `bob`" };
     expect(field()).toContain("[voice=");
+    expect(field()).toContain("Bob `bob`");
+    // Someone else's chat gets the words as a text.
+    await h.execute({
+      sessionKey: "chat:direct:carol",
+      text: "[voice=whispering] Not for you.",
+    });
+    expect(sentLast()).not.toHaveProperty("voice");
 
     const line = "[voice=trying not to laugh] He sat. On the cake.";
     const sent = await h.execute({
       sessionKey: "chat:direct:bob",
-      text: `omg\n${line}`,
+      text: `omg\n${line.replace("] ", "] *gasps* ")}`,
     });
     expect(sent.details.said).toEqual(["omg", line]);
-    expect([...h.retained.values()].at(-1)?.params).toMatchObject({
+    expect(sentLast()).toMatchObject({
       text: "He sat. On the cake.",
       type: "voice",
       voice: { sound: "trying not to laugh" },
     });
+    await h.execute({ sessionKey: "chat:direct:bob", text: line });
+    expect(sentLast()).not.toHaveProperty("voice");
   });
 
   it("offers a character with portraits its moods as a line's face, frozen as everyone sees it, and drops one it lacks", async () => {

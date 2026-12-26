@@ -3105,6 +3105,26 @@ describe("huddles", () => {
     expect(both.unheard).toContain("dave");
     expect(await h.messaging.huddlesAt("club")).toHaveLength(2);
 
+    // A turn waiting to start doesn't stand behind what is being written.
+    const { serial } = h.messaging as unknown as {
+      serial: {
+        enqueue: (key: string, task: () => Promise<void>) => Promise<void>;
+      };
+    };
+    let written: () => void = () => {};
+    let held: Promise<void> | undefined;
+    await new Promise<void>((writing) => {
+      held = serial.enqueue("messages", () => {
+        writing();
+        return new Promise<void>((resolve) => (written = resolve));
+      });
+    });
+    expect(
+      await h.messaging.huddlesAt("club", { asTheyStand: true }),
+    ).toHaveLength(2);
+    written();
+    await held;
+
     await h.messaging.leavePlace("bob", "BOB", "club", {
       toward: "Main Gate",
       at: NOW,

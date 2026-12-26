@@ -1,4 +1,9 @@
 import { castOf, createConsole } from "./console.ts";
+import { createVoiceMoments, rubricOf } from "./voices/moment.ts";
+import { openDecisionDatabase } from "./perception/decision-database.ts";
+import { pluginSkillLoader } from "./context-engine/skill-loader.ts";
+import { notesOf, openNotesStore } from "./taskman/notes.ts";
+import { resolveStateDir } from "./state-dir.ts";
 import { createHandBack } from "./stage/hand-back.ts";
 import { inBackground, rememberRegistration } from "./background.ts";
 import { currentConfig } from "./current-config.ts";
@@ -19,10 +24,7 @@ import {
   type OpenClawPluginApi,
 } from "openclaw/plugin-sdk/core";
 import type { CharacterStatus } from "@kazusa/client";
-import {
-  createDecisionContextAssembler,
-  createReplyRubricCheck,
-} from "./context-engine/decision-sources.ts";
+import { createDecisionContextAssembler } from "./context-engine/decision-sources.ts";
 import { formatSimTime } from "./context-engine/format.ts";
 import { registerClock } from "./clock/register.ts";
 import { DEFAULT_CAPABILITIES, registerClockHttp } from "./clock/http.ts";
@@ -96,12 +98,16 @@ import { playControl, registerStage, stageControl } from "./stage/register.ts";
 import { createPlayers } from "./player.ts";
 import { createAbsence } from "./stage/absence.ts";
 import { stopBrainRuns } from "./perception/run-limits.ts";
+import { PERCEPTION_CONFIG } from "./perception/types.ts";
 import { characterName } from "./identity.ts";
 import { registerStickerHttp } from "./stickers/http.ts";
 import { registerScene } from "./scene/http.ts";
 import { createRouteRegistrar } from "./http/helpers.ts";
 import { usesOfMessage } from "./memory/familiarity.ts";
 import { registerRecorder } from "./recorder/register.ts";
+
+/** How far back speech in person counts as what just happened to them. */
+const VOICE_LATELY_MS = 30 * 60_000;
 
 export default definePluginEntry({
   id: "kazusa",
@@ -329,7 +335,7 @@ export default definePluginEntry({
     } = {};
     registerContextEngine(api, {
       clock,
-      voiced: voices.voiced,
+      voiceOffer: (agentId) => moments.offered(agentId),
       pageName: memory.pageName,
       feelings: desires.feelings,
       states: stats.situation,
@@ -378,17 +384,69 @@ export default definePluginEntry({
         (await messagingRef.current?.chatFacts(agentId, sessionKeys)) ?? [],
       phone: async (agentId, simTime) =>
         (await messagingRef.current?.phone(agentId, simTime)) ?? [],
+      traffic: async (agentId, sessionKey, simTime) =>
+        messagingRef.current?.traffic(agentId, sessionKey, simTime),
       recollections: memory.recollections,
+    });
+    const voiceSkills = pluginSkillLoader(api);
+    const voiceNotes = openNotesStore(api);
+    const messagesOf = () => messagingRef.current;
+    // Stores are one per file and process, so these are their owners' own.
+    const moments = createVoiceMoments({
+      now: () => clock.time(),
+      voiced: voices.voiced,
+      task: (agentId) => taskman.store.lookup(agentId),
+      notes: async (agentId, taskId) =>
+        (await notesOf(voiceNotes, agentId, taskId)).map(({ text }) => text),
+      way: async (agentId) => (await location.wayOf(agentId))?.title,
+      place: async (agentId) => (await location.placeOf(agentId))?.title,
+      company: async (agentId) =>
+        (await location.company(agentId, clock.time())).map((id) => ({
+          id,
+          name: memory.pageName(id) ?? id,
+        })),
+      texted: async (agentId, since) =>
+        (await messagesOf()?.textedWith(agentId, since)) ?? [],
+      sent: async (agentId, since) =>
+        (await messagesOf()?.voicedAt(agentId, since)) ?? [],
+      acquaintance: memory.acquaintance,
+      chat: async (agentId, sessionKey, except) =>
+        (await messagesOf()?.recentLines(
+          agentId,
+          [sessionKey],
+          clock.time(),
+          except,
+        )) ?? [],
+      aloud: async (agentId) => {
+        const messages = messagesOf();
+        if (!messages) return [];
+        const chats = await messages.talkedInPerson(
+          agentId,
+          clock.time() - VOICE_LATELY_MS,
+        );
+        return chats.length
+          ? await messages.recentLines(agentId, chats, clock.time())
+          : [];
+      },
+      evaluate: decide,
+      rubric: (agentId) => rubricOf(voiceSkills, agentId),
+      record: (agentId, record) =>
+        openDecisionDatabase({
+          path: path.join(resolveStateDir(), "kazusa", "decisions.sqlite"),
+        }).recordVoice(agentId, record),
+      warn: (message) => api.logger.warn(message),
+      timeoutMs: PERCEPTION_CONFIG.parse(api.pluginConfig?.perception ?? {})
+        .decisionTimeoutMs,
     });
     const perception = registerPerception(api, {
       clock,
+      prepare: moments.prepare,
       evaluateDecision: decide,
       assembleDecisionContext,
       broadcaster,
       // The night a run went over ends with it (`memory/sleep.ts`).
       onRunStarted: memory.sleep.runStarted,
       onRunEnded: memory.sleep.runEnded,
-      scoresTexts: createReplyRubricCheck(api),
       confirm: async (agentId, item) => {
         if (!item.silence) return location.confirm(agentId, item);
         const wroteAt = await messagingRef.current?.stillSilent(agentId, item);
@@ -523,7 +581,7 @@ export default definePluginEntry({
       getStatuses,
       observer,
       wearing: stats.wearing,
-      voiced: voices.wasVoiced,
+      voice: moments,
       players,
       absence,
       embedder: memory.embedder,

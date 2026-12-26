@@ -102,6 +102,11 @@ this did not run.
 That chat isn't one you write in, so nothing was sent. Answer people where they
 wrote to you.
 
+## left-chat
+
+You saw what came there and left it, so nothing was sent. If you have news, an
+answer or a question for them, send it again. If not, it's fine to leave it.
+
 ## chats-none
 
 No chats found. To text a few people at once, make a group with `create_group`.

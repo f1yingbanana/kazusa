@@ -254,6 +254,46 @@ export function bubbleOf(bubble: Bubble): {
  * Asterisks inside are part of what is done; `**bold**` is not an action.
  */
 const ACTION = /^\*(?![\s*])(.+)(?<![\s*])\*$/s;
+/** Words between asterisks in a line. */
+const ASTERISKED = /\*{1,2}(?![\s*])([^*\n]+?)(?<![\s*])\*{1,2}/g;
+const SOUND_MADE =
+  /\b(sigh|gasp|pant|giggl|laugh|chuckl|yawn|sniff|cough|breath|footstep|groan|hum)/i;
+/*
+ * An emoji as drawn, joined ones whole. Signs that are text unless asked for,
+ * like ♪ and ♡, are left.
+ */
+const PICTURE = String.raw`\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*`;
+const EMOJI = String.raw`(?:(?=\p{Emoji_Presentation}|\p{Extended_Pictographic}[\uFE0F\u200D\p{Emoji_Modifier}])${PICTURE}(?:\u200D${PICTURE})*|[\p{Regional_Indicator}\p{Emoji_Modifier}]|\uFE0F?\u20E3)`;
+/** With the space before them, where no words follow. */
+const TRAILING_EMOJI = new RegExp(
+  String.raw`(?:[ \t]*${EMOJI})+(?=[ \t]*(?:[!?.,…。、！？]|$))`,
+  "gu",
+);
+const EMOJIS = new RegExp(EMOJI, "gu");
+/**
+ * A voice message's words without its stage directions and emoji, which would
+ * be shown and read aloud. A stressed word keeps its place and loses its
+ * asterisks. Empty when nothing is said.
+ */
+export function spokenWords(text: string): string {
+  const words = text
+    .replace(ASTERISKED, (all: string, inner: string, at: number) => {
+      const before = text.slice(0, at).trimEnd();
+      const after = text.slice(at + all.length).trimStart();
+      const alone =
+        !/[\p{L}\p{N}]$/u.test(before) && !/^[\p{Ll}\p{N}]/u.test(after);
+      return alone || SOUND_MADE.test(inner) || inner.split(/\s+/).length > 2
+        ? ""
+        : inner;
+    })
+    .replace(TRAILING_EMOJI, "")
+    .replace(EMOJIS, "")
+    .replace(/(\.{3}|…)\s*(?:\.{3}|…)/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+  return /[\p{L}\p{N}]/u.test(words) ? words : "";
+}
+
 /** `[face=annoyed]` at the start of a bubble. */
 const FACE = /^\[face=([^\][]+)\]\s*/;
 /** A bubble that is only `[sticker=maid-happy]`. */

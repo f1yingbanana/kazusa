@@ -69,6 +69,13 @@ export interface DecisionTrace {
   readonly latencyScore?: number;
   /** A private chat let go, unless its sender is still typing there. */
   readonly rests?: boolean;
+  /**
+   * A chat let go: for how long in sim time, and how many sends of their other
+   * turns are held back there.
+   */
+  readonly closes?: { readonly ms: number; readonly holds: number };
+  /** A person, or anyone with a real need, is waiting on this chat. */
+  readonly owed?: boolean;
   /** Sim time to look at an unanswered text of theirs again, when not yet. */
   readonly lookAt?: number;
   /** Why the fallback was taken, or a private text's scores. */

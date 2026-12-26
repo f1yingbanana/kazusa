@@ -1,5 +1,6 @@
+import path from "node:path";
 import { z } from "zod";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CONTEXT_ENGINE_CONFIG } from "./config.ts";
 import {
   addressesThem,
@@ -13,6 +14,7 @@ import {
   textTokens,
   truncateText,
 } from "./decision-context.ts";
+import { kazusaSkillsDir, readSkillFile } from "./skill-loader.ts";
 import type { Stimulus } from "../stimulus.ts";
 
 const NOW = Date.parse("2026-10-24T12:00:00Z");
@@ -23,6 +25,10 @@ const message: Stimulus = {
   timestamp: NOW,
   text: "Help with the exam?",
 };
+
+const shippedPerception = () =>
+  readSkillFile(path.join(kazusaSkillsDir(), "perception", "SKILL.md"))!
+    .document;
 
 function assemble(
   overrides: Partial<Parameters<typeof assembleDecisionContext>[0]> = {},
@@ -519,6 +525,10 @@ describe("Bounded decision evidence", () => {
               spark: one("NO", "SOME", "STRONG"),
               left: one("NOTHING", "TALK", "ASK", "STUCK"),
             },
+            group: {
+              need: one("NOTHING", "TALK", "ASK", "STUCK"),
+              duty: one("NO", "YES"),
+            },
             habits: { alice: "FLOODS" },
           },
         },
@@ -565,6 +575,7 @@ describe("Bounded decision evidence", () => {
         minutesLeft: null,
         asleep: false,
         player: false,
+        outsider: false,
       },
     });
     expect(batch.state).toMatchObject({
@@ -591,19 +602,51 @@ describe("Bounded decision evidence", () => {
       incomingBundle: [message],
       pendingQueue: [],
     };
-    expect(scoresReply(scoring, request)).toBe(true);
-    expect(scoresReply(shipped, request)).toBe(false);
-    // One that can't be read leaves the other questions as they were.
-    const broken = parsePerceptionSkill({
-      frontmatter: { rubric: { ...shipped, reply: { questions: {} } } },
-    } as unknown as Parameters<typeof parsePerceptionSkill>[0]);
-    expect(broken).toEqual({ ...shipped, reply: undefined });
-    expect(scoresReply(broken, request)).toBe(false);
+    const group = { ...message, sessionKey: "agent:alice:chat:group:club" };
+    expect(scoresReply({ ...request, incomingBundle: [group] })).toBe(true);
+    const lines = assembleDecisionBatch({
+      ...base,
+      incomingBundle: [{ ...group, text: "Alice, are you there?" }],
+      names: ["alice"],
+      traffic: { lines: 9, mine: 1 },
+    });
+    expect(Object.keys(lines.questions)).toEqual([
+      "need",
+      "pull",
+      "free",
+      "spark",
+      "duty",
+    ]);
+    expect(lines.reply?.counts).toMatchObject({
+      texts: 9,
+      group: { named: true, mine: 1 },
+    });
+    // A visitor is no player, and counts for the line that names them.
+    const visiting = (...texts: [sender: string, text: string][]) =>
+      assembleDecisionBatch({
+        ...base,
+        incomingBundle: texts.map(([sender, text]) => ({
+          ...group,
+          sender,
+          text,
+        })),
+        names: ["alice"],
+      }).reply?.counts;
+    const guest = "guest:discord-1";
+    expect(visiting([guest, "alice, hi"])).toMatchObject({
+      player: false,
+      outsider: true,
+    });
+    expect(visiting([guest, "hello all"])).toMatchObject({ outsider: true });
+    expect(visiting([guest, "hi"], ["bob", "alice?"])).toMatchObject({
+      outsider: false,
+    });
+    expect(scoresReply(request)).toBe(true);
+    expect(scoresReply({ ...request, brainStatus: "busy_thinking" })).toBe(
+      false,
+    );
     expect(
-      scoresReply(scoring, { ...request, brainStatus: "busy_thinking" }),
-    ).toBe(false);
-    expect(
-      scoresReply(scoring, {
+      scoresReply({
         ...request,
         incomingBundle: [
           message,
@@ -611,6 +654,63 @@ describe("Bounded decision evidence", () => {
         ],
       }),
     ).toBe(false);
+  });
+
+  it("scores texts by Kazusa's own rubric when a world's has no usable part for it", () => {
+    const shipped = shippedPerception();
+    const { reply } = parsePerceptionSkill(shipped);
+    const { reply: _reply, ...older } = shipped.frontmatter?.rubric as Record<
+      string,
+      unknown
+    >;
+    for (const written of [undefined, null, { questions: {} }, "off"]) {
+      const world = {
+        body: "",
+        frontmatter: {
+          rubric: { ...older, instructions: "Judge.", reply: written },
+        },
+      };
+      expect(parsePerceptionSkill(world, shipped)).toMatchObject({
+        instructions: "Judge.",
+        reply,
+      });
+      expect(() => parsePerceptionSkill(world)).toThrow("no usable reply part");
+    }
+  });
+
+  it("keeps what an older world's own rubric says about texts, and takes the rest from Kazusa's", () => {
+    const shipped = shippedPerception();
+    const { reply } = parsePerceptionSkill(shipped);
+    const { reply: _reply, ...rest } = shipped.frontmatter?.rubric as Record<
+      string,
+      unknown
+    >;
+    const unreadable = vi.fn();
+    const parsed = (written: unknown) =>
+      parsePerceptionSkill(
+        { body: "", frontmatter: { rubric: { ...rest, reply: written } } },
+        shipped,
+        unreadable,
+      ).reply;
+    const { group: _group, ...before } = reply;
+    const own = {
+      ...before,
+      habits: { alice: "FLOODS" },
+      weights: { talk: 2, busyRests: 1 },
+    };
+    expect(parsed(own)).toEqual({
+      ...reply,
+      habits: { alice: "FLOODS" },
+      weights: { ...reply.weights, talk: 2 },
+    });
+    expect(parsed({ habits: { alice: "SLOW" } })).toEqual({
+      ...reply,
+      habits: { alice: "SLOW" },
+    });
+    expect(parsed(undefined)).toEqual(reply);
+    expect(unreadable).not.toHaveBeenCalled();
+    expect(parsed({ questions: {} })).toEqual(reply);
+    expect(unreadable).toHaveBeenCalledOnce();
   });
 
   it("shows who has the floor, and refuses to judge speech without a rubric for it", () => {
@@ -635,7 +735,8 @@ describe("Bounded decision evidence", () => {
       },
     });
     expect(assemble()).toMatchObject({ speech: null });
-    const older = parsePerceptionSkill(`---
+    const older = parsePerceptionSkill(
+      `---
 rubric:
   instructions: Judge.
   questions:
@@ -648,7 +749,9 @@ rubric:
         - { minutes: 0, description: Now. }
         - { minutes: 5, description: Soon. }
 ---
-`);
+`,
+      shippedPerception(),
+    );
     expect(() =>
       buildDecisionQuestions("busy_thinking", older, false, {
         sessionKey: "agent:alice:chat:huddle:club",
@@ -690,7 +793,7 @@ rubric:
 # Perception Attention Gate Rubrics
 `;
 
-    const rubric = parsePerceptionSkill(rawMarkdown);
+    const rubric = parsePerceptionSkill(rawMarkdown, shippedPerception());
     expect(rubric.instructions).toContain("Judge attention strictly");
     expect(rubric.questions.wake_decision.description).toContain(
       "Should the character start a new thought",
