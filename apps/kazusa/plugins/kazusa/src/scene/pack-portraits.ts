@@ -5,12 +5,18 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import { splitPictureName } from "@kazusa/client";
 import sharp from "sharp";
 import { pictureBytes, pixelsOf, type Pixels } from "../draw.ts";
-import { readPictures, type Picture, type Square } from "../pictures.ts";
+import {
+  fileMtime,
+  readPictures,
+  type Picture,
+  type Square,
+} from "../pictures.ts";
 import {
   cutStickers,
   declaredOutfits,
@@ -114,11 +120,11 @@ function difference(a: Pixels, b: Pixels): Box | undefined {
   return { left, top, width: right - left, height: bottom - top };
 }
 
-const savePatch = ({ data, info }: Pixels, box: Box, file: string) =>
+const patchOf = ({ data, info }: Pixels, box: Box): Promise<Buffer> =>
   sharp(data, { raw: info })
     .extract(box)
     .webp({ quality: 90, smartSubsample: true })
-    .toFile(file);
+    .toBuffer();
 
 /** The square a sticker shows, around the part of the faces that changes. */
 function squareAround(boxes: readonly Box[], { info }: Pixels): Square {
@@ -140,20 +146,24 @@ function squareAround(boxes: readonly Box[], { info }: Pixels): Square {
   ];
 }
 
-/** Stickers are compared at this size, on grey. */
+/** Stickers are compared at this size: on grey, then what is see-through. */
 const SMALL = 24;
 /** Out of 255: the same drawing cut twice differs by up to 6 on average. */
 const SAME_SQUARE = 8;
 /** And by up to 17 anywhere, past what all the outfit's stickers share. */
 const SAME_FACE = 18;
 
-const smallOf = (picture: Buffer): Promise<Buffer> =>
-  sharp(picture)
-    .flatten({ background: "#808080" })
-    .resize(SMALL, SMALL, { fit: "fill" })
-    .removeAlpha()
-    .raw()
-    .toBuffer();
+const smallOf = async (picture: Buffer): Promise<Buffer> =>
+  Buffer.concat(
+    await Promise.all(
+      [
+        sharp(picture).flatten({ background: "#808080" }).removeAlpha(),
+        sharp(picture).ensureAlpha().extractChannel("alpha"),
+      ].map((part) =>
+        part.resize(SMALL, SMALL, { fit: "fill" }).raw().toBuffer(),
+      ),
+    ),
+  );
 
 /**
  * Which of an outfit's sticker files show what its square cuts. A square a
@@ -180,7 +190,8 @@ async function sameStickers(
   return pairs.flatMap(({ file }, index) => {
     const one = differences[index] ?? [];
     const mean =
-      one.reduce((sum, value) => sum + Math.abs(value), 0) / one.length;
+      one.reduce((sum, value) => sum + Math.abs(value), 0) /
+      (SMALL * SMALL * 3);
     return mean <= SAME_SQUARE &&
       one.every(
         (value, at) => Math.abs(value - (shared?.[at] ?? 0)) <= SAME_FACE,
@@ -241,6 +252,9 @@ const sizeOf = (dirs: readonly string[]): number =>
  * Looks packed this way need no sticker files. An outfit without any gets a
  * square around its faces, and files that show what the square does are
  * deleted. Running it again changes nothing.
+ *
+ * Someone may be changing the same pictures in the app, another process: until
+ * all is drawn nothing is written, and then only if nothing changed.
  */
 export async function packPortraits(workspace: string): Promise<Packed> {
   const dir = portraitsDir(workspace);
@@ -250,6 +264,8 @@ export async function packPortraits(workspace: string): Promise<Packed> {
   const folders = [dir, bodiesDir, patchesDir, stickersDir];
   const before = sizeOf(folders);
 
+  const jsonFile = path.join(dir, "portraits.json");
+  const written = fileMtime(jsonFile);
   const json = readPortraitsJson(workspace);
   const patches = { ...json.patches };
   const placement = { ...json.placement };
@@ -264,8 +280,12 @@ export async function packPortraits(workspace: string): Promise<Packed> {
   const withStickers = new Set(
     readStickerFiles(workspace).map(({ name }) => outfitOf(name)),
   );
+  // The body a replaced look left behind may still have its name.
+  const taken = new Set(Object.values(patches).map(({ on }) => on));
   const packed: Picture[] = [];
-  const saving: Promise<unknown>[] = [];
+  const copies: { readonly from: string; readonly to: string }[] = [];
+  const drawing: Promise<{ readonly file: string; readonly bytes: Buffer }>[] =
+    [];
   const looks = Map.groupBy(
     readPortraitFiles(workspace, readPortraitsManifest(workspace)),
     ({ name }) => outfitOf(name),
@@ -289,30 +309,28 @@ export async function packPortraits(workspace: string): Promise<Packed> {
         continue;
       const fit = bestFit(bodies, pixels);
       if (!fit) {
-        // The body a replaced look left behind may still have its name.
-        const taken = new Set(Object.values(patches).map(({ on }) => on));
         let on = look.name;
-        for (let n = 2; taken.has(on); n++) on = `${look.name}-${n}`;
+        // Within the 64 characters a name may have.
+        const short = on.slice(0, 60).replace(/-$/, "");
+        for (let n = 2; taken.has(on); n++) on = `${short}-${n}`;
+        taken.add(on);
         bodies.push({ on, pixels, look });
         continue;
       }
       const { body, box } = fit;
       if (body.look) {
         const { name, file } = body.look;
-        mkdirSync(bodiesDir, { recursive: true });
-        copyFileSync(
-          file,
-          path.join(bodiesDir, `${body.on}${path.extname(file)}`),
-        );
+        copies.push({
+          from: file,
+          to: path.join(bodiesDir, `${body.on}${path.extname(file)}`),
+        });
         patches[name] = { on: body.on };
         packed.push(body.look);
         delete body.look;
       }
       if (box) {
-        mkdirSync(patchesDir, { recursive: true });
-        saving.push(
-          savePatch(pixels, box, path.join(patchesDir, `${look.name}.webp`)),
-        );
+        const file = path.join(patchesDir, `${look.name}.webp`);
+        drawing.push(patchOf(pixels, box).then((bytes) => ({ file, bytes })));
         faces.push(box);
       }
       patches[look.name] = {
@@ -321,9 +339,15 @@ export async function packPortraits(workspace: string): Promise<Packed> {
       };
       packed.push(look);
     }
-    const [body] = bodies;
+    // One square can't fit bodies of different sizes.
+    const [body, ...more] = bodies.filter(({ look }) => !look);
     if (
       body &&
+      more.every(
+        ({ pixels: { info } }) =>
+          info.width === body.pixels.info.width &&
+          info.height === body.pixels.info.height,
+      ) &&
       faces.length > 0 &&
       !withStickers.has(outfit) &&
       placement[outfit]?.["sticker"] === undefined
@@ -333,8 +357,17 @@ export async function packPortraits(workspace: string): Promise<Packed> {
         sticker: squareAround(faces, body.pixels),
       };
   }
-  await Promise.all(saving);
+  const drawn = await Promise.all(drawing);
   if (packed.length > 0) {
+    if (
+      fileMtime(jsonFile) !== written ||
+      packed.some(({ file, modified }) => fileMtime(file) !== modified)
+    )
+      throw new Error(`${dir} changed while it was packed. Run it again.`);
+    mkdirSync(bodiesDir, { recursive: true });
+    mkdirSync(patchesDir, { recursive: true });
+    for (const { from, to } of copies) copyFileSync(from, to);
+    for (const { file, bytes } of drawn) writeFileSync(file, bytes);
     writePortraitsJson(workspace, {
       ...json,
       ...(Object.keys(placement).length ? { placement } : {}),
@@ -345,7 +378,7 @@ export async function packPortraits(workspace: string): Promise<Packed> {
   }
 
   const files = new Map(
-    readPictures(stickersDir)?.map(({ name, file }) => [name, file]),
+    readPictures(stickersDir)?.map((sticker) => [sticker.name, sticker]),
   );
   let stickers = 0;
   for (const cuts of Map.groupBy(cutStickers(workspace), ({ name }) =>
@@ -353,14 +386,17 @@ export async function packPortraits(workspace: string): Promise<Packed> {
   ).values()) {
     const pairs = [];
     for (const cut of cuts) {
-      const file = files.get(cut.name);
+      const { file, modified } = files.get(cut.name) ?? {};
       if (!file || !hasOneFile(file)) continue;
       // One that can't be read stays, whatever is wrong with it.
       if (!(await pixelsOf(file)) || !(await isStill(file))) continue;
       const bytes = await pictureBytes(cut);
-      if (bytes) pairs.push({ file, cut: bytes });
+      if (bytes) pairs.push({ file, modified, cut: bytes });
     }
-    for (const file of await sameStickers(pairs)) {
+    const same = new Set(await sameStickers(pairs));
+    for (const { file, modified } of pairs) {
+      // Or it was replaced while they were compared.
+      if (!same.has(file) || fileMtime(file) !== modified) continue;
       rmSync(file);
       stickers++;
     }

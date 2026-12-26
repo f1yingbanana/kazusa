@@ -242,3 +242,18 @@ it("keeps a crop while other portraits are looked at", async () => {
     }),
   );
 });
+
+it("leaves the last one that follows its outfit following it", async () => {
+  const { dialog, confirm } = await open(
+    { outfit: undefined, sticker: happy },
+    { ...hina, stickers: [happy] },
+  );
+  await loadPicture(dialog, 400);
+  confirm();
+  await waitFor(() =>
+    expect(mocks.saveStickers).toHaveBeenCalledWith({
+      id: "hina",
+      cuts: { happy: { mood: "happy", ...shared("happy") } },
+    }),
+  );
+});

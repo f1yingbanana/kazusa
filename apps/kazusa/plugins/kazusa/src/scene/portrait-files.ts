@@ -40,6 +40,11 @@ const PLACEMENT = z.object({
 });
 export type PortraitPlacement = z.infer<typeof PLACEMENT>;
 
+const PATCH = z.object({
+  on: PICTURE_NAME,
+  at: z.tuple([PIXEL, PIXEL]).optional(),
+});
+
 /**
  * `portraits/portraits.json`: what the pictures share. Each field is only a
  * layout hint, so a bad one is dropped, never the set.
@@ -68,13 +73,7 @@ const MANIFEST = z.object({
    * `at`, the look is that body as it is. `picture.mjs pack` writes them.
    */
   patches: z
-    .record(
-      z.string(),
-      z
-        .object({ on: PICTURE_NAME, at: z.tuple([PIXEL, PIXEL]).optional() })
-        .optional()
-        .catch(undefined),
-    )
+    .record(z.string(), PATCH.optional().catch(undefined))
     .optional()
     .catch(undefined),
 });
@@ -131,7 +130,8 @@ export function readPortraitFiles(
     const body = look && bodies.get(look.on);
     if (!body || names.has(name) || !PICTURE_NAME.safeParse(name).success)
       return [];
-    if (!look.at) return [{ ...body, name }];
+    if (!look.at)
+      return [{ ...body, name, modified: Math.max(body.modified, written) }];
     const patch = files.get(name);
     return patch
       ? [
@@ -155,11 +155,16 @@ export interface PortraitsJson {
   [field: string]: unknown;
 }
 
-/** Throws when it can't be read, since writing it again would lose it. */
+/**
+ * Throws when it can't be read, or a patch in it can't: writing it again would
+ * lose that, and its files with it.
+ */
 export function readPortraitsJson(workspace: string): PortraitsJson {
   const file = path.join(portraitsDir(workspace), "portraits.json");
   if (!existsSync(file)) return {};
-  return z.looseObject({}).parse(JSON.parse(readFileSync(file, "utf8")));
+  return z
+    .looseObject({ patches: z.record(z.string(), PATCH).optional() })
+    .parse(JSON.parse(readFileSync(file, "utf8")));
 }
 
 /** Writes `portraits.json`, and deletes the bodies and patches it leaves out. */

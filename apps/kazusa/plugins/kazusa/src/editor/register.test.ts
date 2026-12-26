@@ -304,11 +304,14 @@ it("loses no sticker saved while its portrait is being removed", async () => {
   const removing = world.remove("portrait", "shy");
   // Until it draws the stickers it keeps.
   for (let turn = 0; turn < 3; turn++) await new Promise(setImmediate);
-  await Promise.all([
+  const answers = await Promise.all([
     removing,
     world.upload("kind=sticker&name=happy"),
     world.save({ cuts: { neutral: cut } }),
   ]);
+  expect(answers.map(({ status }) => status)).toEqual([200, 200, 200]);
+  // The crop of the portrait that is gone, not the one it had before.
+  expect(world.has("stickers/neutral.webp")).toBe(true);
   expect(world.has("stickers/happy.png")).toBe(true);
   expect(world.has("stickers/happy.webp")).toBe(false);
   expect([...readStickers(world.workspace).stickers.keys()]).toEqual([
@@ -316,6 +319,43 @@ it("loses no sticker saved while its portrait is being removed", async () => {
     "neutral",
     "shy",
   ]);
+});
+
+it("refuses a crop of a portrait that was replaced while it was drawn", async () => {
+  const world = setup();
+  await packed(world);
+  await world.upload("kind=sticker&name=happy");
+  const save = world.save({
+    cuts: { happy: { portrait: "shy", square: [0, 0, 100] } },
+  });
+  for (let turn = 0; turn < 3; turn++) await new Promise(setImmediate);
+  writeFileSync(path.join(world.workspace, "portraits/shy.png"), PNG);
+  expect((await save).text).toContain("changed just now");
+  expect(world.has("stickers/happy.png")).toBe(true);
+});
+
+it("changes nothing when a patch in portraits.json can't be read", async () => {
+  const world = setup();
+  await packed(world);
+  const json = path.join(world.workspace, "portraits/portraits.json");
+  const { patches, ...rest } = JSON.parse(readFileSync(json, "utf8"));
+  const broken = JSON.stringify({
+    ...rest,
+    patches: { ...patches, sad: null },
+  });
+  writeFileSync(json, broken);
+  const cut = { portrait: "shy", square: [0, 0, 100], outfit: true };
+  for (const { status, text } of [
+    await world.save({ cuts: { shy: cut } }),
+    await world.upload("kind=portrait&name=shy"),
+    await world.remove("portrait", "shy"),
+  ]) {
+    expect(status).toBe(400);
+    expect(text).toContain("portraits/portraits.json");
+  }
+  expect(readFileSync(json, "utf8")).toBe(broken);
+  expect(world.has("portraits/patches/shy.webp")).toBe(true);
+  expect(world.has("portraits/shy.png")).toBe(false);
 });
 
 it("cuts a photo that lies on its side as it is shown", async () => {

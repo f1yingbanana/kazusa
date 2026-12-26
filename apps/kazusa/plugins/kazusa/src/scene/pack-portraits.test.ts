@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
-import { rm, writeFile } from "node:fs/promises";
+import { rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -330,6 +330,101 @@ describe("packed portraits", () => {
     removePatch(workspace, "shy");
     expect(list(workspace, "portraits/bodies")).toEqual(["neutral-2.webp"]);
     expect(list(workspace, "portraits/patches")).toEqual(["calm.webp"]);
+  });
+
+  it("gives every body a name of its own, within what a name may be", async () => {
+    const long = "n".repeat(64);
+    const workspace = await workspaceWith({
+      "portraits/happy.webp": await figure(RED, GREEN),
+      "portraits/neutral.webp": await figure(RED, BLUE),
+      [`portraits/${long}.webp`]: await figure(BLUE, RED),
+      "portraits/shy.webp": await figure(BLUE, GREEN),
+    });
+    await packPortraits(workspace);
+    // The bodies' looks are replaced: others are still drawn on them.
+    const later = {
+      neutral: await figure(GREEN, RED, 0),
+      "neutral-2": await figure(BLUE, RED, 100),
+      [long]: await figure("#808020", RED, 20),
+      "z-calm": await figure(GREEN, BLUE, 0),
+      "z-happy": await figure(BLUE, GREEN, 100),
+      "z-long": await figure("#808020", BLUE, 20),
+    };
+    for (const [name, bytes] of Object.entries(later))
+      await writeFile(path.join(workspace, `portraits/${name}.webp`), bytes);
+    await packPortraits(workspace);
+    const { portraits } = readPortraits(workspace);
+    for (const [name, left, body] of [
+      ["neutral", 10, GREEN],
+      ["z-calm", 10, GREEN],
+      ["neutral-2", 190, BLUE],
+      ["z-happy", 190, BLUE],
+      [long, 30, "#808020"],
+      ["z-long", 30, "#808020"],
+      ["happy", 60, RED],
+    ] as const) {
+      const look = portraits.get(name);
+      const bytes = look && (await pictureBytes(look));
+      expect([name, await pixel(bytes, left, 300)]).toEqual([
+        name,
+        await seen(body),
+      ]);
+    }
+  });
+
+  it("sets no square for bodies of different sizes", async () => {
+    const files = await drawn();
+    const large = (file: Buffer) =>
+      sharp(file).resize(600, 1200).webp({ quality: 95 }).toBuffer();
+    const workspace = await workspaceWith({
+      ...files,
+      "portraits/calm.webp": await large(files["portraits/neutral.webp"]),
+      "portraits/smile.webp": await large(files["portraits/happy.webp"]),
+    });
+    expect(await packPortraits(workspace)).toMatchObject({ looks: 5 });
+    expect(readPortraitsJson(workspace)).not.toHaveProperty("placement");
+  });
+
+  it("writes nothing when a portrait is replaced meanwhile", async () => {
+    const workspace = await workspaceWith(await drawn());
+    const happy = path.join(workspace, "portraits/happy.webp");
+    const replaced = await figure(RED, "#202020");
+    const packing = packPortraits(workspace);
+    await writeFile(happy, replaced);
+    await expect(packing).rejects.toThrow("Run it again");
+    expect(readFileSync(happy)).toEqual(replaced);
+    expect(list(workspace, "portraits")).toEqual([
+      "gym-happy.webp",
+      "gym-shy.webp",
+      "happy.webp",
+      "neutral.webp",
+      "shy.webp",
+    ]);
+  });
+
+  it("keeps a sticker on a grey that its cut leaves see-through", async () => {
+    const workspace = await workspaceWith(await drawn());
+    await packPortraits(workspace);
+    const shy = readStickers(workspace).stickers.get("shy");
+    const cut = shy && (await pictureBytes(shy));
+    await writeFile(
+      path.join(workspace, "stickers/shy.png"),
+      await sharp(cut).flatten({ background: "#808080" }).png().toBuffer(),
+    );
+    expect((await packPortraits(workspace)).stickers).toBe(0);
+  });
+
+  it("gives a look on another body another address", async () => {
+    const workspace = await workspaceWith(await drawn());
+    await packPortraits(workspace);
+    const version = () =>
+      readPortraits(workspace).portraits.get("neutral")?.version;
+    const before = [version(), defaultPortraitUrl("ami", workspace)];
+    const json = path.join(workspace, "portraits/portraits.json");
+    const later = new Date(Date.now() + 60_000);
+    await utimes(json, later, later);
+    expect(version()).not.toBe(before[0]);
+    expect(defaultPortraitUrl("ami", workspace)).not.toBe(before[1]);
   });
 
   it("leaves out a look whose body or patch is missing", async () => {

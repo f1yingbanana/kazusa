@@ -199,13 +199,11 @@ function StickerForm({
     name &&
     (sticker || (!named.taken && !named.otherOutfit));
   // Those that show the same part of their own look as this one can.
-  const alike =
+  const sharing =
     source === name
-      ? stickers.filter(
-          (one) =>
-            one.cut?.outfit && one.outfit === outfit && one.name !== name,
-        )
+      ? stickers.filter((one) => one.cut?.outfit && one.outfit === outfit)
       : [];
+  const alike = sharing.filter((one) => one.name !== name);
 
   const take = (file: File) => {
     setPicture(file);
@@ -222,9 +220,8 @@ function StickerForm({
         square: [...square] as [number, number, number],
         // One left where they are keeps following them.
         outfit:
-          alike.length > 0 &&
-          (others ||
-            square.every((side, at) => side === alike[0]?.cut?.square[at])),
+          (others && alike.length > 0) ||
+          square.every((side, at) => side === sharing[0]?.cut?.square[at]),
       };
       await saveStickers({ id, cuts: { [name]: cut } });
     } else {

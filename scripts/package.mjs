@@ -24,9 +24,9 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildSync } from "esbuild";
 import { PLUGIN } from "./build-plugin.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -135,6 +135,14 @@ function buildFrontend(stage) {
   run("npm", ["ci", "--no-audit", "--no-fund"], stage);
   // OpenClaw runs `dist/index.js` when there is one, not the TypeScript.
   run("node", [path.join(ROOT, "scripts/build-plugin.mjs"), stage], ROOT);
+  // The stage's own esbuild: a release runs from a checkout without packages.
+  createRequire(path.join(stage, "package.json"))("esbuild").buildSync({
+    entryPoints: [path.join(stage, "packages/client/src/index.ts")],
+    outfile: path.join(stage, "packages/client/index.js"),
+    bundle: true,
+    format: "esm",
+    packages: "external",
+  });
   run(
     "node",
     [path.join(stage, "node_modules/next/dist/bin/next"), "build"],
@@ -173,13 +181,11 @@ function installForTarget(stage, target) {
   }))
     if (entry.isSymbolicLink()) rmSync(path.join(entry.parentPath, entry.name));
   const client = path.join(modules, "@kazusa/client");
-  buildSync({
-    entryPoints: [path.join(stage, "packages/client/src/index.ts")],
-    outfile: path.join(client, "index.js"),
-    bundle: true,
-    format: "esm",
-    packages: "external",
-  });
+  mkdirSync(client, { recursive: true });
+  renameSync(
+    path.join(stage, "packages/client/index.js"),
+    path.join(client, "index.js"),
+  );
   writeFileSync(
     path.join(client, "package.json"),
     JSON.stringify({

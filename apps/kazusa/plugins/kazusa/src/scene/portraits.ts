@@ -4,6 +4,7 @@ import { splitPictureName } from "@kazusa/client";
 import { fileMtime, pictureVersion, type PictureSource } from "../pictures.ts";
 import { declaredOutfits } from "../stickers/stickers.ts";
 import {
+  isPacked,
   portraitsDir,
   readPortraitFiles,
   readPortraitsManifest,
@@ -177,9 +178,11 @@ export function defaultPortraitUrl(
   }
   const { portrait } = cached;
   if (!portrait) return undefined;
-  const parts = portrait.patch
-    ? [fileMtime(portrait.file), fileMtime(portrait.patch.file), written]
-    : [fileMtime(portrait.file)];
+  const parts = [
+    fileMtime(portrait.file),
+    ...(portrait.patch ? [fileMtime(portrait.patch.file)] : []),
+    ...(isPacked(workspace, portrait) ? [written] : []),
+  ];
   const times = parts.filter((time) => time !== undefined);
   if (times.length < parts.length) {
     // Gone since the listing, within the folder's mtime resolution.

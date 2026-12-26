@@ -4,13 +4,15 @@ const MAX_SIDE = 2048;
 /** Whether a picture moves. A canvas would keep only its first moment. */
 export async function isAnimated(file: Blob): Promise<boolean> {
   if (file.type === "image/gif") return true;
-  // Names of the parts only an animation has, near the start of the file.
-  const start = new TextDecoder("latin1").decode(
-    await file.slice(0, 4096).arrayBuffer(),
-  );
-  if (file.type === "image/webp") return start.includes("ANIM");
-  if (file.type === "image/avif") return start.includes("ftypavis");
-  return file.type === "image/png" && start.includes("acTL");
+  if (!["image/webp", "image/avif", "image/png"].includes(file.type))
+    return false;
+  const bytes = new TextDecoder("latin1").decode(await file.arrayBuffer());
+  // A bit in the header of an extended WebP.
+  if (file.type === "image/webp")
+    return bytes.startsWith("VP8X", 12) && (bytes.charCodeAt(20) & 2) !== 0;
+  if (file.type === "image/avif") return bytes.startsWith("ftypavis", 4);
+  // A part of its own, anywhere before the first pixels.
+  return bytes.split("IDAT", 1)[0]?.includes("acTL") ?? false;
 }
 
 /**

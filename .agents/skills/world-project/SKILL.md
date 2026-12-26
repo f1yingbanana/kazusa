@@ -263,7 +263,8 @@ the source has them, usually a game's expression pictures, save each as
 as stickers are (see `world-building`). Then run
 `node ../../../scripts/picture.mjs pack` from the world's folder. It keeps what
 an outfit's pictures share once, about a tenth of the size, and characters get
-their stickers from them for free. It is safe to run again.
+their stickers from them for free. A look that shares nothing with another stays
+whole and gives none: add those as files. It is safe to run again.
 
 ### The map
 
@@ -400,7 +401,7 @@ Don't report a stage as done before it's checked.
   you spot-check with `view_image` are in frame.
 - If any character has `portraits/`, run
   `node ../../../scripts/picture.mjs pack` a last time. A world is published
-  with the pictures it has, up to 1 GB and 20,000 files.
+  with the pictures it has, and each registry sets how large one may be.
 
 ## 9. Finishing
 
