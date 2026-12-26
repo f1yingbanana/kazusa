@@ -21,6 +21,10 @@ import {
 import { z } from "zod";
 import { mergeWorldPlugins } from "./world-plugins.ts";
 import { readFrontmatter } from "../../../kazusa/plugins/kazusa/src/markdown/frontmatter.ts";
+import {
+  includesOf,
+  type Included,
+} from "../../../kazusa/plugins/kazusa/src/world/release-files.ts";
 import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   runScript,
@@ -224,6 +228,8 @@ export interface WorldOption {
   readonly description: string;
   /** Cover art: the picture its `package.json`'s `kazusa.cover` names. */
   readonly cover?: string;
+  /** What it brings that acts on its own, as far as is known by now. */
+  readonly includes: readonly Included[];
   /** Who the console is in its chat: who it wears, or itself. */
   readonly systemAgent: string;
   /** The cast; none means there's no cast to choose. */
@@ -247,6 +253,7 @@ export type ListedWorld =
       readonly downloaded: boolean;
       readonly bundled?: boolean;
       readonly cover?: string;
+      readonly includes?: readonly Included[];
       readonly package: unknown;
     }
   | { readonly id: string; readonly error: string };
@@ -645,11 +652,21 @@ export function createSetup(
     if (systemAgent && !defaultCast.includes(systemAgent))
       defaultCast.push(systemAgent);
     const playAs = world.kazusa.defaultUserCharacter?.trim();
+    const files = await Promise.all(
+      ["shared", "workspaces"].map(async (folder) =>
+        (
+          await readdir(path.join(dir, folder), { recursive: true }).catch(
+            () => [],
+          )
+        ).map((file) => `${folder}/${file.replaceAll(path.sep, "/")}`),
+      ),
+    );
     return {
       id,
       downloaded: true,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
+      includes: includesOf(files.flat(), world),
       systemAgent: systemAgent ?? CONSOLE_ID,
       characters,
       groups: fields.map(({ field, groups }) => ({
@@ -687,6 +704,7 @@ export function createSetup(
       ...cover,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
+      includes: listed.includes ?? includesOf([], world),
       systemAgent: world.kazusa.systemAgent ?? CONSOLE_ID,
       characters: [],
       groups: [],

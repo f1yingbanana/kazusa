@@ -22,8 +22,12 @@ import {
   filesOf,
   RELEASE_MANIFEST,
   hasLongFront,
+  includesOf,
+  isCode,
+  isPluginFolder,
   releasedSettings,
   releaseRule,
+  type Included,
 } from "./release-files.ts";
 import {
   commitOf,
@@ -46,13 +50,14 @@ import { START } from "../wiki-layout.ts";
 /**
  * What of a world its creator publishes (the kazusa skill's
  * `references/worlds.md` §4.3), and the commit that carries it. Files get in by
- * being on a list (`release-files.ts`), never by not being on one, and the
- * commit is built from them alone: its history holds earlier releases and
- * nothing else, so no chat, diary or save can travel with it.
+ * being the creator's: of a kind only they make, or in the version the world
+ * stands on. The commit is built from them alone: its history holds earlier
+ * releases and nothing else, so no chat, diary or save can travel with it.
  */
 
 /** Why a world can't be published, named for the interface to say. */
 export type PublishProblem =
+  /** It came from another registry, which knows whose it is. */
   | "not-yours"
   | "updating"
   | "behind"
@@ -209,11 +214,34 @@ home: console_room
 The person this world is being built for.
 `;
 
-/** The files a release of `world` holds. */
-export function readRelease(world: string): Release {
+/**
+ * The files a release of `world` holds. With `git`, also what else the version
+ * it stands on has in its folders, as those files are now.
+ */
+export function readRelease(
+  world: string,
+  { git }: { readonly git?: Git } = {},
+): Release {
   const files: ReleaseFile[] = [];
   const skipped: string[] = [];
   const inside = realpathSync(world);
+  const others = new Set(
+    (git ? filesOf(git, PLAY, ["shared", "workspaces"]) : [])
+      .filter((file) => releaseRule(file.path, file.bytes)?.kind === "other")
+      .map((file) => file.path),
+  );
+  const plugins = pluginFolders(world).map((folder) => ({
+    folder,
+    isNew: ![...others].some((file) => file.startsWith(`${folder}/`)),
+  }));
+  /** Whether a file of no kind Kazusa knows is the creator's, not play's. */
+  const isTheirs = (file: string) =>
+    others.has(file) ||
+    // A plugin that was there already keeps what play did beside its code.
+    plugins.some(
+      ({ folder, isNew }) =>
+        file.startsWith(`${folder}/`) && (isNew || isCode(file)),
+    );
 
   const add = (
     file: string,
@@ -229,7 +257,15 @@ export function readRelease(world: string): Release {
       files.push({ path: file, bytes: size });
       return;
     }
-    const raw = rule && readFileSync(full, "utf8");
+    if (rule?.kind === "skill" || (rule?.kind === "other" && isTheirs(file))) {
+      // Kept as bytes: it may be no text at all.
+      const content = readFileSync(full);
+      refuseSecrets(from, content.toString("latin1"));
+      files.push({ path: file, content, bytes: content.length });
+      return;
+    }
+    const raw =
+      rule && rule.kind !== "other" ? readFileSync(full, "utf8") : undefined;
     if (raw === STARTERS_PLAYER) return;
     const content =
       raw === undefined || hasLongFront(raw)
@@ -261,6 +297,7 @@ export function readRelease(world: string): Release {
     if (/^(cover|avatar)\./.test(name)) add(`shared/${name}`);
   addAll("shared/wiki");
   addAll("shared/backdrops");
+  addAll("shared/skills");
 
   const characters: string[] = [];
   const lived: string[] = [];
@@ -284,6 +321,7 @@ export function readRelease(world: string): Release {
     for (const name of own)
       if (name.startsWith("avatar.")) add(`${home}/${name}`);
     for (const folder of LOOKS) addAll(`${home}/${folder}`);
+    addAll(`${home}/skills`);
     const start = `${home}/${START}`;
     /** Adds what they know as `folder` has it: theirs, or how they started. */
     const addKnown = (folder: string) => {
@@ -313,6 +351,18 @@ export function readRelease(world: string): Release {
     }
   }
 
+  const found = [...others].filter((file) => {
+    const [, who, own] = /^workspaces\/([^/]+)\/(.*)$/.exec(file) ?? [];
+    // Not a list of what somebody knows by now, nor of who left the cast.
+    return (
+      existsSync(path.join(world, file)) &&
+      (!who || (characters.includes(who) && !own.startsWith("wiki/")))
+    );
+  });
+  for (const { folder } of plugins) walk(world, folder, found);
+  const done = new Set([...files.map((file) => file.path), ...skipped]);
+  for (const file of new Set(found)) if (!done.has(file)) add(file);
+
   return {
     files: files.sort((a, b) => (a.path < b.path ? -1 : 1)),
     characters,
@@ -321,6 +371,22 @@ export function readRelease(world: string): Release {
     skipped,
   };
 }
+
+/** The folders of the world's own plugins, as its `package.json` names them. */
+const pluginFolders = (world: string): string[] =>
+  (readManifest(world).kazusa?.plugins?.load?.paths ?? [])
+    .filter(isPluginFolder)
+    .map((folder) => folder.replace(/^\.\/|\/$/g, ""));
+
+/** What of a world with these files people are warned of. */
+export const includedIn = (
+  world: string,
+  files: Release["files"],
+): Included[] =>
+  includesOf(
+    files.map((file) => file.path),
+    readManifest(world),
+  );
 
 /** How much of what `files` hold. */
 export function contentsOf(files: Release["files"]) {
@@ -342,8 +408,13 @@ interface Manifest {
   readonly kazusa?: {
     readonly cover?: string;
     readonly avatar?: string;
+    readonly plugins?: {
+      readonly load?: { readonly paths?: readonly string[] };
+      readonly entries?: Readonly<Record<string, object>>;
+    };
     readonly config?: {
       readonly welcome?: readonly string[];
+      readonly user?: object;
       readonly world?: object;
     };
   };
@@ -364,10 +435,9 @@ export function releaseTitle(world: string) {
 }
 
 /**
- * The manifest a release carries. Only what's listed goes, as with files: the
- * rest could be code, a setting of this install, or its creator's address. What
- * `starter` says of an empty world, its greeting for one, stays behind too, and
- * so does who its creator plays as: the next player starts as themselves.
+ * The manifest a release carries. Only what's listed goes: the rest could be a
+ * setting of this install, or its creator's address. What `starter` says of an
+ * empty world, its greeting for one, stays behind too.
  */
 export function releaseManifest(
   world: string,
@@ -381,7 +451,7 @@ export function releaseManifest(
 ): string {
   const { kazusa = {} } = readManifest(world);
   const { name, description } = releaseTitle(world);
-  const { config = {} } = kazusa;
+  const { config = {}, plugins } = kazusa;
   const empty = starter ? readManifest(starter).kazusa?.config : undefined;
   const unlessEmpty = <T>(value: T, starters: unknown) =>
     isDeepStrictEqual(value, starters) ? undefined : value;
@@ -401,9 +471,17 @@ export function releaseManifest(
         ...kazusa,
         cover: picture(kazusa.cover),
         avatar: picture(kazusa.avatar),
+        plugins: plugins && {
+          ...plugins,
+          entries:
+            plugins.entries &&
+            Object.fromEntries(
+              Object.entries(plugins.entries).filter(([id]) => id !== "kazusa"),
+            ),
+        },
         config: {
           welcome: unlessEmpty(config.welcome, empty?.welcome),
-          user: { id: "user:player", name: "Player" },
+          user: config.user ?? { id: "user:player", name: "Player" },
           world: unlessEmpty(config.world, empty?.world),
         },
       },

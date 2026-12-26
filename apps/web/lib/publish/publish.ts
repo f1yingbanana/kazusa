@@ -1,3 +1,4 @@
+import type { Included } from "../../../kazusa/plugins/kazusa/src/world/release-files.ts";
 import type {
   PublishError,
   PublishProblem,
@@ -23,6 +24,11 @@ export interface PublishCheck {
   readonly version: string | null;
   /** The version it would go out as, worked out from what changed. */
   readonly next: string;
+  /**
+   * The repository it came from, before it was published here; empty when its
+   * address is of no use to others.
+   */
+  readonly from: string | null;
   /** That newest version, while the world is `behind` it. */
   readonly behind: {
     readonly commit: string;
@@ -33,6 +39,8 @@ export interface PublishCheck {
   readonly pages: number;
   readonly pictures: number;
   readonly voices: number;
+  /** What goes that acts on its own, which people are warned of. */
+  readonly includes: readonly Included[];
   /** The names of characters who go out with no memories. */
   readonly blank: readonly string[];
   /** Files of the world that can't be published. */

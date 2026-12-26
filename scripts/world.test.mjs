@@ -833,21 +833,122 @@ describe("a registry", () => {
     });
   }, 40_000);
 
-  it("won't publish a world somebody else made", async () => {
-    await registry();
-    const { root } = kazusa();
+  it("takes a world from its creator's repository, whose players follow it", async () => {
+    const seen = await registry();
+    const { root, source, live } = kazusa();
+    put(path.join(source, "shared/wiki/characters/ami.md"), "# Ami\n");
+    put(path.join(source, "workspaces/ami/MEMORY.md"), "# Ami\n\nHers.\n");
+    put(path.join(source, "shared/code/index.ts"), "code");
+    rmSync(path.join(source, "workspaces/ami/stickers"), { recursive: true });
+    const manifest = path.join(source, "package.json");
+    const say = (kazusa) =>
+      put(
+        manifest,
+        JSON.stringify({ ...JSON.parse(readFileSync(manifest)), kazusa }),
+      );
+    say({ plugins: { load: { paths: ["./shared/code"] } } });
+    release(source, "0.3.0");
     await cloneWorld(root, "demo");
-    expect((await checkPublish(root)).problem).toBe("not-yours");
-    await expect(publishWorld(root, {}, () => {})).rejects.toThrow("not-yours");
-  });
+    const player = kazusa(source);
+    await cloneWorld(player.root, "demo");
+    // Lived through here, and tagged by hand: neither goes.
+    put(path.join(live, "workspaces/ami/wiki/days/2027-01-01.md"), "A day");
+    put(path.join(live, "workspaces/ami/MEMORY.md"), "# Ami\n\nA secret.\n");
+    git(live, "add", "-A", "--force", "workspaces");
+    git(live, "commit", "--quiet", "-m", "Mine");
+    git(live, "tag", "v0.4.0");
+    await expect(checkPublish(root)).resolves.toMatchObject({
+      problem: null,
+      from: "",
+      version: null,
+      next: "0.4.1",
+      includes: ["code"],
+      blank: [],
+    });
+    await expect(
+      publishWorld(root, { codes: codes(), version: "0.3.0" }, () => {}),
+    ).rejects.toMatchObject({ about: { problem: "too-low" } });
+    await expect(
+      publishWorld(root, { codes: codes() }, () => {}),
+    ).resolves.toMatchObject({ version: "0.4.1" });
+    expect(seen.started.at(-1)).not.toHaveProperty("from");
+    expect(git(seen.repository, "show", "main:shared/code/index.ts")).toBe(
+      "code",
+    );
+    expect(git(seen.repository, "show", "main:workspaces/ami/MEMORY.md")).toBe(
+      "# Ami\n\nHers.",
+    );
+    expect(git(seen.repository, "rev-list", "--count", "main")).toBe("1");
+    expect(await checkPublish(root)).toMatchObject({
+      from: null,
+      version: "0.4.1",
+    });
+
+    // The last release where it was says where it went.
+    say({ movedTo: seen.world.page });
+    const last = release(source, "0.3.1");
+    await downloadLiveWorld(player.root, () => {});
+    await update(player);
+    // Until it can be started there, it's as before.
+    await expect(checkLiveWorld(player.root)).resolves.toMatchObject({
+      latest: { commit: last },
+      newer: false,
+    });
+    seen.listed = true;
+    await expect(checkLiveWorld(player.root)).resolves.toMatchObject({
+      latest: { version: "0.4.1" },
+      newer: true,
+    });
+    expect(git(player.live, "remote", "get-url", "origin")).toBe(source);
+    await downloadLiveWorld(player.root, () => {});
+    expect(git(player.live, "remote", "get-url", "origin")).toBe(
+      seen.world.repository,
+    );
+    expect(downloadedRelease(worldGit(player.live))).toMatchObject({
+      commit: seen.world.commit,
+      version: "0.4.1",
+    });
+    await update(player);
+    await expect(checkLiveWorld(player.root)).resolves.toMatchObject({
+      current: { version: "0.4.1" },
+      newer: false,
+    });
+    // Its page is the world this is.
+    expect(
+      (await listWorlds(player.root)).filter(({ downloaded }) => downloaded),
+    ).toMatchObject([{ id: seen.world.page }]);
+    await expect(
+      publishWorld(root, { codes: codes() }, () => {}),
+    ).resolves.toMatchObject({ version: "0.4.2" });
+    expect((await checkLiveWorld(player.root)).newer).toBe(true);
+  }, 60_000);
+
+  it("offers a world once when a source here lists it too", async () => {
+    const seen = await registry();
+    await twoMachines(seen);
+    const source = published();
+    const manifest = path.join(source, "package.json");
+    put(
+      manifest,
+      JSON.stringify({
+        ...JSON.parse(readFileSync(manifest)),
+        repository: { type: "git", url: `${seen.world.repository}.git` },
+      }),
+    );
+    const { root } = kazusa(source);
+    release(source, "0.3.0");
+    expect((await listWorlds(root)).map(({ id }) => id)).not.toContain(
+      seen.world.page,
+    );
+  }, 40_000);
 
   const TIDES = "shared/wiki/concepts/tides.md";
   const MOON = "shared/wiki/concepts/moon.md";
   const MEMORY = "workspaces/arona/MEMORY.md";
 
   /** Two machines with one creator's world: made on `first`, `second` a copy. */
-  async function twoMachines() {
-    const seen = await registry();
+  async function twoMachines(seen) {
+    seen ??= await registry();
     const first = await started();
     first.name("Harbor");
     put(path.join(first.live, "shared/wiki/characters/arona.md"), "# Arona\n");
@@ -1208,11 +1309,11 @@ describe("a registry", () => {
       defaultUserCharacter: "sensei",
       characters: [{ id: "arona" }, { id: "sensei", name: "Sensei" }],
     });
-    // The next person starts as themselves.
+    // The next person starts as whoever the world has them be.
     const { kazusa: sent } = JSON.parse(
       readFileSync(path.join(copy.live, "package.json"), "utf8"),
     );
-    expect(sent.config.user).toEqual({ id: "user:player", name: "Player" });
+    expect(sent.config.user).toEqual({ id: "user:sensei", name: "Sensei" });
   }, 40_000);
 
   /** Saves `first`'s game, then adds a page to publish. */

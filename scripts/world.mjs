@@ -61,6 +61,7 @@ import {
   commitRelease,
   contentsOf,
   goesOnFrom,
+  includedIn,
   PublishError,
   pushRelease,
   readRelease,
@@ -93,13 +94,19 @@ import {
   initWorld,
   isClone,
   lastRelease,
+  movedFrom,
+  movedTo,
+  moveTo,
   newestRemoteRelease,
   originOf,
   PLAY,
+  publicAddress,
   registeredAs,
   registryEntry,
+  releasedAt,
   releasePage,
   SENT,
+  setMovedFrom,
   setRegistryEntry,
   STARTER_ORIGIN,
   versionOf,
@@ -307,6 +314,7 @@ async function listRegistryWorlds(root) {
     url: world.repository,
     downloaded: false,
     ...(world.cover ? { cover: world.cover } : {}),
+    includes: world.includes,
     package: {
       name: world.id,
       displayName: world.name,
@@ -347,7 +355,17 @@ export async function listWorlds(root) {
     here && here !== STARTER_ORIGIN && !sources.some((s) => s.url === here)
       ? (registryEntry(repoGit(bin, world), "installed")?.page ?? here)
       : undefined;
-  remote.push(...registered.filter(({ id }) => id !== own));
+  // One listed here that moved to a registry is there once.
+  const moved = remote.map((world) => {
+    const { repository } = world.package ?? {};
+    return typeof repository === "string" ? repository : repository?.url;
+  });
+  remote.push(
+    ...registered.filter(
+      ({ id, url }) =>
+        id !== own && !moved.some((one) => one && sameRepo(one, url)),
+    ),
+  );
   if (own)
     remote.push(
       listed(own, here, () => ({ downloaded: true, ...readWorld(world) })),
@@ -671,10 +689,26 @@ function newestKnown(git, listed) {
   return isWaiting ? here : listed;
 }
 
+/**
+ * The page a world from a repository moved to, once its creator said so in a
+ * release this one took. Until it can be started there, updates go on as
+ * before.
+ */
+async function findMoved(root, git) {
+  const address = movedTo(git);
+  if (!address || !isAddress(address)) return undefined;
+  return findRegistryWorld(root, address).catch(() => undefined);
+}
+
 /** The newest release of the live world: its registry's word, or its tags. */
-async function newestRelease(bin, git, url) {
+async function newestRelease(root, bin, git, url) {
   const entry = registeredAs(git);
-  if (!entry) return newestRemoteRelease(bin, url);
+  if (!entry) {
+    const moved = await findMoved(root, git);
+    return moved
+      ? { url: moved.repository, registered: true, moved, ...releaseOf(moved) }
+      : newestRemoteRelease(bin, url);
+  }
   const registry = await findRegistry(entry.registry);
   if (!registry) throw new Error(`Couldn't reach ${entry.registry}.`);
   const world = await registry.world(entry.world);
@@ -700,7 +734,7 @@ export async function checkLiveWorld(root) {
   const head = commitOf(git, PLAY);
   if (!head) return { checked: false };
   const current = { commit: head, version: versionOf(git) ?? null };
-  const release = await newestRelease(bin, git, url);
+  const release = await newestRelease(root, bin, git, url);
   if (!release) return { checked: true, current, latest: null, newer: false };
   // Newer by version when the world stands on one: a release tag moved to
   // another commit (a re-release, a local dry run) is not a new version, and
@@ -754,10 +788,14 @@ export async function downloadLiveWorld(root, report) {
   const url = clonedFrom(bin, world);
   if (!url) throw new Error("This world isn't a clone, so it can't download.");
   const git = repoGit(bin, world);
-  const release = await newestRelease(bin, git, url);
+  const release = await newestRelease(root, bin, git, url);
   if (!release) throw new Error("The creator hasn't released anything yet.");
-  if (downloaded(git, release)) return;
+  if (!release.moved && downloaded(git, release)) return;
   clearLocks(world);
+  if (release.moved) {
+    const { registry, id, page, repository } = release.moved;
+    moveTo(git, repository, { registry, world: id, page });
+  }
   const tag = `refs/tags/${release.tag}`;
   try {
     if (release.registered) await fetchReleased(bin, world, release, report);
@@ -820,7 +858,8 @@ async function publishingRegistry(root, signal) {
  * What publishing the live world would send, and why it can't, if it can't. A
  * world goes where it was last published, or where this copy was started from:
  * the registry only takes it from its creator, so a copy never becomes a new
- * world there. `over` is the version its creator chose to go without.
+ * world there. One from a repository does, and whoever publishes it is asked
+ * whether it's theirs. `over` is the version its creator chose to go without.
  */
 async function readPublish(root, signal, over) {
   const { world, git } = liveGit(root);
@@ -834,33 +873,40 @@ async function readPublish(root, signal, over) {
   // nobody is shown yet is known here once it was sent or fetched.
   const listed = known && (await registry.world(known).catch(() => undefined));
   const newest = known && published ? newestKnown(git, listed) : listed;
+  const origin = originOf(git);
+  /** The repository it's from, until a registry has it. */
+  const source =
+    origin && origin !== STARTER_ORIGIN && !registryEntry(git, "installed")
+      ? {
+          url: publicAddress(origin) ?? null,
+          ...releasedAt(gitOrFail(root), git, origin),
+        }
+      : undefined;
   // Until it's in a registry, any version here is a tag its creator made.
-  const last = entry && lastRelease(git);
+  const last = (entry && lastRelease(git)) ?? source?.release;
   // Else it was sent from here on top of that one, and waits or was refused.
   const isListed =
     newest && !(last && contains(git, last.commit, newest.commit));
   const isBehind = newest && !goesOnFrom(git, newest.commit);
   // Undefined until it's downloaded.
   const theirs = newest && commitOf(git, newest.commit);
-  const own = readRelease(world);
+  const own = readRelease(world, { git });
   const earlier =
     isListed && !isBehind ? newest.commit : (last?.commit ?? theirs);
   const release = withEarlier(git, own, earlier, bundledStarter(root));
   const contents = contentsOf(release.files);
-  const elsewhere = entry
-    ? !published && registry && !known
-    : originOf(git) !== STARTER_ORIGIN;
-  const problem = elsewhere
-    ? "not-yours"
-    : isUpdating(world)
-      ? "updating"
-      : isBehind && newest.commit !== over
-        ? "behind"
-        : title.name === starterName(root)
-          ? "unnamed"
-          : overLimit([...release.files, { path: "package.json", bytes: 0 }])
-            ? "too-big"
-            : null;
+  const problem =
+    entry && !published && registry && !known
+      ? "not-yours"
+      : isUpdating(world)
+        ? "updating"
+        : isBehind && newest.commit !== over
+          ? "behind"
+          : title.name === starterName(root)
+            ? "unnamed"
+            : overLimit([...release.files, { path: "package.json", bytes: 0 }])
+              ? "too-big"
+              : null;
   return {
     world,
     git,
@@ -873,8 +919,10 @@ async function readPublish(root, signal, over) {
     /** Its newest version, as far as is known here. */
     latest: isListed || !entry?.page ? newest : last,
     last,
+    source,
     own,
     release,
+    includes: includedIn(world, release.files),
     /** Who starts knowing nobody, once what they'd start from is here. */
     blank: newest && !earlier ? [] : release.blank,
     contents,
@@ -916,7 +964,9 @@ export async function checkPublish(root) {
     entry,
     newest,
     latest,
+    source,
     release,
+    includes,
     blank,
     contents,
     problem,
@@ -924,19 +974,22 @@ export async function checkPublish(root) {
   if (!registry) return { problem: "unavailable" };
   const last = latest?.version ?? null;
   // One published elsewhere may not be here yet.
-  const before = pagesOf(git, commitOf(git, latest?.commit ?? PLAY) ?? PLAY);
+  const since = latest ?? source?.release;
+  const before = pagesOf(git, commitOf(git, since?.commit ?? PLAY) ?? PLAY);
   return {
     problem,
     ...title,
     page: entry?.page ?? null,
     version: last,
-    next: nextVersion(last, before, release.files),
+    next: nextVersion(last ?? source?.version ?? null, before, release.files),
+    from: source ? (source.url ?? "") : (movedFrom(git) ?? null),
     behind:
       problem === "behind"
         ? { commit: newest.commit, changed: countChanged(git, newest.commit) }
         : null,
     characters: release.characters.length,
     ...contents,
+    includes,
     blank,
     skipped: release.skipped,
   };
@@ -1011,6 +1064,7 @@ export async function publishWorld(
     problem,
     latest,
     last,
+    source,
   } = await readPublish(root, signal, over);
   if (!registry) throw new Error("Couldn't connect. Check your connection.");
   if (problem)
@@ -1025,7 +1079,8 @@ export async function publishWorld(
         version: after,
       });
   };
-  checkTyped(latest?.version);
+  // Its copies from there take only a higher one.
+  checkTyped(latest?.version ?? source?.version);
   const bin = gitOrFail(root);
   const stored = {
     ...own,
@@ -1038,6 +1093,7 @@ export async function publishWorld(
       ...title,
       world: id,
       contents: { characters: release.characters.length, ...contents },
+      ...(source?.url ? { from: source.url } : {}),
     });
   };
   const publish = await start(asked).catch((error) => {
@@ -1117,7 +1173,11 @@ export async function publishWorld(
   );
   const version =
     typed ??
-    nextVersion(upload.last, before ? pagesOf(git, before) : [], files);
+    nextVersion(
+      upload.last ?? source?.version ?? null,
+      before ? pagesOf(git, before) : [],
+      files,
+    );
   const commit = commitRelease(
     git,
     world,
@@ -1177,6 +1237,7 @@ export async function publishWorld(
     },
     stood,
   );
+  if (source?.url) setMovedFrom(git, source.url);
   return { version, listed: status === "released", page };
 }
 

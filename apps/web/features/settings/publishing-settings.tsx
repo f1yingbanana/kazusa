@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRightIcon, ImagePlusIcon } from "lucide-react";
+import { ArrowUpRightIcon, CopyIcon, ImagePlusIcon } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
@@ -37,6 +37,7 @@ import {
   SettingsPage,
   SettingsRow,
 } from "@/ui/settings";
+import { toast } from "@/ui/toast";
 import { DropTile } from "../wiki/pictures";
 import { WORLD_PICTURES } from "./general-settings";
 import { useOpenSettings } from "./search-params";
@@ -44,6 +45,7 @@ import { useOpenSettings } from "./search-params";
 const POLL_MS = 1000;
 const ONCE = { revalidateOnFocus: false, shouldRetryOnError: false } as const;
 
+const CODE = "font-[ui-monospace,monospace] text-xs text-ui-ink";
 const FACE =
   "grid size-20 place-items-center overflow-hidden rounded-2xl bg-ui-surface sm:size-24";
 
@@ -214,6 +216,51 @@ function EnterCode({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** How a creator has players of the repository it was in follow it here. */
+function MovePlayers({ from, page }: { from: string; page: string }) {
+  const t = useTranslations("settingsPages.publishing");
+  const line = `"movedTo": ${JSON.stringify(page)}`;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(line);
+      toast.success(t("copied"));
+    } catch {
+      toast.error(t("copyFailed"));
+    }
+  }
+
+  return (
+    <SettingsRow
+      title={t("move")}
+      detail={t.rich("moveDetail", {
+        repository: () => (
+          <a
+            className="font-semibold text-ui-primary underline underline-offset-2"
+            href={from}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {from.replace("https://", "")}
+          </a>
+        ),
+        code: (chunks) => <code className={CODE}>{chunks}</code>,
+      })}
+      action={
+        <Button
+          size="sm"
+          icon={<CopyIcon aria-hidden />}
+          onClick={() => void copy()}
+        >
+          {t("copy")}
+        </Button>
+      }
+    >
+      <code className={cx(CODE, "block break-all select-all")}>{line}</code>
+    </SettingsRow>
   );
 }
 
@@ -417,6 +464,15 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                     }}
                   />
                 )}
+                {!problem && !justOut && !check.page && check.from !== null ? (
+                  <Callout title={t("yours")}>
+                    {check.from
+                      ? t("yoursFrom", {
+                          repository: check.from.replace("https://", ""),
+                        })
+                      : t("yoursElsewhere")}
+                  </Callout>
+                ) : null}
                 {(!problem || behind) && !justOut && check.blank.length ? (
                   <Callout title={t("blank", { count: check.blank.length })}>
                     <ClampText lines={2}>{format.list(check.blank)}</ClampText>
@@ -491,6 +547,21 @@ function PublishWorld({ check }: { check: PublishCheck }) {
           }
         />
         <SettingsRow title={t("private")} detail={t("privateDetail")} />
+        {check.includes.length ? (
+          <SettingsRow
+            title={t(
+              check.includes.length > 1
+                ? "codeAndSkills"
+                : check.includes[0] === "code"
+                  ? "includesCode"
+                  : "includesSkills",
+            )}
+            detail={t("warned")}
+          />
+        ) : null}
+        {check.page && check.from ? (
+          <MovePlayers from={check.from} page={check.page} />
+        ) : null}
         {check.skipped.length ? (
           <SettingsRow
             title={t("skipped", { count: check.skipped.length })}

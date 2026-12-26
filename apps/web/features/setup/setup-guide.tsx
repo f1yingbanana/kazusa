@@ -345,6 +345,7 @@ export function SetupGuide({
       downloaded: false,
       title: url,
       description: "",
+      includes: [],
       systemAgent: "",
       characters: [],
       groups: [],

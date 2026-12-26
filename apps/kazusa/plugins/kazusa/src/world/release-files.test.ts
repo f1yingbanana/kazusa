@@ -12,7 +12,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { findGit, repoGit, text, type Git } from "./git.ts";
-import { checkReleased, overLimit, releaseRule } from "./release-files.ts";
+import {
+  checkReleased,
+  includesChanged,
+  includesOf,
+  overLimit,
+  releaseRule,
+} from "./release-files.ts";
 
 let world: string;
 let git: Git;
@@ -43,32 +49,84 @@ function put(file: string, content: string): void {
   writeFileSync(full, content);
 }
 
-function check(): void {
+function commit(): string {
   git(["add", "--all"]);
   const tree = text(git, ["write-tree"]);
-  checkReleased(
-    git,
-    text(git, [
-      "-c",
-      "user.name=a",
-      "-c",
-      "user.email=a@example.com",
-      "commit-tree",
-      tree,
-      "-m",
-      "1",
-    ]),
-  );
+  return text(git, [
+    "-c",
+    "user.name=a",
+    "-c",
+    "user.email=a@example.com",
+    "commit-tree",
+    tree,
+    "-m",
+    "1",
+  ]);
 }
+
+const check = (): void => checkReleased(git, commit());
+
+/** Has the world's `package.json` say this under `kazusa` too. */
+const say = (kazusa: object): void =>
+  put(
+    "package.json",
+    JSON.stringify({ ...MANIFEST, kazusa: { ...MANIFEST.kazusa, ...kazusa } }),
+  );
 
 describe("checkReleased", () => {
   it("takes a world made of what one may have", () => {
     expect(check).not.toThrow();
   });
 
+  it("takes its own code, skills, player and anything else in its folders", () => {
+    say({
+      config: { user: { id: "user:sensei", name: "Sensei" } },
+      plugins: {
+        allow: ["bake"],
+        load: { paths: ["./shared/code"] },
+        entries: { bake: { enabled: true, config: { ovens: 2 } } },
+      },
+    });
+    for (const file of [
+      "shared/code/index.ts",
+      "shared/code/openclaw.plugin.json",
+      "shared/skills/bake/SKILL.md",
+      "shared/skills/bake/bake.py",
+      "shared/memory-vectors.sqlite",
+      "shared/music/calm.mp3",
+      "shared/wiki/notes.txt",
+      "workspaces/ana/skills/a/SKILL.md",
+      "workspaces/ana/SOUL.md",
+      "workspaces/ana/wiki/INDEX.md",
+    ])
+      put(file, "a");
+    expect(check).not.toThrow();
+  });
+
   it.each([
-    ["shared/code/index.ts", "code"],
-    ["shared/skills/bake/SKILL.md", "# Bake"],
+    ["./shared"],
+    ["./shared/../.state"],
+    ["./shared/.code"],
+    ["/shared/code"],
+    ["../code"],
+    ["@openclaw/code"],
+  ])("refuses a plugin at %s", (folder) => {
+    say({ plugins: { load: { paths: [folder] } } });
+    expect(check).toThrow("package.json");
+  });
+
+  it("refuses another setting of Kazusa's own, however it's put", () => {
+    say({ plugins: { entries: { kazusa: { config: { memory: {} } } } } });
+    expect(check).toThrow("package.json");
+  });
+
+  it.each([
+    ["shared/openclaw.json", "{}"],
+    ["shared/openclaw.json.bak", "{}"],
+    ["shared/stats.json", "{}"],
+    ["shared/chats.sqlite", "chats"],
+    ["workspaces/ana/chats.db-wal", "chats"],
+    ["workspaces/ana/Voice/voice.json", '{"path":"/etc"}'],
     ["openclaw.json", "{}"],
     [".state/openclaw.sqlite", "chats"],
     ["workspaces/ana/.agents/skills/a/SKILL.md", "# A"],
@@ -96,7 +154,6 @@ describe("checkReleased", () => {
       JSON.stringify({
         ...MANIFEST,
         kazusa: {
-          plugins: { load: { paths: ["./shared"] } },
           config: { memory: { baseUrl: "https://example.com" } },
         },
       }),
@@ -178,6 +235,34 @@ describe("checkReleased", () => {
   it("refuses one that doesn't say what it is", () => {
     rmSync(path.join(world, "package.json"));
     expect(check).toThrow("no package.json");
+  });
+});
+
+describe("includesOf", () => {
+  it.each([
+    [["shared/wiki/a.md", "shared/notes.csv"], {}, []],
+    [["shared/skills/bake/SKILL.md"], {}, ["skills"]],
+    [["workspaces/ana/skills/bake/bake.py"], {}, ["code", "skills"]],
+    [["shared/code/index.ts"], {}, ["code"]],
+    [["shared/Makefile"], {}, ["code"]],
+    [[], { kazusa: { plugins: { entries: {} } } }, ["code"]],
+  ])("finds in %j and %j: %j", (files, manifest, found) => {
+    expect(includesOf(files, manifest)).toEqual(found);
+  });
+
+  it("says what a later version changes of it", () => {
+    put("shared/code/index.ts", "1");
+    put("shared/skills/bake/SKILL.md", "# Bake");
+    const first = commit();
+    put("shared/wiki/characters/ana.md", "# Ana, again\n");
+    const second = commit();
+    expect(includesChanged(git, first, second)).toEqual([]);
+    put("shared/skills/bake/SKILL.md", "# Bake it");
+    const third = commit();
+    expect(includesChanged(git, second, third)).toEqual(["skills"]);
+    rmSync(path.join(world, "shared/code/index.ts"));
+    say({ plugins: { load: { paths: ["./shared/code"] } } });
+    expect(includesChanged(git, third, commit())).toEqual(["code"]);
   });
 });
 

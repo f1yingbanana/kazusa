@@ -39,11 +39,13 @@ const CHECK: PublishCheck = {
   page: null,
   version: null,
   next: "1.0.0",
+  from: null,
   behind: null,
   characters: 1,
   pages: 5,
   pictures: 1,
   voices: 0,
+  includes: [],
   blank: [],
   skipped: [],
 };
@@ -515,4 +517,50 @@ it("says so where no registry takes worlds", async () => {
   expect(
     await screen.findByText("Publishing isn't available right now."),
   ).toBeTruthy();
+});
+
+it("asks whether a world from elsewhere is theirs, and still publishes it", async () => {
+  check = {
+    ...CHECK,
+    from: "https://github.com/me/harbor",
+    includes: ["code"],
+  };
+  states.push({
+    publishing: { stage: "confirming", percent: 0 },
+    last: null,
+  });
+  show();
+  expect(
+    await screen.findByText(
+      "It came from github.com/me/harbor. Only publish it if it's yours.",
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText("Includes code")).toBeTruthy();
+  expect(screen.queryByText("Bring your players along")).toBeNull();
+  const publish = await button("Publish");
+  await waitFor(() => expect(publish).toHaveProperty("disabled", false));
+  fireEvent.click(publish);
+  await waitFor(() => expect(sent).toHaveLength(1));
+});
+
+it("says how the players it had elsewhere follow it, once it's published", async () => {
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  check = {
+    ...CHECK,
+    page: "https://harbor.example/me/a",
+    version: "1.0.0",
+    from: "https://github.com/me/harbor",
+    includes: ["code", "skills"],
+  };
+  show();
+  expect(await screen.findByText("Bring your players along")).toBeTruthy();
+  expect(screen.queryByText("Did you make this world?")).toBeNull();
+  expect(screen.getByText("Includes code and skills")).toBeTruthy();
+  fireEvent.click(await button("Copy"));
+  await waitFor(() =>
+    expect(writeText).toHaveBeenCalledWith(
+      '"movedTo": "https://harbor.example/me/a"',
+    ),
+  );
 });

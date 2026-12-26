@@ -50,6 +50,13 @@ function answers(allowed) {
       repository: Address,
       version: Version,
       commit: Commit,
+      // What of it acts on its own. Any other word is from a later Kazusa.
+      includes: z
+        .array(z.string())
+        .default([])
+        .transform((all) =>
+          ["code", "skills"].filter((one) => all.includes(one)),
+        ),
     }),
     Upload: z.object({
       world: Id,

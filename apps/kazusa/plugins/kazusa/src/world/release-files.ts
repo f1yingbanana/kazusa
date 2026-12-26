@@ -3,16 +3,17 @@ import { z } from "zod";
 import { text, type Git } from "./git.ts";
 
 /**
- * What may be in a world published to a registry: its wiki, scenes, and each
- * character's looks, voice and what they know from the start. Never code, a
- * skill, a diary, a chat or a setting that could hold a key. Publishing takes
- * only these, and a world from a registry is refused with anything else in it.
- * A registry goes by the same list or a stricter one
- * (`references/registry.md`).
+ * What may be in a world published to a registry: anything in its own folders
+ * but diaries, stats, databases and this machine's config. What Kazusa reads
+ * settings from has to be what it knows, and a world that brings code or skills
+ * may, but says so (`includesOf`), so people are warned before they start it. A
+ * registry goes by the same rules or stricter ones (`references/registry.md`).
  */
 
 const MAX_RELEASE_BYTES = 1024 ** 3;
-const MAX_RELEASE_FILES = 20_000;
+const MAX_RELEASE_FILES = 50_000;
+/** GitHub takes no larger file. */
+const MAX_FILE_BYTES = 100 * 1024 ** 2;
 const MAX_VOICES_BYTES = 200 * 1024 ** 2;
 /** A registry can show the whole World Wiki, so it has limits of its own. */
 const MAX_PAGES = 5_000;
@@ -34,10 +35,16 @@ const BAD_NAME =
 export const isPageId = (id: string): boolean =>
   !id.includes("/") && !BAD_NAME.test(`${id}.md`);
 
+/** A plugin's folder: a path from the world that stays in `shared/`. */
+export const isPluginFolder = (folder: string): boolean =>
+  /^\.\/shared\/[^/]/.test(folder) &&
+  !BAD_NAME.test(folder.replace(/^\.\/|\/$/g, ""));
+
 /**
  * A world's `package.json`: who and what it is. Setup merges `config` into the
  * plugin's own, where some settings could send a player's key or chats
  * elsewhere, so only these may be there. `user` is whoever plays it next.
+ * `plugins` are the world's own, which people are warned of.
  */
 export const RELEASE_MANIFEST = z.object({
   name: z.string(),
@@ -59,10 +66,28 @@ export const RELEASE_MANIFEST = z.object({
     renames: z
       .record(z.string().refine(isPageId), z.string().refine(isPageId))
       .optional(),
+    plugins: z
+      .object({
+        allow: z.array(z.string()).optional(),
+        load: z
+          .object({ paths: z.array(z.string().refine(isPluginFolder)) })
+          .optional(),
+        entries: z
+          .record(
+            // Kazusa's own settings are `config`, which is held to a list.
+            z.string().refine((id) => id !== "kazusa"),
+            z.looseObject({}),
+          )
+          .optional(),
+      })
+      .optional(),
     config: z.object({
       welcome: z.array(z.string()).optional(),
       user: z
-        .object({ id: z.literal("user:player"), name: z.literal("Player") })
+        .object({
+          id: z.string().regex(/^user:[\w-]+$/),
+          name: z.string().min(1),
+        })
         .optional(),
       world: z
         .object({
@@ -129,7 +154,8 @@ const VOICE = z.object({
   ),
 });
 
-type Kind = "page" | "memory" | "picture" | "voice" | "settings";
+type Kind =
+  "page" | "memory" | "picture" | "voice" | "settings" | "skill" | "other";
 
 /** One kind of file a release may have. */
 interface Rule {
@@ -169,13 +195,68 @@ const RULES: readonly Rule[] = [
     kind: "voice",
     maxBytes: MAX_VOICE_BYTES,
   },
+  {
+    path: /^(?:shared|workspaces\/[^/]+)\/skills\/./,
+    kind: "skill",
+    maxBytes: MAX_FILE_BYTES,
+  },
 ];
+
+/** The rest of a world's own folders. */
+const OTHER: Rule = {
+  path: /^(?:shared|workspaces\/[^/]+)\/./,
+  kind: "other",
+  maxBytes: MAX_FILE_BYTES,
+};
+
+/** What Kazusa embedded the world's pages as, so nobody has to again. */
+const VECTORS = "shared/memory-vectors.sqlite";
+
+/** Diaries, stats, databases and this machine's config, which never go. */
+const PRIVATE =
+  /^workspaces\/[^/]+\/wiki\/days\/|^shared\/stats\.json$|(?:^|\/)openclaw\.json[^/]*$|\.(?:sqlite|db)(?:-\w+)?$/iu;
+
+/** `RULES` as a disk that takes capitals for small letters reads them. */
+const ANY_CASE = RULES.map(({ path }) => new RegExp(path.source, "iu"));
 
 /** The rule `file` may be in a release by; undefined when it may not. */
 export function releaseRule(file: string, bytes: number): Rule | undefined {
   if (BAD_NAME.test(file)) return undefined;
-  const rule = RULES.find((candidate) => candidate.path.test(file));
+  let rule = RULES.find((candidate) => candidate.path.test(file));
+  // Under another spelling, it would pass for a file nothing is held to.
+  if (!rule && ANY_CASE.some((path) => path.test(file))) return undefined;
+  if (!rule && OTHER.path.test(file))
+    rule = file !== VECTORS && PRIVATE.test(file) ? undefined : OTHER;
   return rule && bytes <= rule.maxBytes ? rule : undefined;
+}
+
+/** Files that only hold something: any other could be run. */
+const DATA =
+  /\.(?:md|txt|json|jsonl|csv|tsv|ya?ml|toml|sqlite|webp|png|jpe?g|gif|avif|wav|mp3|ogg|opus|flac|m4a|mp4|webm)$/i;
+
+/** Whether `file` is code, as far as its name tells. */
+export const isCode = (file: string): boolean => !DATA.test(file);
+
+/** What a world brings that acts on its own, which people are warned of. */
+export type Included = "code" | "skills";
+
+/** What of that is in a world with these files and this `package.json`. */
+export function includesOf(
+  files: Iterable<string>,
+  manifest: unknown,
+): Included[] {
+  const { kazusa } = (manifest ?? {}) as { kazusa?: { plugins?: unknown } };
+  let code = Boolean(kazusa?.plugins);
+  let skills = false;
+  for (const file of files) {
+    const kind = releaseRule(file, 0)?.kind;
+    if (kind === "skill") skills = true;
+    if ((kind === "skill" || kind === "other") && isCode(file)) code = true;
+  }
+  return [
+    ...(code ? ["code" as const] : []),
+    ...(skills ? ["skills" as const] : []),
+  ];
 }
 
 /** Whether a page's front matter is longer than a registry reads. */
@@ -188,7 +269,15 @@ export function overLimit(
   files: readonly Pick<CommittedFile, "path" | "bytes">[],
 ): string | undefined {
   if (files.length > MAX_RELEASE_FILES) return "it has too many files";
-  const bytes = { memory: 0, page: 0, picture: 0, settings: 0, voice: 0 };
+  const bytes: Record<Kind, number> = {
+    memory: 0,
+    other: 0,
+    page: 0,
+    picture: 0,
+    settings: 0,
+    skill: 0,
+    voice: 0,
+  };
   let all = 0;
   let pages = 0;
   for (const file of files) {
@@ -247,6 +336,34 @@ export const filesOf = (
       const [mode, , blob, size] = entry.slice(0, tab).split(/ +/);
       return { path: entry.slice(tab + 1), mode, blob, bytes: Number(size) };
     });
+
+/** What of a world that acts on its own changes between two of its commits. */
+export function includesChanged(
+  git: Git,
+  from: string,
+  to: string,
+): Included[] {
+  const plugins = (commit: string): unknown =>
+    (
+      JSON.parse(text(git, ["show", `${commit}:package.json`])) as {
+        kazusa?: { plugins?: unknown };
+      }
+    ).kazusa?.plugins;
+  const changed = text(git, [
+    "diff",
+    "--name-only",
+    "--no-renames",
+    "-z",
+    from,
+    to,
+    "--",
+    "shared",
+    "workspaces",
+  ]);
+  return includesOf(changed.split("\0").filter(Boolean), {
+    kazusa: { plugins: !isDeepStrictEqual(plugins(from), plugins(to)) },
+  });
+}
 
 /**
  * Throws unless all of `commit` may be in a published world. For one a registry

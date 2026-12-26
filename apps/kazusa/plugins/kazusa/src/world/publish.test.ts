@@ -184,11 +184,14 @@ describe("readRelease", () => {
     put("shared/stats.json", "{}");
     put("shared/cover.webp", "picture");
     put("shared/code/index.ts", "code");
+    put("shared/code/plan.json", "{}");
     put("shared/skills/bake/SKILL.md", "# Bake\n");
+    put("workspaces/ana/skills/knead/knead.py", "code");
     put("shared/music/calm.mp3", "sound");
     put("shared/wiki/notes.txt", "notes");
     put("shared/wiki/concepts/a:b.md", "# A name Windows can't have\n");
     put("workspaces/ana/stickers/wave.gif", "picture");
+    put("workspaces/ana/voice/me at home.wav", "sound");
     put("workspaces/ana/SOUL.md", "old");
     put("workspaces/gone/avatar.webp", "left the cast");
     put("outside.md", "private");
@@ -203,18 +206,67 @@ describe("readRelease", () => {
       path.join(world, "shared/wiki/link.md"),
     );
     expect(paths()).toEqual([
+      "shared/code/index.ts",
+      "shared/code/plan.json",
       "shared/cover.webp",
+      "shared/skills/bake/SKILL.md",
       "shared/wiki/characters/ana.md",
       "shared/wiki/characters/ben.md",
       "workspaces/ana/MEMORY.md",
       "workspaces/ana/avatar.webp",
+      "workspaces/ana/skills/knead/knead.py",
       "workspaces/ana/wiki/characters/ben.md",
     ]);
     expect(readRelease(world).skipped).toEqual([
       "shared/wiki/concepts/a:b.md",
       "shared/wiki/notes.txt",
       "workspaces/ana/stickers/wave.gif",
+      "workspaces/ana/voice/me at home.wav",
     ]);
+  });
+
+  it("takes what else its last version had, and nothing playing added beside it", () => {
+    for (const file of [
+      "shared/code/index.ts",
+      "shared/code/ovens.json",
+      "shared/memory-vectors.sqlite",
+      "shared/music/calm.mp3",
+      "shared/gone.txt",
+      "workspaces/ana/SOUL.md",
+      "workspaces/ana/wiki/INDEX.md",
+      "workspaces/gone/SOUL.md",
+    ])
+      put(file, "1");
+    git(["add", "--all"]);
+    git(["commit", "--quiet", "-m", "1"]);
+    git(["branch", "play"]);
+    rmSync(path.join(world, "shared/gone.txt"));
+    put("shared/code/ovens.json", "2");
+    put("shared/code/oven.ts", "2");
+    put("shared/code/plan.json", "2");
+    put("shared/music/loud.mp3", "2");
+    const { files, skipped } = readRelease(world, { git });
+    expect(
+      files
+        .filter((file) => !/\/wiki\/|MEMORY|avatar/.test(file.path))
+        .map((file) => [file.path, file.content && String(file.content)]),
+    ).toEqual([
+      ["shared/code/index.ts", "1"],
+      ["shared/code/oven.ts", "2"],
+      ["shared/code/ovens.json", "2"],
+      ["shared/memory-vectors.sqlite", "1"],
+      ["shared/music/calm.mp3", "1"],
+      ["workspaces/ana/SOUL.md", "1"],
+    ]);
+    expect(files.map((file) => file.path)).not.toContain(
+      "workspaces/ana/wiki/INDEX.md",
+    );
+    expect(skipped).toEqual(["shared/code/plan.json"]);
+  });
+
+  it("refuses a world with a key in its code", () => {
+    put("shared/code/index.ts", `const key = "sk-${"a".repeat(32)}";`);
+    expect(() => readRelease(world)).toThrow(/index\.ts holds what looks like/);
   });
 
   it("takes only what's known of a settings file", () => {
@@ -423,8 +475,9 @@ describe("releaseManifest", () => {
       kazusa: {
         systemAgent: "arona",
         cover: "./shared/cover.webp",
+        plugins: { load: { paths: ["./shared/code"] } },
         config: {
-          user: PLAYER,
+          user: { id: "user:me", name: "Me" },
           world: { title: "Harbor" },
         },
       },
@@ -433,7 +486,24 @@ describe("releaseManifest", () => {
 
   it("leaves the starter's words for an empty world behind", () => {
     const { kazusa } = JSON.parse(releaseManifest(world, RELEASE, world));
-    expect(kazusa.config).toEqual({ user: PLAYER });
+    expect(kazusa.config).toEqual({ user: { id: "user:me", name: "Me" } });
+  });
+
+  it("names its player when it doesn't, and never sets Kazusa itself", () => {
+    put(
+      "package.json",
+      JSON.stringify({
+        name: "a",
+        kazusa: {
+          movedTo: "https://example.com/a",
+          plugins: { entries: { kazusa: { config: {} }, bake: {} } },
+        },
+      }),
+    );
+    expect(JSON.parse(releaseManifest(world, RELEASE)).kazusa).toEqual({
+      plugins: { entries: { bake: {} } },
+      config: { user: PLAYER },
+    });
   });
 
   it("refuses one with a key in it", () => {
