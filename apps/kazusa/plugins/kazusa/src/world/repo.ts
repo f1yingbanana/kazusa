@@ -408,7 +408,9 @@ export function setRegistryEntry(
 
 /** `owner/name` of a repository on GitHub. */
 export const githubRepo = (url: string): string | undefined =>
-  /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(url)?.[1];
+  /^(?:[a-z+]+:\/\/)?(?:[^/@]+@)?(?:www\.)?github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(
+    url,
+  )?.[1];
 
 /** A release's page on GitHub, for its notes in full; null off GitHub. */
 export function releasePage(url: string, tag: string): string | null {
@@ -480,9 +482,8 @@ export function releasedAt(
   } catch {
     // It's gone, or can't be reached: what's tagged here says enough.
   }
-  const here = lastRelease(git);
   return {
-    version: newest(here ? [...there, here] : there)?.version,
+    version: newest([...there, ...releasesHere(git)])?.version,
     release: newest(there.filter(({ commit }) => contains(git, PLAY, commit))),
   };
 }
@@ -525,13 +526,14 @@ export function moveTo(
     git(["update-ref", `${RELEASED}v${version}`, `refs/heads/${PLAY}`]);
   const sending = registryEntry(git, "sending");
   if (sending?.registry === entry.registry && sending.world === entry.world) {
-    const from = publicAddress(originOf(git) ?? "");
+    // Trying again, its origin may be the new one already.
+    const from = movedFrom(git) ?? publicAddress(originOf(git) ?? "");
     if (from) setMovedFrom(git, from);
     setRegistryEntry(git, "published", entry);
   }
   git(["config", "remote.origin.url", repository]);
   setRegistryEntry(git, "installed", entry);
-  // Last, since trying again after a failure goes by it.
+  // Last, since the move isn't finished while it's there (`newestRelease`).
   if (sending) git(["config", "--remove-section", "kazusa.sending"]);
 }
 

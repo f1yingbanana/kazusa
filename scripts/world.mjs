@@ -358,9 +358,9 @@ export async function listWorlds(root) {
       ? (registryEntry(repoGit(bin, world), "installed")?.page ?? here)
       : undefined;
   // One listed here that moved to a registry is there once.
-  const moved = remote.flatMap(({ url, package: manifest }) => {
+  const moved = remote.flatMap(({ url, error, package: manifest }) => {
     const { repository } = manifest ?? {};
-    return [url, repository?.url ?? repository];
+    return error ? [] : [url, repository?.url ?? repository];
   });
   remote.push(
     ...registered.filter(
@@ -713,12 +713,17 @@ async function findMoved(root, git) {
 /** The newest release of the live world: its registry's word, or its tags. */
 async function newestRelease(root, bin, git, url) {
   const entry = registeredAs(git);
-  if (!entry) {
+  if (!entry || registryEntry(git, "sending")) {
     const moved = await findMoved(root, git);
-    return moved
-      ? { url: moved.repository, registered: true, moved, ...releaseOf(moved) }
-      : newestRemoteRelease(bin, url);
+    if (moved)
+      return {
+        url: moved.repository,
+        registered: true,
+        moved,
+        ...releaseOf(moved),
+      };
   }
+  if (!entry) return newestRemoteRelease(bin, url);
   const registry = await findRegistry(entry.registry);
   if (!registry) throw new Error(`Couldn't reach ${entry.registry}.`);
   const world = await registry.world(entry.world);

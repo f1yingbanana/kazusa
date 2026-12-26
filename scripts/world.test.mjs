@@ -935,6 +935,16 @@ describe("a registry", () => {
     expect((await checkLiveWorld(player.root)).newer).toBe(true);
   }, 60_000);
 
+  it("goes above a version it downloaded, once its repository is gone", async () => {
+    await registry();
+    const { root, source } = kazusa();
+    await cloneWorld(root, "demo");
+    release(source, "2.0.0");
+    await downloadLiveWorld(root, () => {});
+    rmSync(source, { recursive: true });
+    await expect(checkPublish(root)).resolves.toMatchObject({ next: "2.0.1" });
+  }, 40_000);
+
   it("follows its creator's repository until it's published", async () => {
     const seen = await registry();
     const { root, source, live } = kazusa();
@@ -980,7 +990,16 @@ describe("a registry", () => {
     await expect(checkPublish(root)).resolves.toMatchObject({
       problem: "behind",
     });
+    // One that stopped halfway goes on.
+    const { origin, repository } = { ...seen, ...seen.world };
+    git(live, "config", "kazusa.published.registry", origin);
+    git(live, "config", "kazusa.published.world", "1");
     await downloadLiveWorld(root, () => {});
+    expect(git(live, "remote", "get-url", "origin")).toBe(repository);
+    expect(git(live, "config", "kazusa.installed.registry")).toBe(origin);
+    expect(git(live, "config", "--list", "--local")).not.toContain(
+      "kazusa.sending",
+    );
     await update({ root, live });
     await expect(checkPublish(root)).resolves.toMatchObject({
       problem: null,
@@ -1011,6 +1030,13 @@ describe("a registry", () => {
     // Listed by where it is now, however old its manifest.
     seen.world = { ...seen.world, repository: source };
     expect(await listedWith("https://example.com/old.git")).toEqual(["demo"]);
+    // Unless it can't be reached there.
+    seen.world = { ...seen.world, repository: `${source}-gone` };
+    const { root } = kazusa(`${source}-gone`);
+    expect(await listWorlds(root)).toMatchObject([
+      { id: "demo", error: expect.any(String) },
+      { id: page },
+    ]);
   }, 40_000);
 
   it("moves a copy whose last release there took the same number", async () => {
