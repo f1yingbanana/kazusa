@@ -146,24 +146,40 @@ function squareAround(boxes: readonly Box[], { info }: Pixels): Square {
   ];
 }
 
-/** Stickers are compared at this size: on grey, then what is see-through. */
+/** Stickers are compared at this size, on grey. */
 const SMALL = 24;
 /** Out of 255: the same drawing cut twice differs by up to 6 on average. */
 const SAME_SQUARE = 8;
 /** And by up to 17 anywhere, past what all the outfit's stickers share. */
 const SAME_FACE = 18;
+/** In what is see-through, on average: past it, one has its own background. */
+const SAME_OUTLINE = 32;
 
-const smallOf = async (picture: Buffer): Promise<Buffer> =>
-  Buffer.concat(
-    await Promise.all(
-      [
-        sharp(picture).flatten({ background: "#808080" }).removeAlpha(),
-        sharp(picture).ensureAlpha().extractChannel("alpha"),
-      ].map((part) =>
-        part.resize(SMALL, SMALL, { fit: "fill" }).raw().toBuffer(),
-      ),
+const smallOf = (picture: Buffer): Promise<Buffer> =>
+  sharp(picture)
+    .flatten({ background: "#808080" })
+    .resize(SMALL, SMALL, { fit: "fill" })
+    .removeAlpha()
+    .raw()
+    .toBuffer();
+
+async function hasSameOutline(a: Buffer, b: Buffer): Promise<boolean> {
+  const [one, other] = await Promise.all(
+    [a, b].map((picture) =>
+      sharp(picture)
+        .ensureAlpha()
+        .extractChannel("alpha")
+        .resize(SMALL, SMALL, { fit: "fill" })
+        .raw()
+        .toBuffer(),
     ),
   );
+  const apart = [...(one ?? [])].reduce(
+    (sum, value, at) => sum + Math.abs(value - (other?.[at] ?? 0)),
+    0,
+  );
+  return apart / (SMALL * SMALL) <= SAME_OUTLINE;
+}
 
 /**
  * Which of an outfit's sticker files show what its square cuts. A square a
@@ -190,8 +206,7 @@ async function sameStickers(
   return pairs.flatMap(({ file }, index) => {
     const one = differences[index] ?? [];
     const mean =
-      one.reduce((sum, value) => sum + Math.abs(value), 0) /
-      (SMALL * SMALL * 3);
+      one.reduce((sum, value) => sum + Math.abs(value), 0) / one.length;
     return mean <= SAME_SQUARE &&
       one.every(
         (value, at) => Math.abs(value - (shared?.[at] ?? 0)) <= SAME_FACE,
@@ -391,7 +406,8 @@ export async function packPortraits(workspace: string): Promise<Packed> {
       // One that can't be read stays, whatever is wrong with it.
       if (!(await pixelsOf(file)) || !(await isStill(file))) continue;
       const bytes = await pictureBytes(cut);
-      if (bytes) pairs.push({ file, modified, cut: bytes });
+      if (bytes && (await hasSameOutline(readFileSync(file), bytes)))
+        pairs.push({ file, modified, cut: bytes });
     }
     const same = new Set(await sameStickers(pairs));
     for (const { file, modified } of pairs) {

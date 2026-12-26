@@ -402,15 +402,23 @@ describe("packed portraits", () => {
     ]);
   });
 
-  it("keeps a sticker on a grey that its cut leaves see-through", async () => {
-    const workspace = await workspaceWith(await drawn());
+  it("keeps stickers on a grey that their cuts leave see-through", async () => {
+    const files = await drawn();
+    const workspace = await workspaceWith({
+      ...files,
+      "portraits/portraits.json": JSON.stringify({
+        placement: { "": { sticker: [0, 0, 200] } },
+      }),
+    });
     await packPortraits(workspace);
-    const shy = readStickers(workspace).stickers.get("shy");
-    const cut = shy && (await pictureBytes(shy));
-    await writeFile(
-      path.join(workspace, "stickers/shy.png"),
-      await sharp(cut).flatten({ background: "#808080" }).png().toBuffer(),
-    );
+    for (const [name, sticker] of readStickers(workspace).stickers)
+      await writeFile(
+        path.join(workspace, `stickers/${name}.png`),
+        await sharp(await pictureBytes(sticker))
+          .flatten({ background: "#808080" })
+          .png()
+          .toBuffer(),
+      );
     expect((await packPortraits(workspace)).stickers).toBe(0);
   });
 
