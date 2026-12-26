@@ -364,13 +364,20 @@ export function SetupGuide({
   const found = downloadProgress?.world;
   useEffect(() => {
     if (!found) return;
-    const { page: _, ...known } = found;
+    const { page, ...known } = found;
     setWorlds((current) =>
-      current.map((entry) =>
-        entry.id === known.id && !entry.title ? { ...entry, ...known } : entry,
+      current.flatMap((entry) =>
+        entry.id === known.id
+          ? entry.title
+            ? entry
+            : { ...entry, ...known }
+          : // The one picked before the guide keeps its address, and one card.
+            entry.id === page && known.id === preset?.id
+            ? []
+            : entry,
       ),
     );
-  }, [found]);
+  }, [found, preset]);
   /** A listed world pasted as a link is shown once: as the one downloading. */
   const offered =
     downloading && found?.id === worldId && found.page !== worldId

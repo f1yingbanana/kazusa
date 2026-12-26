@@ -331,9 +331,9 @@ export interface SetupStatus {
   /**
    * The world picked before the guide (`KAZUSA_WORLD`, a listed id or an
    * address), such as on the page that started a container: the guide opens on
-   * it alone. The id it's listed by, or the address when it couldn't be looked
-   * up. Null once another world is downloaded: that pick is the player's, and
-   * opening the guide again must not download this one over theirs.
+   * it alone. As it was given, and once downloaded, the id it's listed by. Null
+   * once another world is downloaded: that pick is the player's, and opening
+   * the guide again must not download this one over theirs.
    */
   readonly preset: string | null;
 }
@@ -783,14 +783,24 @@ export function createSetup(
     const listed = await catalog.list(given);
     const isPicked = isClone(liveDir);
     const preset = listed.find(
-      (one) =>
+      (one): one is Extract<ListedWorld, { downloaded: boolean }> =>
         !("error" in one) &&
         one.given &&
         (!isPicked || (one.downloaded && !one.bundled)),
     );
-    const worlds = (await Promise.all(listed.map(listedOption))).filter(
-      (option) => option !== undefined,
-    );
+    const worlds = (
+      await Promise.all(
+        listed.map((one) =>
+          // Downloaded by the address it was given: a page's changes with its
+          // creator's handle, and a permanent one doesn't.
+          listedOption(
+            given && one === preset && !preset.downloaded
+              ? { ...preset, id: given }
+              : one,
+          ),
+        ),
+      )
+    ).filter((option) => option !== undefined);
     return {
       configured: existsSync(configFile),
       // Starting from scratch reads best as the last choice.
@@ -803,7 +813,7 @@ export function createSetup(
         : {
             providers: await offered(),
             savedKey: await savedKey(),
-            preset: preset?.id ?? (isPicked ? null : given),
+            preset: preset?.downloaded ? preset.id : isPicked ? null : given,
           }),
     };
   }

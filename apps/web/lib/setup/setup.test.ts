@@ -658,7 +658,7 @@ describe("setup", () => {
     }
   });
 
-  it("knows the world it was given by the id it's listed by", async () => {
+  it("downloads the world it was given by the address it was given", async () => {
     const page = "https://example.com/me/harbor";
     const permanent = "https://example.com/start/1";
     vi.stubEnv("KAZUSA_WORLD", permanent);
@@ -668,7 +668,10 @@ describe("setup", () => {
         { id: page, ...world, package: { name: "harbor", kazusa: {} } },
       ]);
       const setup = createSetupHere(app, { ...folderCatalog(app), list });
-      expect((await setup.status()).preset).toBe(page);
+      expect(await setup.status()).toMatchObject({
+        preset: permanent,
+        worlds: [{ id: permanent, title: "harbor" }],
+      });
       expect(list).toHaveBeenCalledWith(permanent);
 
       // Its registry can't be reached: the address, for the download to try.

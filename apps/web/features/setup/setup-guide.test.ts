@@ -555,6 +555,39 @@ describe("SetupGuide", () => {
     expect(asked).toEqual([gone, gone, WORLD_WITH_DEFAULT.id]);
   });
 
+  it("offers a world once after its download fails, though it's listed too", async () => {
+    const link = "https://registry.example/start/3";
+    const page = "https://registry.example/me/lore";
+    let finish = (_: Response) => {};
+    serve(
+      () => new Promise((resolve) => (finish = resolve)),
+      () => ({
+        stage: "preparing",
+        percent: 0,
+        startedAt: 0,
+        updatedAt: 0,
+        world: { id: link, page, title: "Kivotos", description: "" },
+      }),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [{ ...WORLD_WITH_DEFAULT, id: page, downloaded: false }],
+          preset: link,
+        }),
+      }),
+    );
+    await screen.findByRole("heading", {
+      name: "Start exploring from Kivotos",
+    });
+    finish(Response.json({ error: "Lost it." }, { status: 502 }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pick another world" }),
+    );
+    expect(screen.getAllByRole("radio", { name: "Kivotos" })).toHaveLength(1);
+  });
+
   it("never names a world by the git URL it's downloaded from", async () => {
     const url = "https://git.example/me/harbor.git";
     let finish = (_: Response) => {};

@@ -316,8 +316,11 @@ const asListed = (world) => ({
 /** The newest worlds of the registries. */
 async function listRegistryWorlds(root, signal) {
   const listed = await Promise.all(
-    (await readRegistries(root, signal)).map(async (registry) => {
+    registryOrigins(root).map(async (origin) => {
       try {
+        // Each on its own, so one that never answers holds up no other.
+        const registry = await findRegistry(origin, signal);
+        if (!registry) return [];
         // One is picked by its page, so that must be where this registry
         // answers, and not where a repository could be (`findRegistryWorld`).
         return (await registry.list())
@@ -379,7 +382,10 @@ export async function listWorlds(root, given) {
     here && here !== STARTER_ORIGIN && !sources.some((s) => s.url === here);
   const entry = isOwn && registryEntry(repoGit(bin, world), "installed");
   const own = isOwn ? (entry?.page ?? here) : undefined;
-  const isOwnGiven = Boolean(given && entry && isInstalled(entry, given));
+  const isOwnGiven =
+    given &&
+    isOwn &&
+    (sameRepo(here, given) || (entry && isInstalled(entry, given)));
   if (found && !isOwnGiven && !registered.some(({ id }) => id === found.page))
     registered.unshift(asListed(found));
   // One listed here that moved to a registry is there once.
@@ -414,18 +420,24 @@ export async function listWorlds(root, given) {
     );
   }
   const running = kazusaVersion(root);
-  // By its repository only where it's listed as that: a repository may hold
-  // other worlds, each with its own page.
-  const isPaged = remote.some(({ id }) => id === found?.page);
-  const isGiven = ({ id, url }) =>
-    id === own && isOwnGiven
-      ? true
-      : [id, url].some((one) => sameRepo(one, given)) ||
-        (found !== undefined &&
-          (isPaged ? id === found.page : sameRepo(url, found.repository)));
+  /** The only one in a repository: it may hold several, each with its page. */
+  const onlyIn = (repository) => {
+    const all = remote.filter(
+      ({ id, url }) => id !== own && sameRepo(url, repository),
+    );
+    return all.length === 1 ? all[0] : undefined;
+  };
+  const isAt = (address) => remote.find(({ id }) => sameRepo(id, address));
+  const givenOne = !given
+    ? undefined
+    : isOwnGiven
+      ? isAt(own)
+      : found
+        ? (isAt(found.page) ?? onlyIn(found.repository))
+        : (isAt(given) ?? onlyIn(given));
   return remote.map((world) => ({
     ...world,
-    ...(given && isGiven(world) ? { given: true } : {}),
+    ...(world === givenOne ? { given: true } : {}),
     newerKazusa:
       newerKazusa(world.package?.kazusa?.madeWith, running) ?? undefined,
   }));

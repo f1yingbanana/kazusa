@@ -1131,6 +1131,21 @@ describe("a registry", () => {
       seen.world,
     ];
     expect(await given(root, permanent)).toMatchObject([{ id: page }]);
+    // Their repository alone doesn't say which.
+    expect(await given(root, seen.world.repository)).toEqual([]);
+
+    // One registry that never answers hides no other's worlds.
+    const silent = createServer(() => {});
+    await new Promise((resolve) => silent.listen(0, "127.0.0.1", resolve));
+    const registries = process.env.KAZUSA_REGISTRIES;
+    vi.stubEnv(
+      "KAZUSA_REGISTRIES",
+      `http://127.0.0.1:${silent.address().port},${registries}`,
+    );
+    expect((await listWorlds(root)).map(({ id }) => id)).toContain(page);
+    vi.stubEnv("KAZUSA_REGISTRIES", registries);
+    silent.closeAllConnections();
+    silent.close();
 
     // One that isn't among the newest is there too, first.
     seen.others = Array.from({ length: 5 }, (_, at) => ({
