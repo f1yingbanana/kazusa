@@ -38,7 +38,10 @@ beforeEach(() => {
   put("package.json", JSON.stringify(MANIFEST));
   put("shared/wiki/characters/ana.md", "# Ana\n");
   put("workspaces/ana/avatar.webp", "picture");
-  put("workspaces/ana/stickers/stickers.json", '{"outfits":{"a":"b"}}');
+  put(
+    "workspaces/ana/stickers/stickers.json",
+    '{"outfits":{"a":"b"},"stickers":{"shy":{"cut":{"portrait":"shy","square":[1,2,3]}}}}',
+  );
 });
 afterEach(() => rmSync(world, { recursive: true, force: true }));
 
@@ -133,6 +136,14 @@ describe("checkReleased", () => {
     ["workspaces/ana/.agents/skills/a/SKILL.md", "# A"],
     ["workspaces/ana/wiki/days/2026-10-24.md", "# A day"],
     ["workspaces/ana/stickers/stickers.json", '{"path":"/etc"}'],
+    [
+      "workspaces/ana/stickers/stickers.json",
+      '{"stickers":{"shy":{"cut":{"portrait":"shy","square":[1,2,3],"file":"/etc/hosts"}}}}',
+    ],
+    [
+      "workspaces/ana/portraits/portraits.json",
+      '{"patches":{"happy":{"on":"calm","file":"/etc/hosts"}}}',
+    ],
     [
       "workspaces/ana/voice/voice.json",
       '{"recording":{"source":"recording","file":"me at home.wav"},"voices":{}}',
@@ -282,6 +293,14 @@ describe("includesOf", () => {
 });
 
 describe("releaseRule", () => {
+  it.each(["bodies", "patches"])(
+    "holds portraits' %s to be pictures",
+    (folder) => {
+      const file = `workspaces/ana/portraits/${folder}/happy.webp`;
+      expect(releaseRule(file)?.kind).toBe("picture");
+    },
+  );
+
   it.each([
     "shared/wiki/../../x.md",
     "shared/wiki/.hidden.md",

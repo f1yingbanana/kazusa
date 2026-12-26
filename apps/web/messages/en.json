@@ -1940,6 +1940,19 @@
       "named": "{name} had this id before",
       "unnamed": "Others already know someone by this id",
       "body": "What others remember, and old chats, will be about the new character. Confirm to use it anyway, or change the id."
+    },
+    "stickerDialog": {
+      "usualDescription": "Sent in any outfit without stickers of its own.",
+      "outfitDescription": "In the {outfit} outfit, only its own stickers are sent.",
+      "picture": "Picture",
+      "crop": "Crop",
+      "zoom": "Zoom",
+      "upload": "Upload",
+      "uploaded": "Uploaded",
+      "ownPicture": "Current",
+      "moving": "Animations are kept whole.",
+      "cropOthers": "{count, plural, =2 {Same crop for both} other {Same crop for all #}}",
+      "unreadable": "Couldn't open that picture."
     }
   },
   "wiki": {
@@ -2164,8 +2177,6 @@
       "addDialog": {
         "outfitDescription": "In the {outfit} outfit.",
         "usualDescription": "In their usual clothes.",
-        "anyOutfitDescription": "Sent in any outfit without stickers of its own.",
-        "outfitStickerDescription": "In the {outfit} outfit, only its own stickers are sent.",
         "moodLabel": "Mood",
         "moodPlaceholder": "happy",
         "nameTaken": "{name} is there already: replace it from its own tile.",

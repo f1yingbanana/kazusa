@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { AVATAR_TYPES } from "../characters/avatar.ts";
+import { pictureBytes } from "../draw.ts";
 import { readStickers } from "../stickers/stickers.ts";
 import {
   commitOf,
@@ -9,6 +10,7 @@ import {
   PLAY,
   worldGit,
 } from "../world/repo.ts";
+import type { BridgeDeps } from "./bridge.ts";
 
 /** A file in the world on GitHub, at the creator's commit the world stands on. */
 export interface WorldOnGitHub {
@@ -37,17 +39,17 @@ export function rawUrl(world: WorldOnGitHub, file: string): string | undefined {
 }
 
 /**
- * Characters' avatars and stickers as pictures anyone on the internet can
- * fetch: the world's own files on GitHub, which Discord shows. A picture the
- * creator never committed has no address there, and shows nothing. The
- * repository and commit are looked up at most once a minute.
+ * Characters' pictures as a platform shows them. Discord takes an avatar only
+ * as an address anyone on the internet can fetch: the world's own file on
+ * GitHub, looked up at most once a minute. One the creator never committed has
+ * no address there, and shows nothing. A sticker is uploaded with its line.
  */
 export function publicPictures(deps: {
   readonly world: string;
   readonly workspaceOf: (agentId: string) => string | undefined;
 }): {
   readonly avatarOf: (agentId: string) => string | undefined;
-  readonly stickerOf: (agentId: string, name: string) => string | undefined;
+  readonly stickerOf: BridgeDeps["stickerOf"];
 } {
   let cached: { at: number; value: WorldOnGitHub | undefined } | undefined;
   const github = () => {
@@ -55,27 +57,23 @@ export function publicPictures(deps: {
       cached = { at: Date.now(), value: worldOnGitHub(deps.world) };
     return cached.value;
   };
-  const urlOf = (
-    agentId: string,
-    pick: (workspace: string) => string | undefined,
-  ) => {
-    const world = github();
-    const workspace = deps.workspaceOf(agentId);
-    if (!world || !workspace) return undefined;
-    const file = pick(workspace);
-    return file ? rawUrl(world, file) : undefined;
-  };
   return {
-    avatarOf: (agentId) =>
-      urlOf(agentId, (workspace) =>
-        AVATAR_TYPES.map(([ext]) => path.join(workspace, `avatar.${ext}`)).find(
-          (file) => existsSync(file),
-        ),
-      ),
-    stickerOf: (agentId, name) =>
-      urlOf(
-        agentId,
-        (workspace) => readStickers(workspace).stickers.get(name)?.file,
-      ),
+    avatarOf: (agentId) => {
+      const world = github();
+      const workspace = deps.workspaceOf(agentId);
+      if (!world || !workspace) return undefined;
+      const file = AVATAR_TYPES.map(([ext]) =>
+        path.join(workspace, `avatar.${ext}`),
+      ).find((candidate) => existsSync(candidate));
+      return file ? rawUrl(world, file) : undefined;
+    },
+    stickerOf: async (agentId, name) => {
+      const workspace = deps.workspaceOf(agentId);
+      const sticker = workspace && readStickers(workspace).stickers.get(name);
+      const data = sticker && (await pictureBytes(sticker));
+      return data
+        ? { name: `${name}.${sticker.contentType.split("/")[1]}`, data }
+        : undefined;
+    },
   };
 }

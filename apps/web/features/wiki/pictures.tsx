@@ -32,12 +32,12 @@ import {
 import { TextField } from "@/ui/field";
 import { failureText } from "./failure";
 
-const WIKI: PictureLimits = {
+export const WIKI: PictureLimits = {
   types: WIKI_PICTURE_TYPES,
   maxBytes: WIKI_MAX_PICTURE_BYTES,
 };
 
-const onReject = (title: string, description: string) =>
+export const onReject = (title: string, description: string) =>
   void toast.error(title, { description });
 
 /** Runs an upload, with the picture busy meanwhile and a failure said aloud. */
@@ -118,11 +118,14 @@ export function PictureTile({
   editable,
   confirmRemove = true,
   limits = WIKI,
+  onChange,
   onReplace,
   onRemove,
   ...props
 }: Omit<ComponentProps<typeof Tile>, "editing"> & {
   editable: boolean;
+  /** Opens an editor of its own, where Replace would choose a file. */
+  onChange?: () => void;
   /** Ask before removing; off where Cancel takes it back. */
   confirmRemove?: boolean;
   /** When not what the Wiki takes. */
@@ -144,6 +147,7 @@ export function PictureTile({
                 busy,
                 onFile: (file) => run(() => onReplace(file)),
                 onReject,
+                ...(onChange ? { onChange } : {}),
                 onRemove: () =>
                   confirmRemove ? setAsking(true) : run(onRemove),
               }
@@ -182,43 +186,113 @@ export function DropTile({
   );
 }
 
-/**
- * Adds a picture under a mood's name, in one outfit: the file is named
- * `<outfit>-<mood>`, as the character's tools know it. A name that would read
- * as another of their `outfits` is refused.
- */
-export function AddPictureDialog({
-  open,
-  onOpenChange,
-  title,
-  kind,
-  outfit,
-  outfits,
-  taken,
-  onAdd,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  kind: "portrait" | "sticker";
+/** Whose pictures a new one joins. */
+export interface MoodScope {
+  /** The one it's in; their usual clothes without. */
   outfit: string | undefined;
   /** The words of every outfit they have. */
   outfits: readonly string[];
   taken: ReadonlySet<string>;
-  onAdd: (name: string, mood: string, file: File) => Promise<void>;
+}
+
+/**
+ * What a picture of a mood is called: `<outfit>-<mood>`, as the character's
+ * tools know it. One already there, or that would read as another outfit's, is
+ * refused.
+ */
+export function nameByMood(
+  mood: string,
+  { outfit, outfits, taken }: MoodScope,
+): {
+  readonly word: string;
+  readonly name: string;
+  readonly taken: boolean;
+  readonly otherOutfit: string | undefined;
+} {
+  const word = toPictureName(mood);
+  const name = word ? (outfit ? `${outfit}-${word}` : word) : "";
+  const { prefix, rest } = splitPictureName(name, new Set(outfits));
+  return {
+    word,
+    name,
+    taken: taken.has(name),
+    otherOutfit: rest === word ? undefined : prefix,
+  };
+}
+
+/** The mood a new picture is named by. */
+export function MoodField({
+  value,
+  onChange,
+  named: { name, taken, otherOutfit },
+}: {
+  value: string;
+  onChange: (mood: string) => void;
+  named: ReturnType<typeof nameByMood>;
+}) {
+  const t = useTranslations("wiki.pictures.addDialog");
+  return (
+    <TextField
+      label={t("moodLabel")}
+      value={value}
+      autoFocus={!value}
+      autoComplete="off"
+      placeholder={t("moodPlaceholder")}
+      error={
+        taken
+          ? t("nameTaken", { name })
+          : otherOutfit
+            ? t("otherOutfit", { outfit: otherOutfit })
+            : undefined
+      }
+      description={name ? t("savedAs", { name }) : undefined}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+/** Where a picture is chosen inside a `PictureDrop`, showing the one that was. */
+export function PictureSlot({
+  dragging,
+  preview,
+}: {
+  dragging: boolean;
+  preview?: string | undefined;
+}) {
+  const t = useTranslations("wiki.pictures.addDialog");
+  return (
+    <PictureDropTrigger
+      className={cx(
+        "grid aspect-[4/3] place-items-center overflow-hidden rounded-[1rem] border-2 border-dashed border-ui-line text-sm font-bold text-ui-soft transition-colors hover:border-ui-primary hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary",
+        CHECKER,
+        dragging && "border-ui-primary text-ui-primary",
+      )}
+    >
+      {preview ? (
+        <img src={preview} alt="" className="size-full object-contain" />
+      ) : (
+        <span className="flex flex-col items-center gap-1.5">
+          <ImagePlusIcon aria-hidden className="size-6" />
+          {t("chooseOrDrop")}
+        </span>
+      )}
+    </PictureDropTrigger>
+  );
+}
+
+/** Adds a portrait under a mood's name, in one outfit. */
+export function AddPictureDialog({
+  open,
+  onOpenChange,
+  ...form
+}: Omit<ComponentProps<typeof AddPictureForm>, "onDone"> & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {open ? (
-        <AddPictureForm
-          title={title}
-          kind={kind}
-          outfit={outfit}
-          outfits={outfits}
-          taken={taken}
-          onAdd={onAdd}
-          onDone={() => onOpenChange(false)}
-        />
+        <AddPictureForm {...form} onDone={() => onOpenChange(false)} />
       ) : null}
     </Dialog>
   );
@@ -226,19 +300,12 @@ export function AddPictureDialog({
 
 function AddPictureForm({
   title,
-  kind,
-  outfit,
-  outfits,
-  taken,
+  scope,
   onAdd,
   onDone,
 }: {
   title: string;
-  kind: "portrait" | "sticker";
-  outfit: string | undefined;
-  /** The words of every outfit they have. */
-  outfits: readonly string[];
-  taken: ReadonlySet<string>;
+  scope: MoodScope;
   onAdd: (name: string, mood: string, file: File) => Promise<void>;
   onDone: () => void;
 }) {
@@ -246,14 +313,7 @@ function AddPictureForm({
   const [mood, setMood] = useState("");
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
-  const word = toPictureName(mood);
-  const name = word ? (outfit ? `${outfit}-${word}` : word) : "";
-  const { prefix, rest } = splitPictureName(name, new Set(outfits));
-  const error = taken.has(name)
-    ? t("pictures.addDialog.nameTaken", { name })
-    : prefix && rest !== word
-      ? t("pictures.addDialog.otherOutfit", { outfit: prefix })
-      : undefined;
+  const named = nameByMood(mood, scope);
   const preview = useMemo(
     () => (file ? URL.createObjectURL(file) : undefined),
     [file],
@@ -262,17 +322,14 @@ function AddPictureForm({
     () => () => (preview ? URL.revokeObjectURL(preview) : undefined),
     [preview],
   );
+  const ready = file && named.name && !named.taken && !named.otherOutfit;
   return (
     <DialogPanel
       title={title}
       description={
-        kind === "sticker"
-          ? outfit
-            ? t("pictures.addDialog.outfitStickerDescription", { outfit })
-            : t("pictures.addDialog.anyOutfitDescription")
-          : outfit
-            ? t("pictures.addDialog.outfitDescription", { outfit })
-            : t("pictures.addDialog.usualDescription")
+        scope.outfit
+          ? t("pictures.addDialog.outfitDescription", { outfit: scope.outfit })
+          : t("pictures.addDialog.usualDescription")
       }
     >
       <form
@@ -280,60 +337,25 @@ function AddPictureForm({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!file || !name || error) return;
+          if (!ready) return;
           setBusy(true);
-          void onAdd(name, word, file)
+          void onAdd(named.name, named.word, file)
             .then(onDone)
             .catch((failure: unknown) => toast.error(failureText(failure)))
             .finally(() => setBusy(false));
         }}
       >
-        <TextField
-          label={t("pictures.addDialog.moodLabel")}
-          value={mood}
-          autoFocus
-          autoComplete="off"
-          placeholder={t("pictures.addDialog.moodPlaceholder")}
-          error={error}
-          description={
-            name ? t("pictures.addDialog.savedAs", { name }) : undefined
-          }
-          onChange={(event) => setMood(event.target.value)}
-        />
+        <MoodField value={mood} onChange={setMood} named={named} />
         <PictureDrop limits={WIKI} onFile={setFile} onReject={onReject}>
           {({ dragging }) => (
-            <PictureDropTrigger
-              className={cx(
-                "grid aspect-[4/3] place-items-center overflow-hidden rounded-[1rem] border-2 border-dashed border-ui-line text-sm font-bold text-ui-soft transition-colors hover:border-ui-primary hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary",
-                CHECKER,
-                dragging && "border-ui-primary text-ui-primary",
-              )}
-            >
-              {preview ? (
-                <img
-                  src={preview}
-                  alt=""
-                  className="size-full object-contain"
-                />
-              ) : (
-                <span className="flex flex-col items-center gap-1.5">
-                  <ImagePlusIcon aria-hidden className="size-6" />
-                  {t("pictures.addDialog.chooseOrDrop")}
-                </span>
-              )}
-            </PictureDropTrigger>
+            <PictureSlot dragging={dragging} preview={preview} />
           )}
         </PictureDrop>
         <DialogFoot>
           <DialogClose render={<Button tone="ghost" disabled={busy} />}>
             {t("actions.cancel")}
           </DialogClose>
-          <Button
-            type="submit"
-            tone="primary"
-            pending={busy}
-            disabled={!file || !name || Boolean(error)}
-          >
+          <Button type="submit" tone="primary" pending={busy} disabled={!ready}>
             {t("actions.confirm")}
           </Button>
         </DialogFoot>

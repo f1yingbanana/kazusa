@@ -257,6 +257,15 @@ which many don't have:
 4. **Check** with `exec`, `ls workspaces/*/avatar.*`, that every simulated
    character has one before you report the stage as done.
 
+**Whole figures.** Characters with full-body pictures are drawn in scenes. When
+the source has them, usually a game's expression pictures, save each as
+`workspaces/<id>/portraits/<[outfit-]mood>.png`, at the size it comes in, named
+as stickers are (see `world-building`). Then run
+`node ../../../scripts/picture.mjs pack` from the world's folder. It keeps what
+an outfit's pictures share once, about a tenth of the size, and characters get
+their stickers from them for free. A look that shares nothing with another stays
+whole and gives none: add those as files. It is safe to run again.
+
 ### The map
 
 - **Granularity.** Top-level regions, sub-areas, then sites. Any major
@@ -390,6 +399,9 @@ Don't report a stage as done before it's checked.
   rewrite them.
 - Every simulated character has `workspaces/<id>/avatar.*` (`ls`), and the faces
   you spot-check with `view_image` are in frame.
+- If any character has `portraits/`, run
+  `node ../../../scripts/picture.mjs pack` a last time. A world is published
+  with the pictures it has, and each registry sets how large one may be.
 
 ## 9. Finishing
 

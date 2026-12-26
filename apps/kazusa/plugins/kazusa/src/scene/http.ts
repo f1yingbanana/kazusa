@@ -1,4 +1,3 @@
-import type { ServerResponse } from "node:http";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import {
@@ -8,36 +7,15 @@ import {
   type TimeOfDay,
 } from "@kazusa/client";
 import { currentConfig } from "../current-config.ts";
-import { sendFile, sendJson, type RouteRegistrar } from "../http/helpers.ts";
+import { sendJson, type RouteRegistrar } from "../http/helpers.ts";
+import { sendPicture } from "../http/picture.ts";
 import { LOCATION_CONFIG } from "../location/config.ts";
-import { pictureBehind } from "../pictures.ts";
 import { backdropsBeside, readBackdropSet } from "./backdrops.ts";
 import { SCENE_CONFIG } from "./config.ts";
 import { portraitsOnWire, readPortraits } from "./portraits.ts";
 
 const queryOf = (url: string | undefined): Record<string, string> =>
   Object.fromEntries(new URL(url ?? "/", "http://localhost").searchParams);
-
-/**
- * Streams a picture as stickers are served: cacheable forever (its URL carries
- * a version) and never sniffed into anything but its raster type. `false` when
- * the file is gone, or is a link to something that isn't a picture.
- */
-async function sendPicture(
-  res: ServerResponse,
-  picture: { readonly file: string; readonly contentType: string },
-): Promise<boolean> {
-  const behind = await pictureBehind(picture.file);
-  if (!behind) return false;
-  res.writeHead(200, {
-    "Content-Type": picture.contentType,
-    "Content-Length": behind.size,
-    "Cache-Control": "public, max-age=31536000, immutable",
-    "X-Content-Type-Options": "nosniff",
-  });
-  await sendFile(res, behind.file);
-  return true;
-}
 
 /**
  * The Scene view's art: characters' portraits and the world's backdrops. The

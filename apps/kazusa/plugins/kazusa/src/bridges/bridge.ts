@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import type { BridgeStatus, TypingStreamEvent } from "@kazusa/client";
 import { z } from "zod";
 import { isGuest } from "../identity.ts";
@@ -45,8 +46,8 @@ export interface OutgoingLine {
   /** A picture anyone on the internet can fetch, or none. */
   readonly avatarUrl?: string;
   readonly text: string;
-  /** A picture a person sent, uploaded with the line: its file on disk. */
-  readonly file?: { readonly name: string; readonly path: string };
+  /** A picture uploaded with the line: a person's, or a sticker. */
+  readonly file?: { readonly name: string; readonly data: Buffer };
 }
 
 /** A platform account, by the platform's id and its name there. */
@@ -204,8 +205,11 @@ export interface BridgeDeps {
   ) => Promise<{ readonly picture: PictureRef; readonly text: string }>;
   /** A character's avatar as a public picture, or none. */
   readonly avatarOf: (agentId: string) => string | undefined;
-  /** A sticker as a public picture, or none. */
-  readonly stickerOf: (agentId: string, name: string) => string | undefined;
+  /** A sticker's picture, or none. */
+  readonly stickerOf: (
+    agentId: string,
+    name: string,
+  ) => Promise<OutgoingLine["file"]>;
   readonly warn: (message: string) => void;
 }
 
@@ -252,36 +256,42 @@ const TYPING_EVERY_MS = 8_000;
 /** Discord's limit for one message. */
 const MAX_TEXT = 2_000;
 
-/** How a canonical message reads on the platform; undefined to show nothing. */
-export function lineOf(
-  delivery: MessageDelivery,
-  deps: Pick<BridgeDeps, "avatarOf" | "stickerOf">,
-): OutgoingLine | undefined {
-  const { params, sender, senderName } = delivery;
-  const avatarUrl = deps.avatarOf(sender);
+/** The picture a message is, when it is one: a person's, or a sticker. */
+async function fileOf(
+  { params, sender }: MessageDelivery,
+  deps: Pick<BridgeDeps, "stickerOf">,
+): Promise<OutgoingLine["file"]> {
   if (params.type === "picture" && params.picture)
     return {
-      name: senderName,
-      ...(avatarUrl ? { avatarUrl } : {}),
-      text: "",
-      file: {
-        name: sentPictureName(params.picture),
-        path: sentPictureFile(params.picture),
-      },
+      name: sentPictureName(params.picture),
+      data: await readFile(sentPictureFile(params.picture)),
     };
+  return params.type === "sticker" && params.sticker
+    ? deps.stickerOf(sender, params.sticker.name)
+    : undefined;
+}
+
+/** How a canonical message reads on the platform; undefined to show nothing. */
+export async function lineOf(
+  delivery: MessageDelivery,
+  deps: Pick<BridgeDeps, "avatarOf" | "stickerOf">,
+): Promise<OutgoingLine | undefined> {
+  const { params, sender, senderName } = delivery;
+  const avatarUrl = deps.avatarOf(sender);
+  const speaker = { name: senderName, ...(avatarUrl ? { avatarUrl } : {}) };
+  const file = await fileOf(delivery, deps);
+  if (file) return { ...speaker, text: "", file };
+  if (params.type === "sticker") return undefined;
   const text =
-    params.type === "sticker" && params.sticker
-      ? deps.stickerOf(sender, params.sticker.name)
-      : params.type === "action"
-        ? readAs(params)
-        : params.type === "voice"
-          ? // Nobody can press play over there: its words, marked as said.
-            `🎤 ${params.text}`
-          : params.text;
+    params.type === "action"
+      ? readAs(params)
+      : params.type === "voice"
+        ? // Nobody can press play over there: its words, marked as said.
+          `🎤 ${params.text}`
+        : params.text;
   if (!text?.trim()) return undefined;
   return {
-    name: senderName,
-    ...(avatarUrl ? { avatarUrl } : {}),
+    ...speaker,
     text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - 1)}…` : text,
   };
 }
@@ -737,16 +747,16 @@ export class Bridge {
       }
     const previous = this.queues.get(link.channelId) ?? Promise.resolve();
     const posting = previous.then(async (): Promise<boolean> => {
-      // Unlinked, relinked or disconnected while waiting its turn: dropped,
-      // never sent to the channel the chat used to have.
-      if (
-        this.transport !== transport ||
-        this.links.get(delivery.chatId)?.channelId !== link.channelId
-      )
-        return false;
       try {
-        const line = lineOf(delivery, this.deps);
-        if (!line) return false;
+        const line = await lineOf(delivery, this.deps);
+        // Unlinked, relinked or disconnected while waiting its turn: dropped,
+        // never sent to the channel the chat used to have.
+        if (
+          !line ||
+          this.transport !== transport ||
+          this.links.get(delivery.chatId)?.channelId !== link.channelId
+        )
+          return false;
         await transport.post(link.channelId, line);
         return true;
       } catch (error) {

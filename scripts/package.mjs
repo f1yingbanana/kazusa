@@ -24,6 +24,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PLUGIN } from "./build-plugin.mjs";
@@ -134,6 +135,14 @@ function buildFrontend(stage) {
   run("npm", ["ci", "--no-audit", "--no-fund"], stage);
   // OpenClaw runs `dist/index.js` when there is one, not the TypeScript.
   run("node", [path.join(ROOT, "scripts/build-plugin.mjs"), stage], ROOT);
+  // The stage's own esbuild: a release runs from a checkout without packages.
+  createRequire(path.join(stage, "package.json"))("esbuild").buildSync({
+    entryPoints: [path.join(stage, "packages/client/src/index.ts")],
+    outfile: path.join(stage, "packages/client/index.js"),
+    bundle: true,
+    format: "esm",
+    packages: "external",
+  });
   run(
     "node",
     [path.join(stage, "node_modules/next/dist/bin/next"), "build"],
@@ -163,19 +172,27 @@ function installForTarget(stage, target) {
     stage,
   );
   // npm links every workspace into `node_modules`, and symlinks don't survive an
-  // installer. Only the client is imported by name, so it goes in as files.
+  // installer. Only the client is imported by name, so it goes in as a file:
+  // plain JavaScript, since Node runs no TypeScript from `node_modules`.
   const modules = path.join(stage, "node_modules");
   for (const entry of readdirSync(modules, {
     recursive: true,
     withFileTypes: true,
   }))
     if (entry.isSymbolicLink()) rmSync(path.join(entry.parentPath, entry.name));
-  cpSync(
-    path.join(stage, "packages/client"),
-    path.join(modules, "@kazusa/client"),
-    {
-      recursive: true,
-    },
+  const client = path.join(modules, "@kazusa/client");
+  mkdirSync(client, { recursive: true });
+  renameSync(
+    path.join(stage, "packages/client/index.js"),
+    path.join(client, "index.js"),
+  );
+  writeFileSync(
+    path.join(client, "package.json"),
+    JSON.stringify({
+      name: "@kazusa/client",
+      type: "module",
+      exports: "./index.js",
+    }),
   );
 }
 
@@ -328,6 +345,18 @@ function verify(stage, target) {
   );
   if (missing.length)
     throw new Error(`Missing native packages: ${missing.join(", ")}`);
+  // What no test sees: scripts running on what an install has.
+  if (target.os === process.platform && target.cpu === process.arch)
+    run(
+      "node",
+      [
+        "scripts/picture.mjs",
+        "avatar",
+        path.join(ROOT, ".github/assets/logo.webp"),
+        path.join(DIST, "verify-avatar.webp"),
+      ],
+      stage,
+    );
   const longest = files.reduce((a, b) => (b.length > a.length ? b : a), "");
   console.log(
     `\n${files.length} files. Longest path is ${longest.length} characters.`,

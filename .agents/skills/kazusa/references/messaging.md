@@ -313,8 +313,8 @@ Everything said in a linked group goes the other way, from any instance
 (`onAnyEvent`): one webhook per channel posts it under the speaker's name, with
 their own avatar, as a GitHub raw link to the world's repository at the commit
 `play` names (`bridges/pictures.ts`): only committed art shows. Actions are
-italic, a sticker is its picture's link, nobody is ever pinged. A guest's own
-line is never posted back. An open group posts `*joins the chat*` even when
+italic, a sticker is uploaded as its picture, nobody is ever pinged. A guest's
+own line is never posted back. An open group posts `*joins the chat*` even when
 nobody else is in it, so the channel sees who signs in.
 
 One connection per process (`kazusa.bridges` cell), made at `gateway_start` and
@@ -805,12 +805,14 @@ how many a send has, and a world overrides the wording in its own
 `kazusa-tools#send_message.text`.
 
 **Files.** `workspaces/<id>/stickers/<name>.<webp|png|gif|jpg|avif>`, raster
-only, about 256 px square with a transparent background. A name is lowercase
-words joined by `-`: `[<outfit>-]<mood>`, such as `laughing` or `maid-laughing`.
-The mood comes first from a shared vocabulary (neutral, happy, laughing,
-excited, smug, shy, flustered, sheepish, surprised, confused, worried, sad,
-crying, annoyed, angry, determined, thinking, sleepy), or another plain word
-where none fits. Each name is distinct, so there is no `-2`. The optional
+only, about 256 px square with a transparent background (Discord shows a sticker
+at its own size). A packed portrait gives its sticker without a file
+([visual novel](../../kazusa-client/references/visual-novel.md) §8.1). A name is
+lowercase words joined by `-`: `[<outfit>-]<mood>`, such as `laughing` or
+`maid-laughing`. The mood comes first from a shared vocabulary (neutral, happy,
+laughing, excited, smug, shy, flustered, sheepish, surprised, confused, worried,
+sad, crying, annoyed, angry, determined, thinking, sleepy), or another plain
+word where none fits. Each name is distinct, so there is no `-2`. The optional
 `stickers/stickers.json` adds what the files can't say:
 
 ```json
@@ -826,6 +828,10 @@ where none fits. Each name is distinct, so there is no `-2`. The optional
   (their page) once. A name starts with an outfit only when `outfits` declares
   it, so `eyes-closed` stays a mood; an outfit may have dashes
   (`school-uniform`), and the longest declared one that fits wins.
+- `cut` takes a sticker from a portrait instead of a file:
+  `{ "portrait": "happy", "square": [360, 20, 380] }`, the square's left, top
+  and side in that portrait's pixels. A file of the sticker's name wins, and
+  without the portrait there is no sticker.
 - `look` starts with the mood and says what the face does. Without it the mood
   word stands alone. A sticker missing from `stickers` still works.
 

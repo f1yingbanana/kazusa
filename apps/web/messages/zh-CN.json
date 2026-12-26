@@ -1940,6 +1940,19 @@
       "named": "{name} 曾使用过此 ID",
       "unnamed": "已有角色认识使用此 ID 的人",
       "body": "其他角色的记忆和以前的聊天都会算到新角色身上。仍要使用请点“确认”，否则请更换 ID。"
+    },
+    "stickerDialog": {
+      "usualDescription": "穿着没有专属贴纸的服装时会发送。",
+      "outfitDescription": "穿着“{outfit}”服装时，只会发送这套服装的贴纸。",
+      "picture": "图片",
+      "crop": "裁剪",
+      "zoom": "缩放",
+      "upload": "上传",
+      "uploaded": "已上传",
+      "ownPicture": "当前",
+      "moving": "动图会完整保留。",
+      "cropOthers": "{count, plural, =2 {两张都这样裁剪} other {# 张都这样裁剪}}",
+      "unreadable": "无法打开这张图片。"
     }
   },
   "wiki": {
@@ -2164,8 +2177,6 @@
       "addDialog": {
         "outfitDescription": "穿着“{outfit}”服装。",
         "usualDescription": "穿着日常服装。",
-        "anyOutfitDescription": "穿着没有专属贴纸的服装时会发送。",
-        "outfitStickerDescription": "穿着“{outfit}”服装时，只会发送这套服装的贴纸。",
         "moodLabel": "情绪",
         "moodPlaceholder": "happy",
         "nameTaken": "已存在“{name}”：请在对应的卡片上直接替换。",

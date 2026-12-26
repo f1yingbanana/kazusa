@@ -1940,6 +1940,19 @@
       "named": "このIDは以前{name}のものでした",
       "unnamed": "このIDの人物を知っているキャラクターがいます",
       "body": "ほかのキャラクターの記憶や以前のチャットは、新しいキャラクターのものになります。このまま使うなら「確定」を、使わないならIDを変更してください。"
+    },
+    "stickerDialog": {
+      "usualDescription": "専用のスタンプがない衣装のときに送られます。",
+      "outfitDescription": "衣装「{outfit}」のときは、その衣装のスタンプだけが送られます。",
+      "picture": "画像",
+      "crop": "切り抜き",
+      "zoom": "ズーム",
+      "upload": "アップロード",
+      "uploaded": "アップロード済み",
+      "ownPicture": "現在",
+      "moving": "動く画像は切り抜かず、そのまま使います。",
+      "cropOthers": "{count, plural, =2 {2つとも同じ切り抜きにする} other {#個すべて同じ切り抜きにする}}",
+      "unreadable": "この画像を開けませんでした。"
     }
   },
   "wiki": {
@@ -2164,8 +2177,6 @@
       "addDialog": {
         "outfitDescription": "衣装「{outfit}」の画像です。",
         "usualDescription": "普段着の画像です。",
-        "anyOutfitDescription": "専用のスタンプがない衣装のときに送られます。",
-        "outfitStickerDescription": "衣装「{outfit}」のときは、その衣装のスタンプだけが送られます。",
         "moodLabel": "表情・感情",
         "moodPlaceholder": "うれしい",
         "nameTaken": "「{name}」はすでに登録されています。該当タイルから差し替えてください。",

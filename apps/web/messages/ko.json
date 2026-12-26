@@ -1940,6 +1940,19 @@
       "named": "이전에 {name}의 ID였습니다",
       "unnamed": "이 ID의 인물을 이미 아는 캐릭터가 있습니다",
       "body": "다른 캐릭터의 기억과 이전 채팅이 새 캐릭터의 것이 됩니다. 그대로 쓰려면 확인을 누르고, 아니면 ID를 바꾸세요."
+    },
+    "stickerDialog": {
+      "usualDescription": "전용 스티커가 없는 복장일 때 보냅니다.",
+      "outfitDescription": "{outfit} 복장일 때는 이 복장의 스티커만 보냅니다.",
+      "picture": "이미지",
+      "crop": "자르기",
+      "zoom": "확대/축소",
+      "upload": "업로드",
+      "uploaded": "업로드함",
+      "ownPicture": "현재",
+      "moving": "움직이는 이미지는 자르지 않고 그대로 둡니다.",
+      "cropOthers": "{count, plural, =2 {둘 다 똑같이 자르기} other {#개 모두 똑같이 자르기}}",
+      "unreadable": "이미지를 열 수 없습니다."
     }
   },
   "wiki": {
@@ -2164,8 +2177,6 @@
       "addDialog": {
         "outfitDescription": "{outfit} 복장입니다.",
         "usualDescription": "평상복 차림입니다.",
-        "anyOutfitDescription": "전용 스티커가 없는 복장일 때 보냅니다.",
-        "outfitStickerDescription": "{outfit} 복장일 때는 이 복장의 스티커만 보냅니다.",
         "moodLabel": "표정",
         "moodPlaceholder": "happy",
         "nameTaken": "{name} 이미지는 이미 등록되어 있습니다. 해당 타일에서 교체하세요.",

@@ -9,6 +9,7 @@ import {
   ImagePlusIcon,
   ImageUpIcon,
   LoaderCircleIcon,
+  PencilIcon,
   Trash2Icon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -59,6 +60,7 @@ export function PictureDrop({
   const locale = useLocale();
   return (
     <FileInput
+      className="contents"
       accept={types}
       maxSize={maxBytes}
       disabled={busy}
@@ -114,12 +116,15 @@ function PictureControls({
   busy,
   dragging,
   pinned = false,
+  onChange,
   onRemove,
 }: {
   what: string;
   busy: boolean;
   dragging: boolean;
   pinned?: boolean;
+  /** Opens the app's own editor, instead of choosing a file. */
+  onChange?: (() => void) | undefined;
   onRemove: () => void;
 }) {
   const t = useTranslations("pages.pictures");
@@ -137,12 +142,23 @@ function PictureControls({
             "opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 max-md:opacity-100 pointer-coarse:opacity-100",
         )}
       >
-        <FileInputTrigger
-          aria-label={t("replace", { what })}
-          className={cx(OVER, ICON)}
-        >
-          <ImageUpIcon aria-hidden />
-        </FileInputTrigger>
+        {onChange ? (
+          <button
+            type="button"
+            aria-label={t("change", { what })}
+            onClick={onChange}
+            className={cx(OVER, ICON)}
+          >
+            <PencilIcon aria-hidden />
+          </button>
+        ) : (
+          <FileInputTrigger
+            aria-label={t("replace", { what })}
+            className={cx(OVER, ICON)}
+          >
+            <ImageUpIcon aria-hidden />
+          </FileInputTrigger>
+        )}
         <button
           type="button"
           disabled={busy}
@@ -215,7 +231,8 @@ export function PictureOverlay({
 
 /**
  * One picture in a gallery, whole on a checkerboard. With `editing`, Replace
- * and Remove sit on it and a picture dropped on it replaces it.
+ * (or Change, given `onChange`) and Remove sit on it, and it takes a picture
+ * dropped on it.
  */
 export function PictureTile({
   url,
@@ -234,7 +251,9 @@ export function PictureTile({
   aspect?: string;
   /** `face`: the top of a tall figure, where the mood shows. */
   fit?: "whole" | "face";
-  editing?: (PictureTaking & { onRemove: () => void }) | undefined;
+  editing?:
+    | (PictureTaking & { onChange?: () => void; onRemove: () => void })
+    | undefined;
   children?: ReactNode;
 }) {
   const picture = (dragging: boolean) => (
@@ -252,6 +271,7 @@ export function PictureTile({
           what={what}
           busy={editing.busy ?? false}
           dragging={dragging}
+          onChange={editing.onChange}
           onRemove={editing.onRemove}
         />
       ) : null}

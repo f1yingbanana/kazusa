@@ -12,6 +12,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "@/lib/i18n/testing";
 import { createAgent } from "@/ui/agent";
 import { LooksEditor } from "./looks-editor";
+import { loadPicture, readsPicturesAs } from "./testing";
 
 const mocks = vi.hoisted(() => ({
   saveStickers: vi.fn(),
@@ -123,8 +124,7 @@ it("doesn't call a sticker without an outfit usual clothes", async () => {
 });
 
 it("refuses a sticker whose name would read as another outfit's", async () => {
-  URL.createObjectURL = () => "blob:picture";
-  URL.revokeObjectURL = () => {};
+  readsPicturesAs(64, 64);
   open();
   const stickers = within(
     screen.getAllByRole("region", { name: "Stickers" })[0],
@@ -154,6 +154,8 @@ it("refuses a sticker whose name would read as another outfit's", async () => {
   expect(mocks.uploadPicture).not.toHaveBeenCalled();
 
   fireEvent.change(mood, { target: { value: "dressing up" } });
+  expect(confirm.disabled).toBe(true);
+  await loadPicture(dialog, 64);
   await waitFor(() => expect(confirm.disabled).toBe(false));
   fireEvent.submit(dialog.querySelector("form")!);
   await waitFor(() =>

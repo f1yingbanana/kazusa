@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import type { OpenClawConfig } from "openclaw/plugin-sdk/core";
 import type { PluginCommandRuntime } from "openclaw/plugin-sdk/plugin-command-runtime";
 import {
@@ -522,12 +521,7 @@ export function discordTransport(
           ...(text ? { content: text } : {}),
           ...(line.file
             ? {
-                files: [
-                  {
-                    name: line.file.name,
-                    data: await readFile(line.file.path),
-                  },
-                ],
+                files: [line.file],
               }
             : {}),
           username: webhookName(line.name),

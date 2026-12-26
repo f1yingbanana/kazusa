@@ -256,16 +256,16 @@ what comes in from a registry. A registry holds its own copy and should refuse
 the rest too. Anything in the world's own folders may go. What Kazusa reads
 settings from has to be what it knows.
 
-| Files                                                                         | Kind       | What's in them                                                                       |
-| :---------------------------------------------------------------------------- | :--------- | :----------------------------------------------------------------------------------- |
-| `package.json`                                                                | `settings` | Listed fields only; `renames` only from page ID to page ID; plugins only in `shared` |
-| `shared/wiki/**.md`                                                           | `page`     | Up to 4 KB of front matter                                                           |
-| `MEMORY.md` and `wiki/{characters,concepts,entities}/**.md` of each character | `memory`   | Up to 4 KB of front matter                                                           |
-| `stickers.json`, `portraits.json`, `backdrops.json`, `voice.json`             | `settings` | Known fields only; voices only a provider's                                          |
-| Cover, display pictures, stickers, portraits and backdrops                    | `picture`  | WebP, PNG or JPEG                                                                    |
-| `voice/reference.wav`                                                         | `voice`    |                                                                                      |
-| `skills/` of the world and of each character                                  |            | Anything                                                                             |
-| Anything else in `shared/` and `workspaces/<id>/`                             |            | Anything                                                                             |
+| Files                                                                                           | Kind       | What's in them                                                                       |
+| :---------------------------------------------------------------------------------------------- | :--------- | :----------------------------------------------------------------------------------- |
+| `package.json`                                                                                  | `settings` | Listed fields only; `renames` only from page ID to page ID; plugins only in `shared` |
+| `shared/wiki/**.md`                                                                             | `page`     | Up to 4 KB of front matter                                                           |
+| `MEMORY.md` and `wiki/{characters,concepts,entities}/**.md` of each character                   | `memory`   | Up to 4 KB of front matter                                                           |
+| `stickers.json`, `portraits.json`, `backdrops.json`, `voice.json`                               | `settings` | Known fields only; voices only a provider's                                          |
+| Cover, display pictures, stickers, portraits (their `bodies/` and `patches/` too) and backdrops | `picture`  | WebP, PNG or JPEG                                                                    |
+| `voice/reference.wav`                                                                           | `voice`    |                                                                                      |
+| `skills/` of the world and of each character                                                    |            | Anything                                                                             |
+| Anything else in `shared/` and `workspaces/<id>/`                                               |            | Anything                                                                             |
 
 All are plain files, no links or programs. What comes in from a registry is held
 to these rules, but to none of its `limits`: once it lowered one, worlds it had

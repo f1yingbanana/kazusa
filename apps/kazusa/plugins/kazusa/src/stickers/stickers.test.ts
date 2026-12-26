@@ -134,6 +134,32 @@ describe("sticker sets", () => {
     expect([...after.keys()]).toEqual(["happy", "smug"]);
   });
 
+  it("cuts stickers from portraits as the manifest says, where no file wins", async () => {
+    const cut = (portrait: string) => ({
+      cut: { portrait, square: [4, -2, 40] },
+    });
+    const workspace = await workspaceWith(["shy.webp"], {
+      stickers: {
+        "waving-hello": { look: "waving", ...cut("calm") },
+        shy: cut("calm"),
+        gone: cut("no-such-look"),
+        hidden: { hidden: true, ...cut("calm") },
+        "Bad Name": cut("calm"),
+        broken: { cut: { portrait: "calm", square: [0, 0, 0] } },
+      },
+    });
+    await mkdir(path.join(workspace, "portraits"));
+    await writeFile(path.join(workspace, "portraits", "calm.webp"), "calm");
+    const { stickers } = readStickers(workspace);
+    expect([...stickers.keys()]).toEqual(["shy", "waving-hello"]);
+    expect(stickers.get("shy")).not.toHaveProperty("cut");
+    expect(stickers.get("waving-hello")).toMatchObject({
+      look: "waving",
+      cut: [4, -2, 40],
+      contentType: "image/webp",
+    });
+  });
+
   it("serves a roster character's sticker and nothing else", async () => {
     const workspace = await workspaceWith(["happy.webp"]);
     const routes: Record<

@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PortraitsResponseSchema } from "@kazusa/client";
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readWorldPicture } from "./world-pictures";
 
@@ -43,6 +44,38 @@ describe("the scene's art from the world's folder", () => {
     expect(backdrop?.headers.get("cache-control")).toBe(
       "public, max-age=31536000, immutable",
     );
+  });
+
+  it("serves stickers, from a file or cut from a packed portrait", async () => {
+    await put("workspaces/noa/stickers/wink.webp", "noa wink");
+    const wink = await ask("sticker", { id: "noa", name: "wink" });
+    expect(await wink?.text()).toBe("noa wink");
+
+    const body = await sharp({
+      create: { width: 40, height: 80, channels: 3, background: "#d02020" },
+    })
+      .png()
+      .toBuffer();
+    await mkdir(path.join(world, "workspaces/noa/portraits/bodies"));
+    await writeFile(
+      path.join(world, "workspaces/noa/portraits/bodies/shy.png"),
+      body,
+    );
+    await put(
+      "workspaces/noa/portraits/portraits.json",
+      JSON.stringify({
+        placement: { "": { sticker: [10, 10, 20] } },
+        patches: { shy: { on: "shy" } },
+      }),
+    );
+    const portrait = await ask("portrait", { id: "noa", name: "shy" });
+    expect(Buffer.from(await portrait!.arrayBuffer())).toEqual(body);
+    const shy = await ask("sticker", { id: "noa", name: "shy" });
+    expect(shy?.headers.get("content-type")).toBe("image/webp");
+    expect(await sharp(await shy!.arrayBuffer()).metadata()).toMatchObject({
+      width: 20,
+      height: 20,
+    });
   });
 
   it("lists a character's portraits as the Gateway does", async () => {
