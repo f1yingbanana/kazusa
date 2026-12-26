@@ -1,6 +1,5 @@
 "use client";
 
-import { TriangleAlertIcon } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import type { WorldDownload } from "@/lib/run-script";
@@ -10,7 +9,6 @@ import { cx } from "@/ui/cx";
 import { TextField } from "@/ui/field";
 import { GlyphField } from "@/ui/glyph-field";
 import { RadioCard, RadioList } from "@/ui/radio-list";
-import { Callout } from "@/ui/settings";
 import { useTypewriter } from "@/hooks/use-typewriter";
 import { DownloadProgress } from "./download-progress";
 
@@ -81,7 +79,6 @@ export function WorldPicker({
       : defaultHeading;
   // Arriving from the intro, its last line is already typed.
   const { shown } = useTypewriter(heading, defaultHeading);
-  const picked = worlds.find(({ id }) => id === value);
   const description =
     world?.description ?? (inView === REPO ? t("repoDescription") : "");
 
@@ -198,16 +195,6 @@ export function WorldPicker({
           </span>
         ))}
       </p>
-      {picked?.includes.length ? (
-        <div className="w-full max-w-md">
-          <Callout
-            icon={<TriangleAlertIcon />}
-            title={t(picked.includes.includes("code") ? "code" : "skills")}
-          >
-            {t("trust")}
-          </Callout>
-        </div>
-      ) : null}
       {value === REPO ? (
         <form
           ref={showForm}

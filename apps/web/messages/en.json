@@ -3353,9 +3353,6 @@
       "repoLabel": "From a link",
       "repoGlyph": "[link]",
       "repoDescription": "Paste the address of a world's page, or its git URL. Kazusa downloads its newest version.",
-      "code": "Runs code on your computer",
-      "skills": "Comes with its own skills",
-      "trust": "Only start it if you trust its creator.",
       "repoUrlLabel": "Address",
       "repoUrlPlaceholder": "https://github.com/someone/their-world.git",
       "download": "Download"
@@ -3429,6 +3426,11 @@
       "action": "Start a new world"
     },
     "guide": {
+      "worldWarning": {
+        "code": "Runs code on your computer",
+        "skills": "Comes with its own skills",
+        "trust": "Only start it if you trust its creator."
+      },
       "stepsNavLabel": "Setup steps",
       "steps": {
         "world": "World",

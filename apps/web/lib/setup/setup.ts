@@ -655,10 +655,17 @@ export function createSetup(
     const files = await Promise.all(
       ["shared", "workspaces"].map(async (folder) =>
         (
-          await readdir(path.join(dir, folder), { recursive: true }).catch(
-            () => [],
-          )
-        ).map((file) => `${folder}/${file.replaceAll(path.sep, "/")}`),
+          await readdir(path.join(dir, folder), {
+            recursive: true,
+            withFileTypes: true,
+          }).catch(() => [])
+        )
+          .filter((entry) => !entry.isDirectory())
+          .map(({ parentPath, name }) =>
+            path
+              .relative(dir, path.join(parentPath, name))
+              .replaceAll(path.sep, "/"),
+          ),
       ),
     );
     return {
