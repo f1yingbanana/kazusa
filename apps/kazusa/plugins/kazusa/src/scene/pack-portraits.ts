@@ -269,7 +269,8 @@ const sizeOf = (dirs: readonly string[]): number =>
  * deleted. Running it again changes nothing.
  *
  * Someone may be changing the same pictures in the app, another process: until
- * all is drawn nothing is written, and then only if nothing changed.
+ * all is drawn nothing is written, then only if nothing changed, and a file is
+ * deleted only while what replaces it is there.
  */
 export async function packPortraits(workspace: string): Promise<Packed> {
   const dir = portraitsDir(workspace);
@@ -296,7 +297,10 @@ export async function packPortraits(workspace: string): Promise<Packed> {
     readStickerFiles(workspace).map(({ name }) => outfitOf(name)),
   );
   // The body a replaced look left behind may still have its name.
-  const taken = new Set(Object.values(patches).map(({ on }) => on));
+  const taken = new Set([
+    ...Object.values(patches).map(({ on }) => on),
+    ...(readPictures(bodiesDir) ?? []).map(({ name }) => name),
+  ]);
   const packed: Picture[] = [];
   const copies: { readonly from: string; readonly to: string }[] = [];
   const drawing: Promise<{ readonly file: string; readonly bytes: Buffer }>[] =
@@ -374,22 +378,33 @@ export async function packPortraits(workspace: string): Promise<Packed> {
   }
   const drawn = await Promise.all(drawing);
   if (packed.length > 0) {
-    if (
-      fileMtime(jsonFile) !== written ||
-      packed.some(({ file, modified }) => fileMtime(file) !== modified)
-    )
-      throw new Error(`${dir} changed while it was packed. Run it again.`);
+    const checkUnchanged = () => {
+      if (
+        fileMtime(jsonFile) !== written ||
+        packed.some(({ file, modified }) => fileMtime(file) !== modified)
+      )
+        throw new Error(`${dir} changed while it was packed. Run it again.`);
+    };
+    checkUnchanged();
     mkdirSync(bodiesDir, { recursive: true });
     mkdirSync(patchesDir, { recursive: true });
     for (const { from, to } of copies) copyFileSync(from, to);
     for (const { file, bytes } of drawn) writeFileSync(file, bytes);
+    checkUnchanged();
     writePortraitsJson(workspace, {
       ...json,
       ...(Object.keys(placement).length ? { placement } : {}),
       patches,
     });
     // Last: a whole picture counts until it is gone, so stopping early is safe.
-    for (const { file } of packed) rmSync(file);
+    for (const { name, file, modified } of packed) {
+      const saved = readPortraitsManifest(workspace).patches?.[name];
+      if (
+        fileMtime(file) === modified &&
+        JSON.stringify(saved) === JSON.stringify(patches[name])
+      )
+        rmSync(file);
+    }
   }
 
   const files = new Map(
@@ -407,12 +422,16 @@ export async function packPortraits(workspace: string): Promise<Packed> {
       if (!(await pixelsOf(file)) || !(await isStill(file))) continue;
       const bytes = await pictureBytes(cut);
       if (bytes && (await hasSameOutline(readFileSync(file), bytes)))
-        pairs.push({ file, modified, cut: bytes });
+        pairs.push({ file, modified, from: JSON.stringify(cut), cut: bytes });
     }
     const same = new Set(await sameStickers(pairs));
-    for (const { file, modified } of pairs) {
-      // Or it was replaced while they were compared.
-      if (!same.has(file) || fileMtime(file) !== modified) continue;
+    const given = new Set(
+      cutStickers(workspace).map((cut) => JSON.stringify(cut)),
+    );
+    for (const { file, modified, from } of pairs) {
+      // Or it, or its portrait, was changed while they were compared.
+      if (!same.has(file) || !given.has(from) || fileMtime(file) !== modified)
+        continue;
       rmSync(file);
       stickers++;
     }
