@@ -12,6 +12,7 @@ import { PassThrough } from "node:stream";
 import sharp from "sharp";
 import { expect, it, vi } from "vitest";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import { pictureBytes } from "../draw.ts";
 import { packPortraits } from "../scene/pack-portraits.ts";
 import { readPortraits } from "../scene/portraits.ts";
 import { readStickers } from "../stickers/stickers.ts";
@@ -230,4 +231,95 @@ it("cuts a sticker from any portrait, or moves its whole outfit's square", async
   expect(stickers().has("band-calm")).toBe(false);
   expect((await world.save({ cuts: { "band-calm": own } })).status).toBe(200);
   expect(stickers().has("band-calm")).toBe(true);
+});
+
+it("keeps a sticker's file unless its new crop is there to replace it", async () => {
+  const world = setup();
+  await packed(world);
+  const manifest = path.join(world.workspace, "stickers/stickers.json");
+  await world.upload("kind=sticker&name=happy");
+  const square = [0, 0, 100];
+
+  // A portrait that can't be drawn, and more of one than may be.
+  for (const cut of [
+    { portrait: "snow-day", square },
+    { portrait: "happy", square: [0, 0, 5000] },
+  ]) {
+    const { status, text } = await world.save({ cuts: { happy: cut } });
+    expect(status).toBe(400);
+    expect(text).toContain("too large to cut");
+  }
+  // Settings that would be left out, the crop with them.
+  const saved = readFileSync(manifest, "utf8");
+  writeFileSync(manifest, JSON.stringify({ stickers: { shy: { look: "" } } }));
+  const refused = await world.save({
+    cuts: { happy: { portrait: "happy", square } },
+  });
+  expect(refused.text).toContain("stickers.shy.look");
+  writeFileSync(manifest, "{");
+  expect((await world.upload("kind=sticker&name=happy")).status).toBe(400);
+  expect(world.has("stickers/happy.png")).toBe(true);
+  writeFileSync(manifest, saved);
+
+  // Put by hand over a packed look: whole, so it doesn't follow the outfit.
+  await sharp({
+    create: { width: 200, height: 400, channels: 3, background: "#d02020" },
+  })
+    .png()
+    .toFile(path.join(world.workspace, "portraits/happy.png"));
+  const cut = { portrait: "happy", square, outfit: true };
+  expect((await world.save({ cuts: { happy: cut } })).status).toBe(200);
+  expect(world.has("stickers/happy.png")).toBe(false);
+  expect(readStickers(world.workspace).stickers.get("happy")?.cut).toEqual(
+    square,
+  );
+});
+
+it("refuses a crop whose outfit was dropped meanwhile", async () => {
+  const world = setup();
+  await packed(world);
+  const cuts = {
+    "band-shy": { portrait: "shy", square: [0, 0, 100], mood: "shy" },
+  };
+  expect((await world.save({ outfits: { band: null } })).status).toBe(200);
+  expect((await world.save({ cuts })).status).toBe(400);
+  expect((await world.save({ outfits: { band: "A shirt" } })).status).toBe(200);
+  expect((await world.save({ cuts })).status).toBe(200);
+});
+
+it("loses no sticker saved while its portrait is being removed", async () => {
+  const world = setup();
+  await packed(world);
+  const cut = { portrait: "shy", square: [0, 0, 100] };
+  await world.save({ cuts: { happy: cut } });
+  const removing = world.remove("portrait", "shy");
+  // Until it draws the stickers it keeps.
+  for (let turn = 0; turn < 3; turn++) await new Promise(setImmediate);
+  await Promise.all([
+    removing,
+    world.upload("kind=sticker&name=happy"),
+    world.save({ cuts: { neutral: cut } }),
+  ]);
+  expect(world.has("stickers/happy.png")).toBe(true);
+  expect(world.has("stickers/happy.webp")).toBe(false);
+  expect([...readStickers(world.workspace).stickers.keys()]).toEqual([
+    "happy",
+    "neutral",
+    "shy",
+  ]);
+});
+
+it("cuts a photo that lies on its side as it is shown", async () => {
+  const world = setup();
+  await sharp({
+    create: { width: 400, height: 200, channels: 3, background: "#d02020" },
+  })
+    .withMetadata({ orientation: 6 })
+    .jpeg()
+    .toFile(path.join(world.workspace, "portraits/calm.jpg"));
+  const cut = { portrait: "calm", square: [0, 200, 200] };
+  expect((await world.save({ cuts: { calm: cut } })).status).toBe(200);
+  const calm = readStickers(world.workspace).stickers.get("calm");
+  const { channels } = await sharp(calm && (await pictureBytes(calm))).stats();
+  expect(channels[3]?.min ?? 255).toBe(255);
 });

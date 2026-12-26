@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import type { WikiCharacterResponse } from "@kazusa/client";
+import type { WikiCharacterResponse, WikiSticker } from "@kazusa/client";
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "@/lib/i18n/testing";
@@ -90,7 +90,7 @@ it("cuts one sticker its own way, and leaves an unmoved one with its outfit", as
   await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(mocks.saveStickers).toHaveBeenLastCalledWith({
     id: "hina",
-    cuts: { happy: shared("happy") },
+    cuts: { happy: { mood: "happy", ...shared("happy") } },
   });
 
   fireEvent.keyDown(
@@ -104,7 +104,12 @@ it("cuts one sticker its own way, and leaves an unmoved one with its outfit", as
     expect(mocks.saveStickers).toHaveBeenLastCalledWith({
       id: "hina",
       cuts: {
-        happy: { portrait: "happy", square: [11, 0, 100], outfit: false },
+        happy: {
+          mood: "happy",
+          portrait: "happy",
+          square: [11, 0, 100],
+          outfit: false,
+        },
       },
     }),
   );
@@ -132,7 +137,12 @@ it("moves the outfit's other stickers too when asked", async () => {
     expect(mocks.saveStickers).toHaveBeenCalledWith({
       id: "hina",
       cuts: {
-        happy: { portrait: "happy", square: [11, 0, 100], outfit: true },
+        happy: {
+          mood: "happy",
+          portrait: "happy",
+          square: [11, 0, 100],
+          outfit: true,
+        },
       },
     }),
   );
@@ -148,7 +158,7 @@ it("starts a new one on a look without a sticker, cut and named like the rest", 
   await waitFor(() =>
     expect(mocks.saveStickers).toHaveBeenCalledWith({
       id: "hina",
-      cuts: { sleepy: shared("sleepy") },
+      cuts: { sleepy: { mood: "sleepy", ...shared("sleepy") } },
     }),
   );
 });
@@ -202,4 +212,33 @@ it("names the crop and every look for an agent", async () => {
   await open({ outfit: undefined, sticker: happy });
   const seen = JSON.stringify(createAgent().snapshot());
   for (const name of ["Crop", "sleepy", "Upload"]) expect(seen).toContain(name);
+});
+
+it("keeps a crop while other portraits are looked at", async () => {
+  const waving: WikiSticker = {
+    name: "waving",
+    mood: "waving",
+    url: "/s/waving",
+    cut: { portrait: "happy", square: [40, 0, 60], outfit: false },
+  };
+  const {
+    dialog,
+    within: inside,
+    confirm,
+  } = await open(
+    { outfit: undefined, sticker: waving },
+    { ...hina, stickers: [...hina.stickers, waving] },
+  );
+  await loadPicture(dialog, 400);
+  for (const name of ["shy", "happy"]) {
+    fireEvent.click(inside.getByRole("radio", { name, hidden: true }));
+    await loadPicture(dialog, 400);
+  }
+  confirm();
+  await waitFor(() =>
+    expect(mocks.saveStickers).toHaveBeenCalledWith({
+      id: "hina",
+      cuts: { waving: { mood: "waving", ...waving.cut } },
+    }),
+  );
 });

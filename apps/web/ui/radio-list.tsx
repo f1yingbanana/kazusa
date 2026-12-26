@@ -119,7 +119,7 @@ export function RadioCard({
     <label
       {...rest}
       className={cx(
-        "group/card flex min-h-0 min-w-0 cursor-pointer flex-col gap-2 has-data-[disabled]:cursor-not-allowed has-data-[disabled]:opacity-55",
+        "group/card relative flex min-h-0 min-w-0 cursor-pointer flex-col gap-2 has-data-[disabled]:cursor-not-allowed has-data-[disabled]:opacity-55",
         className,
       )}
     >

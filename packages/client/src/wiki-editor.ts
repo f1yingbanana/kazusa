@@ -38,7 +38,7 @@ export type WikiPicture = z.infer<typeof WikiPictureSchema>;
 export const WikiStickerCutSchema = z.object({
   portrait: WikiNameSchema,
   /** `[left, top, side]`, in the portrait's own pixels. */
-  square: z.tuple([z.int(), z.int(), z.int().positive().max(4096)]),
+  square: z.tuple([z.int(), z.int(), z.int().positive()]),
   /**
    * The square is its outfit's: every sticker there that follows it shows the
    * same part of its own look.
@@ -148,7 +148,13 @@ export const WikiStickersPayloadSchema = z.object({
   looks: z
     .record(WikiNameSchema, z.string().trim().max(500).nullable())
     .optional(),
-  cuts: z.record(WikiNameSchema, WikiStickerCutSchema).optional(),
+  cuts: z
+    .record(
+      WikiNameSchema,
+      // The mood it is saved as, to notice that its outfit is gone.
+      WikiStickerCutSchema.extend({ mood: WikiNameSchema.optional() }),
+    )
+    .optional(),
 });
 export type WikiStickersPayload = z.infer<typeof WikiStickersPayloadSchema>;
 

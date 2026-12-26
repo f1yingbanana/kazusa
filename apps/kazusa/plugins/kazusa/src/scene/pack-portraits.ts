@@ -17,6 +17,7 @@ import {
   readStickerFiles,
 } from "../stickers/stickers.ts";
 import {
+  isPacked,
   portraitsDir,
   readPortraitFiles,
   readPortraitsJson,
@@ -270,7 +271,7 @@ export async function packPortraits(workspace: string): Promise<Packed> {
     ({ name }) => outfitOf(name),
   );
   for (const [outfit, pictures] of looks) {
-    const isWhole = ({ file }: Picture) => path.dirname(file) === dir;
+    const isWhole = (look: Picture) => !isPacked(workspace, look);
     const bodies: Body[] = [];
     for (const picture of pictures) {
       const on = patches[picture.name]?.on;

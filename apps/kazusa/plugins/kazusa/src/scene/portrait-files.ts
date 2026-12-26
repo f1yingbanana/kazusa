@@ -83,6 +83,10 @@ export type PortraitsManifest = z.infer<typeof MANIFEST>;
 export const portraitsDir = (workspace: string): string =>
   path.join(workspace, "portraits");
 
+/** Whether a portrait is made of parts; one with a file of its own is whole. */
+export const isPacked = (workspace: string, { file }: Picture): boolean =>
+  path.dirname(file) !== portraitsDir(workspace);
+
 /** Missing or not an object: the pictures alone. */
 export function readPortraitsManifest(workspace: string): PortraitsManifest {
   try {

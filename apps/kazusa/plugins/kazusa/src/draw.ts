@@ -42,6 +42,8 @@ export async function pixelsOf(file: string): Promise<Pixels | undefined> {
   return (
     bytes &&
     sharp(bytes, LIMITS)
+      // Upright, as a browser shows it: a phone's photo may lie on its side.
+      .autoOrient()
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true })

@@ -13,6 +13,7 @@ import {
 } from "../pictures.ts";
 import {
   byFileName,
+  isPacked,
   portraitsDir,
   readPortraitFiles,
   readPortraitsManifest,
@@ -70,6 +71,11 @@ function readManifest(file: string): z.infer<typeof MANIFEST> {
   } catch {
     return {};
   }
+}
+
+/** Where a `stickers.json` can't be read, which leaves all of it out. */
+export function stickersProblem(value: unknown): string | undefined {
+  return MANIFEST.safeParse(value).error?.issues[0]?.path.join(".");
 }
 
 /**
@@ -146,7 +152,7 @@ export function cutStickers(workspace: string): StickerPicture[] {
   const outfits = new Map(Object.entries(manifest.outfits ?? {}));
   const squaresFile = path.join(dir, "portraits.json");
   for (const [name, look] of looks) {
-    if (path.dirname(look.file) === dir || manifest.stickers?.[name]?.hidden)
+    if (!isPacked(workspace, look) || manifest.stickers?.[name]?.hidden)
       continue;
     const { prefix = "" } = splitPictureName(name, outfits);
     add(name, look, placement[prefix]?.sticker, squaresFile, true);

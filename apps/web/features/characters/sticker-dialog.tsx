@@ -177,9 +177,11 @@ function StickerForm({
     )?.name;
   });
   const portrait = portraits.find(({ name }) => name === source);
-  const [square, setSquare] = useState<Square | undefined>(
-    () => (given ? undefined : sticker?.cut?.square) ?? usualSquare(portrait),
+  // Kept by picture: one that is looked at again is as it was left.
+  const [squares, setSquares] = useState<Readonly<Record<string, Square>>>(
+    sticker?.cut ? { [sticker.cut.portrait]: sticker.cut.square } : {},
   );
+  const square = (source && squares[source]) || usualSquare(portrait);
   const [others, setOthers] = useState(false);
   const [typed, setTyped] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -205,19 +207,17 @@ function StickerForm({
         )
       : [];
 
-  const pick = (next: string) => {
-    setSource(next);
-    setSquare(usualSquare(portraits.find((one) => one.name === next)));
-  };
   const take = (file: File) => {
     setPicture(file);
-    pick(PICTURE);
+    setSource(PICTURE);
+    setSquares(({ [PICTURE]: _last, ...rest }) => rest);
   };
 
   const save = async () => {
     if (source !== PICTURE) {
       if (!source || !square) return;
       const cut = {
+        mood: sticker?.mood ?? named.word,
         portrait: source,
         square: [...square] as [number, number, number],
         // One left where they are keeps following them.
@@ -266,20 +266,14 @@ function StickerForm({
   };
 
   const shown = source === PICTURE ? own?.url : portrait?.url;
+  // Named in the middle of a sentence elsewhere: "el sticker…" in Spanish.
+  const title = sticker
+    ? tEditor("stickerWhat", { name: characterName, picture: sticker.name })
+    : tEditor("addStickerTitle", { name: characterName });
   return (
     <DialogPanel
       size="lg"
-      title={
-        // Named in the middle of a sentence elsewhere, "el sticker…" in Spanish.
-        <span className="inline-block first-letter:uppercase">
-          {sticker
-            ? tEditor("stickerWhat", {
-                name: characterName,
-                picture: sticker.name,
-              })
-            : tEditor("addStickerTitle", { name: characterName })}
-        </span>
-      }
+      title={title.charAt(0).toUpperCase() + title.slice(1)}
       description={
         sticker
           ? undefined
@@ -354,7 +348,9 @@ function StickerForm({
                         label={t("crop")}
                         zoomLabel={t("zoom")}
                         square={square}
-                        onSquareChange={setSquare}
+                        onSquareChange={(next) =>
+                          setSquares((last) => ({ ...last, [source]: next }))
+                        }
                       />
                     )}
                     {animated ? (
@@ -398,7 +394,7 @@ function StickerForm({
                     <RadioList
                       label={t("picture")}
                       value={source}
-                      onValueChange={pick}
+                      onValueChange={setSource}
                       className="-mx-5 -my-1 gap-3 px-5 py-1 max-sm:flex-row max-sm:items-end max-sm:overflow-x-auto sm:-m-1 sm:min-h-0 sm:overflow-y-auto sm:p-1"
                     >
                       {own ? (
