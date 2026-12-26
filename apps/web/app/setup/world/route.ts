@@ -30,7 +30,7 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ cancelled: true }, { status: 409 });
     return Response.json(
       {
-        error: `Couldn't download that world: ${error instanceof Error ? error.message : String(error)}`,
+        error: error instanceof Error ? error.message : String(error),
       },
       { status: 502 },
     );

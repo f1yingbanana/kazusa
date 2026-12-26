@@ -3382,6 +3382,9 @@
       "headingDefault": "选择一个世界开始探索",
       "headingWorld": "从 {title} 开始探索",
       "headingRepo": "从链接开始探索",
+      "headingFailed": "无法下载 {title}",
+      "headingFailedUnnamed": "无法下载你的世界",
+      "unnamed": "你的链接",
       "newGlyph": "[新建]",
       "ready": "就绪",
       "repoLabel": "来自链接",
@@ -3392,7 +3395,7 @@
       "download": "下载"
     },
     "downloadProgress": {
-      "downloading": "正在下载 {title}",
+      "downloading": "正在下载",
       "starting": "正在启动…",
       "preparing": "正在准备…",
       "unpacking": "正在解压…",
@@ -3474,6 +3477,8 @@
       },
       "world": {
         "downloadFailedTitle": "下载失败",
+        "tryAgain": "重试",
+        "pickAnother": "选择其他世界",
         "switchTitle": "切换世界？",
         "switchDescription": "将停止下载 {current}，并切换到 {next}。",
         "switchFallbackDescription": "当前下载将会停止。"
@@ -3508,6 +3513,7 @@
       },
       "errors": {
         "downloadFailed": "无法下载 {title}，请检查终端。",
+        "downloadFailedUnnamed": "下载失败，请检查终端。",
         "keyRequired": "请粘贴密钥，或选择暂时跳过。",
         "setupFailed": "初始化失败，请检查终端。"
       },

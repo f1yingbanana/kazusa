@@ -3382,6 +3382,9 @@
       "headingDefault": "Start exploring from a world",
       "headingWorld": "Start exploring from {title}",
       "headingRepo": "Start exploring from a link",
+      "headingFailed": "Couldn't download {title}",
+      "headingFailedUnnamed": "Couldn't download your world",
+      "unnamed": "Your link",
       "newGlyph": "[new]",
       "ready": "Ready",
       "repoLabel": "From a link",
@@ -3392,7 +3395,7 @@
       "download": "Download"
     },
     "downloadProgress": {
-      "downloading": "Downloading {title}",
+      "downloading": "Downloading",
       "starting": "Starting…",
       "preparing": "Getting ready…",
       "unpacking": "Unpacking…",
@@ -3474,6 +3477,8 @@
       },
       "world": {
         "downloadFailedTitle": "Download failed",
+        "tryAgain": "Try again",
+        "pickAnother": "Pick another world",
         "switchTitle": "Switch world?",
         "switchDescription": "Downloading {current} will stop, and we'll switch to {next}.",
         "switchFallbackDescription": "Current download will stop."
@@ -3508,6 +3513,7 @@
       },
       "errors": {
         "downloadFailed": "Couldn't download {title}. Check the terminal.",
+        "downloadFailedUnnamed": "Couldn't download it. Check the terminal.",
         "keyRequired": "Paste a key, or skip this for now.",
         "setupFailed": "Setup failed. Check the terminal."
       },

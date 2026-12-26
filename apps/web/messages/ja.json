@@ -3382,6 +3382,9 @@
       "headingDefault": "ワールドを選んで始める",
       "headingWorld": "「{title}」から始める",
       "headingRepo": "リンクから始める",
+      "headingFailed": "「{title}」をダウンロードできませんでした",
+      "headingFailedUnnamed": "ワールドをダウンロードできませんでした",
+      "unnamed": "貼り付けたリンク",
       "newGlyph": "[新規]",
       "ready": "準備完了",
       "repoLabel": "リンクから",
@@ -3392,7 +3395,7 @@
       "download": "ダウンロード"
     },
     "downloadProgress": {
-      "downloading": "{title}をダウンロード中",
+      "downloading": "ダウンロード中",
       "starting": "開始中…",
       "preparing": "準備中…",
       "unpacking": "展開中…",
@@ -3474,6 +3477,8 @@
       },
       "world": {
         "downloadFailedTitle": "ダウンロード失敗",
+        "tryAgain": "もう一度試す",
+        "pickAnother": "ほかのワールドを選ぶ",
         "switchTitle": "ワールドを切り替えますか？",
         "switchDescription": "{current}のダウンロードを中止し、{next}に切り替えます。",
         "switchFallbackDescription": "現在のダウンロードを中止します。"
@@ -3508,6 +3513,7 @@
       },
       "errors": {
         "downloadFailed": "{title}をダウンロードできませんでした。ターミナルを確認してください。",
+        "downloadFailedUnnamed": "ダウンロードできませんでした。ターミナルを確認してください。",
         "keyRequired": "キーを貼り付けるか、「あとで設定する」を選んでください。",
         "setupFailed": "セットアップに失敗しました。ターミナルを確認してください。"
       },

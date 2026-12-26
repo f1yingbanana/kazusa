@@ -9,6 +9,7 @@ import { cx } from "@/ui/cx";
 import { TextField } from "@/ui/field";
 import { GlyphField } from "@/ui/glyph-field";
 import { RadioCard, RadioList } from "@/ui/radio-list";
+import { Callout } from "@/ui/settings";
 import { useTypewriter } from "@/hooks/use-typewriter";
 import { DownloadProgress } from "./download-progress";
 
@@ -35,6 +36,114 @@ function Glyphs({ action, still }: { action?: string; still: boolean }) {
         </span>
       ) : null}
     </>
+  );
+}
+
+/** A world's cover, or glyph waves without one or when it won't load. */
+function Art({
+  option,
+  picked,
+  still,
+  action,
+}: {
+  option: WorldOption;
+  picked: boolean;
+  still: boolean;
+  action?: string;
+}) {
+  /** A registry's covers come from wherever it keeps them. */
+  const [missing, setMissing] = useState<string>();
+  return option.cover && option.cover !== missing ? (
+    <img
+      src={option.cover}
+      alt=""
+      referrerPolicy="no-referrer"
+      onError={() => setMissing(option.cover)}
+      style={picked ? COVER_TRANSITION : undefined}
+      className="size-full object-cover"
+    />
+  ) : (
+    <Glyphs action={action} still={still} />
+  );
+}
+
+/** The heading, typing itself out on from the intro's last line. */
+function Heading({ text }: { text: string }) {
+  const t = useTranslations("setup.worldPicker");
+  const { shown } = useTypewriter(text, t("headingDefault"));
+  return (
+    <h1
+      aria-label={text}
+      style={TITLE_TRANSITION}
+      className={cx(STORY_TITLE, "min-h-[2lh] sm:min-h-0")}
+    >
+      <span aria-hidden>
+        {shown}
+        <span className="text-ui-primary motion-safe:animate-ui-blink">_</span>
+      </span>
+    </h1>
+  );
+}
+
+/** A running download, over the foot of the picked world's art. */
+function Downloading({ progress }: { progress: WorldDownload | undefined }) {
+  return (
+    <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent px-4 pt-14 pb-4">
+      <DownloadProgress
+        download={progress}
+        // White on any art: what's left has to look emptier than what's done.
+        className="**:text-white **:data-[slot=progress-indicator]:bg-white **:data-[slot=progress-track]:bg-white/30 max-sm:**:flex-wrap"
+      />
+    </span>
+  );
+}
+
+/**
+ * The world picked before the guide opened, alone: it isn't asked about again.
+ * The heading says which, and where it was picked said what it's about, so
+ * nothing else here repeats either.
+ */
+export function PickedWorld({
+  world,
+  download,
+  failure,
+}: {
+  world: WorldOption;
+  /** Its download, while it runs. */
+  download?: { progress: WorldDownload | undefined };
+  /** It couldn't be downloaded, and why, where that's known. */
+  failure?: { reason: string };
+}) {
+  const t = useTranslations("setup.worldPicker");
+  const { title } = world;
+  return (
+    <div className="my-auto flex flex-col items-center gap-6 sm:gap-8">
+      <Heading
+        text={
+          failure
+            ? title
+              ? t("headingFailed", { title })
+              : t("headingFailedUnnamed")
+            : title
+              ? t("headingWorld", { title })
+              : t("headingDefault")
+        }
+      />
+      {failure && !world.cover ? null : (
+        <div
+          className={cx(
+            "relative isolate aspect-4/3 w-full max-w-xl overflow-hidden rounded-[1.625rem] bg-ui-tint sm:aspect-video",
+            !failure && "shadow-[0_0_90px_-12px_var(--ui-primary)]",
+          )}
+        >
+          <Art option={world} picked still={false} />
+          {download ? <Downloading progress={download.progress} /> : null}
+        </div>
+      )}
+      {failure?.reason ? (
+        <Callout tone="danger">{failure.reason}</Callout>
+      ) : null}
+    </div>
   );
 }
 
@@ -66,23 +175,18 @@ export function WorldPicker({
   onRepo: (url: string) => void;
   disabled: boolean;
   /** The picked world's download, while it runs. */
-  download?: { title: string; progress: WorldDownload | undefined };
+  download?: { progress: WorldDownload | undefined };
 }) {
   const t = useTranslations("setup.worldPicker");
   const [hovered, setHovered] = useState<string | null>(null);
   const [url, setUrl] = useState("");
-  /** Covers that wouldn't load: a registry's come from wherever it keeps them. */
-  const [missing, setMissing] = useState<readonly string[]>([]);
   const inView = hovered ?? value;
   const world = worlds.find(({ id }) => id === inView);
-  const defaultHeading = t("headingDefault");
-  const heading = world
+  const heading = world?.title
     ? t("headingWorld", { title: world.title })
-    : inView === REPO
+    : inView === REPO || world
       ? t("headingRepo")
-      : defaultHeading;
-  // Arriving from the intro, its last line is already typed.
-  const { shown } = useTypewriter(heading, defaultHeading);
+      : t("headingDefault");
   const description =
     world?.description ?? (inView === REPO ? t("repoDescription") : "");
 
@@ -116,13 +220,7 @@ export function WorldPicker({
           {art}
         </span>
         {download && value === id ? (
-          <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent px-4 pt-14 pb-4">
-            <DownloadProgress
-              title={download.title}
-              download={download.progress}
-              className="**:text-white"
-            />
-          </span>
+          <Downloading progress={download.progress} />
         ) : null}
       </RadioCard>
     );
@@ -130,18 +228,7 @@ export function WorldPicker({
 
   return (
     <div className="my-auto flex flex-col items-center gap-6 sm:gap-8">
-      <h1
-        aria-label={heading}
-        style={TITLE_TRANSITION}
-        className={cx(STORY_TITLE, "min-h-[2lh] sm:min-h-0")}
-      >
-        <span aria-hidden>
-          {shown}
-          <span className="text-ui-primary motion-safe:animate-ui-blink">
-            _
-          </span>
-        </span>
-      </h1>
+      <Heading text={heading} />
       <div
         style={{ "--n": worlds.length + 1 } as CSSProperties}
         className="w-full sm:h-80 sm:w-[min(100%,calc(var(--n)*15rem+(var(--n)-1)*1.5rem))]"
@@ -155,22 +242,13 @@ export function WorldPicker({
           {worlds.map((option) =>
             card(
               option.id,
-              option.title,
-              option.cover && !missing.includes(option.cover) ? (
-                <img
-                  src={option.cover}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  onError={() => setMissing([...missing, option.cover!])}
-                  style={option.id === value ? COVER_TRANSITION : undefined}
-                  className="size-full object-cover"
-                />
-              ) : (
-                <Glyphs
-                  action={option.bundled ? t("newGlyph") : undefined}
-                  still={inView !== option.id}
-                />
-              ),
+              option.title || t("unnamed"),
+              <Art
+                option={option}
+                picked={option.id === value}
+                still={inView !== option.id}
+                action={option.bundled ? t("newGlyph") : undefined}
+              />,
               option.downloaded && !option.bundled ? (
                 <span className="rounded-full bg-ui-accent-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-ui-accent-ink">
                   {t("ready")}

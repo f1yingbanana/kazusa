@@ -77,9 +77,10 @@ zeros, nine digits each at most. They compare as numbers, so `1.10.0` is higher
 than `1.9.0`.
 
 Setup shows the four newest worlds of each registry beside the listed ones, and
-takes the address of any world's page: the site at that address is asked whether
-it is a registry, listed here or not. So a world shown there needs a `page` on
-the registry's own origin that doesn't end in `.git`, and isn't shown without.
+takes the address of any world's page (`KAZUSA_WORLD` too, whichever of its
+addresses it is): the site at that address is asked whether it is a registry,
+listed here or not. So a world shown there needs a `page` on the registry's own
+origin that doesn't end in `.git`, and isn't shown without.
 
 Of what `?page=` is answered with, Kazusa takes the world whose `page` is the
 address, and one that sends its whole list whatever it's asked has the right

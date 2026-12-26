@@ -130,7 +130,7 @@ const trim = (url) => url.replace(/\/$/, "");
  * one, when the address ends in its ID. A registry may answer with worlds that
  * aren't there, such as its whole list when it can't look one up.
  */
-function worldAt(worlds, address) {
+export function worldAt(worlds, address) {
   const { href, origin, pathname, search } = new URL(address);
   const at = (url) => worlds.find(({ page }) => trim(page) === trim(url));
   const last = trim(pathname).split("/").at(-1).toLowerCase();
@@ -214,7 +214,7 @@ export async function findRegistry(origin, signal) {
     /** The worlds it offers, newest first. */
     list: async () =>
       worlds
-        ? ask(z.array(World), worlds, { timeout: 10_000, once: true })
+        ? ask(z.array(World), worlds, { timeout: 10_000, once: true, signal })
         : [],
     /** The one at an address (`worldAt`). */
     at: async (page) =>

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "use-intl";
 import type { WorldDownload } from "@/lib/run-script";
+import { cx } from "@/ui/cx";
 import { ProgressBar } from "@/ui/progress";
 
 /** Roughly how many minutes are left, once enough has come in to tell. */
@@ -14,11 +15,9 @@ function remainingMinutes(download: WorldDownload): number | null {
 
 /** A template's download as git reports it: a bar, a percent, time left. */
 export function DownloadProgress({
-  title,
   download,
   className,
 }: {
-  title: string;
   download: WorldDownload | undefined;
   className?: string;
 }) {
@@ -39,13 +38,21 @@ export function DownloadProgress({
       : download.stage === "updating" || download.stage === "checking"
         ? t("unpacking")
         : remainingText
-          ? t("percentWithRemaining", { percent, remaining: remainingText })
+          ? // Time left only where it fits beside the label.
+            (["percentWithRemaining", "percent"] as const).map((key, at) => (
+              <span
+                key={key}
+                className={at ? "@3xs:hidden" : "hidden @3xs:inline"}
+              >
+                {t(key, { percent, remaining: remainingText })}
+              </span>
+            ))
           : t("percent", { percent });
 
   return (
-    <div role="status" className={className}>
+    <div role="status" className={cx("@container", className)}>
       <ProgressBar
-        label={t("downloading", { title })}
+        label={t("downloading")}
         value={indeterminate ? null : percent}
         statusText={status}
       />

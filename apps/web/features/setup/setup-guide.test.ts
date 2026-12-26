@@ -433,41 +433,180 @@ describe("SetupGuide", () => {
     expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
   });
 
-  it("still offers the other worlds when the one it was given is gone", async () => {
-    const given = "https://openrp.ai/worlds/harbor";
+  /** Setup's server: `download` answers each world asked for, by its id. */
+  function serve(
+    download: (id: string) => Response | Promise<Response>,
+    progress: () => unknown = () => null,
+  ) {
     const asked: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         if (urlOf(input) !== "/setup/world" || init?.method !== "POST")
-          return Response.json({ progress: null });
+          return Response.json({ progress: progress() });
         const { id } = bodyJson<{ id: string }>(init);
         asked.push(id);
-        return id === given
-          ? Response.json({ error: "That world is gone." }, { status: 502 })
-          : Response.json(WORLD_WITH_DEFAULT);
+        return download(id);
       }),
     );
-    render(
-      createElement(SetupGuide, {
-        intro: false,
-        status: makeStatus({
-          worlds: [{ ...WORLD_WITH_DEFAULT, downloaded: false }],
-          preset: given,
-        }),
-      }),
-    );
-    await screen.findByText("That world is gone.");
-    fireEvent.click(screen.getByRole("radio", { name: "Kivotos" }));
-    await waitFor(() =>
+    return asked;
+  }
+  const continues = () =>
+    waitFor(() =>
       expect(
         screen
           .getByRole("button", { name: "Continue" })
           .hasAttribute("disabled"),
       ).toBe(false),
     );
-    expect(asked).toEqual([given, WORLD_WITH_DEFAULT.id]);
+  const HARBOR = "https://registry.example/me/harbor";
+
+  it("shows the world it was given alone, by its name, and asks for no other", async () => {
+    const other = { ...WORLD_WITH_DEFAULT, id: "other", title: "Other" };
+    const asked = serve(() => Response.json(WORLD_WITH_DEFAULT));
+    const { container } = render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            other,
+            {
+              ...WORLD_WITH_DEFAULT,
+              downloaded: false,
+              characters: [],
+              cover: "https://registry.example/cover.webp",
+            },
+          ],
+          preset: WORLD_WITH_DEFAULT.id,
+        }),
+      }),
+    );
+    screen.getByRole("heading", { name: "Start exploring from Kivotos" });
+    expect(screen.queryByRole("radio")).toBeNull();
+    await continues();
+    // Its cover stays once it's downloaded, for the step that follows.
+    expect(container.querySelector("img")?.getAttribute("src")).toBe(
+      "https://registry.example/cover.webp",
+    );
+    expect(asked).toEqual([WORLD_WITH_DEFAULT.id]);
+  });
+
+  it("names a world given by an address as soon as it's known", async () => {
+    let finish = (_: Response) => {};
+    const asked = serve(
+      () => new Promise((resolve) => (finish = resolve)),
+      () => ({
+        stage: "preparing",
+        percent: 0,
+        startedAt: 0,
+        updatedAt: 0,
+        world: {
+          id: HARBOR,
+          page: HARBOR,
+          title: "Harbor",
+          description: "By the sea.",
+        },
+      }),
+    );
+    const { container } = render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({ preset: HARBOR }),
+      }),
+    );
+    screen.getByRole("heading", { name: "Start exploring from a world" });
+    screen.getByText("Downloading");
+    expect(container.textContent).not.toContain("https://");
+    await screen.findByRole("heading", { name: "Start exploring from Harbor" });
+    finish(Response.json({ ...WORLD_WITH_DEFAULT, id: "harbor" }));
+    await continues();
+    expect(asked).toEqual([HARBOR]);
+    screen.getByRole("heading", { name: "Start exploring from Kivotos" });
+  });
+
+  it("tries the world it was given again, or offers the others", async () => {
+    const gone = "https://registry.example/me/gone";
+    const asked = serve((id) =>
+      id === gone
+        ? Response.json({ error: "That world is gone." }, { status: 502 })
+        : Response.json(WORLD_WITH_DEFAULT),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [{ ...WORLD_WITH_DEFAULT, downloaded: false }],
+          preset: gone,
+        }),
+      }),
+    );
+    await screen.findByText("That world is gone.");
+    screen.getByRole("heading", { name: "Couldn't download your world" });
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(asked).toEqual([gone, gone]));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pick another world" }),
+    );
     expect(screen.queryByText("That world is gone.")).toBeNull();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("radio", { name: "Kivotos" }));
+    await continues();
+    expect(asked).toEqual([gone, gone, WORLD_WITH_DEFAULT.id]);
+  });
+
+  it("never names a world by the git URL it's downloaded from", async () => {
+    const url = "https://git.example/me/harbor.git";
+    let finish = (_: Response) => {};
+    serve(() => new Promise((resolve) => (finish = resolve)));
+    const { container } = render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({ worlds: [] }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "From a link" }));
+    fireEvent.input(screen.getByRole("textbox", { name: "Address" }), {
+      target: { value: url },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    await screen.findByRole("radio", { name: /^Your link/ });
+    screen.getByText("Downloading");
+    screen.getByRole("heading", { name: "Start exploring from a link" });
+    expect(container.textContent).not.toContain(url);
+    finish(Response.json({ ...WORLD_WITH_DEFAULT, id: url }));
+    await screen.findByRole("radio", { name: /^Kivotos/ });
+    expect(screen.queryByRole("radio", { name: /^Your link/ })).toBeNull();
+  });
+
+  it("shows a listed world once when it's pasted as a link", async () => {
+    const link = "https://registry.example/start/2";
+    const listed = { ...WORLD_WITH_DEFAULT, id: "https://registry.example/a" };
+    serve(
+      () => new Promise(() => {}),
+      () => ({
+        stage: "preparing",
+        percent: 0,
+        startedAt: 0,
+        updatedAt: 0,
+        world: { id: link, page: listed.id, title: "Kivotos", description: "" },
+      }),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({ worlds: [{ ...listed, downloaded: false }] }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "From a link" }));
+    fireEvent.input(screen.getByRole("textbox", { name: "Address" }), {
+      target: { value: link },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    await screen.findByRole("heading", {
+      name: "Start exploring from Kivotos",
+    });
+    expect(screen.getAllByRole("radio", { name: "Kivotos" })).toHaveLength(1);
   });
 
   it("draws a pattern where a cover won't load", () => {
@@ -513,8 +652,8 @@ describe("SetupGuide", () => {
   it("asks again when a proxy in front cuts the download off", async () => {
     let asked = 0;
     const fetchMock = vi.fn(
-      async (input: RequestInfo | URL, _init?: RequestInit) => {
-        if (urlOf(input) === "/setup/world") {
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (urlOf(input) === "/setup/world" && init?.method === "POST") {
           asked += 1;
           // The tunnel's own page, not Kazusa's JSON.
           return asked === 1

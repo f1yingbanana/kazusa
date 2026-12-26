@@ -140,11 +140,13 @@ and `features/characters` give them this world's live data and its actions.
   blank world or a link. The one hovered or picked grows over a glow in
   `--ui-primary`; once one is picked the rest dim and its download runs inside
   its card. "From a link" takes the address of a world's page at any registry,
-  or any `https://` git URL. Continuing flies the picked cover to fill the
-  screen, holds it, and dissolves into the cast step, where the starting cast's
-  faces scatter and then fly into the list (`CastReveal`). Every motion is a
-  view transition or CSS, and none plays when the system asks for reduced
-  motion.
+  or any `https://` git URL, and its card is named once the world is known,
+  never by the address. A world picked before the guide (`KAZUSA_WORLD`) stands
+  alone there (`PickedWorld`), downloading, with nothing else to pick unless
+  that fails. Continuing flies the picked cover to fill the screen, holds it,
+  and dissolves into the cast step, where the starting cast's faces scatter and
+  then fly into the list (`CastReveal`). Every motion is a view transition or
+  CSS, and none plays when the system asks for reduced motion.
 
 ### Dialogs, Buttons, and Feedback
 

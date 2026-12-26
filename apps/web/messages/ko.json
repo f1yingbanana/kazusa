@@ -3382,6 +3382,9 @@
       "headingDefault": "월드를 선택해 탐험 시작하기",
       "headingWorld": "{title}에서 탐험 시작하기",
       "headingRepo": "링크에서 탐험 시작하기",
+      "headingFailed": "{title} 다운로드에 실패했습니다",
+      "headingFailedUnnamed": "월드 다운로드에 실패했습니다",
+      "unnamed": "붙여넣은 링크",
       "newGlyph": "[신규]",
       "ready": "준비됨",
       "repoLabel": "링크에서 가져오기",
@@ -3392,7 +3395,7 @@
       "download": "다운로드"
     },
     "downloadProgress": {
-      "downloading": "{title} 다운로드 중",
+      "downloading": "다운로드 중",
       "starting": "시작 중…",
       "preparing": "준비 중…",
       "unpacking": "압축 해제 중…",
@@ -3474,6 +3477,8 @@
       },
       "world": {
         "downloadFailedTitle": "다운로드 실패",
+        "tryAgain": "다시 시도",
+        "pickAnother": "다른 월드 선택",
         "switchTitle": "월드를 바꿀까요?",
         "switchDescription": "{current} 다운로드를 중단하고 {next} 월드로 전환합니다.",
         "switchFallbackDescription": "진행 중인 다운로드가 중단됩니다."
@@ -3508,6 +3513,7 @@
       },
       "errors": {
         "downloadFailed": "{title} 다운로드에 실패했습니다. 터미널을 확인하세요.",
+        "downloadFailedUnnamed": "다운로드에 실패했습니다. 터미널을 확인하세요.",
         "keyRequired": "키를 붙여넣거나 ‘나중에 설정’을 선택하세요.",
         "setupFailed": "설정에 실패했습니다. 터미널을 확인하세요."
       },

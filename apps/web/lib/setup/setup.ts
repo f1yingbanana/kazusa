@@ -224,6 +224,7 @@ export interface WorldOption {
   readonly downloaded: boolean;
   /** Included right inside the app, needing no download (`"starter"`). */
   readonly bundled?: boolean;
+  /** Empty for one known only by its address so far. */
   readonly title: string;
   readonly description: string;
   /** Cover art: the picture its `package.json`'s `kazusa.cover` names. */
@@ -259,6 +260,7 @@ const ListedSchema = z.object({
         cover: z.string().optional(),
         includes: z.array(z.enum(["code", "skills"])).optional(),
         newerKazusa: z.string().optional(),
+        given: z.boolean().optional(),
         package: z.unknown(),
       }),
       z.object({ id: z.string(), error: z.string() }),
@@ -275,10 +277,11 @@ export type ListedWorld = z.infer<typeof ListedSchema>["worlds"][number];
  * set up.
  */
 export interface Catalog {
-  readonly list: () => Promise<readonly ListedWorld[]>;
+  /** Marks the world `given` names, by its id or an address, as `given`. */
+  readonly list: (given: string | null) => Promise<readonly ListedWorld[]>;
   /**
-   * Resolves to the id the world is listed by (a pasted URL may be one), and
-   * the Kazusa it was made with when that's newer than this one.
+   * Resolves to the id the world is listed by (a pasted URL may be one), the
+   * Kazusa it was made with when that's newer than this one, and its cover.
    */
   readonly download: (
     id: string,
@@ -290,13 +293,18 @@ export interface Catalog {
 const DownloadedSchema = z.object({
   id: z.string(),
   newerKazusa: z.string().nullable(),
+  cover: z.string().optional(),
 });
 type DownloadedWorld = z.infer<typeof DownloadedSchema>;
 
 /** Peeks take about a second each, all at once; a clone, as long as it takes. */
 export const scriptCatalog: Catalog = {
-  list: async () => {
-    const result = await runScript("world.mjs", ["list"], 60_000);
+  list: async (given) => {
+    const result = await runScript(
+      "world.mjs",
+      ["list", ...(given ? [given] : [])],
+      60_000,
+    );
     if (!result.ok) throw new Error(result.error);
     return ListedSchema.parse(result.value).worlds;
   },
@@ -321,9 +329,10 @@ export interface SetupStatus {
   /** Whose key an earlier, unfinished run saved. */
   readonly savedKey: SetupProvider | null;
   /**
-   * The world picked before the guide (`KAZUSA_WORLD`, a listed id or a git
-   * URL), such as on the page that started a container: the guide opens on it.
-   * Only until a world is downloaded: after that the pick is the player's, and
+   * The world picked before the guide (`KAZUSA_WORLD`, a listed id or an
+   * address), such as on the page that started a container: the guide opens on
+   * it alone. The id it's listed by, or the address when it couldn't be looked
+   * up. Null once another world is downloaded: that pick is the player's, and
    * opening the guide again must not download this one over theirs.
    */
   readonly preset: string | null;
@@ -765,11 +774,20 @@ export function createSetup(
       ...(await worldOption(downloaded?.id ?? id)),
       // Null too: what the list said may have been of another version.
       newerKazusa: downloaded?.newerKazusa ?? null,
+      ...(downloaded?.cover ? { cover: downloaded.cover } : {}),
     };
   }
 
   async function status(): Promise<SetupStatus> {
-    const listed = await catalog.list();
+    const given = existsSync(configFile) ? null : givenWorld();
+    const listed = await catalog.list(given);
+    const isPicked = isClone(liveDir);
+    const preset = listed.find(
+      (one) =>
+        !("error" in one) &&
+        one.given &&
+        (!isPicked || (one.downloaded && !one.bundled)),
+    );
     const worlds = (await Promise.all(listed.map(listedOption))).filter(
       (option) => option !== undefined,
     );
@@ -785,7 +803,7 @@ export function createSetup(
         : {
             providers: await offered(),
             savedKey: await savedKey(),
-            preset: isClone(liveDir) ? null : givenWorld(),
+            preset: preset?.id ?? (isPicked ? null : given),
           }),
     };
   }
@@ -930,7 +948,7 @@ export function createSetup(
 
   async function apply(request: SetupRequest): Promise<void> {
     if (existsSync(configFile)) return;
-    if (!(await catalog.list()).some(({ id }) => id === request.world))
+    if (!(await catalog.list(null)).some(({ id }) => id === request.world))
       throw new Error(`Unknown world: ${request.world}`);
     if (
       request.key &&

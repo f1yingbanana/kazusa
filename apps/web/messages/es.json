@@ -3382,6 +3382,9 @@
       "headingDefault": "Empieza a explorar desde un mundo",
       "headingWorld": "Empieza a explorar desde {title}",
       "headingRepo": "Empieza a explorar desde un enlace",
+      "headingFailed": "No se pudo descargar {title}",
+      "headingFailedUnnamed": "No se pudo descargar tu mundo",
+      "unnamed": "Tu enlace",
       "newGlyph": "[nuevo]",
       "ready": "Listo",
       "repoLabel": "Desde un enlace",
@@ -3392,7 +3395,7 @@
       "download": "Descargar"
     },
     "downloadProgress": {
-      "downloading": "Descargando {title}",
+      "downloading": "Descargando",
       "starting": "Iniciando…",
       "preparing": "Preparando…",
       "unpacking": "Desempaquetando…",
@@ -3474,6 +3477,8 @@
       },
       "world": {
         "downloadFailedTitle": "Error en la descarga",
+        "tryAgain": "Reintentar",
+        "pickAnother": "Elegir otro mundo",
         "switchTitle": "¿Cambiar de mundo?",
         "switchDescription": "Se detendrá la descarga de {current} y pasaremos a {next}.",
         "switchFallbackDescription": "Se detendrá la descarga actual."
@@ -3508,6 +3513,7 @@
       },
       "errors": {
         "downloadFailed": "No se pudo descargar {title}. Revisa la terminal.",
+        "downloadFailedUnnamed": "No se pudo descargar. Revisa la terminal.",
         "keyRequired": "Pega una clave u omite este paso por ahora.",
         "setupFailed": "Falló la configuración. Revisa la terminal."
       },

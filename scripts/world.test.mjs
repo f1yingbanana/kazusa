@@ -564,6 +564,7 @@ describe("a registry", () => {
       };
       const { pathname, searchParams } = new URL(request.url, seen.origin);
       const page = `${seen.origin}/me/harbor`;
+      if (seen.gone) return refuse(503, "down", "Down.");
       if (pathname === "/.well-known/kazusa-registry.json")
         return response.end(
           JSON.stringify({
@@ -573,6 +574,8 @@ describe("a registry", () => {
             limits: seen.limits,
           }),
         );
+      if (pathname === "/worlds" && seen.others && !searchParams.has("page"))
+        return answer(seen.others);
       if (pathname === "/worlds")
         return answer(
           seen.world &&
@@ -1104,6 +1107,68 @@ describe("a registry", () => {
     await cloneWorld(second.root, seen.world.page);
     return { seen, first, second };
   }
+
+  it("marks the world it was given, whichever of its addresses that was", async () => {
+    const { seen, second } = await twoMachines();
+    const { page } = seen.world;
+    const permanent = `${seen.origin}/start/1`;
+    const given = async (root, address) =>
+      (await listWorlds(root, address)).filter((world) => world.given);
+    const { root } = kazusa();
+    for (const address of [page, `${page}/`, permanent])
+      expect(await given(root, address)).toMatchObject([
+        { id: page, downloaded: false, package: { displayName: "Harbor" } },
+      ]);
+    expect(await given(root, seen.world.repository)).toMatchObject([
+      { id: page },
+    ]);
+    expect(await given(root)).toEqual([]);
+    expect(await given(root, `${seen.origin}/start/2`)).toEqual([]);
+
+    // One that isn't among the newest is there too, first.
+    seen.others = Array.from({ length: 5 }, (_, at) => ({
+      ...seen.world,
+      id: `other-${at}`,
+      page: `${seen.origin}/me/other-${at}`,
+      repository: `${seen.origin}/git/other-${at}`,
+    }));
+    const all = await listWorlds(root, permanent);
+    // This folder's `demo` comes ahead of what registries list.
+    expect(all).toHaveLength(6);
+    expect(all[1]).toMatchObject({ id: page, given: true });
+
+    // What a download knows of it comes ahead of the download.
+    const reports = [];
+    await cloneWorld(root, permanent, (report) => reports.push(report));
+    expect(reports[0].world).toEqual({
+      id: permanent,
+      page,
+      title: "Harbor",
+      description: "By the sea.",
+    });
+
+    // Once downloaded it's known here, whoever can be reached.
+    seen.gone = true;
+    for (const address of [page, permanent])
+      expect(await given(second.root, address)).toMatchObject([
+        { id: page, downloaded: true },
+      ]);
+    expect(await given(kazusa().root, permanent)).toEqual([]);
+  }, 40_000);
+
+  it("lists what it can when a registry never answers", async () => {
+    const { root } = kazusa();
+    const silent = createServer(() => {});
+    await new Promise((resolve) => silent.listen(0, "127.0.0.1", resolve));
+    const origin = `http://127.0.0.1:${silent.address().port}`;
+    vi.stubEnv("KAZUSA_REGISTRIES", origin);
+    const began = Date.now();
+    const all = await listWorlds(root, `${origin}/me/harbor`);
+    expect(all.map(({ id }) => id)).toEqual(["demo"]);
+    expect(Date.now() - began).toBeLessThan(8_000);
+    silent.closeAllConnections();
+    silent.close();
+  }, 20_000);
 
   it("goes on from a fresh copy of its creator's own world", async () => {
     const { seen, first, second } = await twoMachines();
@@ -2224,11 +2289,11 @@ describe("a registry", () => {
       package: { displayName: "Harbor" },
     });
     await expect(cloneWorld(root, `${page}/lore`)).rejects.toThrow(
-      "There's no world at",
+      "That world isn't available",
     );
     await expect(
       cloneWorld(root, `${seen.origin}/git/other.git`),
-    ).rejects.not.toThrow("no world at");
+    ).rejects.not.toThrow("isn't available");
     await expect(cloneWorld(root, page)).resolves.toBe(page);
     await expect(cloneWorld(root, page)).resolves.toBe(page);
     // Its registry has another address for it, that never changes.

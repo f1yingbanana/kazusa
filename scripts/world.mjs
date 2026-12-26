@@ -2,9 +2,11 @@
 /**
  * The frontend's world commands, each run as its own process (`runScript`):
  *
- * - `list`: the worlds `apps/kazusa/world-sources.json` offers, each peeked at
- *   for its `package.json` without downloading it, and the newest ones of the
- *   registries it names (`registry.mjs`).
+ * - `list [given]`: the worlds `apps/kazusa/world-sources.json` offers, each
+ *   peeked at for its `package.json` without downloading it, and the newest
+ *   ones of the registries it names (`registry.mjs`). With the world a
+ *   container was given, that one is `given` in the list, whichever of its
+ *   addresses it was.
  * - `clone <id>`: setup's download of the picked world, its newest release cloned
  *   into `apps/kazusa/world/`. In place of an id, the address of a world's page
  *   at any registry, or an `https://` git URL, for a world nobody listed.
@@ -45,7 +47,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { findRegistry, isAddress } from "./registry.mjs";
+import { findRegistry, isAddress, worldAt } from "./registry.mjs";
 import { kazusaVersion } from "./update.mjs";
 import { WorldPackageSchema } from "../packages/client/src/index.ts";
 import {
@@ -173,6 +175,9 @@ async function readRegistries(root, signal) {
 /** The most registry worlds setup shows; the rest open by their address. */
 const REGISTRY_CARDS = 4;
 
+/** How long setup waits for the registries: it opens without them then. */
+const REGISTRIES_MS = 5000;
+
 /** A registry's version, as the release it is here. */
 const releaseOf = ({ version, commit, madeWith }) => ({
   tag: `v${version}`,
@@ -293,10 +298,25 @@ function coverOf(pkg, read) {
   }
 }
 
-/** The newest worlds of the registries, as `listWorlds` gives them. */
-async function listRegistryWorlds(root) {
+/** A registry's world as `listWorlds` gives it. */
+const asListed = (world) => ({
+  id: world.page,
+  url: world.repository,
+  downloaded: false,
+  ...(world.cover ? { cover: world.cover } : {}),
+  includes: world.includes,
+  package: {
+    name: world.id,
+    displayName: world.name,
+    description: world.description,
+    kazusa: { madeWith: world.madeWith ?? undefined },
+  },
+});
+
+/** The newest worlds of the registries. */
+async function listRegistryWorlds(root, signal) {
   const listed = await Promise.all(
-    (await readRegistries(root)).map(async (registry) => {
+    (await readRegistries(root, signal)).map(async (registry) => {
       try {
         // One is picked by its page, so that must be where this registry
         // answers, and not where a repository could be (`findRegistryWorld`).
@@ -313,33 +333,30 @@ async function listRegistryWorlds(root) {
       }
     }),
   );
-  return listed.flat().map((world) => ({
-    id: world.page,
-    url: world.repository,
-    downloaded: false,
-    ...(world.cover ? { cover: world.cover } : {}),
-    includes: world.includes,
-    package: {
-      name: world.id,
-      displayName: world.name,
-      description: world.description,
-      kazusa: { madeWith: world.madeWith ?? undefined },
-    },
-  }));
+  return listed.flat().map(asListed);
 }
+
+/** Whether a world from a registry (its git's entry) is the one at `address`. */
+const isInstalled = (entry, address) =>
+  isAddress(address) &&
+  new URL(address).origin === entry.registry &&
+  worldAt([{ id: entry.world, page: entry.page }], address) !== undefined;
 
 /**
  * Every listed world with its `package.json`: the one cloned into `world/`
  * already reads its own, the rest are peeked at, all at once. One that can't be
  * reached says why instead. A registry's worlds come after, by what it says of
- * them, each going by its page's address.
+ * them, each going by its page's address. The one `given` names, by its id or
+ * any of its addresses, says so (`given`) and is there even when it's not among
+ * the newest; when its registry can't be reached, none does.
  */
-export async function listWorlds(root) {
+export async function listWorlds(root, given) {
   const bin = gitOrFail(root);
   const world = path.join(appDir(root), "world");
   const here = clonedFrom(bin, world);
   const sources = readSources(root);
-  const [remote, registered] = await Promise.all([
+  const within = AbortSignal.timeout(REGISTRIES_MS);
+  const [remote, registered, found] = await Promise.all([
     Promise.all(
       sources.map(async ({ id, url }) => {
         try {
@@ -351,14 +368,20 @@ export async function listWorlds(root) {
         }
       }),
     ),
-    listRegistryWorlds(root),
+    listRegistryWorlds(root, within),
+    given && isAddress(given)
+      ? findRegistryWorld(root, given, within).catch(() => undefined)
+      : undefined,
   ]);
   // The world here, unless it's a listed one, goes by its page at the registry
   // it came from, or by its repository's URL.
-  const own =
-    here && here !== STARTER_ORIGIN && !sources.some((s) => s.url === here)
-      ? (registryEntry(repoGit(bin, world), "installed")?.page ?? here)
-      : undefined;
+  const isOwn =
+    here && here !== STARTER_ORIGIN && !sources.some((s) => s.url === here);
+  const entry = isOwn && registryEntry(repoGit(bin, world), "installed");
+  const own = isOwn ? (entry?.page ?? here) : undefined;
+  const isOwnGiven = Boolean(given && entry && isInstalled(entry, given));
+  if (found && !isOwnGiven && !registered.some(({ id }) => id === found.page))
+    registered.unshift(asListed(found));
   // One listed here that moved to a registry is there once.
   const moved = remote.flatMap(({ url, error, package: manifest }) => {
     const { repository } = manifest ?? {};
@@ -391,8 +414,15 @@ export async function listWorlds(root) {
     );
   }
   const running = kazusaVersion(root);
+  const isGiven = ({ id, url }) =>
+    id === own && isOwnGiven
+      ? true
+      : [id, url].some((one) => sameRepo(one, given)) ||
+        (found !== undefined &&
+          (id === found.page || sameRepo(url, found.repository)));
   return remote.map((world) => ({
     ...world,
+    ...(given && isGiven(world) ? { given: true } : {}),
     newerKazusa:
       newerKazusa(world.package?.kazusa?.madeWith, running) ?? undefined,
   }));
@@ -484,13 +514,13 @@ async function findRegistryWorld(root, address, signal) {
   if (!registry) {
     // Taken for a repository, its files wouldn't be checked.
     if (registryOrigins(root).some((one) => URL.parse(one)?.origin === origin))
-      throw new Error(`Couldn't reach ${origin}. Try again later.`);
+      throw new Error(`Couldn't reach ${new URL(origin).host}.`);
     return undefined;
   }
   const world = await registry.at(address);
   // Its host may hold repositories too.
   if (!world && address.endsWith(".git")) return undefined;
-  if (!world) throw new Error(`There's no world at ${address} to start.`);
+  if (!world) throw new Error("That world isn't available.");
   return { ...world, registry: registry.origin };
 }
 
@@ -528,7 +558,8 @@ async function cloneRegistryWorld(bin, world, into, report, signal) {
  * clones a world nobody listed, by its page at a registry or its git URL, or
  * the listed one it names. A listed one it replaces goes to `library/`, and
  * moves in from there when it's picked again. Returns the id the world is
- * listed by.
+ * listed by. What a registry says of it is reported as soon as it does
+ * (`world`, with the id it was picked by).
  */
 export async function cloneWorld(root, picked, report, signal) {
   const bin = gitOrFail(root);
@@ -550,6 +581,18 @@ export async function cloneWorld(root, picked, report, signal) {
     return here();
   const registered =
     starter || listing ? undefined : await findRegistryWorld(root, id, signal);
+  if (registered)
+    report?.({
+      stage: "preparing",
+      percent: 0,
+      world: {
+        id: picked,
+        page: registered.page,
+        title: registered.name,
+        description: registered.description,
+        ...(registered.cover ? { cover: registered.cover } : {}),
+      },
+    });
   const source = registered
     ? { id: registered.page, url: registered.repository }
     : (listing ?? { id, url: id });
@@ -1290,10 +1333,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const progress = (value) =>
     process.stdout.write(`${JSON.stringify({ progress: value })}\n`);
   const commands = {
-    list: async () => ({ worlds: await listWorlds(root) }),
+    list: async () => ({ worlds: await listWorlds(root, id) }),
     clone: async () => ({
       id: await cloneWorld(root, id, progress, controller.signal),
       newerKazusa: newerKazusaOf(root),
+      cover: readWorld(path.join(appDir(root), "world")).cover,
     }),
     check: () => checkLiveWorld(root),
     download: async () => (await downloadLiveWorld(root, progress), {}),

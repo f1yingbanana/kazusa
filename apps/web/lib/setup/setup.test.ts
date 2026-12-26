@@ -658,6 +658,41 @@ describe("setup", () => {
     }
   });
 
+  it("knows the world it was given by the id it's listed by", async () => {
+    const page = "https://example.com/me/harbor";
+    const permanent = "https://example.com/start/1";
+    vi.stubEnv("KAZUSA_WORLD", permanent);
+    try {
+      let world = { given: true, downloaded: false };
+      const list = vi.fn(async (_given: string | null) => [
+        { id: page, ...world, package: { name: "harbor", kazusa: {} } },
+      ]);
+      const setup = createSetupHere(app, { ...folderCatalog(app), list });
+      expect((await setup.status()).preset).toBe(page);
+      expect(list).toHaveBeenCalledWith(permanent);
+
+      // Its registry can't be reached: the address, for the download to try.
+      list.mockResolvedValueOnce([]);
+      expect((await setup.status()).preset).toBe(permanent);
+
+      // Once it's the one downloaded, a reload opens on it still.
+      mkdirSync(path.join(app, "world/workspaces"), { recursive: true });
+      write(
+        path.join(app, "world/.git/config"),
+        '[remote "origin"]\n\turl = https://example.com/harbor.git\n',
+      );
+      write(
+        path.join(app, "world/package.json"),
+        JSON.stringify({ name: "harbor", kazusa: {} }),
+      );
+      expect((await setup.status()).preset).toBeNull();
+      world = { given: true, downloaded: true };
+      expect((await setup.status()).preset).toBe(page);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("reports a saved key on the next visit", async () => {
     const setup = createSetupHere(app);
     store.entries.set("openrouter", "k");

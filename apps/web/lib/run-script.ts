@@ -25,6 +25,18 @@ export type ScriptResult =
 export interface ScriptProgress {
   readonly stage: string;
   readonly percent: number;
+  readonly world?: FoundWorld;
+}
+
+/** A world being downloaded, as soon as it's known by more than an address. */
+export interface FoundWorld {
+  /** What it was picked by. */
+  readonly id: string;
+  /** What it's listed by. */
+  readonly page: string;
+  readonly title: string;
+  readonly description: string;
+  readonly cover?: string;
 }
 
 /**
@@ -120,6 +132,7 @@ export interface WorldDownload {
   readonly percent: number;
   readonly startedAt: number;
   readonly updatedAt: number;
+  readonly world?: FoundWorld;
 }
 
 /** Turns a script's progress reports into a download's, timed. */
@@ -127,6 +140,15 @@ export function tracking(
   set: (download: WorldDownload | undefined) => void,
 ): (progress: ScriptProgress) => void {
   const startedAt = Date.now();
-  return ({ stage, percent }) =>
-    set({ stage, percent, startedAt, updatedAt: Date.now() });
+  let found: FoundWorld | undefined;
+  return ({ stage, percent, world = found }) => {
+    found = world;
+    set({
+      stage,
+      percent,
+      startedAt,
+      updatedAt: Date.now(),
+      ...(world ? { world } : {}),
+    });
+  };
 }

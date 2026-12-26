@@ -25,6 +25,7 @@ import { Intro } from "./intro";
 import { OBSERVER, PlayAsPicker } from "./play-as-picker";
 import {
   COVER_TRANSITION,
+  PickedWorld,
   REPO,
   STORY_TITLE,
   WorldPicker,
@@ -183,6 +184,28 @@ async function downloadWorld(
   }
 }
 
+/** A world known only by its address, until its download says more of it. */
+const unnamedWorld = (address: string): WorldOption => ({
+  id: address,
+  downloaded: false,
+  title: "",
+  description: "",
+  includes: [],
+  systemAgent: "",
+  characters: [],
+  groups: [],
+  defaultCast: [],
+});
+
+/** The world picked before the guide opened, if it's one that can be started. */
+function presetWorld({ preset, worlds }: SetupStatus): WorldOption | undefined {
+  if (!preset) return undefined;
+  return (
+    worlds.find(({ id }) => id === preset) ??
+    (/^https:\/\/\S+$/.test(preset) ? unnamedWorld(preset) : undefined)
+  );
+}
+
 /**
  * The first thing a new player sees. It only ever asks what's still missing, so
  * reloading or restarting partway is harmless (`lib/setup/setup.ts`).
@@ -201,7 +224,8 @@ export function SetupGuide({
   const [revealed, setRevealed] = useState<string | null>(null);
   const [revealing, setRevealing] = useState(false);
   const revealTimer = useRef(0);
-  const [worldId, setWorldId] = useState<string | null>(null);
+  const [preset] = useState(() => presetWorld(status));
+  const [worldId, setWorldId] = useState(preset?.id ?? null);
   const [cast, setCast] = useState<ReadonlySet<string>>(new Set());
   const [playAs, setPlayAs] = useState(OBSERVER);
   // Offered in `models.providers` order (`apps/kazusa/base.json`).
@@ -214,13 +238,21 @@ export function SetupGuide({
   const [starting, setStarting] = useState(false);
 
   // A world is downloaded when picked, which fills in its cast.
-  const [worlds, setWorlds] = useState(status.worlds);
+  const [worlds, setWorlds] = useState<readonly WorldOption[]>(() =>
+    !preset || status.worlds.includes(preset)
+      ? status.worlds
+      : [preset, ...status.worlds],
+  );
   const [downloading, setDownloading] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<string | null>(null);
+  /** Why the last download failed: empty when nobody said. */
   const [worldError, setWorldError] = useState<string | null>(null);
   const downloadAbort = useRef<AbortController | null>(null);
   const downloadProgress = useSetupDownload(downloading);
   const world = worlds.find(({ id }) => id === worldId);
+  // One picked already isn't asked about again, unless it can't be downloaded
+  // and they'd rather have another.
+  const [picking, setPicking] = useState(!preset);
   const switchingTo = worlds.find(({ id }) => id === pendingSwitch);
   const pickingCast = Boolean(world?.characters.length);
 
@@ -295,20 +327,26 @@ export function SetupGuide({
     const body = (await response?.json().catch(() => null)) as
       (WorldOption & { error?: undefined }) | { error: string } | null;
     if (response?.ok && body && !body.error) {
-      const downloaded = body as WorldOption;
+      const ready = body as WorldOption;
       setWorlds((current) => {
-        const next = current.map((entry) =>
+        // A cover already on screen stays as it is.
+        const { cover } = current.find(({ id }) => id === option.id) ?? option;
+        const downloaded = { ...ready, ...(cover ? { cover } : {}) };
+        const next = current.flatMap((entry) =>
           entry.id === downloaded.id
             ? { ...entry, ...downloaded }
-            : entry.bundled || entry.id === "starter"
-              ? entry
-              : {
-                  ...entry,
-                  downloaded: false,
-                  characters: [],
-                  groups: [],
-                  defaultCast: [],
-                },
+            : entry.id === option.id
+              ? // It was picked by another address of the same world.
+                []
+              : entry.bundled || entry.id === "starter"
+                ? entry
+                : {
+                    ...entry,
+                    downloaded: false,
+                    characters: [],
+                    groups: [],
+                    defaultCast: [],
+                  },
         );
         // One the list left out (it couldn't be reached then) joins it now.
         return current.some(({ id }) => id === downloaded.id)
@@ -316,14 +354,28 @@ export function SetupGuide({
           : [...next, downloaded];
       });
       // A pasted URL may be a listed world's: it goes by that world's id.
-      setWorldId(downloaded.id);
-      setCast(new Set(downloaded.defaultCast));
-      setPlayAs(downloaded.defaultUserCharacter ?? OBSERVER);
-    } else
-      setWorldError(
-        body?.error ?? t("errors.downloadFailed", { title: option.title }),
-      );
+      setWorldId(ready.id);
+      setCast(new Set(ready.defaultCast));
+      setPlayAs(ready.defaultUserCharacter ?? OBSERVER);
+    } else setWorldError(body?.error ?? "");
   };
+
+  // What a registry says of a world comes well before the world itself.
+  const found = downloadProgress?.world;
+  useEffect(() => {
+    if (!found) return;
+    const { page: _, ...known } = found;
+    setWorlds((current) =>
+      current.map((entry) =>
+        entry.id === known.id && !entry.title ? { ...entry, ...known } : entry,
+      ),
+    );
+  }, [found]);
+  /** A listed world pasted as a link is shown once: as the one downloading. */
+  const offered =
+    downloading && found?.id === worldId && found.page !== worldId
+      ? worlds.filter(({ id }) => id !== found.page)
+      : worlds;
 
   const chooseWorld = (id: string) => {
     if (id === REPO) {
@@ -341,17 +393,7 @@ export function SetupGuide({
 
   /** A world nobody listed: a card for it while it downloads, kept if it does. */
   const fromRepo = async (url: string) => {
-    const option: WorldOption = {
-      id: url,
-      downloaded: false,
-      title: url,
-      description: "",
-      includes: [],
-      systemAgent: "",
-      characters: [],
-      groups: [],
-      defaultCast: [],
-    };
+    const option = unnamedWorld(url);
     setWorlds((current) => [...current.filter(({ id }) => id !== url), option]);
     await startWorld(option);
     setWorlds((current) =>
@@ -359,14 +401,18 @@ export function SetupGuide({
     );
   };
 
+  /** Back to every world there is, without one nothing is known of. */
+  const pickAnother = () => {
+    setWorlds((current) => current.filter(({ title }) => title));
+    setWorldId(null);
+    setWorldError(null);
+    setPicking(true);
+  };
+
   // A world picked before the guide opens on its own, downloading while the
   // intro plays.
   useEffect(() => {
-    const id = status.preset;
-    if (!id) return;
-    const listed = status.worlds.find((entry) => entry.id === id);
-    if (listed) void startWorld(listed);
-    else if (/^https:\/\/\S+$/.test(id)) void fromRepo(id);
+    if (preset) void startWorld(preset);
     // Once a mount, on the status the page was served with. A development
     // build mounts twice, and the second start replaces the first.
   }, []);
@@ -452,6 +498,12 @@ export function SetupGuide({
       );
   };
 
+  /** The world picked before the guide, when it couldn't be downloaded. */
+  const failed =
+    activeStep === "world" && !picking && worldError !== null
+      ? world
+      : undefined;
+
   const stepMotion =
     direction === "forward"
       ? "motion-safe:animate-ui-step-forward"
@@ -524,24 +576,42 @@ export function SetupGuide({
       >
         {activeStep === "world" && !revealing ? (
           <>
-            <WorldPicker
-              worlds={worlds}
-              value={worldId}
-              onValueChange={chooseWorld}
-              onRepo={(url) => void fromRepo(url)}
-              disabled={submitting}
-              download={
-                downloading && world
-                  ? { title: world.title, progress: downloadProgress }
-                  : undefined
-              }
-            />
-            {worldError ? (
-              <div className="mx-auto w-full max-w-md">
-                <Callout tone="danger" title={t("world.downloadFailedTitle")}>
-                  {worldError}
-                </Callout>
-              </div>
+            {picking ? (
+              <>
+                <WorldPicker
+                  worlds={offered}
+                  value={worldId}
+                  onValueChange={chooseWorld}
+                  onRepo={(url) => void fromRepo(url)}
+                  disabled={submitting}
+                  download={
+                    downloading ? { progress: downloadProgress } : undefined
+                  }
+                />
+                {worldError !== null ? (
+                  <div className="mx-auto w-full max-w-md">
+                    <Callout
+                      tone="danger"
+                      title={t("world.downloadFailedTitle")}
+                    >
+                      {worldError ||
+                        (world?.title
+                          ? t("errors.downloadFailed", { title: world.title })
+                          : t("errors.downloadFailedUnnamed"))}
+                    </Callout>
+                  </div>
+                ) : null}
+              </>
+            ) : world ? (
+              <PickedWorld
+                world={world}
+                download={
+                  downloading ? { progress: downloadProgress } : undefined
+                }
+                failure={
+                  worldError === null ? undefined : { reason: worldError }
+                }
+              />
             ) : null}
             <AlertDialog
               open={Boolean(switchingTo)}
@@ -552,7 +622,7 @@ export function SetupGuide({
               <AlertPanel
                 title={t("world.switchTitle")}
                 description={
-                  world && switchingTo
+                  world?.title && switchingTo?.title
                     ? t("world.switchDescription", {
                         current: world.title,
                         next: switchingTo.title,
@@ -697,6 +767,7 @@ export function SetupGuide({
           </span>
         ) : null}
         {activeStep === "world" &&
+        !failed &&
         worlds.some(
           ({ includes, newerKazusa }) => includes.length || newerKazusa,
         ) ? (
@@ -741,7 +812,20 @@ export function SetupGuide({
               <span aria-hidden>←</span> {t("actions.back")}
             </Button>
           ) : null}
-          {!isLast ? (
+          {failed ? (
+            <>
+              <Button tone="ghost" onClick={pickAnother}>
+                {t("world.pickAnother")}
+              </Button>
+              <Button
+                tone="primary"
+                onClick={() => void startWorld(failed)}
+                className="min-w-40"
+              >
+                {t("world.tryAgain")}
+              </Button>
+            </>
+          ) : !isLast ? (
             <Button
               tone="primary"
               disabled={!canAdvance}
