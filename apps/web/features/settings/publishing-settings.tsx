@@ -1,6 +1,11 @@
 "use client";
 
-import { ArrowUpRightIcon, CopyIcon, ImagePlusIcon } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  CopyIcon,
+  ImagePlusIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
@@ -24,6 +29,10 @@ import {
   type PublishState,
 } from "@/lib/publish/publish";
 import { worldPictureUrl } from "@/lib/source/general/http";
+import {
+  setMovedPlayers,
+  useMovedPlayers,
+} from "@/lib/state/preferences-store";
 import { Button } from "@/ui/button";
 import { ClampText } from "@/ui/clamp-text";
 import { cx } from "@/ui/cx";
@@ -223,6 +232,8 @@ function EnterCode({
 function MovePlayers({ from, page }: { from: string; page: string }) {
   const t = useTranslations("settingsPages.publishing");
   const line = `"movedTo": ${JSON.stringify(page)}`;
+  const { hostname, pathname } = new URL(from);
+  const isGitHub = hostname === "github.com";
 
   async function copy() {
     try {
@@ -234,33 +245,45 @@ function MovePlayers({ from, page }: { from: string; page: string }) {
   }
 
   return (
-    <SettingsRow
-      title={t("move")}
-      detail={t.rich("moveDetail", {
-        repository: () => (
-          <a
-            className="font-semibold text-ui-primary underline underline-offset-2"
-            href={from}
-            target="_blank"
-            rel="noreferrer"
+    <SettingsGroup>
+      <SettingsRow
+        title={t("move", { place: isGitHub ? "GitHub" : hostname })}
+        detail={t.rich("moveDetail", {
+          repository: () => (
+            <a
+              className="font-semibold whitespace-nowrap text-ui-primary underline underline-offset-2"
+              href={from}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {pathname.slice(1)}
+            </a>
+          ),
+          code: (chunks) => <code className={CODE}>{chunks}</code>,
+        })}
+      >
+        <div className="flex items-center gap-2">
+          <code
+            className={cx(
+              CODE,
+              "min-w-0 flex-1 truncate rounded-lg bg-ui-tint px-3 py-2 select-all",
+            )}
           >
-            {from.replace("https://", "")}
-          </a>
-        ),
-        code: (chunks) => <code className={CODE}>{chunks}</code>,
-      })}
-      action={
-        <Button
-          size="sm"
-          icon={<CopyIcon aria-hidden />}
-          onClick={() => void copy()}
-        >
-          {t("copy")}
-        </Button>
-      }
-    >
-      <code className={cx(CODE, "block break-all select-all")}>{line}</code>
-    </SettingsRow>
+            {line}
+          </code>
+          <Button
+            size="sm"
+            icon={<CopyIcon aria-hidden />}
+            onClick={() => void copy()}
+          >
+            {t("copy")}
+          </Button>
+          <Button size="sm" tone="ghost" onClick={() => setMovedPlayers(page)}>
+            {t("moved")}
+          </Button>
+        </div>
+      </SettingsRow>
+    </SettingsGroup>
   );
 }
 
@@ -273,6 +296,7 @@ function PublishWorld({ check }: { check: PublishCheck }) {
   const [, setView] = useQueryState("view", parseAsString);
   const { mutate: refresh } = useSWRConfig();
   const { problem, behind } = check;
+  const moved = useMovedPlayers();
   const [failed, setFailed] = useState<string>();
   /** The version its creator typed in place of the one worked out. */
   const [draft, setDraft] = useState<string>();
@@ -465,12 +489,17 @@ function PublishWorld({ check }: { check: PublishCheck }) {
                   />
                 )}
                 {!problem && !justOut && !check.page && check.from !== null ? (
-                  <Callout title={t("yours")}>
-                    {check.from
-                      ? t("yoursFrom", {
-                          repository: check.from.replace("https://", ""),
-                        })
-                      : t("yoursElsewhere")}
+                  <Callout
+                    icon={<TriangleAlertIcon />}
+                    title={
+                      check.from
+                        ? t("yoursFrom", {
+                            repository: check.from.replace("https://", ""),
+                          })
+                        : t("yoursElsewhere")
+                    }
+                  >
+                    {t("yours")}
                   </Callout>
                 ) : null}
                 {(!problem || behind) && !justOut && check.blank.length ? (
@@ -546,7 +575,6 @@ function PublishWorld({ check }: { check: PublishCheck }) {
             </Button>
           }
         />
-        <SettingsRow title={t("private")} detail={t("privateDetail")} />
         {check.includes.length ? (
           <SettingsRow
             title={t(
@@ -559,9 +587,7 @@ function PublishWorld({ check }: { check: PublishCheck }) {
             detail={t("warned")}
           />
         ) : null}
-        {check.page && check.from ? (
-          <MovePlayers from={check.from} page={check.page} />
-        ) : null}
+        <SettingsRow title={t("private")} detail={t("privateDetail")} />
         {check.skipped.length ? (
           <SettingsRow
             title={t("skipped", { count: check.skipped.length })}
@@ -573,6 +599,9 @@ function PublishWorld({ check }: { check: PublishCheck }) {
           />
         ) : null}
       </SettingsGroup>
+      {check.page && check.from && moved !== check.page ? (
+        <MovePlayers from={check.from} page={check.page} />
+      ) : null}
 
       <AlertDialog
         open={isAsking && behind !== null}

@@ -140,14 +140,6 @@ export function UpdateSaveDialog() {
           </>
         }
       >
-        {update?.changes?.length ? (
-          <Callout
-            icon={<TriangleAlertIcon />}
-            title={t(update.changes.includes("code") ? "code" : "skills")}
-          >
-            {t("trust")}
-          </Callout>
-        ) : null}
         {supervised ? null : (
           <Callout>
             {t.rich("supervisedNote", {
@@ -159,6 +151,14 @@ export function UpdateSaveDialog() {
             })}
           </Callout>
         )}
+        {update?.changes?.length ? (
+          <Callout
+            icon={<TriangleAlertIcon />}
+            title={t(update.changes.includes("code") ? "code" : "skills")}
+          >
+            {t("trust")}
+          </Callout>
+        ) : null}
         {failure ? (
           <Callout tone="danger" title={t("saveFailedTitle")}>
             {failure}

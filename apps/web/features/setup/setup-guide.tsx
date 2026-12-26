@@ -699,7 +699,7 @@ export function SetupGuide({
         worlds.some(({ includes }) => includes.length) ? (
           // Beside Continue, which stays on screen on a phone. Wider screens
           // keep its room, so the cards don't move when one is picked.
-          <div className="w-full max-w-md sm:min-h-18">
+          <div className="mb-1 w-full max-w-md sm:min-h-18">
             {world?.includes.length ? (
               <Callout
                 icon={<TriangleAlertIcon />}

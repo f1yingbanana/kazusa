@@ -347,7 +347,7 @@ describe("SetupGuide", () => {
     expect(screen.getByText("Runs code on your computer")).toBeTruthy();
     expect(screen.getByText(trust)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /Inland/ }));
-    expect(screen.getByText("Comes with its own skills")).toBeTruthy();
+    expect(screen.getByText("Uses its creator's AI skills")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /Plain/ }));
     expect(screen.queryByText(trust)).toBeNull();
     expect(screen.getByRole("button", { name: "Continue" })).toHaveProperty(

@@ -531,12 +531,10 @@ it("asks whether a world from elsewhere is theirs, and still publishes it", asyn
   });
   show();
   expect(
-    await screen.findByText(
-      "It came from github.com/me/harbor. Only publish it if it's yours.",
-    ),
+    await screen.findByText("This world came from github.com/me/harbor"),
   ).toBeTruthy();
   expect(screen.getByText("Includes code")).toBeTruthy();
-  expect(screen.queryByText("Bring your players along")).toBeNull();
+  expect(screen.queryByText(/^Move your players/)).toBeNull();
   const publish = await button("Publish");
   await waitFor(() => expect(publish).toHaveProperty("disabled", false));
   fireEvent.click(publish);
@@ -554,13 +552,15 @@ it("says how the players it had elsewhere follow it, once it's published", async
     includes: ["code", "skills"],
   };
   show();
-  expect(await screen.findByText("Bring your players along")).toBeTruthy();
-  expect(screen.queryByText("Did you make this world?")).toBeNull();
-  expect(screen.getByText("Includes code and skills")).toBeTruthy();
+  expect(await screen.findByText("Move your players from GitHub")).toBeTruthy();
+  expect(screen.queryByText(/^This world came from/)).toBeNull();
+  expect(screen.getByText("Includes code and AI skills")).toBeTruthy();
   fireEvent.click(await button("Copy"));
   await waitFor(() =>
     expect(writeText).toHaveBeenCalledWith(
       '"movedTo": "https://harbor.example/me/a"',
     ),
   );
+  fireEvent.click(await button("Done"));
+  expect(screen.queryByText(/^Move your players/)).toBeNull();
 });

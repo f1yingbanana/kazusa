@@ -42,6 +42,10 @@ function Glyphs({ action, still }: { action?: string; still: boolean }) {
 const showForm = (form: HTMLFormElement | null) =>
   form?.scrollIntoView({ block: "center" });
 
+/** On a phone the footer grows over the last row once one there is picked. */
+const showPicked = (card: HTMLElement | null) =>
+  card?.scrollIntoView({ block: "nearest" });
+
 /**
  * Worlds as portrait cards in a row (two to a row on a phone). The one hovered
  * or picked grows wide over a glow; once one is picked the rest dim, and its
@@ -103,8 +107,9 @@ export function WorldPicker({
         frameClassName="shadow-[0_0_90px_-12px_transparent] transition-shadow duration-500 motion-reduce:transition-none group-data-[open]/card:shadow-[0_0_90px_-12px_var(--ui-primary)]"
       >
         <span
+          ref={value === id ? showPicked : undefined}
           className={cx(
-            "absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none",
+            "absolute inset-0 scroll-mb-56 transition-opacity duration-300 motion-reduce:transition-none sm:scroll-mb-0",
             value && value !== id && !open && "opacity-20",
           )}
         >
