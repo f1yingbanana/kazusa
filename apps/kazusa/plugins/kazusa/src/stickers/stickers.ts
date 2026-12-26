@@ -4,16 +4,19 @@ import { splitPictureName } from "@kazusa/client";
 import { z } from "zod";
 import {
   fileMtime,
+  PICTURE_NAME,
   pictureVersion,
   readPictures,
   type Picture,
   type PictureSource,
+  type Square,
 } from "../pictures.ts";
 import {
   byFileName,
   portraitsDir,
   readPortraitFiles,
   readPortraitsManifest,
+  STICKER_SQUARE,
 } from "../scene/portrait-files.ts";
 
 /** `stickers/stickers.json`: what the files can't say. */
@@ -28,6 +31,11 @@ const MANIFEST = z.object({
           look: z.string().trim().min(1).optional(),
           /** Not one of theirs, though their portrait could give it. */
           hidden: z.boolean().optional().catch(undefined),
+          /** Any of their portraits it is cut from, and the square of it. */
+          cut: z
+            .object({ portrait: PICTURE_NAME, square: STICKER_SQUARE })
+            .optional()
+            .catch(undefined),
         })
         .loose(),
     )
@@ -81,41 +89,76 @@ export function declaredOutfits(
   );
 }
 
-/**
- * The stickers a workspace's packed portraits give, each the square its
- * outfit's `placement.sticker` in `portraits.json` names. A whole portrait
- * gives none, since one put there by hand may be framed any way.
- */
-export function cutStickers(workspace: string): Picture[] {
-  const portraits = readPortraitsManifest(workspace);
-  const { placement = {} } = portraits;
-  if (!Object.values(placement).some(({ sticker }) => sticker)) return [];
-  const manifest = readManifest(
-    path.join(workspace, "stickers", "stickers.json"),
-  );
-  const outfits = new Map(Object.entries(manifest.outfits ?? {}));
-  const dir = portraitsDir(workspace);
-  const written = fileMtime(path.join(dir, "portraits.json")) ?? 0;
-  return readPortraitFiles(workspace, portraits).flatMap(
-    (portrait): Picture[] => {
-      const { name, file } = portrait;
-      if (path.dirname(file) === dir || manifest.stickers?.[name]?.hidden)
-        return [];
-      const { prefix = "" } = splitPictureName(name, outfits);
-      const cut = placement[name]?.sticker ?? placement[prefix]?.sticker;
-      const modified = Math.max(portrait.modified, written);
-      return cut
-        ? [{ ...portrait, contentType: "image/webp", modified, cut }]
-        : [];
-    },
-  );
+/** One of a workspace's stickers, before its words. */
+export interface StickerPicture extends Picture {
+  /** The portrait it is cut from, when it has no file. */
+  readonly portrait?: string;
+  /** That square is its outfit's, not its own. */
+  readonly shared?: boolean;
 }
 
 /**
- * A workspace's stickers: the files in `stickers/`, and those its portraits
- * give, where a file of the same name wins.
+ * The stickers cut from a workspace's portraits: those `stickers.json` gives a
+ * `cut`, and every packed look of an outfit with a `placement.sticker` in
+ * `portraits.json`. A whole portrait gives none by itself, since one put there
+ * by hand may be framed any way.
  */
-export function readStickerFiles(workspace: string): Picture[] {
+export function cutStickers(workspace: string): StickerPicture[] {
+  const portraits = readPortraitsManifest(workspace);
+  const { placement = {} } = portraits;
+  const manifestFile = path.join(workspace, "stickers", "stickers.json");
+  const manifest = readManifest(manifestFile);
+  const own = Object.entries(manifest.stickers ?? {}).filter(
+    ([name, { cut, hidden }]) =>
+      cut && !hidden && PICTURE_NAME.safeParse(name).success,
+  );
+  if (!own.length && !Object.values(placement).some(({ sticker }) => sticker))
+    return [];
+  const dir = portraitsDir(workspace);
+  const looks = new Map(
+    readPortraitFiles(workspace, portraits).map((look) => [look.name, look]),
+  );
+  const cuts = new Map<string, StickerPicture>();
+  const add = (
+    name: string,
+    look: Picture | undefined,
+    cut: Square | undefined,
+    writtenIn: string,
+    shared: boolean,
+  ) => {
+    if (!look || !cut || cuts.has(name)) return;
+    const modified = Math.max(look.modified, fileMtime(writtenIn) ?? 0);
+    const contentType = "image/webp";
+    const portrait = look.name;
+    cuts.set(name, {
+      ...look,
+      name,
+      contentType,
+      modified,
+      cut,
+      portrait,
+      shared,
+    });
+  };
+  for (const [name, { cut }] of own)
+    if (cut)
+      add(name, looks.get(cut.portrait), cut.square, manifestFile, false);
+  const outfits = new Map(Object.entries(manifest.outfits ?? {}));
+  const squaresFile = path.join(dir, "portraits.json");
+  for (const [name, look] of looks) {
+    if (path.dirname(look.file) === dir || manifest.stickers?.[name]?.hidden)
+      continue;
+    const { prefix = "" } = splitPictureName(name, outfits);
+    add(name, look, placement[prefix]?.sticker, squaresFile, true);
+  }
+  return [...cuts.values()];
+}
+
+/**
+ * A workspace's stickers: the files in `stickers/`, and those cut from its
+ * portraits, where a file of the same name wins.
+ */
+export function readStickerFiles(workspace: string): StickerPicture[] {
   const files = readPictures(path.join(workspace, "stickers")) ?? [];
   const names = new Set(files.map(({ name }) => name));
   const cuts = cutStickers(workspace).filter(({ name }) => !names.has(name));

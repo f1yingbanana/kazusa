@@ -85,7 +85,8 @@
     "dropToReplace": "松手以替换",
     "dropHere": "拖放到此处",
     "replace": "替换{what}",
-    "remove": "移除{what}"
+    "remove": "移除{what}",
+    "change": "更改{what}"
   },
   "whoKnows": "{name} 认识的人",
   "people": {

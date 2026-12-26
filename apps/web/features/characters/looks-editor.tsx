@@ -3,7 +3,6 @@
 import {
   takenByOutfit,
   type WikiCharacterResponse,
-  type WikiPicture,
   type WikiSticker,
 } from "@kazusa/client";
 import { AddTile } from "@kazusa/pages";
@@ -23,17 +22,8 @@ import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { TextArea, TextInput } from "@/ui/input";
 import { failureText } from "../wiki/failure";
 import { AddPictureDialog, PictureTile } from "../wiki/pictures";
-
-/** Pictures by outfit: those that name none first, then each outfit. */
-export function byOutfit<P extends WikiPicture>(
-  pictures: readonly P[],
-  outfits: Readonly<Record<string, string>>,
-): { readonly outfit: string | undefined; readonly pictures: P[] }[] {
-  return [undefined, ...Object.keys(outfits).sort()].map((outfit) => ({
-    outfit,
-    pictures: pictures.filter((picture) => picture.outfit === outfit),
-  }));
-}
+import { byOutfit } from "./by-outfit";
+import { StickerDialog, type StickerDraft } from "./sticker-dialog";
 
 /** One line of words, shown whole. Saved on leaving, put back if that fails. */
 function SavedOnLeave({
@@ -160,10 +150,10 @@ export function LooksEditor({
   onClose: () => void;
 }) {
   const t = useTranslations("characters.looksEditor");
-  const [adding, setAdding] = useState<{
-    kind: "portrait" | "sticker";
+  const [addingLook, setAddingLook] = useState<{
     outfit: string | undefined;
   }>();
+  const [sticker, setSticker] = useState<StickerDraft>();
   const [word, setWord] = useState("");
   const [worn, setWorn] = useState("");
   const wordError = useId();
@@ -182,19 +172,11 @@ export function LooksEditor({
         )
       : undefined;
   const canAdd = Boolean(newWord) && Boolean(worn.trim()) && !known && !moved;
-  const taken = new Set(
-    adding?.kind === "sticker"
-      ? character.stickers.map((s) => s.name)
-      : character.portraits.map((p) => p.name),
-  );
-
-  const upload = async (
-    kind: "portrait" | "sticker",
-    picture: string,
-    file: File,
-    mood?: string,
-  ) => {
-    await uploadPicture({ kind, owner: id, name: picture, mood }, file);
+  const uploadLook = async (picture: string, file: File, mood?: string) => {
+    await uploadPicture(
+      { kind: "portrait", owner: id, name: picture, mood },
+      file,
+    );
     await onChanged();
   };
   const remove = async (kind: "portrait" | "sticker", picture: string) => {
@@ -230,7 +212,7 @@ export function LooksEditor({
                   aspect="aspect-[4/5]"
                   fit="face"
                   editable
-                  onReplace={(file) => upload("portrait", portrait.name, file)}
+                  onReplace={(file) => uploadLook(portrait.name, file)}
                   onRemove={() => remove("portrait", portrait.name)}
                 />
               </li>
@@ -239,7 +221,7 @@ export function LooksEditor({
               <AddTile
                 label={t("addLook")}
                 aspect="aspect-[4/5]"
-                onClick={() => setAdding({ kind: "portrait", outfit })}
+                onClick={() => setAddingLook({ outfit })}
               />
             </li>
           </ul>
@@ -327,7 +309,10 @@ export function LooksEditor({
                       picture: sticker.name,
                     })}
                     editable
-                    onReplace={(file) => upload("sticker", sticker.name, file)}
+                    onChange={() => setSticker({ outfit, sticker })}
+                    onReplace={async (file) =>
+                      setSticker({ outfit, sticker, file })
+                    }
                     onRemove={() => remove("sticker", sticker.name)}
                   >
                     <SavedOnLeave
@@ -354,7 +339,7 @@ export function LooksEditor({
               <li>
                 <AddTile
                   label={t("addSticker")}
-                  onClick={() => setAdding({ kind: "sticker", outfit })}
+                  onClick={() => setSticker({ outfit })}
                 />
               </li>
             </ul>
@@ -363,22 +348,24 @@ export function LooksEditor({
       </section>
 
       <AddPictureDialog
-        open={adding !== undefined}
-        onOpenChange={(open) => !open && setAdding(undefined)}
-        title={
-          adding?.kind === "sticker"
-            ? t("addStickerTitle", { name })
-            : t("addLookTitle", { name })
-        }
-        kind={adding?.kind ?? "portrait"}
-        outfit={adding?.outfit}
-        outfits={outfits}
-        taken={taken}
+        open={addingLook !== undefined}
+        onOpenChange={(open) => !open && setAddingLook(undefined)}
+        title={t("addLookTitle", { name })}
+        scope={{
+          outfit: addingLook?.outfit,
+          outfits,
+          taken: new Set(character.portraits.map((p) => p.name)),
+        }}
         onAdd={async (picture, mood, file) => {
-          if (!adding) return;
-          await upload(adding.kind, picture, file, mood);
+          await uploadLook(picture, file, mood);
           toast.success(t("addedPicture", { picture }));
         }}
+      />
+      <StickerDialog
+        character={character}
+        draft={sticker}
+        onClose={() => setSticker(undefined)}
+        onChanged={onChanged}
       />
       <div
         role="region"

@@ -34,9 +34,24 @@ export const WikiPictureSchema = z.object({
 });
 export type WikiPicture = z.infer<typeof WikiPictureSchema>;
 
+/** A sticker that is part of a portrait instead of a picture of its own. */
+export const WikiStickerCutSchema = z.object({
+  portrait: WikiNameSchema,
+  /** `[left, top, side]`, in the portrait's own pixels. */
+  square: z.tuple([z.int(), z.int(), z.int().positive().max(4096)]),
+  /**
+   * The square is its outfit's: every sticker there that follows it shows the
+   * same part of its own look.
+   */
+  outfit: z.boolean().optional(),
+});
+export type WikiStickerCut = z.infer<typeof WikiStickerCutSchema>;
+
 export const WikiStickerSchema = WikiPictureSchema.extend({
   /** What it shows, mood first, as `stickers.json` says. */
   look: z.string().optional(),
+  /** Absent for one with a file of its own. */
+  cut: WikiStickerCutSchema.optional(),
 });
 export type WikiSticker = z.infer<typeof WikiStickerSchema>;
 
@@ -121,7 +136,10 @@ export const WikiRemovePayloadSchema = z.object({
 });
 export type WikiRemovePayload = z.infer<typeof WikiRemovePayloadSchema>;
 
-/** Changes to `stickers.json`: outfits and looks; `null` drops one. */
+/**
+ * Changes to a character's stickers: outfits and looks, where `null` drops one,
+ * and `cuts`, which add a sticker or change its picture.
+ */
 export const WikiStickersPayloadSchema = z.object({
   id: z.string().min(1),
   outfits: z
@@ -130,6 +148,7 @@ export const WikiStickersPayloadSchema = z.object({
   looks: z
     .record(WikiNameSchema, z.string().trim().max(500).nullable())
     .optional(),
+  cuts: z.record(WikiNameSchema, WikiStickerCutSchema).optional(),
 });
 export type WikiStickersPayload = z.infer<typeof WikiStickersPayloadSchema>;
 

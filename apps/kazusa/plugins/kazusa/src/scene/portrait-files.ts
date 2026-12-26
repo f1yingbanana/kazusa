@@ -13,6 +13,16 @@ const PIXEL = z.number().int().nonnegative();
 /** A sticker is drawn in memory first, four bytes a pixel. */
 const MAX_SQUARE = 4096;
 
+/**
+ * The square of a portrait a sticker shows, `[left, top, side]` in its own
+ * pixels; past its edges is see-through.
+ */
+export const STICKER_SQUARE = z.tuple([
+  z.int(),
+  z.int(),
+  z.int().positive().max(MAX_SQUARE),
+]);
+
 /** How a picture is stood in a scene; every field has a default. */
 const PLACEMENT = z.object({
   /** Where the figure is across the picture: 0 its left edge, 1 its right. */
@@ -25,15 +35,8 @@ const PLACEMENT = z.object({
   scale: z.number().positive().optional().catch(undefined),
   /** Moved `[right, down]`, in the picture's own pixels. */
   offset: z.tuple([z.number(), z.number()]).optional().catch(undefined),
-  /**
-   * The square of it a sticker shows, `[left, top, side]` in its own pixels;
-   * past its edges is see-through. A packed look without a sticker file is
-   * one.
-   */
-  sticker: z
-    .tuple([z.int(), z.int(), z.int().positive().max(MAX_SQUARE)])
-    .optional()
-    .catch(undefined),
+  /** An outfit's only: what the stickers its packed looks give show. */
+  sticker: STICKER_SQUARE.optional().catch(undefined),
 });
 export type PortraitPlacement = z.infer<typeof PLACEMENT>;
 

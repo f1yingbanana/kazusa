@@ -95,10 +95,10 @@ function setup() {
       Object.keys(JSON.parse(readFileSync(manifest, "utf8")).outfits),
     upload: (query: string) =>
       post(`/kazusa/wiki/picture?owner=aris&${query}`, PNG, "image/png"),
-    declare: (word: string) =>
+    save: (changes: object) =>
       post(
         "/kazusa/wiki/stickers/save",
-        Buffer.from(JSON.stringify({ id: "aris", outfits: { [word]: "New" } })),
+        Buffer.from(JSON.stringify({ id: "aris", ...changes })),
         "application/json",
       ),
   };
@@ -123,16 +123,16 @@ it("refuses a new picture that would land in another outfit", async () => {
 it("refuses a new outfit that would take a picture already there", async () => {
   const world = setup();
   for (const word of ["rain", "snow"])
-    expect((await world.declare(word)).status).toBe(400);
+    expect((await world.save({ outfits: { [word]: "New" } })).status).toBe(400);
   expect(world.outfits()).toEqual(["band"]);
-  expect((await world.declare("maid")).status).toBe(200);
+  expect((await world.save({ outfits: { maid: "New" } })).status).toBe(200);
   // Describing one that is there again is no new outfit.
-  expect((await world.declare("band")).status).toBe(200);
+  expect((await world.save({ outfits: { band: "New" } })).status).toBe(200);
   expect(world.outfits()).toEqual(["band", "maid"]);
 });
 
-it("replaces and removes looks kept as patches, and stickers cut from them", async () => {
-  const world = setup();
+/** Gives the character three portraits that differ in the face, and packs them. */
+async function packed(world: ReturnType<typeof setup>): Promise<void> {
   const face = (color: string) =>
     sharp({
       create: { width: 200, height: 400, channels: 3, background: "#d02020" },
@@ -160,6 +160,11 @@ it("replaces and removes looks kept as patches, and stickers cut from them", asy
   // The setup's own sticker would keep the outfit's square from being set.
   rmSync(path.join(world.workspace, "stickers/rain-dance.png"));
   await packPortraits(world.workspace);
+}
+
+it("replaces and removes looks kept as patches, and stickers cut from them", async () => {
+  const world = setup();
+  await packed(world);
   const stickers = () => readStickers(world.workspace).stickers;
   const portraits = () => readPortraits(world.workspace).portraits;
   expect([...stickers().keys()]).toEqual(["happy", "neutral", "shy"]);
@@ -181,4 +186,48 @@ it("replaces and removes looks kept as patches, and stickers cut from them", asy
   expect((await world.remove("sticker", "shy")).status).toBe(400);
   expect((await world.upload("kind=sticker&name=shy")).status).toBe(200);
   expect(stickers().has("shy")).toBe(true);
+});
+
+it("cuts a sticker from any portrait, or moves its whole outfit's square", async () => {
+  const world = setup();
+  await packed(world);
+  const stickers = () => readStickers(world.workspace).stickers;
+  const shared = stickers().get("shy")?.cut;
+  expect(shared).toBeDefined();
+
+  // Only the one that was moved, from a portrait of another name.
+  const cut = { portrait: "shy", square: [10, 20, 90] };
+  expect((await world.save({ cuts: { happy: cut } })).status).toBe(200);
+  expect(stickers().get("happy")?.cut).toEqual([10, 20, 90]);
+  expect(stickers().get("shy")?.cut).toEqual(shared);
+
+  // A new one, and one that had a file: that would win if it were still there.
+  expect((await world.upload("kind=sticker&name=neutral")).status).toBe(200);
+  const own = { portrait: "neutral", square: [0, 0, 100] };
+  expect(
+    (await world.save({ cuts: { neutral: own, "band-calm": own } })).status,
+  ).toBe(200);
+  expect(world.has("stickers/neutral.png")).toBe(false);
+  expect(stickers().get("neutral")?.cut).toEqual([0, 0, 100]);
+  expect(stickers().get("band-calm")).toMatchObject({ outfitWord: "band" });
+
+  // The outfit's square moves those that follow it, and takes this one back in.
+  expect(
+    (await world.save({ cuts: { neutral: { ...own, outfit: true } } })).status,
+  ).toBe(200);
+  for (const name of ["neutral", "shy"])
+    expect(stickers().get(name)?.cut).toEqual([0, 0, 100]);
+  expect(stickers().get("happy")?.cut).toEqual([10, 20, 90]);
+
+  // Without its portrait, each stays as it was.
+  expect((await world.remove("portrait", "shy")).status).toBe(200);
+  expect(world.has("stickers/shy.webp")).toBe(true);
+  expect(world.has("stickers/happy.webp")).toBe(true);
+  expect((await world.save({ cuts: { happy: cut } })).status).toBe(400);
+
+  // Removed and put back.
+  expect((await world.remove("sticker", "band-calm")).status).toBe(200);
+  expect(stickers().has("band-calm")).toBe(false);
+  expect((await world.save({ cuts: { "band-calm": own } })).status).toBe(200);
+  expect(stickers().has("band-calm")).toBe(true);
 });

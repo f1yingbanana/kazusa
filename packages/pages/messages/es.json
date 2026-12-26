@@ -85,7 +85,8 @@
     "dropToReplace": "Suelta para reemplazar",
     "dropHere": "Suéltala aquí",
     "replace": "Reemplazar {what}",
-    "remove": "Quitar {what}"
+    "remove": "Quitar {what}",
+    "change": "Cambiar {what}"
   },
   "whoKnows": "A quién conoce {name}",
   "people": {

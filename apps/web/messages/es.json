@@ -1940,6 +1940,19 @@
       "named": "{name} ya usó este ID",
       "unnamed": "Otros ya conocen a alguien con este ID",
       "body": "Lo que otros recuerdan y los chats antiguos pasarán a ser del nuevo personaje. Confirma para usarlo igualmente o cambia el ID."
+    },
+    "stickerDialog": {
+      "usualDescription": "Se envía con cualquier atuendo que no tenga stickers propios.",
+      "outfitDescription": "Con el atuendo {outfit} solo se envían los stickers de ese atuendo.",
+      "picture": "Imagen",
+      "crop": "Recorte",
+      "zoom": "Zoom",
+      "upload": "Subir",
+      "uploaded": "Subida",
+      "ownPicture": "Actual",
+      "moving": "Las animaciones se guardan enteras.",
+      "cropOthers": "{count, plural, =2 {Mismo recorte para los dos} other {Mismo recorte para los #}}",
+      "unreadable": "No se pudo abrir esa imagen."
     }
   },
   "wiki": {
@@ -2164,8 +2177,6 @@
       "addDialog": {
         "outfitDescription": "Con el atuendo {outfit}.",
         "usualDescription": "Con su ropa habitual.",
-        "anyOutfitDescription": "Se envía con cualquier atuendo que no tenga stickers propios.",
-        "outfitStickerDescription": "Con el atuendo {outfit} solo se envían los stickers de ese atuendo.",
         "moodLabel": "Ánimo",
         "moodPlaceholder": "feliz",
         "nameTaken": "{name} ya existe: reemplázalo desde su propia tarjeta.",

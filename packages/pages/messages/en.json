@@ -85,7 +85,8 @@
     "dropToReplace": "Drop to replace",
     "dropHere": "Drop it here",
     "replace": "Replace {what}",
-    "remove": "Remove {what}"
+    "remove": "Remove {what}",
+    "change": "Change {what}"
   },
   "whoKnows": "Who {name} knows",
   "people": {

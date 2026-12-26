@@ -696,11 +696,14 @@ workspaces/<id>/
 - **Stickers from portraits.** `placement.<outfit>.sticker` is
   `[left, top, side]`, the square of an outfit's portraits its stickers show
   (past the edge is see-through). Every packed look without a sticker file is
-  then a sticker, cut at up to 192 px. A whole portrait gives none: one put
-  there by hand may be framed any way. `pack` sets the square around the faces
-  for an outfit without sticker files, and deletes files that show the same as
-  the square. A sticker removed in the Wiki is `"hidden": true` in
-  `stickers.json`.
+  then a sticker, cut at up to 256 px. A whole portrait gives none: one put
+  there by hand may be framed any way. `stickers.<name>.cut` in `stickers.json`
+  (`{ "portrait", "square" }`) cuts one sticker from any portrait, whole or
+  packed, instead; that is what the sticker dialog in Looks saves. It can move
+  the outfit's square too, which leaves the stickers with a cut of their own.
+  `pack` sets the square around the faces for an outfit without sticker files,
+  and deletes files that show the same as the square. A sticker removed in the
+  Wiki is `"hidden": true` in `stickers.json`.
 - **Scale is in the pixels.** The importer scales every picture by one factor
   (0.8) relative to a 1,920-high source canvas, so a sprite drawn on a taller or
   shorter canvas comes out the same size as the rest, and it never trims the

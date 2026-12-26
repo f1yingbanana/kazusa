@@ -11,7 +11,11 @@ import { splitPictureName } from "@kazusa/client";
 import sharp from "sharp";
 import { pictureBytes, pixelsOf, type Pixels } from "../draw.ts";
 import { readPictures, type Picture, type Square } from "../pictures.ts";
-import { cutStickers, declaredOutfits } from "../stickers/stickers.ts";
+import {
+  cutStickers,
+  declaredOutfits,
+  readStickerFiles,
+} from "../stickers/stickers.ts";
 import {
   portraitsDir,
   readPortraitFiles,
@@ -257,7 +261,7 @@ export async function packPortraits(workspace: string): Promise<Packed> {
     return at < 0 ? RESTING_MOODS.length : at;
   };
   const withStickers = new Set(
-    readPictures(stickersDir)?.map(({ name }) => outfitOf(name)),
+    readStickerFiles(workspace).map(({ name }) => outfitOf(name)),
   );
   const packed: Picture[] = [];
   const saving: Promise<unknown>[] = [];

@@ -126,6 +126,12 @@ const STICKERS = z.object({
       z.object({
         look: z.string().optional(),
         hidden: z.boolean().optional(),
+        cut: z
+          .object({
+            portrait: z.string(),
+            square: z.tuple([z.number(), z.number(), z.number()]),
+          })
+          .optional(),
       }),
     )
     .optional(),

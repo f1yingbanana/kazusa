@@ -36,8 +36,10 @@ import {
 import { SCENE_CONFIG } from "../scene/config.ts";
 import {
   readPortraitFiles,
+  readPortraitsJson,
   readPortraitsManifest,
   removePatch,
+  writePortraitsJson,
 } from "../scene/portrait-files.ts";
 import { portraitUrl, readPortraits } from "../scene/portraits.ts";
 import {
@@ -116,27 +118,30 @@ export function registerWikiEditor(
     );
   };
 
+  const writeStickersFile = (workspace: string, value: StickersFile) =>
+    writeWhole(stickersFile(workspace), `${JSON.stringify(value, null, 2)}\n`);
+
+  /** Forgets which portrait a sticker is cut from, for one that isn't now. */
+  const dropCut = (workspace: string, name: string, hidden = false): void => {
+    const manifest = readStickersFile(workspace, true);
+    const { cut, ...rest } = manifest.stickers?.[name] ?? {};
+    if (!cut && !hidden) return;
+    writeStickersFile(workspace, {
+      ...manifest,
+      stickers: {
+        ...manifest.stickers,
+        [name]: { ...rest, ...(hidden ? { hidden } : {}) },
+      },
+    });
+  };
+
   /**
    * Keeps a sticker cut from a portrait out of a character's set, once it has
    * no file of its own to delete; how many it hid.
    */
   const hideSticker = (workspace: string, name: string): number => {
     if (!readStickerFiles(workspace).some((one) => one.name === name)) return 0;
-    const manifest = readStickersFile(workspace, true);
-    writeWhole(
-      stickersFile(workspace),
-      `${JSON.stringify(
-        {
-          ...manifest,
-          stickers: {
-            ...manifest.stickers,
-            [name]: { ...manifest.stickers?.[name], hidden: true },
-          },
-        },
-        null,
-        2,
-      )}\n`,
-    );
+    dropCut(workspace, name, true);
     return 1;
   };
 
@@ -174,6 +179,15 @@ export function registerWikiEditor(
           ...(prefix ? { outfit: prefix } : {}),
           mood: rest,
           ...(typeof look === "string" ? { look } : {}),
+          ...(picture.portrait && picture.cut
+            ? {
+                cut: {
+                  portrait: picture.portrait,
+                  square: [...picture.cut],
+                  outfit: picture.shared,
+                },
+              }
+            : {}),
         };
       }),
       times: times.map((time) => time.name),
@@ -222,16 +236,17 @@ export function registerWikiEditor(
   );
 
   /**
-   * Before a look's portrait is replaced or removed: a sticker cut from it
-   * stays as it was, in a file of its own.
+   * Before a portrait is replaced or removed: the stickers cut from it stay as
+   * they were, in files of their own.
    */
-  const keepSticker = async (workspace: string, name: string) => {
-    const sticker = readStickerFiles(workspace).find(
-      (candidate) => candidate.name === name,
-    );
-    const bytes = sticker?.cut && (await pictureBytes(sticker));
-    if (bytes)
-      putPicture(path.join(workspace, "stickers"), name, bytes, "webp");
+  const keepStickers = async (workspace: string, portrait: string) => {
+    for (const sticker of readStickerFiles(workspace)) {
+      if (sticker.portrait !== portrait) continue;
+      const bytes = await pictureBytes(sticker);
+      if (!bytes) continue;
+      putPicture(path.join(workspace, "stickers"), sticker.name, bytes, "webp");
+      dropCut(workspace, sticker.name);
+    }
   };
 
   /** Where a picture of this kind goes, and the name it is filed under. */
@@ -312,9 +327,11 @@ export function registerWikiEditor(
         );
       const portraitOf =
         query.kind === "portrait" ? workspaceOf(query.owner) : undefined;
-      if (portraitOf) await keepSticker(portraitOf, where.stem);
+      if (portraitOf) await keepStickers(portraitOf, where.stem);
       const file = putPicture(where.dir, where.stem, bytes, type.ext);
       if (portraitOf) removePatch(portraitOf, where.stem);
+      if (query.kind === "sticker")
+        dropCut(workspaceOf(query.owner), where.stem);
       sendJson(res, 200, { file });
     }),
   );
@@ -329,7 +346,7 @@ export function registerWikiEditor(
       let removed = 0;
       if (payload.kind === "portrait") {
         const workspace = workspaceOf(payload.owner);
-        await keepSticker(workspace, where.stem);
+        await keepStickers(workspace, where.stem);
         if (removePatch(workspace, where.stem)) removed++;
       }
       removed += removePicture(where.dir, where.stem);
@@ -372,6 +389,35 @@ export function registerWikiEditor(
           else delete stickers[name];
         } else stickers[name] = { ...rest, look };
       }
+      const cuts = Object.entries(payload.cuts ?? {});
+      if (cuts.length) {
+        const looks = new Set(
+          readPortraitFiles(workspace, readPortraitsManifest(workspace)).map(
+            ({ name }) => name,
+          ),
+        );
+        const json = readPortraitsJson(workspace);
+        const placement = { ...json.placement };
+        for (const [name, { portrait, square, outfit }] of cuts) {
+          if (!looks.has(portrait))
+            throw new Refusal(`The ${portrait} look isn't there any more.`);
+          const { cut: _cut, hidden: _hidden, ...rest } = stickers[name] ?? {};
+          if (outfit) {
+            const { prefix = "" } = splitPictureName(
+              name,
+              new Set(Object.keys(outfits)),
+            );
+            placement[prefix] = { ...placement[prefix], sticker: square };
+          }
+          // A packed look then follows its outfit's square.
+          if (!outfit || portrait !== name || !json.patches?.[name])
+            stickers[name] = { ...rest, cut: { portrait, square } };
+          else if (Object.keys(rest).length) stickers[name] = rest;
+          else delete stickers[name];
+        }
+        if (cuts.some(([, { outfit }]) => outfit))
+          writePortraitsJson(workspace, { ...json, placement });
+      }
       const next: StickersFile = {
         ...manifest,
         ...(Object.keys(outfits).length ? { outfits } : { outfits: undefined }),
@@ -379,7 +425,10 @@ export function registerWikiEditor(
           ? { stickers }
           : { stickers: undefined }),
       };
-      writeWhole(stickersFile(workspace), `${JSON.stringify(next, null, 2)}\n`);
+      writeStickersFile(workspace, next);
+      // Last: a file wins over the cut until it is gone.
+      for (const [name] of cuts)
+        removePicture(path.join(workspace, "stickers"), name);
       sendJson(res, 200, { ok: true });
     }),
   );

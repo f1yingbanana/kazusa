@@ -85,7 +85,8 @@
     "dropToReplace": "ドロップして差し替え",
     "dropHere": "ここにドロップ",
     "replace": "{what}を差し替え",
-    "remove": "{what}を削除"
+    "remove": "{what}を削除",
+    "change": "{what}を変更"
   },
   "whoKnows": "{name}の知り合い",
   "people": {

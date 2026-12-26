@@ -2,11 +2,8 @@ import { readFile } from "node:fs/promises";
 import type { SharpOptions } from "sharp";
 import { pictureBehind, type PictureSource } from "./pictures.ts";
 
-/**
- * A sticker's side: Discord shows one at its own size, and Kazusa's chat at
- * 128. One cut from a smaller square stays that size.
- */
-export const STICKER_PX = 192;
+/** A sticker's side at most: one cut from a smaller square stays that size. */
+const STICKER_PX = 256;
 /** Far over any portrait: a world's pictures can come from anyone. */
 const LIMITS: SharpOptions = { limitInputPixels: 4096 * 4096 };
 /** About 10 MB: a scene's cast and the stickers of a lively chat. */

@@ -143,6 +143,22 @@ describe("packed portraits", () => {
     );
   });
 
+  it("leaves an outfit whose stickers have crops of their own as it is", async () => {
+    const workspace = await workspaceWith({
+      ...(await drawn()),
+      "stickers/stickers.json": JSON.stringify({
+        outfits: { gym: "a shirt" },
+        stickers: { shy: { cut: { portrait: "shy", square: [40, 40, 120] } } },
+      }),
+    });
+    expect(await packPortraits(workspace)).toMatchObject({ looks: 3 });
+    const { stickers } = readStickers(workspace);
+    expect([...stickers.keys()]).toEqual(["shy"]);
+    const shy = stickers.get("shy");
+    const bytes = shy && (await pictureBytes(shy));
+    expect(await pixel(bytes, 60, 55)).toEqual(await seen("#ffffff"));
+  });
+
   it("drops only the sticker files that show what the square does", async () => {
     const skin = "#d0b0a0";
     const faces = {
