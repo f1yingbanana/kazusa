@@ -70,7 +70,7 @@ async function drawn() {
 }
 
 it("keeps a portrait that is replaced while the packed ones are written", async () => {
-  for (const moment of ["patches/shy.webp", "portraits.json"]) {
+  for (const moment of [path.join("patches", "shy.webp"), "portraits.json"]) {
     const { workspace, portrait } = await drawn();
     const replaced = await figure("#202020");
     other.change = (file, fs) => {
