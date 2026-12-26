@@ -602,6 +602,8 @@ export const WorldMetaSchema = z.object({
       url: z.string().optional(),
       /** Whether it changes code or skills the world brings. */
       changes: z.array(z.enum(["code", "skills"])).optional(),
+      /** The Kazusa it was published with, when it says. */
+      madeWith: z.string().optional(),
     })
     .optional(),
   /**

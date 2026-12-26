@@ -4,6 +4,10 @@
     "authMisconfigured": "Kazusaの認証設定が正しくありません。"
   },
   "ui": {
+    "newerKazusa": {
+      "title": "Kazusa {version}で作成",
+      "body": "先に<link>Kazusaをアップデート</link>しないと、正しく動かない場合があります。"
+    },
     "cancel": "キャンセル",
     "confirm": "確定",
     "close": "閉じる",
@@ -3231,6 +3235,7 @@
         "newVersion": "新バージョン",
         "downloadFailedNote": "ダウンロードに失敗しました：{error}",
         "downloadingPlaysNote": "ダウンロード中も通常どおりプレイできます。",
+        "newerKazusaNote": "Kazusa {version}で作成されています。先にKazusaをアップデートしないと、正しく動かない場合があります。",
         "downloadButton": "ダウンロード",
         "downloadedReady": "ダウンロード完了。先に{admin}からいくつか質問があります。",
         "downloadedReadyWithReason": "ダウンロード完了：{reason} 先に{admin}からいくつか質問があります。",

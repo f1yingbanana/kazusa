@@ -2,6 +2,7 @@ import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { text, type Git } from "./git.ts";
+import { WORLD_VERSION } from "./versions.ts";
 
 /**
  * What may be in a world published to a registry: anything in its own folders
@@ -72,6 +73,8 @@ export const RELEASE_MANIFEST = z.object({
   repository: z.object({ type: z.literal("git"), url: z.string() }),
   private: z.literal(true),
   kazusa: z.object({
+    /** The Kazusa it was published with, so an older one can say so. */
+    madeWith: z.string().regex(WORLD_VERSION).optional(),
     title: z.string().optional(),
     cover: z.string().optional(),
     avatar: z.string().optional(),

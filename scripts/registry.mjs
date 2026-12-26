@@ -53,6 +53,7 @@ function answers(allowed) {
       repository: Address,
       version: Version,
       commit: Commit,
+      madeWith: Version.nullish().catch(null),
       // What of it acts on its own. Any other word is from a later Kazusa.
       includes: z
         .array(z.string())

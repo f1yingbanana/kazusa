@@ -1,7 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { compareVersions, nextVersion, WORLD_VERSION } from "./versions.ts";
+import {
+  compareVersions,
+  kazusaRelease,
+  newerKazusa,
+  nextVersion,
+  WORLD_VERSION,
+} from "./versions.ts";
 
 const files = (...paths: string[]) => paths.map((path) => ({ path }));
+
+describe("newerKazusa", () => {
+  it.each([
+    ["0.12.0", "0.12.0"],
+    ["v0.12.0", "0.12.0"],
+    ["0.12.0-3-g5a32cac", "0.12.0"],
+    ["5a32cac", null],
+    ["1.2", null],
+    [null, null],
+    [12, null],
+  ])("reads the release of %s", (version, release) => {
+    expect(kazusaRelease(version)).toBe(release);
+  });
+
+  it.each([
+    ["0.12.0", "0.11.2", "0.12.0"],
+    ["0.10.0", "0.9.0", "0.10.0"],
+    ["0.12.0", "0.11.2-57-g5a32cac", "0.12.0"],
+    ["0.12.0", "0.12.0", null],
+    ["0.12.0", "0.12.0-3-g5a32cac", null],
+    ["0.11.2", "0.12.0", null],
+    ["0.12.0", null, null],
+    [undefined, "0.11.2", null],
+  ])("made with %s, running %s: %s", (made, running, newer) => {
+    expect(newerKazusa(made, running)).toBe(newer);
+  });
+});
 
 describe("nextVersion", () => {
   const amy = "shared/wiki/characters/amy.md";

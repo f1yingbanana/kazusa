@@ -23,7 +23,7 @@ import {
   type GitProgress,
 } from "./git.ts";
 import { checkReleased } from "./release-files.ts";
-import { compareVersions } from "./versions.ts";
+import { compareVersions, kazusaRelease } from "./versions.ts";
 
 /**
  * The live world is a plain git clone of its creator's repository (the kazusa
@@ -592,6 +592,18 @@ function described(git: Git, release: Release): DownloadedRelease {
     date,
     url: origin ? releasePage(origin, release.tag) : null,
   };
+}
+
+/** The Kazusa a version here was published with, when it says. */
+export function madeWithAt(git: Git, commit: string): string | undefined {
+  try {
+    const manifest = JSON.parse(
+      text(git, ["show", `${commit}:package.json`]),
+    ) as { kazusa?: { madeWith?: unknown } } | null;
+    return kazusaRelease(manifest?.kazusa?.madeWith) ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The release `release` as downloaded here, with its notes. */

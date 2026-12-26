@@ -4,6 +4,10 @@
     "authMisconfigured": "Kazusa 的身份验证配置不正确。"
   },
   "ui": {
+    "newerKazusa": {
+      "title": "使用 Kazusa {version} 制作",
+      "body": "请先<link>更新 Kazusa</link>，否则可能无法正常运行。"
+    },
     "cancel": "取消",
     "confirm": "确认",
     "close": "关闭",
@@ -3231,6 +3235,7 @@
         "newVersion": "有新版本",
         "downloadFailedNote": "下载失败：{error}",
         "downloadingPlaysNote": "下载期间世界仍可照常游玩。",
+        "newerKazusaNote": "使用 Kazusa {version} 制作。请先更新 Kazusa，否则可能无法正常运行。",
         "downloadButton": "下载",
         "downloadedReady": "已下载完成。{admin} 会先向你确认几个问题。",
         "downloadedReadyWithReason": "已下载完成：{reason} {admin} 会先向你确认几个问题。",

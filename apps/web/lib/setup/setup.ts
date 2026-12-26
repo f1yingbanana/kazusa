@@ -230,6 +230,8 @@ export interface WorldOption {
   readonly cover?: string;
   /** What it brings that acts on its own, as far as is known by now. */
   readonly includes: readonly Included[];
+  /** The Kazusa it was made with, when it's newer than this one. */
+  readonly newerKazusa?: string;
   /** Who the console is in its chat: who it wears, or itself. */
   readonly systemAgent: string;
   /** The cast; none means there's no cast to choose. */
@@ -256,6 +258,7 @@ const ListedSchema = z.object({
         bundled: z.boolean().optional(),
         cover: z.string().optional(),
         includes: z.array(z.enum(["code", "skills"])).optional(),
+        newerKazusa: z.string().optional(),
         package: z.unknown(),
       }),
       z.object({ id: z.string(), error: z.string() }),
@@ -677,16 +680,19 @@ export function createSetup(
       console.warn(`Couldn't list the ${listed.id} world: ${listed.error}`);
       return undefined;
     }
-    const cover = listed.cover ? { cover: listed.cover } : {};
+    const known = {
+      ...(listed.cover ? { cover: listed.cover } : {}),
+      ...(listed.newerKazusa ? { newerKazusa: listed.newerKazusa } : {}),
+    };
     if (listed.downloaded && !listed.bundled)
-      return { ...(await worldOption(listed.id)), ...cover };
+      return { ...(await worldOption(listed.id)), ...known };
     const world = WorldPackageSchema.safeParse(listed.package).data;
     if (!world) return undefined;
     return {
       id: listed.id,
       downloaded: listed.downloaded,
       ...(listed.bundled ? { bundled: true } : {}),
-      ...cover,
+      ...known,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
       includes: listed.includes ?? includesOf([], world),
