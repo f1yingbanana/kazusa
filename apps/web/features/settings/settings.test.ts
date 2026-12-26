@@ -1028,8 +1028,10 @@ describe("remaining settings sections", () => {
     render(wrapSWR(createElement(ChatAppsSettings)));
     expect(assertEveryControlNamed()).toEqual(["Link"]);
     expect(
-      screen.getByText("The world's owner hasn't connected a Discord bot."),
+      screen.getByText("The owner's Discord bot isn't connected."),
     ).toBeTruthy();
+    // The bot's state, which would read as theirs.
+    expect(screen.queryByText("Not connected")).toBeNull();
     expect(screen.queryByText("Linked channels")).toBeNull();
     expect(screen.queryByText("Setting up a Discord bot")).toBeNull();
   });

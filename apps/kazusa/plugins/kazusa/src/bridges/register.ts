@@ -183,6 +183,12 @@ export function registerBridges(
     const { discord: _gone, ...rest } = await settings.get(person);
     await settings.set(person, rest);
   };
+  /**
+   * Asked of the world's own list for every line, so an account speaks no
+   * longer than its person may play, whatever the Gateway was told.
+   */
+  const mayStillPlay = (person: string): boolean =>
+    person === players.operator.id || mayPlay(world, person);
   const systemConsole = createConsole(api);
   const bridge = sharedBridge(
     api,
@@ -192,10 +198,7 @@ export function registerBridges(
       personOf: async (accountId) => {
         const person = await settings.byDiscord(accountId);
         if (!person) return undefined;
-        // Asked of the world's own list on every line, so an account speaks no
-        // longer than its person may play, whatever the Gateway was told.
-        if (person !== players.operator.id && !mayPlay(world, person))
-          return undefined;
+        if (!mayStillPlay(person)) return undefined;
         const actor = await players.playing(person);
         return { person, ...(actor ? { actor } : {}) };
       },
@@ -223,7 +226,10 @@ export function registerBridges(
       }) => {
         // Describing a picture takes a while: whoever stopped playing them
         // meanwhile, or was removed, says nothing more as them.
-        if ((await players.playing(person))?.id !== actor.id)
+        if (
+          !mayStillPlay(person) ||
+          (await players.playing(person))?.id !== actor.id
+        )
           throw new NotDelivered(WATCHING);
         const members = await messaging.membersOf(chatId);
         if (person !== players.operator.id) {

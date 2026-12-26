@@ -147,7 +147,7 @@
       },
       "chat-apps": {
         "label": "Chat apps",
-        "description": "Chat from Discord"
+        "description": "Discord bot and linked channels"
       },
       "usage": {
         "label": "Usage",
@@ -157,6 +157,9 @@
         "label": "Updates",
         "description": "Kazusa and world versions"
       }
+    },
+    "invited": {
+      "chat-apps": "Your Discord account"
     }
   },
   "appearance": {
@@ -3048,7 +3051,6 @@
     },
     "chatApps": {
       "title": "Chat apps",
-      "description": "Connect external chat apps.",
       "discord": {
         "title": "Discord",
         "description": "Send and receive messages directly in Discord.",
@@ -3061,11 +3063,11 @@
         "off": "Not connected"
       },
       "account": {
-        "titleFallback": "Your account",
-        "detailLinked": "In linked channels, you speak as whoever you play.",
-        "detailReady": "Link it to speak on Discord as whoever you play.",
+        "titleFallback": "Your Discord account",
+        "detailLinked": "In linked channels, you speak as your character.",
+        "detailReady": "Link it to speak there as your character.",
         "detailNeedsBot": "Linking needs a connected bot.",
-        "detailOwnerNeedsBot": "The world's owner hasn't connected a Discord bot.",
+        "detailOwnersBotOff": "The owner's Discord bot isn't connected.",
         "loading": "Loading…",
         "unlink": "Unlink",
         "link": "Link",

@@ -121,13 +121,16 @@ function AccountRow({
       icon={<RowBadge icon={<UserRoundIcon />} />}
       title={linked ? linked.name : t("titleFallback")}
       detail={
-        linked
-          ? t("detailLinked")
-          : bot
-            ? t("detailReady")
-            : isOwner
-              ? t("detailNeedsBot")
-              : t("detailOwnerNeedsBot")
+        // The owner sees their bot's state beside this.
+        !data
+          ? undefined
+          : !bot && !isOwner
+            ? t("detailOwnersBotOff")
+            : linked
+              ? t("detailLinked")
+              : bot
+                ? t("detailReady")
+                : t("detailNeedsBot")
       }
       action={
         error && !data ? null : !data ? (
@@ -470,11 +473,11 @@ export function ChatAppsSettings() {
   const links = bridges.data?.links ?? [];
 
   return (
-    <SettingsPage title={t("title")} description={t("description")}>
+    <SettingsPage title={t("title")}>
       <SettingsSection
         title={t("discord.title")}
         description={t("discord.description")}
-        action={<BotState status={status} />}
+        action={isOwner ? <BotState status={status} /> : undefined}
       >
         {bridges.error || account.error ? (
           <Callout tone="danger" title={t("discord.loadErrorTitle")}>
