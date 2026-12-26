@@ -38,6 +38,8 @@ export interface SettingsCategoryItem {
   readonly icon: LucideIcon;
   readonly component: ComponentType;
   readonly requiresPermission?: Permission;
+  /** Its description for someone invited, who finds less on it. */
+  readonly invitedDescription?: "invited.chat-apps";
 }
 
 export const SETTINGS_GROUP_ORDER: readonly SettingsGroupId[] = [
@@ -105,7 +107,8 @@ export const SETTINGS_ITEMS: readonly SettingsCategoryItem[] = [
     id: "chat-apps",
     group: "world",
     icon: MessagesSquareIcon,
-    requiresPermission: "manage",
+    requiresPermission: "play",
+    invitedDescription: "invited.chat-apps",
     component: ChatAppsSettings,
   },
   {

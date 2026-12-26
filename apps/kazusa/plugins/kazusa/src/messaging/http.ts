@@ -289,7 +289,6 @@ export function registerMessagingHttp(
       readonly members?: readonly string[];
     },
   ): Promise<void> => {
-    const console = systemConsole.agent();
     const present = [
       ...(target.members ?? []),
       ...(target.sessionKey
@@ -301,7 +300,7 @@ export function registerMessagingHttp(
           ]
         : []),
     ];
-    if (present.some((id) => id === console || isUser(id)))
+    if (systemConsole.isOperators(present))
       throw new Error("Only the world's owner talks with the system agent.");
   };
   /** Whoever of the person and their character is in this chat. */

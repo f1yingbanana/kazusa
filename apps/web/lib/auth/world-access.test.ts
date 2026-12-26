@@ -7,7 +7,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { readPerson, VIEWER_PERSON_HEADER } from "@kazusa/client";
+import {
+  readPerson,
+  VIEWER_PERSON_HEADER,
+  type WorldAccess,
+} from "@kazusa/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as read, POST as change } from "../../app/access/route";
 import { GET as proxy, POST as play } from "../../app/kazusa/[...path]/route";
@@ -15,7 +19,7 @@ import { POST as createCode } from "../../app/owner/code/route";
 import { POST as signIn } from "../../app/sign-in/route";
 import { PrivateWorldError, resolveViewer } from "./access";
 import { ownerCookie } from "./owner-session";
-import { readWorldAccess, type WorldAccess } from "./world-access";
+import { readWorldAccess } from "./world-access";
 
 const TOKEN = "a".repeat(64);
 const ORIGIN = "https://kazusa.example";

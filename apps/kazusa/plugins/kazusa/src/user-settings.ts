@@ -14,8 +14,7 @@ export type LinkedAccount = z.infer<typeof LinkedAccountSchema>;
 
 /**
  * One person's own settings: theirs whatever world or save is loaded, kept by
- * their id (`user:<id>`), never another person's to see or change. Only the
- * operator has one: whoever they invite links no account of their own.
+ * their id (`user:<id>`), never another person's to see or change.
  */
 export const UserSettingsSchema = z.object({
   /**

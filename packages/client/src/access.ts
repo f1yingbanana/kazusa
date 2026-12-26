@@ -17,6 +17,30 @@ export const PersonSchema = z.object({
 });
 export type Person = z.infer<typeof PersonSchema>;
 
+/** Where a world keeps who may enter it besides its owner. */
+export const WORLD_ACCESS_FILE = ".state/kazusa/access.json";
+
+export const MemberSchema = z.object({
+  id: z.uuid(),
+  name: PersonSchema.shape.name,
+  role: z.enum(["play", "view"]),
+  /** What their link carries: whoever has it is them. */
+  code: z.string().min(22),
+});
+export type Member = z.infer<typeof MemberSchema>;
+
+export const WorldAccessSchema = z.object({
+  /** Anyone with the world's address may view it. */
+  public: z.boolean(),
+  members: z.array(MemberSchema),
+});
+export type WorldAccess = z.infer<typeof WorldAccessSchema>;
+
+/** A member's id as a person: never the owner's own. */
+export function invitedId(member: string): string {
+  return `user:invited-${member}`;
+}
+
 /** Viewer access is deliberately separate from world snapshots and player IDs. */
 export const AccessSchema = z.object({
   role: RoleSchema,
@@ -156,11 +180,10 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["bridges", policy("GET", "manage")],
   ["bridges/token", policy("POST", "manage")],
   ["bridges/link", policy("POST", "manage")],
-  // A Discord account writes in for good, so it is the owner's: someone whose
-  // access is taken back must not go on speaking from there.
-  ["bridges/account", policy("GET", "manage")],
-  ["bridges/account/code", policy("POST", "manage")],
-  ["bridges/account/unlink", policy("POST", "manage")],
+  // Each person's own Discord account; it speaks only while they may play.
+  ["bridges/account", policy("GET", "play")],
+  ["bridges/account/code", policy("POST", "play")],
+  ["bridges/account/unlink", policy("POST", "play")],
   ["typing", policy("POST", "play")],
   ["timeline", policy("GET", "observe")],
   ["desires", policy("GET", "observe")],
