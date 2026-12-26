@@ -64,6 +64,13 @@ A world:
 | `repository`                  | Where git fetches it, without signing in                      |
 | `version`, `commit`           | The newest released version, and exactly its files            |
 | `includes`                    | `code`, `skills`, both or neither, for the warning            |
+| `madeWith`                    | `kazusa.madeWith` of its `package.json`, or null              |
+
+Kazusa writes its own release in `kazusa.madeWith` when it publishes, such as
+`0.12.0`. One that's older than that says so before a world is started or
+updated, and to update Kazusa first (`newerKazusa` in `src/world/versions.ts`).
+It never refuses. A copy between releases counts as the last one, and a world
+that doesn't say gets no warning.
 
 A version is three plain numbers, such as `1.2.0`: no `v`, no suffix, no leading
 zeros, nine digits each at most. They compare as numbers, so `1.10.0` is higher

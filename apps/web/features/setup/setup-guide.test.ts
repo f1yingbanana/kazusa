@@ -318,6 +318,39 @@ describe("SetupGuide", () => {
     });
   });
 
+  it("says a picked world was made with a newer Kazusa, and lets it start", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ progress: null })),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            { ...WORLD_WITH_DEFAULT, id: "Harbor", title: "Harbor" },
+            {
+              ...WORLD_WITH_DEFAULT,
+              id: "Inland",
+              title: "Inland",
+              newerKazusa: "0.13.0",
+            },
+          ],
+        }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Harbor/ }));
+    expect(screen.queryByText(/^Made with Kazusa/)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Inland/ }));
+    expect(screen.getByText("Made with Kazusa 0.13.0")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Update Kazusa" }).getAttribute("href"),
+    ).toMatch(/releases\/latest$/);
+    expect(
+      screen.getByRole("button", { name: /Continue/ }).hasAttribute("disabled"),
+    ).toBe(false);
+  });
+
   it("warns of a world with code or skills of its own once it's picked", () => {
     const world = (id: string, includes: WorldOption["includes"]) => ({
       ...WORLD_WITH_DEFAULT,

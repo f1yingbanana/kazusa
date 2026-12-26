@@ -9,10 +9,12 @@ import type { WorldDownload } from "@/lib/run-script";
 import { shortVersion } from "@/lib/format";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
+import { useSaves } from "@/hooks/use-saves";
 import { chatsKey } from "@/lib/source/chats/cache";
 import { sendMessage } from "@/lib/source/chats/http";
 import { useSources } from "@/lib/source/provider";
 import { CONSOLE_DM } from "@/features/chats/search-params";
+import { newerKazusa } from "../../kazusa/plugins/kazusa/src/world/versions.ts";
 
 /**
  * A newer version of the world's template, downloaded by Kazusa on start, and
@@ -85,6 +87,8 @@ export interface WorldCommit {
   readonly date?: string | null;
   /** The release's page, for its notes in full. */
   readonly url?: string | null;
+  /** The Kazusa it was published with, when it says. */
+  readonly madeWith?: string;
 }
 
 /** What to call a version: its number, else its commit's short id. */
@@ -132,6 +136,18 @@ export interface WorldCheck {
   /** Git's own progress while it downloads. */
   readonly progress?: WorldDownload;
   readonly lastDownload?: { at: number; error?: string };
+}
+
+/**
+ * The Kazusa the world's new version was made with, when it's newer than this
+ * one: of the version downloaded, or else of the one to download.
+ */
+export function useNewerKazusa(): string | null {
+  const { world } = useSources();
+  const { result } = useWorldCheck();
+  const { current } = useSaves();
+  const next = world?.update ?? (offered(result) ? result?.latest : undefined);
+  return newerKazusa(next?.madeWith, current?.kazusaVersion);
 }
 
 /** A new version the player could download. */

@@ -62,6 +62,7 @@ declare global {
 const mocks = vi.hoisted(() => ({
   machine: [] as MachineResource[],
   releaseStatus: "current",
+  newerKazusa: null as string | null,
   saveGeneral: vi.fn(),
   setPicture: vi.fn(),
   pictures: {},
@@ -490,6 +491,7 @@ vi.mock("@/hooks/use-update", () => ({
 }));
 
 vi.mock("@/hooks/use-world-update", () => ({
+  useNewerKazusa: () => mocks.newerKazusa,
   offered: () => false,
   reasonOf: () => undefined,
   versionLabel: (
@@ -539,6 +541,7 @@ beforeAll(() => {
 beforeEach(() => {
   document.cookie = "kazusa-skipped-update=; Path=/; Max-Age=0";
   mocks.releaseStatus = "current";
+  mocks.newerKazusa = null;
   window.localStorage.clear();
   resetPreferences();
   mocks.modelsError = undefined;
@@ -1193,6 +1196,17 @@ describe("UpdateSaveDialog", () => {
       "save-1",
     );
     expect(mocks.askAdmin).not.toHaveBeenCalled();
+  });
+
+  it("says first when the new version was made with a newer Kazusa", () => {
+    render(wrapSWR(createElement(UpdateSaveDialog)));
+    act(() => openUpdateSaveDialog());
+    expect(screen.queryByText(/^Made with Kazusa/)).toBeNull();
+    cleanup();
+    mocks.newerKazusa = "0.13.0";
+    render(wrapSWR(createElement(UpdateSaveDialog)));
+    expect(screen.getByText("Made with Kazusa 0.13.0")).toBeTruthy();
+    expect(screen.getByText(/Update Kazusa first/)).toBeTruthy();
   });
 
   it("asks the system agent straight away without saving", async () => {

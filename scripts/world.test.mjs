@@ -38,6 +38,7 @@ import {
   downloadLiveWorld,
   downloadSize,
   listWorlds,
+  newerKazusaOf,
   liveSaves,
   publishWorld,
   SOURCES,
@@ -2314,6 +2315,52 @@ describe("a registry", () => {
     await expect(checkLiveWorld(root)).resolves.toMatchObject({
       latest: null,
       newer: false,
+    });
+  }, 40_000);
+
+  it("says when a world was made with a newer Kazusa than the one here", async () => {
+    const seen = await registry();
+    const runs = (root, version) => put(path.join(root, "VERSION"), version);
+    const creator = await started();
+    runs(creator.root, "0.12.0-3-g5a32cac");
+    creator.name("Harbor");
+    seen.listed = true;
+    const send = async () => {
+      await publishWorld(creator.root, { codes: codes() }, () => {});
+      const manifest = JSON.parse(
+        git(seen.repository, "show", `${seen.world.commit}:package.json`),
+      );
+      seen.world.madeWith = manifest.kazusa.madeWith;
+    };
+    await send();
+    expect(seen.world.madeWith).toBe("0.12.0");
+
+    const { root } = kazusa();
+    const shown = async () => (await listWorlds(root)).at(-1).newerKazusa;
+    runs(root, "0.11.2");
+    await expect(shown()).resolves.toBe("0.12.0");
+    runs(root, "0.12.0");
+    await expect(shown()).resolves.toBeUndefined();
+    // Downloaded, its own files say so.
+    await cloneWorld(root, seen.world.page);
+    await expect(shown()).resolves.toBeUndefined();
+    expect(newerKazusaOf(root)).toBeNull();
+    runs(root, "0.11.2");
+    await expect(shown()).resolves.toBe("0.12.0");
+    expect(newerKazusaOf(root)).toBe("0.12.0");
+
+    runs(creator.root, "0.13.0");
+    await send();
+    const next = { newer: true, latest: { madeWith: "0.13.0" } };
+    await expect(checkLiveWorld(root)).resolves.toMatchObject({
+      ...next,
+      downloaded: false,
+    });
+    await downloadLiveWorld(root, () => {});
+    seen.world.madeWith = undefined;
+    await expect(checkLiveWorld(root)).resolves.toMatchObject({
+      ...next,
+      downloaded: true,
     });
   }, 40_000);
 

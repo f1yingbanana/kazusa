@@ -4,6 +4,10 @@
     "authMisconfigured": "La autenticación de Kazusa no está configurada correctamente."
   },
   "ui": {
+    "newerKazusa": {
+      "title": "Creado con Kazusa {version}",
+      "body": "<link>Actualiza Kazusa</link> primero o puede que no funcione bien."
+    },
     "cancel": "Cancelar",
     "confirm": "Confirmar",
     "close": "Cerrar",
@@ -3231,6 +3235,7 @@
         "newVersion": "Nueva versión",
         "downloadFailedNote": "Falló la descarga: {error}",
         "downloadingPlaysNote": "Tu mundo sigue funcionando con normalidad mientras se descarga.",
+        "newerKazusaNote": "Creada con Kazusa {version}. Actualiza Kazusa primero o puede que no funcione bien.",
         "downloadButton": "Descargar",
         "downloadedReady": "Descargado. {admin} te hará unas preguntas primero.",
         "downloadedReadyWithReason": "Descargado: {reason} {admin} te hará unas preguntas primero.",

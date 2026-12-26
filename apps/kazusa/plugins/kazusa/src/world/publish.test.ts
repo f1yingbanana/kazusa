@@ -598,6 +598,18 @@ describe("releaseManifest", () => {
     });
   });
 
+  it("says which Kazusa made it, whatever the last version said", () => {
+    put(
+      "package.json",
+      JSON.stringify({ name: "a", kazusa: { madeWith: "0.11.0" } }),
+    );
+    const madeWith = (release: object) =>
+      JSON.parse(releaseManifest(world, { ...RELEASE, ...release })).kazusa
+        .madeWith;
+    expect(madeWith({ madeWith: "0.12.0" })).toBe("0.12.0");
+    expect(madeWith({ madeWith: null })).toBeUndefined();
+  });
+
   it("leaves the starter's words for an empty world behind", () => {
     const { kazusa } = JSON.parse(releaseManifest(world, RELEASE, world));
     expect(kazusa.config).toEqual({ user: { id: "user:me", name: "Me" } });

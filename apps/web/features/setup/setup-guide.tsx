@@ -4,6 +4,7 @@ import { CheckIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { useTranslations } from "use-intl";
+import { WorldWarning } from "@/features/world/world-warning";
 import { useAppearance } from "@/features/shell/use-palette";
 import { withTransition } from "@/features/wiki/motion";
 import { useSetupDownload } from "@/hooks/use-setup-download";
@@ -696,22 +697,37 @@ export function SetupGuide({
           </span>
         ) : null}
         {activeStep === "world" &&
-        worlds.some(({ includes }) => includes.length) ? (
+        worlds.some(
+          ({ includes, newerKazusa }) => includes.length || newerKazusa,
+        ) ? (
           // Beside Continue, which stays on screen on a phone. Wider screens
           // keep its room, so the cards don't move when one is picked.
-          <div className="mb-1 w-full max-w-md sm:min-h-18">
-            {world?.includes.length ? (
-              <Callout
-                icon={<TriangleAlertIcon />}
-                title={t(
-                  world.includes.includes("code")
-                    ? "worldWarning.code"
-                    : "worldWarning.skills",
-                )}
-              >
-                {t("worldWarning.trust")}
-              </Callout>
-            ) : null}
+          <div
+            className={cx(
+              "mb-1 w-full max-w-md",
+              worlds.some(
+                ({ includes, newerKazusa }) => includes.length && newerKazusa,
+              )
+                ? "sm:min-h-31"
+                : "sm:min-h-18",
+            )}
+          >
+            <WorldWarning
+              linked
+              newerKazusa={world?.newerKazusa}
+              own={
+                world?.includes.length
+                  ? {
+                      title: t(
+                        world.includes.includes("code")
+                          ? "worldWarning.code"
+                          : "worldWarning.skills",
+                      ),
+                      body: t("worldWarning.trust"),
+                    }
+                  : null
+              }
+            />
           </div>
         ) : null}
         {/* With a key saved already, Start is on a step that shows no error of

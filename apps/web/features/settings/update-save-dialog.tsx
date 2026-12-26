@@ -1,11 +1,11 @@
 "use client";
 
 import { isRunning } from "@kazusa/client";
-import { TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useSaves } from "@/hooks/use-saves";
-import { useWorldUpdate } from "@/hooks/use-world-update";
+import { WorldWarning } from "@/features/world/world-warning";
+import { useNewerKazusa, useWorldUpdate } from "@/hooks/use-world-update";
 import { closeUpdateSaveDialog, useUiStore } from "@/lib/state/ui-store";
 import { Button } from "@/ui/button";
 import { Dialog, DialogPanel } from "@/ui/dialog";
@@ -42,6 +42,7 @@ export function UpdateSaveDialog() {
   const open = useUiStore((state) => state.updateSaveDialog.open);
   const { update, admin, ask } = useWorldUpdate();
   const { enabled, supervised, request, saveBeforeUpdate } = useSaves();
+  const newer = useNewerKazusa();
   const [busy, setBusy] = useState<"save" | "ask" | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -151,14 +152,17 @@ export function UpdateSaveDialog() {
             })}
           </Callout>
         )}
-        {update?.changes?.length ? (
-          <Callout
-            icon={<TriangleAlertIcon />}
-            title={t(update.changes.includes("code") ? "code" : "skills")}
-          >
-            {t("trust")}
-          </Callout>
-        ) : null}
+        <WorldWarning
+          newerKazusa={newer}
+          own={
+            update?.changes?.length
+              ? {
+                  title: t(update.changes.includes("code") ? "code" : "skills"),
+                  body: t("trust"),
+                }
+              : null
+          }
+        />
         {failure ? (
           <Callout tone="danger" title={t("saveFailedTitle")}>
             {failure}

@@ -5,6 +5,7 @@ import {
   CheckIcon,
   CircleAlertIcon,
   RefreshCwIcon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
@@ -12,6 +13,7 @@ import { useUpdate, type UpdatePhase } from "@/hooks/use-update";
 import {
   offered,
   reasonOf,
+  useNewerKazusa,
   useWorldCheck,
   useWorldUpdate,
   versionLabel,
@@ -79,12 +81,14 @@ function VersionRow({
   version,
   details,
   note,
+  warning,
   action,
 }: {
   label: string;
   version: string | null;
   details?: React.ReactNode;
   note?: string;
+  warning?: string;
   action?: React.ReactNode;
 }) {
   const t = useTranslations("settingsPages.updates");
@@ -109,7 +113,14 @@ function VersionRow({
         </div>
       }
       action={action}
-    />
+    >
+      {warning ? (
+        <p className="flex items-start gap-1.5 text-xs text-ui-ink">
+          <TriangleAlertIcon aria-hidden className="mt-px size-3.5 shrink-0" />
+          {warning}
+        </p>
+      ) : null}
+    </SettingsRow>
   );
 }
 
@@ -229,6 +240,7 @@ function WorldVersion() {
   const { world, worldResource } = useSources();
   const { update, admin, canAsk, asking } = useWorldUpdate();
   const checker = useWorldCheck();
+  const newer = useNewerKazusa();
   const [starting, setStarting] = useState(false);
   const credit = world?.package;
   const check = checker.result;
@@ -334,10 +346,13 @@ function WorldVersion() {
                 ? t("downloadFailedNote", { error: failed })
                 : t("downloadingPlaysNote")
             }
+            warning={
+              newer ? t("newerKazusaNote", { version: newer }) : undefined
+            }
             action={
               downloading ? null : (
                 <Button
-                  tone="primary"
+                  tone={newer ? "soft" : "primary"}
                   size="sm"
                   pending={starting}
                   onClick={() => void handleDownload()}
@@ -365,10 +380,13 @@ function WorldVersion() {
                   : t("downloadedReady", { admin })
                 : t("askOwnerNote", { admin })
             }
+            warning={
+              newer ? t("newerKazusaNote", { version: newer }) : undefined
+            }
             action={
               canAsk ? (
                 <Button
-                  tone="primary"
+                  tone={newer ? "soft" : "primary"}
                   size="sm"
                   pending={asking}
                   onClick={openUpdateSaveDialog}

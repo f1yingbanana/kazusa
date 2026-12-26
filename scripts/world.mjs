@@ -93,6 +93,7 @@ import {
   initWorld,
   isClone,
   lastRelease,
+  madeWithAt,
   movedFrom,
   movedTo,
   moveTo,
@@ -121,6 +122,8 @@ import {
 import { dropStart } from "../apps/kazusa/plugins/kazusa/src/world/starts.ts";
 import {
   compareVersions,
+  kazusaRelease,
+  newerKazusa,
   nextVersion,
 } from "../apps/kazusa/plugins/kazusa/src/world/versions.ts";
 
@@ -171,10 +174,11 @@ async function readRegistries(root, signal) {
 const REGISTRY_CARDS = 4;
 
 /** A registry's version, as the release it is here. */
-const releaseOf = ({ version, commit }) => ({
+const releaseOf = ({ version, commit, madeWith }) => ({
   tag: `v${version}`,
   version,
   commit,
+  madeWith,
 });
 
 function gitOrFail(root) {
@@ -319,7 +323,7 @@ async function listRegistryWorlds(root) {
       name: world.id,
       displayName: world.name,
       description: world.description,
-      kazusa: {},
+      kazusa: { madeWith: world.madeWith ?? undefined },
     },
   }));
 }
@@ -386,7 +390,18 @@ export async function listWorlds(root) {
       })),
     );
   }
-  return remote;
+  const running = kazusaVersion(root);
+  return remote.map((world) => ({
+    ...world,
+    newerKazusa:
+      newerKazusa(world.package?.kazusa?.madeWith, running) ?? undefined,
+  }));
+}
+
+/** The Kazusa the world here was made with, when it's newer than this one. */
+export function newerKazusaOf(root) {
+  const { kazusa } = readJson(path.join(appDir(root), "world/package.json"));
+  return newerKazusa(kazusa?.madeWith, kazusaVersion(root));
 }
 
 /**
@@ -734,6 +749,7 @@ export async function checkLiveWorld(root) {
     version: release.version,
     // A registry's world has its versions there, not on GitHub's pages.
     url: release.registered ? null : releasePage(url, release.tag),
+    madeWith: release.madeWith ?? undefined,
   };
   if (!newer) return { checked: true, current, latest, newer: false };
   // Of one that moved, downloading again is what finishes the move.
@@ -742,7 +758,12 @@ export async function checkLiveWorld(root) {
     return {
       checked: true,
       current,
-      latest: { ...latest, notes: here.notes, date: here.date },
+      latest: {
+        ...latest,
+        madeWith: madeWithAt(git, release.commit),
+        notes: here.notes,
+        date: here.date,
+      },
       newer: true,
       downloaded: true,
     };
@@ -1097,8 +1118,9 @@ export async function publishWorld(
   };
   // Its copies from there take only a higher one.
   checkTyped(highestOf(latest?.version, elsewhere));
+  const madeWith = kazusaRelease(kazusaVersion(root));
   const manifestOf = (about) =>
-    releaseManifest(world, about, bundledStarter(root));
+    releaseManifest(world, { ...about, madeWith }, bundledStarter(root));
   // What's wrong with it is better known before anyone confirms anything.
   manifestOf({ ...own, package: "", version: "", repository: "" });
   const bin = gitOrFail(root);
@@ -1271,6 +1293,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     list: async () => ({ worlds: await listWorlds(root) }),
     clone: async () => ({
       id: await cloneWorld(root, id, progress, controller.signal),
+      newerKazusa: newerKazusaOf(root),
     }),
     check: () => checkLiveWorld(root),
     download: async () => (await downloadLiveWorld(root, progress), {}),

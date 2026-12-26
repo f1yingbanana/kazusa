@@ -527,6 +527,8 @@ export function releaseManifest(
     readonly package: string;
     readonly version: string;
     readonly repository: string;
+    /** This Kazusa's release, when it's known. */
+    readonly madeWith?: string | null;
     readonly files: readonly Pick<ReleaseFile, "path">[];
   },
   starter?: string,
@@ -550,6 +552,7 @@ export function releaseManifest(
     private: true,
     kazusa: {
       ...kazusa,
+      madeWith: release.madeWith ?? undefined,
       cover: picture(kazusa.cover),
       avatar: picture(kazusa.avatar),
       plugins: plugins && {

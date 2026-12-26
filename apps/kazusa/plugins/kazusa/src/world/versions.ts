@@ -16,6 +16,27 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+/**
+ * The release a copy of Kazusa is, or goes on from: `0.12.0` of
+ * `0.12.0-3-g5a32cac`. Null when its version names none.
+ */
+export const kazusaRelease = (version: unknown): string | null =>
+  (typeof version === "string" &&
+    /^v?(\d+\.\d+\.\d+)(?![\d.])/.exec(version)?.[1]) ||
+  null;
+
+/**
+ * The Kazusa a world was made with (`kazusa.madeWith`), when it's newer than
+ * the one `running`: the world may need what this copy doesn't have yet.
+ */
+export function newerKazusa(
+  madeWith: unknown,
+  running: string | null | undefined,
+): string | null {
+  const [made, mine] = [kazusaRelease(madeWith), kazusaRelease(running)];
+  return made && mine && compareVersions(made, mine) > 0 ? made : null;
+}
+
 const parts = (version: string): number[] =>
   version
     .replace(/^v/, "")
