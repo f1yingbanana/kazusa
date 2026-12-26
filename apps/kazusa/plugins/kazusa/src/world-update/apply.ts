@@ -11,7 +11,7 @@ import {
 import path from "node:path";
 import type { MergePolicy, PartConflict } from "./merge.ts";
 import type { Plan } from "./plan.ts";
-import { START } from "../wiki-layout.ts";
+import { dropStart } from "../world/starts.ts";
 import { blobId, type Tree } from "./tree.ts";
 
 /**
@@ -172,10 +172,8 @@ export function finishUpdate(live: string): Report {
 }
 
 /**
- * Drops the copy of how someone started (`START`) where the new version gives
- * them other memories, for a world its creator publishes from more than one
- * machine: they go out as that version has them from then on. A diary, empty or
- * not, still says they slept.
+ * Drops the copy of how someone started where the new version gives them other
+ * memories, for a world its creator publishes from more than one machine.
  */
 function dropOldStarts(live: string, base: Tree, template: Tree): void {
   const memoriesIn = ({ ids }: Tree) => {
@@ -187,12 +185,7 @@ function dropOldStarts(live: string, base: Tree, template: Tree): void {
     return memories;
   };
   const before = memoriesIn(base);
-  for (const [id, memories] of memoriesIn(template)) {
-    const home = path.join(live, "workspaces", id);
-    const start = path.join(home, START);
-    if (memories === before.get(id) || !existsSync(start)) continue;
-    mkdirSync(path.join(home, "wiki/days"), { recursive: true });
-    writeFileSync(path.join(home, "wiki/days/.gitkeep"), "");
-    rmSync(start, { recursive: true });
-  }
+  for (const [id, memories] of memoriesIn(template))
+    if (memories !== before.get(id))
+      dropStart(path.join(live, "workspaces", id));
 }

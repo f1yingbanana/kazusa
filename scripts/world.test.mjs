@@ -1608,6 +1608,46 @@ describe("a registry", () => {
     expect((await checkPublish(root)).blank).toEqual([]);
   }, 40_000);
 
+  it("sends what characters know now if told to, and has them so from then on", async () => {
+    const seen = await registry();
+    const { root, live, name } = await started();
+    name("Harbor");
+    const memory = "workspaces/mika/MEMORY.md";
+    const known = (what) =>
+      put(path.join(live, memory), `# Mika\n\nI know ${what}.\n`);
+    const published = () => git(seen.repository, "show", `main:${memory}`);
+    put(path.join(live, "shared/wiki/characters/mika.md"), "# Mika\n");
+    known("the harbor");
+    expect((await checkPublish(root)).slept).toBe(false);
+    put(
+      path.join(live, "workspaces/mika/.start/MEMORY.md"),
+      "# Mika\n\nI know the harbor.\n",
+    );
+    known("the tides");
+    expect((await checkPublish(root)).slept).toBe(true);
+    await publishWorld(root, { codes: codes(), current: true }, () => {});
+    expect(published()).toContain("the tides");
+    known("a secret");
+    expect(await checkPublish(root)).toMatchObject({ slept: true, blank: [] });
+    await publishWorld(root, { codes: codes() }, () => {});
+    expect(published()).toContain("the tides");
+  }, 40_000);
+
+  it("leaves a save alone that's loaded while the registry takes one", async () => {
+    await registry();
+    const first = await started();
+    first.name("Harbor");
+    put(path.join(first.live, "shared/wiki/characters/mika.md"), "# Mika\n");
+    put(path.join(first.live, "workspaces/mika/MEMORY.md"), "# Mika\n");
+    const start = path.join(first.live, "workspaces/mika/.start/MEMORY.md");
+    put(start, "# Mika\n\nI know the harbor.\n");
+    const save = await saved(first);
+    await publishWorld(first.root, { codes: codes(), current: true }, (at) => {
+      if (at.stage === "checking") save.load();
+    });
+    expect(readFileSync(start, "utf8")).toContain("the harbor");
+  }, 40_000);
+
   it("keeps what characters were published knowing, from a save older than any version", async () => {
     const seen = await registry();
     const first = await started();

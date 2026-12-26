@@ -33,6 +33,8 @@ export interface PublishCheck {
   readonly pages: number;
   readonly pictures: number;
   readonly voices: number;
+  /** Whether anyone has learned something by playing: they slept. */
+  readonly slept: boolean;
   /** The names of characters who go out with no memories. */
   readonly blank: readonly string[];
   /** Files of the world that can't be published. */
@@ -91,10 +93,14 @@ const send = (method: string, body: object) =>
 
 /**
  * As `version`, or one worked out from what changed. `over` is the commit of a
- * newer version, to publish without its changes.
+ * newer version, to publish without its changes. With `current`, characters go
+ * with what they know now, playing included.
  */
-export const startPublish = (how: { version?: string; over?: string }) =>
-  send("POST", how);
+export const startPublish = (how: {
+  version?: string;
+  over?: string;
+  current?: boolean;
+}) => send("POST", how);
 
 export const sendCode = (code: string) => send("PUT", { code });
 
