@@ -178,7 +178,10 @@ A world cloned from a repository, or whose creator keeps it in one, can be
 published like any other. Publishing says where it came from and to go on only
 if it's theirs. Its first version here goes on from the highest number released
 there (`releasedAt`), since copies from there take only a higher one, and
-`kazusa.published.from` keeps the old address.
+`kazusa.published.from` keeps the old address, so a later version is higher than
+the last one released there too. Until the first is out, the world goes on
+getting updates from its repository (`kazusa.sending`), so an upload that fails
+costs nothing.
 
 **Bringing the players over.** Copies of the old repository keep asking it for
 updates. Its creator releases there once more with
@@ -188,7 +191,8 @@ updates. Its creator releases there once more with
 ```
 
 in `package.json`. A copy that takes that version asks the page's registry from
-then on (`findMoved`, `moveTo`), and only once the world can be started there.
+then on (`findMoved`, `moveTo`), and only once a version from there is here and
+checked.
 It keeps its game: nothing but where updates come from changes. A Kazusa before
 0.12 ignores `movedTo` and stays where it is until it's updated itself.
 

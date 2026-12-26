@@ -1,3 +1,4 @@
+import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { text, type Git } from "./git.ts";
@@ -40,6 +41,8 @@ export const isPluginFolder = (folder: string): boolean =>
   /^\.\/shared\/[^/]/.test(folder) &&
   !BAD_NAME.test(folder.replace(/^\.\/|\/$/g, ""));
 
+export const PLAYER_ID = /^user:[\w-]+$/;
+
 /**
  * A world's `package.json`: who and what it is. Setup merges `config` into the
  * plugin's own, where some settings could send a player's key or chats
@@ -74,8 +77,9 @@ export const RELEASE_MANIFEST = z.object({
           .optional(),
         entries: z
           .record(
-            // Kazusa's own settings are `config`, which is held to a list.
-            z.string().refine((id) => id !== "kazusa"),
+            // Kazusa's own settings are `config`, which is held to a list. Setup
+            // trims an ID, so one with spaces would become it.
+            z.string().refine((id) => id !== "kazusa" && id === id.trim()),
             z.looseObject({}),
           )
           .optional(),
@@ -85,7 +89,7 @@ export const RELEASE_MANIFEST = z.object({
       welcome: z.array(z.string()).optional(),
       user: z
         .object({
-          id: z.string().regex(/^user:[\w-]+$/),
+          id: z.string().regex(PLAYER_ID),
           name: z.string().min(1),
         })
         .optional(),
@@ -240,6 +244,16 @@ export const isCode = (file: string): boolean => !DATA.test(file);
 /** What a world brings that acts on its own, which people are warned of. */
 export type Included = "code" | "skills";
 
+/**
+ * Where a skill is read from, whatever the capitals: a repository's world is
+ * held to no rules, and some disks take capitals for small letters.
+ */
+const SKILLS = /^(?:shared|workspaces\/[^/]+)\/(?:\.agents\/)?skills\/./iu;
+
+/** What OpenClaw has a character's AI go by, besides who they are. */
+const INSTRUCTIONS =
+  /^workspaces\/[^/]+\/(?!(?:IDENTITY|MEMORY|SOUL)\.md$)[^/]+\.md$/iu;
+
 /** What of that is in a world with these files and this `package.json`. */
 export function includesOf(
   files: Iterable<string>,
@@ -249,9 +263,10 @@ export function includesOf(
   let code = Boolean(kazusa?.plugins);
   let skills = false;
   for (const file of files) {
-    const kind = releaseRule(file, 0)?.kind;
-    if (kind === "skill") skills = true;
-    if ((kind === "skill" || kind === "other") && isCode(file)) code = true;
+    const isSkill = SKILLS.test(file);
+    if (isSkill || INSTRUCTIONS.test(file)) skills = true;
+    if ((isSkill || releaseRule(file, 0)?.kind === "other") && isCode(file))
+      code = true;
   }
   return [
     ...(code ? ["code" as const] : []),
@@ -343,12 +358,20 @@ export function includesChanged(
   from: string,
   to: string,
 ): Included[] {
-  const plugins = (commit: string): unknown =>
-    (
-      JSON.parse(text(git, ["show", `${commit}:package.json`])) as {
-        kazusa?: { plugins?: unknown };
-      }
-    ).kazusa?.plugins;
+  const pluginsOf = (commit: string) => {
+    try {
+      const { kazusa } = JSON.parse(
+        text(git, ["show", `${commit}:package.json`]),
+      ) as {
+        kazusa?: { plugins?: { load?: { paths?: readonly string[] } } };
+      };
+      return kazusa?.plugins;
+    } catch {
+      // A repository's release can hold anything.
+      return undefined;
+    }
+  };
+  const plugins = [pluginsOf(from), pluginsOf(to)] as const;
   const changed = text(git, [
     "diff",
     "--name-only",
@@ -360,8 +383,17 @@ export function includesChanged(
     "shared",
     "workspaces",
   ]);
-  return includesOf(changed.split("\0").filter(Boolean), {
-    kazusa: { plugins: !isDeepStrictEqual(plugins(from), plugins(to)) },
+  const files = changed.split("\0").filter(Boolean);
+  const folders = plugins
+    .flatMap((one) => one?.load?.paths ?? [])
+    .map((folder) => path.posix.normalize(`${folder}/`));
+  return includesOf(files, {
+    kazusa: {
+      plugins:
+        !isDeepStrictEqual(...plugins) ||
+        // Its code may do whatever a file beside it says.
+        files.some((file) => folders.some((folder) => file.startsWith(folder))),
+    },
   });
 }
 

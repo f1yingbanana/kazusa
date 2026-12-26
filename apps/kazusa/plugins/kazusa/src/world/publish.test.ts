@@ -184,7 +184,9 @@ describe("readRelease", () => {
     put("shared/stats.json", "{}");
     put("shared/cover.webp", "picture");
     put("shared/code/index.ts", "code");
+    // It may have written this one in play.
     put("shared/code/plan.json", "{}");
+    put("shared/code/openclaw.plugin.json", "{}");
     put("shared/skills/bake/SKILL.md", "# Bake\n");
     put("workspaces/ana/skills/knead/knead.py", "code");
     put("shared/music/calm.mp3", "sound");
@@ -207,7 +209,7 @@ describe("readRelease", () => {
     );
     expect(paths()).toEqual([
       "shared/code/index.ts",
-      "shared/code/plan.json",
+      "shared/code/openclaw.plugin.json",
       "shared/cover.webp",
       "shared/skills/bake/SKILL.md",
       "shared/wiki/characters/ana.md",
@@ -217,7 +219,9 @@ describe("readRelease", () => {
       "workspaces/ana/skills/knead/knead.py",
       "workspaces/ana/wiki/characters/ben.md",
     ]);
-    expect(readRelease(world).skipped).toEqual([
+    expect(readRelease(world).skipped.toSorted()).toEqual([
+      "shared/code/plan.json",
+      "shared/music/calm.mp3",
       "shared/wiki/concepts/a:b.md",
       "shared/wiki/notes.txt",
       "workspaces/ana/stickers/wave.gif",
@@ -239,17 +243,21 @@ describe("readRelease", () => {
       put(file, "1");
     git(["add", "--all"]);
     git(["commit", "--quiet", "-m", "1"]);
-    git(["branch", "play"]);
+    const released = { git, commit: text(git, ["rev-parse", "HEAD"]) };
     rmSync(path.join(world, "shared/gone.txt"));
     put("shared/code/ovens.json", "2");
     put("shared/code/oven.ts", "2");
     put("shared/code/plan.json", "2");
     put("shared/music/loud.mp3", "2");
-    const { files, skipped } = readRelease(world, { git });
+    put("workspaces/ana/memory/2026-12-01.md", "What they lived through");
+    // Even once its creator has made a commit of the game by hand.
+    git(["add", "--all"]);
+    git(["commit", "--quiet", "-m", "By hand"]);
+    const { files, skipped } = readRelease(world, { released });
     expect(
-      files
+      storeRelease(git, world, { files })
         .filter((file) => !/\/wiki\/|MEMORY|avatar/.test(file.path))
-        .map((file) => [file.path, file.content && String(file.content)]),
+        .map((file) => [file.path, text(git, ["cat-file", "-p", file.blob])]),
     ).toEqual([
       ["shared/code/index.ts", "1"],
       ["shared/code/oven.ts", "2"],
@@ -261,12 +269,44 @@ describe("readRelease", () => {
     expect(files.map((file) => file.path)).not.toContain(
       "workspaces/ana/wiki/INDEX.md",
     );
-    expect(skipped).toEqual(["shared/code/plan.json"]);
+    expect(skipped).toEqual(["shared/code/plan.json", "shared/music/loud.mp3"]);
   });
 
-  it("refuses a world with a key in its code", () => {
-    put("shared/code/index.ts", `const key = "sk-${"a".repeat(32)}";`);
+  it.each([
+    `sk-${"a".repeat(32)}`,
+    `sk_live_${"a".repeat(24)}`,
+    `xai-${"a".repeat(40)}`,
+    `gsk_${"a".repeat(40)}`,
+    `hf_${"a".repeat(34)}`,
+    `AKIA${"A".repeat(16)}`,
+    `M${"a".repeat(25)}.${"b".repeat(6)}.${"c".repeat(38)}`,
+    "-----BEGIN RSA PRIVATE KEY-----",
+  ])("refuses a world with %s in its code or a skill", (key) => {
+    put("shared/code/index.ts", `const key = "${key}";`);
     expect(() => readRelease(world)).toThrow(/index\.ts holds what looks like/);
+    put("shared/code/index.ts", "code");
+    put("shared/skills/bake/bake.py", key);
+    expect(() => readRelease(world)).toThrow(/bake\.py holds what looks like/);
+  });
+
+  it("takes a plugin that is one file", () => {
+    put(
+      "package.json",
+      JSON.stringify({
+        kazusa: { plugins: { load: { paths: ["shared/diary.ts"] } } },
+      }),
+    );
+    put("shared/diary.ts", "code");
+    expect(paths()).toContain("shared/diary.ts");
+  });
+
+  it("won't send code other than what was looked at", () => {
+    put("shared/code/index.ts", "code");
+    const release = readRelease(world);
+    put("shared/code/index.ts", "a key");
+    expect(() => storeRelease(git, world, release)).toThrow(
+      "shared/code/index.ts changed meanwhile",
+    );
   });
 
   it("takes only what's known of a settings file", () => {
@@ -517,14 +557,48 @@ describe("releaseManifest", () => {
         name: "a",
         kazusa: {
           movedTo: "https://example.com/a",
-          plugins: { entries: { kazusa: { config: {} }, bake: {} } },
+          plugins: {
+            load: { paths: ["shared/bake/"] },
+            entries: {
+              kazusa: { config: {} },
+              " kazusa": { config: {} },
+              bake: {},
+            },
+          },
+          config: { user: { id: "user:先生", name: "先生" } },
         },
       }),
     );
     expect(JSON.parse(releaseManifest(world, RELEASE)).kazusa).toEqual({
-      plugins: { entries: { bake: {} } },
-      config: { user: PLAYER },
+      plugins: {
+        load: { paths: ["./shared/bake/"] },
+        entries: { bake: {} },
+      },
+      config: { user: { id: "user:player", name: "先生" } },
     });
+  });
+
+  it("says what can't be in one", () => {
+    const kazusa = { plugins: { load: { paths: ["./plugins/bake"] } } };
+    put("package.json", JSON.stringify({ name: "a", kazusa }));
+    expect(() => releaseManifest(world, RELEASE)).toThrow(
+      "package.json has something a published world can't: kazusa.plugins.load.paths.0.",
+    );
+  });
+
+  it("refuses a key by its setting's name, but not where to read it", () => {
+    const say = (apiKey: string) =>
+      put(
+        "package.json",
+        JSON.stringify({
+          name: "a",
+          kazusa: { plugins: { entries: { bake: { config: { apiKey } } } } },
+        }),
+      );
+    say("0123456789abcdef");
+    expect(() => releaseManifest(world, RELEASE)).toThrow("holds what looks");
+    say("${BAKE_API_KEY}");
+    expect(releaseManifest(world, RELEASE)).toContain("BAKE_API_KEY");
   });
 
   it("refuses one with a key in it", () => {

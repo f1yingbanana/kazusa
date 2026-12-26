@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -25,6 +26,7 @@ import {
   includesOf,
   isCode,
   isPluginFolder,
+  PLAYER_ID,
   releasedSettings,
   releaseRule,
   type Included,
@@ -38,6 +40,8 @@ import {
   PLAY,
   PUBLISHING,
   RELEASE_TAG,
+  registeredAs,
+  registryEntry,
   RELEASED,
   SENT,
   setRegistryEntry,
@@ -87,13 +91,37 @@ const LOOKS = ["stickers", "portraits", "voice"] as const;
 const KNOWS = ["characters", "concepts", "entities"] as const;
 
 /** What a provider key or token looks like, wherever it was pasted. */
-const SECRET =
-  /\b(sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|AIza[\w-]{30,}|xox[abpr]-[\w-]{20,})/;
+const SECRET = new RegExp(
+  [
+    String.raw`\bsk-[A-Za-z0-9_-]{20,}`,
+    String.raw`\b[sr]k_live_[A-Za-z0-9]{20,}`,
+    String.raw`\bgh[pousr]_[A-Za-z0-9]{30,}`,
+    String.raw`\bgithub_pat_\w{30,}`,
+    String.raw`\bAIza[\w-]{30,}`,
+    String.raw`\bxox[abpr]-[\w-]{20,}`,
+    String.raw`\b(?:xai-|gsk_|hf_)[A-Za-z0-9]{30,}`,
+    String.raw`\bAKIA[A-Z0-9]{16}\b`,
+    // A Discord bot's.
+    String.raw`\b[MNO][A-Za-z\d_-]{23,27}\.[\w-]{6}\.[\w-]{27,}`,
+    String.raw`-----BEGIN [A-Z ]*PRIVATE KEY-----`,
+  ].join("|"),
+);
+
+/** A key by the name of its setting, unless it's read from elsewhere. */
+const NAMED_SECRET =
+  /"[^"]*(?:api_?key|token|secret|password)"\s*:\s*"(?!\$\{)[^"]{8,}"/i;
+
+/** What git calls a file that holds `content`. */
+export const blobId = (content: Buffer): string =>
+  createHash("sha1")
+    .update(`blob ${content.length}\0`)
+    .update(content)
+    .digest("hex");
 
 /**
  * One file of a release: its `content` as it goes out, or as the last release
- * had it (`blob`, git's id), or, with neither, a picture or voice as it is on
- * disk. `storeRelease` makes blobs of them all.
+ * had it (`blob`, git's id), or, with neither, as it is on disk. `storeRelease`
+ * makes blobs of them all.
  */
 export interface ReleaseFile {
   readonly path: string;
@@ -194,11 +222,11 @@ export function authoredPage(raw: string): string | undefined {
     .trimEnd()}\n`;
 }
 
+const keyIn = (file: string): string =>
+  `${file} holds what looks like a key or password. Take it out, then publish.`;
+
 function refuseSecrets(file: string, content: string): void {
-  if (SECRET.test(content))
-    throw new Error(
-      `${file} holds what looks like a key or password. Take it out, then publish.`,
-    );
+  if (SECRET.test(content)) throw new Error(keyIn(file));
 }
 
 /**
@@ -215,39 +243,45 @@ home: console_room
 The person this world is being built for.
 `;
 
+/** What OpenClaw reads of a plugin, beside its code. */
+const PLUGIN_MANIFEST = /\/(?:package|openclaw\.plugin)\.json$/;
+
 /**
- * The files a release of `world` holds. With `git`, also what else the version
- * it stands on has in its folders, as those files are now. With `current`,
- * everyone knows what they know now, whatever they learned by playing: only its
- * creator can choose that.
+ * The files a release of `world` holds. With `released`, a version that was
+ * given out, also what else that one has in its folders, as those files are
+ * now: no other commit will do, since one its creator made by hand may have
+ * what play wrote. With `current`, everyone knows what they know now, whatever
+ * they learned by playing: only its creator can choose that.
  */
 export function readRelease(
   world: string,
   {
-    git,
+    released,
     current = false,
-  }: { readonly git?: Git; readonly current?: boolean } = {},
+  }: {
+    readonly released?: { readonly git: Git; readonly commit: string };
+    readonly current?: boolean;
+  } = {},
 ): Release {
   const files: ReleaseFile[] = [];
   const skipped: string[] = [];
   const inside = realpathSync(world);
   const others = new Set(
-    (git ? filesOf(git, PLAY, ["shared", "workspaces"]) : [])
+    (released
+      ? filesOf(released.git, released.commit, ["shared", "workspaces"])
+      : []
+    )
       .filter((file) => releaseRule(file.path, file.bytes)?.kind === "other")
       .map((file) => file.path),
   );
-  const plugins = pluginFolders(world).map((folder) => ({
-    folder,
-    isNew: ![...others].some((file) => file.startsWith(`${folder}/`)),
-  }));
+  const plugins = pluginPaths(world);
+  const isPlugins = (file: string) =>
+    plugins.some((one) => file === one || file.startsWith(`${one}/`));
   /** Whether a file of no kind Kazusa knows is the creator's, not play's. */
   const isTheirs = (file: string) =>
     others.has(file) ||
-    // A plugin that was there already keeps what play did beside its code.
-    plugins.some(
-      ({ folder, isNew }) =>
-        file.startsWith(`${folder}/`) && (isNew || isCode(file)),
-    );
+    // What else is beside a plugin's code may be what it wrote in play.
+    (isPlugins(file) && (isCode(file) || PLUGIN_MANIFEST.test(file)));
 
   const add = (
     file: string,
@@ -264,10 +298,14 @@ export function readRelease(
       return;
     }
     if (rule?.kind === "skill" || (rule?.kind === "other" && isTheirs(file))) {
-      // Kept as bytes: it may be no text at all.
+      // It may be no text at all. Not kept, since all of them can be 1 GB.
       const content = readFileSync(full);
       refuseSecrets(from, content.toString("latin1"));
-      files.push({ path: file, content, bytes: content.length });
+      files.push({
+        path: file,
+        bytes: content.length,
+        seen: blobId(content),
+      });
       return;
     }
     const raw =
@@ -367,7 +405,11 @@ export function readRelease(
       (!who || (characters.includes(who) && !own.startsWith("wiki/")))
     );
   });
-  for (const { folder } of plugins) walk(world, folder, found);
+  // Named when it stays behind. A character's folder has too much of play's.
+  const shared: string[] = [];
+  walk(world, "shared", shared);
+  for (const file of shared)
+    if (releaseRule(file, 0)?.kind === "other") found.push(file);
   const done = new Set([...files.map((file) => file.path), ...skipped]);
   for (const file of new Set(found)) if (!done.has(file)) add(file);
 
@@ -381,11 +423,16 @@ export function readRelease(
   };
 }
 
-/** The folders of the world's own plugins, as its `package.json` names them. */
-const pluginFolders = (world: string): string[] =>
+/** The folders and files of the world's own plugins, from the world. */
+const pluginPaths = (world: string): string[] =>
   (readManifest(world).kazusa?.plugins?.load?.paths ?? [])
+    .map(pluginPath)
     .filter(isPluginFolder)
     .map((folder) => folder.replace(/^\.\/|\/$/g, ""));
+
+/** One as a release has it: OpenClaw takes it without the `./` too. */
+const pluginPath = (folder: string): string =>
+  path.isAbsolute(folder) ? folder : `./${path.posix.normalize(folder)}`;
 
 /** What of a world with these files people are warned of. */
 export const includedIn = (
@@ -423,7 +470,7 @@ interface Manifest {
     };
     readonly config?: {
       readonly welcome?: readonly string[];
-      readonly user?: object;
+      readonly user?: { readonly id?: string };
       readonly world?: object;
     };
   };
@@ -468,37 +515,51 @@ export function releaseManifest(
     release.files.some((one) => one.path === file?.replace(/^\.\//, ""))
       ? file
       : undefined;
-  const manifest = `${JSON.stringify(
-    RELEASE_MANIFEST.parse({
-      name: release.package,
-      displayName: name,
-      version: release.version,
-      description,
-      repository: { type: "git", url: release.repository },
-      private: true,
-      kazusa: {
-        ...kazusa,
-        cover: picture(kazusa.cover),
-        avatar: picture(kazusa.avatar),
-        plugins: plugins && {
-          ...plugins,
-          entries:
-            plugins.entries &&
-            Object.fromEntries(
-              Object.entries(plugins.entries).filter(([id]) => id !== "kazusa"),
+  const { success, data, error } = RELEASE_MANIFEST.safeParse({
+    name: release.package,
+    displayName: name,
+    version: release.version,
+    description,
+    repository: { type: "git", url: release.repository },
+    private: true,
+    kazusa: {
+      ...kazusa,
+      cover: picture(kazusa.cover),
+      avatar: picture(kazusa.avatar),
+      plugins: plugins && {
+        ...plugins,
+        load: plugins.load?.paths && {
+          paths: plugins.load.paths.map(pluginPath),
+        },
+        entries:
+          plugins.entries &&
+          Object.fromEntries(
+            Object.entries(plugins.entries).filter(
+              ([id]) => id.trim() !== "kazusa",
             ),
-        },
-        config: {
-          welcome: unlessEmpty(config.welcome, empty?.welcome),
-          user: config.user ?? { id: "user:player", name: "Player" },
-          world: unlessEmpty(config.world, empty?.world),
-        },
+          ),
       },
-    }),
-    null,
-    2,
-  )}\n`;
+      config: {
+        welcome: unlessEmpty(config.welcome, empty?.welcome),
+        user: {
+          name: "Player",
+          ...config.user,
+          // Their name can be in any script, and an ID made of it can't.
+          id: PLAYER_ID.test(config.user?.id ?? "")
+            ? config.user?.id
+            : "user:player",
+        },
+        world: unlessEmpty(config.world, empty?.world),
+      },
+    },
+  });
+  if (!success)
+    throw new Error(
+      `package.json has something a published world can't: ${error.issues.map((issue) => issue.path.join(".")).join(", ")}.`,
+    );
+  const manifest = `${JSON.stringify(data, null, 2)}\n`;
   refuseSecrets("package.json", manifest);
+  if (NAMED_SECRET.test(manifest)) throw new Error(keyIn("package.json"));
   return manifest;
 }
 
@@ -740,8 +801,8 @@ export function startSending(
 }
 
 /**
- * Before a world's first version is sent: the version tags here are its
- * creator's own, or of a world that's gone, and would be taken for later ones.
+ * Before a world's first version: the version tags here are its creator's own,
+ * or of a world that's gone, and would be taken for later ones.
  */
 export function setTagsAside(git: Git): void {
   for (const tag of text(git, ["tag", "--list"]).split("\n"))
@@ -770,10 +831,13 @@ export function standOnPublished(
   from: string,
 ): boolean {
   const { commit, version, repository, entry } = release;
+  if (!registeredAs(git)) setTagsAside(git);
   tagRelease(git, `v${version}`, commit);
   git(["config", "remote.origin.url", repository]);
   setRegistryEntry(git, "installed", entry);
   setRegistryEntry(git, "published", entry);
+  if (registryEntry(git, "sending"))
+    git(["config", "--remove-section", "kazusa.sending"]);
   if (!contains(git, commit, from)) git(["update-ref", `${OWN}${from}`, from]);
   const stands = changeRefs(git, [
     `update refs/heads/${PLAY} ${commit} ${from}`,

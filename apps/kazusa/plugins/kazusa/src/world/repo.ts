@@ -374,12 +374,13 @@ export interface RegistryEntry {
 }
 
 /**
- * What the world was `installed` from, or is `published` as, at a registry;
- * undefined when at none.
+ * What the world was `installed` from, or is `published` as, at a registry, or
+ * what a repository's is `sending` to one: until that's out, its updates still
+ * come from the repository; undefined when at none.
  */
 export function registryEntry(
   git: Git,
-  as: "installed" | "published",
+  as: "installed" | "published" | "sending",
 ): RegistryEntry | undefined {
   const read = (key: string) => setting(git, `kazusa.${as}.${key}`);
   const registry = read("registry");
@@ -396,7 +397,7 @@ export const registeredAs = (git: Git): RegistryEntry | undefined =>
 
 export function setRegistryEntry(
   git: Git,
-  as: "installed" | "published",
+  as: "installed" | "published" | "sending",
   entry: RegistryEntry,
 ): void {
   git(["config", `kazusa.${as}.page`, entry.page ?? ""]);
@@ -492,7 +493,8 @@ export function publicAddress(url: string): string | undefined {
   if (repo) return `https://github.com/${repo}`;
   const address = URL.parse(url);
   if (address?.protocol !== "https:") return undefined;
-  address.username = address.password = "";
+  // Some are signed in to by what comes after the address, too.
+  address.username = address.password = address.search = address.hash = "";
   return address.href;
 }
 

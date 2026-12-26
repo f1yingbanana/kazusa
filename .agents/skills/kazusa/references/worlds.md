@@ -254,10 +254,12 @@ from before stands on the older version, as after any update.
 
 **What goes** (`readRelease`): the World Wiki, backdrops, cover and display
 picture; each character's pictures, stickers and voice; their own pages with
-only what was `always known`; skills; the folders of its plugins; and any other
-file in `shared/` or a character's folder that the version it stands on has. A
-file of no kind Kazusa knows that isn't in that version may be play's, so it
-stays behind and is named (`skipped`). **Never**: chats, diaries, saves and
+only what was `always known`; skills; its plugins' code and manifests; and any
+other file in `shared/` or a character's folder that its last version given out
+has. Not a commit its creator made by hand: that may have what play wrote. A
+file of no kind Kazusa knows that isn't in that version, one beside a plugin's
+code included, may be play's, so it stays behind, and one in `shared/` is named
+(`skipped`). **Never**: chats, diaries, saves and
 keys. `package.json` is written anew (`releaseManifest`), and pictures lose what
 their files say of how they were made (where a photo was taken, the words an
 image model was given).

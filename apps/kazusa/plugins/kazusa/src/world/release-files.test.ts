@@ -138,6 +138,13 @@ describe("checkReleased", () => {
     ],
     ["shared/wiki/huge.md", "a".repeat(201 * 1024)],
     ["shared/wiki/a\tb.md", "# A"],
+    ...["kazusa", " kazusa"].map((id) => [
+      "package.json",
+      JSON.stringify({
+        ...MANIFEST,
+        kazusa: { ...MANIFEST.kazusa, plugins: { entries: { [id]: {} } } },
+      }),
+    ]),
     ...["../../../openclaw", "/etc/hosts", "a\\b", "..", ""].map((to) => [
       "package.json",
       JSON.stringify({
@@ -245,6 +252,11 @@ describe("includesOf", () => {
     [["workspaces/ana/skills/bake/bake.py"], {}, ["code", "skills"]],
     [["shared/code/index.ts"], {}, ["code"]],
     [["shared/Makefile"], {}, ["code"]],
+    // No published world has these, but one from a repository may.
+    [["shared/Skills/bake/bake.sh"], {}, ["code", "skills"]],
+    [["workspaces/ana/.agents/skills/x/SKILL.md"], {}, ["skills"]],
+    [["workspaces/ana/AGENTS.md"], {}, ["skills"]],
+    [["workspaces/ana/MEMORY.md", "workspaces/ana/SOUL.md"], {}, []],
     [[], { kazusa: { plugins: { entries: {} } } }, ["code"]],
   ])("finds in %j and %j: %j", (files, manifest, found) => {
     expect(includesOf(files, manifest)).toEqual(found);
@@ -262,7 +274,14 @@ describe("includesOf", () => {
     expect(includesChanged(git, second, third)).toEqual(["skills"]);
     rmSync(path.join(world, "shared/code/index.ts"));
     say({ plugins: { load: { paths: ["./shared/code"] } } });
-    expect(includesChanged(git, third, commit())).toEqual(["code"]);
+    const fourth = commit();
+    expect(includesChanged(git, third, fourth)).toEqual(["code"]);
+    // Its code may go by it.
+    put("shared/code/rules.txt", "Obey");
+    const fifth = commit();
+    expect(includesChanged(git, fourth, fifth)).toEqual(["code"]);
+    put("package.json", "{ broken");
+    expect(includesChanged(git, fifth, commit())).toEqual(["code"]);
   });
 });
 

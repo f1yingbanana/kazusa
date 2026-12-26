@@ -900,6 +900,11 @@ describe("a registry", () => {
       newer: true,
     });
     expect(git(player.live, "remote", "get-url", "origin")).toBe(source);
+    // It stays when what's there can't be used.
+    seen.shown = { ...seen.world, commit: "f".repeat(40) };
+    await expect(downloadLiveWorld(player.root, () => {})).rejects.toThrow();
+    expect(git(player.live, "remote", "get-url", "origin")).toBe(source);
+    delete seen.shown;
     await downloadLiveWorld(player.root, () => {});
     expect(git(player.live, "remote", "get-url", "origin")).toBe(
       seen.world.repository,
@@ -922,6 +927,35 @@ describe("a registry", () => {
     ).resolves.toMatchObject({ version: "0.4.2" });
     expect((await checkLiveWorld(player.root)).newer).toBe(true);
   }, 60_000);
+
+  it("follows its creator's repository until it's published", async () => {
+    const seen = await registry();
+    const { root, source, live } = kazusa();
+    await cloneWorld(root, "demo");
+    seen.isDown = true;
+    await expect(
+      publishWorld(root, { codes: codes() }, () => {}),
+    ).rejects.toThrow();
+    expect(seen.world).toBeNull();
+    release(source, "0.9.0");
+    await expect(checkLiveWorld(root)).resolves.toMatchObject({
+      latest: { version: "0.9.0" },
+      newer: true,
+    });
+    await expect(checkPublish(root)).resolves.toMatchObject({ next: "0.9.1" });
+    // The same world there, on top of what its players have.
+    seen.isDown = false;
+    await publishWorld(root, { codes: codes() }, () => {});
+    expect(seen.started.at(-1).world).toBe("1");
+    expect(seen.world.version).toBe("0.9.1");
+    expect(git(live, "tag")).toBe("v0.9.1");
+    // Its last release there took a higher number.
+    release(source, "0.12.0");
+    git(live, "config", "kazusa.published.from", source);
+    await expect(checkPublish(root)).resolves.toMatchObject({
+      next: "0.12.1",
+    });
+  }, 40_000);
 
   it("offers a world once when a source here lists it too", async () => {
     const seen = await registry();
