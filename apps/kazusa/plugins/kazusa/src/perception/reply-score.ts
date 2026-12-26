@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 /**
- * Whether, and when, someone answers a private text: a model scores a few
- * things about it, each on its own, and this weighs them with what can simply
- * be counted. Asking a model for the decision itself gave a different answer
- * from each model; these scores agree across models, and a weight can be
- * changed without rewording anything.
+ * Whether, and when, someone answers a text, private or in a group: a model
+ * scores a few things about it, each on its own, and this weighs them with what
+ * can simply be counted. Asking a model for the decision itself gave a
+ * different answer from each model; these scores agree across models, and a
+ * weight can be changed without rewording anything.
  */
 
 const question = <T extends string>(...choices: [T, ...T[]]) =>
@@ -19,13 +19,13 @@ const HABIT = z.enum(["SLOW", "ORDINARY", "FLOODS"]);
 export type Habit = z.infer<typeof HABIT>;
 
 const WEIGHTS = z.object({
-  talk: z.number().default(1.36),
+  talk: z.number().default(1.05),
   ask: z.number().default(3.93),
   stuck: z.number().default(5),
   none: z.number().default(0.2),
   some: z.number().default(0.91),
   friend: z.number().default(1),
-  compels: z.number().default(1.4),
+  compels: z.number().default(1.1),
   spark: z.number().default(0.7),
   slow: z.number().default(-0.35),
   floods: z.number().default(0.63),
@@ -34,31 +34,47 @@ const WEIGHTS = z.object({
   peek: z.number().default(1.5),
   floodsPeek: z.number().default(0.5),
   /** The chat's length tires them from here on, per message, up to a limit. */
-  tiresFrom: z.number().default(10),
-  perText: z.number().default(0.08),
-  floodsPerText: z.number().default(0.014),
-  tiresMost: z.number().default(2.5),
+  tiresFrom: z.number().default(2),
+  perText: z.number().default(0.4),
+  floodsPerText: z.number().default(0.06),
+  tiresMost: z.number().default(6),
   /** Each other chat going on at the same time. */
-  perChat: z.number().default(0.15),
-  chatsMost: z.number().default(0.5),
+  perChat: z.number().default(0.2),
+  chatsMost: z.number().default(0.6),
   /** How much of both still counts when someone really needs them. */
   ease: z.number().default(0.4),
   bar: z.number().default(1),
+  /** A busy group tires them from this many lines in the last hour. */
+  groupFrom: z.number().default(3),
+  perLine: z.number().default(0.1),
+  /** Each line of their own there in the last ten minutes. */
+  perOwn: z.number().default(0.4),
+  /**
+   * Of their own lines there in the last ten minutes, how many are free when
+   * someone from outside the world names them.
+   */
+  outsiderOwn: z.number().default(6),
+  /**
+   * For this many sim minutes after they let a chat go, a send there from
+   * another turn is held back `holds` times, with a reminder; then it goes.
+   */
+  closed: z.number().min(0).default(90),
+  holds: z.number().int().min(0).default(1),
 });
 
 /** Minutes of silence after their own text before each look at the phone. */
 const AGAIN = z.object({
-  minutes: z.array(z.number().positive()).min(1).default([3, 6, 12]),
+  minutes: z.array(z.number().positive()).min(1).default([3, 6]),
   /** An ordinary person waits this many times as long for an answer. */
-  ask: z.number().positive().default(5),
+  ask: z.number().positive().default(10),
   /** And this many times as long after a remark, once. */
-  talk: z.number().positive().default(10),
+  talk: z.number().positive().default(60),
   slow: z.number().positive().default(2),
   compels: z.number().positive().default(0.6),
   none: z.number().positive().default(2),
 });
 
-/** `rubric.reply` in the perception skill. Without it nothing here is used. */
+/** `rubric.reply` in the perception skill. */
 export const REPLY_RUBRIC = z.object({
   questions: z.object({
     need: question("NOTHING", "TALK", "ASK", "STUCK"),
@@ -67,6 +83,12 @@ export const REPLY_RUBRIC = z.object({
     spark: question("NO", "SOME", "STRONG"),
     /** Of their own unanswered text: what does it leave open? */
     left: question("NOTHING", "TALK", "ASK", "STUCK"),
+  }),
+  /** Asked of a group text, beside `pull`, `free` and `spark`. */
+  group: z.object({
+    need: question("NOTHING", "TALK", "ASK", "STUCK"),
+    /** Is this chat the thing they are doing: a desk or a shift held there? */
+    duty: question("NO", "YES"),
   }),
   habits: z.record(z.string(), HABIT).default({}),
   weights: WEIGHTS.prefault({}),
@@ -90,6 +112,17 @@ export interface ReplyCounts {
    * they would score as a stranger, and nobody tires of someone who is there.
    */
   readonly player: boolean;
+  /**
+   * Someone outside the world wrote it: in a group that names them, a line that
+   * does. A visitor chat has hundreds of these an hour, so they are no
+   * `player`.
+   */
+  readonly outsider: boolean;
+  /**
+   * Of a group text, with `texts` then counting its lines of the last hour:
+   * whether it names them, and their own lines there of the last ten minutes.
+   */
+  readonly group?: { readonly named: boolean; readonly mine: number };
 }
 
 /** What Perception weighs the scores with; never shown to the model. */
@@ -114,6 +147,7 @@ const TEXT_SCORES = z.object({
   pull: z.enum(["NONE", "SOME", "FRIEND", "COMPELS"]),
   free: z.enum(["NO", "PEEK", "YES"]),
   spark: z.enum(["NO", "SOME", "STRONG"]),
+  duty: z.enum(["NO", "YES"]).optional(),
 });
 const SILENCE_SCORES = z.object({
   left: z.enum(["NOTHING", "TALK", "ASK", "STUCK"]),
@@ -126,6 +160,8 @@ const SOON = 0.25;
 const GLANCE = 1.5;
 /** A chat they wrote in this lately is still in their hand (minutes). */
 const IN_HAND = 10;
+/** A chat they haven't written in for this long is no longer going (minutes). */
+const GOING = 30;
 /** Someone free who puts a real need off comes back to it (minutes). */
 const PUT_OFF = 15;
 
@@ -141,17 +177,27 @@ export function weighReply(
   const parsed = TEXT_SCORES.safeParse(scores);
   if (!parsed.success) return undefined;
   const { need, free, spark } = parsed.data;
+  if (need === "NOTHING") return { when: "rest" };
+  const { group } = counts;
+  const named = group?.named ?? true;
+  // A visitor talking to them by name: not the stranger the scores would see,
+  // and the room's noise is not theirs. Only their own lines tire them.
+  const visitor = group !== undefined && named && counts.outsider;
   const pull =
-    counts.player && parsed.data.pull !== "COMPELS"
+    (counts.player || visitor) && parsed.data.pull !== "COMPELS"
       ? "FRIEND"
       : parsed.data.pull;
-  if (need === "NOTHING") return { when: "rest" };
+  const duty = group !== undefined && parsed.data.duty === "YES";
   const real = need !== "TALK";
   // Asleep, nothing wakes them; it is there in the morning.
-  if (counts.asleep)
-    return {
-      when: real || counts.player || counts.texts <= IN_HAND ? "break" : "rest",
-    };
+  if (counts.asleep) {
+    const morning = group
+      ? named && (real || counts.player)
+      : real || counts.player || counts.texts <= IN_HAND;
+    return { when: morning ? "break" : "rest" };
+  }
+  // Their desk or shift is that chat: whoever asks for them there is the job.
+  if (duty && (named || real)) return { when: "now", minutes: SOON };
   const floods = habit === "FLOODS";
   const want =
     { TALK: w.talk, ASK: w.ask, STUCK: w.stuck }[need] *
@@ -165,16 +211,29 @@ export function weighReply(
     PEEK: floods ? w.floodsPeek : w.peek,
     YES: 0,
   }[free];
-  const ease = counts.player ? 0 : real ? w.ease : 1;
+  // A person, or a real need of theirs, weighs less against them.
+  const ease = named && counts.player ? 0 : named && real ? w.ease : 1;
   const length =
     ease *
     Math.min(
       w.tiresMost,
-      (floods ? w.floodsPerText : w.perText) *
-        Math.max(0, counts.texts - w.tiresFrom),
+      visitor
+        ? w.perOwn * Math.max(0, group.mine - w.outsiderOwn)
+        : group
+          ? w.perLine * Math.max(0, counts.texts - w.groupFrom) +
+            w.perOwn * group.mine
+          : (floods ? w.floodsPerText : w.perText) *
+            Math.max(0, counts.texts - w.tiresFrom),
     );
-  const chats = ease * Math.min(w.chatsMost, w.perChat * counts.live);
-  if (want - hands - length - chats >= w.bar)
+  const chats = visitor
+    ? 0
+    : ease * Math.min(w.chatsMost, w.perChat * counts.live);
+  // Named in a group by a person, or by someone who can't go on without them.
+  const called =
+    group !== undefined &&
+    named &&
+    (need === "STUCK" || (counts.player && free !== "NO"));
+  if (called || want - hands - length - chats >= w.bar)
     return {
       when: "now",
       minutes:
@@ -182,8 +241,23 @@ export function weighReply(
           ? SOON
           : GLANCE,
     };
-  if (!real && !counts.player && (free === "YES" || counts.texts > IN_HAND))
-    return { when: "rest" };
+  if (group) {
+    // Only a line for them is worth coming back to, or someone stuck.
+    const owed = named
+      ? real || counts.player
+      : need === "STUCK" && want >= w.bar;
+    if (!owed) return { when: "rest" };
+  } else if (!real && !counts.player) {
+    // Banter that finds them busy in a chat already going is left. The first
+    // line after a quiet spell still gets its answer at a break.
+    const going = counts.ago !== null && counts.ago <= GOING;
+    if (
+      free === "YES" ||
+      counts.texts > IN_HAND ||
+      (going && pull !== "COMPELS")
+    )
+      return { when: "rest" };
+  }
   return free === "YES" || counts.minutesLeft === null
     ? { when: "later", minutes: PUT_OFF }
     : { when: "break" };

@@ -961,6 +961,16 @@ describe("location registration", () => {
     expect(await location.whereabouts("kazusa", minutes(14), "")).toContain(
       "With you: `kurimura-airi` (talking); `yutori-natsu` (talking)",
     );
+    // Recognition is handed the place too; company is people only.
+    expect(await location.company("kazusa", minutes(14))).toEqual([
+      "kurimura-airi",
+      "yutori-natsu",
+    ]);
+    expect(await location.presence("kazusa", minutes(14))).toEqual([
+      "kurimura-airi",
+      "yutori-natsu",
+      "club",
+    ]);
 
     expect((await location.confirm("kurimura-airi", comesAiri))?.text).toBe(
       "`kazusa` comes in.",

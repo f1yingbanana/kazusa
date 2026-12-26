@@ -1,5 +1,6 @@
 import { castOf, createConsole } from "../console.ts";
 import { existsSync, readFileSync } from "node:fs";
+import type { Acquaintance } from "../voices/moment.ts";
 import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -63,6 +64,7 @@ import {
   registerEmbeddingModels,
 } from "./embedding-models.ts";
 import { MemoryIndex } from "./index.ts";
+import { DEPTHS } from "./knowledge.ts";
 import { ledgerRenderer } from "../context-engine/context-engine.ts";
 import type { Episode, EpisodeQuery } from "../messaging/episodes.ts";
 import { lintMap } from "../location/world.ts";
@@ -306,6 +308,11 @@ export interface MemoryService {
   readonly hasPageOn: (agentId: string, other: string) => boolean;
   /** Public display name for a wiki link; never returns page contents. */
   readonly pageName: (reference: string) => string | undefined;
+  /**
+   * Two people as one of them knows the other: both world pages in brief, and
+   * their own page about them. For judging how close they are.
+   */
+  readonly acquaintance: (agentId: string, otherId: string) => Acquaintance;
   /**
    * Starts the embedding `prefetch` will want for this request, without
    * waiting: Perception calls it as it hands a brain its messages, so the
@@ -926,6 +933,25 @@ export function registerMemory(
       const world = index.world();
       const id = world.resolve(reference);
       return id ? world.pages.get(id)?.name : undefined;
+    },
+    acquaintance: (agentId, otherId) => {
+      const brief = (id: string, page: Page | undefined, about = true) => ({
+        name: page?.name ?? id,
+        ...(page?.summary ? { summary: page.summary } : {}),
+        ...(page?.relation ? { relation: page.relation } : {}),
+        ...(page?.in.length ? { groups: page.in.map(({ ref }) => ref) } : {}),
+        ...(about && page?.lead ? { about: page.lead.slice(0, 500) } : {}),
+      });
+      const world = index.world();
+      const yours = index.personal(agentId).get(otherId);
+      const { depth } = world.depth(agentId, otherId, Boolean(yours));
+      // Of someone only heard of, the summary, as in the prompt (`render.ts`).
+      const familiar = DEPTHS.indexOf(depth) >= DEPTHS.indexOf("familiar");
+      return {
+        you: brief(agentId, world.pages.get(agentId)),
+        them: brief(otherId, world.pages.get(otherId), familiar),
+        ...(yours ? { yours: brief(otherId, yours) } : {}),
+      };
     },
     embedder: currentEmbedder,
     fillIn: () => embedInBackground(),

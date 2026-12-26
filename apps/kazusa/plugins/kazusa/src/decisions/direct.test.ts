@@ -149,6 +149,28 @@ describe("direct decisions", () => {
     expect(jev.evaluate).not.toHaveBeenCalled();
   });
 
+  it("lets an optional caller's failures stop nobody, and heeds the breaker itself", async () => {
+    const sick = provider(async () => ({
+      status: "unavailable",
+      reason: "rate-limited",
+      retryAfterMs: 20_000,
+    }));
+    const extra = directDecisions(sick, undefined, { optional: true });
+    for (let i = 0; i < 4; i += 1) await extra(batch, options());
+    expect(sick.evaluate).toHaveBeenCalledTimes(4);
+    expect(decisionFailures().of("airi")).toBeUndefined();
+    expect(
+      (await directDecisions(provider(async () => answered))(batch, options()))
+        .status,
+    ).toBe("ok");
+    await directDecisions(sick)(batch, options());
+    expect(await extra(batch, options())).toEqual({
+      status: "unavailable",
+      reason: "circuit-open",
+    });
+    expect(decisionFailures().of("airi")).toBeDefined();
+  });
+
   it("rejects when the caller cancels", async () => {
     const controller = new AbortController();
     const jev = provider(async () => {

@@ -353,8 +353,6 @@ export function registerVoices(
    * force, and the world leaves it to everyone or names them.
    */
   readonly voiced: (id: string) => Promise<boolean>;
-  /** The same, as last read by `voiced`: for what can't wait. */
-  readonly wasVoiced: (id: string) => boolean;
 } {
   const route = createRouteRegistrar(api);
   const text = pluginSkillText(api);
@@ -1274,22 +1272,18 @@ export function registerVoices(
   // Asked on every character's turn, so not looked up at the providers each time.
   const { messages } = VOICES_CONFIG.parse(api.pluginConfig?.voices ?? {});
   const inForce = keptFor<VoiceModel | undefined>(IN_FORCE_MS);
-  const voicedNow = new Set<string>();
 
   return {
     async voiced(id) {
       const workspace = workspaceOf(id);
       const model = await inForce("", current).catch(() => undefined);
-      const has =
+      return (
         workspace !== undefined &&
         model !== undefined &&
         (messages?.includes(id) ?? true) &&
-        voiceOn(model, readVoiceProfile(workspace), id) !== undefined;
-      if (has) voicedNow.add(id);
-      else voicedNow.delete(id);
-      return has;
+        voiceOn(model, readVoiceProfile(workspace), id) !== undefined
+      );
     },
-    wasVoiced: (id) => voicedNow.has(id),
     /**
      * With `always`, every line said face to face is made into its voice as it
      * is said, one at a time, so whoever looks later hears it at once.

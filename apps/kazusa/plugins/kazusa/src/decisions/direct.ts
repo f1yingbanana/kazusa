@@ -89,13 +89,19 @@ export function directDecisions(
   provider: JevProvider,
   /** Whose model decides now, to name in a failure. */
   decider: () => Promise<string | undefined> = async () => undefined,
+  /**
+   * `optional`: nothing waits on these answers, so how they fare neither stops
+   * the calls that matter nor shows as the character's. An open breaker stops
+   * them too.
+   */
+  { optional = false }: { readonly optional?: boolean } = {},
 ): DecisionRuntimeV1["evaluate"] {
   return async (batch, options) => {
     const health = sharedHealth();
     /** Another model was picked since: this one's result is past. */
     const past = (): boolean => sharedHealth() !== health;
     const failed = async (reason: string): Promise<void> => {
-      if (!options.agentId) return;
+      if (optional || !options.agentId) return;
       const by = await decider().catch(() => undefined);
       if (past()) return;
       decisionFailures().note(options.agentId, {
@@ -107,7 +113,7 @@ export function directDecisions(
     };
     /** A decision got through, or there's no model to ask. */
     const settled = (): void => {
-      if (options.agentId && !past())
+      if (!optional && options.agentId && !past())
         decisionFailures().note(options.agentId, undefined);
     };
     options.signal.throwIfAborted();
@@ -151,16 +157,16 @@ export function directDecisions(
           outcome.why ??
             (outcome.reason === "transport" ? "unreachable" : "bad_answer"),
         );
-      if (!NOT_THE_PROVIDER.includes(outcome.reason))
+      if (!optional && !NOT_THE_PROVIDER.includes(outcome.reason))
         trip(health, outcome.retryAfterMs);
       return { status: "unavailable", reason: outcome.reason };
     }
     if (!answersAll(batch, outcome.result)) {
-      trip(health);
+      if (!optional) trip(health);
       await failed("bad_answer");
       return { status: "unavailable", reason: "invalid-response" };
     }
-    health.failures = 0;
+    if (!optional) health.failures = 0;
     settled();
     return {
       status: "ok",

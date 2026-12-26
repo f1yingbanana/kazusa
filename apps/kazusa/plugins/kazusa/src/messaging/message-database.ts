@@ -250,6 +250,10 @@ export interface MessageStore {
   audienceOf(chatId: string): string[];
   /** Messages for the timeline, newest first. */
   log(window: LogWindow): MessageDelivery[];
+  /** When `sender` sent voice messages, from sim time `since` on. */
+  voicedAt(sender: string, since: number): number[];
+  /** How many messages `sender` sent in the chat, from sim time `since` on. */
+  sentSince(sender: string, chatId: string, since: number): number;
   /**
    * The chats whose id starts with `prefix` in which both `participant` and
    * someone else sent or received a message from sim time `since` on, the one
@@ -901,6 +905,13 @@ function createStore({
   );
   const audience = db.prepare(
     "SELECT DISTINCT participant FROM received WHERE chat = ? ORDER BY participant",
+  );
+  const voiced = db.prepare(
+    "SELECT timestamp FROM messages WHERE sender = ? AND timestamp >= ? AND json_extract(body, '$.params.type') = 'voice'",
+  );
+  // `+chat`: by sender and time, never through everything in the chat.
+  const sentIn = db.prepare(
+    "SELECT count(*) AS n FROM messages WHERE sender = ? AND timestamp >= ? AND +chat = ?",
   );
   // Someone else is looked for once a chat, not once a message.
   const shared = db.prepare(
@@ -1569,6 +1580,16 @@ function createStore({
           );
     },
     log,
+    voicedAt: (sender, since) =>
+      (voiced.all(sender, since) as unknown as { timestamp: number }[]).map(
+        (row) => row.timestamp,
+      ),
+    sentSince: (sender, chatId, since) => {
+      const chat = numberOf(chatId);
+      return chat === undefined
+        ? 0
+        : (sentIn.get(sender, since, chat) as unknown as { n: number }).n;
+    },
     sharedSince: (participant, since, prefix) =>
       (
         shared.all({ who: participant, since, prefix }) as unknown as {

@@ -319,6 +319,25 @@ describe("message database", () => {
     expect(store.unsettled()).toEqual([inFlight]);
   });
 
+  it("knows when someone sent their voice", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    const voice = (sequence: number, sender: string): MessageDelivery => {
+      const typed = message(sequence, sender, "direct:a", ["alice", "bob"]);
+      return {
+        ...typed,
+        params: { ...typed.params, type: "voice", voice: { sound: "soft" } },
+      };
+    };
+    await store.register("m1", voice(1, "alice"));
+    await store.register("m2", message(2, "alice", "direct:a", ["alice"]));
+    await store.register("m3", voice(3, "bob"));
+    await store.register("m4", voice(4, "alice"));
+    expect(store.voicedAt("alice", 0)).toEqual([1_000, 4_000]);
+    expect(store.voicedAt("alice", 2_000)).toEqual([4_000]);
+    expect(store.sentSince("alice", "direct:a", 2_000)).toBe(2);
+    expect(store.sentSince("alice", "direct:b", 0)).toBe(0);
+  });
+
   it("keeps a message once as its delivery progresses", async () => {
     const store = openMessageDatabase({ path: ":memory:" });
     const first = message(1, "alice", "group:b", ["alice", "bob"]);

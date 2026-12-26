@@ -124,8 +124,9 @@ attention.
 
 ## voice
 
-A line that opens with how you sound, like `[voice=trying not to laugh]`, goes
-out as a voice message: all of it on that one line.
+To {who}, a line that opens with how you sound, like
+`[voice=trying not to laugh]`, goes out as a voice message: all of it on that
+one line.
 
 ## speak
 
@@ -265,10 +266,10 @@ I'm careless after today; fairly sure."
 
 ## reflect.goals
 
-With `me`: what you want in the long run, to do, get, or avoid. It replaces
-your whole long-term goals list, so give every goal you still hold, e.g. "Save
-up for a new bike", "Make the regional team". Goals your memory keeps under
-other headings stay; you don't need to repeat them here.
+With `me`: what you want in the long run, to do, get, or avoid. It replaces your
+whole long-term goals list, so give every goal you still hold, e.g. "Save up for
+a new bike", "Make the regional team". Goals your memory keeps under other
+headings stay; you don't need to repeat them here.
 
 ## reflect.dream
 

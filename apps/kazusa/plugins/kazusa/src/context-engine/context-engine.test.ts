@@ -508,18 +508,20 @@ describe("Context assembly", () => {
     ).toBe(true);
   });
 
-  it("says when to send a voice message only to someone who can be heard", async () => {
+  it("speaks of voice messages only on a turn offered one, and says whom it is for", async () => {
     const page = {
       characterPage: "# Alice",
       voice: { name: "Alice", who: "Alice is calm and dry." },
     };
-    const anchor = async (voiced: boolean) =>
+    const anchor = async (voiceFor?: string) =>
       contentOf(
-        (await assemble({ ...page, voiced })).messages,
+        (await assemble({ ...page, voiceFor })).messages,
         "think and act as Alice",
       );
-    expect(await anchor(true)).toContain("[voice=");
-    const unheard = await anchor(false);
+    const offered = await anchor("Bob `bob`");
+    expect(offered).toContain("[voice=");
+    expect(offered).toContain("Bob `bob`");
+    const unheard = await anchor();
     expect(unheard).not.toContain("[voice=");
     expect(unheard).not.toContain("voiceMessage");
     expect(unheard).not.toMatch(/\n{3}/);
