@@ -37,7 +37,6 @@ import {
   cloneWorld,
   downloadLiveWorld,
   downloadSize,
-  fetchWorld,
   listWorlds,
   liveSaves,
   publishWorld,
@@ -279,22 +278,11 @@ describe("listWorlds and cloneWorld", () => {
     expect(entry).toHaveProperty("error");
   });
 
-  it("fetches a listed world ahead into library/, moves it in when picked, and shelves it when another is", async () => {
+  it("shelves a listed world whole when another is picked, and moves it back in when it's picked again", async () => {
     const { root, source, live } = kazusa();
-    await fetchWorld(root, "demo");
+    await cloneWorld(root, "demo");
     const shelf = path.join(root, "apps/kazusa/library/demo");
-    expect(git(shelf, "rev-parse", PLAY)).toBe(
-      git(source, "rev-parse", "v0.2.0^{commit}"),
-    );
-    // Picking it is a move: nothing is fetched.
-    rmSync(source, { recursive: true, force: true });
-    expect(await cloneWorld(root, "demo")).toBe("demo");
-    expect(existsSync(shelf)).toBe(false);
-    expect(
-      readFileSync(path.join(live, "shared/wiki/concepts/lore.md"), "utf8"),
-    ).toBe("New lore.\n");
-    // Picking the starter instead puts it back, whole, leaving this
-    // machine's state behind.
+    // Picking the starter instead shelves it, leaving this machine's state.
     put(path.join(live, "assets/cover.webp"), "cover");
     put(path.join(live, ".state/kept.txt"), "mine");
     put(
@@ -307,6 +295,13 @@ describe("listWorlds and cloneWorld", () => {
     expect(existsSync(path.join(shelf, "assets/cover.webp"))).toBe(true);
     expect(existsSync(path.join(live, "assets"))).toBe(false);
     expect(existsSync(path.join(live, ".state/kept.txt"))).toBe(true);
+    // Picking it again is a move: nothing is fetched.
+    rmSync(source, { recursive: true, force: true });
+    expect(await cloneWorld(root, "demo")).toBe("demo");
+    expect(existsSync(shelf)).toBe(false);
+    expect(
+      readFileSync(path.join(live, "shared/wiki/concepts/lore.md"), "utf8"),
+    ).toBe("New lore.\n");
   });
 
   it("keeps what the machine already has in world/, such as the Gateway's token", async () => {

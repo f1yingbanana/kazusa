@@ -40,7 +40,7 @@ can watch, or jump in as any of them. Bring your own character cards, or ask
 ARONA, the built-in admin, to build a whole world from one prompt.
 
 Kazusa works with any setting. The screenshots here come from one example world,
-[Kivotos](https://github.com/f1yingbanana/kazusa-cute-and-funny-world-of-kivotos),
+[Kivotos](https://github.com/openrp-worlds/kazusa-cute-and-funny-world-of-kivotos),
 a Blue Archive world.
 
 <picture>

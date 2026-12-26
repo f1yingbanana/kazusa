@@ -24,7 +24,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success)
     return Response.json({ error: "Which world?" }, { status: 400 });
   try {
-    return Response.json(await setup.prepare(parsed.data.id, request.signal));
+    return Response.json(await setup.prepare(parsed.data.id));
   } catch (error) {
     if (request.signal.aborted)
       return Response.json({ cancelled: true }, { status: 409 });

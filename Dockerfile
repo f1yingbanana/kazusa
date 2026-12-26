@@ -81,7 +81,7 @@ RUN for dir in cache server/route-cache; do \
     && cp apps/web/.next/BUILD_ID apps/web/.next/$dir/.kazusa-build; \
   done
 
-# Worlds fetched ahead or set aside, and what Next keeps of rendered pages.
+# Worlds setup set back or set aside, and what Next keeps of rendered pages.
 LABEL kazusa.writable="/app/apps/kazusa/library /app/apps/kazusa/old-worlds /app/apps/web/.next/cache /app/apps/web/.next/server/route-cache"
 EXPOSE 3000
 CMD ["sh", "-c", "node scripts/provider-key.mjs && exec node scripts/dev.mjs --container"]

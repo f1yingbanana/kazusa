@@ -34,7 +34,7 @@ Kazusa 是一个多智能体世界模拟器。可以把它想象成模拟人生�
 
 每个角色都有自己的需求、目标、承诺和记忆。他们会安排自己的一天，到处走动，碰见彼此，并记住发生过的事。你可以在一旁看着，也可以随时化身成其中任何一个角色。带上你自己的角色卡，或者让内置管理员 ARONA 用一句话帮你搭出一整个世界。
 
-Kazusa 适用于任何设定。这里的截图都来自一个示例世界：[基沃托斯（Kivotos）](https://github.com/f1yingbanana/kazusa-cute-and-funny-world-of-kivotos)，一个蔚蓝档案的世界。
+Kazusa 适用于任何设定。这里的截图都来自一个示例世界：[基沃托斯（Kivotos）](https://github.com/openrp-worlds/kazusa-cute-and-funny-world-of-kivotos)，一个蔚蓝档案的世界。
 
 <picture>
   <img src=".github/assets/scene-full.jpg" alt="示例世界里的一幕：杏山和纱说 Huh?! No showdown! Can't you see I'm eating a tart?!" />

@@ -77,35 +77,32 @@ apps/kazusa/
 
 ### Worlds, Setup and Providers
 
-- **Worlds and the live world**: each world is its own repository, listed in
-  `apps/kazusa/world-sources.json`; setup lists them by `package.json` alone (a
-  shallow peek) and clones only the one picked; `apps/kazusa/base.json` is the
-  config every world shares. A world's `package.json` is npm's (`name` a lasting
-  slug, `displayName`, semver `version` raised with each release, `author`,
-  `homepage`, `repository`, `private: true`) with Kazusa's under `kazusa`:
-  `title` (the setup guide's label, else `displayName`), `systemAgent`,
-  `defaultGroup`, `defaultUserCharacter` (who the setup guide picks for the
-  person to play; saved as `config.user.defaultCharacter`, played on the world's
-  first start), `renames`, and `config` (merged into the plugin's config at
-  setup; it must name the operator, `config.user`, which has no default).
-  Schema: `WorldPackageSchema` in `@kazusa/client`; the plugin reads it in
+- **Worlds and the live world**: each world is its own repository. Kazusa comes
+  with the empty `starter` alone; `apps/kazusa/world-sources.json` names the
+  registries whose newest worlds setup lists, and can list repositories too,
+  which it peeks at by `package.json`. It clones only the one picked;
+  `apps/kazusa/base.json` is the config every world shares. A world's
+  `package.json` is npm's (`name` a lasting slug, `displayName`, semver
+  `version` raised with each release, `author`, `homepage`, `repository`,
+  `private: true`) with Kazusa's under `kazusa`: `title` (the setup guide's
+  label, else `displayName`), `systemAgent`, `defaultGroup`,
+  `defaultUserCharacter` (who the setup guide picks for the person to play;
+  saved as `config.user.defaultCharacter`, played on the world's first start),
+  `renames`, and `config` (merged into the plugin's config at setup; it must
+  name the operator, `config.user`, which has no default). Schema:
+  `WorldPackageSchema` in `@kazusa/client`; the plugin reads it in
   `src/world/package.ts` (the credit on `GET /kazusa/world`). Field rules:
   [worlds](worlds.md). The setup guide (`apps/web/lib/setup/setup.ts`) clones
   the picked world's newest release into the git-ignored `world/`
   (`scripts/world.mjs clone`, over `src/world/repo.ts`; git shipped in `git/`),
-  which is the Gateway's cwd, so playing never touches the Kazusa repo. From the
-  moment setup is first shown it also fetches the first listed world ahead into
-  the git-ignored `library/<id>/` (`world.mjs prefetch`): picking it moves it
-  in, a pick of it mid-fetch waits on that fetch, and a listed world picked and
-  then swapped goes back there. Whatever stays is a finished world the system
-  agent reads while building another (`world-project`). It is on unless the
-  player unticked the Windows installer's "Download Kivotos" component, which
-  writes `{ "fetchAhead": false }` to `apps/kazusa/install.json`. An in-app
-  update keeps the file; running the installer again writes it afresh from its
-  checkbox. **Nothing from an older Kazusa is migrated**: a set-up world that
-  isn't a clone never starts, and the frontend offers Start a new world, which
-  moves it to `old-worlds/` (worlds §3). A new world, or a change to one, goes
-  in its own repository; worlds hold no SQLite.
+  which is the Gateway's cwd, so playing never touches the Kazusa repo. A
+  repository listed there that was picked and then swapped waits in the
+  git-ignored `library/<id>/`. Before 0.12 Kazusa listed Kivotos and fetched it
+  there ahead of the pick, so older installs may still have it. **Nothing from
+  an older Kazusa is migrated**: a set-up world that isn't a clone never starts,
+  and the frontend offers Start a new world, which moves it to `old-worlds/`
+  (worlds §3). A new world, or a change to one, goes in its own repository;
+  worlds hold no SQLite.
 - **Canon, play, checkpoints, saves and updates** (design agreed 2026-11-05,
   repositories, saves and updates redesigned 2026-11-14; worlds as clones and
   updates built for `main`, the rest not: [worlds](worlds.md) §2, §4, status in

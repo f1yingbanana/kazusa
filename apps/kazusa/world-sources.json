@@ -1,10 +1,4 @@
 {
   "registries": ["https://openrp.ai"],
-  "worlds": [
-    {
-      "id": "blue-archive",
-      "provider": "git",
-      "url": "https://github.com/f1yingbanana/kazusa-cute-and-funny-world-of-kivotos.git"
-    }
-  ]
+  "worlds": []
 }

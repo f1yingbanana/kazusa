@@ -491,7 +491,6 @@ SetCompressor /SOLID lzma
 ShowInstDetails nevershow
 
 !include "MUI2.nsh"
-!include "Sections.nsh"
 
 !define MUI_ICON "${path.join(stage, "Kazusa.ico")}"
 !define MUI_UNICON "${path.join(stage, "Kazusa.ico")}"
@@ -499,9 +498,6 @@ ShowInstDetails nevershow
 !define MUI_DIRECTORYPAGE_TEXT_TOP "Kazusa and your world will be kept in this folder. To update, keep the folder you installed to: your world stays as it is."
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckFolder
 !insertmacro MUI_PAGE_DIRECTORY
-
-!define MUI_COMPONENTSPAGE_NODESC
-!insertmacro MUI_PAGE_COMPONENTS
 
 !insertmacro MUI_PAGE_INSTFILES
 
@@ -578,8 +574,7 @@ Function LaunchKazusa
   Exec '"$SYSDIR\\cmd.exe" ${launch}'
 FunctionEnd
 
-Section "Kazusa" SecKazusa
-  SectionIn RO
+Section "Kazusa"
   !insertmacro WaitUntilStopped
   !insertmacro RemoveAppFiles
   SetOutPath "$INSTDIR"
@@ -606,24 +601,6 @@ Section "Kazusa" SecKazusa
   WriteRegStr HKCU "${uninstallKey}" "DisplayVersion" "${version}"
   WriteRegStr HKCU "${uninstallKey}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${uninstallKey}" "UninstallString" '"$INSTDIR\\Uninstall.exe"'
-SectionEnd
-
-; Every install writes the choice afresh; off leaves the world for the pick.
-Section "Download Kivotos, the example world, while you set up (over 1 GB)" SecFetch
-SectionEnd
-
-Section "-Remember the download choice"
-  SectionGetFlags \${SecFetch} $0
-  IntOp $0 $0 & \${SF_SELECTED}
-  CreateDirectory "$INSTDIR\\apps\\kazusa"
-  FileOpen $1 "$INSTDIR\\apps\\kazusa\\install.json" w
-  IntCmp $0 \${SF_SELECTED} fetchOn
-  FileWrite $1 '{"fetchAhead":false}'
-  Goto fetchWritten
-  fetchOn:
-  FileWrite $1 '{"fetchAhead":true}'
-  fetchWritten:
-  FileClose $1
 SectionEnd
 
 Section Uninstall

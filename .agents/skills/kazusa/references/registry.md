@@ -232,8 +232,8 @@ It's done by hand, by the owner of both ends:
 4. In the creator's own world, set `kazusa.published.registry`,
    `kazusa.published.world` and `kazusa.published.page` with `git config`. The
    next version is then an update of that world.
-5. Change the address in `apps/kazusa/world-sources.json`. Setup shows a world
-   that's both there and at a registry once.
+5. If `apps/kazusa/world-sources.json` lists it, take it out once the registry
+   does. Until then, setup shows a world that's in both once.
 
 ## From plain files
 

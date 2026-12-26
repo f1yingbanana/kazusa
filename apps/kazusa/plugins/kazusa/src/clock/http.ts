@@ -92,15 +92,16 @@ export function registerClockHttp(
     await clock.init();
     const clockState = toClockState(clock);
     const named = worldConfigOf(api.pluginConfig?.world);
+    // Read on each request, so editing the file needs no restart.
+    const credit = worldCredit(options?.worldDir ?? process.cwd());
     const worldMeta: WorldMeta = options?.getWorldMeta
       ? await options.getWorldMeta()
       : {
-          title: named.title ?? "Kivotos",
+          title: named.title ?? credit?.name ?? "Kazusa",
           summary: named.summary ?? "Kazusa multi-agent roleplay society",
           accent: named.accent,
           visitorNote: named.visitorNote,
-          // Read on each request, so editing the file needs no restart.
-          package: worldCredit(options?.worldDir ?? process.cwd()),
+          package: credit,
           update: availableUpdate(options?.worldDir ?? process.cwd()),
         };
 
