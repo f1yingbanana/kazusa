@@ -414,12 +414,15 @@ export async function listWorlds(root, given) {
     );
   }
   const running = kazusaVersion(root);
+  // By its repository only where it's listed as that: a repository may hold
+  // other worlds, each with its own page.
+  const isPaged = remote.some(({ id }) => id === found?.page);
   const isGiven = ({ id, url }) =>
     id === own && isOwnGiven
       ? true
       : [id, url].some((one) => sameRepo(one, given)) ||
         (found !== undefined &&
-          (id === found.page || sameRepo(url, found.repository)));
+          (isPaged ? id === found.page : sameRepo(url, found.repository)));
   return remote.map((world) => ({
     ...world,
     ...(given && isGiven(world) ? { given: true } : {}),

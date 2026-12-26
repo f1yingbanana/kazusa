@@ -1125,6 +1125,13 @@ describe("a registry", () => {
     expect(await given(root)).toEqual([]);
     expect(await given(root, `${seen.origin}/start/2`)).toEqual([]);
 
+    // Another world in the same repository isn't it.
+    seen.others = [
+      { ...seen.world, id: "other", page: `${seen.origin}/me/other` },
+      seen.world,
+    ];
+    expect(await given(root, permanent)).toMatchObject([{ id: page }]);
+
     // One that isn't among the newest is there too, first.
     seen.others = Array.from({ length: 5 }, (_, at) => ({
       ...seen.world,
