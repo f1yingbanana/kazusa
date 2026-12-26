@@ -192,9 +192,9 @@ updates. Its creator releases there once more with
 
 in `package.json`. A copy that takes that version asks the page's registry from
 then on (`findMoved`, `moveTo`), and only once a version from there is here and
-checked.
-It keeps its game: nothing but where updates come from changes. A Kazusa before
-0.12 ignores `movedTo` and stays where it is until it's updated itself.
+checked. It keeps its game: nothing but where updates come from changes. A
+Kazusa before 0.12 ignores `movedTo` and stays where it is until it's updated
+itself.
 
 **Giving the repository itself to the registry** suits a world too large for one
 upload, or with many copies in versions that don't know `movedTo`. GitHub sends
@@ -266,7 +266,9 @@ may be one Windows keeps for itself, such as `aux.md`.
 machine of whoever starts the world, so `includesOf` works out which of the two
 it brings, a registry says so in `includes`, and people read it before they
 start the world or update it. Code is any file whose name isn't a known kind of
-data, and any plugin the manifest loads. `kazusa.config` is still held to a
-list: a setting such as `memory.embedding.baseUrl` would send players' keys
-elsewhere, and no warning says so. Plugin settings under the ID `kazusa` are
-left out for the same reason.
+data, and any plugin the manifest loads; in an update, also any file in a
+plugin's folder. Skills count wherever OpenClaw reads them, and so does a page
+it has a character's AI go by, such as `workspaces/<id>/AGENTS.md`.
+`kazusa.config` is still held to a list: a setting such as
+`memory.embedding.baseUrl` would send players' keys elsewhere, and no warning
+says so. Plugin settings under the ID `kazusa` are left out for the same reason.

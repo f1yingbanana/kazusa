@@ -259,10 +259,9 @@ other file in `shared/` or a character's folder that its last version given out
 has. Not a commit its creator made by hand: that may have what play wrote. A
 file of no kind Kazusa knows that isn't in that version, one beside a plugin's
 code included, may be play's, so it stays behind, and one in `shared/` is named
-(`skipped`). **Never**: chats, diaries, saves and
-keys. `package.json` is written anew (`releaseManifest`), and pictures lose what
-their files say of how they were made (where a photo was taken, the words an
-image model was given).
+(`skipped`). **Never**: chats, diaries, saves and keys. `package.json` is
+written anew (`releaseManifest`), and pictures lose what their files say of how
+they were made (where a photo was taken, the words an image model was given).
 
 **What play has written in never goes.** A night rewrites a character's own
 pages, so before their first night changes anything, `MEMORY.md` and `wiki/` are
