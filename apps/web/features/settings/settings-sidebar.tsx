@@ -38,6 +38,7 @@ export function SettingsSidebar({ onNavigated }: SectionSidebarProps) {
   const t = useTranslations("settings");
   const openSettings = useOpenSettings();
   const allowed = useAllowedSettingsCategories();
+  const { canManage } = useAccess();
   const active = useActiveSettingsCategory();
 
   return (
@@ -64,7 +65,10 @@ export function SettingsSidebar({ onNavigated }: SectionSidebarProps) {
                           </span>
                         }
                         title={t(`tabs.${item.id}.label`)}
-                        sub={t(`tabs.${item.id}.description`)}
+                        sub={t(
+                          (!canManage && item.invitedDescription) ||
+                            `tabs.${item.id}.description`,
+                        )}
                         onClick={() => {
                           openSettings(item.id);
                           onNavigated?.();

@@ -157,6 +157,9 @@
         "label": "アップデート",
         "description": "Kazusaとワールドのバージョン"
       }
+    },
+    "invited": {
+      "chat-apps": "あなたのDiscordアカウント"
     }
   },
   "appearance": {
@@ -3048,7 +3051,6 @@
     },
     "chatApps": {
       "title": "チャットアプリ",
-      "description": "外部のチャットアプリと連携します。",
       "discord": {
         "title": "Discord",
         "description": "Discord上で直接メッセージを送受信します。",
@@ -3061,10 +3063,11 @@
         "off": "未接続"
       },
       "account": {
-        "titleFallback": "あなたのアカウント",
-        "detailLinked": "連携済みアカウントです。ボットがあなたのDiscordユーザーを識別します。",
-        "detailReady": "ボットがあなたを識別できるよう、アカウントを連携してください。",
+        "titleFallback": "あなたのDiscordアカウント",
+        "detailLinked": "連携チャンネルでは、自分のキャラクターとして発言します。",
+        "detailReady": "連携すると、Discordで自分のキャラクターとして発言できます。",
         "detailNeedsBot": "連携するにはボットが接続されている必要があります。",
+        "detailOwnersBotOff": "オーナーのDiscordボットが接続されていません。",
         "loading": "読み込み中…",
         "unlink": "解除",
         "link": "連携",

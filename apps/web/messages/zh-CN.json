@@ -157,6 +157,9 @@
         "label": "更新",
         "description": "Kazusa 和世界的版本"
       }
+    },
+    "invited": {
+      "chat-apps": "你的 Discord 账号"
     }
   },
   "appearance": {
@@ -3048,7 +3051,6 @@
     },
     "chatApps": {
       "title": "聊天应用",
-      "description": "连接外部聊天应用。",
       "discord": {
         "title": "Discord",
         "description": "直接在 Discord 中收发消息。",
@@ -3061,10 +3063,11 @@
         "off": "未连接"
       },
       "account": {
-        "titleFallback": "你的账号",
-        "detailLinked": "已关联你的账号，机器人已知道哪个 Discord 用户是你。",
-        "detailReady": "关联你的账号，让机器人知道哪个 Discord 用户是你。",
+        "titleFallback": "你的 Discord 账号",
+        "detailLinked": "在已关联频道中，你会以自己的角色发言。",
+        "detailReady": "关联后，你可以在 Discord 中以自己的角色发言。",
         "detailNeedsBot": "关联账号前需要先连接机器人。",
+        "detailOwnersBotOff": "世界所有者的 Discord 机器人未连接。",
         "loading": "加载中…",
         "unlink": "解除关联",
         "link": "关联",

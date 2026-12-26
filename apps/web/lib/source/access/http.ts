@@ -1,4 +1,5 @@
-import type { AccessChange, WorldAccess } from "@/lib/auth/world-access";
+import type { WorldAccess } from "@kazusa/client";
+import type { AccessChange } from "@/lib/auth/world-access";
 import { buildUrl, postJson, request } from "../http";
 
 export type { WorldAccess };

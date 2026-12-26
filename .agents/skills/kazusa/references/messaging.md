@@ -372,8 +372,10 @@ in the chat and can't join it) gets a 🚫 reaction, and its writer a direct
 message saying why (Add Reactions); so does a stranger's line in a linked direct
 chat's channel, without the message. A guest's line comes in as one line: their
 own line break could start what reads as someone else's record. Unlinked, they
-are a guest again. Only the operator has settings until collaborators come. Not
-yet: lines said while the bot was disconnected are not posted later.
+are a guest again, as is someone invited who may no longer play
+([auth](auth.md#several-players)); in a chat that is the operator's alone,
+someone invited is told nobody heard them. Not yet: lines said while the bot was
+disconnected are not posted later.
 
 ## People at the keyboard (`user:`)
 

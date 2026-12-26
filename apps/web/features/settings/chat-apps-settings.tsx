@@ -57,7 +57,13 @@ function BotState({ status }: { status: BridgeStatus | "unknown" }) {
   return <StatusPill tone={tone} label={label} />;
 }
 
-function AccountRow({ bot }: { bot: string | null }) {
+function AccountRow({
+  bot,
+  isOwner,
+}: {
+  bot: string | null;
+  isOwner: boolean;
+}) {
   const t = useTranslations("settingsPages.chatApps.account");
   const ui = useTranslations("ui");
   const [code, setCode] = useState<{ code: string; until: number } | null>(
@@ -115,11 +121,16 @@ function AccountRow({ bot }: { bot: string | null }) {
       icon={<RowBadge icon={<UserRoundIcon />} />}
       title={linked ? linked.name : t("titleFallback")}
       detail={
-        linked
-          ? t("detailLinked")
-          : bot
-            ? t("detailReady")
-            : t("detailNeedsBot")
+        // The owner sees their bot's state beside this.
+        !data
+          ? undefined
+          : !bot && !isOwner
+            ? t("detailOwnersBotOff")
+            : linked
+              ? t("detailLinked")
+              : bot
+                ? t("detailReady")
+                : t("detailNeedsBot")
       }
       action={
         error && !data ? null : !data ? (
@@ -444,9 +455,11 @@ function NewChannelGroup({
   );
 }
 
+/** Someone invited sees only their own account: the rest is the owner's. */
 export function ChatAppsSettings() {
   const t = useTranslations("settingsPages.chatApps");
   const bridges = useBridges();
+  const isOwner = bridges.enabled;
   const account = useBridgeAccount();
   const status: BridgeStatus | "unknown" =
     bridges.data?.discord.status ??
@@ -460,11 +473,11 @@ export function ChatAppsSettings() {
   const links = bridges.data?.links ?? [];
 
   return (
-    <SettingsPage title={t("title")} description={t("description")}>
+    <SettingsPage title={t("title")}>
       <SettingsSection
         title={t("discord.title")}
         description={t("discord.description")}
-        action={<BotState status={status} />}
+        action={isOwner ? <BotState status={status} /> : undefined}
       >
         {bridges.error || account.error ? (
           <Callout tone="danger" title={t("discord.loadErrorTitle")}>
@@ -473,7 +486,7 @@ export function ChatAppsSettings() {
         ) : null}
 
         <SettingsGroup>
-          <AccountRow bot={bot} />
+          <AccountRow bot={bot} isOwner={isOwner} />
           {bridges.data ? (
             <BotRow
               status={bridges.data.discord.status}
@@ -483,61 +496,65 @@ export function ChatAppsSettings() {
           ) : null}
         </SettingsGroup>
 
-        <div className="flex flex-col gap-3 pt-1">
-          <h3 className="text-xs font-extrabold text-ui-soft">
-            {t("channels.heading")}
-          </h3>
-          {links.length ? (
-            <SettingsGroup>
-              {links.map((link) => (
-                <ChannelRow key={link.chatId} {...link} />
-              ))}
-            </SettingsGroup>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-ui-line p-4">
-              <Note>{t("channels.emptyNote")}</Note>
+        {isOwner ? (
+          <>
+            <div className="flex flex-col gap-3 pt-1">
+              <h3 className="text-xs font-extrabold text-ui-soft">
+                {t("channels.heading")}
+              </h3>
+              {links.length ? (
+                <SettingsGroup>
+                  {links.map((link) => (
+                    <ChannelRow key={link.chatId} {...link} />
+                  ))}
+                </SettingsGroup>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-ui-line p-4">
+                  <Note>{t("channels.emptyNote")}</Note>
+                </div>
+              )}
+              <NewChannelGroup disabled={!bot} link={bridges.link} />
             </div>
-          )}
-          <NewChannelGroup disabled={!bot} link={bridges.link} />
-        </div>
 
-        <Folds>
-          <Fold value="bot-setup" title={t("setupGuide.title")}>
-            <ol className="ms-5 flex list-decimal flex-col gap-1.5 pt-1 leading-relaxed text-ui-soft">
-              <li>
-                {t.rich("setupGuide.step1", {
-                  portal: (chunks) => (
-                    <a
-                      href="https://discord.com/developers/applications"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline underline-offset-4 hover:text-ui-ink"
-                    >
-                      {chunks}
-                    </a>
-                  ),
-                })}
-              </li>
-              <li>{t("setupGuide.step2")}</li>
-              <li>
-                {t.rich("setupGuide.step3", {
-                  bot: (chunks) => (
-                    <code className="font-[ui-monospace,monospace] text-xs">
-                      {chunks}
-                    </code>
-                  ),
-                  commands: (chunks) => (
-                    <code className="font-[ui-monospace,monospace] text-xs">
-                      {chunks}
-                    </code>
-                  ),
-                })}
-              </li>
-              <li>{t("setupGuide.step4")}</li>
-              <li>{t("setupGuide.step5")}</li>
-            </ol>
-          </Fold>
-        </Folds>
+            <Folds>
+              <Fold value="bot-setup" title={t("setupGuide.title")}>
+                <ol className="ms-5 flex list-decimal flex-col gap-1.5 pt-1 leading-relaxed text-ui-soft">
+                  <li>
+                    {t.rich("setupGuide.step1", {
+                      portal: (chunks) => (
+                        <a
+                          href="https://discord.com/developers/applications"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline underline-offset-4 hover:text-ui-ink"
+                        >
+                          {chunks}
+                        </a>
+                      ),
+                    })}
+                  </li>
+                  <li>{t("setupGuide.step2")}</li>
+                  <li>
+                    {t.rich("setupGuide.step3", {
+                      bot: (chunks) => (
+                        <code className="font-[ui-monospace,monospace] text-xs">
+                          {chunks}
+                        </code>
+                      ),
+                      commands: (chunks) => (
+                        <code className="font-[ui-monospace,monospace] text-xs">
+                          {chunks}
+                        </code>
+                      ),
+                    })}
+                  </li>
+                  <li>{t("setupGuide.step4")}</li>
+                  <li>{t("setupGuide.step5")}</li>
+                </ol>
+              </Fold>
+            </Folds>
+          </>
+        ) : null}
       </SettingsSection>
     </SettingsPage>
   );

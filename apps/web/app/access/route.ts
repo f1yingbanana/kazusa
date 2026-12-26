@@ -2,6 +2,8 @@ import {
   VIEWER_PERSON_HEADER,
   VIEWER_ROLE_HEADER,
   writePerson,
+  type Member,
+  type WorldAccess,
 } from "@kazusa/client";
 import { accessError, requireMaintainer } from "../../lib/auth/access";
 import { recheckStreams } from "../../lib/auth/open-streams";
@@ -11,8 +13,6 @@ import {
   personOf,
   readWorldAccess,
   type AccessChange,
-  type Member,
-  type WorldAccess,
 } from "../../lib/auth/world-access";
 import { readSmallJson } from "../../lib/read-capped";
 

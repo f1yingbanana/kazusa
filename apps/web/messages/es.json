@@ -157,6 +157,9 @@
         "label": "Actualizaciones",
         "description": "Versiones de Kazusa y del mundo"
       }
+    },
+    "invited": {
+      "chat-apps": "Tu cuenta de Discord"
     }
   },
   "appearance": {
@@ -3048,7 +3051,6 @@
     },
     "chatApps": {
       "title": "Apps de chat",
-      "description": "Conecta aplicaciones de chat externas.",
       "discord": {
         "title": "Discord",
         "description": "Envía y recibe mensajes directamente en Discord.",
@@ -3061,10 +3063,11 @@
         "off": "Sin conectar"
       },
       "account": {
-        "titleFallback": "Tu cuenta",
-        "detailLinked": "Tu cuenta, para que el bot sepa qué usuario de Discord eres tú.",
-        "detailReady": "Vincula tu cuenta para que el bot sepa qué usuario de Discord eres tú.",
+        "titleFallback": "Tu cuenta de Discord",
+        "detailLinked": "En los canales vinculados, hablas como tu personaje.",
+        "detailReady": "Vincúlala para hablar allí como tu personaje.",
         "detailNeedsBot": "Para vincular se necesita un bot conectado.",
+        "detailOwnersBotOff": "El bot de Discord del dueño no está conectado.",
         "loading": "Cargando…",
         "unlink": "Desvincular",
         "link": "Vincular",

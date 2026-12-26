@@ -10,11 +10,12 @@ export function fakePlayers(
   playing: Readonly<Record<string, string>> = {},
   operator: Operator = { id: "user:sensei", name: "Sensei" },
 ): Players {
+  const actorOf = (person: string): Actor | undefined => {
+    const id = playing[person];
+    return id ? { id, name: id[0].toUpperCase() + id.slice(1) } : undefined;
+  };
   const playerOf = (person: Person): Player => {
-    const id = playing[person.id];
-    const actor: Actor | undefined = id
-      ? { id, name: id[0].toUpperCase() + id.slice(1) }
-      : undefined;
+    const actor = actorOf(person.id);
     return {
       person,
       playing: async () => actor,
@@ -29,6 +30,8 @@ export function fakePlayers(
   return {
     operator,
     owner,
+    playing: async (person) => actorOf(person),
+    playingNow: (person) => playing[person],
     of: (viewer) => {
       if (viewer.role === "visitor") throw new Error("A visitor is nobody.");
       return viewer.role === "owner" ? owner : playerOf(viewer.person);

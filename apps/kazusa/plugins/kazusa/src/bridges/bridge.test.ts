@@ -80,7 +80,7 @@ function setup() {
       return id;
     },
   );
-  const linkAccount = vi.fn<BridgeDeps["linkAccount"]>(async () => {});
+  const linkAccount = vi.fn<BridgeDeps["linkAccount"]>(async () => true);
   const people = new Map<string, LinkedPerson>();
   const chats = new Set(["group:office"]);
   const warn = vi.fn();
@@ -306,6 +306,7 @@ describe("Bridge", () => {
     );
     expect(h.postAsCharacter).toHaveBeenCalledWith({
       chatId: "group:office",
+      person: "user:sensei",
       actor: { id: "sensei", name: "Sensei" },
       text: "I'm here.",
       requestId: "discord:900",
