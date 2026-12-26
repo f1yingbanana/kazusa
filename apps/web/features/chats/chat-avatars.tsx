@@ -96,8 +96,10 @@ export function ChatAvatars({
     return <AvatarStack size={header ? "md" : size}>{portraits}</AvatarStack>;
 
   return (
+    // Fixed columns, not a wrapping row: two faces fill the width exactly, so
+    // at some browser zooms rounding would drop each one onto its own line.
     <span
-      className="flex w-12 shrink-0 flex-wrap justify-center p-1 *:-m-1"
+      className="grid w-12 shrink-0 grid-cols-[repeat(2,1.25rem)] place-items-center p-1 *:-m-1 *:nth-3:last:col-span-2"
       dir="ltr"
     >
       {portraits}
