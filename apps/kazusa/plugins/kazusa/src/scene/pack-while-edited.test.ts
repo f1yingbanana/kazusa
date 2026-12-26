@@ -98,6 +98,19 @@ it("keeps every portrait when an older portraits.json is written over it", async
   expect([...readPortraits(workspace).portraits.keys()]).toHaveLength(3);
 });
 
+it("keeps a portrait whose parts are gone by the time they are written", async () => {
+  for (const part of ["bodies/neutral.png", "patches/shy.webp"]) {
+    const { workspace } = await drawn();
+    other.change = (file, fs) => {
+      if (!file.endsWith("portraits.json")) return;
+      other.change = undefined;
+      fs.rmSync(path.join(workspace, "portraits", part));
+    };
+    await packPortraits(workspace);
+    expect([...readPortraits(workspace).portraits.keys()]).toHaveLength(3);
+  }
+});
+
 it("keeps a sticker whose portrait goes while it is compared", async () => {
   const { workspace } = await drawn();
   await packPortraits(workspace);

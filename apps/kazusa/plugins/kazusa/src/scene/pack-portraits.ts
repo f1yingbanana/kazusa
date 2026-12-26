@@ -397,11 +397,16 @@ export async function packPortraits(workspace: string): Promise<Packed> {
       patches,
     });
     // Last: a whole picture counts until it is gone, so stopping early is safe.
+    const has = (folder: string, name: string) =>
+      readPictures(folder)?.some((picture) => picture.name === name);
     for (const { name, file, modified } of packed) {
       const saved = readPortraitsManifest(workspace).patches?.[name];
       if (
-        fileMtime(file) === modified &&
-        JSON.stringify(saved) === JSON.stringify(patches[name])
+        saved &&
+        JSON.stringify(saved) === JSON.stringify(patches[name]) &&
+        has(bodiesDir, saved.on) &&
+        (!saved.at || has(patchesDir, name)) &&
+        fileMtime(file) === modified
       )
         rmSync(file);
     }
