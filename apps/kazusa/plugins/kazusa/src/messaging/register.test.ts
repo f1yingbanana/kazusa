@@ -695,6 +695,13 @@ describe("send_message SDK integration", () => {
     expect(sentLast()).not.toHaveProperty("voice");
 
     const line = "[voice=trying not to laugh] He sat. On the cake.";
+    // A refused call leaves the offer for the next try.
+    await expect(
+      h.execute({
+        sessionKey: "chat:direct:bob",
+        text: `${line}\n[sticker=none-of-hers]`,
+      }),
+    ).rejects.toThrow("no sticker");
     const sent = await h.execute({
       sessionKey: "chat:direct:bob",
       text: `omg\n${line.replace("] ", "] *gasps* ")}`,

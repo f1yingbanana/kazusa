@@ -773,6 +773,17 @@ describe("Scoring private texts", () => {
     expect(h.snapshot().owed).toEqual({ "chat:direct:bob": NOW + 2 });
   });
 
+  it("owes a question as of its last bubble", async () => {
+    const h = phone(() => ({ ...talk, need: "ASK" }));
+    await h.router.started("alice", "run");
+    await h.router.receive("alice", from("bob", "hey", NOW + 1));
+    await h.router.receive("alice", from("bob", "free later?", NOW + 3));
+    h.setTime(NOW + 5 * 60_000);
+    await h.router.ended("alice", "run", false);
+    expect(h.batches).toEqual([["hey\nfree later?"]]);
+    expect(h.snapshot().owed).toEqual({ "chat:direct:bob": NOW + 3 });
+  });
+
   it("asks nothing mid-turn, and scores what came once the turn is over", async () => {
     const h = phone(() => ({ ...talk, need: "NOTHING" }));
     await h.router.started("alice", "run");
@@ -2335,6 +2346,34 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       expect(turnOver).not.toHaveBeenCalled();
       await router.ended("alice", "run", false);
       expect(turnOver).toHaveBeenCalledExactlyOnceWith("alice");
+    });
+
+    it("says so for a turn that never started, once that is certain", async () => {
+      const h = setupWake({ handoffRetryMs: 0 });
+      const turnOver = vi.fn();
+      let known = (): void => {};
+      const adopted = async () => {
+        await new Promise<void>((resolve) => (known = resolve));
+        return false;
+      };
+      const router = h.restart({ turnOver, adopted });
+      h.deliver.mockImplementationOnce(async (_delivery, lifecycle) => {
+        lifecycle.onAbandoned?.();
+        lifecycle.onSettled?.();
+      });
+      await expect(router.receive("alice", stimulus("a"))).rejects.toThrow(
+        "rejected",
+      );
+      expect(turnOver).toHaveBeenCalledExactlyOnceWith("alice");
+
+      // It may have started: only the transcript tells.
+      h.deliver.mockRejectedValueOnce(new Error("Connection failed"));
+      await expect(router.receive("alice", stimulus("b"))).rejects.toThrow();
+      expect(turnOver).toHaveBeenCalledOnce();
+      await vi.waitFor(() => {
+        known();
+        expect(turnOver).toHaveBeenCalledTimes(2);
+      });
     });
 
     it("hands the brain its messages even if starting the embedding fails", async () => {

@@ -420,17 +420,17 @@ export default definePluginEntry({
       aloud: async (agentId) => {
         const messages = messagesOf();
         if (!messages) return [];
-        const chats = await messages.talkedInPerson(
-          agentId,
-          clock.time() - VOICE_LATELY_MS,
-        );
-        return chats.length
-          ? await messages.recentLines(agentId, chats, clock.time(), [], {
-              closedChunks: 0,
-              minutes: VOICE_LATELY_MS / 60_000,
-              maxTokens: Infinity,
-            })
-          : [];
+        const now = clock.time();
+        const since = now - VOICE_LATELY_MS;
+        const chats = await messages.talkedInPerson(agentId, since);
+        if (!chats.length) return [];
+        const lines = await messages.recentLines(agentId, chats, now, [], {
+          closedChunks: 0,
+          minutes: VOICE_LATELY_MS / 60_000,
+          maxTokens: Infinity,
+        });
+        // A slow conversation's open chunk goes back further.
+        return lines.filter(({ timestamp }) => timestamp >= since);
       },
       evaluate: directDecisions(jevProvider, undefined, { optional: true }),
       rubric: (agentId) => rubricOf(voiceSkills, agentId),

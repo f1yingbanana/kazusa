@@ -1748,7 +1748,10 @@ export class Perception {
           const chat = formatSessionHeader(item.sessionKey);
           const owed = (state.owed ??= {});
           // An older line may come late: the newest is what they owe.
-          owed[chat] = Math.max(owed[chat] ?? 0, item.timestamp);
+          owed[chat] = Math.max(
+            owed[chat] ?? 0,
+            item.burstAt ?? item.timestamp,
+          );
         }
       if (decision.closes) {
         const { ms, holds } = decision.closes;
@@ -2693,6 +2696,8 @@ export class Perception {
                 return;
               state.stopped = true;
               if (!uncertain) {
+                if (delivery.mode === "followup")
+                  this.deps.turnOver?.(delivery.agentId);
                 state.deliveries = state.deliveries?.filter(
                   (item) => item.id !== delivery.id,
                 );
@@ -2841,7 +2846,8 @@ export class Perception {
             state.pending = state.pending.filter(
               (item) => !keys.has(stimulusKey(item)),
             );
-          }
+          } else if (delivery.mode === "followup")
+            this.deps.turnOver?.(failed.agentId);
           state.deliveries = state.deliveries?.filter(
             (item) => item !== delivery,
           );

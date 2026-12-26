@@ -734,29 +734,30 @@ export function registerMessaging(
               // one of other clothes is not refused. Nothing else in a text is
               // read: `*sighs*` goes as typed.
               const own = stickersOf(agentId);
-              const messages = tidyBubbles(
-                linesOf(params.text, agentId),
-                false,
-              ).map((line) => {
-                const bubble = written(line, [], false);
-                // Nothing said, not offered this turn, or to someone else:
-                // a text.
-                if ("voice" in bubble) {
+              const messages = tidyBubbles(linesOf(params.text, agentId), false)
+                .map((line) => {
+                  const bubble = written(line, [], false);
+                  if (!("sticker" in bubble)) return bubble;
+                  const sticker = own?.stickers.get(bubble.sticker);
+                  if (!sticker)
+                    throw new Error(`You have no sticker "${bubble.sticker}".`);
+                  return {
+                    text: stickerText(senderName, sticker),
+                    type: "sticker" as const,
+                    sticker: { name: sticker.name, v: sticker.version },
+                  };
+                })
+                // After every sticker is known: a refused call keeps the offer.
+                .map((bubble) => {
+                  if ("sticker" in bubble) return bubble;
+                  if (!("voice" in bubble)) return bubble.text;
+                  // Nothing said, not offered this turn, or to someone else:
+                  // a text.
                   const said = spokenWords(bubble.text);
                   return said && deps.voice?.use(agentId, params.sessionKey)
                     ? { ...bubble, text: said }
                     : bubble.text;
-                }
-                if (!("sticker" in bubble)) return bubble.text;
-                const sticker = own?.stickers.get(bubble.sticker);
-                if (!sticker)
-                  throw new Error(`You have no sticker "${bubble.sticker}".`);
-                return {
-                  text: stickerText(senderName, sticker),
-                  type: "sticker" as const,
-                  sticker: { name: sticker.name, v: sticker.version },
-                };
-              });
+                });
               // Provider call IDs can repeat within one brain session. Each
               // execution accepts a new send; retained delivery/outbox records
               // own retries without another model call.
