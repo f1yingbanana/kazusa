@@ -124,7 +124,7 @@ const published = new Map<string, string>();
  * it hides, so by bytes alone every one of theirs would look changed here.
  */
 function publishedId(file: string, raw: Buffer, own: string): string {
-  const kind = releaseRule(file, raw.length)?.kind;
+  const kind = releaseRule(file)?.kind;
   if (kind !== "picture" && kind !== "voice") return own;
   let id = published.get(own);
   if (id === undefined) {
@@ -166,7 +166,7 @@ function withUnsent(theirs: Json, mine: Json, sent: Json): Json | undefined {
  * sent: that, and `raw` with a newer release's settings in their place.
  */
 function publishedSettings(file: string, raw: Buffer) {
-  const rule = releaseRule(file, raw.length);
+  const rule = releaseRule(file);
   const text = raw.toString("utf8");
   const sent = rule && releasedSettings(rule, text);
   if (sent === undefined) return undefined;

@@ -345,6 +345,7 @@ export function SetupGuide({
       downloaded: false,
       title: url,
       description: "",
+      includes: [],
       systemAgent: "",
       characters: [],
       groups: [],
@@ -693,6 +694,25 @@ export function SetupGuide({
           <span className="text-sm text-ui-soft tabular-nums">
             {t("cast.selectedCount", { count: cast.size })}
           </span>
+        ) : null}
+        {activeStep === "world" &&
+        worlds.some(({ includes }) => includes.length) ? (
+          // Beside Continue, which stays on screen on a phone. Wider screens
+          // keep its room, so the cards don't move when one is picked.
+          <div className="mb-1 w-full max-w-md sm:min-h-18">
+            {world?.includes.length ? (
+              <Callout
+                icon={<TriangleAlertIcon />}
+                title={t(
+                  world.includes.includes("code")
+                    ? "worldWarning.code"
+                    : "worldWarning.skills",
+                )}
+              >
+                {t("worldWarning.trust")}
+              </Callout>
+            ) : null}
+          </div>
         ) : null}
         {/* With a key saved already, Start is on a step that shows no error of
             its own. */}

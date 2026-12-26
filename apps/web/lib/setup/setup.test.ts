@@ -243,6 +243,26 @@ describe("setup", () => {
     expect(status.worlds[1]?.characters).toEqual([]);
   });
 
+  it("says which of a world's own files act on their own", async () => {
+    const setup = createSetupHere(app);
+    const write = (file: string) => {
+      const full = path.join(app, "world", file);
+      mkdirSync(path.dirname(full), { recursive: true });
+      writeFileSync(full, "");
+    };
+    await setup.prepare("cast-world");
+    write("shared/wiki/places/pier.md");
+    write("shared/.DS_Store");
+    expect((await setup.prepare("cast-world")).includes).toEqual([]);
+    write("shared/skills/bake/SKILL.md");
+    expect((await setup.prepare("cast-world")).includes).toEqual(["skills"]);
+    write("shared/tides/index.mjs");
+    expect((await setup.prepare("cast-world")).includes).toEqual([
+      "code",
+      "skills",
+    ]);
+  });
+
   it("lists a world not yet downloaded by its package.json, and downloads it when picked", async () => {
     const elsewhere = mkdtempSync(path.join(tmpdir(), "kazusa-remote-"));
     renameSync(

@@ -6,6 +6,7 @@ import {
   type WorldMeta,
   type WorldPackage,
 } from "@kazusa/client";
+import { includesChanged } from "./release-files.ts";
 import { downloadedRelease, PLAY, worldGit } from "./repo.ts";
 
 /** The world's own manifest, beside its `shared/` and `workspaces/`. */
@@ -117,5 +118,6 @@ function readAvailableUpdate(live: string): WorldMeta["update"] {
     version: release.version,
     ...(release.notes ? { notes: release.notes } : {}),
     ...(release.url ? { url: release.url } : {}),
+    changes: includesChanged(git, PLAY, release.commit),
   };
 }

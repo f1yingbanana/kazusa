@@ -21,6 +21,10 @@ import {
 import { z } from "zod";
 import { mergeWorldPlugins } from "./world-plugins.ts";
 import { readFrontmatter } from "../../../kazusa/plugins/kazusa/src/markdown/frontmatter.ts";
+import {
+  includesOf,
+  type Included,
+} from "../../../kazusa/plugins/kazusa/src/world/release-files.ts";
 import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   runScript,
@@ -224,6 +228,8 @@ export interface WorldOption {
   readonly description: string;
   /** Cover art: the picture its `package.json`'s `kazusa.cover` names. */
   readonly cover?: string;
+  /** What it brings that acts on its own, as far as is known by now. */
+  readonly includes: readonly Included[];
   /** Who the console is in its chat: who it wears, or itself. */
   readonly systemAgent: string;
   /** The cast; none means there's no cast to choose. */
@@ -241,15 +247,23 @@ export interface WorldOption {
 }
 
 /** A world on offer: `scripts/world.mjs list` gives one per source. */
-export type ListedWorld =
-  | {
-      readonly id: string;
-      readonly downloaded: boolean;
-      readonly bundled?: boolean;
-      readonly cover?: string;
-      readonly package: unknown;
-    }
-  | { readonly id: string; readonly error: string };
+const ListedSchema = z.object({
+  worlds: z.array(
+    z.union([
+      z.object({
+        id: z.string(),
+        downloaded: z.boolean(),
+        bundled: z.boolean().optional(),
+        cover: z.string().optional(),
+        includes: z.array(z.enum(["code", "skills"])).optional(),
+        package: z.unknown(),
+      }),
+      z.object({ id: z.string(), error: z.string() }),
+    ]),
+  ),
+});
+
+export type ListedWorld = z.infer<typeof ListedSchema>["worlds"][number];
 
 /**
  * Which worlds there are and how to get one. `scripts/world.mjs` peeks at each
@@ -271,21 +285,6 @@ export interface Catalog {
     onProgress?: (progress: ScriptProgress) => void,
   ) => Promise<void>;
 }
-
-const ListedSchema = z.object({
-  worlds: z.array(
-    z.union([
-      z.object({
-        id: z.string(),
-        downloaded: z.boolean(),
-        bundled: z.boolean().optional(),
-        cover: z.string().optional(),
-        package: z.unknown(),
-      }),
-      z.object({ id: z.string(), error: z.string() }),
-    ]),
-  ),
-});
 
 /** Peeks take about a second each, all at once; a clone, as long as it takes. */
 export const scriptCatalog: Catalog = {
@@ -645,11 +644,28 @@ export function createSetup(
     if (systemAgent && !defaultCast.includes(systemAgent))
       defaultCast.push(systemAgent);
     const playAs = world.kazusa.defaultUserCharacter?.trim();
+    const files = await Promise.all(
+      ["shared", "workspaces"].map(async (folder) =>
+        (
+          await readdir(path.join(dir, folder), {
+            recursive: true,
+            withFileTypes: true,
+          }).catch(() => [])
+        )
+          .filter((entry) => !entry.isDirectory())
+          .map(({ parentPath, name }) =>
+            path
+              .relative(dir, path.join(parentPath, name))
+              .replaceAll(path.sep, "/"),
+          ),
+      ),
+    );
     return {
       id,
       downloaded: true,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
+      includes: includesOf(files.flat(), world),
       systemAgent: systemAgent ?? CONSOLE_ID,
       characters,
       groups: fields.map(({ field, groups }) => ({
@@ -687,6 +703,7 @@ export function createSetup(
       ...cover,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
+      includes: listed.includes ?? includesOf([], world),
       systemAgent: world.kazusa.systemAgent ?? CONSOLE_ID,
       characters: [],
       groups: [],

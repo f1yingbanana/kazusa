@@ -60,6 +60,7 @@ npm's own fields say what the world is; everything Kazusa needs sits under one
 | `kazusa.defaultGroup`         | The group the setup guide picks to start with: a value of one of the world's anchors.                                                                                             |
 | `kazusa.defaultUserCharacter` | The character the setup guide picks for the person to play (they can pick another, or nobody).                                                                                    |
 | `kazusa.renames`              | Place and concept ids the creator renamed, `{ "old_id": "new_id" }`, so copies follow on update.                                                                                  |
+| `kazusa.movedTo`              | The page at a registry a repository's world went to; copies follow it ([registry](registry.md#worlds-already-on-github)).                                                         |
 | `kazusa.config`               | Merged into the plugin's config (`openclaw.json`) once, at setup. Later edits here don't reach a world. Must name the operator: `user: { id: "user:<name>", name }` (no default). |
 | `repository`                  | Npm's: where the world lives and its updates come from (`{ type: "git", url }`).                                                                                                  |
 
@@ -242,7 +243,7 @@ Settings → Publishing (`world.mjs publish`, `POST /publish`, the owner only)
 puts a world on a registry, and publishing again updates it. It is offered where
 a registry this copy names takes worlds. The person needs an account there and
 nothing else: git and the repository their world goes to never come up. The
-steps, and the list of what a world may have, are in [registry](registry.md).
+steps, and what a world may have, are in [registry](registry.md).
 
 Kazusa puts the files that go in the world's repository as blobs before it asks
 anyone to confirm, so what play writes from then on isn't in them, and commits
@@ -251,13 +252,17 @@ touched. Once it's out, `play` moves to it and `origin` to its repository, so
 what the creator publishes from another machine arrives as an update. A save
 from before stands on the older version, as after any update.
 
-**What goes** (`readRelease`) is a list of what may, never of what may not: the
-World Wiki, backdrops, cover and display picture; each character's pictures,
-stickers and voice; and their own pages with only what was `always known`.
-**Never**: chats, diaries, saves, keys, skills, music and code. `package.json`
-is written anew (`releaseManifest`), with the person playing as nobody in
-particular, and pictures lose what their files say of how they were made (where
-a photo was taken, the words an image model was given).
+**What goes** (`readRelease`): the World Wiki, backdrops, cover and display
+picture; each character's pictures, stickers and voice; their own pages with
+only what was `always known`; skills; its plugins' code and manifests; and any
+other file in `shared/` or a character's folder that its last version given out
+has, or that its creator names in `package.json`: `"files"` lists files and
+folders, as npm's packages do. The rest may be what play wrote, even in a commit
+its creator made by hand, so it stays behind and is named (`skipped`): all of it
+in `shared/`, and in a character's folder what its creator committed. **Never**:
+chats, diaries, saves and keys. `package.json` is written anew
+(`releaseManifest`), and pictures lose what their files say of how they were
+made (where a photo was taken, the words an image model was given).
 
 **What play has written in never goes.** A night rewrites a character's own
 pages, so before their first night changes anything, `MEMORY.md` and `wiki/` are
@@ -300,11 +305,12 @@ the next version). Their pages then go as they are, without dated notes and
 pages made by playing. Once it's out, `.start/` goes (`dropStart`), so the next
 version has them as this one does.
 
-Only worlds started from the starter, or from their own page at the registry,
-can be published, and the registry takes the second kind only from their
-creator. One that is behind its newest version is warned, and can be updated
-first or published without that version's changes ([registry](registry.md)).
-Checkpoints and the review of §4.4 aren't part of it.
+A world started from a page at the registry can only be published by its
+creator. One from a repository can be too, and says where it came from
+([registry](registry.md#worlds-already-on-github)). One that is behind its
+newest version is warned, and can be updated first or published without that
+version's changes ([registry](registry.md)). Checkpoints and the review of §4.4
+aren't part of it.
 
 ## 3. Worlds an older Kazusa made
 

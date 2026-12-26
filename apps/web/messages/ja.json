@@ -3254,6 +3254,9 @@
       "saveDialog": {
         "title": "アップデート前にセーブしますか？",
         "description": "問題が起きた場合、このセーブをロードして元に戻せます。前回のアップデート前セーブは上書きされます。",
+        "code": "このパソコンで新しいコードを実行します",
+        "skills": "新しいAIスキルがあります",
+        "trust": "作者を信頼できる場合だけ更新してください。",
         "updateWithoutSaving": "セーブせずに更新",
         "saveThenUpdate": "セーブして更新",
         "supervisedNote": "セーブにはKazusaアプリ、または <code>npm run dev</code> が必要です。",
@@ -3309,18 +3312,40 @@
       "openWiki": "Wikiを開く",
       "private": "公開されないもの",
       "privateDetail": "チャット、日記、セーブデータ、キー、プレイ中の記憶。",
+      "codeAndSkills": "コードとAIスキルを含みます",
+      "includesCode": "コードを含みます",
+      "includesSkills": "AIスキルを含みます",
+      "warned": "プレイヤーには、始める前に警告が表示されます。",
+      "yoursFrom": "このワールドは{repository}から来ています",
+      "yoursElsewhere": "このワールドはここで始めたものではありません",
+      "yours": "自分のワールドの場合だけ公開してください。",
+      "move": "{place}のプレイヤーを移す",
+      "moveDetail": "<repository></repository>にある<code>package.json</code>の<code>kazusa</code>にこの行を追加し、そこでもう一度リリースしてください。",
+      "moved": "完了",
+      "copy": "コピー",
+      "copied": "コピーしました",
+      "copyFailed": "コピーできませんでした",
       "privateCurrent": "チャット、日記、セーブデータ、キー。",
       "current": "今の記憶を公開",
       "currentOff": "プレイ中の記憶は公開されません。",
       "currentOn": "プレイ中の記憶も永久に公開されます。",
       "blank": "{count}人のキャラクターが、誰のことも知らない状態で始まります",
       "skipped": "含まれないファイル：{count}件",
-      "skippedWhy": "対応していない形式か、大きすぎます：{files}",
+      "skippedWhy": "対応していない形式か、大きすぎるか、プレイ中に作られたものです：{files}",
+      "tooBig": {
+        "all": "このワールドは上限（{limit}）を超えています。",
+        "page": "Wikiが上限（{limit}）を超えています。",
+        "memory": "キャラクターの記憶が上限（{limit}）を超えています。",
+        "settings": "設定ファイルが上限（{limit}）を超えています。",
+        "picture": "画像が上限（{limit}）を超えています。",
+        "voice": "ボイスが上限（{limit}）を超えています。"
+      },
+      "fileCount": "{count, number}ファイル",
+      "pageCount": "{count, number}ページ",
       "problems": {
         "not-yours": "公開できるのは、自分で始めたワールドだけです。",
         "updating": "先にアップデートを終えてください。",
         "unnamed": "公開するには、このワールドの名前を変えてください。",
-        "too-big": "大きすぎます。上限は合計1 GB、ボイス200 MB、Wiki 5,000ページ（25 MB）です。",
         "changed": "公開中にこのワールドが変わりました。"
       },
       "nameIt": "名前を変更",
@@ -3419,6 +3444,11 @@
       "action": "新しいワールドを始める"
     },
     "guide": {
+      "worldWarning": {
+        "code": "このパソコンでコードを実行します",
+        "skills": "作者のAIスキルを使います",
+        "trust": "作者を信頼できる場合だけ始めてください。"
+      },
       "stepsNavLabel": "セットアップ手順",
       "steps": {
         "world": "ワールド",
