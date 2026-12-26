@@ -425,10 +425,14 @@ export default definePluginEntry({
           clock.time() - VOICE_LATELY_MS,
         );
         return chats.length
-          ? await messages.recentLines(agentId, chats, clock.time())
+          ? await messages.recentLines(agentId, chats, clock.time(), [], {
+              closedChunks: 0,
+              minutes: VOICE_LATELY_MS / 60_000,
+              maxTokens: Infinity,
+            })
           : [];
       },
-      evaluate: decide,
+      evaluate: directDecisions(jevProvider, undefined, { optional: true }),
       rubric: (agentId) => rubricOf(voiceSkills, agentId),
       record: (agentId, record) =>
         openDecisionDatabase({
@@ -441,6 +445,7 @@ export default definePluginEntry({
     const perception = registerPerception(api, {
       clock,
       prepare: moments.prepare,
+      turnOver: moments.over,
       evaluateDecision: decide,
       assembleDecisionContext,
       broadcaster,

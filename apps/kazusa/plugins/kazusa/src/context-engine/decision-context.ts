@@ -438,6 +438,23 @@ export type PerceptionSkillRubric = z.infer<typeof PerceptionRubricSchema> & {
   readonly reply: ReplyRubric;
 };
 
+const isParts = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** `written`, with what it leaves out at any depth taken from `ours`. */
+function filledIn(ours: unknown, written: unknown): unknown {
+  if (!isParts(ours) || !isParts(written)) return written;
+  return {
+    ...ours,
+    ...Object.fromEntries(
+      Object.entries(written).map(([key, value]) => [
+        key,
+        filledIn(ours[key], value),
+      ]),
+    ),
+  };
+}
+
 /**
  * Validates and extracts the Perception rubric schema directly from SKILL.md
  * YAML frontmatter (shared/skills/perception/SKILL.md or workspace override).
@@ -456,11 +473,7 @@ export function parsePerceptionSkill(
   const rawRubric = frontmatter?.rubric;
   const rubric = PerceptionRubricSchema.parse(rawRubric);
   const ours = shipped && parsePerceptionSkill(shipped).reply;
-  const written = rubric.reply ?? {};
-  const { data } =
-    typeof written === "object"
-      ? REPLY_RUBRIC.safeParse({ ...ours, ...written })
-      : {};
+  const { data } = REPLY_RUBRIC.safeParse(filledIn(ours, rubric.reply ?? {}));
   if (!data) unreadable?.();
   const reply = data ?? ours;
   if (!reply) throw new Error("The perception rubric has no usable reply part");
@@ -646,7 +659,10 @@ function replyFacts(
     ? incomingBundle.filter((item) =>
         addressesThem(
           item.text,
-          facts ?? { kind: "group", memberCount: PAIR + 1 },
+          // Guests are no members: in a chat with some, two aren't alone.
+          facts && !isOutsider(item.sender)
+            ? facts
+            : { kind: "group", memberCount: PAIR + 1 },
           params.names ?? [],
         ),
       )

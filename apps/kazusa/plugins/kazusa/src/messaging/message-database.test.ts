@@ -334,6 +334,8 @@ describe("message database", () => {
     await store.register("m4", voice(4, "alice"));
     expect(store.voicedAt("alice", 0)).toEqual([1_000, 4_000]);
     expect(store.voicedAt("alice", 2_000)).toEqual([4_000]);
+    expect(store.sentSince("alice", "direct:a", 2_000)).toBe(2);
+    expect(store.sentSince("alice", "direct:b", 0)).toBe(0);
   });
 
   it("keeps a message once as its delivery progresses", async () => {

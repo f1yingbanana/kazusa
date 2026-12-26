@@ -202,12 +202,15 @@ sound as its `mood` and `message: true`, kept like any clip.
     of using voice has a place there (`habit`), and is 1 for everyone.
   - **Offer:** only when it passes, the turn gets `voice-message`
     (`kazusa-deliveries`) and the `voice` sentence of `send_message`, both
-    naming whom it may go to. One voice line goes out, to one of them; any other
-    tag goes as a text. Code never turns a text into a voice message. Emoji and
+    naming whom it may go to. The offer is that turn's: it goes when the turn
+    ends or never starts. One voice line goes out, to one of them; any other tag
+    goes as a text. Code never turns a text into a voice message. Emoji and
     stage directions between asterisks are left out of one (`spokenWords`).
   - **Failure:** Jev unavailable, unusable or slower than the world's Jev limit
-    (`perception.decisionTimeoutMs`, its reads included) means no offer. The
-    turn waits for it between its reservation and its dispatch.
+    (`perception.decisionTimeoutMs`, its reads included) means no offer. These
+    failures don't count toward Jev's breaker (`optional`,
+    `decisions/direct.ts`), so they never stop attention being judged. The turn
+    waits for it between its reservation and its dispatch.
   - **Tuning:** every judgment is kept in `decisions.sqlite` (`voice_moments`:
     answers, scores, passed, spacing, milliseconds), so a new limit can be tried
     on real moments without asking again.

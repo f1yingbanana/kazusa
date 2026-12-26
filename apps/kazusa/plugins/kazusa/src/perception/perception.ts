@@ -444,6 +444,8 @@ export interface PerceptionDeps {
     delivery: PerceptionDelivery,
     stop: AbortSignal,
   ) => Promise<void>;
+  /** Their turn ended, or never started: what `prepare` settled is past. */
+  readonly turnOver?: (agentId: string) => void;
   readonly confirm?: (
     agentId: string,
     item: Stimulus,
@@ -1000,6 +1002,7 @@ export class Perception {
     let changed = false;
     await this.change(agentId, (state) => {
       if (state.brainRun === runId || state.brainRun === "external") {
+        this.deps.turnOver?.(agentId);
         delete state.brainRun;
         delete state.brainContext;
         delete state.guidance;
@@ -1741,9 +1744,12 @@ export class Perception {
         continue;
       }
       if (decision.owed)
-        for (const item of fresh)
-          (state.owed ??= {})[formatSessionHeader(item.sessionKey)] =
-            item.timestamp;
+        for (const item of fresh) {
+          const chat = formatSessionHeader(item.sessionKey);
+          const owed = (state.owed ??= {});
+          // An older line may come late: the newest is what they owe.
+          owed[chat] = Math.max(owed[chat] ?? 0, item.timestamp);
+        }
       if (decision.closes) {
         const { ms, holds } = decision.closes;
         const at = this.deps.clock.time();
@@ -2644,7 +2650,10 @@ export class Perception {
       // `submit` gives a new turn's slot back; it never runs now. A new turn
       // only starts with no other dispatch of theirs, so the slot is this
       // one's (a steer holds none).
-      if (mode === "followup") this.slots.release(agentId, this.brainLimit());
+      if (mode === "followup") {
+        this.deps.turnOver?.(agentId);
+        this.slots.release(agentId, this.brainLimit());
+      }
       throw error;
     }
   }

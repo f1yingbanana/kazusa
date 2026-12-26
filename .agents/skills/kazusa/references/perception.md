@@ -836,10 +836,11 @@ same group message replied at the same instant.
 
 Texts, private and in groups, are scored by the perception rubric's `reply` part
 instead of asking `wake_decision`. What a world's own rubric leaves out of it,
-or all of it when it can't be read, is Kazusa's. The numbers are defaults in the
-code; `reply.weights` and `reply.again` change them without a restart, and
-`reply.habits` names who floods or is slow with their phone. A busy group, or
-their own recent lines there, tire them.
+down to one weight or one level of a question, is Kazusa's, and so is all of it
+when it can't be read. The numbers are defaults in the code; `reply.weights` and
+`reply.again` change them without a restart, and `reply.habits` names who floods
+or is slow with their phone. A busy group, or their own recent lines there, tire
+them.
 
 Private banter (`need` TALK) that isn't answered at once rests, instead of
 waiting for a break, when they are busy, in a chat they wrote in during the last

@@ -51,13 +51,13 @@ export function spacing(
   sent: readonly number[],
   tripFrom?: number,
 ): number {
+  // One does for the whole walk, however long it is.
+  if (tripFrom !== undefined && sent.some((at) => at <= now && at >= tripFrom))
+    return 0;
   const today = sent.filter((at) => at <= now && at > now - 24 * HOUR);
   if (today.length >= PER_DAY) return 0;
   if (!today.length) return 1;
-  const last = Math.max(...today);
-  // One does for the whole walk, however long it is.
-  if (tripFrom !== undefined && last >= tripFrom) return 0;
-  const since = now - last;
+  const since = now - Math.max(...today);
   if (since < QUIET_MS) return 0;
   return Math.min(1, 0.5 + (0.5 * (since - QUIET_MS)) / (EASED_MS - QUIET_MS));
 }
@@ -284,6 +284,11 @@ export interface VoiceMoments {
   readonly offered: (agentId: string) => VoiceOffer | undefined;
   /** A voice line is being sent there: true once a turn, to one it is for. */
   readonly use: (agentId: string, sessionKey: string) => boolean;
+  /**
+   * Their turn ended, or never started: its offer goes, and a judgment still
+   * under way for it offers nothing.
+   */
+  readonly over: (agentId: string) => void;
 }
 
 /** Someone who isn't a character has no page to know them by. */
@@ -298,6 +303,8 @@ interface Offer extends VoiceOffer {
 }
 
 interface Shared {
+  /** The turn each character is on, or about to start. */
+  readonly turns: Map<string, PerceptionDelivery>;
   /** The offer of each character's turn. */
   readonly offers: Map<string, Offer>;
   /** Deliveries judged, or being judged. */
@@ -309,7 +316,11 @@ interface Shared {
 const SHARED = Symbol.for("kazusa.voiceMoments");
 function shared(): Shared {
   const holder = globalThis as { [SHARED]?: Shared };
-  return (holder[SHARED] ??= { offers: new Map(), prepared: new WeakMap() });
+  return (holder[SHARED] ??= {
+    turns: new Map(),
+    offers: new Map(),
+    prepared: new WeakMap(),
+  });
 }
 
 const lineOf = (line: ChatLine) => `${line.senderName}: ${line.text}`;
@@ -317,7 +328,7 @@ const clip = (text: string, length: number) =>
   text.length > length ? `${text.slice(0, length)} [...]` : text;
 
 export function createVoiceMoments(deps: VoiceMomentDeps): VoiceMoments {
-  const { offers, prepared } = shared();
+  const { turns, offers, prepared } = shared();
 
   async function judge(
     delivery: PerceptionDelivery,
@@ -333,17 +344,16 @@ export function createVoiceMoments(deps: VoiceMomentDeps): VoiceMoments {
     // A sleep that has run out is the turn they wake in.
     if (task?.type === ASLEEP && Date.parse(task.endAt) > now) return;
     // Together: one at a time, each waits its turn on a busy main thread.
+    const day = now - 24 * HOUR;
+    const began = task ? Date.parse(task.startedAt) : now;
     const [way, sent, company, texted] = await Promise.all([
       deps.way(agentId),
-      deps.sent(agentId, now - 24 * HOUR),
+      // A trip may be longer than a day.
+      deps.sent(agentId, Math.min(day, began)),
       deps.company(agentId),
-      deps.texted(agentId, now - 24 * HOUR),
+      deps.texted(agentId, day),
     ]);
-    const spaced = spacing(
-      now,
-      sent,
-      way && task ? Date.parse(task.startedAt) : undefined,
-    );
+    const spaced = spacing(now, sent, way && task ? began : undefined);
     if (spaced === 0) return;
     // Those being answered, then those they were lately texting with. Someone
     // in the same place is spoken to.
@@ -380,9 +390,11 @@ export function createVoiceMoments(deps: VoiceMomentDeps): VoiceMoments {
       limit = 1,
     ) => {
       // A turn that stopped waiting is not offered it, whatever came after.
-      const passed = signal.aborted
-        ? []
-        : people.filter((_, i) => (rest.scores?.[i] ?? 0) >= limit);
+      // Nor is a later turn: it has a judgment of its own.
+      const passed =
+        signal.aborted || turns.get(agentId) !== delivery
+          ? []
+          : people.filter((_, i) => (rest.scores?.[i] ?? 0) >= limit);
       try {
         deps.record(agentId, {
           ...facts,
@@ -488,6 +500,7 @@ export function createVoiceMoments(deps: VoiceMomentDeps): VoiceMoments {
     delivery: PerceptionDelivery,
     stop?: AbortSignal,
   ): Promise<void> {
+    turns.set(delivery.agentId, delivery);
     offers.delete(delivery.agentId);
     const timeout = new AbortController();
     const timer = setTimeout(
@@ -526,6 +539,10 @@ export function createVoiceMoments(deps: VoiceMomentDeps): VoiceMoments {
         return false;
       offer.used = true;
       return true;
+    },
+    over(agentId) {
+      turns.delete(agentId);
+      offers.delete(agentId);
     },
   };
 }

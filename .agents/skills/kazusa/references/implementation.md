@@ -727,9 +727,9 @@ connect these modules in process.
     host's deadline (30 s unless the world sets less, so a model on the player's
     computer has time to load), checks every answer against its question, and
     has a process-wide breaker (3 failures, or a `Retry-After`, stop calls for
-    10–60 s; a missed deadline doesn't count). It gives up OpenClaw's decision
-    counters. `kazusa/jev` is still registered as OpenClaw's configured decision
-    model.
+    10–60 s; a missed deadline doesn't count, nor does a call nothing waits on,
+    `optional`: the voice moments). It gives up OpenClaw's decision counters.
+    `kazusa/jev` is still registered as OpenClaw's configured decision model.
   - **Failures** are kept per character in memory (`src/decisions/failures.ts`)
     until one of their decisions gets through or another model is picked, and
     shown as `decisionFailure` in their status: they carry on without the

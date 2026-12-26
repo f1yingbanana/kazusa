@@ -120,6 +120,7 @@ export function registerPerception(
     /** Starts a turn's memory embedding at handoff (Memory). */
     readonly warm?: PerceptionDeps["warm"];
     readonly prepare?: PerceptionDeps["prepare"];
+    readonly turnOver?: PerceptionDeps["turnOver"];
     /** The reasoning level each brain turn runs at (Models). */
     readonly thinking?: (agentId: string) => Promise<ThinkingLevel | undefined>;
     /** The chat model each brain turn runs on, `provider/model` (Models). */
@@ -172,6 +173,7 @@ export function registerPerception(
     ...(deps.realtime ? { realtime: deps.realtime } : {}),
     ...(deps.warm ? { warm: deps.warm } : {}),
     ...(deps.prepare ? { prepare: deps.prepare } : {}),
+    ...(deps.turnOver ? { turnOver: deps.turnOver } : {}),
     host: () => HOSTS.current(),
     forgetHost: () => {
       forgetRegistration(api);

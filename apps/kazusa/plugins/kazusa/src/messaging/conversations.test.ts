@@ -162,6 +162,9 @@ describe("spokenWords", () => {
     expect(spokenWords("wait *pants* i'm here")).toBe("wait i'm here");
     expect(spokenWords("Okay. *Waves* See you")).toBe("Okay. See you");
     expect(spokenWords("*sighs*")).toBe("");
+    expect(spokenWords("so *hums* yeah *giggling* no")).toBe("so yeah no");
+    expect(spokenWords("wait *breathy voice* hi")).toBe("wait hi");
+    expect(spokenWords("*ため息* 会いたい")).toBe("会いたい");
   });
 
   it("leaves emoji out, and nothing else", () => {
@@ -172,11 +175,17 @@ describe("spokenWords", () => {
     expect(spokenWords(kept)).toBe(kept);
     expect(spokenWords("🌸🚀 ✨")).toBe("");
     expect(spokenWords("*waves* 👋")).toBe("");
+    // A row too long to try in every way.
+    expect(spokenWords(`${"👍🏻".repeat(900)}hello 👍🏻!`)).toBe("hello!");
   });
 
   it("keeps a stressed word without its asterisks", () => {
     expect(spokenWords("I *really* mean it")).toBe("I really mean it");
     expect(spokenWords("**so** tired")).toBe("so tired");
+    expect(spokenWords("I am *human* too, and *humble*")).toBe(
+      "I am human too, and humble",
+    );
+    expect(spokenWords("*本当に* 会いたい")).toBe("本当に 会いたい");
   });
 });
 

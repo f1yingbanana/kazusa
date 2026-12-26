@@ -754,6 +754,25 @@ describe("Scoring private texts", () => {
     expect(await held()).toBe(false);
   });
 
+  it("owes the newest question, though an older one comes after it", async () => {
+    const h = phone(() => ({ ...talk, need: "ASK" }));
+    let now = NOW;
+    for (const [text, sent] of [
+      ["free later?", NOW + 2],
+      ["you there?", NOW + 1],
+    ] as const) {
+      await h.router.receive("alice", from("bob", text, sent));
+      for (let i = 0; i < 2; i += 1) {
+        h.setTime((now += 5 * 60_000));
+        await h.router.drain("alice");
+      }
+      await h.router.started("alice", text);
+      await h.router.ended("alice", text, false);
+    }
+    expect(h.deliveries).toHaveLength(2);
+    expect(h.snapshot().owed).toEqual({ "chat:direct:bob": NOW + 2 });
+  });
+
   it("asks nothing mid-turn, and scores what came once the turn is over", async () => {
     const h = phone(() => ({ ...talk, need: "NOTHING" }));
     await h.router.started("alice", "run");
@@ -2305,6 +2324,17 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       expect(stop.aborted).toBe(false);
       router.dispose();
       expect(stop.aborted).toBe(true);
+    });
+
+    it("says when a turn is over, so nothing it was given outlives it", async () => {
+      const h = setup();
+      const turnOver = vi.fn();
+      const router = h.restart({ turnOver });
+      await router.started("alice", "run");
+      await router.ended("alice", "another", false);
+      expect(turnOver).not.toHaveBeenCalled();
+      await router.ended("alice", "run", false);
+      expect(turnOver).toHaveBeenCalledExactlyOnceWith("alice");
     });
 
     it("hands the brain its messages even if starting the embedding fails", async () => {

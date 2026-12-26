@@ -3174,10 +3174,8 @@ export class Messaging {
       );
     return {
       lines: lines.length,
-      mine: lines.filter(
-        ({ value }) =>
-          value.sender === agentId && simTime - value.timestamp <= OWN_LINES_MS,
-      ).length,
+      // Counted apart: a busy room pushes their own lines off the page.
+      mine: this.deps.store.sentSince(agentId, chat.id, simTime - OWN_LINES_MS),
     };
   }
 

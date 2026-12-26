@@ -195,6 +195,8 @@ describe("voice moment score", () => {
     ).toBe(0);
     // Yesterday's and a loaded save's later ones count for nothing.
     expect(spacing(NOW, [NOW - 25 * HOUR, NOW + HOUR])).toBe(1);
+    // On a trip of days, the first one there still counts.
+    expect(spacing(NOW, [NOW - 30 * HOUR], NOW - 40 * HOUR)).toBe(0);
   });
 });
 
@@ -272,6 +274,50 @@ describe("voice moment", () => {
     expect(other.moments.offered("alice")).toBeDefined();
     await h.moments.prepare(delivery(["agent:alice:chat:group:club"]));
     expect(h.moments.offered("alice")).toBeUndefined();
+  });
+
+  it("offers a turn nothing that was judged for another, or once it is over", async () => {
+    const answers: ((outcome: DecisionOutcome) => void)[] = [];
+    const h = setup({
+      evaluate: () => new Promise((resolve) => answers.push(resolve)),
+    });
+    const judged = async (index: number) => {
+      await vi.waitFor(() => expect(answers).toHaveLength(index + 1));
+      return () => answers[index](answered(about(GOOD)));
+    };
+    const first = h.moments.prepare(delivery());
+    const answerFirst = await judged(0);
+    const second = h.moments.prepare(delivery());
+    const answerSecond = await judged(1);
+    answerFirst();
+    await first;
+    expect(h.moments.offered("alice")).toBeUndefined();
+    answerSecond();
+    await second;
+    expect(h.moments.offered("alice")).toBeDefined();
+    h.moments.over("alice");
+    expect(h.moments.offered("alice")).toBeUndefined();
+
+    // Its turn never started: the answer comes to nothing.
+    const third = h.moments.prepare(delivery());
+    const answerThird = await judged(2);
+    h.moments.over("alice");
+    answerThird();
+    await third;
+    expect(h.moments.offered("alice")).toBeUndefined();
+    expect(h.records.map(({ passed }) => passed)).toEqual([[], ["bob"], []]);
+  });
+
+  it("looks back to where a long trip began", async () => {
+    const sent = vi.fn(async () => [NOW - 30 * HOUR]);
+    const h = setup({
+      way: "Way",
+      task: task("traveling", NOW - 40 * HOUR),
+      reads: { sent },
+    });
+    expect(await h.run()).toBeUndefined();
+    expect(sent).toHaveBeenCalledWith("alice", NOW - 40 * HOUR);
+    expect(h.batches).toHaveLength(0);
   });
 
   it("asks nothing when code already knows the answer is no", async () => {

@@ -638,6 +638,28 @@ describe("Bounded decision evidence", () => {
       outsider: true,
     });
     expect(visiting([guest, "hello all"])).toMatchObject({ outsider: true });
+    // Two characters are alone in a group only without guests.
+    const pair = (sender: string) =>
+      assembleDecisionBatch({
+        ...base,
+        incomingBundle: [{ ...group, sender, text: "hello all" }],
+        names: ["alice"],
+        chats: [
+          {
+            sessionKey: group.sessionKey,
+            kind: "group",
+            title: "Club",
+            memberCount: 2,
+            lastSpokeAt: null,
+            joinedAt: null,
+            unanswered: 1,
+            waitingSince: null,
+            unansweredBy: {},
+          },
+        ],
+      }).reply?.counts.group?.named;
+    expect(pair(guest)).toBe(false);
+    expect(pair("bob")).toBe(true);
     expect(visiting([guest, "hi"], ["bob", "alice?"])).toMatchObject({
       outsider: false,
     });
@@ -708,8 +730,28 @@ describe("Bounded decision evidence", () => {
       habits: { alice: "SLOW" },
     });
     expect(parsed(undefined)).toEqual(reply);
-    expect(unreadable).not.toHaveBeenCalled();
     expect(parsed({ questions: {} })).toEqual(reply);
+    // One question of its own, one level of another, one weight.
+    const { need, pull } = reply.questions;
+    expect(
+      parsed({
+        questions: {
+          need: { ...need, description: "Mine?" },
+          pull: { criteria: { SOME: "A bit." } },
+        },
+        weights: { bar: 9 },
+      }),
+    ).toEqual({
+      ...reply,
+      questions: {
+        ...reply.questions,
+        need: { ...need, description: "Mine?" },
+        pull: { ...pull, criteria: { ...pull.criteria, SOME: "A bit." } },
+      },
+      weights: { ...reply.weights, bar: 9 },
+    });
+    expect(unreadable).not.toHaveBeenCalled();
+    expect(parsed({ questions: { need: "off" } })).toEqual(reply);
     expect(unreadable).toHaveBeenCalledOnce();
   });
 

@@ -2634,6 +2634,18 @@ describe("chats awaiting a reply", () => {
     expect(await h.messaging.huddles("carol")).toEqual([]);
   });
 
+  it("counts their own lines in a group however busy it is", async () => {
+    const h = setup();
+    const { sessionKey } = await h.send({ members: ["bob", "carol"] });
+    const here = { sessionKey: sessionKey.replace("agent:alice:", "") };
+    for (let i = 0; i < 101; i += 1)
+      await h.send({ ...here, requestId: `line-${i}`, text: "lol" }, "bob");
+    expect(await h.messaging.traffic("alice", sessionKey, NOW)).toEqual({
+      lines: 100,
+      mine: 1,
+    });
+  });
+
   it("lists a conversation in person they spoke in after it is over", async () => {
     // v8: Serika said "I'm leaving!", the talk ended, and a minute later the
     // next one with the same people showed her none of it.

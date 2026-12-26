@@ -141,6 +141,28 @@ describe("deleting a page", () => {
   });
 });
 
+describe("who someone is to them", () => {
+  it("gives what the world says of a person only as deep as they know them", () => {
+    const service = registerMemory(api as never, {
+      clock: { time: () => NOW },
+    });
+    const person = (id: string, everyone: string) =>
+      writeFileSync(
+        path.join(root, `world/characters/${id}.md`),
+        `---\nname: ${id}\nsummary: Sells rope.\nknown:\n  everyone: ${everyone}\n---\n\nOwes the Regent money.\n`,
+      );
+    person("rope-seller", "heard of");
+    person("rope-maker", "knows");
+    expect(service.acquaintance("mara-vell", "rope-seller").them).toEqual({
+      name: "rope-seller",
+      summary: "Sells rope.",
+    });
+    expect(service.acquaintance("mara-vell", "rope-maker").them).toMatchObject({
+      about: "Owes the Regent money.",
+    });
+  });
+});
+
 describe("recall", () => {
   it("finds their own memory and labels it", async () => {
     const text = await call("recall", "mara-vell", {
