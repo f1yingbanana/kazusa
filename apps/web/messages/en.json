@@ -3254,6 +3254,9 @@
       "saveDialog": {
         "title": "Save before updating?",
         "description": "If the update goes wrong, load this save to go back. It replaces your last one from before an update.",
+        "code": "Runs new code on your computer",
+        "skills": "Has new AI skills",
+        "trust": "Only update if you trust its creator.",
         "updateWithoutSaving": "Update without saving",
         "saveThenUpdate": "Save, then update",
         "supervisedNote": "Saving needs Kazusa's app or <code>npm run dev</code>.",
@@ -3309,18 +3312,40 @@
       "openWiki": "Open Wiki",
       "private": "Stays private",
       "privateDetail": "Chats, diaries, saves, keys, and memories from playing.",
+      "codeAndSkills": "Includes code and AI skills",
+      "includesCode": "Includes code",
+      "includesSkills": "Includes AI skills",
+      "warned": "Players are warned before they start your world.",
+      "yoursFrom": "This world came from {repository}",
+      "yoursElsewhere": "This world wasn't started here",
+      "yours": "Only publish it if it's yours.",
+      "move": "Move your players from {place}",
+      "moveDetail": "In <repository></repository>, add this line under <code>kazusa</code> in <code>package.json</code>. Then release it there once more.",
+      "moved": "Done",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy",
       "privateCurrent": "Chats, diaries, saves, and keys.",
       "current": "Publish current memories",
       "currentOff": "What characters learned in your game stays private.",
       "currentOn": "What characters learned in your game goes public for good.",
       "blank": "{count, plural, one {# character} other {# characters}} will start knowing nobody",
       "skipped": "{count, plural, one {# file left out} other {# files left out}}",
-      "skippedWhy": "Wrong type or too big: {files}",
+      "skippedWhy": "Wrong type, too big, or made while playing: {files}",
+      "tooBig": {
+        "all": "This world is over the limit of {limit}.",
+        "page": "The wiki is over the limit of {limit}.",
+        "memory": "Characters' memories are over their limit of {limit}.",
+        "settings": "The settings files are over their limit of {limit}.",
+        "picture": "The pictures are over their limit of {limit}.",
+        "voice": "The voices are over their limit of {limit}."
+      },
+      "fileCount": "{count, plural, one {# file} other {# files}}",
+      "pageCount": "{count, plural, one {# page} other {# pages}}",
       "problems": {
         "not-yours": "You can only publish worlds you started.",
         "updating": "Finish the update first.",
         "unnamed": "Rename this world to publish it.",
-        "too-big": "Too big. The limit is 1 GB, 200 MB of voices and 5,000 wiki pages (25 MB).",
         "changed": "This world changed while it was being published."
       },
       "nameIt": "Rename",
@@ -3419,6 +3444,11 @@
       "action": "Start a new world"
     },
     "guide": {
+      "worldWarning": {
+        "code": "Runs code on your computer",
+        "skills": "Uses its creator's AI skills",
+        "trust": "Only start it if you trust its creator."
+      },
       "stepsNavLabel": "Setup steps",
       "steps": {
         "world": "World",

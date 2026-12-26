@@ -600,6 +600,8 @@ export const WorldMetaSchema = z.object({
       notes: z.string().optional(),
       /** Where to read about it: the release's page. */
       url: z.string().optional(),
+      /** Whether it changes code or skills the world brings. */
+      changes: z.array(z.enum(["code", "skills"])).optional(),
     })
     .optional(),
   /**
@@ -698,6 +700,11 @@ export const WorldPackageSchema = z.looseObject({
     defaultUserCharacter: z.string().optional(),
     /** Place ids the creator renamed, `{ "old_id": "new_id" }`, for updates. */
     renames: z.record(z.string(), z.string()).optional(),
+    /**
+     * The world's page at a registry, in the last release of one whose creator
+     * moved it there from a repository of their own: updates come from it.
+     */
+    movedTo: z.string().optional(),
     /** Native plugin entries and world-relative load paths, merged at setup. */
     plugins: WorldPluginsSchema.optional(),
     /** Merged into the plugin's config when the world is set up. */

@@ -148,6 +148,7 @@ describe("recoverStarts", () => {
     const cast = path.join(world, "shared/wiki/characters/ana.md");
     mkdirSync(path.dirname(cast), { recursive: true });
     writeFileSync(cast, page("A baker."));
+    writeFileSync(path.join(world, "package.json"), "{}");
     keep(FIRST);
     wentOver("one");
     recoverStarts(world);

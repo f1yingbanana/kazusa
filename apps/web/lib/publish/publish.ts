@@ -1,4 +1,8 @@
 import type {
+  Included,
+  OverLimit,
+} from "../../../kazusa/plugins/kazusa/src/world/release-files.ts";
+import type {
   PublishError,
   PublishProblem,
 } from "../../../kazusa/plugins/kazusa/src/world/publish.ts";
@@ -15,6 +19,8 @@ export interface PublishFailure {
 export interface PublishCheck {
   /** Why it can't be published as it is, if it can't. */
   readonly problem: Exclude<PublishProblem, "changed" | "too-low"> | null;
+  /** What it's `too-big` for. */
+  readonly limit: OverLimit | null;
   readonly name: string;
   readonly description: string;
   /** Its page at the registry, once it has been published: this is an update. */
@@ -23,6 +29,11 @@ export interface PublishCheck {
   readonly version: string | null;
   /** The version it would go out as, worked out from what changed. */
   readonly next: string;
+  /**
+   * The repository it came from, before it was published here; empty when its
+   * address is of no use to others.
+   */
+  readonly from: string | null;
   /** That newest version, while the world is `behind` it. */
   readonly behind: {
     readonly commit: string;
@@ -33,6 +44,8 @@ export interface PublishCheck {
   readonly pages: number;
   readonly pictures: number;
   readonly voices: number;
+  /** What goes that acts on its own, which people are warned of. */
+  readonly includes: readonly Included[];
   /** Whether anyone has learned something by playing: they slept. */
   readonly slept: boolean;
   /** The names of characters who go out with no memories. */

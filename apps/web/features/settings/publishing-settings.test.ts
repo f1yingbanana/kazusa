@@ -34,16 +34,19 @@ vi.mock("@/hooks/use-general", () => ({
 
 const CHECK: PublishCheck = {
   problem: null,
+  limit: null,
   name: "Harbor Light",
   description: "A quiet harbor town.",
   page: null,
   version: null,
   next: "1.0.0",
+  from: null,
   behind: null,
   characters: 1,
   pages: 5,
   pictures: 1,
   voices: 0,
+  includes: [],
   slept: false,
   blank: [],
   skipped: [],
@@ -119,6 +122,20 @@ const show = () =>
     ),
   );
 const button = (name: string) => screen.findByRole("button", { name });
+
+it.each([
+  ["all", "bytes", 1024 ** 3, "This world is over the limit of 1 GB."],
+  ["page", "files", 5000, "The wiki is over the limit of 5,000 pages."],
+  ["voice", "bytes", 2e8, "The voices are over their limit of 190.7 MB."],
+] as const)(
+  "says what's too big for the registry: %s",
+  async (of, unit, most, text) => {
+    check = { ...CHECK, problem: "too-big", limit: { of, unit, most } };
+    show();
+    await screen.findByText(text);
+    expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
+  },
+);
 
 it("checks again each time it's opened", async () => {
   const cache = new Map();
@@ -587,4 +604,50 @@ it("says so where no registry takes worlds", async () => {
   expect(
     await screen.findByText("Publishing isn't available right now."),
   ).toBeTruthy();
+});
+
+it("asks whether a world from elsewhere is theirs, and still publishes it", async () => {
+  check = {
+    ...CHECK,
+    from: "https://github.com/me/harbor",
+    includes: ["code"],
+  };
+  states.push({
+    publishing: { stage: "confirming", percent: 0 },
+    last: null,
+  });
+  show();
+  expect(
+    await screen.findByText("This world came from github.com/me/harbor"),
+  ).toBeTruthy();
+  expect(screen.getByText("Includes code")).toBeTruthy();
+  expect(screen.queryByText(/^Move your players/)).toBeNull();
+  const publish = await button("Publish");
+  await waitFor(() => expect(publish).toHaveProperty("disabled", false));
+  fireEvent.click(publish);
+  await waitFor(() => expect(sent).toHaveLength(1));
+});
+
+it("says how the players it had elsewhere follow it, once it's published", async () => {
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  check = {
+    ...CHECK,
+    page: "https://harbor.example/me/a",
+    version: "1.0.0",
+    from: "https://github.com/me/harbor",
+    includes: ["code", "skills"],
+  };
+  show();
+  expect(await screen.findByText("Move your players from GitHub")).toBeTruthy();
+  expect(screen.queryByText(/^This world came from/)).toBeNull();
+  expect(screen.getByText("Includes code and AI skills")).toBeTruthy();
+  fireEvent.click(await button("Copy"));
+  await waitFor(() =>
+    expect(writeText).toHaveBeenCalledWith(
+      '"movedTo": "https://harbor.example/me/a"',
+    ),
+  );
+  fireEvent.click(await button("Done"));
+  expect(screen.queryByText(/^Move your players/)).toBeNull();
 });

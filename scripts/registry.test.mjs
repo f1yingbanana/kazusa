@@ -77,6 +77,20 @@ describe("findRegistry", () => {
     await expect(building.list()).resolves.toHaveLength(1);
   });
 
+  it("goes by the limits it states, and by none it has no word for", async () => {
+    const limitsOf = async (limits) => {
+      vi.stubGlobal("fetch", async () =>
+        Response.json({ name: "Harbor Registry", limits }),
+      );
+      return (await findRegistry("https://example.com")).limits;
+    };
+    await expect(
+      limitsOf({ all: { files: 3, weight: 1 }, music: { bytes: 5 } }),
+    ).resolves.toEqual({ all: { files: 3 } });
+    await expect(limitsOf()).resolves.toEqual({});
+    await expect(limitsOf({ all: "lots" })).resolves.toEqual({});
+  });
+
   it("follows a site that moved, but not to this machine", async () => {
     const asked = [];
     const moved = (to) => {

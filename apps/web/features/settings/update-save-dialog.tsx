@@ -1,6 +1,7 @@
 "use client";
 
 import { isRunning } from "@kazusa/client";
+import { TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useSaves } from "@/hooks/use-saves";
@@ -150,6 +151,14 @@ export function UpdateSaveDialog() {
             })}
           </Callout>
         )}
+        {update?.changes?.length ? (
+          <Callout
+            icon={<TriangleAlertIcon />}
+            title={t(update.changes.includes("code") ? "code" : "skills")}
+          >
+            {t("trust")}
+          </Callout>
+        ) : null}
         {failure ? (
           <Callout tone="danger" title={t("saveFailedTitle")}>
             {failure}

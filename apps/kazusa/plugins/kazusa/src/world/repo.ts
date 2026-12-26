@@ -339,17 +339,29 @@ export function contains(git: Git, of: string, ancestor: string): boolean {
   }
 }
 
-/**
- * Where the world comes from: its `origin` as setup wrote it, whatever git on
- * this machine is told to use in its place.
- */
-export function originOf(git: Git): string | undefined {
+/** What the world's git config says under `key`. */
+function setting(git: Git, key: string): string | undefined {
   try {
-    return text(git, ["config", "remote.origin.url"]) || undefined;
+    return text(git, ["config", key]) || undefined;
   } catch {
     return undefined;
   }
 }
+
+/**
+ * Where the world comes from: its `origin` as setup wrote it, whatever git on
+ * this machine is told to use in its place.
+ */
+export const originOf = (git: Git): string | undefined =>
+  setting(git, "remote.origin.url");
+
+/** The public repository a world was in before it was published from here. */
+export const movedFrom = (git: Git): string | undefined =>
+  setting(git, "kazusa.published.from");
+
+export const setMovedFrom = (git: Git, address: string): void => {
+  git(["config", "kazusa.published.from", address]);
+};
 
 /** A world at a registry, as git's config here keeps it. */
 export interface RegistryEntry {
@@ -362,26 +374,21 @@ export interface RegistryEntry {
 }
 
 /**
- * What the world was `installed` from, or is `published` as, at a registry;
- * undefined when at none.
+ * What the world was `installed` from, or is `published` as, at a registry, or
+ * what a repository's is `sending` to one: until that's out, its updates still
+ * come from the repository; undefined when at none.
  */
 export function registryEntry(
   git: Git,
-  as: "installed" | "published",
+  as: "installed" | "published" | "sending",
 ): RegistryEntry | undefined {
-  const read = (key: string) => {
-    try {
-      return text(git, ["config", `kazusa.${as}.${key}`]);
-    } catch {
-      return undefined;
-    }
-  };
+  const read = (key: string) => setting(git, `kazusa.${as}.${key}`);
   const registry = read("registry");
   if (!registry) return undefined;
   const world = read("world");
   // Going on without it would skip what a registry's world is checked for.
   if (!world) throw new Error("This world's record of its registry is broken.");
-  return { registry, world, page: read("page") || undefined };
+  return { registry, world, page: read("page") };
 }
 
 /** Which of a registry's worlds this is: the one it goes to, or came from. */
@@ -390,7 +397,7 @@ export const registeredAs = (git: Git): RegistryEntry | undefined =>
 
 export function setRegistryEntry(
   git: Git,
-  as: "installed" | "published",
+  as: "installed" | "published" | "sending",
   entry: RegistryEntry,
 ): void {
   git(["config", `kazusa.${as}.page`, entry.page ?? ""]);
@@ -401,7 +408,9 @@ export function setRegistryEntry(
 
 /** `owner/name` of a repository on GitHub. */
 export const githubRepo = (url: string): string | undefined =>
-  /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(url)?.[1];
+  /^(?:[a-z+]+:\/\/)?(?:[^/@]+@)?(?:www\.)?github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(
+    url,
+  )?.[1];
 
 /** A release's page on GitHub, for its notes in full; null off GitHub. */
 export function releasePage(url: string, tag: string): string | null {
@@ -431,11 +440,8 @@ const newest = <T extends { readonly tag: string }>(
 ): T | undefined =>
   [...releases].sort((a, b) => compareVersions(b.tag, a.tag))[0];
 
-/** The newest release on a remote, by `ls-remote`: nothing downloaded. */
-export function newestRemoteRelease(
-  bin: GitBinary,
-  url: string,
-): Release | undefined {
+/** The releases on a remote, by `ls-remote`: nothing downloaded. */
+function remoteReleases(bin: GitBinary, url: string): Release[] {
   const tags = new Map<string, { tag: string; commit: string }>();
   for (const line of text(plainGit(bin), ["ls-remote", "--tags", url]).split(
     "\n",
@@ -448,8 +454,87 @@ export function newestRemoteRelease(
     if (match[2]) entry.commit = sha;
     tags.set(match[1], entry);
   }
-  const release = newest(tags.values());
-  return release && { ...release, version: release.tag.replace(/^v/, "") };
+  return [...tags.values()].map((release) => ({
+    ...release,
+    version: release.tag.replace(/^v/, ""),
+  }));
+}
+
+/** The newest release on a remote, by `ls-remote`: nothing downloaded. */
+export const newestRemoteRelease = (
+  bin: GitBinary,
+  url: string,
+): Release | undefined => newest(remoteReleases(bin, url));
+
+/**
+ * What was released at `url`, the repository a world is from: the newest
+ * version, there or tagged here, and the newest release the world goes on from.
+ * Only one that's there holds nothing but what its creator meant to give out.
+ */
+export function releasedAt(
+  bin: GitBinary,
+  git: Git,
+  url: string,
+): { readonly version?: string; readonly release?: Release } {
+  let there: Release[] = [];
+  try {
+    there = remoteReleases(bin, url);
+  } catch {
+    // It's gone, or can't be reached: what's tagged here says enough.
+  }
+  return {
+    version: newest([...there, ...releasesHere(git)])?.version,
+    release: newest(there.filter(({ commit }) => contains(git, PLAY, commit))),
+  };
+}
+
+/** A repository's address for people, without anyone's sign-in in it. */
+export function publicAddress(url: string): string | undefined {
+  const address = URL.parse(url);
+  // Some are signed in to by what comes after the address, too.
+  if (address)
+    address.username = address.password = address.search = address.hash = "";
+  const repo = githubRepo(address?.href ?? url);
+  if (repo) return `https://github.com/${repo}`;
+  return address?.protocol === "https:" ? address.href : undefined;
+}
+
+/** Where a world from a repository went, as its creator's `package.json` says. */
+export function movedTo(git: Git): string | undefined {
+  try {
+    const { kazusa } = JSON.parse(
+      text(git, ["show", `${PLAY}:package.json`]),
+    ) as { kazusa?: { movedTo?: unknown } };
+    return typeof kazusa?.movedTo === "string" ? kazusa.movedTo : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Has a world from a repository go on from its page at a registry. It stays on
+ * the version it's on, which counts as one of that registry's from now on. Its
+ * creator's is published there, when that's where they were sending it.
+ */
+export function moveTo(
+  git: Git,
+  repository: string,
+  entry: RegistryEntry,
+): void {
+  const version = versionOf(git);
+  if (version)
+    git(["update-ref", `${RELEASED}v${version}`, `refs/heads/${PLAY}`]);
+  const sending = registryEntry(git, "sending");
+  if (sending?.registry === entry.registry && sending.world === entry.world) {
+    // Trying again, its origin may be the new one already.
+    const from = movedFrom(git) ?? publicAddress(originOf(git) ?? "");
+    if (from) setMovedFrom(git, from);
+    setRegistryEntry(git, "published", entry);
+  }
+  git(["config", "remote.origin.url", repository]);
+  setRegistryEntry(git, "installed", entry);
+  // Last, since the move isn't finished while it's there (`newestRelease`).
+  if (sending) git(["config", "--remove-section", "kazusa.sending"]);
 }
 
 /** Where the versions here are: a registry's, or a repository's tags. */

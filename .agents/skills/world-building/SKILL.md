@@ -466,6 +466,14 @@ Someone who has slept and has no `.start/` starts as the last published version
 has them, or with no memories if there is none. Say so, and don't write one:
 what you know of them is from play.
 
+## Files left out of the published world
+
+Settings, Publishing names the files that stay behind because play may have
+written them, such as a new data file of a plugin. When its creator wants one to
+go, list it, or its folder, in the world's `package.json`:
+`"files": ["shared/<plugin>/rules.json"]`. Chats, diaries, stats, databases and
+keys never go, listed or not.
+
 ## Creating a place
 
 A place is a page in `shared/wiki/concepts/` with the place component: its

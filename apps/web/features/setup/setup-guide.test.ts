@@ -64,6 +64,7 @@ const WORLD_WITH_DEFAULT: WorldOption = {
   downloaded: true,
   title: "Kivotos",
   description: "Students and clubs.",
+  includes: [],
   systemAgent: "arona",
   groupNames: {
     sweets: "After-School Sweets Club",
@@ -253,6 +254,7 @@ describe("SetupGuide", () => {
       downloaded: false,
       title: "Kivotos",
       description: "Students and clubs.",
+      includes: [],
       systemAgent: "arona",
       characters: [],
       groups: [],
@@ -314,6 +316,44 @@ describe("SetupGuide", () => {
       expect(body.play).toBeUndefined();
       expect(body.key).toBeUndefined();
     });
+  });
+
+  it("warns of a world with code or skills of its own once it's picked", () => {
+    const world = (id: string, includes: WorldOption["includes"]) => ({
+      ...WORLD_WITH_DEFAULT,
+      id,
+      title: id,
+      includes,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ progress: null })),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            world("Harbor", ["code", "skills"]),
+            world("Inland", ["skills"]),
+            world("Plain", []),
+          ],
+        }),
+      }),
+    );
+    const trust = "Only start it if you trust its creator.";
+    expect(screen.queryByText(trust)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Harbor/ }));
+    expect(screen.getByText("Runs code on your computer")).toBeTruthy();
+    expect(screen.getByText(trust)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Inland/ }));
+    expect(screen.getByText("Uses its creator's AI skills")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Plain/ }));
+    expect(screen.queryByText(trust)).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" })).toHaveProperty(
+      "disabled",
+      false,
+    );
   });
 
   it("opens on a world picked before the guide and downloads it unasked", async () => {
@@ -647,6 +687,7 @@ describe("SetupGuide", () => {
       downloaded: true,
       title: "Start from scratch",
       description: "Empty starter world.",
+      includes: [],
       systemAgent: "arona",
       characters: [],
       groups: [],
@@ -657,6 +698,7 @@ describe("SetupGuide", () => {
       downloaded: false,
       title: "Kivotos",
       description: "Students and clubs.",
+      includes: [],
       systemAgent: "arona",
       characters: [],
       groups: [],

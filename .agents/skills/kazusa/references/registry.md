@@ -18,7 +18,11 @@ only a registry on this machine may name such an address.
 {
   "name": "Harbor",
   "worlds.v1": "https://harbor.example/api/worlds",
-  "publish.v1": "https://harbor.example/api/publishes"
+  "publish.v1": "https://harbor.example/api/publishes",
+  "limits": {
+    "all": { "files": 50000, "bytes": 1073741824, "each": 104857600 },
+    "page": { "files": 5000, "bytes": 26214400, "each": 51200 }
+  }
 }
 ```
 
@@ -26,6 +30,15 @@ An address may be relative to the origin. This file may redirect, three times at
 most and never to this machine; the addresses in it may not. A registry that
 takes no worlds leaves `publish.v1` out. A change that an older Kazusa couldn't
 read gets a new key (`worlds.v2`) beside the old one.
+
+`limits` is how much a world may have for the registry to take it. How much to
+host is its own choice, so Kazusa has no numbers of its own. `all` is every
+file, `page` the World Wiki, `memory` what characters know, and `settings`,
+`picture` and `voice` as in the table below. Each may say how many `files`, how
+many `bytes` together, and how big `each` is. Kazusa leaves out a file that's
+bigger and names it, and says so before it uploads anything when the whole is
+over. With no `limits`, or in a way Kazusa doesn't know, the registry refuses by
+itself. It has to check them again either way: an upload can hold anything.
 
 Everything else answers `{ "data": … }`, or an error status with
 `{ "error": { "code", "message" } }`. `message` is shown to the player as it is.
@@ -50,6 +63,7 @@ A world:
 | `cover`                       | A picture's address, or null                                  |
 | `repository`                  | Where git fetches it, without signing in                      |
 | `version`, `commit`           | The newest released version, and exactly its files            |
+| `includes`                    | `code`, `skills`, both or neither, for the warning            |
 
 A version is three plain numbers, such as `1.2.0`: no `v`, no suffix, no leading
 zeros, nine digits each at most. They compare as numbers, so `1.10.0` is higher
@@ -83,10 +97,11 @@ registry goes on here as it is.
 ## `publish.v1`
 
 1. `POST` with
-   `{ name, description, contents: { characters, pages, pictures, voices, bytes }, world }`,
-   where `world` is the ID from the last time, or null. The answer is
-   `{ id, secret, page }`; `secret` goes with what follows as
-   `Authorization: Bearer`.
+   `{ name, description, contents: { characters, pages, pictures, voices, bytes }, world, from }`,
+   where `world` is the ID from the last time, or null. `from`, when there is
+   one, is the public repository the world came from: only what its creator's
+   Kazusa says, for whoever reviews it. The answer is `{ id, secret, page }`;
+   `secret` goes with what follows as `Authorization: Bearer`.
 2. The creator opens `page`, signs in, confirms, and gets a code of at most 8
    letters and digits, which they type into Kazusa. The code goes from the
    registry to Kazusa and never the other way: without it, a link somebody sent
@@ -128,9 +143,10 @@ copy started from their world's page, and each machine is offered what the other
 published as an update. `kazusa.published.registry` and `kazusa.published.world`
 say where the next version goes.
 
-A copy without `kazusa.published` may be somebody else's. Its next version goes
-to the world it was started from, never to a new one, and the registry refuses
-anyone but its creator at step 2. Kazusa can't tell who that is before.
+A copy without `kazusa.published` may be somebody else's. When it was started
+from a registry, its next version goes to the world it was started from, never
+to a new one, and the registry refuses anyone but its creator at step 2. Kazusa
+can't tell who that is before.
 
 A version replaces all of the last one, so one from a world that doesn't go on
 from `parent` (`goesOnFrom`) undoes what was published since. Kazusa asks
@@ -169,6 +185,56 @@ publishing would (`publishedId` in `world-update/plan.ts`): when that's what the
 world stands on, it wasn't changed here. What was never sent, such as a cloned
 voice, stays when its settings are updated.
 
+## Worlds already on GitHub
+
+A world cloned from a repository, or whose creator keeps it in one, can be
+published like any other. Publishing says where it came from and to go on only
+if it's theirs. Its first version here goes on from the highest number released
+there (`releasedAt`), since copies from there take only a higher one, and
+`kazusa.published.from` keeps the old address, so a later version is higher than
+the last one released there too. Until the first is there, in review or out, the
+world goes on getting updates from its repository (`kazusa.sending`), so an
+upload that fails costs nothing. If the answer never came, it finds that version
+once it's out.
+
+**Bringing the players over.** Copies of the old repository keep asking it for
+updates. Its creator releases there once more with
+
+```json
+{ "kazusa": { "movedTo": "https://harbor.example/me/a" } }
+```
+
+in `package.json`. A copy that takes that version asks the page's registry from
+then on (`findMoved`, `moveTo`), and only once a version from there is here and
+checked. So it moves with the first version there that's higher than its own:
+right away, or, when that last release took as high a number, with the next one
+there, which is always higher. Until then it has all there is. It keeps its
+game: nothing but where updates come from changes. A Kazusa before 0.12 ignores
+`movedTo` and stays where it is until it's updated itself.
+
+**Giving the repository itself to the registry** suits a world too large for one
+upload, or with many copies in versions that don't know `movedTo`. GitHub sends
+the old address on to the new one, for git too, so every copy goes on as it was,
+with nothing released and no Kazusa updated. That holds only while:
+
+- nobody makes a repository, or a fork, at the old name: that ends the redirect
+- the new repository stays public, and keeps its version tags
+
+It's done by hand, by the owner of both ends:
+
+1. Move out what isn't the world (tools, other branches, open pull requests).
+   Everything left becomes the registry's.
+2. Transfer the repository on GitHub, and check that `git ls-remote --tags` on
+   the old address still answers.
+3. Have the registry list it, at the version and commit it's on, as one it was
+   given, so that it never deletes a version or hides the repository
+   ([openrp.ai's steps](https://github.com/openrp-ai/openrp/blob/main/.agents/skills/openrp/references/api.md#a-repository-given-to-us)).
+4. In the creator's own world, set `kazusa.published.registry`,
+   `kazusa.published.world` and `kazusa.published.page` with `git config`. The
+   next version is then an update of that world.
+5. Change the address in `apps/kazusa/world-sources.json`. Setup shows a world
+   that's both there and at a registry once.
+
 ## From plain files
 
 `worlds.v1` works from any static host, with no program behind it. Its address
@@ -185,19 +251,29 @@ will do as a 404. The worlds' files are in git repositories elsewhere.
 
 ## What a world may have
 
-`src/world/release-files.ts` is the list, held twice: to what goes out, and to
+`src/world/release-files.ts` has the rules, held twice: to what goes out, and to
 what comes in from a registry. A registry holds its own copy and should refuse
-the rest too. It starts strict: anything not on it is refused.
+the rest too. Anything in the world's own folders may go. What Kazusa reads
+settings from has to be what it knows.
 
-| Files                                                                                                            | Limits                                                     |
-| :--------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------- |
-| `package.json`                                                                                                   | Listed fields only; `renames` only from page ID to page ID |
-| `shared/wiki/**.md`                                                                                              | 50 KB each, 4 KB of it front matter; 5,000 pages, 25 MB    |
-| `MEMORY.md` and `wiki/{characters,concepts,entities}/**.md` of each character                                    | 50 KB each, 4 KB of it front matter; 25 MB together        |
-| `stickers.json`, `portraits.json`, `backdrops.json`, `voice.json`                                                | Known fields only, 5 MB together; voices only a provider's |
-| Cover, display pictures, stickers, portraits (their `bodies/` and `patches/` too) and backdrops: WebP, PNG, JPEG | 5 MB each                                                  |
-| `voice/reference.wav`                                                                                            | 3 MB each, 200 MB together                                 |
-| All of it                                                                                                        | 1 GB and 20,000 files; plain files, no links or programs   |
+| Files                                                                                           | Kind       | What's in them                                                                       |
+| :---------------------------------------------------------------------------------------------- | :--------- | :----------------------------------------------------------------------------------- |
+| `package.json`                                                                                  | `settings` | Listed fields only; `renames` only from page ID to page ID; plugins only in `shared` |
+| `shared/wiki/**.md`                                                                             | `page`     | Up to 4 KB of front matter                                                           |
+| `MEMORY.md` and `wiki/{characters,concepts,entities}/**.md` of each character                   | `memory`   | Up to 4 KB of front matter                                                           |
+| `stickers.json`, `portraits.json`, `backdrops.json`, `voice.json`                               | `settings` | Known fields only; voices only a provider's                                          |
+| Cover, display pictures, stickers, portraits (their `bodies/` and `patches/` too) and backdrops | `picture`  | WebP, PNG or JPEG                                                                    |
+| `voice/reference.wav`                                                                           | `voice`    |                                                                                      |
+| `skills/` of the world and of each character                                                    |            | Anything                                                                             |
+| Anything else in `shared/` and `workspaces/<id>/`                                               |            | Anything                                                                             |
+
+All are plain files, no links or programs. What comes in from a registry is held
+to these rules, but to none of its `limits`: once it lowered one, worlds it had
+taken before would stop working.
+
+**Never**, whatever the table says: diaries (`wiki/days/`), `shared/stats.json`,
+databases and `openclaw.json`. `shared/memory-vectors.sqlite` is the one
+database that may, since it only saves embedding the pages again.
 
 Pictures go out as only the parts of their files that draw them
 (`src/world/plain-picture.ts`): where a photo was taken or the words an image
@@ -205,7 +281,13 @@ model was given stay behind, and nothing is drawn again. A recording goes out as
 only its sound, and the name of the file it came from stays behind too. No name
 may be one Windows keeps for itself, such as `aux.md`.
 
-Skills, music, plugins and any other code stay out: Kazusa takes a world's
-settings and skills into its own, so they'd run on the machine of whoever starts
-it. `kazusa.config` is held to a list for the same reason: a setting such as
-`memory.embedding.baseUrl` would send its players' keys elsewhere.
+**Code and skills are warned of, never refused.** They act on their own on the
+machine of whoever starts the world, so `includesOf` works out which of the two
+it brings, a registry says so in `includes`, and people read it before they
+start the world or update it. Code is any file whose name isn't a known kind of
+data, and any plugin the manifest loads; in an update, also any file in a
+plugin's folder. Skills count wherever OpenClaw reads them, and so does a page
+it has a character's AI go by, such as `workspaces/<id>/AGENTS.md`.
+`kazusa.config` is still held to a list: a setting such as
+`memory.embedding.baseUrl` would send players' keys elsewhere, and no warning
+says so. Plugin settings under the ID `kazusa` are left out for the same reason.
