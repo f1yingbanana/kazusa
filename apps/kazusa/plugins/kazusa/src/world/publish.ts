@@ -111,11 +111,12 @@ export type StoredFile = ReleaseFile & { readonly blob: string };
 export interface Release {
   readonly files: readonly ReleaseFile[];
   readonly characters: readonly string[];
+  /** Characters who slept in this world, so play has changed what they know. */
+  readonly slept: readonly string[];
   /**
-   * Characters who slept in this world before Kazusa kept how they started
-   * (`START`). A night rewrites what they think of people and places, so
-   * nothing in their own pages is sure to be the creator's writing: they're
-   * `withheld`.
+   * Those of them who slept before Kazusa kept how they started (`START`). A
+   * night rewrites what they think of people and places, so nothing in their
+   * own pages is sure to be the creator's writing: they're `withheld`.
    */
   readonly lived: readonly string[];
   /**
@@ -216,11 +217,16 @@ The person this world is being built for.
 
 /**
  * The files a release of `world` holds. With `git`, also what else the version
- * it stands on has in its folders, as those files are now.
+ * it stands on has in its folders, as those files are now. With `current`,
+ * everyone knows what they know now, whatever they learned by playing: only its
+ * creator can choose that.
  */
 export function readRelease(
   world: string,
-  { git }: { readonly git?: Git } = {},
+  {
+    git,
+    current = false,
+  }: { readonly git?: Git; readonly current?: boolean } = {},
 ): Release {
   const files: ReleaseFile[] = [];
   const skipped: string[] = [];
@@ -300,6 +306,7 @@ export function readRelease(
   addAll("shared/skills");
 
   const characters: string[] = [];
+  const sleepers: string[] = [];
   const lived: string[] = [];
   const withheld: string[] = [];
   const workspaces = path.join(world, "workspaces");
@@ -339,15 +346,16 @@ export function readRelease(
       existsSync(path.join(world, home, "wiki/days")) ||
       wentOverADay(world, id);
     const before = [files.length, skipped.length] as const;
-    if (!slept()) addKnown(home);
+    if (current || !slept()) addKnown(home);
     // Looked for again, since their first night may begin while they are read.
-    if (slept()) {
-      [files.length, skipped.length] = before;
-      if (hasStart()) addKnown(start);
-      else {
-        lived.push(id);
-        withheld.push(`${home}/wiki`, `${home}/MEMORY.md`);
-      }
+    if (!slept()) continue;
+    sleepers.push(id);
+    if (current) continue;
+    [files.length, skipped.length] = before;
+    if (hasStart()) addKnown(start);
+    else {
+      lived.push(id);
+      withheld.push(`${home}/wiki`, `${home}/MEMORY.md`);
     }
   }
 
@@ -366,6 +374,7 @@ export function readRelease(
   return {
     files: files.sort((a, b) => (a.path < b.path ? -1 : 1)),
     characters,
+    slept: sleepers,
     lived,
     withheld,
     skipped,
@@ -748,7 +757,7 @@ export function setTagsAside(git: Git): void {
 /**
  * Stands the world on the version just published from it, as its copies do, so
  * what is published elsewhere next reaches it as an update. Unless it has other
- * files by now (`leaveSent`), which may lack what the version has.
+ * files by now (`leaveSent`), which may lack what the version has: then false.
  */
 export function standOnPublished(
   git: Git,
@@ -759,21 +768,20 @@ export function standOnPublished(
     readonly entry: RegistryEntry;
   },
   from: string,
-): void {
+): boolean {
   const { commit, version, repository, entry } = release;
   tagRelease(git, `v${version}`, commit);
   git(["config", "remote.origin.url", repository]);
   setRegistryEntry(git, "installed", entry);
   setRegistryEntry(git, "published", entry);
   if (!contains(git, commit, from)) git(["update-ref", `${OWN}${from}`, from]);
-  if (
-    changeRefs(git, [
-      `update refs/heads/${PLAY} ${commit} ${from}`,
-      `delete ${SENT} ${commit}`,
-      `delete ${OVER}`,
-    ])
-  )
-    git(["read-tree", commit]);
+  const stands = changeRefs(git, [
+    `update refs/heads/${PLAY} ${commit} ${from}`,
+    `delete ${SENT} ${commit}`,
+    `delete ${OVER}`,
+  ]);
+  if (stands) git(["read-tree", commit]);
+  return stands;
 }
 
 /** Git with a registry's key for one repository, and no other sign-in. */

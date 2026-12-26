@@ -33,14 +33,21 @@ export async function GET(request: Request): Promise<Response> {
 /**
  * Starts publishing, as `version` if its creator typed one, and on top of
  * `over` if it's a version the world is behind and they chose to go without.
- * Answers at once; `GET` says how it's going.
+ * With `current`, characters go with what they know now. Answers at once; `GET`
+ * says how it's going.
  */
 export async function POST(request: Request): Promise<Response> {
   const denied = requireMaintainer(request);
   if (denied) return denied;
-  const { over = "", version = "" } = (await request
-    .json()
-    .catch(() => ({}))) as { over?: unknown; version?: unknown };
+  const {
+    over = "",
+    version = "",
+    current: isCurrent,
+  } = (await request.json().catch(() => ({}))) as {
+    over?: unknown;
+    version?: unknown;
+    current?: unknown;
+  };
   if (
     typeof over !== "string" ||
     !/^([0-9a-f]{40})?$/.test(over) ||
@@ -60,7 +67,7 @@ export async function POST(request: Request): Promise<Response> {
   progress = { stage: "starting", percent: 0 };
   void runScript(
     "world.mjs",
-    ["publish", version, over],
+    ["publish", version, over, isCurrent === true ? "current" : ""],
     0,
     (value) => {
       progress = value as PublishState["publishing"];

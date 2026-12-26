@@ -297,6 +297,12 @@ with a new `MEMORY.md` holding only their name, since a folder is what puts them
 in the cast. The World Wiki goes as it is now, with what characters added, so
 the page asks its creator to look it over.
 
+Its creator can choose to send what everyone knows now instead (`current`,
+"Publish current memories" on the page, shown once anyone slept, off again for
+the next version). Their pages then go as they are, without dated notes and
+pages made by playing. Once it's out, `.start/` goes (`dropStart`), so the next
+version has them as this one does.
+
 A world started from a page at the registry can only be published by its
 creator. One from a repository can be too, and says where it came from
 ([registry](registry.md#worlds-already-on-github)). One that is behind its

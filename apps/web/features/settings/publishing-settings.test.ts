@@ -46,6 +46,7 @@ const CHECK: PublishCheck = {
   pictures: 1,
   voices: 0,
   includes: [],
+  slept: false,
   blank: [],
   skipped: [],
 };
@@ -309,6 +310,75 @@ it("says who goes out with no memories, before it's published", async () => {
   expect(screen.queryByText(title)).toBeNull();
 });
 
+it("sends what characters know now only when told to", async () => {
+  const label = "Publish current memories";
+  show();
+  await button("Publish");
+  expect(screen.queryByRole("switch", { name: label })).toBeNull();
+  cleanup();
+
+  const title = "1 character will start knowing nobody";
+  check = { ...CHECK, slept: true, blank: ["Mika"] };
+  show();
+  const choice = await screen.findByRole("switch", { name: label });
+  expect(choice.getAttribute("aria-checked")).toBe("false");
+  expect(screen.getByText(title)).toBeTruthy();
+  expect(screen.getByText(/and memories from playing\.$/)).toBeTruthy();
+  fireEvent.click(choice);
+  expect(screen.getByText(/goes public for good\.$/)).toBeTruthy();
+  expect(screen.queryByText(title)).toBeNull();
+  expect(screen.queryByText(/memories from playing/)).toBeNull();
+  const publish = await button("Publish");
+  await waitFor(() => expect(publish).toHaveProperty("disabled", false));
+  fireEvent.click(publish);
+  await waitFor(() =>
+    expect(sent).toEqual([{ method: "POST", body: { current: true } }]),
+  );
+  cleanup();
+
+  // Off again for the version after it.
+  check = { ...CHECK, slept: true, version: "1.0.0", next: "1.0.1" };
+  const page = "https://harbor.example/me/a";
+  const out = { ok: true, version: "1.0.1", listed: true, page } as const;
+  states = [
+    { publishing: null, last: null },
+    { publishing: null, last: out },
+  ];
+  show();
+  fireEvent.click(await screen.findByRole("switch", { name: label }));
+  const update = await button("Publish update");
+  await waitFor(() => expect(update).toHaveProperty("disabled", false));
+  check = { ...check, version: "1.0.1", next: "1.0.2" };
+  fireEvent.click(update);
+  expect(await screen.findByText("Published")).toBeTruthy();
+  expect(screen.queryByRole("switch", { name: label })).toBeNull();
+  fireEvent.click(await button("Publish update"));
+  const again = await screen.findByRole("switch", { name: label });
+  expect(again.getAttribute("aria-checked")).toBe("false");
+  cleanup();
+
+  // So too once a later one is out from elsewhere.
+  check = { ...CHECK, slept: true, version: "1.0.0", next: "1.0.1" };
+  states = [
+    { publishing: null, last: null },
+    { publishing: null, last: out },
+  ];
+  show();
+  fireEvent.click(await screen.findByRole("switch", { name: label }));
+  const next = await button("Publish update");
+  await waitFor(() => expect(next).toHaveProperty("disabled", false));
+  fireEvent.click(next);
+  expect(await screen.findByText("Published")).toBeTruthy();
+  check = { ...check, version: "1.1.0", next: "1.1.1" };
+  await lookUpAgain();
+  const later = await screen.findByRole("switch", { name: label });
+  expect(later.getAttribute("aria-checked")).toBe("false");
+  // One chosen since stays, whatever is looked up again.
+  fireEvent.click(later);
+  await lookUpAgain();
+  expect(later.getAttribute("aria-checked")).toBe("true");
+});
+
 it("warns that a newer version is out, and publishes without it if told to", async () => {
   const page = "https://harbor.example/me/a";
   check = { ...CHECK, ...newer("2.0.0"), page };
@@ -508,7 +578,9 @@ it("goes on without what was wrong with the version typed before", async () => {
   expect(
     (await screen.findByLabelText<HTMLInputElement>("Version")).value,
   ).toBe("2.0.2");
-  expect(screen.queryByText(/^Use three numbers/)).toBeNull();
+  // Screen readers may still be hearing it.
+  const ignore = "[data-ui-sdk-announcer]";
+  expect(screen.queryByText(/^Use three numbers/, { ignore })).toBeNull();
 });
 
 it("says so where no registry takes worlds", async () => {
