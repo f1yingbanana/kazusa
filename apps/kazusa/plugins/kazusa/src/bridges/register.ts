@@ -274,8 +274,8 @@ export function registerBridges(
                 assertPlaying,
                 roster,
               )
-              .catch((error: unknown) => {
-                if (error instanceof NotDelivered) throw error;
+              .catch(() => {
+                assertPlaying();
                 throw new NotDelivered(
                   `${actor.name}, whom you play in Kazusa, isn't in the chat this channel is linked to, and it isn't open to join, so nobody heard that.`,
                 );

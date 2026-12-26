@@ -110,7 +110,12 @@ function setup() {
         assertCurrent?: () => void,
       ) => {
         await queued();
-        assertCurrent?.();
+        try {
+          assertCurrent?.();
+        } catch (cause) {
+          // As OpenClaw's store does, asked as the chat is saved.
+          throw new Error("Couldn't save.", { cause });
+        }
         const chatId = `group:${input.sessionKey.split(":").at(-1)}`;
         if (chatId === "group:closed")
           throw new Error("That chat isn't open to join, so this did not run.");
