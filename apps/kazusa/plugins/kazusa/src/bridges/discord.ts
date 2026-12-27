@@ -11,7 +11,7 @@ import {
   type GatewayMessageCreateDispatchData,
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from "@discordjs/core";
-import { REST } from "@discordjs/rest";
+import { REST, type RESTOptions } from "@discordjs/rest";
 import { WebSocketManager, WebSocketShardEvents } from "@discordjs/ws";
 import {
   MissingPermission,
@@ -219,7 +219,13 @@ export function discordTransport(
     readonly config: () => OpenClawConfig;
   },
 ): BridgeTransport {
-  const rest = new REST({ version: "10" }).setToken(token);
+  // Node's own fetch: the older undici this library brings hangs on every file
+  // it uploads once OpenClaw has loaded its newer one.
+  const rest = new REST({
+    version: "10",
+    // The same call, typed by that older undici.
+    makeRequest: fetch as RESTOptions["makeRequest"],
+  }).setToken(token);
   const gateway = new WebSocketManager({ token, intents: INTENTS, rest });
   const client = new Client({ rest, gateway });
   const webhooks = new Map<string, Promise<{ id: string; token: string }>>();
