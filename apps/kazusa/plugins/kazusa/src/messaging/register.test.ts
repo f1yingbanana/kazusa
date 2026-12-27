@@ -675,8 +675,8 @@ describe("send_message SDK integration", () => {
       h.registerTool.mock.calls[0][0].create({ agentId: "alice" })[0].parameters
         .properties.text.description;
     const sentLast = () => [...h.retained.values()].at(-1)?.params;
-    expect(field()).not.toContain("[voice=");
-    expect(field()).not.toContain("{voice}");
+    const plain = field();
+    expect(plain).not.toContain("[voice=");
     // Copied from a chat all the same, it goes as a text.
     await h.execute({
       sessionKey: "chat:direct:bob",
@@ -686,6 +686,8 @@ describe("send_message SDK integration", () => {
     expect(sentLast()).not.toHaveProperty("voice");
 
     turn.offer = { to: "Bob `bob`" };
+    // After the field's own words, so a world that rewords them keeps it.
+    expect(field().startsWith(`${plain} `)).toBe(true);
     expect(field()).toContain("[voice=");
     expect(field()).toContain("Bob `bob`");
     // Someone else's chat gets the words as a text.

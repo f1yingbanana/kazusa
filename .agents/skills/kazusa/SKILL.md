@@ -43,11 +43,13 @@ system prompt already say. No em dashes or centre dots in anything they read.
 Measure a change to what they read with `tools/quality` before and after.
 
 Words a character reads belong in shared/world/character skills, not code. Use
-`skill-text.ts` sections for tools, results and deliveries. A character's skills
-override the world's, which override Kazusa defaults; watchers and
-`refresh_skills` invalidate cached bodies. World procedures belong in known
-concepts and locations when appropriate, rather than every character's global
-instructions. Knowledge eligibility does not guarantee retrieval.
+`skill-text.ts` sections for tools, results and deliveries. A section never goes
+inside another: placeholders hold data only (a name, a time, what someone
+wrote), and code puts sections one after another. A character's skills override
+the world's, which override Kazusa defaults; watchers and `refresh_skills`
+invalidate cached bodies. World procedures belong in known concepts and
+locations when appropriate, rather than every character's global instructions.
+Knowledge eligibility does not guarantee retrieval.
 
 ## Architectural invariants
 

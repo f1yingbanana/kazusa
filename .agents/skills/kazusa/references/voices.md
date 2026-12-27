@@ -201,11 +201,12 @@ sound as its `mood` and `message: true`, kept like any clip.
     words a burst), so asking for one offered nothing. A character's own habit
     of using voice has a place there (`habit`), and is 1 for everyone.
   - **Offer:** only when it passes, the turn gets `voice-message`
-    (`kazusa-deliveries`) and the `voice` sentence of `send_message`, both
-    naming whom it may go to. The offer is that turn's: it goes when the turn
-    ends or never starts. One voice line goes out, to one of them; any other tag
-    goes as a text. Code never turns a text into a voice message. Emoji and
-    stage directions between asterisks are left out of one (`spokenWords`).
+    (`kazusa-deliveries`) after `voice-anchor` and the `voice` sentence after
+    `send_message.text`, both naming whom it may go to. The offer is that
+    turn's: it goes when the turn ends or never starts. One voice line goes out,
+    to one of them; any other tag goes as a text. Code never turns a text into a
+    voice message. Emoji and stage directions between asterisks are left out of
+    one (`spokenWords`).
   - **Failure:** Jev unavailable, unusable or slower than the world's Jev limit
     (`perception.decisionTimeoutMs`, its reads included) means no offer. These
     failures don't count toward Jev's breaker (`optional`,

@@ -1750,12 +1750,12 @@ export class Messaging {
   private notHere(sender: string, other: string): string {
     const gone = this.goneNow.get(sender)?.find(({ id }) => id === other);
     if (!gone) return this.refusal("aloud-not-here", sender, { who: other });
-    return this.refusal("aloud-gone", sender, {
-      who: other,
-      toward: gone.toward
-        ? this.refusal("aloud-gone-toward", sender, { place: gone.toward })
-        : "",
-    });
+    return gone.toward
+      ? this.refusal("aloud-gone-toward", sender, {
+          who: other,
+          place: gone.toward,
+        })
+      : this.refusal("aloud-gone", sender, { who: other });
   }
 
   /** Members by when they joined, with `joining` joining now. */

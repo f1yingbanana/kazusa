@@ -523,8 +523,8 @@ describe("Context assembly", () => {
     expect(offered).toContain("Bob `bob`");
     const unheard = await anchor();
     expect(unheard).not.toContain("[voice=");
-    expect(unheard).not.toContain("voiceMessage");
-    expect(unheard).not.toMatch(/\n{3}/);
+    // After it, so a world that rewords the reminder keeps voice messages.
+    expect(offered.startsWith(`${unheard}\n\n`)).toBe(true);
   });
 
   it("names the language the world picks, after the conventions and last of all, and nothing where it picks none", async () => {

@@ -796,16 +796,18 @@ export function registerVoices(
       const reworked = directions
         ? await rework(
             opened(input, speakingCue(undefined, voice, mood)),
-            text("voice-acting#prompt", {
-              language: name
+            [
+              text("voice-acting#prompt"),
+              name
                 ? text("voice-acting#into", { name })
                 : text("voice-acting#as-written"),
-              always:
-                voice.source === "preset" && profile.style
-                  ? text("voice-acting#always", { style: profile.style })
-                  : "",
+              ...(voice.source === "preset" && profile.style
+                ? [text("voice-acting#always", { style: profile.style })]
+                : []),
+              text("voice-acting#directing"),
               directions,
-            }),
+              text("voice-acting#answer"),
+            ].join("\n\n"),
           ).catch((error: unknown) => {
             if (name) throw error;
             return undefined;

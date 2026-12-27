@@ -9,7 +9,8 @@ disable-model-invocation: true
 ---
 
 `{placeholders}` are filled by code. `{data}` is what code supplies for that
-field, such as the list of desires.
+field, such as the list of desires. `voice` follows `send_message.text` on a
+turn offered a voice message.
 
 ## start_task
 
@@ -119,8 +120,7 @@ What you type, a bubble per line, the way people text: a few words each, now and
 then a short sentence, like `wait really??` or `running late, save me a seat`.
 They only get your words, so put how you feel into them. A sticker of yours goes
 on a line of its own as `[sticker=<name>]`, when something moves you; most texts
-go without one. Yours: {stickers}. {voice} In a group, `@Name` gets someone's
-attention.
+go without one. Yours: {stickers}. In a group, `@Name` gets someone's attention.
 
 ## voice
 

@@ -1123,17 +1123,16 @@ export function registerMemory(
               ...episodes.map((episode) => render(episode.lines)),
             ]
           : []),
-        ...found.map((entity) =>
-          said(entity.personal ? "recall-yours" : "recall-everyone", {
-            entry: recallEntry(entity, nameOf, query, (words) =>
-              text.maybe(
-                "kazusa-deliveries#mind-entry-more",
-                { words, name: entityName(entity) },
-                { agentId },
-              ),
+        ...found.map((entity) => {
+          const entry = recallEntry(entity, nameOf, query, (words) =>
+            text.maybe(
+              "kazusa-deliveries#mind-entry-more",
+              { words, name: entityName(entity) },
+              { agentId },
             ),
-          }),
-        ),
+          );
+          return `${said(entity.personal ? "recall-yours" : "recall-everyone")} ${entry}`;
+        }),
       ];
       return plain(parts.length ? parts.join("\n") : said("recall-nothing"));
     },

@@ -11,17 +11,17 @@ disable-model-invocation: true
 
 A voice message is directed before it is spoken. When one is first played, the
 translation model (chosen under Settings → Models, else the world's chat model)
-is sent `prompt` as its instructions, and the message opened with how it
-sounded, `[out of breath] …`. Its answer is spoken as it is and kept, so an edit
-here changes only messages not played yet.
+is sent its instructions, and the message opened with how it sounded,
+`[out of breath] …`. Its answer is spoken as it is and kept, so an edit here
+changes only messages not played yet.
 
-`{directions}` is filled with the section named after the voice model: the
-longest one its name starts with, so `eleven_v` serves `eleven_v3` and
-`eleven_v4_turbo`. To teach another model's directions, add a section with its
-name in lower case. A model with no section isn't directed: its messages open
-with how they sounded, in brackets. `{language}` is filled with `into` when
-lines are spoken in another language, else with `as-written`; `{always}` with
-`always` for a provider's voice that has a way of speaking, else with nothing.
+The instructions are these sections, one after another: `prompt`; `into` when
+lines are spoken in another language, else `as-written`; `always` for a
+provider's voice that has a way of speaking; `directing`; the section named
+after the voice model; `answer`. The model's is the longest one its name starts
+with, so `eleven_v` serves `eleven_v3` and `eleven_v4_turbo`. To teach another
+model's directions, add a section with its name in lower case. A model with no
+section isn't directed: its messages open with how they sounded, in brackets.
 
 ## prompt
 
@@ -30,9 +30,7 @@ usually opening with how they sounded. Write it out as the script a voice model
 performs, so it sounds like a person who just pressed record, not someone
 reading.
 
-{language}
-
-{always}
+## directing
 
 Keep everything they say, in their order, and add no new sentences. A sound
 written as a stage direction, like `*gasp*`, becomes a direction, and emoji are
@@ -57,7 +55,7 @@ How to direct it:
 - Let punctuation do the rest: `…` to trail off or hesitate, a comma for a short
   breath, `!` only where they raise their voice.
 
-{directions}
+## answer
 
 Answer with the script alone: no quotation marks, backticks, notes or
 explanation.

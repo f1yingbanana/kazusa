@@ -207,7 +207,6 @@ export async function prepareContext(params: {
       "inbox",
       "inbox-row",
       "inbox-unread",
-      "inbox-title",
       "inbox-awaiting",
       "mind-chats",
       "mind-more",
@@ -311,26 +310,24 @@ export async function prepareContext(params: {
     .map((row) => {
       const values = {
         chat: formatSessionHeader(row.sessionKey),
-        title: row.title
-          ? ` ${deliveries("inbox-title", { title: row.title })}`
-          : "",
+        title: row.title ? ` "${row.title}"` : "",
         members: row.others.map((id) => who(id)).join(", "),
         who: who(row.last.sender, row.last.senderName),
         time: formatSimTime(row.last.timestamp),
         when: formatAgo(row.last.timestamp, params.simTime),
         count: String(row.unread),
-        awaiting: row.awaiting ? ` ${deliveries("inbox-awaiting")}` : "",
       };
       // The newest line shows as a preview whether read or not.
-      return deliveries(row.unread > 0 ? "inbox-unread" : "inbox-row", {
+      const shown = deliveries(row.unread > 0 ? "inbox-unread" : "inbox-row", {
         ...values,
         text: clip(row.last.text, DIALOGUE.inboxLineTokens),
       });
+      return row.awaiting ? `${shown} ${deliveries("inbox-awaiting")}` : shown;
     });
   const inbox: Message | undefined = rows.length
     ? {
         role: "user",
-        content: deliveries("inbox", { rows: rows.join("\n") }),
+        content: `${deliveries("inbox")}\n\n${rows.join("\n")}`,
         timestamp: params.simTime,
       }
     : undefined;
@@ -359,9 +356,7 @@ export async function prepareContext(params: {
   const noted =
     noteRows.length && templates.get("noted")
       ? [
-          deliveries("noted", {
-            notes: noteRows.map((row) => row.text).join("\n"),
-          }),
+          `${deliveries("noted")}\n\n${noteRows.map((row) => row.text).join("\n")}`,
         ]
       : [];
   const situation: Message = {
@@ -441,11 +436,10 @@ export async function prepareContext(params: {
           deliveries("voice-anchor", {
             name: params.voice.name,
             who: renderAuthoredPage(params.voice.who, nameOf),
-            voiceMessage:
-              params.voiceFor && templates.get("voice-message")
-                ? deliveries("voice-message", { who: params.voiceFor })
-                : "",
-          }).replace(/\n{3,}/g, "\n\n"),
+          }),
+          params.voiceFor && templates.get("voice-message")
+            ? deliveries("voice-message", { who: params.voiceFor })
+            : "",
           inLanguage("language-footer"),
         ]
           .filter(Boolean)
@@ -524,7 +518,7 @@ export async function prepareContext(params: {
     const tail: Message | undefined = tailText
       ? {
           role: "user",
-          content: deliveries("chat-tail", { records: tailText }),
+          content: `${deliveries("chat-tail")}\n\n${tailText}`,
           timestamp: params.simTime,
         }
       : undefined;
@@ -555,7 +549,7 @@ export async function prepareContext(params: {
     const activities: Message | undefined = records.text
       ? {
           role: "user",
-          content: `[${formatSimTime(stamp)}] ${deliveries("activities", { records: records.text })}`,
+          content: `[${formatSimTime(stamp)}] ${deliveries("activities")}\n\n${records.text}`,
           timestamp: stamp,
         }
       : undefined;

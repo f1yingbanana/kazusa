@@ -284,13 +284,14 @@ export function registerMessaging(
     if (!opened.lines.length)
       return text("kazusa-results#chat-read-empty", { chat }, { agentId });
     const now = deps.clock.time();
+    const you = text("kazusa-results#chat-read-you", {}, { agentId });
     const rows = opened.lines.map((line) =>
       text(
         "kazusa-results#chat-read-row",
         {
           who:
             line.sender === agentId
-              ? text("kazusa-results#chat-read-you", {}, { agentId })
+              ? you
               : isGuest(line.sender)
                 ? personLabel(line.senderName, line.sender)
                 : line.sender,
@@ -300,7 +301,7 @@ export function registerMessaging(
         { agentId },
       ),
     );
-    return text(
+    const heading = text(
       !opened.unread
         ? "kazusa-results#chat-read-nothing-new"
         : opened.unread > opened.lines.length
@@ -310,10 +311,10 @@ export function registerMessaging(
         chat,
         count: String(opened.unread),
         shown: String(opened.lines.length),
-        rows: rows.join("\n"),
       },
       { agentId },
     );
+    return `${heading}\n\n${rows.join("\n")}`;
   };
   const appendLedger =
     deps.appendLedger ?? ((entry) => appendLedgerEntry(api, entry));
@@ -622,7 +623,9 @@ export function registerMessaging(
           name: string,
           parameters: P,
           values: Readonly<Record<string, string | number>> = {},
-        ) => describeTool(text, { name, parameters }, values, skillContext);
+          after: Readonly<Record<string, string>> = {},
+        ) =>
+          describeTool(text, { name, parameters }, values, skillContext, after);
         // Bubbles are plain text. What this character can write into one, a
         // face or a sticker of theirs, is the `{data}` of its wording.
         // Only in what they are wearing: a change of outfit changes both. The
@@ -675,11 +678,17 @@ export function registerMessaging(
         });
         return [
           {
-            ...worded("send_message", z.toJSONSchema(sendMessageSchema), {
-              maxBubbles: messagingConfig.maxBubbles,
-              stickers: names.join(", ") || "none",
-              voice: offer ? text("kazusa-tools#voice", { who: offer.to }) : "",
-            }),
+            ...worded(
+              "send_message",
+              z.toJSONSchema(sendMessageSchema),
+              {
+                maxBubbles: messagingConfig.maxBubbles,
+                stickers: names.join(", ") || "none",
+              },
+              offer
+                ? { text: text("kazusa-tools#voice", { who: offer.to }) }
+                : {},
+            ),
             label: "Send Message",
             // Speech is how characters act on most turns; keep its schema
             // visible instead of behind Tool Search.
