@@ -13,9 +13,16 @@ const before = getGlobalDispatcher();
 
 /** What the stand-in for Discord was asked to post. */
 const posted: { type?: string; body: string }[] = [];
+/** How many posts it hangs up on before it answers again. */
+let drops = 0;
 const discord = createServer(async (request, response) => {
   const chunks: Buffer[] = [];
   for await (const chunk of request) chunks.push(chunk);
+  if (request.url?.includes("/webhooks/") && drops > 0) {
+    drops -= 1;
+    request.socket.resetAndDestroy();
+    return;
+  }
   if (request.url?.includes("/webhooks/"))
     posted.push({
       type: request.headers["content-type"],
@@ -62,4 +69,12 @@ it("posts words and pictures through the Gateway's own undici", async () => {
   expect(posted[1]?.type).toMatch(/^multipart\/form-data/);
   expect(posted[1]?.body).toContain('filename="wave.webp"');
   expect(posted[1]?.body).toContain("x".repeat(20_000));
+});
+
+it("posts a line again when the connection drops", async () => {
+  posted.length = 0;
+  drops = 1;
+  await discordTransport("token").post("111", { name: "Hina", text: "Hello" });
+  expect(drops).toBe(0);
+  expect(posted).toHaveLength(1);
 });

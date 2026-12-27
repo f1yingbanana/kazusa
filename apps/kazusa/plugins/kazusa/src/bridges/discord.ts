@@ -80,6 +80,20 @@ const statusOf = (error: unknown): number | undefined =>
     ? Number(error.status)
     : undefined;
 
+/**
+ * Requests go through Node's own fetch: the older undici Discord's library
+ * brings hangs on every file it uploads once OpenClaw has loaded its newer one.
+ * The library tries a dropped connection again by its error code, which fetch
+ * keeps in the cause.
+ */
+const makeRequest: RESTOptions["makeRequest"] = (url, init) =>
+  // The same call, typed by that older undici.
+  (fetch as RESTOptions["makeRequest"])(url, init).catch((error: unknown) => {
+    throw error instanceof Error && error.cause instanceof Error
+      ? error.cause
+      : error;
+  });
+
 /** Names kept per channel for mentions, the newest first to stay. */
 const MAX_PEOPLE_NAMES = 500;
 
@@ -219,13 +233,7 @@ export function discordTransport(
     readonly config: () => OpenClawConfig;
   },
 ): BridgeTransport {
-  // Node's own fetch: the older undici this library brings hangs on every file
-  // it uploads once OpenClaw has loaded its newer one.
-  const rest = new REST({
-    version: "10",
-    // The same call, typed by that older undici.
-    makeRequest: fetch as RESTOptions["makeRequest"],
-  }).setToken(token);
+  const rest = new REST({ version: "10", makeRequest }).setToken(token);
   const gateway = new WebSocketManager({ token, intents: INTENTS, rest });
   const client = new Client({ rest, gateway });
   const webhooks = new Map<string, Promise<{ id: string; token: string }>>();
