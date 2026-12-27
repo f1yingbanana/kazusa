@@ -221,7 +221,9 @@ manipulation tools to roleplay characters.
 
 - `rename` with `title`.
 - `add_members` or `remove_members` with only the affected `members`.
-- `leave` with no additional fields.
+- `leave` with no additional fields. A character leaving a group is asked first
+  and leaves on the second call in the same run (`meansToLeave`): done with a
+  run, they sometimes called `leave` instead of ending it.
 - `join` with no additional fields, for a **joinable** group the caller isn't
   in.
 

@@ -1411,6 +1411,12 @@ export class Messaging {
     this.notify();
   }
 
+  /** The chat at this address, for someone in it. */
+  async chatOf(agentId: string, sessionKey: string): Promise<ChatConversation> {
+    await this.ready();
+    return this.requireChat(agentId, sessionKey);
+  }
+
   /**
    * Let any current member edit a group's title or membership, or anyone join a
    * joinable group by its address. Changes affect future sends only: retained

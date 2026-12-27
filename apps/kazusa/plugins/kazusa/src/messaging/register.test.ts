@@ -29,6 +29,7 @@ import type { Messaging, MessageDelivery } from "./messaging.ts";
 import type { ConversationSource } from "../perception/types.ts";
 import { KazusaRealtimeBroadcaster } from "../realtime.ts";
 import { registerMessaging, speechReply } from "./register.ts";
+import { beginTurn } from "../turn.ts";
 import { mirroredStore } from "./message-store.fake.ts";
 import { fakePlayer, fakePlayers } from "../player-fake.ts";
 
@@ -996,6 +997,43 @@ describe("send_message SDK integration", () => {
         .slice(6)
         .map(([params]) => params.message.__openclaw?.senderId),
     ).toEqual(["bob", "bob", "bob"]);
+  });
+
+  it("asks before someone leaves a group, and goes by the second call", async () => {
+    const h = await setup();
+    const { sessionKey } = (
+      await h.executeTool("create_group", {
+        members: ["bob", "carol"],
+        title: "Tea",
+      })
+    ).details;
+    const chatId = `group:${sessionKey.split(":").at(-1)}`;
+    const leave = () =>
+      h.executeTool("manage_chat", { action: "leave", sessionKey });
+    beginTurn("alice");
+    const asked = await leave();
+    expect(asked.content[0].text).toContain("unless someone adds you");
+    expect(await h.messaging.membersOf(chatId)).toContain("alice");
+    // Asked in an earlier run: this one asks again.
+    beginTurn("alice");
+    expect((await leave()).details).toEqual({ left: false });
+    await leave();
+    expect(await h.messaging.membersOf(chatId)).toEqual(["bob", "carol"]);
+  });
+
+  it("asks before someone leaves an open group, which they can join again", async () => {
+    const h = await setup();
+    const chatId = await h.messaging.createOpenGroup("Lounge");
+    const sessionKey = `chat:${chatId}`;
+    await h.executeTool("manage_chat", { action: "join", sessionKey });
+    beginTurn("alice");
+    const leave = () =>
+      h.executeTool("manage_chat", { action: "leave", sessionKey });
+    const [asked] = (await leave()).content;
+    expect(asked.text).toContain("send this same call again");
+    expect(asked.text).not.toContain("adds you");
+    await leave();
+    expect(await h.messaging.membersOf(chatId)).toEqual([]);
   });
 
   it("adds nobody who was deleted while it waited", async () => {

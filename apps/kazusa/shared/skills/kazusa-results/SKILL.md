@@ -226,6 +226,17 @@ You cancelled your friend request to {who}.
 
 That chat isn't open to join, so this did not run.
 
+## chat-leave
+
+You haven't left yet. Do you want to leave this group? You can't come back
+unless someone adds you. To confirm, send this same call again. If you're only
+done for now, stay in it and end with `NO_REPLY`.
+
+## chat-leave-open
+
+You haven't left yet. Do you want to leave this group? To confirm, send this
+same call again.
+
 ## chat-join-first
 
 You aren't in that group, so this did not run. It's open to anyone: join it with

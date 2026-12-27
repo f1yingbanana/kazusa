@@ -24,6 +24,7 @@ import { localAvatarUrl } from "../characters/avatar.ts";
 import { z } from "zod";
 import { untilRunning, type Clock } from "../clock/clock.ts";
 import { shutdownSignal } from "../shutdown.ts";
+import { meansToLeave } from "../turn.ts";
 import { resolveStateDir } from "../state-dir.ts";
 import { startChunkIndex, type ChunkIndexDeps } from "./chunk-index.ts";
 import { openMessageDatabase, type MessageStore } from "./message-database.ts";
@@ -983,9 +984,29 @@ export function registerMessaging(
                   text("kazusa-results#console-elsewhere", {}, { agentId }),
                 );
               await untilRunning(deps.clock, release);
+              const params = MANAGE_CHAT.parse(input);
+              if (params.action === "leave") {
+                const chat = await messaging.chatOf(agentId, params.sessionKey);
+                if (chat.kind === "group" && !meansToLeave(agentId, chat.id))
+                  return {
+                    content: [
+                      {
+                        type: "text",
+                        text: text(
+                          chat.joinable
+                            ? "kazusa-results#chat-leave-open"
+                            : "kazusa-results#chat-leave",
+                          {},
+                          { agentId },
+                        ),
+                      },
+                    ],
+                    details: { left: false },
+                  };
+              }
               const result = await messaging.manageChat(
                 agentId,
-                MANAGE_CHAT.parse(input),
+                params,
                 context.assertInvocationCurrent,
                 agents,
               );
