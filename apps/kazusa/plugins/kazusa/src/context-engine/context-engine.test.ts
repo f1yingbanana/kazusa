@@ -1065,6 +1065,11 @@ describe("Context assembly", () => {
     expect(text).not.toContain("an old job");
     expect(text).not.toContain("an old step");
 
+    // OpenClaw hands back what we made for the run's next model call. Stamped
+    // with a clock ahead of the real one, it is still not the run's own work.
+    const next = await assemble({ ...run, messages });
+    expect(next.messages).toEqual(messages);
+
     // The host sends a stimulus nothing was done about yet again itself.
     const again = await assemble({
       ...run,

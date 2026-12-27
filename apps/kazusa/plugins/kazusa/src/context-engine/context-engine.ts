@@ -583,15 +583,26 @@ export async function prepareContext(params: {
 
     // The host appends the pending turn after this history. Never replay
     // records as assistant/tool messages or persist these synthetic views.
+    // The console's are stamped no later than its run began: the host hands
+    // them back for the run's next model call, where a simulation clock ahead
+    // of the real one would make them look like the run's own work.
+    const { runSince } = params;
+    const made = (message: Message | undefined): Message[] => {
+      if (!message) return [];
+      if (runSince === undefined) return [message];
+      return [
+        { ...message, timestamp: Math.min(writtenAt(message), runSince) },
+      ];
+    };
     const messages = [
-      ...(memory ? [memory] : []),
-      ...(activities ? [activities] : []),
-      ...(shownInbox ? [shownInbox] : []),
-      ...(tail ? [tail] : []),
-      situation,
-      ...(mind ? [mind] : []),
+      ...made(memory),
+      ...made(activities),
+      ...made(shownInbox),
+      ...made(tail),
+      ...made(situation),
+      ...made(mind),
       ...summaries,
-      ...(shownAnchor ? [shownAnchor] : []),
+      ...made(shownAnchor),
       ...turn,
     ];
     return {
