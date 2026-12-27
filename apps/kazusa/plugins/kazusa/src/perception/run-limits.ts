@@ -344,6 +344,20 @@ export function registerBrainRunLimits(
       state.expire(`${state.limits.maxThinkingSeconds}s of thinking`);
   });
   api.on("before_tool_call", (event, ctx) => {
+    const runId = ctx.runId ?? event.runId;
+    const state = runId ? activeRuns().get(runId) : undefined;
+    // Before anything is counted: the run may go on after this, compacted, and
+    // a call that never ran must not use up its lookups or its one activity.
+    if (
+      state &&
+      !state.controller.signal.aborted &&
+      state.fullBuilds > 0 &&
+      state.fullBuilds <= HAND_OVER_ASKS &&
+      !SPEECH_TOOLS.has(event.toolName) &&
+      !SAVE_TOOLS.has(event.toolName) &&
+      !MEMORY_TOOLS.has(event.toolName)
+    )
+      return refuse("context-full", ctx.agentId);
     if (ctx.agentId) {
       const turn = turnOf(ctx.agentId);
       if (LOOKUP_NAMES.has(event.toolName)) {
@@ -363,8 +377,6 @@ export function registerBrainRunLimits(
         });
       }
     }
-    const runId = ctx.runId ?? event.runId;
-    const state = runId ? activeRuns().get(runId) : undefined;
     if (!state) return;
     if (state.controller.signal.aborted)
       return refuse("hard-limit", ctx.agentId);
@@ -391,14 +403,6 @@ export function registerBrainRunLimits(
         thinkingMs(state) >= maxThinkingSeconds * 1000 * WRAP_UP_TIME_SHARE)
     )
       return refuse("out-of-time", ctx.agentId);
-    if (
-      state.fullBuilds > 0 &&
-      state.fullBuilds <= HAND_OVER_ASKS &&
-      !SPEECH_TOOLS.has(event.toolName) &&
-      !SAVE_TOOLS.has(event.toolName) &&
-      !MEMORY_TOOLS.has(event.toolName)
-    )
-      return refuse("context-full", ctx.agentId);
     state.tools.add(key ?? `uncorrelated:${state.tools.size}`);
   });
   api.on("after_tool_call", (event, ctx) => {

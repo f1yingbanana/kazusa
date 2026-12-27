@@ -300,14 +300,28 @@ describe("brain run hard budgets", () => {
     noteContextUse("run-1", 200_000, 1_000_000);
     expect(h.tool("h", "exec")).toBeUndefined();
   });
+  it("takes nothing off a turn's lookups or activity for calls refused as full", () => {
+    const h = setup({ maxModelCalls: 20 });
+    Object.assign(h.ctx, { agentId: "alice" });
+    beginTurn("alice");
+    h.start("m1");
+    noteContextUse("run-1", 90_000, 100_000);
+    for (const name of ["recall", "recall", "start_task"])
+      expect(h.tool(`full-${name}`, name)).toMatchObject({ block: true });
+    noteContextUse("run-1", 20_000, 100_000);
+    for (const id of ["a", "b"]) expect(h.tool(id, "recall")).toBeUndefined();
+    expect(h.tool("c", "start_task")).toBeUndefined();
+  });
   it("counts the calls that compact a run as that run's own", () => {
-    const h = setup();
+    const h = setup({ maxModelCalls: 4 });
     h.start("m1");
     h.call("model_call_started", {
       runId: "run-1:compaction:ovf-1",
       callId: "run-1:compaction:ovf-1:model:1",
     });
     expect(currentBrainRun("alice")).toBe("run-1");
+    // Two of its four calls: only the last two, kept to wrap up, are left.
+    expect(h.tool("a")).toMatchObject({ block: true });
   });
   it("still lets a run that is out of time leave a chat, and nothing else of manage_chat", () => {
     const h = setup();
