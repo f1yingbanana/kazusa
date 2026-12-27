@@ -167,6 +167,9 @@ git clone https://github.com/f1yingbanana/kazusa.git && cd kazusa && npm run dev
    31B）。也可以先跳过，之后在设置里连接其他供应商，包括你自己电脑上的 Ollama 或 LM
    Studio。
 
+如果你电脑上的其他程序已经占用了 3000 端口，可以换一个：`npm run dev -- --port 4000`。安装版则把环境变量
+`KAZUSA_PORT` 设为想用的端口。
+
 语音是可选的。在自己电脑上用 speech.cpp 跑 Irodori，然后在 Settings >
 Models 的 Providers 里添加它（或者在那里填一个 ElevenLabs 密钥），再在同一页把它选为语音模型（Voice
 model）。每个角色的声音在他们的 Voice 标签页里设置。

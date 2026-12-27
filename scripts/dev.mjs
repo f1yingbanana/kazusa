@@ -22,6 +22,9 @@
  * on the container's loopback. See `Dockerfile` for what a container can be
  * given.
  *
+ * `--port 4000`, or `KAZUSA_PORT` for the installed app, which can't be given
+ * options, moves the frontend off port 3000. The Gateway's port is fixed.
+ *
  * Saves and loads are this process's too, because both need the Gateway stopped
  * (the kazusa skill's `references/worlds.md` §4.6): the frontend stages a
  * request, and this stops the Gateway, saves or loads, and starts it again,
@@ -39,7 +42,7 @@ import {
 import { connect } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseEnv } from "node:util";
+import { parseArgs, parseEnv } from "node:util";
 import {
   allowNewBundledPlugins,
   allowKazusaModelCalls,
@@ -93,7 +96,7 @@ const CONFIG = path.join(WORLD, "openclaw.json");
 const ENV_FILE = path.join(WORLD, ".state/.env");
 const UPDATE = updatePaths(ROOT);
 const GATEWAY_PORT = 18789;
-const WEB_PORT = 3000;
+const WEB_PORT = webPort();
 const POLL_MS = 500;
 
 // The installer ships a built frontend and its own Node (`scripts/package.mjs`).
@@ -162,6 +165,20 @@ function fail(message) {
   process.exit(1);
 }
 
+function webPort() {
+  const { values } = parseArgs({
+    options: { port: { type: "string" } },
+    strict: false,
+  });
+  const asked = values.port ?? (process.env.KAZUSA_PORT?.trim() || "3000");
+  const port = /^\d+$/.test(asked) ? Number(asked) : 0;
+  if (port < 1 || port > 65535 || port === GATEWAY_PORT)
+    fail(
+      `Kazusa's port must be a number from 1 to 65535, and not ${GATEWAY_PORT}, which the Gateway uses.`,
+    );
+  return port;
+}
+
 function requireSupportedNode() {
   const [major, minor] = process.versions.node.split(".").map(Number);
   if ((major === 24 && minor >= 16) || (major === 26 && minor >= 1)) return;
@@ -226,13 +243,19 @@ function updateAndRestart() {
 requireSupportedNode();
 // Before updating or installing: either would pull files out from under a
 // running copy, such as one still stopping for the update it staged.
-for (const [port, name] of [
-  [GATEWAY_PORT, "the Gateway"],
-  [WEB_PORT, "the frontend"],
+for (const [port, name, remedy] of [
+  [GATEWAY_PORT, "the Gateway", "and try again"],
+  [
+    WEB_PORT,
+    "the frontend",
+    PACKAGED
+      ? "or set the environment variable KAZUSA_PORT to another port, such as 4000"
+      : `or use another port: npm run ${PUBLIC ? "public" : "dev"} -- --port 4000`,
+  ],
 ]) {
   if (await isListening(port))
     fail(
-      `Port ${port} is already in use, so ${name} can't start. Stop whatever is using it and try again.`,
+      `Port ${port} is already in use, so ${name} can't start. Stop whatever is using it, ${remedy}.`,
     );
 }
 // Staged before the last stop, so nothing has run it yet.

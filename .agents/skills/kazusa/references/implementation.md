@@ -173,7 +173,9 @@ apps/kazusa/
   which drains turns like Ctrl+C even on Windows, where `kill()` can't. It also
   applies updates staged by Settings → Updates (`scripts/update.mjs`,
   `.update/pending.json`): stop everything, apply, start the new version in the
-  same terminal. Never change files from inside a running copy instead.
+  same terminal. Never change files from inside a running copy instead. The
+  frontend's port is 3000 unless `--port` or `KAZUSA_PORT` says otherwise; the
+  Gateway's is always 18789.
 - **Provider keys** are OpenClaw auth profiles named `<provider>:manual`, in the
   shared auth store (`.state/state/openclaw.sqlite`; `src/providers/keys.ts`,
   SDK `openclaw/plugin-sdk/provider-auth`). A profile is the only place a key

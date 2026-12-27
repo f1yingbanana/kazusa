@@ -205,6 +205,10 @@ It installs everything and opens a setup guide at http://localhost:3000:
    skip, and connect any other provider in Settings, including Ollama, LM Studio
    or your own OpenAI-compatible server.
 
+If something else on your computer already uses port 3000, pick another one:
+`npm run dev -- --port 4000`. For the installed app, set the environment
+variable `KAZUSA_PORT` to the port instead.
+
 Voices are optional. Run speech.cpp with Irodori on your own machine and add it
 with Add provider in Settings > Models (or add an ElevenLabs key there), then
 pick it under Voice on the same page. Each character's voice is set on their
