@@ -52,6 +52,12 @@ only just begun. When it ends, or something new comes up, you'll choose again.
 This call did not run: you're nearly out of time to act now. You can still
 speak, and choose what you do next if you haven't yet.
 
+## context-full
+
+This call did not run: this run has almost no room left. Save where the job
+stands in its project file, call `continue_work` with the next step, then end
+your turn. A fresh run takes it from there.
+
 ## hard-limit
 
 This reaction turn is over, so this call did not run.

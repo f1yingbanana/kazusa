@@ -584,8 +584,9 @@ connect these modules in process.
 - Uses OpenClaw's native token estimator and owns context management
   (`ownsCompaction: true`). Assembly windows original records; `compact()`
   returns a benign "Nothing to compact" skip for preflight, manual and overflow
-  requests. Never delegate to runtime summarization or report a fabricated token
-  reduction. Windowing never deletes ledger history.
+  requests. Never report a fabricated token reduction. Windowing never deletes
+  ledger history. Only a console run that overflows is summarized by OpenClaw
+  ([compaction](context_engine.md#a-console-run-that-outgrows-its-window)).
 - Chat keys distinguish `agent:<id>:chat:direct:<peer-id>` from
   `agent:<id>:chat:group:<group-id>`. Read only the owner's streams.
 - **Character skills**: A card-backed character's owned system prompt includes
@@ -1456,13 +1457,14 @@ deferred OpenRP PR.
   the `world-building` skill, and whole worlds are `world-project`. Both live in
   `.agents/skills/`, so coding agents working in this repo get them as well as
   every world's system agent, whose workspace `.agents` is a copy of the repo's.
-  Long jobs survive the run limits through a project file and `continue_work`,
-  which starts a fresh run once this one ends (`perception/continue.ts`), up to
-  `perception.systemAgent.maxContinuations` runs without the user speaking.
-  Retained consumers use the host-injected `api.runtime.config.current()` rather
-  than retaining `api.config` for live agent/identity/workspace lookups.
-  `GET /kazusa/world` carries `world.console` (`member`, `agent`) for the
-  operator alone. Never infer administrator status from a name or biography.
+  Long jobs survive the run limits, and a full context, through a project file
+  and `continue_work`, which starts a fresh run once this one ends
+  (`perception/continue.ts`), up to `perception.systemAgent.maxContinuations`
+  runs without the user speaking. Retained consumers use the host-injected
+  `api.runtime.config.current()` rather than retaining `api.config` for live
+  agent/identity/workspace lookups. `GET /kazusa/world` carries `world.console`
+  (`member`, `agent`) for the operator alone. Never infer administrator status
+  from a name or biography.
 - **Time Shown to Characters**: one format everywhere, `formatSimTime` in
   brackets. Every assembled user message (the background message, deliveries,
   the situation message) opens with `[<sim time>]`, which stops OpenClaw from

@@ -560,8 +560,9 @@ salience:
 ## Compaction and lifecycle
 
 Windowing selects context without modifying stored history. Kazusa owns the
-entire context lifecycle (`ownsCompaction: true`) and never delegates to an LLM
-summary pass. World config also keeps
+context lifecycle (`ownsCompaction: true`) and no character's turn is ever
+summarized; only the console's can be
+([below](#a-console-run-that-outgrows-its-window)). World config also keeps
 `agents.defaults.compaction.enabled: false` to disable optional host
 maintenance. Assembly uses the native token budget and supplies the
 authoritative prompt; a long day of activities or a long stimulus may
@@ -572,11 +573,41 @@ provider overflow recovery. Return
 `{ ok: true, compacted: false, reason: "Nothing to compact: Kazusa selects context during assembly." }`.
 The host recognizes "nothing to compact" as a benign skip, allowing preflight to
 continue without a summary, transcript rewrite or fabricated token reduction. An
-unexplained no-op reason can instead make required preflight fail. Provider
+unexplained no-op reason can instead make required preflight fail. A character's
 overflow is not repaired by summarizing the brain: fix the assembly or active
 turn that exceeded its budget. Raw transcripts and separate task/chat ledgers
 remain intact and keep growing on disk. Memory consolidation into `MEMORY.md` is
 a separate future workflow, not a compaction side effect we rely on.
+
+### A console run that outgrows its window
+
+The system agent's console works through long jobs, and all of a job is one
+turn's own tool calls, which windowing cannot cut. So:
+
+1. **No 64k cap.** Its turns take the whole model window
+   (`maxContextTokens: "unlimited"`), whatever the setting says.
+2. **Save and continue.** At 80% of the first build's token budget, or 200,000
+   tokens if that is less, every tool but speech, `write`, `edit`, `apply_patch`
+   and memory is refused with `kazusa-results#context-full`: save the project
+   file, call `continue_work`, end the turn (`noteContextUse` in
+   `perception/run-limits.ts`). Three builds in a row are told so; then the run
+   goes on, so a model that never listens reaches step 3.
+3. **Compaction.** On overflow, found by the provider, OpenClaw or our own
+   budget check (its error starts with "Context overflow", which OpenClaw looks
+   for), the host calls `compact()` with trigger `overflow` or
+   `timeout_recovery`. For the console only, that is
+   `delegateCompactionToRuntime` with `kazusa-deliveries#console-compaction` as
+   extra instructions. OpenClaw then retries in the same run with a prompt that
+   only says to go on, so the turn shows what is newer than the run's start: the
+   summary and the calls kept after it (`runSince` in `brainHistory`). The next
+   run shows none of it.
+
+If too little fits beside the summary (several big reads in one step), OpenClaw
+shortens the tool results in the transcript instead, and retries with those.
+
+OpenClaw's own calls for a summary come under `<run>:compaction:<id>`. They
+count towards the run they compact (`runCalling`); taken for a new run, that one
+would own the brain and the retry would lose its work.
 
 OpenClaw persists native agent transcripts, including each character's private
 copies of canonical messages; the canonical messages themselves are in Kazusa's

@@ -4,6 +4,7 @@ import {
   beginBrainRun,
   currentBrainRun,
   brainRunLimits,
+  noteContextUse,
   registerBrainRunLimits,
   roomForSleep,
   stopBrainRuns,
@@ -274,6 +275,39 @@ describe("brain run hard budgets", () => {
     expect(h.tool("c")).toMatchObject({ block: true });
     expect(h.tool("d", "start_task")).toBeUndefined();
     expect(h.tool("e", "delay_task")).toBeUndefined();
+  });
+  it("keeps the last of a run's context for saving and handing over the job", () => {
+    const h = setup({ maxModelCalls: 20 });
+    h.start("m1");
+    noteContextUse("run-1", 79_000, 100_000);
+    expect(h.tool("a", "exec")).toBeUndefined();
+    noteContextUse("run-1", 80_000, 100_000);
+    expect(h.tool("b", "exec")).toMatchObject({ block: true });
+    for (const name of ["edit", "send_message", "continue_work"])
+      expect(h.tool(name, name)).toBeUndefined();
+    // Compacted, it has room again.
+    noteContextUse("run-1", 20_000, 100_000);
+    expect(h.tool("c", "exec")).toBeUndefined();
+    // A huge window is not all used: each call would send it again.
+    noteContextUse("run-1", 200_000, 1_000_000);
+    expect(h.tool("d", "exec")).toMatchObject({ block: true });
+    // Told in three builds, however many tools each asked for.
+    expect(h.tool("e", "exec")).toMatchObject({ block: true });
+    for (const id of ["f", "g"]) {
+      noteContextUse("run-1", 200_000, 1_000_000);
+      expect(h.tool(id, "exec")).toMatchObject({ block: true });
+    }
+    noteContextUse("run-1", 200_000, 1_000_000);
+    expect(h.tool("h", "exec")).toBeUndefined();
+  });
+  it("counts the calls that compact a run as that run's own", () => {
+    const h = setup();
+    h.start("m1");
+    h.call("model_call_started", {
+      runId: "run-1:compaction:ovf-1",
+      callId: "run-1:compaction:ovf-1:model:1",
+    });
+    expect(currentBrainRun("alice")).toBe("run-1");
   });
   it("still lets a run that is out of time leave a chat, and nothing else of manage_chat", () => {
     const h = setup();

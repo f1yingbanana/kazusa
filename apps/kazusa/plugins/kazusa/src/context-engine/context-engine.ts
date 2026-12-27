@@ -40,20 +40,38 @@ type PreparedContext = (
   readonly sections: SectionTokens;
 };
 
+/** When a message was written; compaction summaries can carry a date string. */
+export const writtenAt = (message: Message): number =>
+  new Date(message.timestamp).getTime();
+
 /**
  * What of the brain transcript the model sees: only the turn under way. Past
  * turns are in the records, and replaying them teaches the model to copy its
  * own tool calls. When the host gives a `prompt`, it appends the turn itself
  * after what we return, so `messages` holds nothing current.
+ *
+ * `since` is when the transcript ended as the console's run began. A job too
+ * long for the model's window is summarized and taken up again in the same run,
+ * with a prompt that only says to go on: what is newer than `since` is then
+ * that job, and nothing else shows it.
  */
 function brainHistory(
   messages: Message[],
   prompt: string | undefined,
+  since?: number,
 ): { readonly summaries: Message[]; readonly turn: Message[] } {
-  const summaries = messages.filter(
-    (message) =>
-      message.role === "compactionSummary" || message.role === "branchSummary",
-  );
+  const isSummary = (message: Message): boolean =>
+    message.role === "compactionSummary" || message.role === "branchSummary";
+  if (since !== undefined && prompt) {
+    const newer = messages.filter((message) => writtenAt(message) > since);
+    const turn = newer.filter((message) => !isSummary(message));
+    return {
+      summaries: newer.filter(isSummary),
+      // Only the stimulus: the host sends that again itself.
+      turn: turn.some((message) => message.role !== "user") ? turn : [],
+    };
+  }
+  const summaries = messages.filter(isSummary);
   if (prompt) return { summaries, turn: [] };
   const start = messages.findLastIndex((message) => message.role === "user");
   return { summaries, turn: start < 0 ? [] : messages.slice(start) };
@@ -97,6 +115,11 @@ export async function prepareContext(params: {
   readonly roleplay?: boolean;
   /** The console's turn: it has no activity in the world. */
   readonly outsideWorld?: boolean;
+  /**
+   * When the transcript ended as this run began, for a run whose own work is
+   * shown when it is taken up again (`brainHistory`).
+   */
+  readonly runSince?: number;
   readonly authoredGuidance?: string;
   readonly authoredMemory?: string;
   readonly pageName?: (id: string) => string | undefined;
@@ -454,8 +477,6 @@ export async function prepareContext(params: {
   const situationTokens = estimateTokens(situation);
   const mindTokens = mind ? estimateTokens(mind) : 0;
   const anchorTokens = anchor ? estimateTokens(anchor) : 0;
-  const summaries = brainHistory(run.messages, run.prompt).summaries;
-
   // The conversation gets about as much room as who they are: the card's size,
   // the incoming stimulus counted in it. An oversized stimulus still arrives
   // whole; older lines go first.
@@ -475,19 +496,25 @@ export async function prepareContext(params: {
           ? Math.min(hostBudget, maximum)
           : hostBudget - Math.max(0, contextWindow - maximum),
     );
-    if (systemPromptTokens + memoryTokens > budget) {
-      throw new Error(
-        "Kazusa context budget cannot fit its system prompt additions.",
+    // "Context overflow" is what makes OpenClaw compact the run and retry it,
+    // which only the console's can (`register.ts`).
+    const tooFull = (what: string): Error =>
+      new Error(
+        `${params.runSince === undefined ? "" : "Context overflow: "}Kazusa context budget cannot fit ${what}.`,
       );
-    }
+    if (systemPromptTokens + memoryTokens > budget)
+      throw tooFull("its system prompt additions");
     // What comes to mind is part of the situation, as it was inside it.
     if (
       systemPromptTokens + memoryTokens + situationTokens + mindTokens >
       budget
-    ) {
-      throw new Error("Kazusa context budget cannot fit current activity.");
-    }
-    const { turn } = brainHistory(request.messages, request.prompt);
+    )
+      throw tooFull("current activity");
+    const { summaries, turn } = brainHistory(
+      request.messages,
+      request.prompt,
+      params.runSince,
+    );
     const turnTokens = [...summaries, ...turn].reduce(
       (sum, message) => sum + estimateTokens(message),
       0,

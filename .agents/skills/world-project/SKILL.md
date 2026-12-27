@@ -32,7 +32,8 @@ after each stage, and carry on in the same turn.
 forget everything between runs. If that happens, the next run knows only your
 files and your note, so save as you go. If you're told you're out of time, only
 `send_message` and `continue_work` still work: call `continue_work` with the
-next step, then end your turn.
+next step, then end your turn. If you're told this run has almost no room left,
+bring the project file up to date first, then do the same.
 
 Keep one project file, `workspaces/<your id>/projects/<slug>.md`:
 

@@ -1036,6 +1036,51 @@ describe("Context assembly", () => {
     );
   });
 
+  it("shows the console's own run when it is taken up again, not earlier ones", async () => {
+    const work = (text: string, at: number): Message => ({
+      ...assistantBase,
+      content: [{ type: "text", text }],
+      stopReason: "stop",
+      timestamp: at,
+    });
+    const summary = (text: string, at: number): Message => ({
+      role: "compactionSummary",
+      summary: text,
+      tokensBefore: 100,
+      timestamp: at,
+    });
+    const run = { runSince: 1_000, prompt: "Continue the task" };
+    const { messages } = await assemble({
+      ...run,
+      messages: [
+        summary("an old job", 500),
+        work("an old step", 900),
+        summary("30 characters written", 3_000),
+        work("the latest step", 2_000),
+      ],
+    });
+    const text = JSON.stringify(messages);
+    expect(text).toContain("30 characters written");
+    expect(text).toContain("the latest step");
+    expect(text).not.toContain("an old job");
+    expect(text).not.toContain("an old step");
+
+    // The host sends a stimulus nothing was done about yet again itself.
+    const again = await assemble({
+      ...run,
+      messages: [{ ...user("build it"), timestamp: 2_000 }],
+    });
+    expect(JSON.stringify(again.messages)).not.toContain("build it");
+  });
+
+  it("calls a console run with no room left an overflow, which the host compacts", async () => {
+    const full = { characterPage: "x".repeat(8_000), tokenBudget: 1_000 };
+    await expect(assemble({ ...full, runSince: 0 })).rejects.toThrow(
+      /^Context overflow: /,
+    );
+    await expect(assemble(full)).rejects.toThrow(/^Kazusa context budget/);
+  });
+
   it("preserves native recovery summaries as whole brain history", async () => {
     const message: Message = {
       role: "compactionSummary",
