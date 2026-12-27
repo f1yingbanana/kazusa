@@ -1030,7 +1030,7 @@ describe("send_message SDK integration", () => {
     const leave = () =>
       h.executeTool("manage_chat", { action: "leave", sessionKey });
     const [asked] = (await leave()).content;
-    expect(asked.text).toContain("send this same call again");
+    expect(asked.text).toContain("Call again to confirm");
     expect(asked.text).not.toContain("adds you");
     await leave();
     expect(await h.messaging.membersOf(chatId)).toEqual([]);

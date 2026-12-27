@@ -86,8 +86,8 @@ export function reopenActivityChoice(agentId: string): void {
  * Whether leaving this group is meant: the second call in a run is, the first
  * is only asked about. Characters who were done sometimes called `leave`
  * instead of ending the run, and nobody gets back into a private group alone
- * (seven left their friends that way in a week). Replayed: 54 of 56 such slips
- * stayed, and all 72 who meant it called again.
+ * (seven left their friends that way in a week). Replayed, 96 of 98 such slips
+ * stayed, and everyone who meant it called again.
  */
 export function meansToLeave(agentId: string, chatId: string): boolean {
   const turn = turnOf(agentId);

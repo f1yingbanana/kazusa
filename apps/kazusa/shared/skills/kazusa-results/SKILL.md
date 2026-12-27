@@ -228,14 +228,12 @@ That chat isn't open to join, so this did not run.
 
 ## chat-leave
 
-You haven't left yet. Do you want to leave this group? You can't come back
-unless someone adds you. To confirm, send this same call again. If you're only
-done for now, stay in it and end with `NO_REPLY`.
+Leave this group? You can't come back unless someone adds you. Call again to
+confirm.
 
 ## chat-leave-open
 
-You haven't left yet. Do you want to leave this group? To confirm, send this
-same call again.
+Leave this group? Call again to confirm.
 
 ## chat-join-first
 
