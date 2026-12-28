@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
   statuses: new Map<string, CharacterStatus>(),
   hold: undefined as ClockHold | undefined,
   shortages: [] as MachineResource[],
-  release: null as { version: string; hosted: boolean } | null,
+  release: null as { version: string; url: string; hosted: boolean } | null,
   openPlayDialog: vi.fn(),
   openVisitorWelcome: vi.fn(),
   openCastDialog: vi.fn(),
@@ -377,7 +377,11 @@ describe("a new Kazusa on a phone", () => {
   const row = () => screen.queryByRole("button", { name: "Update to 1.2.3" });
 
   it("is a row in More for the owner of a hosted copy, opening Updates", () => {
-    mocks.release = { version: "1.2.3", hosted: true };
+    mocks.release = {
+      version: "1.2.3",
+      url: "https://notes.example",
+      hosted: true,
+    };
     openMore();
     const update = row();
     expect(update).not.toBeNull();
@@ -386,14 +390,22 @@ describe("a new Kazusa on a phone", () => {
   });
 
   it("isn't there for a copy updated from its own computer", () => {
-    mocks.release = { version: "1.2.3", hosted: false };
+    mocks.release = {
+      version: "1.2.3",
+      url: "https://notes.example",
+      hosted: false,
+    };
     openMore();
     expect(row()).toBeNull();
   });
 
   it("isn't there for a visitor", () => {
     mocks.role = "visitor";
-    mocks.release = { version: "1.2.3", hosted: true };
+    mocks.release = {
+      version: "1.2.3",
+      url: "https://notes.example",
+      hosted: true,
+    };
     openMore();
     expect(row()).toBeNull();
   });

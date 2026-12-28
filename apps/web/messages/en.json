@@ -3227,7 +3227,7 @@
       },
       "world": {
         "title": "World",
-        "description": "Kazusa checks for new versions of {name} every hour and asks before downloading. {admin} brings updates into your world while keeping everything that happened.",
+        "description": "Kazusa checks for new versions of {name} every hour and asks before downloading. Then {admin} brings updates into your world while keeping everything that happened.",
         "checkWorld": "Check world",
         "checkFailedToast": "Couldn't check for a new version",
         "downloadFailedToast": "Couldn't download it",

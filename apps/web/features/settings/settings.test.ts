@@ -63,6 +63,8 @@ const mocks = vi.hoisted(() => ({
   machine: [] as MachineResource[],
   releaseStatus: "current",
   hosted: null as string | null,
+  admin: "System",
+  world: undefined as { package: { name: string } } | undefined,
   newerKazusa: null as string | null,
   saveGeneral: vi.fn(),
   setPicture: vi.fn(),
@@ -130,7 +132,7 @@ vi.mock("@/lib/source/provider", () => ({
     reachable: true,
     backendError: undefined,
     retryBackend: vi.fn(),
-    world: undefined,
+    world: mocks.world,
     worldResource: { mutate: vi.fn() },
     player: { id: "", name: "You" },
     watching: true,
@@ -503,7 +505,7 @@ vi.mock("@/hooks/use-world-update", () => ({
   ) => version.version ?? version.commit?.slice(0, 7) ?? unknown,
   useWorldUpdate: () => ({
     update: undefined,
-    admin: "System",
+    admin: mocks.admin,
     known: false,
     canAsk: true,
     asking: false,
@@ -545,6 +547,8 @@ beforeEach(() => {
   document.cookie = "kazusa-skipped-update=; Path=/; Max-Age=0";
   mocks.releaseStatus = "current";
   mocks.hosted = null;
+  mocks.admin = "System";
+  mocks.world = undefined;
   mocks.newerKazusa = null;
   window.localStorage.clear();
   resetPreferences();
@@ -1284,6 +1288,19 @@ describe("a copy its host updates", () => {
     expect(screen.getByText("Installed")).toBeDefined();
   });
 });
+
+it.each([
+  ["en", "your admin", "downloading. Then your admin brings"],
+  ["es", "tu administrador", "descargar. Después, tu administrador aplica"],
+] as const)(
+  "describes world updates without a lowercase sentence in %s",
+  (locale, admin, text) => {
+    mocks.admin = admin;
+    mocks.world = { package: { name: "Harbor Lights" } };
+    render(wrapSWR(createElement(UpdateSettings)), { locale });
+    expect(screen.getByText(text, { exact: false })).toBeTruthy();
+  },
+);
 
 describe("notices of new versions", () => {
   it("turn off from a switch, and the version still shows", async () => {

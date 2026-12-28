@@ -564,6 +564,10 @@ hardly changes the memory used. A full disk has no such advice, and nothing here
 mentions where the world is hosted or getting more. Settings → Usage always
 shows how much of each is used, above what the LLM calls cost.
 
+A new Kazusa also shows once as a notice that stays until it's closed. Its
+button opens Settings → Updates, and beside it the release notes open in a new
+tab without closing the notice.
+
 A copy that can't update itself, such as a container, announces nothing, unless
 its host sets `KAZUSA_UPDATE_URL`: the page where the owner updates it. The
 owner then gets the same notice and item as an installed copy, and Settings →

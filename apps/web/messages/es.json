@@ -3227,7 +3227,7 @@
       },
       "world": {
         "title": "Mundo",
-        "description": "Kazusa busca nuevas versiones de {name} cada hora y pregunta antes de descargar. {admin} aplica las actualizaciones a tu mundo conservando todo lo ocurrido.",
+        "description": "Kazusa busca nuevas versiones de {name} cada hora y pregunta antes de descargar. Después, {admin} aplica las actualizaciones a tu mundo conservando todo lo ocurrido.",
         "checkWorld": "Comprobar mundo",
         "checkFailedToast": "No se pudo comprobar si hay una versión nueva",
         "downloadFailedToast": "No se pudo descargar",

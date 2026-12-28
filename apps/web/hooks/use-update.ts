@@ -128,6 +128,8 @@ export function useUpdate() {
  */
 export function useAnnouncedRelease(): {
   readonly version: string;
+  /** Its release notes. */
+  readonly url: string;
   /** Its host updates this copy, on a page of theirs. */
   readonly hosted: boolean;
 } | null {
@@ -148,6 +150,10 @@ export function useAnnouncedRelease(): {
   );
   const release = data ? announcedRelease(data) : null;
   return release
-    ? { version: release.version, hosted: Boolean(data?.updateUrl) }
+    ? {
+        version: release.version,
+        url: release.url,
+        hosted: Boolean(data?.updateUrl),
+      }
     : null;
 }

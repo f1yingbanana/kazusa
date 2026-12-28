@@ -19,7 +19,11 @@ vi.mock("@/hooks/use-media-query", () => ({
   useMediaQuery: () => mocks.desktop,
 }));
 vi.mock("@/hooks/use-update", () => ({
-  useAnnouncedRelease: () => ({ version: mocks.version, hosted: false }),
+  useAnnouncedRelease: () => ({
+    version: mocks.version,
+    url: `https://notes.example/${mocks.version}`,
+    hosted: false,
+  }),
 }));
 vi.mock("@/lib/state/preferences-store", () => ({
   dismissUpdate: vi.fn(),
@@ -74,4 +78,16 @@ it("takes down the notice and the item when notices are turned off, for later re
   view.rerender(createElement(UpdateItem));
   expect(screen.queryByRole("button")).toBeNull();
   expect(mocks.toast).toHaveBeenCalledOnce();
+});
+
+it("links to the version's release notes from the notice", () => {
+  render(createElement(UpdateItem));
+  expect(mocks.toast).toHaveBeenCalledWith(
+    "Kazusa 1.2.3 is available",
+    expect.objectContaining({
+      data: {
+        link: { label: "Release notes", href: "https://notes.example/1.2.3" },
+      },
+    }),
+  );
 });

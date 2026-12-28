@@ -9,6 +9,7 @@ import {
   ToastTitle,
 } from "@ui-sdk/react/toast";
 import {
+  ArrowUpRightIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   InfoIcon,
@@ -17,9 +18,16 @@ import {
   XIcon,
 } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { buttonClass } from "./button";
 import { useUiLabels } from "./labels";
 
 export { toast } from "@ui-sdk/react/toast";
+
+/** What a toast may carry in `data`. */
+export interface ToastData {
+  /** A page to read beside its action, in a new tab. The toast stays. */
+  readonly link?: { readonly label: string; readonly href: string };
+}
 
 const MOBILE_QUERY = "(max-width: 767px)";
 
@@ -56,6 +64,21 @@ const ITEM =
 const TYPE_ICON =
   "hidden text-ui-soft in-data-[type=error]:text-ui-danger in-data-[type=success]:text-ui-ok in-data-[type=warning]:text-ui-accent-ink";
 
+function ToastLink({ link }: { link: ToastData["link"] }) {
+  if (!link) return null;
+  return (
+    <a
+      href={link.href}
+      target="_blank"
+      rel="noreferrer"
+      className={buttonClass({ tone: "ghost", size: "sm" })}
+    >
+      {link.label}
+      <ArrowUpRightIcon aria-hidden />
+    </a>
+  );
+}
+
 /** Where every `toast()` shows. Mount once, at the root of the shell. */
 export function Toasts({ side }: { side?: "top" | "bottom" } = {}) {
   const labels = useUiLabels();
@@ -69,7 +92,7 @@ export function Toasts({ side }: { side?: "top" | "bottom" } = {}) {
       aria-label={labels.notifications}
       className={REGION}
     >
-      {() => (
+      {({ data }) => (
         <Toast className={ITEM}>
           <CircleCheckIcon
             aria-hidden
@@ -94,7 +117,10 @@ export function Toasts({ side }: { side?: "top" | "bottom" } = {}) {
           <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-px">
             <ToastTitle className="text-sm leading-snug font-bold text-pretty" />
             <ToastDescription className="text-[0.8125rem] leading-normal text-pretty text-ui-soft empty:hidden" />
-            <ToastAction className="mt-2 inline-flex h-7.5 items-center self-start rounded-full bg-ui-primary px-3 text-[0.8125rem] font-bold text-ui-on-primary transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary active:scale-95 data-pending:opacity-60" />
+            <div className="mt-2 flex flex-wrap items-center gap-1 empty:hidden">
+              <ToastAction className="inline-flex h-7.5 items-center rounded-full bg-ui-primary px-3 text-[0.8125rem] font-bold text-ui-on-primary transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary active:scale-95 data-pending:opacity-60" />
+              <ToastLink link={(data as ToastData | undefined)?.link} />
+            </div>
           </div>
           <ToastClose
             aria-label={labels.dismiss}
