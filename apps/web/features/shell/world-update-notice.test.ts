@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup } from "@testing-library/react";
+import { act, cleanup } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "@/lib/i18n/testing";
@@ -12,6 +12,7 @@ import { WorldUpdateNotice } from "./world-update-notice";
 const mocks = vi.hoisted(() => ({
   downloaded: false,
   toast: vi.fn(),
+  dismiss: vi.fn(),
 }));
 const LATEST = { commit: "abc1234", version: "2.0.0" };
 
@@ -31,7 +32,9 @@ vi.mock("@/hooks/use-world-update", async (original) => ({
 vi.mock("@/lib/source/provider", () => ({
   useSources: () => ({ world: { package: { name: "Kivotos" } } }),
 }));
-vi.mock("@/ui/toast", () => ({ toast: { info: mocks.toast } }));
+vi.mock("@/ui/toast", () => ({
+  toast: { info: mocks.toast, dismiss: mocks.dismiss },
+}));
 vi.mock("../settings/search-params", () => ({
   useOpenSettings: () => vi.fn(),
 }));
@@ -51,6 +54,15 @@ it("says a new version of the world is out, unless notices are off", () => {
   setUpdateNotices(true);
   render(createElement(WorldUpdateNotice));
   expect(mocks.toast).toHaveBeenCalledOnce();
+});
+
+it("takes the notice down when notices are turned off", () => {
+  render(createElement(WorldUpdateNotice));
+  expect(mocks.dismiss).not.toHaveBeenCalled();
+  act(() => setUpdateNotices(false));
+  expect(mocks.dismiss).toHaveBeenCalledExactlyOnceWith(
+    mocks.toast.mock.calls[0][1].id,
+  );
 });
 
 it("says a version they downloaded is ready even with notices off", () => {

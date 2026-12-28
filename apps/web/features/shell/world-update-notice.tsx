@@ -18,6 +18,8 @@ import { useOpenSettings } from "../settings/search-params";
 
 /** What was last announced, so each is announced once per browser. */
 const SEEN_KEY = "kazusa.world-update.seen";
+/** The notice that a new version is out, to take down with notices off. */
+const OUT_TOAST = "world-update:out";
 
 function seen(): string | null {
   try {
@@ -65,6 +67,7 @@ export function WorldUpdateNotice() {
         ? t("versionOut", { name, version: shortVersion(latest.version) })
         : t("newVersionOut", { name }),
       {
+        id: OUT_TOAST,
         description: [
           reason,
           size ? t("downloadSize", { size: formatBytes(size) }) : null,
@@ -81,6 +84,10 @@ export function WorldUpdateNotice() {
     );
     // Once per version: the names and setters change identity, not meaning.
   }, [out]);
+
+  useEffect(() => {
+    if (!notices) toast.dismiss(OUT_TOAST);
+  }, [notices]);
 
   useEffect(() => {
     if (!ready || seen() === `ready:${ready}`) return;
