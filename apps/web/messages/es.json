@@ -1068,7 +1068,7 @@
         "minutes": "{minutes}m {seconds}s"
       },
       "closing": {
-        "typed": "No ejecutada: llamada escrita como texto",
+        "typed": "No ejecutada: herramienta escrita como texto",
         "note": "Nota para sí",
         "silent": "Decidió no hacer nada",
         "empty": "La respuesta del modelo llegó vacía"

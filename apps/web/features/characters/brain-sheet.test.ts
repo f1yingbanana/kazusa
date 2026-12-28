@@ -67,6 +67,8 @@ describe("a turn with model calls", () => {
     expect(ended("silent", "NO_REPLY")).toMatch(/Chose to do nothing$/);
   });
   it("says when a call came back empty", () => {
-    expect(show({ calls: [{ id: "c", steps: [] }] })).toContain("The model's reply was empty");
+    expect(show({ calls: [{ id: "c", steps: [] }] })).toContain(
+      "The model's reply was empty",
+    );
   });
 });
