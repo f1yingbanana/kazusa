@@ -17,6 +17,7 @@ import {
 } from "../context-engine/skill-loader.ts";
 import type { ChatLine } from "../messaging/messaging.ts";
 import { chatAddress } from "../messaging/conversations.ts";
+import { deadlineSignal } from "../deadline.ts";
 import { personLabel } from "../person-label.ts";
 import type { PerceptionDelivery } from "../perception/perception.ts";
 import type { ActiveTask } from "../taskman/types.ts";
@@ -502,14 +503,10 @@ export function createVoiceMoments(deps: VoiceMomentDeps): VoiceMoments {
   ): Promise<void> {
     turns.set(delivery.agentId, delivery);
     offers.delete(delivery.agentId);
-    const timeout = new AbortController();
-    const timer = setTimeout(
-      () => timeout.abort(new Error("Voice moment deadline exceeded")),
-      deps.timeoutMs,
-    );
-    const signal = stop
-      ? AbortSignal.any([stop, timeout.signal])
-      : timeout.signal;
+    // `stop` lives as long as the plugin: `AbortSignal.any` with it would keep
+    // every turn in memory until then.
+    const deadline = deadlineSignal(deps.timeoutMs, stop ? [stop] : []);
+    const { signal } = deadline;
     try {
       if (signal.aborted) return;
       await Promise.race([
@@ -521,7 +518,7 @@ export function createVoiceMoments(deps: VoiceMomentDeps): VoiceMoments {
     } catch (error) {
       deps.warn(`Voice moment for ${delivery.agentId}: ${String(error)}`);
     } finally {
-      clearTimeout(timer);
+      deadline.dispose();
     }
   }
 
