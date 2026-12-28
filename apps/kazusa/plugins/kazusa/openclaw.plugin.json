@@ -623,6 +623,46 @@
           }
         }
       },
+      "stories": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Long-term memory kept as stories, beside the memory characters read and without changing it. Nobody's by default.",
+        "properties": {
+          "characters": {
+            "anyOf": [
+              { "const": "everyone" },
+              { "type": "array", "items": { "type": "string", "minLength": 1 } }
+            ],
+            "default": [],
+            "description": "Ids of the characters whose stories are kept, or everyone."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "provider/model that finds the stories. Left out: the world's chat model."
+          },
+          "lookAfterChars": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 40000,
+            "default": 18000,
+            "description": "Characters of new lines after which someone looks back."
+          },
+          "lookAfterHours": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "default": 24,
+            "description": "Sim hours after which they look back anyway, if there is anything new."
+          },
+          "patience": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20,
+            "default": 4,
+            "description": "Looks an unfinished story waits before it is kept as it stands."
+          }
+        }
+      },
       "voices": {
         "type": "object",
         "additionalProperties": false,

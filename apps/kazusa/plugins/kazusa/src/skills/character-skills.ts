@@ -25,6 +25,7 @@ export function engineSkills(
     "location-judgment",
     "voice-judgment",
     "sleep-consolidation",
+    "story-memory",
     "kazusa-tools",
     "kazusa-results",
     "kazusa-deliveries",

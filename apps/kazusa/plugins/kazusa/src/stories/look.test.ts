@@ -1,0 +1,391 @@
+import { describe, expect, it } from "vitest";
+import { openMessageDatabase } from "../messaging/message-database.ts";
+import type { MessageDelivery } from "../messaging/messaging.ts";
+import { bundledSkillText } from "../skill-text.ts";
+import { due, lookBack, type LookDeps, rate, setAside } from "./look.ts";
+import { askModel, createPasses, registerStories } from "./register.ts";
+import { openStoryDatabase } from "./story-database.ts";
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const START = Date.UTC(2026, 0, 5, 8);
+const NAMES: Record<string, string> = {
+  mara: "Mara Vell",
+  tobi: "Tobi Lund",
+  roof: "The Roof",
+};
+
+/** A small world: what is said, what the model answers, and the clock. */
+function world(config: Partial<LookDeps["config"]> = {}) {
+  const messages = openMessageDatabase({ path: ":memory:" });
+  const store = openStoryDatabase({ path: ":memory:" });
+  const prompts: string[] = [];
+  const replies: unknown[] = [];
+  let now = START;
+  let sequence = 0;
+  const cast = new Set(["mara"]);
+  const deps: LookDeps = {
+    store,
+    messages,
+    config: {
+      lookAfterChars: 18_000,
+      lookAfterHours: 24,
+      patience: 4,
+      ...config,
+    },
+    characters: () => cast,
+    nameOf: (id) => NAMES[id] ?? id,
+    namesOf: (id) => [id, ...(NAMES[id]?.split(" ") ?? [])],
+    placeName: (id) => NAMES[id] ?? id,
+    text: bundledSkillText(),
+    ask: async (prompt) => {
+      prompts.push(prompt);
+      const reply = replies.shift();
+      return typeof reply === "string" ? reply : JSON.stringify(reply);
+    },
+    now: () => now,
+  };
+  setAside(deps);
+  const say = async (
+    sender: string,
+    text: string,
+    {
+      chatId = "huddle:a",
+      audience = ["mara", "tobi"],
+      unread = [] as readonly string[],
+      after = MINUTE,
+      name = NAMES[sender] ?? sender,
+    } = {},
+  ) => {
+    now += after;
+    sequence += 1;
+    const delivery: MessageDelivery = {
+      id: `m${sequence}`,
+      sequence,
+      sender,
+      senderName: name,
+      chatId,
+      audience,
+      params: { text, requestId: `r${sequence}` },
+      timestamp: now,
+      copies: audience.map((agentId) => ({
+        agentId,
+        sessionKey: `agent:${agentId}:chat:${chatId}`,
+        role: agentId === sender ? "assistant" : "user",
+        messageId: `${sequence}:${agentId}`,
+        published: true,
+        notified: true,
+        ...(agentId === sender || unread.includes(agentId)
+          ? {}
+          : { readAt: now }),
+      })),
+    };
+    await messages.register(delivery.id, delivery, { placeId: "roof" });
+  };
+  /** Time passes, and what was said is set aside. */
+  const pass = (ms = HOUR) => {
+    now += ms;
+    setAside(deps);
+  };
+  const story = (
+    after: string,
+    blocks: number[],
+    over: "yes" | "no" = "yes",
+  ) => ({
+    after,
+    blocks,
+    ended: over === "yes" ? "got it" : "still going",
+    over,
+    telling: `I was after it: ${after}.`,
+  });
+  return { deps, store, cast, prompts, replies, say, pass, story };
+}
+
+const about = (stories: readonly { about: string }[]) =>
+  stories.map((one) => one.about);
+
+describe("setting lines aside", () => {
+  it("keeps what they said and took in, as they'd know it", async () => {
+    const { deps, store, say, pass } = world();
+    await say("mara", "Give me  the\nkey!");
+    await say("tobi", "Never.");
+    await say("tobi", "Psst.", { unread: ["mara"] });
+    await say("guest:1", "Hello", { name: "Ann" });
+    pass();
+    expect(store.lines("mara", 9_999)).toMatchObject([
+      { text: "you: Give me the key!", own: true, place: "The Roof" },
+      { text: "Tobi Lund: Never.", own: false, company: ["Tobi Lund"] },
+      { text: "Ann (visitor): Hello" },
+    ]);
+    // Only for those whose stories are kept.
+    expect(store.lines("tobi", 9_999)).toEqual([]);
+    expect(due(deps)).toEqual([]);
+  });
+
+  it("lets a crowd pass by, but for their own lines and those naming them", async () => {
+    const { store, say, pass } = world();
+    const crowd = {
+      chatId: "group:all",
+      audience: ["mara", ...Array.from({ length: 30 }, (_, i) => `p${i}`)],
+    };
+    await say("p1", "Lunch?", crowd);
+    await say("p2", "Ask Mara.", crowd);
+    await say("p3", "Maraschino, please.", crowd);
+    await say("mara", "Me?", crowd);
+    pass();
+    expect(store.lines("mara", 9_999).map((line) => line.text)).toEqual([
+      "p2: Ask Mara.",
+      "you: Me?",
+    ]);
+  });
+
+  it("waits until a line had time to be read", async () => {
+    const { store, say, pass } = world();
+    await say("mara", "Hm.");
+    pass(MINUTE);
+    expect(store.lines("mara", 9_999)).toEqual([]);
+    pass();
+    expect(store.lines("mara", 9_999)).toHaveLength(1);
+  });
+
+  it("begins at the present, also after days switched off", async () => {
+    const { store, say, pass } = world();
+    await say("mara", "Long ago.");
+    pass(72 * HOUR);
+    await say("mara", "Now.");
+    pass();
+    expect(store.lines("mara", 9_999).map((line) => line.text)).toEqual([
+      "you: Now.",
+    ]);
+  });
+});
+
+describe("looking back", () => {
+  it("comes when enough was said, or after a day", async () => {
+    const { deps, say, pass } = world({ lookAfterChars: 1_000 });
+    await say("mara", "Morning.");
+    pass();
+    expect(due(deps)).toEqual([]);
+    pass(24 * HOUR);
+    expect(due(deps)).toEqual(["mara"]);
+
+    const busy = world({ lookAfterChars: 1_000 });
+    for (let i = 0; i < 12; i += 1) await busy.say("mara", "la ".repeat(40));
+    busy.pass();
+    expect(due(busy.deps)).toEqual(["mara"]);
+  });
+
+  it("tells a story once, whole, when it ends after a look", async () => {
+    const { deps, store, prompts, replies, say, pass, story } = world();
+    for (const line of ["Tea first.", "Hot!", "Done."])
+      await say("mara", line, { chatId: "huddle:tea" });
+    await say("mara", "Give me the key!");
+    await say("tobi", "Catch me!");
+    pass();
+    replies.push({
+      stories: [story("Mara after tea", [1]), story("the key", [2], "no")],
+    });
+    await lookBack(deps, "mara");
+    expect(about(store.stories("mara", 9))).toEqual(["Mara after tea"]);
+    // Only the open story's lines wait.
+    expect(store.lines("mara", 9_999).map((line) => line.text)).toEqual([
+      "you: Give me the key!",
+      "Tobi Lund: Catch me!",
+    ]);
+
+    await say("mara", "Got you.", { chatId: "huddle:b" });
+    await say("mara", "And the key.", { chatId: "huddle:b" });
+    pass();
+    replies.push({ stories: [story("Mara after the key", [1, 2])] });
+    await lookBack(deps, "mara");
+    expect(prompts[1]).toContain("you: Give me the key!");
+    expect(prompts[1]).toContain("you: And the key.");
+    expect(prompts[1]).not.toContain("Hot!");
+    const [kept] = store.stories("mara", 9);
+    expect(kept).toMatchObject({
+      about: "Mara after the key",
+      over: true,
+      ownLines: 3,
+    });
+    expect(kept.from).toBeLessThan(kept.to);
+    expect(store.lines("mara", 9_999)).toEqual([]);
+  });
+
+  it("is reminded of what they kept where its lines are read again", async () => {
+    const { deps, prompts, replies, say, pass, story } = world();
+    const crowd = {
+      chatId: "group:all",
+      audience: ["mara", ...Array.from({ length: 30 }, (_, i) => `p${i}`)],
+    };
+    await say("mara", "Tea!", crowd);
+    for (const line of ["Hot!", "Done."])
+      await say("mara", line, { chatId: "huddle:tea" });
+    await say("mara", "Give me the key!");
+    pass();
+    replies.push({
+      stories: [
+        story("Mara after tea", [1, 2]),
+        story("Mara after the key", [1, 3], "no"),
+      ],
+    });
+    await lookBack(deps, "mara");
+    expect(prompts[0]).not.toContain("You already keep these");
+    // The crowd's lines wait for the key, and hold the tea as well.
+    replies.push({ stories: [] });
+    await lookBack(deps, "mara");
+    expect(prompts[1]).toContain("you: Tea!");
+    expect(prompts[1]).toContain(
+      "You already keep these, so leave them out:\n\n- Mara after tea: got it",
+    );
+  });
+
+  it("keeps a story that never ends as it stands, after enough looks", async () => {
+    const { deps, store, replies, say, pass, story } = world({ patience: 2 });
+    for (let i = 0; i < 3; i += 1) await say("mara", "Where is it?");
+    pass();
+    for (let look = 0; look < 3; look += 1) {
+      expect(store.stories("mara", 9)).toEqual([]);
+      replies.push({ stories: [story("the lost key", [1], "no")] });
+      await lookBack(deps, "mara");
+      pass(24 * HOUR);
+      // With nothing new said, a story still waiting is looked at daily.
+      expect(due(deps)).toEqual(look < 2 ? ["mara"] : []);
+    }
+    expect(store.stories("mara", 9)).toMatchObject([
+      { about: "the lost key", over: false },
+    ]);
+  });
+
+  it("asks no one about a day they only watched, and keeps no story of others", async () => {
+    const { deps, store, prompts, replies, say, pass, story } = world();
+    await say("tobi", "I'm off.");
+    pass();
+    await lookBack(deps, "mara");
+    expect(prompts).toEqual([]);
+    expect(store.lines("mara", 9_999)).toEqual([]);
+
+    await say("tobi", "My bike is gone!");
+    await say("mara", "Oh no.");
+    pass();
+    replies.push({ stories: [story("Tobi after the bike", [1])] });
+    await lookBack(deps, "mara");
+    expect(store.stories("mara", 9)).toEqual([]);
+  });
+
+  it("tries lines again that got no answer, but not forever", async () => {
+    const { deps, store, replies, say, pass } = world({ patience: 1 });
+    for (let i = 0; i < 3; i += 1) await say("mara", "Hey.");
+    pass();
+    replies.push("I'd rather not.", "Still no.");
+    await expect(lookBack(deps, "mara")).rejects.toThrow("no JSON");
+    expect(store.lines("mara", 9_999)).toHaveLength(3);
+    await expect(lookBack(deps, "mara")).rejects.toThrow("no JSON");
+    expect(store.lines("mara", 9_999)).toEqual([]);
+  });
+
+  it("loses nothing when the model can't be reached", async () => {
+    const { deps, store, say, pass } = world({ patience: 0 });
+    for (let i = 0; i < 3; i += 1) await say("mara", "Hey.");
+    pass();
+    const ask = () => Promise.reject(new Error("offline"));
+    await expect(lookBack({ ...deps, ask }, "mara")).rejects.toThrow("offline");
+    expect(store.lines("mara", 9_999)).toHaveLength(3);
+    expect(store.fresh().get("mara")?.chars).toBeGreaterThan(0);
+  });
+});
+
+it("asks plain questions about a kept story and adds them up", async () => {
+  const { deps, store, prompts, replies, say, pass, story } = world();
+  for (let i = 0; i < 3; i += 1) await say("mara", "Mine!");
+  pass();
+  replies.push({ stories: [story("Mara after the key", [1])] });
+  await lookBack(deps, "mara");
+  const [unrated] = store.unrated(["mara"], 4, 9);
+  const answers = { body: 3, stake: 2, hurt: 1, rare: 2, known: 2, tell: 3 };
+  replies.push(answers);
+  await rate(deps, unrated);
+  expect(prompts[1]).toContain("Mara after the key -> got it");
+  expect(prompts[1]).toContain("you: Mine!");
+  expect(prompts[1]).not.toMatch(/\{me\}/);
+  // 7·2 + 5·3 + 4·(3 + 2 + 1 + 2) − 14, and two doublings of their lines.
+  expect(store.stories("mara", 9)).toMatchObject([{ answers, strength: 52 }]);
+  expect(store.unrated(["mara"], 4, 9)).toEqual([]);
+});
+
+it("tries again later what failed, and goes on with the rest", async () => {
+  const { deps, cast, store, prompts, replies, say } = world({
+    lookAfterChars: 1,
+  });
+  cast.add("tobi");
+  for (let i = 0; i < 3; i += 1) await say("mara", "Hey.");
+  for (let i = 0; i < 3; i += 1) await say("tobi", "Ho.");
+  const later = { ...deps, now: () => deps.now() + HOUR };
+  const warnings: string[] = [];
+  const pass = createPasses(later, (message) => warnings.push(message));
+  replies.push("no", { stories: [] });
+  pass();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  pass();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(prompts).toHaveLength(2);
+  expect(warnings).toHaveLength(1);
+  // One was gone over; the other's lines are still there for the next try.
+  expect(
+    ["mara", "tobi"].map((id) => store.lines(id, 9_999).length).sort(),
+  ).toEqual([0, 6]);
+});
+
+it("does nothing at all while nobody's stories are kept", () => {
+  // Nothing of the plugin or the world is there to be touched.
+  registerStories({ pluginConfig: {} } as never, {} as never);
+  expect(() =>
+    registerStories(
+      { pluginConfig: { stories: { characters: 1 } } } as never,
+      {} as never,
+    ),
+  ).toThrow();
+});
+
+it("never lets stories without answers hold up the rest", async () => {
+  const { deps, store, replies, say, pass, story } = world();
+  for (const chatId of ["huddle:a", "huddle:b"])
+    for (let i = 0; i < 3; i += 1) await say("mara", "Mine!", { chatId });
+  pass();
+  replies.push({ stories: [story("one", [1]), story("two", [2])] });
+  await lookBack(deps, "mara");
+  const next = () =>
+    store.unrated(["mara"], 2, 1).map((one) => one.story.about);
+  for (const asked of ["one", "two", "one", "two"]) {
+    expect(next()).toEqual([asked]);
+    replies.push("I can't talk about that.");
+    const [one] = store.unrated(["mara"], 2, 1);
+    await expect(rate(deps, one)).rejects.toThrow("no JSON");
+  }
+  // Asked often enough: kept, without a strength.
+  expect(next()).toEqual([]);
+  expect(store.stories("mara", 9)).toHaveLength(2);
+  // And nothing is asked for someone whose stories aren't kept any more.
+  expect(store.unrated(["tobi"], 9, 9)).toEqual([]);
+});
+
+it("asks the model without naming an agent, which OpenClaw refuses", async () => {
+  const calls: object[] = [];
+  const reply = await askModel(
+    ((call: object) => {
+      calls.push(call);
+      return Promise.resolve({ text: "{}" });
+    }) as never,
+    { model: "some/model", prompt: "What happened?", maxTokens: 9 },
+  );
+  expect(reply).toBe("{}");
+  expect(calls).toMatchObject([
+    {
+      model: "some/model",
+      messages: [{ role: "user", content: "What happened?" }],
+      reasoning: "off",
+      maxTokens: 9,
+      execution: { mode: "isolated-agent-runtime" },
+    },
+  ]);
+  expect(calls[0]).not.toHaveProperty("agentId");
+});

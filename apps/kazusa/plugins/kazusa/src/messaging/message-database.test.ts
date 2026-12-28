@@ -109,6 +109,19 @@ const newestRows = (deliveries: readonly MessageDelivery[], limit: number) =>
     .map((row) => row.payload.messageId);
 
 describe("message database", () => {
+  it("reads on from a sequence, whoever heard it", async () => {
+    const store = openMessageDatabase({ path: ":memory:" });
+    for (const said of [
+      message(3, "bob", "group:b", ["bob"]),
+      message(1, "alice", "direct:a", ["alice", "bob"]),
+      message(2, "carol", "group:b", ["carol"]),
+    ])
+      await store.register(said.id, said);
+    expect(store.since(0, 2).map(({ id }) => id)).toEqual(["m1", "m2"]);
+    expect(store.since(2, 2).map(({ id }) => id)).toEqual(["m3"]);
+    expect(store.since(3, 2)).toEqual([]);
+  });
+
   it("takes typos against words as spelled, not stemmed", async () => {
     const store = openMessageDatabase({ path: ":memory:" });
     const said = message(1, "alice", "direct:a", ["alice", "bob"]);

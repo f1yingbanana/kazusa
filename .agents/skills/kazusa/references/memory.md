@@ -20,7 +20,9 @@ others know goes in each of their own wikis.
 
 - **One memory: the wiki.** A character's memory is their personal wiki plus
   `MEMORY.md`. Days are wiki pages too. There is no second memory system
-  (memory-core, `memory/` diaries, vector store as truth).
+  (memory-core, `memory/` diaries, vector store as truth). Stories (§7.8) are
+  being tried beside it, unread by characters; whether they take its place is
+  still to be decided.
 - **Markdown is the only source of truth.** The search index is a cache in
   `.state/`, rebuilt from file hashes. Deleting it is always safe.
 - **Knowledge is graded, not binary.** What a character knows about a world page
@@ -799,6 +801,63 @@ familiar, and from a stranger, which should bring up nothing about the stranger.
 `world_audit` checks the seeding: `knowNobody` empty, one society in
 `socialGroups`.
 
+### 7.8 Stories, kept beside it (`src/stories/`)
+
+A second way to remember, built to be compared with the one above before anyone
+relies on it. **It is silent**: it changes no file, prompt, tool or turn, and a
+character never sees any of it. `stories.characters` names whose stories are
+kept (ids, or `everyone`); it is empty by default, and then no database is
+opened, no timer runs and no model is asked.
+
+**Looking back.** Each line someone said, saw or heard is set aside for them in
+`<stateDir>/kazusa/stories.sqlite`. Once `lookAfterChars` (18,000) of new ones
+wait, or `lookAfterHours` (24, sim) after the first of them, a cheap model reads
+them and says which stories are in them. Code counts; nothing waits for a quiet
+moment or for sleep, since some characters have neither.
+
+- A line is set aside ten sim minutes after it was said, if they took it in
+  (read, for a text), cut to 150 characters. In a chat of more than 20, only
+  their own lines and those naming them. The first pass begins at the present,
+  and so does one that finds itself more than 48 sim hours behind.
+- **One story**: someone is after something, until they get it, lose it or give
+  up, across however many places and chats. Two that a model told apart but that
+  share 60% of their chats are joined.
+- **Waiting lines**: a story still going when the lines stop isn't kept. Its
+  lines wait, and the next look reads them again with the new ones, so it is
+  told once, whole. After `patience` (4) looks it is kept as it stands. Lines
+  that got no usable answer wait the same way, then are let go; when the model
+  can't be reached, nothing changes and it is tried again, less and less often.
+- A story in which they said fewer than three things is someone else's.
+
+**Strength** (0 to 100). No model is asked how long something will be
+remembered. It answers six plain questions about each story from 0 to 4
+(`story-memory#questions`: what physically happened to them, what was at stake,
+how hurt they were, how rare it is, how many people know, how good a story it
+is) and code adds them up:
+
+`7·rare + 5·tell + 4·(body + known + hurt + stake) + 2.5·log₂(1 + own lines) − 14`
+
+A story whose questions got no usable answer four times is kept without a
+strength. The weights were fitted on 200 stories from a saved world and agree
+with one reader's own marks on 22 of them at 0.72 (correlation). Strength
+doesn't fade yet, and nothing links, strengthens or concludes from stories yet.
+
+**Comparing**: `GET /kazusa/memory/stories?agent=` (who may manage the world)
+gives someone's stories, newest first, with their answers and strength;
+`GET /kazusa/memory/runs?agent=` gives what sleep wrote for the same days.
+
+**What the lab showed** (saved days, Gemma 4 31B): with the lines cut in the
+middle of big stories on purpose, 7 of 10 were kept once and whole. The other
+three were one heist cut just after the getaway, which the model took to be
+over. The wording and the JSON asked for in words have changed since and are not
+yet measured. Of 29 memories checked against the lines, 19 were right, 6 had
+small errors, 1 was wrong and 3 told a visitor's rumour as fact, which `telling`
+now asks to name as a claim.
+
+**Cost**: with everyone's stories kept, a saved day of 171 characters and 49,800
+messages gave 518 looks of about 21,500 characters each. Setting 200 messages
+aside takes 22 ms of the main thread and a look 5 ms.
+
 ## 10. What's hard
 
 1. **Retrieval quality.** Fusion weights and cut-offs are guesses without the
@@ -875,3 +934,11 @@ note format.
 - **`plugins.slots.memory: "none"`, not our plugin**: claiming the slot would
   mean building a host memory capability for features we removed on purpose.
   `skipBootstrap` only stops files being created, not read.
+- **Stories are found by amount, not at bedtime** (2026-12-28): sleep goes over
+  a day in the character's own turn, which misses those who never sleep, and any
+  fixed hour cuts talks in half (48% of the time, every six hours). Counting
+  what is new and letting unfinished stories wait needs neither sleep nor quiet.
+- **A model answers plain questions; code decides what lasts** (2026-12-28): how
+  long something will be remembered is a hard question for a small model. Six
+  things it can see in the lines are not, and their weights can be fitted again
+  without asking it anything.

@@ -1,0 +1,18 @@
+import { z } from "zod";
+
+/** `plugins.entries.kazusa.config.stories`. */
+export const STORIES_CONFIG = z.strictObject({
+  /** Whose stories are kept: agent ids, or `everyone`. Nobody by default. */
+  characters: z
+    .union([z.literal("everyone"), z.array(z.string().min(1))])
+    .default([]),
+  /** `provider/model` that reads the lines; unset, the world's chat model. */
+  model: z.string().min(1).optional(),
+  /** They look back once this many characters of new lines are set aside. */
+  lookAfterChars: z.number().int().min(1_000).max(40_000).default(18_000),
+  /** And at least this often (sim hours), when there is anything new. */
+  lookAfterHours: z.number().positive().default(24),
+  /** Looks an unfinished story waits before it is kept as it stands. */
+  patience: z.number().int().min(0).max(20).default(4),
+});
+export type StoriesConfig = z.infer<typeof STORIES_CONFIG>;

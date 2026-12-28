@@ -27,6 +27,7 @@ import {
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { z } from "zod";
+import { namesOf } from "../context-engine/decision-context.ts";
 import { currentConfig } from "../current-config.ts";
 import { sharedDir } from "../shared-dir.ts";
 import {
@@ -308,6 +309,8 @@ export interface MemoryService {
   readonly hasPageOn: (agentId: string, other: string) => boolean;
   /** Public display name for a wiki link; never returns page contents. */
   readonly pageName: (reference: string) => string | undefined;
+  /** The names a character answers to, from their World Wiki page. */
+  readonly callNames: (id: string) => string[];
   /**
    * Two people as one of them knows the other: both world pages in brief, and
    * their own page about them. For judging how close they are.
@@ -934,6 +937,7 @@ export function registerMemory(
       const id = world.resolve(reference);
       return id ? world.pages.get(id)?.name : undefined;
     },
+    callNames: (id) => namesOf(id, index.world().pages.get(id)),
     acquaintance: (agentId, otherId) => {
       const brief = (id: string, page: Page | undefined, about = true) => ({
         name: page?.name ?? id,

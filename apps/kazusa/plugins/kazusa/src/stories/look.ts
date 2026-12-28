@@ -1,0 +1,291 @@
+import { namesThem } from "../context-engine/decision-context.ts";
+import { heardAs } from "../messaging/conversations.ts";
+import type { MessageStore } from "../messaging/message-database.ts";
+import { mediumOf } from "../messaging/chunks.ts";
+import type { MessageDelivery } from "../messaging/messaging.ts";
+import type { SkillText } from "../skill-text.ts";
+import type { StoriesConfig } from "./config.ts";
+import type { StoryStore, Unrated } from "./story-database.ts";
+import {
+  type Answers,
+  answersIn,
+  blocksOf,
+  excerptOf,
+  type Line,
+  numbered,
+  storiesIn,
+  strengthOf,
+  type ToldStory,
+} from "./stories.ts";
+
+/**
+ * Looking back (memory.md §7.8): lines are set aside as they are said, and once
+ * enough of them wait, a cheap model says which stories are in them. One that
+ * is over is kept and asked about; the lines of one still going wait for the
+ * next look, so it is told once, whole. Characters read none of it.
+ */
+export interface LookDeps {
+  readonly store: StoryStore;
+  readonly messages: Pick<
+    MessageStore,
+    "since" | "lastSequence" | "chunkHolding"
+  >;
+  readonly config: Pick<
+    StoriesConfig,
+    "lookAfterChars" | "lookAfterHours" | "patience"
+  >;
+  /** Whose stories are kept, now. */
+  readonly characters: () => ReadonlySet<string>;
+  readonly nameOf: (id: string) => string;
+  /** Every name they answer to. */
+  readonly namesOf: (id: string) => readonly string[];
+  readonly placeName: (id: string) => string;
+  readonly text: SkillText;
+  /** Asks the memory model; its reply's text. */
+  readonly ask: (
+    prompt: string,
+    maxTokens: number,
+    signal?: AbortSignal,
+  ) => Promise<string>;
+  /** Sim time. */
+  readonly now: () => number;
+}
+
+/** Messages read at a time, so no pass holds the main thread for long. */
+const BATCH = 200;
+/** What was said this recently (sim) may not have been read yet. */
+const SETTLE_MS = 10 * 60_000;
+/** Further behind than this (sim), the last pass was not a moment ago. */
+const STALE_MS = 48 * 3_600_000;
+/** A line's words at most: enough to follow, and nobody fills a look alone. */
+const LINE_CHARS = 150;
+const NAME_CHARS = 40;
+/** A chat this big is a public square, not a talk they are part of. */
+const CROWD = 20;
+/** The most one look reads, waiting lines included. */
+const LOOK_CHARS = 48_000;
+/** Fewer lines of their own than this, and it was not their story. */
+const OWN_LINES = 3;
+/** Kept stories a look is reminded of, so it doesn't tell them again. */
+const REMINDERS = 8;
+const LOOK_TOKENS = 4_000;
+const QUESTION_TOKENS = 1_000;
+const HOUR_MS = 3_600_000;
+
+const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+/**
+ * A message as a line for each of `listeners` who said it or took it in, but
+ * for those it passed by in a crowd. What all of them share is worked out
+ * once.
+ */
+function linesOf(
+  deps: LookDeps,
+  message: MessageDelivery,
+  listeners: readonly string[],
+): { readonly agentId: string; readonly line: Line }[] {
+  const { sender, chatId, audience } = message;
+  const words = flat(heardAs(message.params));
+  if (!words || !listeners.length) return [];
+  const unread = new Set(
+    message.copies
+      .filter((copy) => copy.role === "user" && copy.readAt === undefined)
+      .map((copy) => copy.agentId),
+  );
+  const medium = mediumOf(chatId);
+  const crowd = medium === "text" && audience.length > CROWD;
+  const who = listeners.filter(
+    (id) =>
+      id === sender ||
+      (!unread.has(id) && (!crowd || namesThem(words, deps.namesOf(id)))),
+  );
+  if (!who.length) return [];
+  const speaker = `${flat(message.senderName).slice(0, NAME_CHARS)}${sender.startsWith("guest:") ? " (visitor)" : ""}`;
+  const said = words.slice(0, LINE_CHARS);
+  const held =
+    medium === "in person"
+      ? deps.messages.chunkHolding(message, { open: true })?.place
+      : undefined;
+  const place = held ? { place: deps.placeName(held) } : {};
+  const members = crowd
+    ? []
+    : audience
+        .filter((id) => !id.startsWith("guest:"))
+        .map((id) => ({ id, name: deps.nameOf(id) }));
+  return who.map((agentId) => ({
+    agentId,
+    line: {
+      sequence: message.sequence,
+      chatId,
+      at: message.timestamp,
+      own: agentId === sender,
+      text: `${agentId === sender ? "you" : speaker}: ${said}`,
+      medium,
+      crowd,
+      ...place,
+      company: members
+        .filter(({ id }) => id !== agentId)
+        .map(({ name }) => name),
+      looks: 0,
+    },
+  }));
+}
+
+/**
+ * Sets aside what was said since the last pass for everyone whose stories are
+ * kept. Each message is read once, whoever heard it. The first pass begins at
+ * the present, and so does one after days with this switched off.
+ */
+export function setAside(deps: LookDeps): void {
+  const { store, messages } = deps;
+  const characters = deps.characters();
+  const after = store.cursor();
+  const now = deps.now();
+  const batch = after === undefined ? [] : messages.since(after, BATCH);
+  if (after === undefined || (batch[0]?.timestamp ?? now) < now - STALE_MS) {
+    store.setAside([], messages.lastSequence());
+    return;
+  }
+  const settled = now - SETTLE_MS;
+  const wait = batch.findIndex(({ timestamp }) => timestamp > settled);
+  const ready = wait < 0 ? batch : batch.slice(0, wait);
+  const last = ready.at(-1);
+  if (!last) return;
+  store.setAside(
+    ready.flatMap((message) =>
+      linesOf(
+        deps,
+        message,
+        [...new Set([message.sender, ...message.audience])].filter((id) =>
+          characters.has(id),
+        ),
+      ),
+    ),
+    last.sequence,
+  );
+}
+
+/** Who has enough new to look back on, or has waited long enough. */
+export function due({ store, config, characters, now }: LookDeps): string[] {
+  const kept = characters();
+  const oldest = now() - config.lookAfterHours * HOUR_MS;
+  return [...store.fresh()]
+    .filter(
+      ([agentId, { chars, since }]) =>
+        kept.has(agentId) &&
+        (chars >= config.lookAfterChars || since <= oldest),
+    )
+    .map(([agentId]) => agentId);
+}
+
+/** One look back over what someone has set aside. */
+export async function lookBack(
+  deps: LookDeps,
+  agentId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const { store, config, text } = deps;
+  const lines = store.lines(agentId, LOOK_CHARS);
+  const at = deps.now();
+  const read = lines.map(({ sequence }) => sequence);
+  // They said nothing: whatever happened, it was other people's.
+  if (!lines.some(({ own }) => own)) {
+    store.lookedBack(agentId, { at, stories: [], read, waiting: new Set() });
+    return;
+  }
+  const context = { agentId };
+  const me = deps.nameOf(agentId);
+  const blocks = blocksOf(lines);
+  const waited = lines.find(({ looks }) => looks > 0);
+  // Only a line read before can be told twice.
+  const known = waited
+    ? store
+        .stories(agentId, REMINDERS)
+        .filter(({ to }) => to >= waited.at)
+        .map(({ about, ended }) => `- ${about}: ${ended}`)
+        .toReversed()
+    : [];
+  const reply = await deps.ask(
+    [
+      text("story-memory#look", { me }, context),
+      numbered(blocks),
+      ...(known.length
+        ? [text("story-memory#kept", { stories: known.join("\n") }, context)]
+        : []),
+      text("story-memory#stories", {}, context),
+    ].join("\n\n"),
+    LOOK_TOKENS,
+    signal,
+  );
+  const waiting = new Set<number>();
+  let told: ToldStory[];
+  try {
+    told = storiesIn(reply, blocks);
+  } catch (error) {
+    // No answer to these lines (a refusal, say): they wait like a story still
+    // going, and are let go in the end, so nothing is asked about forever.
+    for (const { sequence, looks } of lines)
+      if (looks < config.patience) waiting.add(sequence);
+    store.lookedBack(agentId, { at, stories: [], read, waiting });
+    throw error;
+  }
+  const stories = told.flatMap((story) => {
+    const its = story.blocks.map((i) => blocks[i]);
+    const all = its.flatMap((block) => block.lines);
+    if (!story.over && all.every(({ looks }) => looks < config.patience)) {
+      for (const { sequence } of all) waiting.add(sequence);
+      return [];
+    }
+    const ownLines = all.filter(({ own }) => own).length;
+    if (ownLines < OWN_LINES) return [];
+    const times = all.map((line) => line.at);
+    return [
+      {
+        agentId,
+        from: Math.min(...times),
+        to: Math.max(...times),
+        keptAt: at,
+        about: story.about,
+        ended: story.ended,
+        over: story.over,
+        telling: story.telling,
+        ownLines,
+        excerpt: excerptOf(its, (line) =>
+          namesThem(line, deps.namesOf(agentId)),
+        ),
+      },
+    ];
+  });
+  store.lookedBack(agentId, { at, stories, read, waiting });
+}
+
+/**
+ * Asks the plain questions about one kept story, and adds the answers up. A
+ * story nobody would answer about is kept without a strength.
+ */
+export async function rate(
+  { store, text, nameOf, ask }: LookDeps,
+  { story, excerpt }: Unrated,
+  signal?: AbortSignal,
+): Promise<void> {
+  const context = { agentId: story.agentId };
+  const me = nameOf(story.agentId);
+  const { about, ended } = story;
+  const reply = await ask(
+    [
+      text("story-memory#story", { me, about, ended }, context),
+      excerpt,
+      text("story-memory#questions", { me }, context),
+    ].join("\n\n"),
+    QUESTION_TOKENS,
+    signal,
+  );
+  let answers: Answers;
+  try {
+    answers = answersIn(reply);
+  } catch (error) {
+    store.unanswered(story.n);
+    throw error;
+  }
+  store.rate(story.n, answers, strengthOf(answers, story.ownLines));
+}

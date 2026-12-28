@@ -205,6 +205,8 @@ export interface MessageStore {
   ): Promise<void>;
   /** The highest acceptance sequence so far; 0 before the first message. */
   lastSequence(): number;
+  /** The next `limit` messages accepted after this sequence, oldest first. */
+  since(sequence: number, limit: number): MessageDelivery[];
   /** Messages some copy of which is unfinished, in acceptance order. */
   unsettled(): MessageDelivery[];
   /**
@@ -854,6 +856,10 @@ function createStore({
   const maxSequence = db.prepare(
     "SELECT coalesce(max(sequence), 0) AS n FROM messages",
   );
+  const accepted = db.prepare(
+    `SELECT ${MESSAGE} FROM ${FROM}
+     WHERE m.sequence > ? ORDER BY m.sequence, m.id LIMIT ?`,
+  );
   const unfinished = db.prepare(
     `SELECT ${MESSAGE} FROM unsettled u JOIN messages m ON m.n = u.n ${CHAT}
      ORDER BY m.sequence, m.id`,
@@ -1490,6 +1496,8 @@ function createStore({
         });
       }),
     lastSequence: () => (maxSequence.get() as { n: number }).n,
+    since: (sequence, limit) =>
+      (accepted.all(sequence, limit) as unknown as MessageRow[]).map(decode),
     unsettled: () => (unfinished.all() as unknown as MessageRow[]).map(decode),
     // Their last line in the chat, then everything they received after it:
     // three index reads, however long the chat.
