@@ -817,6 +817,10 @@
       "pictureNotSent": "Picture not sent",
       "messageNotDelivered": "Message not delivered"
     },
+    "aiNotice": {
+      "written": "Messages are written by AI, not a human.",
+      "withPeople": "Characters are written by AI unless a person plays them."
+    },
     "replyBox": {
       "label": "Message",
       "messagePlaceholder": "Message",

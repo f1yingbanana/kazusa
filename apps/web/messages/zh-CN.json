@@ -817,6 +817,10 @@
       "pictureNotSent": "图片未能发送",
       "messageNotDelivered": "消息未能送达"
     },
+    "aiNotice": {
+      "written": "消息由 AI 撰写，并非真人。",
+      "withPeople": "除非有真人扮演，角色均由 AI 撰写。"
+    },
     "replyBox": {
       "label": "消息",
       "messagePlaceholder": "发消息",

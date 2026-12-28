@@ -817,6 +817,10 @@
       "pictureNotSent": "画像を送信できませんでした",
       "messageNotDelivered": "メッセージを送信できませんでした"
     },
+    "aiNotice": {
+      "written": "メッセージは人間ではなく、AI が書いています。",
+      "withPeople": "人が操作していないキャラクターは AI が書いています。"
+    },
     "replyBox": {
       "label": "メッセージ",
       "messagePlaceholder": "メッセージ",

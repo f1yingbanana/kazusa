@@ -23,6 +23,8 @@ vi.mock("@/hooks/use-access", () => ({
 vi.mock("@/lib/source/provider", () => ({
   useSources: () => ({
     world: { title: "Kivotos", visitorNote: mocks.note },
+    operator: { id: "user:you" },
+    worldResource: { data: {} },
   }),
 }));
 
@@ -76,6 +78,9 @@ describe("the visitor welcome", () => {
     ).toBeDefined();
     const link = within(dialog).getByRole("link", { name: "Join the Discord" });
     expect(link.getAttribute("href")).toBe("https://discord.gg/abc");
+    expect(
+      within(dialog).getByText(/^Characters are written by AI/),
+    ).toBeDefined();
   });
 
   it("says only what every world says without one", async () => {

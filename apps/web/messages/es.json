@@ -817,6 +817,10 @@
       "pictureNotSent": "Imagen no enviada",
       "messageNotDelivered": "Mensaje no entregado"
     },
+    "aiNotice": {
+      "written": "Los mensajes los escribe una IA, no una persona.",
+      "withPeople": "Personajes escritos por IA, salvo los que lleva una persona."
+    },
     "replyBox": {
       "label": "Mensaje",
       "messagePlaceholder": "Mensaje",

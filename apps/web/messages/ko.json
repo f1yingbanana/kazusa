@@ -817,6 +817,10 @@
       "pictureNotSent": "이미지 전송 실패",
       "messageNotDelivered": "메시지 전송 실패"
     },
+    "aiNotice": {
+      "written": "메시지는 사람이 아닌 AI가 작성합니다.",
+      "withPeople": "사람이 플레이하지 않는 캐릭터는 AI가 작성합니다."
+    },
     "replyBox": {
       "label": "메시지",
       "messagePlaceholder": "메시지 입력",

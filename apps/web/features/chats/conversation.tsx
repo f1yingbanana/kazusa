@@ -21,6 +21,7 @@ import { COMPOSER_DOCK } from "@/ui/composer";
 import { cx } from "@/ui/cx";
 import { CharacterAvatar } from "../characters/character-avatar";
 import { ConversationHeader } from "./conversation-header";
+import { AiNotice } from "./ai-notice";
 import { FriendGate, GoneNote, useStrangersCopy } from "./friend-gate";
 import { ChatAlone, ChatFailure, EmptyRoom } from "./notices";
 import { ReplyBox } from "./reply-box";
@@ -183,6 +184,10 @@ export function Conversation({
             className="mx-auto max-w-3xl"
           />
         )}
+        <AiNotice
+          members={chat.members}
+          className="pt-1.5 text-center text-balance"
+        />
       </div>
     </section>
   );
@@ -222,17 +227,17 @@ export function ObservedConversation({ chat }: { chat: ChatInfo }) {
         userId={player.id}
       />
       {empty ? <EmptyRoom slim /> : null}
-      <ObservingNote ended={chat.ended} visitor={isReadOnly && !isLoading} />
+      <ObservingNote chat={chat} visitor={isReadOnly && !isLoading} />
     </section>
   );
 }
 
 export function ObservingNote({
-  ended,
+  chat,
   visitor,
   className,
 }: {
-  ended?: boolean;
+  chat: ChatInfo;
   visitor: boolean;
   className?: string;
 }) {
@@ -241,11 +246,11 @@ export function ObservingNote({
     <footer
       className={
         className ??
-        "flex shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-ui-line px-4 py-3 text-xs font-semibold text-ui-soft"
+        "flex shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-ui-line px-4 py-3 text-center text-xs font-semibold text-balance text-ui-soft"
       }
     >
       <EyeIcon aria-hidden className="size-3.5 shrink-0" />
-      <span>{ended ? t("observingEnded") : t("observingReadOnly")}</span>
+      <span>{chat.ended ? t("observingEnded") : t("observingReadOnly")}</span>
       {visitor ? (
         <button
           type="button"
@@ -255,6 +260,7 @@ export function ObservingNote({
           {t("observingCreateWorld")}
         </button>
       ) : null}
+      <AiNotice members={chat.members} className="basis-full font-normal" />
     </footer>
   );
 }

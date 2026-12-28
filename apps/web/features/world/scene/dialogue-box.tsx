@@ -15,7 +15,7 @@ import { isBeingSaid } from "@/lib/scene/director";
 import type { SceneLine } from "@/lib/scene/state";
 import { actionLine } from "@/lib/source/chats/display";
 import { useSources } from "@/lib/source/provider";
-import { COMPOSER_DOCK } from "@/ui/composer";
+import { SCENE_DOCK } from "@/ui/composer";
 import { cx } from "@/ui/cx";
 import { lineKey, useRevealed } from "@/hooks/use-said-text";
 import type { ReadingStatus } from "@/hooks/use-reading-mode";
@@ -97,7 +97,7 @@ export function DialogueBox({
       data-mode={reading ? "reading" : "live"}
       className={cx(
         "@container-size pointer-events-none absolute inset-0 z-40 pt-12",
-        COMPOSER_DOCK,
+        SCENE_DOCK,
       )}
     >
       <div className="mx-auto flex size-full max-w-3xl flex-col justify-end">

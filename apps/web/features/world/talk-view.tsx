@@ -41,6 +41,7 @@ import { cx } from "@/ui/cx";
 import { Reveal } from "@/ui/reveal";
 import { COMPOSER_DOCK } from "@/ui/composer";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
+import { AiNotice } from "../chats/ai-notice";
 import { ObservingNote } from "../chats/conversation";
 import { Transcript } from "../chats/transcript";
 import { ConversationHeader } from "../chats/conversation-header";
@@ -395,7 +396,15 @@ export function OwnTalk({
                 <ChatFailure members={others} onScene />
               )
             }
-            footer={<ReplyBox {...reply} flat />}
+            footer={
+              <>
+                <ReplyBox {...reply} flat />
+                <AiNotice
+                  members={chat.members}
+                  className="shrink-0 px-5 pt-1.5 pb-2 text-center text-balance"
+                />
+              </>
+            }
             morph={REPLY_MORPH}
             reading={stage.reading.on ? stage.reading.status : undefined}
             onAdvance={stage.advance}
@@ -419,6 +428,10 @@ export function OwnTalk({
                   className="pointer-events-none absolute inset-s-3 -top-3 h-6 w-16 opacity-0"
                 />
               </div>
+              <AiNotice
+                members={chat.members}
+                className="pt-1.5 text-center text-balance"
+              />
             </div>
           </>
         )}
@@ -510,9 +523,9 @@ export function WatchedTalk({
             notice={empty ? <EmptyRoom slim /> : undefined}
             footer={
               <ObservingNote
-                ended={chat.ended}
+                chat={chat}
                 visitor={visitor}
-                className="flex shrink-0 items-center gap-1.5 px-5 pb-2.5 text-xs font-semibold text-ui-soft"
+                className="flex shrink-0 flex-wrap items-center gap-1.5 px-5 pb-2.5 text-xs font-semibold text-ui-soft"
               />
             }
             reading={stage.reading.on ? stage.reading.status : undefined}
@@ -523,7 +536,7 @@ export function WatchedTalk({
           <>
             {transcript}
             {empty ? <EmptyRoom slim /> : null}
-            <ObservingNote ended={chat.ended} visitor={visitor} />
+            <ObservingNote chat={chat} visitor={visitor} />
           </>
         )}
       </StageBox>

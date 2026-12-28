@@ -12,6 +12,7 @@ import {
 } from "@/lib/state/ui-store";
 import { Button, IconButton } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
+import { AiNotice } from "../chats/ai-notice";
 import {
   KAZUSA_CLOUD,
   SocialGlyph,
@@ -144,6 +145,7 @@ export function VisitorWelcome() {
             {note.link.label}
           </Button>
         ) : null}
+        <AiNotice />
       </DialogPanel>
     </Dialog>
   );
