@@ -211,7 +211,7 @@ export async function findRegistry(origin, signal) {
     publishes: publish !== undefined,
     /** How much a world may have for it to be taken. */
     limits: found.limits,
-    /** The worlds it offers, newest first. */
+    /** The worlds it offers, in its own order: OpenRP has the popular first. */
     list: async () =>
       worlds
         ? ask(z.array(World), worlds, { timeout: 10_000, once: true, signal })

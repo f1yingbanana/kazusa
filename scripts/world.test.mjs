@@ -1147,7 +1147,7 @@ describe("a registry", () => {
     silent.closeAllConnections();
     silent.close();
 
-    // One that isn't among the newest is there too, first.
+    // One that isn't among the first is there too, before them.
     seen.others = Array.from({ length: 5 }, (_, at) => ({
       ...seen.world,
       id: `other-${at}`,

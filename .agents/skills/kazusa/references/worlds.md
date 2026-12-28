@@ -151,7 +151,7 @@ them that way: a plain Node script can't import a package's TypeScript.
 - **Setup** (`apps/web/lib/setup/setup.ts`, `world.mjs list` and `clone`): lists
   the worlds in `apps/kazusa/world-sources.json` by peeking at each one's
   `package.json` (a shallow clone with no file contents, about a second each),
-  with the newest worlds of the registries it names ([registry](registry.md)),
+  with the first worlds of the registries it names ([registry](registry.md)),
   and on a pick clones that world's newest release into `world/` (`cloneWorld`:
   cloned beside as `world.cloning`, then its `.git`, `package.json`, `shared/`
   and `workspaces/` moved in, replacing another pick that wasn't set up and

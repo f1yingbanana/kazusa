@@ -313,7 +313,7 @@ const asListed = (world) => ({
   },
 });
 
-/** The newest worlds of the registries. */
+/** The first worlds of each registry. */
 async function listRegistryWorlds(root, signal) {
   const listed = await Promise.all(
     registryOrigins(root).map(async (origin) => {
@@ -351,7 +351,7 @@ const isInstalled = (entry, address) =>
  * reached says why instead. A registry's worlds come after, by what it says of
  * them, each going by its page's address. The one `given` names, by its id or
  * any of its addresses, says so (`given`) and is there even when it's not among
- * the newest; when its registry can't be reached, none does.
+ * the first; when its registry can't be reached, none does.
  */
 export async function listWorlds(root, given) {
   const bin = gitOrFail(root);

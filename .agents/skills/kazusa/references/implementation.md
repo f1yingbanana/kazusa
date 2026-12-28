@@ -79,7 +79,7 @@ apps/kazusa/
 
 - **Worlds and the live world**: each world is its own repository. Kazusa comes
   with the empty `starter` alone; `apps/kazusa/world-sources.json` names the
-  registries whose newest worlds setup lists, and can list repositories too,
+  registries whose first worlds setup lists, and can list repositories too,
   which it peeks at by `package.json`. It clones only the one picked;
   `apps/kazusa/base.json` is the config every world shares. A world's
   `package.json` is npm's (`name` a lasting slug, `displayName`, semver

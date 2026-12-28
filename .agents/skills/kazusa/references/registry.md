@@ -49,7 +49,7 @@ second time.
 
 | Request             | Answer                                            |
 | :------------------ | :------------------------------------------------ |
-| `GET`               | Its worlds, newest first, 100 at most             |
+| `GET`               | Its worlds, best to show first, 100 at most       |
 | `GET ?search=words` | Those that match                                  |
 | `GET ?page=<url>`   | The one whose page is at that address, or nothing |
 | `GET /<id>`         | One world; 404 when it's gone or not shown yet    |
@@ -76,7 +76,7 @@ A version is three plain numbers, such as `1.2.0`: no `v`, no suffix, no leading
 zeros, nine digits each at most. They compare as numbers, so `1.10.0` is higher
 than `1.9.0`.
 
-Setup shows the four newest worlds of each registry beside the listed ones, and
+Setup shows the first four worlds of each registry beside the listed ones, and
 takes the address of any world's page (`KAZUSA_WORLD` too, whichever of its
 addresses it is): the site at that address is asked whether it is a registry,
 listed here or not. So a world shown there needs a `page` on the registry's own
