@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   mkdirSync,
   mkdtempSync,
@@ -8,6 +9,8 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import type {
   DecisionBatch,
   DecisionOutcome,
@@ -423,6 +426,38 @@ describe("voice moment", () => {
     await waiting;
     await h.moments.prepare(delivery(), stop.signal);
     expect(h.moments.offered("alice")).toBeUndefined();
+  });
+
+  // `AbortSignal.any` with the plugin's own signal kept each turn until the
+  // Gateway ran out of heap.
+  it("lets go of a turn once it is over, while the plugin lives on", async () => {
+    setFlagsFromString("--expose-gc");
+    const collect = runInNewContext("gc") as () => void;
+    const h = setup();
+    const lifetime = new AbortController();
+    let alive = 0;
+    const registry = new FinalizationRegistry(() => {
+      alive -= 1;
+    });
+    // What a turn carries along its async context, its run among it.
+    const storage = new AsyncLocalStorage<object>();
+    for (let turn = 0; turn < 20; turn += 1) {
+      const context = { turn };
+      registry.register(context, undefined);
+      alive += 1;
+      await storage.run(context, () =>
+        h.moments.prepare(delivery(), lifetime.signal),
+      );
+      h.moments.over("alice");
+    }
+    expect(h.records).toHaveLength(20);
+    for (let round = 0; round < 10 && alive > 2; round += 1) {
+      collect();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    // The last turn or two may still be on the stack.
+    expect(alive).toBeLessThanOrEqual(2);
+    expect(lifetime.signal.aborted).toBe(false);
   });
 });
 
