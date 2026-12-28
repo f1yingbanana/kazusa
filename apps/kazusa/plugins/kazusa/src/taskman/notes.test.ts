@@ -60,6 +60,9 @@ describe("turn notes", () => {
       "`speak` [face=cheerful] There you are!!",
       'call:speak{messages:[<|"|>Hello<|"|>]}',
       'speak({"messages": ["Hi!"]})',
+      'start_task({"type": "eating", "duration": 30})',
+      'delay_task({"minutesLeft": 10})',
+      '{"delay_task": {"minutesLeft": 10}}',
       "<turn|>",
       "[sticker=happy]",
     ]) {

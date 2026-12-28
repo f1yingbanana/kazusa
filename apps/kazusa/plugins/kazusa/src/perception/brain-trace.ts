@@ -279,9 +279,11 @@ export function withRun(
 ): BrainTurn[] {
   const last = turns.at(-1);
   // Its prompt isn't written yet: the last turn is the one before, and over.
+  // A turn still being prepared to hand over has no `since`.
+  const waiting = run?.phase === "waiting";
   const over =
-    last?.calls.length &&
-    (run?.phase === "waiting" || (runId && last.id !== runId));
+    (waiting && run.since === undefined) ||
+    (last?.calls.length && (waiting || (runId && last.id !== runId)));
   if (!run || !last || over) return [...turns];
   return [...turns.slice(0, -1), { ...last, run }];
 }

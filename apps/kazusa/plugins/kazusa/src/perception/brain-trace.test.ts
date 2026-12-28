@@ -243,8 +243,15 @@ describe("withRun", () => {
   it("leaves every turn over with no run", () => {
     expect(withRun([waiting], undefined)).toEqual([waiting]);
   });
+  it("leaves an old prompt alone while the next turn is prepared", () => {
+    expect(withRun([waiting], { phase: "waiting" })).toEqual([waiting]);
+    const run = { phase: "waiting", since: 5 } as const;
+    expect(withRun([waiting], run)[0].run).toBe(run);
+  });
   it("doesn't call a turn with replies waiting", () => {
-    expect(withRun([replied], { phase: "waiting" })).toEqual([replied]);
+    expect(withRun([replied], { phase: "waiting", since: 5 })).toEqual([
+      replied,
+    ]);
     expect(withRun([replied], thinking, "run-1")[0].run).toBe(thinking);
   });
   it("leaves the turn before alone until the new one's prompt is written", () => {
