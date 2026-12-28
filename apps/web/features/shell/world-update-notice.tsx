@@ -11,15 +11,12 @@ import {
 } from "@/hooks/use-world-update";
 import { formatBytes, shortVersion } from "@/lib/format";
 import { useSources } from "@/lib/source/provider";
-import { useUpdateNotices } from "@/lib/state/preferences-store";
 import { openUpdateSaveDialog } from "@/lib/state/ui-store";
 import { toast } from "@/ui/toast";
 import { useOpenSettings } from "../settings/search-params";
 
 /** What was last announced, so each is announced once per browser. */
 const SEEN_KEY = "kazusa.world-update.seen";
-/** The notice that a new version is out, to take down with notices off. */
-const OUT_TOAST = "world-update:out";
 
 function seen(): string | null {
   try {
@@ -40,20 +37,16 @@ function markSeen(what: string) {
 /**
  * Says once that a new version of the world is out, for whoever may download
  * it, with a button to Settings → Updates. Once downloaded, says once that the
- * system agent can bring it in, with a button that asks them. Turning update
- * notices off silences the first; the second answers a download they asked
- * for.
+ * system agent can bring it in, with a button that asks them.
  */
 export function WorldUpdateNotice() {
   const t = useTranslations("shell.worldUpdate");
   const { world } = useSources();
   const { update, admin, known, canAsk } = useWorldUpdate();
   const { enabled, result } = useWorldCheck();
-  const notices = useUpdateNotices();
   const openSettings = useOpenSettings();
   const name = world?.package?.name ?? t("yourWorld");
-  const out =
-    notices && enabled && offered(result) ? result?.latest?.commit : undefined;
+  const out = enabled && offered(result) ? result?.latest?.commit : undefined;
   const ready = canAsk && known ? update?.commit : undefined;
 
   useEffect(() => {
@@ -67,7 +60,6 @@ export function WorldUpdateNotice() {
         ? t("versionOut", { name, version: shortVersion(latest.version) })
         : t("newVersionOut", { name }),
       {
-        id: OUT_TOAST,
         description: [
           reason,
           size ? t("downloadSize", { size: formatBytes(size) }) : null,
@@ -84,10 +76,6 @@ export function WorldUpdateNotice() {
     );
     // Once per version: the names and setters change identity, not meaning.
   }, [out]);
-
-  useEffect(() => {
-    if (!notices) toast.dismiss(OUT_TOAST);
-  }, [notices]);
 
   useEffect(() => {
     if (!ready || seen() === `ready:${ready}`) return;

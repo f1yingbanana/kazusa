@@ -58,20 +58,21 @@ describe("a container", () => {
     expect(existsSync(updatePaths(root).dir)).toBe(false);
   });
 
-  it("says where its host updates it, only for a container and a web address", async () => {
+  it("is updated on its host's page, if that's a web address, and still not here", async () => {
     // Nothing here is about GitHub.
     vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
     const root = tree({ VERSION: "0.11.0\n" });
     const page = "https://host.example/worlds/1?change=update";
     vi.stubEnv("KAZUSA_CONTAINER", "1");
     vi.stubEnv("KAZUSA_UPDATE_URL", ` ${page} `);
-    expect(await check(root)).toMatchObject({
-      blockedCode: "container",
-      updateUrl: page,
-    });
+    expect(await check(root)).toMatchObject({ blocked: null, updateUrl: page });
+    await expect(stage(root, "release")).rejects.toThrow("runs in a container");
     for (const url of ["", "javascript:alert(1)", "host.example", "https://"]) {
       vi.stubEnv("KAZUSA_UPDATE_URL", url);
-      expect((await check(root)).updateUrl).toBeNull();
+      expect(await check(root)).toMatchObject({
+        blockedCode: "container",
+        updateUrl: null,
+      });
     }
     vi.stubEnv("KAZUSA_UPDATE_URL", page);
     vi.stubEnv("KAZUSA_CONTAINER", "");

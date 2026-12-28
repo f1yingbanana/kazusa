@@ -8,7 +8,6 @@ import {
   resetPreferences,
   sanitizePreferences,
   setHuddleRendering,
-  setUpdateNotices,
   setObservedCollapsed,
   setPalette,
   setSectionOpen,
@@ -73,21 +72,6 @@ describe("preferences-store actions", () => {
 
     dismissUpdate("1.2.3");
     expect(usePreferencesStore.getState().dismissedUpdateVersion).toBe("1.2.3");
-  });
-
-  it("remembers whether new versions are announced, on by default", () => {
-    expect(usePreferencesStore.getState().updateNotices).toBe(true);
-
-    setUpdateNotices(false);
-    expect(usePreferencesStore.getState().updateNotices).toBe(false);
-    expect(sanitizePreferences({ updateNotices: false }).updateNotices).toBe(
-      false,
-    );
-    expect(sanitizePreferences({ updateNotices: "no" }).updateNotices).toBe(
-      true,
-    );
-    // Saved before there was a switch.
-    expect(sanitizePreferences({ watchlist: [] }).updateNotices).toBe(true);
   });
 
   it("remembers how huddles open, a scene by default", () => {

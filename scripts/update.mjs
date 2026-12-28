@@ -271,15 +271,19 @@ async function latestRelease(kind) {
   };
 }
 
-/** A packaged copy can see how far `main` is ahead, but not install it. */
+/**
+ * A packaged copy and a container can see how far `main` is ahead, but not
+ * install it.
+ */
 async function latestDevelopment(kind) {
   const commit = await github("/commits/main");
+  const installable = kind !== "packaged" && kind !== "container";
   return {
     version: commit.sha.slice(0, 7),
     ref: commit.sha,
     date: commit.commit.committer.date,
     url: commit.html_url,
-    archive: kind === "packaged" ? null : sourceArchive(commit.sha),
+    archive: installable ? sourceArchive(commit.sha) : null,
   };
 }
 
@@ -320,15 +324,12 @@ async function describeTarget(here, target) {
 }
 
 /**
- * Where whoever runs this container updates it (`KAZUSA_UPDATE_URL`), for its
- * owner to be sent there. Only a web address is ever linked.
+ * The page where a container's host updates it, if they gave one. Only a web
+ * address is ever linked.
  */
 function hostUpdateUrl(kind) {
-  const url = process.env.KAZUSA_UPDATE_URL?.trim();
-  return kind === "container" &&
-    url &&
-    /^https?:\/\//i.test(url) &&
-    URL.canParse(url)
+  const url = process.env.KAZUSA_UPDATE_URL?.trim() ?? "";
+  return kind === "container" && /^https?:/i.test(url) && URL.canParse(url)
     ? url
     : null;
 }
@@ -337,14 +338,15 @@ export async function check(root) {
   const kind = installKind(root);
   const here = current(root, kind);
   const failed = readOptional(updatePaths(root).failed);
-  const blocked = blockedInfo(here, kind);
+  const updateUrl = hostUpdateUrl(kind);
+  const blocked = updateUrl ? null : blockedInfo(here, kind);
   const status = {
     current: { version: here.version, branch: here.branch },
     release: null,
     development: null,
     blocked: blocked?.message ?? null,
     blockedCode: blocked?.code ?? null,
-    updateUrl: hostUpdateUrl(kind),
+    updateUrl,
     failed: failed ? JSON.parse(failed) : null,
     error: null,
   };

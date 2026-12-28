@@ -16,8 +16,6 @@ export interface PreferencesState {
   readonly inspectorFolds: Readonly<Record<string, boolean>>;
   readonly observedCollapsed: boolean;
   readonly dismissedUpdateVersion: string | null;
-  /** Whether new versions of Kazusa and the world are announced. */
-  readonly updateNotices: boolean;
   /** The page whose players from elsewhere its creator has moved over. */
   readonly movedPlayers: string | null;
   /**
@@ -34,7 +32,6 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
   inspectorFolds: {},
   observedCollapsed: false,
   dismissedUpdateVersion: null,
-  updateNotices: true,
   movedPlayers: null,
   huddleRendering: "scene",
   themeMode: "system",
@@ -80,11 +77,6 @@ export function sanitizePreferences(raw: unknown): PreferencesState {
       ? obj.dismissedUpdateVersion
       : DEFAULT_PREFERENCES.dismissedUpdateVersion;
 
-  const updateNotices =
-    typeof obj.updateNotices === "boolean"
-      ? obj.updateNotices
-      : DEFAULT_PREFERENCES.updateNotices;
-
   const movedPlayers =
     typeof obj.movedPlayers === "string"
       ? obj.movedPlayers
@@ -111,7 +103,6 @@ export function sanitizePreferences(raw: unknown): PreferencesState {
     inspectorFolds,
     observedCollapsed,
     dismissedUpdateVersion,
-    updateNotices,
     movedPlayers,
     huddleRendering,
     themeMode,
@@ -193,10 +184,6 @@ export function dismissUpdate(version: string): void {
   usePreferencesStore.setState({ dismissedUpdateVersion: version });
 }
 
-export function setUpdateNotices(on: boolean): void {
-  usePreferencesStore.setState({ updateNotices: on });
-}
-
 export function setMovedPlayers(page: string): void {
   usePreferencesStore.setState({ movedPlayers: page });
 }
@@ -231,10 +218,6 @@ export function useObservedCollapsed(): boolean {
 
 export function useDismissedUpdateVersion(): string | null {
   return usePreferencesStore((state) => state.dismissedUpdateVersion);
-}
-
-export function useUpdateNotices(): boolean {
-  return usePreferencesStore((state) => state.updateNotices);
 }
 
 export function useMovedPlayers(): string | null {

@@ -159,8 +159,7 @@ and `features/characters` give them this world's live data and its actions.
   `side="top"` center; mobile (`max-width: 767px`) anchors `side="bottom"`
   centered above the bottom `SectionNav` bar with stack offsets/entrance flipped
   upward and `ToastAction` inside the text column so descriptions use the card's
-  full width. A page to read goes beside the action as `data.link`
-  (`ToastData`). Tests firing toasts without `<Toasts />` mock `@/ui/toast`.
+  full width. Tests firing toasts without `<Toasts />` mock `@/ui/toast`.
 
 ### Shell, Navigation, and Responsive Rules (`features/shell/`)
 

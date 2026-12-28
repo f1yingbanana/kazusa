@@ -10,6 +10,7 @@ import {
   startUpdate,
   type UpdateChannel,
   type UpdateStatus,
+  type UpdateTarget,
 } from "@/lib/update/update";
 
 const UPDATE_KEY = "update";
@@ -126,13 +127,7 @@ export function useUpdate() {
  * latest one's downloads build, so it's announced soon after they're up. Shares
  * its answer with Settings → Updates.
  */
-export function useAnnouncedRelease(): {
-  readonly version: string;
-  /** Its release notes. */
-  readonly url: string;
-  /** Its host updates this copy, on a page of theirs. */
-  readonly hosted: boolean;
-} | null {
+export function useAnnouncedRelease(): UpdateTarget | null {
   const { canManage } = useAccess();
   const { data } = useSWR<UpdateStatus, Error>(
     canManage ? UPDATE_KEY : null,
@@ -148,12 +143,5 @@ export function useAnnouncedRelease(): {
           : BACKGROUND_CHECK_MS,
     },
   );
-  const release = data ? announcedRelease(data) : null;
-  return release
-    ? {
-        version: release.version,
-        url: release.url,
-        hosted: Boolean(data?.updateUrl),
-      }
-    : null;
+  return data ? announcedRelease(data) : null;
 }

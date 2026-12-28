@@ -62,9 +62,7 @@ declare global {
 const mocks = vi.hoisted(() => ({
   machine: [] as MachineResource[],
   releaseStatus: "current",
-  hosted: null as string | null,
-  admin: "System",
-  world: undefined as { package: { name: string } } | undefined,
+  updateUrl: null as string | null,
   newerKazusa: null as string | null,
   saveGeneral: vi.fn(),
   setPicture: vi.fn(),
@@ -132,7 +130,7 @@ vi.mock("@/lib/source/provider", () => ({
     reachable: true,
     backendError: undefined,
     retryBackend: vi.fn(),
-    world: mocks.world,
+    world: undefined,
     worldResource: { mutate: vi.fn() },
     player: { id: "", name: "You" },
     watching: true,
@@ -482,9 +480,8 @@ vi.mock("@/hooks/use-update", () => ({
         status: "older",
         installable: true,
       },
-      blocked: mocks.hosted ? "Whoever runs it updates it." : null,
-      blockedCode: mocks.hosted ? "container" : null,
-      updateUrl: mocks.hosted,
+      blocked: null,
+      updateUrl: mocks.updateUrl,
       error: null,
     },
     error: undefined,
@@ -505,7 +502,7 @@ vi.mock("@/hooks/use-world-update", () => ({
   ) => version.version ?? version.commit?.slice(0, 7) ?? unknown,
   useWorldUpdate: () => ({
     update: undefined,
-    admin: mocks.admin,
+    admin: "System",
     known: false,
     canAsk: true,
     asking: false,
@@ -546,9 +543,7 @@ beforeAll(() => {
 beforeEach(() => {
   document.cookie = "kazusa-skipped-update=; Path=/; Max-Age=0";
   mocks.releaseStatus = "current";
-  mocks.hosted = null;
-  mocks.admin = "System";
-  mocks.world = undefined;
+  mocks.updateUrl = null;
   mocks.newerKazusa = null;
   window.localStorage.clear();
   resetPreferences();
@@ -1261,60 +1256,19 @@ describe("skipping a release", () => {
     view.unmount();
     render(wrapSWR(createElement(UpdateSettings)));
     expect(
-      screen.getByText("You skipped this update. You can still update here."),
+      screen.getByText(
+        "You skipped this update. You can still install it here.",
+      ),
     ).toBeDefined();
   });
 });
 
-describe("a copy its host updates", () => {
-  const page = "https://host.example/worlds/1?change=update";
-
-  it("links to the host's page in a new tab, and offers no install here", () => {
-    mocks.releaseStatus = "newer";
-    mocks.hosted = page;
-    render(wrapSWR(createElement(UpdateSettings)));
-    const link = screen.getByRole("link", { name: "Update" });
-    expect(link.getAttribute("href")).toBe(page);
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
-    expect(screen.queryByText("Development")).toBeNull();
-    expect(screen.queryByText(/runs in a container/)).toBeNull();
-  });
-
-  it("offers nothing when it's up to date", () => {
-    mocks.hosted = page;
-    render(wrapSWR(createElement(UpdateSettings)));
-    expect(screen.queryByRole("link", { name: "Update" })).toBeNull();
-    expect(screen.getByText("Installed")).toBeDefined();
-  });
-});
-
-it.each([
-  ["en", "your admin", "downloading. Then your admin brings"],
-  ["es", "tu administrador", "descargar. Después, tu administrador aplica"],
-] as const)(
-  "describes world updates without a lowercase sentence in %s",
-  (locale, admin, text) => {
-    mocks.admin = admin;
-    mocks.world = { package: { name: "Harbor Lights" } };
-    render(wrapSWR(createElement(UpdateSettings)), { locale });
-    expect(screen.getByText(text, { exact: false })).toBeTruthy();
-  },
-);
-
-describe("notices of new versions", () => {
-  it("turn off from a switch, and the version still shows", async () => {
-    mocks.releaseStatus = "newer";
-    render(wrapSWR(createElement(UpdateSettings)));
-    const toggle = screen.getByRole("switch", {
-      name: "Tell me about new versions",
-    });
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(toggle);
-    await waitFor(() =>
-      expect(toggle.getAttribute("aria-checked")).toBe("false"),
-    );
-    expect(usePreferencesStore.getState().updateNotices).toBe(false);
-    expect(screen.getByRole("button", { name: "Update" })).toBeDefined();
-  });
+it("sends a copy its host updates to the host's page", () => {
+  mocks.releaseStatus = "newer";
+  mocks.updateUrl = "https://host.example/worlds/1?change=update";
+  render(wrapSWR(createElement(UpdateSettings)));
+  const link = screen.getByRole("link", { name: "Update" });
+  expect(link.getAttribute("href")).toBe(mocks.updateUrl);
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
 });

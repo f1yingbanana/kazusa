@@ -3206,9 +3206,8 @@
         "update": "Update"
       },
       "releaseNote": {
-        "building": "Its downloads are still being built, which takes about half an hour.{notices, select, on { Kazusa lets you know when it’s ready.} other {}}",
-        "failed": "Its downloads failed to build, so it can’t be installed yet.",
-        "hosted": "Updating opens your host’s page."
+        "building": "Its downloads are still being built, which takes about half an hour. Kazusa lets you know when it’s ready.",
+        "failed": "Its downloads failed to build, so it can’t be installed yet."
       },
       "download": {
         "lessThanMinute": "less than a minute left",
@@ -3227,7 +3226,7 @@
       },
       "world": {
         "title": "World",
-        "description": "Kazusa checks for new versions of {name} every hour and asks before downloading. Then {admin} brings updates into your world while keeping everything that happened.",
+        "description": "Kazusa checks for new versions of {name} every hour and asks before downloading. {admin} brings updates into your world while keeping everything that happened.",
         "checkWorld": "Check world",
         "checkFailedToast": "Couldn't check for a new version",
         "downloadFailedToast": "Couldn't download it",
@@ -3255,7 +3254,7 @@
         "unknownVersion": "Unknown",
         "onBranch": "on {branch}",
         "latestRelease": "Latest release",
-        "skippedNote": "You skipped this update. You can still update here.",
+        "skippedNote": "You skipped this update. You can still install it here.",
         "skipButton": "Skip this update",
         "development": "Development",
         "newChanges": "{count, plural, one {# new change} other {# new changes}}",
@@ -3267,11 +3266,6 @@
           "dirty": "This copy has changes of its own. Commit or stash them, then update.",
           "unsupervised": "Kazusa wasn't started with npm run dev or its app, so it can't restart itself to update."
         }
-      },
-      "notices": {
-        "title": "Notices",
-        "label": "Tell me about new versions",
-        "hint": "Of Kazusa and your world, in this browser. This page shows them either way."
       },
       "saveDialog": {
         "title": "Save before updating?",

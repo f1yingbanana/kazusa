@@ -3,7 +3,6 @@
 import {
   ActivityIcon,
   CircleAlertIcon,
-  CircleArrowUpIcon,
   CirclePauseIcon,
   CircleXIcon,
   EyeIcon,
@@ -41,7 +40,6 @@ import { FailureList, useFailures } from "./status/failures";
 import { HoldNotice, useHold, useHoldTitle } from "./status/hold";
 import { ShortageNotice } from "./status/machine";
 import { useProblems, useProblemsSummary } from "./status/problems";
-import { useKazusaUpdate } from "./status/update";
 import { STATUS_LINK } from "./status/look";
 import { useYouAre } from "./status/you-are";
 import { useStatusAccess } from "./status-bar";
@@ -87,7 +85,6 @@ export function MoreMenu({
     problems.errors,
     problems.warnings,
   );
-  const update = useKazusaUpdate();
   const saves = useSaves();
   const openSettings = useOpenSettings();
   const status = useRealtimeStore((state) => state.status);
@@ -192,22 +189,6 @@ export function MoreMenu({
 
             <div className="border-t border-ui-line pt-2">
               <ListRows>
-                {/* A copy on someone's computer is updated from there. */}
-                {show.update && update.hosted && update.version ? (
-                  <li>
-                    <ListRow
-                      leading={
-                        <Icon>
-                          <CircleArrowUpIcon aria-hidden />
-                        </Icon>
-                      }
-                      title={tStatus("update.button", {
-                        version: update.version,
-                      })}
-                      onClick={then(update.open)}
-                    />
-                  </li>
-                ) : null}
                 {show.problems && problems.errors + problems.warnings > 0 ? (
                   <li>
                     <ListRow

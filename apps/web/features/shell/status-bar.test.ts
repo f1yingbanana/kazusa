@@ -13,7 +13,6 @@ import { render } from "@/lib/i18n/testing";
 import { createAgent } from "@/ui/agent";
 import { Clock } from "./clock/clock";
 import { SkipDialog } from "./clock/skip-dialog";
-import { MoreMenu } from "./more-menu";
 import { SocialLinks } from "./social-links";
 import { StatusBar } from "./status-bar";
 
@@ -23,7 +22,6 @@ const mocks = vi.hoisted(() => ({
   statuses: new Map<string, CharacterStatus>(),
   hold: undefined as ClockHold | undefined,
   shortages: [] as MachineResource[],
-  release: null as { version: string; url: string; hosted: boolean } | null,
   openPlayDialog: vi.fn(),
   openVisitorWelcome: vi.fn(),
   openCastDialog: vi.fn(),
@@ -66,7 +64,6 @@ vi.mock("@/hooks/use-location", () => ({
 }));
 
 vi.mock("@/hooks/use-characters", () => ({
-  useCharacter: () => undefined,
   useCast: () => CAST,
   useCharacters: () => ({ byId: new Map(CAST.map((c) => [c.id, c])) }),
 }));
@@ -109,10 +106,6 @@ vi.mock("@/hooks/use-clock", () => ({
   }),
   useSimNow: () => Date.UTC(2026, 10, 20, 12, 0),
   useClockActions: () => ({ apply: vi.fn(), enabled: true }),
-}));
-
-vi.mock("@/hooks/use-update", () => ({
-  useAnnouncedRelease: () => mocks.release,
 }));
 
 vi.mock("@/hooks/use-machine", () => ({
@@ -171,7 +164,6 @@ afterEach(() => {
   mocks.statuses = new Map();
   mocks.hold = undefined;
   mocks.shortages = [];
-  mocks.release = null;
   vi.clearAllMocks();
 });
 
@@ -359,54 +351,5 @@ describe("clock next task and social links", () => {
     for (const link of links) {
       expect(link.querySelectorAll("svg")).toHaveLength(1);
     }
-  });
-});
-
-describe("a new Kazusa on a phone", () => {
-  const openMore = () => {
-    render(
-      wrap(
-        createElement(MoreMenu, {
-          onOpenCommand: vi.fn(),
-          onOpenDetails: vi.fn(),
-        }),
-      ),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-  };
-  const row = () => screen.queryByRole("button", { name: "Update to 1.2.3" });
-
-  it("is a row in More for the owner of a hosted copy, opening Updates", () => {
-    mocks.release = {
-      version: "1.2.3",
-      url: "https://notes.example",
-      hosted: true,
-    };
-    openMore();
-    const update = row();
-    expect(update).not.toBeNull();
-    if (update) fireEvent.click(update);
-    expect(mocks.openSettings).toHaveBeenCalledWith("updates");
-  });
-
-  it("isn't there for a copy updated from its own computer", () => {
-    mocks.release = {
-      version: "1.2.3",
-      url: "https://notes.example",
-      hosted: false,
-    };
-    openMore();
-    expect(row()).toBeNull();
-  });
-
-  it("isn't there for a visitor", () => {
-    mocks.role = "visitor";
-    mocks.release = {
-      version: "1.2.3",
-      url: "https://notes.example",
-      hosted: true,
-    };
-    openMore();
-    expect(row()).toBeNull();
   });
 });

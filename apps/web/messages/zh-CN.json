@@ -3206,9 +3206,8 @@
         "update": "更新"
       },
       "releaseNote": {
-        "building": "安装包仍在构建中，大约需要半小时。{notices, select, on {就绪后 Kazusa 会通知你。} other {}}",
-        "failed": "此版本安装包构建失败，暂无法安装。",
-        "hosted": "更新会打开托管方的页面。"
+        "building": "安装包仍在构建中，大约需要半小时。就绪后 Kazusa 会通知你。",
+        "failed": "此版本安装包构建失败，暂无法安装。"
       },
       "download": {
         "lessThanMinute": "剩余不到 1 分钟",
@@ -3255,7 +3254,7 @@
         "unknownVersion": "未知",
         "onBranch": "位于 {branch} 分支",
         "latestRelease": "最新正式版",
-        "skippedNote": "你之前跳过了此更新，但仍可随时在此更新。",
+        "skippedNote": "你之前跳过了此更新，但仍可随时在此安装。",
         "skipButton": "跳过此更新",
         "development": "开发版",
         "newChanges": "{count, plural, other {# 项新改动}}",
@@ -3267,11 +3266,6 @@
           "dirty": "此副本有未提交的本地更改。请先提交或暂存，然后再更新。",
           "unsupervised": "Kazusa 不是通过 npm run dev 或应用本身启动的，因此无法自行重启以完成更新。"
         }
-      },
-      "notices": {
-        "title": "通知",
-        "label": "有新版本时通知我",
-        "hint": "包括 Kazusa 和你的世界，仅对此浏览器生效。关闭后，此页面仍会显示新版本。"
       },
       "saveDialog": {
         "title": "更新前先存档？",

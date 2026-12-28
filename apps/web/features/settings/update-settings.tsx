@@ -21,10 +21,6 @@ import {
 import { formatBytes, shortVersion } from "@/lib/format";
 import type { WorldDownload } from "@/lib/run-script";
 import { useSources } from "@/lib/source/provider";
-import {
-  setUpdateNotices,
-  useUpdateNotices,
-} from "@/lib/state/preferences-store";
 import { openUpdateSaveDialog } from "@/lib/state/ui-store";
 import { skipUpdate, useSkippedUpdateVersion } from "@/lib/update/skipped";
 import type { UpdateChannel, UpdateTarget } from "@/lib/update/update";
@@ -38,7 +34,6 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/ui/settings";
-import { SwitchRow } from "@/ui/switch";
 import { toast } from "@/ui/toast";
 
 function Ago({ date }: { date: string }) {
@@ -137,7 +132,6 @@ function TargetAction({
   onUpdate,
 }: {
   target: UpdateTarget;
-  /** The host's page to update it on, for a copy that can't itself. */
   hostUrl?: string | null;
   primary: boolean;
   disabled: boolean;
@@ -157,22 +151,9 @@ function TargetAction({
       <span className="shrink-0 text-xs text-ui-soft">{t("yoursIsNewer")}</span>
     );
   }
-  if ((hostUrl || !target.installable) && target.build === "building") {
+  if (!target.installable && target.build === "building") {
     return (
       <span className="shrink-0 text-xs text-ui-soft">{t("building")}</span>
-    );
-  }
-  if (hostUrl) {
-    return (
-      <a
-        href={hostUrl}
-        target="_blank"
-        rel="noreferrer"
-        className={buttonClass({ size: "sm", tone: "primary" })}
-      >
-        {t("update")}
-        <ArrowUpRightIcon aria-hidden />
-      </a>
     );
   }
   if (!target.installable && target.build === "failed") return null;
@@ -186,6 +167,19 @@ function TargetAction({
       >
         {t("getInstaller")}
         <ArrowUpRightIcon aria-hidden className="size-3" />
+      </a>
+    );
+  }
+  if (hostUrl) {
+    return (
+      <a
+        href={hostUrl}
+        target="_blank"
+        rel="noreferrer"
+        className={buttonClass({ size: "sm", tone: "primary" })}
+      >
+        {t("update")}
+        <ArrowUpRightIcon aria-hidden />
       </a>
     );
   }
@@ -438,9 +432,7 @@ function WorldVersion() {
 function KazusaVersion() {
   const t = useTranslations("settingsPages.updates");
   const { status, error, checking, phase, check, update } = useUpdate();
-  const hostUrl = status?.updateUrl;
-  const busy = phase !== null || (!!status?.blocked && !hostUrl);
-  const notices = useUpdateNotices();
+  const busy = phase !== null || !!status?.blocked;
 
   async function handleUpdate(to: UpdateChannel) {
     try {
@@ -461,12 +453,10 @@ function KazusaVersion() {
       : null;
 
   const releaseNoteText = (target: UpdateTarget | null | undefined) => {
-    if (!target || target.status !== "newer") return undefined;
-    if (target.installable && !hostUrl) return undefined;
-    if (target.build === "building") {
-      return t("releaseNote.building", { notices: notices ? "on" : "off" });
+    if (!target || target.installable || target.status !== "newer") {
+      return undefined;
     }
-    if (hostUrl) return t("releaseNote.hosted");
+    if (target.build === "building") return t("releaseNote.building");
     if (target.build === "failed") return t("releaseNote.failed");
     return undefined;
   };
@@ -553,7 +543,7 @@ function KazusaVersion() {
                       ) : null}
                       <TargetAction
                         target={release}
-                        hostUrl={hostUrl}
+                        hostUrl={status.updateUrl}
                         primary
                         disabled={busy}
                         onUpdate={() => void handleUpdate("release")}
@@ -562,46 +552,44 @@ function KazusaVersion() {
                   ) : null
                 }
               />
-              {hostUrl ? null : (
-                <VersionRow
-                  label={t("kazusa.development")}
-                  version={development?.version ?? null}
-                  details={
-                    development ? (
-                      <>
-                        <Dot />
-                        <span>
-                          <Ago date={development.date} />
-                        </span>
-                        {newChanges ? (
-                          <>
-                            <Dot />
-                            <span>{newChanges}</span>
-                          </>
-                        ) : null}
-                      </>
-                    ) : null
-                  }
-                  note={
-                    development?.installable === false
-                      ? t("kazusa.devNotInstallableNote")
-                      : t("kazusa.devInstallableNote")
-                  }
-                  action={
-                    development &&
-                    (development.installable ||
-                      development.status === "current" ||
-                      development.status === "older") ? (
-                      <TargetAction
-                        target={development}
-                        primary={false}
-                        disabled={busy}
-                        onUpdate={() => void handleUpdate("development")}
-                      />
-                    ) : null
-                  }
-                />
-              )}
+              <VersionRow
+                label={t("kazusa.development")}
+                version={development?.version ?? null}
+                details={
+                  development ? (
+                    <>
+                      <Dot />
+                      <span>
+                        <Ago date={development.date} />
+                      </span>
+                      {newChanges ? (
+                        <>
+                          <Dot />
+                          <span>{newChanges}</span>
+                        </>
+                      ) : null}
+                    </>
+                  ) : null
+                }
+                note={
+                  development?.installable === false
+                    ? t("kazusa.devNotInstallableNote")
+                    : t("kazusa.devInstallableNote")
+                }
+                action={
+                  development &&
+                  (development.installable ||
+                    development.status === "current" ||
+                    development.status === "older") ? (
+                    <TargetAction
+                      target={development}
+                      primary={false}
+                      disabled={busy}
+                      onUpdate={() => void handleUpdate("development")}
+                    />
+                  ) : null
+                }
+              />
             </>
           )}
         </SettingsGroup>
@@ -613,7 +601,7 @@ function KazusaVersion() {
         <ProgressNotice phase={phase} />
       ) : status?.error || error ? (
         <Callout tone="danger">{status?.error ?? error?.message}</Callout>
-      ) : status?.blocked && !hostUrl ? (
+      ) : status?.blocked ? (
         <Note>
           {status.blockedCode === "container" ||
           status.blockedCode === "dirty" ||
@@ -626,28 +614,12 @@ function KazusaVersion() {
   );
 }
 
-function UpdateNotices() {
-  const t = useTranslations("settingsPages.updates.notices");
-  const on = useUpdateNotices();
-  return (
-    <SettingsSection title={t("title")}>
-      <SwitchRow
-        label={t("label")}
-        hint={t("hint")}
-        checked={on}
-        onCheckedChange={setUpdateNotices}
-      />
-    </SettingsSection>
-  );
-}
-
 export function UpdateSettings() {
   const t = useTranslations("settingsPages.updates");
   return (
     <SettingsPage title={t("title")} description={t("description")}>
       <KazusaVersion />
       <WorldVersion />
-      <UpdateNotices />
     </SettingsPage>
   );
 }

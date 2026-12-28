@@ -10,48 +10,32 @@ import { useAnnouncedRelease } from "@/hooks/use-update";
 import {
   dismissUpdate,
   useDismissedUpdateVersion,
-  useUpdateNotices,
 } from "@/lib/state/preferences-store";
-import { toast, type ToastData } from "@/ui/toast";
+import { toast } from "@/ui/toast";
 import { useOpenSettings } from "../../settings/search-params";
 import { STATUS_LINK } from "./look";
 
 /**
- * The newer Kazusa to tell the owner about, unless they skipped it or want no
- * notices. `open` shows it in Settings → Updates.
+ * A newer Kazusa, once its downloads are up: a notice that stays until it's
+ * dismissed, and this item until Kazusa is updated. Both open Settings →
+ * Updates, which installs it.
  */
 export function useKazusaUpdate() {
-  const release = useAnnouncedRelease();
-  const skipped = useSkippedUpdateVersion();
-  const notices = useUpdateNotices();
-  const openSettings = useOpenSettings();
-  const told = notices && release?.version !== skipped ? release : null;
-  return {
-    version: told?.version,
-    notesUrl: told?.url,
-    hosted: told?.hosted ?? false,
-    open: () => openSettings("updates"),
-  };
-}
-
-/**
- * A newer Kazusa, once its downloads are up: a notice that stays until it's
- * dismissed, with its release notes a click away, and this item until Kazusa is
- * updated.
- */
-export function UpdateItem() {
   const t = useTranslations("shell.status.update");
-  const tUpdates = useTranslations("settingsPages.updates");
-  const { version, notesUrl, open } = useKazusaUpdate();
+  const release = useAnnouncedRelease();
   const dismissed = useDismissedUpdateVersion();
+  const skipped = useSkippedUpdateVersion();
   const desktop = useMediaQuery("(min-width: 768px)");
+  const openSettings = useOpenSettings();
+  const version = release?.version === skipped ? undefined : release?.version;
   const shown = useRef<string | null>(null);
+  const open = () => openSettings("updates");
   const openRef = useRef(open);
   openRef.current = open;
 
   useEffect(() => {
     const id = version ? `update:${version}` : null;
-    // Updated from another page, superseded, or notices were turned off.
+    // Installed from another page, or superseded by a newer release.
     if (shown.current && shown.current !== id) {
       toast.dismiss(shown.current);
       shown.current = null;
@@ -73,13 +57,16 @@ export function UpdateItem() {
           openRef.current();
         },
       },
-      data: (notesUrl
-        ? { link: { label: tUpdates("releaseNotes"), href: notesUrl } }
-        : {}) satisfies ToastData,
       onDismiss: () => dismissUpdate(version),
     });
-  }, [version, notesUrl, dismissed, desktop, t, tUpdates]);
+  }, [version, dismissed, desktop, t]);
 
+  return { version, open };
+}
+
+export function UpdateItem() {
+  const t = useTranslations("shell.status.update");
+  const { version, open } = useKazusaUpdate();
   if (!version) return null;
   return (
     <TextButton className={STATUS_LINK} onClick={open}>
