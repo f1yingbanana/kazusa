@@ -903,11 +903,23 @@ export class Perception {
 
   async getBrainState(agentId: string): Promise<{
     brain: "idle" | "thinking";
+    /** Their run, told apart: `waiting` was handed over and hasn't begun. */
+    run?: "waiting" | "thinking";
     queued: number;
     failure?: BrainFailure;
   }> {
     const state = await this.store.lookup(agentId);
+    const handedOver =
+      state?.brainRun === "external" ||
+      (!state?.brainRun &&
+        !state?.stopped &&
+        state?.deliveries?.some((delivery) => delivery.mode === "followup"));
     return {
+      ...(handedOver
+        ? { run: "waiting" as const }
+        : state?.brainRun
+          ? { run: "thinking" as const }
+          : {}),
       brain: state?.brainRun ? "thinking" : "idle",
       queued: state?.pending?.length ?? 0,
       ...(state?.failure ? { failure: state.failure } : {}),

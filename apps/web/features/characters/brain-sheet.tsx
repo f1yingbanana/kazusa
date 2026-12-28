@@ -3,6 +3,7 @@
 import type { BrainTurn } from "@kazusa/client";
 import {
   CircleAlertIcon,
+  HourglassIcon,
   LoaderCircleIcon,
   MessageSquareQuoteIcon,
 } from "lucide-react";
@@ -32,24 +33,27 @@ function realTime(at: number | undefined, locale: string): string {
       });
 }
 
-function TurnCard({ turn, running }: { turn: BrainTurn; running: boolean }) {
+export function TurnCard({ turn }: { turn: BrainTurn }) {
   const t = useTranslations("characters.brain");
   const locale = useLocale();
   const models = new Set(turn.calls.flatMap((call) => call.model ?? []));
   const calls = turn.calls.length;
+  const thinking = turn.run === "thinking";
+  const summary =
+    calls > 0
+      ? t("modelCalls", { count: calls })
+      : turn.run
+        ? undefined
+        : turn.error
+          ? t("failed")
+          : t("ended");
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-2xl bg-ui-ground p-3.5 inset-ring inset-ring-ui-line">
       <header className="flex flex-wrap items-baseline gap-x-2 text-xs text-ui-soft tabular-nums">
         <time className="font-bold text-ui-ink">
           {realTime(turn.at, locale)}
         </time>
-        <span>
-          {calls === 0
-            ? turn.error
-              ? t("failed")
-              : t("notStarted")
-            : t("modelCalls", { count: calls })}
-        </span>
+        {summary ? <span>{summary}</span> : null}
         {turn.usage ? (
           <span>{t("tokens", { count: formatTokens(turn.usage.total) })}</span>
         ) : null}
@@ -75,16 +79,22 @@ function TurnCard({ turn, running }: { turn: BrainTurn; running: boolean }) {
           </TraceFold>
         ))}
         {turn.calls.map((call) => (
-          <CallSteps key={call.id} call={call} running={running} />
+          <CallSteps key={call.id} call={call} running={thinking} />
         ))}
-        {turn.error && !running ? (
+        {turn.error && !turn.run ? (
           <TraceLine
             icon={<CircleAlertIcon aria-hidden />}
             title={turn.error}
             status="error"
           />
         ) : null}
-        {running ? (
+        {turn.run === "waiting" ? (
+          <TraceLine
+            icon={<HourglassIcon aria-hidden />}
+            title={t("waiting")}
+          />
+        ) : null}
+        {thinking ? (
           <TraceLine
             icon={
               <LoaderCircleIcon
@@ -131,12 +141,8 @@ function Turns({ id, thinking }: { id: string; thinking: boolean }) {
                 {t("showOlderTurns")}
               </Button>
             ) : null}
-            {data.turns.toReversed().map((turn, index, turns) => (
-              <TurnCard
-                key={turn.id}
-                turn={turn}
-                running={thinking && index === turns.length - 1}
-              />
+            {data.turns.toReversed().map((turn) => (
+              <TurnCard key={turn.id} turn={turn} />
             ))}
           </>
         )}
@@ -167,7 +173,7 @@ export function BrainSheet({
       <DrawerPanel title={t("title", { name })} heading size="lg">
         <div className="flex flex-col">
           <p className="border-b border-ui-line px-5 py-2.5 text-xs text-ui-soft">
-            {thinking ? t("subtitleThinking") : t("subtitle")}
+            {t("subtitle")}
           </p>
           {open ? <Turns id={id} thinking={thinking} /> : null}
         </div>

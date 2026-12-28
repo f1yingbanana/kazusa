@@ -1807,6 +1807,12 @@ export const BrainTurnSchema = z.object({
   prompts: z.array(z.string()),
   calls: z.array(BrainCallSchema),
   usage: BrainUsageSchema.optional(),
+  /**
+   * Its run now: handed over and not begun, or under way. Absent once it's
+   * over, even with no calls: the host keeps a prompt whose run replied with
+   * nothing it saves, or was cut off.
+   */
+  run: z.enum(["waiting", "thinking"]).optional(),
   /** Why the run failed, when no LLM call recorded it. */
   error: z.string().optional(),
   /** Why the run failed, whatever recorded it, when it's the latest failure. */

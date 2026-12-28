@@ -1519,9 +1519,9 @@
     "brain": {
       "title": "Cerebro de {name}",
       "subtitle": "Turnos de la sesión actual, en tiempo real.",
-      "subtitleThinking": "Pensando ahora. Turnos de la sesión actual, en tiempo real.",
       "failed": "Falló",
-      "notStarted": "Sin iniciar",
+      "waiting": "Esperando para empezar",
+      "ended": "Terminó sin hacer nada",
       "modelCalls": "{count, plural, one {# llamada al modelo} other {# llamadas al modelo}}",
       "tokens": "{count} tokens",
       "models": "{count, plural, one {# modelo} other {# modelos}}",

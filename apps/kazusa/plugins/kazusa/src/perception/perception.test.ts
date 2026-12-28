@@ -1807,6 +1807,29 @@ describe("Brain handoff custody", () => {
     expect(h.snapshot().brainRun).toBe("real-run");
   });
 
+  it("tells a run that hasn't begun from one under way", async () => {
+    const h = setupWake();
+    const run = async () => (await h.router.getBrainState("alice")).run;
+    const seen: unknown[] = [await run()];
+    h.deliver.mockImplementationOnce(async (_delivery, lifecycle) => {
+      seen.push(await run());
+      await lifecycle.onAdopted();
+    });
+    await h.router.receive("alice", stimulus("a"));
+    seen.push(await run());
+    await h.router.started("alice", "real-run");
+    seen.push(await run());
+    await h.router.ended("alice", "real-run", false);
+    seen.push(await run());
+    expect(seen).toEqual([
+      undefined,
+      "waiting",
+      "waiting",
+      "thinking",
+      undefined,
+    ]);
+  });
+
   it("sends one steer at a time and merges what is steered meanwhile", async () => {
     const h = setupWake();
     await h.router.started("alice", "run");

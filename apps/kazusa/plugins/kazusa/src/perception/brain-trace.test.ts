@@ -1,6 +1,6 @@
 import type { BrainTurn } from "@kazusa/client";
 import { describe, expect, it } from "vitest";
-import { brainTurns, withFailure } from "./brain-trace.ts";
+import { brainTurns, withFailure, withRun } from "./brain-trace.ts";
 
 const user = (entryId: string, content: unknown, timestamp = 1) => ({
   entryId,
@@ -113,6 +113,40 @@ describe("brainTurns", () => {
     expect(turns[1]).toMatchObject({ prompts: ["waiting"], calls: [] });
   });
 
+  it("keeps a prompt whose run left no reply apart from the next turn", () => {
+    const turns = brainTurns([
+      user("u1", "first", 10),
+      user("u2", "second", 20),
+      assistant("a1", "run-2", [{ type: "text", text: "ok" }]),
+    ]);
+    expect(turns).toMatchObject([
+      { id: "waiting:u1", at: 10, prompts: ["first"], calls: [] },
+      { id: "run-2", at: 20, prompts: ["second"] },
+    ]);
+  });
+
+  it("puts a steer with the run it joined, replied to or not", () => {
+    const steer = (entryId: string, content: string, runId: string) => ({
+      entryId,
+      message: {
+        role: "user",
+        content,
+        __openclaw: { steerTargetRunId: runId },
+      },
+    });
+    const turns = brainTurns([
+      user("u1", "first"),
+      steer("s1", "before its first reply", "run-1"),
+      assistant("a1", "run-1", [{ type: "text", text: "ok" }]),
+      steer("s2", "too late", "run-1"),
+      user("u2", "second"),
+    ]);
+    expect(turns.map(({ prompts }) => prompts)).toEqual([
+      ["first", "before its first reply", "too late"],
+      ["second"],
+    ]);
+  });
+
   it("clips very long text", () => {
     const [turn] = brainTurns([user("u1", "x".repeat(9000))]);
     expect(turn.prompts[0]).toContain("… (1000 more characters)");
@@ -120,6 +154,28 @@ describe("brainTurns", () => {
 
   it("has no turns for an empty transcript", () => {
     expect(brainTurns([])).toEqual([]);
+  });
+});
+
+describe("withRun", () => {
+  const waiting: BrainTurn = { id: "waiting:u1", prompts: ["hi"], calls: [] };
+  const replied: BrainTurn = {
+    id: "run-1",
+    prompts: [],
+    calls: [{ id: "c", steps: [] }],
+  };
+
+  it("marks only the latest turn", () => {
+    expect(
+      withRun([replied, waiting], "thinking").map(({ run }) => run),
+    ).toEqual([undefined, "thinking"]);
+  });
+  it("leaves every turn over with no run", () => {
+    expect(withRun([waiting], undefined)).toEqual([waiting]);
+  });
+  it("doesn't call a turn with replies waiting", () => {
+    expect(withRun([replied], "waiting")).toEqual([replied]);
+    expect(withRun([replied], "thinking")[0].run).toBe("thinking");
   });
 });
 
@@ -140,6 +196,15 @@ describe("withFailure", () => {
   it("marks prompts that never reached a model call", () => {
     const [waiting] = withFailure([turn("waiting:e1")], failure);
     expect(waiting.error).toBe("No API key");
+  });
+  it("leaves the failure out of the turn that came after it", () => {
+    const now: BrainTurn = { ...turn("waiting:e2"), run: "waiting" };
+    const [failed, next] = withFailure([turn("waiting:e1"), now], failure);
+    expect(failed.error).toBe("No API key");
+    expect(next).toEqual(now);
+    expect(
+      withFailure([turn("run-1"), now], failure).map(({ id }) => id),
+    ).toEqual(["run-1", "run-2", "waiting:e2"]);
   });
   it("adds a turn when the transcript holds nothing for it", () => {
     const turns = withFailure([turn("run-1")], failure);

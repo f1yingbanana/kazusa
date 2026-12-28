@@ -1519,9 +1519,9 @@
     "brain": {
       "title": "{name}の思考",
       "subtitle": "現在のセッションのターンをリアルタイムで表示します。",
-      "subtitleThinking": "思考中。現在のセッションのターンをリアルタイムで表示します。",
       "failed": "失敗",
-      "notStarted": "未開始",
+      "waiting": "開始待ち",
+      "ended": "何もせずに終了",
       "modelCalls": "{count, plural, other {モデル呼び出し#回}}",
       "tokens": "{count}トークン",
       "models": "{count, plural, other {#モデル}}",

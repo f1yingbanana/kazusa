@@ -498,10 +498,7 @@ export default definePluginEntry({
     });
     perceptionRef.current = perception;
     registerBrainHttp(api);
-    registerBrainTraceHttp(
-      api,
-      async (agentId) => (await perception.getBrainState(agentId)).failure,
-    );
+    registerBrainTraceHttp(api, (agentId) => perception.getBrainState(agentId));
     location.attachPerception(perception);
     // A night asked for by hand: a turn of their own, like a job's next run.
     sleepTurnRef.current = (agentId, text) =>

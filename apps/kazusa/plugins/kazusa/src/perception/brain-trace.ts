@@ -125,26 +125,39 @@ function stepsOf(content: unknown): BrainStep[] {
 /**
  * Folds a brain transcript into turns, oldest first. A turn is one host run
  * (`__openclaw.runId`) and each assistant message in it is one LLM call, so
- * every count here is what the host recorded; nothing is tracked separately.
- * Input that has reached no run yet is returned as a last turn with no calls.
+ * every count here is what the host recorded; nothing is tracked separately. A
+ * prompt with no reply is a turn with no calls: the last one may still get
+ * there (`withRun`), and one with another prompt after it never will. Only a
+ * steer joins a run, and the host marks which (`steerTargetRunId`).
  */
 export function brainTurns(rows: readonly TranscriptRow[]): BrainTurn[] {
   const turns: BrainTurn[] = [];
   const toolSteps = new Map<string, Extract<BrainStep, { type: "tool" }>>();
   let prompts: string[] = [];
   let promptAt: number | undefined;
+  let promptId: string | undefined;
   let runId: string | undefined;
 
   const open = (id: string, at?: number): void => {
     turns.push({ id, at: promptAt ?? at, prompts, calls: [] });
     prompts = [];
     promptAt = undefined;
+    promptId = undefined;
   };
 
   for (const { entryId, message } of rows) {
     if (message.role === "user") {
       const text = textOf(message.content);
-      if (text) prompts.push(clip(text));
+      const steered = asString(message.__openclaw?.steerTargetRunId);
+      if (steered && steered === runId) {
+        if (text) turns[turns.length - 1].prompts.push(clip(text));
+        continue;
+      }
+      if (!steered && promptId) open(`waiting:${promptId}`);
+      if (text) {
+        prompts.push(clip(text));
+        promptId ??= entryId;
+      }
       promptAt ??= message.timestamp;
     } else if (message.role === "assistant") {
       const nextRun = asString(message.__openclaw?.runId);
@@ -158,6 +171,7 @@ export function brainTurns(rows: readonly TranscriptRow[]): BrainTurn[] {
         turn.prompts.push(...prompts);
         prompts = [];
         promptAt = undefined;
+        promptId = undefined;
       }
       const usage = usageOf(message.usage);
       const steps = stepsOf(message.content);
@@ -184,7 +198,7 @@ export function brainTurns(rows: readonly TranscriptRow[]): BrainTurn[] {
       }
     }
   }
-  if (prompts.length > 0) open(`waiting:${rows[rows.length - 1].entryId}`);
+  if (promptId) open(`waiting:${promptId}`);
   return turns;
 }
 
@@ -201,11 +215,24 @@ export async function readBrainTurns(target: {
   );
 }
 
+/** Marks the latest turn with its run, while it has one. */
+export function withRun(
+  turns: readonly BrainTurn[],
+  run: BrainTurn["run"],
+): BrainTurn[] {
+  const last = turns.at(-1);
+  // Handed over with its prompt not written yet: the last turn is the one before.
+  if (!run || !last || (run === "waiting" && last.calls.length > 0))
+    return [...turns];
+  return [...turns.slice(0, -1), { ...last, run }];
+}
+
 /**
  * Puts the latest failed run where it happened, with why (`failure`). A run can
  * fail before any model call is recorded, say on a missing or rejected key, and
  * the transcript then holds nothing but its prompts: its `error` is the host's
- * text then. An error the host did record on a call is already shown there.
+ * text then. An error the host did record on a call is already shown there. A
+ * turn with a run now came after the failure.
  */
 export function withFailure(
   turns: readonly BrainTurn[],
@@ -213,7 +240,9 @@ export function withFailure(
 ): BrainTurn[] {
   if (!failure) return [...turns];
   const { runId, ...told } = failure;
-  const last = turns.at(-1);
+  const now = turns.at(-1)?.run ? turns.slice(-1) : [];
+  const over = turns.slice(0, turns.length - now.length);
+  const last = over.at(-1);
   const failed =
     turns.find((turn) => turn.id === runId) ??
     (last?.id.startsWith("waiting:") ? last : undefined);
@@ -230,7 +259,7 @@ export function withFailure(
     );
   }
   return [
-    ...turns,
+    ...over,
     {
       id: runId,
       at: failure.at,
@@ -239,5 +268,6 @@ export function withFailure(
       error: failure.error,
       failure: told,
     },
+    ...now,
   ];
 }
