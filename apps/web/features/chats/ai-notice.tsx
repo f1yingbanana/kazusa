@@ -25,7 +25,7 @@ export function AiNotice({
     (world !== undefined && world.players === undefined) ||
     members.some((id) => id.startsWith("guest:") || playedBy(id) !== undefined);
   return (
-    <p className={cx("text-[0.6875rem]/4 text-ui-soft", className)}>
+    <p className={cx("text-[0.5625rem]/3 text-ui-soft", className)}>
       {people ? t("withPeople") : t("written")}
     </p>
   );
