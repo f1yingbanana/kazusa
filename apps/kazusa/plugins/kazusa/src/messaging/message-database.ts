@@ -1042,11 +1042,14 @@ function createStore({
      WHERE k.chat = ? AND k.closed IS NOT NULL
      ORDER BY k.last_sequence DESC LIMIT 1`,
   );
-  const holding = db.prepare(
-    `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
-     WHERE k.chat = :chat AND (k.closed IS NOT NULL OR :open)
-       AND k.last_sequence >= :sequence AND k.first_sequence <= :sequence
-     ORDER BY k.last_sequence DESC LIMIT 1`,
+  // Closed and open apart: each has its own index, and an OR would use neither.
+  const [holding, openHolding] = ["IS NOT NULL", "IS NULL"].map((closed) =>
+    db.prepare(
+      `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
+       WHERE k.chat = :chat AND k.closed ${closed}
+         AND k.last_sequence >= :sequence AND k.first_sequence <= :sequence
+       ORDER BY k.last_sequence DESC LIMIT 1`,
+    ),
   );
   // Took in at least half its lines: received, with no `unread` row.
   const HALF = `2 * (SELECT count(*) FROM received r
@@ -1686,14 +1689,10 @@ function createStore({
     },
     chunkHolding: ({ chatId, sequence }, options) => {
       const chat = numberOf(chatId);
-      const row =
-        chat === undefined
-          ? undefined
-          : (holding.get({
-              chat,
-              sequence,
-              open: options?.open ? 1 : 0,
-            }) as ChunkRow | undefined);
+      if (chat === undefined) return undefined;
+      // A chat's open chunk is its newest.
+      const row = ((options?.open && openHolding.get({ chat, sequence })) ||
+        holding.get({ chat, sequence })) as ChunkRow | undefined;
       return row ? chunkOf(row) : undefined;
     },
     findChunks: (participant, match, { limit, since, hidden, withoutVector }) =>
