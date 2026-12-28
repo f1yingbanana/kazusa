@@ -271,19 +271,15 @@ async function latestRelease(kind) {
   };
 }
 
-/**
- * A packaged copy and a container can see how far `main` is ahead, but not
- * install it.
- */
+/** A packaged copy can see how far `main` is ahead, but not install it. */
 async function latestDevelopment(kind) {
   const commit = await github("/commits/main");
-  const installable = kind !== "packaged" && kind !== "container";
   return {
     version: commit.sha.slice(0, 7),
     ref: commit.sha,
     date: commit.commit.committer.date,
     url: commit.html_url,
-    archive: installable ? sourceArchive(commit.sha) : null,
+    archive: kind === "packaged" ? null : sourceArchive(commit.sha),
   };
 }
 

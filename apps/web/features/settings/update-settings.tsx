@@ -552,44 +552,47 @@ function KazusaVersion() {
                   ) : null
                 }
               />
-              <VersionRow
-                label={t("kazusa.development")}
-                version={development?.version ?? null}
-                details={
-                  development ? (
-                    <>
-                      <Dot />
-                      <span>
-                        <Ago date={development.date} />
-                      </span>
-                      {newChanges ? (
-                        <>
-                          <Dot />
-                          <span>{newChanges}</span>
-                        </>
-                      ) : null}
-                    </>
-                  ) : null
-                }
-                note={
-                  development?.installable === false
-                    ? t("kazusa.devNotInstallableNote")
-                    : t("kazusa.devInstallableNote")
-                }
-                action={
-                  development &&
-                  (development.installable ||
-                    development.status === "current" ||
-                    development.status === "older") ? (
-                    <TargetAction
-                      target={development}
-                      primary={false}
-                      disabled={busy}
-                      onUpdate={() => void handleUpdate("development")}
-                    />
-                  ) : null
-                }
-              />
+              {/* A host only offers releases. */}
+              {status.updateUrl ? null : (
+                <VersionRow
+                  label={t("kazusa.development")}
+                  version={development?.version ?? null}
+                  details={
+                    development ? (
+                      <>
+                        <Dot />
+                        <span>
+                          <Ago date={development.date} />
+                        </span>
+                        {newChanges ? (
+                          <>
+                            <Dot />
+                            <span>{newChanges}</span>
+                          </>
+                        ) : null}
+                      </>
+                    ) : null
+                  }
+                  note={
+                    development?.installable === false
+                      ? t("kazusa.devNotInstallableNote")
+                      : t("kazusa.devInstallableNote")
+                  }
+                  action={
+                    development &&
+                    (development.installable ||
+                      development.status === "current" ||
+                      development.status === "older") ? (
+                      <TargetAction
+                        target={development}
+                        primary={false}
+                        disabled={busy}
+                        onUpdate={() => void handleUpdate("development")}
+                      />
+                    ) : null
+                  }
+                />
+              )}
             </>
           )}
         </SettingsGroup>

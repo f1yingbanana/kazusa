@@ -1271,4 +1271,5 @@ it("sends a copy its host updates to the host's page", () => {
   expect(link.getAttribute("href")).toBe(mocks.updateUrl);
   expect(link.getAttribute("target")).toBe("_blank");
   expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
+  expect(screen.queryByText("Development")).toBeNull();
 });
