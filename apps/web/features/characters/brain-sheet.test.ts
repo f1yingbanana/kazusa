@@ -23,7 +23,7 @@ describe("a turn with no model calls", () => {
     expect(show({ run: "thinking" })).toBe("wake upThinking");
   });
   it("says it ended once its run is over", () => {
-    expect(show({})).toBe("Ended without doing anythingwake up");
+    expect(show({})).toBe("Ended, nothing recordedwake up");
   });
   it("says why it failed", () => {
     expect(show({ error: "No API key" })).toBe("Failedwake upNo API key");

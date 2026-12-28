@@ -1521,7 +1521,7 @@
       "subtitle": "현재 세션의 턴을 실시간으로 보여줍니다.",
       "failed": "실패",
       "waiting": "시작 대기 중",
-      "ended": "아무것도 하지 않고 종료",
+      "ended": "종료됨, 기록 없음",
       "modelCalls": "{count, plural, other {모델 호출 #건}}",
       "tokens": "{count} 토큰",
       "models": "{count, plural, other {모델 #개}}",

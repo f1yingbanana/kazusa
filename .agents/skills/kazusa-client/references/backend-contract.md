@@ -129,6 +129,9 @@ an ordinary call: mock `next/cache`.
   `__openclaw.runId`, each assistant message is one LLM call with the `usage`,
   `model` and `provider` the host recorded. Only the current session; text is
   clipped at 8000 characters. A tool call with no result may still have run.
+  `run` on the latest turn is Perception's: `waiting` (handed over, queued in
+  the host) or `thinking`. A turn with neither is over, and one with no calls
+  left nothing on record: a closing reply in plain text is never saved.
 - `GET /kazusa/usage?days=<1-3650>` → `UsageResponse`, projected from
   `sessions.usage` with `agentScope: "all"`, called through `callGatewayFromCli`
   (`openclaw/plugin-sdk/gateway-runtime`). `partial` means OpenClaw's cost cache

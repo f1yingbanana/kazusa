@@ -1521,7 +1521,7 @@
       "subtitle": "Turns from the current session, in real time.",
       "failed": "Failed",
       "waiting": "Waiting to start",
-      "ended": "Ended without doing anything",
+      "ended": "Ended, nothing recorded",
       "modelCalls": "{count, plural, one {# model call} other {# model calls}}",
       "tokens": "{count} tokens",
       "models": "{count, plural, one {# model} other {# models}}",

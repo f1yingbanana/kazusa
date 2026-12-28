@@ -1521,7 +1521,7 @@
       "subtitle": "实时显示当前会话中的各个回合。",
       "failed": "失败",
       "waiting": "等待开始",
-      "ended": "结束，未执行任何操作",
+      "ended": "已结束，无记录",
       "modelCalls": "{count, plural, other {# 次模型调用}}",
       "tokens": "{count} Token",
       "models": "{count, plural, other {# 个模型}}",

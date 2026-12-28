@@ -1521,7 +1521,7 @@
       "subtitle": "現在のセッションのターンをリアルタイムで表示します。",
       "failed": "失敗",
       "waiting": "開始待ち",
-      "ended": "何もせずに終了",
+      "ended": "終了（記録なし）",
       "modelCalls": "{count, plural, other {モデル呼び出し#回}}",
       "tokens": "{count}トークン",
       "models": "{count, plural, other {#モデル}}",
