@@ -26,7 +26,7 @@ import {
 import { decisionEvent } from "./decision-database.ts";
 import type { ThinkingLevel } from "@kazusa/client";
 import { adoptedByBrain, registerBrainChannel } from "./brain-channel.ts";
-import { registerBrainRunLimits } from "./run-limits.ts";
+import { brainRunBegan, registerBrainRunLimits } from "./run-limits.ts";
 import {
   callErrorReason,
   failureCause,
@@ -464,6 +464,7 @@ export function registerPerception(
           });
         else runErrors.delete(event.runId);
       } else if (data.data.phase === "start") {
+        brainRunBegan(event.runId);
         try {
           await perception.started(owner.agentId, event.runId);
         } catch (err: unknown) {

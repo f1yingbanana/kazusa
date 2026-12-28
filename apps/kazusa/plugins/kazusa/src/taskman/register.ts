@@ -13,7 +13,7 @@ import { hostShare, standing } from "../background.ts";
 import { openTaskStore } from "./store.ts";
 import {
   dropNote,
-  endedOnUnsaidSpeech,
+  endedOnTypedCall,
   keepNote,
   noteOf,
   notesOf,
@@ -254,10 +254,10 @@ export function registerTaskman(
     const runId = event.runId ?? ctx.runId;
     if (owner?.rest !== "brain" || !event.success || !runId) return;
     const text = noteOf(event.messages);
-    // Counted in the log: speech they wrote out and never said.
-    if (endedOnUnsaidSpeech(event.messages))
+    // Counted in the log: what they meant to say or do never happened.
+    if (endedOnTypedCall(event.messages))
       api.logger.info(
-        `Taskman: ${owner.agentId} ended a turn on speech never said; not kept as a note`,
+        `Taskman: ${owner.agentId} typed a tool call instead of making it; not kept as a note`,
       );
     try {
       // A retry that ended on nothing takes back what the run first noted.

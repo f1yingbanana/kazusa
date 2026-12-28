@@ -1,12 +1,7 @@
 "use client";
 
 import type { BrainTurn } from "@kazusa/client";
-import {
-  CircleAlertIcon,
-  HourglassIcon,
-  LoaderCircleIcon,
-  MessageSquareQuoteIcon,
-} from "lucide-react";
+import { CircleAlertIcon, MessageSquareQuoteIcon } from "lucide-react";
 import { useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { useBrainTrace } from "@/hooks/use-brain";
@@ -17,7 +12,7 @@ import { Button } from "@/ui/button";
 import { Drawer, DrawerPanel } from "@/ui/drawer";
 import { Note } from "@/ui/note";
 import { Trace, TraceFold, TraceLine } from "@/ui/trace";
-import { CallSteps } from "../chats/brain-activity";
+import { CallSteps, RunLine } from "../chats/brain-activity";
 
 const PAGE_TURNS = 20;
 const MAX_TURNS = 100;
@@ -38,7 +33,13 @@ export function TurnCard({ turn }: { turn: BrainTurn }) {
   const locale = useLocale();
   const models = new Set(turn.calls.flatMap((call) => call.model ?? []));
   const calls = turn.calls.length;
-  const thinking = turn.run === "thinking";
+  const last = turn.calls.at(-1);
+  // Its own row says so, and for how long.
+  const inTool =
+    turn.run?.phase === "working" &&
+    last?.steps.some(
+      (step) => step.type === "tool" && step.result === undefined,
+    );
   const summary =
     calls > 0
       ? t("modelCalls", { count: calls })
@@ -79,7 +80,12 @@ export function TurnCard({ turn }: { turn: BrainTurn }) {
           </TraceFold>
         ))}
         {turn.calls.map((call) => (
-          <CallSteps key={call.id} call={call} running={thinking} />
+          <CallSteps
+            key={call.id}
+            call={call}
+            running={Boolean(inTool) && call === last}
+            since={turn.run?.since}
+          />
         ))}
         {turn.error && !turn.run ? (
           <TraceLine
@@ -88,24 +94,7 @@ export function TurnCard({ turn }: { turn: BrainTurn }) {
             status="error"
           />
         ) : null}
-        {turn.run === "waiting" ? (
-          <TraceLine
-            icon={<HourglassIcon aria-hidden />}
-            title={t("waiting")}
-          />
-        ) : null}
-        {thinking ? (
-          <TraceLine
-            icon={
-              <LoaderCircleIcon
-                aria-hidden
-                className="motion-safe:animate-ui-spin"
-              />
-            }
-            title={t("thinking")}
-            status="running"
-          />
-        ) : null}
+        {turn.run && !inTool ? <RunLine run={turn.run} /> : null}
       </Trace>
     </article>
   );

@@ -1,10 +1,13 @@
 import type {
   BrainCall,
+  BrainRun,
   BrainStep,
   BrainTurn,
   BrainUsage,
 } from "@kazusa/client";
 import { readVisibleSessionTranscriptMessageEntries } from "openclaw/plugin-sdk/session-transcript-runtime";
+import { closingOf, withoutSilent } from "../taskman/notes.ts";
+import type { Closing } from "./closings.ts";
 
 export interface RunFailure {
   readonly error: string;
@@ -17,7 +20,7 @@ export interface RunFailure {
 /** One tool result or prompt can be a whole wiki page; the view only peeks. */
 const MAX_TEXT_CHARS = 8000;
 
-interface TranscriptRow {
+export interface TranscriptRow {
   readonly entryId: string;
   readonly message: {
     readonly role: string;
@@ -122,6 +125,36 @@ function stepsOf(content: unknown): BrainStep[] {
   });
 }
 
+/** An assistant message as the LLM call it came from. */
+export function callOf(
+  id: string,
+  message: TranscriptRow["message"],
+): BrainCall {
+  const written = stepsOf(message.content);
+  const closing = written.some((step) => step.type === "tool")
+    ? undefined
+    : closingOf(textOf(message.content));
+  const steps =
+    closing === "note" || closing === "typed"
+      ? written.map((step) =>
+          step.type === "text"
+            ? { ...step, text: withoutSilent(step.text) }
+            : step,
+        )
+      : written;
+  return {
+    id,
+    at: message.timestamp,
+    provider: asString(message.provider),
+    model: asString(message.model),
+    stopReason: asString(message.stopReason),
+    error: asString(message.errorMessage),
+    usage: usageOf(message.usage),
+    steps,
+    ...(closing ? { closing } : {}),
+  };
+}
+
 /**
  * Folds a brain transcript into turns, oldest first. A turn is one host run
  * (`__openclaw.runId`) and each assistant message in it is one LLM call, so
@@ -173,23 +206,12 @@ export function brainTurns(rows: readonly TranscriptRow[]): BrainTurn[] {
         promptAt = undefined;
         promptId = undefined;
       }
-      const usage = usageOf(message.usage);
-      const steps = stepsOf(message.content);
-      for (const step of steps) {
+      const call = callOf(entryId, message);
+      for (const step of call.steps) {
         if (step.type === "tool") toolSteps.set(step.id, step);
       }
-      const call: BrainCall = {
-        id: entryId,
-        at: message.timestamp,
-        provider: asString(message.provider),
-        model: asString(message.model),
-        stopReason: asString(message.stopReason),
-        error: asString(message.errorMessage),
-        usage,
-        steps,
-      };
       turn.calls.push(call);
-      turn.usage = addUsage(turn.usage, usage);
+      turn.usage = addUsage(turn.usage, call.usage);
     } else if (message.role === "toolResult") {
       const step = toolSteps.get(asString(message.toolCallId) ?? "");
       if (step) {
@@ -215,15 +237,52 @@ export async function readBrainTurns(target: {
   );
 }
 
-/** Marks the latest turn with its run, while it has one. */
+/**
+ * Puts back the calls the host left out of the transcript (`closings.ts`): last
+ * in their run's turn, or in the unanswered prompt they came after, which has
+ * no run on record.
+ */
+export function withClosings(
+  turns: readonly BrainTurn[],
+  closings: readonly Closing[],
+): BrainTurn[] {
+  const told = [...turns];
+  for (const { runId, call } of closings) {
+    let index = told.findIndex((turn) => turn.id === runId);
+    if (index < 0) {
+      index = told.findLastIndex(
+        (turn) => (turn.at ?? Infinity) <= (call.at ?? 0),
+      );
+      if (!told[index]?.id.startsWith("waiting:")) continue;
+    }
+    const turn = told[index];
+    // This one the host did save.
+    const last = turn.calls.at(-1);
+    if (last && !last.steps.some((step) => step.type === "tool")) continue;
+    // They acted, then had nothing to add.
+    if (last && call.closing !== "note" && call.closing !== "typed") continue;
+    told[index] = {
+      ...turn,
+      id: runId,
+      calls: [...turn.calls, call],
+      usage: addUsage(turn.usage, call.usage),
+    };
+  }
+  return told;
+}
+
+/** Marks the latest turn with its run, `runId`, while it has one. */
 export function withRun(
   turns: readonly BrainTurn[],
-  run: BrainTurn["run"],
+  run: BrainRun | undefined,
+  runId?: string,
 ): BrainTurn[] {
   const last = turns.at(-1);
-  // Handed over with its prompt not written yet: the last turn is the one before.
-  if (!run || !last || (run === "waiting" && last.calls.length > 0))
-    return [...turns];
+  // Its prompt isn't written yet: the last turn is the one before, and over.
+  const over =
+    last?.calls.length &&
+    (run?.phase === "waiting" || (runId && last.id !== runId));
+  if (!run || !last || over) return [...turns];
   return [...turns.slice(0, -1), { ...last, run }];
 }
 

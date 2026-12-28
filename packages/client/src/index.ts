@@ -1797,8 +1797,28 @@ export const BrainCallSchema = z.object({
   error: z.string().optional(),
   usage: BrainUsageSchema.optional(),
   steps: z.array(BrainStepSchema),
+  /**
+   * What the text a run ended on was, when it called no tool: a line to
+   * themselves, a tool call typed out as text (so what they meant to say or do
+   * never happened), or the choice to do nothing.
+   */
+  closing: z.enum(["note", "typed", "silent"]).optional(),
 });
 export type BrainCall = z.infer<typeof BrainCallSchema>;
+
+/**
+ * A run now: `waiting` was handed to the host and hasn't begun, `thinking` has
+ * a model call under way, and `working` is anything between (gathering its
+ * context, running a tool). Times are real time.
+ */
+export const BrainRunSchema = z.object({
+  phase: z.enum(["waiting", "working", "thinking"]),
+  /** When this phase began; absent when the Gateway restarted since. */
+  since: z.number().optional(),
+  /** The model being called, while `thinking`. */
+  model: z.string().optional(),
+});
+export type BrainRun = z.infer<typeof BrainRunSchema>;
 
 /** One run of the brain: what woke it, then every LLM call of the chain. */
 export const BrainTurnSchema = z.object({
@@ -1807,12 +1827,8 @@ export const BrainTurnSchema = z.object({
   prompts: z.array(z.string()),
   calls: z.array(BrainCallSchema),
   usage: BrainUsageSchema.optional(),
-  /**
-   * Its run now: handed over and not begun, or under way. Absent once it's
-   * over, even with no calls: the host keeps a prompt whose run replied with
-   * nothing it saves, or was cut off.
-   */
-  run: z.enum(["waiting", "thinking"]).optional(),
+  /** What its run is doing now. Absent once it's over. */
+  run: BrainRunSchema.optional(),
   /** Why the run failed, when no LLM call recorded it. */
   error: z.string().optional(),
   /** Why the run failed, whatever recorded it, when it's the latest failure. */

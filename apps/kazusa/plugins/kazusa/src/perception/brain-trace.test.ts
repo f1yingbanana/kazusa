@@ -1,6 +1,12 @@
 import type { BrainTurn } from "@kazusa/client";
 import { describe, expect, it } from "vitest";
-import { brainTurns, withFailure, withRun } from "./brain-trace.ts";
+import {
+  brainTurns,
+  callOf,
+  withClosings,
+  withFailure,
+  withRun,
+} from "./brain-trace.ts";
 
 const user = (entryId: string, content: unknown, timestamp = 1) => ({
   entryId,
@@ -157,7 +163,71 @@ describe("brainTurns", () => {
   });
 });
 
+describe("withClosings", () => {
+  const text = (value: string, extra = {}) =>
+    callOf("closing", {
+      role: "assistant",
+      content: [{ type: "text", text: value }],
+      timestamp: 15,
+      ...extra,
+    });
+  const unanswered: BrainTurn = {
+    id: "waiting:u1",
+    at: 10,
+    prompts: ["hi"],
+    calls: [],
+  };
+  const acted: BrainTurn = {
+    id: "run-1",
+    at: 10,
+    prompts: ["hi"],
+    calls: [
+      { id: "c", steps: [{ type: "tool", id: "t", name: "speak", input: "" }] },
+    ],
+  };
+
+  it("puts a lost reply in the prompt it answered", () => {
+    const next: BrainTurn = { ...unanswered, id: "waiting:u2", at: 20 };
+    const call = text("`speak` [face=happy] Hello!", { usage: usage(3, 4) });
+    const [first, second] = withClosings(
+      [unanswered, next],
+      [{ runId: "run-1", call }],
+    );
+    expect(first).toMatchObject({
+      id: "run-1",
+      prompts: ["hi"],
+      calls: [{ closing: "typed" }],
+      usage: { total: 8 },
+    });
+    expect(second).toBe(next);
+  });
+  it("adds a note after what the run did", () => {
+    const [turn] = withClosings(
+      [acted],
+      [{ runId: "run-1", call: text("Finally got some peace.\nNO_REPLY") }],
+    );
+    expect(turn.calls.map(({ closing }) => closing)).toEqual([
+      undefined,
+      "note",
+    ]);
+  });
+  it("leaves out silence after acting", () => {
+    const closings = [{ runId: "run-1", call: text("NO_REPLY") }];
+    expect(withClosings([acted], closings)).toEqual([acted]);
+    expect(withClosings([unanswered], closings)[0].calls[0].closing).toBe(
+      "silent",
+    );
+  });
+  it("adds nothing twice, or to another run's turn", () => {
+    const call = text("Done.");
+    const saved = { ...acted, calls: [...acted.calls, call] };
+    expect(withClosings([saved], [{ runId: "run-1", call }])).toEqual([saved]);
+    expect(withClosings([acted], [{ runId: "run-9", call }])).toEqual([acted]);
+  });
+});
+
 describe("withRun", () => {
+  const thinking = { phase: "thinking" } as const;
   const waiting: BrainTurn = { id: "waiting:u1", prompts: ["hi"], calls: [] };
   const replied: BrainTurn = {
     id: "run-1",
@@ -166,16 +236,19 @@ describe("withRun", () => {
   };
 
   it("marks only the latest turn", () => {
-    expect(
-      withRun([replied, waiting], "thinking").map(({ run }) => run),
-    ).toEqual([undefined, "thinking"]);
+    expect(withRun([replied, waiting], thinking).map(({ run }) => run)).toEqual(
+      [undefined, thinking],
+    );
   });
   it("leaves every turn over with no run", () => {
     expect(withRun([waiting], undefined)).toEqual([waiting]);
   });
   it("doesn't call a turn with replies waiting", () => {
-    expect(withRun([replied], "waiting")).toEqual([replied]);
-    expect(withRun([replied], "thinking")[0].run).toBe("thinking");
+    expect(withRun([replied], { phase: "waiting" })).toEqual([replied]);
+    expect(withRun([replied], thinking, "run-1")[0].run).toBe(thinking);
+  });
+  it("leaves the turn before alone until the new one's prompt is written", () => {
+    expect(withRun([replied], thinking, "run-2")).toEqual([replied]);
   });
 });
 
@@ -198,7 +271,10 @@ describe("withFailure", () => {
     expect(waiting.error).toBe("No API key");
   });
   it("leaves the failure out of the turn that came after it", () => {
-    const now: BrainTurn = { ...turn("waiting:e2"), run: "waiting" };
+    const now: BrainTurn = {
+      ...turn("waiting:e2"),
+      run: { phase: "waiting" },
+    };
     const [failed, next] = withFailure([turn("waiting:e1"), now], failure);
     expect(failed.error).toBe("No API key");
     expect(next).toEqual(now);

@@ -436,7 +436,8 @@ connect these modules in process.
   about what just happened instead of `NO_REPLY` (whose text the brain channel
   never delivers). `agent_end` keeps the run's last assistant text, `NO_REPLY`
   stripped and cut at 400 characters, with the activity it happened in (a retry
-  of the run replaces its note). They show under Current activity ("What you
+  of the run replaces its note). A tool call typed out as text is no note; the
+  brain view marks it (`closingOf`). They show under Current activity ("What you
   noted:", the first and the newest within `DIALOGUE.notesTokens`), so the
   summary of what they did can be told from them, and go into the payload of
   that activity's log row when it ends; the prompt then sees them no more.

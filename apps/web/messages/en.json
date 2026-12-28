@@ -1057,6 +1057,22 @@
       "modelCall": "Model call",
       "tokens": "{count} tokens",
       "noUsage": "No usage reported",
+      "run": {
+        "waiting": "Waiting to start",
+        "working": "Getting ready",
+        "thinking": "Waiting for the model",
+        "model": "Waiting for {model}"
+      },
+      "elapsed": {
+        "seconds": "{seconds}s",
+        "minutes": "{minutes}m {seconds}s"
+      },
+      "closing": {
+        "typed": "Nothing happened: tool call typed as text",
+        "note": "Note to self",
+        "silent": "Chose to do nothing",
+        "empty": "Empty reply"
+      },
       "thought": "Thought",
       "usage": {
         "input": "{count, number} in",
@@ -1520,12 +1536,10 @@
       "title": "{name}'s brain",
       "subtitle": "Turns from the current session, in real time.",
       "failed": "Failed",
-      "waiting": "Waiting to start",
       "ended": "Ended, nothing recorded",
       "modelCalls": "{count, plural, one {# model call} other {# model calls}}",
       "tokens": "{count} tokens",
       "models": "{count, plural, one {# model} other {# models}}",
-      "thinking": "Thinking",
       "loading": "Loading…",
       "readError": "Couldn't read this brain: {message}",
       "empty": "No turns yet in this session.",

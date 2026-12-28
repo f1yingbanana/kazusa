@@ -3,7 +3,6 @@ import {
   BrainAbortPayloadSchema,
   type BrainAbortResponse,
   type BrainTraceResponse,
-  type BrainTurn,
 } from "@kazusa/client";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import {
@@ -20,10 +19,13 @@ import {
 } from "../http/helpers.ts";
 import {
   readBrainTurns,
+  withClosings,
   withFailure,
   withRun,
   type RunFailure,
 } from "./brain-trace.ts";
+import { registerClosings } from "./closings.ts";
+import { brainRunNow, currentBrainRun } from "./run-limits.ts";
 
 const DEFAULT_TRACE_TURNS = 20;
 const MAX_TRACE_TURNS = 100;
@@ -60,10 +62,11 @@ export function registerBrainHttp(api: OpenClawPluginApi): void {
 export function registerBrainTraceHttp(
   api: OpenClawPluginApi,
   stateOf: (agentId: string) => Promise<{
-    readonly run?: BrainTurn["run"];
+    readonly run?: "waiting" | "thinking";
     readonly failure?: RunFailure;
   }>,
 ): void {
+  const closings = registerClosings(api);
   createRouteRegistrar(api)("brain/trace", "GET", async (req, res, viewer) => {
     const params = new URL(req.url ?? "/", "http://localhost").searchParams;
     const agentId = params.get("id") ?? "";
@@ -88,8 +91,12 @@ export function registerBrainTraceHttp(
     const { run, failure } = await stateOf(agentId);
     const turns = withFailure(
       withRun(
-        sessionId ? await readBrainTurns({ agentId, sessionId }) : [],
-        run,
+        withClosings(
+          sessionId ? await readBrainTurns({ agentId, sessionId }) : [],
+          (await closings.lookup(agentId)) ?? [],
+        ),
+        run && brainRunNow(agentId, run),
+        currentBrainRun(agentId),
       ),
       failure,
     );

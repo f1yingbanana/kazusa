@@ -1,16 +1,20 @@
 "use client";
 
-import type { BrainCall, BrainUsage } from "@kazusa/client";
+import type { BrainCall, BrainRun, BrainUsage } from "@kazusa/client";
 import {
   BrainIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   CircleDashedIcon,
+  CircleSlashIcon,
+  HourglassIcon,
   LoaderCircleIcon,
   MessageSquareIcon,
+  MessageSquareOffIcon,
+  NotebookPenIcon,
   SparklesIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { formatCost, formatTokens } from "@/lib/format";
 import type { BrainActivity, ToolStep } from "@/lib/source/brain/activity";
@@ -88,14 +92,92 @@ export function BrainThinking() {
   );
 }
 
+/** How long since `at` (real time), counting up: "42s", "2m 5s". */
+function Elapsed({ at }: { at: number }) {
+  const t = useTranslations("chats.brain");
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - at) / 1000));
+  return seconds < 60
+    ? t("elapsed.seconds", { seconds })
+    : t("elapsed.minutes", {
+        minutes: Math.floor(seconds / 60),
+        seconds: seconds % 60,
+      });
+}
+
+/** What a run is waiting for right now, and for how long. */
+export function RunLine({ run }: { run: BrainRun }) {
+  const t = useTranslations("chats.brain");
+  return (
+    <TraceLine
+      icon={
+        run.phase === "waiting" ? (
+          <HourglassIcon aria-hidden />
+        ) : (
+          <LoaderCircleIcon
+            aria-hidden
+            className="motion-safe:animate-ui-spin"
+          />
+        )
+      }
+      title={
+        run.phase === "thinking" && run.model
+          ? t("run.model", { model: run.model })
+          : t(`run.${run.phase}`)
+      }
+      detail={run.since === undefined ? undefined : <Elapsed at={run.since} />}
+      status={run.phase === "waiting" ? undefined : "running"}
+    />
+  );
+}
+
+/** What the text a run ended on was, over the text itself. */
+function ClosingLine({ closing }: { closing: BrainCall["closing"] }) {
+  const t = useTranslations("chats.brain");
+  if (closing === "typed")
+    return (
+      <TraceLine
+        icon={<MessageSquareOffIcon aria-hidden />}
+        title={t("closing.typed")}
+        status="error"
+      />
+    );
+  return closing === "note" ? (
+    <TraceLine
+      icon={<NotebookPenIcon aria-hidden />}
+      title={t("closing.note")}
+    />
+  ) : (
+    <TraceLine
+      icon={<CircleSlashIcon aria-hidden />}
+      title={t(closing === "silent" ? "closing.silent" : "closing.empty")}
+    />
+  );
+}
+
 export function CallSteps({
   call,
   running,
+  since,
 }: {
   call: BrainCall;
   running: boolean;
+  /** When the tool now running was called. */
+  since?: number;
 }) {
   const t = useTranslations("chats.brain");
+  const firstText = call.steps.findIndex((step) => step.type === "text");
+  const empty =
+    !call.error &&
+    call.stopReason !== "aborted" &&
+    call.steps.every(({ type }) => type === "thinking");
+  const pending = call.steps.find(
+    (step) => step.type === "tool" && step.result === undefined,
+  );
   return (
     <>
       <TraceLine
@@ -111,7 +193,12 @@ export function CallSteps({
       {call.steps.map((step, index) => {
         if (step.type === "tool")
           return (
-            <ToolStepRow key={step.id || index} step={step} running={running} />
+            <ToolStepRow
+              key={step.id || index}
+              step={step}
+              running={running}
+              since={step === pending ? since : undefined}
+            />
           );
         if (step.type === "thinking")
           return (
@@ -128,6 +215,19 @@ export function CallSteps({
               <p className="whitespace-pre-wrap italic">{step.text}</p>
             </TraceFold>
           );
+        if (call.closing)
+          return (
+            <Fragment key={index}>
+              {index === firstText ? (
+                <ClosingLine closing={call.closing} />
+              ) : null}
+              {call.closing === "silent" ? null : (
+                <p className="ms-2 min-w-0 border-s border-ui-line ps-4 text-[0.8125rem] wrap-break-word whitespace-pre-wrap">
+                  {step.text}
+                </p>
+              )}
+            </Fragment>
+          );
         return (
           <div
             key={index}
@@ -143,6 +243,7 @@ export function CallSteps({
           </div>
         );
       })}
+      {empty ? <ClosingLine closing={undefined} /> : null}
       {call.error ? (
         <TraceLine
           icon={<CircleAlertIcon aria-hidden />}
@@ -155,7 +256,15 @@ export function CallSteps({
 }
 
 /** One tool call: its status at a glance, then what went in and came back. */
-function ToolStepRow({ step, running }: { step: ToolStep; running: boolean }) {
+function ToolStepRow({
+  step,
+  running,
+  since,
+}: {
+  step: ToolStep;
+  running: boolean;
+  since?: number;
+}) {
   const t = useTranslations("chats.brain");
   const answered = step.result !== undefined;
   const status = step.isError
@@ -174,7 +283,18 @@ function ToolStepRow({ step, running }: { step: ToolStep; running: boolean }) {
   );
   return (
     <TraceFold
-      line={<TraceLine icon={icon} title={step.name} status={status} />}
+      line={
+        <TraceLine
+          icon={icon}
+          title={step.name}
+          detail={
+            status === "running" && since !== undefined ? (
+              <Elapsed at={since} />
+            ) : undefined
+          }
+          status={status}
+        />
+      }
     >
       <div className="flex flex-col gap-2">
         <TraceBlock label={t("tool.input")} text={step.input} />

@@ -1,3 +1,4 @@
+import type { BrainRun as BrainRunView } from "@kazusa/client";
 import { playedNow } from "../stage/stage.ts";
 import {
   abortAgentHarnessRun,
@@ -100,6 +101,10 @@ interface BrainRun {
   thoughtMs: number;
   /** Model calls under way, by call id: when each started. */
   readonly thinking: Map<string, number>;
+  /** The model its latest call went to. */
+  model?: string;
+  /** When it last moved on: handed over, begun, a call ended, a tool called. */
+  movedAt: number;
   timer?: ReturnType<typeof setTimeout>;
   readonly models: Set<string>;
   readonly tools: Set<string>;
@@ -190,6 +195,7 @@ export function beginBrainRun(
     limits,
     thoughtMs: 0,
     thinking: new Map(),
+    movedAt: Date.now(),
     models: new Set(),
     tools: new Set(),
     fullBuilds: 0,
@@ -264,6 +270,25 @@ export function currentBrainRun(agentId: string): string | undefined {
   return [...activeRuns()].findLast(([, run]) => run.agentId === agentId)?.[0];
 }
 
+/** The host began a run it was handed. */
+export function brainRunBegan(runId: string): void {
+  const run = activeRuns().get(runId);
+  if (run) run.movedAt = Date.now();
+}
+
+/** What a character's run is doing, and since when (real time). */
+export function brainRunNow(
+  agentId: string,
+  state: "waiting" | "thinking",
+): BrainRunView {
+  const run = activeRuns().get(currentBrainRun(agentId) ?? "");
+  if (state === "waiting") return { phase: "waiting", since: run?.movedAt };
+  const [calledAt] = run?.thinking.values() ?? [];
+  return calledAt === undefined
+    ? { phase: "working", since: run?.movedAt }
+    : { phase: "thinking", since: calledAt, model: run?.model };
+}
+
 /** What the console's run filled of its room, at the engine's last build. */
 export function noteContextUse(
   runId: string,
@@ -331,6 +356,7 @@ export function registerBrainRunLimits(
     if (!state || state.models.has(event.callId)) return;
     state.models.add(event.callId);
     state.thinking.set(event.callId, Date.now());
+    state.model = event.model;
     armExpiry(state);
     if (state.models.size >= state.limits.maxModelCalls)
       state.expire(`${state.limits.maxModelCalls} model calls`);
@@ -339,6 +365,7 @@ export function registerBrainRunLimits(
     const state = activeRuns().get(runCalling(event.runId));
     if (!state?.thinking.delete(event.callId)) return;
     state.thoughtMs += event.durationMs;
+    state.movedAt = Date.now();
     armExpiry(state);
     if (state.thoughtMs >= state.limits.maxThinkingSeconds * 1000)
       state.expire(`${state.limits.maxThinkingSeconds}s of thinking`);
@@ -346,6 +373,7 @@ export function registerBrainRunLimits(
   api.on("before_tool_call", (event, ctx) => {
     const runId = ctx.runId ?? event.runId;
     const state = runId ? activeRuns().get(runId) : undefined;
+    if (state) state.movedAt = Date.now();
     // Before anything is counted: the run may go on after this, compacted, and
     // a call that never ran must not use up its lookups or its one activity.
     if (

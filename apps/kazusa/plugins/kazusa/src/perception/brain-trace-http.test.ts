@@ -28,7 +28,9 @@ function setup() {
     runtime: {
       config: { current: () => config },
       agent: { session: { getSessionEntryAsync: session } },
+      state: { openKeyedStore: () => ({ lookup: async () => undefined }) },
     },
+    on: vi.fn(),
     registerHttpRoute: (route: Route) => {
       registered = route;
     },
@@ -101,7 +103,7 @@ describe("system agent trace access", () => {
       expect(response.status).toBe(200);
       expect(response.body).toContain("private diagnostic");
       expect(JSON.parse(response.body)).toMatchObject({
-        turns: [{ id: "turn", run: "thinking" }],
+        turns: [{ id: "turn", run: { phase: "working" } }],
       });
       expect(readBrainTurns).toHaveBeenCalledWith({
         agentId: "admin",
