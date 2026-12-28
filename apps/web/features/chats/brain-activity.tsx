@@ -146,16 +146,17 @@ function ClosingLine({ closing }: { closing: BrainCall["closing"] }) {
         status="error"
       />
     );
-  return closing === "note" ? (
-    <TraceLine
-      icon={<NotebookPenIcon aria-hidden />}
-      title={t("closing.note")}
-    />
-  ) : (
-    <TraceLine
-      icon={<CircleSlashIcon aria-hidden />}
-      title={t(closing === "silent" ? "closing.silent" : "closing.empty")}
-    />
+  if (closing === undefined)
+    return (
+      <TraceLine
+        icon={<CircleAlertIcon aria-hidden />}
+        title={t("closing.empty")}
+        status="error"
+      />
+    );
+  const Icon = closing === "note" ? NotebookPenIcon : CircleSlashIcon;
+  return (
+    <TraceLine icon={<Icon aria-hidden />} title={t(`closing.${closing}`)} />
   );
 }
 

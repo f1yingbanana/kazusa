@@ -1057,6 +1057,22 @@
       "modelCall": "モデル呼び出し",
       "tokens": "{count}トークン",
       "noUsage": "使用量の記録なし",
+      "run": {
+        "waiting": "開始待ち",
+        "working": "準備中",
+        "thinking": "モデルの応答待ち",
+        "model": "{model}の応答待ち"
+      },
+      "elapsed": {
+        "seconds": "{seconds}秒",
+        "minutes": "{minutes}分{seconds}秒"
+      },
+      "closing": {
+        "typed": "未実行：ツール呼び出しが文章のまま",
+        "note": "自分用のメモ",
+        "silent": "何もしないことを選択",
+        "empty": "モデルの応答が空でした"
+      },
       "thought": "思考",
       "usage": {
         "input": "入力 {count, number}",
@@ -1520,12 +1536,10 @@
       "title": "{name}の思考",
       "subtitle": "現在のセッションのターンをリアルタイムで表示します。",
       "failed": "失敗",
-      "waiting": "開始待ち",
       "ended": "終了（記録なし）",
       "modelCalls": "{count, plural, other {モデル呼び出し#回}}",
       "tokens": "{count}トークン",
       "models": "{count, plural, other {#モデル}}",
-      "thinking": "思考中",
       "loading": "読み込み中…",
       "readError": "思考ログを読み込めませんでした：{message}",
       "empty": "このセッションではまだターンがありません。",

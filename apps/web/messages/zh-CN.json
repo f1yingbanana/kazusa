@@ -1057,6 +1057,22 @@
       "modelCall": "模型调用",
       "tokens": "{count} Token",
       "noUsage": "未上报用量",
+      "run": {
+        "waiting": "等待开始",
+        "working": "准备中",
+        "thinking": "等待模型响应",
+        "model": "等待 {model} 响应"
+      },
+      "elapsed": {
+        "seconds": "{seconds} 秒",
+        "minutes": "{minutes} 分 {seconds} 秒"
+      },
+      "closing": {
+        "typed": "未执行：工具调用写成了文字",
+        "note": "给自己的备注",
+        "silent": "选择什么都不做",
+        "empty": "模型返回了空回复"
+      },
       "thought": "思考过程",
       "usage": {
         "input": "输入 {count, number}",
@@ -1520,12 +1536,10 @@
       "title": "{name} 的思维",
       "subtitle": "实时显示当前会话中的各个回合。",
       "failed": "失败",
-      "waiting": "等待开始",
       "ended": "已结束，无记录",
       "modelCalls": "{count, plural, other {# 次模型调用}}",
       "tokens": "{count} Token",
       "models": "{count, plural, other {# 个模型}}",
-      "thinking": "思考中",
       "loading": "加载中…",
       "readError": "无法读取思维记录：{message}",
       "empty": "当前会话尚无回合记录。",

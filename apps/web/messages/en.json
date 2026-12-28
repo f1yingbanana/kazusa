@@ -1068,10 +1068,10 @@
         "minutes": "{minutes}m {seconds}s"
       },
       "closing": {
-        "typed": "Nothing happened: tool call typed as text",
+        "typed": "Not run: tool call typed as text",
         "note": "Note to self",
         "silent": "Chose to do nothing",
-        "empty": "Empty reply"
+        "empty": "The model's reply was empty"
       },
       "thought": "Thought",
       "usage": {

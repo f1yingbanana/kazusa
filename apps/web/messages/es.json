@@ -1057,6 +1057,22 @@
       "modelCall": "Llamada al modelo",
       "tokens": "{count} tokens",
       "noUsage": "Sin uso registrado",
+      "run": {
+        "waiting": "Esperando para empezar",
+        "working": "Preparándose",
+        "thinking": "Esperando al modelo",
+        "model": "Esperando a {model}"
+      },
+      "elapsed": {
+        "seconds": "{seconds}s",
+        "minutes": "{minutes}m {seconds}s"
+      },
+      "closing": {
+        "typed": "No ejecutada: llamada escrita como texto",
+        "note": "Nota para sí",
+        "silent": "Decidió no hacer nada",
+        "empty": "La respuesta del modelo llegó vacía"
+      },
       "thought": "Pensamiento",
       "usage": {
         "input": "{count, number} entrada",
@@ -1520,12 +1536,10 @@
       "title": "Cerebro de {name}",
       "subtitle": "Turnos de la sesión actual, en tiempo real.",
       "failed": "Falló",
-      "waiting": "Esperando para empezar",
       "ended": "Terminado, sin nada registrado",
       "modelCalls": "{count, plural, one {# llamada al modelo} other {# llamadas al modelo}}",
       "tokens": "{count} tokens",
       "models": "{count, plural, one {# modelo} other {# modelos}}",
-      "thinking": "Pensando",
       "loading": "Cargando…",
       "readError": "No se pudo leer este cerebro: {message}",
       "empty": "Aún no hay turnos en esta sesión.",

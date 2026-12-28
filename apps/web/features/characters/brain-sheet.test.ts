@@ -61,12 +61,12 @@ describe("a turn with model calls", () => {
     const ended = (closing: BrainCall["closing"], text: string): string =>
       show({ calls: [{ id: "c", closing, steps: [{ type: "text", text }] }] });
     expect(ended("typed", "`speak` Hi!")).toContain(
-      "Nothing happened: tool call typed as text`speak` Hi!",
+      "Not run: tool call typed as text`speak` Hi!",
     );
     expect(ended("note", "Peace.")).toContain("Note to selfPeace.");
     expect(ended("silent", "NO_REPLY")).toMatch(/Chose to do nothing$/);
   });
   it("says when a call came back empty", () => {
-    expect(show({ calls: [{ id: "c", steps: [] }] })).toContain("Empty reply");
+    expect(show({ calls: [{ id: "c", steps: [] }] })).toContain("The model's reply was empty");
   });
 });
