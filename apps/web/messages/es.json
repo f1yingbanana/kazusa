@@ -3206,8 +3206,9 @@
         "update": "Actualizar"
       },
       "releaseNote": {
-        "building": "Sus descargas aún se están generando, lo que tarda cerca de media hora. Kazusa te avisará cuando esté lista.",
-        "failed": "Falló la compilación de sus descargas, así que aún no puede instalarse."
+        "building": "Sus descargas aún se están generando, lo que tarda cerca de media hora.{notices, select, on { Kazusa te avisará cuando esté lista.} other {}}",
+        "failed": "Falló la compilación de sus descargas, así que aún no puede instalarse.",
+        "hosted": "Se actualiza en la página de tu proveedor."
       },
       "download": {
         "lessThanMinute": "queda menos de un minuto",
@@ -3254,7 +3255,7 @@
         "unknownVersion": "Desconocida",
         "onBranch": "en {branch}",
         "latestRelease": "Última versión",
-        "skippedNote": "Omitiste esta actualización. Aún puedes instalarla aquí.",
+        "skippedNote": "Omitiste esta actualización. Aún puedes actualizar aquí.",
         "skipButton": "Omitir actualización",
         "development": "Desarrollo",
         "newChanges": "{count, plural, one {# cambio nuevo} other {# cambios nuevos}}",
@@ -3266,6 +3267,11 @@
           "dirty": "Esta copia tiene cambios propios. Haz commit o stash de ellos y luego actualiza.",
           "unsupervised": "Kazusa no se inició con npm run dev ni desde su aplicación, así que no puede reiniciarse por sí solo para actualizar."
         }
+      },
+      "notices": {
+        "title": "Avisos",
+        "label": "Avisarme de nuevas versiones",
+        "hint": "De Kazusa y de tu mundo, en este navegador. Esta página las muestra igualmente."
       },
       "saveDialog": {
         "title": "¿Guardar antes de actualizar?",

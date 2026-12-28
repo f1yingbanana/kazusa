@@ -319,6 +319,20 @@ async function describeTarget(here, target) {
   };
 }
 
+/**
+ * Where whoever runs this container updates it (`KAZUSA_UPDATE_URL`), for its
+ * owner to be sent there. Only a web address is ever linked.
+ */
+function hostUpdateUrl(kind) {
+  const url = process.env.KAZUSA_UPDATE_URL?.trim();
+  return kind === "container" &&
+    url &&
+    /^https?:\/\//i.test(url) &&
+    URL.canParse(url)
+    ? url
+    : null;
+}
+
 export async function check(root) {
   const kind = installKind(root);
   const here = current(root, kind);
@@ -330,6 +344,7 @@ export async function check(root) {
     development: null,
     blocked: blocked?.message ?? null,
     blockedCode: blocked?.code ?? null,
+    updateUrl: hostUpdateUrl(kind),
     failed: failed ? JSON.parse(failed) : null,
     error: null,
   };

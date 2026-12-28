@@ -10,32 +10,45 @@ import { useAnnouncedRelease } from "@/hooks/use-update";
 import {
   dismissUpdate,
   useDismissedUpdateVersion,
+  useUpdateNotices,
 } from "@/lib/state/preferences-store";
 import { toast } from "@/ui/toast";
 import { useOpenSettings } from "../../settings/search-params";
 import { STATUS_LINK } from "./look";
 
 /**
- * A newer Kazusa, once its downloads are up: a notice that stays until it's
- * dismissed, and this item until Kazusa is updated. Both open Settings →
- * Updates, which installs it.
+ * The newer Kazusa to tell the owner about, unless they skipped it or want no
+ * notices. `open` shows it in Settings → Updates.
  */
 export function useKazusaUpdate() {
-  const t = useTranslations("shell.status.update");
   const release = useAnnouncedRelease();
-  const dismissed = useDismissedUpdateVersion();
   const skipped = useSkippedUpdateVersion();
-  const desktop = useMediaQuery("(min-width: 768px)");
+  const notices = useUpdateNotices();
   const openSettings = useOpenSettings();
-  const version = release?.version === skipped ? undefined : release?.version;
+  const told = notices && release?.version !== skipped ? release : null;
+  return {
+    version: told?.version,
+    hosted: told?.hosted ?? false,
+    open: () => openSettings("updates"),
+  };
+}
+
+/**
+ * A newer Kazusa, once its downloads are up: a notice that stays until it's
+ * dismissed, and this item until Kazusa is updated.
+ */
+export function UpdateItem() {
+  const t = useTranslations("shell.status.update");
+  const { version, open } = useKazusaUpdate();
+  const dismissed = useDismissedUpdateVersion();
+  const desktop = useMediaQuery("(min-width: 768px)");
   const shown = useRef<string | null>(null);
-  const open = () => openSettings("updates");
   const openRef = useRef(open);
   openRef.current = open;
 
   useEffect(() => {
     const id = version ? `update:${version}` : null;
-    // Installed from another page, or superseded by a newer release.
+    // Updated from another page, superseded, or notices were turned off.
     if (shown.current && shown.current !== id) {
       toast.dismiss(shown.current);
       shown.current = null;
@@ -61,12 +74,6 @@ export function useKazusaUpdate() {
     });
   }, [version, dismissed, desktop, t]);
 
-  return { version, open };
-}
-
-export function UpdateItem() {
-  const t = useTranslations("shell.status.update");
-  const { version, open } = useKazusaUpdate();
   if (!version) return null;
   return (
     <TextButton className={STATUS_LINK} onClick={open}>

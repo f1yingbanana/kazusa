@@ -11,6 +11,7 @@ import {
 } from "@/hooks/use-world-update";
 import { formatBytes, shortVersion } from "@/lib/format";
 import { useSources } from "@/lib/source/provider";
+import { useUpdateNotices } from "@/lib/state/preferences-store";
 import { openUpdateSaveDialog } from "@/lib/state/ui-store";
 import { toast } from "@/ui/toast";
 import { useOpenSettings } from "../settings/search-params";
@@ -37,16 +38,20 @@ function markSeen(what: string) {
 /**
  * Says once that a new version of the world is out, for whoever may download
  * it, with a button to Settings → Updates. Once downloaded, says once that the
- * system agent can bring it in, with a button that asks them.
+ * system agent can bring it in, with a button that asks them. Turning update
+ * notices off silences the first; the second answers a download they asked
+ * for.
  */
 export function WorldUpdateNotice() {
   const t = useTranslations("shell.worldUpdate");
   const { world } = useSources();
   const { update, admin, known, canAsk } = useWorldUpdate();
   const { enabled, result } = useWorldCheck();
+  const notices = useUpdateNotices();
   const openSettings = useOpenSettings();
   const name = world?.package?.name ?? t("yourWorld");
-  const out = enabled && offered(result) ? result?.latest?.commit : undefined;
+  const out =
+    notices && enabled && offered(result) ? result?.latest?.commit : undefined;
   const ready = canAsk && known ? update?.commit : undefined;
 
   useEffect(() => {

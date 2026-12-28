@@ -3206,8 +3206,9 @@
         "update": "Update"
       },
       "releaseNote": {
-        "building": "Its downloads are still being built, which takes about half an hour. Kazusa lets you know when it’s ready.",
-        "failed": "Its downloads failed to build, so it can’t be installed yet."
+        "building": "Its downloads are still being built, which takes about half an hour.{notices, select, on { Kazusa lets you know when it’s ready.} other {}}",
+        "failed": "Its downloads failed to build, so it can’t be installed yet.",
+        "hosted": "Updating opens your host’s page."
       },
       "download": {
         "lessThanMinute": "less than a minute left",
@@ -3254,7 +3255,7 @@
         "unknownVersion": "Unknown",
         "onBranch": "on {branch}",
         "latestRelease": "Latest release",
-        "skippedNote": "You skipped this update. You can still install it here.",
+        "skippedNote": "You skipped this update. You can still update here.",
         "skipButton": "Skip this update",
         "development": "Development",
         "newChanges": "{count, plural, one {# new change} other {# new changes}}",
@@ -3266,6 +3267,11 @@
           "dirty": "This copy has changes of its own. Commit or stash them, then update.",
           "unsupervised": "Kazusa wasn't started with npm run dev or its app, so it can't restart itself to update."
         }
+      },
+      "notices": {
+        "title": "Notices",
+        "label": "Tell me about new versions",
+        "hint": "Of Kazusa and your world, in this browser. This page shows them either way."
       },
       "saveDialog": {
         "title": "Save before updating?",

@@ -564,9 +564,18 @@ hardly changes the memory used. A full disk has no such advice, and nothing here
 mentions where the world is hosted or getting more. Settings → Usage always
 shows how much of each is used, above what the LLM calls cost.
 
-Mobile keeps Activities in More and omits app-update alert rows and dots. A
-release can be skipped in Updates; a version-specific cookie hides its alerts
-until a later release.
+A copy that can't update itself, such as a container, announces nothing, unless
+its host sets `KAZUSA_UPDATE_URL`: the page where the owner updates it. The
+owner then gets the same notice and item as an installed copy, and Settings →
+Updates links there, in a new tab, instead of installing. Mobile keeps
+Activities in More and omits app-update alert rows and dots; only a hosted copy
+has a row in More, since any other is updated from the computer it runs on.
+
+A release can be skipped in Updates; a version-specific cookie hides its alerts
+until a later release. The switch at the end of Updates turns off, in that
+browser, the alerts for new versions of both Kazusa and the world
+(`updateNotices` in the preferences). Updates still lists them. The notice that
+a world's download is ready stays, since the owner asked for it.
 
 Reserved for later: storyteller ticker (salient journal kinds), next scheduled
 wakes, token/cost meter (Observer debug), notifications and mentions.

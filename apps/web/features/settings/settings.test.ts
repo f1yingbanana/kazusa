@@ -62,6 +62,7 @@ declare global {
 const mocks = vi.hoisted(() => ({
   machine: [] as MachineResource[],
   releaseStatus: "current",
+  hosted: null as string | null,
   newerKazusa: null as string | null,
   saveGeneral: vi.fn(),
   setPicture: vi.fn(),
@@ -479,7 +480,9 @@ vi.mock("@/hooks/use-update", () => ({
         status: "older",
         installable: true,
       },
-      blocked: null,
+      blocked: mocks.hosted ? "Whoever runs it updates it." : null,
+      blockedCode: mocks.hosted ? "container" : null,
+      updateUrl: mocks.hosted,
       error: null,
     },
     error: undefined,
@@ -541,6 +544,7 @@ beforeAll(() => {
 beforeEach(() => {
   document.cookie = "kazusa-skipped-update=; Path=/; Max-Age=0";
   mocks.releaseStatus = "current";
+  mocks.hosted = null;
   mocks.newerKazusa = null;
   window.localStorage.clear();
   resetPreferences();
@@ -1253,9 +1257,47 @@ describe("skipping a release", () => {
     view.unmount();
     render(wrapSWR(createElement(UpdateSettings)));
     expect(
-      screen.getByText(
-        "You skipped this update. You can still install it here.",
-      ),
+      screen.getByText("You skipped this update. You can still update here."),
     ).toBeDefined();
+  });
+});
+
+describe("a copy its host updates", () => {
+  const page = "https://host.example/worlds/1?change=update";
+
+  it("links to the host's page in a new tab, and offers no install here", () => {
+    mocks.releaseStatus = "newer";
+    mocks.hosted = page;
+    render(wrapSWR(createElement(UpdateSettings)));
+    const link = screen.getByRole("link", { name: "Update" });
+    expect(link.getAttribute("href")).toBe(page);
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
+    expect(screen.queryByText("Development")).toBeNull();
+    expect(screen.queryByText(/runs in a container/)).toBeNull();
+  });
+
+  it("offers nothing when it's up to date", () => {
+    mocks.hosted = page;
+    render(wrapSWR(createElement(UpdateSettings)));
+    expect(screen.queryByRole("link", { name: "Update" })).toBeNull();
+    expect(screen.getByText("Installed")).toBeDefined();
+  });
+});
+
+describe("notices of new versions", () => {
+  it("turn off from a switch, and the version still shows", async () => {
+    mocks.releaseStatus = "newer";
+    render(wrapSWR(createElement(UpdateSettings)));
+    const toggle = screen.getByRole("switch", {
+      name: "Tell me about new versions",
+    });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(toggle.getAttribute("aria-checked")).toBe("false"),
+    );
+    expect(usePreferencesStore.getState().updateNotices).toBe(false);
+    expect(screen.getByRole("button", { name: "Update" })).toBeDefined();
   });
 });

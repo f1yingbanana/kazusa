@@ -44,6 +44,8 @@ export const UpdateStatusSchema = z.object({
   blocked: z.string().nullable(),
   /** Machine code for `blocked`, for translating known reasons. */
   blockedCode: z.string().nullable().optional(),
+  /** Where whoever hosts this copy updates it, when they said. */
+  updateUrl: z.string().nullable().optional(),
   /** The last update, if it didn't finish. */
   failed: z.object({ version: z.string(), error: z.string() }).nullable(),
   /** Why GitHub couldn't be checked. */
@@ -66,11 +68,11 @@ export type UpdateChannel = "release" | "development";
  * installable here, once its build is done. A copy on `main` hears nothing: its
  * own branch is ahead of every release. Neither does one that can't update
  * itself, such as a container: the note would have nothing to press, and
- * Settings says why.
+ * Settings says why. Unless its host said where it's updated (`updateUrl`).
  */
 export function announcedRelease(status: UpdateStatus): UpdateTarget | null {
   const release = status.release;
-  if (status.blocked) return null;
+  if (status.blocked && !status.updateUrl) return null;
   if (!release || release.status !== "newer" || !release.installable)
     return null;
   return release.build === "building" ? null : release;

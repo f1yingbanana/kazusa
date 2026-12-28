@@ -52,6 +52,23 @@ describe("announcedRelease", () => {
     ).toBeNull();
   });
 
+  it("announces it in a container whose host says where to update", () => {
+    const hosted = {
+      blocked: "Whoever runs it updates it.",
+      blockedCode: "container",
+      updateUrl: "https://host.example/update",
+    };
+    expect(announcedRelease({ ...status({}), ...hosted })?.version).toBe(
+      "0.4.0",
+    );
+    expect(
+      announcedRelease({ ...status({ status: "current" }), ...hosted }),
+    ).toBeNull();
+    expect(
+      announcedRelease({ ...status({ build: "building" }), ...hosted }),
+    ).toBeNull();
+  });
+
   it("stays quiet when there's nothing to install here", () => {
     expect(announcedRelease(status(null))).toBeNull();
     expect(announcedRelease(status({ status: "current" }))).toBeNull();

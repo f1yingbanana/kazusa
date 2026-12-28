@@ -9,6 +9,7 @@ import { UpdateItem } from "./update";
 const mocks = vi.hoisted(() => ({
   desktop: true,
   version: "1.2.3",
+  notices: true,
   toast: vi.fn(),
   dismiss: vi.fn(),
   open: vi.fn(),
@@ -18,11 +19,12 @@ vi.mock("@/hooks/use-media-query", () => ({
   useMediaQuery: () => mocks.desktop,
 }));
 vi.mock("@/hooks/use-update", () => ({
-  useAnnouncedRelease: () => ({ version: mocks.version }),
+  useAnnouncedRelease: () => ({ version: mocks.version, hosted: false }),
 }));
 vi.mock("@/lib/state/preferences-store", () => ({
   dismissUpdate: vi.fn(),
   useDismissedUpdateVersion: () => null,
+  useUpdateNotices: () => mocks.notices,
 }));
 vi.mock("@/ui/toast", () => ({
   toast: { info: mocks.toast, dismiss: mocks.dismiss },
@@ -34,6 +36,7 @@ vi.mock("../../settings/search-params", () => ({
 beforeEach(() => {
   mocks.desktop = true;
   mocks.version = "1.2.3";
+  mocks.notices = true;
   vi.clearAllMocks();
 });
 afterEach(() => {
@@ -58,4 +61,17 @@ it("hides a skipped release and its existing toast, then announces a later relea
   view.rerender(createElement(UpdateItem));
   expect(screen.getByRole("button", { name: "Update to 1.2.4" })).toBeDefined();
   expect(mocks.toast).toHaveBeenCalledTimes(2);
+});
+
+it("takes down the notice and the item when notices are turned off, for later releases too", () => {
+  const view = render(createElement(UpdateItem));
+  expect(mocks.toast).toHaveBeenCalledOnce();
+  mocks.notices = false;
+  view.rerender(createElement(UpdateItem));
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(mocks.dismiss).toHaveBeenCalledWith("update:1.2.3");
+  mocks.version = "1.2.4";
+  view.rerender(createElement(UpdateItem));
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(mocks.toast).toHaveBeenCalledOnce();
 });

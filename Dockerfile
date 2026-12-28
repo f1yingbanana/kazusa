@@ -28,6 +28,8 @@
 #
 # - `KAZUSA_SIGN_IN_URL`, read all along: where a host signs its owner in. A
 #   private world links there instead of asking for a token.
+# - `KAZUSA_UPDATE_URL`, read all along: the page where a host lets its owner
+#   update Kazusa. The owner is then told of new versions, with a link there.
 #
 # OpenClaw's debug trace of every run (its prompt, answer and tool calls) is
 # off: up to 512 MB a character fills a small disk, and Kazusa never reads it.
@@ -37,8 +39,9 @@
 # A clean stop lets turns finish and autosaves, which can take minutes, hence
 # the long stop timeout.
 #
-# Kazusa in a container doesn't update itself: Settings says so. Start a newer
-# image on the same volume instead. The world still updates from Settings.
+# Kazusa in a container doesn't update itself: Settings says so, or links to
+# `KAZUSA_UPDATE_URL`. Start a newer image on the same volume instead. The world
+# still updates from Settings.
 #
 # A host that runs worlds for other people (Kazusa Cloud) keeps each one from
 # the machine and from the others: any user but root (`--user`), a read-only
