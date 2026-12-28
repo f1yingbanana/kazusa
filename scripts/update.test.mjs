@@ -67,7 +67,12 @@ describe("a container", () => {
     vi.stubEnv("KAZUSA_UPDATE_URL", ` ${page} `);
     expect(await check(root)).toMatchObject({ blocked: null, updateUrl: page });
     await expect(stage(root, "release")).rejects.toThrow("runs in a container");
-    for (const url of ["", "javascript:alert(1)", "host.example", "https://"]) {
+    for (const url of [
+      "",
+      "javascript:alert(1)",
+      "https:host.example",
+      "https://",
+    ]) {
       vi.stubEnv("KAZUSA_UPDATE_URL", url);
       expect(await check(root)).toMatchObject({
         blockedCode: "container",

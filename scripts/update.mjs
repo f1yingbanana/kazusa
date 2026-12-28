@@ -325,7 +325,7 @@ async function describeTarget(here, target) {
  */
 function hostUpdateUrl(kind) {
   const url = process.env.KAZUSA_UPDATE_URL?.trim() ?? "";
-  return kind === "container" && /^https?:/i.test(url) && URL.canParse(url)
+  return kind === "container" && /^https?:\/\//i.test(url) && URL.canParse(url)
     ? url
     : null;
 }
