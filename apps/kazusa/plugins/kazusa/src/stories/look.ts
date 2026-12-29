@@ -17,11 +17,12 @@ import type {
 import {
   answersIn,
   blocksOf,
-  excerptOf,
   highest,
   type Line,
   numbered,
   OWN_PART,
+  onTopic,
+  paragraphsFor,
   SAME_LINES,
   sameStory,
   storiesIn,
@@ -82,6 +83,8 @@ const CROWD = 20;
 const LOOK_CHARS = 48_000;
 /** Fewer lines of their own than this, and it was not their story. */
 const OWN_LINES = 3;
+/** Fewer new ones than this in a story mostly told already add nothing to it. */
+const MORE_LINES = 5;
 /** Kept stories a look is reminded of, which it can go on with. */
 const REMINDERS = 12;
 /** Kept parts of stories that what it tells is checked against. */
@@ -300,6 +303,11 @@ export async function lookBack(
     known.map(({ n }, i) => [`K${i + 1}`, { kept: n }]),
   );
   const stories: NewStory[] = [];
+  /** What each part of a story was about, as far as told. */
+  const aboutsOf = (of: Reference): string[] =>
+    "kept" in of
+      ? earlier.flatMap(({ first, about }) => (first === of.kept ? about : []))
+      : [stories[of.told].about];
   for (const story of told) {
     const all = story.blocks
       .flatMap((i) => blocks[i].lines)
@@ -308,27 +316,36 @@ export async function lookBack(
       for (const { sequence } of all) waiting.add(sequence);
       continue;
     }
-    const names = all.flatMap(({ sender, senderName }) => [
-      senderName,
-      ...deps.namesOf(sender),
-    ]);
+    const names = [
+      me,
+      ...deps.namesOf(agentId),
+      ...all.flatMap(({ sender, senderName }) => [
+        senderName,
+        ...deps.namesOf(sender),
+      ]),
+    ];
+    const again = toldIn(all.filter(({ own }) => own));
     const kept =
-      toldIn(all.filter(({ own }) => own)) ??
-      sameStory({ about: story.about, ...spanOf(all) }, earlier, [
-        me,
-        ...deps.namesOf(agentId),
-        ...names,
-      ])?.first;
+      again ??
+      sameStory({ about: story.about, ...spanOf(all) }, earlier, names)?.first;
+    const said = called.get(story.partOf ?? "");
     const goesOn =
-      called.get(story.partOf ?? "") ??
-      (kept === undefined ? undefined : { kept });
+      said && onTopic(story.about, aboutsOf(said), names)
+        ? said
+        : kept === undefined
+          ? undefined
+          : { kept };
     // Of a story they keep, only what wasn't told yet is new.
     const untold = all.filter(({ told }) => told === undefined);
-    const isNew = untold.filter(({ own }) => own).length >= OWN_LINES;
+    const isNew =
+      untold.filter(({ own }) => own).length >=
+      (again === undefined ? OWN_LINES : MORE_LINES);
     const lines = goesOn ? untold : all;
     const ownLines = lines.filter(({ own }) => own).length;
     const reference = goesOn ?? (isNew ? { told: stories.length } : undefined);
-    const cameFrom = goesOn ? undefined : called.get(story.cameFrom ?? "");
+    const cameFrom = goesOn
+      ? undefined
+      : (called.get(story.cameFrom ?? "") ?? said);
     if (reference) for (const id of story.ids) called.set(id, reference);
     if (!reference || !isNew) continue;
     const cast = new Map(
@@ -345,9 +362,7 @@ export async function lookBack(
       over: story.over,
       telling: story.telling,
       ownLines,
-      excerpt: excerptOf(blocksOf(lines, Infinity), (line) =>
-        namesThem(line, deps.namesOf(agentId)),
-      ),
+      excerpt: numbered(blocksOf(lines, Infinity)),
       sequences: lines.map(({ sequence }) => sequence),
       cast: [...cast].map(([id, name]) => ({ id, name })),
       places: [...new Set(lines.flatMap(({ placeId }) => placeId ?? []))],
@@ -371,7 +386,7 @@ export async function rate(
 ): Promise<void> {
   const context = { agentId: story.agentId };
   const me = nameOf(story.agentId);
-  const { about, ended, telling } = story;
+  const { about } = story;
   const { parts, from, to } = store.whole(story.n);
   const before = parts
     .slice(0, -1)
@@ -379,11 +394,15 @@ export async function rate(
     .join("\n");
   const reply = await ask(
     [
-      text("story-memory#story", { me, about, ended, telling }, context),
+      text("story-memory#story", { me, about }, context),
       ...(before ? [text("story-memory#before", { before }, context)] : []),
       excerpt,
       text("story-memory#questions", { me }, context),
-      text("story-memory#account", { me }, context),
+      text(
+        "story-memory#account",
+        { me, paragraphs: String(paragraphsFor(story.ownLines)) },
+        context,
+      ),
     ].join("\n\n"),
     QUESTION_TOKENS,
     signal,

@@ -183,8 +183,6 @@ function joinShared(
         telling: `${whole[at].telling} ${story.telling}`.trim(),
         blocks: union(whole[at].blocks, story.blocks),
         ids: [...whole[at].ids, ...story.ids],
-        partOf: whole[at].partOf ?? story.partOf,
-        cameFrom: whole[at].cameFrom ?? story.cameFrom,
       };
     }
   }
@@ -205,6 +203,10 @@ export function storiesIn(
   ).stories) {
     const story: ToldStory = {
       ...rest,
+      // Both of one they keep: it is about something else, then.
+      ...(rest.partOf === rest.cameFrom && rest.partOf?.startsWith("K")
+        ? { partOf: undefined }
+        : {}),
       ids: id ? [id] : [],
       about: after,
       over: over === "yes",
@@ -248,6 +250,31 @@ const SAME_WORDS = 0.6;
 /** One about the same that begins this soon after another goes on with it. */
 const LULL_MS = 6 * 3_600_000;
 
+/** The words that tell what a story was about, `names` aside. */
+function topicIn(names: readonly string[]): (about: string) => Set<string> {
+  const called = new Set([
+    ...ANY_STORY,
+    ...names.flatMap((name) => searchWords(name)),
+  ]);
+  return (about) =>
+    new Set(searchWords(about).filter((word) => !called.has(word)));
+}
+
+/**
+ * Whether a story can go on with one told as `parts`: a word of what it was
+ * about is in one of them. Models say it of whatever happened next, and a cake
+ * hunt then swallows the day.
+ */
+export function onTopic(
+  about: string,
+  parts: readonly string[],
+  names: readonly string[],
+): boolean {
+  const topic = topicIn(names);
+  const mine = topic(about);
+  return parts.some((part) => [...topic(part)].some((word) => mine.has(word)));
+}
+
 /**
  * Which of `kept` this story goes on with, soon after: the latest with the same
  * words for what it was about, two at least, `names` aside. Models are asked to
@@ -258,12 +285,7 @@ export function sameStory<T extends Told>(
   kept: readonly T[],
   names: readonly string[],
 ): T | undefined {
-  const called = new Set([
-    ...ANY_STORY,
-    ...names.flatMap((name) => searchWords(name)),
-  ]);
-  const topic = (about: string) =>
-    new Set(searchWords(about).filter((word) => !called.has(word)));
+  const topic = topicIn(names);
   const mine = topic(story.about);
   return kept
     .filter((other) => {
@@ -280,49 +302,15 @@ export function sameStory<T extends Told>(
     .toSorted((a, b) => b.to - a.to)[0];
 }
 
-/** Characters of a story that are asked about, and that it is told from. */
-const EXCERPT_CHARS = 24_000;
+/** What they said in a story, for each paragraph it is told in. */
+const LINES_A_PARAGRAPH = 20;
 
 /**
- * A story's lines, short enough to ask about: each block has room by its
- * length, a long one keeps what they said or that names them with a little
- * around it, and past that its start and, more of it, its end.
+ * Paragraphs to tell a story in, by how much they said in it: asked for "as
+ * much as happened", a small model tells a night as short as a snack.
  */
-export function excerptOf(
-  blocks: readonly Block[],
-  mentions: (text: string) => boolean,
-): string {
-  const size = (lines: readonly string[]): number =>
-    lines.reduce((sum, line) => sum + line.length, 0);
-  const total = size(blocks.map(({ text }) => text)) || 1;
-  return blocks
-    .map(({ lines, text }) => {
-      const room = Math.max(500, (EXCERPT_CHARS * text.length) / total);
-      const near = lines[0].crowd ? 1 : 2;
-      const kept =
-        text.length <= room
-          ? lines
-          : lines.filter(
-              (line, i) =>
-                mentions(line.text) ||
-                lines
-                  .slice(Math.max(0, i - near), i + near + 1)
-                  .some(({ own }) => own),
-            );
-      const shown = kept.map((line) => line.text);
-      if (size(shown) > room) {
-        let from = 0;
-        for (let used = 0; used <= room * 0.4; from += 1)
-          used += shown[from].length;
-        let to = shown.length;
-        for (let used = 0; to > from && used <= room * 0.6; to -= 1)
-          used += shown[to - 1].length;
-        if (to > from) shown.splice(from, to - from, "…");
-      }
-      return [`== ${heading(lines)}`, ...shown].join("\n");
-    })
-    .join("\n\n");
-}
+export const paragraphsFor = (ownLines: number): number =>
+  Math.min(15, Math.max(2, Math.round(ownLines / LINES_A_PARAGRAPH)));
 
 /** What each question is worth, from 200 stories read by hand (memory.md §7.8). */
 const WEIGHTS = {

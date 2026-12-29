@@ -843,11 +843,14 @@ moment or for sleep, since some characters have neither.
   can't be reached, nothing changes and it is tried again, less and less often.
 - **What comes later** is a part of the story it goes on with, not a new one. A
   look is shown the 12 stories that moved last, by number, and says which one a
-  new story is `partOf`. Where it doesn't, the lines do: those that wait are
-  marked with the story they were told in, and one told mostly (60%) from such
-  lines goes on with that story. Else words do (`sameStory`): two of the same
-  for what it was about, names aside, within six sim hours. Only lines not told
-  yet count, so one told again with nothing new is dropped.
+  new story is `partOf`. That counts only if what they were about has a word in
+  common, names aside (`onTopic`): a small model says it of whatever happened
+  next. Else it is linked with that one, unless the lines tell more: those that
+  wait are marked with the story they were told in, and one told mostly (60%)
+  from such lines goes on with that story, if they said five new things in it at
+  least. Else words do (`sameStory`): two of the same for what it was about,
+  names aside, within six sim hours. Only lines not told yet count, so one told
+  again with nothing new is dropped.
 - **Another story that grew out of one** is kept on its own and linked to it
   (`cameFrom`). Neither can point at one older than those 12.
 - A story, or a new part, in which they said fewer than three things isn't kept:
@@ -871,10 +874,12 @@ strength. The weights were fitted on 200 stories from a saved world and agree
 with one reader's own marks on 22 of them at 0.72 (correlation).
 
 **Told in full.** The same request also has the story told from its own lines
-(up to 24,000 characters), like a page of a diary: a title, two or three
-sentences, then all of it, as long as what happened needs. The first look can't:
-it reads a whole day and doesn't know yet which story is big. A later part is
-told on from what is written down already.
+(all of them: a cut would hit the biggest hardest), like a page of a diary: a
+title, two or three sentences, then all of it, in two to fifteen paragraphs by
+how much they said in it. The first look can't: it reads a whole day and doesn't
+know yet which story is big. Nor is what it made of the end passed on: a grab at
+a card, once called a success, was told as one every time. A later part is told
+on from what is written down already.
 
 **The page.** One of at least `pageFrom` (40) becomes
 `wiki/stories/<date>-<about>-<n>.md` under its title, told in short, then in

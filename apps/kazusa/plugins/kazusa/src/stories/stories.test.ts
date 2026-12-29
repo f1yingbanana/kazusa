@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   answersIn,
   blocksOf,
-  excerptOf,
   highest,
   type Line,
   numbered,
+  paragraphsFor,
   sameStory,
   storiesIn,
   strengthOf,
@@ -127,6 +127,22 @@ describe("the stories in an answer", () => {
     expect(nap.partOf).toBeUndefined();
   });
 
+  it("is another story when it is said to go on with one and come from it", () => {
+    const one = {
+      after: "cake",
+      blocks: [1],
+      ended: "",
+      over: "yes",
+      telling: "",
+    };
+    const [cake] = storiesIn(
+      JSON.stringify({ stories: [{ ...one, partOf: "K2", cameFrom: "K2" }] }),
+      blocks,
+    );
+    expect(cake.partOf).toBeUndefined();
+    expect(cake.cameFrom).toBe("K2");
+  });
+
   it("joins those told from the same lines of theirs, and loses nothing of either", () => {
     const own = blocksOf(
       ["a", "a", "b", "b", "c", "d"].map((chat, i) =>
@@ -189,19 +205,8 @@ it("knows a story it goes on with, by what it was about and when", () => {
   expect(known("Mara after Tobi", 0, 30)).toBe(false);
 });
 
-it("shortens a long story to what is theirs, and more of its end", () => {
-  const talk = Array.from({ length: 400 }, (_, i) =>
-    line("huddle:a", i, {
-      own: i % 4 === 0,
-      text: `${i % 4 === 0 ? "you" : "Tobi"}: ${i} ${"word ".repeat(20)}`,
-    }),
-  );
-  const excerpt = excerptOf(blocksOf(talk, Infinity), () => false);
-  expect(excerpt.length).toBeLessThan(25_000);
-  const [start, end] = excerpt.split("…");
-  expect(start).toContain("you: 0 ");
-  expect(end).toContain("Tobi: 398 ");
-  expect(end.length).toBeGreaterThan(start.length);
+it("gives a story room by how much they said in it", () => {
+  expect([3, 40, 187, 900].map(paragraphsFor)).toEqual([2, 2, 9, 15]);
 });
 
 describe("strength", () => {

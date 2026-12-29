@@ -70,9 +70,7 @@ Answer with JSON only, in this shape:
 Below is one thing that happened in the life of {me}. In the lines, "you" is
 {me}.
 
-What it is about: {about} -> {ended}
-
-What {me} thought of it at first: {telling}
+What it is about: {about}
 
 ## before
 
@@ -153,18 +151,21 @@ past, with their own humor and opinions, but written with care and not like a
 text message: whole sentences that begin with a capital letter, no emoji, no
 greeting. Use the language {me} speaks in the lines.
 
-- The first line is a title: what {me} would call it later, in at most eight
-  words.
+- The first line is a title of at most eight words: what {me} would call it
+  later, by what happened in it and never again. Not "The Great …".
 - Then one paragraph of two or three sentences: what happened, how it came out,
   and what {me} makes of it now.
-- Then the whole of it, in paragraphs, for someone who wasn't there. Begin with
-  how it came about: where, with whom, and why. Go through it in order and leave
-  out no turn: each time someone came in, tried something, got away, was caught
-  or changed their mind, say who, how, and what came of it. Quote the best
-  things that were said, word for word. Write as much as happened: a few
-  sentences for a small thing, many paragraphs for one with many turns.
+- Then the whole of it, in about {paragraphs} paragraphs, for someone who wasn't
+  there. Begin with how it came about, but not with "It all started": where,
+  with whom, and why. Go through it in order and leave out no turn: each time
+  someone came in, tried something, got away, was caught or changed their mind,
+  say who, how, and what came of it. Quote the best things that were said, word
+  for word.
 
 Other things may go on in the same lines: leave out what has nothing to do with
 it, and don't tell again what is written down already. Use only what the lines
-show; "…" on its own is a gap you know nothing about. What someone only claimed
-did not happen because they said so: say who claimed it, or leave it out.
+show, and people's names rather than a guess at "he" or "she". What someone only
+claimed did not happen because they said so: say who claimed it, or leave it
+out. That goes for {me} too: a try, or a shout of victory, is not a success
+unless somebody else's words or what came next show it was. When the lines stop
+before that, say that it was tried.

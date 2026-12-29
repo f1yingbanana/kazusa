@@ -229,7 +229,7 @@ describe("looking back", () => {
     await say("mara", "Tea!", crowd);
     for (const line of ["Hot!", "Done."])
       await say("mara", line, { chatId: "huddle:tea" });
-    await say("mara", "Give me the key!");
+    for (const line of ["Give me the key!", "Now!"]) await say("mara", line);
     pass();
     replies.push({
       stories: [
@@ -248,16 +248,19 @@ describe("looking back", () => {
     );
   });
 
-  it("doesn't keep a story again that is told again all the same", async () => {
+  it.each([
+    ["not for a few words more", 3, []],
+    ["but goes on with it by what is new", 6, [["a drink", 1, 6]]],
+  ])("doesn't keep a told story again, %s", async (_, times, more) => {
     const { deps, store, replies, say, pass, story } = world();
     const crowd = {
       chatId: "group:all",
       audience: ["mara", ...Array.from({ length: 30 }, (_, i) => `p${i}`)],
     };
     for (const [times, chat] of [
-      [5, crowd],
-      [4, { chatId: "huddle:b" }],
-      [4, { chatId: "huddle:c" }],
+      [10, crowd],
+      [12, { chatId: "huddle:b" }],
+      [12, { chatId: "huddle:c" }],
     ] as const)
       for (let i = 0; i < times; i += 1) await say("mara", "Mine!", chat);
     pass();
@@ -269,22 +272,22 @@ describe("looking back", () => {
     // The crowd's lines wait for the key, and hold the soda as well.
     expect(
       store.lines("mara", 9_999).map(({ told }) => told ?? "not yet"),
-    ).toEqual([...Array(5).fill(1), ...Array(4).fill("not yet")]);
+    ).toEqual([...Array(10).fill(1), ...Array(12).fill("not yet")]);
     replies.push({ stories: [story("a drink", [1]), key([1, 2])] });
     await lookBack(deps, "mara");
     expect(about(store.stories("mara", 9))).toEqual(["Mara after the soda"]);
 
-    // With more to it, it goes on with that one, by what wasn't told yet.
-    for (let i = 0; i < 3; i += 1)
+    for (let i = 0; i < times; i += 1)
       await say("mara", "Ha!", { chatId: "huddle:d" });
     pass();
     replies.push({ stories: [story("a drink", [1, 3])] });
     await lookBack(deps, "mara");
-    expect(store.stories("mara", 9)[0]).toMatchObject({
-      about: "a drink",
-      partOf: 1,
-      ownLines: 3,
-    });
+    expect(
+      store
+        .stories("mara", 9)
+        .slice(0, -1)
+        .map(({ about, partOf, ownLines }) => [about, partOf, ownLines]),
+    ).toEqual(more);
   });
 
   it("goes on with a story it kept, and only with what is new of it", async () => {
@@ -304,10 +307,10 @@ describe("looking back", () => {
     // The model says so, by the id it was shown.
     await three("Thief!");
     replies.push({
-      stories: [{ ...story("Mara chasing Tobi", [1]), partOf: "K1" }],
+      stories: [{ ...story("the key thief", [1]), partOf: "K1" }],
     });
     await lookBack(deps, "mara");
-    expect(parts()[0]).toEqual([2, "Mara chasing Tobi", 3, 1]);
+    expect(parts()[0]).toEqual([2, "the key thief", 3, 1]);
 
     // Or its words do, when it goes on soon after.
     await three("The box!");
@@ -354,6 +357,16 @@ describe("looking back", () => {
     });
     await lookBack(deps, "mara");
     expect(links().at(-1)).toEqual(["the storm", 2]);
+
+    // Nor does it go on with one it has no word in common with, as is said.
+    for (let i = 0; i < 3; i += 1) await say("mara", "Cake!");
+    pass();
+    replies.push({ stories: [{ ...story("the cake", [1]), partOf: "K3" }] });
+    await lookBack(deps, "mara");
+    expect(store.stories("mara", 1)).toMatchObject([
+      { about: "the cake", cameFrom: 3 },
+    ]);
+    expect(store.stories("mara", 1)[0].partOf).toBeUndefined();
   });
 
   it("keeps a story that never ends as it stands, after enough looks", async () => {
@@ -432,7 +445,9 @@ it("adds up plain answers about a story, and gives a strong one a page", async (
     `${JSON.stringify(answers)}\n\nThe key\n\nI got it.\n\nI saw it.\n\nThen I ran.`,
   );
   await rate(deps, unrated);
-  expect(prompts[1]).toContain("Mara after the key -> got it");
+  expect(prompts[1]).toContain("about: Mara after the key\n");
+  // Not how a first look said it ended: the lines tell.
+  expect(prompts[1]).not.toContain("got it");
   expect(prompts[1]).toContain("you: Mine!");
   expect(prompts[1]).not.toMatch(/\{me\}/);
   // 7·2 + 5·3 + 4·(3 + 2 + 1 + 2) − 14, and two doublings of their lines.
@@ -532,9 +547,9 @@ it("adds up a story over its parts, in order, and puts what is new on its page",
   const strong = { ...answers, body: 4, rare: 4, tell: 4 };
   const next = () => store.unrated(["mara"], 4, 9);
   await kept(story("the key", [1]));
-  await kept({ ...story("the chase", [1]), partOf: "K1" });
+  await kept({ ...story("the key thief", [1]), partOf: "K1" });
   await kept({ ...story("the boat", [1]), cameFrom: "K1" });
-  await kept({ ...story("the fall", [1]), partOf: "K1" });
+  await kept({ ...story("the broken key", [1]), partOf: "K1" });
 
   // The second and fourth wait for the first.
   expect(next().map(({ story: { n } }) => n)).toEqual([1, 3]);
@@ -554,7 +569,7 @@ it("adds up a story over its parts, in order, and puts what is new on its page",
     strength: 57,
     parts: [
       { about: "the key", told: false },
-      { about: "the chase", told: false },
+      { about: "the key thief", told: false },
     ],
     to: [],
   });
@@ -570,7 +585,11 @@ it("adds up a story over its parts, in order, and puts what is new on its page",
   expect(pages[2][1]).toMatchObject({
     page: "page-1",
     strength: 58,
-    parts: [{ told: true }, { told: true }, { about: "the fall", told: false }],
+    parts: [
+      { told: true },
+      { told: true },
+      { about: "the broken key", told: false },
+    ],
     to: ["page-2"],
   });
   expect(next()).toEqual([]);
