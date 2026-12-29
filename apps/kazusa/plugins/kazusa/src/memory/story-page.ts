@@ -28,8 +28,8 @@ const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
 const SLUG_CHARS = 60;
 
 /**
- * The page's id: its date, then what it is about where Latin letters can say
- * it, else `n`.
+ * The page's id: its date, what it is about where Latin letters can say it, and
+ * `n`, so that no two are the same and one tried again keeps its own.
  */
 export function storyId(date: string, about: string, n: number): string {
   const slug = about
@@ -39,7 +39,7 @@ export function storyId(date: string, about: string, n: number): string {
     .replace(/[^a-z0-9]+/g, "-")
     .slice(0, SLUG_CHARS)
     .replace(/^-+|-+$/g, "");
-  return `${date}-${slug || n}`;
+  return `${date}-${slug && `${slug}-`}${n}`;
 }
 
 /** A link to a page under `label`, whatever a visitor's name has in it. */

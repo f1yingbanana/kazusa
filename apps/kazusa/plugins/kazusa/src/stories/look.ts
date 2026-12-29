@@ -278,7 +278,7 @@ export async function lookBack(
     // No answer to these lines (a refusal, say): they wait like a story still
     // going, and are let go in the end, so nothing is asked about forever.
     for (const { sequence, looks } of lines)
-      if (looks < config.patience) waiting.add(sequence);
+      if (looks + 1 < config.patience) waiting.add(sequence);
     store.lookedBack(agentId, { at, stories: [], read, waiting });
     throw error;
   }
@@ -299,7 +299,7 @@ export async function lookBack(
   for (const story of told) {
     const its = story.blocks.map((i) => blocks[i].lines);
     const all = its.flat();
-    if (!story.over && all.every(({ looks }) => looks < config.patience)) {
+    if (!story.over && all.every(({ looks }) => looks + 1 < config.patience)) {
       for (const { sequence } of all) waiting.add(sequence);
       continue;
     }

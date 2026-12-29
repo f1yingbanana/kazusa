@@ -333,7 +333,7 @@ describe("looking back", () => {
   });
 
   it("keeps a story that never ends as it stands, after enough looks", async () => {
-    const { deps, store, replies, say, pass, story } = world({ patience: 2 });
+    const { deps, store, replies, say, pass, story } = world({ patience: 3 });
     for (let i = 0; i < 3; i += 1) await say("mara", "Where is it?");
     pass();
     for (let look = 0; look < 3; look += 1) {
@@ -366,7 +366,7 @@ describe("looking back", () => {
   });
 
   it("tries lines again that got no answer, but not forever", async () => {
-    const { deps, store, replies, say, pass } = world({ patience: 1 });
+    const { deps, store, replies, say, pass } = world({ patience: 2 });
     for (let i = 0; i < 3; i += 1) await say("mara", "Hey.");
     pass();
     replies.push("I'd rather not.", "Still no.");

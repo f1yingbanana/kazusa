@@ -1115,13 +1115,13 @@ function createStore({
      FROM visitor JOIN messages m ON m.n = (
        SELECT n FROM messages WHERE sender = visitor.id
        ORDER BY timestamp DESC LIMIT 1)
-     WHERE m.sender = :name OR m.sender_name = :name COLLATE NOCASE
-     ORDER BY m.timestamp DESC`,
+     WHERE m.sender = :name OR m.sender_name = :name COLLATE NOCASE`,
   );
-  const heardThem = db.prepare(
-    `SELECT 1 FROM messages m CROSS JOIN received r
+  const heardThemAt = db.prepare(
+    `SELECT m.timestamp AS at FROM messages m CROSS JOIN received r
      WHERE m.sender = :id AND r.participant = :who AND r.chat = m.chat
-       AND r.sequence = m.sequence AND r.n = m.n LIMIT 1`,
+       AND r.sequence = m.sequence AND r.n = m.n
+     ORDER BY m.timestamp DESC LIMIT 1`,
   );
   const vectorsHeard = db.prepare(
     `SELECT ${CHUNK}, v.vector FROM chunk_audience a
@@ -1644,9 +1644,12 @@ function createStore({
     lastName: (sender) =>
       (named.get(sender) as { name: string } | undefined)?.name,
     visitorNamed: (participant, name) =>
-      (visitorsCalled.all({ name }) as { id: string; name: string }[]).find(
-        ({ id }) => heardThem.get({ id, who: participant }),
-      ),
+      (visitorsCalled.all({ name }) as { id: string; name: string }[])
+        .flatMap((visitor) => {
+          const heard = heardThemAt.get({ id: visitor.id, who: participant });
+          return heard ? [{ visitor, at: heard.at as number }] : [];
+        })
+        .sort((a, b) => b.at - a.at)[0]?.visitor,
     together([one, other], chatId, since) {
       const chat = numberOf(chatId);
       return (

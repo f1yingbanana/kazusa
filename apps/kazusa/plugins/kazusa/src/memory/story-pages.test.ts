@@ -135,7 +135,7 @@ const said = (text: string) => ({
 describe("a story's page", () => {
   it("tells it with links, and dates it", () => {
     const id = keep();
-    expect(id).toBe("2026-03-08-mara-after-the-stolen-lantern");
+    expect(id).toBe("2026-03-08-mara-after-the-stolen-lantern-1");
     const text = read(`stories/${id}.md`);
     expect(text).toContain("[[discord-abc123|saltyfan]] bet me");
     expect(text).toContain("with [[tobin-vell|Tobin Vell]] and");
@@ -148,7 +148,7 @@ describe("a story's page", () => {
       problems: [],
     });
     // Another that day about the same is another page.
-    expect(keep({ n: 2 })).toBe(`${id}-2`);
+    expect(keep({ n: 2 })).toBe(id.replace(/1$/, "2"));
   });
 
   it("goes on with what came later, and keeps what people wrote", () => {
@@ -282,6 +282,18 @@ describe("a story's page", () => {
     expect(storyId("2026-03-08", "盗まれた灯り", 7)).toBe("2026-03-08-7");
   });
 
+  it("never writes over another's page, and tells one tried again once", () => {
+    const ids = [
+      keep({ n: 1, about: "lantern chase" }),
+      keep({ n: 2, about: "lantern chase-3" }),
+      keep({ n: 3, about: "lantern chase" }),
+    ];
+    expect(new Set(ids).size).toBe(3);
+    const before = read(`stories/${ids[2]}.md`);
+    expect(keep({ n: 3, about: "lantern chase" })).toBe(ids[2]);
+    expect(read(`stories/${ids[2]}.md`)).toBe(before);
+  });
+
   it("links whole names only, each once, the longest it goes by", () => {
     expect(
       withLinks("Marathon day. Mara Vell ran, Mara won.", [
@@ -339,8 +351,8 @@ describe("recalling a story", () => {
       said("Remember the lantern chase with the thief on the pier?"),
     );
     expect(ids.filter((id) => id.startsWith("2026-"))).toEqual([
-      "2026-03-08-lantern-chase-number-1",
-      "2026-03-08-lantern-chase-number-3",
+      "2026-03-08-lantern-chase-number-1-1",
+      "2026-03-08-lantern-chase-number-3-3",
     ]);
   });
 

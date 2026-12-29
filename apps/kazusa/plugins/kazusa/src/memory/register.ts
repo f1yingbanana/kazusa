@@ -1065,10 +1065,7 @@ export function registerMemory(
       const wiki = path.join(workspaceOf(agentId), "wiki");
       const fileOf = (id: string) =>
         path.join(wiki, readSource(wiki, id, "story").path);
-      const wanted = storyId(parts[0].date, parts[0].about, n);
-      const id =
-        written ??
-        (readSource(wiki, wanted).exists ? `${wanted}-${n}` : wanted);
+      const id = written ?? storyId(parts[0].date, parts[0].about, n);
       const { candidates } = sightOf(index, {
         agentId,
         now: deps.clock.time(),
@@ -1141,10 +1138,11 @@ export function registerMemory(
             touched.set(place, { id: place, names: [] });
         return [...touched.values()];
       };
-      // One whose page a person deleted since is written again, whole.
-      const gone = !readSource(wiki, id).exists;
+      // Whole the first time, also over a try that wasn't noted down, and when
+      // a person deleted the page since.
+      const whole = !written || !readSource(wiki, id).exists;
       const told = parts
-        .filter((part) => gone || !part.told)
+        .filter((part) => whole || !part.told)
         .map((part) => ({ part, touched: inIt(part) }));
       const stories = index.personal(agentId);
       const others = [
@@ -1157,7 +1155,7 @@ export function registerMemory(
             page === undefined
               ? storyText(part, touched)
               : withPart(page, part, touched),
-          raw,
+          whole ? undefined : raw,
         )!;
         next = withStrength(next, strength);
         for (const { how, other } of others)

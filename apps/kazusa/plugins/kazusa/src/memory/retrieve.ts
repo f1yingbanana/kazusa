@@ -600,9 +600,10 @@ export function retrieve(
       ).flat(),
     ),
   ];
-  // Their stories are ranked on their own (`STORY`), so that hundreds of them
-  // never take the places of what else they know.
+  // Their stories are searched and ranked on their own (`STORY`), so that
+  // hundreds of them never take the places of what else they know.
   const isStory = (id: string): boolean => personal.get(id)?.kind === "story";
+  const hasStories = [...personal.keys()].some(isStory);
   /** The words each story shares with the moment, against its best match. */
   const storyWords = new Map<string, number>();
   const storyNear = new Map<string, number>();
@@ -611,10 +612,11 @@ export function retrieve(
   };
   const keywordLists = searchTexts(request).map((query) => {
     const found = index.search(agentId, query).filter(visible);
-    const top = found[0]?.score ?? 0;
-    const told = found.filter(
-      (hit) => isStory(hit.pageId) && hit.score >= top * KEYWORD_FLOOR,
-    );
+    const stories = hasStories
+      ? index.search(agentId, query, { stories: true }).filter(visible)
+      : [];
+    const top = Math.max(found[0]?.score ?? 0, stories[0]?.score ?? 0);
+    const told = stories.filter((hit) => hit.score >= top * KEYWORD_FLOOR);
     const shared = index.wordsMatched(agentId, query, [
       ...new Set(told.map((hit) => hit.pageId)),
     ]);
@@ -627,7 +629,6 @@ export function retrieve(
       if ((shared.get(pageId) ?? 0) >= needed)
         raise(storyWords, pageId, score / top);
     const hits = found
-      .filter((hit) => !isStory(hit.pageId))
       .map((hit) =>
         hit.scope === scope
           ? { ...hit, score: hit.score * PERSONAL_BOOST }
@@ -673,11 +674,12 @@ export function retrieve(
     interleave(
       vectors.map((vector) => {
         const ids: string[] = [];
+        if (hasStories)
+          for (const { pageId, score } of index
+            .nearest(agentId, vector, { stories: true })
+            .filter(visible))
+            raise(storyNear, pageId, score);
         for (const hit of index.nearest(agentId, vector).filter(visible)) {
-          if (isStory(hit.pageId)) {
-            raise(storyNear, hit.pageId, hit.score);
-            continue;
-          }
           if (hit.score < SEMANTIC_FLOOR) break;
           reach(hit.pageId, hit.text);
           if (ids.includes(hit.pageId)) continue;

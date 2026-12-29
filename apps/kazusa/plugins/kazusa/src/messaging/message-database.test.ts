@@ -441,6 +441,9 @@ describe("message database", () => {
     const lines: [string, string, string[]][] = [
       ["guest:1", "Ann", ["alice"]],
       ["guest:2", "Ann", ["bob"]],
+      ["guest:4", "Dee", ["alice"]],
+      ["guest:5", "Dee", ["alice", "bob"]],
+      ["guest:4", "Dee", ["bob"]],
       ["guest:3", "Old Name", ["alice"]],
       ["guest:3", "New Name", ["alice"]],
       ["carol", "Carol", ["alice"]],
@@ -455,6 +458,9 @@ describe("message database", () => {
       name: "Ann",
     });
     expect(store.visitorNamed("bob", "Ann")?.id).toBe("guest:2");
+    // And to them last, whoever else they write to since.
+    expect(store.visitorNamed("alice", "Dee")?.id).toBe("guest:5");
+    expect(store.visitorNamed("bob", "Dee")?.id).toBe("guest:4");
     expect(store.visitorNamed("alice", "New Name")?.id).toBe("guest:3");
     expect(store.visitorNamed("alice", "guest:3")?.name).toBe("New Name");
     expect(store.visitorNamed("alice", "Old Name")).toBeUndefined();

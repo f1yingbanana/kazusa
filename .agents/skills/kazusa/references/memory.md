@@ -96,7 +96,7 @@ workspaces/<agent_id>/                PERSONAL (the character's mind)
     ├── characters/<id>.md            people (same id as the world page; a visitor's is
     │                                 their id without `guest:`, kept in `peer_id`)
     ├── concepts/<id>.md              places and views on world concepts, or their own
-    ├── stories/<date>-<about>.md     what happened to them, one page each (§7.8)
+    ├── stories/<date>-<about>-<n>.md what happened to them, one page each (§7.8)
     └── days/<YYYY-MM-DD>.md          one per sim day, written in sleep
 
 .state/kazusa/memory-vectors.sqlite   embeddings (cache, rebuildable)
@@ -822,9 +822,11 @@ them and says which stories are in them. Code counts; nothing waits for a quiet
 moment or for sleep, since some characters have neither.
 
 - A line is set aside ten sim minutes after it was said, if they took it in
-  (read, for a text), cut to 150 characters. In a chat of more than 20, only
-  their own lines and those naming them. The first pass begins at the present,
-  and so does one that finds itself more than 48 sim hours behind.
+  (read, for a text), cut to 150 characters. A text read later than that is
+  missed: 1% of them in the last 15,000 messages before 3 December. In a chat of
+  more than 20, only their own lines and those naming them. The first pass
+  begins at the present, and so does one that finds itself more than 48 sim
+  hours behind.
 - A block is one place or one talk. A chat that is never quiet is cut into
   stretches of 3,000 characters: as one block of hours, every story in it had
   the same lines and so the same strength.
@@ -865,7 +867,7 @@ strength. The weights were fitted on 200 stories from a saved world and agree
 with one reader's own marks on 22 of them at 0.72 (correlation).
 
 **The page.** One of at least `pageFrom` (40) becomes
-`wiki/stories/<date>-<about>.md`, told as they'd tell it, with `date`,
+`wiki/stories/<date>-<about>-<n>.md`, told as they'd tell it, with `date`,
 `strength`, how it ended as its `summary`, and who and what is in it as links
 and `touched`. Anyone the telling names who has no page of theirs gets one, with
 the story as its first note, visitors included, known also by the short of their
