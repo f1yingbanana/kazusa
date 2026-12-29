@@ -100,6 +100,7 @@ const part = (more: Partial<Kept["parts"][number]> = {}) => ({
   ended: "won it back on the pier",
   telling:
     "saltyfan bet me I'd never catch the thief. I chased him down the pier with Tobin Vell and won the lantern back.",
+  account: "",
   over: true,
   date: "2026-03-08",
   cast: [VISITOR, { id: "tobin-vell", name: "Tobin Vell" }],
@@ -317,6 +318,41 @@ describe("recalling a story", () => {
     expect(other.onYourMind).not.toContain("lantern");
     expect(await call("recall", { query: "stolen lantern" })).toContain(
       "chased him down the pier",
+    );
+  });
+
+  it("comes to mind in short, and is recalled in full", async () => {
+    const id = keep({
+      parts: [
+        part({
+          account:
+            "It began at breakfast. Hope Marrow had hidden the oil.\n\n## So I ran.\nI fell off the crane, twice.",
+        }),
+        part({
+          telling: "Sold it.",
+          account: "A gull took the coins at noon.",
+          date: "2026-03-10",
+        }),
+      ],
+    });
+    // Whoever only the full account names is in it too.
+    expect(read(`stories/${id}.md`)).toContain(
+      "[[hope-marrow|Hope Marrow]] had hidden the oil.\n\n",
+    );
+    const { onYourMind } = await memory.prefetch(
+      said("Did anyone catch that lantern thief on the pier?"),
+      { turn: true },
+    );
+    expect(onYourMind).toContain("chased him down the pier");
+    expect(onYourMind).toContain("Sold it.");
+    expect(onYourMind).not.toMatch(/breakfast|crane|gull/);
+    const recalled = await call("recall", {
+      query: "Mara after the stolen lantern",
+    });
+    expect(recalled).toMatch(/breakfast[^]*crane, twice[^]*Sold it[^]*gull/);
+    // Also by a turn only the full account has.
+    expect(await call("recall", { query: "gull coins noon" })).toContain(
+      "stolen lantern",
     );
   });
 

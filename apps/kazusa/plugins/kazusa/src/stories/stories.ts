@@ -234,8 +234,8 @@ export function sameStory<T extends Told>(
     .toSorted((a, b) => b.to - a.to)[0];
 }
 
-/** Characters of a story the questions are asked about. */
-const EXCERPT_CHARS = 7_000;
+/** Characters of a story that are asked about, and that it is told from. */
+const EXCERPT_CHARS = 12_000;
 
 /**
  * A story's lines, short enough to ask about: each block has room by its
@@ -303,8 +303,24 @@ const ANSWERS = z.object({
 /** Six plain questions about a story, each answered from 0 to 4. */
 export type Answers = z.infer<typeof ANSWERS>;
 
-export const answersIn = (reply: string): Answers =>
-  ANSWERS.parse(jsonIn(reply));
+/**
+ * What a reply answers, and the account under it: plain text, since a small
+ * model breaks long text in JSON.
+ */
+export function answersIn(reply: string): {
+  readonly answers: Answers;
+  readonly account: string;
+} {
+  const json = /\{[^{}]*\}/.exec(reply);
+  if (!json) throw new Error("The reply holds no JSON.");
+  return {
+    answers: ANSWERS.parse(JSON.parse(json[0])),
+    account: reply
+      .slice(json.index + json[0].length)
+      .replace(/^(?:```.*|#+ )/gm, "")
+      .trim(),
+  };
+}
 
 /** The most of each, over the parts of one story. */
 export const highest = (all: readonly Answers[]): Answers =>

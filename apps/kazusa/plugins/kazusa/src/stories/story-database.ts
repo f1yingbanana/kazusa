@@ -16,6 +16,8 @@ export interface Story {
   /** False when it was kept as it stood, still going. */
   readonly over: boolean;
   readonly telling: string;
+  /** In full, once it is asked about; empty before. */
+  readonly account: string;
   /** How many of its lines were theirs. */
   readonly ownLines: number;
   /** Absent until the questions about it are answered. */
@@ -43,7 +45,10 @@ export type Reference = { readonly kept: number } | { readonly told: number };
 
 export interface NewStory
   extends
-    Omit<Story, "n" | "page" | "answers" | "strength" | "partOf" | "cameFrom">,
+    Omit<
+      Story,
+      "n" | "account" | "page" | "answers" | "strength" | "partOf" | "cameFrom"
+    >,
     Company {
   /** Its lines, for its questions; forgotten once they are answered. */
   readonly excerpt: string;
@@ -112,10 +117,18 @@ export interface StoryStore {
   /** The story `n` is a part of, up to `n`. */
   whole(n: number): Whole;
   /**
-   * What was answered about `n`, and what its story comes to with it: how
-   * strong, and the page that now tells all of it so far.
+   * What was answered about `n`, its account, and what its story comes to with
+   * it: how strong, and the page that now tells all of it so far.
    */
-  rate(n: number, answers: Answers, strength: number, page?: string): void;
+  rate(
+    n: number,
+    rated: {
+      readonly answers: Answers;
+      readonly account: string;
+      readonly strength: number;
+      readonly page?: string;
+    },
+  ): void;
   /** Someone's kept stories, newest first. */
   stories(agentId: string, limit: number): Story[];
 }
@@ -145,6 +158,7 @@ CREATE TABLE IF NOT EXISTS stories (
   ended TEXT NOT NULL,
   over INTEGER NOT NULL,
   telling TEXT NOT NULL,
+  account TEXT NOT NULL DEFAULT '',
   own_lines INTEGER NOT NULL,
   company TEXT NOT NULL,
   part_of INTEGER,
@@ -195,6 +209,7 @@ interface StoryRow {
   readonly ended: string;
   readonly over: number;
   readonly telling: string;
+  readonly account: string;
   readonly own_lines: number;
   readonly company: string;
   readonly part_of: number | null;
@@ -215,6 +230,7 @@ const decode = (row: StoryRow): Story => ({
   ended: row.ended,
   over: row.over === 1,
   telling: row.telling,
+  account: row.account,
   ownLines: row.own_lines,
   ...(row.answers === null
     ? {}
@@ -304,7 +320,7 @@ function createStore(file: string): StoryStore {
   );
   const tried = db.prepare("UPDATE stories SET tries = tries + 1 WHERE n = ?");
   const rate = db.prepare(
-    "UPDATE stories SET answers = ?, strength = ?, excerpt = NULL WHERE n = ?",
+    "UPDATE stories SET answers = ?, account = ?, strength = ?, excerpt = NULL WHERE n = ?",
   );
   const onPage = db.prepare(
     `UPDATE stories SET page = :page
@@ -437,9 +453,9 @@ function createStore(file: string): StoryStore {
         to: (pagesTo.all(first) as { page: string }[]).map(({ page }) => page),
       };
     },
-    rate(n, answers, strength, page) {
+    rate(n, { answers, account, strength, page }) {
       transaction(() => {
-        rate.run(JSON.stringify(answers), strength, n);
+        rate.run(JSON.stringify(answers), account, strength, n);
         if (page) onPage.run({ page, first: firstOf(n), n });
       });
     },

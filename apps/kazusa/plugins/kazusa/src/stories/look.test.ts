@@ -396,14 +396,19 @@ it("adds up plain answers about a story, and gives a strong one a page", async (
   await lookBack(deps, "mara");
   const [unrated] = store.unrated(["mara"], 4, 9);
   const answers = { body: 3, stake: 2, hurt: 1, rare: 2, known: 2, tell: 3 };
-  replies.push(answers);
+  replies.push(`${JSON.stringify(answers)}\n\nI saw it.\n\nThen I ran.`);
   await rate(deps, unrated);
   expect(prompts[1]).toContain("Mara after the key -> got it");
   expect(prompts[1]).toContain("you: Mine!");
   expect(prompts[1]).not.toMatch(/\{me\}/);
   // 7·2 + 5·3 + 4·(3 + 2 + 1 + 2) − 14, and two doublings of their lines.
   expect(store.stories("mara", 9)).toMatchObject([
-    { answers, strength: 52, page: "page-1" },
+    {
+      answers,
+      account: "I saw it.\n\nThen I ran.",
+      strength: 52,
+      page: "page-1",
+    },
   ]);
   expect(pages).toMatchObject([
     [
@@ -414,6 +419,8 @@ it("adds up plain answers about a story, and gives a strong one a page", async (
           {
             about: "Mara after the key",
             ended: "got it",
+            telling: "I was after it: Mara after the key.",
+            account: "I saw it.\n\nThen I ran.",
             date: "2026-01-05",
             told: false,
             cast: [{ id: "guest:1", name: "Ann" }],

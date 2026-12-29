@@ -264,6 +264,12 @@ export function firstSentence(value: string): string {
   return flat.match(/^.+?[.!?。！？](?=\s|$)/u)?.[0] ?? flat;
 }
 
+export const paragraphsOf = (text: string): string[] =>
+  text
+    .split(/\r?\n\s*\r?\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+
 /** Non-empty lines, each wrapped bullet joined back into one line. */
 function bulletLines(body: string): string[] {
   const lines: string[] = [];

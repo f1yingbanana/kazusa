@@ -9,7 +9,7 @@ import {
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { WorldModel } from "./knowledge.ts";
-import { parsePage, type Page } from "./page.ts";
+import { paragraphsOf, parsePage, type Page } from "./page.ts";
 import { anyOf, mergeTiers, Speller, type SpelledQuery } from "./spelling.ts";
 
 export const WORLD_SCOPE = "world";
@@ -76,7 +76,9 @@ export function chunksOf(page: Page): Array<{
     // Search text only: no L0 passage is ever rendered, so its join never
     // reaches a model (bench vectors are keyed by this exact text).
     open("L0", [page.name, ...page.aliases, page.summary].join(" · ")),
-    ...(page.lead ? [open("L1", page.lead)] : []),
+    ...(page.kind === "story" ? paragraphsOf(page.lead) : [page.lead])
+      .filter(Boolean)
+      .map((text) => open("L1", text)),
     // One bullet or paragraph at a time: long sections otherwise lose to any
     // short page that mentions the word once.
     // A part only the page's own character knows is never looked up.

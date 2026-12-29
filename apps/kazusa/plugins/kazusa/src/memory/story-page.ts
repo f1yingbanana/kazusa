@@ -1,5 +1,5 @@
 import { shortDate } from "../context-engine/format.ts";
-import { LINKED, parsePage } from "./page.ts";
+import { LINKED, paragraphsOf, parsePage } from "./page.ts";
 import { sectionOf, withField, withSection } from "./writes.ts";
 
 /**
@@ -13,7 +13,10 @@ export interface StoryPart {
   readonly ended: string;
   /** False when it was still going. */
   readonly over: boolean;
+  /** In two or three sentences: what comes to mind of it. */
   readonly telling: string;
+  /** In full, in paragraphs; empty when there is none. */
+  readonly account: string;
   /** Sim date it began on. */
   readonly date: string;
 }
@@ -109,11 +112,24 @@ export function withLinks(text: string, pages: readonly Linkable[]): string {
   return linked;
 }
 
+/** A part in short, then in full under it, with links. */
+const toldIn = (
+  { ended, telling, account }: StoryPart,
+  touched: readonly Linkable[],
+): string =>
+  withLinks(
+    [flat(telling) || flat(ended), ...paragraphsOf(account).map(flat)].join(
+      "\n\n",
+    ),
+    touched,
+  );
+
 /** The page of a story of one part so far. */
 export function storyText(
-  { about, ended, telling, date }: StoryPart,
+  part: StoryPart,
   touched: readonly Linkable[],
 ): string {
+  const { about, ended, date } = part;
   return [
     "---",
     `name: ${JSON.stringify(flat(about))}`,
@@ -124,7 +140,7 @@ export function storyText(
     "",
     `# ${flat(about)}`,
     "",
-    withLinks(flat(telling) || flat(ended), touched),
+    toldIn(part, touched),
     "",
   ].join("\n");
 }
@@ -134,13 +150,14 @@ const AFTER_PARTS = new RegExp(`^## (?:${LINKED}|Notes)[ \\t]*$`, "m");
 /** The page with what came later, under its day and how it ended. */
 export function withPart(
   raw: string,
-  { about, ended, over, telling, date }: StoryPart,
+  part: StoryPart,
   touched: readonly Linkable[],
 ): string {
+  const { about, ended, over, date } = part;
   const section = [
     `## ${shortDate(date)}: ${flat(over ? ended : about)}`,
     "",
-    withLinks(flat(telling) || flat(ended), touched),
+    toldIn(part, touched),
     "",
   ].join("\n");
   const at = raw.search(AFTER_PARTS);

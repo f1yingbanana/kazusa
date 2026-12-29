@@ -159,7 +159,7 @@ it("shortens a long story to what is theirs, and more of its end", () => {
     }),
   );
   const excerpt = excerptOf(blocksOf(talk), () => false);
-  expect(excerpt.length).toBeLessThan(8_000);
+  expect(excerpt.length).toBeLessThan(13_000);
   const [start, end] = excerpt.split("…");
   expect(start).toContain("you: 0 ");
   expect(end).toContain("Tobi: 198 ");
@@ -192,7 +192,19 @@ describe("strength", () => {
   });
 
   it("takes only answers on the scale", () => {
-    expect(answersIn(JSON.stringify(all(2)))).toEqual(all(2));
+    expect(answersIn(JSON.stringify(all(2)))).toEqual({
+      answers: all(2),
+      account: "",
+    });
+    // Told under them in plain text, whatever is in it.
+    expect(
+      answersIn(
+        `\`\`\`json\n${JSON.stringify(all(1))}\n\`\`\`\n\n## The key\n\nI said "{mine}".\n\nHe ran.\n`,
+      ),
+    ).toEqual({
+      answers: all(1),
+      account: 'The key\n\nI said "{mine}".\n\nHe ran.',
+    });
     expect(() => answersIn(JSON.stringify(all(5)))).toThrow();
     expect(() => answersIn('{"body": 1}')).toThrow();
   });

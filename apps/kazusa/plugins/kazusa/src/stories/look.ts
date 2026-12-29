@@ -85,7 +85,7 @@ const REMINDERS = 12;
 /** Kept parts of stories that what it tells is checked against. */
 const RECENT = 50;
 const LOOK_TOKENS = 4_000;
-const QUESTION_TOKENS = 1_000;
+const QUESTION_TOKENS = 2_000;
 const HOUR_MS = 3_600_000;
 
 const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -355,9 +355,10 @@ export async function lookBack(
 }
 
 /**
- * Asks the plain questions about one kept story, and adds the answers up with
- * those about its earlier parts: a strong one becomes a page, or goes onto the
- * page it has. A story nobody would answer about is kept without a strength.
+ * Asks the plain questions about one kept story and has it told in full, now
+ * that it stands alone with all its lines, and adds the answers up with those
+ * about its earlier parts: a strong one becomes a page, or goes onto the page
+ * it has. A story nobody would answer about is kept without a strength.
  */
 export async function rate(
   { store, config, text, nameOf, ask, keepPage }: LookDeps,
@@ -372,12 +373,13 @@ export async function rate(
       text("story-memory#story", { me, about, ended }, context),
       excerpt,
       text("story-memory#questions", { me }, context),
+      text("story-memory#account", { me }, context),
     ].join("\n\n"),
     QUESTION_TOKENS,
     signal,
   );
   try {
-    const answers = answersIn(reply);
+    const { answers, account } = answersIn(reply);
     const { parts, from, to } = store.whole(story.n);
     const strength = strengthOf(
       highest([answers, ...parts.flatMap((part) => part.answers ?? [])]),
@@ -392,6 +394,7 @@ export async function rate(
             strength,
             parts: parts.map(({ page: told, from: began, ...part }) => ({
               ...part,
+              ...(part.n === story.n ? { account } : {}),
               date: dayOf(began),
               told: told !== undefined,
             })),
@@ -399,7 +402,7 @@ export async function rate(
             ...(from ? { from } : {}),
             to,
           });
-    store.rate(story.n, answers, strength, page);
+    store.rate(story.n, { answers, account, strength, page });
   } catch (error) {
     // Counted, so that nothing is asked about forever.
     store.unanswered(story.n);

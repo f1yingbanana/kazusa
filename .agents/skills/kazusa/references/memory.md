@@ -866,18 +866,23 @@ A story whose questions got no usable answer four times is kept without a
 strength. The weights were fitted on 200 stories from a saved world and agree
 with one reader's own marks on 22 of them at 0.72 (correlation).
 
+**Told in full.** The same request also has the story told from its own lines
+(up to 12,000 characters), as long as what happened needs. The first look can't:
+it reads a whole day and doesn't know yet which story is big, so it tells each
+in two or three sentences (20 to 49 words in the lab, for the biggest too).
+
 **The page.** One of at least `pageFrom` (40) becomes
-`wiki/stories/<date>-<about>-<n>.md`, told as they'd tell it, with `date`,
-`strength`, how it ended as its `summary`, and who and what is in it as links
-and `touched`. Anyone the telling names who has no page of theirs gets one, with
-the story as its first note, visitors included, known also by the short of their
-name ("ann" for "ann (night courier)"). Each later part becomes a section under
-its day (`## Mar 10: lost it to Hope`); `summary` is then how it stands now,
-`seen` that day, and what people wrote on the page stays. `## Linked stories`,
-on both pages, says what it came out of and led to. Weaker ones are only
-counted. In the lab week that is about 5 pages a day for the busiest two
-characters and under 1 for a calm one. Sleep never rewrites a story, and none is
-published.
+`wiki/stories/<date>-<about>-<n>.md`, told in short, then in full, as they'd
+tell it, with `date`, `strength`, how it ended as its `summary`, and who and
+what is in it as links and `touched`. Anyone the telling names who has no page
+of theirs gets one, with the story as its first note, visitors included, known
+also by the short of their name ("ann" for "ann (night courier)"). Each later
+part becomes a section under its day (`## Mar 10: lost it to Hope`); `summary`
+is then how it stands now, `seen` that day, and what people wrote on the page
+stays. `## Linked stories`, on both pages, says what it came out of and led to.
+Weaker ones are only counted. In the lab week that is about 5 pages a day for
+the busiest two characters and under 1 for a calm one. Sleep never rewrites a
+story, and none is published.
 
 **How easily it is recalled** (`storyActivation`), on the scale of familiarity
 (§7.7): what happened counts as many uses as it was strong, and each time it
@@ -896,10 +901,10 @@ prompt counts for nothing.
 A story has to be about the moment (0.38 before the rest is added), however big
 it was. With no vectors, words stand in for the cosine: two at least and 40% of
 those searched for, or the only one. At most `MAX_STORIES` (2) from 0.45 up are
-shown: how it began, its latest part and its links, the rest with `recall`.
-Stories are ranked among themselves, out of the keyword, semantic and link
-signals, so hundreds of them never crowd out other pages; the one or two shown
-count toward the length like any entry.
+shown: in short how it began, its latest part and its links. The full account
+and the parts between come with `recall`. Stories are ranked among themselves,
+out of the keyword, semantic and link signals, so hundreds of them never crowd
+out other pages; the one or two shown count toward the length like any entry.
 
 **Comparing**: `GET /kazusa/memory/stories?agent=` (who may manage the world)
 gives someone's stories, newest first, with their answers, strength and page;
@@ -921,7 +926,9 @@ were missing. 8 of those 9 had been told, then joined into another story, which
 no longer happens. Known faults: pages about what others did while they only
 watched, visitors' claims told as fact, one story told as two. By words alone 9
 of the 156 would now be parts of another, all rightly. How well Gemma answers
-`partOf` and `cameFrom` is not yet measured, nor is a run without the joining.
+`partOf` and `cameFrom` is not yet measured, nor is a run without the joining,
+nor the full accounts. The run began at 06:00, so it left out the night before,
+the busiest hours of three of them, and one of the biggest moments with it.
 
 **What recall showed** (no model asked): 63 pages from the lab week, 22
 questions about the big ones in other words, matched by words alone. The right

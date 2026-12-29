@@ -1079,7 +1079,7 @@ export function registerMemory(
       /** Who and what a part has in it; whoever had no page gets one. */
       const inIt = ({ cast, places, ...part }: (typeof parts)[number]) => {
         const personal = index.personal(agentId);
-        const words = `${part.about}. ${part.ended}. ${part.telling}`;
+        const words = `${part.about}. ${part.ended}. ${part.telling}\n${part.account}`;
         const touched = new Map<string, Linkable>();
         for (const person of cast) {
           if (isUser(person.id) || person.id === agentId) continue;

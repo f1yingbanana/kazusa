@@ -10,8 +10,9 @@ user-invocable: false
 
 Characters never read this. A cheap model does, twice (`src/stories/look.ts`):
 `look`, the lines, `kept` when there is any, and `stories` find what happened;
-`story`, its lines and `questions` ask about each one. Code adds the answers up,
-so a question's name and its scale from 0 to 4 stay as they are.
+`story`, its lines, `questions` and `account` ask about each one and have it
+told in full. Code adds the answers up, so a question's name and its scale from
+0 to 4 stay as they are.
 
 ## look
 
@@ -119,6 +120,19 @@ is 0 or 1.
 - 3 = a story everyone would want to hear
 - 4 = a story people would still ask for years later
 
-Answer with JSON only, in this shape:
+Answer first with JSON, in this shape:
 
 {"body": 0, "stake": 0, "hurt": 0, "rare": 0, "known": 0, "tell": 0}
+
+## account
+
+Then, under the JSON, write down what happened, the way {me} would tell it to a
+close friend who missed it: as "I", in the past, in the manner they talk in the
+lines. Begin with how it came about. Go through it in order: who did what, what
+went wrong, what was said at the best moments, in the words it was said in. End
+with how it came out and what {me} makes of it, and of the others, now.
+
+Write as much as happened: a few sentences for a small thing, several paragraphs
+for one with many turns. Use only what the lines show; "…" on its own is a gap
+you know nothing about. What someone only claimed did not happen because they
+said so: say who claimed it, or leave it out. No title and no lists.

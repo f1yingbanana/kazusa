@@ -2,7 +2,13 @@ import { shortDate } from "../context-engine/format.ts";
 import { isGuest } from "../identity.ts";
 import { DEPTHS } from "./knowledge.ts";
 import { PASSAGE_FLOOR, type Entity, type Signal } from "./retrieve.ts";
-import { LINKED, plainLinks, type Note, type Page } from "./page.ts";
+import {
+  LINKED,
+  paragraphsOf,
+  plainLinks,
+  type Note,
+  type Page,
+} from "./page.ts";
 
 export interface RenderOptions {
   /** Whole entities are kept or dropped, never cut. */
@@ -41,6 +47,16 @@ function noteLine(note: Note, nameOf: RenderOptions["nameOf"]): string {
 }
 
 /**
+ * What a part of their page says, and the rest under it: a story, and each
+ * later part of it, begins with it in short (`story-page.ts`).
+ */
+function inShort(page: Page | undefined, text: string): [string, ...string[]] {
+  if (page?.kind !== "story") return [text];
+  const [first = "", ...account] = paragraphsOf(text);
+  return [first, ...account];
+}
+
+/**
  * What they know of one thing, as deep as `depth` lets them; with `shown`, only
  * the parts whose text is in it (`entityParts`, `inFocus`), in the same words.
  */
@@ -69,7 +85,8 @@ export function renderEntity(
     : lead && lead.includes(summary)
       ? lead
       : [summary, lead].filter(Boolean).join(" ");
-  const ownView = own ? flat(own.lead || own.summary) : "";
+  const [opening, ...account] = inShort(own, own?.lead ?? "");
+  const ownView = own ? flat(opening || own.summary) : "";
   const mine = keep(ownView) ? ownView : "";
   const view = world || mine || (canon ? "" : summary);
   // Known only through a group: who they are, not them.
@@ -94,6 +111,7 @@ export function renderEntity(
     lines[0] += ` You guess they think: ${flat(own.theyThinkOfMe)}`;
   const threads = (own?.openThreads ?? []).map(flat).filter(keep);
   if (threads.length) lines[0] += ` Unfinished: ${threads.join("; ")}`;
+  lines.push(...account.map(flat).filter(keep));
   if (own) {
     const notes = [...own.notes].sort((a, b) => b.date.localeCompare(a.date));
     for (const note of notes)
@@ -118,9 +136,12 @@ export function renderEntity(
     if (open.length) lines.push(open.join("; "));
   }
   if (own) {
-    for (const section of own.sections)
-      if (keep(`${section.title}: ${flat(section.text)}`))
-        lines.push(`${section.title}: ${flat(section.text)}`);
+    for (const section of own.sections) {
+      const [first, ...rest] = inShort(own, section.text);
+      lines.push(
+        ...[`${section.title}: ${flat(first)}`, ...rest.map(flat)].filter(keep),
+      );
+    }
   }
   return lines.join("\n");
 }
@@ -135,7 +156,9 @@ export type PartKind =
   | "thread"
   | "note"
   | "history"
-  | "section";
+  | "section"
+  /** The rest of a story under its first words. */
+  | "account";
 
 /**
  * One part of what they know of an entity, as `renderEntity` words it: each
@@ -172,7 +195,8 @@ export function entityParts(
   // Someone known only from their own page: who they are to them in a line.
   const summary = flat(canon ? canon.summary : (own?.summary ?? ""));
   const lead = canon && familiar ? flat(canon.lead) : "";
-  const mine = own ? flat(own.lead || own.summary) : "";
+  const [opening, ...account] = inShort(own, own?.lead ?? "");
+  const mine = own ? flat(opening || own.summary) : "";
   if (summary)
     parts.push({
       kind: "summary",
@@ -185,8 +209,9 @@ export function entityParts(
     parts.push({
       kind: "view",
       text: mine,
-      passage: own!.lead || own!.summary,
+      passage: opening || own!.summary,
     });
+  for (const text of account) parts.push({ kind: "account", text: flat(text) });
   if (own?.theyThinkOfMe)
     parts.push({
       kind: "guess",
@@ -227,11 +252,11 @@ export function entityParts(
     for (const thread of canon.openThreads)
       parts.push({ kind: "thread", text: flat(thread), passage: thread });
   }
-  for (const section of own?.sections ?? [])
-    parts.push({
-      kind: "section",
-      text: `${section.title}: ${flat(section.text)}`,
-    });
+  for (const section of own?.sections ?? []) {
+    const [first, ...rest] = inShort(own, section.text);
+    parts.push({ kind: "section", text: `${section.title}: ${flat(first)}` });
+    for (const text of rest) parts.push({ kind: "account", text: flat(text) });
+  }
   return parts;
 }
 
@@ -321,8 +346,8 @@ export function inFocus(
         .map((part) => part.text),
     );
   // Something that happened to them, as they tell it: only what comes to mind
-  // easily enough (`STORY`), or was named. Of a long one, how it began, the
-  // latest of what came later, and what it is linked with.
+  // easily enough (`STORY`), or was named. In short: how it began, the latest
+  // of what came later, and what it is linked with.
   if (
     entity.personal?.kind === "story" &&
     (front || (entity.recalled ?? 0) >= PASSAGE_FLOOR)
@@ -332,7 +357,9 @@ export function inFocus(
     );
     const between = new Set(later.slice(0, -1));
     return new Set(
-      parts.filter((part) => !between.has(part)).map((part) => part.text),
+      parts
+        .filter((part) => part.kind !== "account" && !between.has(part))
+        .map((part) => part.text),
     );
   }
   // The newest notes a cue reached: by day 7 a friend's entry showed a dozen.
