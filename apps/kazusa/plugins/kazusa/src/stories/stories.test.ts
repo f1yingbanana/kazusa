@@ -147,6 +147,9 @@ describe("notes", () => {
     ]);
     expect(notesIn(json({ notes: [] }), 4)).toEqual([]);
     expect(() => notesIn("No.", 4)).toThrow("no JSON");
+    expect(() => notesIn(json({ notes: [{ blocks: 1 }] }), 4)).toThrow(
+      "no note",
+    );
   });
 
   it("are saved from a list that breaks off", () => {

@@ -255,11 +255,11 @@ const objectsIn = (reply: string): unknown[] =>
     }
   });
 
-/** The notes in a reply, in the order they happened. */
+/** The notes in a reply, in the order they happened; none only if it says so. */
 export function notesIn(reply: string, blocks: number): NewNote[] {
   const given = objectsIn(reply);
   if (!given.length) throw new Error("The reply holds no JSON.");
-  return given
+  const notes = given
     .flatMap((one) => NOTE.safeParse(one).data ?? [])
     .map(({ n, blocks: numbers, what }, i) => ({
       n: n ?? i + 1,
@@ -268,6 +268,9 @@ export function notesIn(reply: string, blocks: number): NewNote[] {
     }))
     .filter((note) => note.blocks.length)
     .sort((a, b) => a.blocks[0] - b.blocks[0]);
+  if (!notes.length && !/"notes"\s*:\s*\[\s*\]/.test(reply))
+    throw new Error("The reply holds no note that can be used.");
+  return notes;
 }
 
 /** Notes a story has at least: a try, and what came of it. */

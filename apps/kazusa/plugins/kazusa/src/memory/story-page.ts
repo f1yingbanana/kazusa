@@ -85,17 +85,20 @@ export function visitorNames(name: string): string[] {
 /** `text` with the first mention of each page made a link to it. */
 export function withLinks(text: string, pages: readonly Linkable[]): string {
   let linked = text;
-  for (const { id, names } of pages) {
+  const done = new Set<string>();
+  // The longest name first, whoever's: "Mara Vell" is not "Mara" and a "Vell".
+  const called = pages
+    .flatMap(({ id, names }) => names.map((name) => ({ id, name })))
+    .sort((a, b) => b.name.length - a.name.length);
+  for (const { id, name } of called) {
+    if (done.has(id)) continue;
     const taken = [...linked.matchAll(LINKS)].map(
       ({ 0: link, index }) => [index, index + link.length] as const,
     );
-    // The longest name first: "Mara Vell" is not "Mara" and a "Vell".
-    for (const name of names.toSorted((a, b) => b.length - a.length)) {
-      const at = nameAt(linked, name, taken);
-      if (at < 0) continue;
-      linked = `${linked.slice(0, at)}${linkTo(id, name)}${linked.slice(at + name.length)}`;
-      break;
-    }
+    const at = nameAt(linked, name, taken);
+    if (at < 0) continue;
+    linked = `${linked.slice(0, at)}${linkTo(id, name)}${linked.slice(at + name.length)}`;
+    done.add(id);
   }
   return linked;
 }

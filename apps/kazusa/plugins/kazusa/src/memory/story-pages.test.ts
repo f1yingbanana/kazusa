@@ -298,6 +298,12 @@ describe("a story's page", () => {
         { id: "vell", names: ["Vell"] },
       ]),
     ).toBe("Marathon day. [[mara|Mara Vell]] ran, Mara won.");
+    expect(
+      withLinks("Ann Lee came. Ann went.", [
+        { id: "a", names: ["Ann"] },
+        { id: "b", names: ["Ann Lee"] },
+      ]),
+    ).toBe("[[b|Ann Lee]] came. [[a|Ann]] went.");
   });
 });
 
