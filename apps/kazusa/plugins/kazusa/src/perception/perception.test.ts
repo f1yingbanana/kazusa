@@ -4920,7 +4920,7 @@ describe("Minor characters", () => {
     const h = slowed();
     await h.router.receive("alice", fromBob("text", h.at(5)));
     h.deliver.mockImplementationOnce(async (_delivery, lifecycle) => {
-      await lifecycle.onAbandoned?.();
+      lifecycle.onAbandoned?.();
     });
     h.at(90);
     await expect(h.drain()).rejects.toThrow("rejected");

@@ -280,7 +280,7 @@ export function NumberField({
       readOnly={readOnly}
       className={horizontal ? "shrink-0" : undefined}
     >
-      <NumberInputGroup className="inline-flex h-10 items-center overflow-hidden rounded-[0.875rem] bg-ui-ground inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-disabled:opacity-60 has-data-invalid:inset-ring-ui-danger">
+      <NumberInputGroup className="inline-flex h-10 items-center overflow-hidden rounded-[0.875rem] bg-ui-ground inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary has-data-invalid:inset-ring-ui-danger data-disabled:opacity-60">
         <NumberInputDecrement
           aria-label={labels.decreaseField(label)}
           className="grid size-8 shrink-0 place-items-center text-ui-soft transition-colors hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary data-disabled:opacity-35 [&_svg]:size-3.5"
