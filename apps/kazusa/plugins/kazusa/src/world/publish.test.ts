@@ -147,6 +147,12 @@ describe("authoredPage", () => {
     ).toBe("# Ana\n\n## Long-Term Goals\n\n- Bake.\n");
   });
 
+  it("leaves out which chats a page comes from", () => {
+    expect(
+      authoredPage('---\nname: Ben\nsaid: ["direct:ben#3-9"]\n---\n\n# Ben\n'),
+    ).toBe("---\nname: Ben\n---\n\n# Ben\n");
+  });
+
   it("leaves no empty Notes heading behind", () => {
     expect(
       authoredPage("# Ben\n\n## Notes\n\n- 2026-10-20 (seen it, sure): Hi.\n"),

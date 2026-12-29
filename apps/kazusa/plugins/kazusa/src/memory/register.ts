@@ -597,6 +597,9 @@ const SLUG = (name: string): string =>
     .normalize("NFKD")
     .replace(/[^\p{L}\p{N}]+/gu, "_")
     .replace(/^_+|_+$/g, "");
+/** Whether a page can go by it: a small model may answer "?", or a sentence. */
+const isName = (about: string): boolean =>
+  about.length <= 60 && SLUG(about) !== "";
 
 /**
  * Names each character was shown their closest pages for (`knownOrNew`), so
@@ -1386,10 +1389,20 @@ export function registerMemory(
       learn: (agentId, { date, lately, cast, lessons }) => {
         const memory = path.join(workspaceOf(agentId), "MEMORY.md");
         const wiki = path.join(workspaceOf(agentId), "wiki");
-        writeOwn(agentId, memory, (raw) => {
-          const next = withoutPlansBefore(raw ?? "", simDate());
-          return lately ? withSection(next, LATELY, lately) : next;
-        });
+        // Asked again, the whole day would be paid for again.
+        const kept = (what: string, keep: () => void): void => {
+          try {
+            keep();
+          } catch (error) {
+            warn(`Memory: ${agentId} did not keep ${what}: ${String(error)}`);
+          }
+        };
+        kept("how they have been", () =>
+          writeOwn(agentId, memory, (raw) => {
+            const next = withoutPlansBefore(raw ?? "", simDate());
+            return lately ? withSection(next, LATELY, lately) : next;
+          }),
+        );
         const self = new Set(
           [
             "me",
@@ -1397,48 +1410,50 @@ export function registerMemory(
             ...namesOf(agentId, index.world().pages.get(agentId)),
           ].map((name) => name.toLowerCase()),
         );
-        for (const { about, text: learned, from, said, instead } of lessons) {
-          if (instead)
-            writeOwn(
-              agentId,
-              instead.page
-                ? path.join(wiki, readSource(wiki, instead.page).path)
-                : memory,
-              (raw) => withoutLesson(raw ?? "", instead.text),
-            );
-          const pages = index.personal(agentId);
-          const links = from.flatMap((id) => pages.get(id) ?? []);
-          const lesson = { date, text: learned };
-          const subject = self.has(about.toLowerCase())
-            ? undefined
-            : learnedAbout(agentId, about, cast);
-          // Of themselves, or of something that happened: theirs to go by.
-          if (
-            !subject ||
-            subject.id === agentId ||
-            subject.kind === "story" ||
-            subject.kind === "day"
-          )
-            writeOwn(agentId, memory, (raw) =>
-              withLesson(raw ?? "", lesson, links),
-            );
-          else {
-            const { id, kind, name, personId } = subject;
-            writeOwn(
-              agentId,
-              path.join(wiki, readSource(wiki, id, kind).path),
-              (raw) =>
-                withSaid(
-                  withLesson(
-                    raw ?? newPage(name, "seen it", personId),
-                    lesson,
-                    links,
+        for (const { about, text: learned, from, said, instead } of lessons)
+          kept("a lesson", () => {
+            if (instead)
+              writeOwn(
+                agentId,
+                instead.page
+                  ? path.join(wiki, readSource(wiki, instead.page).path)
+                  : memory,
+                (raw) => withoutLesson(raw ?? "", instead.text),
+              );
+            const pages = index.personal(agentId);
+            const links = from.flatMap((id) => pages.get(id) ?? []);
+            const lesson = { date, text: learned };
+            const subject =
+              self.has(about.toLowerCase()) || !isName(about)
+                ? undefined
+                : learnedAbout(agentId, about, cast);
+            // Of themselves, or of something that happened: theirs to go by.
+            if (
+              !subject ||
+              subject.id === agentId ||
+              subject.kind === "story" ||
+              subject.kind === "day"
+            )
+              writeOwn(agentId, memory, (raw) =>
+                withLesson(raw ?? "", lesson, links),
+              );
+            else {
+              const { id, kind, name, personId } = subject;
+              writeOwn(
+                agentId,
+                path.join(wiki, readSource(wiki, id, kind).path),
+                (raw) =>
+                  withSaid(
+                    withLesson(
+                      raw ?? newPage(name, "seen it", personId),
+                      lesson,
+                      links,
+                    ),
+                    said,
                   ),
-                  said,
-                ),
-            );
-          }
-        }
+              );
+            }
+          });
         embedInBackground(agentId);
       },
     },

@@ -746,7 +746,6 @@ async function goOverDay(
     store.settled(all, "people");
   }
   await learn(deps, agentId, { notes, cast, met }, stories, signal);
-  store.settled(all, "day");
 }
 
 /** What a day changes on the pages of the people in it. */
@@ -837,7 +836,12 @@ async function learn(
   const today = [...new Set(notes.map(({ story }) => story))].flatMap(
     (n) => stories.get(n) ?? [],
   );
-  if (!today.length) return;
+  const over = () =>
+    store.settled(
+      notes.map(({ n }) => n),
+      "day",
+    );
+  if (!today.length) return over();
   const lived = new Set(today.map(({ n }) => n));
   const before = [...stories.values()].filter(({ n }) => !lived.has(n));
   const causes = new Set(today.map(({ cameFrom }) => cameFrom));
@@ -901,7 +905,7 @@ async function learn(
     ),
     undefined,
   );
-  if (!learned) return;
+  if (!learned) return over();
   const { lessons, lately, states: moved } = learned;
   learning.learn(agentId, {
     date: dayOf(Math.max(...notes.map(({ at }) => at))),
@@ -925,6 +929,8 @@ async function learn(
       };
     }),
   });
+  // Before the states move, which would move twice if it were asked again.
+  over();
   if (standing && moved)
     await states?.apply(agentId, met.flatMap(idsOf), {
       own: moved.own,

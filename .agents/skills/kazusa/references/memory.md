@@ -850,9 +850,9 @@ It goes under `## What I learned` on the page of whom or what it is about
 (`memory/lessons.ts`), with links to the stories it came from, so the graph runs
 from people, places and things through lessons to what happened. A thing with no
 page yet gets one. Lessons about themselves go in `MEMORY.md`, which is always
-in front of them. A page keeps its last six, newest first; one that proved wrong
-gives way to the one that says so. They are shown with whoever or whatever is at
-hand or named (§7.2).
+in front of them, with links to their stories but no list of lines. A page keeps
+its last six, newest first; one that proved wrong gives way to the one that says
+so. They are shown with whoever or whatever is at hand or named (§7.2).
 
 The same answer gives `## Lately` in `MEMORY.md` (one or two sentences), and
 moves the states that go by a rubric ([status](status.md)). Plans for days gone

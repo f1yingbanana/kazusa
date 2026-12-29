@@ -19,19 +19,14 @@ export interface Lesson {
 }
 
 const LINE = /^- (\d{4}-\d{2}-\d{2}): (.+?)(?: \(from \[\[.*\]\]\))?$/;
-const linesOf = (body: string): string[] =>
-  body
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
 const lessonOf = (line: string): Lesson | undefined => {
-  const [, date, text] = LINE.exec(line) ?? [];
+  const [, date, text] = LINE.exec(line.trim()) ?? [];
   return text ? { date, text } : undefined;
 };
 
 /** The lessons in a section's text. */
 export const lessonsIn = (body: string): Lesson[] =>
-  linesOf(body).flatMap((line) => lessonOf(line) ?? []);
+  body.split("\n").flatMap((line) => lessonOf(line) ?? []);
 
 /** Adds a lesson, unless the page has it. */
 export function withLesson(
@@ -39,18 +34,23 @@ export function withLesson(
   { date, text }: Lesson,
   from: readonly Required<Pick<Linkable, "id"> & { readonly name: string }>[],
 ): string {
-  const lines = linesOf(sectionOf(raw, LEARNED));
+  const lines = sectionOf(raw, LEARNED).split("\n");
   if (lines.some((line) => lessonOf(line)?.text === text)) return raw;
   const links = from.map(({ id, name }) => `[[${id}|${name}]]`).join(", ");
   const line = `- ${date}: ${text}${links ? ` (from ${links})` : ""}`;
-  return withSection(raw, LEARNED, [line, ...lines].slice(0, KEPT).join("\n"));
+  // Whatever else is written there by hand stays as it is.
+  const first = lines.findIndex(lessonOf);
+  let kept = 1;
+  const left = lines.filter((line) => !lessonOf(line) || (kept += 1) <= KEPT);
+  left.splice(first < 0 ? left.length : first, 0, line);
+  return withSection(raw, LEARNED, left.join("\n").trim());
 }
 
 /** Takes one that turned out wrong off. */
 export function withoutLesson(raw: string, text: string): string {
-  const lines = linesOf(sectionOf(raw, LEARNED));
+  const lines = sectionOf(raw, LEARNED).split("\n");
   const left = lines.filter((line) => lessonOf(line)?.text !== text);
   return left.length === lines.length
     ? raw
-    : withSection(raw, LEARNED, left.join("\n"));
+    : withSection(raw, LEARNED, left.join("\n").trim());
 }

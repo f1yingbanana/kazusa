@@ -963,7 +963,8 @@ describe("looking back", () => {
       // At most the answer that was on its way is asked for again.
       expect(asks).toBeLessThanOrEqual(whole.asks + 1);
     }
-  });
+    // Lives two days again for each stop: over 5 s on a busy machine.
+  }, 20_000);
 
   it("lets be what gets no answer, and nothing is lost of it", async () => {
     const { deps, store, replies, verdicts, pages, lived } = world();
@@ -1126,6 +1127,21 @@ describe("what a day teaches", () => {
     });
     // Once.
     await lookBack(deps, "mara");
+    expect(lessons.asked).toHaveLength(2);
+  });
+
+  it("asks once, also when the states can't be moved", async () => {
+    const { deps, pass, lessons } = await raced();
+    pass(24 * HOUR);
+    lessons.replies.push({ learned: [], states: { own: { nerve: "+1" } } });
+    const states: LookDeps["states"] = {
+      text: async () => "nerve: 5",
+      apply: async () => {
+        throw new Error("full");
+      },
+    };
+    await expect(lookBack({ ...deps, states }, "mara")).rejects.toThrow("full");
+    await lookBack({ ...deps, states }, "mara");
     expect(lessons.asked).toHaveLength(2);
   });
 

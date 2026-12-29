@@ -593,6 +593,33 @@ describe("what they learned", () => {
     ]);
   });
 
+  it("leaves what else is written there, and lets only old lessons go", () => {
+    const file = path.join(root, "agents/mara-vell/MEMORY.md");
+    writeFileSync(
+      file,
+      "# Mara\n\n## What I learned\n\nIn my own words:\n\n- Look twice.\n  - Always.\n",
+    );
+    for (let i = 1; i <= 8; i += 1)
+      learn({ about: "me", text: `Lesson ${i}.`, from: [], said: [] });
+    expect(own()).toContain("In my own words:\n\n- Look twice.\n  - Always.");
+    expect(own()).toContain("# Mara");
+    expect(
+      memory.learning.lessons("mara-vell").map(({ text }) => text),
+    ).toEqual([8, 7, 6, 5, 4, 3].map((i) => `Lesson ${i}.`));
+  });
+
+  it("goes in their own memory when it is about nothing with a name", () => {
+    const sentence = "the way that everybody ".repeat(20).trim();
+    learn(
+      { about: "?", text: "Things end.", from: [], said: [] },
+      { about: sentence, text: "People talk.", from: [], said: [] },
+      { about: "admin key", text: "Everyone wants it.", from: [], said: [] },
+    );
+    expect(own()).toContain("Things end.");
+    expect(own()).toContain("People talk.");
+    expect(read("concepts/admin_key.md")).toContain("Everyone wants it.");
+  });
+
   it("begins a page for a thing or a visitor, one for each", () => {
     learn(
       {
