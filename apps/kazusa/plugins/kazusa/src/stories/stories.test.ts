@@ -142,6 +142,8 @@ it("knows a story it goes on with, by what it was about and when", () => {
   expect(known("the soda", 0, 32)).toBe(true);
   expect(known("the soda", 40, 90)).toBe(false);
   expect(known("Mara after the apple soda", 40, 90)).toBe(true);
+  // One over before it began isn't it.
+  expect(known("Mara after the apple soda", -90, -40)).toBe(false);
   // Another day, another thing, or nothing in common but a name.
   const day = 24 * 60 * MINUTE;
   expect(known("Mara after the apple soda", day, day + 30)).toBe(false);

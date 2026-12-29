@@ -228,7 +228,8 @@ export function sameStory<T extends Told>(
       if (!shared || shared < SAME_STORY * least) return false;
       const both =
         Math.min(story.to, other.to) - Math.max(story.from, other.from);
-      return both >= SAME_STORY * lasted || (shared > 1 && both >= -LULL_MS);
+      const later = story.to > other.to && both >= -LULL_MS;
+      return both >= SAME_STORY * lasted || (shared > 1 && later);
     })
     .toSorted((a, b) => b.to - a.to)[0];
 }
