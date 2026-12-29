@@ -443,12 +443,13 @@ registered components
   `LiveHandler`s dispatches projection events; `RealtimeProvider` handles
   messaging and connection events. No component opens its own `EventSource`.
 - **Bounded live journal, durable history in SWR.** Journal `seq` values are
-  ordered but noncontiguous; a numeric jump does not imply a missing event. The
-  live projection retains at most 500 events and reads the latest 200 on
-  connect. Reconnect also invalidates history pages and revalidates mounted
-  infinite timelines and recent-event resources. Do not implement catch-up by
-  passing `seq` to `after`: the current backend uses simulation-time cursors.
-  Its same-timestamp pagination limitation requires a backend cursor change.
+  ordered but noncontiguous; a numeric jump does not imply a missing event. Two
+  events can share one, so tell events apart by `id`. The live projection
+  retains at most 500 events and reads the latest 200 on connect. Reconnect also
+  invalidates history pages and revalidates mounted infinite timelines and
+  recent-event resources. Do not implement catch-up by passing `seq` to `after`:
+  the current backend uses simulation-time cursors. Its same-timestamp
+  pagination limitation requires a backend cursor change.
 - **Live status doesn't go through SWR arrays.** A status delta for one of 300
   characters must not re-render the roster. The Zustand live projection is
   seeded from `/kazusa/characters` and updated per id. Equal snapshot records

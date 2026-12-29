@@ -617,4 +617,17 @@ describe("withJournalSeq", () => {
       ).toBeGreaterThan(numbered.seq);
     }
   });
+
+  it("tells every event of one millisecond apart, whatever their numbers", () => {
+    const simTime = Date.parse("1200-05-20T12:00Z");
+    const events = Array.from({ length: 300 }, (_, index) =>
+      withJournalSeq({
+        ...event,
+        simTime,
+        payload: { messageId: `m${index}` },
+      }),
+    );
+    expect(new Set(events.map(({ seq }) => seq)).size).toBeLessThan(300);
+    expect(new Set(events.map(({ id }) => id)).size).toBe(300);
+  });
 });

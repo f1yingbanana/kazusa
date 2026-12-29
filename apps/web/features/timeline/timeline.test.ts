@@ -91,6 +91,7 @@ const DAY_1 = Date.UTC(2026, 10, 25, 0, 0);
 
 const sampleEvents: JournalEvent[] = [
   {
+    id: "5",
     seq: 5,
     simTime: DAY_1 + 14 * 60 * 60_000,
     kind: "location.noticed",
@@ -106,6 +107,7 @@ const sampleEvents: JournalEvent[] = [
     },
   },
   {
+    id: "4",
     seq: 4,
     simTime: DAY_1 + 11 * 60 * 60_000,
     kind: "task.started",
@@ -121,6 +123,7 @@ const sampleEvents: JournalEvent[] = [
     },
   },
   {
+    id: "3",
     seq: 3,
     simTime: DAY_1 + 9 * 60 * 60_000 + 15 * 60_000,
     kind: "task.started",
@@ -135,6 +138,7 @@ const sampleEvents: JournalEvent[] = [
     },
   },
   {
+    id: "2",
     seq: 2,
     simTime: DAY_1 + 9 * 60 * 60_000,
     kind: "task.started",
@@ -149,6 +153,7 @@ const sampleEvents: JournalEvent[] = [
     },
   },
   {
+    id: "1",
     seq: 1,
     simTime: DAY_1 + 2 * 60 * 60_000,
     kind: "memory.consolidated",
@@ -439,6 +444,7 @@ describe("Timeline feature", () => {
       chatId: string,
       preview: string,
     ): JournalEvent => ({
+      id: String(seq),
       seq,
       simTime: DAY_1 + 9 * 60 * 60_000 + seq * 60_000,
       kind: "message.sent",
@@ -477,6 +483,7 @@ describe("Timeline feature", () => {
 
   it("keeps an unfolded row open as a new message joins it", async () => {
     const heard = (seq: number, chatId: string): JournalEvent => ({
+      id: String(seq),
       seq,
       simTime: DAY_1 + 9 * 60 * 60_000 + seq * 60_000,
       kind: "message.sent",
@@ -521,6 +528,7 @@ describe("Timeline feature", () => {
   it("doesn't fold away what the last person said while the next one's history loads", () => {
     mockTimelineEvents = [
       {
+        id: "1",
         seq: 1,
         simTime: DAY_1 + 9 * 60 * 60_000,
         kind: "message.sent",
@@ -620,7 +628,7 @@ describe("Timeline feature", () => {
     });
     expect(openPopover.error?.message).toBeUndefined();
     expect(openPopover.ok).toBe(true);
-    expect(screen.getByRole("checkbox", { name: "Messages" })).toBeDefined();
+    await screen.findByRole("checkbox", { name: "Messages" });
 
     const loadRes = await agent.act({
       steps: [{ ref: "Load earlier events", action: "press" }],
@@ -711,6 +719,7 @@ describe("Timeline feature", () => {
     // Simulate a newer event arriving for a newly selected character after scroll hold-back (seenSeq=5).
     mockTimelineEvents = [
       {
+        id: "12",
         seq: 12,
         simTime: DAY_1 + 15 * 60 * 60_000,
         kind: "task.started",
@@ -740,10 +749,38 @@ describe("Timeline feature", () => {
       expect(screen.getByText("Fresh event after filter switch")).toBeDefined();
     });
   });
+
+  it("marks as new what comes in later, not what other filters load", async () => {
+    mockTimelineEvents = [];
+    render(createElement(TimelineHarness));
+    const markers = () =>
+      document.querySelectorAll(
+        '[data-slot="timeline-item"] [class*="animate-ui-ping"]',
+      ).length;
+
+    mockTimelineEvents = sampleEvents;
+    fireEvent.click(screen.getByRole("button", { name: /Favorites/ }));
+    await waitFor(() =>
+      expect(lastTimelineFilters).toHaveBeenLastCalledWith(
+        expect.objectContaining({ actors: ["airi"] }),
+      ),
+    );
+    expect(screen.getByText("Best dessert in town.")).toBeDefined();
+    expect(markers()).toBe(0);
+
+    const latest = sampleEvents.find(({ kind }) => kind === "task.started")!;
+    mockTimelineEvents = [{ ...latest, id: "9", seq: 9 }, ...sampleEvents];
+    const search = await agent.act({
+      steps: [{ ref: "Search events", action: "setValue", args: ["a"] }],
+    });
+    expect(search.error).toBeUndefined();
+    expect(markers()).toBe(1);
+  });
 });
 
 describe("character recent activities", () => {
   const ignored: JournalEvent = {
+    id: "80",
     seq: 80,
     simTime: DAY_1 + 14 * 60 * 60_000,
     kind: "attention.decided",

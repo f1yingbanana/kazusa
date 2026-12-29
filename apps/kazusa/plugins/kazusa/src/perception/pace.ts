@@ -35,6 +35,6 @@ export function slowedUntil(
     return undefined;
   const next = turnAt === undefined ? NEVER : turnAt + slowTurnMinutes * 60_000;
   return task?.type === "sleeping"
-    ? Math.max(next, Date.parse(task.endAt) || NEVER)
+    ? Math.max(next, Date.parse(task.endAt))
     : next;
 }

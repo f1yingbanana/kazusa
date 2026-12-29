@@ -241,7 +241,7 @@ export function buildChronicle(
       currentPhase = phase;
       rows.push({
         type: "phase",
-        key: `phase-${dayStart}-${phase}-${event.seq}`,
+        key: `phase-${dayStart}-${phase}-${event.id}`,
         dayStart,
         phase,
       });
@@ -275,13 +275,13 @@ export function buildChronicle(
         if (above?.type === "heard")
           rows[rows.length - 1] = {
             ...above,
-            key: `heard-${messages[messages.length - 1].seq}`,
+            key: `heard-${messages[messages.length - 1].id}`,
             events: [...above.events, ...messages],
           };
         else
           rows.push({
             type: "heard",
-            key: `heard-${messages[messages.length - 1].seq}`,
+            key: `heard-${messages[messages.length - 1].id}`,
             events: messages,
             dayStart,
             phase,
@@ -294,7 +294,7 @@ export function buildChronicle(
       if (group.length >= 2 || (following?.size && messages.length > 0)) {
         rows.push({
           type: "burst",
-          key: `burst-${group[group.length - 1].seq}`,
+          key: `burst-${group[group.length - 1].id}`,
           category: sig.category,
           label: sig.label,
           chatId: sig.chatId,
@@ -309,7 +309,7 @@ export function buildChronicle(
 
     rows.push({
       type: "event",
-      key: `e-${event.seq}`,
+      key: `e-${event.id}`,
       event,
       dayStart,
       phase,

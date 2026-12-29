@@ -3,6 +3,7 @@ import type { JournalEvent } from "@kazusa/client";
 import { matchesTimelineQuery } from "./query";
 
 const event: JournalEvent = {
+  id: "1",
   seq: 1,
   simTime: 0,
   kind: "task.started",

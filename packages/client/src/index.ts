@@ -650,10 +650,10 @@ export const WorldPluginsSchema = z.object({
  * (`2031`), which leaves the day to the player's own calendar. Never the time:
  * that is always the player's.
  */
-export const StartDateSchema = z.union([
-  z.string().regex(/^\d{4}$/),
-  z.iso.date(),
-]);
+export const StartDateSchema = z
+  .union([z.string().regex(/^\d{4}$/), z.iso.date()])
+  // No calendar has a year 0, and the date fields can't show it.
+  .refine((day) => !day.startsWith("0000"));
 
 export const WorldPackageSchema = z.looseObject({
   /** Npm's name: a lowercase slug, and the world's lasting identity. */
@@ -2488,9 +2488,12 @@ export type BackdropQuery = z.infer<typeof BackdropQuerySchema>;
 /* ========================================================================== */
 
 const JournalBase = {
+  /** What tells one event from another, the same live and reread. */
+  id: z.string(),
   /**
    * Orders events: sim time first, stable for the same event live and reread.
-   * Negative before 1970, and past what `int()` takes centuries from it.
+   * Two events can share one. Negative before 1970, and past what `int()` takes
+   * centuries from it.
    */
   seq: z.number(),
   /** Epoch-ms sim time at the mutation. */

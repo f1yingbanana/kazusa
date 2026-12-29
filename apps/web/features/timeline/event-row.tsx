@@ -211,7 +211,7 @@ export const EventRow = memo(function EventRow({
     });
   const time = fmt.time(event.simTime);
   const dateTime = new Date(event.simTime).toISOString();
-  const key = String(event.seq);
+  const key = event.id;
   const playerInvolved =
     Boolean(player.id) &&
     (event.actors.includes(player.id) ||
@@ -776,7 +776,7 @@ export const HeardRow = memo(function HeardRow({
   ];
   return (
     <ChronicleEntry
-      value={`heard-${events[events.length - 1].seq}`}
+      value={`heard-${events[events.length - 1].id}`}
       time={fmt.time(newest.simTime)}
       dateTime={new Date(newest.simTime).toISOString()}
       icon={<EarIcon aria-hidden />}
@@ -799,7 +799,7 @@ export const HeardRow = memo(function HeardRow({
           summary={t("heard.showMessages", { count: events.length })}
         >
           {events.map((event, index) => (
-            <Fragment key={event.seq}>
+            <Fragment key={event.id}>
               {event.chatId && event.chatId !== events[index - 1]?.chatId ? (
                 <div>
                   <ChatChip id={event.chatId} />
@@ -871,7 +871,7 @@ export const BurstRow = memo(function BurstRow({
     const speakers = new Set(own.map((event) => event.payload.senderId));
     return (
       <ChronicleEntry
-        value={`burst-${events[events.length - 1].seq}`}
+        value={`burst-${events[events.length - 1].id}`}
         time={time}
         dateTime={dateTime}
         icon={<MessageSquareTextIcon aria-hidden />}
@@ -910,7 +910,7 @@ export const BurstRow = memo(function BurstRow({
               <div className="flex flex-col gap-1 text-[0.8125rem] leading-relaxed">
                 {own.map((event) => (
                   <SaidLine
-                    key={event.seq}
+                    key={event.id}
                     event={event}
                     named={speakers.size > 1}
                     own
@@ -921,7 +921,7 @@ export const BurstRow = memo(function BurstRow({
             {own.length < said.length ? (
               <ChronicleMore summary={t("burst.showConversation")}>
                 {said.map((event) => (
-                  <SaidLine key={event.seq} event={event} />
+                  <SaidLine key={event.id} event={event} />
                 ))}
               </ChronicleMore>
             ) : null}
@@ -936,7 +936,7 @@ export const BurstRow = memo(function BurstRow({
 
   return (
     <ChronicleEntry
-      value={`burst-${events[events.length - 1].seq}`}
+      value={`burst-${events[events.length - 1].id}`}
       time={time}
       dateTime={dateTime}
       icon={<Icon aria-hidden />}
@@ -959,7 +959,7 @@ export const BurstRow = memo(function BurstRow({
         <ChronicleMore summary={t("burst.showActivityNotes", { activity })}>
           {events.map((event) =>
             event.kind === "task.started" ? (
-              <div key={event.seq} className="flex items-baseline gap-2">
+              <div key={event.id} className="flex items-baseline gap-2">
                 <span className="shrink-0 text-xs font-semibold tabular-nums">
                   {fmt.time(event.simTime)}
                 </span>
