@@ -190,10 +190,7 @@ export const SetupRequestSchema = z.object({
    * Wall clock (`YYYY-MM-DDTHH:mm`) as picked. Sim time is shown in UTC, so it
    * is kept as UTC.
    */
-  startAt: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
-    .optional(),
+  startAt: z.iso.datetime({ local: true, precision: -1 }).length(16).optional(),
   key: z
     .object({
       provider: z.string().min(1),

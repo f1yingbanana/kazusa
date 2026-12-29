@@ -17,6 +17,7 @@ import { execFileSync } from "node:child_process";
 import {
   createSetup,
   sdkScript,
+  SetupRequestSchema,
   SYSTEM_AGENT_INCLUDE,
   type Catalog,
   type KeyStore,
@@ -592,6 +593,21 @@ describe("setup", () => {
     const kazusa = config().plugins.entries.kazusa.config;
     expect(kazusa.stage).toBeUndefined();
     expect(kazusa.clock).toEqual({ startAt: "2027-01-01T06:30:00.000Z" });
+  });
+
+  it("takes a start only at a minute there is, in any year", () => {
+    const takes = (startAt: string) =>
+      SetupRequestSchema.safeParse({ world: "starter", startAt }).success;
+    expect(["1200-12-24T03:30", "2028-02-29T23:59"].every(takes)).toBe(true);
+    expect(
+      [
+        "2027-13-01T08:30",
+        "2027-02-29T08:30",
+        "2027-01-01T24:00",
+        "2027-01-01T08:30Z",
+        "2027-01-01T08:30:00",
+      ].some(takes),
+    ).toBe(false);
   });
 
   it("offers the start date a world's creator chose, if it is one", async () => {
