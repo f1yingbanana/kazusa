@@ -64,11 +64,12 @@ gets the same `Clock` module through HTTP (§3).
   same way.
 - **Ordering and paging:** use each endpoint's `nextCursor` + `hasMore`, never
   infer continuation from page length. Message cursors use `sequence`. Timeline
-  `seq` orders and deduplicates events but is noncontiguous; `before`, `after`
-  and `nextCursor` currently use simulation timestamps. Both timeline query
-  directions return newest-first. Strict timestamp bounds can skip events
-  sharing a page boundary timestamp; fixing that requires a backend cursor
-  change, not a client sequence-gap recovery loop.
+  `seq` orders events but is noncontiguous, and two can share one; `id` tells
+  them apart; `before`, `after` and `nextCursor` currently use simulation
+  timestamps. Both timeline query directions return newest-first. Strict
+  timestamp bounds can skip events sharing a page boundary timestamp; fixing
+  that requires a backend cursor change, not a client sequence-gap recovery
+  loop.
 - **Errors:** `{ error: string }` with an appropriate status, matching the
   existing `sendJson` behavior.
 - **Greenfield rule:** when a contract changes (for example `/kazusa/agents` →
@@ -129,6 +130,13 @@ an ordinary call: mock `next/cache`.
   `__openclaw.runId`, each assistant message is one LLM call with the `usage`,
   `model` and `provider` the host recorded. Only the current session; text is
   clipped at 8000 characters. A tool call with no result may still have run.
+  `run` on the latest turn is what it's doing now and since when: `waiting`
+  (handed over, queued in the host), `working` (gathering context, running a
+  tool) or `thinking` (a model call under way). A turn without one is over. The
+  host mostly drops a call that made no tool call, so `perception/closings.ts`
+  keeps each character's last 40 at `agent_end` and the trace puts them back;
+  `closing` says if that text was a `note` to themselves, a tool call `typed` as
+  text, or `silent`.
 - `GET /kazusa/usage?days=<1-3650>` → `UsageResponse`, projected from
   `sessions.usage` with `agentScope: "all"`, called through `callGatewayFromCli`
   (`openclaw/plugin-sdk/gateway-runtime`). `partial` means OpenClaw's cost cache
@@ -200,11 +208,13 @@ pushed as SSE `desires`. The timeline route skips reading chat ledgers when
   (who the console wears, `null` for nobody), `language` (what characters speak,
   a code, `null` for none picked), `defaultUserCharacter`, `defaultGroups`
   (`defaultGroup` and `defaultGroups` together, as written: a group's page id or
-  name) and `defaultCharacters`. `POST /kazusa/general/save` takes any of them
-  but `version` and returns the same (`manage`); saving groups writes
-  `defaultGroups` alone. It refuses the played character as the system agent,
-  and the other way round. General picks the system agent and who new games play
-  with the Play as chooser (`character-chooser.tsx`).
+  name), `defaultCharacters` and `defaultStartDate` (the day a new game starts
+  on: `2031-04-08`, or `2031` for the year alone; `null` for the player's own).
+  `POST /kazusa/general/save` takes any of them but `version` and returns the
+  same (`manage`); saving groups writes `defaultGroups` alone. It refuses the
+  played character as the system agent, and the other way round. General picks
+  the system agent and who new games play with the Play as chooser
+  (`character-chooser.tsx`).
 - `pictures` in the same answer gives the version of the world's cover and
   display picture (`kazusa.cover`, `kazusa.avatar`) when they name one inside
   the world. `GET /kazusa/general/picture?kind=cover|avatar&v=` serves it.
@@ -226,6 +236,13 @@ pushed as SSE `desires`. The timeline route skips reading chat ledgers when
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `GET /kazusa/context/settings`       | `?agentId=` optional → `ContextSettingsResponse` (`inherited`, `overrides`, `effective`, and for a character `modelContextTokens` from their brain session)               | Retained `"contextSettings"` store (`world`, `agent:<id>`) over the plugin config |
 | `POST /kazusa/context/settings/save` | `ContextSettingsSavePayload` (`agentId?`, `overrides`: the scope's whole set; a field left out inherits) → `ContextSettingsResponse`; 400 out of range, 404 unknown agent | Same store; the next brain turn reads it. No SSE: the writer refetches            |
+
+### Built: simulation settings
+
+| Route                                   | Request / response                                                                                                                       | Backed by                                                              |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `GET /kazusa/simulation/settings`       | → `SimulationSettingsResponse` (`inherited`, `overrides`, `effective`)                                                                   | Retained `"simulationSettings"` store (`world`) over the plugin config |
+| `POST /kazusa/simulation/settings/save` | `SimulationSettingsSavePayload` (`overrides`: the whole set; a field left out inherits) → `SimulationSettingsResponse`; 400 out of range | Same store; applies at once. No SSE: the writer refetches              |
 
 ### Built: models
 
@@ -440,7 +457,8 @@ characters; it never parses their prose.
 
 ```ts
 {
-  seq: number;              // simTime * 1000 + hash of the event's identity; stable live and reread
+  id: string;               // the event's identity; stable live and reread
+  seq: number;              // simTime * 1000 + hash of the id; orders, and two can share one
   simTime: number;          // epoch ms, from the clock at the mutation
   kind: JournalKind;        // discriminant
   actors: string[];         // character ids involved (filter key)

@@ -162,6 +162,9 @@ Check these in order:
   more. **Settings → Usage** shows tokens used and an estimated cost. While time
   is paused the characters cost nothing, but talking with you, the console,
   still uses a model and can still cost tokens.
+- **Characters that seem slow:** someone no player has written to for a while
+  thinks less often, to save tokens. Write to them and they're back at once. The
+  owner can change or turn it off in **Settings → Simulation**.
 - **OpenRP key or Kazusa Cloud:** with an OpenRP key, characters' thinking is
   paid in the owner's OpenRP **Diamonds**, and a world hosted on Kazusa Cloud
   runs on the owner's compute credits. Both are on openrp.ai, not in this app.

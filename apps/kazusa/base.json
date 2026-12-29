@@ -458,6 +458,11 @@
         }
       }
     },
+    "models": {
+      "catalogRefresh": {
+        "enabled": false
+      }
+    },
     "worktreeAcceleration": false,
     "meta": {
       "migrations": {

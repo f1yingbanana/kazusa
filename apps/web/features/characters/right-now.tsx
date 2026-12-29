@@ -38,7 +38,7 @@ export function RightNow({
   const record = useLocationRecord(character.id);
   const now = useSimNow();
   const [, select] = useSelection();
-  const position = record && now > 0 ? positionAt(record, now) : undefined;
+  const position = record && now !== 0 ? positionAt(record, now) : undefined;
   const task = status?.task;
 
   const empty =
@@ -90,7 +90,7 @@ export function RightNow({
               <Line
                 icon={<MapPinIcon />}
                 trailing={
-                  position.since > 0
+                  position.since !== 0
                     ? t("durationHere", {
                         duration: fmt.duration(
                           Math.max(0, now - position.since),
@@ -177,7 +177,7 @@ function Task({ task, now }: { task: TaskSummary; now: number }) {
   const activityLabel = useActivityLabel();
   const [expanded, setExpanded] = useState(false);
   const Icon = taskIcon(task.type);
-  const fraction = now > 0 ? progress(task.startedAt, task.endAt, now) : 0;
+  const fraction = now !== 0 ? progress(task.startedAt, task.endAt, now) : 0;
   const span = `${formatSimTime(task.startedAt)}–${formatSimTime(task.endAt)}`;
   return (
     <div className="flex flex-col gap-1.5">
@@ -185,7 +185,7 @@ function Task({ task, now }: { task: TaskSummary; now: number }) {
         icon={<Icon />}
         label={activityLabel(task.type, true)}
         trailing={
-          now > 0 && task.endAt > now
+          now !== 0 && task.endAt > now
             ? t("timeLeft", { duration: fmt.duration(task.endAt - now) })
             : t("due")
         }

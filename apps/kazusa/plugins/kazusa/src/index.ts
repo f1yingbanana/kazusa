@@ -31,6 +31,7 @@ import { DEFAULT_CAPABILITIES, registerClockHttp } from "./clock/http.ts";
 import { registerContextEngine, turnChats } from "./context-engine/register.ts";
 import { brainRequest } from "./memory/retrieve.ts";
 import { registerContextHttp } from "./context-engine/http.ts";
+import { registerSimulation, simulationNow } from "./simulation/settings.ts";
 import { directDecisions } from "./decisions/direct.ts";
 import {
   configuredRoot,
@@ -378,6 +379,7 @@ export default definePluginEntry({
       player: players.owner,
     });
     registerContextHttp(api);
+    registerSimulation(api);
     registerSkills(api);
     registerUsageHttp(api, decisionUsage);
 
@@ -469,6 +471,7 @@ export default definePluginEntry({
       onstage: async (agentId) =>
         agentId === systemConsole.agent() || (await stage.isOnstage(agentId)),
       played: (agentId) => stage.isPlayed(agentId),
+      simulation: () => simulationNow(api),
       realtime: async (agentId, item) =>
         item.sessionKey.includes(":chat:") &&
         ((await messagingRef.current?.isHuddle(
@@ -501,10 +504,7 @@ export default definePluginEntry({
     });
     perceptionRef.current = perception;
     registerBrainHttp(api);
-    registerBrainTraceHttp(
-      api,
-      async (agentId) => (await perception.getBrainState(agentId)).failure,
-    );
+    registerBrainTraceHttp(api, (agentId) => perception.getBrainState(agentId));
     location.attachPerception(perception);
     // A night asked for by hand: a turn of their own, like a job's next run.
     sleepTurnRef.current = (agentId, text) =>
@@ -689,8 +689,11 @@ export default definePluginEntry({
       handBack: createHandBack({
         messageLog: (window) => messaging.messageLog(window),
         nameOf: (id) => characterName(api, getConfig(), id).catch(() => id),
-        movedSince: async (id, since) =>
-          ((await location.record(id))?.since ?? 0) > since,
+        movedSince: async (id, since) => {
+          // 0: at home since nobody knows when.
+          const at = (await location.record(id))?.since;
+          return !!at && at > since;
+        },
         idleWake: (id) => perception.idleWake(id),
         lookBack: (id, lines) => memory.sleep.lookBack(id, lines),
       }),

@@ -136,10 +136,13 @@ export function TimelineStage() {
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
   const [atTop, setAtTop] = useState(true);
   const [seenSeq, setSeenSeq] = useState(0);
+  // The newest event these filters opened with: only later ones come in as new.
+  const [openedSeq, setOpenedSeq] = useState<number | null>(null);
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey);
     setAtTop(true);
     setSeenSeq(0);
+    setOpenedSeq(null);
   }
   const firstFilterRef = useRef(true);
   useEffect(() => {
@@ -150,13 +153,9 @@ export function TimelineStage() {
     scrollController.scrollToStart();
   }, [filterKey, scrollController]);
 
-  const openedSeqRef = useRef<number | null>(null);
-  if (openedSeqRef.current === null && !timeline.isLoading) {
-    openedSeqRef.current = timeline.events[0]?.seq ?? 0;
-  }
-  const openedSeq = openedSeqRef.current;
-
-  const newest = timeline.events[0]?.seq ?? 0;
+  const newest = timeline.events[0]?.seq ?? -Infinity;
+  if (openedSeq === null && !timeline.isLoading && !timeline.isSwitching)
+    setOpenedSeq(newest);
   const unpaused = useMemo(
     () =>
       atTop

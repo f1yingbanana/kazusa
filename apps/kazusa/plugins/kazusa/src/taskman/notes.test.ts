@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StateStore } from "../state.ts";
 import {
-  endedOnUnsaidSpeech,
+  endedOnTypedCall,
   keepNote,
   noteOf,
   notesOf,
@@ -60,18 +60,21 @@ describe("turn notes", () => {
       "`speak` [face=cheerful] There you are!!",
       'call:speak{messages:[<|"|>Hello<|"|>]}',
       'speak({"messages": ["Hi!"]})',
+      'start_task({"type": "eating", "duration": 30})',
+      'delay_task({"minutesLeft": 10})',
+      '{"delay_task": {"minutesLeft": 10}}',
       "<turn|>",
       "[sticker=happy]",
     ]) {
       expect(noteOf(ended(text))).toBeUndefined();
-      expect(endedOnUnsaidSpeech(ended(text))).toBe(true);
+      expect(endedOnTypedCall(ended(text))).toBe(true);
     }
     for (const text of [
       "Told Haruka I'd speak to the president (tomorrow).",
       "Sensei said the speech went well.",
     ]) {
       expect(noteOf(ended(text))).toBe(text);
-      expect(endedOnUnsaidSpeech(ended(text))).toBe(false);
+      expect(endedOnTypedCall(ended(text))).toBe(false);
     }
   });
 

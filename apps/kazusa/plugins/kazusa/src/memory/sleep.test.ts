@@ -207,6 +207,12 @@ describe("going to bed", () => {
     );
   });
 
+  it("goes over a first night in a world set long before 1970", async () => {
+    now = Date.parse("1200-05-20T22:00Z");
+    neverSlept();
+    expect(await start()).toContain("reflect");
+  });
+
   it("says nothing more for a nap, or for anything that isn't sleep", async () => {
     expect(await start("sleeping", 90)).toBeUndefined();
     expect(await start("studying", 480)).toBeUndefined();

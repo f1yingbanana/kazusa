@@ -78,6 +78,11 @@ describe("skipping ahead", () => {
     expect(landingOf({ by: "time", time: "12:00" }, NOON, undefined)).toBe(
       NOON + 24 * HOUR,
     );
+    // Before 1970, sim time is negative.
+    const longAgo = Date.parse("1200-05-20T12:00Z");
+    expect(landingOf({ by: "time", time: "18:30" }, longAgo, undefined)).toBe(
+      longAgo + 6.5 * HOUR,
+    );
   });
 
   it("counts whole minutes and says them short", () => {

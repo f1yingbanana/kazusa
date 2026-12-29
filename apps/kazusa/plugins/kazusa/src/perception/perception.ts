@@ -1,5 +1,6 @@
 import type { FailureReason } from "./failure-reason.ts";
-import { isUser } from "../identity.ts";
+import type { SimulationSettings } from "@kazusa/client";
+import { isOutsider, isUser } from "../identity.ts";
 import { resetContinuations } from "./continue.ts";
 import { deadlineSignal } from "../deadline.ts";
 import { inBackground, runtimeGone } from "../background.ts";
@@ -16,6 +17,7 @@ import type {
 } from "openclaw/plugin-sdk/decisions";
 import type { GetReplyOptions } from "openclaw/plugin-sdk/reply-runtime";
 import type { Clock } from "../clock/clock.ts";
+import { NEVER } from "../clock/types.ts";
 import {
   formatSessionHeader,
   formatSimTime,
@@ -55,6 +57,7 @@ import {
   type Stimulus,
 } from "./types.ts";
 import { BrainSlots, headStartMs } from "./brain-slots.ts";
+import { slowedUntil, type Pace } from "./pace.ts";
 import { patience, weighReply, type ReplyFacts } from "./reply-score.ts";
 import { openTaskStore } from "../taskman/store.ts";
 import {
@@ -82,6 +85,10 @@ export interface PendingItem extends Stimulus {
   burstAt?: number;
   /** Sim time it was first held for the rest of its sender's message. */
   heldAt?: number;
+  /** Reaches them at once even when slowed (`pace.ts`). */
+  prompt?: boolean;
+  /** Waits, unjudged, for a slowed character's next turn. */
+  paced?: boolean;
 }
 
 /** A sender's messages this close together in sim time are one thing to read. */
@@ -100,6 +107,14 @@ const keysOf = (item: PendingItem): string[] => [
   stimulusKey(item),
   ...(item.burstKeys ?? []),
 ];
+
+/** Judged like anything else again. */
+const unpace = (item: PendingItem): void => {
+  if (!item.paced) return;
+  delete item.paced;
+  delete item.action;
+  delete item.until;
+};
 
 const LATENCY_ANCHORS = z.array(z.looseObject({ minutes: z.number().min(0) }));
 
@@ -254,7 +269,7 @@ export interface BrainFailure {
   readonly provider?: string;
 }
 
-export interface PerceptionState {
+export interface PerceptionState extends Pace {
   pending: PendingItem[];
   brainRun?: string;
   /** Why the latest run failed, until a run gets through. */
@@ -378,6 +393,8 @@ export interface PerceptionDeps {
     delivery: PerceptionDelivery,
     lifecycle: NonNullable<GetReplyOptions["turnAdoptionLifecycle"]>,
   ) => Promise<void>;
+  /** The world's Simulation settings now; absent: nobody slows down. */
+  readonly simulation?: () => SimulationSettings;
   /** Shared by every registration in the process; absent: this one's own. */
   readonly slots?: BrainSlots;
   /** Shared by every registration in the process; absent: this one's own. */
@@ -623,6 +640,15 @@ export class Perception {
       !(await this.deps.onstage(agentId))
     )
       return;
+    const fromPlayer =
+      isChatLine(stimulus) &&
+      (stimulus.byPlayer === true || isOutsider(stimulus.sender));
+    const prompt =
+      fromPlayer ||
+      stimulus.opening === true ||
+      stimulus.resume === true ||
+      (isChatLine(stimulus) &&
+        (await this.slowed(stimulus.sender)) === undefined);
     let pendingCount = 0;
     let shouldDrain = false;
     await this.change(
@@ -673,6 +699,7 @@ export class Perception {
           );
         }
         if (!state.deliveries?.length) state.stopped = false;
+        if (fromPlayer) state.playerAt = stimulus.timestamp;
         // Something new there opens a chat they had let go.
         if (!stimulus.silence)
           delete state.letGo?.[formatSessionHeader(stimulus.sessionKey)];
@@ -686,7 +713,11 @@ export class Perception {
             burst.byPlayer = true;
             burst.oneToOne = stimulus.oneToOne === true;
           }
-        } else state.pending.push(stimulus);
+          if (prompt) {
+            burst.prompt = true;
+            unpace(burst);
+          }
+        } else state.pending.push(prompt ? { ...stimulus, prompt } : stimulus);
         pendingCount = state.pending.filter(
           (item) => !item.action && !inCustody(state).has(stimulusKey(item)),
         ).length;
@@ -903,13 +934,35 @@ export class Perception {
 
   async getBrainState(agentId: string): Promise<{
     brain: "idle" | "thinking";
+    /** Their run, told apart: `waiting` was handed over and hasn't begun. */
+    run?: "waiting" | "thinking";
     queued: number;
+    /** Slowed, with something waiting for their next turn. */
+    waits?: true;
     failure?: BrainFailure;
   }> {
     const state = await this.store.lookup(agentId);
+    const handedOver =
+      state?.brainRun === "external" ||
+      (!state?.brainRun &&
+        !state?.stopped &&
+        state?.deliveries?.some((delivery) => delivery.mode === "followup"));
     return {
+      ...(handedOver
+        ? { run: "waiting" as const }
+        : state?.brainRun
+          ? { run: "thinking" as const }
+          : {}),
       brain: state?.brainRun ? "thinking" : "idle",
       queued: state?.pending?.length ?? 0,
+      ...(state?.pending.some((item) => item.paced) &&
+      ((await this.slowed(
+        agentId,
+        state,
+        await this.taskStore.lookup(agentId),
+      )) ?? NEVER) > this.deps.clock.time()
+        ? { waits: true as const }
+        : {}),
       ...(state?.failure ? { failure: state.failure } : {}),
     };
   }
@@ -950,8 +1003,11 @@ export class Perception {
       agentId,
       (state) => {
         if (!failure && !state.failure) return;
-        if (failure) state.failure = failure;
-        else delete state.failure;
+        if (failure) {
+          state.failure = failure;
+          // It did nothing for them: the next need not wait.
+          delete state.turnAt;
+        } else delete state.failure;
         queued = state.pending.length;
         brain = state.brainRun ? "thinking" : "idle";
         changed = true;
@@ -1032,6 +1088,8 @@ export class Perception {
           delete state.carried;
         }
         state.stopped = stopped;
+        // Cut off: the next need not wait.
+        if (stopped) delete state.turnAt;
         queued = state.pending.length;
         changed = true;
       } else return;
@@ -1182,6 +1240,7 @@ export class Perception {
                 `Unconfirmed brain handoff retained for ${agentId}: ${state.deliveries.map((delivery) => delivery.id).join(", ")}`,
               );
             }
+            if (state.brainRun) delete state.turnAt;
             delete state.brainRun;
             delete state.brainContext;
             delete state.guidance;
@@ -1290,6 +1349,7 @@ export class Perception {
     state: PerceptionState,
   ): Promise<undefined> {
     const read = this.clearFor(agentId, state);
+    state.playerAt = this.deps.clock.time();
     await this.save(agentId, state);
     // Read receipts go through Messaging's own queue, never this lock.
     if (read) void this.notifyRead(read);
@@ -1326,6 +1386,7 @@ export class Perception {
       agentId,
       (state) => {
         read = this.clearFor(agentId, state);
+        state.playerAt = this.deps.clock.time();
       },
       false,
     );
@@ -1334,14 +1395,17 @@ export class Perception {
 
   private batch(items: PendingItem[]): PendingItem[] {
     const selected: PendingItem[] = [];
+    let count = 0;
     let chars = 0;
     for (const item of items) {
       if (
-        selected.length >= this.config.maxBatchSize ||
+        count >= this.config.maxBatchSize ||
         chars + item.text.length > this.config.maxBatchChars
       )
         break;
       selected.push(item);
+      // Everything a slowed character's turn waited for comes with it.
+      if (!item.paced) count += 1;
       chars += item.text.length;
     }
     return selected;
@@ -1471,6 +1535,9 @@ export class Perception {
     agentId: string,
     state: PerceptionState,
   ): Promise<PerceptionDelivery | undefined> {
+    // Saved as it is now (`change`): waiting for a slowed character's turn is
+    // looked at every half minute, mostly to find nothing changed.
+    const stored = JSON.stringify(state);
     while (!state.stopped) {
       this.assertCurrent();
       // A paused world is frozen: nothing is judged or handed over until the
@@ -1537,6 +1604,13 @@ export class Perception {
         state.pending = state.pending.filter(
           (item) => !unconfirmed.has(stimulusKey(item)),
         );
+        await this.save(agentId, state);
+        continue;
+      }
+      if (
+        !systemAgent &&
+        (await this.pace(agentId, state, task, available, now))
+      ) {
         await this.save(agentId, state);
         continue;
       }
@@ -1660,7 +1734,7 @@ export class Perception {
             return this.reserve(agentId, state, steer, "steer");
           }
         }
-        await this.save(agentId, state);
+        if (JSON.stringify(state) !== stored) await this.save(agentId, state);
         if (busy || !available.length) {
           // A busy brain drains when it ends; only what has not happened yet
           // needs a timer meanwhile.
@@ -1749,7 +1823,7 @@ export class Perception {
           const owed = (state.owed ??= {});
           // An older line may come late: the newest is what they owe.
           owed[chat] = Math.max(
-            owed[chat] ?? 0,
+            owed[chat] ?? -Infinity,
             item.burstAt ?? item.timestamp,
           );
         }
@@ -1898,6 +1972,75 @@ export class Perception {
         });
       // Continue through all unevaluated batches, including after IGNORE.
     }
+  }
+
+  /** The sim time of a slowed character's next turn; undefined at full pace. */
+  private async slowed(
+    agentId: string,
+    state?: PerceptionState,
+    task?: ActiveTask,
+  ): Promise<number | undefined> {
+    const settings = this.deps.simulation?.();
+    if (!settings) return undefined;
+    const pace = state ?? (await this.store.lookup(agentId));
+    if (!pace) return undefined;
+    return slowedUntil(
+      pace,
+      settings,
+      state ? task : await this.taskStore.lookup(agentId),
+      this.deps.clock.time(),
+    );
+  }
+
+  /**
+   * Slowed, what isn't `prompt` waits for their next turn, never judged.
+   * Whether anything changed.
+   */
+  private async pace(
+    agentId: string,
+    state: PerceptionState,
+    task: ActiveTask | undefined,
+    available: readonly PendingItem[],
+    now: number,
+  ): Promise<boolean> {
+    state.playerAt ??= now;
+    const notBefore = await this.slowed(agentId, state, task);
+    const never = this.deps.simulation?.().slowAfterHours === "never";
+    let changed = false;
+    for (const item of available) {
+      if (item.paced) {
+        // Back at full pace, an activity's end is taken up at once; the rest
+        // comes with that turn or another, at its old time at the latest.
+        if (notBefore === undefined) {
+          if (!item.deadline && !item.idle && !never) continue;
+          unpace(item);
+        } else if (item.until?.notBefore !== notBefore)
+          item.until = { notBefore };
+        else continue;
+      } else if (item.action || item.foreseen || item.timestamp > now) continue;
+      else if (item.silence) {
+        // Looked at in their own next turn at the earliest, and judged then,
+        // which is what ends the looking. Nobody wonders at a slowed friend's
+        // silence before that friend had a turn.
+        let look = notBefore ?? NEVER;
+        const turn = await this.slowed(item.sender);
+        if (turn !== undefined && turn > now) {
+          const { turnAt = NEVER } =
+            (await this.store.lookup(item.sender)) ?? {};
+          if (turnAt < item.silence.since)
+            look = Math.max(look, turn + FIRST_SILENCE_MS);
+        }
+        if (look <= now) continue;
+        item.timestamp = look;
+        item.foreseen = true;
+      } else if (notBefore !== undefined && !item.prompt) {
+        item.paced = true;
+        item.action = "QUEUE_NEXT";
+        item.until = { notBefore };
+      } else continue;
+      changed = true;
+    }
+    return changed;
   }
 
   /**
@@ -2585,6 +2728,7 @@ export class Perception {
     // existing run ID. Never label a turn with its source message ID.
     state.brainRun ??= "external";
     const steer = delivery.mode === "steer";
+    if (!steer) state.turnAt = this.deps.clock.time();
     state.guidance = [
       ...new Set([
         ...(steer ? (state.guidance ?? []) : []),

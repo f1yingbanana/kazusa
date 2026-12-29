@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { NEVER } from "../clock/types.ts";
 import type { TaskExtension } from "../taskman/types.ts";
 import { START } from "../wiki-layout.ts";
 import { NIGHTS_KEPT, writeStart } from "../world/starts.ts";
@@ -392,19 +393,19 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
   const lastNight = async (agentId: string): Promise<number> => {
     await settle(agentId);
     return Math.max(
-      (await deps.store.lookup(agentId))?.runs[0]?.at ?? 0,
-      owed.get(agentId)?.at ?? 0,
+      (await deps.store.lookup(agentId))?.runs[0]?.at ?? NEVER,
+      owed.get(agentId)?.at ?? NEVER,
     );
   };
   /** When they last slept on things: a look back awake is no night. */
   const lastSlept = async (agentId: string): Promise<number> => {
     await settle(agentId);
     const slept = (run: SleepRun | undefined) =>
-      run && !run.review ? run.at : 0;
+      run && !run.review ? run.at : NEVER;
     return Math.max(
       ((await deps.store.lookup(agentId))?.runs ?? []).find(
         (run) => !run.review,
-      )?.at ?? 0,
+      )?.at ?? NEVER,
       slept(owed.get(agentId)),
     );
   };

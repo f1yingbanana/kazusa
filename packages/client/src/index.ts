@@ -516,6 +516,7 @@ export const DomainSchema = z.enum([
   "brain",
   "usage",
   "context",
+  "simulation",
   "scene",
   "stats",
 ]);
@@ -644,6 +645,16 @@ export const WorldPluginsSchema = z.object({
     .optional(),
 });
 
+/**
+ * The day a new game starts on: a date (`2031-04-08`), or only its year
+ * (`2031`), which leaves the day to the player's own calendar. Never the time:
+ * that is always the player's.
+ */
+export const StartDateSchema = z
+  .union([z.string().regex(/^\d{4}$/), z.iso.date()])
+  // No calendar has a year 0, and the date fields can't show it.
+  .refine((day) => !day.startsWith("0000"));
+
 export const WorldPackageSchema = z.looseObject({
   /** Npm's name: a lowercase slug, and the world's lasting identity. */
   name: z.string().trim().min(1),
@@ -700,6 +711,8 @@ export const WorldPackageSchema = z.looseObject({
      * another, or nobody). Saved as `config.user.defaultCharacter`.
      */
     defaultUserCharacter: z.string().optional(),
+    /** What the setup guide's Time step opens on; absent, the player's today. */
+    defaultStartDate: StartDateSchema.optional().catch(undefined),
     /** Place ids the creator renamed, `{ "old_id": "new_id" }`, for updates. */
     renames: z.record(z.string(), z.string()).optional(),
     /**
@@ -1582,6 +1595,8 @@ export const GeneralSettingsSchema = z.object({
   defaultGroups: z.array(z.string()),
   /** Who else starts active in a new game. */
   defaultCharacters: z.array(z.string()),
+  /** The day a new game starts on; `null`, the player's own. */
+  defaultStartDate: StartDateSchema.nullable(),
   /**
    * The world's pictures that exist, each by its version, for `GET
    * /kazusa/general/picture?kind=&v=`: `kazusa.cover` and `kazusa.avatar`.
@@ -1709,6 +1724,43 @@ export type ContextSettingsSavePayload = z.infer<
   typeof ContextSettingsSavePayloadSchema
 >;
 
+/** How the whole world's characters are simulated. */
+export const SimulationSettingsSchema = z.object({
+  /**
+   * Hours of world time without hearing from a player before a character slows
+   * down; `"never"` keeps everyone at full pace.
+   */
+  slowAfterHours: z.union([z.number().min(1).max(720), z.literal("never")]),
+  /** World minutes between a slowed character's turns, at the least. */
+  slowTurnMinutes: z.number().int().min(10).max(720),
+  /** The shortest activity anyone can start, in world minutes. */
+  minActivityMinutes: z.number().min(1),
+});
+export type SimulationSettings = z.infer<typeof SimulationSettingsSchema>;
+
+/** The world's own choices; absent fields inherit. */
+export const SimulationOverridesSchema = SimulationSettingsSchema.partial();
+export type SimulationOverrides = z.infer<typeof SimulationOverridesSchema>;
+
+export const SimulationSettingsResponseSchema = z.object({
+  /** The plugin config's. */
+  inherited: SimulationSettingsSchema,
+  overrides: SimulationOverridesSchema,
+  /** What the world runs on: `inherited` with `overrides` on top. */
+  effective: SimulationSettingsSchema,
+});
+export type SimulationSettingsResponse = z.infer<
+  typeof SimulationSettingsResponseSchema
+>;
+
+/** Replaces the world's overrides. */
+export const SimulationSettingsSavePayloadSchema = z.object({
+  overrides: SimulationOverridesSchema,
+});
+export type SimulationSettingsSavePayload = z.infer<
+  typeof SimulationSettingsSavePayloadSchema
+>;
+
 /* ========================================================================== */
 /* Read model: characters (PROPOSED — replaces GET /kazusa/agents)            */
 /* ========================================================================== */
@@ -1797,8 +1849,28 @@ export const BrainCallSchema = z.object({
   error: z.string().optional(),
   usage: BrainUsageSchema.optional(),
   steps: z.array(BrainStepSchema),
+  /**
+   * What the text a run ended on was, when it called no tool: a line to
+   * themselves, a tool call typed out as text (so what they meant to say or do
+   * never happened), or the choice to do nothing.
+   */
+  closing: z.enum(["note", "typed", "silent"]).optional(),
 });
 export type BrainCall = z.infer<typeof BrainCallSchema>;
+
+/**
+ * A run now: `waiting` was handed to the host and hasn't begun, `thinking` has
+ * a model call under way, and `working` is anything between (gathering its
+ * context, running a tool). Times are real time.
+ */
+export const BrainRunSchema = z.object({
+  phase: z.enum(["waiting", "working", "thinking"]),
+  /** When this phase began; absent when the Gateway restarted since. */
+  since: z.number().optional(),
+  /** The model being called, while `thinking`. */
+  model: z.string().optional(),
+});
+export type BrainRun = z.infer<typeof BrainRunSchema>;
 
 /** One run of the brain: what woke it, then every LLM call of the chain. */
 export const BrainTurnSchema = z.object({
@@ -1807,6 +1879,8 @@ export const BrainTurnSchema = z.object({
   prompts: z.array(z.string()),
   calls: z.array(BrainCallSchema),
   usage: BrainUsageSchema.optional(),
+  /** What its run is doing now. Absent once it's over. */
+  run: BrainRunSchema.optional(),
   /** Why the run failed, when no LLM call recorded it. */
   error: z.string().optional(),
   /** Why the run failed, whatever recorded it, when it's the latest failure. */
@@ -2414,8 +2488,14 @@ export type BackdropQuery = z.infer<typeof BackdropQuerySchema>;
 /* ========================================================================== */
 
 const JournalBase = {
-  /** Orders events: sim time first, stable for the same event live and reread. */
-  seq: z.number().int().nonnegative(),
+  /** What tells one event from another, the same live and reread. */
+  id: z.string(),
+  /**
+   * Orders events: sim time first, stable for the same event live and reread.
+   * Two events can share one. Negative before 1970, and past what `int()` takes
+   * centuries from it.
+   */
+  seq: z.number(),
   /** Epoch-ms sim time at the mutation. */
   simTime: z.number(),
   /** Character ids involved (filter key). */

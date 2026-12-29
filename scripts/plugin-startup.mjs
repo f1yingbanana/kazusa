@@ -229,30 +229,34 @@ export function allowNewCharacterTools(root) {
 }
 
 /**
- * Two start-up jobs a Kazusa world never needs. `base.json` turns both off for
- * new worlds; older worlds lack the settings, so this adds them. Worktree
+ * Three jobs a Kazusa world never needs. `base.json` turns them off for new
+ * worlds; older worlds lack the settings, so this adds them. Worktree
  * templates: a world is a git clone, so OpenClaw takes every character's
  * workspace for a repository and runs some 250 git commands, a fetch among
  * them. The webhook listener check is for Telegram, Feishu, Teams and Nextcloud
  * Talk; unmarked, it makes OpenClaw read and validate the whole config a second
- * time, about 2 s. A world that already recorded webhook pins keeps them.
+ * time, about 2 s. A world that already recorded webhook pins keeps them. The
+ * model list OpenClaw downloads every six hours: each provider is asked for its
+ * own models and prices, and every new list rebuilt all characters' models and
+ * loaded a second copy of this plugin. A world that chose it keeps it.
  */
 export function skipUnusedStartupWork(root) {
   const configFile = path.join(root, "apps/kazusa/world/openclaw.json");
   if (!existsSync(configFile)) return [];
   const config = JSON.parse(readFileSync(configFile, "utf8"));
   const migrations = ((config.meta ??= {}).migrations ??= {});
+  const modelList = ((config.models ??= {}).catalogRefresh ??= {});
   if (
     config.worktreeAcceleration === false &&
-    migrations.webhookListeners !== undefined
+    migrations.webhookListeners !== undefined &&
+    modelList.enabled !== undefined
   )
     return [];
   config.worktreeAcceleration = false;
   migrations.webhookListeners ??= true;
+  modelList.enabled ??= false;
   writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
-  return [
-    "This world now skips start-up work only other OpenClaw setups need.",
-  ];
+  return ["This world now skips work only other OpenClaw setups need."];
 }
 
 /**

@@ -36,7 +36,9 @@
     "looking": "Mirando…",
     "showField": "Mostrar {label}",
     "decreaseField": "Disminuir {label}",
-    "increaseField": "Aumentar {label}"
+    "increaseField": "Aumentar {label}",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente"
   },
   "time": {
     "today": "Hoy",
@@ -145,6 +147,10 @@
         "label": "Contexto",
         "description": "Memoria y límites del prompt"
       },
+      "simulation": {
+        "label": "Simulación",
+        "description": "Cada cuánto piensan los personajes"
+      },
       "states": {
         "label": "Estados",
         "description": "Variables de personajes y mundo"
@@ -227,6 +233,9 @@
       "moveError": "No se pudo ir allí"
     },
     "context": {
+      "saveError": "No se pudo guardar ese ajuste"
+    },
+    "simulation": {
       "saveError": "No se pudo guardar ese ajuste"
     },
     "sceneReplay": {
@@ -817,6 +826,10 @@
       "pictureNotSent": "Imagen no enviada",
       "messageNotDelivered": "Mensaje no entregado"
     },
+    "aiNotice": {
+      "written": "Los mensajes los escribe una IA, no una persona.",
+      "withPeople": "Personajes escritos por IA, salvo los que lleva una persona."
+    },
     "replyBox": {
       "label": "Mensaje",
       "messagePlaceholder": "Mensaje",
@@ -1057,6 +1070,22 @@
       "modelCall": "Llamada al modelo",
       "tokens": "{count} tokens",
       "noUsage": "Sin uso registrado",
+      "run": {
+        "waiting": "Esperando para empezar",
+        "working": "Preparándose",
+        "thinking": "Esperando al modelo",
+        "model": "Esperando a {model}"
+      },
+      "elapsed": {
+        "seconds": "{seconds}s",
+        "minutes": "{minutes}m {seconds}s"
+      },
+      "closing": {
+        "typed": "No ejecutada: herramienta escrita como texto",
+        "note": "Nota para sí",
+        "silent": "Decidió no hacer nada",
+        "empty": "La respuesta del modelo llegó vacía"
+      },
       "thought": "Pensamiento",
       "usage": {
         "input": "{count, number} entrada",
@@ -1519,13 +1548,11 @@
     "brain": {
       "title": "Cerebro de {name}",
       "subtitle": "Turnos de la sesión actual, en tiempo real.",
-      "subtitleThinking": "Pensando ahora. Turnos de la sesión actual, en tiempo real.",
       "failed": "Falló",
-      "notStarted": "Sin iniciar",
+      "ended": "Terminado, sin nada registrado",
       "modelCalls": "{count, plural, one {# llamada al modelo} other {# llamadas al modelo}}",
       "tokens": "{count} tokens",
       "models": "{count, plural, one {# modelo} other {# modelos}}",
-      "thinking": "Pensando",
       "loading": "Cargando…",
       "readError": "No se pudo leer este cerebro: {message}",
       "empty": "Aún no hay turnos en esta sesión.",
@@ -2481,7 +2508,24 @@
         "startsActiveChangeAriaLabel": "Cambiar quién empieza activo",
         "startsActiveCount": "{count, plural, one {# personaje} other {# personajes}}",
         "startsActiveDetail": "El resto queda inactivo hasta que los actives.",
-        "startsActiveDescription": "Quién vive y habla por su cuenta al empezar una partida nueva."
+        "startsActiveDescription": "Quién vive y habla por su cuenta al empezar una partida nueva.",
+        "startDate": {
+          "label": "Empieza el",
+          "kinds": {
+            "today": {
+              "label": "Hoy",
+              "hint": "La fecha y la hora salen del reloj del jugador."
+            },
+            "year": {
+              "label": "Año",
+              "hint": "El mes, el día y la hora salen del reloj del jugador."
+            },
+            "date": {
+              "label": "Fecha",
+              "hint": "La hora sale del reloj del jugador."
+            }
+          }
+        }
       }
     },
     "models": {
@@ -2836,9 +2880,9 @@
         }
       },
       "units": {
-        "tokens": "tokens",
-        "characters": "personajes",
-        "places": "lugares"
+        "tokens": "{count, plural, one {token} other {tokens}}",
+        "characters": "{count, plural, one {personaje} other {personajes}}",
+        "places": "{count, plural, one {lugar} other {lugares}}"
       },
       "validation": {
         "enterNumber": "Ingresa un número.",
@@ -2854,6 +2898,52 @@
         "off": "No",
         "unlimited": "Toda la ventana del modelo",
         "tokens": "{count, number} tokens"
+      }
+    },
+    "simulation": {
+      "title": "Simulación",
+      "description": "Cada cuánto piensan y actúan los personajes. Todos los tiempos siguen el reloj del mundo.",
+      "unavailableTitle": "Los ajustes de simulación requieren un Gateway activo",
+      "loadErrorTitle": "No se pudieron cargar los ajustes de simulación",
+      "loading": "Cargando ajustes de simulación…",
+      "reset": "Restablecer",
+      "savedToast": "Ajustes de simulación guardados",
+      "sections": {
+        "minor": {
+          "title": "Personajes secundarios",
+          "description": "Personajes a los que ningún jugador ha escrito en un tiempo."
+        },
+        "activities": {
+          "title": "Actividades"
+        }
+      },
+      "fields": {
+        "slow": {
+          "label": "Ralentizarlos",
+          "hint": "Piensan con menos frecuencia y así se ahorran tokens. Un mensaje de un jugador los acelera de nuevo."
+        },
+        "slowAfterHours": {
+          "label": "Ralentizar tras",
+          "description": "Tiempo sin mensajes de un jugador."
+        },
+        "slowTurnMinutes": {
+          "label": "Pensar como máximo una vez cada",
+          "description": "Mientras tanto, los mensajes de otros personajes secundarios esperan."
+        },
+        "minActivityMinutes": {
+          "label": "Actividad más corta",
+          "description": "Ningún personaje puede planear una más breve."
+        }
+      },
+      "units": {
+        "hours": "{count, plural, one {hora} other {horas}}",
+        "minutes": "{count, plural, one {minuto} other {minutos}}"
+      },
+      "validation": {
+        "enterNumber": "Ingresa un número.",
+        "wholeNumber": "Usa un número entero.",
+        "atLeast": "Al menos {min, number} {unit}.",
+        "atMost": "Como máximo {max, number} {unit}."
       }
     },
     "states": {
@@ -3438,6 +3528,11 @@
       "worldDefault": "Predeterminado del mundo",
       "charactersGroup": "Personajes"
     },
+    "startTimePicker": {
+      "date": "Fecha",
+      "time": "Hora",
+      "timeOfDay": "Hora del día"
+    },
     "accessGate": {
       "title": "Este mundo es privado",
       "hint": "Pide un enlace a su propietario. Si el mundo es tuyo, usa el token del Gateway.",
@@ -3474,6 +3569,7 @@
         "world": "Mundo",
         "cast": "Personajes",
         "play": "Tu rol",
+        "time": "Fecha",
         "keys": "Modelo"
       },
       "world": {
@@ -3491,6 +3587,9 @@
       },
       "play": {
         "title": "Elige tu rol"
+      },
+      "time": {
+        "title": "¿Cuándo empieza la historia?"
       },
       "keys": {
         "title": "Conecta un proveedor de modelos",

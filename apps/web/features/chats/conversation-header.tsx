@@ -247,7 +247,7 @@ function Activity({ character }: { character: CharacterSummary | undefined }) {
     <>
       <Icon aria-hidden />
       <span className="truncate">{task.description}</span>
-      {now > 0 && task.endAt > now ? (
+      {now !== 0 && task.endAt > now ? (
         <span className="shrink-0 tabular-nums">
           {t("timeLeft", { duration: format.duration(task.endAt - now) })}
         </span>

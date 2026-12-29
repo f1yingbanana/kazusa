@@ -133,8 +133,8 @@ transitions, deadline settlement and the operator `location.place` RPC.
   task.
 - `startedAt` (ISO 8601 string): Timestamp when task began.
 - `endAt` (ISO 8601 string): Scheduled completion timestamp.
-- `duration` (number): Planned duration in minutes (enforces configured
-  `minDuration`).
+- `duration` (number): Planned duration in minutes, at least Settings →
+  Simulation → Shortest activity (`minDuration` in the plugin config).
 - `metadata` (object, optional): Arbitrary task metadata dictionary.
 
 ---

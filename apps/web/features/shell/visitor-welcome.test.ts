@@ -4,6 +4,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "@/lib/i18n/testing";
+import { AiNoticeProvider } from "../chats/ai-notice";
 import { VisitorWelcome } from "./visitor-welcome";
 
 const mocks = vi.hoisted(() => ({
@@ -23,6 +24,8 @@ vi.mock("@/hooks/use-access", () => ({
 vi.mock("@/lib/source/provider", () => ({
   useSources: () => ({
     world: { title: "Kivotos", visitorNote: mocks.note },
+    operator: { id: "user:you" },
+    worldResource: { data: {} },
   }),
 }));
 
@@ -76,6 +79,20 @@ describe("the visitor welcome", () => {
     ).toBeDefined();
     const link = within(dialog).getByRole("link", { name: "Join the Discord" });
     expect(link.getAttribute("href")).toBe("https://discord.gg/abc");
+    expect(within(dialog).queryByText(/written by AI/)).toBeNull();
+  });
+
+  it("says that AI writes the characters in a world that shows it", async () => {
+    render(
+      createElement(AiNoticeProvider, {
+        shown: true,
+        children: createElement(VisitorWelcome),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText(/^Characters are written by AI/),
+    ).toBeDefined();
   });
 
   it("says only what every world says without one", async () => {

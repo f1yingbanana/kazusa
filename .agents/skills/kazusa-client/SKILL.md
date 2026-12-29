@@ -104,9 +104,10 @@ diary, night diffs, lint, Markdown editing (`features/wiki/*`).
 **Settings**: Connection, Models (providers, including a player's own
 OpenAI-compatible servers, and a model for each job), Access (whether the world
 is public, and people by name, each with a link and a role: play or view; the
-owner only), Context, States, General (the world's `package.json`: name, what
-characters speak, who the system agent appears as, new games), Publishing (the
-world as others will find it on a registry, and putting it there; the owner
+owner only), Context, Simulation (when characters nobody writes to slow down,
+and the shortest activity), States, General (the world's `package.json`: name,
+what characters speak, who the system agent appears as, new games), Publishing
+(the world as others will find it on a registry, and putting it there; the owner
 only), Chat apps (the Discord bot and linked channels; someone invited sees only
 their own account), Usage, Updates (Kazusa and the world).
 
@@ -329,6 +330,7 @@ type Domain =
   | "usage"
   | "general"
   | "context"
+  | "simulation"
   | "scene"
   | "stats";
 
@@ -441,12 +443,13 @@ registered components
   `LiveHandler`s dispatches projection events; `RealtimeProvider` handles
   messaging and connection events. No component opens its own `EventSource`.
 - **Bounded live journal, durable history in SWR.** Journal `seq` values are
-  ordered but noncontiguous; a numeric jump does not imply a missing event. The
-  live projection retains at most 500 events and reads the latest 200 on
-  connect. Reconnect also invalidates history pages and revalidates mounted
-  infinite timelines and recent-event resources. Do not implement catch-up by
-  passing `seq` to `after`: the current backend uses simulation-time cursors.
-  Its same-timestamp pagination limitation requires a backend cursor change.
+  ordered but noncontiguous; a numeric jump does not imply a missing event. Two
+  events can share one, so tell events apart by `id`. The live projection
+  retains at most 500 events and reads the latest 200 on connect. Reconnect also
+  invalidates history pages and revalidates mounted infinite timelines and
+  recent-event resources. Do not implement catch-up by passing `seq` to `after`:
+  the current backend uses simulation-time cursors. Its same-timestamp
+  pagination limitation requires a backend cursor change.
 - **Live status doesn't go through SWR arrays.** A status delta for one of 300
   characters must not re-render the roster. The Zustand live projection is
   seeded from `/kazusa/characters` and updated per id. Equal snapshot records

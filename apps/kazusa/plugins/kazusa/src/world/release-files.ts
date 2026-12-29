@@ -84,6 +84,7 @@ export const RELEASE_MANIFEST = z.object({
     defaultGroups: z.array(z.string()).optional(),
     defaultCharacters: z.array(z.string()).optional(),
     defaultUserCharacter: z.string().optional(),
+    defaultStartDate: z.string().optional(),
     renames: z
       .record(z.string().refine(isPageId), z.string().refine(isPageId))
       .optional(),

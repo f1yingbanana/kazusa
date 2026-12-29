@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   beginBrainRun,
   currentBrainRun,
+  brainRunBegan,
   brainRunLimits,
+  brainRunNow,
   noteContextUse,
   registerBrainRunLimits,
   roomForSleep,
@@ -476,5 +478,44 @@ describe("a run repeating itself", () => {
       });
     expect(say("a")).toBeUndefined();
     expect(say("b")).toBeUndefined();
+  });
+});
+
+describe("brainRunNow", () => {
+  it("says what a run is on, and since when", () => {
+    vi.useFakeTimers({ now: 1000 });
+    try {
+      const { api, call } = setup();
+      beginBrainRun(api, "alice", "run-1", new AbortController().signal);
+      expect(brainRunNow("alice", "waiting")).toEqual({
+        phase: "waiting",
+        since: 1000,
+      });
+      vi.setSystemTime(2000);
+      brainRunBegan("run-1");
+      expect(brainRunNow("alice", "thinking")).toEqual({
+        phase: "working",
+        since: 2000,
+      });
+      vi.setSystemTime(3000);
+      call("model_call_started", { runId: "run-1", callId: "c1", model: "m" });
+      vi.setSystemTime(4000);
+      expect(brainRunNow("alice", "thinking")).toEqual({
+        phase: "thinking",
+        since: 3000,
+        model: "m",
+      });
+      call("model_call_ended", {
+        runId: "run-1",
+        callId: "c1",
+        durationMs: 1000,
+      });
+      expect(brainRunNow("alice", "thinking")).toEqual({
+        phase: "working",
+        since: 4000,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

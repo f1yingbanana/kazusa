@@ -573,7 +573,7 @@ export function quietConversation(
     const since =
       chat.lastSpokeAt === null && !chat.joinedAt
         ? chat.waitingSince
-        : Math.max(chat.lastSpokeAt ?? 0, chat.joinedAt ?? 0);
+        : Math.max(chat.lastSpokeAt ?? -Infinity, chat.joinedAt ?? -Infinity);
     if (since === null) continue;
     const minutes = (from: number) =>
       Math.max(0, Math.floor((simTime - from) / 60_000));

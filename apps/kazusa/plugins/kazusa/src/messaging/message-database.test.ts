@@ -422,6 +422,9 @@ describe("message database", () => {
       const said = message(index + 1, sender, chat, audience, at);
       await store.register(said.id, said);
     }
+    expect(store.linesUpTo(chat, 1)).toBe(1);
+    expect(store.linesUpTo(chat, 9)).toBe(2);
+    expect(store.linesUpTo("huddle:nobody", 9)).toBe(0);
     expect(store.sharedSince("alice", 0, "huddle:")).toEqual([chat]);
     expect(store.sharedSince("bob", 0, "huddle:")).toEqual([chat]);
     expect(store.together(["alice", "bob"], chat, 0)).toBe(false);

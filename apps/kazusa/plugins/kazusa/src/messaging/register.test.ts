@@ -354,7 +354,7 @@ describe("send_message SDK integration", () => {
     );
     await h.execute();
     holdBack.mockResolvedValue(true);
-    await expect(h.execute()).rejects.toThrow("nothing was sent");
+    await expect(h.execute()).rejects.toThrow("Not sent yet");
     expect(holdBack).toHaveBeenLastCalledWith(
       "alice",
       "chat:direct:bob",

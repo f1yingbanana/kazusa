@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput, DateInputSegment } from "@ui-sdk/react/date-input";
 import {
   Field,
   FieldDescription,
@@ -31,6 +32,9 @@ const CONTROL =
 
 const MONO = "font-[ui-monospace,monospace] text-[0.8125rem]";
 
+const NUMBER =
+  "h-full min-w-0 bg-transparent text-end text-sm font-semibold tabular-nums outline-none";
+
 function FieldHeader({
   label,
   action,
@@ -58,7 +62,10 @@ function FieldFooter({
 }) {
   if (error) {
     return (
-      <FieldError match className="text-xs font-semibold text-ui-danger">
+      <FieldError
+        match
+        className="text-xs leading-normal font-semibold text-ui-danger"
+      >
         {error}
       </FieldError>
     );
@@ -278,26 +285,35 @@ export function NumberField({
       step={step}
       disabled={disabled}
       readOnly={readOnly}
-      className={horizontal ? "shrink-0" : undefined}
+      className={horizontal ? "w-full shrink-0 sm:w-auto" : undefined}
     >
-      <NumberInputGroup className="inline-flex h-10 items-center overflow-hidden rounded-[0.875rem] bg-ui-ground inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-disabled:opacity-60 data-invalid:inset-ring-ui-danger">
+      <NumberInputGroup
+        className={cx(
+          "h-10 items-center overflow-hidden rounded-[0.875rem] bg-ui-ground inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary has-data-invalid:inset-ring-ui-danger data-disabled:opacity-60",
+          // One width whatever the unit, so rows of them line up.
+          horizontal ? "flex w-full sm:w-56" : "inline-flex",
+        )}
+      >
         <NumberInputDecrement
           aria-label={labels.decreaseField(label)}
           className="grid size-8 shrink-0 place-items-center text-ui-soft transition-colors hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary data-disabled:opacity-35 [&_svg]:size-3.5"
         >
           <MinusIcon aria-hidden />
         </NumberInputDecrement>
-        <NumberInputControl
-          className={cx(
-            "h-full w-24 min-w-0 bg-transparent px-1.5 text-end font-[ui-monospace,monospace] text-[0.8125rem] tabular-nums outline-none",
-            muted ? "text-ui-soft" : "text-ui-ink",
-          )}
-        />
-        {unit ? (
-          <span className="pe-1.5 text-xs font-semibold text-ui-soft select-none">
-            {unit}
-          </span>
-        ) : null}
+        <div className="flex h-full min-w-0 grow items-baseline">
+          <NumberInputControl
+            className={cx(
+              NUMBER,
+              "w-24 grow px-1.5",
+              muted ? "text-ui-soft" : "text-ui-ink",
+            )}
+          />
+          {unit ? (
+            <span className="shrink-0 pe-1.5 text-xs text-ui-soft select-none">
+              {unit}
+            </span>
+          ) : null}
+        </div>
         <NumberInputIncrement
           aria-label={labels.increaseField(label)}
           className="grid size-8 shrink-0 place-items-center text-ui-soft transition-colors hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary data-disabled:opacity-35 [&_svg]:size-3.5"
@@ -378,15 +394,17 @@ export function InlineNumber({
         >
           <MinusIcon aria-hidden />
         </NumberInputDecrement>
-        <NumberInputControl
-          aria-label={label}
-          className="h-full w-10 min-w-0 bg-transparent text-end font-[ui-monospace,monospace] text-[0.8125rem] text-ui-ink tabular-nums outline-none"
-        />
-        {unit ? (
-          <span className="ps-1 text-xs font-semibold text-ui-soft select-none">
-            {unit}
-          </span>
-        ) : null}
+        <div className="flex h-full items-baseline">
+          <NumberInputControl
+            aria-label={label}
+            className={cx(NUMBER, "w-10 text-ui-ink")}
+          />
+          {unit ? (
+            <span className="ps-1 text-xs text-ui-soft select-none">
+              {unit}
+            </span>
+          ) : null}
+        </div>
         <NumberInputIncrement
           aria-label={labels.increaseField(label)}
           className="grid size-7 shrink-0 place-items-center text-ui-soft hover:bg-ui-tint hover:text-ui-ink data-disabled:opacity-35 [&_svg]:size-3.5"
@@ -395,6 +413,56 @@ export function InlineNumber({
         </NumberInputIncrement>
       </NumberInputGroup>
     </NumberInput>
+  );
+}
+
+const SEGMENTS =
+  "inline-flex h-10 items-center rounded-[0.875rem] bg-ui-ground px-2.5 text-sm font-bold text-ui-ink tabular-nums inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-disabled:opacity-60";
+const SEGMENT =
+  "-mx-0.5 box-content w-[2ch] rounded-[0.3rem] bg-transparent px-0.5 text-center whitespace-pre outline-none selection:bg-transparent focus:bg-ui-primary focus:text-ui-on-primary data-empty:text-ui-soft data-[type=literal]:mx-0 data-[type=literal]:w-auto data-[type=literal]:px-0 data-[type=year]:w-[4ch]";
+
+/** A date (`YYYY-MM-DD`), typed a part at a time in the language's own order. */
+export function DateField({
+  label,
+  labelHidden = false,
+  value,
+  onValueChange,
+  disabled,
+  yearOnly = false,
+}: {
+  label: string;
+  /** For a row whose title already says what this is. */
+  labelHidden?: boolean;
+  value: string | null;
+  onValueChange: (value: string | null) => void;
+  disabled?: boolean;
+  /** Shows the year alone; the month and day of `value` stay as they are. */
+  yearOnly?: boolean;
+}) {
+  return (
+    <Field disabled={disabled} className="flex items-center gap-2.5">
+      <FieldLabel className={labelHidden ? "sr-only" : "text-sm font-bold"}>
+        {label}
+      </FieldLabel>
+      <DateInput
+        value={value}
+        onValueChange={(next) => onValueChange(next)}
+        className={SEGMENTS}
+      >
+        {({ segments }) =>
+          (yearOnly
+            ? segments.filter(({ type }) => type === "year")
+            : segments
+          ).map((segment) => (
+            <DateInputSegment
+              key={segment.key}
+              segment={segment}
+              className={SEGMENT}
+            />
+          ))
+        }
+      </DateInput>
+    </Field>
   );
 }
 
@@ -424,14 +492,14 @@ export function TimeField({
         onValueChange={(next) => onValueChange(next)}
         hourCycle={24}
         disabled={disabled}
-        className="inline-flex h-9 items-center rounded-[0.875rem] bg-ui-ground px-2.5 text-sm font-bold text-ui-ink tabular-nums inset-ring inset-ring-ui-line focus-within:inset-ring-2 focus-within:inset-ring-ui-primary data-disabled:opacity-60"
+        className={SEGMENTS}
       >
         {({ segments }) =>
           segments.map((segment) => (
             <TimeInputSegment
               key={segment.key}
               segment={segment}
-              className="w-[2ch] rounded-[0.3rem] bg-transparent text-center outline-none focus:bg-ui-primary focus:text-ui-on-primary data-empty:text-ui-soft data-[type=literal]:w-auto"
+              className={SEGMENT}
             />
           ))
         }

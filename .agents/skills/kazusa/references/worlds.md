@@ -29,6 +29,7 @@ npm's own fields say what the world is; everything Kazusa needs sits under one
     "systemAgent": "arona",
     "defaultGroup": "After-School Sweets Club",
     "defaultUserCharacter": "sensei",
+    "defaultStartDate": "2031",
     "renames": { "black_market": "black_market_district" },
     "config": {
       "welcome": ["…"],
@@ -59,6 +60,7 @@ npm's own fields say what the world is; everything Kazusa needs sits under one
 | `kazusa.language`             | What characters speak and write (Settings → General), as a code such as `zh-Hans`.                                                                                                |
 | `kazusa.defaultGroup`         | The group the setup guide picks to start with: a value of one of the world's anchors.                                                                                             |
 | `kazusa.defaultUserCharacter` | The character the setup guide picks for the person to play (they can pick another, or nobody).                                                                                    |
+| `kazusa.defaultStartDate`     | The day the setup guide opens a new game's start on (Settings → General): `2031-04-08`, or `2031` for the player's own day in that year. The time is always the player's own.     |
 | `kazusa.renames`              | Place and concept ids the creator renamed, `{ "old_id": "new_id" }`, so copies follow on update.                                                                                  |
 | `kazusa.movedTo`              | The page at a registry a repository's world went to; copies follow it ([registry](registry.md#worlds-already-on-github)).                                                         |
 | `kazusa.config`               | Merged into the plugin's config (`openclaw.json`) once, at setup. Later edits here don't reach a world. Must name the operator: `user: { id: "user:<name>", name }` (no default). |
@@ -595,12 +597,12 @@ in a chat updates without one. That save is the only undo of an update (§4.7):
   working changes again), and what belongs to the machine, read before, is
   written back over the save's: all of `config_machine_state` (provider keys and
   their health, model catalogs, update checks) and Kazusa's settings stores
-  (`models`, `embedding`, `contextSettings`). What can't be written back is
-  reported as a warning, shown once after the reload. The memory search's
-  vectors (`kazusa/memory-vectors.sqlite`, keyed by each text and model) are
-  neither saved nor touched. No autosave first. Not split yet: `openclaw.json`
-  comes back whole from the save, the cast (`agents.entries`) with this
-  machine's Gateway, provider and tool settings.
+  (`models`, `embedding`, `contextSettings`, `simulationSettings`). What can't
+  be written back is reported as a warning, shown once after the reload. The
+  memory search's vectors (`kazusa/memory-vectors.sqlite`, keyed by each text
+  and model) are neither saved nor touched. No autosave first. Not split yet:
+  `openclaw.json` comes back whole from the save, the cast (`agents.entries`)
+  with this machine's Gateway, provider and tool settings.
 - **Not while an update is open** (its report exists): saving and staging
   refuse, and a load drops a leftover report, since no save holds one.
 - **Saves stay on their version.** A save made before an update sits on the old

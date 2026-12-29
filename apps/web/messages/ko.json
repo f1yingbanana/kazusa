@@ -36,7 +36,9 @@
     "looking": "살펴보는 중…",
     "showField": "{label} 표시",
     "decreaseField": "{label} 줄이기",
-    "increaseField": "{label} 늘리기"
+    "increaseField": "{label} 늘리기",
+    "previousMonth": "이전 달",
+    "nextMonth": "다음 달"
   },
   "time": {
     "today": "오늘",
@@ -145,6 +147,10 @@
         "label": "컨텍스트",
         "description": "기억 범위와 프롬프트 한도"
       },
+      "simulation": {
+        "label": "시뮬레이션",
+        "description": "캐릭터가 생각하는 빈도"
+      },
       "states": {
         "label": "상태",
         "description": "캐릭터와 월드의 변수"
@@ -227,6 +233,9 @@
       "moveError": "그곳으로 이동할 수 없습니다"
     },
     "context": {
+      "saveError": "설정을 저장할 수 없습니다"
+    },
+    "simulation": {
       "saveError": "설정을 저장할 수 없습니다"
     },
     "sceneReplay": {
@@ -817,6 +826,10 @@
       "pictureNotSent": "이미지 전송 실패",
       "messageNotDelivered": "메시지 전송 실패"
     },
+    "aiNotice": {
+      "written": "메시지는 사람이 아닌 AI가 작성합니다.",
+      "withPeople": "사람이 플레이하지 않는 캐릭터는 AI가 작성합니다."
+    },
     "replyBox": {
       "label": "메시지",
       "messagePlaceholder": "메시지 입력",
@@ -1057,6 +1070,22 @@
       "modelCall": "모델 호출",
       "tokens": "{count} 토큰",
       "noUsage": "사용량 정보 없음",
+      "run": {
+        "waiting": "시작 대기 중",
+        "working": "준비 중",
+        "thinking": "모델 응답 대기 중",
+        "model": "{model} 응답 대기 중"
+      },
+      "elapsed": {
+        "seconds": "{seconds}초",
+        "minutes": "{minutes}분 {seconds}초"
+      },
+      "closing": {
+        "typed": "실행 안 됨: 도구 호출을 글로 작성",
+        "note": "자신에게 남긴 메모",
+        "silent": "아무것도 하지 않기로 함",
+        "empty": "모델 응답이 비어 있음"
+      },
       "thought": "생각",
       "usage": {
         "input": "입력 {count, number}",
@@ -1519,13 +1548,11 @@
     "brain": {
       "title": "{name}의 브레인",
       "subtitle": "현재 세션의 턴을 실시간으로 보여줍니다.",
-      "subtitleThinking": "지금 생각하는 중입니다. 현재 세션의 턴을 실시간으로 보여줍니다.",
       "failed": "실패",
-      "notStarted": "시작 전",
+      "ended": "종료됨, 기록 없음",
       "modelCalls": "{count, plural, other {모델 호출 #건}}",
       "tokens": "{count} 토큰",
       "models": "{count, plural, other {모델 #개}}",
-      "thinking": "생각 중",
       "loading": "불러오는 중…",
       "readError": "브레인을 읽을 수 없습니다: {message}",
       "empty": "이 세션에는 아직 턴이 없습니다.",
@@ -2481,7 +2508,24 @@
         "startsActiveChangeAriaLabel": "시작 시 활성 캐릭터 변경",
         "startsActiveCount": "{count, plural, other {캐릭터 #명}}",
         "startsActiveDetail": "나머지 캐릭터는 직접 활성화하기 전까지 비활성 상태로 유지됩니다.",
-        "startsActiveDescription": "새 게임 시작과 동시에 스스로 살아가고 대화할 캐릭터들입니다."
+        "startsActiveDescription": "새 게임 시작과 동시에 스스로 살아가고 대화할 캐릭터들입니다.",
+        "startDate": {
+          "label": "시작 날짜",
+          "kinds": {
+            "today": {
+              "label": "오늘",
+              "hint": "날짜와 시간은 플레이어의 시계를 따릅니다."
+            },
+            "year": {
+              "label": "연도",
+              "hint": "월일과 시간은 플레이어의 시계를 따릅니다."
+            },
+            "date": {
+              "label": "날짜",
+              "hint": "시간은 플레이어의 시계를 따릅니다."
+            }
+          }
+        }
       }
     },
     "models": {
@@ -2836,9 +2880,9 @@
         }
       },
       "units": {
-        "tokens": "토큰",
-        "characters": "명",
-        "places": "곳"
+        "tokens": "{count, plural, other {토큰}}",
+        "characters": "{count, plural, other {명}}",
+        "places": "{count, plural, other {곳}}"
       },
       "validation": {
         "enterNumber": "숫자를 입력하세요.",
@@ -2854,6 +2898,52 @@
         "off": "꺼짐",
         "unlimited": "모델 전체 창",
         "tokens": "{count, number} 토큰"
+      }
+    },
+    "simulation": {
+      "title": "시뮬레이션",
+      "description": "캐릭터가 얼마나 자주 생각하고 행동할지 정합니다. 모든 시간은 월드 시간 기준입니다.",
+      "unavailableTitle": "시뮬레이션 설정을 사용하려면 실행 중인 Gateway가 필요합니다",
+      "loadErrorTitle": "시뮬레이션 설정을 불러올 수 없습니다",
+      "loading": "시뮬레이션 설정 불러오는 중…",
+      "reset": "초기화",
+      "savedToast": "시뮬레이션 설정 저장됨",
+      "sections": {
+        "minor": {
+          "title": "조연 캐릭터",
+          "description": "한동안 플레이어의 메시지를 받지 못한 캐릭터입니다."
+        },
+        "activities": {
+          "title": "활동"
+        }
+      },
+      "fields": {
+        "slow": {
+          "label": "조연 속도 늦추기",
+          "hint": "덜 자주 생각하게 해 토큰을 아낍니다. 플레이어가 메시지를 보내면 원래 속도로 돌아옵니다."
+        },
+        "slowAfterHours": {
+          "label": "속도를 늦추는 시점",
+          "description": "플레이어의 메시지가 없는 시간입니다."
+        },
+        "slowTurnMinutes": {
+          "label": "최소 생각 간격",
+          "description": "그동안 다른 조연이 보낸 메시지는 기다립니다."
+        },
+        "minActivityMinutes": {
+          "label": "가장 짧은 활동",
+          "description": "캐릭터는 이보다 짧은 활동을 계획할 수 없습니다."
+        }
+      },
+      "units": {
+        "hours": "{count, plural, other {시간}}",
+        "minutes": "{count, plural, other {분}}"
+      },
+      "validation": {
+        "enterNumber": "숫자를 입력하세요.",
+        "wholeNumber": "정수를 입력하세요.",
+        "atLeast": "최소 {min, number} {unit} 이상이어야 합니다.",
+        "atMost": "최대 {max, number} {unit} 이하여야 합니다."
       }
     },
     "states": {
@@ -3438,6 +3528,11 @@
       "worldDefault": "월드 기본값",
       "charactersGroup": "캐릭터"
     },
+    "startTimePicker": {
+      "date": "날짜",
+      "time": "시간",
+      "timeOfDay": "하루 중 시간"
+    },
     "accessGate": {
       "title": "비공개 월드입니다",
       "hint": "소유자에게 링크를 요청하세요. 소유자라면 Gateway 토큰을 사용하세요.",
@@ -3474,6 +3569,7 @@
         "world": "월드",
         "cast": "캐릭터",
         "play": "역할",
+        "time": "시간",
         "keys": "모델"
       },
       "world": {
@@ -3491,6 +3587,9 @@
       },
       "play": {
         "title": "역할을 선택하세요"
+      },
+      "time": {
+        "title": "이야기는 언제 시작되나요?"
       },
       "keys": {
         "title": "모델 공급자 연결",

@@ -27,12 +27,21 @@ type ContextTranslations = ReturnType<
 
 function buildFormSchema(t: ContextTranslations) {
   const whole = (min: number, max: number, unitKey: UnitKey) => {
-    const unit = t(`units.${unitKey}`);
     return z
       .number({ error: t("validation.enterNumber") })
       .int({ error: t("validation.wholeNumber") })
-      .min(min, { error: t("validation.atLeast", { min, unit }) })
-      .max(max, { error: t("validation.atMost", { max, unit }) });
+      .min(min, {
+        error: t("validation.atLeast", {
+          min,
+          unit: t(`units.${unitKey}`, { count: min }),
+        }),
+      })
+      .max(max, {
+        error: t("validation.atMost", {
+          max,
+          unit: t(`units.${unitKey}`, { count: max }),
+        }),
+      });
   };
 
   const maxContextSchema = whole(16_000, 10_000_000, "tokens");
@@ -365,7 +374,7 @@ function NumberSetting({
     <NumberField
       horizontal
       label={t(`fields.${name}.label`)}
-      unit={t(`units.${spec.unitKey}`)}
+      unit={t(`units.${spec.unitKey}`, { count: draft.values[name] ?? 0 })}
       min={spec.min}
       max={spec.max}
       step={spec.step}

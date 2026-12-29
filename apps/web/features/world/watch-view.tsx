@@ -35,7 +35,8 @@ export function followedTalk<O extends ChatInfo>(
       )
       .sort(
         (a, b) =>
-          (b.lastMessage?.timestamp ?? 0) - (a.lastMessage?.timestamp ?? 0),
+          (b.lastMessage?.timestamp ?? -Infinity) -
+          (a.lastMessage?.timestamp ?? -Infinity),
       )[0] ?? null;
   const own = latest(mine);
   return { own, observed: own ? null : latest(observed) };

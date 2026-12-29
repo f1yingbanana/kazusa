@@ -155,6 +155,7 @@ export async function allOf(work: readonly Promise<unknown>[]): Promise<void> {
 
 /** Stores that keep one record for each character, by their id. */
 const BY_CHARACTER = [
+  "brain-closings",
   "desires",
   "familiarity",
   "inbox",
