@@ -44,7 +44,7 @@ type Warn = (message: string) => void;
  * from where it stopped.
  */
 export function createPasses(deps: LookDeps, warn: Warn, signal?: AbortSignal) {
-  const running = new Set<string>();
+  const running = deps.store.looking;
   const failed = new Map<string, { times: number; until: number }>();
   const begin = async (agentId: string): Promise<void> => {
     running.add(agentId);

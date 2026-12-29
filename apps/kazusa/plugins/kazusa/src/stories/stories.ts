@@ -203,12 +203,13 @@ export function numbersIn(text: string, most: number): number[] {
   return [...found].sort((a, b) => a - b);
 }
 
-const TEXT = z.string().trim();
+/** In one line: nothing a model says may begin a section of a page. */
+const TEXT = z.string().transform((text) => text.replace(/\s+/g, " ").trim());
 /** A small model gives numbers as text, as a number or as a list. */
 const NUMBERS = z
   .union([z.string(), z.number(), z.array(z.union([z.string(), z.number()]))])
   .transform(String);
-const NOTE = z.object({ blocks: NUMBERS, what: TEXT.min(1) });
+const NOTE = z.object({ blocks: NUMBERS, what: TEXT.pipe(z.string().min(1)) });
 
 /** A note as it was made: the blocks it is of, by index. */
 export interface NewNote {
@@ -426,7 +427,10 @@ const ANSWERS = z.object({
 /** Plain questions about a story, each answered from 0 to 4. */
 export type Answers = z.infer<typeof ANSWERS>;
 
-const SCORED = ANSWERS.extend({ title: TEXT.min(1), what: TEXT.min(1) });
+const SCORED = ANSWERS.extend({
+  title: TEXT.pipe(z.string().min(1)),
+  what: TEXT.pipe(z.string().min(1)),
+});
 
 /** What a story is called and comes to, and the answers about it. */
 export function scoredIn(reply: string): {
@@ -450,7 +454,10 @@ export function strengthOf(answers: Answers, ownLines: number): number {
   return Math.round(Math.min(100, Math.max(0, sum)));
 }
 
-const AIMS = z.object({ first: TEXT.min(1), next: TEXT.default("") });
+const AIMS = z.object({
+  first: TEXT.pipe(z.string().min(1)),
+  next: TEXT.default(""),
+});
 const NOTHING = /^(?:none|nothing|n\/a|-|0)?\.?$/i;
 
 /** What they are after first in a story, and next, if anything. */

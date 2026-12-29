@@ -575,11 +575,16 @@ it("tries again later what failed, and goes on with the rest", async () => {
     pass();
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
+  // Not begun twice, by this registration of the plugin or another.
+  store.looking.add("tobi");
+  await say("tobi", "More.");
+  pass();
+  expect(prompts).toHaveLength(2);
   expect(warnings).toHaveLength(1);
   expect(warnings[0]).toContain("mara's look back failed");
   expect(prompts).toHaveLength(2);
-  expect(store.lines("mara", 9_999)).toHaveLength(2);
-  expect(store.lines("tobi", 9_999)).toEqual([]);
+  expect(store.lines("mara", 9_999)).toHaveLength(3);
+  expect(store.lines("tobi", 9_999)).toHaveLength(1);
 });
 
 it("does nothing at all while nobody's stories are kept", () => {

@@ -72,6 +72,8 @@ export interface Fresh {
  * goes on from there.
  */
 export interface StoryStore {
+  /** Who is looking back now, whichever registration of the plugin began it. */
+  readonly looking: Set<string>;
   /** The last message set aside, by acceptance sequence. */
   cursor(): number | undefined;
   /** Sets lines aside and moves the cursor, in one write. */
@@ -464,6 +466,7 @@ function createStore(file: string): StoryStore {
   count(null);
 
   return {
+    looking: new Set(),
     cursor: () =>
       (cursor.get() as { through: number } | undefined)?.through ?? undefined,
     setAside(lines, through) {

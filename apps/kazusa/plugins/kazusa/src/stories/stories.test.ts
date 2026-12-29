@@ -294,7 +294,7 @@ it("changes on someone's page only what they changed", () => {
   const said = {
     new: 1,
     relation: "rival",
-    lately: "We race.",
+    lately: "We\n\n race.",
     open: ["a race", "", "a debt", "a bet", "a dare"],
     think: "She finds me slow.",
     lead: "Someone fast.",
