@@ -1,15 +1,15 @@
 import { z } from "zod";
-import { formatClock } from "../context-engine/format.ts";
+import { formatClock, shortDate } from "../context-engine/format.ts";
 import { searchWords } from "../memory/index.ts";
 import { silenceOf, type Medium } from "../messaging/chunks.ts";
 
 /**
  * What a character's lines become (memory.md §7.8), without a model or a
- * database: lines into numbered blocks, an answer into stories, and plain
+ * database: lines into blocks, answers into notes and stories, and plain
  * answers into how strong a memory is.
  */
 
-/** A line set aside for one character until the story it is in is over. */
+/** A line set aside for one character until they next look back. */
 export interface Line {
   readonly sequence: number;
   readonly chatId: string;
@@ -29,16 +29,21 @@ export interface Line {
   readonly place?: string;
   /** The others who heard it, by name; nobody listed for a crowd. */
   readonly company: readonly string[];
-  /** How many looks it has waited through. */
-  readonly looks: number;
-  /** The kept story it was told in already, by its first part. */
-  readonly told?: number;
 }
 
 /** One stretch of one chat, as one place or one talk. */
 export interface Block {
-  readonly lines: readonly Line[];
+  readonly at: number;
   readonly text: string;
+  /** How many of its lines are theirs. */
+  readonly own: number;
+  /** Where it was, as a note of it says. */
+  readonly where: string;
+  /** The place, face to face, where it is known. */
+  readonly room?: string;
+  /** Who else spoke in it. */
+  readonly cast: readonly { readonly id: string; readonly name: string }[];
+  readonly placeId?: string;
 }
 
 /**
@@ -47,12 +52,22 @@ export interface Block {
  * lines of all.
  */
 const STRETCH_CHARS = 1_200;
+/** A chat quiet for this long is another moment: a day of texts isn't one. */
+const PAUSE_MS = 10 * 60_000;
+/** Names a block's heading gives at most, and a note of it. */
+const NAMES = 8;
+const NOTE_NAMES = 3;
+/** The place of someone between two places. */
+const ON_THE_WAY = "way:";
 
-/** Lines of one chat with no silence between them, oldest block first. */
-export function blocksOf(
-  lines: readonly Line[],
-  stretch = STRETCH_CHARS,
-): Block[] {
+const pauseOf = (medium: Medium): number =>
+  medium === "in person" ? silenceOf(medium) : PAUSE_MS;
+
+/**
+ * Lines of one chat with no silence between them, oldest block first; none of a
+ * crowd they said nothing in.
+ */
+export function blocksOf(lines: readonly Line[]): Block[] {
   const open = new Map<string, { lines: Line[]; chars: number }>();
   const blocks: Line[][] = [];
   for (const line of lines) {
@@ -61,8 +76,8 @@ export function blocksOf(
     if (
       block &&
       last &&
-      line.at - last.at <= silenceOf(line.medium) &&
-      block.chars + line.text.length <= stretch
+      line.at - last.at <= pauseOf(line.medium) &&
+      block.chars + line.text.length <= STRETCH_CHARS
     ) {
       block.lines.push(line);
       block.chars += line.text.length;
@@ -72,72 +87,104 @@ export function blocksOf(
       blocks.push(started);
     }
   }
-  return blocks.map((block) => ({ lines: block, text: blockText(block) }));
+  return blocks
+    .filter((block) => !block[0].crowd || block.some(({ own }) => own))
+    .map(blockOf);
 }
 
-/** Names a block's heading gives at most. */
-const NAMES = 8;
-
-function heading(lines: readonly Line[]): string {
+function blockOf(lines: readonly Line[]): Block {
   const [first] = lines;
   const until = lines[lines.length - 1].at;
   const names = [...new Set(lines.flatMap((line) => line.company))].sort();
-  const where =
-    first.medium === "in person"
-      ? `in person, ${lines.find((line) => line.place)?.place ?? "somewhere"}`
-      : first.crowd
-        ? "big group chat"
-        : "text messages";
+  const inPerson = first.medium === "in person";
+  const held = lines.find((line) => line.place);
+  const room = inPerson ? held?.place : undefined;
+  const where = inPerson
+    ? `in person, ${room ?? "somewhere"}`
+    : first.crowd
+      ? "big group chat"
+      : "text messages";
   const company = first.crowd
     ? ""
     : `, with ${names.slice(0, NAMES).join(", ") || "nobody"}`;
-  return `${formatClock(first.at, until)} to ${formatClock(until, until)}, ${where}${company}`;
+  const cast = new Map(
+    lines
+      .filter(({ own }) => !own)
+      .map(({ sender, senderName }) => [sender, senderName]),
+  );
+  return {
+    at: first.at,
+    text: [
+      `${formatClock(first.at, until)} to ${formatClock(until, until)}, ${where}${company}`,
+      ...lines.map((line) => line.text),
+    ].join("\n"),
+    own: lines.filter(({ own }) => own).length,
+    where: inPerson
+      ? room?.startsWith(ON_THE_WAY)
+        ? "on the way"
+        : (room ?? "somewhere")
+      : first.crowd
+        ? "group chat"
+        : ["texts", names.slice(0, NOTE_NAMES).join(", ")]
+            .filter(Boolean)
+            .join(" with "),
+    ...(room ? { room } : {}),
+    cast: [...cast].map(([id, name]) => ({ id, name })),
+    ...(held?.placeId ? { placeId: held.placeId } : {}),
+  };
 }
-
-const blockText = (lines: readonly Line[]): string =>
-  [heading(lines), ...lines.map((line) => line.text)].join("\n");
 
 /** Blocks as the model reads them, numbered from 1. */
-export const numbered = (blocks: readonly Block[]): string =>
+export const numbered = (blocks: readonly { readonly text: string }[]) =>
   blocks.map((block, i) => `== ${i + 1}. ${block.text}`).join("\n\n");
 
-/** `K2` or `S1`: a story by its id in the prompt or the answer; else nothing. */
-const REFERENCE = z
-  .union([z.string(), z.number()])
-  .nullish()
-  .transform((value) => /^[KS]\d+$/.exec(String(value ?? "").trim())?.[0]);
-
-const ANSWER = z.object({
-  stories: z.array(
-    z.object({
-      id: REFERENCE,
-      partOf: REFERENCE,
-      cameFrom: REFERENCE,
-      after: z.string().trim().min(1),
-      blocks: z.array(z.number().int()),
-      ended: z.string().trim(),
-      over: z.enum(["yes", "no"]),
-      telling: z.string().trim(),
-    }),
-  ),
-});
-
-/** A story as a look told it, by the blocks it happened in. */
-export interface ToldStory {
-  /** Who was after what. */
-  readonly about: string;
-  readonly ended: string;
-  readonly over: boolean;
-  /** As they would think back on it. */
-  readonly telling: string;
-  /** Indexes into the blocks that were read. */
-  readonly blocks: readonly number[];
-  /** What the answer calls it (`S1`), and each part joined into it. */
-  readonly ids: readonly string[];
-  /** The story it is a new part of, and the one that led to it, by id. */
-  readonly partOf?: string;
-  readonly cameFrom?: string;
+/** Being in one place without leaving it: the place, and since when. */
+export interface Stay {
+  readonly room: string;
+  readonly since: number;
 }
+
+/**
+ * The stay each of these blocks was in, if any, going on from the one before
+ * them, and the last. A chat doesn't end a stay; on the way there is none.
+ */
+export function staysOf(
+  blocks: readonly Block[],
+  before?: Stay,
+): { readonly stays: (number | undefined)[]; readonly last?: Stay } {
+  let last = before;
+  const stays = blocks.map(({ room, at }) => {
+    if (!room) return undefined;
+    if (last?.room !== room) last = { room, since: at };
+    return room.startsWith(ON_THE_WAY) ? undefined : last.since;
+  });
+  return { stays, ...(last ? { last } : {}) };
+}
+
+/** One turn of what happened to them, in a sentence. */
+export interface Note {
+  readonly n: number;
+  readonly at: number;
+  readonly where: string;
+  /** The stay in a place it was in (`staysOf`). */
+  readonly stay?: number;
+  readonly what: string;
+}
+
+/** `Mar 8 14:05`. */
+export const momentOf = (at: number): string => {
+  const iso = new Date(at).toISOString();
+  return `${shortDate(iso.slice(0, 10))} ${iso.slice(11, 16)}`;
+};
+
+/** Notes as the model reads them, numbered from `from`. */
+export const noteLines = (notes: readonly Note[], from = 1): string =>
+  notes
+    .map(
+      ({ at, where, what }, i) =>
+        `${from + i}. ${momentOf(at)} [${where}] ${what}`,
+    )
+    .join("\n");
 
 /** The JSON object in a reply, whatever stands around it. */
 function jsonIn(reply: string): unknown {
@@ -147,170 +194,209 @@ function jsonIn(reply: string): unknown {
   return JSON.parse(reply.slice(from, to + 1)) as unknown;
 }
 
-const union = (a: readonly number[], b: readonly number[]): number[] =>
-  [...new Set([...a, ...b])].sort((x, y) => x - y);
+/** "3-5, 9" as numbers, those from 1 to `most` once each and in order. */
+export function numbersIn(text: string, most: number): number[] {
+  const found = new Set<number>();
+  for (const [, from, to] of text.matchAll(/(\d+)(?:\s*[-–]\s*(\d+))?/g))
+    for (let n = Number(from); n <= Math.min(Number(to ?? from), most); n += 1)
+      if (n > 0) found.add(n);
+  return [...found].sort((a, b) => a - b);
+}
 
-/** Two that share this much of what they said in one of them are the same. */
-export const SAME_LINES = 0.6;
+const TEXT = z.string().trim();
+/** A small model gives numbers as text, as a number or as a list. */
+const NUMBERS = z
+  .union([z.string(), z.number(), z.array(z.union([z.string(), z.number()]))])
+  .transform(String);
+const NOTE = z.object({ blocks: NUMBERS, what: TEXT.min(1) });
 
-/**
- * Stories told from the same lines of theirs, as one: the longer, with what the
- * other tells beside it, so that nothing in either is lost.
- */
-function joinShared(
-  stories: readonly ToldStory[],
-  blocks: readonly Block[],
-): ToldStory[] {
-  const own = blocks.map(
-    ({ lines }) => lines.filter((line) => line.own).length,
-  );
-  const said = (indexes: readonly number[]): number =>
-    indexes.reduce((sum, i) => sum + own[i], 0);
-  const whole: ToldStory[] = [];
-  for (const story of stories.toSorted(
-    (a, b) => said(b.blocks) - said(a.blocks),
-  )) {
-    const least = SAME_LINES * said(story.blocks);
-    const at = whole.findIndex(
-      (other) =>
-        least > 0 &&
-        said(story.blocks.filter((i) => other.blocks.includes(i))) >= least,
-    );
-    if (at < 0) whole.push(story);
-    else {
-      whole[at] = {
-        ...whole[at],
-        telling: `${whole[at].telling} ${story.telling}`.trim(),
-        blocks: union(whole[at].blocks, story.blocks),
-        ids: [...whole[at].ids, ...story.ids],
-      };
-    }
-  }
-  return whole;
+/** A note as it was made: the blocks it is of, by index. */
+export interface NewNote {
+  readonly blocks: readonly number[];
+  readonly what: string;
 }
 
 /**
- * The stories in a reply; throws when it isn't one. Those it calls parts of one
- * another are one, and so are those told from the same lines.
+ * The notes in a reply, in the order they happened. Of a list that isn't whole
+ * JSON, each note that is.
  */
-export function storiesIn(
+export function notesIn(reply: string, blocks: number): NewNote[] {
+  let given: unknown[];
+  try {
+    given = z
+      .object({ notes: z.array(z.unknown()) })
+      .parse(jsonIn(reply)).notes;
+  } catch (error) {
+    given = [...reply.matchAll(/\{\s*"blocks"[^{}]*\}/g)].flatMap(([one]) => {
+      try {
+        return [JSON.parse(one) as unknown];
+      } catch {
+        return [];
+      }
+    });
+    if (!given.length) throw error;
+  }
+  return given
+    .flatMap((one) => NOTE.safeParse(one).data ?? [])
+    .map(({ blocks: numbers, what }) => ({
+      blocks: numbersIn(numbers, blocks).map((n) => n - 1),
+      what,
+    }))
+    .filter((note) => note.blocks.length)
+    .sort((a, b) => a.blocks[0] - b.blocks[0]);
+}
+
+/** Notes a story has at least: a try, and what came of it. */
+export const STORY_NOTES = 3;
+
+const PLACED = z.object({
+  stories: z.array(
+    z.object({
+      story: TEXT,
+      wanted: TEXT.default(""),
+      notes: NUMBERS,
+      over: z.string().default("no"),
+      cameFrom: z.string().trim().nullish(),
+    }),
+  ),
+});
+
+/** A story they have, as far as placing notes in it goes. */
+export interface KnownStory {
+  readonly n: number;
+  readonly notes: readonly Note[];
+}
+
+/** Another story: one they have, or by its place among the new ones. */
+export type Reference = { readonly kept: number } | { readonly told: number };
+
+/** Notes that go in one story: one they have (`kept`), or a new one. */
+export interface Placed {
+  readonly kept?: number;
+  /** What someone is after in it: what a new one is called at first. */
+  readonly wanted: string;
+  readonly notes: readonly number[];
+  readonly over: boolean;
+  readonly cameFrom?: Reference;
+}
+
+/** Whether most of these notes were made in stays that some of those were. */
+function sameScene(notes: readonly Note[], those: readonly Note[]): boolean {
+  const stays = new Set(those.flatMap(({ stay }) => stay ?? []));
+  const there = notes.filter(({ stay }) => stay !== undefined);
+  return (
+    there.length > 1 &&
+    there.filter(({ stay }) => stays.has(stay!)).length > there.length / 2
+  );
+}
+
+/**
+ * Where the notes go: `shown` are the stories the answer calls K1, K2 and so
+ * on, `open` the notes it numbers from 1. What it leaves out goes nowhere yet.
+ * A new story that mostly happens in the unbroken stay the one it came from
+ * happens in is that story: a scene is told once.
+ */
+export function placedIn(
   reply: string,
-  blocks: readonly Block[],
-): ToldStory[] {
-  const whole: ToldStory[] = [];
-  for (const { id, after, blocks: numbers, over, ...rest } of ANSWER.parse(
-    jsonIn(reply),
-  ).stories) {
-    const story: ToldStory = {
-      ...rest,
-      // Both of one they keep: it is about something else, then.
-      ...(rest.partOf === rest.cameFrom && rest.partOf?.startsWith("K")
-        ? { partOf: undefined }
-        : {}),
-      ids: id ? [id] : [],
-      about: after,
-      over: over === "yes",
-      blocks: union(
-        numbers.map((number) => number - 1).filter((i) => i in blocks),
-        [],
-      ),
+  shown: readonly KnownStory[],
+  open: readonly Note[],
+): Placed[] {
+  type Draft = { -readonly [K in keyof Placed]: Placed[K] } & {
+    all: Note[];
+    from?: string;
+  };
+  const drafts: Draft[] = [];
+  const called = new Map<string, Draft>();
+  const used = new Set<number>();
+  const kept = (n: KnownStory): Draft => {
+    const found = drafts.find((draft) => draft.kept === n.n);
+    if (found) return found;
+    const draft: Draft = {
+      kept: n.n,
+      wanted: "",
+      notes: [],
+      over: false,
+      all: [...n.notes],
     };
-    if (!story.blocks.length) continue;
-    const at = whole.findIndex(({ ids }) => ids.includes(story.partOf ?? ""));
-    if (at < 0) whole.push(story);
-    else
-      whole[at] = {
-        ...whole[at],
-        ended: story.ended,
-        over: story.over,
-        telling: `${whole[at].telling} ${story.telling}`.trim(),
-        blocks: union(whole[at].blocks, story.blocks),
-        ids: [...whole[at].ids, ...story.ids],
-      };
+    drafts.push(draft);
+    return draft;
+  };
+  const storyOf = (id: string | null | undefined): KnownStory | undefined =>
+    /^K\d+$/.test(id ?? "") ? shown[Number(id!.slice(1)) - 1] : undefined;
+  for (const told of PLACED.parse(jsonIn(reply)).stories) {
+    const notes = numbersIn(told.notes, open.length)
+      .filter((number) => !used.has(number))
+      .map((number) => open[number - 1]);
+    if (!notes.length) continue;
+    const known = storyOf(told.story);
+    let draft = called.get(told.story) ?? (known && kept(known));
+    if (!draft && notes.length < STORY_NOTES) continue;
+    if (!draft) {
+      const before = storyOf(told.cameFrom);
+      const cause = called.get(told.cameFrom ?? "");
+      const from = cause?.all ?? before?.notes;
+      if (from && sameScene(notes, from)) draft = cause ?? kept(before!);
+      else {
+        draft = {
+          wanted: told.wanted,
+          notes: [],
+          over: false,
+          all: [],
+          ...(told.cameFrom ? { from: told.cameFrom } : {}),
+        };
+        drafts.push(draft);
+      }
+    }
+    called.set(told.story, draft);
+    for (const note of notes) used.add(open.indexOf(note) + 1);
+    draft.all.push(...notes);
+    draft.notes = [...draft.notes, ...notes.map(({ n }) => n)];
+    draft.over = told.over.toLowerCase().startsWith("y");
   }
-  return joinShared(whole, blocks).toSorted(
-    (a, b) => a.blocks[0] - b.blocks[0],
-  );
+  return drafts
+    .filter(({ notes }) => notes.length)
+    .map(({ all: _all, from, ...draft }, _, all) => {
+      const before = storyOf(from);
+      const cause = called.get(from ?? "");
+      const told = all.findIndex(({ notes }) => notes === cause?.notes);
+      const cameFrom: Reference | undefined = before
+        ? { kept: before.n }
+        : told < 0 || cause!.notes === draft.notes
+          ? undefined
+          : { told };
+      return { ...draft, ...(cameFrom ? { cameFrom } : {}) };
+    });
 }
 
-/** Words of any answer to who was after what: they tell no two apart. */
-const ANY_STORY =
-  "after want wanted wants wanting getting trying sought seeking".split(" ");
-
-/** What a story is told apart from another by. */
-export interface Told {
-  readonly about: string;
-  /** Sim times of its first and last line. */
-  readonly from: number;
-  readonly to: number;
-}
-
-/** Two that share this much of what the shorter one was about are the same. */
-const SAME_WORDS = 0.6;
-/** One about the same that begins this soon after another goes on with it. */
-const LULL_MS = 6 * 3_600_000;
-
-/** The words that tell what a story was about, `names` aside. */
-function topicIn(names: readonly string[]): (about: string) => Set<string> {
-  const called = new Set([
-    ...ANY_STORY,
-    ...names.flatMap((name) => searchWords(name)),
-  ]);
-  return (about) =>
-    new Set(searchWords(about).filter((word) => !called.has(word)));
-}
+/** Shares this much of its words with new notes (`nearness`) to be shown. */
+const NEAR = 0.6;
 
 /**
- * Whether a story can go on with one told as `parts`: a word of what it was
- * about is in one of them. Models say it of whatever happened next, and a cake
- * hunt then swallows the day.
+ * The `most` of these stories whose words come up most in `text`, `names`
+ * aside.
  */
-export function onTopic(
-  about: string,
-  parts: readonly string[],
+export function nearest<
+  T extends { readonly title: string; readonly what: string },
+>(
+  stories: readonly T[],
+  text: string,
   names: readonly string[],
-): boolean {
-  const topic = topicIn(names);
-  const mine = topic(about);
-  return parts.some((part) => [...topic(part)].some((word) => mine.has(word)));
-}
-
-/**
- * Which of `kept` this story goes on with, soon after: the latest with the same
- * words for what it was about, two at least, `names` aside. Models are asked to
- * say so themselves and often don't.
- */
-export function sameStory<T extends Told>(
-  story: Told,
-  kept: readonly T[],
-  names: readonly string[],
-): T | undefined {
-  const topic = topicIn(names);
-  const mine = topic(story.about);
-  return kept
-    .filter((other) => {
-      const theirs = topic(other.about);
-      const least = Math.min(mine.size, theirs.size);
-      const shared = [...mine].filter((word) => theirs.has(word)).length;
-      return (
-        shared > 1 &&
-        shared >= SAME_WORDS * least &&
-        story.to > other.to &&
-        story.from - other.to <= LULL_MS
-      );
+  most: number,
+): T[] {
+  const said = new Set(searchWords(text));
+  for (const name of names)
+    for (const word of searchWords(name)) said.delete(word);
+  return stories
+    .map((story) => {
+      const words = new Set(searchWords(`${story.title} ${story.what}`));
+      const shared = [...words].filter((word) => said.has(word)).length;
+      return { story, near: shared / Math.sqrt(words.size || 1) };
     })
-    .toSorted((a, b) => b.to - a.to)[0];
+    .filter(({ near }) => near >= NEAR)
+    .sort((a, b) => b.near - a.near)
+    .slice(0, most)
+    .map(({ story }) => story);
 }
-
-/** What they said in a story, for each paragraph it is told in. */
-const LINES_A_PARAGRAPH = 20;
-
-/**
- * Paragraphs to tell a story in, by how much they said in it: asked for "as
- * much as happened", a small model tells a night as short as a snack.
- */
-export const paragraphsFor = (ownLines: number): number =>
-  Math.min(15, Math.max(2, Math.round(ownLines / LINES_A_PARAGRAPH)));
 
 /** What each question is worth, from 200 stories read by hand (memory.md §7.8). */
 const WEIGHTS = {
@@ -325,7 +411,7 @@ const WEIGHTS = {
 const LINES_WEIGHT = 2.5;
 const BASE = -14;
 
-const LEVEL = z.number().int().min(0).max(4);
+const LEVEL = z.coerce.number().int().min(0).max(4);
 /** They were at least one of those it was about, or it is no page of theirs. */
 export const OWN_PART = 2;
 const ANSWERS = z.object({
@@ -340,62 +426,21 @@ const ANSWERS = z.object({
 /** Plain questions about a story, each answered from 0 to 4. */
 export type Answers = z.infer<typeof ANSWERS>;
 
-/** A story told once all of it was read. */
-export interface Account {
-  /** Empty when the reply has none. */
+const SCORED = ANSWERS.extend({ title: TEXT.min(1), what: TEXT.min(1) });
+
+/** What a story is called and comes to, and the answers about it. */
+export function scoredIn(reply: string): {
   readonly title: string;
-  /** In two or three sentences. */
-  readonly telling: string;
-  /** In full, in paragraphs; empty when there is no more to it. */
-  readonly account: string;
-}
-
-/** Longer than this, a first line is no title. */
-const TITLE_CHARS = 100;
-
-/**
- * What a reply answers, and the account under it: plain text, since a small
- * model breaks long text in JSON. Throws when either is missing.
- */
-export function answersIn(reply: string): {
+  readonly what: string;
   readonly answers: Answers;
-  readonly told: Account;
 } {
-  const json = /\{[^{}]*\}/.exec(reply);
-  if (!json) throw new Error("The reply holds no JSON.");
-  const [first = "", ...rest] = reply
-    .slice(json.index + json[0].length)
-    .split("\n")
-    // Nothing in it may begin a section of its page.
-    .map((line) => line.trim().replace(/^(?:```.*|(?:#+\s+)+)/, ""))
-    .filter(Boolean);
-  const titled = first.length <= TITLE_CHARS && rest.length > 0;
-  const [telling, ...account] = titled ? rest : [first, ...rest];
-  if (!telling) throw new Error("The reply tells no story.");
-  return {
-    answers: ANSWERS.parse(JSON.parse(json[0])),
-    told: {
-      title: titled
-        ? first.replace(/^[\s*"“”]*(?:title:)?[\s*"“”]*|[\s*"“”]+$/gi, "")
-        : "",
-      telling,
-      account: account.join("\n\n"),
-    },
-  };
+  const { title, what, ...answers } = SCORED.parse(jsonIn(reply));
+  return { title, what, answers };
 }
 
-/** The most of each, over the parts of one story. */
-export const highest = (all: readonly Answers[]): Answers =>
-  Object.fromEntries(
-    Object.keys(ANSWERS.shape).map((key) => [
-      key,
-      Math.max(0, ...all.map((answers) => answers[key as keyof Answers])),
-    ]),
-  ) as Answers;
-
 /**
- * How strong a memory starts out, 0 to 100: a sum, so nothing asks a model how
- * long something will be remembered.
+ * How strong a memory is, 0 to 100: a sum, so nothing asks a model how long
+ * something will be remembered.
  */
 export function strengthOf(answers: Answers, ownLines: number): number {
   const sum = (Object.keys(WEIGHTS) as (keyof typeof WEIGHTS)[]).reduce(
@@ -403,4 +448,130 @@ export function strengthOf(answers: Answers, ownLines: number): number {
     BASE + LINES_WEIGHT * Math.log2(1 + ownLines),
   );
   return Math.round(Math.min(100, Math.max(0, sum)));
+}
+
+const AIMS = z.object({ first: TEXT.min(1), next: TEXT.default("") });
+const NOTHING = /^(?:none|nothing|n\/a|-|0)?\.?$/i;
+
+/** What they are after first in a story, and next, if anything. */
+export function aimsIn(reply: string): {
+  readonly first: string;
+  readonly next?: string;
+} {
+  const { first, next } = AIMS.parse(jsonIn(reply));
+  return { first, ...(NOTHING.test(next) ? {} : { next }) };
+}
+
+const TURN = z.object({
+  how: z.coerce.number().int().min(0).max(3),
+  from: z.coerce.number().int(),
+});
+/** From here up, what they are after next is another story (`#turn`). */
+const ANOTHER = 2;
+/** And here, it only came out of the first. */
+const LED_TO = 2;
+
+/** Where a second story begins in one, by index, and whether it led to it. */
+export interface Turn {
+  readonly at: number;
+  readonly ledTo: boolean;
+  readonly next: string;
+}
+
+/** Where the notes of a story turn to `next`; nothing if it is all one. */
+export function turnIn(
+  reply: string,
+  next: string,
+  notes: number,
+): Turn | undefined {
+  const { how, from } = TURN.parse(jsonIn(reply));
+  const at = from - 1;
+  return how >= ANOTHER && at >= STORY_NOTES && notes - at >= STORY_NOTES
+    ? { at, ledTo: how === LED_TO, next }
+    : undefined;
+}
+
+/**
+ * Where to cut a story in two, by what most of three answers say: nowhere
+ * before `from`, and never inside one unbroken stay in a place.
+ */
+export function cutAt(
+  turns: readonly (Turn | undefined)[],
+  notes: readonly Note[],
+  from: number,
+): Turn | undefined {
+  const said = turns.flatMap((turn) => turn ?? []).sort((a, b) => a.at - b.at);
+  if (said.length * 2 <= turns.length) return undefined;
+  const turn = said[Math.floor((said.length - 1) / 2)];
+  const before = new Set(
+    notes.slice(0, turn.at).flatMap(({ stay }) => stay ?? []),
+  );
+  const oneScene = notes
+    .slice(turn.at)
+    .some(({ stay }) => stay !== undefined && before.has(stay));
+  return turn.at < from || oneScene ? undefined : turn;
+}
+
+/** What they said in a story, for each paragraph it is told in. */
+const LINES_A_PARAGRAPH = 20;
+
+/**
+ * Paragraphs to tell it in, by how much they said in it: asked for "as much as
+ * happened", a small model tells a night as short as a snack.
+ */
+export const paragraphsFor = (ownLines: number): number =>
+  Math.min(10, Math.max(1, Math.round(ownLines / LINES_A_PARAGRAPH)));
+
+/** A telling as it goes on a page: nothing in it may begin a section. */
+export const accountIn = (reply: string): string => {
+  const account = reply
+    .split("\n")
+    .map((line) => line.trim().replace(/^(?:```.*|(?:#+\s+)+)/, ""))
+    .filter(Boolean)
+    .join("\n\n");
+  if (!account) throw new Error("The reply tells nothing.");
+  return account;
+};
+
+/** Things open between two people that a page keeps. */
+const OPEN = 3;
+const PERSON = z.object({
+  new: z.coerce.number().int().min(0).max(3),
+  relation: TEXT.default(""),
+  lately: TEXT.default(""),
+  open: z.array(TEXT).default([]),
+  think: TEXT.default(""),
+  lead: TEXT.default(""),
+});
+/** They are someone else to them now: who they are is written anew. */
+const SOMEONE_ELSE = 3;
+
+/** How someone's page changes; what is left out stays as it is. */
+export interface PersonChange {
+  readonly relation?: string;
+  readonly lead?: string;
+  readonly lately?: string;
+  readonly openThreads?: readonly string[];
+  readonly theyThinkOfMe?: string;
+}
+
+/**
+ * What a reply changes on a person's page; nothing when they were just as it
+ * says. Who they are is only rewritten when they became someone else, or where
+ * nothing is written yet (`blank`).
+ */
+export function personIn(
+  reply: string,
+  blank: boolean,
+): PersonChange | undefined {
+  const told = PERSON.parse(jsonIn(reply));
+  if (!told.new && !blank) return undefined;
+  const { relation, lately, think, lead } = told;
+  return {
+    ...(relation ? { relation } : {}),
+    ...(lead && (blank || told.new >= SOMEONE_ELSE) ? { lead } : {}),
+    ...(lately ? { lately } : {}),
+    openThreads: told.open.filter(Boolean).slice(0, OPEN),
+    ...(think ? { theyThinkOfMe: think } : {}),
+  };
 }

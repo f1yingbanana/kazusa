@@ -1,5 +1,4 @@
 import { namesThem } from "../context-engine/decision-context.ts";
-import { formatClock } from "../context-engine/format.ts";
 import { heardAs } from "../messaging/conversations.ts";
 import type { MessageStore } from "../messaging/message-database.ts";
 import { mediumOf } from "../messaging/chunks.ts";
@@ -7,37 +6,38 @@ import type { MessageDelivery } from "../messaging/messaging.ts";
 import type { MemoryService } from "../memory/register.ts";
 import type { SkillText } from "../skill-text.ts";
 import type { StoriesConfig } from "./config.ts";
-import type {
-  NewStory,
-  Reference,
-  Story,
-  StoryStore,
-  Unrated,
-} from "./story-database.ts";
+import type { Fresh, Section, Story, StoryStore } from "./story-database.ts";
 import {
-  answersIn,
+  accountIn,
+  aimsIn,
   blocksOf,
-  highest,
+  cutAt,
   type Line,
+  momentOf,
+  nearest,
+  type NewNote,
+  noteLines,
+  notesIn,
   numbered,
   OWN_PART,
-  onTopic,
   paragraphsFor,
-  SAME_LINES,
-  sameStory,
-  storiesIn,
+  personIn,
+  placedIn,
+  scoredIn,
+  staysOf,
+  STORY_NOTES,
   strengthOf,
-  type Told,
-  type ToldStory,
+  type Turn,
+  turnIn,
 } from "./stories.ts";
 
 /**
  * Looking back (memory.md §7.8): lines are set aside as they are said, and once
- * enough of them wait, a cheap model says which stories are in them. One that
- * is over is kept and asked about; the lines of one still going wait for the
- * next look, so it is told once, whole. What happens in it later is a part of
- * it, and another story that grew out of it is linked to it. One strong enough
- * becomes a page of their wiki, and comes to mind as the rest of it does.
+ * enough of them wait, a cheap model makes short notes of them and says which
+ * stories the notes belong to, those they have or new ones. Every story that
+ * got notes is asked about again as a whole, so one that began dull can become
+ * strong, and a strong one is told on a page of their wiki. What the stories
+ * change between them and others goes on those people's pages.
  */
 export interface LookDeps {
   readonly store: StoryStore;
@@ -47,7 +47,7 @@ export interface LookDeps {
   >;
   readonly config: Pick<
     StoriesConfig,
-    "lookAfterChars" | "lookAfterHours" | "patience" | "pageFrom"
+    "lookAfterChars" | "lookAfterHours" | "pageFrom"
   >;
   /** Whose stories are kept, now. */
   readonly characters: () => ReadonlySet<string>;
@@ -64,34 +64,49 @@ export interface LookDeps {
   ) => Promise<string>;
   /** Writes a story as a page of their wiki, and returns its id. */
   readonly keepPage: MemoryService["keepStory"];
+  readonly people: MemoryService["people"];
   /** Sim time. */
   readonly now: () => number;
 }
 
+const HOUR_MS = 3_600_000;
 /** Messages read at a time, so no pass holds the main thread for long. */
 const BATCH = 200;
 /** What was said this recently (sim) may not have been read yet. */
 const SETTLE_MS = 10 * 60_000;
 /** Further behind than this (sim), the last pass was not a moment ago. */
-const STALE_MS = 48 * 3_600_000;
+const STALE_MS = 48 * HOUR_MS;
 /** A line's words at most: enough to follow, and nobody fills a look alone. */
 const LINE_CHARS = 150;
 const NAME_CHARS = 40;
 /** A chat this big is a public square, not a talk they are part of. */
 const CROWD = 20;
-/** The most one look reads, waiting lines included. */
-const LOOK_CHARS = 48_000;
-/** Fewer lines of their own than this, and it was not their story. */
-const OWN_LINES = 3;
-/** Fewer new ones than this in a story mostly told already add nothing to it. */
-const MORE_LINES = 5;
-/** Kept stories a look is reminded of, which it can go on with. */
-const REMINDERS = 12;
-/** Kept parts of stories that what it tells is checked against. */
-const RECENT = 50;
-const LOOK_TOKENS = 4_000;
-const QUESTION_TOKENS = 2_500;
-const HOUR_MS = 3_600_000;
+/** The most one look reads. */
+const LOOK_CHARS = 24_000;
+/** Stories the placing is shown: the last to move, and older ones by words. */
+const LATEST = 9;
+const OLDER = 5;
+/** Stories gone through for those older ones. */
+const REMEMBERED = 500;
+/** Notes in no story that may still go in one. */
+const LOOSE = 15;
+/** Times a story is asked about for a second one in it. */
+const LOOKS = 3;
+/** Fewer notes of someone than this say nothing of how things stand. */
+const PERSON_NOTES = 2;
+/** Notes of one story shown for a person's page. */
+const STORY_LINES = 14;
+/** A story that begins to matter later than this is told from its notes. */
+const KEEP_WORDS_MS = 7 * 24 * HOUR_MS;
+/** Times one thing is asked before it is let be. */
+const ASKS = 3;
+const NOTES_TOKENS = 2_800;
+const PLACE_TOKENS = 1_200;
+const SCORE_TOKENS = 500;
+const AIMS_TOKENS = 200;
+const TURN_TOKENS = 80;
+const WRITE_TOKENS = 2_600;
+const PERSON_TOKENS = 600;
 
 const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
 
@@ -149,7 +164,6 @@ function linesOf(
       company: members
         .filter(({ id }) => id !== agentId)
         .map(({ name }) => name),
-      looks: 0,
     },
   }));
 }
@@ -188,261 +202,483 @@ export function setAside(deps: LookDeps): void {
   );
 }
 
-/** Who has enough new to look back on, or has waited long enough. */
-export function due({ store, config, characters, now }: LookDeps): string[] {
-  const kept = characters();
-  const oldest = now() - config.lookAfterHours * HOUR_MS;
-  return [...store.fresh()]
-    .filter(
-      ([agentId, { chars, since }]) =>
-        kept.has(agentId) &&
-        (chars >= config.lookAfterChars || since <= oldest),
-    )
-    .map(([agentId]) => agentId);
-}
-
-/** Sim times of the first and last of these. */
-function spanOf(lines: readonly Line[]): { from: number; to: number } {
-  const times = lines.map(({ at }) => at);
-  return { from: Math.min(...times), to: Math.max(...times) };
-}
-
 const dayOf = (at: number): string => new Date(at).toISOString().slice(0, 10);
 
-/** Kept stories (`rows`, newest first) as wholes, the latest to move first. */
-function wholesOf(rows: readonly Story[]): (Told & {
-  readonly n: number;
-  readonly ended: string;
-})[] {
-  const wholes = new Map<number, Told & { n: number; ended: string }>();
-  for (const row of rows) {
-    const n = row.partOf ?? row.n;
-    const later = wholes.get(n);
-    wholes.set(n, {
-      n,
-      about: row.about,
-      from: row.from,
-      to: Math.max(row.to, later?.to ?? 0),
-      ended: later?.ended ?? row.ended,
-    });
+/** Enough new to look back on, or waiting long enough. */
+const isEnough = (
+  { config, now }: LookDeps,
+  { chars, since }: Fresh,
+): boolean =>
+  chars >= config.lookAfterChars ||
+  since <= now() - config.lookAfterHours * HOUR_MS;
+
+/** Who has something to look back on. */
+export function due(deps: LookDeps): string[] {
+  const { store } = deps;
+  const kept = deps.characters();
+  const ready = [...store.fresh()]
+    .filter(([, fresh]) => isEnough(deps, fresh))
+    .map(([agentId]) => agentId);
+  // Whoever was cut off in the middle goes on first.
+  return [...new Set([...store.unfinished(), ...ready])].filter((id) =>
+    kept.has(id),
+  );
+}
+
+/** No usable answer, asked `ASKS` times: as against a model out of reach. */
+class Unreadable extends Error {}
+
+/** Asks until the reply can be read. */
+async function answer<T>(
+  { ask }: LookDeps,
+  prompt: string,
+  maxTokens: number,
+  read: (reply: string) => T,
+  signal?: AbortSignal,
+): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < ASKS; i += 1) {
+    const reply = await ask(prompt, maxTokens, signal);
+    try {
+      return read(reply);
+    } catch (error) {
+      last = error;
+    }
   }
-  return [...wholes.values()].toSorted((a, b) => b.to - a.to);
+  throw new Unreadable(String(last));
 }
 
-/** The kept story most of these lines were told in, if most were told. */
-function toldIn(lines: readonly Line[]): number | undefined {
-  const times = new Map<number, number>();
-  for (const { told } of lines)
-    if (told !== undefined) times.set(told, (times.get(told) ?? 0) + 1);
-  const all = [...times.values()].reduce((sum, count) => sum + count, 0);
-  if (!all || all < SAME_LINES * lines.length) return undefined;
-  return [...times].toSorted(([, a], [, b]) => b - a)[0][0];
+/** What `asked` comes to, or `otherwise` where no answer can be used. */
+async function or<T, U>(asked: Promise<T>, otherwise: U): Promise<T | U> {
+  try {
+    return await asked;
+  } catch (error) {
+    if (error instanceof Unreadable) return otherwise;
+    throw error;
+  }
 }
 
-/** One look back over what someone has set aside. */
+const paragraphs = (...parts: readonly (string | undefined)[]): string =>
+  parts.filter(Boolean).join("\n\n");
+
+/** The sections of the prompts (`story-memory`), as they ask about someone. */
+const promptText =
+  ({ text, nameOf }: LookDeps, agentId: string) =>
+  (section: string, values: Readonly<Record<string, string>> = {}): string =>
+    text(
+      `story-memory#${section}`,
+      { me: nameOf(agentId), ...values },
+      { agentId },
+    );
+
+/** Notes of their oldest lines, which are then let go. */
+async function takeNotes(
+  deps: LookDeps,
+  agentId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const { store } = deps;
+  const lines = store.lines(agentId, LOOK_CHARS);
+  const read = lines.map(({ sequence }) => sequence);
+  const blocks = blocksOf(lines);
+  const { stays, last } = staysOf(blocks, store.stay(agentId));
+  const say = promptText(deps, agentId);
+  /**
+   * Notes of the blocks from `from` to `to`. Where no answer can be used (a
+   * refusal, say) each half is asked about alone, so one line loses little.
+   */
+  const notesOf = async (from: number, to: number): Promise<NewNote[]> => {
+    const some = blocks.slice(from, to);
+    const notes = await or(
+      answer(
+        deps,
+        paragraphs(say("day"), numbered(some), say("notes")),
+        NOTES_TOKENS,
+        (reply) => notesIn(reply, some.length),
+        signal,
+      ),
+      undefined,
+    );
+    if (notes)
+      return notes.map(({ blocks, what }) => ({
+        blocks: blocks.map((i) => i + from),
+        what,
+      }));
+    if (some.length < 2) return [];
+    const middle = from + Math.ceil(some.length / 2);
+    return [...(await notesOf(from, middle)), ...(await notesOf(middle, to))];
+  };
+  // They said nothing: whatever happened, it was other people's.
+  const notes = lines.some(({ own }) => own)
+    ? await notesOf(0, blocks.length)
+    : [];
+  store.noted(agentId, {
+    read,
+    blocks,
+    notes: notes.map((note) => {
+      const [first] = note.blocks;
+      const { at, where } = blocks[first];
+      const stay = stays[first];
+      return { ...note, at, where, ...(stay === undefined ? {} : { stay }) };
+    }),
+    ...(last ? { stay: last } : {}),
+  });
+}
+
+/** Puts new notes in the stories they have, in new ones, or in none yet. */
+async function place(
+  deps: LookDeps,
+  agentId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const { store } = deps;
+  const fresh = store.unplaced(agentId);
+  const say = promptText(deps, agentId);
+  const before = store.loose(agentId, LOOSE);
+  const all = store.stories(agentId, REMEMBERED);
+  const latest = all.slice(0, LATEST);
+  const shown = [
+    ...latest,
+    ...nearest(
+      all.slice(LATEST),
+      fresh.map(({ what }) => what).join(" "),
+      [deps.nameOf(agentId), ...deps.namesOf(agentId)],
+      OLDER,
+    ),
+  ].toSorted((a, b) => a.n - b.n);
+  const stories = await or(
+    answer(
+      deps,
+      paragraphs(
+        say("going-over"),
+        shown.length
+          ? say("kept", {
+              stories: shown
+                .map(
+                  ({ title, what, over, to }, i) =>
+                    `K${i + 1}. ${title} (${over ? "over" : "still going"}, last ${momentOf(to)}): ${what}`,
+                )
+                .join("\n"),
+            })
+          : undefined,
+        before.length ? say("loose", { notes: noteLines(before) }) : undefined,
+        say("new", { notes: noteLines(fresh, before.length + 1) }),
+        say("place"),
+      ),
+      PLACE_TOKENS,
+      (reply) =>
+        placedIn(
+          reply,
+          shown.map(({ n }) => ({ n, notes: store.notes(n) })),
+          [...before, ...fresh],
+        ),
+      signal,
+    ),
+    [],
+  );
+  store.placed(agentId, stories);
+}
+
+/** Asks what the whole of a story comes to, with all its notes. */
+async function score(
+  deps: LookDeps,
+  story: Story,
+  signal?: AbortSignal,
+): Promise<void> {
+  const { store, config } = deps;
+  const notes = store.notes(story.n);
+  const say = promptText(deps, story.agentId);
+  const said = await or(
+    answer(
+      deps,
+      paragraphs(
+        say("one-story", { notes: noteLines(notes) }),
+        say("questions"),
+        say("score"),
+      ),
+      SCORE_TOKENS,
+      scoredIn,
+      signal,
+    ),
+    undefined,
+  );
+  if (!said) return store.next(story.n, undefined);
+  const own = store.blocks(story.n).reduce((sum, block) => sum + block.own, 0);
+  // Never weaker than it was: a dull end takes nothing away.
+  const strength = Math.max(story.strength ?? 0, strengthOf(said.answers, own));
+  store.scored(
+    story.n,
+    {
+      // What it was called when it was worth a page is what it is called.
+      title:
+        (story.strength ?? 0) >= config.pageFrom ? story.title : said.title,
+      what: said.what,
+      answers: said.answers,
+      strength,
+    },
+    strength < config.pageFrom || said.answers.part < OWN_PART
+      ? undefined
+      : store.wasCut(story.n) || notes.length < 2 * STORY_NOTES
+        ? "write"
+        : "cut",
+  );
+}
+
+/** Where they set out for something else in a story, another one begins. */
+async function cut(
+  deps: LookDeps,
+  { n, agentId }: Story,
+  signal?: AbortSignal,
+): Promise<void> {
+  const { store } = deps;
+  const notes = store.notes(n);
+  const say = promptText(deps, agentId);
+  const list = say("these-notes", { notes: noteLines(notes) });
+  const look = async (): Promise<Turn | undefined> => {
+    const aims = await answer(
+      deps,
+      paragraphs(list, say("aims")),
+      AIMS_TOKENS,
+      aimsIn,
+      signal,
+    );
+    const { first, next } = aims;
+    return next === undefined
+      ? undefined
+      : answer(
+          deps,
+          paragraphs(list, say("turn", { first, next })),
+          TURN_TOKENS,
+          (reply) => turnIn(reply, next, notes.length),
+          signal,
+        );
+  };
+  const turn = cutAt(
+    await Promise.all(
+      Array.from({ length: LOOKS }, () => or(look(), undefined)),
+    ),
+    notes,
+    // What its page tells stays there.
+    notes.findLastIndex(({ told }) => told) + 1,
+  );
+  if (turn)
+    store.cut(n, {
+      from: notes[turn.at].n,
+      title: turn.next,
+      ledTo: turn.ledTo,
+    });
+  else store.next(n, "write");
+}
+
+/** Tells what is new of a story on its page, which it gets with the first. */
+async function write(
+  deps: LookDeps,
+  story: Story,
+  signal?: AbortSignal,
+): Promise<void> {
+  const { store, config } = deps;
+  const { n, agentId, title, what, sections } = story;
+  const fresh = store.notes(n).filter(({ told }) => !told);
+  const others = new Map(
+    store.stories(agentId, REMEMBERED).map((other) => [other.n, other]),
+  );
+  // A moment of two stories is told once: in the one that has a page, else in
+  // the first that gets one.
+  const tellsIt = (other: number): boolean => {
+    const { page, strength = 0 } = others.get(other) ?? {};
+    if (other === n) return false;
+    return story.page
+      ? page !== undefined && other < n
+      : page !== undefined || (strength >= config.pageFrom && other < n);
+  };
+  const blocks = store
+    .blocks(
+      n,
+      fresh.map((note) => note.n),
+    )
+    .filter((block) => !store.storiesOf(block.n).some(tellsIt));
+  if (!blocks.length) return store.next(n, undefined);
+  const lines = blocks.flatMap(({ text }) => (text ? [{ text }] : []));
+  const around = [...others.values()].filter(
+    (other) =>
+      other.n !== n &&
+      other.from <= story.to + HOUR_MS &&
+      other.to >= story.from - HOUR_MS,
+  );
+  const say = promptText(deps, agentId);
+  const more = sections.length > 0;
+  const text = await or(
+    answer(
+      deps,
+      paragraphs(
+        say("diary", { title, what }),
+        more
+          ? say("so-far", {
+              account: sections.map((section) => section.text).join("\n\n"),
+            })
+          : undefined,
+        say(more ? "since" : "in-short", {
+          notes: fresh.map((note) => `- ${note.what}`).join("\n"),
+        }),
+        lines.length ? say("lines", { lines: numbered(lines) }) : undefined,
+        around.length
+          ? say("elsewhere", {
+              stories: around.map((other) => `- ${other.title}`).join("\n"),
+            })
+          : undefined,
+        say(more ? "write-on" : "write", {
+          paragraphs: String(
+            paragraphsFor(blocks.reduce((sum, { own }) => sum + own, 0)),
+          ),
+        }),
+        say("how-to-write"),
+      ),
+      WRITE_TOKENS,
+      accountIn,
+      signal,
+    ),
+    undefined,
+  );
+  // Its notes stay untold, and are told with the next that come.
+  if (!text) return store.next(n, undefined);
+  const section: Section = { date: dayOf(fresh[0].at), text };
+  const all = store.blocks(n);
+  const page = deps.keepPage(agentId, {
+    n,
+    title,
+    what,
+    strength: story.strength!,
+    date: dayOf(story.from),
+    seen: dayOf(story.to),
+    sections: [...sections, section],
+    cast: [
+      ...new Map(
+        all.flatMap(({ cast }) => cast).map((one) => [one.id, one]),
+      ).values(),
+    ],
+    places: [...new Set(all.flatMap(({ placeId }) => placeId ?? []))],
+    ...(story.page ? { page: story.page } : {}),
+    ...store.linked(n),
+  });
+  store.told(
+    n,
+    page,
+    section,
+    fresh.map((note) => note.n),
+  );
+}
+
+/**
+ * What the stories of days gone by, told or not, change between them and the
+ * people in them.
+ */
+async function goOverPeople(
+  deps: LookDeps,
+  agentId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const { store, people } = deps;
+  const today = Date.parse(`${dayOf(deps.now())}T00:00:00Z`);
+  const notes = store.unsettled(agentId, today);
+  if (!notes.length) return;
+  const cast = new Map(
+    [...new Set(notes.map(({ story }) => story))].flatMap((story) =>
+      store
+        .blocks(story)
+        .flatMap((block) => block.cast)
+        .map((one) => [one.id, one] as const),
+    ),
+  );
+  const titles = new Map(
+    store.stories(agentId, REMEMBERED).map(({ n, title }) => [n, title]),
+  );
+  const say = promptText(deps, agentId);
+  for (const { person, texts } of people.namedIn(
+    agentId,
+    notes.map(({ what }) => what),
+    [...cast.values()],
+  )) {
+    if (texts.length < PERSON_NOTES) continue;
+    const page = people.view(agentId, person);
+    const name = person.name;
+    const inStories = new Map<number, string[]>();
+    for (const i of texts) {
+      const { story, what } = notes[i];
+      inStories.set(story, [...(inStories.get(story) ?? []), what]);
+    }
+    const blank = !page?.lead;
+    const change = await or(
+      answer(
+        deps,
+        paragraphs(
+          page
+            ? say("person", {
+                name,
+                relation: page.relation || "-",
+                lead: page.lead || "-",
+                lately: page.lately || "-",
+                open:
+                  page.openThreads.map((one) => `- ${one}`).join("\n") || "-",
+                think: page.theyThinkOfMe || "-",
+              })
+            : say("someone-new", { name }),
+          say("between", {
+            name,
+            stories: [...inStories]
+              .map(
+                ([story, whats]) =>
+                  `${titles.get(story) ?? ""}\n${whats
+                    .slice(0, STORY_LINES)
+                    .map((what) => `- ${what}`)
+                    .join("\n")}`,
+              )
+              .join("\n\n"),
+          }),
+          say("person-questions", { name }),
+          say(blank ? "who-they-are" : "who-they-became"),
+          say("person-voice"),
+        ),
+        PERSON_TOKENS,
+        (reply) => personIn(reply, blank),
+        signal,
+      ),
+      undefined,
+    );
+    if (change) people.keep(agentId, person, change);
+  }
+  store.settled(notes.map(({ n }) => n));
+}
+
+/**
+ * One look back (memory.md §7.8), from wherever the last one was cut off: notes
+ * of the lines, the notes into stories, and each story they touched scored
+ * again as a whole, cut where it is two, and told on its page if it is strong
+ * enough. Each step is kept before the next begins.
+ */
 export async function lookBack(
   deps: LookDeps,
   agentId: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  const { store, config, text } = deps;
-  const lines = store.lines(agentId, LOOK_CHARS);
-  const at = deps.now();
-  const read = lines.map(({ sequence }) => sequence);
-  // They said nothing: whatever happened, it was other people's.
-  if (!lines.some(({ own }) => own)) {
-    store.lookedBack(agentId, { at, stories: [], read, waiting: new Set() });
-    return;
-  }
-  const context = { agentId };
-  const me = deps.nameOf(agentId);
-  const blocks = blocksOf(lines);
-  const rows = store.stories(agentId, RECENT);
-  const wholes = wholesOf(rows);
-  const known = wholes.slice(0, REMINDERS).toReversed();
-  const reply = await deps.ask(
-    [
-      text("story-memory#look", { me }, context),
-      numbered(blocks),
-      ...(known.length
-        ? [
-            text(
-              "story-memory#kept",
-              {
-                stories: known
-                  .map(
-                    ({ about, ended, to }, i) =>
-                      `K${i + 1} (${formatClock(to, at)}): ${about} -> ${ended}`,
-                  )
-                  .join("\n"),
-              },
-              context,
-            ),
-          ]
-        : []),
-      text("story-memory#stories", {}, context),
-    ].join("\n\n"),
-    LOOK_TOKENS,
-    signal,
-  );
-  const waiting = new Set<number>();
-  let told: ToldStory[];
-  try {
-    told = storiesIn(reply, blocks);
-  } catch (error) {
-    // No answer to these lines (a refusal, say): they wait like a story still
-    // going, and are let go in the end, so nothing is asked about forever.
-    for (const { sequence, looks } of lines)
-      if (looks + 1 < config.patience) waiting.add(sequence);
-    store.lookedBack(agentId, { at, stories: [], read, waiting });
-    throw error;
-  }
-  const earlier = rows.map((row) => ({ ...row, first: row.partOf ?? row.n }));
-  /** The stories the answer can speak of, by id. */
-  const called = new Map<string, Reference>(
-    known.map(({ n }, i) => [`K${i + 1}`, { kept: n }]),
-  );
-  const stories: NewStory[] = [];
-  /** What each part of a story was about, as far as told. */
-  const aboutsOf = (of: Reference): string[] =>
-    "kept" in of
-      ? earlier.flatMap(({ first, about }) => (first === of.kept ? about : []))
-      : [stories[of.told].about];
-  for (const story of told) {
-    const all = story.blocks
-      .flatMap((i) => blocks[i].lines)
-      .toSorted((a, b) => a.sequence - b.sequence);
-    if (!story.over && all.every(({ looks }) => looks + 1 < config.patience)) {
-      for (const { sequence } of all) waiting.add(sequence);
-      continue;
+  const { store } = deps;
+  const steps = { score, cut, write } as const;
+  const finish = async (): Promise<void> => {
+    if (store.unplaced(agentId).length) await place(deps, agentId, signal);
+    for (;;) {
+      const step = (["score", "cut", "write"] as const).find(
+        (one) => store.waiting(agentId, one).length,
+      );
+      if (!step) return;
+      for (const story of store.waiting(agentId, step))
+        await steps[step](deps, story, signal);
     }
-    const names = [
-      me,
-      ...deps.namesOf(agentId),
-      ...all.flatMap(({ sender, senderName }) => [
-        senderName,
-        ...deps.namesOf(sender),
-      ]),
-    ];
-    const again = toldIn(all.filter(({ own }) => own));
-    const kept =
-      again ??
-      sameStory({ about: story.about, ...spanOf(all) }, earlier, names)?.first;
-    const said = called.get(story.partOf ?? "");
-    const goesOn =
-      said && onTopic(story.about, aboutsOf(said), names)
-        ? said
-        : kept === undefined
-          ? undefined
-          : { kept };
-    // Of a story they keep, only what wasn't told yet is new.
-    const untold = all.filter(({ told }) => told === undefined);
-    const isNew =
-      untold.filter(({ own }) => own).length >=
-      (again === undefined ? OWN_LINES : MORE_LINES);
-    const lines = goesOn ? untold : all;
-    const ownLines = lines.filter(({ own }) => own).length;
-    const reference = goesOn ?? (isNew ? { told: stories.length } : undefined);
-    const cameFrom = goesOn
-      ? undefined
-      : (called.get(story.cameFrom ?? "") ?? said);
-    if (reference) for (const id of story.ids) called.set(id, reference);
-    if (!reference || !isNew) continue;
-    const cast = new Map(
-      lines
-        .filter(({ own }) => !own)
-        .map(({ sender, senderName }) => [sender, senderName]),
-    );
-    stories.push({
-      agentId,
-      ...spanOf(lines),
-      keptAt: at,
-      about: story.about,
-      ended: story.ended,
-      over: story.over,
-      telling: story.telling,
-      ownLines,
-      excerpt: numbered(blocksOf(lines, Infinity)),
-      sequences: lines.map(({ sequence }) => sequence),
-      cast: [...cast].map(([id, name]) => ({ id, name })),
-      places: [...new Set(lines.flatMap(({ placeId }) => placeId ?? []))],
-      ...(goesOn ? { partOf: goesOn } : {}),
-      ...(cameFrom ? { cameFrom } : {}),
-    });
+  };
+  await finish();
+  const fresh = store.fresh().get(agentId);
+  if (fresh && isEnough(deps, fresh)) {
+    await takeNotes(deps, agentId, signal);
+    await finish();
   }
-  store.lookedBack(agentId, { at, stories, read, waiting });
-}
-
-/**
- * Asks the plain questions about one kept story and has it told in full, now
- * that it stands alone with all its lines, and adds the answers up with those
- * about its earlier parts: a strong one becomes a page, or goes onto the page
- * it has. A story nobody would answer about is kept without a strength.
- */
-export async function rate(
-  { store, config, text, nameOf, ask, keepPage }: LookDeps,
-  { story, excerpt }: Unrated,
-  signal?: AbortSignal,
-): Promise<void> {
-  const context = { agentId: story.agentId };
-  const me = nameOf(story.agentId);
-  const { about } = story;
-  const { parts, from, to } = store.whole(story.n);
-  const before = parts
-    .slice(0, -1)
-    .map((part) => `- ${part.telling}`)
-    .join("\n");
-  const reply = await ask(
-    [
-      text("story-memory#story", { me, about }, context),
-      ...(before ? [text("story-memory#before", { before }, context)] : []),
-      excerpt,
-      text("story-memory#questions", { me }, context),
-      text(
-        "story-memory#account",
-        { me, paragraphs: String(paragraphsFor(story.ownLines)) },
-        context,
-      ),
-    ].join("\n\n"),
-    QUESTION_TOKENS,
-    signal,
-  );
-  try {
-    const { answers, told } = answersIn(reply);
-    const rated = {
-      title: told.title || about,
-      telling: told.telling,
-      account: told.account,
-    };
-    const all = highest([
-      answers,
-      ...parts.flatMap((part) => part.answers ?? []),
-    ]);
-    const strength = strengthOf(
-      all,
-      parts.reduce((sum, { ownLines }) => sum + ownLines, 0),
-    );
-    const written = parts.find((part) => part.page)?.page;
-    const page =
-      !written && (strength < config.pageFrom || all.part < OWN_PART)
-        ? undefined
-        : keepPage(story.agentId, {
-            n: parts[0].n,
-            strength,
-            parts: parts.map(({ page: told, from: began, ...part }) => ({
-              ...part,
-              ...(part.n === story.n ? rated : {}),
-              date: dayOf(began),
-              told: told !== undefined,
-            })),
-            ...(written ? { page: written } : {}),
-            ...(from ? { from } : {}),
-            to,
-          });
-    store.rate(story.n, { answers, ...rated, strength, page });
-  } catch (error) {
-    // Counted, so that nothing is asked about forever.
-    store.unanswered(story.n);
-    throw error;
-  }
+  await goOverPeople(deps, agentId, signal);
+  store.letGo(agentId, deps.now() - KEEP_WORDS_MS);
 }

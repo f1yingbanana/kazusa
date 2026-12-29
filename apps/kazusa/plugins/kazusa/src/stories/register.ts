@@ -19,18 +19,15 @@ import { openMessageDatabase } from "../messaging/message-database.ts";
 import { pluginSkillText } from "../skill-text.ts";
 import { resolveStateDir } from "../state-dir.ts";
 import { STORIES_CONFIG } from "./config.ts";
-import { due, lookBack, type LookDeps, rate, setAside } from "./look.ts";
+import { due, lookBack, type LookDeps, setAside } from "./look.ts";
 import { openStoryDatabase } from "./story-database.ts";
 
 /** How often new messages are set aside and due looks begin (real time). */
 const INTERVAL_MS = 5_000;
-/** Model calls at once, whoever they are for. */
-const CALLS = 4;
-/** Unanswered stories considered at a time, and times one is asked about. */
-const UNRATED = 50;
-const TRIES = 4;
+/** Characters who look back at once. */
+const LOOKING = 4;
 const CALL_TIMEOUT_MS = 120_000;
-/** After a failed call the wait for that one doubles, up to the most. */
+/** After a look back that failed the wait doubles, up to the most. */
 const BACKOFF_MS = 60_000;
 const MAX_BACKOFF_MS = 6 * 3_600_000;
 /** Stories one read of someone's returns. */
@@ -42,45 +39,39 @@ const RUNNING = Symbol.for("kazusa.stories.running");
 type Warn = (message: string) => void;
 
 /**
- * One pass: sets new messages aside, then begins what is due while there is
- * room, waiting for none of it. What fails is tried again later, on its own.
+ * One pass: sets new messages aside, then begins the looks back that are due
+ * while there is room, waiting for none of them. One that fails goes on later
+ * from where it stopped.
  */
 export function createPasses(deps: LookDeps, warn: Warn, signal?: AbortSignal) {
   const running = new Set<string>();
   const failed = new Map<string, { times: number; until: number }>();
-  const begin = (key: string, what: string, work: () => Promise<void>) => {
-    if (running.size >= CALLS || running.has(key)) return;
-    if ((failed.get(key)?.until ?? 0) > Date.now()) return;
-    running.add(key);
-    void work()
-      .then(
-        () => failed.delete(key),
-        (error: unknown) => {
-          if (signal?.aborted) return;
-          const times = (failed.get(key)?.times ?? 0) + 1;
-          const wait = Math.min(BACKOFF_MS * 2 ** (times - 1), MAX_BACKOFF_MS);
-          failed.set(key, { times, until: Date.now() + wait });
-          warn(
-            `Stories: ${what} failed, trying again in ${Math.round(wait / 60_000)} min: ${String(error)}`,
-          );
-        },
-      )
-      .finally(() => running.delete(key));
+  const begin = async (agentId: string): Promise<void> => {
+    running.add(agentId);
+    try {
+      await lookBack(deps, agentId, signal);
+      failed.delete(agentId);
+    } catch (error) {
+      if (signal?.aborted) return;
+      const times = (failed.get(agentId)?.times ?? 0) + 1;
+      const wait = Math.min(BACKOFF_MS * 2 ** (times - 1), MAX_BACKOFF_MS);
+      failed.set(agentId, { times, until: Date.now() + wait });
+      warn(
+        `Stories: ${agentId}'s look back failed, trying again in ${Math.round(wait / 60_000)} min: ${String(error)}`,
+      );
+    } finally {
+      running.delete(agentId);
+    }
   };
   return (): void => {
     if (signal?.aborted) return;
     setAside(deps);
-    if (running.size >= CALLS) return;
-    for (const one of deps.store.unrated(deps.characters(), TRIES, UNRATED))
-      begin(
-        `story:${one.story.n}`,
-        `asking about one of ${one.story.agentId}'s`,
-        () => rate(deps, one, signal),
-      );
-    for (const agentId of due(deps))
-      begin(`look:${agentId}`, `${agentId}'s look back`, () =>
-        lookBack(deps, agentId, signal),
-      );
+    if (running.size >= LOOKING) return;
+    for (const agentId of due(deps)) {
+      if (running.size >= LOOKING) return;
+      if (running.has(agentId)) continue;
+      if ((failed.get(agentId)?.until ?? 0) <= Date.now()) void begin(agentId);
+    }
   };
 }
 
@@ -125,7 +116,7 @@ export function registerStories(
     readonly worldModel: () => Promise<string | undefined>;
     readonly memory: Pick<
       MemoryService,
-      "pageName" | "callNames" | "keepStory"
+      "pageName" | "callNames" | "keepStory" | "people"
     >;
   },
 ): void {
@@ -174,6 +165,7 @@ export function registerStories(
         }
       },
       keepPage: memory.keepStory,
+      people: memory.people,
       now: () => clock.time(),
     },
     warn,

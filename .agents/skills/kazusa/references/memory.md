@@ -52,6 +52,7 @@ others know goes in each of their own wikis.
 | Writes down what would hurt to forget: a promise, someone new, a change of heart | `remember`, in the moment; small talk is left to sleep.                                                                                   |
 | Sleeps on it: keeps the gist, revises opinions, dreams                           | **Sleep consolidation**: the turn that goes to bed goes over the day: rewrites views, adds notes, writes the day page and a dream (§7.5). |
 | Remembers the big days, and what they keep telling                               | **Stories**: pages of what happened to them, that come to mind by how strong they were and how often they were recalled (§7.8).           |
+| Sees people anew by what they went through with them                             | Stories change how things stand on people's pages once the day is over (§7.8).                                                            |
 | Forgets details, keeps a general sense                                           | Notes per page are capped; sleep folds the oldest into the page's current view.                                                           |
 | Always has family, friends and home in mind; a café seen once fades              | **People you know** and **Places you know**, ranked by familiarity: recency and frequency over sim time (§7.7).                           |
 | Woken at 3 am, sleeps badly                                                      | What they had gone over by then is kept; back in bed the same night, the day is not gone over again (§7.5).                               |
@@ -503,21 +504,22 @@ without semantic query vectors.
    Restricted world sections remain excluded. **What On your mind shows of it**
    is what bears on the moment, and little else (`inFocus`): notes and threads a
    cue reached; the character's own page for a day, whole; and for someone or
-   something in front of them or named, who they are (summary) and what is still
-   open (threads). No leads, views, sections or today's notes otherwise, and
-   nothing of a page a recalled episode only names but what a cue reached.
-   Passive recall is precision-first and `recall` on a topic finds the rest: On
-   your mind ends with `kazusa-deliveries#mind-more` saying so, and the `recall`
-   tool asks for one specific topic. On blind labels of the 2026-12-01 live run,
-   24% of the wiki tokens On your mind showed on ordinary turns were of use at
-   all, least the long views and openings a name match pulled in; the lean set,
-   with 2 recalled episodes, met 42 of 62 needs passively and 10 more by
-   `recall` on the topic (10 lost, against 46, 7 and 9 before), at 381 wiki
-   tokens a turn instead of 972, and 73% of On your mind's tokens of use on
-   ordinary turns instead of 58%. An entity with nothing to show but its name is
-   left out. `recall` still shows whole entities: the character asked. An entry
-   that shows less than they know of it (by at least `MORE_WORDS_MIN`, 12 words,
-   what `recall` would add) ends its first line with
+   something in front of them or named, who they are (summary), how things are
+   between them (a person's `Lately`, §7.8) and what is still open (threads). No
+   leads, views, sections or today's notes otherwise, and nothing of a page a
+   recalled episode only names but what a cue reached. Passive recall is
+   precision-first and `recall` on a topic finds the rest: On your mind ends
+   with `kazusa-deliveries#mind-more` saying so, and the `recall` tool asks for
+   one specific topic. On blind labels of the 2026-12-01 live run, 24% of the
+   wiki tokens On your mind showed on ordinary turns were of use at all, least
+   the long views and openings a name match pulled in; the lean set, with 2
+   recalled episodes, met 42 of 62 needs passively and 10 more by `recall` on
+   the topic (10 lost, against 46, 7 and 9 before), at 381 wiki tokens a turn
+   instead of 972, and 73% of On your mind's tokens of use on ordinary turns
+   instead of 58%. An entity with nothing to show but its name is left out.
+   `recall` still shows whole entities: the character asked. An entry that shows
+   less than they know of it (by at least `MORE_WORDS_MIN`, 12 words, what
+   `recall` would add) ends its first line with
    `kazusa-deliveries#mind-entry-more`: how many more words and
    `recall "<page name>"`, as a file read says how many lines are left. A page
    read as one line looked whole: a duty student saw the office chat's address
@@ -619,12 +621,13 @@ is focused local evidence, not proof of a new live brain's behavior.
 
 ### 7.4 Writes
 
-| Writer                    | What                            |
-| ------------------------- | ------------------------------- |
-| Location / contact (code) | stubs, `seen`, `seen it` notes  |
-| `remember` (character)    | one note, or a `MEMORY.md` plan |
-| Sleep apply (code)        | the validated pass output       |
-| Author, ARONA             | anything                        |
+| Writer                    | What                                      |
+| ------------------------- | ----------------------------------------- |
+| Stories (code)            | story pages; how things stand on people's |
+| Location / contact (code) | stubs, `seen`, `seen it` notes            |
+| `remember` (character)    | one note, or a `MEMORY.md` plan           |
+| Sleep apply (code)        | the validated pass output                 |
+| Author, ARONA             | anything                                  |
 
 Every code write is an **operation** (append note, replace lead, replace open
 threads, set field), not a file rewrite: read, apply, and if the file's hash
@@ -809,17 +812,22 @@ familiar, and from a stranger, which should bring up nothing about the stranger.
 
 ### 7.8 Stories (`src/stories/`, `memory/story-page.ts`)
 
-What happened to a character is kept as pages of their own wiki, which come to
-mind like the rest. `stories.characters` names whose stories are kept (ids, or
-`everyone`); it is empty by default, and then no database is opened, no timer
-runs and no model is asked. So the two can be compared side by side: characters
-who are named, and those who aren't.
+What happened to a character is kept as stories. The big ones are pages of their
+own wiki, which come to mind like the rest, and all of them change what their
+pages say of the people in them. `stories.characters` names whose stories are
+kept (ids, or `everyone`); it is empty by default, and then no database is
+opened, no timer runs and no model is asked. So the two can be compared side by
+side: characters who are named, and those who aren't.
 
 **Looking back.** Each line someone said, saw or heard is set aside for them in
-`<stateDir>/kazusa/stories.sqlite`. Once `lookAfterChars` (18,000) of new ones
-wait, or `lookAfterHours` (24, sim) after the first of them, a cheap model reads
-them and says which stories are in them. Code counts; nothing waits for a quiet
-moment or for sleep, since some characters have neither.
+`<stateDir>/kazusa/stories.sqlite`. Once `lookAfterChars` (20,000) of new ones
+wait, or `lookAfterHours` (24, sim) after the first of them, a cheap model goes
+over them. Code counts; nothing waits for a quiet moment or for sleep, since
+some characters have neither. Small models answer one plain question well and
+several at once badly, so a look is a row of small ones, and each answer is kept
+before the next is asked: cut off anywhere, it goes on from there. An answer
+that can't be read is asked for three times and then let be; when the model
+can't be reached, nothing changes and it is tried later, less and less often.
 
 - A line is set aside ten sim minutes after it was said, if they took it in
   (read, for a text), cut to 150 characters. A text read later than that is
@@ -827,34 +835,30 @@ moment or for sleep, since some characters have neither.
   more than 20, only their own lines and those naming them. The first pass
   begins at the present, and so does one that finds itself more than 48 sim
   hours behind.
-- A block is one place or one talk, cut into stretches of 1,200 characters: a
-  story is known by its blocks, so in a block of hours every story has the lines
-  of all, the same strength, and an account that wanders into the others.
-- **One story**: someone is after something, until they get it, lose it or give
-  up, across however many places and chats, and they were part of it themselves.
-  Two told from the same lines (60% of what they said in the shorter one) are
-  one: the longer, with what the other tells beside it, so that its account has
-  both. By whole chats instead of short blocks this went wrong: 339 joins in 76
-  looks, which lost some of the biggest stories inside small ones.
-- **Waiting lines**: a story still going when the lines stop isn't kept. Its
-  lines wait, and the next look reads them again with the new ones, so it is
-  told once, whole. After `patience` (4) looks it is kept as it stands. Lines
-  that got no usable answer wait the same way, then are let go; when the model
-  can't be reached, nothing changes and it is tried again, less and less often.
-- **What comes later** is a part of the story it goes on with, not a new one. A
-  look is shown the 12 stories that moved last, by number, and says which one a
-  new story is `partOf`. That counts only if what they were about has a word in
-  common, names aside (`onTopic`): a small model says it of whatever happened
-  next. Else it is linked with that one, unless the lines tell more: those that
-  wait are marked with the story they were told in, and one told mostly (60%)
-  from such lines goes on with that story, if they said five new things in it at
-  least. Else words do (`sameStory`): two of the same for what it was about,
-  names aside, within six sim hours. Only lines not told yet count, so one told
-  again with nothing new is dropped.
-- **Another story that grew out of one** is kept on its own and linked to it
-  (`cameFrom`). Neither can point at one older than those 12.
-- A story, or a new part, in which they said fewer than three things isn't kept:
-  it was someone else's.
+- **Notes.** The lines, in blocks (one place or one chat, cut after 1,200
+  characters or where a chat pauses for ten minutes), become short notes: one
+  for each turn things took. Nothing later reads a day again; everything works
+  on notes. Lines nobody will answer about are halved and asked about again.
+- **Place.** Each new note, with its time and place, goes in a story they have
+  (shown: the 9 that moved last, and up to 5 older ones that share words with
+  the notes), in a new one of at least three notes, or in none yet. The last 15
+  in none are offered again, so an idle offer can become how a story began. A
+  new story that mostly happens in the same unbroken stay in a place as the one
+  it came from is that story: without this, one scene became two pages.
+- **Score.** Every story that got notes is asked about again as a whole, from
+  all its notes: what it is called, how it began and stands in two sentences,
+  and seven plain questions (below). So one that began dull can become strong.
+- **Cut.** A strong story of six notes or more is asked three times what they
+  were after first and next, and how the second goes with the first (0 to 3).
+  Where most answers say it is something new they set out to do, it becomes a
+  story of its own, linked to the first (`cameFrom`); never inside one stay, and
+  never in what its page tells already. Asked in one question whether a story is
+  two, the model missed it in 4 of 5 runs; so, it found it in 11 of 12 and cut
+  none of 16 that were one.
+- **Write.** One of at least `pageFrom` (70) is told on a page, from its first
+  note on, whenever it gets there. After that only what is new is added. Weaker
+  ones keep their title, two sentences, notes and strength, and don't come to
+  mind. The words of the lines are let go once told, or after seven sim days.
 
 **Strength** (0 to 100). No model is asked how long something will be
 remembered. It answers plain questions about each story from 0 to 4
@@ -864,36 +868,33 @@ is) and code adds six of them up:
 
 `7·rare + 5·tell + 4·(body + known + hurt + stake) + 2.5·log₂(1 + own lines) − 14`
 
-Each part is asked about on its own, in order. The story goes by the highest
-answer to each question and all their lines, so a weak one can become strong,
-and a dull end takes nothing away. The seventh, `part`, says how much of it they
-were part of: under 2 it was other people's, however big, and gets no page.
+It never falls: a dull end takes nothing away. The seventh, `part`, says how
+much of it they were part of: under 2 it was other people's, however big, and
+gets no page. The weights were fitted on 200 stories from a saved world. Asked
+from notes, they agree with one reader's own marks on 22 of them at 0.78
+(correlation, three runs), and at 0.72 from the lines.
 
-A story whose questions got no usable answer four times is kept without a
-strength. The weights were fitted on 200 stories from a saved world and agree
-with one reader's own marks on 22 of them at 0.72 (correlation).
-
-**Told in full.** The same request also has the story told from its own lines
-(all of them: a cut would hit the biggest hardest), like a page of a diary: a
-title, two or three sentences, then all of it, in two to fifteen paragraphs by
-how much they said in it. The first look can't: it reads a whole day and doesn't
-know yet which story is big. Nor is what it made of the end passed on: a grab at
-a card, once called a success, was told as one every time. A later part is told
-on from what is written down already.
-
-**The page.** One of at least `pageFrom` (40) becomes
-`wiki/stories/<date>-<about>-<n>.md` under its title, told in short, then in
-full, with `date`, `strength`, how it ended as its `summary`, and who and what
-is in it as links and `touched`. Anyone who speaks in it, is named in the
-telling and has no page of theirs gets one, with the story as its first note,
-visitors included, known also by the short of their name ("ann" for "ann (night
-courier)"). Each later part becomes a section under its day
-(`## Mar 10: Hope takes the lantern`); `summary` is then how it stands now,
-`seen` that day, and what people wrote on the page stays. `## Linked stories`,
-on both pages, says what it came out of and led to. Weaker ones are only
-counted. In the lab week that is about 5 pages a day for the busiest two
-characters and under 1 for a calm one. Sleep never rewrites a story, and none is
+**The page** is `wiki/stories/<date>-<title>-<n>.md`, with `date`, `seen`,
+`strength`, and who and what is in it as links and `touched`. It opens with how
+the story began and stands now, which is replaced each time; then all of it is
+told, each part under its day (`## Mar 10`). What people wrote on the page
+stays. Anyone who speaks in it, is named in the telling and has no page of
+theirs gets one, with the story as its first note, visitors included, known also
+by the short of their name ("ann" for "ann (night courier)"). A moment two
+stories share is told in one of them. `## Linked stories`, on both pages, says
+what it came out of and led to. Sleep never rewrites a story, and none is
 published.
+
+**People.** Once a sim day is over, what its stories say of someone, those
+without a page too, is held against the page they have of them (two notes at
+least). The model says how much it changes how they see them, from 0 (nothing,
+and the page is left alone) to 3 (they are someone else to them now). Then
+`relation`, `## Lately` (two or three sentences on how things are between them),
+at most three `## Open threads` and `## What they think of me` are written anew
+in place of the old. The opening, who someone is to them, changes only at 3, or
+where there is none yet. So a page says how things stand and doesn't grow.
+`Lately` is shown with whoever is in front of them or named (§7.2). Until
+stories take over from it, sleep writes on the same pages (§7.5).
 
 **How easily it is recalled** (`storyActivation`), on the scale of familiarity
 (§7.7): what happened counts as many uses as it was strong, and each time it
@@ -912,77 +913,39 @@ prompt counts for nothing.
 A story has to be about the moment (0.38 before the rest is added), however big
 it was. With no vectors, words stand in for the cosine: two at least and 40% of
 those searched for, or the only one. At most `MAX_STORIES` (2) from 0.45 up are
-shown: in short how it began, its latest part and its links. The full account
-and the parts between come with `recall`. Stories are ranked among themselves,
-out of the keyword, semantic and link signals, so hundreds of them never crowd
-out other pages; the one or two shown count toward the length like any entry.
+shown: how each began and stands, and its links. The full telling comes with
+`recall`. Stories are ranked among themselves, out of the keyword, semantic and
+link signals, so hundreds of them never crowd out other pages; the one or two
+shown count toward the length like any entry.
 
 **Comparing**: `GET /kazusa/memory/stories?agent=` (who may manage the world)
-gives someone's stories, newest first, with their answers, strength and page;
-`GET /kazusa/memory/runs?agent=` gives what sleep wrote for the same days.
+gives someone's stories, the last to move first, with their answers, strength
+and page; `GET /kazusa/memory/runs?agent=` gives what sleep wrote for the same
+days.
 
-**What the lab showed** (saved days, Gemma 4 31B): with the lines cut in the
-middle of big stories on purpose, 7 of 10 were kept once and whole. The other
-three were one heist cut just after the getaway, which the model took to be
-over. The wording and the JSON asked for in words have changed since and are not
-yet measured. Of 29 memories checked against the lines, 19 were right, 6 had
-small errors, 1 was wrong and 3 told a visitor's rumour as fact, which `telling`
-now asks to name as a claim.
-
-**What five characters kept** (two saved days and a morning, before parts and
-links): 156 stories, 82 of them pages, 6 to 28 each. Readers of the same lines
-first listed the 49 biggest moments without seeing the pages. 31 had a page (6
-of the 7 greatest), 7 were kept but too weak for one, 2 were still going, and 9
-were missing. 8 of those 9 had been told, then joined into another story, which
-no longer happens. Known faults: pages about what others did while they only
-watched, visitors' claims told as fact, one story told as two. By words alone 9
-of the 156 would now be parts of another, all rightly. The run began at 06:00,
-so it left out the night before, the busiest hours of three of them, and one of
-the biggest moments with it.
-
-**One character again, from the noon before** (2.8 days, no joining, blocks of
-3,000 characters, full accounts): the biggest moment was there and the strongest
-of all, but the same hours were told over and over. There were 241 parts and 102
-pages; for the stretch both runs share, 112 parts against 42. Of the 153 parts
-rated 40 or more, 70 were about someone else. In the 41 whose lines could still
-be read, up to ten shared most of theirs. Hence the short blocks, the joining,
-the marked lines and `part`.
-
-**Her busiest day and the evening before, six times** (26 hours, 1,818 lines of
-her own, 4 cents a run). The last run, on the code as it is: 25 stories on 16
-pages, the biggest told in 494 to 595 words, small ones in about 150. All ten of
-the biggest moments readers had listed from the same lines are in it, and of 65
-quotes 63 are word for word and 2 differ in punctuation. What the runs before it
-showed:
-
-- Of 48 times Gemma said `partOf`, 26 had no word in common with the story it
-  named. One of those was right (a bike called by another word); the rest filed
-  a jailbreak under a cake heist, or a hunt for a gold card under snacks, and
-  then told the hunt again since nothing listed was about it. Hence `onTopic`.
-- Joining at half of the shorter one's lines instead of 60% put a short scene
-  into a long story that then left it out.
-- Told how a first look said it ended, all 4 tellings of a failed grab called it
-  a success. Without that 4 of 4 still did, with the rule about tries alone 4 of
-  4, with both at most 1 of 4.
-
-Runs differ: one left out a scene, being locked out on a roof, that the others
-told. Two of the 115 looks gave broken JSON and were read again. Left: a
-visitor's claim still told as fact now and then, who said a line mixed up once,
-small talk in a group getting a page through the story it is a part of.
-
-**What recall showed** (no model asked): 63 pages from the lab week, 22
-questions about the big ones in other words, matched by words alone. The right
-story came to mind for 21 the next day and 20 a month on, and on 2 of 120
-unrelated moments some story did. With real vectors (90 of each character's own
-dated notes standing in for stories) one showed on 41 of 180 ordinary moments,
-prompts stayed as long, and 36 of 1,184 other entries made room. Over twelve
-days, counting recalls didn't let a few take over: the most shown one had 13, 27
-and 35% of the showings, against 15, 27 and 34% uncounted. No model has yet
-answered a turn with stories in it.
+**What the lab showed** (one character's two busiest saved days, Gemma 4 31B,
+five runs over the same notes): 31 to 35 stories a run, 4 to 7 of them pages.
+The four biggest had a page in all five, and two that an earlier version told as
+one, or one of them twice, stood apart in all five. One scene was split in two
+in 1 of 5 (before the rule about stays, which prevents it) and one long evening
+in 3 of 5. A story's strength differs by 5 to 10 between runs, so one near 70
+has a page in some and not in others. Nine people's pages over those days: 15
+updates, 11 of them "a little new"; one took a shout of victory for a fact,
+which `notes` now warns of.
+{{RUN}}
+**What recall showed**, with stories of an earlier version (no model asked): 63
+pages from the lab week, 22 questions about the big ones in other words, matched
+by words alone. The right story came to mind for 21 the next day and 20 a month
+on, and on 2 of 120 unrelated moments some story did. With real vectors (90 of
+each character's own dated notes standing in for stories) one showed on 41 of
+180 ordinary moments, prompts stayed as long, and 36 of 1,184 other entries made
+room. Over twelve days, counting recalls didn't let a few take over: the most
+shown one had 13, 27 and 35% of the showings, against 15, 27 and 34% uncounted.
+No model has yet answered a turn with stories in it.
 
 **Cost**: with everyone's stories kept, a saved day of 171 characters and 49,800
 messages gave 518 looks of about 21,500 characters each. Setting 200 messages
-aside takes 22 ms of the main thread and a look 5 ms.
+aside takes 22 ms of the main thread. {{COST}}
 
 ## 10. What's hard
 
@@ -1063,11 +1026,16 @@ note format.
 - **Stories are found by amount, not at bedtime** (2026-12-28): sleep goes over
   a day in the character's own turn, which misses those who never sleep, and any
   fixed hour cuts talks in half (48% of the time, every six hours). Counting
-  what is new and letting unfinished stories wait needs neither sleep nor quiet.
+  what is new needs neither sleep nor quiet.
 - **A model answers plain questions; code decides what lasts** (2026-12-28): how
   long something will be remembered is a hard question for a small model. Six
   things it can see in the lines are not, and their weights can be fitted again
   without asking it anything.
+- **Stories are made of notes, one small question at a time** (2026-12-29): a
+  look that found the stories in the lines, joined parts and read unfinished
+  ones again told some events twice and gave dull ones pages. Short notes are
+  placed instead, and every story is scored again as a whole when it goes on:
+  everything is kept, and only what makes a good read gets a page.
 - **Stories are pages, not a store beside the wiki** (2026-12-28): they are
   linked, searched, shown and edited like everything else a character knows. How
   strong one was and how often it was recalled only rank it among what fits the

@@ -1,27 +1,14 @@
 import { shortDate } from "../context-engine/format.ts";
 import { LINKED, paragraphsOf, parsePage } from "./page.ts";
-import { sectionOf, withField, withSection } from "./writes.ts";
+import { sectionOf, withField, withLead, withSection } from "./writes.ts";
 
 /**
  * Something that happened to a character, as a page of their own wiki
- * (memory.md §7.8): what they call it as its name, how it stands as its
- * summary, and their telling, with links to who and what is in it. What came
- * later has a section each, and a last one links the stories it came out of or
- * led to.
+ * (memory.md §7.8): what they call it as its name, how it began and stands as
+ * its opening, and then all of it, each part under its day, with links to who
+ * and what is in it. A last section links the stories it came out of or led
+ * to.
  */
-export interface StoryPart {
-  readonly about: string;
-  readonly ended: string;
-  /** What they call it. */
-  readonly title: string;
-  /** In two or three sentences: what comes to mind of it. */
-  readonly telling: string;
-  /** In full, in paragraphs; empty when there is none. */
-  readonly account: string;
-  /** Sim date it began on. */
-  readonly date: string;
-}
-
 /** A page a story can link to, and the names it may go by in the telling. */
 export interface Linkable {
   readonly id: string;
@@ -113,68 +100,96 @@ export function withLinks(text: string, pages: readonly Linkable[]): string {
   return linked;
 }
 
-/** A part in short, then in full under it, with links. */
-const toldIn = (
-  { ended, telling, account }: StoryPart,
-  touched: readonly Linkable[],
-): string =>
-  withLinks(
-    [flat(telling) || flat(ended), ...paragraphsOf(account).map(flat)].join(
-      "\n\n",
-    ),
-    touched,
-  );
-
-/** The page of a story of one part so far. */
-export function storyText(
-  part: StoryPart,
-  touched: readonly Linkable[],
-): string {
-  const { title, ended, date } = part;
-  return [
-    "---",
-    `name: ${JSON.stringify(flat(title))}`,
-    `summary: ${JSON.stringify(flat(ended))}`,
-    `date: ${date}`,
-    `touched: ${JSON.stringify(touched.map(({ id }) => id))}`,
-    "---",
-    "",
-    `# ${flat(title)}`,
-    "",
-    toldIn(part, touched),
-    "",
-  ].join("\n");
+/** What a page tells of a story, all of it so far. */
+export interface StoryTold {
+  /** What they call it. */
+  readonly title: string;
+  /** How it began and how it stands: what comes to mind of it. */
+  readonly what: string;
+  /** Sim dates of its first and last day. */
+  readonly date: string;
+  readonly seen: string;
+  /** In full, each part under its day; the last is the new one. */
+  readonly sections: readonly {
+    readonly date: string;
+    readonly text: string;
+  }[];
 }
 
-const AFTER_PARTS = new RegExp(`^## (?:${LINKED}|Notes)[ \\t]*$`, "m");
+const paragraphs = (text: string): string =>
+  paragraphsOf(text).map(flat).join("\n\n");
 
-/** The page with what came later, under its day and what they call it. */
-export function withPart(
-  raw: string,
-  part: StoryPart,
+/** A part, under its day unless the one before is of the same. */
+const partOf = (
+  { sections }: StoryTold,
+  i: number,
   touched: readonly Linkable[],
-): string {
-  const { title, ended, date } = part;
-  const section = [
-    `## ${shortDate(date)}: ${flat(title)}`,
-    "",
-    toldIn(part, touched),
-    "",
-  ].join("\n");
-  const at = raw.search(AFTER_PARTS);
-  const next =
-    at < 0
-      ? `${raw.trimEnd()}\n\n${section}`
-      : `${raw.slice(0, at)}${section}\n${raw.slice(at)}`;
+): string => {
+  const { date, text } = sections[i];
+  const heading =
+    sections[i - 1]?.date === date ? "" : `## ${shortDate(date)}\n\n`;
+  return `${heading}${withLinks(paragraphs(text), touched)}`;
+};
+
+/** What changes on the page each time: how it stands, until when, and who. */
+const standing = (
+  raw: string,
+  { what, seen }: StoryTold,
+  touched: readonly Linkable[],
+): string => {
   const all = new Set([
     ...parsePage(raw, "stories/story.md").touched,
     ...touched.map(({ id }) => id),
   ]);
   return [
-    ["summary", JSON.stringify(flat(ended))],
-    ["seen", date],
+    ["seen", seen],
     ["touched", JSON.stringify([...all])],
-  ].reduce((text, [field, value]) => withField(text, field, value), next);
+  ].reduce(
+    (text, [field, value]) => withField(text, field, value),
+    withLead(raw, withLinks(flat(what), touched)),
+  );
+};
+
+/** The page of a story, whole. */
+export function storyText(
+  story: StoryTold,
+  touched: readonly Linkable[],
+): string {
+  const title = flat(story.title);
+  return standing(
+    [
+      "---",
+      `name: ${JSON.stringify(title)}`,
+      `date: ${story.date}`,
+      "---",
+      "",
+      `# ${title}`,
+      "",
+      story.sections.map((_, i) => partOf(story, i, touched)).join("\n\n"),
+      "",
+    ].join("\n"),
+    story,
+    touched,
+  );
+}
+
+const AFTER_PARTS = new RegExp(`^## (?:${LINKED}|Notes)[ \\t]*$`, "m");
+
+/** The page with the last part of it added, and how it stands now. */
+export function withPart(
+  raw: string,
+  story: StoryTold,
+  touched: readonly Linkable[],
+): string {
+  const part = partOf(story, story.sections.length - 1, touched);
+  const at = raw.search(AFTER_PARTS);
+  return standing(
+    at < 0
+      ? `${raw.trimEnd()}\n\n${part}\n`
+      : `${raw.slice(0, at)}${part}\n\n${raw.slice(at)}`,
+    story,
+    touched,
+  );
 }
 
 /** The page with how strong a memory it is: never less than it says. */

@@ -96,36 +96,23 @@ afterEach(() => {
 });
 
 type Kept = Parameters<MemoryService["keepStory"]>[1];
-const part = (more: Partial<Kept["parts"][number]> = {}) => ({
-  about: "Mara after the stolen lantern",
-  title: more.about ?? "Mara after the stolen lantern",
-  ended: "won it back on the pier",
-  telling:
-    "saltyfan bet me I'd never catch the thief. I chased him down the pier with Tobin Vell and won the lantern back.",
-  account: "",
-  date: "2026-03-08",
-  cast: [VISITOR, { id: "tobin-vell", name: "Tobin Vell" }],
-  places: ["lamp_hall"],
-  told: false,
-  ...more,
-});
-/** Keeps a story of one part, or of these. */
+/** Keeps a story, told in one part unless it says otherwise. */
 const keep = ({
-  n = 1,
-  strength = 60,
-  parts,
-  page,
-  from,
-  to = [],
+  text = "saltyfan bet me I'd never catch the thief. I chased him down the pier with Tobin Vell and won the lantern back.",
   ...more
-}: Partial<Kept & Kept["parts"][number]> = {}) =>
+}: Partial<Kept> & { readonly text?: string } = {}) =>
   memory.keepStory("mara-vell", {
-    n,
-    strength,
-    parts: parts ?? [part(more)],
-    ...(page ? { page } : {}),
-    ...(from ? { from } : {}),
-    to,
+    n: 1,
+    strength: 80,
+    title: "The stolen lantern",
+    what: "Somebody stole my lantern, and I won it back on the pier.",
+    date: "2026-03-08",
+    seen: "2026-03-08",
+    sections: [{ date: "2026-03-08", text }],
+    cast: [VISITOR, { id: "tobin-vell", name: "Tobin Vell" }],
+    places: ["lamp_hall"],
+    to: [],
+    ...more,
   });
 
 /** Whoever goes by a visitor's name now. */
@@ -140,16 +127,18 @@ const said = (text: string) => ({
 describe("a story's page", () => {
   it("tells it with links, and dates it", () => {
     const id = keep();
-    expect(id).toBe("2026-03-08-mara-after-the-stolen-lantern-1");
+    expect(id).toBe("2026-03-08-the-stolen-lantern-1");
     const text = read(`stories/${id}.md`);
     expect(text).toContain("[[discord-abc123|saltyfan]] bet me");
     expect(text).toContain("with [[tobin-vell|Tobin Vell]] and");
     expect(parsePage(text, `stories/${id}.md`)).toMatchObject({
       kind: "story",
-      summary: "won it back on the pier",
+      name: "The stolen lantern",
+      lead: "Somebody stole my lantern, and I won it back on the pier.",
       date: "2026-03-08",
-      strength: 60,
+      strength: 80,
       touched: ["discord-abc123", "tobin-vell", "lamp_hall"],
+      sections: [{ title: "Mar 8" }],
       problems: [],
     });
     // Another that day about the same is another page.
@@ -157,68 +146,67 @@ describe("a story's page", () => {
   });
 
   it("goes on with what came later, and keeps what people wrote", () => {
-    const first = part();
-    const id = keep({ parts: [first] });
+    const id = keep();
     const file = path.join(wiki(), `stories/${id}.md`);
     writeFileSync(
       file,
-      `${readFileSync(file, "utf8").replace("strength: 60", "strength: 80")}\n## Notes\n\n- 2026-03-08 (my guess, think so): He let me win.\n`,
+      `${readFileSync(file, "utf8").replace("strength: 80", "strength: 90")}\n## Notes\n\n- 2026-03-08 (my guess, think so): He let me win.\n`,
     );
-    const later = part({
-      about: "Mara after the lantern again",
-      title: "Hope takes the lantern",
-      ended: "lost it to Hope",
-      telling: "Hope Marrow took it while I slept.",
+    const first = { date: "2026-03-08", text: "I chased him down the pier." };
+    const night = { date: "2026-03-08", text: "I hid it under the bed." };
+    const taken = {
       date: "2026-03-10",
+      text: "# Hope Marrow took it while I slept.",
+    };
+    const later = {
+      page: id,
+      what: "I won my lantern back, and lost it to Hope.",
+      seen: "2026-03-10",
       cast: [{ id: "hope-marrow", name: "Hope Marrow" }],
       places: [],
-    });
-    expect(keep({ page: id, parts: [{ ...first, told: true }, later] })).toBe(
-      id,
-    );
+    };
+    expect(keep({ ...later, sections: [first, night] })).toBe(id);
+    expect(keep({ ...later, sections: [first, night, taken] })).toBe(id);
     const text = read(`stories/${id}.md`);
     expect(text.match(/chased him down the pier/g)).toHaveLength(1);
-    expect(parsePage(text, `stories/${id}.md`)).toMatchObject({
-      name: "Mara after the stolen lantern",
-      summary: "lost it to Hope",
+    const page = parsePage(text, `stories/${id}.md`);
+    expect(page).toMatchObject({
+      name: "The stolen lantern",
       date: "2026-03-08",
       seen: "2026-03-10",
-      strength: 80,
+      strength: 90,
       touched: ["discord-abc123", "tobin-vell", "lamp_hall", "hope-marrow"],
-      sections: [
-        {
-          title: "Mar 10: Hope takes the lantern",
-          text: "[[hope-marrow|Hope Marrow]] took it while I slept.",
-        },
-      ],
       notes: [{ text: "He let me win." }],
       problems: [],
     });
+    expect(page.lead).toMatch(/^I won my lantern back, and lost it to /);
+    // One day is one part, however often it was gone back to.
+    expect(page.sections.map(({ title }) => title)).toEqual([
+      "Mar 8",
+      "Mar 10",
+    ]);
+    expect(page.sections[0].text).toMatch(/I hid it under the bed\.$/);
     // One whose page was deleted is told whole again.
     rmSync(file);
-    keep({ page: id, parts: [{ ...first, told: true }, later] });
+    keep({ ...later, sections: [first, night, taken] });
     expect(read(`stories/${id}.md`)).toContain("chased him down the pier");
   });
 
   it("links a story with the one it came out of, on both pages", () => {
     const from = keep();
-    const id = keep({
-      n: 2,
-      about: "Mara after Tobin's [boat]",
-      from,
-      to: ["2026-03-01-gone"],
-    });
-    keep({ n: 2, about: "Mara after Tobin's [boat]", page: id, from });
+    const boat = { n: 2, title: "Tobin's [boat]", from };
+    const id = keep({ ...boat, to: ["2026-03-01-gone"] });
+    keep({ ...boat, page: id });
     expect(
       parsePage(read(`stories/${id}.md`), "stories/x.md").sections.at(-1),
     ).toEqual({
       title: "Linked stories",
-      text: `- came out of [[${from}|Mara after the stolen lantern]]`,
+      text: `- came out of [[${from}|The stolen lantern]]`,
       knownBy: [],
     });
     expect(
-      parsePage(read(`stories/${from}.md`), "stories/x.md").sections,
-    ).toMatchObject([{ text: `- led to [[${id}|Mara after Tobin's boat]]` }]);
+      parsePage(read(`stories/${from}.md`), "stories/x.md").sections.at(-1),
+    ).toMatchObject({ text: `- led to [[${id}|Tobin's boat]]` });
   });
 
   it("makes a page for whoever is in it and had none", () => {
@@ -253,11 +241,11 @@ describe("a story's page", () => {
   });
 
   it("knows a visitor by the short of the name they go by", () => {
-    const as = (name: string, telling: string) => {
+    const as = (name: string, text: string) => {
       rmSync(path.join(wiki(), "characters/discord-abc123.md"), {
         force: true,
       });
-      keep({ telling, cast: [{ id: VISITOR.id, name }] });
+      keep({ text, cast: [{ id: VISITOR.id, name }] });
       return existsSync(path.join(wiki(), "characters/discord-abc123.md"));
     };
     expect(as("ann (night courier) 🌙", "Thanks to Ann-san's key!")).toBe(true);
@@ -290,13 +278,13 @@ describe("a story's page", () => {
 
   it("never writes over another's page, and tells one tried again once", () => {
     const ids = [
-      keep({ n: 1, about: "lantern chase" }),
-      keep({ n: 2, about: "lantern chase-3" }),
-      keep({ n: 3, about: "lantern chase" }),
+      keep({ n: 1, title: "lantern chase" }),
+      keep({ n: 2, title: "lantern chase-3" }),
+      keep({ n: 3, title: "lantern chase" }),
     ];
     expect(new Set(ids).size).toBe(3);
     const before = read(`stories/${ids[2]}.md`);
-    expect(keep({ n: 3, about: "lantern chase" })).toBe(ids[2]);
+    expect(keep({ n: 3, title: "lantern chase" })).toBe(ids[2]);
     expect(read(`stories/${ids[2]}.md`)).toBe(before);
   });
 
@@ -317,8 +305,8 @@ describe("recalling a story", () => {
       said("Did anyone catch that lantern thief on the pier?"),
       { turn: true },
     );
-    expect(onYourMind).toContain("Mara after the stolen lantern (Mar 8)");
-    expect(onYourMind).toContain("saltyfan bet me I'd never catch the thief.");
+    expect(onYourMind).toContain("The stolen lantern (Mar 8)");
+    expect(onYourMind).toContain("I won it back on the pier.");
     const other = await memory.prefetch(said("What about the Tide Tax?"));
     expect(other.onYourMind).not.toContain("lantern");
     expect(await call("recall", { query: "stolen lantern" })).toContain(
@@ -328,66 +316,45 @@ describe("recalling a story", () => {
 
   it("comes to mind in short, and is recalled in full", async () => {
     const id = keep({
-      parts: [
-        part({
-          account:
-            "It began at breakfast. Hope Marrow had hidden the oil.\n\n## So I ran.\nI fell off the crane, twice.",
-        }),
-        part({
-          telling: "Sold it.",
-          account: "A gull took the coins at noon.",
-          date: "2026-03-10",
-        }),
+      sections: [
+        {
+          date: "2026-03-08",
+          text: "It began at breakfast. Hope Marrow had hidden the oil.\n\nI fell off the crane, twice.",
+        },
+        { date: "2026-03-10", text: "A gull took the coins at noon." },
       ],
     });
     // Whoever only the full account names is in it too.
     expect(read(`stories/${id}.md`)).toContain(
       "[[hope-marrow|Hope Marrow]] had hidden the oil.\n\n",
     );
+    const other = keep({
+      n: 5,
+      title: "Tobin's boat",
+      what: "We took it out.",
+      text: "It sank.",
+      from: id,
+    });
+    expect(other).toContain("boat");
     const { onYourMind } = await memory.prefetch(
       said("Did anyone catch that lantern thief on the pier?"),
       { turn: true },
     );
-    expect(onYourMind).toContain("chased him down the pier");
-    expect(onYourMind).toContain("Sold it.");
+    expect(onYourMind).toContain("I won it back on the pier");
+    expect(onYourMind).toContain("led to Tobin's boat");
     expect(onYourMind).not.toMatch(/breakfast|crane|gull/);
-    const recalled = await call("recall", {
-      query: "Mara after the stolen lantern",
-    });
-    expect(recalled).toMatch(/breakfast[^]*crane, twice[^]*Sold it[^]*gull/);
+    expect(await call("recall", { query: "The stolen lantern" })).toMatch(
+      /breakfast[^]*crane, twice[^]*gull/,
+    );
     // Also by a turn only the full account has.
     expect(await call("recall", { query: "gull coins noon" })).toContain(
       "stolen lantern",
     );
   });
 
-  it("tells how a long one began and what came of it last", async () => {
-    const parts = [
-      part(),
-      ...["Hid it.", "Lost it again, asleep on the pier.", "Sold it."].map(
-        (telling, i) =>
-          part({ telling, title: "later", date: `2026-03-0${i + 8}` }),
-      ),
-    ];
-    const id = keep({ parts });
-    const other = keep({ n: 5, about: "Mara after a boat", from: id });
-    const { onYourMind } = await memory.prefetch(
-      said("Did anyone catch that lantern thief on the pier?"),
-      { turn: true },
-    );
-    expect(other).toContain("boat");
-    expect(onYourMind).toContain("chased him down the pier");
-    expect(onYourMind).toContain("Mar 10: later: Sold it.");
-    expect(onYourMind).toContain("led to Mara after a boat");
-    expect(onYourMind).not.toContain("asleep on the pier");
-    expect(await call("recall", { query: "stolen lantern" })).toContain(
-      "asleep on the pier",
-    );
-  });
-
   it("puts the strong before the weak, and shows two at most", async () => {
     for (const [n, strength] of [40, 95, 41, 70].entries())
-      keep({ n, about: `lantern chase number ${n}`, strength });
+      keep({ n, title: `lantern chase number ${n}`, strength });
     const { ids } = await memory.prefetch(
       said("Remember the lantern chase with the thief on the pier?"),
     );
@@ -398,8 +365,8 @@ describe("recalling a story", () => {
   });
 
   it("brings back first what was recalled since, of two as strong", async () => {
-    const dawn = keep({ about: "the lantern in the dawn frost" });
-    const dusk = keep({ n: 2, about: "the lantern in the dusk rain" });
+    const dawn = keep({ title: "the lantern in the dawn frost" });
+    const dusk = keep({ n: 2, title: "the lantern in the dusk rain" });
     const first = async () =>
       (await memory.prefetch(said("the lantern on the pier?"))).ids.find((id) =>
         [dawn, dusk].includes(id),
@@ -499,5 +466,68 @@ describe("a visitor", () => {
     await call("remember", { about: "discord-abc123", note: "Gone quiet." });
     expect(read("characters/discord-abc123.md")).toContain("Gone quiet.");
     expect(read("characters/discord-abc123.md")).not.toContain("Hates bets.");
+  });
+});
+
+describe("someone's page", () => {
+  const ann = { id: "guest:discord-ann", name: "Ann (night courier)" };
+
+  it("knows who is in what happened, by the names they go by", () => {
+    const found = memory.people.namedIn(
+      "mara-vell",
+      ["Ann lent me a key.", "Tobin Vell ran.", "Ann laughed at Tobin Vell."],
+      [ann, { id: "tobin-vell", name: "Tobin Vell" }],
+    );
+    expect(found).toEqual([
+      {
+        person: { id: "discord-ann", name: ann.name, personId: ann.id },
+        texts: [0, 2],
+      },
+      { person: { id: "tobin-vell", name: "Tobin Vell" }, texts: [1, 2] },
+    ]);
+  });
+
+  it("changes how things stand and leaves the rest as it was", () => {
+    const tobin = { id: "tobin-vell", name: "Tobin Vell" };
+    const before = memory.people.view("mara-vell", tobin)!;
+    expect(before.lead).not.toBe("");
+    memory.people.keep("mara-vell", tobin, {
+      lately: "We are not talking.",
+      openThreads: ["He owes me a lantern."],
+    });
+    memory.people.keep("mara-vell", tobin, { lately: "We made up." });
+    expect(memory.people.view("mara-vell", tobin)).toEqual({
+      ...before,
+      lately: "We made up.",
+      openThreads: ["He owes me a lantern."],
+    });
+    // Nothing is open any more.
+    memory.people.keep("mara-vell", tobin, { openThreads: [] });
+    expect(memory.people.view("mara-vell", tobin)!.openThreads).toEqual([]);
+  });
+
+  it("is begun for someone new, and shows when they are there", async () => {
+    const person = { id: "discord-ann", name: ann.name, personId: ann.id };
+    expect(memory.people.view("mara-vell", person)).toBeUndefined();
+    memory.people.keep("mara-vell", person, {
+      relation: "courier",
+      lead: "She brings me things at night.",
+    });
+    expect(
+      parsePage(read("characters/discord-ann.md"), "characters/x.md"),
+    ).toMatchObject({
+      personId: ann.id,
+      relation: "courier",
+      lead: "She brings me things at night.",
+      problems: [],
+    });
+    memory.people.keep(
+      "mara-vell",
+      { id: "hope-marrow", name: "Hope Marrow" },
+      { lately: "She hides from me." },
+    );
+    expect((await memory.prefetch(said("Hello!"))).onYourMind).toContain(
+      "Lately: She hides from me.",
+    );
   });
 });

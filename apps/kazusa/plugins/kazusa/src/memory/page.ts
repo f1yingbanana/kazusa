@@ -115,6 +115,8 @@ export interface Group {
 
 /** The section of a story's page that links it with others. */
 export const LINKED = "Linked stories";
+/** The section of a person's page on how things are between them now. */
+export const LATELY = "Lately";
 
 /** The group every character is in. */
 export const EVERYONE = "everyone";

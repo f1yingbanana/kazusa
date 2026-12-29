@@ -663,8 +663,8 @@
           "lookAfterChars": {
             "type": "integer",
             "minimum": 1000,
-            "maximum": 40000,
-            "default": 18000,
+            "maximum": 24000,
+            "default": 20000,
             "description": "Characters of new lines after which someone looks back."
           },
           "lookAfterHours": {
@@ -677,15 +677,8 @@
             "type": "number",
             "minimum": 0,
             "maximum": 100,
-            "default": 40,
+            "default": 70,
             "description": "How strong a story has to be, 0 to 100, for a page in their wiki."
-          },
-          "patience": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 20,
-            "default": 4,
-            "description": "Looks an unfinished story waits before it is kept as it stands."
           }
         }
       },

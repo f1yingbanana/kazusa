@@ -1,96 +1,76 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { Account, Answers, Line } from "./stories.ts";
+import type {
+  Answers,
+  Block,
+  Line,
+  NewNote,
+  Note,
+  Placed,
+  Stay,
+} from "./stories.ts";
 
-/** A story kept for one character. */
+/**
+ * What is still to be done about a story, in this order: asked how strong it
+ * is, looked at for a second story in it, and written on its page.
+ */
+export type Step = "score" | "cut" | "write";
+
+/** A part of a story as its page tells it. */
+export interface Section {
+  /** Sim date it began on. */
+  readonly date: string;
+  readonly text: string;
+}
+
+/** A story of one character: some of their notes, and what they come to. */
 export interface Story {
   readonly n: number;
   readonly agentId: string;
-  /** Sim times of its first and last line, and of the look that kept it. */
+  /** What they call it; once it is on a page, for good. */
+  readonly title: string;
+  /** How it began and how it stands, in a sentence or two. */
+  readonly what: string;
+  readonly over: boolean;
+  /** Sim times of its first and last note. */
   readonly from: number;
   readonly to: number;
-  readonly keptAt: number;
-  readonly about: string;
-  readonly ended: string;
-  /** False when it was kept as it stood, still going. */
-  readonly over: boolean;
-  /** What they call it: once it is asked about, else what it was about. */
-  readonly title: string;
-  readonly telling: string;
-  /** In full, once it is asked about; empty before. */
-  readonly account: string;
-  /** How many of its lines were theirs. */
-  readonly ownLines: number;
+  /** The story that led to it. */
+  readonly cameFrom?: number;
   /** Absent until the questions about it are answered. */
   readonly answers?: Answers;
-  /** What it started out at, 0 to 100 (`strengthOf`). */
+  /** The most it came to, 0 to 100 (`strengthOf`). */
   readonly strength?: number;
-  /** Its page in their wiki, when it was strong enough for one. */
+  /** Its page in their wiki, and what that tells. */
   readonly page?: string;
-  /** The first part of the story it goes on with, when it isn't one itself. */
-  readonly partOf?: number;
-  /** The first part of the story that led to it. */
-  readonly cameFrom?: number;
+  readonly sections: readonly Section[];
+  readonly step?: Step;
 }
 
-/** Who and what was in it, for its page. */
-export interface Company {
-  /** Who spoke in it, themselves aside. */
-  readonly cast: readonly { readonly id: string; readonly name: string }[];
-  /** Where it happened, by id. */
-  readonly places: readonly string[];
+/** A note, and whether its story's page tells it. */
+export interface StoryNote extends Note {
+  readonly told: boolean;
 }
 
-/** Another story: one kept before, or by its place among those of this look. */
-export type Reference = { readonly kept: number } | { readonly told: number };
-
-export interface NewStory
-  extends
-    Omit<
-      Story,
-      | "n"
-      | "title"
-      | "account"
-      | "page"
-      | "answers"
-      | "strength"
-      | "partOf"
-      | "cameFrom"
-    >,
-    Company {
-  /** Its lines, for its questions; forgotten once they are answered. */
-  readonly excerpt: string;
-  /** Those lines, by sequence. */
-  readonly sequences: readonly number[];
-  /** What it goes on with or came from, told before it. */
-  readonly partOf?: Reference;
-  readonly cameFrom?: Reference;
-}
-
-/** A kept story still to be asked about. */
-export interface Unrated {
-  readonly story: Story;
-  readonly excerpt: string;
-}
-
-/** A story and what it is linked with. */
-export interface Whole {
-  /** Its parts so far, first to last. */
-  readonly parts: readonly (Story & Company)[];
-  /** The page of the story that led to it, and of those it led to. */
-  readonly from?: string;
-  readonly to: readonly string[];
+/** A block notes were made of; without words once those are let go. */
+export interface KeptBlock extends Omit<Block, "text" | "where" | "room"> {
+  readonly n: number;
+  readonly text?: string;
 }
 
 /** What someone has set aside since they last looked back. */
 export interface Fresh {
   readonly chars: number;
-  /** Sim time of its first line, or of that look when only old ones wait. */
+  /** Sim time of its first line. */
   readonly since: number;
 }
 
-/** Stories, and the lines set aside until one is over. */
+/**
+ * Stories, the notes they are made of, and the lines not looked at yet. Each
+ * write leaves what is done and what is to do next, so work cut off anywhere
+ * goes on from there.
+ */
 export interface StoryStore {
   /** The last message set aside, by acceptance sequence. */
   cursor(): number | undefined;
@@ -99,49 +79,84 @@ export interface StoryStore {
     lines: readonly { readonly agentId: string; readonly line: Line }[],
     through: number,
   ): void;
-  /** Who has lines set aside, and how much of it is new. */
+  /** Who has lines set aside, and how many. */
   fresh(): ReadonlyMap<string, Fresh>;
   /** Their oldest lines, up to `maxChars` of them. */
   lines(agentId: string, maxChars: number): Line[];
-  /**
-   * Ends a look, in one write: keeps its stories and lets its lines go, except
-   * those of stories still going, which wait for the next, marked with the
-   * story they were told in if they were.
-   */
-  lookedBack(
+  /** The place they were last in, and since when. */
+  stay(agentId: string): Stay | undefined;
+  /** Notes were made of these lines (`read`), which are let go. */
+  noted(
     agentId: string,
     look: {
-      readonly at: number;
-      readonly stories: readonly NewStory[];
-      /** Every line it read, and those of them that wait. */
       readonly read: readonly number[];
-      readonly waiting: ReadonlySet<number>;
+      readonly blocks: readonly Block[];
+      readonly notes: readonly (NewNote & Omit<Note, "n" | "what">)[];
+      readonly stay?: Stay;
     },
   ): void;
-  /**
-   * These characters' kept stories with no answers yet, asked fewer than
-   * `tries` times; the least asked first, so none holds up the rest. A part
-   * waits for those before it.
-   */
-  unrated(agentIds: Iterable<string>, tries: number, limit: number): Unrated[];
-  /** Counts a time a story was asked about with no usable answer. */
-  unanswered(n: number): void;
-  /** The story `n` is a part of, up to `n`. */
-  whole(n: number): Whole;
-  /**
-   * What was answered about `n`, how it is told, and what its story comes to
-   * with it: how strong, and the page that now tells all of it so far.
-   */
-  rate(
-    n: number,
-    rated: Account & {
-      readonly answers: Answers;
-      readonly strength: number;
-      readonly page?: string;
-    },
-  ): void;
-  /** Someone's kept stories, newest first. */
+  /** Who has notes to place or stories to go on with. */
+  unfinished(): string[];
+  /** Notes not placed yet, and the last `most` that went in no story. */
+  unplaced(agentId: string): Note[];
+  loose(agentId: string, most: number): Note[];
+  /** Puts notes in stories, which are then scored; the rest are loose. */
+  placed(agentId: string, stories: readonly Placed[]): void;
+  /** Someone's stories, the last to move first. */
   stories(agentId: string, limit: number): Story[];
+  /** Those with this to do next, in order. */
+  waiting(agentId: string, step: Step): Story[];
+  /** A story's notes, in order. */
+  notes(story: number): StoryNote[];
+  /** The blocks notes of a story, or of these notes of it, were made of. */
+  blocks(story: number, notes?: readonly number[]): KeptBlock[];
+  /** The stories that have notes of this block. */
+  storiesOf(block: number): number[];
+  /** Pages of the story that led to it, and of those it led to. */
+  linked(story: number): {
+    readonly from?: string;
+    readonly to: readonly string[];
+  };
+  /** What a story is called and comes to now; what to do next, if anything. */
+  scored(
+    story: number,
+    now: Pick<Story, "title" | "what" | "strength" | "answers">,
+    next: Step | undefined,
+  ): void;
+  /** Goes on to this step, or is done for now. */
+  next(story: number, step: Step | undefined): void;
+  /**
+   * Makes the notes from `from` on a story of their own, called `title`; both
+   * are scored again, and not looked at for another cut.
+   */
+  cut(
+    story: number,
+    at: {
+      readonly from: number;
+      readonly title: string;
+      readonly ledTo: boolean;
+    },
+  ): void;
+  /** Whether it was cut since notes were last added. */
+  wasCut(story: number): boolean;
+  /** Its page tells these notes too now. */
+  told(
+    story: number,
+    page: string,
+    section: Section,
+    notes: readonly number[],
+  ): void;
+  /** Notes in stories, from before `before`, not gone over for people yet. */
+  unsettled(
+    agentId: string,
+    before: number,
+  ): (Note & { readonly story: number })[];
+  settled(notes: readonly number[]): void;
+  /**
+   * Lets go of the words of blocks that nothing will be told from: those of no
+   * note, or only of notes told already, or from before `before`.
+   */
+  letGo(agentId: string, before: number): void;
 }
 
 const SCHEMA = `
@@ -152,46 +167,73 @@ CREATE TABLE IF NOT EXISTS progress (
 CREATE TABLE IF NOT EXISTS lines (
   agent_id TEXT NOT NULL,
   sequence INTEGER NOT NULL,
-  looks INTEGER NOT NULL,
-  looked_at INTEGER,
   at INTEGER NOT NULL,
   chars INTEGER NOT NULL,
-  told INTEGER,
   line TEXT NOT NULL,
   PRIMARY KEY (agent_id, sequence)
 ) STRICT, WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS stays (
+  agent_id TEXT PRIMARY KEY,
+  room TEXT NOT NULL,
+  since INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS blocks (
+  n INTEGER PRIMARY KEY,
+  agent_id TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  own INTEGER NOT NULL,
+  company TEXT NOT NULL,
+  text TEXT
+) STRICT;
+CREATE INDEX IF NOT EXISTS blocks_in_words ON blocks (agent_id)
+  WHERE text IS NOT NULL;
 CREATE TABLE IF NOT EXISTS stories (
   n INTEGER PRIMARY KEY,
   agent_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  what TEXT NOT NULL DEFAULT '',
+  over INTEGER NOT NULL,
   first_at INTEGER NOT NULL,
   last_at INTEGER NOT NULL,
-  kept_at INTEGER NOT NULL,
-  about TEXT NOT NULL,
-  ended TEXT NOT NULL,
-  over INTEGER NOT NULL,
-  title TEXT,
-  telling TEXT NOT NULL,
-  account TEXT NOT NULL DEFAULT '',
-  own_lines INTEGER NOT NULL,
-  company TEXT NOT NULL,
-  part_of INTEGER,
   came_from INTEGER,
-  excerpt TEXT,
-  tries INTEGER NOT NULL DEFAULT 0,
   answers TEXT,
   strength INTEGER,
-  page TEXT
+  page TEXT,
+  sections TEXT NOT NULL DEFAULT '[]',
+  step TEXT,
+  was_cut INTEGER NOT NULL DEFAULT 0
 ) STRICT;
-CREATE INDEX IF NOT EXISTS stories_by_agent ON stories (agent_id, n);
-CREATE INDEX IF NOT EXISTS stories_unrated ON stories (tries, n)
-  WHERE answers IS NULL;
-CREATE INDEX IF NOT EXISTS stories_by_whole ON stories (part_of, n)
-  WHERE part_of IS NOT NULL;
+CREATE INDEX IF NOT EXISTS stories_by_agent ON stories (agent_id, last_at);
+CREATE INDEX IF NOT EXISTS stories_waiting ON stories (agent_id, step)
+  WHERE step IS NOT NULL;
 CREATE INDEX IF NOT EXISTS stories_by_cause ON stories (came_from)
   WHERE came_from IS NOT NULL;
+CREATE TABLE IF NOT EXISTS notes (
+  n INTEGER PRIMARY KEY,
+  agent_id TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  place TEXT NOT NULL,
+  stay INTEGER,
+  what TEXT NOT NULL,
+  story INTEGER,
+  placed INTEGER NOT NULL DEFAULT 0,
+  told INTEGER NOT NULL DEFAULT 0,
+  settled INTEGER NOT NULL DEFAULT 0
+) STRICT;
+CREATE INDEX IF NOT EXISTS notes_unplaced ON notes (agent_id) WHERE placed = 0;
+CREATE INDEX IF NOT EXISTS notes_by_story ON notes (story, n)
+  WHERE story IS NOT NULL;
+CREATE INDEX IF NOT EXISTS notes_loose ON notes (agent_id, n)
+  WHERE story IS NULL;
+CREATE INDEX IF NOT EXISTS notes_unsettled ON notes (agent_id, n)
+  WHERE settled = 0 AND story IS NOT NULL;
+CREATE TABLE IF NOT EXISTS note_blocks (
+  note INTEGER NOT NULL,
+  block INTEGER NOT NULL,
+  PRIMARY KEY (note, block)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS notes_by_block ON note_blocks (block, note);
 `;
-
-const VERSION = 1;
 
 const DATABASES = Symbol.for("kazusa.storyDatabases");
 
@@ -215,49 +257,57 @@ export function openStoryDatabase(options: {
 interface StoryRow {
   readonly n: number;
   readonly agent_id: string;
+  readonly title: string;
+  readonly what: string;
+  readonly over: number;
   readonly first_at: number;
   readonly last_at: number;
-  readonly kept_at: number;
-  readonly about: string;
-  readonly ended: string;
-  readonly over: number;
-  readonly title: string | null;
-  readonly telling: string;
-  readonly account: string;
-  readonly own_lines: number;
-  readonly company: string;
-  readonly part_of: number | null;
   readonly came_from: number | null;
-  readonly excerpt: string | null;
   readonly answers: string | null;
   readonly strength: number | null;
   readonly page: string | null;
+  readonly sections: string;
+  readonly step: string | null;
 }
 
-const decode = (row: StoryRow): Story => ({
+const storyOf = (row: StoryRow): Story => ({
   n: row.n,
   agentId: row.agent_id,
+  title: row.title,
+  what: row.what,
+  over: row.over === 1,
   from: row.first_at,
   to: row.last_at,
-  keptAt: row.kept_at,
-  about: row.about,
-  ended: row.ended,
-  over: row.over === 1,
-  title: row.title ?? row.about,
-  telling: row.telling,
-  account: row.account,
-  ownLines: row.own_lines,
+  sections: JSON.parse(row.sections) as Section[],
+  ...(row.came_from === null ? {} : { cameFrom: row.came_from }),
   ...(row.answers === null
     ? {}
     : { answers: JSON.parse(row.answers) as Answers }),
   ...(row.strength === null ? {} : { strength: row.strength }),
   ...(row.page === null ? {} : { page: row.page }),
-  ...(row.part_of === null ? {} : { partOf: row.part_of }),
-  ...(row.came_from === null ? {} : { cameFrom: row.came_from }),
+  ...(row.step === null ? {} : { step: row.step as Step }),
+});
+
+interface NoteRow {
+  readonly n: number;
+  readonly at: number;
+  readonly place: string;
+  readonly stay: number | null;
+  readonly what: string;
+}
+
+const noteOf = ({ n, at, place, stay, what }: NoteRow): Note => ({
+  n,
+  at,
+  where: place,
+  what,
+  ...(stay === null ? {} : { stay }),
 });
 
 /** What a line's JSON keeps; the columns hold the rest. */
-type LineBody = Omit<Line, "sequence" | "looks" | "at" | "told">;
+type LineBody = Omit<Line, "sequence" | "at">;
+/** What a block's does. */
+type Company = Pick<Block, "cast" | "placeId">;
 
 function createStore(file: string): StoryStore {
   const db = new DatabaseSync(file);
@@ -265,7 +315,6 @@ function createStore(file: string): StoryStore {
     "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;",
   );
   db.exec(SCHEMA);
-  db.exec(`PRAGMA user_version = ${VERSION}`);
 
   const transaction = (run: () => void): void => {
     db.exec("BEGIN IMMEDIATE");
@@ -283,51 +332,84 @@ function createStore(file: string): StoryStore {
     `INSERT INTO progress (one, through) VALUES (1, ?)
      ON CONFLICT (one) DO UPDATE SET through = excluded.through`,
   );
-  const add = db.prepare(
+  const addLine = db.prepare(
     `INSERT OR IGNORE INTO lines
-       (agent_id, sequence, looks, at, chars, line) VALUES (?, ?, 0, ?, ?, ?)`,
+       (agent_id, sequence, at, chars, line) VALUES (?, ?, ?, ?, ?)`,
   );
   const freshOf = db.prepare(
-    `SELECT agent_id AS agentId,
-       coalesce(sum(chars) FILTER (WHERE looks = 0), 0) AS chars,
-       coalesce(min(at) FILTER (WHERE looks = 0), max(looked_at)) AS since
+    `SELECT agent_id AS agentId, sum(chars) AS chars, min(at) AS since
      FROM lines WHERE :agent IS NULL OR agent_id = :agent GROUP BY agent_id`,
   );
   const oldest = db.prepare(
-    `SELECT sequence, looks, at, chars, told, line FROM lines
+    `SELECT sequence, at, chars, line FROM lines
      WHERE agent_id = ? ORDER BY sequence`,
   );
-  const drop = db.prepare(
+  const dropLine = db.prepare(
     "DELETE FROM lines WHERE agent_id = ? AND sequence = ?",
   );
-  const wait = db.prepare(
-    `UPDATE lines SET looks = looks + 1, looked_at = ?
-     WHERE agent_id = ? AND sequence = ?`,
+  const stayOf = db.prepare("SELECT room, since FROM stays WHERE agent_id = ?");
+  const setStay = db.prepare(
+    `INSERT INTO stays (agent_id, room, since) VALUES (?, ?, ?)
+     ON CONFLICT (agent_id) DO UPDATE
+       SET room = excluded.room, since = excluded.since`,
   );
-  const mark = db.prepare(
-    "UPDATE lines SET told = ? WHERE agent_id = ? AND sequence = ?",
+  const addBlock = db.prepare(
+    `INSERT INTO blocks (agent_id, at, own, company, text)
+     VALUES (?, ?, ?, ?, ?)`,
   );
-  const keep = db.prepare(
-    `INSERT INTO stories
-       (agent_id, first_at, last_at, kept_at, about, ended, over, telling,
-        own_lines, excerpt, company, part_of, came_from)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  const addNote = db.prepare(
+    `INSERT INTO notes (agent_id, at, place, stay, what)
+     VALUES (?, ?, ?, ?, ?)`,
   );
-  const firstPart = db.prepare(
-    "SELECT coalesce(part_of, n) AS n FROM stories WHERE n = ?",
+  const cite = db.prepare(
+    "INSERT OR IGNORE INTO note_blocks (note, block) VALUES (?, ?)",
   );
-  const unrated = db.prepare(
-    `SELECT * FROM stories AS s WHERE answers IS NULL AND tries < :tries
-       AND agent_id IN (SELECT value FROM json_each(:agents))
-       AND NOT EXISTS (
-         SELECT 1 FROM stories AS e
-         WHERE (e.n = s.part_of OR e.part_of = s.part_of) AND e.n < s.n
-           AND e.answers IS NULL AND e.tries < :tries)
-     ORDER BY tries, n LIMIT :limit`,
+  const unfinished = db.prepare(
+    `SELECT agent_id AS agentId FROM notes WHERE placed = 0
+     UNION SELECT agent_id FROM stories WHERE step IS NOT NULL`,
   );
-  const partsOf = db.prepare(
-    `SELECT * FROM stories WHERE (n = :first OR part_of = :first) AND n <= :n
-     ORDER BY n`,
+  const unplaced = db.prepare(
+    "SELECT * FROM notes WHERE agent_id = ? AND placed = 0 ORDER BY n",
+  );
+  const loose = db.prepare(
+    `SELECT * FROM (
+       SELECT * FROM notes WHERE agent_id = ? AND story IS NULL AND placed = 1
+       ORDER BY n DESC LIMIT ?) ORDER BY n`,
+  );
+  const addStory = db.prepare(
+    `INSERT INTO stories (agent_id, title, over, first_at, last_at)
+     VALUES (?, ?, ?, 0, 0)`,
+  );
+  const goesOn = db.prepare("UPDATE stories SET over = ? WHERE n = ?");
+  const setCause = db.prepare("UPDATE stories SET came_from = ? WHERE n = ?");
+  const putIn = db.prepare("UPDATE notes SET story = ? WHERE n = ?");
+  const allPlaced = db.prepare(
+    "UPDATE notes SET placed = 1 WHERE agent_id = ? AND placed = 0",
+  );
+  const span = db.prepare(
+    `UPDATE stories SET step = 'score', was_cut = :cut,
+       first_at = (SELECT min(at) FROM notes WHERE story = :n),
+       last_at = (SELECT max(at) FROM notes WHERE story = :n)
+     WHERE n = :n`,
+  );
+  const latest = db.prepare(
+    "SELECT * FROM stories WHERE agent_id = ? ORDER BY last_at DESC, n DESC LIMIT ?",
+  );
+  const waiting = db.prepare(
+    "SELECT * FROM stories WHERE agent_id = ? AND step = ? ORDER BY n",
+  );
+  const notesOf = db.prepare("SELECT * FROM notes WHERE story = ? ORDER BY n");
+  const blocksOf = db.prepare(
+    `SELECT DISTINCT b.n, b.at, b.own, b.company, b.text
+     FROM notes AS o JOIN note_blocks AS c ON c.note = o.n
+       JOIN blocks AS b ON b.n = c.block
+     WHERE o.story = :story
+       AND (:notes IS NULL OR o.n IN (SELECT value FROM json_each(:notes)))
+     ORDER BY b.n`,
+  );
+  const citing = db.prepare(
+    `SELECT DISTINCT o.story FROM note_blocks AS c JOIN notes AS o ON o.n = c.note
+     WHERE c.block = ? AND o.story IS NOT NULL`,
   );
   const pageFrom = db.prepare(
     `SELECT page FROM stories WHERE page IS NOT NULL
@@ -336,21 +418,40 @@ function createStore(file: string): StoryStore {
   const pagesTo = db.prepare(
     "SELECT page FROM stories WHERE came_from = ? AND page IS NOT NULL ORDER BY n",
   );
-  const tried = db.prepare("UPDATE stories SET tries = tries + 1 WHERE n = ?");
-  const rate = db.prepare(
-    `UPDATE stories SET answers = ?, title = ?, telling = ?, account = ?,
-       strength = ?, excerpt = NULL WHERE n = ?`,
+  const score = db.prepare(
+    `UPDATE stories SET title = ?, what = ?, answers = ?, strength = ?, step = ?
+     WHERE n = ?`,
   );
+  const setStep = db.prepare("UPDATE stories SET step = ? WHERE n = ?");
+  const beginAgain = db.prepare(
+    `UPDATE stories SET over = 1,
+       strength = CASE WHEN page IS NULL THEN NULL ELSE strength END
+     WHERE n = ?`,
+  );
+  const cutOff = db.prepare(
+    `INSERT INTO stories (agent_id, title, over, first_at, last_at, came_from)
+     SELECT agent_id, ?, over, 0, 0, ? FROM stories WHERE n = ?`,
+  );
+  const moveNotes = db.prepare(
+    "UPDATE notes SET story = ? WHERE story = ? AND n >= ?",
+  );
+  const wasCut = db.prepare("SELECT was_cut AS cut FROM stories WHERE n = ?");
   const onPage = db.prepare(
-    `UPDATE stories SET page = :page
-     WHERE (n = :first OR part_of = :first) AND n <= :n`,
+    `UPDATE stories SET page = ?, sections = json_insert(sections, '$[#]', json(?)),
+       step = NULL WHERE n = ?`,
   );
-  const newest = db.prepare(
-    "SELECT * FROM stories WHERE agent_id = ? ORDER BY n DESC LIMIT ?",
+  const tellNote = db.prepare("UPDATE notes SET told = 1 WHERE n = ?");
+  const unsettled = db.prepare(
+    `SELECT * FROM notes WHERE agent_id = ? AND settled = 0
+       AND story IS NOT NULL AND at < ? ORDER BY n`,
   );
-
-  const firstOf = (n: number): number =>
-    (firstPart.get(n) as { n: number } | undefined)?.n ?? n;
+  const settle = db.prepare("UPDATE notes SET settled = 1 WHERE n = ?");
+  const letGo = db.prepare(
+    `UPDATE blocks SET text = NULL WHERE agent_id = :agent AND text IS NOT NULL
+       AND (at < :before OR NOT EXISTS (
+         SELECT 1 FROM note_blocks AS c JOIN notes AS o ON o.n = c.note
+         WHERE c.block = blocks.n AND o.told = 0))`,
+  );
 
   /** Asked for every few seconds, so counted once and then kept up. */
   const fresh = new Map<string, Fresh>();
@@ -368,8 +469,8 @@ function createStore(file: string): StoryStore {
     setAside(lines, through) {
       transaction(() => {
         for (const { agentId, line } of lines) {
-          const { sequence, looks: _looks, at, ...body } = line;
-          add.run(
+          const { sequence, at, ...body } = line;
+          addLine.run(
             agentId,
             sequence,
             Math.floor(at),
@@ -383,8 +484,7 @@ function createStore(file: string): StoryStore {
         const known = fresh.get(agentId);
         fresh.set(agentId, {
           chars: (known?.chars ?? 0) + line.text.length,
-          // The first new line, whatever older ones wait beside it.
-          since: known?.chars ? known.since : line.at,
+          since: known?.since ?? line.at,
         });
       }
     },
@@ -393,97 +493,162 @@ function createStore(file: string): StoryStore {
       const lines: Line[] = [];
       let chars = 0;
       for (const row of oldest.iterate(agentId) as Iterable<unknown>) {
-        const { sequence, looks, at, ...rest } = row as {
+        const one = row as {
           sequence: number;
-          looks: number;
           at: number;
           chars: number;
-          told: number | null;
           line: string;
         };
-        chars += rest.chars;
+        chars += one.chars;
         if (chars > maxChars && lines.length) break;
         lines.push({
-          ...(JSON.parse(rest.line) as LineBody),
-          sequence,
-          looks,
-          at,
-          ...(rest.told === null ? {} : { told: rest.told }),
+          ...(JSON.parse(one.line) as LineBody),
+          sequence: one.sequence,
+          at: one.at,
         });
       }
       return lines;
     },
-    lookedBack(agentId, { at, stories, read, waiting }) {
+    stay: (agentId) => stayOf.get(agentId) as unknown as Stay | undefined,
+    noted(agentId, { read, blocks, notes, stay }) {
       transaction(() => {
-        const told: number[] = [];
-        const first = (other: Reference | undefined): number | null => {
-          const n = other && ("kept" in other ? other.kept : told[other.told]);
-          return n === undefined ? null : firstOf(n);
-        };
-        for (const story of stories) {
-          const { lastInsertRowid } = keep.run(
+        const used = new Set(notes.flatMap((note) => note.blocks));
+        const kept = blocks.map(({ at, own, cast, placeId, text }, i) =>
+          used.has(i)
+            ? addBlock.run(
+                agentId,
+                Math.floor(at),
+                own,
+                JSON.stringify({
+                  cast,
+                  ...(placeId ? { placeId } : {}),
+                } satisfies Company),
+                text,
+              ).lastInsertRowid
+            : undefined,
+        );
+        for (const note of notes) {
+          const { lastInsertRowid } = addNote.run(
             agentId,
-            Math.floor(story.from),
-            Math.floor(story.to),
-            Math.floor(at),
-            story.about,
-            story.ended,
-            story.over ? 1 : 0,
-            story.telling,
-            story.ownLines,
-            story.excerpt,
-            JSON.stringify({
-              cast: story.cast,
-              places: story.places,
-            } satisfies Company),
-            first(story.partOf),
-            first(story.cameFrom),
+            Math.floor(note.at),
+            note.where,
+            note.stay ?? null,
+            note.what,
           );
-          const n = Number(lastInsertRowid);
-          told.push(n);
-          for (const sequence of story.sequences)
-            if (waiting.has(sequence)) mark.run(firstOf(n), agentId, sequence);
+          for (const i of note.blocks) cite.run(lastInsertRowid, kept[i]!);
         }
-        for (const sequence of read)
-          if (waiting.has(sequence))
-            wait.run(Math.floor(at), agentId, sequence);
-          else drop.run(agentId, sequence);
+        if (stay) setStay.run(agentId, stay.room, Math.floor(stay.since));
+        for (const sequence of read) dropLine.run(agentId, sequence);
       });
       fresh.delete(agentId);
       count(agentId);
     },
-    unrated: (agentIds, tries, limit) =>
-      (
-        unrated.all({
-          tries,
-          agents: JSON.stringify([...agentIds]),
-          limit,
-        }) as unknown as StoryRow[]
-      ).map((row) => ({ story: decode(row), excerpt: row.excerpt! })),
-    unanswered(n) {
-      tried.run(n);
-    },
-    whole(n) {
-      const first = firstOf(n);
-      const from = pageFrom.get(first) as { page: string } | undefined;
-      return {
-        parts: (partsOf.all({ first, n }) as unknown as StoryRow[]).map(
-          (row) => ({
-            ...decode(row),
-            ...(JSON.parse(row.company) as Company),
-          }),
-        ),
-        ...(from ? { from: from.page } : {}),
-        to: (pagesTo.all(first) as { page: string }[]).map(({ page }) => page),
-      };
-    },
-    rate(n, { answers, title, telling, account, strength, page }) {
+    unfinished: () =>
+      (unfinished.all() as { agentId: string }[]).map(({ agentId }) => agentId),
+    unplaced: (agentId) =>
+      (unplaced.all(agentId) as unknown as NoteRow[]).map(noteOf),
+    loose: (agentId, most) =>
+      (loose.all(agentId, most) as unknown as NoteRow[]).map(noteOf),
+    placed(agentId, stories) {
       transaction(() => {
-        rate.run(JSON.stringify(answers), title, telling, account, strength, n);
-        if (page) onPage.run({ page, first: firstOf(n), n });
+        const ids = stories.map(({ kept, wanted, over }) => {
+          if (kept === undefined)
+            return Number(
+              addStory.run(agentId, wanted, over ? 1 : 0).lastInsertRowid,
+            );
+          goesOn.run(over ? 1 : 0, kept);
+          return kept;
+        });
+        for (const [i, { kept, notes, cameFrom }] of stories.entries()) {
+          for (const n of notes) putIn.run(ids[i], n);
+          span.run({ n: ids[i], cut: 0 });
+          if (kept === undefined && cameFrom)
+            setCause.run(
+              "kept" in cameFrom ? cameFrom.kept : ids[cameFrom.told],
+              ids[i],
+            );
+        }
+        allPlaced.run(agentId);
       });
     },
     stories: (agentId, limit) =>
-      (newest.all(agentId, limit) as unknown as StoryRow[]).map(decode),
+      (latest.all(agentId, limit) as unknown as StoryRow[]).map(storyOf),
+    waiting: (agentId, step) =>
+      (waiting.all(agentId, step) as unknown as StoryRow[]).map(storyOf),
+    notes: (story) =>
+      (
+        notesOf.all(story) as unknown as (NoteRow & { readonly told: number })[]
+      ).map((row) => ({ ...noteOf(row), told: row.told === 1 })),
+    blocks: (story, notes) =>
+      (
+        blocksOf.all({
+          story,
+          notes: notes ? JSON.stringify(notes) : null,
+        }) as unknown as {
+          n: number;
+          at: number;
+          own: number;
+          company: string;
+          text: string | null;
+        }[]
+      ).map(({ company, text, ...block }) => ({
+        ...block,
+        ...(JSON.parse(company) as Company),
+        ...(text === null ? {} : { text }),
+      })),
+    storiesOf: (block) =>
+      (citing.all(block) as { story: number }[]).map(({ story }) => story),
+    linked(story) {
+      const from = pageFrom.get(story) as { page: string } | undefined;
+      return {
+        ...(from ? { from: from.page } : {}),
+        to: (pagesTo.all(story) as { page: string }[]).map(({ page }) => page),
+      };
+    },
+    scored(story, { title, what, answers, strength }, next) {
+      score.run(
+        title,
+        what,
+        JSON.stringify(answers),
+        strength ?? null,
+        next ?? null,
+        story,
+      );
+    },
+    next(story, step) {
+      setStep.run(step ?? null, story);
+    },
+    cut(story, { from, title, ledTo }) {
+      transaction(() => {
+        const made = Number(
+          cutOff.run(title, ledTo ? story : null, story).lastInsertRowid,
+        );
+        moveNotes.run(made, story, from);
+        beginAgain.run(story);
+        for (const n of [story, made]) span.run({ n, cut: 1 });
+      });
+    },
+    wasCut: (story) =>
+      (wasCut.get(story) as { cut: number } | undefined)?.cut === 1,
+    told(story, page, section, notes) {
+      transaction(() => {
+        onPage.run(page, JSON.stringify(section), story);
+        for (const n of notes) tellNote.run(n);
+      });
+    },
+    unsettled: (agentId, before) =>
+      (
+        unsettled.all(agentId, before) as unknown as (NoteRow & {
+          readonly story: number;
+        })[]
+      ).map((row) => ({ ...noteOf(row), story: row.story })),
+    settled(notes) {
+      transaction(() => {
+        for (const n of notes) settle.run(n);
+      });
+    },
+    letGo(agentId, before) {
+      letGo.run({ agent: agentId, before });
+    },
   };
 }
