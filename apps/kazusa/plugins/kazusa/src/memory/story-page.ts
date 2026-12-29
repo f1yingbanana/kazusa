@@ -175,13 +175,17 @@ export function storyText(
 
 const AFTER_PARTS = new RegExp(`^## (?:${LINKED}|Notes)[ \\t]*$`, "m");
 
-/** The page with the last part of it added, and how it stands now. */
+/**
+ * The page with the last part of it added, unless a try that was cut off did,
+ * and how it stands now.
+ */
 export function withPart(
   raw: string,
   story: StoryTold,
   touched: readonly Linkable[],
 ): string {
   const part = partOf(story, story.sections.length - 1, touched);
+  if (raw.includes(part)) return standing(raw, story, touched);
   const at = raw.search(AFTER_PARTS);
   return standing(
     at < 0

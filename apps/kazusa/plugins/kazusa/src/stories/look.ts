@@ -12,7 +12,7 @@ import type { MemoryService } from "../memory/register.ts";
 import type { SkillText } from "../skill-text.ts";
 import type { StoriesConfig } from "./config.ts";
 import { judgedIn, questionsAbout, together } from "./judgment.ts";
-import type { Fresh, Section, Story, StoryStore } from "./story-database.ts";
+import type { Fresh, Pause, Story, StoryStore } from "./story-database.ts";
 import {
   accountIn,
   blocksOf,
@@ -20,7 +20,6 @@ import {
   momentOf,
   nearest,
   type NewNote,
-  type Note,
   noteLines,
   notesIn,
   numbered,
@@ -31,17 +30,17 @@ import {
   placedIn,
   staysOf,
   strengthOf,
-  turnsOf,
+  takenPartIn,
 } from "./stories.ts";
 
 /**
  * Looking back (memory.md §7.8): lines are set aside as they are said, and once
  * enough of them wait, a cheap model makes short notes of them and says which
- * stories the notes belong to, those they have or new ones. The decision model
- * then judges every story that got notes again as a whole, all in one call, so
- * one that began dull can become strong, and a strong one is told on a page of
- * their wiki. What the stories change between them and others goes on those
- * people's pages.
+ * stories the notes belong to, those they have or new ones, in one answer. The
+ * decision model then judges every story that got notes again as a whole, all
+ * in one call, so one that began dull can become strong. A strong one is told
+ * on a page of their wiki once it pauses. What the stories change between them
+ * and others goes on those people's pages.
  */
 export interface LookDeps {
   readonly store: StoryStore;
@@ -51,7 +50,7 @@ export interface LookDeps {
   >;
   readonly config: Pick<
     StoriesConfig,
-    "lookAfterChars" | "lookAfterHours" | "pageFrom"
+    "lookAfterChars" | "restHours" | "lookAfterHours" | "pageFrom"
   >;
   /** Whose stories are kept, now. */
   readonly characters: () => ReadonlySet<string>;
@@ -97,8 +96,11 @@ const LINE_CHARS = 150;
 const NAME_CHARS = 40;
 /** A chat this big is a public square, not a talk they are part of. */
 const CROWD = 20;
-/** The most one look reads. */
-const LOOK_CHARS = 24_000;
+/** The most one look reads, and the most it chooses that from. */
+const LOOK_CHARS = 60_000;
+const WAITING_CHARS = 10 * LOOK_CHARS;
+/** Lines nobody will answer about are let go once they are this few. */
+const LEAST_CHARS = 2_000;
 /** Stories the placing is shown: the last to move, and older ones by words. */
 const LATEST = 9;
 const OLDER = 5;
@@ -116,8 +118,7 @@ const STORY_LINES = 14;
 const KEEP_WORDS_MS = 7 * 24 * HOUR_MS;
 /** Times one thing is asked before it is let be. */
 const ASKS = 3;
-const NOTES_TOKENS = 2_800;
-const PLACE_TOKENS = 2_400;
+const NOTES_TOKENS = 6_000;
 const WRITE_TOKENS = 2_800;
 const PEOPLE_TOKENS = 3_600;
 
@@ -221,36 +222,62 @@ const dayOf = (at: number): string => new Date(at).toISOString().slice(0, 10);
 const isEnough = (
   { config, now }: LookDeps,
   { chars, since }: Fresh,
-): boolean =>
-  chars >= config.lookAfterChars ||
-  since <= now() - config.lookAfterHours * HOUR_MS;
+): boolean => {
+  const waited = now() - since;
+  return (
+    (chars >= config.lookAfterChars && waited >= config.restHours * HOUR_MS) ||
+    waited >= config.lookAfterHours * HOUR_MS
+  );
+};
+
+/**
+ * A story pauses when nothing came of it for longer than two looks are apart,
+ * and is not waited for longer than the time they look back at least. By the
+ * times of its notes, so it is the same after a restart.
+ */
+const pauseOf = ({ config, now }: LookDeps): Pause => ({
+  quiet: now() - (config.restHours + 1) * HOUR_MS,
+  long: now() - config.lookAfterHours * HOUR_MS,
+});
+
+/** When today began. */
+const todayOf = ({ now }: LookDeps): number =>
+  Date.parse(`${dayOf(now())}T00:00:00Z`);
+
+/** Whether all that was said to them before today has been read. */
+const hasReadTheDay = (deps: LookDeps, agentId: string): boolean =>
+  (deps.store.fresh().get(agentId)?.since ?? Infinity) >= todayOf(deps);
 
 /** Who has something to look back on. */
 export function due(deps: LookDeps): string[] {
   const { store } = deps;
+  const over = store
+    .unsettledOf(todayOf(deps))
+    .filter((agentId) => hasReadTheDay(deps, agentId));
   const kept = deps.characters();
   const ready = [...store.fresh()]
     .filter(([, fresh]) => isEnough(deps, fresh))
     .map(([agentId]) => agentId);
   // Whoever was cut off in the middle goes on first.
-  return [...new Set([...store.unfinished(), ...ready])].filter((id) =>
-    kept.has(id),
-  );
+  return [
+    ...new Set([...store.unfinished(pauseOf(deps)), ...over, ...ready]),
+  ].filter((id) => kept.has(id));
 }
 
 /** No usable answer, asked `ASKS` times: as against a model out of reach. */
 class Unreadable extends Error {}
 
-/** Asks until the reply can be read. */
+/** Asks until the reply can be read, `times` times at most. */
 async function answer<T>(
   { ask }: LookDeps,
   prompt: string,
   maxTokens: number,
   read: (reply: string) => T,
   signal?: AbortSignal,
+  times = ASKS,
 ): Promise<T> {
   let last: unknown;
-  for (let i = 0; i < ASKS; i += 1) {
+  for (let i = 0; i < times; i += 1) {
     const reply = await ask(prompt, maxTokens, signal);
     try {
       return read(reply);
@@ -284,135 +311,134 @@ const promptText =
       { agentId },
     );
 
-/** Notes of their oldest lines, which are then let go. */
-async function takeNotes(
-  deps: LookDeps,
-  agentId: string,
-  signal?: AbortSignal,
-): Promise<void> {
-  const { store } = deps;
-  const lines = store.lines(agentId, LOOK_CHARS);
-  const read = lines.map(({ sequence }) => sequence);
-  const blocks = blocksOf(lines);
-  const { stays, last } = staysOf(blocks, store.stay(agentId));
-  const say = promptText(deps, agentId);
-  /**
-   * Notes of the blocks from `from` to `to`. Where no answer can be used (a
-   * refusal, say) each half is asked about alone, so one line loses little.
-   */
-  const notesOf = async (from: number, to: number): Promise<NewNote[]> => {
-    const some = blocks.slice(from, to);
-    const notes = await or(
-      answer(
-        deps,
-        paragraphs(say("day"), numbered(some), say("notes")),
-        NOTES_TOKENS,
-        (reply) => notesIn(reply, some.length),
-        signal,
-      ),
-      undefined,
-    );
-    if (notes)
-      return notes.map(({ blocks, what }) => ({
-        blocks: blocks.map((i) => i + from),
-        what,
-      }));
-    if (some.length < 2) return [];
-    const middle = from + Math.ceil(some.length / 2);
-    return [...(await notesOf(from, middle)), ...(await notesOf(middle, to))];
-  };
-  // They said nothing: whatever happened, it was other people's.
-  const notes = lines.some(({ own }) => own)
-    ? await notesOf(0, blocks.length)
-    : [];
-  store.noted(agentId, {
-    read,
-    blocks,
-    notes: notes.map((note) => {
-      const [first] = note.blocks;
-      const { at, where } = blocks[first];
-      const stay = stays[first];
-      return { ...note, at, where, ...(stay === undefined ? {} : { stay }) };
-    }),
-    ...(last ? { stay: last } : {}),
+const lengthOf = (lines: readonly Line[]): number =>
+  lines.reduce((sum, { text }) => sum + text.length, 0);
+
+/** The oldest of these lines, `maxChars` of them at most but always one. */
+function oldest(lines: readonly Line[], maxChars: number): Line[] {
+  let chars = 0;
+  const end = lines.findIndex(({ text }, i) => {
+    chars += text.length;
+    return chars > maxChars && i > 0;
   });
+  return end < 0 ? [...lines] : lines.slice(0, end);
 }
 
-/** Puts new notes in the stories they have, in new ones, or in none yet. */
-async function place(
+/**
+ * Reads the lines that wait: makes notes of them and puts those in the stories
+ * they have, in new ones, or in none yet. It is one answer, kept whole or not
+ * at all, and only then are the lines let go. Of more than one look can read,
+ * it leaves out the texts they took no part in, and what is still too much
+ * waits for the next.
+ */
+async function read(
   deps: LookDeps,
   agentId: string,
   signal?: AbortSignal,
 ): Promise<void> {
   const { store } = deps;
-  const fresh = store.unplaced(agentId);
-  const say = promptText(deps, agentId);
-  const before = store.loose(agentId, LOOSE);
+  const waiting = store.lines(agentId, WAITING_CHARS);
+  const worth = lengthOf(waiting) > LOOK_CHARS ? takenPartIn(waiting) : waiting;
   const all = store.stories(agentId, REMEMBERED);
   const latest = all.slice(0, LATEST);
   const shown = [
     ...latest,
     ...nearest(
       all.slice(LATEST),
-      fresh.map(({ what }) => what).join(" "),
+      worth.flatMap(({ own, text }) => (own ? [text] : [])).join(" "),
       [deps.nameOf(agentId), ...deps.namesOf(agentId)],
       OLDER,
     ),
   ].toSorted((a, b) => a.n - b.n);
-  const stories = await or(
-    answer(
-      deps,
-      paragraphs(
-        say("going-over"),
-        shown.length
-          ? say("kept", {
-              stories: shown
-                .map(
-                  ({ title, what, over, to }, i) =>
-                    `K${i + 1}. ${title} (${over ? "over" : "still going"}, last ${momentOf(to)}): ${what}`,
-                )
-                .join("\n"),
-            })
-          : undefined,
-        before.length ? say("loose", { notes: noteLines(before) }) : undefined,
-        say("new", { notes: noteLines(fresh, before.length + 1) }),
-        say("place"),
+  const known = shown.map(({ n }) => ({ n, notes: store.notes(n) }));
+  const before = store.loose(agentId, LOOSE);
+  const say = promptText(deps, agentId);
+  const beginning = [
+    say("going-over"),
+    shown.length
+      ? say("kept", {
+          stories: shown
+            .map(
+              ({ title, what, over, to }, i) =>
+                `K${i + 1}. ${title} (${over ? "over" : "still going"}, last ${momentOf(to)}): ${what}`,
+            )
+            .join("\n"),
+        })
+      : undefined,
+    before.length ? say("loose", { notes: noteLines(before, "L") }) : undefined,
+  ];
+  // Where no answer can be used (a refusal, say) it is asked about the first
+  // half alone, so one line loses little.
+  for (let most = LOOK_CHARS, times = ASKS; ; times = 1) {
+    const lines = oldest(worth, most);
+    const blocks = blocksOf(lines);
+    const { stays, last } = staysOf(blocks, store.stay(agentId));
+    const count = String(blocks.length);
+    const inPlace = (note: NewNote) => {
+      const [first] = note.blocks;
+      const { at, where } = blocks[first];
+      const stay = stays[first];
+      return { ...note, at, where, ...(stay === undefined ? {} : { stay }) };
+    };
+    const found = lines.some(({ own }) => own)
+      ? await or(
+          answer(
+            deps,
+            paragraphs(
+              ...beginning,
+              say("day", { count }),
+              numbered(blocks),
+              say("look", { count }),
+            ),
+            NOTES_TOKENS,
+            (reply) => {
+              const notes = notesIn(reply, blocks.length).map(inPlace);
+              return { notes, stories: placedIn(reply, known, before, notes) };
+            },
+            signal,
+            times,
+          ),
+          undefined,
+        )
+      : // They said nothing: whatever happened, it was other people's.
+        { notes: [], stories: [] };
+    const chars = lengthOf(lines);
+    if (!found && chars > LEAST_CHARS && lines.length > 1) {
+      most = chars / 2;
+      continue;
+    }
+    const through =
+      lines.length < worth.length ? lines.at(-1)!.sequence : Infinity;
+    store.looked(agentId, {
+      read: waiting.flatMap(({ sequence }) =>
+        sequence <= through ? [sequence] : [],
       ),
-      PLACE_TOKENS,
-      (reply) =>
-        placedIn(
-          reply,
-          shown.map(({ n }) => ({ n, notes: store.notes(n) })),
-          [...before, ...fresh],
-        ),
-      signal,
-    ),
-    [],
-  );
-  store.placed(agentId, stories);
+      blocks,
+      before,
+      ...(found ?? { notes: [], stories: [] }),
+      ...(last ? { stay: last } : {}),
+    });
+    return;
+  }
 }
 
-/** What notes come to, without asking: how it began, and how it came out. */
-const inShort = (notes: readonly Note[]): string =>
-  [...new Set([notes[0].what, notes[notes.length - 1].what])].join(" ");
+/** Whether a story gets a page, by what the decision model said of it. */
+const isStrong = (
+  { config }: LookDeps,
+  { strength = 0, answers }: Pick<Story, "strength" | "answers">,
+): boolean => strength >= config.pageFrom && (answers?.part ?? 0) >= OWN_PART;
 
-/**
- * Judges every story that got notes, as a whole. One in which they set out for
- * something else is made two, which are then judged too.
- */
+/** Judges every story that got notes, as a whole. */
 async function judge(
   deps: LookDeps,
   agentId: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  const { store, config } = deps;
-  const stories = store.waiting(agentId, "judge").map((story) => {
-    const notes = store.notes(story.n);
-    // What its page tells stays there.
-    const told = notes.findLastIndex((note) => note.told) + 1;
-    const turns = store.wasCut(story.n) ? [] : turnsOf(notes, told);
-    return { story, notes, turns };
-  });
+  const { store } = deps;
+  const stories = store
+    .waiting(agentId, "judge")
+    .map((story) => ({ story, notes: store.notes(story.n) }));
+  if (!stories.length) return;
   const rubric = await deps.rubric(agentId);
   for (const some of together(stories)) {
     const { batch, version } = questionsAbout(
@@ -421,37 +447,26 @@ async function judge(
       rubric,
     );
     const said = await deps.decide(agentId, batch, version, signal);
-    const judged = said ? judgedIn(said, some) : [];
-    for (const [i, { story, notes }] of some.entries()) {
-      if (!judged[i]) {
-        store.next(story.n, undefined);
+    const judged = said ? judgedIn(said, some.length) : [];
+    for (const [i, { story }] of some.entries()) {
+      const answers = judged[i];
+      if (!answers) {
+        // As it was judged before.
+        store.next(story.n, isStrong(deps, story) ? "write" : undefined);
         continue;
       }
-      const { answers, turn } = judged[i];
       const own = store
         .blocks(story.n)
         .reduce((sum, block) => sum + block.own, 0);
       // Never weaker than it was: a dull end takes nothing away.
       const strength = Math.max(story.strength ?? 0, strengthOf(answers, own));
-      const strong = strength >= config.pageFrom && answers.part >= OWN_PART;
-      if (strong && turn !== undefined) {
-        const second = notes.slice(turn);
-        store.cut(story.n, {
-          from: second[0].n,
-          what: inShort(notes.slice(0, turn)),
-          second: { title: second[0].what, what: inShort(second) },
-        });
-      } else
-        store.judged(
-          story.n,
-          { answers, strength },
-          strong ? "write" : undefined,
-        );
+      const now = { answers, strength };
+      store.judged(story.n, now, isStrong(deps, now) ? "write" : undefined);
     }
   }
 }
 
-/** Tells what is new of a story on its page, which it gets with the first. */
+/** Tells what is new of a story. */
 async function write(
   deps: LookDeps,
   story: Story,
@@ -523,31 +538,41 @@ async function write(
   if (!written) return store.next(n, undefined);
   // Once told, it is called that for good.
   const { text, title = story.title, what = story.what } = written;
-  const section: Section = { date: dayOf(fresh[0].at), text };
-  const all = store.blocks(n);
-  const page = deps.keepPage(agentId, {
-    n,
-    title,
-    what,
-    strength: story.strength!,
-    date: dayOf(story.from),
-    seen: dayOf(story.to),
-    sections: [...sections, section],
-    cast: [
-      ...new Map(
-        all.flatMap(({ cast }) => cast).map((one) => [one.id, one]),
-      ).values(),
-    ],
-    places: [...new Set(all.flatMap(({ placeId }) => placeId ?? []))],
-    ...(story.page ? { page: story.page } : {}),
-    ...store.linked(n),
-  });
   store.told(
     n,
-    { page, title, what },
-    section,
+    { title, what },
+    { date: dayOf(fresh[0].at), text },
     fresh.map((note) => note.n),
   );
+}
+
+/**
+ * Puts what was told on the story's page, which it gets with the first. The
+ * telling is kept before, so one cut off here is put there again, the same.
+ */
+function putOnPages({ store, keepPage }: LookDeps, agentId: string): void {
+  for (const story of store.waiting(agentId, "page")) {
+    const { n, title, what, strength, from, to, sections, page } = story;
+    const blocks = store.blocks(n);
+    const id = keepPage(agentId, {
+      n,
+      title,
+      what,
+      strength: strength!,
+      date: dayOf(from),
+      seen: dayOf(to),
+      sections,
+      cast: [
+        ...new Map(
+          blocks.flatMap(({ cast }) => cast).map((one) => [one.id, one]),
+        ).values(),
+      ],
+      places: [...new Set(blocks.flatMap(({ placeId }) => placeId ?? []))],
+      ...(page ? { page } : {}),
+      ...store.linked(n),
+    });
+    store.paged(n, id);
+  }
 }
 
 /**
@@ -560,8 +585,7 @@ async function goOverPeople(
   signal?: AbortSignal,
 ): Promise<void> {
   const { store, people } = deps;
-  const today = Date.parse(`${dayOf(deps.now())}T00:00:00Z`);
-  const notes = store.unsettled(agentId, today);
+  const notes = store.unsettled(agentId, todayOf(deps));
   if (!notes.length) return;
   const cast = new Map(
     [...new Set(notes.map(({ story }) => story))].flatMap((story) =>
@@ -643,10 +667,11 @@ async function goOverPeople(
 }
 
 /**
- * One look back (memory.md §7.8), from wherever the last one was cut off: notes
- * of the lines, the notes into stories, and the stories they touched judged
- * again as a whole, cut where one is two, and told on their pages if they are
- * strong enough. Each step is kept before the next begins.
+ * One look back (memory.md §7.8), from wherever the last one was cut off: the
+ * lines read into stories, and those judged again as a whole. Then strong ones
+ * that have paused are told on their pages. Each step is kept before the next
+ * begins, and what is to do next is only ever read from the store, so a restart
+ * goes on from the last answer.
  */
 export async function lookBack(
   deps: LookDeps,
@@ -654,20 +679,19 @@ export async function lookBack(
   signal?: AbortSignal,
 ): Promise<void> {
   const { store } = deps;
-  const finish = async (): Promise<void> => {
-    if (store.unplaced(agentId).length) await place(deps, agentId, signal);
-    // Again for the two that one was cut into.
-    while (store.waiting(agentId, "judge").length)
-      await judge(deps, agentId, signal);
-    for (const story of store.waiting(agentId, "write"))
-      await write(deps, story, signal);
-  };
-  await finish();
+  putOnPages(deps, agentId);
+  await judge(deps, agentId, signal);
   const fresh = store.fresh().get(agentId);
-  if (fresh && isEnough(deps, fresh)) {
-    await takeNotes(deps, agentId, signal);
-    await finish();
+  // Before a story is told, what waits is read too: it may go on in it.
+  const paused = store.toWrite(agentId, pauseOf(deps)).length > 0;
+  if (fresh && (paused || isEnough(deps, fresh))) {
+    await read(deps, agentId, signal);
+    await judge(deps, agentId, signal);
   }
-  await goOverPeople(deps, agentId, signal);
+  for (const story of store.toWrite(agentId, pauseOf(deps))) {
+    await write(deps, story, signal);
+    putOnPages(deps, agentId);
+  }
+  if (hasReadTheDay(deps, agentId)) await goOverPeople(deps, agentId, signal);
   store.letGo(agentId, deps.now() - KEEP_WORDS_MS);
 }

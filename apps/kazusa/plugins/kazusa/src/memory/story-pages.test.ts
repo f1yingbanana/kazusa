@@ -166,9 +166,12 @@ describe("a story's page", () => {
       places: [],
     };
     expect(keep({ ...later, sections: [first, night] })).toBe(id);
-    expect(keep({ ...later, sections: [first, night, taken] })).toBe(id);
+    // The same again, as after a restart that came before it was noted down.
+    for (let i = 0; i < 2; i += 1)
+      expect(keep({ ...later, sections: [first, night, taken] })).toBe(id);
     const text = read(`stories/${id}.md`);
     expect(text.match(/chased him down the pier/g)).toHaveLength(1);
+    expect(text.match(/took it while I slept/g)).toHaveLength(1);
     const page = parsePage(text, `stories/${id}.md`);
     expect(page).toMatchObject({
       name: "The stolen lantern",

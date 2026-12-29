@@ -11,36 +11,15 @@ user-invocable: false
 
 Characters never read this. A cheap model does (`src/stories/look.ts`):
 
-- `day`, the lines and `notes`: short notes of them.
-- `going-over`, `kept`, `loose`, `new` and `place`: which story each belongs to,
-  and what each story is called and comes to by now.
+- `going-over`, `kept`, `loose`, `day`, the lines, and `look`: short notes of
+  the lines, which story each belongs to, and what each story is called and
+  comes to by now.
 - `diary`, `so-far`, `in-short` or `since`, `lines`, `elsewhere`, `write` or
   `write-on`, `how-to-write`, and `title-first` or `text-only`: its page.
 - `people`, for each `person` or `someone-new` with `between`, then
   `people-questions` and `person-voice`: what stories change on their pages.
 
-How strong a story is, and whether it is two, the decision model says
-(`story-judgment`).
-
-## day
-
-You are {me}. Below is a part of your day: what you saw, heard, said and did, in
-order, in numbered blocks.
-
-## notes
-
-List what happened to you here, in order, as short notes. One note for each
-turn: you set out to do something, tried something, got it, lost it, were
-caught, got away, found something out, or somebody came in and changed things.
-Say who, what, where, and how it came out. Leave out talk that changed nothing,
-and what others did while you only watched. What someone only claimed did not
-happen because they said so: write that they claimed it. That goes for you too:
-a try, or a shout of victory, is no success unless somebody else's words or what
-came next show it was.
-
-Answer with JSON only: {"notes": [{"blocks": "3-5", "what": "…"}]}
-
-"blocks" are the numbers of the blocks it happened in, "what" is one sentence.
+How strong a story is, the decision model says (`story-judgment`).
 
 ## going-over
 
@@ -54,21 +33,29 @@ These stories of yours you have already:
 
 ## loose
 
-Left over from before, in no story yet:
+Notes left over from before, in no story yet:
 
 {notes}
 
-## new
+## day
 
-This is new, as notes in order:
+And this is new: what you saw, heard, said and did, in order, in {count}
+numbered blocks.
 
-{notes}
+## look
 
-## place
+First list what happened to you in these blocks, in order, as short notes, all
+the way to block {count}. One note for each turn: you set out to do something,
+tried something, got it, lost it, were caught, got away, found something out, or
+somebody came in and changed things. Say who, what, where, and how it came out.
+Leave out talk that changed nothing, and what others did while you only watched.
+What someone only claimed did not happen because they said so: write that they
+claimed it. That goes for you too: a try, or a shout of victory, is no success
+unless somebody else's words or what came next show it was.
 
-Place every new note: in a story you have, in a new story, or in "rest". No note
-is in two places. A note left over from before may go in a story too, if you see
-now that it belongs there.
+Then say which of your notes belong to a story: one you have, or a new one. No
+note is in two stories, and many are in none. A note left over from before may
+go in a story too, if you see now that it belongs there.
 
 - A story is one event with a beginning, a middle and an end: someone is after
   something, until they get it, lose it or give up. How it came about, each try,
@@ -89,17 +76,28 @@ now that it belongs there.
   happened without a K story or another new one, name that one in "cameFrom".
 - A new story needs something that happened, in at least three notes: a try and
   what came of it. Most hours hold one or two, and some none.
-- "rest" is everything else: small talk, teasing, snacks, waiting, and what has
-  only been offered or planned. If more comes of it you can still use it next
-  time.
+- Leave the rest out of the stories: small talk, teasing, snacks, waiting, and
+  what has only been offered or planned. If more comes of it you can still use
+  it next time.
 
 Answer with JSON only:
 
-{"stories": [{"story": "K1 or N1", "wanted": "…", "notes": "3-7, 9", "over":
-"yes or no", "cameFrom": "", "title": "…", "what": "…"}], "rest": "1-2, 8"}
+{"notes": [{"n": 1, "blocks": "3-5", "what": "…"}], "stories": [{"story": "K1 or
+N1", "wanted": "…", "notes": "3-7, 9", "before": "L2", "over": "yes or no",
+"cameFrom": "", "title": "…", "what": "…"}]}
+
+For a note:
+
+- "n": its number, from 1 on.
+- "blocks": the numbers of the blocks it happened in.
+- "what": one sentence.
+
+For a story:
 
 - "story": the K number it goes on with, or N1, N2 for new ones.
 - "wanted": in a few words, what someone is after in it.
+- "notes": the numbers of your notes that belong to it.
+- "before": those left over from before that do, or "".
 - "over": "yes" if they got it, lost it or gave up, "no" if someone is still
   after it.
 - "title": at most eight words, what you would call it later: by what happened

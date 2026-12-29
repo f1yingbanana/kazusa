@@ -14,7 +14,7 @@ import {
   placedIn,
   staysOf,
   strengthOf,
-  turnsOf,
+  takenPartIn,
 } from "./stories.ts";
 
 const MINUTE = 60_000;
@@ -89,6 +89,22 @@ describe("blocks", () => {
   });
 });
 
+it("tells the texts they took part in from those they only read", () => {
+  const text = { medium: "text", place: undefined } as const;
+  const lines = [
+    line({ text: "Someone fell." }),
+    line({ ...text, chatId: "a", text: "Lunch?" }),
+    line({ ...text, chatId: "b", text: "Boat?" }),
+    line({ ...text, chatId: "b", text: "you: Now!", own: true }),
+    line({ ...text, chatId: "b", at: START + 60 * MINUTE, text: "Later." }),
+  ];
+  expect(takenPartIn(lines).map((one) => one.text)).toEqual([
+    "Someone fell.",
+    "Boat?",
+    "you: Now!",
+  ]);
+});
+
 it("knows a stay in a place from going there again, chats aside", () => {
   const at = (minute: number, place?: string) =>
     blocksOf([
@@ -117,8 +133,8 @@ describe("notes", () => {
       notesIn(
         json({
           notes: [
-            { blocks: "3-9", what: "Then." },
-            { blocks: 1, what: "First." },
+            { n: 7, blocks: "3-9", what: "Then." },
+            { n: "x", blocks: 1, what: "First." },
             { blocks: "", what: "Never." },
             { blocks: "2" },
           ],
@@ -126,8 +142,8 @@ describe("notes", () => {
         4,
       ),
     ).toEqual([
-      { blocks: [0], what: "First." },
-      { blocks: [2, 3], what: "Then." },
+      { n: 2, blocks: [0], what: "First." },
+      { n: 7, blocks: [2, 3], what: "Then." },
     ]);
     expect(notesIn(json({ notes: [] }), 4)).toEqual([]);
     expect(() => notesIn("No.", 4)).toThrow("no JSON");
@@ -136,12 +152,12 @@ describe("notes", () => {
   it("are saved from a list that breaks off", () => {
     expect(
       notesIn('{"notes": [{"blocks": "1", "what": "One."}, {"blocks": "2', 4),
-    ).toEqual([{ blocks: [0], what: "One." }]);
+    ).toEqual([{ n: 1, blocks: [0], what: "One." }]);
   });
 
   it("say when and where", () => {
-    expect(noteLines([note(1), note(2)], 4)).toBe(
-      "4. Jan 5 08:01 [The Roof] Turn 1.\n5. Jan 5 08:02 [The Roof] Turn 2.",
+    expect(noteLines([note(1), note(2)], "L")).toBe(
+      "L1. Jan 5 08:01 [The Roof] Turn 1.\nL2. Jan 5 08:02 [The Roof] Turn 2.",
     );
   });
 });
@@ -149,11 +165,12 @@ describe("notes", () => {
 it("reads numbers however they are given, and no more than there are", () => {
   expect(numbersIn("3-5, 9, 4", 7)).toEqual([3, 4, 5]);
   expect(numbersIn("0-2", 7)).toEqual([1, 2]);
+  expect(numbersIn("L2-L4", 7)).toEqual([2, 3, 4]);
   expect(numbersIn("1-99999999999", 3)).toEqual([1, 2, 3]);
 });
 
 describe("placing notes", () => {
-  const open = [1, 2, 3, 4, 5, 6, 7].map((n) => note(n * 10));
+  const made = [1, 2, 3, 4, 5, 6, 7].map((n) => note(n));
   const told = (story: string, notes: string, more: object = {}) => ({
     story,
     wanted: `after ${story}`,
@@ -163,7 +180,7 @@ describe("placing notes", () => {
     ...more,
   });
   const place = (stories: object[], shown = [{ n: 77, notes: [note(1)] }]) =>
-    placedIn(json({ stories, rest: "" }), shown, open);
+    placedIn(json({ notes: [], stories }), shown, [], made);
 
   it("goes on with one they have, begins another, and leaves the rest", () => {
     expect(
@@ -173,12 +190,12 @@ describe("placing notes", () => {
         told("N2", "6-7"),
       ]),
     ).toEqual([
-      { kept: 77, title: "", what: "I won.", notes: [10, 20], over: true },
+      { kept: 77, title: "", what: "I won.", notes: [0, 1], over: true },
       // Note 2 is taken already, and two are too few for a new one.
       {
         title: "The boat",
         what: "",
-        notes: [30, 40, 50],
+        notes: [2, 3, 4],
         over: false,
         cameFrom: { kept: 77 },
       },
@@ -205,16 +222,31 @@ describe("placing notes", () => {
         stories: [told("N1", "1-3"), told("N2", "4-6", { cameFrom: "N1" })],
       }),
       [],
+      [],
       scene,
     );
-    expect(joined).toMatchObject([{ notes: [1, 2, 3, 4, 5, 6] }]);
+    expect(joined).toMatchObject([{ notes: [0, 1, 2, 3, 4, 5] }]);
     expect(
       placedIn(
         json({ stories: [told("N1", "1-3", { cameFrom: "K1" })] }),
         [{ n: 5, notes: [note(0, { stay })] }],
+        [],
         scene,
       ),
-    ).toMatchObject([{ kept: 5, notes: [1, 2, 3] }]);
+    ).toMatchObject([{ kept: 5, notes: [0, 1, 2] }]);
+  });
+
+  it("takes those left over from before by their own numbers", () => {
+    const before = [note(1), note(2)];
+    const stories = [told("N1", "1-2", { before: "L2" })];
+    expect(placedIn(json({ stories }), [], before, made)).toMatchObject([
+      { notes: [1, 2, 3] },
+    ]);
+  });
+
+  it("asks for a whole reply where there is no story in it", () => {
+    expect(place([])).toEqual([]);
+    expect(() => placedIn('{"notes": [{"n": 1', [], [], made)).toThrow();
   });
 });
 
@@ -243,18 +275,6 @@ it("adds up plain answers about a story", () => {
   expect(strengthOf(ANSWERS, 3)).toBe(55);
   expect(strengthOf({ ...ANSWERS, tell: 0.5, body: 0 }, 0)).toBe(14);
   expect(strengthOf({ ...ANSWERS, stake: 0, tell: 0, body: 0 }, 0)).toBe(0);
-});
-
-it("may be two stories where each has a few notes, never in one scene", () => {
-  const notes = [1, 2, 3, 4, 5, 6, 7].map((n) => note(n));
-  expect(turnsOf(notes, 0)).toEqual([3, 4]);
-  expect(turnsOf(notes.slice(2), 0)).toEqual([]);
-  // What its page tells stays there.
-  expect(turnsOf(notes, 4)).toEqual([4]);
-  const stays = (...which: number[]) =>
-    notes.map((one, i) => ({ ...one, stay: which[i] }));
-  expect(turnsOf(stays(1, 1, 1, 1, 2, 2, 2), 0)).toEqual([4]);
-  expect(turnsOf(stays(1, 1, 1, 1, 1, 1, 1), 0)).toEqual([]);
 });
 
 it("takes what a first telling is called from its top", () => {

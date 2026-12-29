@@ -821,14 +821,23 @@ side: characters who are named, and those who aren't.
 
 **Looking back.** Each line someone said, saw or heard is set aside for them in
 `<stateDir>/kazusa/stories.sqlite`. Once `lookAfterChars` (20,000) of new ones
-wait, or `lookAfterHours` (24, sim) after the first of them, a cheap model goes
-over them. Code counts; nothing waits for a quiet moment or for sleep, since
-some characters have neither. A look is one call for notes, one to place them,
-one to the decision model for every story they touched, and one for each page
-that has something new. Each answer is kept before the next is asked: cut off
-anywhere, it goes on from there. An answer that can't be read is asked for three
-times and then let be; when a model can't be reached, nothing changes and it is
-tried later, less and less often.
+wait and the oldest is `restHours` (3, sim) old, or `lookAfterHours` (24) after
+it at the latest, a cheap model goes over them. Code counts; nothing waits for a
+quiet moment or for sleep, since some characters have neither. The rest keeps
+whoever texts all day to about eight looks: over five saved days everyone had
+1.5 a day (median 1, most 10), and without it 2.9 (most 49).
+
+A look is one call for the notes and their stories, one to the decision model
+for all stories it touched, and one for each strong story that has paused.
+
+**A restart loses nothing.** Lines wait in the database until the answer about
+them is kept, in the same write that lets them go. What is to do next is a step
+kept with each story, and when is read from the times of its notes; nothing is
+only in memory. A telling is kept before the page is written, so a page is never
+begun twice. A test stops it at every call and every write of two days and comes
+to the same stories, pages and people, asking again only what was on its way. An
+answer that can't be read is asked for three times and then let be; when a model
+can't be reached, nothing changes and it is tried later, less and less often.
 
 - A line is set aside ten sim minutes after it was said, if they took it in
   (read, for a text), cut to 150 characters. A text read later than that is
@@ -839,27 +848,27 @@ tried later, less and less often.
 - **Notes.** The lines, in blocks (one place or one chat, cut after 1,200
   characters or where a chat pauses for ten minutes), become short notes: one
   for each turn things took. Nothing later reads a day again; everything works
-  on notes. Lines nobody will answer about are halved and asked about again.
-- **Place.** Each new note, with its time and place, goes in a story they have
-  (shown: the 9 that moved last, and up to 5 older ones that share words with
-  the notes), in a new one of at least three notes, or in none yet. The same
-  answer says what the story is called and, in two sentences, how it began and
-  stands. The last 15 in none are offered again, so an idle offer can become how
-  a story began. A new story that mostly happens in the same unbroken stay in a
-  place as the one it came from is that story: without this, one scene became
-  two pages.
+  on notes. A look reads 60,000 characters at most. When more wait it leaves out
+  the texts they took no part in (two thirds of such a flood), and what is still
+  too much is for the next look. Lines nobody will answer about are halved and
+  asked about again.
+- **Place.** The same answer puts its notes in a story they have (shown: the 9
+  that moved last, and up to 5 older ones that share words with what they said),
+  in a new one of at least three notes, or in none yet, and says what the story
+  is called and, in two sentences, how it began and stands. The last 15 in none
+  are offered again, so an idle offer can become how a story began. A new story
+  that mostly happens in the same unbroken stay in a place as the one it came
+  from is that story: without this, one scene became two pages.
 - **Judge.** The decision model (Jev) reads all notes of every story that got
   new ones, up to eight stories in a call, and answers seven plain questions
   about each (`story-judgment`, below). So one that began dull can become
   strong.
-- **Cut.** Of a story of six notes or more the same call asks whether they set
-  out for something else partway, and from which note on. If it is 70% sure, and
-  the story is strong, the rest becomes a story of its own, linked to the first
-  (`cameFrom`), and both are judged again. Code offers only the notes where a
-  cut may be: three on both sides, never inside one stay, and never in what its
-  page tells already.
 - **Write.** One of at least `pageFrom` (70) is told on a page, from its first
-  note on, whenever it gets there. The first telling also gives it the title it
+  note on, whenever it gets there, once it pauses: nothing came of it for an
+  hour longer than `restHours`, or some of it has waited `lookAfterHours`. So a
+  chase over a whole day is told in one go, not in a piece for each look, and
+  also when nobody says another word; lines that still wait are read first,
+  since it may go on in them. The first telling also gives it the title it
   keeps. After that only what is new is added; a paragraph that mostly copies
   the page is left out in code, since shown a long page the model once began
   with its last two again. Weaker ones keep their title, two sentences, notes
@@ -882,8 +891,7 @@ Jev agrees with two readers' marks at 0.86 (rank correlation, on the stories
 they were fitted on; 0.83 on people left out of the fit) and with one player's
 own marks on 21 at 0.83. The chat model, asked the same, came to 0.82 and 0.82.
 Asked about several stories in one call, it says the same as about each alone
-(0.94; 2 points apart). Whether one is two it told as three rounds of the chat
-model did in 15 of 16 cases; the 70% was picked on those.
+(0.94; 2 points apart).
 
 **The page** is `wiki/stories/<date>-<title>-<n>.md`, with `date`, `seen`,
 `strength`, and who and what is in it as links and `touched`. It opens with how
@@ -896,12 +904,12 @@ stories share is told in one of them. `## Linked stories`, on both pages, says
 what it came out of and led to. Sleep never rewrites a story, and none is
 published.
 
-**People.** Once a sim day is over, what its stories say of someone, those
-without a page too, is held against the page they have of them (two notes at
-least), six people to a question. The model says how much it changes how they
-see them, from 0 (nothing, and the page is left alone) to 3 (they are someone
-else to them now). Then `relation`, `## Lately` (two or three sentences on how
-things are between them), at most three `## Open threads` and
+**People.** Once a sim day is over and all of it has been read, what its stories
+say of someone, those without a page too, is held against the page they have of
+them (two notes at least), six people to a question. The model says how much it
+changes how they see them, from 0 (nothing, and the page is left alone) to 3
+(they are someone else to them now). Then `relation`, `## Lately` (two or three
+sentences on how things are between them), at most three `## Open threads` and
 `## What they think of me` are written anew in place of the old. The opening,
 who someone is to them, changes only at 3, or where there is none yet. So a page
 says how things stand and doesn't grow. `Lately` is shown with whoever is in
@@ -1062,10 +1070,13 @@ note format.
   long something will be remembered is a hard question for a small model. Six
   things it can see in the notes are not, and their weights can be fitted again
   without asking it anything.
-- **The decision model judges stories** (2026-12-29): scoring and the search for
-  a second story were 105 of 187 calls to the chat model on a busy day. Jev
-  answers all of it for every story in one call, ranks them as well, and gives
-  no text to misread.
+- **The decision model judges stories** (2026-12-29): scoring was one call to
+  the chat model for each story a look touched. Jev answers it for all of them
+  in one, ranks them as well, and gives no text to misread.
+- **Nothing cuts a story in two** (2026-12-29): notes and stories in one answer
+  keep events apart by themselves. A step that then looked for a second story
+  made seven cuts in two saved days, and five of them broke up one event: a
+  heist, a takeover, a delivery.
 - **Stories are made of notes** (2026-12-29): a look that found the stories in
   the lines, joined parts and read unfinished ones again told some events twice
   and gave dull ones pages. Short notes are placed instead, and every story is

@@ -2,7 +2,7 @@
 name: story-judgment
 description:
   "Rubric the decision model uses on the stories of a character's life: how
-  strong each is, and whether one of them is really two."
+  strong each is."
 user-invocable: false
 metadata:
   rubricVersion: "1"
@@ -72,24 +72,10 @@ rubric:
         - "they were one of several who did it, or who it was done to"
         - "most of it was done by them or to them"
         - "all of it was about them"
-  second:
-    story:
-      "A story is one event: someone is after something, until they get it, lose
-      it or give up. What comes of it right away belongs to it: running off with
-      it, being chased or caught for it, hiding it, bragging about it."
-    two:
-      "Partway through these notes, does {me} set out for something else, that
-      is a story of its own?"
-    from: "Do these notes tell one story, or does another one begin partway?"
-    one: "All of it is one story, or what came of it right away"
-    another:
-      "From note {note} on it is another story: they have set out for something
-      else"
 ---
 
 # Story Judgment
 
 System-1 Jev rubric for the stories a character's day is made into
 (`src/stories/judgment.ts`): all those that got notes in one call. Code adds the
-answers up, so a question's name and its five levels stay as they are; `second`
-is asked of a story long enough to be two.
+answers up, so a question's name and its five levels stay as they are.

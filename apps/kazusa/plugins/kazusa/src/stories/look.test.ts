@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import type { DecisionBatch } from "openclaw/plugin-sdk/decisions";
 import { describe, expect, it } from "vitest";
@@ -35,10 +36,8 @@ const RUBRIC = parseSkillMarkdown(
   ),
 );
 
-/** What is thought of one story, and the note a second one begins at. */
-type Verdict = Answers & { readonly second?: number };
 /** Comes to 80 with three lines of theirs, or 10. */
-const big = (more: Partial<Verdict> = {}): Verdict => ({
+const big = (more: Partial<Answers> = {}): Answers => ({
   part: 3,
   body: 4,
   stake: 2,
@@ -53,26 +52,12 @@ const small = big({ body: 1, rare: 0, tell: 0 });
 /** What the decision model answers: a verdict for each story, in order. */
 const verdictsOn = (
   { questions }: DecisionBatch,
-  verdicts: readonly Verdict[],
+  verdicts: readonly Answers[],
 ) =>
   Object.fromEntries(
     Object.keys(questions).map((id) => {
       const [of, story] = id.split("_");
-      const { second, ...answers } = verdicts[story.charCodeAt(0) - 97];
-      if (of === "two")
-        return [
-          id,
-          { type: "boolean" as const, probabilityTrue: second ? 0.9 : 0.6 },
-        ];
-      if (of === "from")
-        return [
-          id,
-          {
-            type: "choice" as const,
-            choice: "ONE",
-            probabilities: { ONE: 0.5, N4: 0.1, [`N${second}`]: 0.3 },
-          },
-        ];
+      const answers = verdicts[story.charCodeAt(0) - 97];
       return [
         id,
         {
@@ -85,13 +70,13 @@ const verdictsOn = (
   );
 
 /** A small world: what is said, what the model answers, and the clock. */
-function world(config: Partial<LookDeps["config"]> = {}) {
+function world(config: Partial<LookDeps["config"]> = {}, file = ":memory:") {
   const messages = openMessageDatabase({ path: ":memory:" });
-  const store = openStoryDatabase({ path: ":memory:" });
+  const store = openStoryDatabase({ path: file });
   const prompts: string[] = [];
   const replies: unknown[] = [];
   const batches: DecisionBatch[] = [];
-  const verdicts: (readonly Verdict[] | Error | undefined)[] = [];
+  const verdicts: (readonly Answers[] | Error | undefined)[] = [];
   const pages: Parameters<LookDeps["keepPage"]>[1][] = [];
   const people = new Map<string, PersonChange>();
   let now = START;
@@ -102,6 +87,7 @@ function world(config: Partial<LookDeps["config"]> = {}) {
     messages,
     config: {
       lookAfterChars: 20_000,
+      restHours: 0,
       lookAfterHours: 1,
       pageFrom: 70,
       ...config,
@@ -246,7 +232,8 @@ const goes = (
   what: `${title}, and how it came out.`,
   ...more,
 });
-const placed = (...stories: object[]) => ({ stories, rest: "" });
+const look = (made: object, ...stories: object[]) => ({ ...made, stories });
+
 describe("setting lines aside", () => {
   it("keeps what they said and took in, as they'd know it", async () => {
     const { store, say, pass } = world();
@@ -318,6 +305,43 @@ describe("looking back", () => {
     for (let i = 0; i < 12; i += 1) await busy.say("mara", "la ".repeat(40));
     busy.pass();
     expect(due(busy.deps)).toEqual(["mara"]);
+
+    // However much is said, not again before they had a rest.
+    const rested = world({
+      lookAfterChars: 1_000,
+      restHours: 3,
+      lookAfterHours: 24,
+    });
+    for (let i = 0; i < 12; i += 1) await rested.say("mara", "la ".repeat(40));
+    rested.pass();
+    expect(due(rested.deps)).toEqual([]);
+    rested.pass(2 * HOUR);
+    expect(due(rested.deps)).toEqual(["mara"]);
+  });
+
+  it("reads all that waits at once, but for texts they took no part in when it is too much", async () => {
+    const { deps, store, prompts, replies, say, pass } = world({
+      lookAfterHours: 24,
+    });
+    const chatter = { chatId: "chat:direct:x", after: 1_000 };
+    await say("tobi", "Before.", chatter);
+    for (let i = 0; i < 450; i += 1)
+      await say("tobi", `${i} ${"la ".repeat(50)}`, {
+        ...chatter,
+        ...(i % 200 ? {} : { after: HOUR }),
+      });
+    pass();
+    await say("mara", "I'll go.");
+    pass();
+    pass();
+    pass();
+    pass(24 * HOUR);
+    replies.push(look(notes("I went.")));
+    await lookBack(deps, "mara");
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain("you: I'll go.");
+    expect(prompts[0]).not.toContain("la la");
+    expect(store.lines("mara", 9_999)).toEqual([]);
   });
 
   it("makes notes, puts them in stories, and tells the big ones", async () => {
@@ -325,30 +349,42 @@ describe("looking back", () => {
       world();
     await lived("key");
     replies.push(
-      notes("I saw it.", "I ran.", "I got it.", "Tea.", "Hot.", "Done.", "Hm."),
-      placed(goes("N1", "1-3", "A key"), goes("N2", "4-6", "Tea")),
+      look(
+        notes(
+          "I saw it.",
+          "I ran.",
+          "I got it.",
+          "Tea.",
+          "Hot.",
+          "Done.",
+          "Hm.",
+        ),
+        goes("N1", "1-3", "A key"),
+        goes("N2", "4-6", "Tea"),
+      ),
       "Title: The key\nIn short: I ran and got it.\n\nI saw it.\n\nThen I ran.",
     );
     verdicts.push([big(), small]);
     await lookBack(deps, "mara");
     expect(prompts[0]).toContain("you: key 0");
-    expect(prompts[1]).toContain("1. Jan 5 08:01 [The Roof] I saw it.");
     // Both are judged in one call, by all of their notes.
     expect(batches).toHaveLength(1);
     expect(batches[0].state).toEqual({
       stories: {
-        a: expect.stringMatching(/I saw it\.\n[^]*3\. .*I got it\.$/),
+        a: expect.stringMatching(
+          /^1\. Jan 5 08:01 \[The Roof\] I saw it\.\n[^]*3\. .*I got it\.$/,
+        ),
         b: expect.stringMatching(/^1\. .*Tea\./),
       },
     });
     expect(Object.keys(batches[0].questions)).toHaveLength(14);
     expect(JSON.stringify([prompts, batches])).not.toMatch(
-      /\{(me|story|note|name|number)\}/,
+      /\{(me|story|note|name|number|count)\}/,
     );
     // Told from the lines, and not what is told elsewhere.
-    expect(prompts[2]).toContain("== 1. 08:01 to 08:03, in person, The Roof");
-    expect(prompts[2]).toContain("- Tea\n");
-    expect(prompts).toHaveLength(3);
+    expect(prompts[1]).toContain("== 1. 08:01 to 08:03, in person, The Roof");
+    expect(prompts[1]).toContain("- Tea\n");
+    expect(prompts).toHaveLength(2);
     expect(pages).toEqual([
       {
         n: 1,
@@ -379,8 +415,10 @@ describe("looking back", () => {
       world();
     await lived("box");
     replies.push(
-      notes("I lost it.", "I looked.", "Nothing."),
-      placed(goes("N1", "1-3", "The box", { over: "no" })),
+      look(
+        notes("I lost it.", "I looked.", "Nothing."),
+        goes("N1", "1-3", "The box", { over: "no" }),
+      ),
     );
     verdicts.push([small]);
     await lookBack(deps, "mara");
@@ -388,28 +426,26 @@ describe("looking back", () => {
 
     await lived("chase");
     replies.push(
-      notes("I saw the thief."),
-      placed(goes("K1", "1", "The box thief")),
+      look(notes("I saw the thief."), goes("K1", "1", "The box thief")),
       "I lost it, and then I saw the thief.",
     );
     verdicts.push([big()]);
     await lookBack(deps, "mara");
-    expect(prompts[3]).toMatch(
+    expect(prompts[1]).toMatch(
       /K1\. The box \(still going, last Jan 5 08:01\): The box, and/,
     );
     expect(JSON.stringify(batches[1].state)).toMatch(
       /1\. .*I lost it\..*4\. .*I saw the thief\./,
     );
-    expect(prompts[4]).toContain("you: box 0");
-    expect(prompts[4]).toContain("you: chase 0");
+    expect(prompts[2]).toContain("you: box 0");
+    expect(prompts[2]).toContain("you: chase 0");
     expect(pages).toHaveLength(1);
 
     // On its page now: called that for good, and only what is new is told. A
     // dull end takes nothing away.
     await lived("end");
     replies.push(
-      notes("I gave up."),
-      placed(goes("K1", "1", "Giving up")),
+      look(notes("I gave up."), goes("K1", "1", "Giving up")),
       "Then I gave up.",
     );
     verdicts.push([small]);
@@ -431,54 +467,23 @@ describe("looking back", () => {
   it("puts a note left over in a story once it belongs in one", async () => {
     const { deps, store, prompts, replies, batches, verdicts, lived } = world();
     await lived("offer");
-    replies.push(notes("Tobi offered a boat."), placed());
+    replies.push(look(notes("Tobi offered a boat.")));
     await lookBack(deps, "mara");
     expect(store.stories("mara", 9)).toEqual([]);
     expect(batches).toEqual([]);
     await lived("boat");
     replies.push(
-      notes("We took it.", "It sank."),
-      placed(goes("N1", "1-3", "The boat")),
+      look(
+        notes("We took it.", "It sank."),
+        goes("N1", "1-2", "The boat", { before: "L1" }),
+      ),
     );
     verdicts.push([small]);
     await lookBack(deps, "mara");
-    expect(prompts[3]).toMatch(
-      /Left over from before[^]*1\. .*Tobi offered a boat\.[^]*2\. .*We took it\./,
+    expect(prompts[1]).toMatch(
+      /left over from before[^]*L1\. .*Tobi offered a boat\./,
     );
     expect(store.notes(1)).toHaveLength(3);
-  });
-
-  it("makes two of a story in which they set out for something else", async () => {
-    const { deps, store, replies, batches, verdicts, pages, lived } = world();
-    await lived("key");
-    await lived("boat", "pier");
-    const all = ["K1.", "K2.", "K3."].concat(["B1.", "B2.", "B3."]);
-    replies.push(
-      notes(
-        ...all.map((what, i): [string, string] => [i < 3 ? "1" : "2", what]),
-      ),
-      placed(goes("N1", "1-6", "Key and boat")),
-      "Title: The key\nKey told.",
-      "Boat told.",
-    );
-    verdicts.push([big({ second: 4 })], [big(), big()]);
-    await lookBack(deps, "mara");
-    expect(batches[0].questions.from_a).toMatchObject({
-      criteria: { ONE: expect.any(String), N4: expect.any(String) },
-    });
-    // Both are judged again, and not looked at for another one.
-    expect(Object.keys(batches[1].questions)).toHaveLength(14);
-    expect(store.stories("mara", 9)).toMatchObject([
-      { title: "B1.", what: "B1. B3.", cameFrom: 1 },
-      { title: "The key", what: "K1. K3." },
-    ]);
-    expect(
-      pages.map(({ title, from, sections }) => [title, from, sections[0].text]),
-    ).toEqual([
-      ["The key", undefined, "Key told."],
-      ["B1.", "page-1", "Boat told."],
-    ]);
-    expect(replies).toEqual([]);
   });
 
   it("tells a moment of two stories in one of them only", async () => {
@@ -486,8 +491,11 @@ describe("looking back", () => {
     await lived("both");
     await lived("boat", "pier");
     replies.push(
-      notes("K1.", "K2.", "K3.", "B1.", ["2", "B2."], ["2", "B3."]),
-      placed(goes("N1", "1-3", "The key"), goes("N2", "4-6", "The boat")),
+      look(
+        notes("K1.", "K2.", "K3.", "B1.", ["2", "B2."], ["2", "B3."]),
+        goes("N1", "1-3", "The key"),
+        goes("N2", "4-6", "The boat"),
+      ),
       "Key told.",
       "Boat told.",
     );
@@ -503,8 +511,10 @@ describe("looking back", () => {
     const { deps, store, replies, verdicts, pages, lived } = world();
     await lived("crane");
     replies.push(
-      notes("Tobi climbed.", "Tobi fell.", "I clapped."),
-      placed(goes("N1", "1-3", "Tobi's crane")),
+      look(
+        notes("Tobi climbed.", "Tobi fell.", "I clapped."),
+        goes("N1", "1-3", "Tobi's crane"),
+      ),
     );
     verdicts.push([big({ part: 1 })]);
     await lookBack(deps, "mara");
@@ -516,14 +526,14 @@ describe("looking back", () => {
     const { deps, store, replies, batches, verdicts, lived } = world();
     await lived("busy");
     replies.push(
-      notes(...Array.from({ length: 27 }, (_, i) => `Turn ${i}.`)),
-      placed(
+      look(
+        notes(...Array.from({ length: 27 }, (_, i) => `Turn ${i}.`)),
         ...Array.from({ length: 9 }, (_, i) =>
           goes(`N${i + 1}`, `${3 * i + 1}-${3 * i + 3}`, `Story ${i}`),
         ),
       ),
     );
-    verdicts.push(Array<Verdict>(8).fill(small), [small]);
+    verdicts.push(Array<Answers>(8).fill(small), [small]);
     await lookBack(deps, "mara");
     expect(batches).toHaveLength(2);
     expect(store.stories("mara", 99).map(({ strength }) => strength)).toEqual(
@@ -540,6 +550,82 @@ describe("looking back", () => {
     expect(store.lines("mara", 9_999)).toEqual([]);
   });
 
+  it("tells a story once it pauses, all of it at once", async () => {
+    const { deps, store, prompts, replies, verdicts, pages, lived, pass } =
+      world({ lookAfterChars: 1, restHours: 2, lookAfterHours: 24 });
+    const part = (story: string, title: string) => [
+      look(notes("I ran.", "I hid.", "I ran."), goes(story, "1-3", title)),
+    ];
+    // Each part is two hours after the one before: it never pauses for three.
+    for (let i = 0; i < 3; i += 1) {
+      await lived(`part${i}`);
+      replies.push(...part(i ? "K1" : "N1", `Run ${i}`));
+      verdicts.push([big()]);
+      await lookBack(deps, "mara");
+      expect(store.stories("mara", 9)).toMatchObject([{ step: "write" }]);
+      expect(due(deps)).toEqual([]);
+    }
+    expect(prompts).toHaveLength(3);
+    expect(pages).toEqual([]);
+    // Nobody says a word, and it is told all the same.
+    pass(HOUR);
+    expect(due(deps)).toEqual(["mara"]);
+    replies.push("All of it.");
+    await lookBack(deps, "mara");
+    expect(prompts).toHaveLength(4);
+    for (const i of [0, 1, 2]) expect(prompts[3]).toContain(`you: part${i} 0`);
+    expect(pages).toMatchObject([{ sections: [{ text: "All of it." }] }]);
+    expect(due(deps)).toEqual([]);
+  });
+
+  it("reads what waits before it tells a story that paused", async () => {
+    const { deps, prompts, replies, verdicts, pages, lived } = world({
+      restHours: 2,
+      lookAfterHours: 24,
+    });
+    await lived("start");
+    replies.push(
+      look(notes("I ran.", "I hid.", "I fell."), goes("N1", "1-3", "A run")),
+    );
+    verdicts.push([big()]);
+    await lookBack(
+      { ...deps, config: { ...deps.config, lookAfterChars: 1 } },
+      "mara",
+    );
+    // Too little for a look of its own.
+    await lived("end");
+    expect(due(deps)).toEqual(["mara"]);
+    replies.push(look(notes("I got up."), goes("K1", "1", "A run")));
+    verdicts.push([big()]);
+    await lookBack(deps, "mara");
+    expect(prompts).toHaveLength(2);
+    expect(pages).toEqual([]);
+    await lived("other");
+    replies.push(look(notes()), "All of it.");
+    await lookBack(deps, "mara");
+    expect(prompts[3]).toContain("you: start 0");
+    expect(prompts[3]).toContain("you: end 0");
+    expect(pages).toHaveLength(1);
+  });
+
+  it("doesn't wait for a pause forever", async () => {
+    const { deps, replies, verdicts, pages, lived } = world({
+      lookAfterChars: 1,
+      restHours: 2,
+      lookAfterHours: 5,
+    });
+    for (let i = 0; i < 3; i += 1) {
+      await lived(`part${i}`);
+      replies.push(
+        look(notes("A.", "B.", "C."), goes(i ? "K1" : "N1", "1-3", "Run")),
+      );
+      verdicts.push([big()]);
+      if (i === 2) replies.push("So far.");
+      await lookBack(deps, "mara");
+      expect(pages).toHaveLength(i === 2 ? 1 : 0);
+    }
+  });
+
   it("goes on where it stopped when a model can't be reached", async () => {
     const { deps, store, prompts, replies, batches, verdicts, pages, lived } =
       world();
@@ -550,9 +636,14 @@ describe("looking back", () => {
       expect(due(deps)).toEqual(["mara"]);
     };
     // Each step is kept, whatever becomes of the next.
-    replies.push(notes("I saw it.", "I ran.", "I got it."), offline);
+    replies.push(offline);
     await stops();
-    replies.push(placed(goes("N1", "1-3", "The key")));
+    replies.push(
+      look(
+        notes("I saw it.", "I ran.", "I got it."),
+        goes("N1", "1-3", "The key"),
+      ),
+    );
     verdicts.push(offline);
     await stops();
     verdicts.push([big()]);
@@ -561,29 +652,165 @@ describe("looking back", () => {
     replies.push("Told.");
     await lookBack(deps, "mara");
     expect(pages).toHaveLength(1);
-    expect(prompts.filter((one) => one.includes("List what"))).toHaveLength(1);
+    expect(prompts).toHaveLength(4);
     expect(batches).toHaveLength(2);
     expect(store.stories("mara", 9)).toHaveLength(1);
   });
 
-  it("asks about each half of lines nobody will answer about", async () => {
-    const { deps, store, replies, lived } = world();
-    await lived("fine");
-    await lived("rude");
+  it("asks about less where nobody will answer, and lets go of the least", async () => {
+    const { deps, store, prompts, replies, say, pass } = world();
+    for (let i = 0; i < 24; i += 1)
+      await say("mara", `${i < 12 ? "fine" : "rude"} ${"la ".repeat(45)}`);
+    pass(2 * HOUR);
     const no = "I'd rather not.";
-    replies.push(no, no, no, notes("Fine."), no, no, no, placed());
+    replies.push(no, no, no, look(notes("Fine.")));
     await lookBack(deps, "mara");
+    expect(prompts[3]).not.toContain("rude");
     expect(store.loose("mara", 9)).toMatchObject([{ what: "Fine." }]);
+    expect(store.lines("mara", 9_999)).toHaveLength(12);
+    // The rest is next, and one small enough is given up on.
+    expect(due(deps)).toEqual(["mara"]);
+    replies.push(no, no, no);
+    await lookBack(deps, "mara");
     expect(store.lines("mara", 9_999)).toEqual([]);
     expect(replies).toEqual([]);
+  });
+
+  it("asks again for an answer that was cut off before its stories", async () => {
+    const { deps, store, replies, lived } = world();
+    await lived("key");
+    replies.push(
+      '{"notes": [{"n": 1, "blocks": "1", "what": "I ran."}, {"n": 2, "bl',
+      look(notes("I ran.")),
+    );
+    await lookBack(deps, "mara");
+    expect(store.loose("mara", 9)).toHaveLength(1);
+    expect(replies).toEqual([]);
+  });
+
+  it("comes to the same wherever the Gateway stops and starts again", async () => {
+    /** Two days, with a restart at the `at`th thing that happens outside. */
+    const live = async (at: number) => {
+      const folder = mkdtempSync(path.join(tmpdir(), "stories-"));
+      const file = path.join(folder, "stories.sqlite");
+      const { deps, people, lived, pass } = world({}, file);
+      const pages = new Map<string, readonly string[]>();
+      let happened = 0;
+      let asks = 0;
+      const happens = () => {
+        happened += 1;
+        if (happened === at) throw new Error("stopped");
+      };
+      let running: LookDeps = {
+        ...deps,
+        ask: (prompt) =>
+          Promise.resolve().then(() => {
+            happens();
+            asks += 1;
+            const seen = /you: (key|chase|boat) 0/.exec(prompt)?.[1];
+            const reply = prompt.includes("writing your diary")
+              ? // Never called the same twice.
+                `${prompt.includes("Title:") ? `Title: The ${seen} ${asks}\n` : ""}Told: ${seen}.`
+              : prompt.includes("private wiki")
+                ? JSON.stringify({
+                    people: [{ person: "P1", new: 1, lately: "We race." }],
+                  })
+                : JSON.stringify(
+                    seen
+                      ? look(
+                          notes("Tobi came.", "I beat Tobi.", "It ended."),
+                          goes(seen === "chase" ? "K1" : "N1", "1-3", "A run"),
+                        )
+                      : look(notes()),
+                  );
+            happens();
+            return reply;
+          }),
+        decide: (_agentId, batch) =>
+          Promise.resolve().then(() => {
+            happens();
+            asks += 1;
+            return verdictsOn(batch, [big()]);
+          }),
+        keepPage: (_agentId, { n, title, sections, page }) => {
+          happens();
+          const id = page ?? `${title}-${n}`;
+          pages.set(
+            id,
+            sections.map(({ text }) => text),
+          );
+          happens();
+          return id;
+        },
+        people: {
+          ...deps.people,
+          keep: (...change) => {
+            deps.people.keep(...change);
+            happens();
+          },
+        },
+      };
+      const goOn = async () => {
+        while (due(running).length)
+          try {
+            await lookBack(running, "mara");
+          } catch (error) {
+            if (!String(error).includes("stopped")) throw error;
+            // All that was in memory is gone.
+            delete (globalThis as Record<symbol, unknown>)[
+              Symbol.for("kazusa.storyDatabases")
+            ];
+            const store = openStoryDatabase({ path: file });
+            Object.assign(deps, { store });
+            running = { ...running, store };
+          }
+      };
+      for (const chat of ["key", "chase", "boat"]) {
+        await lived(chat);
+        await goOn();
+      }
+      pass(24 * HOUR);
+      await lived("after");
+      await goOn();
+      const stories = running.store
+        .stories("mara", 9)
+        .map(({ title, sections, step, ...story }) => ({
+          step,
+          title: title.replace(/ \d+$/, ""),
+          sections: sections.map(({ text }) => text),
+          strength: story.strength,
+          notes: running.store.notes(story.n).map(({ told }) => told),
+        }));
+      rmSync(folder, { recursive: true, force: true });
+      return {
+        happened,
+        asks,
+        came: { stories, pages: [...pages.values()], people: [...people] },
+      };
+    };
+    const whole = await live(0);
+    expect(whole.came.pages).toEqual([
+      ["Told: key.", "Told: chase."],
+      ["Told: boat."],
+    ]);
+    expect(whole.came.stories).toHaveLength(2);
+    expect(whole.happened).toBeGreaterThan(20);
+    for (let at = 1; at <= whole.happened; at += 1) {
+      const { came, asks } = await live(at);
+      expect(came, `stopped at ${at}`).toEqual(whole.came);
+      // At most the answer that was on its way is asked for again.
+      expect(asks).toBeLessThanOrEqual(whole.asks + 1);
+    }
   });
 
   it("lets be what gets no answer, and nothing is lost of it", async () => {
     const { deps, store, replies, verdicts, pages, lived } = world();
     await lived("key");
     replies.push(
-      notes("I saw it.", "I ran.", "I got it."),
-      placed(goes("N1", "1-3", "The key")),
+      look(
+        notes("I saw it.", "I ran.", "I got it."),
+        goes("N1", "1-3", "The key"),
+      ),
     );
     verdicts.push(undefined);
     await lookBack(deps, "mara");
@@ -591,8 +818,7 @@ describe("looking back", () => {
     expect(store.stories("mara", 9)[0]).not.toHaveProperty("strength");
     await lived("more");
     replies.push(
-      notes("They found me."),
-      placed(goes("K1", "1", "The key")),
+      look(notes("They found me."), goes("K1", "1", "The key")),
       "All of it.",
     );
     verdicts.push([big()]);
@@ -606,8 +832,10 @@ describe("the people in it", () => {
     const { deps, prompts, replies, verdicts, people, lived, pass } = world();
     await lived("race");
     replies.push(
-      notes("Tobi ran.", "I beat Tobi.", "I slept."),
-      placed(goes("N1", "1-3", "The race")),
+      look(
+        notes("Tobi ran.", "I beat Tobi.", "I slept."),
+        goes("N1", "1-3", "The race"),
+      ),
     );
     verdicts.push([small]);
     await lookBack(deps, "mara");
@@ -644,8 +872,10 @@ describe("the people in it", () => {
     // The next time, from the page as it is; "nothing new" leaves it so.
     await lived("again");
     replies.push(
-      notes("Tobi ran.", "I beat Tobi.", "I slept."),
-      placed(goes("K1", "1-3", "The race")),
+      look(
+        notes("Tobi ran.", "I beat Tobi.", "I slept."),
+        goes("K1", "1-3", "The race"),
+      ),
     );
     verdicts.push([small]);
     await lookBack(deps, "mara");
@@ -672,8 +902,10 @@ it("goes over the pages of several people in one question", async () => {
   };
   await lived("party");
   replies.push(
-    notes("All came.", "All left.", "I slept."),
-    placed(goes("N1", "1-3", "The party")),
+    look(
+      notes("All came.", "All left.", "I slept."),
+      goes("N1", "1-3", "The party"),
+    ),
   );
   verdicts.push([small]);
   await lookBack(met, "mara");
@@ -683,9 +915,9 @@ it("goes over the pages of several people in one question", async () => {
     { people: [{ person: "P1", new: 1 }] },
   );
   await lookBack(met, "mara");
-  expect(prompts).toHaveLength(4);
-  expect(prompts[2]).toMatch(/== P1\. Ann\.[^]*== P6\. Flo\./);
-  expect(prompts[3]).toContain("== P1. Gus.");
+  expect(prompts).toHaveLength(3);
+  expect(prompts[1]).toMatch(/== P1\. Ann\.[^]*== P6\. Flo\./);
+  expect(prompts[2]).toContain("== P1. Gus.");
   expect(kept).toEqual(["Ann", "Cy", "Gus"]);
 });
 

@@ -67,7 +67,25 @@ const pauseOf = (medium: Medium): number =>
  * Lines of one chat with no silence between them, oldest block first; none of a
  * crowd they said nothing in.
  */
-export function blocksOf(lines: readonly Line[]): Block[] {
+export const blocksOf = (lines: readonly Line[]): Block[] =>
+  stretchesOf(lines)
+    .filter((block) => !block[0].crowd || block.some(({ own }) => own))
+    .map(blockOf);
+
+/** Without the stretches of texts they said nothing in: too much to read all. */
+export function takenPartIn(lines: readonly Line[]): Line[] {
+  const kept = new Set(
+    stretchesOf(lines)
+      .filter(
+        (stretch) =>
+          stretch[0].medium === "in person" || stretch.some(({ own }) => own),
+      )
+      .flat(),
+  );
+  return lines.filter((line) => kept.has(line));
+}
+
+function stretchesOf(lines: readonly Line[]): Line[][] {
   const open = new Map<string, { lines: Line[]; chars: number }>();
   const blocks: Line[][] = [];
   for (const line of lines) {
@@ -87,9 +105,7 @@ export function blocksOf(lines: readonly Line[]): Block[] {
       blocks.push(started);
     }
   }
-  return blocks
-    .filter((block) => !block[0].crowd || block.some(({ own }) => own))
-    .map(blockOf);
+  return blocks;
 }
 
 function blockOf(lines: readonly Line[]): Block {
@@ -177,12 +193,12 @@ export const momentOf = (at: number): string => {
   return `${shortDate(iso.slice(0, 10))} ${iso.slice(11, 16)}`;
 };
 
-/** Notes as the model reads them, numbered from `from`. */
-export const noteLines = (notes: readonly Note[], from = 1): string =>
+/** Notes as the models read them, numbered from 1 with `mark` in front. */
+export const noteLines = (notes: readonly Note[], mark = ""): string =>
   notes
     .map(
       ({ at, where, what }, i) =>
-        `${from + i}. ${momentOf(at)} [${where}] ${what}`,
+        `${mark}${i + 1}. ${momentOf(at)} [${where}] ${what}`,
     )
     .join("\n");
 
@@ -194,10 +210,13 @@ function jsonIn(reply: string): unknown {
   return JSON.parse(reply.slice(from, to + 1)) as unknown;
 }
 
-/** "3-5, 9" as numbers, those from 1 to `most` once each and in order. */
+/**
+ * "3-5, 9" or "L3-L5" as numbers, those from 1 to `most` once each and in
+ * order.
+ */
 export function numbersIn(text: string, most: number): number[] {
   const found = new Set<number>();
-  for (const [, from, to] of text.matchAll(/(\d+)(?:\s*[-–]\s*(\d+))?/g))
+  for (const [, from, to] of text.matchAll(/(\d+)(?:\s*[-–]\s*L?(\d+))?/g))
     for (let n = Number(from); n <= Math.min(Number(to ?? from), most); n += 1)
       if (n > 0) found.add(n);
   return [...found].sort((a, b) => a - b);
@@ -209,38 +228,42 @@ const TEXT = z.string().transform((text) => text.replace(/\s+/g, " ").trim());
 const NUMBERS = z
   .union([z.string(), z.number(), z.array(z.union([z.string(), z.number()]))])
   .transform(String);
-const NOTE = z.object({ blocks: NUMBERS, what: TEXT.pipe(z.string().min(1)) });
+const NOTE = z.object({
+  n: z.coerce.number().int().optional().catch(undefined),
+  blocks: NUMBERS,
+  what: TEXT.pipe(z.string().min(1)),
+});
 
 /** A note as it was made: the blocks it is of, by index. */
 export interface NewNote {
+  /** What the reply calls it. */
+  readonly n: number;
   readonly blocks: readonly number[];
   readonly what: string;
 }
 
 /**
- * The notes in a reply, in the order they happened. Of a list that isn't whole
- * JSON, each note that is.
+ * Every object in a reply that holds no other: the notes and the stories, also
+ * where one of them, or the end, isn't whole.
  */
+const objectsIn = (reply: string): unknown[] =>
+  [...reply.matchAll(/\{[^{}]*\}/g)].flatMap(([one]) => {
+    try {
+      return [JSON.parse(one) as unknown];
+    } catch {
+      return [];
+    }
+  });
+
+/** The notes in a reply, in the order they happened. */
 export function notesIn(reply: string, blocks: number): NewNote[] {
-  let given: unknown[];
-  try {
-    given = z
-      .object({ notes: z.array(z.unknown()) })
-      .parse(jsonIn(reply)).notes;
-  } catch (error) {
-    given = [...reply.matchAll(/\{\s*"blocks"[^{}]*\}/g)].flatMap(([one]) => {
-      try {
-        return [JSON.parse(one) as unknown];
-      } catch {
-        return [];
-      }
-    });
-    if (!given.length) throw error;
-  }
+  const given = objectsIn(reply);
+  if (!given.length) throw new Error("The reply holds no JSON.");
   return given
     .flatMap((one) => NOTE.safeParse(one).data ?? [])
-    .map(({ blocks: numbers, what }) => ({
-      blocks: numbersIn(numbers, blocks).map((n) => n - 1),
+    .map(({ n, blocks: numbers, what }, i) => ({
+      n: n ?? i + 1,
+      blocks: numbersIn(numbers, blocks).map((block) => block - 1),
       what,
     }))
     .filter((note) => note.blocks.length)
@@ -251,17 +274,14 @@ export function notesIn(reply: string, blocks: number): NewNote[] {
 export const STORY_NOTES = 3;
 
 const PLACED = z.object({
-  stories: z.array(
-    z.object({
-      story: TEXT,
-      wanted: TEXT.default(""),
-      title: TEXT.default(""),
-      what: TEXT.default(""),
-      notes: NUMBERS,
-      over: z.string().default("no"),
-      cameFrom: z.string().trim().nullish(),
-    }),
-  ),
+  story: TEXT,
+  wanted: TEXT.default(""),
+  title: TEXT.default(""),
+  what: TEXT.default(""),
+  notes: NUMBERS.default(""),
+  before: NUMBERS.default(""),
+  over: z.string().default("no"),
+  cameFrom: z.string().trim().nullish(),
 });
 
 /** A story they have, as far as placing notes in it goes. */
@@ -279,13 +299,16 @@ export interface Placed {
   /** What they would call it, and how it began and stands; "" if not said. */
   readonly title: string;
   readonly what: string;
+  /** By their place among those left over from before, and then the new. */
   readonly notes: readonly number[];
   readonly over: boolean;
   readonly cameFrom?: Reference;
 }
 
+type Staying = Pick<Note, "stay">;
+
 /** Whether most of these notes were made in stays that some of those were. */
-function sameScene(notes: readonly Note[], those: readonly Note[]): boolean {
+function sameScene(notes: readonly Staying[], those: readonly Staying[]) {
   const stays = new Set(those.flatMap(({ stay }) => stay ?? []));
   const there = notes.filter(({ stay }) => stay !== undefined);
   return (
@@ -295,22 +318,25 @@ function sameScene(notes: readonly Note[], those: readonly Note[]): boolean {
 }
 
 /**
- * Where the notes go: `shown` are the stories the answer calls K1, K2 and so
- * on, `open` the notes it numbers from 1. What it leaves out goes nowhere yet.
- * A new story that mostly happens in the unbroken stay the one it came from
- * happens in is that story: a scene is told once.
+ * Where the notes go: `shown` are the stories the reply calls K1, K2 and so on,
+ * `before` the notes it calls L1, L2, and `made` those it made itself
+ * (`notesIn`). What it leaves out goes nowhere yet. A new story that mostly
+ * happens in the unbroken stay the one it came from happens in is that story: a
+ * scene is told once.
  */
 export function placedIn(
   reply: string,
   shown: readonly KnownStory[],
-  open: readonly Note[],
+  before: readonly Staying[],
+  made: readonly (Staying & Pick<NewNote, "n">)[],
 ): Placed[] {
   type Draft = { -readonly [K in keyof Placed]: Placed[K] } & {
-    all: Note[];
+    all: Staying[];
     from?: string;
   };
   const drafts: Draft[] = [];
   const called = new Map<string, Draft>();
+  const open = [...before, ...made];
   const used = new Set<number>();
   const kept = (n: KnownStory): Draft => {
     const found = drafts.find((draft) => draft.kept === n.n);
@@ -328,19 +354,27 @@ export function placedIn(
   };
   const storyOf = (id: string | null | undefined): KnownStory | undefined =>
     /^K\d+$/.test(id ?? "") ? shown[Number(id!.slice(1)) - 1] : undefined;
-  for (const told of PLACED.parse(jsonIn(reply)).stories) {
-    const notes = numbersIn(told.notes, open.length)
-      .filter((number) => !used.has(number))
-      .map((number) => open[number - 1]);
+  const most = Math.max(0, ...made.map(({ n }) => n));
+  for (const one of objectsIn(reply)) {
+    const told = PLACED.safeParse(one).data;
+    if (!told) continue;
+    const numbers = new Set(numbersIn(told.notes, most));
+    const places = [
+      ...numbersIn(told.before, before.length).map((number) => number - 1),
+      ...made.flatMap(({ n }, i) =>
+        numbers.has(n) ? [before.length + i] : [],
+      ),
+    ].filter((place) => !used.has(place));
+    const notes = places.map((place) => open[place]);
     if (!notes.length) continue;
     const known = storyOf(told.story);
     let draft = called.get(told.story) ?? (known && kept(known));
     if (!draft && notes.length < STORY_NOTES) continue;
     if (!draft) {
-      const before = storyOf(told.cameFrom);
+      const earlier = storyOf(told.cameFrom);
       const cause = called.get(told.cameFrom ?? "");
-      const from = cause?.all ?? before?.notes;
-      if (from && sameScene(notes, from)) draft = cause ?? kept(before!);
+      const from = cause?.all ?? earlier?.notes;
+      if (from && sameScene(notes, from)) draft = cause ?? kept(earlier!);
       else {
         draft = {
           title: told.wanted,
@@ -354,21 +388,23 @@ export function placedIn(
       }
     }
     called.set(told.story, draft);
-    for (const note of notes) used.add(open.indexOf(note) + 1);
+    for (const place of places) used.add(place);
     draft.all.push(...notes);
-    draft.notes = [...draft.notes, ...notes.map(({ n }) => n)];
+    draft.notes = [...draft.notes, ...places];
     draft.over = told.over.toLowerCase().startsWith("y");
     if (told.title) draft.title = told.title;
     if (told.what) draft.what = told.what;
   }
+  // With no story at all, the reply may have been cut off before them.
+  if (!drafts.length) jsonIn(reply);
   return drafts
     .filter(({ notes }) => notes.length)
     .map(({ all: _all, from, ...draft }, _, all) => {
-      const before = storyOf(from);
+      const earlier = storyOf(from);
       const cause = called.get(from ?? "");
       const told = all.findIndex(({ notes }) => notes === cause?.notes);
-      const cameFrom: Reference | undefined = before
-        ? { kept: before.n }
+      const cameFrom: Reference | undefined = earlier
+        ? { kept: earlier.n }
         : told < 0 || cause!.notes === draft.notes
           ? undefined
           : { told };
@@ -443,25 +479,6 @@ export function strengthOf(answers: Answers, ownLines: number): number {
     BASE + LINES_WEIGHT * Math.log2(1 + ownLines),
   );
   return Math.round(Math.min(100, Math.max(0, sum)));
-}
-
-/**
- * Where a second story could begin in these notes, by index: with a story's
- * worth on both sides, never before `from`, and never inside one unbroken stay
- * in a place.
- */
-export function turnsOf(notes: readonly Note[], from: number): number[] {
-  const first = Math.max(from, STORY_NOTES);
-  return notes.flatMap((_, at) => {
-    if (at < first || notes.length - at < STORY_NOTES) return [];
-    const before = new Set(
-      notes.slice(0, at).flatMap(({ stay }) => stay ?? []),
-    );
-    const oneScene = notes
-      .slice(at)
-      .some(({ stay }) => stay !== undefined && before.has(stay));
-    return oneScene ? [] : [at];
-  });
 }
 
 /** What they said in a story, for each paragraph it is told in. */
