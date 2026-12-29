@@ -392,7 +392,7 @@ export async function rate(
     const { answers, told } = answersIn(reply);
     const rated = {
       title: told.title || about,
-      telling: told.telling || telling,
+      telling: told.telling,
       account: told.account,
     };
     const all = highest([

@@ -41,6 +41,7 @@ beforeEach(() => {
     delete (globalThis as Record<symbol, unknown>)[shared];
   root = materialize(WORLDS.saltmere);
   now = NOW;
+  visitor = VISITOR;
   tools.clear();
   stores = new Map();
   memory = registerMemory(
@@ -85,7 +86,7 @@ beforeEach(() => {
       clock: { time: () => now },
       visitor: (_agentId, name) =>
         [VISITOR.id, VISITOR.name].includes(name.toLowerCase())
-          ? VISITOR
+          ? visitor
           : undefined,
     },
   );
@@ -126,6 +127,9 @@ const keep = ({
     ...(from ? { from } : {}),
     to,
   });
+
+/** Whoever goes by a visitor's name now. */
+let visitor = VISITOR;
 
 const said = (text: string) => ({
   agentId: "mara-vell",
@@ -487,5 +491,13 @@ describe("a visitor", () => {
     expect(onYourMind).toContain("Bets on everything.");
     expect(onYourMind).toContain(VISITOR.id);
     expect(roster).not.toContain("saltyfan");
+
+    // Someone else goes by that name now.
+    visitor = { id: "guest:discord-new", name: "saltyfan" };
+    await call("remember", { about: "saltyfan", note: "Hates bets." });
+    expect(read("characters/discord-new.md")).toContain("Hates bets.");
+    await call("remember", { about: "discord-abc123", note: "Gone quiet." });
+    expect(read("characters/discord-abc123.md")).toContain("Gone quiet.");
+    expect(read("characters/discord-abc123.md")).not.toContain("Hates bets.");
   });
 });

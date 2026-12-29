@@ -729,15 +729,18 @@ export function registerMemory(
     const world = index.world();
     const personal = index.personal(agentId);
     // A page called exactly this comes first, then a visitor by that name: a
-    // character's name inside theirs must not make them that character.
+    // character's name inside theirs must not make them that character. A name
+    // on a visitor's page may be another visitor's by now.
     const exact = ownPageNamed(personal.values(), about);
-    const visitor =
-      exact || world.resolve(about)
-        ? undefined
-        : deps.visitor?.(agentId, about.replace(/`/g, "").trim());
+    const open = exact
+      ? exact.personId !== undefined && exact.id !== about.trim()
+      : !world.resolve(about);
+    const visitor = open
+      ? deps.visitor?.(agentId, about.replace(/`/g, "").trim())
+      : undefined;
     const id =
-      exact?.id ??
       (visitor && pageIdOf(visitor.id)) ??
+      exact?.id ??
       mentionsIn(about, personal.values(), "write")[0] ??
       world.resolve(about) ??
       mentionsIn(about, world.pages.values(), "write")[0] ??

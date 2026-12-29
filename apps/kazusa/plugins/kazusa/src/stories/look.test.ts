@@ -107,6 +107,9 @@ function world(config: Partial<LookDeps["config"]> = {}) {
   return { deps, store, cast, prompts, replies, pages, say, pass, story };
 }
 
+/** Answers about a story, and the least that tells it. */
+const told = (answers: object) => `${JSON.stringify(answers)}\n\nIt was.`;
+
 const about = (stories: readonly { about: string }[]) =>
   stories.map((one) => one.about);
 
@@ -472,7 +475,7 @@ it("adds up plain answers about a story, and gives a strong one a page", async (
   pass();
   replies.push({ stories: [story("Mara after the lock", [1])] });
   await lookBack(deps, "mara");
-  replies.push(answers);
+  replies.push(told(answers));
   const [stuck] = store.unrated(["mara"], 1, 9);
   const full = {
     ...deps,
@@ -482,7 +485,7 @@ it("adds up plain answers about a story, and gives a strong one a page", async (
   };
   await expect(rate(full, stuck)).rejects.toThrow("disk full");
   expect(store.unrated(["mara"], 1, 9)).toEqual([]);
-  replies.push(answers);
+  replies.push(told(answers));
   await rate(deps, store.unrated(["mara"], 4, 9)[0]);
   expect(pages.splice(1)).toHaveLength(1);
 
@@ -491,7 +494,7 @@ it("adds up plain answers about a story, and gives a strong one a page", async (
   pass();
   replies.push({ stories: [story("Mara after tea", [1])] });
   await lookBack(deps, "mara");
-  replies.push({ ...answers, body: 0, stake: 0, rare: 0, tell: 0 });
+  replies.push(told({ ...answers, body: 0, stake: 0, rare: 0, tell: 0 }));
   await rate(deps, store.unrated(["mara"], 4, 9)[0]);
   expect(store.stories("mara", 1)[0]).not.toHaveProperty("page");
 
@@ -500,7 +503,7 @@ it("adds up plain answers about a story, and gives a strong one a page", async (
   pass();
   replies.push({ stories: [story("Tobi after the crane", [1])] });
   await lookBack(deps, "mara");
-  replies.push({ ...answers, part: 1, rare: 4 });
+  replies.push(told({ ...answers, part: 1, rare: 4 }));
   await rate(deps, store.unrated(["mara"], 4, 9)[0]);
   expect(store.stories("mara", 1)[0]).toMatchObject({
     strength: 66,
@@ -535,16 +538,16 @@ it("adds up a story over its parts, in order, and puts what is new on its page",
 
   // The second and fourth wait for the first.
   expect(next().map(({ story: { n } }) => n)).toEqual([1, 3]);
-  replies.push(answers);
+  replies.push(told(answers));
   await rate(deps, next()[0]);
   expect(pages).toEqual([]);
-  replies.push(strong);
+  replies.push(told(strong));
   await rate(
     deps,
     next().find(({ story: { n } }) => n === 2)!,
   );
   // Told on from what was written down before it.
-  expect(prompts.at(-1)).toContain("already:\n\n- I was after it: the key.");
+  expect(prompts.at(-1)).toContain("already:\n\n- It was.");
   // Weak at first, it has a page now, with how it began.
   expect(pages[0][1]).toMatchObject({
     n: 1,
@@ -555,14 +558,14 @@ it("adds up a story over its parts, in order, and puts what is new on its page",
     ],
     to: [],
   });
-  replies.push(strong);
+  replies.push(told(strong));
   await rate(
     deps,
     next().find(({ story: { n } }) => n === 3)!,
   );
   expect(pages[1][1]).toMatchObject({ n: 3, from: "page-1" });
   // A dull end takes nothing away.
-  replies.push(answers);
+  replies.push(told(answers));
   await rate(deps, next()[0]);
   expect(pages[2][1]).toMatchObject({
     page: "page-1",

@@ -352,12 +352,13 @@ const ANSWERS = z.object({
 /** Plain questions about a story, each answered from 0 to 4. */
 export type Answers = z.infer<typeof ANSWERS>;
 
-/** A story told once all of it was read; what a reply left out is empty. */
+/** A story told once all of it was read. */
 export interface Account {
+  /** Empty when the reply has none. */
   readonly title: string;
   /** In two or three sentences. */
   readonly telling: string;
-  /** In full, in paragraphs. */
+  /** In full, in paragraphs; empty when there is no more to it. */
   readonly account: string;
 }
 
@@ -366,7 +367,7 @@ const TITLE_CHARS = 100;
 
 /**
  * What a reply answers, and the account under it: plain text, since a small
- * model breaks long text in JSON.
+ * model breaks long text in JSON. Throws when either is missing.
  */
 export function answersIn(reply: string): {
   readonly answers: Answers;
@@ -376,12 +377,13 @@ export function answersIn(reply: string): {
   if (!json) throw new Error("The reply holds no JSON.");
   const [first = "", ...rest] = reply
     .slice(json.index + json[0].length)
-    .replace(/^(?:```.*|#+ )/gm, "")
     .split("\n")
-    .map((line) => line.trim())
+    // Nothing in it may begin a section of its page.
+    .map((line) => line.trim().replace(/^(?:```.*|(?:#+\s+)+)/, ""))
     .filter(Boolean);
   const titled = first.length <= TITLE_CHARS && rest.length > 0;
-  const [telling = "", ...account] = titled ? rest : [first, ...rest];
+  const [telling, ...account] = titled ? rest : [first, ...rest];
+  if (!telling) throw new Error("The reply tells no story.");
   return {
     answers: ANSWERS.parse(JSON.parse(json[0])),
     told: {

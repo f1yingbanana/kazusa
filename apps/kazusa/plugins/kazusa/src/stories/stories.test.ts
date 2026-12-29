@@ -233,14 +233,12 @@ describe("strength", () => {
   it("takes only answers on the scale", () => {
     const told = (text: string) =>
       answersIn(`\`\`\`json\n${JSON.stringify(all(1))}\n\`\`\`\n\n${text}\n`);
-    expect(answersIn(JSON.stringify(all(2)))).toEqual({
-      answers: all(2),
-      told: { title: "", telling: "", account: "" },
-    });
     // Told under them in plain text, whatever is in it: a title, in short, then
     // in full.
     expect(
-      told('## **Title: "The key"**\n\nI got it.\nI said "{mine}".\n\nHe ran.'),
+      told(
+        '## **Title: "The key"**\n\nI got it.\nI said "{mine}".\n\n  ## He ran.',
+      ),
     ).toEqual({
       answers: all(1),
       told: {
@@ -260,7 +258,8 @@ describe("strength", () => {
       title: "",
       telling: "I got it.",
     });
-    expect(() => answersIn(JSON.stringify(all(5)))).toThrow();
+    expect(() => told("")).toThrow("tells no story");
+    expect(() => answersIn(`${JSON.stringify(all(5))}\nI ran.`)).toThrow();
     expect(() => answersIn('{"body": 1}')).toThrow();
   });
 });
