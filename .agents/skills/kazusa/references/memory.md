@@ -871,8 +871,9 @@ turn, or found with `recall`; a look at the prompt counts for nothing.
 A story has to be about the moment (0.38 before the rest is added), however big
 it was. With no vectors, words stand in for the cosine: two at least and 40% of
 those searched for, or the only one. At most `MAX_STORIES` (2) from 0.45 up are
-shown, whole. Stories never take the places of other pages: they are left out of
-the keyword, semantic and link signals and ranked among themselves.
+shown, whole. Stories are ranked among themselves, out of the keyword, semantic
+and link signals, so hundreds of them never crowd out other pages; the one or
+two shown count toward the length like any entry.
 
 **Comparing**: `GET /kazusa/memory/stories?agent=` (who may manage the world)
 gives someone's stories, newest first, with their answers, strength and page;
